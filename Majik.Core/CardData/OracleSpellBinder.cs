@@ -515,6 +515,25 @@ public static class OracleSpellBinder
     /// ceases to exist). False when the counter was vetoed (CR 701.5b).
     /// An ability just ceases to exist.
     /// </summary>
+    /// <summary>
+    /// The stack an effect acts on: the one captured when the card was built,
+    /// else the live game's, read off the resolution context. The card-name
+    /// dispatcher builds cards without a stack, so a captured stack alone is
+    /// null in every real game (issue 3585). Null only when there is no game
+    /// at all; that is reported as a contained engine fault naming
+    /// <paramref name="source"/>, never silently skipped or worked around.
+    /// </summary>
+    internal static Majik.Core.Stack.Stack? LiveStack(
+        Majik.Core.Stack.Stack? captured, Majik.Core.Abilities.ResolutionContext ctx, string source)
+    {
+        var live = captured ?? ctx.Game?.Stack;
+        if (live is null)
+            EngineDiagnostics.Report(
+                new InvalidOperationException($"{source}: no stack to act on (built without one, and no game in the resolution context)"),
+                source);
+        return live;
+    }
+
     internal static bool CounterSpell(Majik.Core.Stack.Stack stack, IStackObject spell, ZoneType destination = ZoneType.Graveyard)
     {
         if (!RemoveFromStack(stack, spell)) return false;

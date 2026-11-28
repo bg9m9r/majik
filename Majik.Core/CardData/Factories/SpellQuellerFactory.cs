@@ -145,9 +145,9 @@ public static class SpellQuellerFactory
         TriggeredAbility? etb = null;
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Spell Queller — exile target spell with mana value 4 or less (CR 701.21)",
-            () =>
+            ctx =>
             {
                 if (etb == null) return;
                 var chosen = etb.ChosenTargets;
@@ -169,23 +169,14 @@ public static class SpellQuellerFactory
                 var manaValue = printed + x;
                 if (manaValue > MaxTargetManaValue) return;
 
-                // CR 701.21 — exile is a zone change. Remove from the
-                // stack first (if a Stack handle is supplied) so the
-                // resolver no longer sees the targeted spell, then place
-                // the underlying card into its owner's exile zone.
-                if (stack != null)
-                {
-                    if (!OracleSpellBinder.CounterSpell(stack, spell, ZoneType.Exile)) return;
-                }
-                else
-                {
-                    var targetOwner = targetCard.Owner;
-                    if (targetOwner != null && targetCard.Zone != ZoneType.Exile)
-                    {
-                        targetOwner.Zones.Exile.AddCard(targetCard);
-                    }
-                    targetCard.SetZone(ZoneType.Exile);
-                }
+                // CR 701.21 — exile is a zone change: the spell leaves the
+                // stack, so the resolver no longer sees it, and the card
+                // goes to its owner's exile. The dispatcher builds this card
+                // without a stack, so the live game's comes off the
+                // resolution context (issue 3585).
+                var liveStack = OracleSpellBinder.LiveStack(stack, ctx, CardName);
+                if (liveStack == null) return;
+                if (!OracleSpellBinder.CounterSpell(liveStack, spell, ZoneType.Exile)) return;
 
                 exiled = targetCard;
             });
