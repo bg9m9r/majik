@@ -86,9 +86,13 @@ public sealed class MatchEngineWatchdog
             try
             {
                 await Task.Delay(_noProgress, token);
-                // Remove the entry before firing so a later Bump/Cancel is a
-                // clean no-op and the callback runs exactly once.
-                _entries.TryRemove(matchId, out _);
+                // Fire only if this timer is still the armed one, and remove it
+                // before firing so a later Bump/Cancel is a clean no-op and the
+                // callback runs exactly once. A Bump that landed as the delay
+                // ended has already replaced this entry (and a Cancel removed
+                // it): removing by key alone would take the newer timer's entry
+                // and fire for both.
+                if (!_entries.TryRemove(new KeyValuePair<Guid, Entry>(matchId, entry))) return;
                 await onWedged();
             }
             catch (TaskCanceledException) { /* expected on Bump/Cancel/Arm-replace */ }

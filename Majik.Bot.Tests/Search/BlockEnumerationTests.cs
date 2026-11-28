@@ -189,11 +189,17 @@ public class BlockEnumerationTests
         var attackers = new[] { bigAtt };
         var eligible = new[] { chump };
 
-        // Kick the agent on a background thread so we can read the decision.
-        var engineTask = Task.Run(async () =>
-            await agent.DeclareBlockersAsync(ctx, attackers, eligible));
+        // Take the decision task BEFORE the agent runs: publishing a decision
+        // swaps in a fresh pending task, so reading NextDecisionAsync() after
+        // the agent has published it waits forever. (Reading it after a
+        // Task.Run raced with that swap and timed out on a slow runner, #3581.)
+        // DeclareBlockersAsync runs synchronously up to its wait for a move, so
+        // the decision is already published when it returns its task.
+        var decisionTask = agent.NextDecisionAsync();
+        var engineTask = agent.DeclareBlockersAsync(ctx, attackers, eligible);
+        decisionTask.IsCompleted.Should().BeTrue("the agent publishes the decision before it waits for a move");
 
-        var decision = await agent.NextDecisionAsync().WaitAsync(TimeSpan.FromSeconds(3));
+        var decision = await decisionTask;
 
         decision.Kind.Should().Be(SimDecisionKind.DeclareBlockers);
 
@@ -211,6 +217,7 @@ public class BlockEnumerationTests
 
         // Reply so the engine task doesn't hang.
         agent.SupplyMove(decision.LegalMoves[0]);
-        await engineTask.WaitAsync(TimeSpan.FromSeconds(3));
+        // Hang guard only: the move is supplied, so the task completes at once.
+        await engineTask.WaitAsync(TimeSpan.FromMinutes(1));
     }
 }
