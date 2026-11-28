@@ -25,10 +25,7 @@ public class FullGameGateTests
     private static readonly int[] Seeds = { 0, 1 };
     private static readonly TimeSpan GameTimeout = TimeSpan.FromSeconds(20);
 
-    /// <param name="Intermittent">The failure does not occur on every run, so
-    /// its absence does not mean it was fixed: exempt from the vanished check
-    /// (a NEW signature still fails). Use only for a proven-intermittent bug.</param>
-    private sealed record Known(string Reason, int Issue, bool Intermittent = false);
+    private sealed record Known(string Reason, int Issue);
 
     // signature → why it is tolerated + the tracking issue.
     // 3544 = engine crashes / contained faults; 3545 = zone desync; 3543 = this gate.
@@ -39,9 +36,9 @@ public class FullGameGateTests
         // Walking Ballista, Welding Jar) are gone: every one was a mana value
         // 0 spell countered by EldraziTron's Chalice of the Void at zero,
         // whose counter left the card listed on the stack (issue 3554).
-        // Engineered Explosives: rarely seen; kept as
-        // intermittent because same-seed games are not reproducible (#3546).
-        ["ZoneIntegrity|Engineered Explosives|Exile+Graveyard"] = new("intermittent: in both the Graveyard and Exile (CR 400.1); same-seed games vary, #3546", 3545, Intermittent: true),
+        // The Engineered Explosives entry is gone too: it was listed as
+        // intermittent while same-seed games varied (issue 3546); with seeded
+        // games it did not occur in repeat runs at 16 and 4 shards.
         // No Timeout or Draw|LoopSafetyNet entry: none occurs. The old
         // Timeout|StateBasedActionExecutedEvent hang (Yawg games) was a Young
         // Wolf / Walking Ballista loop on damage a permanent kept across zones,
@@ -100,7 +97,7 @@ public class FullGameGateTests
         }
 
         var (unlisted, vanishedKeys) = FullGameGateRunner.Evaluate(results,
-            AllowList.ToDictionary(kv => kv.Key, kv => kv.Value.Intermittent));
+            AllowList.Keys.ToList());
         var vanished = vanishedKeys.Select(k => $"{k} (#{AllowList[k].Issue})").ToList();
 
         unlisted.Should().BeEmpty("a failure signature that is not on the allow-list is a new engine bug");

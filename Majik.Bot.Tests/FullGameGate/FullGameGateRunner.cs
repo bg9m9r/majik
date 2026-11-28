@@ -111,20 +111,22 @@ public static class FullGameGateRunner
         public void Dispose() => Interlocked.Exchange(ref _dispose, null)?.Invoke();
     }
 
-    /// <summary>The gate's verdict over a set of results. <paramref name="allowList"/>
-    /// maps each tolerated signature to whether it is intermittent (exempt from
-    /// the vanished check).</summary>
+    /// <summary>The gate's verdict over a set of results: signatures not on
+    /// <paramref name="allowList"/> (new bugs), and listed signatures that no
+    /// longer occur (fixed). Same-seed games replay identically (issue 3546),
+    /// so a listed signature either occurs on every run or is gone: there is
+    /// no intermittent exemption.</summary>
     public static (IReadOnlyList<string> Unlisted, IReadOnlyList<string> Vanished) Evaluate(
-        IEnumerable<GateGameResult> results, IReadOnlyDictionary<string, bool> allowList)
+        IEnumerable<GateGameResult> results, IReadOnlyCollection<string> allowList)
     {
         var bySignature = results
             .SelectMany(r => r.Signatures.Keys.Select(s => (Signature: s, r.Game)))
             .GroupBy(x => x.Signature)
             .OrderBy(g => g.Key, StringComparer.Ordinal)
             .ToList();
-        var unlisted = bySignature.Where(g => !allowList.ContainsKey(g.Key))
+        var unlisted = bySignature.Where(g => !allowList.Contains(g.Key))
             .Select(g => $"{g.Key} ({g.Count()} games, e.g. {g.First().Game})").ToList();
-        var vanished = allowList.Where(kv => !kv.Value).Select(kv => kv.Key)
+        var vanished = allowList
             .Except(bySignature.Select(g => g.Key)).OrderBy(k => k, StringComparer.Ordinal).ToList();
         return (unlisted, vanished);
     }
