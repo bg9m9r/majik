@@ -91,8 +91,7 @@ public static class RalMonsoonMageFactory
     /// Construct Ral with no live wiring (shape / dispatcher path). The
     /// cost-reduction static and the cast-trigger are attached to the card so
     /// structural assertions still see them; the trigger is not registered with
-    /// a manager and uses a default <see cref="System.Random.Shared"/>-backed
-    /// coin flip. This is the overload <see cref="NamedCardFactory"/> dispatches
+    /// a manager and uses a default coin flip from the game's seeded RNG. This is the overload <see cref="NamedCardFactory"/> dispatches
     /// to.
     /// </summary>
     public static Creature Create(Player owner) =>
@@ -111,7 +110,7 @@ public static class RalMonsoonMageFactory
     /// instant/sorcery-you-cast clause.</param>
     /// <param name="coinLoses">Coin-flip seam — return <c>true</c> to model
     /// "you lose the flip" (1 damage), <c>false</c> to model "you win the flip"
-    /// (transform). Defaults to a <see cref="System.Random.Shared"/> 50/50.</param>
+    /// (transform). Defaults to a 50/50 flip from the game's seeded RNG.</param>
     public static Creature Create(
         Player owner,
         TriggerManager? triggers,
@@ -180,10 +179,9 @@ public static class RalMonsoonMageFactory
         EventBus? eventBus,
         Func<bool>? coinLoses)
     {
-        // Default flip: System.Random.Shared 50/50 — true means "you lose".
-        // Same seam shape as Mana Crypt (no GameRandom threaded through the
-        // factory dispatch path yet).
-        var flipLoses = coinLoses ?? (() => System.Random.Shared.Next(2) == 0);
+        // Default flip: 50/50 from the game's seeded RNG (issue 3546) — true
+        // means "you lose". Same seam shape as Mana Crypt.
+        var flipLoses = coinLoses ?? (() => Majik.Core.Random.GameRandomRegistry.Get(owner).Next(2) == 0);
 
         // "during your turn" window. Boxed in a single-element array so the bus
         // subscription and the trigger predicate share one mutable cell. When a

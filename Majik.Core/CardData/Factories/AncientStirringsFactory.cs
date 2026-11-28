@@ -44,9 +44,8 @@ namespace Majik.Core.CardData.Factories;
 ///   reveals if a colourless card is present. The selector seam lets
 ///   tests / future agent wiring override this to model the "may"
 ///   opt-out (CR 116.1b).
-/// - Bottom order is randomised via <see cref="Random.Shared"/>; once
-///   the engine exposes a deterministic RNG seam for replay, this
-///   should consume it instead.
+/// - Bottom order is randomised with the game's seeded RNG (<see cref="Majik.Core.Random.GameRandomRegistry"/>),
+///   so same-seed games replay.
 /// </summary>
 [CardName("Ancient Stirrings")]
 public static class AncientStirringsFactory
@@ -149,15 +148,8 @@ public static class AncientStirringsFactory
         };
     }
 
-    private static void Shuffle<T>(IList<T> list)
-    {
-        // Fisher-Yates via Random.Shared. Tests that need determinism
-        // should pass a custom selector instead of relying on the default.
-        var rng = System.Random.Shared;
-        for (var i = list.Count - 1; i > 0; i--)
-        {
-            var j = rng.Next(i + 1);
-            (list[i], list[j]) = (list[j], list[i]);
-        }
-    }
+    /// <summary>A random order from the game's seeded RNG for the cards'
+    /// owner (issue 3546), so same-seed games replay.</summary>
+    private static void Shuffle(IList<ICard> list) =>
+        Majik.Core.Random.GameRandomRegistry.Get(list.Count > 0 ? list[0].Owner : null).Shuffle(list);
 }
