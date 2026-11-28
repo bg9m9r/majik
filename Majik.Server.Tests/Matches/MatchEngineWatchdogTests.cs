@@ -221,4 +221,31 @@ public class MatchEngineWatchdogTests
         await Task.Delay(250);
         calls.Should().Be(1, "after the bumps stop the timer must fire exactly once");
     }
+    [Fact]
+    public async Task ATimerReplacedByABump_AsItsDelayEnds_DoesNotFire()
+    {
+        // A timer whose delay has just ended races the Bump that replaces it.
+        // Only the armed timer may fire: firings never outnumber the times the
+        // watchdog was left alone (after the first firing the match is no
+        // longer armed, so later Bumps are no-ops and nothing fires again).
+        // A 1 ms timeout with continuous Bumps makes the race frequent (#3581).
+        var watchdog = NewWatchdog(TimeSpan.FromMilliseconds(1));
+        var firings = new List<int>();
+        for (var round = 0; round < 6; round++)
+        {
+            var calls = 0;
+            var matchId = Guid.NewGuid();
+            watchdog.Arm(matchId, () => { Interlocked.Increment(ref calls); return Task.CompletedTask; });
+
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            while (sw.ElapsedMilliseconds < 250)
+                watchdog.Bump(matchId);
+            await Task.Delay(200);
+            watchdog.Cancel(matchId);
+            firings.Add(Volatile.Read(ref calls));
+        }
+
+        firings.Should().OnlyContain(n => n <= 1,
+            "a timer that a Bump replaced must not fire; only the armed one can, once");
+    }
 }
