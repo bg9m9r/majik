@@ -101,6 +101,59 @@ public class PriorityLegalActionsTests
     }
 
     [Fact]
+    public async Task AFullHand_OnATwentyFiveLandBoard_IsComputedQuickly()
+    {
+        // Issue 3608 — 25 lands (basics, the ten pairs, five three-colour
+        // lands, five any-colour lands) and a hand of 7 including costs that
+        // pass every quick capacity check but cannot be paid.
+        foreach (var c in new[] { "W", "U", "B", "R", "G" }) MultiLand(c);
+        foreach (var pair in new[] { "WU", "UB", "BR", "RG", "GW", "WB", "UR", "BG", "RW", "GU" }) MultiLand(pair);
+        foreach (var tri in new[] { "WUB", "UBR", "BRG", "RGW", "GWU" }) MultiLand(tri);
+        for (var i = 0; i < 5; i++) MultiLand("WUBRG");
+        var unpayable = InHand(new Sorcery("Unpayable", "{" + string.Concat(Enumerable.Repeat("W}{", 13)) + string.Concat(Enumerable.Repeat("U}{", 11)) + "U}"));
+        var allLands = InHand(new Sorcery("All Lands", "{10}{W}{W}{W}{U}{U}{U}{B}{B}{B}{R}{R}{R}{G}{G}{G}"));
+        var tooBig = InHand(new Sorcery("Too Big", "{26}"));
+        var fiveColour = InHand(new Sorcery("Five Colour", "{2}{W}{U}{B}{R}{G}"));
+        var heavyBlack = InHand(new Sorcery("Heavy Black", "{B}{B}{B}{B}{B}{B}{B}{B}{B}{B}{B}{B}{B}{B}"));
+        var bolt = InHand(new Instant("Bolt", "{R}"));
+        var bear = InHand(new Creature("Bear", "{1}{G}", 2, 2));
+        var ctx = Ctx(_alice, StepStateType.PreCombatMain, landPlayAvailable: false);
+
+        PriorityLegalActions.Build(ctx); // warm up (JIT)
+        // Best of five, so a busy test runner does not make it flaky.
+        var build = Task.Run(() =>
+        {
+            LegalActionsDto? result = null;
+            var best = long.MaxValue;
+            for (var run = 0; run < 5; run++)
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                result = PriorityLegalActions.Build(ctx);
+                best = Math.Min(best, watch.ElapsedMilliseconds);
+            }
+            return (result!, best);
+        });
+        var finished = await Task.WhenAny(build, Task.Delay(TimeSpan.FromSeconds(30))) == build;
+        finished.Should().BeTrue("the legal actions must not search without bound");
+        var (legal, ms) = await build;
+
+        // Generous ceiling for a CI runner; locally the best run takes under a millisecond.
+        ms.Should().BeLessThan(100);
+        legal.CastableCardIds.Should().BeEquivalentTo(new[]
+        {
+            allLands.InstanceId, fiveColour.InstanceId, bolt.InstanceId, bear.InstanceId,
+        });
+        legal.CastableCardIds.Should().NotContain(new[] { unpayable.InstanceId, tooBig.InstanceId, heavyBlack.InstanceId });
+    }
+
+    private Land MultiLand(string colours)
+    {
+        var land = OnBattlefield(new Land("Land " + colours));
+        foreach (var c in colours) land.AddAbility(new ManaAbility(land, _alice, ManaCost.Parse(c.ToString())));
+        return land;
+    }
+
+    [Fact]
     public void OwnMainPhase_FloatingManaCountsTowardAffordability()
     {
         // CR 106.4 — mana already in the pool pays costs. No untapped source,
