@@ -30,34 +30,18 @@ public class FullGameGateTests
     /// (a NEW signature still fails). Use only for a proven-intermittent bug.</param>
     private sealed record Known(string Reason, int Issue, bool Intermittent = false);
 
-    private const string StaysOnStack = "the card stays in the Stack zone after it moves on (CR 400.1)";
-
     // signature → why it is tolerated + the tracking issue.
     // 3544 = engine crashes / contained faults; 3545 = zone desync; 3543 = this gate.
     private static readonly IReadOnlyDictionary<string, Known> AllowList = new Dictionary<string, Known>
     {
-        // Derived from twenty Release runs (--filter "Category=FullGameGate")
-        // at the rules-branch tip; every entry not marked Intermittent was
-        // seen in all twenty.
-        // The card stays in the Stack zone after it moves on (CR 400.1). Keyed
-        // Stack+*: the other zone is wherever it went next (the Battlefield when
-        // it resolves; the Graveyard, Exile, Library or Hand later), which
-        // depends on the game path, so one leftover is one signature. Before the
-        // Stack+* key this was 13 entries, 2 of them intermittent only because
-        // of the second zone. Seen in EldraziTron and Affinity games.
-        ["ZoneIntegrity|Chalice of the Void|Stack+*"] = new(StaysOnStack, 3545),
-        ["ZoneIntegrity|Claws of Gix|Stack+*"] = new(StaysOnStack, 3545),
-        ["ZoneIntegrity|Mishra's Bauble|Stack+*"] = new(StaysOnStack, 3545),
-        ["ZoneIntegrity|Mox Opal|Stack+*"] = new(StaysOnStack, 3545),
-        ["ZoneIntegrity|Tormod's Crypt|Stack+*"] = new(StaysOnStack, 3545),
-        ["ZoneIntegrity|Walking Ballista|Stack+*"] = new(StaysOnStack, 3545),
-        ["ZoneIntegrity|Welding Jar|Stack+*"] = new(StaysOnStack, 3545),
-        // The Mox Opal Graveyard+Library entry (SultaiMidrange vs Affinity
-        // seed 0) is gone: Arcbound Ravager's sacrifice cost re-sacrificed the
-        // Opal it had sacrificed before, after Endurance put it in the library.
-        // 2 of an earlier 10 runs; 0 of the last 20 (the bot now plays
-        // different lines), kept as intermittent until it is understood.
-        ["ZoneIntegrity|Engineered Explosives|Exile+Graveyard"] = new("intermittent: in both the Graveyard and Exile (CR 400.1)", 3545, Intermittent: true),
+        // The seven "card stays in the Stack zone" entries (Chalice of the
+        // Void, Claws of Gix, Mishra's Bauble, Mox Opal, Tormod's Crypt,
+        // Walking Ballista, Welding Jar) are gone: every one was a mana value
+        // 0 spell countered by EldraziTron's Chalice of the Void at zero,
+        // whose counter left the card listed on the stack (issue 3554).
+        // Engineered Explosives: rarely seen; kept as
+        // intermittent because same-seed games are not reproducible (#3546).
+        ["ZoneIntegrity|Engineered Explosives|Exile+Graveyard"] = new("intermittent: in both the Graveyard and Exile (CR 400.1); same-seed games vary, #3546", 3545, Intermittent: true),
         // No Timeout or Draw|LoopSafetyNet entry: none occurs. The old
         // Timeout|StateBasedActionExecutedEvent hang (Yawg games) was a Young
         // Wolf / Walking Ballista loop on damage a permanent kept across zones,
@@ -65,6 +49,12 @@ public class FullGameGateTests
         // a future runaway ends as a Draw|LoopSafetyNet signature, which fails
         // the gate as new.
     };
+
+    /// <summary>Parallel shards: one per core, or MAJIK_GATE_SHARDS to try
+    /// another runner's core count locally (hosted runners have 4).</summary>
+    private static int Shards =>
+        int.TryParse(Environment.GetEnvironmentVariable("MAJIK_GATE_SHARDS"), out var n) && n > 0
+            ? n : Environment.ProcessorCount;
 
     private readonly ITestOutputHelper _out;
     public FullGameGateTests(ITestOutputHelper output) => _out = output;
@@ -85,14 +75,14 @@ public class FullGameGateTests
         using (FullGameGateRunner.CaptureHandlerFaults())
         {
             await Parallel.ForEachAsync(games,
-                new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount },
+                new ParallelOptions { MaxDegreeOfParallelism = Shards },
                 async (game, _) => results.Add(await FullGameGateRunner.RunAsync(game, MaxTurns, GameTimeout)));
         }
         wall.Stop();
 
         var times = results.Select(r => r.Elapsed.TotalMilliseconds).OrderBy(t => t).ToList();
         double P(double q) => times[Math.Min(times.Count - 1, (int)(q * times.Count))];
-        _out.WriteLine($"GATE games={games.Count} shards={Environment.ProcessorCount} wall={wall.Elapsed.TotalSeconds:F1}s " +
+        _out.WriteLine($"GATE games={games.Count} shards={Shards} wall={wall.Elapsed.TotalSeconds:F1}s " +
                        $"p50={P(0.50):F1}ms p95={P(0.95):F1}ms p99={P(0.99):F1}ms max={times[^1]:F0}ms");
         var slowest = results.OrderByDescending(r => r.Elapsed).First();
         _out.WriteLine($"GATE slowest: {slowest.Game} {slowest.Elapsed.TotalMilliseconds:F0}ms turns={slowest.Turns}");
