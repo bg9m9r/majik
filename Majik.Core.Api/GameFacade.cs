@@ -1026,7 +1026,8 @@ public sealed class GameFacade : IDisposable
         TriggerManager? triggers = null,
         ZoneService? zones = null,
         IEventBus? eventBus = null)
-        => Majik.Core.CardData.DeckCardBuilder.BuildFromShell(
+    {
+        var built = Majik.Core.CardData.DeckCardBuilder.BuildFromShell(
             shell: shell,
             owner: owner,
             cardRepo: cardRepo,
@@ -1036,6 +1037,28 @@ public sealed class GameFacade : IDisposable
             triggers: triggers,
             zones: zones,
             eventBus: eventBus);
+        // CR 702.34a — record printed flashback so the priority prompt can
+        // offer a cast from the graveyard (CastOptions). Only a keyword line
+        // ("Flashback {2}{R}") on an instant or sorcery counts; text that
+        // grants flashback to other cards (Snapcaster Mage) does not.
+        if (built is Card concrete
+            && (built.HasType(Majik.Core.Cards.Types.CardType.Instant) || built.HasType(Majik.Core.Cards.Types.CardType.Sorcery))
+            && cardRepo?.GetByName(shell.Name)?.OracleText is { } oracle
+            && PrintedFlashbackLine.Match(oracle) is { Success: true } line
+            // Reminder text ("(You may cast this card from your graveyard
+            // ...)") is not part of the cost.
+            && Majik.Core.CardData.FlashbackOracleParser.TryParse(
+                ReminderText.Replace(line.Value, "")) is { } flashback)
+        {
+            concrete.SetPrintedFlashback(flashback);
+        }
+        return built;
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex ReminderText = new(@"\s*\([^)]*\)");
+
+    private static readonly System.Text.RegularExpressions.Regex PrintedFlashbackLine = new(
+        @"^Flashback(?:[ —\-–]).*$", System.Text.RegularExpressions.RegexOptions.Multiline);
     /// <summary>
     /// Kicks off the priority round. Returns immediately; the loop awaits on
     /// the first player's agent. Submit commands via <see cref="SubmitAsync"/>
@@ -1736,6 +1759,12 @@ public sealed class GameFacade : IDisposable
             {
                 CardInstanceId = Card(c.CardInstanceId),
                 TargetInstanceIds = Cards(c.TargetInstanceIds),
+                // A pitch option names the card to exile by instance id.
+                CastOptionId = c.CastOptionId is { } optionId
+                    && optionId.StartsWith(CastOptions.PitchIdPrefix, StringComparison.Ordinal)
+                    && Guid.TryParse(optionId[CastOptions.PitchIdPrefix.Length..], out var pitched)
+                        ? CastOptions.PitchIdPrefix + Card(pitched)
+                        : c.CastOptionId,
             },
             ChooseTargetsCommand c => c with { TargetInstanceIds = Cards(c.TargetInstanceIds) },
             ChooseManaCommand c => c with { SourceInstanceIds = Cards(c.SourceInstanceIds) },

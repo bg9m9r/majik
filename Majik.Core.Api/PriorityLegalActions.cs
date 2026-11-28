@@ -72,13 +72,23 @@ public static class PriorityLegalActions
     /// <paramref name="layers"/> lets mana-source discovery see layer-granted /
     /// retyped mana abilities (CR 305.6 Blood Moon) exactly as auto-pay does.
     /// </summary>
-    public static LegalActionsDto Build(GameContext ctx, ContinuousEffectsService? layers = null)
+    public static LegalActionsDto Build(GameContext ctx, ContinuousEffectsService? layers = null) =>
+        BuildWithOptions(ctx, layers).Dto;
+
+    /// <summary>
+    /// <see cref="Build"/> plus the engine objects behind each listed cast
+    /// option, so a submitted <c>CastSpellCommand.CastOptionId</c> can be
+    /// turned into the exact cast that was offered.
+    /// </summary>
+    internal static (LegalActionsDto Dto, IReadOnlyList<CastOption> CastOptions) BuildWithOptions(
+        GameContext ctx, ContinuousEffectsService? layers = null)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var self = ctx.Self;
         if (self.HasLost)
         {
-            return new LegalActionsDto(Array.Empty<Guid>(), Array.Empty<Guid>(), Array.Empty<AbilityRefDto>());
+            return (new LegalActionsDto(Array.Empty<Guid>(), Array.Empty<Guid>(), Array.Empty<AbilityRefDto>(),
+                Array.Empty<CastOptionDto>()), Array.Empty<CastOption>());
         }
 
         // CR 307.1 / 117.1a — sorcery-speed window: own main phase, empty stack.
@@ -107,14 +117,21 @@ public static class PriorityLegalActions
             }
         }
 
-        // CR 601.2 — casts from hand.
+        // CR 601.2 / 601.2b — every way to cast each card: from hand for its
+        // printed cost, and the alternative ways (flashback, pitch, a cast
+        // from exile). Each is listed only when that cast is legal now.
         var sources = ManaSources(self, layers);
-        foreach (var card in self.Zones.Hand.GetCards())
+        var castOptions = new List<CastOption>();
+        var candidates = Guard<IReadOnlyList<CastOption>>(self, "cast options",
+            () => CastOptions.Candidates(self, ctx).ToList(), fallback: Array.Empty<CastOption>());
+        foreach (var option in candidates)
         {
-            if (Guard(card, "cast", () => !card.HasType(CardType.Land) && IsCastable(card, self, ctx, sorceryWindow, sources)))
-            {
-                casts.Add(card.InstanceId);
-            }
+            var legal = option.Kind == CastOptions.NormalKind
+                ? Guard(option.Card, "cast", () => IsCastable(option.Card, self, ctx, sorceryWindow, sources))
+                : Guard(option.Card, "cast " + option.Kind, () => IsCastableAs(option, self, ctx, sorceryWindow, sources));
+            if (!legal) continue;
+            castOptions.Add(option);
+            if (!casts.Contains(option.Card.InstanceId)) casts.Add(option.Card.InstanceId);
         }
 
         // CR 602 / 605 / 606 — abilities of permanents Self controls (CR 602.2:
@@ -131,7 +148,7 @@ public static class PriorityLegalActions
             }
         }
 
-        return new LegalActionsDto(lands, casts, abilities);
+        return (new LegalActionsDto(lands, casts, abilities, castOptions.Select(o => o.ToDto()).ToList()), castOptions);
     }
 
     /// <summary>Run one card-supplied check; a throw counts as "not legal" for
@@ -257,6 +274,39 @@ public static class PriorityLegalActions
         // legal targets exist; for a modal spell, enough modes must have them.
         // The definition is the one the cast dispatcher resolves (memoized by
         // the priority loop); without a resolver the check is skipped.
+        var definition = ctx.SpellDefinitions?.Invoke(card, self);
+        return definition is null || Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
+    }
+
+    /// <summary>
+    /// CR 601.2b / 118.9 — an alternative way to cast is offered only when the
+    /// cast would be legal: the alternative cost allows this card and caster
+    /// (and, for a pitch cost, the turn); timing and casting restrictions
+    /// apply from the real source zone (an alternative cost does not change
+    /// when a spell may be cast, CR 601.3); its mana and any additional costs
+    /// are payable; and the spell has legal targets (CR 601.2c).
+    /// </summary>
+    private static bool IsCastableAs(
+        CastOption option, Player self, GameContext ctx, bool sorceryWindow, IReadOnlyList<ManaSource> sources)
+    {
+        var card = option.Card;
+        if (option.Alternative is { } alternative)
+        {
+            if (!alternative.CanCastFor(card, self)) return false;
+            if (alternative is PitchAlternativeCost pitch && !pitch.IsLegalInContext(ctx.ActivePlayer)) return false;
+        }
+
+        var action = new CastSpellAction(
+            card, self, sorceryWindow, option.Zone, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase);
+        if (!Validator.ValidateAction(action).IsValid) return false;
+
+        // A cast from exile may let mana be spent as though it were any colour.
+        var cost = card is Card { RuntimeExileCastSpendAsAnyColor: true } && option.Zone == ZoneType.Exile
+            ? option.ManaCost.WithColoredFoldedToGeneric()
+            : option.ManaCost;
+        if (!CanAfford(self, cost, sources)) return false;
+        if (option.Additional is { } additional && !additional.All(c => c.CanPay(self))) return false;
+
         var definition = ctx.SpellDefinitions?.Invoke(card, self);
         return definition is null || Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
     }

@@ -301,6 +301,20 @@ public class Card : ICard
     }
 
     /// <summary>
+    /// CR 702.34a — the card's printed flashback cost (mana plus any
+    /// "sacrifice a [basic land type]" rider), parsed from its oracle text
+    /// when a deck card is built. Null for a card without flashback. Lets a
+    /// cast from the graveyard be offered without per-card wiring.
+    /// </summary>
+    public Majik.Core.CardData.FlashbackDescriptor? PrintedFlashback { get; private set; }
+
+    /// <summary>Record the card's printed flashback cost (deck build time).</summary>
+    public void SetPrintedFlashback(Majik.Core.CardData.FlashbackDescriptor? flashback)
+    {
+        PrintedFlashback = flashback;
+    }
+
+    /// <summary>
     /// CR 702.94 — the printed Miracle cost of this card, set at construction
     /// by the card factory (e.g. Terminus = <c>{W}</c>, Bonfire of the Damned
     /// = <c>{X}{R}</c>). Null for cards without Miracle. This is the STATIC
@@ -1935,6 +1949,7 @@ public class Card : ICard
 
         // runtime grants (immutable value-object refs or scalars)
         RuntimeFlashbackCost = src.RuntimeFlashbackCost;
+        PrintedFlashback = src.PrintedFlashback;        // printed flashback (CR 702.34a)
         MiracleCost = src.MiracleCost;                  // printed miracle cost (CR 702.94)
         RuntimeMiracleCost = src.RuntimeMiracleCost;    // open miracle window (CR 702.94b)
         RuntimeGraveyardCastCost = src.RuntimeGraveyardCastCost;

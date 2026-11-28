@@ -704,6 +704,38 @@
         ],
         "type": "object"
       },
+      "CastOptionDto": {
+        "properties": {
+          "cardInstanceId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "manaCost": {
+            "type": "string"
+          },
+          "zone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "cardInstanceId",
+          "zone",
+          "kind",
+          "manaCost",
+          "label"
+        ],
+        "type": "object"
+      },
       "ChoiceOptionDto": {
         "properties": {
           "id": {
@@ -1745,6 +1777,12 @@
             "format": "uuid",
             "type": "string"
           },
+          "castOptionId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "modeIndex": {
             "format": "int32",
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -2323,6 +2361,15 @@
               "$ref": "#/components/schemas/AbilityRefDto"
             },
             "type": "array"
+          },
+          "castOptions": {
+            "items": {
+              "$ref": "#/components/schemas/CastOptionDto"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
           },
           "castableCardIds": {
             "items": {

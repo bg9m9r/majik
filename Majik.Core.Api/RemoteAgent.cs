@@ -248,8 +248,23 @@ public sealed class RemoteAgent : IPlayerAgent
                 var resolvedTargets = cs.TargetInstanceIds.Count == 0
                     ? (IReadOnlyList<object>)Array.Empty<object>()
                     : cs.TargetInstanceIds.Select(id => (object)ResolveCard(id)).ToList();
-                complete = Done<PriorityAction>(tcs, 
-                    new PriorityAction.CastSpell(card, resolvedTargets));
+                if (cs.CastOptionId is null)
+                {
+                    complete = Done<PriorityAction>(tcs,
+                        new PriorityAction.CastSpell(card, resolvedTargets));
+                    break;
+                }
+                // CR 601.2b — the way to cast named by the client must be one
+                // offered on this prompt for this card; never coerced to
+                // another cost.
+                var option = _pendingCastOptions?.FirstOrDefault(o =>
+                    o.Id == cs.CastOptionId && o.Card.InstanceId == cs.CardInstanceId)
+                    ?? throw new InvalidOperationException(
+                        $"Cast option '{cs.CastOptionId}' is not offered for {card.Name} on this prompt.");
+                complete = Done<PriorityAction>(tcs, new PriorityAction.CastSpell(
+                    option.Card, resolvedTargets,
+                    AlternativeCost: option.Alternative,
+                    AdditionalCosts: option.Additional));
                 break;
             case MulliganCommand m:
                 complete = Done<MulliganDecision>(tcs, 
@@ -991,13 +1006,22 @@ public sealed class RemoteAgent : IPlayerAgent
             throw new InvalidOperationException("A prompt is already pending.");
         }
         _pendingPayload = new PromptPayload(LegalActions: BuildLegalActionsHint(ctx));
+        var kinds = PriorityKinds.Build(ctx);
+        // CR 601.2 — a cast offered from another zone (flashback, exile) or
+        // only through an alternative cost is a cast the player may submit
+        // even when nothing in hand is castable for its printed cost.
+        if (_pendingCastOptions is { Count: > 0 } && !kinds.Contains(typeof(CastSpellCommand)))
+        {
+            kinds = kinds.Append(typeof(CastSpellCommand)).ToArray();
+        }
         try
         {
-            return Prompt<PriorityAction>(ct, PriorityKinds.Build(ctx));
+            return Prompt<PriorityAction>(ct, kinds);
         }
         catch
         {
             _pendingPayload = null;
+            _pendingCastOptions = null;
             throw;
         }
     }
@@ -1007,9 +1031,12 @@ public sealed class RemoteAgent : IPlayerAgent
     /// ships the prompt without the list instead of faulting the game.</summary>
     private LegalActionsDto? BuildLegalActionsHint(GameContext ctx)
     {
+        _pendingCastOptions = null;
         try
         {
-            return PriorityLegalActions.Build(ctx, Layers);
+            var (dto, options) = PriorityLegalActions.BuildWithOptions(ctx, Layers);
+            _pendingCastOptions = options;
+            return dto;
         }
         catch (Exception ex)
         {
@@ -2227,7 +2254,12 @@ public sealed class RemoteAgent : IPlayerAgent
         _pendingModeCount = null;
         _pendingModeUnavailable = null;
         _pendingPayload = null;
+        _pendingCastOptions = null;
     }
+
+    // The cast options offered on the pending priority prompt, with the
+    // engine objects each one casts with (CastSpellCommand.CastOptionId).
+    private IReadOnlyList<CastOption>? _pendingCastOptions;
 
     private static void Decline<T>(TaskCompletionSource<T> tcs)
     {

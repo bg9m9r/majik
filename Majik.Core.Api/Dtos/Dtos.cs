@@ -496,15 +496,45 @@ public sealed record TriggerOptionDto(Guid TriggerId, Guid? SourceInstanceId, st
 /// </summary>
 /// <param name="PlayableLandIds">CR 305.1 / 305.2 — instance ids of the lands
 /// the player may play now (own main phase, empty stack, land drop available).</param>
-/// <param name="CastableCardIds">CR 307.1 / 601.2 — instance ids of the cards in
-/// hand the player may cast now: timing permits (sorcery speed, or instant /
-/// Flash) and the mana cost is payable from the pool plus untapped sources.</param>
+/// <param name="CastableCardIds">CR 307.1 / 601.2 — instance ids of the cards the
+/// player may cast now, from any zone: every card with at least one entry in
+/// <paramref name="CastOptions"/> (timing permits, and the chosen way's cost is
+/// payable from the pool plus untapped sources).</param>
 /// <param name="ActivatableAbilities">CR 602 / 605 / 606 — abilities of permanents
 /// the player controls whose activation is legal and payable now.</param>
+/// <param name="CastOptions">CR 601.2b / 118.9 — every way the player may cast
+/// each castable card now (zone and cost): the printed cost, flashback, a pitch
+/// cost, a cast from exile, and so on. A client shows the labels and echoes
+/// the chosen <see cref="CastOptionDto.Id"/> in <c>CastSpellCommand.CastOptionId</c>.</param>
 public sealed record LegalActionsDto(
     IReadOnlyList<Guid> PlayableLandIds,
     IReadOnlyList<Guid> CastableCardIds,
-    IReadOnlyList<AbilityRefDto> ActivatableAbilities);
+    IReadOnlyList<AbilityRefDto> ActivatableAbilities,
+    IReadOnlyList<CastOptionDto>? CastOptions = null);
+
+/// <summary>
+/// One way to cast one card, on <see cref="LegalActionsDto.CastOptions"/>
+/// (CR 601.2b: the player announces an alternative cost as they cast).
+/// </summary>
+/// <param name="Id">Opaque id; echo it in <c>CastSpellCommand.CastOptionId</c>
+/// together with <paramref name="CardInstanceId"/>.</param>
+/// <param name="CardInstanceId">The card to cast.</param>
+/// <param name="Zone">Where the card is cast from: <c>"Hand"</c>,
+/// <c>"Graveyard"</c> or <c>"Exile"</c>.</param>
+/// <param name="Kind"><c>"Normal"</c> (printed cost), <c>"Flashback"</c>
+/// (CR 702.34), <c>"Pitch"</c> (an alternative cost that exiles a card from
+/// hand, CR 118.9) or <c>"FromExile"</c> (a permission to cast it from exile).
+/// More kinds may be added; show <paramref name="Label"/> for any kind.</param>
+/// <param name="ManaCost">The mana to pay, e.g. <c>"{2}{R}"</c>; <c>"{0}"</c>
+/// when the option costs no mana.</param>
+/// <param name="Label">Human text for the option, e.g. <c>"Flashback {2}{R}"</c>.</param>
+public sealed record CastOptionDto(
+    string Id,
+    Guid CardInstanceId,
+    string Zone,
+    string Kind,
+    string ManaCost,
+    string Label);
 
 /// <summary>
 /// One activatable ability on <see cref="LegalActionsDto.ActivatableAbilities"/>.
