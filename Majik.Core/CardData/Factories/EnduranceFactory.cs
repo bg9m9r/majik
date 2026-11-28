@@ -142,22 +142,16 @@ public static class EnduranceFactory
     /// CR 701.19c — shuffle. <see cref="IZone"/> doesn't expose a shuffle
     /// entry point yet (tracked alongside Surgical Extraction's identical
     /// helper), so mirror GameDriver's "remove all → Fisher-Yates → re-add"
-    /// pattern with a freshly seeded <see cref="System.Random"/>. The
-    /// engine's observable contract here is just "library was shuffled";
-    /// deterministic ordering can be re-introduced once the central
-    /// shuffle hook lands.
+    /// pattern with the game's seeded RNG, so same-seed games shuffle alike
+    /// (issue 3546).
     /// </summary>
     private static void ShuffleLibrary(Player player)
     {
         var lib = player.Zones.Library.GetCards().ToList();
         foreach (var c in lib) player.Zones.Library.RemoveCard(c);
 
-        var rng = new System.Random();
-        for (var i = lib.Count - 1; i > 0; i--)
-        {
-            var j = rng.Next(i + 1);
-            (lib[i], lib[j]) = (lib[j], lib[i]);
-        }
+        // The game's seeded RNG (issue 3546).
+        Majik.Core.Random.GameRandomRegistry.Get(player).Shuffle(lib);
 
         foreach (var c in lib) player.Zones.Library.AddCard(c);
     }

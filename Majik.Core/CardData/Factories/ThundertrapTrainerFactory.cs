@@ -164,8 +164,8 @@ public static class ThundertrapTrainerFactory
 
     private static void Shuffle<T>(IList<T> list)
     {
-        // Fisher-Yates via Random.Shared (same posture as AncientStirringsFactory).
-        var rng = System.Random.Shared;
+        // Fisher-Yates with the game's seeded RNG.
+        var rng = Majik.Core.Random.GameRandomRegistry.Default; // the game's seeded RNG (issue 3546)
         for (var i = list.Count - 1; i > 0; i--)
         {
             var j = rng.Next(i + 1);

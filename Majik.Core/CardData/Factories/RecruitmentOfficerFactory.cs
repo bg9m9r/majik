@@ -276,10 +276,10 @@ public static class RecruitmentOfficerFactory
 
     private static void Shuffle<T>(IList<T> list)
     {
-        // Fisher-Yates via Random.Shared. Tests that need determinism
+        // Fisher-Yates with the game's seeded RNG.
         // should pass a custom selector instead of relying on the
         // default. Same RNG posture as Ancient Stirrings.
-        var rng = System.Random.Shared;
+        var rng = Majik.Core.Random.GameRandomRegistry.Default; // the game's seeded RNG (issue 3546)
         for (var i = list.Count - 1; i > 0; i--)
         {
             var j = rng.Next(i + 1);

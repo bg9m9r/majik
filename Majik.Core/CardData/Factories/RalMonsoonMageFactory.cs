@@ -180,10 +180,9 @@ public static class RalMonsoonMageFactory
         EventBus? eventBus,
         Func<bool>? coinLoses)
     {
-        // Default flip: System.Random.Shared 50/50 — true means "you lose".
-        // Same seam shape as Mana Crypt (no GameRandom threaded through the
-        // factory dispatch path yet).
-        var flipLoses = coinLoses ?? (() => System.Random.Shared.Next(2) == 0);
+        // Default flip: 50/50 from the game's seeded RNG (issue 3546) — true
+        // means "you lose". Same seam shape as Mana Crypt.
+        var flipLoses = coinLoses ?? (() => Majik.Core.Random.GameRandomRegistry.Get(owner).Next(2) == 0);
 
         // "during your turn" window. Boxed in a single-element array so the bus
         // subscription and the trigger predicate share one mutable cell. When a
