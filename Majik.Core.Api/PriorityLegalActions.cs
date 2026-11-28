@@ -315,12 +315,6 @@ public static class PriorityLegalActions
     private sealed record ManaSource(IReadOnlyList<ManaCost> Outputs)
     {
         public int MaxTotal => Outputs.Count == 0 ? 0 : Outputs.Max(o => o.TotalValue);
-
-        public int Yield(ManaColor color) => Outputs.Count == 0 ? 0 : Outputs.Max(o => Amount(o, color));
-
-        /// <summary>Identity of the capability, so interchangeable sources (ten
-        /// Mountains) are tried once per search level.</summary>
-        public string Signature { get; } = string.Join("|", Outputs.Select(o => o.ToString()).OrderBy(s => s, StringComparer.Ordinal));
     }
 
     private static IReadOnlyList<ManaSource> ManaSources(Player self, ContinuousEffectsService? layers)
@@ -348,29 +342,16 @@ public static class PriorityLegalActions
     internal static int PotentialMana(Player player, ContinuousEffectsService? layers) =>
         player.ManaPool.Total + ManaSources(player, layers).Sum(s => s.MaxTotal);
 
-    private static readonly ManaColor[] Colors =
-        { ManaColor.White, ManaColor.Blue, ManaColor.Black, ManaColor.Red, ManaColor.Green, ManaColor.Colorless };
-
-    private static int Amount(ManaCost m, ManaColor color) => color switch
-    {
-        ManaColor.White => m.White,
-        ManaColor.Blue => m.Blue,
-        ManaColor.Black => m.Black,
-        ManaColor.Red => m.Red,
-        ManaColor.Green => m.Green,
-        ManaColor.Colorless => m.Colorless,
-        _ => 0,
-    };
 
     /// <summary>
     /// CR 601.2g-h — can <paramref name="cost"/> be paid from the floating pool
     /// plus the untapped <paramref name="sources"/> (each activated at most once)?
-    /// Coloured pips are matched exactly (small backtracking assignment, so a
-    /// dual land is not "spent" on the wrong colour the way the greedy auto-pay
-    /// can be); generic takes any leftover output (CR 106.1c / 107.4b).
-    /// Approximations: hybrid / Phyrexian costs get a colour-blind total check
-    /// with Phyrexian pips payable by 2 life (CR 107.4f); {C} pips are matched
-    /// like a colour (CR 107.4c, as auto-pay does); spend restrictions on
+    /// Coloured and {C} pips are matched exactly by the bounded search auto-pay
+    /// uses (<see cref="ManaPaymentResolver.CanPayFrom"/>), so a dual land is
+    /// not "spent" on the wrong colour; generic takes any leftover output
+    /// (CR 106.1c / 107.4b). Approximations: hybrid / Phyrexian costs get a
+    /// colour-blind total check with Phyrexian pips payable by 2 life
+    /// (CR 107.4f); spend restrictions on
     /// floating mana and the "spend as any
     /// colour" permission are ignored; sources whose abilities have extra
     /// costs (filter lands, painlands' life) count as their printed output.
@@ -389,68 +370,9 @@ public static class PriorityLegalActions
             return pool.Total + sources.Sum(s => s.MaxTotal) >= units - lifePayable;
         }
 
-        // Coloured shortfall after the floating pool absorbs what it can.
-        var need = new int[Colors.Length];
-        var poolUsedForColored = 0;
-        for (var i = 0; i < Colors.Length; i++)
-        {
-            var required = Amount(cost, Colors[i]);
-            var floating = PoolAmount(pool, Colors[i]);
-            need[i] = Math.Max(0, required - floating);
-            poolUsedForColored += Math.Min(floating, required);
-        }
-        // CR 107.4c — {C} pips are a tagged subset of Generic, matched above
-        // as their own "colour"; only the rest of Generic takes any mana.
-        var genericNeeded = Math.Max(0, cost.Generic - cost.Colorless - (pool.Total - poolUsedForColored));
-
-        var used = new bool[sources.Count];
-        return AssignColored(sources, need, 0, used, genericNeeded);
-    }
-
-    private static int PoolAmount(ManaPool pool, ManaColor color) => color switch
-    {
-        ManaColor.White => pool.White,
-        ManaColor.Blue => pool.Blue,
-        ManaColor.Black => pool.Black,
-        ManaColor.Red => pool.Red,
-        ManaColor.Green => pool.Green,
-        ManaColor.Colorless => pool.Colorless,
-        _ => 0,
-    };
-
-    // Backtracking over colours: pick an unused source for the next unmet
-    // colour, credit its yield of that colour, recurse. Sources tap once, so the
-    // search space is bounded by (sources × coloured pips) — tiny in practice.
-    private static bool AssignColored(
-        IReadOnlyList<ManaSource> sources, int[] need, int surplus, bool[] used, int genericNeeded)
-    {
-        var colorIndex = Array.FindIndex(need, n => n > 0);
-        if (colorIndex < 0)
-        {
-            var spare = 0;
-            for (var i = 0; i < sources.Count; i++)
-            {
-                if (!used[i]) spare += sources[i].MaxTotal;
-            }
-            return surplus + spare >= genericNeeded;
-        }
-
-        var color = Colors[colorIndex];
-        HashSet<string>? tried = null;
-        for (var i = 0; i < sources.Count; i++)
-        {
-            if (used[i]) continue;
-            var yield = sources[i].Yield(color);
-            if (yield <= 0) continue;
-            if (!(tried ??= new HashSet<string>(StringComparer.Ordinal)).Add(sources[i].Signature)) continue;
-            var applied = Math.Min(yield, need[colorIndex]);
-            used[i] = true;
-            need[colorIndex] -= applied;
-            var extra = Math.Max(0, sources[i].MaxTotal - applied);
-            if (AssignColored(sources, need, surplus + extra, used, genericNeeded)) return true;
-            need[colorIndex] += applied;
-            used[i] = false;
-        }
-        return false;
+        // The same bounded search auto-pay uses (issue 3608): its work is
+        // fixed by the cost, not by the number of sources, so a hand of
+        // unaffordable cards on a large board stays cheap.
+        return ManaPaymentResolver.CanPayFrom(pool, sources.Select(s => s.Outputs).ToList(), cost);
     }
 }
