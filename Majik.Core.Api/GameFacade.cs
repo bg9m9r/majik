@@ -86,6 +86,14 @@ public sealed class GameFacade : IDisposable
         ReportContainedFault(ex, context);
     }
 
+    // The engine's own contained-fault channel (Majik.Core) reaches the same
+    // sink and observers as the facade's. A static constructor, so it is
+    // wired before the first facade exists.
+    static GameFacade()
+    {
+        Majik.Core.Game.EngineDiagnostics.Reported += ReportContainedFault;
+    }
+
     internal static void ReportContainedFault(Exception ex, string context)
     {
         try { ContainedFaultReported?.Invoke(ex, context); }

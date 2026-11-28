@@ -178,17 +178,8 @@ public static class ChaliceOfTheVoidFactory
                 // the graveyard but left the spell on the stack, where it
                 // still resolved, and left the card in the Stack zone).
                 // CR 608.2b: a spell already gone from the stack is left alone.
-                var liveStack = stack ?? ctx.Game?.Stack;
-                if (liveStack != null)
-                {
-                    OracleSpellBinder.CounterSpell(liveStack, spell);
-                }
-                else if (spell.Card.Zone == ZoneType.Stack)
-                {
-                    // No stack at all (shape tests): move the card's zone
-                    // listing with it.
-                    SpellStackExit.MoveWithoutEvents(spell.Card, ZoneType.Graveyard);
-                }
+                var liveStack = OracleSpellBinder.LiveStack(stack, ctx, "Chalice of the Void");
+                if (liveStack != null) OracleSpellBinder.CounterSpell(liveStack, spell);
                 return ValueTask.CompletedTask;
             });
 

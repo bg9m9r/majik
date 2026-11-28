@@ -49,6 +49,22 @@ public class Effect : IEffect
         _asyncBody = executeBody ?? throw new ArgumentNullException(nameof(executeBody));
     }
 
+    /// <summary>
+    /// A synchronous effect that reads the <see cref="ResolutionContext"/>
+    /// (the live game, its stack, the controller's agent). A named factory
+    /// rather than a constructor overload so existing lambdas never change
+    /// which constructor they bind to.
+    /// </summary>
+    public static Effect WithContext(string description, Action<ResolutionContext> execute)
+    {
+        ArgumentNullException.ThrowIfNull(execute);
+        return new Effect(description, ctx =>
+        {
+            execute(ctx);
+            return ValueTask.CompletedTask;
+        });
+    }
+
     public ValueTask ExecuteAsync(ResolutionContext ctx)
     {
         if (_asyncBody != null)

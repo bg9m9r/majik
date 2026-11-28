@@ -111,9 +111,9 @@ public static class SpellstutterSpriteFactory
         TriggeredAbility? etb = null;
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Spellstutter Sprite — counter target spell with mv ≤ Faeries you control (CR 701.5)",
-            () =>
+            ctx =>
             {
                 if (etb == null) return;
                 var chosen = etb.ChosenTargets;
@@ -142,19 +142,10 @@ public static class SpellstutterSpriteFactory
 
                 // CR 701.5 — counter the spell. Remove from stack and
                 // place the card in its owner's graveyard.
-                if (stack != null)
-                {
-                    OracleSpellBinder.CounterSpell(stack, spell);
-                }
-                else
-                {
-                    var targetOwner = targetCard.Owner;
-                    if (targetOwner != null && targetCard.Zone != ZoneType.Graveyard)
-                    {
-                        targetOwner.Zones.Graveyard.AddCard(targetCard);
-                    }
-                    targetCard.SetZone(ZoneType.Graveyard);
-                }
+                // The dispatcher builds this card without a stack, so the
+                // live game's comes off the resolution context (issue 3585).
+                var liveStack = OracleSpellBinder.LiveStack(stack, ctx, CardName);
+                if (liveStack != null) OracleSpellBinder.CounterSpell(liveStack, spell);
             });
 
         etb = new TriggeredAbility(

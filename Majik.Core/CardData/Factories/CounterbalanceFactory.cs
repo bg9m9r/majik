@@ -124,9 +124,9 @@ public static class CounterbalanceFactory
             return true;
         });
 
-        var revealAndCounterEffect = new Effect(
+        var revealAndCounterEffect = Effect.WithContext(
             "Counterbalance — reveal top card; counter the spell on MV match (CR 701.5)",
-            () =>
+            ctx =>
             {
                 if (pendingSpells.Count == 0) return;
                 var spell = pendingSpells.Dequeue();
@@ -151,20 +151,12 @@ public static class CounterbalanceFactory
                 }
 
                 // CR 701.5 — counter: remove from the stack, then put the
-                // card into its owner's graveyard. CR 608.2b: if the spell
-                // already left the stack the walk is a no-op and we still
-                // ensure the card lands in its owner's graveyard.
-                if (stack != null)
-                {
-                    OracleSpellBinder.CounterSpell(stack, spell);
-                    return;
-                }
-                if (spell.Card.Owner != null
-                    && spell.Card.Zone != ZoneType.Graveyard)
-                {
-                    spell.Card.Owner.Zones.Graveyard.AddCard(spell.Card);
-                }
-                spell.Card.SetZone(ZoneType.Graveyard);
+                // card into its owner's graveyard (the shared counter path;
+                // a spell that already left the stack is left alone). The
+                // dispatcher builds this card without a stack, so the live
+                // game's comes off the resolution context (issue 3585).
+                var liveStack = OracleSpellBinder.LiveStack(stack, ctx, CardName);
+                if (liveStack != null) OracleSpellBinder.CounterSpell(liveStack, spell);
             });
 
         var castTrigger = new TriggeredAbility(
