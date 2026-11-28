@@ -162,14 +162,8 @@ public static class ThundertrapTrainerFactory
         triggers?.RegisterTriggeredAbility(trigger);
     }
 
-    private static void Shuffle<T>(IList<T> list)
-    {
-        // Fisher-Yates with the game's seeded RNG.
-        var rng = Majik.Core.Random.GameRandomRegistry.Default; // the game's seeded RNG (issue 3546)
-        for (var i = list.Count - 1; i > 0; i--)
-        {
-            var j = rng.Next(i + 1);
-            (list[i], list[j]) = (list[j], list[i]);
-        }
-    }
+    /// <summary>A random order from the game's seeded RNG for the cards'
+    /// owner (issue 3546), so same-seed games replay.</summary>
+    private static void Shuffle(IList<ICard> list) =>
+        Majik.Core.Random.GameRandomRegistry.Get(list.Count > 0 ? list[0].Owner : null).Shuffle(list);
 }

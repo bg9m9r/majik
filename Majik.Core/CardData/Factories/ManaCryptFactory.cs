@@ -36,12 +36,8 @@ namespace Majik.Core.CardData.Factories;
 ///   than a full <see cref="DamageDealtEvent"/>.
 /// - <b>Coin-flip seam</b>: the optional <c>coinLoses</c> Func lets tests
 ///   force-loss / force-win deterministically. Default is
-///   <see cref="System.Random.Shared"/>-backed (a fresh sample per
-///   activation — there's no <c>GameRandom</c> threading through factory
-///   constructors yet). The engine's <see cref="Random.GameRandom"/>
-///   isn't wired into the factory dispatch path today (no factory takes
-///   it), so the factory exposes the seam directly to callers who care
-///   about determinism (tests + future replay).
+///   a flip from the game's seeded RNG (<see cref="Majik.Core.Random.GameRandomRegistry"/>) for the owner,
+///   read at each upkeep.
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Full <see cref="DamageDealtEvent"/> route</b>: the 3 damage goes
@@ -61,7 +57,7 @@ public static class ManaCryptFactory
 
     /// <summary>
     /// Construct Mana Crypt with no live trigger-manager wiring and a
-    /// default <see cref="System.Random.Shared"/>-backed coin flip. The
+    /// default coin flip from the game's seeded RNG. The
     /// upkeep trigger is attached to the card's <see cref="Card.Abilities"/>
     /// collection so structural shape tests can observe it; for end-to-end
     /// firing pass a live <see cref="TriggerManager"/> via the overload.

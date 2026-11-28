@@ -67,8 +67,7 @@ namespace Majik.Core.CardData.Factories;
 ///     4. Move the pick to hand (CR 701.19a).
 ///     5. Re-bottom the remaining peeked cards in a randomised
 ///        Fisher-Yates order (CR 701.20a — "random order" via
-///        <see cref="System.Random.Shared"/>; deterministic RNG seam
-///        deferred — same posture as Ancient Stirrings).
+///        the game's seeded RNG (<see cref="Majik.Core.Random.GameRandomRegistry"/>)).
 /// - <b>Selector seam</b>: <see cref="DefaultPickSelector"/> exposes
 ///   the same selector signature as
 ///   <see cref="AncientStirringsFactory.StirringsSelector"/> so tests
@@ -82,9 +81,7 @@ namespace Majik.Core.CardData.Factories;
 ///   "you may reveal" rider). Same gap as Stoneforge Mystic's ETB
 ///   tutor / Sylvan Scrying / every tutor factory.
 /// - <b>Random bottom RNG seam</b>: the bottom shuffle uses
-///   <see cref="System.Random.Shared"/>; once the engine exposes a
-///   deterministic RNG hook for replay, this should consume it
-///   instead — same posture as Ancient Stirrings.
+///   the game's seeded RNG (<see cref="Majik.Core.Random.GameRandomRegistry"/>), as Ancient Stirrings does.
 /// - <b>Strict "block as if it had reach" vs. printed Reach</b>:
 ///   triggers / static abilities that read "creature you control with
 ///   Reach" would incorrectly include Recruitment Officer with the v1
@@ -274,16 +271,8 @@ public static class RecruitmentOfficerFactory
         }
     }
 
-    private static void Shuffle<T>(IList<T> list)
-    {
-        // Fisher-Yates with the game's seeded RNG.
-        // should pass a custom selector instead of relying on the
-        // default. Same RNG posture as Ancient Stirrings.
-        var rng = Majik.Core.Random.GameRandomRegistry.Default; // the game's seeded RNG (issue 3546)
-        for (var i = list.Count - 1; i > 0; i--)
-        {
-            var j = rng.Next(i + 1);
-            (list[i], list[j]) = (list[j], list[i]);
-        }
-    }
+    /// <summary>A random order from the game's seeded RNG for the cards'
+    /// owner (issue 3546), so same-seed games replay.</summary>
+    private static void Shuffle(IList<ICard> list) =>
+        Majik.Core.Random.GameRandomRegistry.Get(list.Count > 0 ? list[0].Owner : null).Shuffle(list);
 }

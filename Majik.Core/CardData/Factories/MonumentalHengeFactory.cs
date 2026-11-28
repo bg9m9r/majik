@@ -54,9 +54,8 @@ namespace Majik.Core.CardData.Factories;
 ///   reveals if a historic card is present. The selector seam lets tests /
 ///   future agent wiring model the "may" opt-out (CR 116.1b). Same posture
 ///   as <see cref="AncientStirringsFactory"/>.
-/// - Bottom order is randomised via <see cref="System.Random.Shared"/>; once
-///   the engine exposes a deterministic RNG seam for replay, this should
-///   consume it instead.
+/// - Bottom order is randomised with the game's seeded RNG (<see cref="Majik.Core.Random.GameRandomRegistry"/>),
+///   so same-seed games replay.
 /// </summary>
 [CardName("Monumental Henge")]
 public static class MonumentalHengeFactory
@@ -224,15 +223,8 @@ public static class MonumentalHengeFactory
         controller.Zones.Battlefield.GetCards()
             .Any(c => !ReferenceEquals(c, self) && c.HasSubtype(CardSubtype.Plains));
 
-    private static void Shuffle<T>(IList<T> list)
-    {
-        // Fisher-Yates with the game's seeded RNG.
-        // pass a custom selector instead of relying on the default.
-        var rng = Majik.Core.Random.GameRandomRegistry.Default; // the game's seeded RNG (issue 3546)
-        for (var i = list.Count - 1; i > 0; i--)
-        {
-            var j = rng.Next(i + 1);
-            (list[i], list[j]) = (list[j], list[i]);
-        }
-    }
+    /// <summary>A random order from the game's seeded RNG for the cards'
+    /// owner (issue 3546), so same-seed games replay.</summary>
+    private static void Shuffle(IList<ICard> list) =>
+        Majik.Core.Random.GameRandomRegistry.Get(list.Count > 0 ? list[0].Owner : null).Shuffle(list);
 }

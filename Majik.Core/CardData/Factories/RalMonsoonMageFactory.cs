@@ -91,8 +91,7 @@ public static class RalMonsoonMageFactory
     /// Construct Ral with no live wiring (shape / dispatcher path). The
     /// cost-reduction static and the cast-trigger are attached to the card so
     /// structural assertions still see them; the trigger is not registered with
-    /// a manager and uses a default <see cref="System.Random.Shared"/>-backed
-    /// coin flip. This is the overload <see cref="NamedCardFactory"/> dispatches
+    /// a manager and uses a default coin flip from the game's seeded RNG. This is the overload <see cref="NamedCardFactory"/> dispatches
     /// to.
     /// </summary>
     public static Creature Create(Player owner) =>
@@ -111,7 +110,7 @@ public static class RalMonsoonMageFactory
     /// instant/sorcery-you-cast clause.</param>
     /// <param name="coinLoses">Coin-flip seam — return <c>true</c> to model
     /// "you lose the flip" (1 damage), <c>false</c> to model "you win the flip"
-    /// (transform). Defaults to a <see cref="System.Random.Shared"/> 50/50.</param>
+    /// (transform). Defaults to a 50/50 flip from the game's seeded RNG.</param>
     public static Creature Create(
         Player owner,
         TriggerManager? triggers,
