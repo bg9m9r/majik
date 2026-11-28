@@ -68,9 +68,9 @@ public static class ChaliceOfTheVoidFactory
     /// Construct Chalice of the Void with no live runtime wiring. Both
     /// triggered abilities are attached to the card shape; neither is
     /// registered with a <see cref="TriggerManager"/>, and the counter
-    /// effect falls back to direct graveyard placement (no
-    /// <see cref="Majik.Core.Stack.Stack"/> handle). Suitable for shape /
-    /// dispatcher tests.
+    /// effect reads the live stack off the resolution context. This is the
+    /// overload <see cref="NamedCardFactory"/> dispatches to, so it is the
+    /// one real games use.
     /// </summary>
     public static Artifact Create(Player owner) =>
         Create(owner, stack: null, eventBus: null, triggers: null);
@@ -166,28 +166,30 @@ public static class ChaliceOfTheVoidFactory
 
         var counterEffect = new Effect(
             "Chalice of the Void — counter the triggering spell (CR 701.5)",
-            () =>
+            ctx =>
             {
-                if (pendingCounters.Count == 0) return;
+                if (pendingCounters.Count == 0) return ValueTask.CompletedTask;
                 var spell = pendingCounters.Dequeue();
 
-                // CR 701.5 — counter: remove from stack, then the card
-                // is put into its owner's graveyard. CR 608.2b: if the
-                // spell is already off the stack by the time we resolve
-                // (e.g. another effect countered it), the stack
-                // walk is a no-op and we still ensure the card ends
-                // up in its owner's graveyard.
-                if (stack != null)
+                // CR 701.6a — counter: the spell leaves the stack for its
+                // owner's graveyard. The dispatcher builds Chalice without a
+                // stack, so the live game's stack is read off the resolution
+                // context (issue 3554: the old fallback listed the card in
+                // the graveyard but left the spell on the stack, where it
+                // still resolved, and left the card in the Stack zone).
+                // CR 608.2b: a spell already gone from the stack is left alone.
+                var liveStack = stack ?? ctx.Game?.Stack;
+                if (liveStack != null)
                 {
-                    OracleSpellBinder.CounterSpell(stack, spell);
-                    return;
+                    OracleSpellBinder.CounterSpell(liveStack, spell);
                 }
-                if (spell.Card.Owner != null
-                    && spell.Card.Zone != ZoneType.Graveyard)
+                else if (spell.Card.Zone == ZoneType.Stack)
                 {
-                    spell.Card.Owner.Zones.Graveyard.AddCard(spell.Card);
+                    // No stack at all (shape tests): move the card's zone
+                    // listing with it.
+                    SpellStackExit.MoveWithoutEvents(spell.Card, ZoneType.Graveyard);
                 }
-                spell.Card.SetZone(ZoneType.Graveyard);
+                return ValueTask.CompletedTask;
             });
 
         var castTrigger = new TriggeredAbility(
