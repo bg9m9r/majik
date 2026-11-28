@@ -34,8 +34,9 @@ namespace Majik.Core.CardData.Factories;
 ///        be assigned to a second type slot. This matches the printed
 ///        "one card of each card type from among them" clause.
 ///     3. Any remaining peeked cards are returned to the bottom of the
-///        library in a random order (CR 701.20a — Fisher-Yates via
-///        <see cref="Random.Shared"/>).
+///        library in a random order (CR 701.20a), shuffled with the game's
+///        seeded RNG (<see cref="Majik.Core.Random.GameRandomRegistry"/>), so a
+///        same-seed game replays the same bottom order.
 ///
 /// ## "Battle" card type
 /// The printed oracle text includes Battle (MoM+); the engine's
@@ -51,9 +52,7 @@ namespace Majik.Core.CardData.Factories;
 ///   no <c>CardsRevealedEvent</c> fires. No live observer cares yet (same
 ///   gap as the rest of the reveal-and-pick factories — Ancient Stirrings,
 ///   Goblin Matron, Mystical Tutor).
-/// - Bottom order is randomised via <see cref="Random.Shared"/>; once the
-///   engine exposes a deterministic RNG seam for replay this should
-///   consume it instead (same hook as Ancient Stirrings).
+
 /// - The ETB trigger is attached for shape; the single-arg dispatcher
 ///   path here produces the correct card shape without TriggerManager
 ///   registration. Tests drive the effect by invoking it directly.

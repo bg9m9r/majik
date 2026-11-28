@@ -38,8 +38,20 @@ public class FullGameGateRunnerTests
             "kind | exception type | top Majik frame (the throwing test lambda is skipped)");
         result.Signatures[sig].Should().Contain("TurnStartedEvent").And.Contain("injected handler fault");
 
-        var verdict = FullGameGateRunner.Evaluate(new[] { result }, new Dictionary<string, bool>());
+        var verdict = FullGameGateRunner.Evaluate(new[] { result }, Array.Empty<string>());
         verdict.Unlisted.Should().ContainSingle(u => u.StartsWith(sig), "an unlisted signature fails the gate");
+    }
+
+    [Fact]
+    public void AListedSignatureThatNoLongerOccurs_IsVanished_AndTurnsTheGateRed()
+    {
+        var clean = new GateGameResult(AnyGame(), new Dictionary<string, string>(), TimeSpan.Zero, Turns: 1);
+
+        var verdict = FullGameGateRunner.Evaluate(new[] { clean }, new[] { "ZoneIntegrity|Some Card|Exile+Graveyard" });
+
+        verdict.Unlisted.Should().BeEmpty();
+        verdict.Vanished.Should().Equal(new[] { "ZoneIntegrity|Some Card|Exile+Graveyard" },
+            "a fixed bug's entry must be removed, so the list cannot go stale and hide a regression");
     }
 
     [Fact]
