@@ -344,15 +344,20 @@ public sealed class PriorityLoop
                 }
                 else if (HoldsPriority(action))
                 {
-                    // CR 117.3c — actor keeps priority instead of passing.
-                    // Reset the pass count but DO NOT shift current player.
+                    // The action asked to hold priority, or it was a mana
+                    // ability (CR 605.3a): the player keeps priority without
+                    // a new priority window.
                     _priority.HoldPriority();
                 }
                 else
                 {
-                    // Action taken — priority returns to active player.
+                    // CR 117.3c — the player who cast the spell, activated
+                    // the ability or took the special action receives
+                    // priority afterward (not the active player). The pass
+                    // count resets: everyone must pass again in succession
+                    // (CR 117.4) before the top object resolves.
                     _priority.HoldPriority();
-                    _priority.InitializeForPhase(activePlayer);
+                    _priority.GivePriority(current);
                 }
             }
 
