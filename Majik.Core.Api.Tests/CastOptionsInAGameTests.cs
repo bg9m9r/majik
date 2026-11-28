@@ -63,13 +63,15 @@ public class CastOptionsInAGameTests
     /// card is moved to the zone asked for, and each seat gets the lands.</summary>
     private static Table Build(
         (string Name, ZoneType Zone)[] alice, CardSubtype[] aliceLands,
-        (string Name, ZoneType Zone)[] bob, CardSubtype[] bobLands)
+        (string Name, ZoneType Zone)[] bob, CardSubtype[] bobLands,
+        string? aliceFiller = null)
     {
-        List<ICard> Deck((string Name, ZoneType Zone)[] real) =>
-            Enumerable.Range(0, 20).Select(_ => (ICard)new Land("Wastes"))
+        List<ICard> Deck((string Name, ZoneType Zone)[] real, string? filler) =>
+            Enumerable.Range(0, 20)
+                .Select(_ => filler is null ? (ICard)new Land("Wastes") : DeckCardShellBuilder.Build(Repo.GetByName(filler)!))
                 .Concat(real.Select(r => DeckCardShellBuilder.Build(Repo.GetByName(r.Name)!)))
                 .ToList();
-        var facade = GameFacade.Create("Alice", "Bob", Deck(alice), Deck(bob), cardRepo: Repo);
+        var facade = GameFacade.Create("Alice", "Bob", Deck(alice, aliceFiller), Deck(bob, null), cardRepo: Repo);
         void Seat(Player p, (string Name, ZoneType Zone)[] cards, CardSubtype[] lands)
         {
             foreach (var (name, zone) in cards)
@@ -78,6 +80,7 @@ public class CastOptionsInAGameTests
                 p.Zones.Library.RemoveCard(built);
                 p.Zones.GetZone(zone).AddCard(built);
                 built.SetZone(zone);
+                if (zone == ZoneType.Battlefield && built is Card onBattlefield) onBattlefield.ChangeController(p);
             }
             foreach (var sub in lands)
             {
@@ -101,7 +104,8 @@ public class CastOptionsInAGameTests
     /// a rejected answer, or a game that does not reach its turn limit.
     /// </summary>
     private static async Task<List<PromptDto>> Play(
-        Table t, int firstSlot, int maxTurns, Func<PromptDto, Player, GameCommand?> onPriority)
+        Table t, int firstSlot, int maxTurns, Func<PromptDto, Player, GameCommand?> onPriority,
+        Func<PromptDto, Player, GameCommand?>? onDecision = null)
     {
         var f = t.Facade;
         var prompts = new List<PromptDto>();
@@ -118,7 +122,8 @@ public class CastOptionsInAGameTests
             var them = ReferenceEquals(me, f.Alice) ? f.Bob : f.Alice;
             GameCommand? answer = null;
             var kinds = p.ExpectedKinds;
-            if (kinds.Contains(nameof(MulliganCommand))) answer = new MulliganCommand(Keep: true);
+            if (!kinds.Contains(nameof(PassPriorityCommand)) && onDecision?.Invoke(p, me) is { } scripted) answer = scripted;
+            else if (kinds.Contains(nameof(MulliganCommand))) answer = new MulliganCommand(Keep: true);
             else if (kinds.Contains(nameof(ChooseTargetsCommand)))
                 answer = new ChooseTargetsCommand(new[]
                 {
@@ -407,5 +412,245 @@ public class CastOptionsInAGameTests
         var option = Offered(prompts, bolt, "Normal");
         option.Should().BeEquivalentTo(new CastOptionDto("normal", bolt.InstanceId, "Hand", "Normal", "{R}", "Cast Lightning Bolt"));
         t.Bob.LifeTotal.Should().Be(17);
+    }
+
+    // ── Issue 3609: reversal, flashback exile, expiry, other flashback costs ──
+
+    /// <summary>Alice casts <paramref name="card"/> with <paramref name="optionId"/>
+    /// once, then cancels the cast (CancelCastCommand) at its first target
+    /// prompt. Returns the priority script and the decision script.</summary>
+    private static (Func<PromptDto, Player, GameCommand?> OnPriority, Func<PromptDto, Player, GameCommand?> OnDecision, Func<bool> Cancelled)
+        CastThenCancel(Table t, ICard card, string optionId, Func<bool>? when = null)
+    {
+        var cast = CastOnce(t, card, optionId, when);
+        var casting = false;
+        var cancelled = false;
+        return (
+            (p, me) =>
+            {
+                var command = cast(p, me);
+                if (command != null) casting = true;
+                return command;
+            },
+            (p, me) =>
+            {
+                if (!casting || cancelled || !ReferenceEquals(me, t.Alice)) return null;
+                if (!p.ExpectedKinds.Contains(nameof(ChooseTargetsCommand))) return null;
+                p.ExpectedKinds.Should().Contain(nameof(CancelCastCommand), "a casting prompt may be cancelled");
+                cancelled = true;
+                return new CancelCastCommand();
+            },
+            () => cancelled);
+    }
+
+    [Fact]
+    public async Task ACancelledFlashback_LeavesTheCardInTheGraveyard_AndPaysNothing()
+    {
+        var t = Build(new[] { ("Lava Dart", ZoneType.Graveyard) },
+            new[] { CardSubtype.Mountain, CardSubtype.Mountain },
+            Array.Empty<(string, ZoneType)>(), Array.Empty<CardSubtype>());
+        var dart = t.Find(t.Alice, "Lava Dart");
+        var (onPriority, onDecision, cancelled) = CastThenCancel(t, dart, "flashback");
+        var offeredAfterCancel = false;
+
+        await Play(t, firstSlot: 0, maxTurns: 1, (p, me) =>
+        {
+            if (cancelled() && p.LegalActions?.CastOptions?.Any(o => o.CardInstanceId == dart.InstanceId) == true)
+                offeredAfterCancel = true;
+            return onPriority(p, me);
+        }, onDecision);
+
+        cancelled().Should().BeTrue();
+        dart.Zone.Should().Be(ZoneType.Graveyard, "CR 732.1 — the cancelled cast is reversed");
+        t.Alice.Zones.Battlefield.GetCards().Count(c => c.HasSubtype(CardSubtype.Mountain)).Should().Be(2, "no Mountain was sacrificed");
+        t.Bob.LifeTotal.Should().Be(20);
+        offeredAfterCancel.Should().BeTrue("the flashback is still available");
+    }
+
+    [Fact]
+    public async Task ACancelledCastFromExile_LeavesTheCardInExile_WithItsPermission()
+    {
+        var t = Build(new[] { ("Lightning Bolt", ZoneType.Exile) }, new[] { CardSubtype.Mountain },
+            Array.Empty<(string, ZoneType)>(), Array.Empty<CardSubtype>());
+        var bolt = (Card)t.Find(t.Alice, "Lightning Bolt");
+        bolt.GrantRuntimeExileCast(t.Alice, ManaCost.Parse("R"));
+        var (onPriority, onDecision, cancelled) = CastThenCancel(t, bolt, "exile");
+        var offeredAfterCancel = false;
+
+        await Play(t, firstSlot: 0, maxTurns: 1, (p, me) =>
+        {
+            if (cancelled() && p.LegalActions?.CastOptions?.Any(o => o.CardInstanceId == bolt.InstanceId && o.Kind == "FromExile") == true)
+                offeredAfterCancel = true;
+            return onPriority(p, me);
+        }, onDecision);
+
+        cancelled().Should().BeTrue();
+        bolt.Zone.Should().Be(ZoneType.Exile);
+        bolt.RuntimeExileCastAllowedCaster.Should().BeSameAs(t.Alice, "cancelling does not use up the permission");
+        t.Bob.LifeTotal.Should().Be(20);
+        t.Alice.Zones.Battlefield.GetCards().OfType<Land>().Should().OnlyContain(l => !l.IsTapped, "no mana was paid");
+        offeredAfterCancel.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ACancelledPitchCast_LeavesBothCardsInHand()
+    {
+        var t = Build(new[] { ("Force of Negation", ZoneType.Hand), ("Opt", ZoneType.Hand) },
+            Array.Empty<CardSubtype>(),
+            new[] { ("Lightning Bolt", ZoneType.Hand) }, new[] { CardSubtype.Mountain });
+        var force = t.Find(t.Alice, "Force of Negation");
+        var opt = t.Find(t.Alice, "Opt");
+        var bolt = t.Find(t.Bob, "Lightning Bolt");
+        var (onPriority, onDecision, cancelled) = CastThenCancel(t, force, "pitch:" + opt.InstanceId,
+            when: () => bolt.Zone == ZoneType.Stack);
+        var bobCast = false;
+
+        await Play(t, firstSlot: 1, maxTurns: 1, (p, me) =>
+        {
+            if (ReferenceEquals(me, t.Bob) && !bobCast && p.LegalActions?.CastableCardIds.Contains(bolt.InstanceId) == true)
+            {
+                bobCast = true;
+                return new CastSpellCommand(bolt.InstanceId, Array.Empty<Guid>(), null, null);
+            }
+            return onPriority(p, me);
+        }, onDecision);
+
+        cancelled().Should().BeTrue();
+        force.Zone.Should().Be(ZoneType.Hand);
+        opt.Zone.Should().Be(ZoneType.Hand, "the pitch was never paid");
+        t.Alice.LifeTotal.Should().Be(17, "the Bolt resolved");
+    }
+
+    [Fact]
+    public async Task ACounteredFlashbackSpell_IsExiled()
+    {
+        var t = Build(new[] { ("Faithless Looting", ZoneType.Graveyard) },
+            new[] { CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Mountain },
+            new[] { ("Counterspell", ZoneType.Hand) }, new[] { CardSubtype.Island, CardSubtype.Island });
+        var looting = t.Find(t.Alice, "Faithless Looting");
+        var counterspell = t.Find(t.Bob, "Counterspell");
+        var aliceCast = CastOnce(t, looting, "flashback");
+        var countered = false;
+
+        await Play(t, firstSlot: 0, maxTurns: 1, (p, me) =>
+        {
+            if (ReferenceEquals(me, t.Bob) && !countered && looting.Zone == ZoneType.Stack
+                && p.LegalActions?.CastableCardIds.Contains(counterspell.InstanceId) == true)
+            {
+                countered = true;
+                return new CastSpellCommand(counterspell.InstanceId, Array.Empty<Guid>(), null, null);
+            }
+            return aliceCast(p, me);
+        });
+
+        countered.Should().BeTrue();
+        counterspell.Zone.Should().Be(ZoneType.Graveyard);
+        looting.Zone.Should().Be(ZoneType.Exile, "CR 702.34a — a flashback spell that leaves the stack is exiled");
+    }
+
+    [Fact]
+    public async Task AnExpiredCastFromExilePermission_IsNotOffered_AndItsIdIsRejected()
+    {
+        // The permission is granted for Alice's first turn and revoked at its
+        // cleanup step, the way an "until end of turn" grant ends (CR 514.2).
+        // The test schedules the revocation itself; the card-side expiry is
+        // covered per card.
+        var t = Build(new[] { ("Lightning Bolt", ZoneType.Exile) }, new[] { CardSubtype.Mountain },
+            Array.Empty<(string, ZoneType)>(), Array.Empty<CardSubtype>());
+        var bolt = (Card)t.Find(t.Alice, "Lightning Bolt");
+        bolt.GrantRuntimeExileCast(t.Alice, ManaCost.Parse("R"));
+        void Expire(Majik.Core.Events.StepStartedEvent e)
+        {
+            if (e.StepType == Majik.Core.StateMachine.StepStateType.Cleanup) bolt.ClearRuntimeExileCast();
+        }
+        var bus = t.Facade.EventBus;
+        bus.Subscribe<Majik.Core.Events.StepStartedEvent>(Expire);
+        var offeredOnItsTurn = false;
+        var offeredLater = false;
+        var staleAccepted = false;
+        Exception? staleRejected = null;
+
+        await Play(t, firstSlot: 0, maxTurns: 3, (p, me) =>
+        {
+            if (ReferenceEquals(me, t.Bob)) return null;
+            var later = t.Facade.CurrentTurn > 1;
+            var offered = p.LegalActions?.CastOptions?.Any(o => o.CardInstanceId == bolt.InstanceId && o.Kind == "FromExile") == true;
+            if (!later && offered) offeredOnItsTurn = true;
+            if (later && offered) offeredLater = true;
+            if (later && staleRejected == null && !staleAccepted)
+            {
+                var stale = new CastSpellCommand(bolt.InstanceId, Array.Empty<Guid>(), null, null, CastOptionId: "exile")
+                    { PlayerId = t.Alice.Id };
+                // An accepted cast would wait on this prompt callback for its
+                // target; bound the wait so a regression fails, not hangs.
+                var submitted = t.Facade.SubmitAsync(stale);
+                try { staleAccepted = !submitted.Wait(TimeSpan.FromSeconds(5)); }
+                catch (AggregateException ex) when (ex.InnerException is InvalidOperationException inner) { staleRejected = inner; }
+            }
+            return null;
+        });
+
+        bus.Unsubscribe<Majik.Core.Events.StepStartedEvent>(Expire);
+        offeredOnItsTurn.Should().BeTrue();
+        offeredLater.Should().BeFalse("the permission has expired");
+        staleAccepted.Should().BeFalse("the expired permission cannot be used");
+        staleRejected.Should().NotBeNull("an option that is no longer offered is rejected");
+        bolt.Zone.Should().Be(ZoneType.Exile);
+        t.Bob.LifeTotal.Should().Be(20);
+    }
+
+    [Fact]
+    public async Task BattleScreech_IsCastWithFlashbackByTappingThreeWhiteCreatures_ChosenByThePlayer()
+    {
+        var t = Build(new[]
+            {
+                ("Battle Screech", ZoneType.Graveyard),
+                ("Savannah Lions", ZoneType.Battlefield), ("Savannah Lions", ZoneType.Battlefield),
+                ("Savannah Lions", ZoneType.Battlefield), ("Savannah Lions", ZoneType.Battlefield),
+            },
+            Array.Empty<CardSubtype>(), Array.Empty<(string, ZoneType)>(), Array.Empty<CardSubtype>());
+        var screech = t.Find(t.Alice, "Battle Screech");
+
+        var prompts = await Play(t, firstSlot: 0, maxTurns: 1, CastOnce(t, screech, "flashback"));
+
+        var option = Offered(prompts, screech, "Flashback");
+        option.Should().NotBeNull();
+        option!.ManaCost.Should().Be("{0}");
+        option.Label.Should().Be("Flashback — Tap three untapped white creatures you control");
+        prompts.Should().Contain(p => p.PlayerId == t.Alice.Id && p.ExpectedKinds.Contains(nameof(ChoiceCommand)),
+            "with four white creatures the player chooses which three to tap (CR 601.2h)");
+        screech.Zone.Should().Be(ZoneType.Exile);
+        var lions = t.Alice.Zones.Battlefield.GetCards().OfType<Creature>().Where(c => c.Name == "Savannah Lions").ToList();
+        lions.Count(c => c.IsTapped).Should().Be(3);
+        t.Alice.Zones.Battlefield.GetCards().Count(c => c.Name == "Bird").Should().Be(2);
+    }
+
+    [Fact]
+    [ExpectsContainedFault]
+    public async Task AFlashbackCostTheEngineCannotPay_IsNotOffered_AndIsReported()
+    {
+        var reports = new List<string>();
+        void Observe(Exception ex, string context) { lock (reports) reports.Add(context); }
+        GameFacade.ContainedFaultReported += Observe;
+        try
+        {
+            // Deep Analysis: "Flashback—{1}{U}, Pay 3 life."
+            var t = Build(new[] { ("Deep Analysis", ZoneType.Graveyard) },
+                new[] { CardSubtype.Island, CardSubtype.Island, CardSubtype.Island, CardSubtype.Island },
+                Array.Empty<(string, ZoneType)>(), Array.Empty<CardSubtype>());
+            var analysis = t.Find(t.Alice, "Deep Analysis");
+
+            var prompts = await Play(t, firstSlot: 0, maxTurns: 1, (_, _) => null);
+
+            Offered(prompts, analysis, "Flashback").Should().BeNull("the engine would not charge the 3 life");
+            lock (reports)
+            {
+                reports.Should().Contain(r => r.Contains("Deep Analysis") && r.Contains("Pay 3 life"));
+            }
+        }
+        finally
+        {
+            GameFacade.ContainedFaultReported -= Observe;
+        }
     }
 }

@@ -201,6 +201,14 @@ public sealed class SpellCastFlow
             // entry the card becomes (CardMovedPayload.StackEntryId).
             MoveToStackAsCast(card, ZoneType.Hand, caster);
         }
+        else
+        {
+            // CR 601.2a — a card cast from another zone is being cast from
+            // here on too (its caster may cancel the choices, and snapshots
+            // show it on the stack), although the zone move itself waits
+            // until its costs are paid (see the late move below).
+            _stack.BeginCast(card, caster, NextCastId(card));
+        }
 
         try
         {
@@ -221,6 +229,19 @@ public sealed class SpellCastFlow
             // Pushed onto the stack object yet, so this is a pure zone rewind.
             _stack.EndCast(card);
             _zoneService.MoveCard(card, ZoneType.Stack, ZoneType.Hand, controller: caster);
+            throw;
+        }
+        catch when (sourceZoneAtCast != ZoneType.Hand
+                    && card.Zone == ZoneType.Stack
+                    && !_stack.GetAll().OfType<Spells.Spell>().Any(o => ReferenceEquals(o.Card, card)))
+        {
+            // CR 732.1 — the same rewind for a card cast from another zone
+            // (flashback from the graveyard, a permission to cast it from
+            // exile): it failed in the window between its late move to the
+            // stack and the push, so it goes back where it came from rather
+            // than being stranded in the Stack zone with no stack object.
+            _stack.EndCast(card);
+            _zoneService.MoveCard(card, ZoneType.Stack, sourceZoneAtCast, controller: caster);
             throw;
         }
         finally
@@ -496,7 +517,9 @@ public sealed class SpellCastFlow
         // below still see the true origin.
         if (sourceZoneAtCast != ZoneType.Hand)
         {
-            MoveToStackAsCast(card, card.Zone, caster);
+            // Already registered as being cast (CastAsync), so the move's
+            // CardMovedEvent names the stack entry it becomes.
+            _zoneService.MoveCard(card, card.Zone, ZoneType.Stack, controller: caster);
         }
 
         // CR 702.34b / 702.33b / 702.115 / 701.59 — append per-feature cleanup

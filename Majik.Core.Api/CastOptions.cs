@@ -98,21 +98,28 @@ internal static class CastOptions
 
         // CR 702.34a — printed flashback, with a "sacrifice a [land type]"
         // rider as an additional cost (Lava Dart).
-        if (concrete.PrintedFlashback is { } printed)
+        // A flashback whose cost has a part the engine cannot charge is never
+        // offered (it is reported when the deck is built).
+        if (concrete.PrintedFlashback is { UnsupportedCost: null } printed)
         {
-            IReadOnlyList<IAdditionalCost>? additional = null;
+            var additional = new List<IAdditionalCost>();
             var payable = true;
             if (printed.SacrificeBasicLandSubtype is { } subtype)
             {
                 var land = self.Zones.Battlefield.GetCards().FirstOrDefault(c =>
                     ReferenceEquals(c.Controller, self) && c.HasType(CardType.Land) && c.HasSubtype(subtype));
                 if (land is null) payable = false;
-                else additional = new IAdditionalCost[] { new SacrificeBasicLandCost(land, subtype) };
+                else additional.Add(new SacrificeBasicLandCost(land, subtype));
+            }
+            if (printed.TapUntappedWhiteCreatures > 0)
+            {
+                additional.Add(new TapWhiteCreaturesAdditionalCost(printed.TapUntappedWhiteCreatures));
             }
             if (payable)
             {
                 yield return new CastOption(FlashbackId, card, ZoneType.Graveyard, FlashbackKind, printed.ManaCost,
-                    $"Flashback — {printed.RawCostText}", new FlashbackAlternativeCost(printed.ManaCost), additional);
+                    $"Flashback — {printed.RawCostText}", new FlashbackAlternativeCost(printed.ManaCost),
+                    additional.Count > 0 ? additional : null);
             }
         }
 
