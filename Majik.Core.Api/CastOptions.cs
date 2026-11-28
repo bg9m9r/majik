@@ -1,0 +1,140 @@
+using Majik.Core.Api.Dtos;
+using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
+using Majik.Core.Costs;
+using Majik.Core.Game;
+using Majik.Core.Players;
+using Majik.Core.Players.Agents;
+using Majik.Core.ValueObjects;
+using Majik.Core.Zones;
+
+namespace Majik.Core.Api;
+
+/// <summary>
+/// One way to cast one card (CR 601.2b: the player announces which
+/// alternative cost, if any, they will pay). Carries the engine objects the
+/// cast needs; <see cref="ToDto"/> is what the client sees.
+/// </summary>
+internal sealed record CastOption(
+    string Id,
+    ICard Card,
+    ZoneType Zone,
+    string Kind,
+    ManaCost ManaCost,
+    string Label,
+    IAlternativeCost? Alternative,
+    IReadOnlyList<IAdditionalCost>? Additional)
+{
+    public CastOptionDto ToDto() =>
+        new(Id, Card.InstanceId, Zone.ToString(), Kind, CastOptions.Braces(ManaCost), Label);
+}
+
+/// <summary>
+/// Enumerates the ways the priority player could cast each card, before
+/// feasibility (timing, cost, targets: <see cref="PriorityLegalActions"/>
+/// filters). Ids are unique per card and stable across replays (they name a
+/// way, plus the pitched card's id for a pitch cost).
+/// </summary>
+internal static class CastOptions
+{
+    public const string NormalKind = "Normal";
+    public const string FlashbackKind = "Flashback";
+    public const string PitchKind = "Pitch";
+    public const string FromExileKind = "FromExile";
+
+    public const string NormalId = "normal";
+    public const string FlashbackId = "flashback";
+    public const string GrantedFlashbackId = "flashback-granted";
+    public const string FromExileId = "exile";
+    public const string PitchIdPrefix = "pitch:";
+
+    /// <summary>Brace form ("{2}{R}"); "{0}" for a cost of no mana.</summary>
+    public static string Braces(ManaCost cost) =>
+        cost.ToBraceString() is { Length: > 0 } braced ? braced : "{0}";
+
+    public static IEnumerable<CastOption> Candidates(Player self, GameContext ctx)
+    {
+        foreach (var card in self.Zones.Hand.GetCards())
+        {
+            if (card.HasType(CardType.Land)) continue;
+            foreach (var option in FromHand(card, self, ctx)) yield return option;
+        }
+        foreach (var card in self.Zones.Graveyard.GetCards())
+        {
+            foreach (var option in FromGraveyard(card, self)) yield return option;
+        }
+        foreach (var card in self.Zones.Exile.GetCards())
+        {
+            if (FromExile(card, self) is { } option) yield return option;
+        }
+    }
+
+    private static IEnumerable<CastOption> FromHand(ICard card, Player self, GameContext ctx)
+    {
+        var printed = card is Card concrete ? concrete.ManaCostValue : ManaCost.Zero;
+        yield return new CastOption(NormalId, card, ZoneType.Hand, NormalKind, printed,
+            $"Cast {card.Name}", Alternative: null, Additional: null);
+
+        // CR 118.9 — pitch: exile a card of the named colour from hand (and
+        // maybe pay life) rather than pay the mana cost. One option per card
+        // that could be exiled, so the label names it.
+        if (PitchAltCostProbe.DefaultLookup(card) is { } pitch)
+        {
+            foreach (var other in self.Zones.Hand.GetCards())
+            {
+                if (ReferenceEquals(other, card)) continue;
+                if (!CardColors.GetColors(other).Contains(pitch.RequiredColor)) continue;
+                var life = pitch.LifeCost > 0 ? $" and pay {pitch.LifeCost} life" : "";
+                yield return new CastOption(PitchIdPrefix + other.InstanceId, card, ZoneType.Hand, PitchKind,
+                    ManaCost.Zero, $"Exile {other.Name} from your hand{life} rather than pay {card.Name}'s mana cost",
+                    new PitchAlternativeCost(pitch.RequiredColor, other, pitch.LifeCost), Additional: null);
+            }
+        }
+    }
+
+    private static IEnumerable<CastOption> FromGraveyard(ICard card, Player self)
+    {
+        if (card is not Card concrete) yield break;
+
+        // CR 702.34a — printed flashback, with a "sacrifice a [land type]"
+        // rider as an additional cost (Lava Dart).
+        if (concrete.PrintedFlashback is { } printed)
+        {
+            IReadOnlyList<IAdditionalCost>? additional = null;
+            var payable = true;
+            if (printed.SacrificeBasicLandSubtype is { } subtype)
+            {
+                var land = self.Zones.Battlefield.GetCards().FirstOrDefault(c =>
+                    ReferenceEquals(c.Controller, self) && c.HasType(CardType.Land) && c.HasSubtype(subtype));
+                if (land is null) payable = false;
+                else additional = new IAdditionalCost[] { new SacrificeBasicLandCost(land, subtype) };
+            }
+            if (payable)
+            {
+                yield return new CastOption(FlashbackId, card, ZoneType.Graveyard, FlashbackKind, printed.ManaCost,
+                    $"Flashback — {printed.RawCostText}", new FlashbackAlternativeCost(printed.ManaCost), additional);
+            }
+        }
+
+        // A granted flashback (Snapcaster Mage: its flashback cost is its
+        // mana cost).
+        if (concrete.RuntimeFlashbackCost is { } granted)
+        {
+            yield return new CastOption(GrantedFlashbackId, card, ZoneType.Graveyard, FlashbackKind, granted,
+                $"Flashback {Braces(granted)}", new FlashbackAlternativeCost(granted), Additional: null);
+        }
+    }
+
+    private static CastOption? FromExile(ICard card, Player self)
+    {
+        // A "you may cast that card" permission (impulse draw, Ragavan, a
+        // madness window). Lands are played, not cast (ExilePlayPermission).
+        if (card is not Card concrete) return null;
+        if (card.HasType(CardType.Land)) return null;
+        if (!ReferenceEquals(concrete.RuntimeExileCastAllowedCaster, self)) return null;
+        if (concrete.RuntimeExileCastCost is not { } cost) return null;
+        return new CastOption(FromExileId, card, ZoneType.Exile, FromExileKind, cost,
+            $"Cast {card.Name} from exile for {Braces(cost)}",
+            new ExileCastAlternativeCost($"Cast {card.Name} from exile ({Braces(cost)})", cost), Additional: null);
+    }
+}

@@ -87,6 +87,7 @@ public sealed class MutableFieldTripwireTests
             "RuntimeExileCastIsMadness",            // COPIED (scalar bool — CR 702.35c madness exile-cast grant flag)
             "RuntimeExileLandPlayAllowedPlayer",    // COPIED + relinked via RelinkReferences (GrantRuntimeExileLandPlay → cloned player)
             "RuntimeFlashbackCost",                 // COPIED (immutable value-object ref)
+            "PrintedFlashback",                     // COPIED (immutable record — printed flashback, CR 702.34a)
             "RuntimeMiracleCost",                   // COPIED (immutable value-object ref — open miracle window, CR 702.94b)
             "RuntimeGraveyardCastCost",             // COPIED (immutable value-object ref)
             "RuntimeGraveyardNonOwnerCastAllowedCaster", // COPIED + relinked via RelinkReferences (GrantRuntimeGraveyardNonOwnerCast → cloned player)
