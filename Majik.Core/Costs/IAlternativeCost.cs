@@ -21,6 +21,21 @@ public interface IAlternativeCost
     void OnResolved(ICard card, Player caster);
 
     /// <summary>
+    /// CR 601.2h — whether the non-mana part of this cost (a card to exile, a
+    /// permanent to sacrifice, life or energy) can still be paid as the spell
+    /// is cast. Checked before any cost is paid; false makes the cast illegal
+    /// and it is reversed (CR 732.1).
+    /// </summary>
+    bool CanPayAtCast(ICard card, Player caster) => true;
+
+    /// <summary>
+    /// CR 601.2h — pay the non-mana part of this cost as the spell is cast,
+    /// after its mana. Never deferred to resolution: a spell that is countered
+    /// has still paid its costs.
+    /// </summary>
+    void PayAtCast(ICard card, Player caster) { }
+
+    /// <summary>
     /// Optional override of the spell's post-resolution destination zone.
     /// Used by alt-costs that need the card to land somewhere other than
     /// the printed-type default (CR 608.2: instants/sorceries → graveyard,

@@ -20,7 +20,7 @@ namespace Majik.Core.Players.Agents;
 /// (spell, pitch-candidate) pair.
 ///
 /// Probe-level filtering:
-///   * Only emits candidates when it's NOT the caster's turn
+///   * For an "if it's not your turn" card, only emits candidates when it's NOT the caster's turn (Force of Will has no such clause)
 ///     (mirrors <see cref="PitchAlternativeCost.IsLegalInContext(Player)"/>).
 ///   * Skips the spell card itself as a pitch candidate.
 ///   * Skips a pitch candidate whose color doesn't include the required color.
@@ -34,7 +34,7 @@ public sealed class PitchAltCostProbe : IAlternativeCostProbe
 {
     /// <summary>Descriptor of a printed pitch cost on a card. <see cref="LifeCost"/>
     /// is the life rider (0 for Force of Negation, 1 for Force of Will).</summary>
-    public readonly record struct PitchDescriptor(ManaColor RequiredColor, int LifeCost);
+    public readonly record struct PitchDescriptor(ManaColor RequiredColor, int LifeCost, bool OnlyIfNotYourTurn = true);
 
     private readonly Func<ICard, PitchDescriptor?> _lookup;
 
@@ -45,9 +45,6 @@ public sealed class PitchAltCostProbe : IAlternativeCostProbe
 
     public IEnumerable<IAlternativeCost> CandidatesFor(ICard card, Player caster, GameContext ctx)
     {
-        // Pitch is illegal on the caster's own turn — early-out (CR 118.9).
-        if (ReferenceEquals(ctx.ActivePlayer, caster)) yield break;
-
         // Only hand-castable spells get pitch candidates.
         if (card.Zone != ZoneType.Hand) yield break;
         if (!ReferenceEquals(card.Owner, caster)) yield break;
@@ -55,11 +52,15 @@ public sealed class PitchAltCostProbe : IAlternativeCostProbe
         var desc = _lookup(card);
         if (desc is not { } pitch) yield break;
 
+        // "If it's not your turn" (Force of Negation and the MH2 Forces):
+        // no pitch on the caster's own turn. Force of Will has no such clause.
+        if (pitch.OnlyIfNotYourTurn && ReferenceEquals(ctx.ActivePlayer, caster)) yield break;
+
         foreach (var candidate in caster.Zones.Hand.GetCards())
         {
             if (ReferenceEquals(candidate, card)) continue;
             if (!CardColors.GetColors(candidate).Contains(pitch.RequiredColor)) continue;
-            yield return new PitchAlternativeCost(pitch.RequiredColor, candidate, pitch.LifeCost);
+            yield return new PitchAlternativeCost(pitch.RequiredColor, candidate, pitch.LifeCost, pitch.OnlyIfNotYourTurn);
         }
     }
 
@@ -82,7 +83,7 @@ public sealed class PitchAltCostProbe : IAlternativeCostProbe
     {
         return card.Name switch
         {
-            "Force of Will" => new PitchDescriptor(ManaColor.Blue, 1),
+            "Force of Will" => new PitchDescriptor(ManaColor.Blue, 1, OnlyIfNotYourTurn: false),
             "Force of Negation" => new PitchDescriptor(ManaColor.Blue, 0),
             "Force of Vigor" => new PitchDescriptor(ManaColor.Green, 0),
             "Force of Despair" => new PitchDescriptor(ManaColor.Black, 0),

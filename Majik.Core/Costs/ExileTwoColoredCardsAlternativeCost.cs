@@ -95,16 +95,20 @@ public sealed class ExileTwoColoredCardsAlternativeCost : IAlternativeCost
     }
 
     /// <summary>
-    /// Exile both pitched cards after resolution (CR 701.21). Idempotent —
-    /// each card is moved only if still in the caster's hand at OnResolved
-    /// time. Safe against rare interactions that may have already moved the
-    /// pitched cards elsewhere between cast and resolve.
+    /// CR 601.2h — paid as the spell is cast, not when it resolves: exile both chosen cards from hand.
+    /// A spell that is countered or otherwise leaves the stack has still paid it.
     /// </summary>
-    public void OnResolved(ICard card, Player caster)
+    public void PayAtCast(ICard card, Player caster)
     {
         ExileIfStillInHand(FirstExiledCard, caster);
         ExileIfStillInHand(SecondExiledCard, caster);
     }
+
+    /// <summary>CR 601.2h — the chosen objects are still where the cost takes them from.</summary>
+    public bool CanPayAtCast(ICard card, Player caster) => FirstExiledCard.Zone == ZoneType.Hand && SecondExiledCard.Zone == ZoneType.Hand;
+
+    /// <summary>Nothing to do on resolution: the cost was paid at cast (<see cref="PayAtCast"/>).</summary>
+    public void OnResolved(ICard card, Player caster) { }
 
     private static void ExileIfStillInHand(ICard pitch, Player caster)
     {

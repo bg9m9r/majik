@@ -50,26 +50,26 @@ public class PayLifeEqualToManaValueAlternativeCostTests
     }
 
     [Fact]
-    public void OnResolved_PaysLifeEqualToManaValue()
+    public void PayAtCast_PaysLifeEqualToManaValue()
     {
         // CR 118.8 — the life is paid as the cost is paid; routed through
         // LoseLife so life-loss triggers fire.
         var alt = new PayLifeEqualToManaValueAlternativeCost();
         var caster = new Player("Alice", 20);
 
-        alt.OnResolved(Spell("{3}{B}{B}{B}"), caster);
+        alt.PayAtCast(Spell("{3}{B}{B}{B}"), caster);
 
         caster.LifeTotal.Should().Be(14);
         caster.LifeLostThisTurn.Should().Be(6);
     }
 
     [Fact]
-    public void OnResolved_ZeroManaValue_NoLifeLost()
+    public void PayAtCast_ZeroManaValue_NoLifeLost()
     {
         var alt = new PayLifeEqualToManaValueAlternativeCost();
         var caster = new Player("Alice", 20);
 
-        alt.OnResolved(Spell("{0}"), caster);
+        alt.PayAtCast(Spell("{0}"), caster);
 
         caster.LifeTotal.Should().Be(20);
         caster.LifeLostThisTurn.Should().Be(0);

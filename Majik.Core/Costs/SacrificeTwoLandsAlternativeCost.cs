@@ -81,18 +81,21 @@ public sealed class SacrificeTwoLandsAlternativeCost : IAlternativeCost
     }
 
     /// <summary>
-    /// Apply the sacrifice after the spell resolves: move both chosen lands
-    /// Battlefield → Graveyard (CR 701.18). Idempotent per land — safe if a
-    /// land has already left the battlefield.
+    /// CR 601.2h — paid as the spell is cast, not when it resolves: sacrifice both chosen lands.
+    /// A spell that is countered or otherwise leaves the stack has still paid it.
     /// </summary>
-    public void OnResolved(ICard card, Player caster)
+    public void PayAtCast(ICard card, Player caster)
     {
         foreach (var land in SacrificedLands)
         {
             if (land.Zone != ZoneType.Battlefield) continue;
-            caster.Zones.Battlefield.RemoveCard(land);
-            caster.Zones.Graveyard.AddCard(land);
-            land.SetZone(ZoneType.Graveyard);
+            SacrificeCostHelper.Sacrifice(caster, land, Majik.Core.Events.EventBusRegistry.Get(caster));
         }
     }
+
+    /// <summary>CR 601.2h — the chosen objects are still where the cost takes them from.</summary>
+    public bool CanPayAtCast(ICard card, Player caster) => SacrificedLands.All(l => l.Zone == ZoneType.Battlefield);
+
+    /// <summary>Nothing to do on resolution: the cost was paid at cast (<see cref="PayAtCast"/>).</summary>
+    public void OnResolved(ICard card, Player caster) { }
 }

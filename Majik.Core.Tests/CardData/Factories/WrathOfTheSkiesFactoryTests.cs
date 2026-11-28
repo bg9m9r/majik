@@ -158,13 +158,13 @@ public class WrathOfTheSkiesFactoryTests
     }
 
     [Fact]
-    public void EnergyAltCost_OnResolved_DrainsExactlyFourEnergy()
+    public void EnergyAltCost_PayAtCast_DrainsExactlyFourEnergy()
     {
         _alice.GainEnergy(7); // 7 → 3 after a 4-pip pay.
         var card = WrathOfTheSkiesFactory.Create(_alice);
         var altCost = WrathOfTheSkiesFactory.BuildAlternativeCost();
 
-        altCost.OnResolved(card, _alice);
+        altCost.PayAtCast(card, _alice);
 
         _alice.EnergyCounters.Should().Be(3);
     }

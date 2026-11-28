@@ -94,13 +94,10 @@ public sealed class DelveAlternativeCost : IAlternativeCost
     }
 
     /// <summary>
-    /// Exile the chosen cards from the caster's graveyard. Mirrors
-    /// <see cref="DelveCost.Pay"/>'s direct-zone-mutation style — by the
-    /// time alt-cost <see cref="OnResolved"/> fires, the cast flow has
-    /// already taken mana payment for <see cref="AlternativeManaCost"/>,
-    /// so this step finalises the delve side-effect.
+    /// CR 601.2h — paid as the spell is cast, not when it resolves: exile the chosen cards from the graveyard (CR 702.66b).
+    /// A spell that is countered or otherwise leaves the stack has still paid it.
     /// </summary>
-    public void OnResolved(ICard card, Player caster)
+    public void PayAtCast(ICard card, Player caster)
     {
         if (caster == null) throw new ArgumentNullException(nameof(caster));
 
@@ -114,4 +111,10 @@ public sealed class DelveAlternativeCost : IAlternativeCost
             }
         }
     }
+
+    /// <summary>CR 601.2h — the chosen objects are still where the cost takes them from.</summary>
+    public bool CanPayAtCast(ICard card, Player caster) => Chosen.All(c => c.Zone == ZoneType.Graveyard);
+
+    /// <summary>Nothing to do on resolution: the cost was paid at cast (<see cref="PayAtCast"/>).</summary>
+    public void OnResolved(ICard card, Player caster) { }
 }

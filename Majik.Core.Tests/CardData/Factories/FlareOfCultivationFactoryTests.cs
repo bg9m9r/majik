@@ -110,13 +110,13 @@ public class FlareOfCultivationFactoryTests
     // ── Alternative cost — resolve (sacrifice path) ──────────────────────────
 
     [Fact]
-    public void AltCost_OnResolved_SacrificesCreature_BattlefieldToGraveyard()
+    public void AltCost_PayAtCast_SacrificesCreature_BattlefieldToGraveyard()
     {
         var card = FlareOfCultivationFactory.Create(_alice);
         var bear = MakeGreenCreature("Grizzly Bears", _alice, isToken: false);
 
         var altCost = new SacrificeNontokenGreenCreatureAlternativeCost(bear);
-        altCost.OnResolved(card, _alice);
+        altCost.PayAtCast(card, _alice);
 
         bear.Zone.Should().Be(ZoneType.Graveyard);
         _alice.Zones.Graveyard.GetCards().Should().Contain(bear);

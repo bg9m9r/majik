@@ -41,8 +41,13 @@ public sealed class PitchAlternativeCost : IAlternativeCost
     public ICard ExiledCard { get; }
 
     /// <summary>Life payment rider. 0 for plain pitch (Force of Negation),
-    /// 1 for Force of Will. Paid in <see cref="OnResolved"/>.</summary>
+    /// 1 for Force of Will. Paid at cast (<see cref="PayAtCast"/>).</summary>
     public int LifeCost { get; }
+
+    /// <summary>True when the card says "If it's not your turn" (Force of
+    /// Negation, Vigor, Despair, Rage); false for Force of Will, whose pitch
+    /// may be used on any turn.</summary>
+    public bool OnlyIfNotYourTurn { get; }
 
     public string Description =>
         LifeCost > 0
@@ -52,12 +57,13 @@ public sealed class PitchAlternativeCost : IAlternativeCost
     /// <summary>No mana is paid. CR 118.9.</summary>
     public ManaCost AlternativeManaCost => ManaCost.Zero;
 
-    public PitchAlternativeCost(ManaColor requiredColor, ICard exiledCard, int lifeCost = 0)
+    public PitchAlternativeCost(ManaColor requiredColor, ICard exiledCard, int lifeCost = 0, bool onlyIfNotYourTurn = true)
     {
         if (lifeCost < 0) throw new ArgumentOutOfRangeException(nameof(lifeCost));
         RequiredColor = requiredColor;
         ExiledCard = exiledCard ?? throw new ArgumentNullException(nameof(exiledCard));
         LifeCost = lifeCost;
+        OnlyIfNotYourTurn = onlyIfNotYourTurn;
     }
 
     /// <summary>
@@ -73,28 +79,36 @@ public sealed class PitchAlternativeCost : IAlternativeCost
         if (ExiledCard.Zone != ZoneType.Hand) return false;
         if (ReferenceEquals(ExiledCard, card)) return false;
         if (!CardColors.GetColors(ExiledCard).Contains(RequiredColor)) return false;
-        if (LifeCost > 0 && caster.LifeTotal <= 0) return false;
+        // CR 119.4 — life can be paid only if the life total is at least the amount.
+        if (LifeCost > 0 && caster.LifeTotal < LifeCost) return false;
         return true;
     }
 
     /// <summary>
-    /// "If it's not your turn" timing gate. Returns true when
-    /// <paramref name="activePlayer"/> is NOT the caster (i.e. the caster is
-    /// on an opponent's turn). Called by <see cref="Majik.Core.Game.SpellCastFlow"/>
-    /// after the standard <see cref="CanCastFor"/> check.
+    /// "If it's not your turn" timing gate. For a card with that condition,
+    /// true only when <paramref name="activePlayer"/> is NOT the caster; for
+    /// Force of Will (no condition), always true. Called by
+    /// <see cref="Majik.Core.Game.SpellCastFlow"/> after <see cref="CanCastFor"/>.
     /// </summary>
     public bool IsLegalInContext(Player activePlayer)
     {
+        if (!OnlyIfNotYourTurn) return true;
         if (activePlayer == null) return false;
         return !ReferenceEquals(activePlayer, ExiledCard.Owner);
     }
 
+    /// <summary>CR 601.2h — the pitched card is still in hand, and the life
+    /// can be paid (CR 119.4).</summary>
+    public bool CanPayAtCast(ICard card, Player caster) =>
+        ExiledCard.Zone == ZoneType.Hand
+        && (LifeCost == 0 || caster.LifeTotal >= LifeCost);
+
     /// <summary>
-    /// Apply the pitch payment after the spell resolves: exile the chosen
-    /// hand card (CR 701.21) and pay the optional life rider (CR 118.8).
-    /// Idempotent — safe if the pitched card has already moved elsewhere.
+    /// CR 601.2h / 118.9 — the pitch is paid as the spell is cast: exile the
+    /// chosen hand card and pay the life rider. A Force that is then
+    /// countered has still paid it.
     /// </summary>
-    public void OnResolved(ICard card, Player caster)
+    public void PayAtCast(ICard card, Player caster)
     {
         if (ExiledCard.Zone == ZoneType.Hand)
         {
@@ -105,6 +119,11 @@ public sealed class PitchAlternativeCost : IAlternativeCost
         if (LifeCost > 0)
         {
             caster.LoseLife(LifeCost);
+            Majik.Core.Events.EventBusRegistry.Get(caster)?.Publish(
+                new Majik.Core.Events.LifePaidEvent(caster, LifeCost, wasCost: true));
         }
     }
+
+    /// <summary>Nothing to do on resolution: the cost was paid at cast.</summary>
+    public void OnResolved(ICard card, Player caster) { }
 }

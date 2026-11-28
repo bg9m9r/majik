@@ -86,10 +86,10 @@ public sealed class ExileGreenMVXAlternativeCost : IAlternativeCost
     }
 
     /// <summary>
-    /// Exile the chosen card from hand after the spell resolves (CR 701.21).
-    /// Idempotent — safe if the card has already moved elsewhere.
+    /// CR 601.2h — paid as the spell is cast, not when it resolves: exile the chosen card from hand.
+    /// A spell that is countered or otherwise leaves the stack has still paid it.
     /// </summary>
-    public void OnResolved(ICard card, Player caster)
+    public void PayAtCast(ICard card, Player caster)
     {
         if (ExiledCard.Zone == ZoneType.Hand)
         {
@@ -98,4 +98,10 @@ public sealed class ExileGreenMVXAlternativeCost : IAlternativeCost
         caster.Zones.Exile.AddCard(ExiledCard);
         ExiledCard.SetZone(ZoneType.Exile);
     }
+
+    /// <summary>CR 601.2h — the chosen objects are still where the cost takes them from.</summary>
+    public bool CanPayAtCast(ICard card, Player caster) => ExiledCard.Zone == ZoneType.Hand;
+
+    /// <summary>Nothing to do on resolution: the cost was paid at cast (<see cref="PayAtCast"/>).</summary>
+    public void OnResolved(ICard card, Player caster) { }
 }

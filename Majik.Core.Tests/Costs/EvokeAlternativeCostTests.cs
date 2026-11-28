@@ -108,12 +108,13 @@ public class EvokeAlternativeCostTests
     }
 
     [Fact]
-    public void Pitch_OnResolved_ExilesPitchedCard_AndSetsEvokeWasPaid()
+    public void Pitch_PaidAtCast_ResolvedSets_ExilesPitchedCard_AndSetsEvokeWasPaid()
     {
         var solitude = MakeCreatureInHand(_alice, "Solitude", "{3}{W}{W}", 3, 2);
         var pitch = MakeCreatureInHand(_alice, "Savannah Lions", "{W}", 2, 1);
 
         var cost = new EvokeAlternativeCost(ManaCost.Zero, ManaColor.White, pitch);
+        cost.PayAtCast(solitude, _alice);
         cost.OnResolved(solitude, _alice);
 
         solitude.EvokeWasPaid.Should().BeTrue();
@@ -123,7 +124,7 @@ public class EvokeAlternativeCostTests
     }
 
     [Fact]
-    public void Pitch_OnResolved_PitchAlreadyMoved_DoesNotThrow()
+    public void Pitch_PayAtCast_PitchAlreadyMoved_DoesNotThrow()
     {
         var solitude = MakeCreatureInHand(_alice, "Solitude", "{3}{W}{W}", 3, 2);
         var pitch = MakeCreatureInHand(_alice, "Savannah Lions", "{W}", 2, 1);
@@ -133,10 +134,11 @@ public class EvokeAlternativeCostTests
         pitch.SetZone(ZoneType.Graveyard);
 
         var cost = new EvokeAlternativeCost(ManaCost.Zero, ManaColor.White, pitch);
-        var act = () => cost.OnResolved(solitude, _alice);
+        var act = () => cost.PayAtCast(solitude, _alice);
 
         act.Should().NotThrow();
-        solitude.EvokeWasPaid.Should().BeTrue(); // flag still flips
+        cost.OnResolved(solitude, _alice);
+        solitude.EvokeWasPaid.Should().BeTrue(); // flag still flips on resolution
     }
 
     // ── Description ──────────────────────────────────────────────────────────

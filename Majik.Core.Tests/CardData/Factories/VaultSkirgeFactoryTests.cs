@@ -180,12 +180,12 @@ public class VaultSkirgeFactoryTests
     }
 
     [Fact]
-    public void PhyrexianAlternativeCost_OnResolved_DrainsTwoLifeFromCaster()
+    public void PhyrexianAlternativeCost_PayAtCast_DrainsTwoLifeFromCaster()
     {
         var alt = VaultSkirgeFactory.PhyrexianAlternativeCost();
         var skirge = VaultSkirgeFactory.Create(_alice);
 
-        alt.OnResolved(skirge, _alice);
+        alt.PayAtCast(skirge, _alice);
 
         _alice.LifeTotal.Should().Be(18, "20 - 2 life (one phyrexian pip)");
     }

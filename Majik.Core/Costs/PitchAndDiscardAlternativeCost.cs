@@ -91,11 +91,10 @@ public sealed class PitchAndDiscardAlternativeCost : IAlternativeCost
     }
 
     /// <summary>
-    /// Apply the cost side-effect after resolution: exile the pitched card
-    /// (CR 701.21) and discard the discard pick (CR 701.16a — hand →
-    /// graveyard). Idempotent — safe if either card has already moved.
+    /// CR 601.2h — paid as the spell is cast, not when it resolves: exile the pitched card and discard the other chosen card.
+    /// A spell that is countered or otherwise leaves the stack has still paid it.
     /// </summary>
-    public void OnResolved(ICard card, Player caster)
+    public void PayAtCast(ICard card, Player caster)
     {
         if (ExiledCard.Zone == ZoneType.Hand)
         {
@@ -111,4 +110,10 @@ public sealed class PitchAndDiscardAlternativeCost : IAlternativeCost
             Majik.Core.Primitives.Fx.DiscardCard(caster, DiscardedCard, wasCost: true);
         }
     }
+
+    /// <summary>CR 601.2h — the chosen objects are still where the cost takes them from.</summary>
+    public bool CanPayAtCast(ICard card, Player caster) => ExiledCard.Zone == ZoneType.Hand && DiscardedCard.Zone == ZoneType.Hand;
+
+    /// <summary>Nothing to do on resolution: the cost was paid at cast (<see cref="PayAtCast"/>).</summary>
+    public void OnResolved(ICard card, Player caster) { }
 }

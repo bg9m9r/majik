@@ -129,14 +129,14 @@ public class PitchAlternativeCostTests
     // ── OnResolved (exile + life loss) ───────────────────────────────────────
 
     [Fact]
-    public void OnResolved_ExilesPitchCard_LosesLife()
+    public void PayAtCast_ExilesPitchCard_LosesLife()
     {
         var brainstorm = BlueInstantInHand(_alice, "Brainstorm", "{U}");
         var fow = BlueInstantInHand(_alice, "Force of Will", "{3}{U}{U}");
         var startingLife = _alice.LifeTotal;
 
         var cost = new PitchAlternativeCost(ManaColor.Blue, brainstorm, lifeCost: 1);
-        cost.OnResolved(fow, _alice);
+        cost.PayAtCast(fow, _alice);
 
         brainstorm.Zone.Should().Be(ZoneType.Exile);
         _alice.Zones.Exile.GetCards().Should().Contain(brainstorm);
@@ -145,30 +145,69 @@ public class PitchAlternativeCostTests
     }
 
     [Fact]
-    public void OnResolved_NoLifeCost_DoesNotLoseLife()
+    public void PayAtCast_NoLifeCost_DoesNotLoseLife()
     {
         var brainstorm = BlueInstantInHand(_alice, "Brainstorm", "{U}");
         var fon = BlueInstantInHand(_alice, "Force of Negation", "{1}{U}{U}");
         var startingLife = _alice.LifeTotal;
 
         var cost = new PitchAlternativeCost(ManaColor.Blue, brainstorm);
-        cost.OnResolved(fon, _alice);
+        cost.PayAtCast(fon, _alice);
 
         brainstorm.Zone.Should().Be(ZoneType.Exile);
         _alice.LifeTotal.Should().Be(startingLife);
     }
 
     [Fact]
-    public void OnResolved_PitchAlreadyMoved_DoesNotThrow()
+    public void PayAtCast_PitchAlreadyMoved_DoesNotThrow()
     {
         var brainstorm = new Instant("Brainstorm", "{U}") { Owner = _alice };
         brainstorm.SetZone(ZoneType.Exile);
         var fow = BlueInstantInHand(_alice, "Force of Will", "{3}{U}{U}");
 
         var cost = new PitchAlternativeCost(ManaColor.Blue, brainstorm, lifeCost: 1);
-        var act = () => cost.OnResolved(fow, _alice);
+        var act = () => cost.PayAtCast(fow, _alice);
 
         act.Should().NotThrow();
+    }
+
+    [Fact]
+    public void OnResolved_PaysNothing_TheCostWasPaidAtCast()
+    {
+        var brainstorm = BlueInstantInHand(_alice, "Brainstorm", "{U}");
+        var fow = BlueInstantInHand(_alice, "Force of Will", "{3}{U}{U}");
+
+        var cost = new PitchAlternativeCost(ManaColor.Blue, brainstorm, lifeCost: 1);
+        cost.OnResolved(fow, _alice);
+
+        brainstorm.Zone.Should().Be(ZoneType.Hand);
+        _alice.LifeTotal.Should().Be(20);
+    }
+
+    [Fact]
+    public void CanPayAtCast_FalseOnceThePitchedCardLeftTheHand()
+    {
+        var brainstorm = BlueInstantInHand(_alice, "Brainstorm", "{U}");
+        var fow = BlueInstantInHand(_alice, "Force of Will", "{3}{U}{U}");
+        var cost = new PitchAlternativeCost(ManaColor.Blue, brainstorm, lifeCost: 1);
+        cost.CanPayAtCast(fow, _alice).Should().BeTrue();
+
+        _alice.Zones.Hand.RemoveCard(brainstorm);
+        brainstorm.SetZone(ZoneType.Graveyard);
+
+        cost.CanPayAtCast(fow, _alice).Should().BeFalse();
+    }
+
+    [Fact]
+    public void IsLegalInContext_WithoutTheNotYourTurnCondition_IsLegalOnOwnTurn()
+    {
+        var brainstorm = BlueInstantInHand(_alice, "Brainstorm", "{U}");
+
+        var forceOfWill = new PitchAlternativeCost(ManaColor.Blue, brainstorm, lifeCost: 1, onlyIfNotYourTurn: false);
+        var forceOfNegation = new PitchAlternativeCost(ManaColor.Blue, brainstorm);
+
+        forceOfWill.IsLegalInContext(_alice).Should().BeTrue("Force of Will has no \"if it's not your turn\"");
+        forceOfNegation.IsLegalInContext(_alice).Should().BeFalse();
     }
 
     [Fact]

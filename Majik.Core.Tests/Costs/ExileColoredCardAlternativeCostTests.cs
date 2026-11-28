@@ -92,7 +92,7 @@ public class ExileColoredCardAlternativeCostTests
     // ── OnResolved ────────────────────────────────────────────────────────────
 
     [Fact]
-    public void OnResolved_MovesExiledCardFromHandToExile()
+    public void PayAtCast_MovesExiledCardFromHandToExile()
     {
         var bear = GreenCreatureInHand(_alice);
         var vigor = ForceInHand(_alice);
@@ -101,7 +101,7 @@ public class ExileColoredCardAlternativeCostTests
         // Confirm precondition.
         cost.CanCastFor(vigor, _alice).Should().BeTrue();
 
-        cost.OnResolved(vigor, _alice);
+        cost.PayAtCast(vigor, _alice);
 
         bear.Zone.Should().Be(ZoneType.Exile);
         _alice.Zones.Hand.GetCards().Should().NotContain(bear);
@@ -109,7 +109,7 @@ public class ExileColoredCardAlternativeCostTests
     }
 
     [Fact]
-    public void OnResolved_CardAlreadyGone_DoesNotThrow()
+    public void PayAtCast_CardAlreadyGone_DoesNotThrow()
     {
         // If the card was somehow removed before resolution, OnResolved is
         // still safe — it should not throw on a missing-from-hand card.
@@ -118,7 +118,7 @@ public class ExileColoredCardAlternativeCostTests
         var vigor = ForceInHand(_alice);
 
         var cost = new ExileColoredCardAlternativeCost(ManaColor.Green, bear);
-        var act = () => cost.OnResolved(vigor, _alice);
+        var act = () => cost.PayAtCast(vigor, _alice);
         act.Should().NotThrow();
     }
 
