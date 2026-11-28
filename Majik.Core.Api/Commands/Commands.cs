@@ -42,11 +42,17 @@ public sealed record PassPriorityCommand : GameCommand;
 
 public sealed record PlayLandCommand(Guid LandInstanceId) : GameCommand;
 
+/// <param name="CastOptionId">CR 601.2b — the way to cast the card, echoed from
+/// a <c>CastOptionDto.Id</c> on the priority prompt's legal actions (flashback,
+/// a pitch cost, a cast from exile, ...). Null casts the card from hand for its
+/// printed cost. An id that is not on the pending prompt for this card is
+/// rejected.</param>
 public sealed record CastSpellCommand(
     Guid CardInstanceId,
     IReadOnlyList<Guid> TargetInstanceIds,
     int? XValue,
-    int? ModeIndex) : GameCommand;
+    int? ModeIndex,
+    string? CastOptionId = null) : GameCommand;
 
 public sealed record MulliganCommand(bool Keep) : GameCommand;
 

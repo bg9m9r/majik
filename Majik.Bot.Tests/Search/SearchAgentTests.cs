@@ -39,13 +39,17 @@ public class SearchAgentTests
             currentPhase: StepStateType.DeclareAttackers,
             stack: stack);
 
-        // Simulate engine calling DeclareAttackersAsync on a background thread.
+        // Search side takes the decision task BEFORE the engine side runs:
+        // publishing a decision swaps in a fresh pending task, so reading
+        // NextDecisionAsync() afterwards would wait forever (the race behind
+        // #3581). DeclareAttackersAsync runs synchronously up to its wait for
+        // a move, so the decision is published when it returns its task.
         var eligible = new[] { bear };
-        var engineTask = Task.Run(async () =>
-            await agent.DeclareAttackersAsync(ctx, eligible));
+        var decisionTask = agent.NextDecisionAsync();
+        var engineTask = agent.DeclareAttackersAsync(ctx, eligible);
+        decisionTask.IsCompleted.Should().BeTrue("the agent publishes the decision before it waits for a move");
 
-        // Search side: await the decision.
-        var decision = await agent.NextDecisionAsync().WaitAsync(TimeSpan.FromSeconds(3));
+        var decision = await decisionTask;
 
         decision.Kind.Should().Be(SimDecisionKind.DeclareAttackers);
         decision.LegalMoves.Should().NotBeEmpty();
@@ -56,7 +60,8 @@ public class SearchAgentTests
         agent.SupplyMove(decision.LegalMoves.First(m => m.IsEmptyAttack));
 
         // Engine should now return CombatPlan.None.
-        var plan = await engineTask.WaitAsync(TimeSpan.FromSeconds(3));
+        // Hang guard only: the move is supplied, so the task completes at once.
+        var plan = await engineTask.WaitAsync(TimeSpan.FromMinutes(1));
         plan.Attackers.Should().BeEmpty("we chose the empty-attack move");
     }
 
@@ -158,7 +163,8 @@ public class SearchAgentTests
             }
         }
 
-        await run.WaitAsync(TimeSpan.FromSeconds(5));
+        // Hang guard only (generous for a loaded CI runner, #3581).
+        await run.WaitAsync(TimeSpan.FromMinutes(1));
 
         foundDeclareAttackers.Should().BeTrue(
             because: "SearchAgent must surface a DeclareAttackers decision");

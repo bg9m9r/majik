@@ -7,6 +7,15 @@ namespace Majik.Server.Tests.Matches;
 
 public class MatchEngineWatchdogTests
 {
+    // Waits for something that WILL happen: generous so a loaded CI runner
+    // never fails them (#3581); they finish as soon as it happens.
+    private static readonly TimeSpan PositiveWait = TimeSpan.FromSeconds(30);
+
+    private static async Task EventuallyAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow + PositiveWait;
+        while (!condition() && DateTime.UtcNow < deadline) await Task.Delay(10);
+    }
     /// <summary>Captures logged entries so a test can assert a faulted
     /// onWedged callback was observed + structured-logged rather than
     /// escaping as an UnobservedTaskException.</summary>
@@ -47,7 +56,7 @@ public class MatchEngineWatchdogTests
             return Task.CompletedTask;
         });
 
-        (await fired.Task.WaitAsync(TimeSpan.FromSeconds(2))).Should().BeTrue();
+        (await fired.Task.WaitAsync(PositiveWait)).Should().BeTrue();
         // Give any (erroneous) second timer a chance to fire.
         await Task.Delay(150);
         calls.Should().Be(1);
@@ -58,7 +67,9 @@ public class MatchEngineWatchdogTests
     {
         var fired = new TaskCompletionSource<bool>();
         var calls = 0;
-        var watchdog = NewWatchdog(TimeSpan.FromMilliseconds(120));
+        // A timeout far longer than the 40 ms between bumps, so a slow runner
+        // cannot let it lapse between two bumps (#3581).
+        var watchdog = NewWatchdog(TimeSpan.FromSeconds(1));
         var matchId = Guid.NewGuid();
 
         watchdog.Arm(matchId, () =>
@@ -77,7 +88,7 @@ public class MatchEngineWatchdogTests
         calls.Should().Be(0, "repeated bumps faster than the timeout keep resetting the timer");
 
         // Stop bumping → fires once after the final bump + timeout.
-        (await fired.Task.WaitAsync(TimeSpan.FromSeconds(2))).Should().BeTrue();
+        (await fired.Task.WaitAsync(PositiveWait)).Should().BeTrue();
         await Task.Delay(150);
         calls.Should().Be(1);
     }
@@ -122,8 +133,9 @@ public class MatchEngineWatchdogTests
             throw new InvalidOperationException("boom in watchdog callback");
         });
 
-        await threw.Task.WaitAsync(TimeSpan.FromSeconds(2));
-        await Task.Delay(100);
+        await threw.Task.WaitAsync(PositiveWait);
+        // The catch/log continuation runs after the throw; wait for it.
+        await EventuallyAsync(() => { lock (logger.Entries) return logger.Entries.Any(e => e.Level == LogLevel.Error && e.Ex is InvalidOperationException); });
 
         logger.Entries.Should().Contain(e =>
             e.Level == LogLevel.Error && e.Ex is InvalidOperationException,
@@ -205,8 +217,35 @@ public class MatchEngineWatchdogTests
         calls.Should().Be(0, "continuous bumps faster than the timeout keep resetting the timer");
 
         // Left alone past the timeout → exactly one onWedged firing.
-        (await fired.Task.WaitAsync(TimeSpan.FromSeconds(2))).Should().BeTrue();
+        (await fired.Task.WaitAsync(PositiveWait)).Should().BeTrue();
         await Task.Delay(250);
         calls.Should().Be(1, "after the bumps stop the timer must fire exactly once");
+    }
+    [Fact]
+    public async Task ATimerReplacedByABump_AsItsDelayEnds_DoesNotFire()
+    {
+        // A timer whose delay has just ended races the Bump that replaces it.
+        // Only the armed timer may fire: firings never outnumber the times the
+        // watchdog was left alone (after the first firing the match is no
+        // longer armed, so later Bumps are no-ops and nothing fires again).
+        // A 1 ms timeout with continuous Bumps makes the race frequent (#3581).
+        var watchdog = NewWatchdog(TimeSpan.FromMilliseconds(1));
+        var firings = new List<int>();
+        for (var round = 0; round < 6; round++)
+        {
+            var calls = 0;
+            var matchId = Guid.NewGuid();
+            watchdog.Arm(matchId, () => { Interlocked.Increment(ref calls); return Task.CompletedTask; });
+
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            while (sw.ElapsedMilliseconds < 250)
+                watchdog.Bump(matchId);
+            await Task.Delay(200);
+            watchdog.Cancel(matchId);
+            firings.Add(Volatile.Read(ref calls));
+        }
+
+        firings.Should().OnlyContain(n => n <= 1,
+            "a timer that a Bump replaced must not fire; only the armed one can, once");
     }
 }

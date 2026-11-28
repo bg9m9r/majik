@@ -37,6 +37,8 @@ public sealed class MutableFieldTripwireTests
             "_cardTypesView",                       // DERIVED-CACHE: lazy AsReadOnly wrapper over _cardTypes; not copied — clone re-creates lazily
             "_supertypesView",                      // DERIVED-CACHE: lazy AsReadOnly wrapper over _supertypes; not copied — clone re-creates lazily
             "_subtypesView",                        // DERIVED-CACHE: lazy AsReadOnly wrapper over _subtypes; not copied — clone re-creates lazily
+            "_exiledFaceDown",                      // COPIED (CR 406.3 face-down exile flag; FaceDownExileTests.ASimulationClone_KeepsTheFlag_WithItsLookersRemapped).
+            "_faceDownLookers",                     // COPIED + RELINKED (players remapped in Card.RelinkReferences).
             "_backFaceLoyaltyAbilities",            // COPIED (AddRange — back-face loyalty DETACH LEDGER; sub-refs of _abilities, shared refs so a flip-back in sim detaches exactly these). Pairs with _mdfcState SKIPPED-DEFER.
             "_cardTypes",                           // COPIED (AddRange — definition)
             "_controller",                          // COPIED (set null; re-linked via RelinkReferences)
@@ -48,6 +50,7 @@ public sealed class MutableFieldTripwireTests
             "_subtypes",                            // COPIED (AddRange — definition)
             "_supertypes",                          // COPIED (AddRange — definition)
             "_zone",                                // COPIED (_zone = src._zone)
+            "ZoneChangeCount",                      // COPIED (ZoneChangeCount = src.ZoneChangeCount)
 
             // ── auto-property backing fields (normalized to PropName) ────────
             "AdventureSpec",                        // COPIED (definition ref — AdventureSpec = src.AdventureSpec)
@@ -84,6 +87,7 @@ public sealed class MutableFieldTripwireTests
             "RuntimeExileCastIsMadness",            // COPIED (scalar bool — CR 702.35c madness exile-cast grant flag)
             "RuntimeExileLandPlayAllowedPlayer",    // COPIED + relinked via RelinkReferences (GrantRuntimeExileLandPlay → cloned player)
             "RuntimeFlashbackCost",                 // COPIED (immutable value-object ref)
+            "PrintedFlashback",                     // COPIED (immutable record — printed flashback, CR 702.34a)
             "RuntimeMiracleCost",                   // COPIED (immutable value-object ref — open miracle window, CR 702.94b)
             "RuntimeGraveyardCastCost",             // COPIED (immutable value-object ref)
             "RuntimeGraveyardNonOwnerCastAllowedCaster", // COPIED + relinked via RelinkReferences (GrantRuntimeGraveyardNonOwnerCast → cloned player)

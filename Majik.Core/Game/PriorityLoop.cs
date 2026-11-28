@@ -71,6 +71,9 @@ public sealed class PriorityLoop
     // BEFORE the trigger drain (_asyncTriggerDrain) so SBAs fire, then any
     // pending triggers go on the stack, then the player gets priority.
     private readonly Action? _checkStateBasedActions;
+    private readonly Func<Majik.Core.Cards.ICard, Player, SpellDefinition?>? _spellDefinitions;
+    // Where a LoopSafetyNet trip is published. Null in harnesses without a bus.
+    private readonly Majik.Core.Events.IEventBus? _eventBus;
     private Player? _activePlayer;
 
     public PriorityLoop(
@@ -91,11 +94,15 @@ public sealed class PriorityLoop
         Func<GameContext, bool>? isPassOnlyDeadWindow = null,
         Func<Player, GameContext, CancellationToken, Task>? asyncTriggerDrain = null,
         Func<TurnState?>? turnStateAccessor = null,
-        Action? checkStateBasedActions = null)
+        Action? checkStateBasedActions = null,
+        Majik.Core.Events.IEventBus? eventBus = null,
+        Func<Majik.Core.Cards.ICard, Player, SpellDefinition?>? spellDefinitions = null)
     {
+        _eventBus = eventBus;
         _castDispatcher = castDispatcher;
         _asyncTriggerDrain = asyncTriggerDrain;
         _checkStateBasedActions = checkStateBasedActions;
+        _spellDefinitions = spellDefinitions;
         // CR 603.3 — when an agent-aware async drain is supplied, this loop
         // owns the drain; suppress PriorityManager's built-in sync drain so
         // pending targeted triggers are NOT auto-picked first-eligible before
@@ -143,6 +150,24 @@ public sealed class PriorityLoop
     public async Task RunUntilRoundEndsAsync(Player activePlayer, CancellationToken ct = default)
     {
         _activePlayer = activePlayer;
+        // LoopSafetyNet — committed actions + resolutions in this step, and the
+        // stack's peak depth. A safety net, not CR 732 (see LoopSafetyNet).
+        var stepActions = 0;
+        var peakDepth = 0;
+        try
+        {
+            await RunStepAsync(activePlayer, ct, () => ++stepActions, d => peakDepth = Math.Max(peakDepth, d))
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            LoopSafetyNet.StepObserver?.Invoke(stepActions, peakDepth);
+        }
+    }
+
+    private async Task RunStepAsync(
+        Player activePlayer, CancellationToken ct, Func<int> countAction, Action<int> recordDepth)
+    {
         while (true)
         {
             _priority.InitializeForPhase(activePlayer);
@@ -154,6 +179,11 @@ public sealed class PriorityLoop
             // silently fails). 500 is well above any realistic round.
             const int kActionLimit = 500;
             var actionCount = 0;
+            // Withdrawn casts (a cancel, or an engine-reversed cast at a seat
+            // that is asked again) are not actions and leave priority where it
+            // was; this separate, generous cap only stops a runaway client.
+            const int kWithdrawnLimit = 5000;
+            var withdrawnCount = 0;
             while (!_priority.AllPlayersPassed && !ct.IsCancellationRequested)
             {
                 var current = _priority.CurrentPlayer
@@ -197,6 +227,13 @@ public sealed class PriorityLoop
                     await _asyncTriggerDrain(activePlayer, drainCtx, ct).ConfigureAwait(false);
                 }
 
+                recordDepth(_stack.Count);
+                if (_stack.Count > LoopSafetyNet.StackDepthLimit)
+                {
+                    TripSafetyNet($"the stack holds {_stack.Count} objects (cap {LoopSafetyNet.StackDepthLimit})", 0);
+                    return;
+                }
+
                 // CR 800.4a — a player who has lost the game can no longer take
                 // any actions. Skip their priority window with a forced pass so the
                 // loop doesn't offer (and execute) a cast/ability for a player
@@ -232,7 +269,19 @@ public sealed class PriorityLoop
                     continue;
                 }
 
-                var action = await agent.ChoosePriorityActionAsync(ctx, ct).ConfigureAwait(false);
+                // CR 117.1 — the holder now actually has priority: SBAs ran and
+                // pending triggers are on the stack (CR 117.5). Mark the decision
+                // window for observers; it closes once the choice is made.
+                PriorityAction action;
+                _priority.SetDecidingPlayer(current);
+                try
+                {
+                    action = await agent.ChoosePriorityActionAsync(ctx, ct).ConfigureAwait(false);
+                }
+                finally
+                {
+                    _priority.SetDecidingPlayer(null);
+                }
 
                 if (action is PriorityAction.PassAction)
                 {
@@ -240,7 +289,7 @@ public sealed class PriorityLoop
                     continue;
                 }
 
-                if (++actionCount > kActionLimit)
+                if (actionCount + 1 > kActionLimit)
                 {
                     System.Console.Error.WriteLine(
                         $"PRIORITY LOOP SAFETY: {kActionLimit} non-pass actions in one round, " +
@@ -248,7 +297,38 @@ public sealed class PriorityLoop
                     return;
                 }
 
-                var applied = await ApplyActionAsync(current, action, ctx, ct).ConfigureAwait(false);
+                bool applied;
+                try
+                {
+                    applied = await ApplyActionAsync(current, action, ctx, ct).ConfigureAwait(false);
+                }
+                catch (Majik.Core.Players.Agents.CastCancelledException)
+                {
+                    // CR 732.1 — the player backed out of a cast or activation
+                    // at one of its prompts; it has been rewound and nothing
+                    // was paid. Not an action: the same player is asked again
+                    // with the same priority state (pass count untouched).
+                    if (++withdrawnCount > kWithdrawnLimit) { WithdrawnLimitHit(current); return; }
+                    continue;
+                }
+
+                if (!applied && action is PriorityAction.CastSpell && agent.RepromptsAfterReversal)
+                {
+                    // CR 732.1 — the engine reversed this player's cast (it
+                    // turned out illegal, e.g. the chosen mana could not pay
+                    // it) and has told them why. A seat with a person behind it
+                    // is asked again, as after a cancel, instead of losing
+                    // priority to a forced pass.
+                    if (++withdrawnCount > kWithdrawnLimit) { WithdrawnLimitHit(current); return; }
+                    continue;
+                }
+
+                actionCount++;
+                if (applied && countAction() > LoopSafetyNet.ActionLimit)
+                {
+                    TripSafetyNet($"{LoopSafetyNet.ActionLimit} actions and resolutions without the step ending, last {action.GetType().Name} by {current.Name}", LoopSafetyNet.ActionLimit + 1);
+                    return;
+                }
 
                 if (!applied)
                 {
@@ -264,15 +344,20 @@ public sealed class PriorityLoop
                 }
                 else if (HoldsPriority(action))
                 {
-                    // CR 117.3c — actor keeps priority instead of passing.
-                    // Reset the pass count but DO NOT shift current player.
+                    // The action asked to hold priority, or it was a mana
+                    // ability (CR 605.3a): the player keeps priority without
+                    // a new priority window.
                     _priority.HoldPriority();
                 }
                 else
                 {
-                    // Action taken — priority returns to active player.
+                    // CR 117.3c — the player who cast the spell, activated
+                    // the ability or took the special action receives
+                    // priority afterward (not the active player). The pass
+                    // count resets: everyone must pass again in succession
+                    // (CR 117.4) before the top object resolves.
                     _priority.HoldPriority();
-                    _priority.InitializeForPhase(activePlayer);
+                    _priority.GivePriority(current);
                 }
             }
 
@@ -291,6 +376,12 @@ public sealed class PriorityLoop
                 ResolveAgentForController,
                 MakeContext(activePlayer, activePlayer),
                 ct).ConfigureAwait(false);
+
+            if (countAction() > LoopSafetyNet.ActionLimit)
+            {
+                TripSafetyNet($"{LoopSafetyNet.ActionLimit} actions and resolutions without the step ending", LoopSafetyNet.ActionLimit + 1);
+                return;
+            }
 
             // CR 704.1 — check state-based actions immediately after the object
             // resolves, before priority is offered again (the loop restarts a
@@ -311,6 +402,28 @@ public sealed class PriorityLoop
 
             // Loop back: start a fresh priority round with active player.
         }
+    }
+
+    /// <summary>
+    /// LoopSafetyNet tripped: end the game as a draw. Every player still in the
+    /// game loses at once (CR 104.4a: a draw); CR 104.4b is the rule for an
+    /// unstoppable loop. A safety net, not CR 732: it stops a game that no longer
+    /// advances so it cannot hang. Published as a LoopSafetyNetTrippedEvent.
+    /// </summary>
+    private void TripSafetyNet(string what, int actions)
+    {
+        var message =
+            $"Loop safety net tripped on turn {_turnNumberAccessor()}, step {_phaseAccessor()}: {what}. " +
+            "The game is ended as a draw (CR 104.4b). This is an engine safety net against a " +
+            "runaway loop, not the CR 732 loop shortcut.";
+        var depth = _stack.Count;
+        var losers = _players.Where(p => !p.HasLost).ToList();
+        foreach (var p in losers) p.MarkLost();
+        // The report first (it says why), then the losses: each player still in
+        // the game loses at once (CR 104.4a), published like every other loss
+        // (SBA 704.5a, a concession) so the game-over gates and clients see it.
+        _eventBus?.Publish(new LoopSafetyNetTrippedEvent(message, actions, depth));
+        foreach (var p in losers) _eventBus?.Publish(new Majik.Core.Events.PlayerLostEvent(p));
     }
 
     /// <summary>
@@ -518,7 +631,10 @@ public sealed class PriorityLoop
             && _landDropTracker.CanPlayLand(self, activePlayer, ph, _stack.IsEmpty, out _);
         return new(
             self, _players, activePlayer, _turnNumberAccessor(), phase, _stack, landPlayAvailable,
-            turnState: _turnStateAccessor?.Invoke());
+            turnState: _turnStateAccessor?.Invoke())
+        {
+            SpellDefinitions = _spellDefinitions,
+        };
     }
 
     // PLAN 01 — resolve the agent for a stack object's controller when
@@ -532,6 +648,10 @@ public sealed class PriorityLoop
         if (_agents.TryGetValue(controller, out var seatAgent)) return seatAgent;
         return AgentRegistry.Get(controller);
     }
+
+    private static void WithdrawnLimitHit(Player actor) =>
+        System.Console.Error.WriteLine(
+            $"PRIORITY LOOP SAFETY: too many withdrawn casts in one round, actor={actor.Name}. Forcing round end.");
 
     private static bool HoldsPriority(PriorityAction action) => action switch
     {

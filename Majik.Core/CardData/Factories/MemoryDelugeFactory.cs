@@ -140,15 +140,14 @@ public static class MemoryDelugeFactory
     /// to ≥ 0.</param>
     /// <param name="random">RNG used to randomise the bottomed cards' order
     /// (CR — "in a random order"). Required so seeded replay stays
-    /// deterministic; when null a fresh <see cref="GameRandom"/> is created
-    /// (test / shape-only convenience).</param>
+    /// deterministic; when null the game's RNG for the caster
+    /// (<see cref="GameRandomRegistry"/>) is used at resolution.</param>
     public static IReadOnlyList<IEffect> BuildResolveEffect(
         Player caster,
         Func<int>? manaSpentProvider = null,
         GameRandom? random = null)
     {
         ArgumentNullException.ThrowIfNull(caster);
-        var rng = random ?? new GameRandom();
 
         return new IEffect[]
         {
@@ -219,7 +218,8 @@ public static class MemoryDelugeFactory
                     // at the bottom in randomised order (the existing
                     // library tail is unchanged).
                     if (peeked.Count == 0) return;
-                    rng.Shuffle(peeked);
+                    // The game's seeded RNG at resolution (issue 3546).
+                    (random ?? GameRandomRegistry.Get(caster)).Shuffle(peeked);
                     foreach (var card in peeked)
                     {
                         caster.Zones.Library.RemoveCard(card);

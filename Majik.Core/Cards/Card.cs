@@ -131,6 +131,11 @@ public class Card : ICard
         if (src.Controller is { } c && players.TryGetValue(c, out var cc))
             Controller = cc;   // internal setter — ActiveEffects is null on clones, so no cache bump
 
+        // CR 406.3 — who may look at a face-down exiled card, as cloned players.
+        if (src._faceDownLookers.Length > 0)
+            _faceDownLookers = System.Array.ConvertAll(src._faceDownLookers,
+                p => players.TryGetValue(p, out var cp) ? cp : p);
+
         // Relink exile-cast grant: the copy-ctor copies the player ref as-is; here
         // we remap it to the cloned player so ReferenceEquals checks in
         // ExileCastAlternativeCost succeed against the cloned caster, not the original.
@@ -150,6 +155,44 @@ public class Card : ICard
             GrantRuntimeGraveyardNonOwnerCast(cGyA, src.RuntimeGraveyardNonOwnerCastCost!, src.RuntimeGraveyardNonOwnerCastAnyTypeMana);
     }
 
+    private bool _exiledFaceDown;
+    private Player[] _faceDownLookers = System.Array.Empty<Player>();
+
+    /// <summary>
+    /// CR 406.3 — this card is in exile face down (Bomat Courier, Vivien,
+    /// Champion of the Wilds −2, Necropotence). Set by the exiling effect via
+    /// <see cref="Majik.Core.Services.ZoneService.ExileFaceDown"/>; cleared when
+    /// the card leaves exile (CR 400.7: a new object, face up in its new zone).
+    /// </summary>
+    public bool IsExiledFaceDown => _exiledFaceDown && _zone == ZoneType.Exile;
+
+    /// <summary>CR 406.3 — the players an effect allows to look at this
+    /// face-down exiled card (Vivien's controller, who may cast it). Empty for
+    /// "you can't look at it" (Bomat Courier) and when face up.</summary>
+    public IReadOnlyList<Player> FaceDownExileLookers => IsExiledFaceDown ? _faceDownLookers : System.Array.Empty<Player>();
+
+    /// <summary>CR 406.3 — may <paramref name="viewer"/> see this card's face?
+    /// True for a face-up card, for an allowed looker, and for the null
+    /// (all-revealed spectator/debug) viewer.</summary>
+    public bool MayLookAtFaceDownExile(Player? viewer) =>
+        !IsExiledFaceDown || viewer is null || System.Array.Exists(_faceDownLookers, p => ReferenceEquals(p, viewer));
+
+    /// <summary>Stamp the face-down state on a card just put into exile.</summary>
+    internal void MarkExiledFaceDown(IEnumerable<Player> mayLook)
+    {
+        _exiledFaceDown = true;
+        _faceDownLookers = mayLook.Distinct().ToArray();
+    }
+
+    /// <summary>
+    /// CR 400.7 — how many times this card has changed zones. An object that
+    /// moves from one zone to another becomes a new object with no memory of
+    /// its previous existence, so a spell or ability that captured the count
+    /// when it targeted the card can tell that a card back in the same zone
+    /// (flickered) is no longer its target. Only compared, never shown.
+    /// </summary>
+    public int ZoneChangeCount { get; private set; }
+
     public ZoneType Zone
     {
         get => _zone;
@@ -157,6 +200,7 @@ public class Card : ICard
         {
             var previousZone = _zone;
             _zone = value;
+            if (previousZone != value) ZoneChangeCount++;
             // CR 400.7 / 613.7 / 614 — a permanent that leaves the battlefield
             // becomes a NEW object in its destination zone and loses all status
             // it had on the battlefield, including its tapped/untapped state.
@@ -173,6 +217,28 @@ public class Card : ICard
                 && value != ZoneType.Battlefield)
             {
                 leaving.ResetOnLeaveBattlefield();
+            }
+            // CR 400.7 / 406.3 — a card leaving exile is a new object, face up.
+            if (previousZone == ZoneType.Exile && value != ZoneType.Exile)
+            {
+                _exiledFaceDown = false;
+                _faceDownLookers = System.Array.Empty<Player>();
+            }
+            // CR 400.7 / 120.3 — a permanent that enters the battlefield is a
+            // new object with no damage marked on it. Damage stays on the card
+            // it left behind (so a dead creature still reads as dead), but a
+            // creature returned by undying / persist / reanimation must not
+            // bring it back: Young Wolf + Agatha's Soul Cauldron looped forever
+            // because each counter removal left a 1/1 with the 1 damage it had
+            // died with still marked (CR 704.5g).
+            if (this is Permanent entering
+                && previousZone != ZoneType.Battlefield
+                && value == ZoneType.Battlefield)
+            {
+                entering.ClearMarkedDamage();
+                // A card's first placement (a new card, or a test setting
+                // up a board) is not a zone change from an earlier object.
+                if (ZoneChangeCount > 1) entering.ResetOnEnterBattlefield(previousZone);
             }
             // CR 613 — a permanent's battlefield presence is an input to the
             // layer system: lords/anthems/CDAs scoped to "permanents you
@@ -232,6 +298,20 @@ public class Card : ICard
     public void ClearRuntimeFlashback()
     {
         RuntimeFlashbackCost = null;
+    }
+
+    /// <summary>
+    /// CR 702.34a — the card's printed flashback cost (mana plus any
+    /// "sacrifice a [basic land type]" rider), parsed from its oracle text
+    /// when a deck card is built. Null for a card without flashback. Lets a
+    /// cast from the graveyard be offered without per-card wiring.
+    /// </summary>
+    public Majik.Core.CardData.FlashbackDescriptor? PrintedFlashback { get; private set; }
+
+    /// <summary>Record the card's printed flashback cost (deck build time).</summary>
+    public void SetPrintedFlashback(Majik.Core.CardData.FlashbackDescriptor? flashback)
+    {
+        PrintedFlashback = flashback;
     }
 
     /// <summary>
@@ -1807,6 +1887,10 @@ public class Card : ICard
 
         // -- scalar runtime state --
         _zone = src._zone;
+        ZoneChangeCount = src.ZoneChangeCount;
+        // CR 406.3 — face-down exile state; lookers re-linked in RelinkReferences.
+        _exiledFaceDown = src._exiledFaceDown;
+        _faceDownLookers = src._faceDownLookers;
         // Owner / Controller re-linked later via PlayerMap pass.
         _controller = null;
 
@@ -1865,6 +1949,7 @@ public class Card : ICard
 
         // runtime grants (immutable value-object refs or scalars)
         RuntimeFlashbackCost = src.RuntimeFlashbackCost;
+        PrintedFlashback = src.PrintedFlashback;        // printed flashback (CR 702.34a)
         MiracleCost = src.MiracleCost;                  // printed miracle cost (CR 702.94)
         RuntimeMiracleCost = src.RuntimeMiracleCost;    // open miracle window (CR 702.94b)
         RuntimeGraveyardCastCost = src.RuntimeGraveyardCastCost;

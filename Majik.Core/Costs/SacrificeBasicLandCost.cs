@@ -1,3 +1,4 @@
+using Majik.Core.Players.Agents;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
@@ -18,10 +19,10 @@ namespace Majik.Core.Costs;
 /// avoided so multi-land boards keep agent control over which Mountain
 /// dies (e.g. shock lands vs basic Mountains).
 /// </summary>
-public sealed class SacrificeBasicLandCost : IAdditionalCost
+public sealed class SacrificeBasicLandCost : IAdditionalCost, IChooseAdditionalCostPayment
 {
     /// <summary>The chosen land to sacrifice.</summary>
-    public ICard Target { get; }
+    public ICard Target { get; private set; }
 
     /// <summary>The required basic-land subtype.</summary>
     public CardSubtype RequiredSubtype { get; }
@@ -51,5 +52,39 @@ public sealed class SacrificeBasicLandCost : IAdditionalCost
         if (!CanPay(caster)) return false;
         SacrificeCostHelper.Sacrifice(caster, Target, _eventBus);
         return true;
+    }
+
+    /// <summary>
+    /// CR 601.2h — the player chooses which land to sacrifice as they pay.
+    /// No prompt when only one land qualifies (it is <see cref="Target"/>).
+    /// </summary>
+    public ChoiceRequest? BuildChoiceRequest(Player caster)
+    {
+        if (caster == null) return null;
+        var eligible = caster.Zones.Battlefield.GetCards()
+            .Where(c => ReferenceEquals(c.Controller, caster)
+                        && c.HasType(CardType.Land)
+                        && c.HasSubtype(RequiredSubtype))
+            .ToList();
+        if (eligible.Count <= 1) return null;
+        return new ChoiceRequest(
+            Kind: ChoiceKind.PickOne,
+            Description: $"Choose a {RequiredSubtype} to sacrifice",
+            Min: 1,
+            Max: 1,
+            Candidates: eligible.Cast<object>().ToList(),
+            Intent: BotIntent.None,
+            Optional: false);
+    }
+
+    /// <summary>Sacrifice the chosen land instead of the default one.</summary>
+    public void ApplyChoice(IReadOnlyList<object> chosen)
+    {
+        if (chosen?.OfType<ICard>().FirstOrDefault() is { } land
+            && land.HasType(CardType.Land)
+            && land.HasSubtype(RequiredSubtype))
+        {
+            Target = land;
+        }
     }
 }

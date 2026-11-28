@@ -7,6 +7,15 @@ namespace Majik.Server.Tests.Matches;
 
 public class MatchTimeoutSchedulerTests
 {
+    // Waits for something that WILL happen: generous so a loaded CI runner
+    // never fails them (#3581); they finish as soon as it happens.
+    private static readonly TimeSpan PositiveWait = TimeSpan.FromSeconds(30);
+
+    private static async Task EventuallyAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow + PositiveWait;
+        while (!condition() && DateTime.UtcNow < deadline) await Task.Delay(10);
+    }
     /// <summary>Captures logged entries so a test can assert a faulted
     /// fire-and-forget callback was observed + structured-logged (Slice 4a #3)
     /// rather than escaping as an UnobservedTaskException.</summary>
@@ -40,7 +49,7 @@ public class MatchTimeoutSchedulerTests
         var matchId = Guid.NewGuid();
 
         scheduler.Schedule(matchId, "stub-alice", 80);
-        var got = await fired.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        var got = await fired.Task.WaitAsync(PositiveWait);
 
         got.Item1.Should().Be(matchId);
         got.Item2.Should().Be("stub-alice");
@@ -59,9 +68,12 @@ public class MatchTimeoutSchedulerTests
 
         scheduler.Schedule(matchId, "stub-alice", 100);
         scheduler.Schedule(matchId, "stub-bob", 100);
-        await Task.Delay(400);
+        // Wait for the firing (a slow runner may be late), then give a stray
+        // second firing a moment to show up.
+        await EventuallyAsync(() => { lock (fired) return fired.Count > 0; });
+        await Task.Delay(300);
 
-        fired.Should().ContainSingle().Which.Should().Be("stub-bob");
+        lock (fired) fired.Should().ContainSingle().Which.Should().Be("stub-bob");
     }
 
     [Fact]
@@ -99,9 +111,9 @@ public class MatchTimeoutSchedulerTests
         }, logger);
 
         scheduler.Schedule(Guid.NewGuid(), "stub-alice", 50);
-        await threw.Task.WaitAsync(TimeSpan.FromSeconds(2));
-        // Give the catch/log continuation a moment to run after the throw.
-        await Task.Delay(100);
+        await threw.Task.WaitAsync(PositiveWait);
+        // The catch/log continuation runs after the throw; wait for it.
+        await EventuallyAsync(() => { lock (logger.Entries) return logger.Entries.Any(e => e.Level == LogLevel.Error && e.Ex is InvalidOperationException); });
 
         logger.Entries.Should().Contain(e =>
             e.Level == LogLevel.Error && e.Ex is InvalidOperationException,

@@ -272,19 +272,15 @@ public static class FloodpitsDrownerFactory
 
     /// <summary>
     /// CR 701.19 shuffle. Mirrors <see cref="EnduranceFactory"/>'s helper:
-    /// remove all → Fisher-Yates with a fresh RNG → re-add.
+    /// remove all → shuffle with the game's seeded RNG → re-add.
     /// </summary>
     private static void ShuffleLibrary(Player player)
     {
         var lib = player.Zones.Library.GetCards().ToList();
         foreach (var c in lib) player.Zones.Library.RemoveCard(c);
 
-        var rng = new System.Random();
-        for (var i = lib.Count - 1; i > 0; i--)
-        {
-            var j = rng.Next(i + 1);
-            (lib[i], lib[j]) = (lib[j], lib[i]);
-        }
+        // The game's seeded RNG (issue 3546).
+        Majik.Core.Random.GameRandomRegistry.Get(player).Shuffle(lib);
 
         foreach (var c in lib) player.Zones.Library.AddCard(c);
     }

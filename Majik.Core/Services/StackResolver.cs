@@ -67,8 +67,10 @@ public class StackResolver
         {
             return null;
         }
+        stack.ZoneService ??= _zoneService;
 
         // Pop the object from stack and resolve it
+        var topEntryId = stack.TopEntryId;
         var top = stack.Pop();
         if (top != null)
         {
@@ -78,24 +80,31 @@ public class StackResolver
             if (top is ITriggeredAbility triggered && !triggered.CanBePutOnStack())
             {
                 _eventBus?.Publish(new TriggeredAbilityCounteredEvent(
-                    triggered, "intervening-if failed at resolution"));
+                    triggered, TriggeredAbilityCounteredEvent.InterveningIfFailed)
+                {
+                    EntryId = topEntryId,
+                });
                 return top;
             }
 
             // CR 608.2b — spell with at least one chosen target: if every
             // target is now illegal, the spell is countered on resolution.
             // SYNCHRONOUS — runs before the resolution await.
-            if (top is Majik.Core.Spells.Spell spellRecheck
-                && spellRecheck.ChosenTargets.Count > 0
-                && spellRecheck.TargetLegalityPredicate != null)
+            if (top is Majik.Core.Spells.Spell spellRecheck && spellRecheck.HasTargetLegalityRules)
             {
-                var anyLegal = spellRecheck.ChosenTargets
-                    .Any(t => spellRecheck.TargetLegalityPredicate(t));
+                var anyLegal = Enumerable.Range(0, spellRecheck.ChosenTargets.Count)
+                    .Any(i => spellRecheck.IsTargetLegal(i, game));
                 if (!anyLegal)
                 {
-                    spellRecheck.Card.SetZone(Zones.ZoneType.Graveyard);
+                    PutCounteredSpellInGraveyard(spellRecheck, stack);
                     _eventBus?.Publish(new StateBasedActionExecutedEvent(
                         $"{spellRecheck.Card.Name} countered: all targets illegal"));
+                    // CR 608.2b — countered by the rules, not by a spell or
+                    // ability: no countering controller or object.
+                    _eventBus?.Publish(new SpellCounteredEvent(spellRecheck, counteringController: null)
+                    {
+                        Reason = SpellCounterReason.AllTargetsIllegal,
+                    });
                     return top;
                 }
             }
@@ -109,7 +118,11 @@ public class StackResolver
             // sequential resolutions don't leak the attribution.
             var agent = agentLookup?.Invoke(top.Controller);
             var previousResolutionController = stack.CurrentResolutionController;
+            var previousResolving = stack.CurrentlyResolving;
+            var previousResolvingEntryId = stack.CurrentlyResolvingEntryId;
             stack.CurrentResolutionController = top.Controller;
+            stack.CurrentlyResolving = top;
+            stack.CurrentlyResolvingEntryId = topEntryId;
             try
             {
                 await top.ResolveAsync(agent, game, ct).ConfigureAwait(false);
@@ -117,6 +130,8 @@ public class StackResolver
             finally
             {
                 stack.CurrentResolutionController = previousResolutionController;
+                stack.CurrentlyResolving = previousResolving;
+                stack.CurrentlyResolvingEntryId = previousResolvingEntryId;
             }
 
             // Handle spell resolution (Rule 608.2)
@@ -142,7 +157,7 @@ public class StackResolver
             }
 
             // Fire resolution event
-            _eventBus?.Publish(new StackObjectResolvedEvent(top));
+            _eventBus?.Publish(new StackObjectResolvedEvent(top) { EntryId = topEntryId });
 
             // Check state-based actions after resolution (Rule 704.1)
             // Note: In a full implementation, we'd need access to all players and cards
@@ -150,6 +165,25 @@ public class StackResolver
         }
 
         return top;
+    }
+
+    /// <summary>
+    /// CR 608.2b / 701.6a — a countered spell goes to its owner's graveyard; a
+    /// copy just ceases to exist (CR 707.10c). Through ZoneService when there
+    /// is one, so the card leaves the stack zone's list and CardMovedEvent fires.
+    /// </summary>
+    private void PutCounteredSpellInGraveyard(Majik.Core.Spells.Spell spell, Majik.Core.Stack.Stack stack)
+    {
+        // CR 608.2b — to the graveyard, by the spell's own exit rules
+        // (flashback exiles, a copy ceases to exist: SpellStackExit).
+        var to = Majik.Core.Spells.SpellStackExit.Destination(
+            spell, Majik.Core.Spells.StackExitKind.Fizzled, ZoneType.Graveyard);
+        if (to is not { } zone) return;
+        var card = spell.Card;
+        if (_zoneService != null && card.Owner != null && card.Zone == ZoneType.Stack)
+            _zoneService.MoveCard(card, ZoneType.Stack, zone, card.Owner);
+        else
+            Majik.Core.Spells.SpellStackExit.Leave(stack, spell, Majik.Core.Spells.StackExitKind.Fizzled, ZoneType.Graveyard);
     }
 
     /// <summary>
@@ -180,7 +214,20 @@ public class StackResolver
         }
 
         var card = spell.Card;
-        var destinationZone = GetSpellDestinationZone(spell);
+        // CR 608.2n — the printed-type default (or an alt-cost override), then
+        // the spell's own exit rules: flashback exiles, buyback returns it to
+        // hand, rebound exiles a spell cast from hand (SpellStackExit).
+        if (Majik.Core.Spells.SpellStackExit.Destination(
+                spell, Majik.Core.Spells.StackExitKind.Resolved, GetSpellDestinationZone(spell)) is not { } destinationZone)
+        {
+            return;
+        }
+        // A resolution cleanup effect (FlashbackAlternativeCost.OnResolved,
+        // buyback's return) already put it there.
+        if (card.Zone == destinationZone && destinationZone != ZoneType.Battlefield)
+        {
+            return;
+        }
 
         // Move card from stack to destination zone through ZoneService so
         // the destination zone's collection is updated AND CardMovedEvent

@@ -1229,7 +1229,8 @@ public class MatchFacadeBridgeTests
         bridge.SuperviseLoop(matchId, Task.FromException(boom));
 
         // Bounded wait for the async continuation → report path.
-        var call = await firstError.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        // Generous for a loaded CI runner (#3581); completes as soon as it reports.
+        var call = await firstError.Task.WaitAsync(TimeSpan.FromSeconds(30));
 
         call.MatchId.Should().Be(matchId);
         call.Reason.Should().Be(EngineFaultReason.Fault);
@@ -1470,7 +1471,9 @@ public class MatchFacadeBridgeTests
         // Spin briefly until ForwardPrompt has buffered it (the engine raised it
         // on the driver task during StartFullGameAsync).
         PromptDto? mulliganPrompt = null;
-        for (var i = 0; i < 200 && mulliganPrompt == null; i++)
+        // Deadline, not a fixed 200 x 5 ms (= 1 s) budget that a slow runner can miss (#3581).
+        var mulliganDeadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        while (mulliganPrompt == null && DateTime.UtcNow < mulliganDeadline)
         {
             var b = bridge.PeekBufferedPrompt(matchId, creatorSub);
             if (b != null && b.ExpectedKinds.Contains(nameof(MulliganCommand)))
@@ -1562,7 +1565,9 @@ public class MatchFacadeBridgeTests
         // Crucially, submit NOTHING — simulate a client that reloads the page
         // before it ever answers the opening decision.
         PromptDto? first = null;
-        for (var i = 0; i < 200 && first == null; i++)
+        // Deadline, not a fixed 200 x 5 ms (= 1 s) budget that a slow runner can miss (#3581).
+        var firstDeadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        while (first == null && DateTime.UtcNow < firstDeadline)
         {
             first = bridge.PeekBufferedPrompt(matchId, creatorSub);
             if (first == null) await Task.Delay(5);
@@ -1592,4 +1597,44 @@ public class MatchFacadeBridgeTests
         return new PassPriorityCommand();
     }
 
+    [Fact]
+    public void ForwardEvent_PerPlayerEnvelope_UnmappedRecipient_GetsTheSpectatorVariant_NeverPublic()
+    {
+        // A recipient the routing cannot map to a seat must never get the
+        // full-information Public variant of a masked event (CR 706).
+        var hub = new CaptureHub();
+        var bridge = BuildBridge(hub);
+        var matchId = Guid.NewGuid();
+        var aliceId = Guid.NewGuid();
+        var bobId = Guid.NewGuid();
+        var publicView = FakeEvent("CardDrawnEvent", """{"cardName":"Bolt"}""");
+        var spectatorView = FakeEvent("CardDrawnEvent", """{"hidden":true}""");
+        var envelope = new EventEnvelope(publicView,
+            new Dictionary<Guid, EventDto> { [aliceId] = FakeEvent(), [bobId] = FakeEvent() },
+            Spectator: spectatorView);
+
+        // Routing ids that match neither per-player key.
+        bridge.ForwardEvent(matchId, envelope, DefaultRouting(Guid.NewGuid(), Guid.NewGuid()));
+
+        hub.PerRecipient.Should().HaveCount(2);
+        hub.PerRecipient.Should().OnlyContain(c => ReferenceEquals(c.Payload, spectatorView));
+        hub.Group.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ForwardEvent_PerPlayerEnvelope_UnmappedRecipient_WithoutASpectatorVariant_IsDropped()
+    {
+        var hub = new CaptureHub();
+        var bridge = BuildBridge(hub);
+        var aliceId = Guid.NewGuid();
+        var aliceView = FakeEvent("CardDrawnEvent", """{"cardName":"Bolt"}""");
+        var envelope = new EventEnvelope(FakeEvent("CardDrawnEvent", """{"cardName":"Bolt"}"""),
+            new Dictionary<Guid, EventDto> { [aliceId] = aliceView });
+
+        // creator-sub maps to Alice; opponent-sub maps to a seat with no variant.
+        bridge.ForwardEvent(Guid.NewGuid(), envelope, DefaultRouting(aliceId, Guid.NewGuid()));
+
+        hub.PerRecipient.Should().ContainSingle().Which.Payload.Should().BeSameAs(aliceView);
+        hub.Group.Should().BeEmpty();
+    }
 }

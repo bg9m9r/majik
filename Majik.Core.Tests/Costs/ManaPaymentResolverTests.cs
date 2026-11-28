@@ -440,6 +440,65 @@ public class ManaPaymentResolverTests
             .Which.Should().BeSameAs(dualGreen);
     }
 
+    // Issue 3597 — first-fit picking took the W/U dual for {W} and then had no
+    // source for {U}. A payment exists (Plains for {W}, dual for {U}), so both
+    // auto-selection and payment must find it, whatever the source order.
+
+    [Fact]
+    public void TryAutoSelectSources_DualListedBeforePlains_PaysWU()
+    {
+        var dual = NamedCardFactory.Create("Hallowed Fountain", _alice);
+        var plains = NamedCardFactory.Create("Plains", _alice);
+        OnBattlefield(dual, plains);
+
+        var ok = new ManaPaymentResolver().TryAutoSelectSources(_alice, ManaCost.Parse("WU"), out var payment);
+
+        ok.Should().BeTrue("Plains pays {W} and the dual pays {U}");
+        payment.Sources.Should().BeEquivalentTo(new[] { dual, plains });
+    }
+
+    [Fact]
+    public void Pay_DualBeforePlains_PaysWU_AndTapsBoth()
+    {
+        var dual = NamedCardFactory.Create("Hallowed Fountain", _alice);
+        var plains = NamedCardFactory.Create("Plains", _alice);
+        OnBattlefield(dual, plains);
+
+        var ok = new ManaPaymentResolver().Pay(_alice, ManaCost.Parse("WU"), new ManaPayment(new[] { dual, plains }));
+
+        ok.Should().BeTrue("the dual must make {U}, since the Plains can only make {W}");
+        ((Permanent)dual).IsTapped.Should().BeTrue();
+        ((Permanent)plains).IsTapped.Should().BeTrue();
+        _alice.ManaPool.Total.Should().Be(0);
+    }
+
+    [Fact]
+    public void TryAutoSelectSources_DoubleGreenSourceAndForest_PayGGG()
+    {
+        var forest = NamedCardFactory.Create("Forest", _alice);
+        var doubleGreen = MakeMultiColorSource("GG");
+        OnBattlefield(forest, doubleGreen);
+
+        var ok = new ManaPaymentResolver().TryAutoSelectSources(_alice, ManaCost.Parse("GGG"), out var payment);
+
+        ok.Should().BeTrue();
+        payment.Sources.Should().BeEquivalentTo(new[] { forest, doubleGreen });
+    }
+
+    [Fact]
+    public void TryAutoSelectSources_NoAssignmentPays_StillFails()
+    {
+        var dual = NamedCardFactory.Create("Hallowed Fountain", _alice);
+        var plains = NamedCardFactory.Create("Plains", _alice);
+        OnBattlefield(dual, plains);
+
+        var resolver = new ManaPaymentResolver();
+        resolver.TryAutoSelectSources(_alice, ManaCost.Parse("UU"), out _).Should().BeFalse("only one source can make {U}");
+        resolver.Pay(_alice, ManaCost.Parse("UU"), new ManaPayment(new[] { dual, plains })).Should().BeFalse();
+        ((Permanent)dual).IsTapped.Should().BeFalse();
+        ((Permanent)plains).IsTapped.Should().BeFalse();
+    }
+
     /// <summary>Build a battlefield permanent whose single mana ability adds the
     /// parsed multi-mana amount (e.g. "GG" → "{T}: Add {G}{G}"), for exercising
     /// the multi-color auto-select packing. Uses a plain Forest shell + an

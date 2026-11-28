@@ -101,9 +101,9 @@ public static class FrilledMysticFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etb = null;
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Frilled Mystic — you may counter target spell (CR 701.5)",
-            () =>
+            ctx =>
             {
                 if (etb == null) return;
                 var chosen = etb.ChosenTargets;
@@ -125,17 +125,10 @@ public static class FrilledMysticFactory
 
                 // CR 701.5 — counter the spell. Remove from stack and place
                 // the card in its owner's graveyard.
-                if (stack != null)
-                {
-                    OracleSpellBinder.RemoveFromStack(stack, spell);
-                }
-
-                var targetOwner = targetCard.Owner;
-                if (targetOwner != null && targetCard.Zone != ZoneType.Graveyard)
-                {
-                    targetOwner.Zones.Graveyard.AddCard(targetCard);
-                }
-                targetCard.SetZone(ZoneType.Graveyard);
+                // The dispatcher builds this card without a stack, so the
+                // live game's comes off the resolution context (issue 3585).
+                var liveStack = OracleSpellBinder.LiveStack(stack, ctx, CardName);
+                if (liveStack != null) OracleSpellBinder.CounterSpell(liveStack, spell);
             });
 
         etb = new TriggeredAbility(

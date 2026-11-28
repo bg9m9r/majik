@@ -58,8 +58,9 @@ public static class CascadeAction
     /// true. When the predicate returns false, the eligible card is
     /// bottomed with the rest.</param>
     /// <param name="random">Optional RNG for the random-order bottom step
-    /// (CR 702.85b). Defaults to a per-call <see cref="GameRandom"/> instance
-    /// — tests can pin order by passing a seeded instance.</param>
+    /// (CR 702.85b). Defaults to the game's RNG for the controller
+    /// (<see cref="GameRandomRegistry"/>) — tests can pin order by passing a
+    /// seeded instance.</param>
     public static CascadeResult Cascade(
         Player controller,
         int sourceManaValue,
@@ -69,7 +70,9 @@ public static class CascadeAction
         if (controller == null) throw new ArgumentNullException(nameof(controller));
 
         willCast ??= static _ => true;
-        random ??= new GameRandom();
+        // The game's seeded RNG (issue 3546): an unseeded one made same-seed
+        // games diverge.
+        random ??= GameRandomRegistry.Get(controller);
 
         var library = controller.Zones.Library;
         var exile = controller.Zones.Exile;
