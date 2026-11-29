@@ -1,0 +1,131 @@
+using FluentAssertions;
+using Majik.Core.Api.Tests.DeckValidation;
+using Majik.Core.Cards.Types;
+using Majik.Core.Zones;
+using Xunit;
+
+namespace Majik.Core.Api.Tests;
+
+/// <summary>
+/// The edict class, "Each opponent / Target player / Target opponent
+/// sacrifices a &lt;kind&gt; of their choice" (CR 701.16), alone and as the
+/// modes of a modal spell (CR 700.2), in real games through
+/// <see cref="GameFacade"/> with deck-built cards and two remote seats. The
+/// sacrificing player chooses (CR 701.16a): Bob's seat picks by name.
+/// </summary>
+public partial class FactorySpellsInAGameTests
+{
+    private static List<string> BobsBattlefield(Table t) =>
+        t.Bob.Zones.Battlefield.GetCards().Select(c => c.Name).ToList();
+
+    [Fact]
+    [Validates("Sheoldred's Edict", 0)]
+    [Validates("Sheoldred's Edict", 1)]
+    [Validates("Sheoldred's Edict", 2)]
+    public async Task SheoldredsEdict_NontokenCreatureMode_BobSacrificesTheOneHeChooses()
+    {
+        var alice = new Seat { Hand = ["Sheoldred's Edict"], Lands = Lands(CardSubtype.Swamp, 2) };
+        var bob = new Seat { Battlefield = ["Grizzly Bears", "Craw Wurm", "Liliana of the Veil"], Picks = ["Grizzly Bears"] };
+        var t = Build(alice, bob);
+
+        await Play(t, alice, bob, 1, 0,
+            new Step(true, "Sheoldred's Edict", () => true) { Mode = 0 });
+
+        BobsBattlefield(t).Should().NotContain("Grizzly Bears", "Bob chose to sacrifice the Bears")
+            .And.Contain(new[] { "Craw Wurm", "Liliana of the Veil" }, "one nontoken creature, and only a creature");
+        t.Bob.Zones.Graveyard.GetCards().Should().Contain(c => c.Name == "Grizzly Bears");
+    }
+
+    [Fact]
+    [Validates("Sheoldred's Edict", 1)]
+    [Validates("Sheoldred's Edict", 3)]
+    public async Task SheoldredsEdict_CreatureTokenMode_SacrificesATokenAndSparesTheCard()
+    {
+        var alice = new Seat { Hand = ["Sheoldred's Edict"], Lands = Lands(CardSubtype.Swamp, 2) };
+        var bob = new Seat { Hand = ["Raise the Alarm"], Battlefield = ["Grizzly Bears"], Lands = Lands(CardSubtype.Plains, 2) };
+        var t = Build(alice, bob);
+        int Soldiers() => t.Bob.Zones.Battlefield.GetCards().Count(c => c.Name.Contains("Soldier"));
+
+        await Play(t, alice, bob, 2, 1,
+            new Step(false, "Raise the Alarm", () => true),
+            new Step(true, "Sheoldred's Edict", () => Soldiers() == 2) { Mode = 1 });
+
+        Soldiers().Should().Be(1, "one creature token is sacrificed");
+        BobsBattlefield(t).Should().Contain("Grizzly Bears", "a nontoken creature is not a creature token");
+    }
+
+    [Fact]
+    [Validates("Sheoldred's Edict", 1)]
+    [Validates("Sheoldred's Edict", 4)]
+    public async Task SheoldredsEdict_PlaneswalkerMode_SacrificesThePlaneswalker()
+    {
+        var alice = new Seat { Hand = ["Sheoldred's Edict"], Lands = Lands(CardSubtype.Swamp, 2) };
+        var bob = new Seat { Battlefield = ["Grizzly Bears", "Liliana of the Veil"] };
+        var t = Build(alice, bob);
+
+        await Play(t, alice, bob, 1, 0,
+            new Step(true, "Sheoldred's Edict", () => true) { Mode = 2 });
+
+        BobsBattlefield(t).Should().NotContain("Liliana of the Veil").And.Contain("Grizzly Bears");
+    }
+
+    [Fact]
+    [Validates("Pick Your Poison", 0)]
+    [Validates("Pick Your Poison", 1)]
+    [Validates("Pick Your Poison", 2)]
+    public async Task PickYourPoison_ArtifactMode_BobSacrificesTheArtifactHeChooses()
+    {
+        var alice = new Seat { Hand = ["Pick Your Poison"], Lands = Lands(CardSubtype.Forest, 1) };
+        var bob = new Seat { Battlefield = ["Mind Stone", "Ornithopter", "Ghostly Prison", "Grizzly Bears"], Picks = ["Ornithopter"] };
+        var t = Build(alice, bob);
+
+        await Play(t, alice, bob, 1, 0,
+            new Step(true, "Pick Your Poison", () => true) { Mode = 0 });
+
+        BobsBattlefield(t).Should().NotContain("Ornithopter", "Bob chose the Ornithopter")
+            .And.Contain(new[] { "Mind Stone", "Ghostly Prison", "Grizzly Bears" });
+    }
+
+    [Fact]
+    [Validates("Pick Your Poison", 1)]
+    [Validates("Pick Your Poison", 3)]
+    public async Task PickYourPoison_EnchantmentMode_SacrificesTheEnchantment()
+    {
+        var alice = new Seat { Hand = ["Pick Your Poison"], Lands = Lands(CardSubtype.Forest, 1) };
+        var bob = new Seat { Battlefield = ["Mind Stone", "Ghostly Prison", "Grizzly Bears"] };
+        var t = Build(alice, bob);
+
+        await Play(t, alice, bob, 1, 0,
+            new Step(true, "Pick Your Poison", () => true) { Mode = 1 });
+
+        BobsBattlefield(t).Should().NotContain("Ghostly Prison").And.Contain(new[] { "Mind Stone", "Grizzly Bears" });
+    }
+
+    [Fact]
+    [Validates("Pick Your Poison", 1)]
+    [Validates("Pick Your Poison", 4)]
+    public async Task PickYourPoison_FlyingMode_SacrificesACreatureWithFlyingOnly()
+    {
+        var alice = new Seat { Hand = ["Pick Your Poison"], Lands = Lands(CardSubtype.Forest, 1) };
+        var bob = new Seat { Battlefield = ["Grizzly Bears", "Birds of Paradise"] };
+        var t = Build(alice, bob);
+
+        await Play(t, alice, bob, 1, 0,
+            new Step(true, "Pick Your Poison", () => true) { Mode = 2 });
+
+        BobsBattlefield(t).Should().NotContain("Birds of Paradise").And.Contain("Grizzly Bears", "a creature without flying is spared");
+    }
+
+    [Fact]
+    public async Task CruelEdict_TargetOpponentSacrificesTheCreatureTheyChoose()
+    {
+        var alice = new Seat { Hand = ["Cruel Edict"], Lands = Lands(CardSubtype.Swamp, 2) };
+        var bob = new Seat { Battlefield = ["Grizzly Bears", "Craw Wurm"], Picks = ["Craw Wurm"] };
+        var t = Build(alice, bob);
+
+        await Play(t, alice, bob, 1, 0,
+            new Step(true, "Cruel Edict", () => true) { Targets = ["Bob"] });
+
+        BobsBattlefield(t).Should().NotContain("Craw Wurm", "Bob chose the Wurm (CR 701.16a)").And.Contain("Grizzly Bears");
+    }
+}

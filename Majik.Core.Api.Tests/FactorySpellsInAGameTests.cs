@@ -78,6 +78,8 @@ public partial class FactorySpellsInAGameTests
         public int[] Xs { get; init; } = [];
         /// <summary>False when the script checks the cast never becomes possible.</summary>
         public bool Expected { get; init; } = true;
+        /// <summary>The mode chosen for a modal spell (CR 700.2).</summary>
+        public int Mode { get; init; }
         /// <summary>Play the card as the turn's land instead of casting it.</summary>
         public bool PlayLand { get; init; }
     }
@@ -198,6 +200,7 @@ public partial class FactorySpellsInAGameTests
         var seen = new List<string>();
         var targets = new Dictionary<Guid, Queue<string>> { [f.Alice.Id] = new(), [f.Bob.Id] = new() };
         var xs = new Dictionary<Guid, Queue<int>> { [f.Alice.Id] = new(), [f.Bob.Id] = new() };
+        var modes = new Dictionary<Guid, Queue<int>> { [f.Alice.Id] = new(), [f.Bob.Id] = new() };
         var stacked = false;
         var underpaid = new HashSet<Guid>();
         using var sub = f.SubscribePrompts(p =>
@@ -250,7 +253,12 @@ public partial class FactorySpellsInAGameTests
                 lock (xs) if (xs[me.Id].Count > 0) x = xs[me.Id].Dequeue();
                 answer = new ChooseXCommand(x);
             }
-            else if (Expects(nameof(ChooseModeCommand))) answer = new ChooseModeCommand(0);
+            else if (Expects(nameof(ChooseModeCommand)))
+            {
+                var mode = 0;
+                lock (modes) if (modes[me.Id].Count > 0) mode = modes[me.Id].Dequeue();
+                answer = new ChooseModeCommand(mode);
+            }
             else if (Expects(nameof(ChooseYesNoCommand)))
                 answer = new ChooseYesNoCommand(!(seat.DeclineCascade && p.YesNoView?.Question.StartsWith("Cascade") == true)
                     && !seat.No.Any(n => (p.YesNoView?.Question ?? p.Label ?? "").Contains(n)));
@@ -332,6 +340,7 @@ public partial class FactorySpellsInAGameTests
                         done.Add(s);
                         lock (targets) foreach (var n in s.Targets) targets[me.Id].Enqueue(n);
                         lock (xs) foreach (var x in s.Xs) xs[me.Id].Enqueue(x);
+                        if (s.Mode != 0) lock (modes) modes[me.Id].Enqueue(s.Mode);
                         answer = new CastSpellCommand(card.InstanceId, Array.Empty<Guid>(), null, null, optionId);
                         break;
                     }
