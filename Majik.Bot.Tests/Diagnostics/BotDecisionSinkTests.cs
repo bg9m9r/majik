@@ -114,12 +114,11 @@ public class BotDecisionSinkTests
     {
         var sink = new CapturingBotDecisionSink();
         var cfg = new BotConfig("Burn", DecisionSink: sink);
-        var bot = new BotPlayerAgent(new Majik.Core.Players.Player("BobBot", 20), cfg);
-
         // Construct a minimal context with the bot's player and run priority.
         var s = new BotTestScenario();
-        // Use s.Self as the bot's seat for the call shape — sink should still
-        // capture the decision because HeuristicStrategy was built from cfg.
+        // The bot's seat is the context's own player (ctx.Self): the bot
+        // reads the engine's offer for that player (#3673).
+        var bot = new BotPlayerAgent(s.Self, cfg);
         var action = await bot.ChoosePriorityActionAsync(s.Context);
         action.Should().NotBeNull();
 
