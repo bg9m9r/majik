@@ -53,6 +53,29 @@ public class EventPayloadGoldenTests
     }
 
     [Fact]
+    public void CardRevealedPayload_ALook_IsMaskedForAnyoneButItsViewerAndTheOwner()
+    {
+        var alice = new Player("Alice");
+        var bob = new Player("Bob");
+        var carol = new Player("Carol");
+        var card = new Card("Lightning Bolt", "R") { Owner = bob };
+        var look = new CardRevealedEvent(card, bob, ZoneType.Hand, "look", new[] { alice });
+
+        EventPayloadBuilder.RequiresPerViewerMasking(look).Should().BeTrue();
+        foreach (var viewer in new[] { alice, bob })
+        {
+            var seen = EventPayloadBuilder.Build(look, viewer);
+            Keys(seen).Should().BeEquivalentTo(new[] { "cardId", "cardName", "playerId", "from", "reason", "viewerIds" });
+            seen.GetProperty("cardId").GetGuid().Should().Be(card.InstanceId);
+        }
+        var masked = EventPayloadBuilder.Build(look, carol);
+        masked.GetProperty("cardId").GetGuid().Should().Be(Guid.Empty);
+        masked.GetProperty("cardName").GetString().Should().Be("(hidden)");
+        masked.GetProperty("hidden").GetBoolean().Should().BeTrue();
+        masked.GetProperty("viewerIds")[0].GetGuid().Should().Be(alice.Id);
+    }
+
+    [Fact]
     public void StepStartedPayload_Golden()
     {
         var alice = new Player("Alice");

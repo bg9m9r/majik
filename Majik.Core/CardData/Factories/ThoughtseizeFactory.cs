@@ -146,7 +146,7 @@ public static class ThoughtseizeFactory
                         // CR 701.16 — "Target player reveals their hand."
                         // RevealHelper publishes one CardRevealedEvent
                         // per card so portal clients can flash the hand.
-                        RevealHelper.RevealHand(eventBus, victim, CardName);
+                        using var revealedHand = RevealHelper.RevealHand(eventBus, victim, CardName);
 
                         // CR 700.2 — "You choose a nonland card from
                         // it." Pre-filter to nonland cards; ask the

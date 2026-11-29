@@ -64,24 +64,19 @@ public sealed class InquisitionOfKozilekPatternTemplate : ISpellTemplate
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect("inquisition-of-kozilek", () =>
+            return new IEffect[] { new Effect("inquisition-of-kozilek", async ctx =>
             {
                 if (target is not Player tp) return;
-                // CR 701.16 — "Target player reveals their hand": emit one
-                // CardRevealedEvent per card so clients can flash them briefly.
-                RevealHelper.RevealHand(eventBus, tp, "InquisitionOfKozilekPattern");
-                // v1: deterministic pick — first non-land card in target's hand
-                // whose mana value is <= cap. ManaCostValue lives on Card, so
-                // narrow from ICard before sampling the mv.
-                var pick = tp.Zones.Hand.GetCards()
-                    .OfType<Card>()
-                    .FirstOrDefault(c =>
-                        !c.HasType(Majik.Core.Cards.Types.CardType.Land)
-                        && c.ManaCostValue.TotalValue <= cap);
-                if (pick is null) return;
-                tp.Zones.Hand.RemoveCard(pick);
-                tp.Zones.Graveyard.AddCard(pick);
-                pick.SetZone(ZoneType.Graveyard);
+                // CR 701.20 — "Target player reveals their hand": shown to
+                // every player while the spell resolves.
+                using var revealedHand = RevealHelper.RevealHand(eventBus, tp, "InquisitionOfKozilekPattern");
+                // "You choose a nonland card from it with mana value <cap>
+                // or less. That player discards that card."
+                var pick = await HandChoice.ChooseAsync(ctx, tp, c =>
+                    c is Card card
+                    && !card.HasType(Majik.Core.Cards.Types.CardType.Land)
+                    && card.ManaCostValue.TotalValue <= cap).ConfigureAwait(false);
+                if (pick != null) Majik.Core.Primitives.Fx.DiscardCard(tp, pick, wasCost: false, eventBus);
             }) };
         });
 }

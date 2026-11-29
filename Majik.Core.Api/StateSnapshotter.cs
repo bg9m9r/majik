@@ -75,7 +75,7 @@ public static class StateSnapshotter
             Life: p.LifeTotal,
             HasLost: p.HasLost,
             Mana: SnapshotMana(p.ManaPool),
-            Hand: hideHidden ? HiddenZone(p.Zones.Hand) : SnapshotZone(p.Zones.Hand, viewer),
+            Hand: SnapshotHand(p, viewer, hideHidden),
             Battlefield: SnapshotZone(p.Zones.Battlefield, viewer),
             Graveyard: SnapshotZone(p.Zones.Graveyard, viewer, NotBeingCast),
             Library: HiddenZone(p.Zones.Library),       // always hidden, even to owner
@@ -83,20 +83,33 @@ public static class StateSnapshotter
     }
 
     /// <summary>Zone whose contents are hidden — DTO carries only the count.</summary>
-    private static ZoneDto HiddenZone(IZone zone)
+    private static ZoneDto HiddenZone(IZone zone) =>
+        new(zone.GetCards().Select(_ => HiddenCard()).ToList());
+
+    private static CardSnapshotDto HiddenCard() => new(
+        InstanceId: Guid.Empty,
+        Name: "(hidden)",
+        ManaCost: "",
+        Types: System.Array.Empty<string>(),
+        Power: null,
+        Toughness: null,
+        Tapped: false,
+        SummoningSickness: false,
+        Abilities: System.Array.Empty<AbilityDto>());
+
+    /// <summary>CR 400.2 / CR 701.20 — a hand as <paramref name="viewer"/> sees
+    /// it. Another player's hand: placeholders, except a card currently revealed
+    /// to the viewer, snapshotted in full at its position with
+    /// <see cref="CardSnapshotDto.IsRevealed"/>. The viewer's own hand: every
+    /// card, flagged when another player can currently see it. The spectator
+    /// (null viewer) sees every card, unflagged.</summary>
+    private static ZoneDto SnapshotHand(Player p, Player? viewer, bool hideHidden)
     {
-        var n = zone.GetCards().Count();
-        var placeholders = Enumerable.Range(0, n).Select(_ => new CardSnapshotDto(
-            InstanceId: Guid.Empty,
-            Name: "(hidden)",
-            ManaCost: "",
-            Types: System.Array.Empty<string>(),
-            Power: null,
-            Toughness: null,
-            Tapped: false,
-            SummoningSickness: false,
-            Abilities: System.Array.Empty<AbilityDto>())).ToList();
-        return new ZoneDto(placeholders);
+        if (viewer is null) return SnapshotZone(p.Zones.Hand, viewer);
+        return new ZoneDto(p.Zones.Hand.GetCards().Select(c =>
+            hideHidden
+                ? HandReveals.IsVisibleTo(c, viewer) ? SnapshotCard(c, viewer) with { IsRevealed = true } : HiddenCard()
+                : SnapshotCard(c, viewer) with { IsRevealed = HandReveals.IsSeenByAnotherPlayer(c) }).ToList());
     }
 
     private static ManaPoolDto SnapshotMana(ManaPool pool) => new(

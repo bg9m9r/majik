@@ -69,7 +69,7 @@ public static class InquisitionOfKozilekFactory
                         if (raw is not Player victim) return;
 
                         // CR 701.16 — reveal the hand.
-                        RevealHelper.RevealHand(eventBus, victim, CardName);
+                        using var revealedHand = RevealHelper.RevealHand(eventBus, victim, CardName);
 
                         // CR 700.2 — "a nonland card ... with mana value 3 or less."
                         var legal = victim.Zones.Hand.GetCards()

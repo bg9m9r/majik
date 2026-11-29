@@ -108,7 +108,14 @@ public sealed record CardSnapshotDto(
     // CR 708.6 — for the face-down permanent's controller (and the all-revealed
     // spectator view) only: the card it represents, so the controller can look
     // at it. Null for everyone else, and for face-up cards.
-    CardSnapshotDto? FaceDownCard = null);
+    CardSnapshotDto? FaceDownCard = null,
+    // CR 701.20 — a card in a hand that the viewer is entitled to see only
+    // because it is revealed (or the viewer is looking at it). In another
+    // player's hand: the card is snapshotted in full at its hand position,
+    // every other card of that hand stays the "(hidden)" placeholder. In the
+    // viewer's own hand: true when some other player can currently see the
+    // card. False everywhere else, and in the spectator (null viewer) view.
+    bool IsRevealed = false);
 
 public sealed record AbilityDto(string Kind, string Description, Guid? Id = null);
 

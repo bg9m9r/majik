@@ -75,7 +75,7 @@ public sealed class RevealHandThenExileTemplate : ISpellTemplate
                 if (target is not Player tp) return;
                 // CR 701.16 — "Target opponent reveals their hand": one
                 // CardRevealedEvent per card before the exile fires.
-                RevealHelper.RevealHand(eventBus, tp, "RevealHandThenExile");
+                using var revealedHand = RevealHelper.RevealHand(eventBus, tp, "RevealHandThenExile");
                 var pick = tp.Zones.Hand.GetCards()
                     .FirstOrDefault(c => !c.HasType(Majik.Core.Cards.Types.CardType.Land));
                 if (pick is null) return;

@@ -1,3 +1,4 @@
+using Majik.Core.Cards;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
@@ -5,33 +6,41 @@ using Majik.Core.Zones;
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
 /// <summary>
-/// Helper for reveal-hand spell templates. Emits one
-/// <see cref="CardRevealedEvent"/> per card in the target player's hand so
-/// the wire delta (and the portal client subscribed via SignalR) can flash
-/// the opponent's hand contents per CR 701.16.
-///
-/// Centralised so every "Target opponent reveals their hand" template
-/// (Thoughtseize, Duress, Castigate, Inquisition of Kozilek, …) emits the
-/// same shape — and so future Reveal* templates can opt in with one line.
+/// CR 701.20 — "target player reveals their hand". The hand is shown to every
+/// player for as long as the returned scope is alive: dispose it when the
+/// revealing effect finishes (<c>using var revealed = RevealHelper.RevealHand(...)</c>).
+/// One <see cref="CardRevealedEvent"/> is published per card.
 /// </summary>
 internal static class RevealHelper
 {
-    /// <summary>
-    /// Publish a <see cref="CardRevealedEvent"/> for every card currently in
-    /// <paramref name="player"/>'s hand. No-op when <paramref name="eventBus"/>
-    /// is null (templates may be bound without a bus in unit fixtures).
-    ///
-    /// The hand snapshot is materialised before publish so subscribers can
-    /// mutate the hand (e.g. trigger a discard) without invalidating the
-    /// reveal sequence.
-    /// </summary>
-    public static void RevealHand(IEventBus? eventBus, Player player, string reason)
+    public static IDisposable RevealHand(IEventBus? eventBus, Player player, string reason)
     {
-        if (eventBus is null) return;
         var hand = player.Zones.Hand.GetCards().ToList();
-        foreach (var card in hand)
+        var scope = HandReveals.RevealToAll(hand);
+        if (eventBus is not null)
         {
-            eventBus.Publish(new CardRevealedEvent(card, player, ZoneType.Hand, reason));
+            foreach (var card in hand)
+            {
+                eventBus.Publish(new CardRevealedEvent(card, player, ZoneType.Hand, reason));
+            }
         }
+        return scope;
+    }
+
+    /// <summary>"Look at target player's hand": the hand is shown to
+    /// <paramref name="viewer"/> only, for as long as the returned scope is
+    /// alive. The events name the viewer so no one else is told the cards.</summary>
+    public static IDisposable LookAtHand(IEventBus? eventBus, Player viewer, Player player, string reason)
+    {
+        var hand = player.Zones.Hand.GetCards().ToList();
+        var scope = HandReveals.ShowTo(viewer, hand);
+        if (eventBus is not null)
+        {
+            foreach (var card in hand)
+            {
+                eventBus.Publish(new CardRevealedEvent(card, player, ZoneType.Hand, reason, new[] { viewer }));
+            }
+        }
+        return scope;
     }
 }

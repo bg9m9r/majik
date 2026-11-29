@@ -196,7 +196,7 @@ public static class CabalTherapistFactory
                 if (resolved is not Player victim) return;
 
                 // CR 701.16 — "target player reveals their hand."
-                RevealHelper.RevealHand(eventBus, victim, CardName);
+                using var revealedHand = RevealHelper.RevealHand(eventBus, victim, CardName);
 
                 // CR 701.16a — "discards all cards with that name." A null /
                 // empty name matches nothing (defensive — no nameless sweep).

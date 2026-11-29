@@ -137,7 +137,7 @@ public static class PelakkaPredationFactory
                         if (raw is not Player victim) return;
 
                         // CR 701.16 — "Target opponent reveals their hand."
-                        RevealHelper.RevealHand(eventBus, victim, CardName);
+                        using var revealedHand = RevealHelper.RevealHand(eventBus, victim, CardName);
 
                         // CR 700.2 — "a card from it with mana value 3 or
                         // greater." No card-type restriction.
