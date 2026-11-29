@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -288,19 +289,7 @@ public static class BedlamRevelerFactory
                         controller.MarkTriedToDrawFromEmptyLibrary();
                         break;
                     }
-                    if (zones != null)
-                    {
-                        zones.MoveCard(top, ZoneType.Library, ZoneType.Hand);
-                    }
-                    else
-                    {
-                        controller.Zones.Library.RemoveCard(top);
-                        controller.Zones.Hand.AddCard(top);
-                        if (top is Card concreteTop)
-                        {
-                            concreteTop.SetZone(ZoneType.Hand);
-                        }
-                    }
+                    Fx.CompleteDraw(controller, top);
                 }
             });
 

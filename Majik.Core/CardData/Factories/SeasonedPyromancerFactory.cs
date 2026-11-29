@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -264,9 +265,7 @@ public static class SeasonedPyromancerFactory
                 controller.MarkTriedToDrawFromEmptyLibrary();
                 break;
             }
-            controller.Zones.Library.RemoveCard(top);
-            controller.Zones.Hand.AddCard(top);
-            top.SetZone(ZoneType.Hand);
+            Fx.CompleteDraw(controller, top);
         }
     }
 

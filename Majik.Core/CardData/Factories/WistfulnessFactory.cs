@@ -224,9 +224,7 @@ public static class WistfulnessFactory
                 player.MarkTriedToDrawFromEmptyLibrary();
                 break;
             }
-            player.Zones.Library.RemoveCard(top);
-            player.Zones.Hand.AddCard(top);
-            top.SetZone(ZoneType.Hand);
+            Fx.CompleteDraw(player, top);
         }
 
         for (var i = 0; i < DiscardCount; i++)

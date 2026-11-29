@@ -6,6 +6,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Majik.Core.Events;
 using Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -174,9 +175,7 @@ public static class VendilionCliqueFactory
                 // top is unchanged).
                 var top = target.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null) return;
-                target.Zones.Library.RemoveCard(top);
-                target.Zones.Hand.AddCard(top);
-                top.SetZone(ZoneType.Hand);
+                Fx.CompleteDraw(target, top);
             });
 
         etb = new TriggeredAbility(

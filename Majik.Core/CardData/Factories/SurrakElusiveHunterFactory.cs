@@ -11,6 +11,7 @@ using Majik.Core.Spells;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using System.Linq;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -191,9 +192,7 @@ public static class SurrakElusiveHunterFactory
                 }
                 else
                 {
-                    controller.Zones.Library.RemoveCard(top);
-                    controller.Zones.Hand.AddCard(top);
-                    top.SetZone(ZoneType.Hand);
+                    Fx.CompleteDraw(controller, top);
                 }
             });
 

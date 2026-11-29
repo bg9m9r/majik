@@ -41,7 +41,6 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
         ["Monumental Henge"] = "land, built by binders not its factory: has 0 activated abilities in play, prints 1",
         ["Nishoba Brawler"] = "is 0/3, should be 2/3",
         ["Ocelot Pride"] = "no Cat token at the end step after gaining life (life 23)",
-        ["Orcish Bowmasters"] = "no Orc Army was amassed: the token dies as a 0/0; and the opponent-draw trigger never fires, because no CardDrawnEvent is published for a draw (#3695)",
         ["Pinnacle Monk"] = "after a noncreature spell it is 2/2, should be 3/3 (printed 2/2, prowess, CR 702.108)",
         ["Pithing Needle"] = "Bob can still activate Mishra's Bauble",
         ["Quantum Riddler"] = "its enters-draw with an empty hand left 1 cards in hand, should be 2 (one card, plus one more)",
@@ -554,7 +553,7 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
         if (bowmasters.Zone != ZoneType.Battlefield) return $"control failed: Bowmasters was not on the battlefield{Why(t)}";
         if (opt.Zone == ZoneType.Hand || lifeBeforeOpt < 0) return $"control failed: Bob did not cast Opt{Why(t)}";
         return t.Bob.LifeTotal == lifeBeforeOpt - 1 ? null
-            : $"Bob drew a second card on his turn (Opt) and is at {t.Bob.LifeTotal}, should be {lifeBeforeOpt - 1}: the draw trigger never fires (no CardDrawnEvent is published for a draw, #3695)";
+            : $"Bob drew a second card on his turn (Opt) and is at {t.Bob.LifeTotal}, should be {lifeBeforeOpt - 1}: the draw trigger did not fire";
     }
     // =====================================================================
     // triggered abilities

@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 
+using Majik.Core.Primitives;
 // Resolve the LibraryShuffle helper via fully-qualified name to keep the
 // import set minimal.
 
@@ -142,9 +143,7 @@ public static class PonderFactory
                     caster.MarkTriedToDrawFromEmptyLibrary();
                     return;
                 }
-                caster.Zones.Library.RemoveCard(top);
-                caster.Zones.Hand.AddCard(top);
-                top.SetZone(ZoneType.Hand);
+                Fx.CompleteDraw(caster, top);
             }),
         };
     }
