@@ -1136,8 +1136,10 @@ public sealed class TurnDriver
             // CR 601.2f — a kicker's mana is part of the total cost before
             // increases and reductions apply (KickerAdditionalCost.TotalCost).
             var cost = faceCostOverride
-                ?? cast.AlternativeCost?.AlternativeManaCost
-                ?? Majik.Core.Costs.KickerAdditionalCost.TotalCost(castCard, actor, _players, cast.AdditionalCosts);
+                ?? (cast.AlternativeCost is { } alternative
+                    // CR 601.2f — a face cast (split half, adventure) is priced as that spell.
+                    ? Majik.Core.Costs.CastFaces.CastCost(castCard, actor, _players, alternative)
+                    : Majik.Core.Costs.KickerAdditionalCost.TotalCost(castCard, actor, _players, cast.AdditionalCosts));
             var kickerFolded = faceCostOverride is null && cast.AlternativeCost is null;
 
             // CR 601.2f — fold the announced X into the effective cost as
@@ -1359,12 +1361,12 @@ public sealed class TurnDriver
             var definition = resolved
                 ?? Majik.Core.Game.SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>());
 
-            bool PayCostIncrease(Majik.Core.ValueObjects.ManaCost total)
-            {
-                if (total.TotalValue == 0) return true;
-                return manaResolver.TryAutoSelectSources(actor, total, out var auto)
-                    && manaResolver.Pay(actor, total, auto, spentOn: card, false, out _, out _);
-            }
+            // CR 601.2f-h — a cost increase on the free cast: auto-paid, or
+            // paid from sources the player names when only a source auto-pay
+            // does not use can pay it (a Treasure, #3683).
+            Task<bool> PayCostIncreaseAsync(Majik.Core.ValueObjects.ManaCost total, CancellationToken token) =>
+                Majik.Core.Costs.ActivationMana.PayNowAsync(actor, total, card, _agents[actor], ctx, manaResolver,
+                    payment => manaResolver.Pay(actor, total, payment, spentOn: card, false, out _, out _), token);
 
             try
             {
@@ -1374,7 +1376,7 @@ public sealed class TurnDriver
                         "Cast without paying its mana cost",
                         Majik.Core.ValueObjects.ManaCost.Parse(string.Empty)),
                     preChosenMana: Majik.Core.Players.Agents.ManaPayment.Empty,
-                    payManaCost: PayCostIncrease,
+                    payManaCostAsync: PayCostIncreaseAsync,
                     preChosenX: definition.HasVariableX ? 0 : null);
                 return true;
             }
@@ -1429,7 +1431,9 @@ public sealed class TurnDriver
                 && !(Majik.Core.Costs.ActivationMana.ManaPart(activate.Ability.Costs, actor) is { } activateMana
                     && new Majik.Core.Costs.CostPayment().CanPayCosts(
                         actor, Majik.Core.Costs.ActivationMana.NonMana(activate.Ability.Costs), activateSpendContext)
-                    && manaResolver.TryAutoSelectSources(actor, activateMana, out _,
+                    // #3683 — a source auto-pay does not use (its cost
+                    // sacrifices) still counts: the player names it.
+                    && manaResolver.TrySelectSourcesAllowing(actor, activateMana, _ => true, out _,
                         Majik.Core.Costs.ActivationMana.SourceSpentByCost(
                             activate.Ability.Costs, activate.Ability.Source as Majik.Core.Cards.ICard))))
             {

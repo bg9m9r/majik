@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
@@ -74,6 +75,17 @@ public static class PrimeSpeakerVannifarFactory
         CardDefinitionLoader.FromEmbeddedResource("prime-speaker-vannifar");
 
     /// <summary>
+    /// The live game's build (#3683): the sacrifice cost publishes
+    /// <see cref="PermanentSacrificedEvent"/> on the game's event bus (CR
+    /// 701.16a), so "whenever a player sacrifices" payoffs see this outlet.
+    /// </summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return Create(ctx.Owner, ctx.Services.Zones, ctx.Services.EventBus);
+    }
+
+    /// <summary>
     /// Construct Prime Speaker Vannifar with no engine bus wiring (shape /
     /// dispatcher path). The activated ability is fully attached and
     /// exercisable; the sacrifice cost publishes no
@@ -89,7 +101,7 @@ public static class PrimeSpeakerVannifarFactory
     /// route through it so aristocrat payoffs (CR 701.16a) and ETB triggers
     /// (CR 603.6a) fire on the tutored permanent.
     /// </summary>
-    public static Creature Create(Player owner, ZoneService? zoneService)
+    internal static Creature Create(Player owner, ZoneService? zoneService, IEventBus? eventBus = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -107,12 +119,9 @@ public static class PrimeSpeakerVannifarFactory
         //   Sacrifice another creature -> SacrificeAnotherCreatureCost
         // sorcerySpeed: true          -> CR 117.1a / 307.5 timing rider.
         // ----------------------------------------------------------------
-        // CR 701.16a — when the zone service exposes an event bus the
-        // sacrifice fires PermanentSacrificedEvent so aristocrat payoffs see
-        // this outlet. ZoneService keeps its bus private, so we credit the
-        // sacrifice via the same registry-routed move path the tutor uses and
-        // leave the cost's optional bus null on the factory-direct path.
-        var sacrificeCost = new SacrificeAnotherCreatureCost(card);
+        // CR 701.16a — with the game's event bus the sacrifice publishes
+        // PermanentSacrificedEvent, so aristocrat payoffs see this outlet.
+        var sacrificeCost = new SacrificeAnotherCreatureCost(card, eventBus);
 
         var tutorEffect = new Effect(
             $"{CardName}: tutor a creature with mana value == 1 + sacrificed creature's MV onto the battlefield, then shuffle",

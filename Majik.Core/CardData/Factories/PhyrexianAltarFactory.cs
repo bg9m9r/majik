@@ -112,5 +112,6 @@ public sealed class PhyrexianAltarManaAbility : ManaAbility
             tapsAsCost: false)
     {
         SacrificeChoice = sacrificeCost;
+        CostSacrificesOrDiscards = true;
     }
 }
