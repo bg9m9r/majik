@@ -15205,7 +15205,7 @@
 ==== eldrazi-displacer ====
 {
   "name": "Eldrazi Displacer",
-  "manaCost": "{2}{C}",
+  "manaCost": "{2}{W}",
   "primaryType": "Creature",
   "cardTypes": [
     "Creature"
@@ -15248,7 +15248,9 @@
     "list": []
   },
   "mdfc": null,
-  "colors": []
+  "colors": [
+    "White"
+  ]
 }
 ==== eldrazi-obligator ====
 {
