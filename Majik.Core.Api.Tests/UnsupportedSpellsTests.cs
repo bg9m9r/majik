@@ -188,6 +188,7 @@ public class UnsupportedSpellsTests
             }
             else if (p.ExpectedKinds.Contains(nameof(DeclareAttackersCommand))) answer = new DeclareAttackersCommand(Array.Empty<AttackerDeclarationDto>());
             else if (p.ExpectedKinds.Contains(nameof(DeclareBlockersCommand))) answer = new DeclareBlockersCommand(Array.Empty<BlockerDeclarationDto>());
+            else if (CleanupDiscardAnswer.For(p) is { } discard) answer = discard;
             else { lock (problems) problems.Add("unexpected prompt " + string.Join("/", p.ExpectedKinds)); return; }
             _ = f.SubmitAsync(answer with { PlayerId = p.PlayerId }).ContinueWith(
                 r => { lock (problems) problems.Add("rejected: " + r.Exception!.InnerException!.Message); },
