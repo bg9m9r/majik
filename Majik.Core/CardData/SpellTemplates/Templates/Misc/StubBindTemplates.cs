@@ -212,59 +212,6 @@ public sealed class UntapAllYourCreaturesTemplate : ISpellTemplate
 }
 
 /// <summary>
-/// "Target player sacrifices a creature" / "Each opponent sacrifices a
-/// creature" — Diabolic Edict, Cruel Edict, Innocent Blood family.
-/// v1 stub: deterministic pick (first non-token creature the target
-/// controls) and move to graveyard. Targets one player.
-/// </summary>
-public sealed class TargetPlayerSacrificesCreatureTemplate : ISpellTemplate
-{
-    private static readonly Regex Pattern = new(
-        @"target\s+(?:player|opponent)\s+sacrifices\s+a\s+creature(?:\s+of\s+their\s+choice)?",
-        RegexOptions.IgnoreCase);
-
-    public int Priority => 60;
-    public string Name => "TargetPlayerSacrificesCreature";
-    public BotIntent Intent => BotIntent.Removal;
-
-    public SpellDefinition? TryBind(SpellBindContext ctx) =>
-        SpellTemplateBindHelper.DefaultTryBind(this, ctx);
-
-    public IReadOnlyDictionary<string, string>? TryExtractParams(string oracleText) =>
-        Pattern.IsMatch(oracleText) ? EmptyParams.Instance : null;
-
-    public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx)
-    {
-        var resolver = ctx.Resolver;
-        var eventBus = ctx.EventBus;
-        return new SpellDefinition(
-            Modes: Array.Empty<string>(),
-            HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest("target player", 1, 1, Array.Empty<object>()) },
-            EffectFactory: p =>
-            {
-                var target = resolver(p.Targets[0][0]);
-                return new IEffect[] { new Effect("edict", () =>
-                {
-                    if (target is not Player tp) return;
-                    var pick = tp.Zones.Battlefield.GetCards()
-                        .OfType<Creature>()
-                        .FirstOrDefault();
-                    if (pick == null) return;
-                    // Edicts are "target player sacrifices" — CR 701.16
-                    // sacrifice bypasses Indestructible / regeneration. With a
-                    // bus, publish a PermanentSacrificedEvent crediting the
-                    // target player (CR 701.16a) so "whenever an opponent
-                    // sacrifices …" aristocrat payoffs (It That Betrays,
-                    // Mayhem Devil) fire on the edict path.
-                    if (eventBus != null) Fx.Sacrifice(pick, tp, eventBus);
-                    else Fx.Sacrifice(pick);
-                }) };
-            });
-    }
-}
-
-/// <summary>
 /// "Put a +1/+1 counter on each creature you control" — Inspiring
 /// Roar, Tribute to the Wild's friendly-side variants, etc.
 /// </summary>
@@ -730,64 +677,6 @@ public sealed class ShuffleGraveyardIntoLibraryTemplate : ISpellTemplate
                     // library" which the rules treat as an explicit shuffle
                     // of the destination library.
                     Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(pl, "graveyard-into-library");
-                }) };
-            });
-    }
-}
-
-/// <summary>
-/// "Each opponent sacrifices a [creature|permanent|artifact|
-/// enchantment|...]" — Tribute to the Wild, Soul Shatter,
-/// Diabolic Edict's "each opponent" variant. v1 stub: deterministic
-/// pick (first creature each opponent controls). Iterates only the
-/// caster's reachable opponents (TODO: ChosenSpellParams.AllPlayers
-/// once wired).
-/// </summary>
-public sealed class EachOpponentSacrificesCreatureTemplate : ISpellTemplate
-{
-    private static readonly Regex Pattern = new(
-        @"each\s+opponent\s+sacrifices\s+a\s+creature",
-        RegexOptions.IgnoreCase);
-
-    public int Priority => 60;
-    public string Name => "EachOpponentSacrificesCreature";
-    public BotIntent Intent => BotIntent.Removal;
-
-    public SpellDefinition? TryBind(SpellBindContext ctx) =>
-        SpellTemplateBindHelper.DefaultTryBind(this, ctx);
-
-    public IReadOnlyDictionary<string, string>? TryExtractParams(string oracleText) =>
-        Pattern.IsMatch(oracleText) ? EmptyParams.Instance : null;
-
-    public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx)
-    {
-        var caster = ctx.Caster;
-        var eventBus = ctx.EventBus;
-        return new SpellDefinition(
-            Modes: Array.Empty<string>(),
-            HasVariableX: false,
-            TargetRequests: Array.Empty<TargetRequest>(),
-            EffectFactory: p =>
-            {
-                var allPlayers = p.AllPlayers;
-                return new IEffect[] { new Effect("each opp sac creature", () =>
-                {
-                    if (allPlayers == null) return;
-                    foreach (var pl in allPlayers)
-                    {
-                        if (ReferenceEquals(pl, caster)) continue;
-                        var pick = pl.Zones.Battlefield.GetCards()
-                            .OfType<Creature>()
-                            .FirstOrDefault();
-                        if (pick == null) continue;
-                        // "Each opponent sacrifices a creature" — CR 701.16
-                        // sacrifice bypasses Indestructible / regeneration.
-                        // With a bus, publish a PermanentSacrificedEvent
-                        // crediting each affected opponent (CR 701.16a) so
-                        // aristocrat payoffs fire.
-                        if (eventBus != null) Fx.Sacrifice(pick, pl, eventBus);
-                        else Fx.Sacrifice(pick);
-                    }
                 }) };
             });
     }

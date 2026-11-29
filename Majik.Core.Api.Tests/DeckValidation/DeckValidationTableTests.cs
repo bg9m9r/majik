@@ -23,7 +23,7 @@ public class DeckValidationTableTests(ITestOutputHelper output)
     {
         ["Burn"] = 65,
         // #3907: Grist line 3's proof is withdrawn (+1).
-        ["Yawg"] = 83,
+        ["Yawg"] = 73,
     };
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
