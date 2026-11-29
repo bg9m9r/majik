@@ -81,6 +81,14 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
+    private static readonly DiagnosticDescriptor UnreachableCreateDescriptor = new(
+        id: "MJK005",
+        title: "Migrated factory keeps a public Create the dispatcher cannot call",
+        messageFormat: "Factory '{0}' declares Create(CardBuildContext) but still has {1} public Create overload(s) the dispatcher cannot call; make them non-public so the card has one live path",
+        category: "Majik.CardData",
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
+
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         var factoryEntries = context.SyntaxProvider
@@ -187,6 +195,8 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
         var hasArgsCreate = false;
         var hasEffectsCreate = false;
         var hasDefine = false;
+        var hasContextCreate = false;
+        var otherPublicCreates = 0;
         foreach (var defineMember in cls.GetMembers("Define"))
         {
             if (defineMember is not IMethodSymbol dm) continue;
@@ -205,7 +215,15 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
             if (m.DeclaredAccessibility != Accessibility.Public) continue;
             if (m.Parameters.Length == 0) continue;
             var first = m.Parameters[0];
-            if (first.Type.Name != "Player") continue;
+
+            // #3654 stage 1 — the context entry point, Create(CardBuildContext).
+            if (m.Parameters.Length == 1 && first.Type.Name == "CardBuildContext")
+            {
+                hasContextCreate = true;
+                continue;
+            }
+            if (first.Type.Name != "Player") { otherPublicCreates++; continue; }
+            var dispatchable = false;
 
             // Args[] overload — Create(Player, string[]).
             if (m.Parameters.Length == 2
@@ -213,6 +231,7 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
                 && arr.ElementType.SpecialType == SpecialType.System_String)
             {
                 hasArgsCreate = true;
+                dispatchable = true;
                 continue;
             }
 
@@ -228,6 +247,7 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
                 && m.Parameters[1].Type.Name == "ContinuousEffectsService")
             {
                 hasEffectsCreate = true;
+                dispatchable = true;
                 continue;
             }
 
@@ -237,7 +257,7 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
             {
                 if (!m.Parameters[i].HasExplicitDefaultValue) { restOk = false; break; }
             }
-            if (restOk) hasCreate = true;
+            if (restOk) { hasCreate = true; dispatchable = true; }
 
             // `Create(Player owner, string cardName, [defaults...])`.
             if (m.Parameters.Length >= 2
@@ -248,8 +268,9 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
                 {
                     if (!m.Parameters[i].HasExplicitDefaultValue) { namedRestOk = false; break; }
                 }
-                if (namedRestOk) hasNamedCreate = true;
+                if (namedRestOk) { hasNamedCreate = true; dispatchable = true; }
             }
+            if (!dispatchable) otherPublicCreates++;
         }
 
         return new FactoryEntry(
@@ -261,6 +282,8 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
             hasArgsCreate,
             hasEffectsCreate,
             hasDefine,
+            hasContextCreate,
+            otherPublicCreates,
             location);
     }
 
@@ -505,7 +528,54 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
         sb.AppendLine("            _ => null,");
         sb.AppendLine("        };");
         sb.AppendLine("    }");
+        sb.AppendLine();
+
+        // ── Context dispatch (#3654 stage 1) ───────────────────────────
+        // Factories that declare Create(CardBuildContext) are built through
+        // it, for every card type, against the game's live services. Every
+        // other name returns null and the caller takes its existing path.
+        var contextNames = map.Where(kvp => kvp.Value.Entry.HasContextCreate).Select(kvp => kvp.Key).ToList();
+        sb.AppendLine($"    /// <summary>Names whose factory declares <c>Create(CardBuildContext)</c>.</summary>");
+        sb.AppendLine($"    private static readonly string[] GeneratedContextCardNames =");
+        sb.AppendLine("    {");
+        foreach (var n in contextNames)
+        {
+            sb.AppendLine($"        {SymbolDisplay.FormatLiteral(n, true)},");
+        }
+        sb.AppendLine("    };");
+        sb.AppendLine();
+        sb.AppendLine($"    /// <summary>");
+        sb.AppendLine($"    /// Context-aware dispatch for factories exposing a");
+        sb.AppendLine($"    /// <c>Create(CardBuildContext)</c> entry point, or <c>null</c>.");
+        sb.AppendLine($"    /// </summary>");
+        sb.AppendLine($"    private static ICard? {DispatcherMethodName}WithContext(string name, global::Majik.Core.CardData.CardBuildContext ctx)");
+        sb.AppendLine("    {");
+        sb.AppendLine("        return name switch");
+        sb.AppendLine("        {");
+        foreach (var n in contextNames)
+        {
+            sb.AppendLine($"            {SymbolDisplay.FormatLiteral(n, true)} => {map[n].Entry.FullyQualifiedName}.Create(ctx),");
+        }
+        sb.AppendLine("            _ => null,");
+        sb.AppendLine("        };");
+        sb.AppendLine("    }");
         sb.AppendLine("}");
+
+        // MJK005 — a migrated factory keeps exactly one live path: a public
+        // Create the dispatcher cannot call is dead code a test may still
+        // exercise in place of the real build (#3654 stage 3 makes this an
+        // error).
+        foreach (var entry in entries)
+        {
+            if (entry.HasContextCreate && entry.OtherPublicCreates > 0)
+            {
+                spc.ReportDiagnostic(Diagnostic.Create(
+                    UnreachableCreateDescriptor,
+                    entry.Location,
+                    entry.DisplayName,
+                    entry.OtherPublicCreates));
+            }
+        }
 
         spc.AddSource("NamedCardFactory.Generated.g.cs", sb.ToString());
     }
@@ -521,6 +591,8 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
         bool HasArgsCreateOverload,
         bool HasEffectsCreateOverload,
         bool HasDefineMethod,
+        bool HasContextCreate,
+        int OtherPublicCreates,
         Location? Location);
 
     private sealed record DispatchArm(FactoryEntry Entry, ImmutableArray<string> Args);

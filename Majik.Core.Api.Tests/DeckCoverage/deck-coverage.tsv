@@ -146,9 +146,9 @@ Belcher	sideboard	Roiling Vortex	2	works
 Belcher	sideboard	Smash to Smithereens	2	works	
 Belcher	sideboard	Wear // Tear	2	cannot be cast	not offered as a cast with mana and targets available
 BorosEnergy	main	Ajani, Nacatl Pariah	4	cannot tell	line 1 (no oracle text in the card data)
-BorosEnergy	main	Arena of Glory	1	cannot tell	line 3 {R}, {T}, Exert this land: Add {R}{R}. If that mana is sp...
+BorosEnergy	main	Arena of Glory	1	works	
 BorosEnergy	main	Arid Mesa	4	works	
-BorosEnergy	main	Blood Moon	1	cannot tell	line 1 Nonbasic lands are Mountains.
+BorosEnergy	main	Blood Moon	1	works	
 BorosEnergy	main	Boromir, Warden of the Tower	1	works	
 BorosEnergy	main	Dalkovan Encampment	1	missing ability	line 3 {2}{W}, {T}: Whenever you attack this turn, create two 1/...
 BorosEnergy	main	Elegant Parlor	2	works	
@@ -181,7 +181,7 @@ BorosEnergy	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token woul
 BorosEnergy	sideboard	Sanctifier en-Vec	2	cannot tell	line 3 If a black or red permanent, spell, or card not on the ba...
 BorosEnergy	sideboard	Wear // Tear	2	cannot be cast	not offered as a cast with mana and targets available
 BorosLandDestruction	main	Arid Mesa	4	works	
-BorosLandDestruction	main	Blood Moon	3	cannot tell	line 1 Nonbasic lands are Mountains.
+BorosLandDestruction	main	Blood Moon	3	works	
 BorosLandDestruction	main	Boom // Bust	3	cannot be cast	not offered as a cast with mana and targets available
 BorosLandDestruction	main	Fulminator Mage	3	works	
 BorosLandDestruction	main	Ghost Quarter	2	works	
@@ -202,7 +202,7 @@ BorosLandDestruction	main	Umezawa's Jitte	2	cannot tell	line 2 Remove a charge c
 BorosLandDestruction	main	Urza's Saga	2	cannot tell	line 1 I — This Saga gains "{T}: Add {C}."; line 2 II — This Saga gains "{2}, {T}: Create a 0/0 colorless Co...; line 3 III — Search your library for an artifact card with mana ...
 BorosLandDestruction	main	Wrath of the Skies	2	works	
 BorosLandDestruction	main	Wrenn and Six	2	works	
-BorosLandDestruction	sideboard	Blood Moon	2	cannot tell	line 1 Nonbasic lands are Mountains.
+BorosLandDestruction	sideboard	Blood Moon	2	works	
 BorosLandDestruction	sideboard	Brotherhood's End	1	works	
 BorosLandDestruction	sideboard	Deflecting Palm	2	works	
 BorosLandDestruction	sideboard	Magus of the Moon	2	cannot tell	line 1 Nonbasic lands are Mountains.
@@ -273,7 +273,7 @@ DimirMidrange	sideboard	Go for the Throat	2	works
 DimirMidrange	sideboard	Mystical Dispute	2	cannot tell	line 1 This spell costs {2} less to cast if it targets a blue sp...
 DimirMidrange	sideboard	Surgical Extraction	2	works	
 DimirMidrange	sideboard	Thoughtseize	2	works	
-DomainZoo	main	Arena of Glory	1	cannot tell	line 3 {R}, {T}, Exert this land: Add {R}{R}. If that mana is sp...
+DomainZoo	main	Arena of Glory	1	works	
 DomainZoo	main	Arid Mesa	4	works	
 DomainZoo	main	Blood Crypt	1	works	
 DomainZoo	main	Flooded Strand	2	works	
@@ -295,7 +295,7 @@ DomainZoo	main	Stubborn Denial	3	works
 DomainZoo	main	Temple Garden	1	works	
 DomainZoo	main	Territorial Kavu	4	missing ability	line 1 Domain — Territorial Kavu's power and toughness are each ...
 DomainZoo	main	Tribal Flames	4	works	
-DomainZoo	main	Wild Nacatl	4	missing ability	line 1 This creature gets +1/+1 as long as you control a Mountain.; line 2 This creature gets +1/+1 as long as you control a Plains.
+DomainZoo	main	Wild Nacatl	4	works	
 DomainZoo	main	Wooded Foothills	4	works	
 DomainZoo	main	Xander's Lounge	1	works	
 DomainZoo	sideboard	Endurance	2	missing ability	line 4 Evoke
@@ -489,7 +489,7 @@ GrixisReanimator	main	Unearth	3	cannot be cast	not offered as a cast with mana a
 GrixisReanimator	main	Watery Grave	2	works	
 GrixisReanimator	sideboard	Abrade	2	works	
 GrixisReanimator	sideboard	Anger of the Gods	2	works	
-GrixisReanimator	sideboard	Blood Moon	1	cannot tell	line 1 Nonbasic lands are Mountains.
+GrixisReanimator	sideboard	Blood Moon	1	works	
 GrixisReanimator	sideboard	Brazen Borrower	2	cannot tell	line 1 (no oracle text in the card data)
 GrixisReanimator	sideboard	Counterspell	2	works	
 GrixisReanimator	sideboard	Fatal Push	2	works	
@@ -517,7 +517,7 @@ GruulBroodscale	main	Urza's Saga	4	cannot tell	line 1 I — This Saga gains "{T}
 GruulBroodscale	main	Walking Ballista	4	enters wrong	did not stay on the battlefield (it is in Graveyard)
 GruulBroodscale	main	Writhing Chrysalis	4	works	
 GruulBroodscale	sideboard	Abrade	2	works	
-GruulBroodscale	sideboard	Blood Moon	1	cannot tell	line 1 Nonbasic lands are Mountains.
+GruulBroodscale	sideboard	Blood Moon	1	works	
 GruulBroodscale	sideboard	Boseiju, Who Endures	2	works	
 GruulBroodscale	sideboard	Endurance	2	missing ability	line 4 Evoke
 GruulBroodscale	sideboard	Force of Vigor	2	works	
@@ -535,7 +535,7 @@ LivingEnd	main	Generous Ent	4	works
 LivingEnd	main	Hedge Maze	1	works	
 LivingEnd	main	Island	1	works	
 LivingEnd	main	Living End	3	cannot be cast	it has no mana cost (CR 118.6) and no other way to cast it is offered
-LivingEnd	main	Mistrise Village	1	cannot tell	line 3 {U}, {T}: The next spell you cast this turn can't be coun...
+LivingEnd	main	Mistrise Village	1	missing ability	line 3 {U}, {T}: The next spell you cast this turn can't be coun...
 LivingEnd	main	Misty Rainforest	4	works	
 LivingEnd	main	Oliphaunt	1	works	
 LivingEnd	main	Otawara, Soaring City	1	works	
@@ -612,7 +612,7 @@ Neobrand	sideboard	Veil of Summer	2	works
 Prowess	main	Arid Mesa	2	works	
 Prowess	main	Bloodstained Mire	3	works	
 Prowess	main	Cori-Steel Cutter	4	cannot tell	line 1 Equipped creature gets +1/+1 and has trample and haste.
-Prowess	main	Dragon's Rage Channeler	4	missing ability	line 2 Delirium — As long as there are four or more card types a...
+Prowess	main	Dragon's Rage Channeler	4	works	
 Prowess	main	Expressive Iteration	3	works	
 Prowess	main	Faithless Looting	2	works	
 Prowess	main	Fiery Islet	2	works	
@@ -631,7 +631,7 @@ Prowess	main	Violent Urge	1	works
 Prowess	main	Wooded Foothills	2	works	
 Prowess	sideboard	Abrade	2	works	
 Prowess	sideboard	Anger of the Gods	2	works	
-Prowess	sideboard	Blood Moon	1	cannot tell	line 1 Nonbasic lands are Mountains.
+Prowess	sideboard	Blood Moon	1	works	
 Prowess	sideboard	Echoing Truth	2	works	
 Prowess	sideboard	Engineered Explosives	2	cannot tell	line 1 Sunburst
 Prowess	sideboard	Mystical Dispute	2	cannot tell	line 1 This spell costs {2} less to cast if it targets a blue sp...
@@ -697,7 +697,7 @@ RubyStorm	main	Wish	2	works
 RubyStorm	main	Wooded Foothills	2	works	
 RubyStorm	main	Wrenn's Resolve	4	cannot be cast	not offered as a cast with mana and targets available
 RubyStorm	sideboard	Abrade	2	works	
-RubyStorm	sideboard	Blood Moon	2	cannot tell	line 1 Nonbasic lands are Mountains.
+RubyStorm	sideboard	Blood Moon	2	works	
 RubyStorm	sideboard	Brotherhood's End	1	works	
 RubyStorm	sideboard	Echoing Truth	2	works	
 RubyStorm	sideboard	Empty the Warrens	1	cannot tell	line 2 Storm

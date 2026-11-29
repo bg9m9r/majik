@@ -220,4 +220,28 @@ public sealed class HandAbilitiesInAGameTests
         listed.Should().NotContain(a => a.PermanentInstanceId == wraith.InstanceId);
         listed.Should().NotContain(a => a.PermanentInstanceId == boseiju.InstanceId && a.Kind == "Activated");
     }
+    [Fact]
+    public async Task Channel_IsOfferedAndPaid_FromUntappedLands_WithNoManaFloating()
+    {
+        // #3701 — an activation's mana is paid as a spell's is: from the pool
+        // and then untapped sources (ActivationMana). Nothing is tapped first.
+        var t = LiveTable.Create(new Seat(Hand: new[] { "Boseiju, Who Endures" }, Battlefield: new[] { "Forest", "Wastes" }),
+            new Seat(Battlefield: new[] { "Mind Stone" }));
+        var boseiju = t.In(t.Alice, ZoneType.Hand, "Boseiju, Who Endures");
+        var sent = false;
+        await t.RunAsync(p =>
+        {
+            if (sent || !t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            var r = p.LegalActions?.ActivatableAbilities.FirstOrDefault(a => a.PermanentInstanceId == boseiju.InstanceId && a.Kind == "Activated");
+            if (r is null) return null;
+            sent = true;
+            return new ActivateAbilityCommand(boseiju.InstanceId, r.AbilityId);
+        });
+
+        t.Problems.Should().BeEmpty();
+        sent.Should().BeTrue("channel is offered with {1}{G} available from untapped lands");
+        boseiju.Zone.Should().Be(ZoneType.Graveyard);
+        t.Bob.Zones.Graveyard.GetCards().Should().Contain(c => c.Name == "Mind Stone");
+        t.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Count(l => l.IsTapped).Should().Be(2, "{1}{G} was paid from the two lands");
+    }
 }

@@ -1,3 +1,4 @@
+using Majik.Core.CardData;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
@@ -48,6 +49,19 @@ public static class KetriaTriomeFactory
     private static readonly CardDefinition Definition =
         CardDefinitionLoader.FromEmbeddedResource("ketria-triome");
 
+    /// <summary>#3654 stage 1 — the deck-build entry point: wired against
+    /// the game's live services.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        var land = Create(ctx.Owner, s.EventBus);
+        // CR 614.1c — "This land enters tapped." The factory owns how the
+        // card enters, so the deck path's binder adds no second replacement.
+        s.Replacements.Register(new Majik.Core.Effects.EntersTappedReplacement(land));
+        return land;
+    }
+
     /// <summary>Construct Ketria Triome owned and controlled by
     /// <paramref name="owner"/> (shape-only path — cycling does not publish
     /// <see cref="CardCycledEvent"/>).</summary>
@@ -56,7 +70,7 @@ public static class KetriaTriomeFactory
     /// <summary>Construct Ketria Triome with optional bus wiring so the
     /// cycling resolve publishes <see cref="CardCycledEvent"/>
     /// (CR 702.32d).</summary>
-    public static Land Create(Player owner, IEventBus? eventBus)
+    internal static Land Create(Player owner, IEventBus? eventBus)
     {
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
 

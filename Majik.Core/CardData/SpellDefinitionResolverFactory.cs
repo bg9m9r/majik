@@ -30,6 +30,18 @@ namespace Majik.Core.CardData;
 public static class SpellDefinitionResolverFactory
 {
     /// <summary>
+    /// The resolver over a game's one <see cref="GameServices"/> bundle, the
+    /// same bundle its deck cards are built with (#3654 stage 1).
+    /// </summary>
+    public static Func<ICard, Player, Majik.Core.Stack.Stack?, SpellDefinition?>? Create(
+        ICardRepository? cardRepo, GameServices services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        return Create(cardRepo, services.Replacements, services.Effects, services.Triggers,
+            services.EventBus, services.Zones, services.Players);
+    }
+
+    /// <summary>
     /// Create a cast-time spell-definition resolver over <paramref name="cardRepo"/>.
     /// Returns null when <paramref name="cardRepo"/> is null — callers preserve
     /// their no-resolver behaviour (TurnDriver's skip-rotate branch).

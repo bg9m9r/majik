@@ -8,3 +8,4 @@ MJK001  | Majik.CardData   | Error    | Duplicate [CardName] across factories.
 MJK002  | Majik.CardData   | Error    | Factory missing Create(Player) overload.
 MJK003  | Majik.CardData   | Error    | Duplicate card name across JSON definitions.
 MJK004  | Majik.CardData   | Error    | Duplicate Definition(SpellBindContext) for a card name.
+MJK005  | Majik.CardData   | Warning  | Factory with Create(CardBuildContext) keeps a public Create the dispatcher cannot call.
