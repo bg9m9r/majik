@@ -27,7 +27,10 @@ namespace Majik.Core.Game;
 ///   4. choose targets
 ///   5. choose mana payment (alternative cost replaces printed cost; CR 118.9)
 ///   6. move card to stack, build Spell, push, publish SpellCastEvent
-///   7. when spell resolves, alternative cost's OnResolved fires (e.g. exile)
+///   5a. pay the alternative cost's non-mana part (pitch exile, sacrifice,
+///       life; CR 601.2h) — at cast, never at resolution
+///   7. when spell resolves, alternative cost's OnResolved fires (cleanup
+///      such as flashback's exile or evoke's flag)
 /// </summary>
 public sealed class SpellCastFlow
 {
@@ -398,6 +401,16 @@ public sealed class SpellCastFlow
         // caller (TurnDriver) already prompted, otherwise prompt the agent.
         var mana = preChosenMana ?? await agent.ChooseManaSourcesAsync(ctx, totalCost, ct);
 
+        // CR 601.2h / 732.1 — the alternative cost's non-mana part (a pitched
+        // card, a sacrificed creature, life, energy) must still be payable.
+        // Checked before ANY payment, so an unpayable one makes the cast
+        // illegal and it is reversed with nothing paid.
+        if (alternativeCost != null && !alternativeCost.CanPayAtCast(card, caster))
+        {
+            throw new InvalidOperationException(
+                $"Cannot cast {card.Name}: {alternativeCost.Description} can no longer be paid (CR 601.2h).");
+        }
+
         // CR 601.2h — prompt the caster for the payment of any chooser-bearing
         // additional cost (a typed sacrifice — "sacrifice an artifact or
         // creature"; a variable discard — "discard X cards") at THIS point,
@@ -456,6 +469,12 @@ public sealed class SpellCastFlow
         // CR 601.2h / CR 702.121a — the escalate mana, paid after the base
         // cost so it never takes a source chosen for the base cost.
         PayEscalateMana(mergedAdditional, card, caster);
+
+        // CR 601.2h — pay the alternative cost's non-mana part now, as the
+        // spell is cast (CR 118.9: it is paid "rather than" the mana cost, so
+        // it is a cost, not a resolution effect). A spell that is countered
+        // has still paid it; it is never deferred to OnResolved.
+        alternativeCost?.PayAtCast(card, caster);
 
         // CR 601.2a — for a hand-sourced cast the card is ALREADY on the stack
         // (moved at the top of this method, honouring the strict CR 601.2a "move

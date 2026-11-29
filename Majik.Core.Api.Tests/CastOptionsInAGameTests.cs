@@ -21,7 +21,33 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class CastOptionsInAGameTests
 {
-    private static readonly EmbeddedCardRepository Repo = new();
+    private static readonly ICardRepository Repo = new WithForceOfWill(new EmbeddedCardRepository());
+
+    /// <summary>The embedded pool is Modern; Force of Will (implemented, and
+    /// the one pitch Force without "if it's not your turn") is added here.</summary>
+    private sealed class WithForceOfWill(ICardRepository inner) : ICardRepository
+    {
+        private static readonly CardEntity ForceOfWill = new()
+        {
+            Name = "Force of Will",
+            ManaCost = "{3}{U}{U}",
+            Cmc = 5,
+            TypeLine = "Instant",
+            OracleText = "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.\nCounter target spell.",
+            Colors = "[\"U\"]",
+            ColorIdentity = "[\"U\"]",
+            IsImplemented = true,
+        };
+
+        public CardEntity? GetByName(string name) => name == ForceOfWill.Name ? ForceOfWill : inner.GetByName(name);
+        public IReadOnlyList<CardEntity> Search(string? q, bool implementedOnly, int limit,
+            IReadOnlyList<string>? colors = null, IReadOnlyList<string>? types = null, IReadOnlyList<int>? cmcBuckets = null) =>
+            inner.Search(q, implementedOnly, limit, colors, types, cmcBuckets);
+        public IReadOnlyList<CardEntity> GetByNames(IEnumerable<string> names) =>
+            names.Select(GetByName).OfType<CardEntity>().ToList();
+        public bool IsImplemented(string name) => name == ForceOfWill.Name || inner.IsImplemented(name);
+        public void SetImplemented(string name, bool value) => inner.SetImplemented(name, value);
+    }
 
     private sealed class Table
     {
@@ -96,7 +122,7 @@ public class CastOptionsInAGameTests
             else if (kinds.Contains(nameof(ChooseTargetsCommand)))
                 answer = new ChooseTargetsCommand(new[]
                 {
-                    p.StackCandidates is { Count: > 0 } s ? s[0].Id
+                    p.StackCandidates is { Count: > 0 } s ? (s.FirstOrDefault(c => c.ControllerId == them.Id) ?? s[0]).Id
                     : p.PlayerCandidates is { Count: > 0 } pl ? pl.First(c => c.Id == them.Id).Id
                     : p.Candidates![0].InstanceId,
                 });
@@ -209,9 +235,11 @@ public class CastOptionsInAGameTests
         var bobCast = false;
         var pitchId = "pitch:" + opt.InstanceId;
         var aliceCast = CastOnce(t, force, pitchId, when: () => bolt.Zone == ZoneType.Stack);
+        ZoneType? optWhileForceOnStack = null;
 
         var prompts = await Play(t, firstSlot: 1, maxTurns: 1, (p, me) =>
         {
+            if (force.Zone == ZoneType.Stack) optWhileForceOnStack ??= opt.Zone;
             if (ReferenceEquals(me, t.Bob) && !bobCast && p.LegalActions?.CastableCardIds.Contains(bolt.InstanceId) == true)
             {
                 bobCast = true;
@@ -222,6 +250,8 @@ public class CastOptionsInAGameTests
 
         var option = Offered(prompts, force, "Pitch");
         option.Should().NotBeNull("Alice has no lands, so only the pitch cost can pay");
+        optWhileForceOnStack.Should().Be(ZoneType.Exile,
+            "CR 601.2h — the pitch is paid as Force of Negation is cast, before it resolves");
         option!.Id.Should().Be(pitchId);
         option.Label.Should().Be("Exile Opt from your hand rather than pay Force of Negation's mana cost");
 
@@ -229,6 +259,77 @@ public class CastOptionsInAGameTests
         bolt.Zone.Should().NotBe(ZoneType.Stack).And.NotBe(ZoneType.Hand);
         opt.Zone.Should().Be(ZoneType.Exile, "the pitched card is exiled");
         force.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
+    [Fact]
+    public async Task ACounteredForceOfNegation_KeepsItsPitchedCardInExile()
+    {
+        var t = Build(new[] { ("Force of Negation", ZoneType.Hand), ("Opt", ZoneType.Hand) },
+            Array.Empty<CardSubtype>(),
+            new[] { ("Lightning Bolt", ZoneType.Hand), ("Counterspell", ZoneType.Hand) },
+            new[] { CardSubtype.Mountain, CardSubtype.Island, CardSubtype.Island });
+        var force = t.Find(t.Alice, "Force of Negation");
+        var opt = t.Find(t.Alice, "Opt");
+        var bolt = t.Find(t.Bob, "Lightning Bolt");
+        var counterspell = t.Find(t.Bob, "Counterspell");
+        var bobBolted = false;
+        var bobCountered = false;
+        var aliceCast = CastOnce(t, force, "pitch:" + opt.InstanceId, when: () => bolt.Zone == ZoneType.Stack);
+
+        await Play(t, firstSlot: 1, maxTurns: 1, (p, me) =>
+        {
+            if (ReferenceEquals(me, t.Bob))
+            {
+                if (!bobBolted && p.LegalActions?.CastableCardIds.Contains(bolt.InstanceId) == true)
+                {
+                    bobBolted = true;
+                    return new CastSpellCommand(bolt.InstanceId, Array.Empty<Guid>(), null, null);
+                }
+                if (!bobCountered && force.Zone == ZoneType.Stack
+                    && p.LegalActions?.CastableCardIds.Contains(counterspell.InstanceId) == true)
+                {
+                    bobCountered = true;
+                    return new CastSpellCommand(counterspell.InstanceId, Array.Empty<Guid>(), null, null);
+                }
+                return null;
+            }
+            return aliceCast(p, me);
+        });
+
+        bobCountered.Should().BeTrue("Bob counters Force of Negation");
+        force.Zone.Should().Be(ZoneType.Graveyard, "Force of Negation was countered");
+        opt.Zone.Should().Be(ZoneType.Exile, "CR 601.2h — the pitched card paid the cost; countering the spell does not return it");
+        t.Alice.LifeTotal.Should().Be(17, "the Bolt was not countered");
+    }
+
+    [Fact]
+    public async Task ForceOfWill_CanBePitched_OnItsControllersOwnTurn()
+    {
+        var t = Build(new[] { ("Force of Will", ZoneType.Hand), ("Opt", ZoneType.Hand), ("Lightning Bolt", ZoneType.Hand) },
+            new[] { CardSubtype.Mountain },
+            Array.Empty<(string, ZoneType)>(), Array.Empty<CardSubtype>());
+        var will = t.Find(t.Alice, "Force of Will");
+        var opt = t.Find(t.Alice, "Opt");
+        var bolt = t.Find(t.Alice, "Lightning Bolt");
+        var bolted = false;
+        var forceCast = CastOnce(t, will, "pitch:" + opt.InstanceId, when: () => bolt.Zone == ZoneType.Stack);
+
+        var prompts = await Play(t, firstSlot: 0, maxTurns: 1, (p, me) =>
+        {
+            if (!ReferenceEquals(me, t.Alice)) return null;
+            if (!bolted && p.LegalActions?.CastableCardIds.Contains(bolt.InstanceId) == true)
+            {
+                bolted = true;
+                return new CastSpellCommand(bolt.InstanceId, Array.Empty<Guid>(), null, null);
+            }
+            return forceCast(p, me);
+        });
+
+        Offered(prompts, will, "Pitch").Should().NotBeNull("Force of Will has no \"if it's not your turn\" condition");
+        will.Zone.Should().Be(ZoneType.Graveyard);
+        opt.Zone.Should().Be(ZoneType.Exile);
+        t.Alice.LifeTotal.Should().Be(19, "Force of Will's pitch costs 1 life");
+        t.Bob.LifeTotal.Should().Be(20, "Alice's own Bolt was countered");
     }
 
     [Fact]

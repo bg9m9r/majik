@@ -76,11 +76,10 @@ public sealed class PayLifeEqualToManaValueAlternativeCost : IAlternativeCost
     }
 
     /// <summary>
-    /// Pay the life after resolution (CR 118.8). Routes through
-    /// <see cref="Player.LoseLife"/> so any life-loss replacement / triggers
-    /// fire. Mirrors <see cref="PayLifeIfControlSwampAlternativeCost.OnResolved"/>.
+    /// CR 601.2h — paid as the spell is cast, not when it resolves: pay the life (CR 119.4).
+    /// A spell that is countered or otherwise leaves the stack has still paid it.
     /// </summary>
-    public void OnResolved(ICard card, Player caster)
+    public void PayAtCast(ICard card, Player caster)
     {
         if (card == null || caster == null) return;
         var life = LifeAmountFor(card);
@@ -98,4 +97,7 @@ public sealed class PayLifeEqualToManaValueAlternativeCost : IAlternativeCost
                 new LifePaidEvent(caster, life, wasCost: true));
         }
     }
+
+    /// <summary>Nothing to do on resolution: the cost was paid at cast (<see cref="PayAtCast"/>).</summary>
+    public void OnResolved(ICard card, Player caster) { }
 }

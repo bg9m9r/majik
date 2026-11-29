@@ -218,7 +218,7 @@ public class AllosaurusRiderTests
     }
 
     [Fact]
-    public void AltCost_ExilesTwoPitchedCards_OnResolved()
+    public void AltCost_ExilesTwoPitchedCards_PayAtCast()
     {
         var rider = AllosaurusRiderFactory.Create(_alice);
 
@@ -235,7 +235,7 @@ public class AllosaurusRiderTests
         var cost = new ExileTwoColoredCardsAlternativeCost(
             ManaColor.Green, pitch1, pitch2);
 
-        cost.OnResolved(rider, _alice);
+        cost.PayAtCast(rider, _alice);
 
         pitch1.Zone.Should().Be(ZoneType.Exile);
         pitch2.Zone.Should().Be(ZoneType.Exile);

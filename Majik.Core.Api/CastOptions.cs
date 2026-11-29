@@ -87,7 +87,7 @@ internal static class CastOptions
                 var life = pitch.LifeCost > 0 ? $" and pay {pitch.LifeCost} life" : "";
                 yield return new CastOption(PitchIdPrefix + other.InstanceId, card, ZoneType.Hand, PitchKind,
                     ManaCost.Zero, $"Exile {other.Name} from your hand{life} rather than pay {card.Name}'s mana cost",
-                    new PitchAlternativeCost(pitch.RequiredColor, other, pitch.LifeCost), Additional: null);
+                    new PitchAlternativeCost(pitch.RequiredColor, other, pitch.LifeCost, pitch.OnlyIfNotYourTurn), Additional: null);
             }
         }
     }

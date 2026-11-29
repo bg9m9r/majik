@@ -139,7 +139,7 @@ public class FestivalOfEmbersFactoryTests
     }
 
     [Fact]
-    public void AlternativeCost_OnResolved_LosesOneLife()
+    public void AlternativeCost_PayAtCast_LosesOneLife()
     {
         var c = FestivalOfEmbersFactory.Create(_alice);
         PlaceOnBattlefield(c, _alice);
@@ -150,7 +150,7 @@ public class FestivalOfEmbersFactoryTests
         var alt = FestivalOfEmbersFactory.BuildAlternativeCost(bolt, gate);
 
         var before = _alice.LifeTotal;
-        alt.OnResolved(bolt, _alice);
+        alt.PayAtCast(bolt, _alice);
         _alice.LifeTotal.Should().Be(before - 1, "the +1 life rider is paid on resolution (CR 118.8)");
     }
 

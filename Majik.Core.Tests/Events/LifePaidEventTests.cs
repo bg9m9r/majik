@@ -138,7 +138,7 @@ public class LifePaidEventTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void BolassCitadelAltCost_OnResolved_PublishesLifePaidEvent_EqualToManaValue()
+    public void BolassCitadelAltCost_PayAtCast_PublishesLifePaidEvent_EqualToManaValue()
     {
         var bus = new EventBus();
         LifePaidEvent? captured = null;
@@ -153,7 +153,7 @@ public class LifePaidEventTests
             spell.SetOwner(_alice);
 
             var altCost = new PayLifeEqualToManaValueAlternativeCost();
-            altCost.OnResolved(spell, _alice);
+            altCost.PayAtCast(spell, _alice);
 
             _alice.LifeTotal.Should().Be(17, "MV 3 → 3 life paid");
             captured.Should().NotBeNull();

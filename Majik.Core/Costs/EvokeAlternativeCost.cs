@@ -94,12 +94,10 @@ public sealed class EvokeAlternativeCost : IAlternativeCost
     }
 
     /// <summary>
-    /// Two side-effects on resolution:
-    ///   (1) Flip <see cref="Creature.EvokeWasPaid"/> so the printed evoke
-    ///       sacrifice trigger (CR 702.74b) has a true intervening-if when it
-    ///       evaluates after the card enters the battlefield.
-    ///   (2) Exile the pitched card (if any). Idempotent — safe if the pitched
-    ///       card has already moved elsewhere.
+    /// On resolution, flip <see cref="Creature.EvokeWasPaid"/> so the printed
+    /// evoke sacrifice trigger (CR 702.74b) has a true intervening-if when it
+    /// evaluates after the card enters the battlefield. The pitched card was
+    /// already exiled at cast (<see cref="PayAtCast"/>).
     /// </summary>
     public void OnResolved(ICard card, Player caster)
     {
@@ -107,7 +105,18 @@ public sealed class EvokeAlternativeCost : IAlternativeCost
         {
             creature.EvokeWasPaid = true;
         }
+    }
 
+    /// <summary>CR 601.2h — a pitched card (if any) is still in hand.</summary>
+    public bool CanPayAtCast(ICard card, Player caster) =>
+        !PitchColor.HasValue || ExiledCard?.Zone == ZoneType.Hand;
+
+    /// <summary>
+    /// CR 601.2h — the pitch part of an evoke cost (Solitude, Subtlety, ...)
+    /// is paid as the spell is cast: exile the chosen hand card.
+    /// </summary>
+    public void PayAtCast(ICard card, Player caster)
+    {
         if (PitchColor.HasValue && ExiledCard != null && ExiledCard.Zone == ZoneType.Hand)
         {
             caster.Zones.Hand.RemoveCard(ExiledCard);

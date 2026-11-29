@@ -222,13 +222,13 @@ public class NourishingShoalFactoryTests
     // ── OnResolved — exile ──────────────────────────────────────────────────
 
     [Fact]
-    public void AltCost_OnResolved_ExilesCardFromHand()
+    public void AltCost_PayAtCast_ExilesCardFromHand()
     {
         var shoal = ShoalInHand(_alice);
         var bear = GreenCardInHand(_alice, "{1}{G}");
         var cost = NourishingShoalFactory.BuildAlternativeCost(x: 2, bear);
 
-        cost.OnResolved(shoal, _alice);
+        cost.PayAtCast(shoal, _alice);
 
         bear.Zone.Should().Be(ZoneType.Exile);
         _alice.Zones.Hand.GetCards().Should().NotContain(bear);
@@ -236,14 +236,14 @@ public class NourishingShoalFactoryTests
     }
 
     [Fact]
-    public void AltCost_OnResolved_CardAlreadyGone_DoesNotThrow()
+    public void AltCost_PayAtCast_CardAlreadyGone_DoesNotThrow()
     {
         var shoal = ShoalInHand(_alice);
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _alice };
         bear.SetZone(ZoneType.Exile); // already moved
         var cost = NourishingShoalFactory.BuildAlternativeCost(x: 2, bear);
 
-        var act = () => cost.OnResolved(shoal, _alice);
+        var act = () => cost.PayAtCast(shoal, _alice);
         act.Should().NotThrow();
     }
 

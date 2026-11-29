@@ -73,11 +73,10 @@ public sealed class BounceLandPitchAlternativeCost : IAlternativeCost
     public bool IsLegalInContext(Player activePlayer) => true;
 
     /// <summary>
-    /// Apply the bounce payment after the spell resolves: move the chosen
-    /// permanent from the battlefield to its owner's hand (CR 701.10).
-    /// Idempotent — safe if the permanent has already moved elsewhere.
+    /// CR 601.2h — paid as the spell is cast, not when it resolves: return the chosen land to its owner's hand.
+    /// A spell that is countered or otherwise leaves the stack has still paid it.
     /// </summary>
-    public void OnResolved(ICard card, Player caster)
+    public void PayAtCast(ICard card, Player caster)
     {
         if (BouncedPermanent.Zone != ZoneType.Battlefield) return;
         var owner = BouncedPermanent.Owner ?? caster;
@@ -85,4 +84,10 @@ public sealed class BounceLandPitchAlternativeCost : IAlternativeCost
         owner.Zones.Hand.AddCard(BouncedPermanent);
         BouncedPermanent.SetZone(ZoneType.Hand);
     }
+
+    /// <summary>CR 601.2h — the chosen objects are still where the cost takes them from.</summary>
+    public bool CanPayAtCast(ICard card, Player caster) => BouncedPermanent.Zone == ZoneType.Battlefield;
+
+    /// <summary>Nothing to do on resolution: the cost was paid at cast (<see cref="PayAtCast"/>).</summary>
+    public void OnResolved(ICard card, Player caster) { }
 }

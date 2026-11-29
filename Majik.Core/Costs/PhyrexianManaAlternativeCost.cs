@@ -89,13 +89,10 @@ public sealed class PhyrexianManaAlternativeCost : IAlternativeCost
     }
 
     /// <summary>
-    /// CR 118.8 — pay the life portion of the phyrexian cost after the
-    /// spell resolves. (Strictly the rules pay this during cost payment;
-    /// applying it on resolve matches how the other IAlternativeCosts in
-    /// this codebase are wired and keeps the semantics observationally
-    /// equivalent for SBAs that run after the stack resolves.)
+    /// CR 601.2h — paid as the spell is cast, not when it resolves: pay the life portion (CR 119.4).
+    /// A spell that is countered or otherwise leaves the stack has still paid it.
     /// </summary>
-    public void OnResolved(ICard card, Player caster)
+    public void PayAtCast(ICard card, Player caster)
     {
         if (caster == null) return;
         if (LifeCost > 0)
@@ -103,6 +100,9 @@ public sealed class PhyrexianManaAlternativeCost : IAlternativeCost
             caster.LoseLife(LifeCost);
         }
     }
+
+    /// <summary>Nothing to do on resolution: the cost was paid at cast (<see cref="PayAtCast"/>).</summary>
+    public void OnResolved(ICard card, Player caster) { }
 
     private static ManaCost StripPhyrexian(ManaCost printed)
     {

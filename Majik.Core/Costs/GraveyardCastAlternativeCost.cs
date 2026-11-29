@@ -66,7 +66,11 @@ public sealed class GraveyardCastAlternativeCost : IAlternativeCost
         return true;
     }
 
-    public void OnResolved(ICard card, Player caster)
+    /// <summary>
+    /// CR 601.2h — paid as the spell is cast, not when it resolves: pay the life and use the once-per-turn permission.
+    /// A spell that is countered or otherwise leaves the stack has still paid it.
+    /// </summary>
+    public void PayAtCast(ICard card, Player caster)
     {
         // Default destination — the card moves to the battlefield (for
         // permanents) via the normal post-resolution path.
@@ -79,6 +83,9 @@ public sealed class GraveyardCastAlternativeCost : IAlternativeCost
         // predicates can tick.
         _gate?.NotePerformed(card, caster);
     }
+
+    /// <summary>Nothing to do on resolution: the cost was paid at cast (<see cref="PayAtCast"/>).</summary>
+    public void OnResolved(ICard card, Player caster) { }
 }
 
 /// <summary>

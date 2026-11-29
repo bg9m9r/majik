@@ -112,7 +112,7 @@ public class DelveAltCostProbeTests
     }
 
     [Fact]
-    public void DelveAlternativeCost_OnResolved_ExilesChosenCards()
+    public void DelveAlternativeCost_PayAtCast_ExilesChosenCards()
     {
         var cruise = InHand(_alice, TreasureCruiseFactory.Create(_alice));
         var fodder = ToYard(_alice, new Instant("Brainstorm", "{U}"));
@@ -123,7 +123,7 @@ public class DelveAltCostProbeTests
         var delve = probe.CandidatesFor(cruise, _alice, ctx)
             .OfType<DelveAlternativeCost>().Single();
 
-        delve.OnResolved(cruise, _alice);
+        delve.PayAtCast(cruise, _alice);
 
         fodder.Zone.Should().Be(ZoneType.Exile);
         _alice.Zones.Graveyard.GetCards().Should().NotContain(fodder);

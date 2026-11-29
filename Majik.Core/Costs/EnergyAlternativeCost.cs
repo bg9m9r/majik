@@ -82,20 +82,15 @@ public sealed class EnergyAlternativeCost : IAlternativeCost
     }
 
     /// <summary>
-    /// Pay the energy on resolution (CR 118.8 — costs are paid as the
-    /// spell is cast; we apply on resolved-cleanup for symmetry with
-    /// <see cref="PitchAlternativeCost.OnResolved"/>'s post-resolve exile
-    /// rider — see the cleanup wrapping in
-    /// <see cref="Majik.Core.Game.SpellCastFlow"/>). Idempotent-ish:
-    /// <see cref="Player.PayEnergy"/> returns false if the ledger has
-    /// drained below the threshold (some other effect spent energy
-    /// between cast and resolve); we accept that gracefully rather than
-    /// throwing — same posture as PitchAlternativeCost's idempotent
-    /// exile-already-moved branch.
+    /// CR 601.2h — paid as the spell is cast, not when it resolves: pay the energy.
+    /// A spell that is countered or otherwise leaves the stack has still paid it.
     /// </summary>
-    public void OnResolved(ICard card, Player caster)
+    public void PayAtCast(ICard card, Player caster)
     {
         if (caster == null) return;
         caster.PayEnergy(EnergyAmount);
     }
+
+    /// <summary>Nothing to do on resolution: the cost was paid at cast (<see cref="PayAtCast"/>).</summary>
+    public void OnResolved(ICard card, Player caster) { }
 }

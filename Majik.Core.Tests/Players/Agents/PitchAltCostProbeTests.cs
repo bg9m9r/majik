@@ -45,14 +45,29 @@ public class PitchAltCostProbeTests
     [Fact]
     public void CandidatesFor_OwnTurn_NoCandidates()
     {
+        var fon = InHand(_alice, new Instant("Force of Negation", "{1}{U}{U}"));
+        InHand(_alice, new Instant("Brainstorm", "{U}"));
+
+        var probe = new PitchAltCostProbe(PitchAltCostProbe.DefaultLookup);
+        // Active player is the caster — Force of Negation's "if it's not
+        // your turn" condition fails.
+        var ctx = NewContext(activePlayer: _alice);
+
+        probe.CandidatesFor(fon, _alice, ctx).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void CandidatesFor_ForceOfWill_OwnTurn_StillHasCandidates()
+    {
         var fow = InHand(_alice, new Instant("Force of Will", "{3}{U}{U}"));
         InHand(_alice, new Instant("Brainstorm", "{U}"));
 
         var probe = new PitchAltCostProbe(PitchAltCostProbe.DefaultLookup);
-        // Active player is the caster — pitch is illegal (CR 118.9 timing).
         var ctx = NewContext(activePlayer: _alice);
 
-        probe.CandidatesFor(fow, _alice, ctx).Should().BeEmpty();
+        var candidates = probe.CandidatesFor(fow, _alice, ctx).Cast<PitchAlternativeCost>().ToList();
+        candidates.Should().ContainSingle("Force of Will has no \"if it's not your turn\" condition");
+        candidates[0].IsLegalInContext(_alice).Should().BeTrue();
     }
 
     [Fact]
