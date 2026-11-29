@@ -564,6 +564,16 @@ public sealed class GameFacade : IDisposable
                 }
             }
 
+            // CR 609.4b — a cast from exile under a "spend mana as though it were
+            // mana of any color" grant (Robber of the Rich). Mirrors TurnDriver.
+            // DispatchCast: every check before payment uses the cost Pay pays.
+            var spendAsAnyColor =
+                cast.AlternativeCost is Majik.Core.Costs.ExileCastAlternativeCost
+                && cast.Card is Card grantCard
+                && grantCard.RuntimeExileCastSpendAsAnyColor
+                && ReferenceEquals(grantCard.RuntimeExileCastAllowedCaster, actor);
+            var payableCost = spendAsAnyColor ? cost.WithColoredFoldedToGeneric() : cost;
+
             // CR 601.2g + CR 106.4 — pay from floating pool first when it
             // fully covers the cost (drag-to-cast UX: float via
             // ActivateManaAbilityCommand, then cast silently). Mirrors
@@ -571,7 +581,7 @@ public sealed class GameFacade : IDisposable
             // and the hybrid/Phyrexian guardrail.
             var canAutoPayFromPool = cost.HybridPips.Count == 0
                 && cost.PhyrexianPips.Count == 0
-                && actor.ManaPool.CanPay(cost);
+                && actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor)).CanPay(payableCost);
 
             ManaPayment payment;
             if (canAutoPayFromPool)
@@ -582,7 +592,18 @@ public sealed class GameFacade : IDisposable
             {
                 var subject = new ManaPaymentSubject(
                     cast.Card, castFlow.PeekNextCastId(cast.Card),
-                    actor.ManaPool.CanPay(cost) || manaResolver.TryAutoSelectSources(actor, cost, out _));
+                    manaResolver.CanAfford(actor, payableCost, cast.Card))
+                {
+                    // CR 601.2g / 106.4 — the same rule as an ability's mana: an
+                    // answer naming sources that cannot pay is refused and the
+                    // prompt stays open.
+                    Refusal = answer => Majik.Core.Costs.ActivationMana.RefusalFor(
+                        actor, payableCost, answer, exclude: null,
+                        Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor), manaResolver,
+                        // An empty answer goes on to payment, which fails and
+                        // reverses the cast when nothing can pay (CR 732.1).
+                        autoAvailable: true, cast.Card.Name),
+                };
                 payment = await agent.ChooseManaSourcesForAsync(ctx, cost, subject, CancellationToken.None);
                 // CR 601.2 / CR 727 — CancelCastCommand surfaces as the
                 // Cancelled sentinel. Spell stays in hand, nothing fires.
@@ -599,8 +620,9 @@ public sealed class GameFacade : IDisposable
                 // already cover the cost, auto-select untapped sources.
                 // Mirrors TurnDriver.DispatchCast.
                 if (payment.Sources.Count == 0
-                    && !actor.ManaPool.CanPay(cost)
-                    && manaResolver.TryAutoSelectSources(actor, cost, out var autoPayment))
+                    && !actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor)).CanPay(payableCost)
+                    && manaResolver.TryAutoSelectSources(actor, payableCost, out var autoPayment, exclude: null,
+                        spend: Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor)))
                 {
                     payment = autoPayment;
                 }
@@ -618,7 +640,9 @@ public sealed class GameFacade : IDisposable
                     additionalCosts: cast.AdditionalCosts,
                     alternativeCost: cast.AlternativeCost,
                     preChosenMana: payment,
-                    payManaCost: _ => manaResolver.Pay(actor, cost, payment),
+                    // CR 106.4 — the spell is what the mana is spent on, as in
+                    // TurnDriver: the checks above used its spend context.
+                    payManaCost: flowCost => manaResolver.Pay(actor, cost, payment, spentOn: cast.Card, spendAsAnyColor, out _, out _),
                     preChosenX: chosenX);
             }
             catch (Majik.Core.Players.Agents.CastCancelledException)
@@ -735,20 +759,32 @@ public sealed class GameFacade : IDisposable
             // player is asked for sources (empty means auto-pay) and their
             // mana is added to the pool before the costs are paid. A cancel
             // is a no-op for PriorityLoop, as for a cast.
-            if (!await Majik.Core.Costs.ActivationMana.EnsureInPoolAsync(
-                    actor, activate.Ability, costsToPay, agents[actor], ctx, manaResolver))
-            {
-                throw new Majik.Core.Players.Agents.CastCancelledException();
-            }
+            var produced = await Majik.Core.Costs.ActivationMana.EnsureInPoolAsync(
+                    actor, activate.Ability, costsToPay, agents[actor], ctx, manaResolver)
+                ?? throw new Majik.Core.Players.Agents.CastCancelledException();
+            // CR 732.1 — an activation that turns out illegal is reversed with
+            // the mana abilities its mana step activated: nothing stays tapped.
+            var activated = false;
 
             var activator = new Majik.Core.Services.AbilityActivator(_stack, _bus);
             try
             {
                 activator.ActivateAbility(activate.Ability, actor, targets, costsToPay);
+                activated = true;
             }
             catch (InvalidOperationException)
             {
                 // Cost-payment or zone-gate failed — let the priority loop move on.
+            }
+            finally
+            {
+                if (!activated)
+                {
+                    produced.Reverse();
+                    agents[actor].NotifyActionReversed(
+                        $"Cannot activate {(activate.Ability.Source as Majik.Core.Cards.ICard)?.Name ?? "that ability"}: the activation was illegal" +
+                        (produced.IsEmpty ? " (CR 732.1)." : "; the mana abilities activated for it were reversed (CR 732.1)."));
+                }
             }
         }
 

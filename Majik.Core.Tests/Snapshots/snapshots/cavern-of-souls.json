@@ -16,9 +16,10 @@
       "list": []
     },
     "mana": {
-      "count": 5,
+      "count": 6,
       "list": [
         "mana:B",
+        "mana:C",
         "mana:G",
         "mana:R",
         "mana:U",
