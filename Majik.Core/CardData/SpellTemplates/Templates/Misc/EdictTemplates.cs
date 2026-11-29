@@ -50,6 +50,40 @@ public static class Edict
         return (Regex.Replace(m.Groups["who"].Value.ToLowerInvariant(), @"\s+", " "), kind);
     }
 
+    private static readonly Regex Reminder = new(@"\([^)]*\)", RegexOptions.CultureInvariant);
+
+    /// <summary>Whether the edict sentence is the whole of <paramref name="text"/>
+    /// (reminder text aside): nothing printed before or after it.</summary>
+    public static bool IsWhole(string? text)
+    {
+        var t = Reminder.Replace(text ?? string.Empty, string.Empty).Trim();
+        var m = Sentence.Match(t);
+        return m.Success && (t[..m.Index] + t[(m.Index + m.Length)..]).Trim().Length == 0;
+    }
+
+    // The shapes the two edict templates bound before #3876, wherever they
+    // stood in the text. A spell of one of these shapes with more text is
+    // bound for its edict only, as before (#3538; listed in EdictClassTests).
+    private static readonly Regex LegacyTarget = new(
+        @"target\s+(?:player|opponent)\s+sacrifices\s+a\s+creature(?:\s+of\s+their\s+choice)?",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static readonly Regex LegacyEach = new(
+        @"each\s+opponent\s+sacrifices\s+a\s+creature",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>The edict a template binds for <paramref name="text"/>: when
+    /// the edict is the whole text (a spell is bound fully or not at all), or
+    /// when it is a shape bound before #3876 with more text after it (#3538).
+    /// <paramref name="targeted"/> picks "target player/opponent" or "each opponent".</summary>
+    public static (string Who, string Kind)? ToBind(string? text, bool targeted)
+    {
+        if (Parse(text) is not { } e) return null;
+        if (e.Who.StartsWith("target", StringComparison.Ordinal) != targeted) return null;
+        if (IsWhole(text)) return e;
+        return (targeted ? LegacyTarget : LegacyEach).IsMatch(text ?? string.Empty) ? e : null;
+    }
+
     /// <summary>Which permanents are of the printed kind, or null when the
     /// words are not understood.</summary>
     public static Func<Permanent, bool>? Filter(string kind)
@@ -161,7 +195,7 @@ public sealed class TargetPlayerSacrificesCreatureTemplate : ISpellTemplate
         SpellTemplateBindHelper.DefaultTryBind(this, ctx);
 
     public IReadOnlyDictionary<string, string>? TryExtractParams(string oracleText) =>
-        Edict.Parse(oracleText) is { } e && e.Who.StartsWith("target", StringComparison.Ordinal)
+        Edict.ToBind(oracleText, targeted: true) is { } e
             ? new Dictionary<string, string> { ["who"] = e.Who, ["kind"] = e.Kind }
             : null;
 
@@ -183,7 +217,7 @@ public sealed class EachOpponentSacrificesCreatureTemplate : ISpellTemplate
         SpellTemplateBindHelper.DefaultTryBind(this, ctx);
 
     public IReadOnlyDictionary<string, string>? TryExtractParams(string oracleText) =>
-        Edict.Parse(oracleText) is { } e && e.Who == "each opponent"
+        Edict.ToBind(oracleText, targeted: false) is { } e
             ? new Dictionary<string, string> { ["kind"] = e.Kind }
             : null;
 

@@ -58,6 +58,42 @@ public class EdictClassTests(ITestOutputHelper output)
         KindNotUnderstood.Except(notUnderstood).Should().BeEmpty("a spell whose kind is now understood leaves the list (shrink-only)");
     }
 
+    /// <summary>Spells bound for their edict alone with more printed text
+    /// that the binding drops (#3538): the shapes the edict templates bound
+    /// before #3876. Shrink-only: a spell leaves when it is bound fully or not
+    /// at all. No other spell is bound with text left over.</summary>
+    private static readonly string[] BoundWithTextLeftOver =
+    [
+    ];
+
+    [Fact]
+    public void AnEdictSpell_IsBoundFully_OrIsListed()
+    {
+        var spells = new EmbeddedCardRepository().Search(null, false, int.MaxValue)
+            .Where(c => c.TypeLine is { } tl && (tl.Contains("Instant") || tl.Contains("Sorcery")))
+            .Where(c => c.OracleText is { } o && ClassWording.IsMatch(o) && !o.Contains('•'))
+            .OrderBy(c => c.Name, StringComparer.Ordinal).ToList();
+
+        var partial = spells
+            .Where(c => (Edict.ToBind(c.OracleText, targeted: true) ?? Edict.ToBind(c.OracleText, targeted: false)) is not null
+                && !Edict.IsWhole(c.OracleText))
+            .Select(c => c.Name).ToList();
+        foreach (var n in partial) output.WriteLine($"EDICT bound with text left over: {n}");
+
+        partial.Except(BoundWithTextLeftOver).Should().BeEmpty("a spell is bound fully or not castable");
+        BoundWithTextLeftOver.Except(partial).Should().BeEmpty("a spell no longer bound in part leaves the list (shrink-only)");
+        partial.Should().NotContain(new[] { "Self-Inflicted Wound", "Abzan Advantage" },
+            "their text after the edict (loses 2 life; bolster 1) is not dropped");
+    }
+
+    [Theory]
+    [InlineData("Target player sacrifices an artifact.", true)]
+    [InlineData("Each opponent sacrifices a creature of their choice. (Reminder.)", true)]
+    [InlineData("Target opponent sacrifices a green or white creature of their choice and loses 2 life.", false)]
+    [InlineData("Target player sacrifices an enchantment. Bolster 1.", false)]
+    public void IsWhole_IsTheEdictAndNothingElse(string text, bool whole) =>
+        Edict.IsWhole(text).Should().Be(whole);
+
     [Theory]
     [InlineData("Each opponent sacrifices a nontoken creature of their choice.", "each opponent", "nontoken creature")]
     [InlineData("Each opponent sacrifices a creature with flying of their choice.", "each opponent", "creature with flying")]
