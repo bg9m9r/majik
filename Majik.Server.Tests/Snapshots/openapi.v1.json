@@ -3311,6 +3311,15 @@
             "format": "uuid",
             "type": "string"
           },
+          "requirementsToObey": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
           "revealView": {
             "oneOf": [
               {

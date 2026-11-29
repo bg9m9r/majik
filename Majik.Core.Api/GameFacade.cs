@@ -2145,7 +2145,8 @@ public sealed class GameFacade : IDisposable
             Notice: payload?.Notice,
             AttackOptions: payload?.AttackOptions,
             BlockOptions: payload?.BlockOptions,
-            AttackerBlockRules: payload?.AttackerBlockRules);
+            AttackerBlockRules: payload?.AttackerBlockRules,
+            RequirementsToObey: payload?.RequirementsToObey);
     }
 
     private void BridgeEvent(GameEvent e)

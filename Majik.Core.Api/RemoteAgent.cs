@@ -1639,16 +1639,16 @@ public sealed class RemoteAgent : IPlayerAgent
         var defenderIds = Majik.Core.Combat.CombatDeclarationRules.LegalDefenders(_player, players)
             .Select(d => d is Player pl ? pl.Id : ((ICard)d).InstanceId)
             .ToList();
-        var mustAttack = defender == null
-            ? Array.Empty<Permanent>()
-            : Majik.Core.Combat.CombatDeclarationRules.MustAttack(eligibleAttackers, _player, defender, Layers, restrictions);
+        var mustAttack = Majik.Core.Combat.CombatDeclarationRules.MustAttack(eligibleAttackers, _player, players, Layers, restrictions);
         _pendingPayload = new PromptPayload(
             EligibleAttackerIds: eligibleAttackers.Select(p => p.InstanceId).ToList(),
             AttackOptions: eligibleAttackers.Select(p => new AttackOptionDto(
                 p.InstanceId,
                 defenderIds,
                 mustAttack.Contains(p),
-                Majik.Core.Combat.CombatDeclarationRules.HasMarker(p, Majik.Core.Combat.CombatDeclarationRules.CantAttackAloneKeyword))).ToList());
+                Majik.Core.Combat.CombatDeclarationRules.HasMarker(p, Majik.Core.Combat.CombatDeclarationRules.CantAttackAloneKeyword))).ToList(),
+            RequirementsToObey: Majik.Core.Combat.CombatDeclarationRules.MaxAttackRequirements(
+                eligibleAttackers, _player, players, Layers, restrictions));
         _pendingCombat = new CombatPromptState(eligibleAttackers, Array.Empty<Permanent>(), players, defender, restrictions);
         try
         {
@@ -1687,7 +1687,8 @@ public sealed class RemoteAgent : IPlayerAgent
             AttackerBlockRules: attackers.Select(a => new AttackerBlockRuleDto(
                 a.InstanceId,
                 Majik.Core.Combat.CombatDeclarationRules.MinBlockers(a),
-                Majik.Core.Combat.CombatAbilities.MustBeBlockedByAllAble(a))).ToList());
+                Majik.Core.Combat.CombatAbilities.MustBeBlockedByAllAble(a))).ToList(),
+            RequirementsToObey: Majik.Core.Combat.CombatDeclarationRules.MaxBlockRequirements(attackers, eligibleBlockers, Layers));
         _pendingCombat = new CombatPromptState(
             eligibleBlockers, attackers, ctx?.AllPlayers ?? Array.Empty<Player>(), _player, null);
         try
@@ -2525,4 +2526,6 @@ public sealed record PromptPayload(
     /// <summary>CR 509.1b — forwarded onto <see cref="PromptDto.BlockOptions"/>.</summary>
     IReadOnlyList<BlockOptionDto>? BlockOptions = null,
     /// <summary>CR 509.1b — forwarded onto <see cref="PromptDto.AttackerBlockRules"/>.</summary>
-    IReadOnlyList<AttackerBlockRuleDto>? AttackerBlockRules = null);
+    IReadOnlyList<AttackerBlockRuleDto>? AttackerBlockRules = null,
+    /// <summary>CR 508.1d / 509.1c — forwarded onto <see cref="PromptDto.RequirementsToObey"/>.</summary>
+    int? RequirementsToObey = null);

@@ -5,6 +5,8 @@ using Majik.Core.Zones;
 
 namespace Majik.Core.Combat;
 
+using AgentAttack = Majik.Core.Players.Agents.AttackerDeclaration;
+using AgentBlock = Majik.Core.Players.Agents.BlockerDeclaration;
 using BlockPlan = Majik.Core.Players.Agents.BlockPlan;
 using CombatPlan = Majik.Core.Players.Agents.CombatPlan;
 
@@ -12,9 +14,28 @@ using CombatPlan = Majik.Core.Players.Agents.CombatPlan;
 /// CR 508.1 / 509.1 — the legality of a whole attack or block declaration,
 /// shared by every seat kind: the remote seat rejects an illegal declaration
 /// before the engine sees it (the prompt stays open), and
-/// <see cref="CombatFlow"/> checks every declaration it receives. A
-/// declaration is illegal when it disobeys a restriction (CR 508.1c, 509.1b)
-/// or does not obey as many requirements as it could (CR 508.1d, 509.1c).
+/// <see cref="CombatFlow"/> checks every declaration it receives.
+/// <para>
+/// A declaration is legal when it disobeys no restriction (CR 508.1c,
+/// 509.1b) and obeys the maximum number of requirements that any declaration
+/// disobeying no restriction could obey (CR 508.1d, 509.1c). Requirements are
+/// obeyed only as far as the restrictions allow: a lone creature that must
+/// attack but can't attack alone stays home when nothing can attack beside
+/// it, and a creature that can't block alone need not block a Lure-style
+/// attacker when nothing else can block.
+/// </para>
+/// <para>
+/// Restrictions known here. Attacks: the creature is eligible (CR 508.1a),
+/// declared once, not under a "can't attack" effect, attacks a legal defender
+/// (CR 508.1b), and "can't attack alone" (CR 506.5). Blocks: the blocker is
+/// eligible and blocks one attacking creature once (CR 509.1a); the pair obeys
+/// <see cref="BlockLegality.CanBlock"/>; each blocked attacker has at least
+/// <see cref="MinBlockers"/> blockers; "can't block alone" (CR 506.5).
+/// Requirements known here. Attacks: "attacks each combat if able" (one per
+/// creature; a creature that could attack only by paying a cost is not
+/// required to, CR 508.1d). Blocks: "all creatures able to block this creature
+/// do so" (one per pair; a blocker obeys at most one).
+/// </para>
 /// Each check returns the reason a declaration is illegal, or null.
 /// </summary>
 public static class CombatDeclarationRules
@@ -24,6 +45,10 @@ public static class CombatDeclarationRules
 
     /// <summary>"This creature can't block alone." (CR 506.5)</summary>
     public const string CantBlockAloneKeyword = "CantBlockAlone";
+
+    // ------------------------------------------------------------------
+    // Attacks
+    // ------------------------------------------------------------------
 
     /// <summary>Why <paramref name="creature"/> can't be declared as an
     /// attacker by <paramref name="active"/>, or null when it can.</summary>
@@ -60,32 +85,99 @@ public static class CombatDeclarationRules
         return result;
     }
 
+    /// <summary>CR 508.1d — a defender <paramref name="creature"/> may attack
+    /// without paying a cost (no attack tax such as Ghostly Prison protects
+    /// it), preferring <paramref name="preferred"/>; null when every legal
+    /// defender asks for a cost.</summary>
+    private static object? FreeDefender(
+        Permanent creature, IReadOnlyList<object> defenders, AttackRestrictionRegistry? restrictions, object? preferred)
+    {
+        bool Free(object d) => restrictions?.MayAttack(creature, d) ?? true;
+        if (preferred != null && defenders.Contains(preferred) && Free(preferred)) return preferred;
+        return defenders.FirstOrDefault(Free);
+    }
+
     /// <summary>CR 508.1d — the creatures among <paramref name="eligible"/>
-    /// that must attack ("attacks each combat if able"). A creature that would
-    /// have to pay a cost to attack <paramref name="defender"/> is not
-    /// required to (CR 508.1d).</summary>
+    /// that must attack ("attacks each combat if able"): not under a "can't
+    /// attack" effect, and able to attack some legal defender without paying
+    /// a cost (a creature that could attack only by paying a cost is not
+    /// required to, CR 508.1d).</summary>
     public static IReadOnlyList<Permanent> MustAttack(
-        IReadOnlyList<Permanent> eligible, Player active, Player defender,
+        IReadOnlyList<Permanent> eligible, Player active, IEnumerable<Player> players,
         ContinuousEffectsService? effects, AttackRestrictionRegistry? restrictions)
     {
+        var defenders = LegalDefenders(active, players);
         return eligible
             .Where(c => CombatAbilities.MustAttackEachCombat(c)
                 && !ForbiddenToAttack(c, effects)
-                && (restrictions?.MayAttack(c, defender) ?? true))
+                && FreeDefender(c, defenders, restrictions, null) != null)
+            .Distinct(ReferenceEqualityComparer.Instance).Cast<Permanent>()
             .ToList();
     }
 
     /// <summary>
+    /// CR 508.1d — the most attack requirements a declaration that breaks no
+    /// restriction can obey: every creature that must attack, except that a
+    /// lone must-attack creature that can't attack alone (CR 506.5) obeys its
+    /// requirement only if another creature can attack beside it without a
+    /// cost.
+    /// </summary>
+    public static int MaxAttackRequirements(
+        IReadOnlyList<Permanent> eligible, Player active, IEnumerable<Player> players,
+        ContinuousEffectsService? effects, AttackRestrictionRegistry? restrictions)
+    {
+        var playerList = players as IReadOnlyCollection<Player> ?? players.ToList();
+        var must = MustAttack(eligible, active, playerList, effects, restrictions);
+        if (must.Count != 1) return must.Count;
+        var only = must[0];
+        if (!HasMarker(only, CantAttackAloneKeyword)) return 1;
+        return Companion(only, eligible, LegalDefenders(active, playerList), effects, restrictions) != null ? 1 : 0;
+    }
+
+    /// <summary>Another creature that can attack beside
+    /// <paramref name="lone"/> without a cost, and the defender it attacks.</summary>
+    private static AgentAttack? Companion(
+        Permanent lone, IReadOnlyList<Permanent> eligible, IReadOnlyList<object> defenders,
+        ContinuousEffectsService? effects, AttackRestrictionRegistry? restrictions)
+    {
+        foreach (var c in eligible)
+        {
+            if (ReferenceEquals(c, lone) || ForbiddenToAttack(c, effects)) continue;
+            if (FreeDefender(c, defenders, restrictions, null) is { } d) return new AgentAttack(c, d);
+        }
+        return null;
+    }
+
+    /// <summary>
     /// Why the attack <paramref name="plan"/> is illegal, or null when it is
-    /// legal (CR 508.1). Every attacker is one of <paramref name="eligible"/>,
-    /// declared once and able to attack; it attacks a player or planeswalker
-    /// <paramref name="active"/> may attack (CR 508.1b); a creature that can't
-    /// attack alone has company (CR 506.5); and every creature that must attack
-    /// does (CR 508.1d).
+    /// legal (CR 508.1): it breaks no restriction (see the class summary), and
+    /// as many creatures that must attack do as
+    /// <see cref="MaxAttackRequirements"/> allows (CR 508.1d).
+    /// <paramref name="defender"/> is unused by the check and kept for callers
+    /// that also repair.
     /// </summary>
     public static string? ValidateAttacks(
         CombatPlan plan, IReadOnlyList<Permanent> eligible, Player active, Player defender,
         IEnumerable<Player> players, ContinuousEffectsService? effects, AttackRestrictionRegistry? restrictions)
+    {
+        var playerList = players as IReadOnlyCollection<Player> ?? players.ToList();
+        if (AttackRestrictionBroken(plan, eligible, active, playerList, effects) is { } broken) return broken;
+
+        var must = MustAttack(eligible, active, playerList, effects, restrictions);
+        var declared = new HashSet<Permanent>(plan.Attackers.Select(d => d.Attacker), ReferenceEqualityComparer.Instance);
+        var obeyed = must.Count(declared.Contains);
+        var max = MaxAttackRequirements(eligible, active, playerList, effects, restrictions);
+        if (obeyed >= max) return null;
+
+        var missing = must.Where(c => !declared.Contains(c)).Select(c => c.Name).ToList();
+        if (must.Count == 1 && HasMarker(must[0], CantAttackAloneKeyword))
+            return $"{must[0].Name} must attack if able and can't attack alone: another creature must attack with it (CR 506.5, 508.1d).";
+        return $"{string.Join(", ", missing)} must attack if able (CR 508.1d).";
+    }
+
+    private static string? AttackRestrictionBroken(
+        CombatPlan plan, IReadOnlyList<Permanent> eligible, Player active, IReadOnlyCollection<Player> players,
+        ContinuousEffectsService? effects)
     {
         var defenders = LegalDefenders(active, players);
         var seen = new HashSet<Permanent>(ReferenceEqualityComparer.Instance);
@@ -100,22 +192,69 @@ public static class CombatDeclarationRules
         }
         if (plan.Attackers.Count == 1 && HasMarker(plan.Attackers[0].Attacker, CantAttackAloneKeyword))
             return $"{plan.Attackers[0].Attacker.Name} can't attack alone (CR 506.5, 508.1c).";
-        var missing = MustAttack(eligible, active, defender, effects, restrictions)
-            .Where(c => !seen.Contains(c))
-            .ToList();
-        if (missing.Count > 0)
-            return $"{string.Join(", ", missing.Select(c => c.Name))} must attack if able (CR 508.1d).";
         return null;
     }
 
+    /// <summary>
+    /// The nearest legal attack to <paramref name="plan"/>, for a seat whose
+    /// declaration was illegal: illegal and repeated attackers are dropped, an
+    /// attacker aimed at something it can't attack attacks
+    /// <paramref name="defender"/> (a creature that must attack is sent where it
+    /// needs no cost), the creatures that must attack are added, and a lone
+    /// creature that can't attack alone gets a companion when it must attack
+    /// and one can attack for free, or else stays home. The result always
+    /// passes <see cref="ValidateAttacks"/>.
+    /// </summary>
+    public static CombatPlan RepairAttacks(
+        CombatPlan plan, IReadOnlyList<Permanent> eligible, Player active, Player defender,
+        IEnumerable<Player> players, ContinuousEffectsService? effects, AttackRestrictionRegistry? restrictions)
+    {
+        var playerList = players as IReadOnlyCollection<Player> ?? players.ToList();
+        var defenders = LegalDefenders(active, playerList);
+        var must = MustAttack(eligible, active, playerList, effects, restrictions);
+        var seen = new HashSet<Permanent>(ReferenceEqualityComparer.Instance);
+        var kept = new List<AgentAttack>();
+        foreach (var d in plan.Attackers)
+        {
+            if (!eligible.Contains(d.Attacker) || ForbiddenToAttack(d.Attacker, effects)
+                || !seen.Add(d.Attacker)) continue;
+            if (defenders.Contains(d.DefendingPlayerOrPlaneswalker)) kept.Add(d);
+            else if (Fallback(d.Attacker) is { } to) kept.Add(d with { DefendingPlayerOrPlaneswalker = to });
+        }
+        foreach (var c in must)
+        {
+            if (seen.Add(c) && FreeDefender(c, defenders, restrictions, defender) is { } to)
+                kept.Add(new AgentAttack(c, to));
+        }
+        if (kept.Count == 1 && HasMarker(kept[0].Attacker, CantAttackAloneKeyword))
+        {
+            var lone = kept[0].Attacker;
+            var companion = must.Contains(lone) ? Companion(lone, eligible, defenders, effects, restrictions) : null;
+            if (companion != null) kept.Add(companion);
+            else kept.Clear();
+        }
+        return new CombatPlan(kept);
+
+        object? Fallback(Permanent c) =>
+            must.Contains(c)
+                ? FreeDefender(c, defenders, restrictions, defender)
+                : defenders.Contains(defender) ? defender : defenders.FirstOrDefault();
+    }
+
+    // ------------------------------------------------------------------
+    // Blocks
+    // ------------------------------------------------------------------
+
     /// <summary>CR 509.1a / 509.1b — for each creature in
-    /// <paramref name="eligibleBlockers"/>, the attackers it may block. A
-    /// blocker with no legal attacker is absent.</summary>
+    /// <paramref name="eligibleBlockers"/>, the attackers it may block (every
+    /// restriction between the two obeyed). A blocker with no legal attacker
+    /// is absent. Restrictions on the whole declaration (minimum blockers,
+    /// "can't block alone") are not reflected here.</summary>
     public static IReadOnlyDictionary<Permanent, IReadOnlyList<Permanent>> LegalBlocks(
         IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, ContinuousEffectsService? effects)
     {
         var result = new Dictionary<Permanent, IReadOnlyList<Permanent>>(ReferenceEqualityComparer.Instance);
-        foreach (var b in eligibleBlockers)
+        foreach (var b in eligibleBlockers.Distinct(ReferenceEqualityComparer.Instance).Cast<Permanent>())
         {
             var legal = attackers.Where(a => BlockLegality.CanBlock(b, a, out _, effects)).ToList();
             if (legal.Count > 0) result[b] = legal;
@@ -133,16 +272,42 @@ public static class CombatDeclarationRules
     }
 
     /// <summary>
+    /// CR 509.1c — the most block requirements a declaration that breaks no
+    /// restriction can obey. Each creature able to block an attacker that
+    /// "must be blocked by all creatures able to block it" has a requirement
+    /// to block it, and can obey at most one; an attacker with too few able
+    /// blockers for its minimum can't be blocked at all, and a lone blocker
+    /// that can't block alone needs another creature to block beside it.
+    /// </summary>
+    public static int MaxBlockRequirements(
+        IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, ContinuousEffectsService? effects) =>
+        BestLureChoice(new BlockBoard(attackers, eligibleBlockers, effects), null).Count;
+
+    /// <summary>
     /// Why the block <paramref name="plan"/> is illegal, or null when it is
-    /// legal (CR 509.1). Every blocker is one of
-    /// <paramref name="eligibleBlockers"/> and blocks one of
-    /// <paramref name="attackers"/>, once (CR 509.1a); every pair obeys its
-    /// restrictions, and each blocked attacker has as many blockers as it
-    /// needs (CR 509.1b); a creature that can't block alone has company
-    /// (CR 506.5); and every creature able to block an attacker that must be
-    /// blocked by all able creatures does so (CR 509.1c).
+    /// legal (CR 509.1): it breaks no restriction (see the class summary), and
+    /// it obeys <see cref="MaxBlockRequirements"/> requirements (CR 509.1c).
     /// </summary>
     public static string? ValidateBlocks(
+        BlockPlan plan, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers,
+        ContinuousEffectsService? effects)
+    {
+        if (BlockRestrictionBroken(plan, attackers, eligibleBlockers, effects) is { } broken) return broken;
+        var board = new BlockBoard(attackers, eligibleBlockers, effects);
+        var obeyed = board.Obeyed(plan);
+        var max = BestLureChoice(board, null).Count;
+        if (obeyed >= max) return null;
+
+        var idle = board.LureAble.Keys
+            .Where(b => !plan.Blockers.Any(d => ReferenceEquals(d.Blocker, b) && board.IsLure(d.Attacker)))
+            .Select(b => b.Name)
+            .ToList();
+        var lures = string.Join(", ", board.Lures.Select(a => a.Name));
+        return $"All creatures able to block {lures} must do so as far as the rules allow: a legal declaration has {max} " +
+               $"such block{(max == 1 ? "" : "s")}, this one has {obeyed} (not blocking: {string.Join(", ", idle)}) (CR 509.1c).";
+    }
+
+    private static string? BlockRestrictionBroken(
         BlockPlan plan, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers,
         ContinuousEffectsService? effects)
     {
@@ -165,95 +330,235 @@ public static class CombatDeclarationRules
         }
         if (plan.Blockers.Count == 1 && HasMarker(plan.Blockers[0].Blocker, CantBlockAloneKeyword))
             return $"{plan.Blockers[0].Blocker.Name} can't block alone (CR 506.5, 509.1b).";
-        foreach (var b in UnmetBlockRequirements(plan, attackers, eligibleBlockers, effects))
-            return $"{b.Name} must block an attacker that all able creatures must block (CR 509.1c).";
         return null;
     }
 
     /// <summary>
-    /// CR 509.1c — the creatures that could block an attacker that "must be
-    /// blocked by all creatures able to block it" but do not block one. An
-    /// attacker that needs more blockers than can block it imposes nothing
-    /// (blocking it would break a restriction).
-    /// </summary>
-    private static IEnumerable<Permanent> UnmetBlockRequirements(
-        BlockPlan plan, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers,
-        ContinuousEffectsService? effects)
-    {
-        var lures = attackers.Where(CombatAbilities.MustBeBlockedByAllAble).ToList();
-        if (lures.Count == 0) yield break;
-        var able = new Dictionary<Permanent, List<Permanent>>(ReferenceEqualityComparer.Instance);
-        foreach (var a in lures) able[a] = eligibleBlockers.Where(b => BlockLegality.CanBlock(b, a, out _, effects)).ToList();
-        foreach (var b in eligibleBlockers)
-        {
-            var mine = lures.Where(a => able[a].Contains(b) && able[a].Count >= MinBlockers(a)).ToList();
-            if (mine.Count == 0) continue;
-            if (!plan.Blockers.Any(d => ReferenceEquals(d.Blocker, b) && mine.Contains(d.Attacker))) yield return b;
-        }
-    }
-
-    /// <summary>
-    /// The nearest legal attack to <paramref name="plan"/>, for a seat that
-    /// declared an illegal one: illegal and repeated attackers are dropped, an
-    /// attacker aimed at something it can't attack attacks
-    /// <paramref name="defender"/>, a lone creature that can't attack alone
-    /// stays home, and creatures that must attack are added.
-    /// </summary>
-    public static CombatPlan RepairAttacks(
-        CombatPlan plan, IReadOnlyList<Permanent> eligible, Player active, Player defender,
-        IEnumerable<Player> players, ContinuousEffectsService? effects, AttackRestrictionRegistry? restrictions)
-    {
-        var defenders = LegalDefenders(active, players);
-        var seen = new HashSet<Permanent>(ReferenceEqualityComparer.Instance);
-        var kept = new List<Majik.Core.Players.Agents.AttackerDeclaration>();
-        foreach (var d in plan.Attackers)
-        {
-            if (!eligible.Contains(d.Attacker) || ForbiddenToAttack(d.Attacker, effects)
-                || !seen.Add(d.Attacker)) continue;
-            kept.Add(defenders.Contains(d.DefendingPlayerOrPlaneswalker) ? d : d with { DefendingPlayerOrPlaneswalker = defender });
-        }
-        foreach (var c in MustAttack(eligible, active, defender, effects, restrictions))
-        {
-            if (seen.Add(c)) kept.Add(new Majik.Core.Players.Agents.AttackerDeclaration(c, defender));
-        }
-        if (kept.Count == 1 && HasMarker(kept[0].Attacker, CantAttackAloneKeyword)) kept.Clear();
-        return new CombatPlan(kept);
-    }
-
-    /// <summary>
-    /// The nearest legal block to <paramref name="plan"/>, for a seat that
-    /// declared an illegal one: illegal pairs and second blocks by the same
-    /// creature are dropped, creatures required to block a "must be blocked by
-    /// all able" attacker are moved onto it, attackers left with too few
-    /// blockers go unblocked, and a lone creature that can't block alone
-    /// doesn't block.
+    /// The nearest legal block to <paramref name="plan"/>, for a seat whose
+    /// declaration was illegal: illegal pairs and second blocks by the same
+    /// creature are dropped, attackers left with too few blockers go
+    /// unblocked, and a lone creature that can't block alone doesn't block.
+    /// If that still obeys too few requirements, the creatures able to block
+    /// Lure-style attackers are put on them (keeping the seat's own choice of
+    /// which one where it can), with a companion block for a lone blocker that
+    /// can't block alone. The result always passes <see cref="ValidateBlocks"/>.
     /// </summary>
     public static BlockPlan RepairBlocks(
         BlockPlan plan, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers,
         ContinuousEffectsService? effects)
     {
+        var board = new BlockBoard(attackers, eligibleBlockers, effects);
         var seen = new HashSet<Permanent>(ReferenceEqualityComparer.Instance);
-        var kept = new List<Majik.Core.Players.Agents.BlockerDeclaration>();
+        var kept = new List<AgentBlock>();
         foreach (var d in plan.Blockers)
         {
-            if (!eligibleBlockers.Contains(d.Blocker) || !attackers.Contains(d.Attacker)
-                || !BlockLegality.CanBlock(d.Blocker, d.Attacker, out _, effects) || !seen.Add(d.Blocker)) continue;
+            if (!board.CanBlock(d.Blocker, d.Attacker) || !seen.Add(d.Blocker)) continue;
             kept.Add(d);
         }
-        var partial = new BlockPlan(kept);
-        foreach (var b in UnmetBlockRequirements(partial, attackers, eligibleBlockers, effects).ToList())
+        var trimmed = Settle(kept, board, mustKeepObeyed: false);
+        if (ValidateBlocks(trimmed, attackers, eligibleBlockers, effects) is null) return trimmed;
+
+        var built = Build(board, kept);
+        if (ValidateBlocks(built, attackers, eligibleBlockers, effects) is null) return built;
+        // Not expected: the seat's choices could not be kept. Build from nothing.
+        return Build(board, new List<AgentBlock>());
+    }
+
+    /// <summary>Drops the groups under their attacker's minimum, then a lone
+    /// blocker that can't block alone (adding a companion instead when the
+    /// lone block obeys a requirement and <paramref name="mustKeepObeyed"/>).</summary>
+    private static BlockPlan Settle(List<AgentBlock> decls, BlockBoard board, bool mustKeepObeyed)
+    {
+        var result = decls.ToList();
+        foreach (var g in result.GroupBy(d => d.Attacker, ReferenceEqualityComparer.Instance).ToList())
         {
-            var lure = attackers.First(a => CombatAbilities.MustBeBlockedByAllAble(a)
-                && BlockLegality.CanBlock(b, a, out _, effects));
-            kept.RemoveAll(d => ReferenceEquals(d.Blocker, b));
-            kept.Add(new Majik.Core.Players.Agents.BlockerDeclaration(b, lure));
+            if (g.Count() < MinBlockers((Permanent)g.Key!)) result.RemoveAll(d => ReferenceEquals(d.Attacker, g.Key));
         }
-        foreach (var g in kept.GroupBy(d => d.Attacker, ReferenceEqualityComparer.Instance).ToList())
+        if (result.Count == 1 && HasMarker(result[0].Blocker, CantBlockAloneKeyword))
         {
-            if (g.Count() < MinBlockers((Permanent)g.Key!)) kept.RemoveAll(d => ReferenceEquals(d.Attacker, g.Key));
+            var lone = result[0];
+            var companions = mustKeepObeyed && board.IsLure(lone.Attacker) ? board.CompanionBlock(lone.Blocker) : null;
+            if (companions != null) result.AddRange(companions);
+            else result.Clear();
         }
-        if (kept.Count == 1 && HasMarker(kept[0].Blocker, CantBlockAloneKeyword)) kept.Clear();
-        return new BlockPlan(kept);
+        return new BlockPlan(result);
+    }
+
+    /// <summary>A declaration obeying the most requirements, keeping as much of
+    /// <paramref name="preferred"/> as it can.</summary>
+    private static BlockPlan Build(BlockBoard board, List<AgentBlock> preferred)
+    {
+        var choice = BestLureChoice(board, preferred);
+        var assignment = board.Assign(choice.Lures, preferred);
+        var decls = assignment.Select(kv => new AgentBlock(kv.Key, kv.Value)).ToList();
+        // Keep the seat's blocks on attackers that impose no requirement, by
+        // creatures not needed on a Lure-style attacker.
+        foreach (var d in preferred)
+        {
+            if (assignment.ContainsKey(d.Blocker) || board.IsLure(d.Attacker)) continue;
+            decls.Add(d);
+        }
+        return Settle(decls, board, mustKeepObeyed: true);
+    }
+
+    private readonly record struct LureChoice(IReadOnlyList<Permanent> Lures, int Count);
+
+    /// <summary>
+    /// CR 509.1c — the set of Lure-style attackers to block that obeys the most
+    /// requirements without breaking a restriction. For a set S, every
+    /// creature able to block some attacker in S can be put on one, provided
+    /// each attacker in S can get its minimum number of distinct blockers (a
+    /// matching); the count is the number of those creatures, or 0 when it is
+    /// a single creature that can't block alone with no companion block
+    /// available. Ties prefer the set that keeps most of
+    /// <paramref name="preferred"/>.
+    /// </summary>
+    private static LureChoice BestLureChoice(BlockBoard board, List<AgentBlock>? preferred)
+    {
+        var lures = board.Lures;
+        var best = new LureChoice(Array.Empty<Permanent>(), 0);
+        var bestKept = -1;
+        // Lure-style attackers are few (usually one); the subsets are exact.
+        var subsets = 1L << Math.Min(lures.Count, 20);
+        for (long mask = 0; mask < subsets; mask++)
+        {
+            var set = new List<Permanent>();
+            for (var i = 0; i < lures.Count && i < 20; i++)
+                if ((mask & (1L << i)) != 0) set.Add(lures[i]);
+            var count = board.CountFor(set);
+            if (count < 0) continue; // the minimums can't all be met
+            var kept = preferred?.Count(d => set.Contains(d.Attacker) && board.CanBlock(d.Blocker, d.Attacker)) ?? 0;
+            if (count > best.Count || (count == best.Count && kept > bestKept))
+            {
+                best = new LureChoice(set, count);
+                bestKept = kept;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>The legal pairs of one declare-blockers step.</summary>
+    private sealed class BlockBoard
+    {
+        private readonly IReadOnlyDictionary<Permanent, IReadOnlyList<Permanent>> _legal;
+        private readonly IReadOnlyList<Permanent> _attackers;
+
+        public BlockBoard(IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, ContinuousEffectsService? effects)
+        {
+            _attackers = attackers;
+            _legal = LegalBlocks(attackers, eligibleBlockers, effects);
+            Lures = attackers.Where(CombatAbilities.MustBeBlockedByAllAble)
+                .Distinct(ReferenceEqualityComparer.Instance).Cast<Permanent>().ToList();
+            var lureAble = new Dictionary<Permanent, IReadOnlyList<Permanent>>(ReferenceEqualityComparer.Instance);
+            foreach (var (b, legal) in _legal)
+            {
+                var mine = legal.Where(IsLure).ToList();
+                if (mine.Count > 0) lureAble[b] = mine;
+            }
+            LureAble = lureAble;
+        }
+
+        /// <summary>The attackers all able creatures must block.</summary>
+        public IReadOnlyList<Permanent> Lures { get; }
+
+        /// <summary>Each creature able to block a Lure-style attacker, and those it can block.</summary>
+        public IReadOnlyDictionary<Permanent, IReadOnlyList<Permanent>> LureAble { get; }
+
+        public bool IsLure(Permanent attacker) => Lures.Contains(attacker);
+
+        public bool CanBlock(Permanent blocker, Permanent attacker) =>
+            _legal.TryGetValue(blocker, out var legal) && legal.Contains(attacker);
+
+        /// <summary>The requirements <paramref name="plan"/> obeys: blockers
+        /// blocking a Lure-style attacker they are able to block.</summary>
+        public int Obeyed(BlockPlan plan) =>
+            plan.Blockers.Count(d => IsLure(d.Attacker) && CanBlock(d.Blocker, d.Attacker));
+
+        /// <summary>The requirements obeyed by blocking exactly the Lure-style
+        /// attackers in <paramref name="set"/>, or -1 when their minimums can't
+        /// all be met.</summary>
+        public int CountFor(IReadOnlyList<Permanent> set)
+        {
+            if (set.Count == 0) return 0;
+            if (Core(set, null) == null) return -1;
+            var users = LureAble.Where(kv => kv.Value.Any(set.Contains)).Select(kv => kv.Key).ToList();
+            if (users.Count == 1 && HasMarker(users[0], CantBlockAloneKeyword) && CompanionBlock(users[0]) == null)
+                return 0;
+            return users.Count;
+        }
+
+        /// <summary>Each attacker in <paramref name="set"/> gets its minimum
+        /// number of distinct able blockers (bipartite matching on attacker
+        /// slots), preferring the blockers <paramref name="preferred"/> put on
+        /// it; null when impossible.</summary>
+        private Dictionary<Permanent, Permanent>? Core(IReadOnlyList<Permanent> set, List<AgentBlock>? preferred)
+        {
+            var slots = set.SelectMany(a => Enumerable.Repeat(a, MinBlockers(a))).ToList();
+            var holder = new Dictionary<Permanent, int>(ReferenceEqualityComparer.Instance); // blocker -> slot
+            var slotHolder = new Permanent?[slots.Count];
+            for (var s = 0; s < slots.Count; s++)
+            {
+                if (!Augment(s, new HashSet<Permanent>(ReferenceEqualityComparer.Instance))) return null;
+            }
+            var result = new Dictionary<Permanent, Permanent>(ReferenceEqualityComparer.Instance);
+            foreach (var (b, s) in holder) result[b] = slots[s];
+            return result;
+
+            IEnumerable<Permanent> Candidates(Permanent attacker) =>
+                LureAble.Where(kv => kv.Value.Contains(attacker)).Select(kv => kv.Key)
+                    .OrderBy(b => preferred?.Any(d => ReferenceEquals(d.Blocker, b) && ReferenceEquals(d.Attacker, attacker)) == true ? 0 : 1);
+
+            bool Augment(int s, HashSet<Permanent> visited)
+            {
+                foreach (var b in Candidates(slots[s]))
+                {
+                    if (!visited.Add(b)) continue;
+                    if (!holder.TryGetValue(b, out var other) || Augment(other, visited))
+                    {
+                        holder[b] = s;
+                        slotHolder[s] = b;
+                        return true;
+                    }
+                }
+                return false;
+            }
+        }
+
+        /// <summary>Every creature able to block an attacker in
+        /// <paramref name="set"/> put on one: the minimums first, then the
+        /// rest on the attacker <paramref name="preferred"/> chose where that is
+        /// in the set.</summary>
+        public Dictionary<Permanent, Permanent> Assign(IReadOnlyList<Permanent> set, List<AgentBlock> preferred)
+        {
+            if (set.Count == 0) return new Dictionary<Permanent, Permanent>(ReferenceEqualityComparer.Instance);
+            var result = Core(set, preferred) ?? new Dictionary<Permanent, Permanent>(ReferenceEqualityComparer.Instance);
+            foreach (var (b, able) in LureAble)
+            {
+                if (result.ContainsKey(b)) continue;
+                var options = able.Where(set.Contains).ToList();
+                if (options.Count == 0) continue;
+                var mine = preferred.FirstOrDefault(d => ReferenceEquals(d.Blocker, b) && options.Contains(d.Attacker));
+                result[b] = mine?.Attacker ?? options[0];
+            }
+            return result;
+        }
+
+        /// <summary>CR 506.5 — blocks by other creatures on an attacker that
+        /// imposes no requirement, enough for its minimum, so that
+        /// <paramref name="lone"/> doesn't block alone; null when none.</summary>
+        public IReadOnlyList<AgentBlock>? CompanionBlock(Permanent lone)
+        {
+            foreach (var a in _attackers)
+            {
+                if (IsLure(a)) continue;
+                var able = _legal.Where(kv => !ReferenceEquals(kv.Key, lone) && kv.Value.Contains(a))
+                    .Select(kv => kv.Key).ToList();
+                var need = MinBlockers(a);
+                if (able.Count >= need)
+                    return able.Take(need).Select(b => new AgentBlock(b, a)).ToList();
+            }
+            return null;
+        }
     }
 
     /// <summary>Whether <paramref name="c"/> has the marker keyword, printed or granted.</summary>

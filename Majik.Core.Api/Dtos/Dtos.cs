@@ -451,35 +451,89 @@ public sealed record PromptDto(
     /// </summary>
     string? Notice = null,
     /// <summary>
-    /// CR 508.1 — for each creature in <see cref="EligibleAttackerIds"/>, what
-    /// it may attack and the rules on it. Non-null only on declare-attackers
-    /// prompts. A declaration that breaks these is rejected and the prompt
-    /// stays open.
+    /// CR 508.1 — declare-attackers prompts only (null otherwise): one entry
+    /// per creature in <see cref="EligibleAttackerIds"/>, in the same order.
+    /// <para>
+    /// A legal attack declaration (<c>DeclareAttackersCommand</c>):
+    /// (1) names each attacker at most once, every one from this list, each
+    /// attacking one of its own <see cref="AttackOptionDto.DefenderIds"/>;
+    /// (2) breaks no restriction: a creature with
+    /// <see cref="AttackOptionDto.CantAttackAlone"/> is never the only
+    /// attacker (CR 506.5);
+    /// (3) obeys exactly <see cref="RequirementsToObey"/> requirements, where
+    /// each creature with <see cref="AttackOptionDto.MustAttack"/> that
+    /// attacks obeys one (CR 508.1d). <see cref="RequirementsToObey"/> is the
+    /// most any restriction-respecting declaration can obey, so it may be less
+    /// than the number of <c>MustAttack</c> creatures (a lone must-attack
+    /// creature that can't attack alone, with nothing able to attack beside it
+    /// for free, may stay home), and when it equals that number with one such
+    /// creature, another creature has to attack beside it.
+    /// </para>
+    /// <para>
+    /// An attack on a defender under an attack tax (Ghostly Prison, CR
+    /// 508.1g) is legal to declare: the engine then asks for the payment and
+    /// removes an attacker whose tax is not paid. The engine refuses any other
+    /// declaration with the reason and keeps the prompt open.
+    /// </para>
     /// </summary>
     IReadOnlyList<AttackOptionDto>? AttackOptions = null,
     /// <summary>
-    /// CR 509.1a / 509.1b — for each creature in <see cref="EligibleBlockerIds"/>
-    /// that can block, the attackers it may legally block (flying and reach,
-    /// protection, "can't be blocked except by", "can't block" effects). Non-null
-    /// only on declare-blockers prompts; a blocker that can block nothing is
-    /// absent.
+    /// CR 509.1a / 509.1b — declare-blockers prompts only (null otherwise):
+    /// for each creature in <see cref="EligibleBlockerIds"/> that can block at
+    /// least one attacker, the attackers it may legally block. <b>A client
+    /// must draw blocks from this list, not from <see cref="EligibleBlockerIds"/>
+    /// × <see cref="AttackerIds"/></b>: a creature listed in
+    /// <see cref="EligibleBlockerIds"/> is untapped and able to block in
+    /// general, but has no entry here when no attacker is legal for it
+    /// (flying without reach, protection, "can't be blocked" effects, "can
+    /// block only creatures with flying"…).
+    /// <para>
+    /// A legal block declaration (<c>DeclareBlockersCommand</c>):
+    /// (1) names each blocker at most once, each with one attacker listed in
+    /// its <see cref="BlockOptionDto.AttackerIds"/>;
+    /// (2) breaks no restriction: every attacker that is blocked at all has at
+    /// least its <see cref="AttackerBlockRuleDto.MinBlockers"/> blockers, and
+    /// a creature with <see cref="BlockOptionDto.CantBlockAlone"/> is never
+    /// the only blocker (CR 506.5);
+    /// (3) obeys exactly <see cref="RequirementsToObey"/> requirements, where
+    /// each blocker that blocks an attacker with
+    /// <see cref="AttackerBlockRuleDto.MustBeBlockedByAllAble"/> obeys one
+    /// (CR 509.1c). That number is the most any restriction-respecting
+    /// declaration can obey: "must be blocked by all creatures able" applies
+    /// only as far as the restrictions allow (an attacker that needs more
+    /// blockers than can legally block it imposes nothing; a lone creature
+    /// that can't block alone need not block it unless another creature can
+    /// legally block beside it), and each blocker obeys at most one such
+    /// requirement.
+    /// </para>
+    /// The engine refuses any other declaration with the reason and keeps the
+    /// prompt open.
     /// </summary>
     IReadOnlyList<BlockOptionDto>? BlockOptions = null,
     /// <summary>
-    /// CR 509.1b / 509.1c — for each attacker in <see cref="AttackerIds"/>, how
-    /// many creatures must block it if it is blocked at all (2 for menace) and
-    /// whether every creature able to block it must. Non-null only on
-    /// declare-blockers prompts.
+    /// CR 509.1b / 509.1c — declare-blockers prompts only (null otherwise):
+    /// one entry per attacker in <see cref="AttackerIds"/>, in the same order.
+    /// See <see cref="BlockOptions"/> for how the fields combine.
     /// </summary>
-    IReadOnlyList<AttackerBlockRuleDto>? AttackerBlockRules = null);
+    IReadOnlyList<AttackerBlockRuleDto>? AttackerBlockRules = null,
+    /// <summary>
+    /// CR 508.1d / 509.1c — declare-attackers and declare-blockers prompts
+    /// only (null otherwise): the number of requirements a legal declaration
+    /// obeys, counted as described on <see cref="AttackOptions"/> (attacks)
+    /// and <see cref="BlockOptions"/> (blocks). 0 when no requirement applies.
+    /// </summary>
+    int? RequirementsToObey = null);
 
 /// <summary>Body of <see cref="PromptDto.AttackOptions"/>.</summary>
 /// <param name="AttackerId">The creature.</param>
-/// <param name="DefenderIds">The players and planeswalkers it may attack (CR 508.1b).</param>
-/// <param name="MustAttack">It attacks each combat if able (CR 508.1d): a
-/// declaration without it is rejected.</param>
-/// <param name="CantAttackAlone">It can't attack unless another creature also
-/// attacks (CR 506.5).</param>
+/// <param name="DefenderIds">The players and planeswalkers this creature may
+/// attack (CR 508.1b): a <c>PlayerDto.Id</c> or a planeswalker's
+/// <c>InstanceId</c>. Given per attacker; today every attacker gets the same
+/// list.</param>
+/// <param name="MustAttack">"Attacks each combat if able" applies to it and it
+/// can attack something without paying a cost (CR 508.1d): attacking with it
+/// obeys one requirement.</param>
+/// <param name="CantAttackAlone">It can't be the only attacker (CR 506.5).</param>
 public sealed record AttackOptionDto(
     Guid AttackerId,
     IReadOnlyList<Guid> DefenderIds,
@@ -488,9 +542,12 @@ public sealed record AttackOptionDto(
 
 /// <summary>Body of <see cref="PromptDto.BlockOptions"/>.</summary>
 /// <param name="BlockerId">The creature.</param>
-/// <param name="AttackerIds">The attackers it may legally block (CR 509.1b).</param>
-/// <param name="CantBlockAlone">It can't block unless another creature also
-/// blocks (CR 506.5).</param>
+/// <param name="AttackerIds">The attackers it may legally block, every
+/// restriction between the two obeyed (CR 509.1b). Restrictions on the whole
+/// declaration (minimum blockers, "can't block alone") are in
+/// <see cref="AttackerBlockRuleDto.MinBlockers"/> and
+/// <see cref="CantBlockAlone"/>.</param>
+/// <param name="CantBlockAlone">It can't be the only blocker (CR 506.5).</param>
 public sealed record BlockOptionDto(
     Guid BlockerId,
     IReadOnlyList<Guid> AttackerIds,
@@ -498,10 +555,16 @@ public sealed record BlockOptionDto(
 
 /// <summary>Body of <see cref="PromptDto.AttackerBlockRules"/>.</summary>
 /// <param name="AttackerId">The attacking creature.</param>
-/// <param name="MinBlockers">The fewest creatures that may block it: 1, 2 for
-/// menace, or N for "can't be blocked except by N or more creatures" (CR 509.1b).</param>
-/// <param name="MustBeBlockedByAllAble">Every creature able to block it must
-/// (CR 509.1c).</param>
+/// <param name="MinBlockers">If it is blocked at all, the fewest creatures
+/// that must block it: 1, 2 for menace, or N for "can't be blocked except by
+/// N or more creatures" (CR 509.1b). Leaving it unblocked is always allowed
+/// by this rule.</param>
+/// <param name="MustBeBlockedByAllAble">"All creatures able to block this
+/// creature do so" (Lure, Breaker of Armies; CR 509.1c): each blocker that
+/// blocks it obeys one requirement. It is a requirement, not a restriction:
+/// it binds only as far as <see cref="PromptDto.RequirementsToObey"/> says
+/// (for example, not at all when fewer than <see cref="MinBlockers"/>
+/// creatures can block it).</param>
 public sealed record AttackerBlockRuleDto(
     Guid AttackerId,
     int MinBlockers,
