@@ -220,6 +220,13 @@ public class Card : ICard
             {
                 leaving.ResetOnLeaveBattlefield();
             }
+            // CR 400.7 / 702.33 — "kicked" describes the spell. A card that
+            // leaves the stack any way (resolved, countered, Remanded,
+            // reversed) is a new object that was not kicked.
+            if (previousZone == ZoneType.Stack && value != ZoneType.Stack && (WasKicked || TimesKicked > 0))
+            {
+                ClearWasKicked();
+            }
             // CR 400.7 / 406.3 — a card leaving exile is a new object, face up.
             if (previousZone == ZoneType.Exile && value != ZoneType.Exile)
             {

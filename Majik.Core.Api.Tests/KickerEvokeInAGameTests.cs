@@ -13,44 +13,70 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public partial class FactorySpellsInAGameTests
 {
-    [Fact]
-    public async Task OrimsChant_Kicked_CreaturesCantAttackThisTurn()
+    /// <summary>Records Alice's cast option of <paramref name="kind"/> for
+    /// <paramref name="spell"/> (first seen) and every mana prompt's total
+    /// cost for that spell (CR 601.2f).</summary>
+    private sealed class CostWatch(Table t, string spell, string kind)
     {
-        var alice = new Seat { Hand = ["Orim's Chant"], Lands = Lands(CardSubtype.Plains, 2) };
-        var bob = new Seat { Battlefield = ["Grizzly Bears"], Attackers = ["Grizzly Bears"] };
-        var t = Build(alice, bob);
-        var chant = t.Find(t.Alice, "Orim's Chant", ZoneType.Hand)!;
-        CastOptionDto? kicked = null;
-        t.Observe = p => kicked ??= p.LegalActions?.CastOptions?.FirstOrDefault(o => o.Kind == "Kicked");
+        public CastOptionDto? Option { get; private set; }
+        public List<string> Totals { get; } = new();
 
-        // Bob's turn: Alice casts the kicked Chant in his upkeep.
-        await Play(t, alice, bob, 1, 1,
-            new Step(true, "Orim's Chant", () => true) { OptionKind = "Kicked", Targets = ["Bob"] });
-
-        kicked!.ManaCost.Should().Be("{W}{W}", "CR 601.2f — the kicker {W} is added to the mana cost {W}");
-        chant.Zone.Should().Be(ZoneType.Graveyard, "the Chant resolved");
-        t.Alice.LifeTotal.Should().Be(20, "CR 702.33 — kicked, creatures can't attack this turn");
-        ((Permanent)t.Bob.Zones.Battlefield.GetCards().Single(c => c.Name == "Grizzly Bears")).IsTapped.Should().BeFalse();
-        LandsTapped(t.Alice).Should().Be(2, "the kicker's {W} was paid along with the mana cost {W}");
+        public void Observe(PromptDto p)
+        {
+            if (p.PlayerId != t.Alice.Id) return;
+            var card = t.Alice.Zones.Hand.GetCards().FirstOrDefault(c => c.Name == spell);
+            Option ??= card is null ? null : p.LegalActions?.CastOptions?.FirstOrDefault(o => o.CardInstanceId == card.InstanceId && o.Kind == kind);
+            if (p.ManaPayment is { } m && m.SourceName == spell) lock (Totals) Totals.Add(m.TotalCost);
+        }
     }
 
     private static int LandsTapped(Majik.Core.Players.Player p) =>
         p.Zones.Battlefield.GetCards().OfType<Land>().Count(l => l.IsTapped);
 
+    private static int LandsUntapped(Majik.Core.Players.Player p) =>
+        p.Zones.Battlefield.GetCards().OfType<Land>().Count(l => !l.IsTapped);
+
+    /// <summary>Plays one cast with auto-pay and checks that the option, the
+    /// mana prompt and the lands paid agree on <paramref name="total"/>
+    /// (brace form). The seat has spare lands, so the untapped count
+    /// shows what was paid.</summary>
+    private static async Task<Table> CastAndCheckCost(Seat alice, Seat bob, int firstSlot, Step step, string total, int lands, bool checkOption = true)
+    {
+        var t = Build(alice, bob);
+        var watch = new CostWatch(t, step.Card, step.OptionKind ?? "Normal");
+        t.Observe = watch.Observe;
+        await Play(t, alice, bob, 1, firstSlot, step);
+        if (checkOption) watch.Option!.ManaCost.Should().Be(total, "the option's cost is the total cost (CR 601.2f)");
+        watch.Totals.Should().NotBeEmpty().And.OnlyContain(x => x == total, "the mana prompt asks the total cost (CR 601.2f)");
+        LandsTapped(t.Alice).Should().Be(lands, $"{total} was paid");
+        return t;
+    }
+
+    [Fact]
+    public async Task OrimsChant_Kicked_CreaturesCantAttackThisTurn()
+    {
+        var alice = new Seat { Hand = ["Orim's Chant"], Lands = Lands(CardSubtype.Plains, 3), AutoPay = true };
+        var bob = new Seat { Battlefield = ["Grizzly Bears"], Attackers = ["Grizzly Bears"] };
+
+        // Bob's turn: Alice casts the kicked Chant in his upkeep.
+        var t = await CastAndCheckCost(alice, bob, 1,
+            new Step(true, "Orim's Chant", () => true) { OptionKind = "Kicked", Targets = ["Bob"] }, "{W}{W}", 2);
+
+        LandsUntapped(t.Alice).Should().Be(1, "the spare Plains was not needed");
+        t.Find(t.Alice, "Orim's Chant", ZoneType.Graveyard).Should().NotBeNull("the Chant resolved");
+        t.Alice.LifeTotal.Should().Be(20, "CR 702.33 — kicked, creatures can't attack this turn");
+        ((Permanent)t.Bob.Zones.Battlefield.GetCards().Single(c => c.Name == "Grizzly Bears")).IsTapped.Should().BeFalse();
+    }
+
     [Fact]
     public async Task OrimsChant_Kicked_WithThaliaOpposite_CostsOneMore_AndIsPaidInFull()
     {
-        var alice = new Seat { Hand = ["Orim's Chant"], Lands = Lands(CardSubtype.Plains, 3) };
+        var alice = new Seat { Hand = ["Orim's Chant"], Lands = Lands(CardSubtype.Plains, 4), AutoPay = true };
         var bob = new Seat { Battlefield = ["Thalia, Guardian of Thraben", "Grizzly Bears"], Attackers = ["Grizzly Bears"] };
-        var t = Build(alice, bob);
-        CastOptionDto? kicked = null;
-        t.Observe = p => kicked ??= p.PlayerId == t.Alice.Id ? p.LegalActions?.CastOptions?.FirstOrDefault(o => o.Kind == "Kicked") : null;
 
-        await Play(t, alice, bob, 1, 1,
-            new Step(true, "Orim's Chant", () => true) { OptionKind = "Kicked", Targets = ["Bob"] });
+        var t = await CastAndCheckCost(alice, bob, 1,
+            new Step(true, "Orim's Chant", () => true) { OptionKind = "Kicked", Targets = ["Bob"] }, "{1}{W}{W}", 3);
 
-        kicked!.ManaCost.Should().Be("{1}{W}{W}", "CR 601.2f: the mana cost W plus the kicker W, plus one generic for Thalia");
-        LandsTapped(t.Alice).Should().Be(3, "the whole total cost was paid");
         t.Alice.LifeTotal.Should().Be(20, "kicked, creatures can't attack this turn");
     }
 
@@ -71,23 +97,105 @@ public partial class FactorySpellsInAGameTests
     [Fact]
     public async Task BurstLightning_Kicked_WithRubyMedallion_CostsOneLess_AndIsPaidInFull()
     {
-        var alice = new Seat { Hand = ["Burst Lightning"], Battlefield = ["Ruby Medallion"], Lands = Lands(CardSubtype.Mountain, 4) };
-        var bob = new Seat();
-        var t = Build(alice, bob);
-        CastOptionDto? kicked = null;
-        t.Observe = p => kicked ??= p.PlayerId == t.Alice.Id ? p.LegalActions?.CastOptions?.FirstOrDefault(o => o.Kind == "Kicked") : null;
+        var alice = new Seat { Hand = ["Burst Lightning"], Battlefield = ["Ruby Medallion"], Lands = Lands(CardSubtype.Mountain, 6), AutoPay = true };
 
-        await Play(t, alice, bob, 1, 0,
-            new Step(true, "Burst Lightning", () => true) { OptionKind = "Kicked", Targets = ["Bob"] });
+        var t = await CastAndCheckCost(alice, new Seat(), 0,
+            new Step(true, "Burst Lightning", () => true) { OptionKind = "Kicked", Targets = ["Bob"] }, "{3}{R}", 4);
 
-        kicked!.ManaCost.Should().Be("{3}{R}", "CR 601.2f: the mana cost R plus the kicker 4, less one for Ruby Medallion");
-        LandsTapped(t.Alice).Should().Be(4, "the whole total cost was paid");
-        t.Cast.Should().Contain("Burst Lightning");
         // Kicked, it should deal 4; the spell template it binds to ignores the
         // kicker and deals 2 (#3777).
         t.Bob.LifeTotal.Should().BeLessThan(20);
     }
 
+    // CR 601.2f — increases are added and reductions taken off before the
+    // generic part is floored at zero, once: {R} + Thalia's {1} - Ruby
+    // Medallion's {1} = {R} (main floored first and asked {1}{R}).
+    [Fact]
+    public async Task LightningBolt_WithRubyMedallion_AndThaliaOpposite_CostsR()
+    {
+        var alice = new Seat { Hand = ["Lightning Bolt"], Battlefield = ["Ruby Medallion"], Lands = Lands(CardSubtype.Mountain, 3), AutoPay = true };
+        var bob = new Seat { Battlefield = ["Thalia, Guardian of Thraben"] };
+
+        // The Normal option shows the printed cost (filed); the prompt and
+        // the lands paid show the total.
+        var t = await CastAndCheckCost(alice, bob, 0,
+            new Step(true, "Lightning Bolt", () => true) { Targets = ["Bob"] }, "{R}", 1, checkOption: false);
+
+        t.Bob.LifeTotal.Should().Be(17);
+    }
+
+    [Fact]
+    public async Task Blaze_XIsTwo_WithRubyMedallion_AndThaliaOpposite_CostsTwoAndR()
+    {
+        var alice = new Seat { Hand = ["Blaze"], Battlefield = ["Ruby Medallion"], Lands = Lands(CardSubtype.Mountain, 5), AutoPay = true };
+        var bob = new Seat { Battlefield = ["Thalia, Guardian of Thraben"] };
+        var t = Build(alice, bob);
+
+        // {X}{R}, X = 2: {2}{R} + Thalia's {1} - Ruby Medallion's {1} = {2}{R}.
+        // The prompt's text for an X spell is filed; the lands paid show it.
+        await Play(t, alice, bob, 1, 0,
+            new Step(true, "Blaze", () => true) { Targets = ["Bob"], Xs = [2] });
+
+        LandsTapped(t.Alice).Should().Be(3, "{2}{R} was paid (main asked {3}{R})");
+        t.Bob.LifeTotal.Should().Be(18, "Blaze with X = 2 deals 2 damage");
+    }
+
+    // CR 601.2f — Trinisphere is a minimum on the total, applied last.
+    [Fact]
+    public async Task LightningBolt_WithRubyMedallion_AndTrinisphereOpposite_CostsTwoAndR()
+    {
+        var alice = new Seat { Hand = ["Lightning Bolt"], Battlefield = ["Ruby Medallion"], Lands = Lands(CardSubtype.Mountain, 4), AutoPay = true };
+        var bob = new Seat { Battlefield = ["Trinisphere"] };
+
+        var t = await CastAndCheckCost(alice, bob, 0,
+            new Step(true, "Lightning Bolt", () => true) { Targets = ["Bob"] }, "{2}{R}", 3, checkOption: false);
+
+        t.Bob.LifeTotal.Should().Be(17);
+    }
+
+    [Fact]
+    public async Task Incinerate_WithRubyMedallion_GoblinElectromancer_AndTrinisphere_CostsTwoAndR()
+    {
+        var alice = new Seat { Hand = ["Incinerate"], Battlefield = ["Ruby Medallion", "Goblin Electromancer"], Lands = Lands(CardSubtype.Mountain, 4), AutoPay = true };
+        var bob = new Seat { Battlefield = ["Trinisphere"] };
+
+        var t = await CastAndCheckCost(alice, bob, 0,
+            new Step(true, "Incinerate", () => true) { Targets = ["Bob"] }, "{2}{R}", 3, checkOption: false);
+
+        t.Bob.LifeTotal.Should().Be(17);
+    }
+
+    [Fact]
+    public async Task BurstLightning_Kicked_WithTrinisphere_CostsFourAndR_AndIsOfferedWithFiveMountains()
+    {
+        var alice = new Seat { Hand = ["Burst Lightning"], Lands = Lands(CardSubtype.Mountain, 5), AutoPay = true };
+        var bob = new Seat { Battlefield = ["Trinisphere"] };
+
+        await CastAndCheckCost(alice, bob, 0,
+            new Step(true, "Burst Lightning", () => true) { OptionKind = "Kicked", Targets = ["Bob"] }, "{4}{R}", 5);
+    }
+
+    [Fact]
+    public async Task OrimsChant_Kicked_WithTrinisphere_CostsOneAndWW()
+    {
+        var alice = new Seat { Hand = ["Orim's Chant"], Lands = Lands(CardSubtype.Plains, 4), AutoPay = true };
+        var bob = new Seat { Battlefield = ["Trinisphere"] };
+
+        await CastAndCheckCost(alice, bob, 1,
+            new Step(true, "Orim's Chant", () => true) { OptionKind = "Kicked", Targets = ["Bob"] }, "{1}{W}{W}", 3);
+    }
+
+    [Fact]
+    public async Task Frogmite_WithThreeArtifacts_AndTrinisphere_CostsThree()
+    {
+        var alice = new Seat { Hand = ["Frogmite"], Battlefield = ["Memnite", "Memnite", "Memnite"], Lands = Lands(CardSubtype.Mountain, 4), AutoPay = true };
+        var bob = new Seat { Battlefield = ["Trinisphere"] };
+
+        var t = await CastAndCheckCost(alice, bob, 0,
+            new Step(true, "Frogmite", () => true), "{3}", 3, checkOption: false);
+
+        t.Find(t.Alice, "Frogmite", ZoneType.Battlefield).Should().NotBeNull();
+    }
     [Fact]
     public async Task OrimsChant_KickedCastReversed_ThenCastNormally_IsNotKicked()
     {
@@ -112,6 +220,47 @@ public partial class FactorySpellsInAGameTests
         t.Alice.LifeTotal.Should().Be(18, "cast without kicker, the Chant stops only spells, so the Bears attack");
     }
 
+    // CR 400.7 — "kicked" describes the spell; the card that leaves the stack
+    // is a new object. Remanded, the kicked Chant returns to Alice's hand and
+    // is cast again without kicker.
+    [Fact]
+    public async Task OrimsChant_KickedAndRemanded_ThenCastNormally_IsNotKicked()
+    {
+        var alice = new Seat { Hand = ["Orim's Chant"], Lands = Lands(CardSubtype.Plains, 3), AutoPay = true };
+        var bob = new Seat { Hand = ["Remand"], Battlefield = ["Grizzly Bears"], Lands = Lands(CardSubtype.Island, 2), Attackers = ["Grizzly Bears"] };
+        var t = Build(alice, bob);
+        var chant = (Card)t.Find(t.Alice, "Orim's Chant", ZoneType.Hand)!;
+        var kickedAtCast = new List<bool>();
+        t.Facade.EventBus.Subscribe<Majik.Core.Domain.DomainEvents.SpellCastEvent>(e =>
+        {
+            if (ReferenceEquals(e.Spell.Card, chant)) lock (kickedAtCast) kickedAtCast.Add(chant.WasKicked);
+        });
+
+        await Play(t, alice, bob, 1, 1,
+            new Step(true, "Orim's Chant", () => true) { OptionKind = "Kicked", Targets = ["Bob"] },
+            new Step(false, "Remand", () => chant.Zone == ZoneType.Stack) { Targets = ["Orim's Chant"] },
+            new Step(true, "Orim's Chant", () => t.Cast.Contains("Remand") && chant.Zone == ZoneType.Hand) { OptionKind = "Normal", Targets = ["Bob"] });
+
+        kickedAtCast.Should().Equal([true, false], "the first cast was kicked, the second was not");
+        chant.WasKicked.Should().BeFalse();
+        t.Alice.LifeTotal.Should().Be(18, "cast without kicker, the Chant does not stop the Bears attacking");
+    }
+
+    [Fact]
+    public async Task OrimsChant_KickedAndCountered_InTheGraveyard_IsNotKicked()
+    {
+        var alice = new Seat { Hand = ["Orim's Chant"], Lands = Lands(CardSubtype.Plains, 2) };
+        var bob = new Seat { Hand = ["Counterspell"], Lands = Lands(CardSubtype.Island, 2) };
+        var t = Build(alice, bob);
+        var chant = (Card)t.Find(t.Alice, "Orim's Chant", ZoneType.Hand)!;
+
+        await Play(t, alice, bob, 1, 1,
+            new Step(true, "Orim's Chant", () => true) { OptionKind = "Kicked", Targets = ["Bob"] },
+            new Step(false, "Counterspell", () => chant.Zone == ZoneType.Stack) { Targets = ["Orim's Chant"] });
+
+        chant.Zone.Should().Be(ZoneType.Graveyard, "it was countered");
+        chant.WasKicked.Should().BeFalse("the card in the graveyard is a new object (CR 400.7)");
+    }
     [Fact]
     public async Task OrimsChant_KickedIsNotOffered_WithoutManaForTheKicker()
     {

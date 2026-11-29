@@ -214,6 +214,35 @@ public sealed class SpellCostIncreaseAbility : IAbility
 }
 
 /// <summary>
+/// CR 601.2f — a minimum on a spell's total cost: "each spell that would cost
+/// less than three mana to cast costs three mana to cast" (Trinisphere). It is
+/// not an increase. It applies last, to the total after the mana cost (plus
+/// additional costs such as kicker), every increase and every reduction: if
+/// that total is below <see cref="MinimumTotal"/>, generic mana is added to
+/// reach it. Lives on a permanent on the battlefield;
+/// <see cref="CostReduction.GetEffectiveCost(ICard, Player, IEnumerable{Player}?, ValueObjects.ManaCost?)"/>
+/// scans every player's battlefield for it.
+/// </summary>
+public sealed class SpellCostMinimumAbility : IAbility
+{
+    /// <summary>Whether the minimum applies now to the spell being cast
+    /// (Trinisphere: only while it is untapped).</summary>
+    public Func<ICard, bool> Predicate { get; }
+
+    /// <summary>The least total mana the spell costs.</summary>
+    public int MinimumTotal { get; }
+
+    public string Description { get; }
+
+    public SpellCostMinimumAbility(Func<ICard, bool> predicate, int minimumTotal, string description)
+    {
+        Predicate = predicate ?? throw new ArgumentNullException(nameof(predicate));
+        MinimumTotal = minimumTotal;
+        Description = description ?? string.Empty;
+    }
+}
+
+/// <summary>
 /// CR 117.7 — subtractive sibling to <see cref="SpellCostIncreaseAbility"/>.
 /// "&lt;Spell-shape&gt; spells you cast cost {N} less to cast" (Goblin
 /// Electromancer, Baral Chief of Compliance, Goblin Anarchomancer family).
@@ -378,6 +407,7 @@ public static class CostReduction
         }
 
         var totalIncrease = 0;
+        var minimumTotal = 0;
         if (allPlayers != null)
         {
             foreach (var p in allPlayers)
@@ -391,11 +421,22 @@ public static class CostReduction
                         var delta = inc.ExtraGeneric(card, caster);
                         if (delta > 0) totalIncrease += delta;
                     }
+                    foreach (var min in perm.Abilities.OfType<SpellCostMinimumAbility>())
+                    {
+                        if (min.Predicate(card)) minimumTotal = Math.Max(minimumTotal, min.MinimumTotal);
+                    }
                 }
             }
         }
 
         var newGeneric = Math.Max(0, cost.Generic + totalIncrease - totalReduction);
-        return cost.WithGeneric(newGeneric);
+        var result = cost.WithGeneric(newGeneric);
+
+        // CR 601.2f — a minimum (Trinisphere) applies to the total last, after
+        // every increase and reduction. An X spell is skipped: its total
+        // includes the X chosen, which is added after this calculation.
+        if (minimumTotal > 0 && !cost.HasX && result.TotalValue < minimumTotal)
+            result = result.WithGeneric(newGeneric + minimumTotal - result.TotalValue);
+        return result;
     }
 }

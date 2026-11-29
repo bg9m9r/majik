@@ -58,6 +58,9 @@ public partial class FactorySpellsInAGameTests
         /// <summary>Answer the first mana prompt with one source only (an
         /// underpayment: the cast is reversed, CR 732.1).</summary>
         public bool UnderpayFirstMana { get; init; }
+        /// <summary>Answer mana prompts with auto-pay (no sources) when it is
+        /// available, so only the lands the cost needs are tapped.</summary>
+        public bool AutoPay { get; init; }
     }
 
     /// <summary>A cast the script makes when its seat has priority, the
@@ -233,7 +236,10 @@ public partial class FactorySpellsInAGameTests
             else if (Expects(nameof(ChooseManaCommand)))
             {
                 var untapped = me.Zones.Battlefield.GetCards().OfType<Land>().Where(l => !l.IsTapped).Select(l => l.InstanceId).ToList();
-                lock (underpaid) if (seat.UnderpayFirstMana && underpaid.Add(me.Id)) untapped = untapped.Take(1).ToList();
+                bool underpay;
+                lock (underpaid) underpay = seat.UnderpayFirstMana && underpaid.Add(me.Id);
+                if (underpay) untapped = untapped.Take(1).ToList();
+                else if (seat.AutoPay && p.ManaPayment is { AutoPayAvailable: true }) untapped = [];
                 answer = new ChooseManaCommand(untapped);
             }
             else if (Expects(nameof(ChooseXCommand)))
