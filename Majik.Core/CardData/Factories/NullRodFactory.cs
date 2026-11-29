@@ -10,8 +10,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// Artifact — {2}.
 /// Oracle text:
-///   "Activated abilities of artifacts can't be activated unless they're
-///    mana abilities."
+///   "Activated abilities of artifacts can't be activated."
 ///
 /// ## Implemented (v1)
 /// - Artifact with mana cost {2} and correct identity / owner / controller.
@@ -25,12 +24,8 @@ namespace Majik.Core.CardData.Factories;
 ///   an artifact, but its static ability is not an activated ability, so
 ///   the printed static remains in effect while Null Rod is on the
 ///   battlefield (CR 113.6).
-/// - <b>CR 605 mana-ability exemption</b>: same as Stony Silence — the
-///   registry short-circuits on <see cref="Majik.Core.Abilities.IManaAbility"/>;
-///   mana abilities are routed through
-///   <see cref="Majik.Core.Services.ManaAbilityActivator"/> which bypasses
-///   <see cref="Majik.Core.Rules.ActionValidator"/>, so {T}: Add {C} on a
-///   Mox / Sol Ring / etc. still works under Null Rod.
+/// - <b>Mana abilities too</b> (CR 605.1a): same as Stony Silence, the text
+///   has no exemption, so artifact mana abilities cannot be activated.
 ///
 /// ## Functional copy of Stony Silence
 /// Null Rod and Stony Silence have identical printed text. They differ
