@@ -60,12 +60,15 @@ public static partial class TargetCandidateService
             TargetCategory.Land => AllPermanents().Where(p => p.HasType(CardType.Land)),
             TargetCategory.ArtifactOrEnchantment => AllPermanents()
                 .Where(p => p.HasType(CardType.Artifact) || p.HasType(CardType.Enchantment)),
-            TargetCategory.Spell => Spells(),
+            TargetCategory.Spell => SpellTypes(description) is { } types
+                ? Spells().Where(s => types.Any(t => s.Card is Card sc && sc.HasType(t)))
+                : Spells(),
+            TargetCategory.SpellOrPermanent => Spells().Cast<object>()
+                .Concat(GatherCandidates(PermanentHalfOfSpellOrPermanent(description), ctx, caster)),
             TargetCategory.NoncreatureSpell => Spells().Where(s => !SpellIsCreature(s)),
             TargetCategory.CreatureSpell => Spells().Where(SpellIsCreature),
             TargetCategory.StackObject => ctx.Stack.GetAll().Where(o => IsStackKind(o, description)),
-            TargetCategory.GraveyardCard =>
-                ctx.AllPlayers.SelectMany(p => p.Zones.Graveyard.GetCards()).Cast<object>(),
+            TargetCategory.GraveyardCard => GraveyardCards(description, ctx, caster),
             _ => Array.Empty<object>(),
         };
 
@@ -89,8 +92,8 @@ public static partial class TargetCandidateService
                 && (controlledBy > 0) != ReferenceEquals(perm.Controller, caster)) continue;
             // The same qualifier on a spell or ability ("target activated or
             // triggered ability you don't control").
-            if (controlledBy != 0 && o is Majik.Core.Stack.IStackObject so
-                && (controlledBy > 0) != ReferenceEquals(so.Controller, caster)) continue;
+            if (o is Majik.Core.Stack.IStackObject so
+                && !ControllerAllows(so.Controller, (description ?? string.Empty).ToLowerInvariant(), caster)) continue;
             if (rider != null && o is Majik.Core.Spells.ISpell riderSpell && !rider(riderSpell)) continue;
             if (IsTargetableNow(o, caster)) result.Add(o);
         }
@@ -152,8 +155,24 @@ public static partial class TargetCandidateService
 
     private static bool ControllerAllows(Majik.Core.Players.Player controller, string d, Majik.Core.Players.Player chooser)
     {
-        var q = ControllerQualifier(d);
+        var q = StackControllerQualifier(d);
         return q == 0 || (q > 0) == ReferenceEquals(controller, chooser);
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex StackController = new(
+        @"(?:spell|ability)\s+(you don't control|you do not control|an opponent controls|your opponents control|you control)",
+        System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>A controller rider attached to the spell or ability itself
+    /// ("ability you don't control", "spell an opponent controls"): +1 for
+    /// the chooser's, −1 for another player's, 0 for none. A rider elsewhere
+    /// in the description ("mana value ≤ the number of Faeries you control")
+    /// is not the target's.</summary>
+    private static int StackControllerQualifier(string d)
+    {
+        var m = StackController.Match(d);
+        if (!m.Success) return 0;
+        return m.Groups[1].Value == "you control" ? +1 : -1;
     }
 
     private static readonly string[] PermanentOrCardNouns =

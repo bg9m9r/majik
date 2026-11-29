@@ -163,7 +163,10 @@ public class TamiyosSafekeepingFactoryTests
         dead.SetZone(ZoneType.Graveyard);
         _alice.Zones.Graveyard.AddCard(dead);
 
-        await CastAndResolve(dead);
+        // CR 601.2c: the target is already illegal when the spell is cast, so
+        // the cast is reversed and nothing happens to the target (#3667).
+        var cast = () => CastAndResolve(dead);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
 
         dead.ActiveEffects!.Compute(dead).Keywords.Contains("Hexproof").Should().BeFalse();
         dead.ActiveEffects!.Compute(dead).Keywords.Contains("Indestructible").Should().BeFalse();

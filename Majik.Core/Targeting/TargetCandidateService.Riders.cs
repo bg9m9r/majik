@@ -2,6 +2,7 @@ using System;
 using System.Text.RegularExpressions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Spells;
 
 namespace Majik.Core.Targeting;
@@ -62,6 +63,86 @@ public static partial class TargetCandidateService
         }
         return rider;
     }
+
+    private static readonly Regex SpellTypeList = new(
+        @"\b((?:(?:artifact|creature|enchantment|instant|sorcery|planeswalker|battle|kindred)(?:,\s*|\s+or\s+|,\s+or\s+))+(?:artifact|creature|enchantment|instant|sorcery|planeswalker|battle|kindred))\s+spell",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>CR 205.2a — a list of card types on a spell target
+    /// ("artifact or creature spell", "instant or sorcery spell"): the spell
+    /// must have one of them. Null for a single type or none (the single-type
+    /// forms have their own categories).</summary>
+    internal static IReadOnlyList<CardType>? SpellTypes(string? description)
+    {
+        var m = SpellTypeList.Match((description ?? string.Empty).ToLowerInvariant());
+        if (!m.Success) return null;
+        var types = Regex.Split(m.Groups[1].Value, @",\s*or\s+|,\s*|\s+or\s+")
+            .Where(w => w.Length > 0)
+            .Select(w => Enum.TryParse<CardType>(w, ignoreCase: true, out var t) ? t : (CardType?)null)
+            .OfType<CardType>()
+            .ToList();
+        return types.Count > 1 ? types : null;
+    }
+
+    private static readonly Regex SpellOrPermanentRx = new(
+        @"\bspell or (permanent|creature|artifact|enchantment|land|planeswalker)\b|\b(permanent|creature|artifact|enchantment|land|planeswalker) or spell\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>"target spell or permanent", "target spell or creature": a
+    /// spell, or a permanent of the named kind. Returns the description with
+    /// the spell alternative removed (the permanent half), or null.</summary>
+    internal static string? PermanentHalfOfSpellOrPermanent(string? description)
+    {
+        var d = (description ?? string.Empty).ToLowerInvariant();
+        var m = SpellOrPermanentRx.Match(d);
+        if (!m.Success) return null;
+        var noun = m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
+        return d.Remove(m.Index, m.Length).Insert(m.Index, noun);
+    }
+
+    private static readonly string[] CardTypeWords =
+        { "artifact", "creature", "enchantment", "instant", "sorcery", "land", "planeswalker", "battle" };
+
+    /// <summary>CR 115.1 / 404 — "target [type] card in [whose] graveyard":
+    /// the cards of the named types ("instant or sorcery card", "creature
+    /// card"; "permanent card" is any permanent type, CR 110.4b) in the named
+    /// graveyards ("your graveyard", "an opponent's graveyard"; otherwise
+    /// every graveyard).</summary>
+    internal static IEnumerable<object> GraveyardCards(string? description, Majik.Core.Game.GameContext ctx, Majik.Core.Players.Player caster)
+    {
+        var d = (description ?? string.Empty).ToLowerInvariant();
+        IEnumerable<Majik.Core.Players.Player> owners = ctx.AllPlayers;
+        if (d.Contains("your graveyard")) owners = owners.Where(p => ReferenceEquals(p, caster));
+        else if (d.Contains("opponent's graveyard") || d.Contains("opponents' graveyards"))
+            owners = owners.Where(p => !ReferenceEquals(p, caster));
+
+        var cut = d.IndexOf(" card", StringComparison.Ordinal);
+        var head = cut >= 0 ? d[..cut] : string.Empty;
+        var words = Regex.Split(head, @"[^a-z-]+");
+        var wanted = CardTypeWords.Where(w => words.Contains(w)).ToList();
+        var excluded = CardTypeWords.Where(w => words.Contains("non" + w) || words.Contains("non-" + w)).ToList();
+        var permanentCard = words.Contains("permanent");
+
+        bool Matches(ICard c)
+        {
+            bool Has(string w) => Enum.TryParse<CardType>(w, ignoreCase: true, out var t) && c.HasType(t);
+            if (excluded.Any(Has)) return false;
+            if (wanted.Count > 0 && !wanted.Any(Has)) return false;
+            if (permanentCard && (Has("instant") || Has("sorcery"))) return false;
+            return true;
+        }
+
+        return owners.SelectMany(p => p.Zones.Graveyard.GetCards()).Where(Matches).Cast<object>();
+    }
+
+    private static readonly Regex OpponentNoun = new(
+        @"\bopponents?\b(?!\s+(?:controls?|doesn't control|don't control|does not control|do not control|owns?))",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>Whether "opponent" in <paramref name="d"/> names a player to
+    /// target ("target opponent"), not a controller ("a creature an opponent
+    /// controls").</summary>
+    internal static bool NamesOpponent(string d) => OpponentNoun.IsMatch(d);
 
     /// <summary>CR 202.3 — a spell's mana value: its mana cost, with X as
     /// announced (CR 202.3e).</summary>

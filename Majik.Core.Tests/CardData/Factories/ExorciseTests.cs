@@ -87,6 +87,7 @@ public class ExorciseTests
         var artifact = new Artifact("Sol Ring", "{1}");
         artifact.SetOwner(_bob);
         artifact.SetController(_bob);
+        _bob.Zones.Library.AddCard(artifact); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(artifact, ZoneType.Library, ZoneType.Battlefield, _bob);
 
         await CastAndResolveAsync(artifact);
@@ -101,6 +102,7 @@ public class ExorciseTests
         var enchantment = new Enchantment("Oblivion Ring", "{2}{W}");
         enchantment.SetOwner(_bob);
         enchantment.SetController(_bob);
+        _bob.Zones.Library.AddCard(enchantment); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(enchantment, ZoneType.Library, ZoneType.Battlefield, _bob);
 
         await CastAndResolveAsync(enchantment);
@@ -116,6 +118,7 @@ public class ExorciseTests
         var beast = new Creature("Hulking Beast", "{4}{G}", 4, 4);
         beast.SetOwner(_bob);
         beast.SetController(_bob);
+        _bob.Zones.Library.AddCard(beast); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(beast, ZoneType.Library, ZoneType.Battlefield, _bob);
 
         await CastAndResolveAsync(beast);
@@ -132,6 +135,7 @@ public class ExorciseTests
         var bear = new Creature("Big Bear", "{2}{G}", 3, 3);
         bear.SetOwner(_bob);
         bear.SetController(_bob);
+        _bob.Zones.Library.AddCard(bear); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(bear, ZoneType.Library, ZoneType.Battlefield, _bob);
 
         ExorciseFactory.IsLegalTarget(bear).Should().BeFalse();
@@ -153,7 +157,10 @@ public class ExorciseTests
         artifact.SetZone(ZoneType.Graveyard);
         _bob.Zones.Graveyard.AddCard(artifact);
 
-        await CastAndResolveAsync(artifact);
+        // CR 601.2c: the target is already illegal when the spell is cast, so
+        // the cast is reversed and nothing happens to the target (#3667).
+        var cast = () => CastAndResolveAsync(artifact);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
 
         artifact.Zone.Should().Be(ZoneType.Graveyard,
             because: "target was not on the battlefield at resolution");

@@ -181,14 +181,23 @@ public class BalefulMasteryFactoryTests
     }
 
     [Fact]
-    public async Task AlternativeCostPaid_IllegalTarget_StillMakesOpponentDraw()
+    public async Task AlternativeCostPaid_TargetGone_SpellDoesNotResolve_NoDraw()
     {
-        // Target left the battlefield before resolution → exile no-ops, but
-        // the opponent-draw rider is an independent sentence and still fires.
+        // The only target left the battlefield before resolution: every target
+        // is illegal, so the spell doesn't resolve (CR 608.2b) and none of its
+        // effects happen, the opponent's draw included.
         var bears = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
         { Owner = _bob, Controller = _bob };
-        bears.SetZone(ZoneType.Graveyard); // already gone from the battlefield
-        _bob.Zones.Graveyard.AddCard(bears);
+        bears.SetZone(ZoneType.Battlefield);
+        _bob.Zones.Battlefield.AddCard(bears);
+        // It leaves after the spell is cast, before it resolves (a target
+        // already gone at cast is illegal: the cast is reversed, CR 601.2c).
+        _bus.Subscribe<Majik.Core.Domain.DomainEvents.SpellCastEvent>(_ =>
+        {
+            _bob.Zones.Battlefield.RemoveCard(bears);
+            bears.SetZone(ZoneType.Graveyard);
+            _bob.Zones.Graveyard.AddCard(bears);
+        });
 
         var bobTop = new Card("Lightning Bolt", "{R}");
         bobTop.AddCardType(CardType.Instant);
@@ -202,8 +211,8 @@ public class BalefulMasteryFactoryTests
         bears.Zone.Should().Be(ZoneType.Graveyard);
         _bob.Zones.Exile.GetCards().Should().NotContain(bears);
 
-        // Opponent-draw rider still fired.
-        bobTop.Zone.Should().Be(ZoneType.Hand);
+        // The spell did not resolve: no draw.
+        bobTop.Zone.Should().Be(ZoneType.Library);
     }
 
     // -----------------------------------------------------------------------

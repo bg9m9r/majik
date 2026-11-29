@@ -51,6 +51,8 @@ public static class TargetCollection
     /// ("Goblin Bombardment: any target"); legality reads the request's own
     /// description.</param>
     /// <param name="verb">"cast" or "activate", for the reversal message.</param>
+    /// <param name="chooser">The player choosing (the caster, activator or
+    /// trigger controller); defaults to <see cref="GameContext.Self"/>.</param>
     public static async Task<List<IReadOnlyList<object>>> CollectAsync(
         IReadOnlyList<TargetRequest> requests,
         ICard? card,
@@ -60,7 +62,8 @@ public static class TargetCollection
         CancellationToken ct = default,
         Action<IReadOnlyList<IReadOnlyList<object>>>? onSlotChosen = null,
         object? labelSource = null,
-        string verb = "cast")
+        string verb = "cast",
+        Majik.Core.Players.Player? chooser = null)
     {
         var collected = new List<IReadOnlyList<object>>(requests?.Count ?? 0);
         if (requests == null || requests.Count == 0)
@@ -79,11 +82,19 @@ public static class TargetCollection
             var live = ResolveLivePool(req, ctx, synthesizeWhenEmpty: true);
             var ownPoolEmpty = req.ResolveCandidates(ctx).Count == 0;
 
-            // CR 115.5 — a spell or ability can't target itself.
-            if (card != null && live.Any(o => o is Majik.Core.Spells.ISpell s && ReferenceEquals(s.Card, card)))
+            // CR 115.5 — a spell can't target itself (the cast path: a
+            // trigger's source card may legitimately be a spell it targets).
+            var castSelf = throwOnInsufficient && verb == "cast" ? card : null;
+            if (castSelf != null && live.Any(o => o is Majik.Core.Spells.ISpell s && ReferenceEquals(s.Card, castSelf)))
             {
-                live = live.Where(o => !(o is Majik.Core.Spells.ISpell s && ReferenceEquals(s.Card, card))).ToList();
+                live = live.Where(o => !(o is Majik.Core.Spells.ISpell s && ReferenceEquals(s.Card, castSelf))).ToList();
             }
+
+            // "another target …" — the source of an activated or triggered
+            // ability is not a candidate for its own "another" request.
+            var source = card ?? labelSource;
+            var excludeSource = source != null && AnotherRx.IsMatch(req.Description ?? string.Empty);
+            if (excludeSource) live = live.Where(o => !ReferenceEquals(o, source)).ToList();
 
             // CR 601.2c — "any other target": the earlier request's picks are
             // not candidates. With no pool of its own, the pool is the earlier
@@ -116,8 +127,9 @@ public static class TargetCollection
             // A remote seat's prompt with 0 candidates deadlocks its client
             // (#3495): no prompt then. A bot with an empty pool still guesses
             // from the label, and its guess is checked below.
-            var picked = agent != null && (live.Count > 0 || !agent.WantsSynthesizedTargetCandidates)
-                ? await agent.ChooseTargetsAsync(ctx, promptReq, ct).ConfigureAwait(false)
+            var asked = agent != null && (live.Count > 0 || !agent.WantsSynthesizedTargetCandidates);
+            var picked = asked
+                ? await agent!.ChooseTargetsAsync(ctx, promptReq, ct).ConfigureAwait(false)
                 : (IReadOnlyList<object>)Array.Empty<object>();
 
             if (earlier.Count > 0 && picked.Any(earlier.Contains))
@@ -138,10 +150,20 @@ public static class TargetCollection
             // protection), and never the spell itself (CR 115.5). An illegal
             // choice makes the action illegal, and it is reversed (CR 732.1);
             // on a trigger it is dropped.
-            var chooser = ctx.Self;
+            // Every choice is one of the live pool: the request's own pool
+            // (its type and other riders), or the one the engine synthesized
+            // from the description, less the source of an "another" request
+            // and the earlier picks of an "other" one.
+            var choosingPlayer = chooser ?? ctx.Self;
+            var pool = live;
+            // A description the engine can't classify ("new target") with no
+            // pool of its own: the pool can't be known, only the kind check runs.
+            var poolUnknown = pool.Count == 0 && ownPoolEmpty
+                && TargetCandidateService.Classify(req.Description) == TargetCategory.None;
             bool Legal(object p) =>
-                !(card != null && p is Majik.Core.Spells.ISpell self && ReferenceEquals(self.Card, card))
-                && (chooser is null || TargetCandidateService.IsLegalChoice(p, req.Description, chooser));
+                (poolUnknown || pool.Contains(p))
+                && !(castSelf != null && p is Majik.Core.Spells.ISpell self && ReferenceEquals(self.Card, castSelf))
+                && TargetCandidateService.IsLegalChoice(p, req.Description, choosingPlayer);
             if (picked.Any(p => !Legal(p)))
             {
                 var bad = picked.First(p => !Legal(p));
@@ -151,7 +173,38 @@ public static class TargetCollection
                         $"Cannot {verb} {SourceName(card, labelSource)}: {Describe(bad)} is not a legal target " +
                         $"for '{req.Description}' ({Rule(verb)}).");
                 }
-                picked = picked.Where(Legal).ToList();
+
+                // CR 603.3d — a triggered ability's controller chooses legal
+                // targets when there are any: the seat is asked again. A seat
+                // that answers illegally again is a defect (reported); its
+                // illegal choices are replaced by legal ones from the pool, so
+                // the trigger still has its targets.
+                if (asked && pool.Any(Legal))
+                {
+                    var again = await agent!.ChooseTargetsAsync(ctx, promptReq, ct).ConfigureAwait(false);
+                    if (again.All(Legal) && again.Distinct().Count() == again.Count && again.Count >= req.MinTargets)
+                    {
+                        picked = again;
+                    }
+                    else
+                    {
+                        Majik.Core.Game.EngineDiagnostics.Report(
+                            new InvalidOperationException(
+                                $"{Describe(bad)} is not a legal target for '{req.Description}' (CR 603.3d)."),
+                            $"{SourceName(card, labelSource)}: the seat chose an illegal target twice; the engine chose a legal one");
+                        var kept = picked.Where(Legal).Distinct().ToList();
+                        foreach (var c in pool.Where(c => Legal(c) && !kept.Contains(c)))
+                        {
+                            if (kept.Count >= Math.Max(req.MinTargets, 1) || kept.Count >= req.MaxTargets) break;
+                            kept.Add(c);
+                        }
+                        picked = kept;
+                    }
+                }
+                else
+                {
+                    picked = picked.Where(Legal).ToList();
+                }
             }
 
             if (throwOnInsufficient && picked.Count < req.MinTargets)
@@ -171,6 +224,9 @@ public static class TargetCollection
     }
 
     private static string Rule(string verb) => verb == "activate" ? "CR 602.2b" : "CR 601.2c";
+
+    private static readonly System.Text.RegularExpressions.Regex AnotherRx = new(
+        @"\banother\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     private static string SourceName(ICard? card, object? labelSource) =>
         card?.Name ?? (labelSource as ICard)?.Name ?? "ability";

@@ -891,6 +891,10 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         var ourCreatureCount = ctx.Self.Zones.Battlefield.GetCards()
             .OfType<Creature>().Count();
         var ourLifeLow = ctx.Self.LifeTotal <= 8;
+        // A counter mode needs an opposing spell to aim at (CR 601.2c): with
+        // only abilities or its own spells on the stack it has no target.
+        var opposingSpell = ctx.Stack?.GetAll().OfType<Majik.Core.Spells.ISpell>()
+            .Any(s => !ReferenceEquals(s.Controller, ctx.Self)) == true;
 
         var bestIdx = 0;
         var bestScore = int.MinValue;
@@ -908,6 +912,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             else
             {
                 score = ScoreIntentForState(intent, oppHasCreature, ourCreatureCount, ourLifeLow);
+                if (intent == BotIntent.Counter && !opposingSpell) score -= 1000;
             }
             // Tiny bias toward earlier modes to break ties (printed order
             // often represents "default" choice).

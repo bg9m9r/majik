@@ -641,7 +641,7 @@ public sealed class GameFacade : IDisposable
                 {
                     chosenTargets = await Majik.Core.Targeting.TargetCollection.CollectAsync(
                         aa.TargetRequests, card: null, ctx, agents[actor], throwOnInsufficient: true,
-                        ct: default, labelSource: aa.Source, verb: "activate");
+                        ct: default, labelSource: aa.Source, verb: "activate", chooser: actor);
                 }
                 catch (InvalidOperationException ex)
                 {
@@ -747,7 +747,7 @@ public sealed class GameFacade : IDisposable
             {
                 chosenTargets = await Majik.Core.Targeting.TargetCollection.CollectAsync(
                     loyalty.TargetRequests, card: null, ctx, agents[actor], throwOnInsufficient: true,
-                    ct: default, labelSource: loyalty.Source, verb: "activate");
+                    ct: default, labelSource: loyalty.Source, verb: "activate", chooser: actor);
             }
             catch (InvalidOperationException ex)
             {

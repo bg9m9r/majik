@@ -46,6 +46,8 @@ public static partial class TargetCandidateService
             return TargetCategory.StackObject;
 
         if (d.Contains("graveyard")) return TargetCategory.GraveyardCard;
+        if (PermanentHalfOfSpellOrPermanent(d) != null) return TargetCategory.SpellOrPermanent;
+        if (SpellTypes(d) != null) return TargetCategory.Spell;
         if (d.Contains("noncreature spell")) return TargetCategory.NoncreatureSpell;
         if (d.Contains("creature spell")) return TargetCategory.CreatureSpell;
         if (d.Contains("spell")) return TargetCategory.Spell;
@@ -56,15 +58,14 @@ public static partial class TargetCandidateService
         // "target opponent or planeswalker" / "creature or opponent": an
         // opponent is a player for the combined categories.
         var hasPlayer = d.Contains("player")
-            || (d.Contains("opponent") && !d.Contains("opponent controls") && !d.Contains("opponents control")
-                && (hasCreature || d.Contains("planeswalker")));
+            || (NamesOpponent(d) && (hasCreature || d.Contains("planeswalker")));
         var hasPw = d.Contains("planeswalker");
         if (hasCreature && hasPlayer) return TargetCategory.CreatureOrPlayer;
         if (hasCreature && hasPw) return TargetCategory.CreatureOrPlaneswalker;
         if (hasPlayer && hasPw) return TargetCategory.PlayerOrPlaneswalker;
         if (hasCreature) return TargetCategory.Creature;
         if (hasPw) return TargetCategory.Planeswalker;
-        if (d.Contains("opponent")) return TargetCategory.Opponent;
+        if (NamesOpponent(d)) return TargetCategory.Opponent;
         if (hasPlayer) return TargetCategory.Player;
 
         if (d.Contains("nonland permanent")) return TargetCategory.NonlandPermanent;
@@ -86,6 +87,9 @@ public static partial class TargetCandidateService
 public enum TargetCategory
 {
     None,
+    /// <summary>"target spell or permanent" / "spell or creature": a spell, or
+    /// a permanent of the named kind.</summary>
+    SpellOrPermanent,
     AnyTarget,
     Creature,
     Player,

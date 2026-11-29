@@ -165,6 +165,26 @@ public class TargetChoiceLegalityTests
     }
 
     [Fact]
+    public void AControllerRider_AppliesOnlyWhenItQualifiesTheSpellOrAbility()
+    {
+        var bolt = BobsSpell("Lightning Bolt", "{R}");
+        var own = new Spell(new Instant("Opt", "{U}") { Owner = _alice, Controller = _alice }, _alice);
+        _stack.Push(own);
+        var bobsTrigger = BobsTrigger(() => { });
+
+        // Spellstutter Sprite: "you control" qualifies the Faeries, not the spell.
+        TargetCandidateService.IsLegalChoice(bolt,
+            "target spell with mana value less than or equal to the number of Faeries you control", _alice)
+            .Should().BeTrue();
+        // Nimble Obstructionist: the rider is the ability's own.
+        TargetCandidateService.IsLegalChoice(bobsTrigger, "target activated or triggered ability you don't control", _alice)
+            .Should().BeTrue();
+        TargetCandidateService.IsLegalChoice(bobsTrigger, "target activated or triggered ability you don't control", _bob)
+            .Should().BeFalse();
+        TargetCandidateService.IsLegalChoice(own, "target spell an opponent controls", _alice).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task AnActivation_AimedAtAnObjectOfTheWrongKind_IsIllegal_UnderRule602_2b()
     {
         var bolt = BobsSpell("Lightning Bolt", "{R}");
@@ -190,5 +210,186 @@ public class TargetChoiceLegalityTests
         var chosen = await TargetCollection.CollectAsync(new[] { request }, card: null, Ctx(_alice), agent);
 
         chosen.Should().ContainSingle().Which.Should().BeEmpty("a spell is not a creature (CR 603.3d leaves the trigger without that target)");
+    }
+
+    private T OnBobsBattlefield<T>(T permanent) where T : Permanent
+    {
+        permanent.SetOwner(_bob);
+        permanent.SetController(_bob);
+        permanent.SetZone(ZoneType.Battlefield);
+        _bob.Zones.Battlefield.AddCard(permanent);
+        return permanent;
+    }
+
+    private Task<List<IReadOnlyList<object>>> CastWith(TargetRequest request, object pick, string verb = "cast",
+        ICard? card = null, object? labelSource = null)
+    {
+        var agent = new ScriptedAgent();
+        agent.QueueTargets(new[] { pick });
+        if (verb == "cast" && card == null) card = InAlicesHand(new Instant("Test Spell", "{R}") { Owner = _alice });
+        return TargetCollection.CollectAsync(new[] { request }, card, Ctx(_alice), agent,
+            throwOnInsufficient: true, labelSource: labelSource, verb: verb, chooser: _alice);
+    }
+
+    // #3667 review: a scripted or bot seat's pick must be one of the request's
+    // live pool, as a remote seat's must, not only of the right kind.
+
+    [Fact]
+    public async Task TargetLand_GivenACreature_WhenTheRequestsOwnPoolIsTheForest_IsIllegal()
+    {
+        var forest = OnBobsBattlefield(new Land("Forest"));
+        var bears = OnBobsBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2));
+        var request = new TargetRequest("target land", 1, 1, new object[] { forest });
+
+        var cast = () => CastWith(request, bears);
+
+        await cast.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*Grizzly Bears is not a legal target for 'target land' (CR 601.2c).");
+    }
+
+    [Fact]
+    public async Task TargetCreature_GivenALand_IsIllegal()
+    {
+        OnBobsBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2));
+        var forest = OnBobsBattlefield(new Land("Forest"));
+
+        var cast = () => CastWith(new TargetRequest("target creature", 1, 1, Array.Empty<object>()), forest);
+
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Forest is not a legal target*");
+    }
+
+    [Fact]
+    public async Task TargetNonblackCreature_GivenALand_IsIllegal()
+    {
+        OnBobsBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2));
+        var forest = OnBobsBattlefield(new Land("Forest"));
+
+        var cast = () => CastWith(new TargetRequest("target nonblack creature", 1, 1, Array.Empty<object>()), forest);
+
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Forest is not a legal target*");
+    }
+
+    [Fact]
+    public async Task AnyTarget_GivenALand_IsIllegal()
+    {
+        var forest = OnBobsBattlefield(new Land("Forest"));
+
+        var cast = () => CastWith(new TargetRequest("any target", 1, 1, Array.Empty<object>()), forest);
+
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Forest is not a legal target*");
+    }
+
+    [Fact]
+    public async Task AnotherTargetCreature_GivenTheSourceItself_OnAnActivation_IsIllegal()
+    {
+        var source = OnBobsBattlefield(new Creature("Viashino Pyromancer", "{1}{R}", 2, 1));
+        OnBobsBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2));
+
+        var activate = () => CastWith(new TargetRequest("another target creature", 1, 1, Array.Empty<object>()),
+            source, verb: "activate", card: null, labelSource: source);
+
+        await activate.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("Cannot activate *Viashino Pyromancer is not a legal target for 'another target creature' (CR 602.2b).");
+    }
+
+    // The synthesized pools behind the pool-membership check (#3667 review).
+
+    [Fact]
+    public void AGraveyardCardPool_KeepsTheNamedTypesAndGraveyard()
+    {
+        Card InGraveyard(Player p, Card c) { c.SetOwner(p); c.SetZone(ZoneType.Graveyard); p.Zones.Graveyard.AddCard(c); return c; }
+        var ritual = InGraveyard(_alice, new Instant("Desperate Ritual", "{1}{R}"));
+        InGraveyard(_alice, new Land("Wooded Foothills"));
+        InGraveyard(_bob, new Instant("Lightning Bolt", "{R}"));
+
+        TargetCandidateService.GatherCandidates("target instant or sorcery card in your graveyard", Ctx(_alice), _alice)
+            .Should().Equal(new object[] { ritual }, "a land is not an instant or sorcery card, and Bob's graveyard is not Alice's");
+        TargetCandidateService.GatherCandidates("target card in a graveyard", Ctx(_alice), _alice).Should().HaveCount(3);
+    }
+
+    [Fact]
+    public void SpellTypeLists_AndSpellOrPermanent_Pools()
+    {
+        var stone = new Spell(new Artifact("Mind Stone", "{2}") { Owner = _bob, Controller = _bob }, _bob);
+        _stack.Push(stone);
+        var bolt = BobsSpell("Lightning Bolt", "{R}");
+        var goyf = OnBobsBattlefield(new Creature("Tarmogoyf", "{1}{G}", 2, 3));
+        var forest = OnBobsBattlefield(new Land("Forest"));
+
+        TargetCandidateService.GatherCandidates("target artifact or creature spell", Ctx(_alice), _alice)
+            .Should().Equal(new object[] { stone });
+        TargetCandidateService.GatherCandidates("target spell or creature", Ctx(_alice), _alice)
+            .Should().BeEquivalentTo(new object[] { stone, bolt, goyf }, o => o.IgnoringCyclicReferences())
+            .And.NotContain(forest);
+    }
+
+    [Fact]
+    public void APermanentAnOpponentControls_IsAPermanentPool_NotAPlayer()
+    {
+        var bears = OnBobsBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2));
+
+        TargetCandidateService.GatherCandidates("target permanent an opponent controls", Ctx(_alice), _alice)
+            .Should().Equal(new object[] { bears });
+        TargetCandidateService.GatherCandidates("target opponent", Ctx(_alice), _alice)
+            .Should().Equal(new object[] { _bob });
+    }
+
+    [Fact]
+    public async Task HeuristicBot_DoesNotChooseACounterMode_WithNoOpposingSpellOnTheStack()
+    {
+        BobsTrigger(() => { });
+        var bot = new HeuristicBotAgent();
+
+        var mode = await bot.ChooseModeAsync(Ctx(_alice), new[] { "Counter target spell", "Destroy target creature" },
+            new[] { BotIntent.Counter, BotIntent.Removal });
+
+        mode.Should().Be(1, "a triggered ability is not a spell (Drown in the Loch, gate)");
+    }
+
+    [Fact]
+    public async Task ATrigger_WhoseSeatPicksAnIllegalTargetAmongLegalOnes_IsAskedAgain_AndUsesTheLegalAnswer()
+    {
+        var bears = OnBobsBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2));
+        var forest = OnBobsBattlefield(new Land("Forest"));
+        var agent = new ScriptedAgent();
+        agent.QueueTargets(new object[] { forest });
+        agent.QueueTargets(new object[] { bears });
+        var faults = new List<string>();
+        void Record(Exception e, string c) { if (c.Contains("Test Trigger")) faults.Add(c); }
+        EngineDiagnostics.Reported += Record;
+        try
+        {
+            var chosen = await TargetCollection.CollectAsync(
+                new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+                card: null, Ctx(_alice), agent, labelSource: new Creature("Test Trigger", "{1}", 1, 1), chooser: _alice);
+
+            chosen.Should().ContainSingle().Which.Should().Equal(new object[] { bears },
+                "CR 603.3d — a trigger with a legal target gets one: the seat is asked again");
+            faults.Should().BeEmpty();
+        }
+        finally { EngineDiagnostics.Reported -= Record; }
+    }
+
+    [Fact]
+    public async Task ATrigger_WhoseSeatPicksAnIllegalTargetTwice_IsReported_AndGetsALegalTarget()
+    {
+        var bears = OnBobsBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2));
+        var forest = OnBobsBattlefield(new Land("Forest"));
+        var agent = new ScriptedAgent();
+        agent.QueueTargets(new object[] { forest });
+        agent.QueueTargets(new object[] { forest });
+        var faults = new List<string>();
+        void Record(Exception e, string c) { if (c.Contains("Second Trigger")) faults.Add(c); }
+        EngineDiagnostics.Reported += Record;
+        try
+        {
+            var chosen = await TargetCollection.CollectAsync(
+                new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+                card: null, Ctx(_alice), agent, labelSource: new Creature("Second Trigger", "{1}", 1, 1), chooser: _alice);
+
+            chosen.Should().ContainSingle().Which.Should().Equal(new object[] { bears });
+            faults.Should().ContainSingle("a seat answering illegally twice is an engine-visible defect");
+        }
+        finally { EngineDiagnostics.Reported -= Record; }
     }
 }
