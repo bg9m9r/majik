@@ -1,3 +1,4 @@
+using Majik.Core.Primitives;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -67,20 +68,26 @@ public static class WrennAndSixFactory
 
         // -- +1: Return up to one target land card from your graveyard to
         //        your hand. v1 auto-picks the first land in the graveyard.
-        wrenn.AddAbility(new LoyaltyAbility(wrenn, +1, () =>
-        {
-            var pick = owner.Zones.Graveyard.GetCards()
-                .FirstOrDefault(c => c.HasType(CardType.Land));
-            if (pick == null) return; // "up to one" — empty is legal
-            owner.Zones.Graveyard.RemoveCard(pick);
-            owner.Zones.Hand.AddCard(pick);
-            pick.SetZone(ZoneType.Hand);
-        }));
+        // #3919 — targets are chosen as each ability is activated (CR
+        // 602.2b). A direct activation with no game keeps the old pick: the
+        // first land card in the owner's graveyard.
+        wrenn.AddAbility(TargetedLoyalty.Create(wrenn, +1,
+            LoyaltyTarget.CardInYourGraveyard("Return up to one target land card from your graveyard to your hand",
+                BotIntent.CardAdvantage, c => c.HasType(CardType.Land)),
+            (_, targets) =>
+            {
+                if (targets.Count == 0 || targets[0] is not ICard pick) return; // "up to one" — empty is legal
+                var you = pick.Owner ?? owner;
+                you.Zones.Graveyard.RemoveCard(pick);
+                you.Zones.Hand.AddCard(pick);
+                pick.SetZone(ZoneType.Hand);
+            },
+            () => owner.Zones.Graveyard.GetCards().Where(c => c.HasType(CardType.Land)).Take(1)));
 
-        // -- -1: Lands you control gain reach and "{T}: This land deals 1
-        //        damage to any target" until end of turn. v1: no-op body
-        //        (no until-EOT batch-grant primitive yet).
-        wrenn.AddAbility(new LoyaltyAbility(wrenn, -1, () => { /* deferred */ }));
+        // -- -1: Wrenn and Six deals 1 damage to any target (CR 120).
+        wrenn.AddAbility(TargetedLoyalty.Create(wrenn, -1,
+            LoyaltyTarget.AnyTarget("Wrenn and Six deals 1 damage to any target"),
+            (_, targets) => Fx.DealDamageAny(targets[0], 1)));
 
         // -- -7 ultimate: emblem with retrace-grant. v1: structural emblem
         //        only — the retrace cost-replacement isn't wired.

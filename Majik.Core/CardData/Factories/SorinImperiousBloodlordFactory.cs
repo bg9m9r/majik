@@ -131,14 +131,13 @@ public static class SorinImperiousBloodlordFactory
         // CR 606 (loyalty) + CR 702.2 (deathtouch) + CR 702.15 (lifelink) +
         // CR 514.2 (EOT expiry) + CR 121.1 (+1/+1 counter). v1 picks the first
         // creature from the resolver (no agent target prompt yet).
-        sorin.AddAbility(new LoyaltyAbility(sorin, +1, () =>
-        {
-            var candidates = ownCreatureResolver?.Invoke();
-            if (candidates == null) return;
-            foreach (var creature in candidates)
+        // #3919 — the target is chosen as the ability is activated (CR
+        // 602.2b); the resolver is the legacy direct-activation fallback.
+        sorin.AddAbility(TargetedLoyalty.Create(sorin, +1,
+            LoyaltyTarget.CreatureYouControl("Target creature you control gains deathtouch and lifelink until end of turn", BotIntent.Buff),
+            (_, targets) =>
             {
-                if (creature == null) continue;
-                if (creature.Zone != ZoneType.Battlefield) continue;
+                if (targets[0] is not Creature creature) return;
 
                 // Grant deathtouch + lifelink until end of turn (Layer 6).
                 // Needs the continuous-effects layer system; null ActiveEffects
@@ -151,11 +150,8 @@ public static class SorinImperiousBloodlordFactory
                 // "If it's a Vampire, put a +1/+1 counter on it." (CR 205.3m).
                 if (creature.HasSubtype(CardSubtype.Vampire))
                     Fx.PlaceCounter(creature, CounterType.PlusOnePlusOne, VampireCounterAmount);
-
-                return; // "target creature" — a single creature.
-            }
-        }));
-
+            },
+            () => ownCreatureResolver?.Invoke()));
         // -- +1: You may sacrifice a Vampire. When you do, Sorin deals 3 damage
         //    to any target and you gain 3 life.
         // CR 606 (loyalty) + CR 701.16 (sacrifice) + CR 603.10 (reflexive
