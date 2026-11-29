@@ -464,6 +464,7 @@ public sealed class TurnDriver
         _continuousEffects?.ExpireAtControllersNextUntap(activePlayer, turnNumber);
 
         SetPhase(StepStateType.Upkeep);
+        await RemoveSuspendTimeCountersAsync(activePlayer, ct);
         await PriorityRound(activePlayer, ct);
 
         // CR 104.1 / 104.2a — an upkeep trigger can end the game (The One
@@ -846,6 +847,74 @@ public sealed class TurnDriver
         Fx.CompleteDraw(player, top);
     }
 
+    /// <summary>
+    /// CR 702.62a — suspend's two triggered abilities, for each card the active
+    /// player owns that is suspended: "At the beginning of your upkeep, if this
+    /// card is suspended, remove a time counter from it", and "When the last
+    /// time counter is removed from this card, if it's exiled, you may cast it
+    /// without paying its mana cost" (a creature cast this way has haste,
+    /// SpellCastFlow, CR 702.62a). Both are done as the upkeep begins, before
+    /// anyone gets priority: the counter removal does not use the stack here,
+    /// and the cast spell is put on the stack, so players can respond to it.
+    /// A card that cannot be cast then (no legal targets) stays in exile, no
+    /// longer suspended.
+    /// </summary>
+    private async Task RemoveSuspendTimeCountersAsync(Player activePlayer, CancellationToken ct)
+    {
+        var ready = new List<Majik.Core.Cards.Card>();
+        foreach (var card in activePlayer.Zones.Exile.GetCards().OfType<Majik.Core.Cards.Card>().ToList())
+        {
+            if (!card.IsSuspended || !ReferenceEquals(card.Owner, activePlayer)) continue;
+            var left = Math.Max(0, card.SuspendTimeCounters!.Value - 1);
+            card.SetSuspendTimeCounters(left);
+            if (left == 0) ready.Add(card);
+        }
+        if (ready.Count == 0 || !_agents.TryGetValue(activePlayer, out var agent)) return;
+
+        var castFlow = new SpellCastFlow(_stack, _zoneService, _eventBus ?? new Majik.Core.Events.EventBus());
+        foreach (var card in ready)
+        {
+            card.SetSuspendTimeCounters(null);
+            if (card.Zone != Majik.Core.Zones.ZoneType.Exile || GameIsOver()) continue;
+            var def = _spellDefResolver?.Invoke(card, activePlayer, _stack)
+                ?? Majik.Core.Game.SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>());
+            var ctx = new GameContext(activePlayer, _players, activePlayer, _currentTurnNumber, _currentPhase, _stack);
+            // CR 702.62a — "you MAY cast it without paying its mana cost. If
+            // you don't, it remains exiled."
+            var cast = await agent.ChooseAsync(ctx, new Majik.Core.Players.Agents.ChoiceRequest(
+                Majik.Core.Players.Agents.ChoiceKind.YesNo,
+                $"{card.Name}: its last time counter was removed. Cast it without paying its mana cost?",
+                Min: 0, Max: 1, Candidates: Array.Empty<object>(),
+                Intent: Majik.Core.Cards.BotIntent.CardAdvantage, Optional: true), ct).ConfigureAwait(false);
+            if (cast.Count == 0) continue;
+            try
+            {
+                await castFlow.CastAsync(
+                    activePlayer, card, def, agent, ctx, ct,
+                    alternativeCost: new Majik.Core.Costs.CastFromExileAlternativeCost(
+                        $"Cast {card.Name} from suspend", Majik.Core.ValueObjects.ManaCost.Zero, isSuspendCast: true),
+                    preChosenMana: Majik.Core.Players.Agents.ManaPayment.Empty,
+                    payManaCost: _ => true);
+
+                // CR 702.62a — "If you cast a creature spell this way, it
+                // gains haste until you lose control of the spell or the
+                // permanent it becomes."
+                if (card is Majik.Core.Cards.Creature creature)
+                    _continuousEffects?.Register(new Majik.Core.Effects.SuspendHasteEffect(creature, activePlayer));
+            }
+            catch (Majik.Core.Players.Agents.CastCancelledException)
+            {
+                // CR 702.62a — "you may": the player declined; it stays exiled.
+            }
+            catch (InvalidOperationException ex)
+            {
+                // CR 702.62a — it cannot be cast now (no legal targets); it
+                // stays exiled. The player is told why.
+                agent.NotifyActionReversed(ex.Message);
+            }
+        }
+    }
+
     private async Task PriorityRound(Player activePlayer, CancellationToken ct)
     {
         // Use the canonical bus if injected so SpellCastEvent reaches the
@@ -860,6 +929,53 @@ public sealed class TurnDriver
         // CR 605 — the resolver publishes each tapped source's mana event on
         // the game bus, like a manual activation.
         var manaResolver = new Majik.Core.Costs.ManaPaymentResolver(_continuousEffects, _eventBus);
+
+        // CR 702.62a — "Rather than cast this card from your hand, you may pay
+        // [cost] and exile it with N time counters on it." The suspend cost is
+        // paid like a spell's mana (the floating pool, else the chosen sources).
+        async Task<bool> SuspendFromHandAsync(
+            Player actor, ICard card, Majik.Core.Costs.SuspendAlternativeCost suspend, GameContext ctx)
+        {
+            if (card is not Majik.Core.Cards.Card concrete || !suspend.CanCastFor(card, actor)) return false;
+            var cost = suspend.AlternativeManaCost;
+            if (cost.TotalValue > 0)
+            {
+                // CR 116.2f / 106.4 — the suspend cost is paid as a special
+                // action, not for a spell: one spend context (none) for the
+                // offer (PriorityLegalActions), auto-pay, the refusal of a
+                // named answer and the payment, so restricted mana (Cavern of
+                // Souls) is never counted.
+                var spend = Majik.Core.Mana.ManaSpendContext.None;
+                var payment = Majik.Core.Players.Agents.ManaPayment.Empty;
+                if (!actor.SpendablePool(spend).CanPay(cost))
+                {
+                    var subject = new Majik.Core.Players.Agents.ManaPaymentSubject(
+                        card, castFlow.PeekNextCastId(card),
+                        manaResolver.TryAutoSelectSources(actor, cost, out _, exclude: null, spend))
+                    {
+                        Refusal = answer => Majik.Core.Costs.ActivationMana.RefusalFor(
+                            actor, cost, answer, exclude: null, spend, manaResolver,
+                            autoAvailable: true, card.Name),
+                    };
+                    payment = await _agents[actor].ChooseManaSourcesForAsync(ctx, cost, subject, ct);
+                    if (payment.IsCancelled) throw new Majik.Core.Players.Agents.CastCancelledException();
+                    if (payment.Sources.Count == 0
+                        && manaResolver.TryAutoSelectSources(actor, cost, out var autoPayment, exclude: null, spend))
+                    {
+                        payment = autoPayment;
+                    }
+                }
+                // spentOn: null pays with the spend context None (not a spell).
+                if (!manaResolver.Pay(actor, cost, payment, spentOn: null, spendAsAnyColor: false, out _, out _))
+                {
+                    _agents[actor].NotifyActionReversed($"{card.Name} was not suspended: its suspend cost {cost} could not be paid.");
+                    return false;
+                }
+            }
+            _zoneService.MoveCard(card, Majik.Core.Zones.ZoneType.Hand, Majik.Core.Zones.ZoneType.Exile);
+            concrete.SetSuspendTimeCounters(suspend.TimeCounters);
+            return true;
+        }
 
         async Task<bool> DispatchCast(Player actor, PriorityAction.CastSpell cast, GameContext ctx)
         {
@@ -979,6 +1095,14 @@ public sealed class TurnDriver
             }
             def = resolved
                 ?? Majik.Core.Game.SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>());
+
+            // CR 702.62a / 116.2f — suspending a card is a special action, not
+            // a cast: pay the suspend cost and exile it with its time counters.
+            // Nothing goes on the stack and the player keeps priority.
+            if (cast.AlternativeCost is Majik.Core.Costs.SuspendAlternativeCost suspend)
+            {
+                return await SuspendFromHandAsync(actor, castCard, suspend, ctx);
+            }
 
             // CR 601.2b / 601.2e / 601.2f — variable-X spell: announce X NOW,
             // BEFORE the mana-source prompt + payment below, so {X} is folded

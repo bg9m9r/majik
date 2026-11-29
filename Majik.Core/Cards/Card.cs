@@ -314,6 +314,9 @@ public class Card : ICard
             // CR 400.7 / 406.3 — a card leaving exile is a new object, face up.
             if (previousZone == ZoneType.Exile && value != ZoneType.Exile)
             {
+                // CR 400.7 / 702.62 — its time counters stay behind: it is no
+                // longer suspended, and is not if it returns to exile.
+                SuspendTimeCounters = null;
                 _exiledFaceDown = false;
                 _faceDownLookers = System.Array.Empty<Player>();
             }
@@ -450,6 +453,35 @@ public class Card : ICard
     public void SetPrintedFlashback(Majik.Core.CardData.FlashbackDescriptor? flashback)
     {
         PrintedFlashback = flashback;
+    }
+
+    /// <summary>
+    /// CR 702.62a — the card's printed "Suspend N—[cost]", parsed from its
+    /// oracle text when a deck card is built. Null for a card without suspend.
+    /// Lets suspending it from hand be offered without per-card wiring.
+    /// </summary>
+    public Majik.Core.Costs.SuspendAlternativeCost? PrintedSuspend { get; private set; }
+
+    /// <summary>Record the card's printed suspend cost (deck build time).</summary>
+    public void SetPrintedSuspend(Majik.Core.Costs.SuspendAlternativeCost? suspend)
+    {
+        PrintedSuspend = suspend;
+    }
+
+    /// <summary>
+    /// CR 702.62b — the time counters on this card while it is suspended (in
+    /// exile, with time counters, and with suspend), or null when it is not
+    /// suspended. Kept on the card so a game copy carries it.
+    /// </summary>
+    public int? SuspendTimeCounters { get; private set; }
+
+    /// <summary>True while the card is suspended (CR 702.62b).</summary>
+    public bool IsSuspended => SuspendTimeCounters is not null && Zone == Majik.Core.Zones.ZoneType.Exile;
+
+    /// <summary>Set (or clear, with null) the time counters of a suspended card.</summary>
+    public void SetSuspendTimeCounters(int? counters)
+    {
+        SuspendTimeCounters = counters;
     }
 
     /// <summary>
@@ -2120,6 +2152,8 @@ public class Card : ICard
         // runtime grants (immutable value-object refs or scalars)
         RuntimeFlashbackCost = src.RuntimeFlashbackCost;
         PrintedFlashback = src.PrintedFlashback;        // printed flashback (CR 702.34a)
+        PrintedSuspend = src.PrintedSuspend;            // printed suspend (CR 702.62a)
+        SuspendTimeCounters = src.SuspendTimeCounters;  // time counters while suspended (CR 702.62b)
         PrintedKickerCost = src.PrintedKickerCost;      // printed kicker (CR 702.33a)
         PrintedEvoke = src.PrintedEvoke;                // printed evoke (CR 702.74a)
         PrintedSpectacleCost = src.PrintedSpectacleCost; // printed spectacle (CR 702.118a)

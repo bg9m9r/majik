@@ -128,7 +128,10 @@ internal static class LegalActionEnumerator
                         card, Array.Empty<object>(), AdditionalCosts: new[] { kicker }));
                 }
 
-                if (ApproxCmc(card) <= manaAvailable && targetsExist)
+                // CR 118.6 — a card with no mana cost (Living End) can't be cast
+                // for its mana cost; it is not offered as a normal cast.
+                var hasManaCost = card is not Card { ManaCost: var printed } || !string.IsNullOrWhiteSpace(printed);
+                if (hasManaCost && ApproxCmc(card) <= manaAvailable && targetsExist)
                     result.Add(new PriorityAction.CastSpell(card, Array.Empty<object>()));
 
                 // CR 702.74a — evoke: the alternative cost (mana, or a card of
@@ -155,6 +158,15 @@ internal static class LegalActionEnumerator
                 {
                     result.Add(new PriorityAction.CastSpell(
                         card, Array.Empty<object>(), AlternativeCost: spectacle));
+                }
+
+                // CR 702.62a — suspend it instead, whenever it could be cast:
+                // pay the suspend cost and exile it with its time counters. Its
+                // targets are chosen when it is cast later, so none are needed now.
+                if (card is Card { PrintedSuspend: { } suspend }
+                    && suspend.AlternativeManaCost.TotalValue <= manaAvailable)
+                {
+                    result.Add(new PriorityAction.CastSpell(card, Array.Empty<object>(), AlternativeCost: suspend));
                 }
             }
 
