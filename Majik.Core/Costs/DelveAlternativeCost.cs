@@ -33,7 +33,7 @@ namespace Majik.Core.Costs;
 /// adapter so the bot's existing alt-cost rail can pick up delve options
 /// without a separate parallel API.</para>
 /// </summary>
-public sealed class DelveAlternativeCost : IAlternativeCost
+public sealed class DelveAlternativeCost : IPaysPartOfTotalCost
 {
     /// <summary>Cards chosen from the caster's graveyard. Each contributes
     /// one generic-mana reduction (CR 702.66a). Order preserved so consumers
@@ -49,6 +49,10 @@ public sealed class DelveAlternativeCost : IAlternativeCost
         $"Delve — exile {Chosen.Count} graveyard card(s), pay {AlternativeManaCost}";
 
     public ManaCost AlternativeManaCost { get; }
+
+    /// <summary>CR 702.66a — each exiled card pays for {1} of the total.</summary>
+    public ManaCost PayPartOf(ManaCost total) =>
+        total.WithGeneric(total.Generic - Math.Min(Chosen.Count, total.Generic));
 
     public DelveAlternativeCost(ManaCost printedCost, IReadOnlyList<ICard> chosen)
     {
