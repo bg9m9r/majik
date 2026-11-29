@@ -30,10 +30,13 @@ public partial class FactorySpellsInAGameTests
         var alice = new Seat { Hand = ["Toxic Deluge"], Battlefield = ["Grizzly Bears"], Lands = Lands(CardSubtype.Swamp, 3) };
         var bob = new Seat { Battlefield = ["Grizzly Bears", "Craw Wurm"] };
         var t = Build(alice, bob);
-        var wurm = t.Find(t.Bob, "Craw Wurm", ZoneType.Battlefield)!;
+        var wurm = (Permanent)t.Find(t.Bob, "Craw Wurm", ZoneType.Battlefield)!;
+        // The Wurm's power and toughness as each turn's prompts see it.
+        var byTurn = new Dictionary<int, string>();
+        t.Observe = _ => { lock (byTurn) byTurn[t.Facade.CurrentTurn] = $"{wurm.GetEffectivePower()}/{wurm.GetEffectiveToughness()}"; };
 
-        await Play(t, alice, bob, 1, 0,
-            new Step(true, "Toxic Deluge", () => true) { Xs = [2] });
+        await Play(t, alice, bob, 2, 0,
+            new Step(true, "Toxic Deluge", () => t.Facade.CurrentTurn == 1) { Xs = [2] });
 
         t.Alice.LifeTotal.Should().Be(18, "X = 2 is paid as 2 life (CR 119.4)");
         t.Bob.LifeTotal.Should().Be(20);
@@ -42,6 +45,8 @@ public partial class FactorySpellsInAGameTests
         t.Alice.Zones.Battlefield.GetCards().Should().NotContain(c => c.Name == "Grizzly Bears", "a 2/2 gets -2/-2");
         t.Bob.Zones.Battlefield.GetCards().Should().NotContain(c => c.Name == "Grizzly Bears", "every creature, both sides");
         wurm.Zone.Should().Be(ZoneType.Battlefield, "a 6/4 survives -2/-2");
+        byTurn.Keys.Should().Contain(new[] { 1, 2 });
+        byTurn[2].Should().Be("6/4", "-X/-X lasts until end of turn: on turn 2 the Wurm is a 6/4 again");
     }
 
     [Fact]

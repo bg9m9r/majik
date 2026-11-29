@@ -42,7 +42,6 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
         ["Ocelot Pride"] = "no Cat token at the end step after gaining life (life 23)",
         ["Pinnacle Monk"] = "after a noncreature spell it is 2/2, should be 3/3 (printed 2/2, prowess, CR 702.108)",
         ["Quantum Riddler"] = "its enters-draw with an empty hand left 1 cards in hand, should be 2 (one card, plus one more)",
-        ["Rest in Peace"] = "graveyards hold [Lightning Bolt,Grizzly Bears]; its enters-trigger and replacement should leave none",
         ["Roiling Vortex"] = "Bob is at 20 after his upkeep, should be 19",
         ["Shifting Woodland"] = "land, built by binders not its factory: has 0 activated abilities in play, prints 1",
         ["Spymaster's Vault"] = "land, built by binders not its factory: has 0 activated abilities in play, prints 1",
