@@ -199,6 +199,11 @@ public static class SpellTemplateBindHelper
         ArgumentNullException.ThrowIfNull(ctx);
 
         if (!template.CanBind(ctx)) return null;
+        // CR 700.2 — a modal spell's modes are bound by the modal composer,
+        // mode by mode. A single-effect template matching one mode's words
+        // in the whole text would bind that mode alone and drop the others
+        // (Molten Collapse's creature mode, #3722 review).
+        if (template is not ModalChooseOneTemplate && ctx.Text.Contains('•')) return null;
         var @params = CachedTryExtractParams(template, ctx.Text);
         return @params is null ? null : template.Rehydrate(@params, ctx);
     }

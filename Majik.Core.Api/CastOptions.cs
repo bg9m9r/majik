@@ -45,6 +45,10 @@ internal static class CastOptions
     /// <summary>The back face of a modal double-faced card in hand: a land
     /// face is played, a spell face is cast.</summary>
     public const string BackFaceKind = "BackFace";
+    /// <summary>CR 702.62a — suspend the card from hand (exile it with time
+    /// counters); a special action, not a cast (CR 116.2f).</summary>
+    public const string SuspendKind = "Suspend";
+    public const string SuspendId = "suspend";
     /// <summary>CR 702.33 — cast with the kicker paid.</summary>
     public const string KickedKind = "Kicked";
     /// <summary>CR 702.74 — cast for the evoke cost.</summary>
@@ -189,6 +193,15 @@ internal static class CastOptions
         {
             yield return new CastOption(AdventureId, card, ZoneType.Hand, AdventureKind, adventure.ManaCost,
                 $"Cast {adventure.Name} (adventure)", new AdventureAlternativeCost(adventure), Additional: null);
+        }
+
+        // CR 702.62a — suspend: rather than cast it, pay the suspend cost and
+        // exile it with N time counters (a special action, CR 116.2f).
+        if (card is Card { PrintedSuspend: { } suspend })
+        {
+            var counters = suspend.TimeCounters == 1 ? "1 time counter" : $"{suspend.TimeCounters} time counters";
+            yield return new CastOption(SuspendId, card, ZoneType.Hand, SuspendKind, suspend.AlternativeManaCost,
+                $"Suspend {card.Name} for {Braces(suspend.AlternativeManaCost)} ({counters})", suspend, Additional: null);
         }
 
         // CR 118.9 — pitch: exile a card of the named colour from hand (and

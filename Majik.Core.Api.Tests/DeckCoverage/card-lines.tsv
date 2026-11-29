@@ -118,7 +118,7 @@ Cori-Steel Cutter	1	Static	cannot tell	no object of its shape; left over: 2 even
 Cori-Steel Cutter	2	Triggered	present	triggered ability	Flurry — Whenever you cast your second spell each turn, create a 1/1 white Monk creature token with prowess. You may attach this Equipment to it.
 Cori-Steel Cutter	3	Keyword:Equip	present	activated: resolved and changed the game	Equip {1}{R}
 Counterspell	1	SpellText	judged by the cast	spell text: judged by the cast	Counter target spell.
-Crashing Footfalls	1	Keyword:Suspend	absent	Suspend: a player seat is never offered this way to cast	Suspend 4—{G}
+Crashing Footfalls	1	Keyword:Suspend	present	suspend option	Suspend 4—{G}
 Crashing Footfalls	2	SpellText	judged by the cast	spell text: judged by the cast	Create two 4/4 green Rhino creature tokens with trample.
 Curator of Mysteries	1	Keyword:Flying	present	on the creature in play	Flying
 Curator of Mysteries	2	Triggered	present	triggered ability	Whenever you cycle or discard another card, scry 1.
@@ -222,7 +222,7 @@ Force of Negation	1	CastCost	present	offered as a pitch cast	If it's not your tu
 Force of Negation	2	SpellText	judged by the cast	spell text: judged by the cast	Counter target noncreature spell. If that spell is countered this way, exile it instead of putting it into its owner's graveyard.
 Force of Vigor	1	CastCost	present	pitch cost known to the cast options	If it's not your turn, you may exile a green card from your hand rather than pay this spell's mana cost.
 Force of Vigor	2	SpellText	judged by the cast	spell text: judged by the cast	Destroy up to two target artifacts and/or enchantments.
-Fulminator Mage	1	Activated	present	activated: resolved and changed the game	Sacrifice this creature: Destroy target nonbasic land.
+Fulminator Mage	1	Activated	cannot tell	activated: never offered while it was on the battlefield	Sacrifice this creature: Destroy target nonbasic land.
 Galvanic Blast	1	SpellText	judged by the cast	spell text: judged by the cast	Galvanic Blast deals 2 damage to any target.
 Galvanic Blast	2	SpellText	judged by the cast	spell text: judged by the cast	Metalcraft — Galvanic Blast deals 4 damage instead if you control three or more artifacts.
 Galvanic Discharge	1	SpellText	judged by the cast	spell text: judged by the cast	Choose target creature or planeswalker. You get {E}{E}{E} , then you may pay any amount of {E}. Galvanic Discharge deals that much damage to that permanent.
@@ -236,7 +236,7 @@ Ghost Quarter	1	Mana	present	mana ability	{T}: Add {C}.
 Ghost Quarter	2	Activated	present	activated: resolved and changed the game	{T}, Sacrifice this land: Destroy target land. Its controller may search their library for a basic land card, put it onto the battlefield, then shuffle.
 Glaring Fleshraker	1	Triggered	present	triggered ability	Whenever you cast a colorless spell, create a 0/1 colorless Eldrazi Spawn creature token with "Sacrifice this token: Add {C}."
 Glaring Fleshraker	2	Triggered	present	triggered ability	Whenever another colorless creature you control enters, this creature deals 1 damage to each opponent.
-Glimpse of Tomorrow	1	Keyword:Suspend	absent	Suspend: a player seat is never offered this way to cast	Suspend 3—{R}{R}
+Glimpse of Tomorrow	1	Keyword:Suspend	present	suspend option	Suspend 3—{R}{R}
 Glimpse of Tomorrow	2	SpellText	judged by the cast	spell text: judged by the cast	Shuffle all permanents you own into your library, then reveal that many cards from the top of your library. Put all non-Aura permanent cards revealed this way onto the battlefield, then do the same for Aura cards, then put the rest on the bottom of your library in a random order.
 Glimpse the Impossible	1	SpellText	judged by the cast	spell text: judged by the cast	Exile the top three cards of your library. You may play those cards this turn. At the beginning of the next end step, if any of those cards remain exiled, put them into your graveyard, then create a 0/1 colorless Eldrazi Spawn creature token for each card put into your graveyard this way. Those tokens have "Sacrifice this token: Add {C}."
 Gloomlake Verge	1	Mana	present	mana ability	{T}: Add {U}.
@@ -334,9 +334,9 @@ Leyline of the Void	1	Static	cannot tell	no object of its shape; left over: 3 ev
 Leyline of the Void	2	Static	cannot tell	no object of its shape; left over: 3 event handlers	If a card would be put into an opponent's graveyard from anywhere, exile it instead.
 Lightning Bolt	1	SpellText	judged by the cast	spell text: judged by the cast	Lightning Bolt deals 3 damage to any target.
 Liquimetal Coating	1	Activated	present	activated: resolved and changed the game	{T}: Target permanent becomes an artifact in addition to its other types until end of turn.
-Living End	1	Keyword:Suspend	absent	Suspend: a player seat is never offered this way to cast	Suspend 3—{2}{B}{B}
+Living End	1	Keyword:Suspend	present	suspend option	Suspend 3—{2}{B}{B}
 Living End	2	SpellText	judged by the cast	spell text: judged by the cast	Each player exiles all creature cards from their graveyard, then sacrifices all creatures they control, then puts all cards they exiled this way onto the battlefield.
-Lotus Bloom	1	Keyword:Suspend	absent	Suspend: a player seat is never offered this way to cast	Suspend 3—{0}
+Lotus Bloom	1	Keyword:Suspend	present	suspend option	Suspend 3—{0}
 Lotus Bloom	2	Mana	cannot tell	the permanent never reached the battlefield	{T}, Sacrifice this artifact: Add three mana of any one color.
 Lush Portico	1	Static	present	entered tapped	This land enters tapped.
 Lush Portico	2	Triggered	present	triggered ability	When this land enters, surveil 1.
