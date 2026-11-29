@@ -75,6 +75,40 @@ public static class RealGameProbe
         public List<string> Prompts { get; } = new();
         /// <summary>The facade, for the structural ability check afterwards.</summary>
         public required GameFacade Facade { get; init; }
+        /// <summary>Each non-mana activated ability of the permanent, activated in
+        /// turn once it was on Alice's battlefield (CR 602), in the order the
+        /// permanent lists them.</summary>
+        public List<Activation> Activations { get; } = new();
+    }
+
+    /// <summary>One activated ability of the subject, activated through the
+    /// remote seat (<see cref="ActivateAbilityCommand"/>).</summary>
+    public sealed class Activation
+    {
+        public required IActivatedAbility Ability { get; init; }
+        /// <summary>Listed in a priority prompt's activatable abilities.</summary>
+        public bool Offered { get; set; }
+        /// <summary>The activation was sent.</summary>
+        public bool Submitted { get; set; }
+        /// <summary>Alice tapped lands for its mana cost first (CR 605.3a), as a
+        /// client does: the seat is offered an ability with a mana cost only
+        /// when the mana is in the pool.</summary>
+        public bool ManaFloated { get; set; }
+        /// <summary>The command was rejected; the message.</summary>
+        public string? Rejected { get; set; }
+        /// <summary>An <see cref="AbilityActivatedEvent"/> for it: costs paid, on the stack (CR 602.2).</summary>
+        public bool ReachedStack { get; set; }
+        /// <summary>It left the stack (and anything it put above itself resolved).</summary>
+        public bool LeftStack { get; set; }
+        /// <summary>What differed between "activated" and "resolved", by fingerprint key.</summary>
+        public List<string> Changes { get; } = new();
+        /// <summary>Harness problems while it was being activated or resolved.</summary>
+        public List<string> Problems { get; } = new();
+        /// <summary>When it never went on the stack: what differed between
+        /// sending it and the next empty-stack prompt (its costs included).</summary>
+        public List<string> ChangesWithoutStack { get; } = new();
+        internal Dictionary<string, string>? Before { get; set; }
+        internal Dictionary<string, string>? Sent { get; set; }
     }
 
     private static readonly EmbeddedCardRepository Repo = new();
@@ -248,6 +282,89 @@ public static class RealGameProbe
             }
         });
 
+        // ---- activated abilities (CR 602) -------------------------------
+        // Once the permanent is on Alice's battlefield and the cast is judged,
+        // each non-mana activated ability it has (CR 605: mana abilities are
+        // judged as present by shape) is activated once, in order, whenever it
+        // is offered at one of Alice's priority prompts with an empty stack.
+        Activation? activating = null;
+        var activationTasks = new List<Task>();
+        var activationsListed = false;
+        var floating = new Queue<(Guid Land, string Colour)>();
+
+        f.EventBus.Subscribe<AbilityActivatedEvent>(e =>
+        {
+            if (!ReferenceEquals(e.Ability.Source, subject)) return;
+            lock (gate)
+            {
+                if (activating is not { ReachedStack: false } a) return;
+                a.ReachedStack = true;
+                // CR 602.2h — costs are paid by now: "before" is taken here so
+                // a tap, a sacrifice or mana spent is not counted as the effect.
+                a.Before = Fingerprint.Take(f, subject, includeSubject: true);
+            }
+        });
+
+        void Problem(string s)
+        {
+            lock (gate)
+            {
+                var into = activating?.Problems ?? o.Problems;
+                lock (into) into.Add(s);
+            }
+        }
+
+        // Called under the gate at Alice's priority after the cast was judged.
+        GameCommand? Activate(LegalActionsDto legal)
+        {
+            if (f.LiveStack.Count > 0) return null; // it, or what it caused, is still resolving
+            if (activating is { } cur) Settle(cur);
+            // A cost or effect can take it off the battlefield (Mishra's Bauble).
+            if (!done || !o.OnBattlefield || subject is not Permanent perm || !f.Alice.Zones.Battlefield.GetCards().Contains(subject))
+                return null;
+            if (!activationsListed)
+            {
+                activationsListed = true;
+                foreach (var a in perm.EffectiveAbilities.OfType<IActivatedAbility>().Where(a => a is not IManaAbility))
+                    o.Activations.Add(new Activation { Ability = a });
+                // CR 302.6 — the probe treats the permanent as under Alice's
+                // control since her turn began, as it does the permanents it
+                // places, so {T} abilities of a creature can be activated.
+                if (o.Activations.Count > 0) perm.HasSummoningSickness = false;
+            }
+            foreach (var a in o.Activations)
+            {
+                if (a.Submitted) continue;
+                if (!legal.ActivatableAbilities.Any(r => r.Kind == "Activated" && r.PermanentInstanceId == subject.InstanceId && r.AbilityId == a.Ability.Id)) continue;
+                a.Offered = a.Submitted = true;
+                a.Sent = Fingerprint.Take(f, subject, includeSubject: true);
+                activating = a;
+                return new ActivateAbilityCommand(subject.InstanceId, a.Ability.Id);
+            }
+            // None is offered: float the mana of the first one with a mana cost,
+            // one land per prompt (the seat keeps priority, CR 605.3a).
+            if (floating.Count == 0
+                && o.Activations.FirstOrDefault(a => !a.Submitted && !a.ManaFloated && ManaOf(a.Ability) is not null) is { } next)
+            {
+                next.ManaFloated = true;
+                foreach (var s in FloatFor(f.Alice, ManaOf(next.Ability)!, subject)) floating.Enqueue(s);
+            }
+            if (floating.TryDequeue(out var tap)) return new ActivateManaAbilityCommand(tap.Land, tap.Colour);
+            return null;
+        }
+
+        void Settle(Activation a)
+        {
+            if (a.ReachedStack && a.Before is not null && !a.LeftStack)
+            {
+                a.LeftStack = true;
+                a.Changes.AddRange(Fingerprint.Diff(a.Before, Fingerprint.Take(f, subject, includeSubject: true)));
+            }
+            else if (!a.ReachedStack && a.Sent is not null && a.ChangesWithoutStack.Count == 0)
+                a.ChangesWithoutStack.AddRange(Fingerprint.Diff(a.Sent, Fingerprint.Take(f, subject, includeSubject: true)));
+            if (ReferenceEquals(activating, a)) activating = null;
+        }
+
         void Finish()
         {
             lock (gate)
@@ -286,7 +403,7 @@ public static class RealGameProbe
         using var sub = f.SubscribePrompts(p =>
         {
             try { Answer(p); }
-            catch (Exception ex) { lock (o.Problems) o.Problems.Add($"harness threw on {string.Join("/", p.ExpectedKinds)}: {ex.GetType().Name}"); }
+            catch (Exception ex) { Problem($"harness threw on {string.Join("/", p.ExpectedKinds)}: {ex.GetType().Name}"); }
         });
 
         void Answer(PromptDto p)
@@ -379,18 +496,49 @@ public static class RealGameProbe
                 answer = new OrderTriggersCommand(p.TriggerOptions!.Select(t => t.TriggerId).ToList());
             else if (Expects(nameof(DeclareAttackersCommand))) answer = new DeclareAttackersCommand(Array.Empty<AttackerDeclarationDto>());
             else if (Expects(nameof(DeclareBlockersCommand))) answer = new DeclareBlockersCommand(Array.Empty<BlockerDeclarationDto>());
-            else lock (o.Problems) o.Problems.Add("a prompt the harness cannot answer: " + string.Join("/", p.ExpectedKinds));
+            else Problem("a prompt the harness cannot answer: " + string.Join("/", p.ExpectedKinds));
 
             if (answer is null) return;
             var sent = answer with { PlayerId = p.PlayerId };
+            Activation? activation;
+            lock (gate) activation = sent is ActivateAbilityCommand ? activating : null;
             var task = f.SubmitAsync(sent);
             var isSubjectCommand = sent is CastSpellCommand cs0 && cs0.CardInstanceId == subject.InstanceId
                 || sent is PlayLandCommand pl0 && pl0.LandInstanceId == subject.InstanceId;
+            if (activation is not null)
+            {
+                lock (activationTasks) activationTasks.Add(task.ContinueWith(_ => { }));
+                // A refused activation leaves the priority prompt open: pass it.
+                if (task.IsFaulted)
+                {
+                    lock (gate)
+                    {
+                        activation.Rejected = Unwrap(task.Exception!).Message;
+                        if (ReferenceEquals(activating, activation)) activating = null;
+                    }
+                    _ = f.SubmitAsync(new PassPriorityCommand { PlayerId = p.PlayerId }).ContinueWith(_ => { });
+                    return;
+                }
+            }
+            if (sent is ActivateManaAbilityCommand && task.IsFaulted)
+            {
+                // A refused mana activation also leaves the prompt open.
+                Activation? floatedFor;
+                lock (gate)
+                {
+                    floating.Clear();
+                    floatedFor = o.Activations.LastOrDefault(a => a.ManaFloated);
+                }
+                if (floatedFor is not null) lock (floatedFor.Problems) floatedFor.Problems.Add("tapping a land for its mana was rejected");
+                _ = f.SubmitAsync(new PassPriorityCommand { PlayerId = p.PlayerId }).ContinueWith(_ => { });
+                return;
+            }
             _ = task.ContinueWith(r =>
             {
                 var msg = Unwrap(r.Exception!).Message;
                 if (isSubjectCommand) lock (gate) o.Rejected = msg;
-                else lock (o.Problems) o.Problems.Add($"{sent.GetType().Name} rejected");
+                else if (activation is not null) lock (gate) activation.Rejected = msg;
+                else Problem($"{sent.GetType().Name} rejected");
             }, TaskContinuationOptions.OnlyOnFaulted);
             if (isSubjectCommand && isLand)
             {
@@ -428,6 +576,7 @@ public static class RealGameProbe
             }
             lock (gate)
             {
+                if (o.Submitted && legal is not null) return Activate(legal) ?? new PassPriorityCommand();
                 if (o.Submitted || legal is null) return new PassPriorityCommand();
                 var inWindow = window == Window.OwnMainPhase
                     ? f.ActivePlayerId == f.Alice.Id && IsMain(f) && f.LiveStack.Count == 0
@@ -474,7 +623,42 @@ public static class RealGameProbe
             }
             Finish();
         }
+        lock (gate)
+            if (activating is { } last) Settle(last);
+        Task[] pending;
+        lock (activationTasks) pending = activationTasks.ToArray();
+        await Task.WhenAny(Task.WhenAll(pending), Task.Delay(TimeSpan.FromSeconds(5)));
     }
+
+    /// <summary>The mana part of an ability's cost (CR 602.2b), if it has one.</summary>
+    private static Majik.Core.ValueObjects.ManaCost? ManaOf(IActivatedAbility a)
+    {
+        var mana = a.Costs.OfType<Majik.Core.Costs.ManaCostCost>().Select(c => c.Cost).FirstOrDefault();
+        return mana is { Generic: 0, White: 0, Blue: 0, Black: 0, Red: 0, Green: 0, Colorless: 0, HasX: false } ? null : mana;
+    }
+
+    /// <summary>Untapped lands of Alice (not the subject) to tap for the cost:
+    /// one per coloured or colourless pip, then any for the generic part, and
+    /// two more for an X (the probe answers X = 2).</summary>
+    private static IEnumerable<(Guid Land, string Colour)> FloatFor(Player alice, Majik.Core.ValueObjects.ManaCost cost, ICard subject)
+    {
+        var lands = alice.Zones.Battlefield.GetCards().OfType<Land>().Where(l => !l.IsTapped && !ReferenceEquals(l, subject)).ToList();
+        var chosen = new List<(Guid, string)>();
+        void Pick(char colour)
+        {
+            var l = lands.FirstOrDefault(x => colour == '*' || Produces(x, colour));
+            if (l is null) return;
+            lands.Remove(l);
+            chosen.Add((l.InstanceId, ColourOf(l)));
+        }
+        foreach (var (n, c) in new[] { (cost.Colorless, 'C'), (cost.White, 'W'), (cost.Blue, 'U'), (cost.Black, 'B'), (cost.Red, 'R'), (cost.Green, 'G') })
+            for (var i = 0; i < n; i++) Pick(c);
+        for (var i = 0; i < cost.Generic - cost.Colorless + (cost.HasX ? 2 : 0); i++) Pick('*');
+        return chosen;
+    }
+
+    private static string ColourOf(Land l) =>
+        new[] { 'W', 'U', 'B', 'R', 'G' }.FirstOrDefault(c => Produces(l, c)) is var c and not '\0' ? c.ToString() : "C";
 
     /// <summary>The mana value of a brace cost ("{2}{W}" is 3; hybrid counts 1).</summary>
     private static int ManaValue(string cost)
@@ -578,9 +762,14 @@ public static class Fingerprint
         .GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
         .Where(fi => fi.FieldType == typeof(CounterType)).Select(fi => (CounterType)fi.GetValue(null)!).ToArray();
 
-    public static Dictionary<string, string> Take(GameFacade f, ICard subject)
+    /// <param name="includeSubject">Keep the subject's own zone place and
+    /// permanent state (an activated ability can change its own source:
+    /// "becomes a creature", "+1/+1 counter on this"). Its spells and
+    /// abilities on the stack are left out either way.</param>
+    public static Dictionary<string, string> Take(GameFacade f, ICard subject, bool includeSubject = false)
     {
         var fp = new Dictionary<string, string>(StringComparer.Ordinal);
+        var exclude = includeSubject ? null : subject;
         foreach (var p in new[] { f.Alice, f.Bob })
         {
             var who = p.Name;
@@ -596,11 +785,11 @@ public static class Fingerprint
             {
                 IReadOnlyList<ICard> cards;
                 try { cards = p.Zones.GetZone(z).GetCards().ToList(); } catch (KeyNotFoundException) { continue; }
-                fp[$"{who} {z}"] = string.Join(",", cards.Where(c => !ReferenceEquals(c, subject)).Select(c => c.InstanceId.ToString("N")[..8]));
-                foreach (var c in cards.Where(c => !ReferenceEquals(c, subject)).OfType<Card>())
+                fp[$"{who} {z}"] = string.Join(",", cards.Where(c => !ReferenceEquals(c, exclude)).Select(c => c.InstanceId.ToString("N")[..8]));
+                foreach (var c in cards.Where(c => !ReferenceEquals(c, exclude)).OfType<Card>())
                     if (RuntimeGrants(c) is { Length: > 0 } g) fp[$"{who} {z} grants {c.Name}#{c.InstanceId.ToString("N")[..6]}"] = g;
                 if (z != ZoneType.Battlefield) continue;
-                foreach (var c in cards.Where(c => !ReferenceEquals(c, subject)).OfType<Permanent>())
+                foreach (var c in cards.Where(c => !ReferenceEquals(c, exclude)).OfType<Permanent>())
                     fp[$"{who} permanent {c.Name}#{c.InstanceId.ToString("N")[..6]}"] = Describe(f, c);
             }
         }
@@ -612,6 +801,7 @@ public static class Fingerprint
     private static object? SourceCard(object stackObject) => stackObject switch
     {
         Majik.Core.Spells.ISpell s => s.Card,
+        IActivatedAbility a => a.Source,
         _ => null,
     };
 

@@ -16,14 +16,17 @@ public sealed record CardResult(string Name, string Status, string Detail, IRead
 /// <list type="number">
 /// <item>it can be put where it is used: a land is offered as a land play
 /// and enters; a spell is offered as a cast with mana and targets available
-/// (first in Alice's own main phase; an instant or a card with flash that is
-/// not offered there is tried again in response to three of Bob's spells),
-/// the cast is accepted and the spell reaches the stack (CR 601.2i);</item>
+/// (in Alice's own main phase; an instant, a card with flash or a card with
+/// a land face is also tried in response to three of Bob's spells and judged
+/// on the better window), the cast is accepted and the spell reaches the
+/// stack (CR 601.2i);</item>
 /// <item>resolving it changes the game beyond the card moving and its mana
 /// being spent (an instant or sorcery); a permanent enters with its printed
 /// card types, power and toughness, and loyalty (CR 110.1, 208, 306.5b);</item>
 /// <item>every printed ability line has an engine object
-/// (<see cref="AbilityPresence"/>).</item>
+/// (<see cref="AbilityPresence"/>), and each non-mana activated ability of a
+/// permanent on Alice's battlefield, activated once, resolves and changes
+/// the game beyond its cost (CR 602).</item>
 /// </list>
 /// The first failed step is the card's status.
 /// </summary>
@@ -70,6 +73,67 @@ public static class DeckCoverage
         ["Sundering Eruption"] = 3665,
     };
 
+    /// <summary>
+    /// Spells whose only effect acts on attacking or blocking creatures, and
+    /// whose face text is not in the card data (so the oracle-text check in
+    /// <see cref="Status"/> cannot see it). The position has no combat, so
+    /// such a spell has nothing to act on (CR 506.4, 601.2c); it is recorded
+    /// as "cannot tell" with the reason. Card name → reason.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> CombatOnly = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["Razorgrass Ambush"] = "its spell face deals damage to target attacking or blocking creature, and the position has no combat (the card data has no face text)",
+    };
+
+    /// <summary>
+    /// The better of the two windows: a cast that reached the stack and
+    /// changed the game (a permanent: reached the battlefield) beats one that
+    /// only reached the stack, which beats one that was only offered. A window
+    /// with an engine fault ranks below a clean one at the same level; a tie
+    /// goes to the own main phase.
+    /// </summary>
+    private static RealGameProbe.Observation BestOf(RealGameProbe.Observation main, RealGameProbe.Observation response, bool isPermanent)
+    {
+        int Rank(RealGameProbe.Observation x)
+        {
+            var level = !x.Offered ? 0
+                : !x.ReachedStack && !x.BeganOnBattlefield ? 1
+                : (isPermanent ? x.OnBattlefield : x.LeftStack && x.Changes.Count > 0) ? 3
+                : 2;
+            return level * 2 + (x.Faults.Count == 0 ? 1 : 0);
+        }
+        return Rank(response) > Rank(main) ? response : main;
+    }
+
+    /// <summary>CR 602 — an activated ability line judged by activating it in
+    /// play (<see cref="RealGameProbe.Activation"/>). It is "absent" only when
+    /// it was offered, resolved and changed nothing.</summary>
+    private static LineVerdict? ByActivation(LineVerdict v, RealGameProbe.Observation o)
+    {
+        if (v.Ability is not Majik.Core.Abilities.IActivatedAbility ability) return null;
+        var a = o.Activations.FirstOrDefault(x => x.Ability.Id == ability.Id);
+        if (a is null) return null;
+        LineVerdict As(Presence p, string why) => new(v.Line, p, why) { Ability = v.Ability };
+        if (!a.Offered && a.Problems.Count > 0) return As(Presence.CannotTell, "activated: not offered; " + string.Join("; ", a.Problems.Distinct()));
+        var afterEarlier = o.Activations.TakeWhile(x => !ReferenceEquals(x, a)).Any(x => x.Submitted);
+        if (!a.Offered && afterEarlier)
+            return As(Presence.CannotTell, "activated: not offered after an earlier ability of it was activated (it was tapped, sacrificed or exiled)");
+        if (!a.Offered) return As(Presence.CannotTell, a.ManaFloated
+            ? "activated: not offered, even with mana for its cost in Alice's pool"
+            : "activated: never offered while it was on the battlefield");
+        if (a.Rejected is { } r) return As(Presence.CannotTell, "activated: activation rejected: " + Clean(r));
+        if (a.Problems.Count > 0) return As(Presence.CannotTell, "activated: the test could not finish it: " + string.Join("; ", a.Problems.Distinct()));
+        if (!a.ReachedStack) return As(Presence.CannotTell, a.ChangesWithoutStack.Count == 0
+            ? "activated: accepted, but it never went on the stack and nothing changed (not even its cost)"
+            : "activated: accepted, but it never went on the stack (changed: " + string.Join(", ", a.ChangesWithoutStack.Select(KeyKind).Distinct()) + ")");
+        if (!a.LeftStack) return As(Presence.CannotTell, "activated: it did not resolve before the turn ended");
+        return a.Changes.Count > 0
+            ? As(Presence.Present, "activated: resolved and changed the game")
+            : As(Presence.Absent, "activated: resolved with no change");
+    }
+
+    private static string KeyKind(string fingerprintKey) => Regex.Replace(fingerprintKey, "#[0-9a-f]{6}", "");
+
     public static async Task<CardResult> JudgeAsync(string name)
     {
         var entity = Repo.GetByName(name) ?? throw new InvalidOperationException("not in the card data: " + name);
@@ -85,11 +149,17 @@ public static class DeckCoverage
         var oracleLines = OracleLines.Classify(entity.OracleText, isSpell);
         var instantSpeed = frontTypes.Contains("Instant") || oracleLines.Any(l => l.Kind == LineKind.Keyword && l.Keyword == "Flash");
 
+        // An instant, a card with flash, or a card with a land face (whose
+        // spell face may be offered in its own main phase through the land
+        // face and still need a spell to target) is tried in both windows and
+        // judged on the better one (BestOf).
+        var landFace = entity.TypeLine.Split(" // ").Skip(1).Any(face => TypesOf(face).Contains("Land"));
         var o = await RealGameProbe.RunAsync(name, RealGameProbe.Window.OwnMainPhase);
-        if (!isLand && !o.Offered && instantSpeed)
+        RealGameProbe.Observation? inResponse = null;
+        if (!isLand && (instantSpeed || landFace))
         {
-            var again = await RealGameProbe.RunAsync(name, RealGameProbe.Window.InResponse);
-            if (again.Offered || again.Faults.Count > 0) o = again;
+            inResponse = await RealGameProbe.RunAsync(name, RealGameProbe.Window.InResponse);
+            o = BestOf(o, inResponse, isPermanent);
         }
 
         var lines = string.IsNullOrWhiteSpace(entity.OracleText) && entity.TypeLine.Contains(" // ")
@@ -99,7 +169,7 @@ public static class DeckCoverage
         // CR 702.8a — a permanent card with flash: is it offered as a response?
         bool? flashOffered = null;
         if (isPermanent && !isLand && oracleLines.Any(l => l.Kind == LineKind.Keyword && l.Keyword == "Flash"))
-            flashOffered = (await RealGameProbe.RunAsync(name, RealGameProbe.Window.InResponse)).Offered;
+            flashOffered = (inResponse ?? await RealGameProbe.RunAsync(name, RealGameProbe.Window.InResponse)).Offered;
         lines = lines.Select(v => Refine(v, o, flashOffered)).ToList();
 
         var (status, detail) = Status(entity, front, o, isLand, isPermanent, lines);
@@ -111,6 +181,8 @@ public static class DeckCoverage
     {
         var subject = o.Subject;
         if (o.Faults.Count > 0) return (EngineFault, string.Join("; ", o.Faults));
+        if (CombatOnly.TryGetValue(entity.Name.Split(" // ")[0], out var combatOnly) && !(o.LeftStack && o.Changes.Count > 0))
+            return (CannotTell, combatOnly);
 
         var builtTypes = subject.CardTypes.Select(t => t.ToString()).ToHashSet();
         var printed = TypesOf(front);
@@ -186,6 +258,7 @@ public static class DeckCoverage
     /// </summary>
     private static LineVerdict Refine(LineVerdict v, RealGameProbe.Observation o, bool? flashOffered)
     {
+        if (ByActivation(v, o) is { } activated) return activated;
         var text = v.Line.Text;
         LineVerdict By(bool ok, string present, string absent) =>
             new(v.Line, ok ? Presence.Present : Presence.Absent, ok ? present : absent);
@@ -318,11 +391,12 @@ public static class DeckCoverage
         sb.Append("run the test with `MAJIK_UPDATE_DECK_COVERAGE=1` to regenerate it.\n\n");
         sb.Append("Each card of each deck (main deck and sideboard) is played in a real game through the game facade,\n");
         sb.Append("cards built by the dispatcher, the seat answered as a player's client answers it. Statuses:\n\n");
-        sb.Append("- **works**: it can be cast (or played), it changes the game (or enters as printed), and every printed ability line has an engine object.\n");
+        sb.Append("- **works**: it can be cast (or played), it changes the game (or enters as printed), every printed ability line has an engine object, and each non-mana activated ability of the permanent, activated once, resolves and changes the game.\n");
+        sb.Append("  An instant, a card with flash and a card with a land face are tried in their own main phase and in response to spells, and judged on the better window.\n");
         sb.Append("- **cannot be cast** / **cannot be played**: it is not offered, or the cast is rejected or never reaches the stack.\n");
         sb.Append("- **cast changes nothing**: an instant or sorcery that resolves without changing the game.\n");
         sb.Append("- **enters wrong**: a permanent that does not enter with its printed types, power and toughness, or loyalty.\n");
-        sb.Append("- **missing ability**: a printed ability line has no engine object in a real game.\n");
+        sb.Append("- **missing ability**: a printed ability line has no engine object in a real game, or an activated ability resolves with no change.\n");
         sb.Append("- **engine fault**: the engine reported a fault while the card was played.\n");
         sb.Append("- **cannot tell**: the check could not decide (for example, the line is implemented in a way it cannot see). Not counted as working.\n\n");
         sb.Append("Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.\n\n");

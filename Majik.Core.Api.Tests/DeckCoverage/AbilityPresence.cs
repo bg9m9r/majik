@@ -11,7 +11,12 @@ namespace Majik.Core.Api.Tests.DeckCoverage;
 /// <summary>The structural answer for one ability line.</summary>
 public enum Presence { Present, Absent, CannotTell, NotJudgedHere }
 
-public sealed record LineVerdict(OracleLine Line, Presence Presence, string Why);
+public sealed record LineVerdict(OracleLine Line, Presence Presence, string Why)
+{
+    /// <summary>The activated ability matched to the line, when one was; it is
+    /// then judged in play as well (<see cref="DeckCoverage"/>).</summary>
+    public object? Ability { get; init; }
+}
 
 /// <summary>
 /// Does the built card, in a real game, carry an engine object for each
@@ -144,13 +149,13 @@ public static class AbilityPresence
                 LineKind.Static => statics,
                 _ => null,
             };
-            if (pool is not null && Take(pool))
+            if (pool is not null && TakeOne(pool) is { } taken)
                 verdicts[i] = new LineVerdict(l, Presence.Present, l.Kind switch
                 {
                     LineKind.Activated => "activated ability",
                     LineKind.Static => "static ability or continuous effect",
                     _ => "triggered ability",
-                });
+                }) { Ability = l.Kind == LineKind.Activated ? taken : null };
         }
         // Pass 3: what is left is absent, or cannot tell when an unmatched hook remains.
         var leftovers = new List<string>();
@@ -208,7 +213,14 @@ public static class AbilityPresence
         if (OffBattlefieldAbilities.Contains(k))
             return new LineVerdict(l, Presence.Absent, $"{k}: activated from the hand or a graveyard, which a player seat cannot do");
         if (BattlefieldActivated.Contains(k))
-            return Take(activated) ? new LineVerdict(l, Presence.Present, "activated ability") : null!;
+        {
+            // The keyword's own ability object (EquipActivatedAbility) when
+            // there is one, else the first activated ability.
+            var own = activated.FirstOrDefault(a => a.GetType().Name.StartsWith(k, StringComparison.OrdinalIgnoreCase));
+            if (own is not null) activated.Remove(own);
+            var a = own ?? TakeOne(activated);
+            return a is not null ? new LineVerdict(l, Presence.Present, "activated ability") { Ability = a } : null!;
+        }
         if (string.Equals(k, "Protection", StringComparison.OrdinalIgnoreCase) && protection > 0)
         {
             protection--;
@@ -236,11 +248,14 @@ public static class AbilityPresence
 
     private static string LoyaltyText(int change) => change > 0 ? "+" + change : change < 0 ? "-" + (-change) : "0";
 
-    private static bool Take(List<object> pool)
+    private static bool Take(List<object> pool) => TakeOne(pool) is not null;
+
+    private static object? TakeOne(List<object> pool)
     {
-        if (pool.Count == 0) return false;
+        if (pool.Count == 0) return null;
+        var first = pool[0];
         pool.RemoveAt(0);
-        return true;
+        return first;
     }
 
     /// <summary>Triggered abilities the trigger manager holds whose source is the card.</summary>
