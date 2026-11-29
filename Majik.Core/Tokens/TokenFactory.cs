@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.Tokens;
 
@@ -603,9 +604,7 @@ public static class TokenFactory
                     controller.MarkTriedToDrawFromEmptyLibrary();
                     return;
                 }
-                controller.Zones.Library.RemoveCard(top);
-                controller.Zones.Hand.AddCard(top);
-                top.SetZone(ZoneType.Hand);
+                Fx.CompleteDraw(controller, top);
             }),
         };
         return new ActivatedAbility(source, controller, costs: costs, effects: effects);
@@ -705,9 +704,7 @@ public static class TokenFactory
     {
         var top = player.Zones.Library.GetCards().FirstOrDefault();
         if (top == null) return;
-        player.Zones.Library.RemoveCard(top);
-        player.Zones.Hand.AddCard(top);
-        top.SetZone(ZoneType.Hand);
+        Fx.CompleteDraw(player, top);
     }
 
     private static void PutOnBattlefield(Artifact token, Player controller, ZoneService? zones)

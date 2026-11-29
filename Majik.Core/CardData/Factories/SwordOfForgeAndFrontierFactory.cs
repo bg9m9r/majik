@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
+using Majik.Core.Primitives;
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
@@ -249,8 +250,6 @@ public static class SwordOfForgeAndFrontierFactory
             player.MarkTriedToDrawFromEmptyLibrary();
             return;
         }
-        player.Zones.Library.RemoveCard(top);
-        player.Zones.Hand.AddCard(top);
-        top.SetZone(ZoneType.Hand);
+        Fx.CompleteDraw(player, top);
     }
 }

@@ -6,6 +6,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -193,9 +194,7 @@ public static class MaskOfMemoryFactory
                 player.MarkTriedToDrawFromEmptyLibrary();
                 break;
             }
-            player.Zones.Library.RemoveCard(top);
-            player.Zones.Hand.AddCard(top);
-            top.SetZone(ZoneType.Hand);
+            Fx.CompleteDraw(player, top);
             drawn++;
         }
         return drawn;

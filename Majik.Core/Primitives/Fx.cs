@@ -290,6 +290,30 @@ public static class Fx
     // ------------------------------------------------------------------
 
     /// <summary>
+    /// CR 121.1 / 121.2 — the draw itself: <paramref name="card"/> (the top
+    /// card of <paramref name="player"/>'s library) moves to their hand, and
+    /// a <see cref="CardDrawnEvent"/> is published for it, so "whenever a
+    /// player draws a card" triggers, miracle (CR 702.94) and the per-turn
+    /// draw tally see it. Every draw goes through here: the draw step,
+    /// <see cref="DrawCards(Player,int)"/>, <see cref="DrawCardsAsync"/>
+    /// and the cards that move the top card themselves
+    /// (<c>CardDrawScanTests</c> fails on one that does not). A replaced
+    /// draw (Dredge) never reaches it, so it publishes nothing.
+    /// </summary>
+    /// <param name="eventBus">Optional explicit bus; otherwise the player's
+    /// registered bus (<see cref="EventBusRegistry.Get(Player?)"/>), and no
+    /// publish when none is registered.</param>
+    public static void CompleteDraw(Player player, ICard card, IEventBus? eventBus = null)
+    {
+        if (player is null) throw new ArgumentNullException(nameof(player));
+        if (card is null) throw new ArgumentNullException(nameof(card));
+        player.Zones.Library.RemoveCard(card);
+        player.Zones.Hand.AddCard(card);
+        card.SetZone(ZoneType.Hand);
+        (eventBus ?? EventBusRegistry.Get(player))?.Publish(new CardDrawnEvent(card, player));
+    }
+
+    /// <summary>
     /// CR 120 — <paramref name="player"/> draws <paramref name="count"/>
     /// cards (top of library → hand, one at a time). Empty-library
     /// stops the loop and stamps the loss condition via
@@ -353,9 +377,7 @@ public static class Fx
                 player.MarkTriedToDrawFromEmptyLibrary();
                 break;
             }
-            player.Zones.Library.RemoveCard(top);
-            player.Zones.Hand.AddCard(top);
-            top.SetZone(ZoneType.Hand);
+            CompleteDraw(player, top);
             drawn.Add(top);
         }
         return drawn;
@@ -406,9 +428,7 @@ public static class Fx
                 player.MarkTriedToDrawFromEmptyLibrary();
                 break;
             }
-            player.Zones.Library.RemoveCard(top);
-            player.Zones.Hand.AddCard(top);
-            top.SetZone(ZoneType.Hand);
+            CompleteDraw(player, top);
             drawn.Add(top);
         }
         return drawn;

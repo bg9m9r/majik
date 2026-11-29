@@ -128,6 +128,48 @@ public sealed class HandAbilitiesInAGameTests
     }
 
     [Fact]
+    public async Task Otawara_Channel_CostsOneLessPerLegendaryCreature()
+    {
+        // #3717 — "This ability costs {1} less to activate for each legendary
+        // creature you control" (CR 601.2f via 602.2b). Channel is {3}{U}; with
+        // Thalia, Guardian of Thraben in play three lands ({U} and two others)
+        // pay {2}{U}.
+        var t = LiveTable.Create(
+            new Seat(Hand: new[] { "Otawara, Soaring City" },
+                Battlefield: new[] { "Thalia, Guardian of Thraben", "Island", "Wastes", "Wastes" }),
+            new Seat(Battlefield: new[] { "Grizzly Bears" }));
+        var otawara = t.In(t.Alice, ZoneType.Hand, "Otawara, Soaring City");
+        var bears = t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears");
+        t.PreferTargets.Add(bears.InstanceId);
+        var script = new ActivateFromZone(t, otawara);
+
+        await t.RunAsync(script.Next);
+
+        t.Problems.Should().BeEmpty();
+        script.Offered.Should().BeTrue("one legendary creature makes the channel cost {2}{U}, which three lands pay");
+        otawara.Zone.Should().Be(ZoneType.Graveyard, "channel discards the card as a cost");
+        bears.Zone.Should().Be(ZoneType.Hand, "the channel ability resolved and returned Bob's creature");
+        t.Alice.Zones.Battlefield.GetCards().Should().Contain(c => c.Name == "Thalia, Guardian of Thraben");
+        t.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Count(p => p.IsTapped && p.HasType(Majik.Core.Cards.Types.CardType.Land))
+            .Should().Be(3, "{2}{U} was paid by the three lands");
+    }
+
+    [Fact]
+    public async Task Otawara_Channel_WithNoLegendaryCreature_IsNotOfferedOffThreeLands()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: new[] { "Otawara, Soaring City" }, Battlefield: new[] { "Island", "Wastes", "Wastes" }),
+            new Seat(Battlefield: new[] { "Grizzly Bears" }));
+        var otawara = t.In(t.Alice, ZoneType.Hand, "Otawara, Soaring City");
+        var script = new ActivateFromZone(t, otawara);
+
+        await t.RunAsync(script.Next);
+
+        script.Offered.Should().BeFalse("with no legendary creature the channel costs {3}{U}");
+        otawara.Zone.Should().Be(ZoneType.Hand);
+    }
+
+    [Fact]
     public async Task Boseiju_Channel_DestroysBobsArtifact()
     {
         var (t, _, boseiju) = await Play(

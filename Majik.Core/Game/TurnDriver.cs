@@ -9,6 +9,7 @@ using Majik.Core.Rules;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.Game;
 
@@ -842,9 +843,7 @@ public sealed class TurnDriver
             player.TriedToDrawFromEmptyLibrary = true;
             return;
         }
-        player.Zones.Library.RemoveCard(top);
-        player.Zones.Hand.AddCard(top);
-        top.SetZone(ZoneType.Hand);
+        Fx.CompleteDraw(player, top);
     }
 
     private async Task PriorityRound(Player activePlayer, CancellationToken ct)
@@ -1303,7 +1302,7 @@ public sealed class TurnDriver
             // cover it or a non-mana cost cannot be paid.
             if (!new Majik.Core.Costs.CostPayment().CanPayCosts(
                     actor, activate.Ability.Costs, activateSpendContext)
-                && !(Majik.Core.Costs.ActivationMana.ManaPart(activate.Ability.Costs) is { } activateMana
+                && !(Majik.Core.Costs.ActivationMana.ManaPart(activate.Ability.Costs, actor) is { } activateMana
                     && new Majik.Core.Costs.CostPayment().CanPayCosts(
                         actor, Majik.Core.Costs.ActivationMana.NonMana(activate.Ability.Costs), activateSpendContext)
                     // #3683 — a source auto-pay does not use (its cost
