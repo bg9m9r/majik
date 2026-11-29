@@ -1659,6 +1659,9 @@ public sealed class TurnDriver
             // this filter a Wall would be offered as an attacker.
             .Where(c => !Majik.Core.Combat.CombatAbilities.HasDefender(c)
                 || (c is Creature cr && cr.CanAttackAsThoughItDidntHaveDefenderThisTurn))
+            // CR 508.1c — nor one under a "can't attack" effect (Pacifism,
+            // Orim's Chant).
+            .Where(c => !Majik.Core.Combat.CombatDeclarationRules.ForbiddenToAttack(c, _continuousEffects))
             .ToList();
         var eligibleBlockers = defender.Zones.Battlefield.GetCards()
             .OfType<Permanent>()
