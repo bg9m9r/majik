@@ -130,7 +130,8 @@ public static class WhispersilkCloakFactory
                 isActiveGate: () =>
                     card.Zone == Majik.Core.Zones.ZoneType.Battlefield
                     && card.AttachedTo is { Zone: Majik.Core.Zones.ZoneType.Battlefield },
-                expiresAtEndOfTurn: false));
+                expiresAtEndOfTurn: false,
+                staticSource: card));
         }
 
         // --------------------------------------------------------------

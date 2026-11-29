@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -152,8 +153,6 @@ public static class SpectralSailorFactory
     {
         var top = controller.Zones.Library.GetCards().FirstOrDefault();
         if (top == null) return; // empty library — see class xmldoc.
-        controller.Zones.Library.RemoveCard(top);
-        controller.Zones.Hand.AddCard(top);
-        top.SetZone(ZoneType.Hand);
+        Fx.CompleteDraw(controller, top);
     }
 }

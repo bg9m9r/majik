@@ -57,6 +57,54 @@ public static class TargetPoolDefaults
         return true;
     }
 
+    /// <summary>#3699 — the permanents an activated ability's own costs
+    /// sacrifice ("{T}, Sacrifice Ghost Quarter: ...").</summary>
+    public static IReadOnlyList<Permanent> SacrificedByCosts(Majik.Core.Abilities.IActivatedAbility ability)
+    {
+        ArgumentNullException.ThrowIfNull(ability);
+        return ability.Costs.OfType<Majik.Core.Costs.AdditionalCost>()
+            .Where(c => c.CostType == Majik.Core.Costs.AdditionalCostType.Sacrifice && c.Permanent != null)
+            .Select(c => c.Permanent!)
+            .ToList();
+    }
+
+    /// <summary>#3699 — false when a required target of
+    /// <paramref name="ability"/> could only be a permanent its own costs
+    /// sacrifice. Targets are chosen before costs are paid (CR 602.2b, 601.2c,
+    /// 601.2h), so that choice is legal, but the cost removes the target and the
+    /// ability does nothing (CR 608.2b): a bot does not activate it.</summary>
+    public static bool HasTargetSurvivingCosts(Majik.Core.Abilities.ActivatedAbility ability, Majik.Core.Game.GameContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ability);
+        ArgumentNullException.ThrowIfNull(ctx);
+        var sacrificed = SacrificedByCosts(ability);
+        if (sacrificed.Count == 0) return true;
+        foreach (var request in ability.TargetRequests)
+        {
+            if (request.MinTargets <= 0 || request.DistinctFromRequest.HasValue) continue;
+            var pool = Majik.Core.Targeting.TargetCollection.ResolveLivePool(request, ctx, synthesizeWhenEmpty: true);
+            if (pool.Count(c => !sacrificed.Contains(c)) < request.MinTargets) return false;
+        }
+        return true;
+    }
+
+    /// <summary>#3699 — <paramref name="request"/> without the permanents
+    /// <paramref name="sacrificed"/> by the costs of the ability being
+    /// activated, when enough other candidates remain; otherwise unchanged.</summary>
+    public static TargetRequest WithoutSacrificed(TargetRequest request, IReadOnlyCollection<Permanent> sacrificed)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(sacrificed);
+        if (sacrificed.Count == 0) return request;
+        // Only while still on the battlefield: once paid, the card is a new
+        // object (CR 400.7) a later request may rightly name.
+        var kept = request.LegalCandidates
+            .Where(c => c is not Permanent p || !sacrificed.Contains(p) || p.Controller?.Zones.Battlefield.ContainsCard(p) != true)
+            .ToList();
+        if (kept.Count == request.LegalCandidates.Count || kept.Count < Math.Max(1, request.MinTargets)) return request;
+        return request.WithCandidates(kept);
+    }
+
     private static bool IsSelfSide(object c, Player self) => c switch
     {
         Player p => ReferenceEquals(p, self),

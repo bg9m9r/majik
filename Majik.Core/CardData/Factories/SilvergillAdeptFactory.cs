@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -103,9 +104,7 @@ public static class SilvergillAdeptFactory
                 }
 
                 // Move Library → Hand (CR 121).
-                owner.Zones.Library.RemoveCard(top);
-                owner.Zones.Hand.AddCard(top);
-                top.SetZone(ZoneType.Hand);
+                Fx.CompleteDraw(owner, top);
             });
 
         var etbTrigger = new TriggeredAbility(

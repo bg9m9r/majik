@@ -4,6 +4,7 @@ using Majik.Core.Counters;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.Keywords;
 
@@ -48,9 +49,7 @@ public static class ConniveAction
         {
             var drawn = controller.Zones.Library.GetCards().FirstOrDefault();
             if (drawn == null) break; // empty library — draw nothing further.
-            controller.Zones.Library.RemoveCard(drawn);
-            controller.Zones.Hand.AddCard(drawn);
-            drawn.SetZone(ZoneType.Hand);
+            Fx.CompleteDraw(controller, drawn);
         }
 
         // ---- Discard X cards (CR 701.50a — the controller's choice). ----

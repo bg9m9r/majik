@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -222,9 +223,7 @@ public static class UroTitanFactory
         }
         else
         {
-            controller.Zones.Library.RemoveCard(top);
-            controller.Zones.Hand.AddCard(top);
-            top.SetZone(ZoneType.Hand);
+            Fx.CompleteDraw(controller, top);
         }
 
         // CR 113.6c — "Then you may put a land card from your hand onto

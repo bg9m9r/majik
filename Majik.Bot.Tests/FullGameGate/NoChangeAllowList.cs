@@ -23,12 +23,10 @@ public static class NoChangeAllowList
     public static readonly IReadOnlyDictionary<string, NoChangeEntry> Entries = new Dictionary<string, NoChangeEntry>(StringComparer.Ordinal)
     {
         ["NoChange|Activation|Aether Vial"] = Undiagnosed(),
-        ["NoChange|Activation|Agatha's Soul Cauldron"] = Undiagnosed(),
         ["NoChange|Activation|Arcbound Ravager"] = Undiagnosed(),
         ["NoChange|Activation|Artist's Talent"] = Undiagnosed(),
         ["NoChange|Activation|Blade of the Bloodchief"] = Undiagnosed(),
         ["NoChange|Activation|Emry, Lurker of the Loch"] = Undiagnosed(),
-        ["NoChange|Activation|Ghost Quarter"] = Defect(3699, "the bot aims it at itself (sacrificed as the cost) when the opponent has no land"),
         ["NoChange|Activation|Guide of Souls"] = Undiagnosed(),
         ["NoChange|Activation|Mishra's Bauble"] = Undiagnosed(),
         ["NoChange|Activation|Mutavault"] = Undiagnosed(),
@@ -37,7 +35,6 @@ public static class NoChangeAllowList
         ["NoChange|Activation|Relic of Progenitus"] = Undiagnosed(),
         ["NoChange|Activation|Soul-Guide Lantern"] = Undiagnosed(),
         ["NoChange|Activation|Tormod's Crypt"] = Undiagnosed(),
-        ["NoChange|Activation|Welding Jar"] = Defect(3699, "the bot aims it at itself, sacrificed as the cost"),
         ["NoChange|Activation|World Breaker"] = Undiagnosed(),
         ["NoChange|Cast|Force of Despair"] = Undiagnosed(),
         ["NoChange|Cast|Galvanic Discharge"] = LegitimateNoOp("its only target, an evoked Solitude, is sacrificed before it resolves, so it does not resolve (CR 608.2b)"),
@@ -51,7 +48,6 @@ public static class NoChangeAllowList
         ["NoChange|Cast|Pyroclasm"] = Undiagnosed(),
         ["NoChange|Cast|Supreme Verdict"] = Undiagnosed(),
         ["NoChange|Cast|Thraben Charm"] = Defect(3656, "modal spell bound with no effects"),
-        ["NoChange|Cast|Tribal Flames"] = LegitimateNoOp("cast with only fetch lands in play: no basic land types, so it deals 0 damage, which is no damage (CR 120.8)"),
         ["NoChange|Cast|Violent Outburst"] = Undiagnosed(),
         ["NoChange|Cast|Violent Urge"] = Undiagnosed(),
         ["NoChange|Cast|Wish"] = Undiagnosed(),

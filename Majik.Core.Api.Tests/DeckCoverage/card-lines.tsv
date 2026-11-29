@@ -110,7 +110,7 @@ Commercial District	1	Static	present	entered tapped	This land enters tapped.
 Commercial District	2	Triggered	present	triggered ability	When this land enters, surveil 1.
 Consign to Memory	1	Keyword:Replicate	absent	Replicate: a player seat is never offered this way to cast	Replicate {1}
 Consign to Memory	2	SpellText	judged by the cast	spell text: judged by the cast	Counter target triggered ability or colorless spell.
-Consult the Star Charts	1	Keyword:Kicker	absent	Kicker: a player seat is never offered this way to cast	Kicker {1}{U}
+Consult the Star Charts	1	Keyword:Kicker	present	kicked cast option	Kicker {1}{U}
 Consult the Star Charts	2	SpellText	judged by the cast	spell text: judged by the cast	Look at the top X cards of your library, where X is the number of lands you control. Put one of those cards into your hand. If this spell was kicked, put two of those cards into your hand instead. Put the rest on the bottom of your library in a random order.
 Copperline Gorge	1	Static	present	entered tapped (Alice has many lands)	This land enters tapped unless you control two or fewer other lands.
 Copperline Gorge	2	Mana	present	mana ability	{T}: Add {R} or {G}.
@@ -118,7 +118,7 @@ Cori-Steel Cutter	1	Static	cannot tell	no object of its shape; left over: 2 even
 Cori-Steel Cutter	2	Triggered	present	triggered ability	Flurry — Whenever you cast your second spell each turn, create a 1/1 white Monk creature token with prowess. You may attach this Equipment to it.
 Cori-Steel Cutter	3	Keyword:Equip	present	activated: resolved and changed the game	Equip {1}{R}
 Counterspell	1	SpellText	judged by the cast	spell text: judged by the cast	Counter target spell.
-Crashing Footfalls	1	Keyword:Suspend	absent	Suspend: a player seat is never offered this way to cast	Suspend 4—{G}
+Crashing Footfalls	1	Keyword:Suspend	present	suspend option	Suspend 4—{G}
 Crashing Footfalls	2	SpellText	judged by the cast	spell text: judged by the cast	Create two 4/4 green Rhino creature tokens with trample.
 Curator of Mysteries	1	Keyword:Flying	present	on the creature in play	Flying
 Curator of Mysteries	2	Triggered	present	triggered ability	Whenever you cycle or discard another card, scry 1.
@@ -186,7 +186,7 @@ Emry, Lurker of the Loch	3	Activated	present	activated: resolved and changed the
 Endurance	1	Keyword:Flash	present	offered as a response	Flash
 Endurance	2	Keyword:Reach	present	on the creature in play	Reach
 Endurance	3	Triggered	present	triggered ability	When this creature enters, up to one target player puts all the cards from their graveyard on the bottom of their library in a random order.
-Endurance	4	Keyword:Evoke	absent	Evoke: a player seat is never offered this way to cast	Evoke—Exile a green card from your hand.
+Endurance	4	Keyword:Evoke	present	evoke cast option	Evoke—Exile a green card from your hand.
 Engineered Explosives	1	Keyword:Sunburst	cannot tell	no object of its shape; left over: 1 unmatched triggered, 2 event handlers	Sunburst
 Engineered Explosives	2	Activated	present	activated: resolved and changed the game	{2}, Sacrifice this artifact: Destroy each nonland permanent with mana value equal to the number of charge counters on this artifact.
 Ephemerate	1	SpellText	judged by the cast	spell text: judged by the cast	Exile target creature you control, then return it to the battlefield under its owner's control.
@@ -222,7 +222,7 @@ Force of Negation	1	CastCost	present	offered as a pitch cast	If it's not your tu
 Force of Negation	2	SpellText	judged by the cast	spell text: judged by the cast	Counter target noncreature spell. If that spell is countered this way, exile it instead of putting it into its owner's graveyard.
 Force of Vigor	1	CastCost	present	pitch cost known to the cast options	If it's not your turn, you may exile a green card from your hand rather than pay this spell's mana cost.
 Force of Vigor	2	SpellText	judged by the cast	spell text: judged by the cast	Destroy up to two target artifacts and/or enchantments.
-Fulminator Mage	1	Activated	present	activated: resolved and changed the game	Sacrifice this creature: Destroy target nonbasic land.
+Fulminator Mage	1	Activated	cannot tell	activated: never offered while it was on the battlefield	Sacrifice this creature: Destroy target nonbasic land.
 Galvanic Blast	1	SpellText	judged by the cast	spell text: judged by the cast	Galvanic Blast deals 2 damage to any target.
 Galvanic Blast	2	SpellText	judged by the cast	spell text: judged by the cast	Metalcraft — Galvanic Blast deals 4 damage instead if you control three or more artifacts.
 Galvanic Discharge	1	SpellText	judged by the cast	spell text: judged by the cast	Choose target creature or planeswalker. You get {E}{E}{E} , then you may pay any amount of {E}. Galvanic Discharge deals that much damage to that permanent.
@@ -236,7 +236,7 @@ Ghost Quarter	1	Mana	present	mana ability	{T}: Add {C}.
 Ghost Quarter	2	Activated	present	activated: resolved and changed the game	{T}, Sacrifice this land: Destroy target land. Its controller may search their library for a basic land card, put it onto the battlefield, then shuffle.
 Glaring Fleshraker	1	Triggered	present	triggered ability	Whenever you cast a colorless spell, create a 0/1 colorless Eldrazi Spawn creature token with "Sacrifice this token: Add {C}."
 Glaring Fleshraker	2	Triggered	present	triggered ability	Whenever another colorless creature you control enters, this creature deals 1 damage to each opponent.
-Glimpse of Tomorrow	1	Keyword:Suspend	absent	Suspend: a player seat is never offered this way to cast	Suspend 3—{R}{R}
+Glimpse of Tomorrow	1	Keyword:Suspend	present	suspend option	Suspend 3—{R}{R}
 Glimpse of Tomorrow	2	SpellText	judged by the cast	spell text: judged by the cast	Shuffle all permanents you own into your library, then reveal that many cards from the top of your library. Put all non-Aura permanent cards revealed this way onto the battlefield, then do the same for Aura cards, then put the rest on the bottom of your library in a random order.
 Glimpse the Impossible	1	SpellText	judged by the cast	spell text: judged by the cast	Exile the top three cards of your library. You may play those cards this turn. At the beginning of the next end step, if any of those cards remain exiled, put them into your graveyard, then create a 0/1 colorless Eldrazi Spawn creature token for each card put into your graveyard this way. Those tokens have "Sacrifice this token: Add {C}."
 Gloomlake Verge	1	Mana	present	mana ability	{T}: Add {U}.
@@ -334,9 +334,9 @@ Leyline of the Void	1	Static	cannot tell	no object of its shape; left over: 3 ev
 Leyline of the Void	2	Static	cannot tell	no object of its shape; left over: 3 event handlers	If a card would be put into an opponent's graveyard from anywhere, exile it instead.
 Lightning Bolt	1	SpellText	judged by the cast	spell text: judged by the cast	Lightning Bolt deals 3 damage to any target.
 Liquimetal Coating	1	Activated	present	activated: resolved and changed the game	{T}: Target permanent becomes an artifact in addition to its other types until end of turn.
-Living End	1	Keyword:Suspend	absent	Suspend: a player seat is never offered this way to cast	Suspend 3—{2}{B}{B}
+Living End	1	Keyword:Suspend	present	suspend option	Suspend 3—{2}{B}{B}
 Living End	2	SpellText	judged by the cast	spell text: judged by the cast	Each player exiles all creature cards from their graveyard, then sacrifices all creatures they control, then puts all cards they exiled this way onto the battlefield.
-Lotus Bloom	1	Keyword:Suspend	absent	Suspend: a player seat is never offered this way to cast	Suspend 3—{0}
+Lotus Bloom	1	Keyword:Suspend	present	suspend option	Suspend 3—{0}
 Lotus Bloom	2	Mana	cannot tell	the permanent never reached the battlefield	{T}, Sacrifice this artifact: Add three mana of any one color.
 Lush Portico	1	Static	present	entered tapped	This land enters tapped.
 Lush Portico	2	Triggered	present	triggered ability	When this land enters, surveil 1.
@@ -405,7 +405,7 @@ Oliphaunt	2	Triggered	present	triggered ability	Whenever this creature attacks, 
 Oliphaunt	3	Keyword:Cycling	present	activated: resolved and changed the game	Mountaincycling {1}
 Orcish Bowmasters	1	Keyword:Flash	present	offered as a response	Flash
 Orcish Bowmasters	2	Triggered	present	triggered ability	When this creature enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, this creature deals 1 damage to any target. Then amass Orcs 1.
-Orim's Chant	1	Keyword:Kicker	absent	Kicker: a player seat is never offered this way to cast	Kicker {W}
+Orim's Chant	1	Keyword:Kicker	present	kicked cast option	Kicker {W}
 Orim's Chant	2	SpellText	judged by the cast	spell text: judged by the cast	Target player can't cast spells this turn. If this spell was kicked, creatures can't attack this turn.
 Otawara, Soaring City	1	Mana	present	mana ability	{T}: Add {U}.
 Otawara, Soaring City	2	Keyword:Channel	present	activated: resolved and changed the game	Channel — {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control.
@@ -522,7 +522,7 @@ Sire of Seven Deaths	4	Keyword:Ward	present	keyword marker	Ward—Pay 7 life.
 Skateboard	1	Triggered	present	triggered ability	When this Equipment enters, tap target permanent.
 Skateboard	2	Static	cannot tell	no object of its shape; left over: 2 event handlers	Equipped creature gets +1/+0 and has haste.
 Skateboard	3	Keyword:Equip	present	activated: resolved and changed the game	Equip {1}
-Skewer the Critics	1	Keyword:Spectacle	absent	Spectacle: a player seat is never offered this way to cast	Spectacle {R}
+Skewer the Critics	1	Keyword:Spectacle	present	spectacle cast option	Spectacle {R}
 Skewer the Critics	2	SpellText	judged by the cast	spell text: judged by the cast	Skewer the Critics deals 3 damage to any target.
 Skullcrack	1	SpellText	judged by the cast	spell text: judged by the cast	Players can't gain life this turn. Damage can't be prevented this turn. Skullcrack deals 3 damage to target player or planeswalker.
 Slickshot Show-Off	1	Keyword:Flying	present	on the creature in play	Flying, haste
@@ -533,14 +533,14 @@ Smash to Smithereens	1	SpellText	judged by the cast	spell text: judged by the ca
 Solitude	1	Keyword:Flash	present	offered as a response	Flash
 Solitude	2	Keyword:Lifelink	present	on the creature in play	Lifelink
 Solitude	3	Triggered	present	triggered ability	When this creature enters, exile up to one other target creature. That creature's controller gains life equal to its power.
-Solitude	4	Keyword:Evoke	absent	Evoke: a player seat is never offered this way to cast	Evoke—Exile a white card from your hand.
+Solitude	4	Keyword:Evoke	present	evoke cast option	Evoke—Exile a white card from your hand.
 Soul Spike	1	CastCost	absent	this alternative cost is never offered to a player seat	You may exile two black cards from your hand rather than pay this spell's mana cost.
 Soul Spike	2	SpellText	judged by the cast	spell text: judged by the cast	Soul Spike deals 4 damage to any target and you gain 4 life.
 Soul-Guide Lantern	1	Triggered	present	triggered ability	When this artifact enters, exile target card from a graveyard.
 Soul-Guide Lantern	2	Activated	present	activated: resolved and changed the game	{T}, Sacrifice this artifact: Exile each opponent's graveyard.
 Soul-Guide Lantern	3	Activated	cannot tell	activated: not offered after an earlier ability of it was activated (it was tapped, sacrificed or exiled)	{1}, {T}, Sacrifice this artifact: Draw a card.
 Sowing Mycospawn	1	Keyword:Devoid	present	colourless	Devoid
-Sowing Mycospawn	2	Keyword:Kicker	absent	Kicker: a player seat is never offered this way to cast	Kicker {1}{C}
+Sowing Mycospawn	2	Keyword:Kicker	present	kicked cast option	Kicker {1}{C}
 Sowing Mycospawn	3	Triggered	present	triggered ability	When you cast this spell, search your library for a land card, put it onto the battlefield, then shuffle.
 Sowing Mycospawn	4	Triggered	present	triggered ability	When you cast this spell, if it was kicked, exile target land.
 Spell Pierce	1	SpellText	judged by the cast	spell text: judged by the cast	Counter target noncreature spell unless its controller pays {2}.
@@ -573,7 +573,7 @@ Stubborn Denial	2	SpellText	judged by the cast	spell text: judged by the cast	Fe
 Subtlety	1	Keyword:Flash	present	offered as a response	Flash
 Subtlety	2	Keyword:Flying	present	on the creature in play	Flying
 Subtlety	3	Triggered	present	triggered ability	When this creature enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice of the top or bottom of their library.
-Subtlety	4	Keyword:Evoke	absent	Evoke: a player seat is never offered this way to cast	Evoke—Exile a blue card from your hand.
+Subtlety	4	Keyword:Evoke	present	evoke cast option	Evoke—Exile a blue card from your hand.
 Summoner's Pact	1	SpellText	judged by the cast	spell text: judged by the cast	Search your library for a green creature card, reveal it, put it into your hand, then shuffle.
 Summoner's Pact	2	Triggered	cannot tell	no object of its shape; left over: 2 event handlers	At the beginning of your next upkeep, pay {2}{G}{G}. If you don't, you lose the game.
 Sunbaked Canyon	1	Mana	present	mana ability	{T}, Pay 1 life: Add {R} or {W}.
@@ -595,7 +595,7 @@ Tameshi, Reality Architect	2	Activated	present	activated: resolved and changed t
 Tamiyo, Inquisitive Student	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
 Tasigur, the Golden Fang	1	Keyword:Delve	present	keyword marker	Delve
 Tasigur, the Golden Fang	2	Activated	absent	activated: resolved with no change	{2}{G/U}{G/U}: Mill two cards, then return a nonland card of an opponent's choice from your graveyard to your hand.
-Tear Asunder	1	Keyword:Kicker	absent	Kicker: a player seat is never offered this way to cast	Kicker {1}{B}
+Tear Asunder	1	Keyword:Kicker	present	kicked cast option	Kicker {1}{B}
 Tear Asunder	2	SpellText	judged by the cast	spell text: judged by the cast	Exile target artifact or enchantment. If this spell was kicked, exile target nonland permanent instead.
 Teferi, Hero of Dominaria	1	Loyalty	present	loyalty ability	+1: Draw a card. At the beginning of the next end step, untap up to two lands.
 Teferi, Hero of Dominaria	2	Loyalty	present	loyalty ability	−3: Put target nonland permanent into its owner's library third from the top.
@@ -672,7 +672,7 @@ Vexing Bauble	1	Triggered	present	triggered ability	Whenever a player casts a sp
 Vexing Bauble	2	Activated	present	activated: resolved and changed the game	{1}, {T}, Sacrifice this artifact: Draw a card.
 Vibrance	1	Triggered	present	triggered ability	When this creature enters, if {R}{R} was spent to cast it, this creature deals 3 damage to any target.
 Vibrance	2	Triggered	present	triggered ability	When this creature enters, if {G}{G} was spent to cast it, search your library for a land card, reveal it, put it into your hand, then shuffle. You gain 2 life.
-Vibrance	3	Keyword:Evoke	absent	Evoke: a player seat is never offered this way to cast	Evoke {R/G}{R/G}
+Vibrance	3	Keyword:Evoke	present	evoke cast option	Evoke {R/G}{R/G}
 Violent Outburst	1	Keyword:Cascade	present	cascade asked to cast the card it found	Cascade
 Violent Outburst	2	SpellText	judged by the cast	spell text: judged by the cast	Creatures you control get +1/+0 until end of turn.
 Violent Urge	1	SpellText	judged by the cast	spell text: judged by the cast	Target creature gets +1/+0 and gains first strike until end of turn.
@@ -706,7 +706,7 @@ Windswept Heath	1	Activated	present	activated: resolved and changed the game	{T}
 Wish	1	SpellText	judged by the cast	spell text: judged by the cast	You may play a card you own from outside the game this turn.
 Wistfulness	1	Triggered	present	triggered ability	When this creature enters, if {G}{G} was spent to cast it, exile target artifact or enchantment an opponent controls.
 Wistfulness	2	Triggered	present	triggered ability	When this creature enters, if {U}{U} was spent to cast it, draw two cards, then discard a card.
-Wistfulness	3	Keyword:Evoke	absent	Evoke: a player seat is never offered this way to cast	Evoke {G/U}{G/U}
+Wistfulness	3	Keyword:Evoke	present	evoke cast option	Evoke {G/U}{G/U}
 Witch Enchanter	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
 Witherbloom Charm	1	SpellText	judged by the cast	spell text: judged by the cast	Choose one —
 Witherbloom Charm	2	SpellText	judged by the cast	spell text: judged by the cast	• You may sacrifice a permanent. If you do, draw two cards.

@@ -26,11 +26,13 @@ namespace Majik.Core.Costs;
 /// </para>
 ///
 /// <para>
-/// Because the reduction is computed transparently inside the standard
-/// <see cref="ManaCostCost.CanPay"/> / <see cref="ManaCostCost.Pay"/> overrides,
-/// NO dispatch-site change is needed: the affordability check, the actual
-/// payment, and the bot's colour-blind enumeration all consult the reduced cost
-/// automatically. This mirrors how <see cref="VariableXCostExpansion"/> rewrites
+/// The reduced cost is exposed through <see cref="ManaCostCost.CostFor"/>,
+/// which the base class's every <c>CanPay</c> / <c>Pay</c> overload (with or
+/// without a spend context) and <see cref="ActivationMana.ManaPart"/> (the
+/// offer's and payment's source selection) read, so the affordability check,
+/// the source selection and the payment all use the reduced cost (#3717: only
+/// the context-free overloads used to, so a real game charged the printed
+/// cost). This mirrors how <see cref="VariableXCostExpansion"/> rewrites
 /// {X}-bearing costs at activation, but folds the adjustment into the cost object
 /// itself rather than rewriting the cost list (the reduction depends on live
 /// board state at payment, not on an agent-chosen value, so it has no expansion
@@ -80,26 +82,10 @@ public sealed class DynamicGenericReductionManaCost : ManaCostCost
         return Cost.WithGeneric(Cost.Generic - reduction);
     }
 
-    public override bool CanPay(Player player)
-    {
-        if (player == null) return false;
-        return player.ManaPool.CanPay(EffectiveCost(player));
-    }
-
-    public override void Pay(Player player)
-    {
-        ArgumentNullException.ThrowIfNull(player);
-
-        var effective = EffectiveCost(player);
-        if (!player.ManaPool.CanPay(effective))
-        {
-            throw new Domain.Exceptions.InvalidPlayerActionException(
-                $"Cannot pay mana cost: {effective}");
-        }
-        if (!player.PayMana(effective))
-        {
-            throw new Domain.Exceptions.InvalidPlayerActionException(
-                $"Failed to pay mana cost: {effective}");
-        }
-    }
+    /// <summary>The cost <paramref name="player"/> pays: the base cost less
+    /// the reduction, never below its coloured part (CR 601.2f). The base
+    /// <see cref="ManaCostCost"/> checks and pays this under any spend context,
+    /// and <see cref="ActivationMana.ManaPart"/> selects sources for it.</summary>
+    public override ValueObjects.ManaCost CostFor(Player? player) =>
+        player == null ? Cost : EffectiveCost(player);
 }

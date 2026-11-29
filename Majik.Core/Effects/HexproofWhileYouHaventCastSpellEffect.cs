@@ -57,7 +57,7 @@ namespace Majik.Core.Effects;
 /// Stoic Sphinx while its controller hasn't cast a spell this turn, and can
 /// once they have.
 /// </summary>
-public sealed class HexproofWhileYouHaventCastSpellEffect : ContinuousEffect
+public sealed class HexproofWhileYouHaventCastSpellEffect : StaticAbilityEffect
 {
     private readonly Creature _source;
     private readonly IEventBus? _bus;

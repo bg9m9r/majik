@@ -535,7 +535,10 @@ public sealed class GameFacade : IDisposable
             // three-arg overload folds in SpellCostIncreaseAbility riders
             // (Sphere of Resistance, Trinisphere, Thalia, Damping Sphere)
             // at cast-time, matching TurnDriver.PriorityRound.
-            var cost = Majik.Core.Costs.CastFaces.CastCost(cast.Card, actor, ctx.AllPlayers, cast.AlternativeCost);
+            var cost = cast.AlternativeCost is { } alternative
+                // CR 601.2f — a face cast (split half, adventure) is priced as that spell.
+                ? Majik.Core.Costs.CastFaces.CastCost(cast.Card, actor, ctx.AllPlayers, alternative)
+                : Majik.Core.Costs.KickerAdditionalCost.TotalCost(cast.Card, actor, ctx.AllPlayers, cast.AdditionalCosts);
 
             // CR 601.2b / 601.2e / 601.2f — variable-X permanent spell (Walking
             // Ballista, Hangarback Walker, Endless One): announce X NOW, BEFORE
@@ -562,6 +565,10 @@ public sealed class GameFacade : IDisposable
                     cost = cost.AddGenericCost(xv);
                 }
             }
+            // CR 601.2f / 702.33a — announced kicker mana joins the total cost
+            // (mirrors TurnDriver.DispatchCast).
+            // (A kicker on the mana cost is already in TotalCost above.)
+            if (cast.AlternativeCost != null) cost = Majik.Core.Costs.KickerAdditionalCost.AddManaPaidWithSpell(cost, cast.AdditionalCosts);
 
             // CR 609.4b — a cast from exile under a "spend mana as though it were
             // mana of any color" grant (Robber of the Rich). Mirrors TurnDriver.
@@ -1117,6 +1124,28 @@ public sealed class GameFacade : IDisposable
                     new NotSupportedException($"Flashback cost part not supported: {unsupported}"),
                     $"{concrete.Name}: flashback is not offered; its cost \"{flashback.RawCostText}\" has a part the engine cannot pay ({unsupported})");
             }
+        }
+        // CR 702.62a — record printed suspend ("Suspend 3—{2}{B}{B}") so the
+        // priority prompt can offer suspending the card from hand.
+        if (built is Card suspendable && suspendable.PrintedSuspend is null
+            && cardRepo?.GetByName(shell.Name)?.OracleText is { } suspendOracle
+            && Majik.Core.CardData.SuspendOracleParser.TryParse(suspendOracle) is { } suspend)
+        {
+            suspendable.SetPrintedSuspend(suspend);
+        }
+
+        // CR 702.33a / 702.74a — record printed kicker and evoke so the
+        // priority prompt can offer a kicked cast and an evoked cast
+        // (CastOptions). Evoke is a creature keyword.
+        if (built is Card withCosts && cardRepo?.GetByName(shell.Name)?.OracleText is { } costText)
+        {
+            withCosts.SetPrintedCastCosts(
+                Majik.Core.CardData.PrintedCastCostParser.Kicker(costText),
+                built.HasType(Majik.Core.Cards.Types.CardType.Creature)
+                    ? Majik.Core.CardData.PrintedCastCostParser.Evoke(costText)
+                    : null,
+                // CR 702.118a — spectacle, on any card type that prints it.
+                Majik.Core.CardData.PrintedCastCostParser.Spectacle(costText));
         }
         return built;
     }
@@ -1824,6 +1853,13 @@ public sealed class GameFacade : IDisposable
         IReadOnlyList<Guid> Cards(IReadOnlyList<Guid> ids) =>
             ids.Select(Card).ToList();
 
+        string? RemapExiledCardOption(string? optionId, string prefix) =>
+            optionId is not null
+            && optionId.StartsWith(prefix, StringComparison.Ordinal)
+            && Guid.TryParse(optionId[prefix.Length..], out var exiled)
+                ? prefix + Card(exiled)
+                : null;
+
         return withSeat switch
         {
             PlayLandCommand c => c with { LandInstanceId = Card(c.LandInstanceId) },
@@ -1831,12 +1867,10 @@ public sealed class GameFacade : IDisposable
             {
                 CardInstanceId = Card(c.CardInstanceId),
                 TargetInstanceIds = Cards(c.TargetInstanceIds),
-                // A pitch option names the card to exile by instance id.
-                CastOptionId = c.CastOptionId is { } optionId
-                    && optionId.StartsWith(CastOptions.PitchIdPrefix, StringComparison.Ordinal)
-                    && Guid.TryParse(optionId[CastOptions.PitchIdPrefix.Length..], out var pitched)
-                        ? CastOptions.PitchIdPrefix + Card(pitched)
-                        : c.CastOptionId,
+                // A pitch or evoke option names the card to exile by instance id.
+                CastOptionId = RemapExiledCardOption(c.CastOptionId, CastOptions.PitchIdPrefix)
+                    ?? RemapExiledCardOption(c.CastOptionId, CastOptions.EvokeIdPrefix)
+                    ?? c.CastOptionId,
             },
             ChooseTargetsCommand c => c with { TargetInstanceIds = Cards(c.TargetInstanceIds) },
             ChooseManaCommand c => c with { SourceInstanceIds = Cards(c.SourceInstanceIds) },

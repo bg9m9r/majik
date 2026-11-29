@@ -26,15 +26,22 @@ namespace Majik.Core.Effects;
 public sealed class SuspendHasteEffect : ContinuousEffect
 {
     private readonly Creature _target;
+    private readonly Players.Player? _caster;
+    private bool _ended;
 
-    public SuspendHasteEffect(Creature target)
+    /// <param name="target">The creature cast from suspend.</param>
+    /// <param name="caster">The player who cast it: the haste lasts only
+    /// while that player controls the spell or the permanent (CR 702.62a).
+    /// Null keeps the grant for any controller (older callers).</param>
+    public SuspendHasteEffect(Creature target, Players.Player? caster = null)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        _caster = caster;
     }
 
     public override Layer Layer => Layer.Abilities;
 
-    public override bool AppliesTo(Creature creature) => ReferenceEquals(creature, _target);
+    public override bool AppliesTo(Creature creature) => ReferenceEquals(creature, _target) && IsActive();
 
     /// <summary>
     /// Active while the target is on the stack (creature spell pre-resolve)
@@ -46,6 +53,14 @@ public sealed class SuspendHasteEffect : ContinuousEffect
     /// </summary>
     public override bool IsActive()
     {
+        // "Until you lose control": once another player controls it, the
+        // grant has ended for good, even if control comes back.
+        if (_ended) return false;
+        if (_caster is not null && !ReferenceEquals(_target.Controller ?? _target.Owner, _caster))
+        {
+            _ended = true;
+            return false;
+        }
         var zone = _target.Zone;
         // Pre-resolve, the spell is on the stack — keep the grant warm
         // so it's already in place when the creature ETBs.

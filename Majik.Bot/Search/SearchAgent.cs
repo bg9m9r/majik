@@ -640,9 +640,8 @@ public sealed class SearchAgent : IPlayerAgent
                 // Find the cloned card in the current sandbox hand by InstanceId.
                 _seat.Zones.Hand.GetCards()
                     .FirstOrDefault(c => c.InstanceId == cs.Card.InstanceId) is { } clonedCard
-                    ? new PriorityAction.CastSpell(
-                        clonedCard, cs.Targets, cs.HoldPriority,
-                        cs.AlternativeCost, cs.AdditionalCosts)
+                    // Kicker / evoke costs name cards: rebind them to the sandbox copy.
+                    ? (PriorityAction?)CastCostRemap.Rebind(cs, clonedCard, _seat, cs.Targets, ctx.AllPlayers) ?? PriorityAction.Pass
                     : PriorityAction.Pass, // not found → pass (safe fallback)
 
             _ => action, // Pass, ActivateManaAbility, ActivateAbility: return as-is

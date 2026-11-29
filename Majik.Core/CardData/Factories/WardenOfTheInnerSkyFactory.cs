@@ -231,7 +231,7 @@ public static class WardenOfTheInnerSkyFactory
 /// lands and lift if the count drops below the threshold (CR 121.4 /
 /// CR 122.6).
 /// </summary>
-public sealed class WardenOfTheInnerSkyFlyingVigilanceEffect : ContinuousEffect
+public sealed class WardenOfTheInnerSkyFlyingVigilanceEffect : StaticAbilityEffect
 {
     private readonly Creature _source;
 

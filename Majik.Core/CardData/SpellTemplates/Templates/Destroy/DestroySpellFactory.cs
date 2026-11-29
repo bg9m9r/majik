@@ -188,6 +188,14 @@ internal static class DestroySpellFactory
             }
         }) });
 
+    /// <summary>
+    /// "Destroy target nonblack creature", "Destroy target creature or
+    /// planeswalker", "Destroy target permanent an opponent controls": the
+    /// request's <paramref name="label"/> is the printed target phrase
+    /// (CR 115.1), so the engine's pool and the resolution recheck (CR 608.2b,
+    /// stamped from the description) honour its colour, type, controller and
+    /// mana value words.
+    /// </summary>
     internal static SpellDefinition DestroyTargetSpell(
         Func<object, object> resolver, string label, Func<ICard, bool> filter) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,

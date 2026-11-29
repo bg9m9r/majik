@@ -228,17 +228,9 @@ public static class EmberheartChallengerFactory
                 // instant speed, so we clear on the first Cleanup seen rather
                 // than gating on the controller — CR 514.2 ends the duration
                 // at the current turn's cleanup regardless of whose turn it
-                // is.) Without a bus the grant persists until cleared by hand.
-                if (eventBus == null) return;
-
-                Action<StepStartedEvent>? handler = null;
-                handler = (se) =>
-                {
-                    if (se.StepType != StepStateType.Cleanup) return;
-                    concrete.ClearRuntimeExileCast();
-                    if (handler != null) eventBus.Unsubscribe(handler);
-                };
-                eventBus.Subscribe(handler);
+                // is.) The bus is the live game's when none was captured (#3613).
+                ExilePlayPermission.ScheduleRevocation(
+                    controller, ExilePlayExpiry.EndOfTurn, eventBus, concrete.ClearRuntimeExileCast);
             });
 
         var valiant = new TriggeredAbility(

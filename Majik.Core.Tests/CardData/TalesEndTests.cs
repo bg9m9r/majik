@@ -242,18 +242,17 @@ public class TalesEndTests
         agent.QueueMana(ManaPayment.Empty);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
-        await _flow.CastAsync(
+        // CR 601.2c / 115.1 — a non-legendary spell is not a legal target for
+        // Tale's End: the cast is illegal and reversed (CR 732.1).
+        var cast = () => _flow.CastAsync(
             _alice, talesEnd,
             TalesEndFactory.BuildSpellDefinition(o => o, _stack),
             agent, ctx,
             alternativeCost: null);
 
-        _resolver.ResolveTop(_stack);
-
-        // CR 205.4 / 608.2b — a non-legendary spell is not in Tale's End's
-        // printed predicate. Tale's End's effect does nothing; the spell is
-        // NOT sent to the graveyard by Tale's End.
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Lightning Bolt is not a legal target*");
         bobBolt.Zone.Should().NotBe(ZoneType.Graveyard,
             because: "Tale's End does not counter non-legendary spells");
+        talesEnd.Zone.Should().Be(ZoneType.Hand, "the illegal cast is reversed");
     }
 }

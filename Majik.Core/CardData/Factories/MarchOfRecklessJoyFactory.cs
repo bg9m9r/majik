@@ -10,6 +10,8 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
+using Majik.Core.Keywords;
+
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
@@ -185,33 +187,17 @@ public static class MarchOfRecklessJoyFactory
                                 }
                             }
 
-                            if (stamped.Count == 0 || eventBus == null) return;
+                            if (stamped.Count == 0) return;
 
-                            // CR 514.2 — schedule "until end of your next turn"
-                            // cleanup. Count Cleanup steps where the active player
-                            // is the caster. The cast resolves as an instant, so
-                            // the first such Cleanup may belong to THIS turn
-                            // (caster's own turn) or to an OPPONENT's next turn
-                            // (if cast on opponent's turn). Either way, the
-                            // second cleanup belonging to the caster is the end
-                            // of the caster's NEXT turn — matches Reckless Impulse
-                            // and Light Up the Stage EOT-window shape.
-                            var cleanupsSeen = 0;
-                            Action<StepStartedEvent>? handler = null;
-                            handler = (e) =>
+                            // CR 514.2 — "until the end of your next turn". The
+                            // spell is an instant, so cast on an opponent's turn
+                            // the grant ends at the caster's very next turn;
+                            // ScheduleRevocation handles both. The bus is the
+                            // live game's when none was captured (#3613).
+                            ExilePlayPermission.ScheduleRevocation(caster, ExilePlayExpiry.EndOfYourNextTurn, eventBus, () =>
                             {
-                                if (e.StepType != StepStateType.Cleanup) return;
-                                if (!ReferenceEquals(e.Player, caster)) return;
-                                cleanupsSeen++;
-                                if (cleanupsSeen < 2) return;
-
-                                foreach (var s in stamped)
-                                {
-                                    s.ClearRuntimeExileCast();
-                                }
-                                if (handler != null) eventBus.Unsubscribe(handler);
-                            };
-                            eventBus.Subscribe(handler);
+                                foreach (var s in stamped) s.ClearRuntimeExileCast();
+                            });
                         }),
                 };
             });

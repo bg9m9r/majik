@@ -165,21 +165,11 @@ public static class AbbotOfKeralKeepFactory
                 // cost. Same impulse-draw primitive as EmberheartChallenger.
                 concrete.GrantRuntimeExileCast(controller, concrete.ManaCostValue);
 
-                // CR 514.2 — "until end of turn" is a SINGLE Cleanup: clear
-                // the grant at the next Cleanup. Abbot's ETB always resolves
-                // on its controller's own turn, so the first Cleanup seen ends
-                // the duration. Without a bus the grant persists until cleared
-                // by hand (shape-only construction).
-                if (eventBus == null) return;
-
-                Action<StepStartedEvent>? handler = null;
-                handler = (se) =>
-                {
-                    if (se.StepType != StepStateType.Cleanup) return;
-                    concrete.ClearRuntimeExileCast();
-                    if (handler != null) eventBus.Unsubscribe(handler);
-                };
-                eventBus.Subscribe(handler);
+                // CR 514.2 — "until end of turn": the grant ends at this
+                // turn's cleanup. Scheduled now, on the live game's bus when
+                // the card was built without one (#3613).
+                ExilePlayPermission.ScheduleRevocation(
+                    controller, ExilePlayExpiry.EndOfTurn, eventBus, concrete.ClearRuntimeExileCast);
             });
 
         return new TriggeredAbility(
