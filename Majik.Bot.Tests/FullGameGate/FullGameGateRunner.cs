@@ -18,7 +18,11 @@ public sealed record GateGame(string DeckA, string DeckB, int Seed)
 
 /// <summary>The outcome of one gate game: the distinct failure signatures it
 /// produced (each at most once per game) and its wall time.</summary>
-public sealed record GateGameResult(GateGame Game, IReadOnlyDictionary<string, string> Signatures, TimeSpan Elapsed, int Turns);
+public sealed record GateGameResult(GateGame Game, IReadOnlyDictionary<string, string> Signatures, TimeSpan Elapsed, int Turns)
+{
+    /// <summary><see cref="NoChangeDetector"/> signature → how many times it happened in this game.</summary>
+    public IReadOnlyDictionary<string, int> NoChange { get; init; } = new Dictionary<string, int>();
+}
 
 /// <summary>
 /// Runs gate games. Each game asserts (a) its game task does not fault,
@@ -139,6 +143,7 @@ public static class FullGameGateRunner
         CurrentGame.Value = sigs;
         var sw = Stopwatch.StartNew();
         int turns = 0;
+        NoChangeDetector? noChange = null;
         try
         {
             using var ids = DeterministicIdScope.Push(new DeterministicIdSource(game.Seed));
@@ -148,6 +153,7 @@ public static class FullGameGateRunner
             facade.ReplaceAliceAgent(new HeuristicBotAgent(cardRepository: Repo));
             facade.ReplaceBobAgent(new HeuristicBotAgent(cardRepository: Repo));
             var players = new[] { facade.Alice, facade.Bob };
+            noChange = new NoChangeDetector(facade);
             configure?.Invoke(facade);
 
             // A runaway game the engine's LoopSafetyNet ended as a draw
@@ -205,7 +211,10 @@ public static class FullGameGateRunner
             CurrentGame.Value = null;
         }
         sw.Stop();
-        return new GateGameResult(game, new Dictionary<string, string>(sigs), sw.Elapsed, turns);
+        return new GateGameResult(game, new Dictionary<string, string>(sigs), sw.Elapsed, turns)
+        {
+            NoChange = noChange?.Counts ?? new Dictionary<string, int>(),
+        };
     }
 
     private static List<ICard> Deck(string archetype) =>
