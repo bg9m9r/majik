@@ -32,13 +32,8 @@ public sealed class PactUpkeepPaymentInAGameTests
         var t = LiveTable.Create(
             new Seat(Hand: aliceHand, Battlefield: lands, Library: ["Grizzly Bears", "Ornithopter"]),
             new Seat(Battlefield: ["Grizzly Bears"]));
-        var questions = new List<string>();
-        t.YesNoAnswer = p =>
-        {
-            var q = p.YesNoView?.Question ?? p.Label ?? "";
-            lock (questions) questions.Add(q);
-            return !q.Contains("lose the game", StringComparison.OrdinalIgnoreCase) || pay;
-        };
+        // The only yes/no question in these games is the Pact's.
+        t.YesNoAnswer = pay;
         var cast = false;
         await t.RunAsync(p =>
         {
@@ -61,6 +56,7 @@ public sealed class PactUpkeepPaymentInAGameTests
             cast = true;
             return LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, pact));
         }, maxTurns: 3);
+        var questions = t.Prompts.Select(p => p.YesNoView?.Question ?? p.Label ?? "").ToList();
         t.Problems.Should().BeEmpty();
         cast.Should().BeTrue($"{pact} was cast");
         t.Alice.Zones.Graveyard.GetCards().Should().Contain(c => c.Name == pact, "it resolved");

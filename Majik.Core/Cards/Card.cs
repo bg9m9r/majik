@@ -280,6 +280,14 @@ public class Card : ICard
         get => _zone;
         internal set
         {
+            // #3882 — a caller that added this card to a graveyard and then
+            // sets its zone to the graveyard, after a replacement sent it
+            // elsewhere (GraveyardZone), does not pull it back. Once only.
+            if (_ignoreGraveyardSetAt is { } at)
+            {
+                _ignoreGraveyardSetAt = null;
+                if (value == ZoneType.Graveyard && at == ZoneChangeCount) return;
+            }
             var previousZone = _zone;
             _zone = value;
             if (previousZone != value) ZoneChangeCount++;
@@ -363,6 +371,15 @@ public class Card : ICard
     }
 
     private BattlefieldRegistrations? _battlefieldRegistrations;
+
+    private int? _ignoreGraveyardSetAt;
+
+    /// <summary>A replacement sent this card elsewhere as it was added to a
+    /// graveyard directly: ignore the caller's next "its zone is the
+    /// graveyard" (<see cref="Zones.GraveyardZone"/>).</summary>
+    internal void IgnoreNextGraveyardSet() => _ignoreGraveyardSetAt = ZoneChangeCount;
+
+    internal void ClearIgnoreNextGraveyardSet() => _ignoreGraveyardSetAt = null;
 
     /// <summary>Raised after every zone change (from, to). The one funnel every
     /// move goes through; services that track a card by zone listen here.</summary>

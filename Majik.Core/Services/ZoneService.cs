@@ -191,9 +191,34 @@ public class ZoneService
         });
     }
 
-    private void CommitMove(ICard card, ZoneType fromZone, ZoneMoveIntent intent,
-        IReadOnlyCollection<Player>? faceDownLookers = null)
+    /// <summary>
+    /// #3882 / #3888 — a card a caller has already taken out of
+    /// <paramref name="fromZone"/> and is adding to <paramref name="graveyard"/>
+    /// directly (see <see cref="GraveyardZone"/>). The same move as
+    /// <see cref="MoveCard"/>: replacements are applied (CR 614) and the move
+    /// is announced once (CR 603.6c, 603.10a). When a replacement sends it
+    /// elsewhere it goes to its owner's zone there; a cancelled move still
+    /// ends in the graveyard, since the caller has already removed the card.
+    /// </summary>
+    internal void CommitDirectMove(ICard card, ZoneType fromZone, GraveyardZone graveyard)
     {
+        var intent = new ZoneMoveIntent(card, fromZone, ZoneType.Graveyard, WasCast: (card as Card)?.WasCast ?? false);
+        if (_replacements != null)
+        {
+            intent = _replacements.Apply(intent) ?? intent;
+        }
+
+        CommitMove(card, fromZone, intent, directGraveyard: graveyard);
+        if (intent.ToZone != ZoneType.Graveyard && card is Card redirected)
+        {
+            redirected.IgnoreNextGraveyardSet();
+        }
+    }
+
+    private void CommitMove(ICard card, ZoneType fromZone, ZoneMoveIntent intent,
+        IReadOnlyCollection<Player>? faceDownLookers = null, GraveyardZone? directGraveyard = null)
+    {
+        (card as Card)?.ClearIgnoreNextGraveyardSet();
         if (card is ManifestedCreature { IsFaceDown: true } faceDown
             && fromZone == ZoneType.Battlefield && intent.ToZone != ZoneType.Battlefield)
         {
@@ -295,7 +320,13 @@ public class ZoneService
             card.SetController(card.Owner);
         }
 
-        if (card.Owner != null)
+        if (directGraveyard != null)
+        {
+            // The caller already took the card out of its source zone.
+            if (finalToZone == ZoneType.Graveyard) directGraveyard.AddAnnounced(card);
+            else (card.Owner?.Zones.GetZone(finalToZone))?.AddCard(card);
+        }
+        else if (card.Owner != null)
         {
             card.Owner.Zones.MoveCard(card, fromZone, finalToZone);
         }

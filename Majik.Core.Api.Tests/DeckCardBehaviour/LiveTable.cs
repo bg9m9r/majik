@@ -46,6 +46,16 @@ public sealed class LiveTable
     /// it (escalate's modes); null = the minimum, at least one.</summary>
     public int? ChoiceTake { get; set; }
 
+    /// <summary>Choose no target at a target prompt ("up to one"); off by default.</summary>
+    public bool DeclineTargets { get; set; }
+
+    /// <summary>The answer to a yes/no ("you may") prompt; yes by default.</summary>
+    public bool YesNoAnswer { get; set; } = true;
+
+    /// <summary>A surveil puts every card it looks at into the graveyard
+    /// (default: back on top).</summary>
+    public bool SurveilToGraveyard { get; set; }
+
     /// <summary>Alice's attackers when she is asked to declare them.</summary>
     public List<Guid> Attack { get; } = new();
 
@@ -62,9 +72,6 @@ public sealed class LiveTable
     /// After a refused mana answer the table answers auto-pay.</summary>
     public Func<PromptDto, ChooseManaCommand?>? ManaAnswer { get; set; }
 
-    /// <summary>A seat's answer to a yes/no question; null answers yes.</summary>
-    public Func<PromptDto, bool>? YesNoAnswer { get; set; }
-
     /// <summary>
     /// Put a card built outside the deck path (a factory-built card) on
     /// <paramref name="p"/>'s battlefield, as a permanent the position starts with.
@@ -77,7 +84,24 @@ public sealed class LiveTable
     private readonly HashSet<Guid> _placedHand = new();
     private readonly HashSet<Guid> _tidied = new();
 
-    private LiveTable(GameFacade facade) => Facade = facade;
+    private readonly HashSet<(Guid, int)> _announced = new();
+
+    /// <summary>#3888 — every zone change is announced exactly once: a card
+    /// announced twice for the same zone change is a problem in every game
+    /// the table plays (a doubled "dies" or "put into a graveyard" trigger).</summary>
+    private LiveTable(GameFacade facade)
+    {
+        Facade = facade;
+        facade.EventBus.Subscribe<Majik.Core.Events.CardMovedEvent>(e =>
+        {
+            if (e.Card is not Card moved) return;
+            lock (_announced)
+            {
+                if (!_announced.Add((moved.InstanceId, moved.ZoneChangeCount)))
+                    Problems.Add($"{moved.Name}'s move {e.FromZone} -> {e.ToZone} was announced twice");
+            }
+        });
+    }
 
     /// <summary>
     /// The opening hand is drawn on top of the placed hand. At a seat's first
@@ -167,7 +191,7 @@ public sealed class LiveTable
                     _ = Facade.SubmitAsync(new ChooseManaCommand(Array.Empty<Guid>()) { PlayerId = p.PlayerId }).ContinueWith(_ => { });
             }, TaskContinuationOptions.OnlyOnFaulted);
         });
-        await Facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: maxTurns, rng: new GameRandom(1));
+        await Facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: maxTurns, rng: new GameRandom(1), logicalClock: StartingPosition.ClockFor(Facade));
         var game = Facade.FullGameTask!;
         if (await Task.WhenAny(game, Task.Delay(TimeSpan.FromSeconds(20))) != game)
         {
@@ -195,6 +219,7 @@ public sealed class LiveTable
         }
         if (Expects(nameof(ChooseTargetsCommand)))
         {
+            if (DeclineTargets) return new ChooseTargetsCommand(Array.Empty<Guid>());
             var ids = (p.Candidates ?? Array.Empty<CardSnapshotDto>()).Select(c => c.InstanceId)
                 .Concat((p.PlayerCandidates ?? Array.Empty<PlayerCandidateDto>()).Select(c => c.Id))
                 .Concat((p.StackCandidates ?? Array.Empty<StackCandidateDto>()).Select(c => c.Id)).ToList();
@@ -207,11 +232,11 @@ public sealed class LiveTable
         if (Expects(nameof(ChooseXCommand))) return new ChooseXCommand(Math.Clamp(1, p.MinX ?? 0, p.MaxX ?? 1));
         if (Expects(nameof(ChooseModeCommand)))
             return new ChooseModeCommand(p.ModeOptions?.FirstOrDefault(m => m.IsChoosable)?.Index ?? 0);
-        if (Expects(nameof(ChooseYesNoCommand))) return new ChooseYesNoCommand(YesNoAnswer?.Invoke(p) ?? true);
+        if (Expects(nameof(ChooseYesNoCommand))) return new ChooseYesNoCommand(YesNoAnswer);
         if (Expects(nameof(ChoiceCommand)))
         {
             var view = p.ChoiceView!;
-            if (view.Kind == "YesNo") return new ChoiceCommand(view.Kind, Array.Empty<Guid>(), YesNo: YesNoAnswer?.Invoke(p) ?? true);
+            if (view.Kind == "YesNo") return new ChoiceCommand(view.Kind, Array.Empty<Guid>(), YesNo: YesNoAnswer);
             var options = p.ChoiceOptions?.Select(o => (o.Id, o.Label)).ToList()
                 ?? (p.Candidates ?? Array.Empty<CardSnapshotDto>()).Select(c => (c.InstanceId, c.Name)).ToList();
             var ordered = options
@@ -228,7 +253,12 @@ public sealed class LiveTable
         if (Expects(nameof(ChooseScryCommand)))
             return new ChooseScryCommand(Array.Empty<Guid>(), (p.ScryView ?? Array.Empty<CardSnapshotDto>()).Select(c => c.InstanceId).ToList());
         if (Expects(nameof(ChooseSurveilCommand)))
-            return new ChooseSurveilCommand(Array.Empty<Guid>(), (p.SurveilView ?? Array.Empty<CardSnapshotDto>()).Select(c => c.InstanceId).ToList());
+        {
+            var looked = (p.SurveilView ?? Array.Empty<CardSnapshotDto>()).Select(c => c.InstanceId).ToList();
+            return SurveilToGraveyard
+                ? new ChooseSurveilCommand(looked, Array.Empty<Guid>())
+                : new ChooseSurveilCommand(Array.Empty<Guid>(), looked);
+        }
         if (Expects(nameof(ChooseCardsToBottomCommand)))
             return new ChooseCardsToBottomCommand(me.Zones.Hand.GetCards().Take(p.BottomCount ?? 0).Select(c => c.InstanceId).ToList());
         if (Expects(nameof(ChooseDamageDivisionCommand)))

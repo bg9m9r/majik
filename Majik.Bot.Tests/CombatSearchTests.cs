@@ -47,23 +47,60 @@ public class CombatSearchTests
     public void AnExhaustedBudget_StillScoresEveryAttack_SoTheLethalSwingIsTaken()
     {
         // Issue 3602 — the shape of ScriptedBlockRemapTests: a lethal 4/4
-        // into a 1/1 chump blocker, opponent at 3. With no time left (a busy
-        // machine, simulated by a budget already used up) the greedy pass used to stop
-        // before scoring any attack, so the bot never attacked.
+        // into a 1/1 chump blocker, opponent at 3. With no budget left the
+        // greedy pass used to stop before scoring any attack, so the bot
+        // never attacked. A zero work budget skips only the exact pass.
         var s = new BotTestScenario(oppLife: 3);
         var brute = s.AddCreatureToBattlefield(s.Self, "Brute44", 4, 4);
         s.AddCreatureToBattlefield(s.Opponent, "Chump11", 1, 1);
-        var expected = new CombatPolicy(ArchetypeWeights.Burn, budgetMs: 800)
+        var expected = new CombatPolicy(ArchetypeWeights.Burn)
             .PickAttackers(s.Context, s.Self, new Creature[] { brute });
 
         for (var i = 0; i < 20; i++)
         {
-            // budgetMs: -1 — the stopwatch is past the budget from the start.
-            var plan = new CombatPolicy(ArchetypeWeights.Burn, budgetMs: -1)
+            var plan = new CombatPolicy(ArchetypeWeights.Burn, workBudget: 0)
                 .PickAttackers(s.Context, s.Self, new Creature[] { brute });
             plan.Attackers.Select(a => a.Attacker).Should().Equal(brute);
         }
         expected.Attackers.Select(a => a.Attacker).Should().Equal(brute);
+    }
+
+    /// <summary>#3849 — the attack search is bounded by work, not time: the
+    /// exact pass runs exactly when its counted work fits the budget, so the
+    /// same board gives the same plan however busy the machine is.</summary>
+    [Theory]
+    [InlineData(1, 1, 3)]
+    [InlineData(2, 2, 18)]
+    [InlineData(3, 3, 170)]
+    [InlineData(4, 4, 2200)]
+    public void DeepPassWork_CountsEveryBlockAssignment(int attackers, int blockers, long expected)
+    {
+        CombatSearch.DeepPassWork(attackers, blockers).Should().Be(expected);
+        CombatSearch.DeepPassWork(4, 4).Should().BeLessThanOrEqualTo(CombatSearch.DefaultWorkBudget,
+            "the default budget always completes the largest exact pass the caps allow");
+    }
+
+    [Fact]
+    public void TheExactPass_RunsByWorkBudget_NotByTime()
+    {
+        // The trap board of IterativeDeepening_DeclinesAttack_...: only the
+        // exact pass declines it, so the plan shows which pass ran.
+        var s = new BotTestScenario();
+        var a1 = s.AddCreatureToBattlefield(s.Self, "BigGuy", 4, 4);
+        var a2 = s.AddCreatureToBattlefield(s.Self, "SmallGuy", 2, 2);
+        s.AddCreatureToBattlefield(s.Opponent, "Bear", 2, 2);
+        s.AddCreatureToBattlefield(s.Opponent, "Wall", 3, 3);
+        var eligible = new Creature[] { a1, a2 };
+        var work = (int)CombatSearch.DeepPassWork(2, 2);
+
+        var exact = new CombatPolicy(ArchetypeWeights.Burn, workBudget: work).PickAttackers(s.Context, s.Self, eligible);
+        var greedy = new CombatPolicy(ArchetypeWeights.Burn, workBudget: work - 1).PickAttackers(s.Context, s.Self, eligible);
+
+        exact.Attackers.Select(a => a.Attacker).Should().NotContain(a1, "the exact pass sees the trade into the 4/4");
+        greedy.Attackers.Select(a => a.Attacker).Should().Contain(a1, "without the exact pass the greedy projection attacks");
+        for (var i = 0; i < 20; i++)
+            new CombatPolicy(ArchetypeWeights.Burn, workBudget: work).PickAttackers(s.Context, s.Self, eligible)
+                .Attackers.Select(a => a.Attacker).Should().Equal(exact.Attackers.Select(a => a.Attacker));
     }
 
     [Fact]
@@ -73,7 +110,7 @@ public class CombatSearchTests
         var attackers = new List<Creature>();
         for (var i = 0; i < 12; i++)
             attackers.Add(s.AddCreatureToBattlefield(s.Self, $"C{i}", 2, 2));
-        var policy = new CombatPolicy(ArchetypeWeights.Prowess, budgetMs: 200);
+        var policy = new CombatPolicy(ArchetypeWeights.Prowess);
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var plan = policy.PickAttackers(s.Context, s.Self, attackers);
         sw.Stop();

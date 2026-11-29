@@ -43,13 +43,13 @@ namespace Majik.Bot;
 /// on the tracker's event bus. Defaults to no-op (the bot still
 /// deprioritises vanilla shells in EV scoring, just silently).</para>
 ///
-/// <para><c>SimCombatBudgetMs</c> limits the opponent's <see cref="Combat.CombatPolicy"/>
-/// budget when this config is used for a sandbox opponent inside MCTS.
-/// The default (null) uses the production default (~800 ms). Set to a small
-/// value (e.g. 20) for sandbox-opponent agents so that an adversarial
-/// HeuristicStrategy blocking call at every MCTS node does not dominate
-/// search time. This field is only consulted by <see cref="Search.EngineSimulator"/>;
-/// it has no effect on the live (top-level) BotPlayerAgent.</para>
+/// <para><c>SimCombatWorkBudget</c> limits the work of the
+/// <see cref="Combat.CombatPolicy"/> attack search: the block assignments its
+/// exact pass may score. The default (null, <see cref="Combat.CombatSearch.DefaultWorkBudget"/>)
+/// always completes it. <see cref="Search.EngineSimulator"/> sets a small
+/// value for its sandbox opponent so that its blocking call at every MCTS
+/// node does not dominate search time. It counts work, not time, so the same
+/// seed plays the same game on any machine and under any load.</para>
 ///
 /// <para><c>MaxMctsIterations</c> overrides the default MCTS iteration cap
 /// (200) when <c>Strategy="mcts"</c>. Use a small value (e.g. 50) in integration
@@ -187,7 +187,7 @@ public sealed record BotConfig(
     string Strategy = "heuristic",
     IBotDecisionSink? DecisionSink = null,
     VanillaShellTracker? VanillaShellTracker = null,
-    int? SimCombatBudgetMs = null,
+    int? SimCombatWorkBudget = null,
     int? MaxMctsIterations = null,
     int? MaxMctsBudgetMs = null,
     bool PrioritySearchEnabled = true,

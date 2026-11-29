@@ -25,22 +25,9 @@ public static class CastFaces
             _ => SplitCards.For(card)?.Left.Face,
         };
 
-    /// <summary>
-    /// CR 601.2f — the total mana cost of casting <paramref name="card"/> with
-    /// <paramref name="alternativeCost"/> before X and the other cast-time
-    /// reductions: for a face (a split half, a fused split card, an
-    /// adventure) the face's mana cost with cost increases and reductions
-    /// applied to that spell; for another alternative cost, that cost; else
-    /// the printed cost with increases and reductions.
-    /// </summary>
-    public static ManaCost CastCost(
-        ICard card, Player caster, IEnumerable<Player>? allPlayers, IAlternativeCost? alternativeCost)
-    {
-        if (alternativeCost is IFaceCastCost && card is Card concrete && For(card, alternativeCost) is { } face)
-        {
-            using (concrete.ReadAsFace(face))
-                return CostReduction.GetEffectiveCost(card, caster, allPlayers);
-        }
-        return alternativeCost?.AlternativeManaCost ?? CostReduction.GetEffectiveCost(card, caster, allPlayers);
-    }
+    /// <summary>CR 712.8 — the face a modal double-faced card's back-face cast
+    /// puts on the stack, or null when the card has no castable back face.</summary>
+    public static SpellFace? BackFace(ICard card, Player caster) =>
+        card is Card { MdfcState.CastableBackFace: { } back } ? back.SpellFace(caster) : null;
+
 }
