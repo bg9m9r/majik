@@ -28,6 +28,11 @@ public sealed class KeywordAbility : IStaticAbility
     /// </summary>
     public int? Arg { get; }
 
+    /// <summary>The printed parameter after the keyword's name, as the card
+    /// prints it ("{2}" for Ward {2}, "—Pay 3 life", "for artifacts"), when
+    /// the marker was bound from the card data (#3839). Null otherwise.</summary>
+    public string? Parameter { get; init; }
+
     public KeywordAbility(string keyword, object? source = null, Player? controller = null, int? arg = null)
     {
         if (string.IsNullOrWhiteSpace(keyword))

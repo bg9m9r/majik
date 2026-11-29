@@ -354,17 +354,12 @@ public static class DeckCardBuilder
             }
         }
 
-        // Snapshot the keyword + mana abilities the factory already attached
-        // so the binders' additions can be deduped.
-        var existingKeywords = card.Abilities.OfType<KeywordAbility>()
-            .Select(k => k.Keyword)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var hadManaAbility = card.Abilities.OfType<Majik.Core.Abilities.IManaAbility>().Any();
 
-        // KeywordBinder — dedup any keyword the factory already added.
-        var beforeKeyword = card.Abilities.OfType<KeywordAbility>().Count();
+        // KeywordBinder — the printed keywords from the card data (#3839). It
+        // keeps a keyword the factory already attached and replaces one whose
+        // parameter differs from the data's.
         KeywordBinder.Bind(card, entity, controller, effects);
-        DedupKeywordAbilities(card, existingKeywords, beforeKeyword);
 
         // OracleManaBinder — if the factory already gave the card a mana
         // ability, skip the binder entirely (it cannot know the factory's
@@ -400,27 +395,6 @@ public static class DeckCardBuilder
         // trigger reads that pick (the land members use ChooseColorLandBinder from
         // the binder chain). No-op when no holder was stashed.
         ChooseColorPermanentBinder.Bind(card, replacements);
-    }
-
-    /// <summary>
-    /// Remove any <see cref="KeywordAbility"/> the binder just added whose
-    /// keyword the factory had already attached (snapshot in
-    /// <paramref name="preexisting"/>). <paramref name="boundBefore"/> is the
-    /// keyword-ability count before the binder ran, so we only inspect the
-    /// abilities the binder appended.
-    /// </summary>
-    private static void DedupKeywordAbilities(
-        ICard card, HashSet<string> preexisting, int boundBefore)
-    {
-        if (card is not Card concrete) return;
-        var keywordAbilities = card.Abilities.OfType<KeywordAbility>().ToList();
-        for (var i = keywordAbilities.Count - 1; i >= boundBefore; i--)
-        {
-            if (preexisting.Contains(keywordAbilities[i].Keyword))
-            {
-                concrete.RemoveAbility(keywordAbilities[i]);
-            }
-        }
     }
 
     /// <summary>

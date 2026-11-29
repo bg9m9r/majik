@@ -19,11 +19,11 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 
 | Deck | Cards | Works | Defects | Cannot tell | Fully working |
 |---|---|---|---|---|---|
-| Affinity | 28 | 16 | 4 | 8 | no |
+| Affinity | 28 | 18 | 4 | 6 | no |
 | Azorius Blink | 29 | 26 | 0 | 3 | no |
 | Azorius Control | 31 | 25 | 2 | 4 | no |
-| Azorius Lotus Belcher | 26 | 12 | 3 | 11 | no |
-| Belcher | 24 | 12 | 2 | 10 | no |
+| Azorius Lotus Belcher | 26 | 13 | 3 | 10 | no |
+| Belcher | 24 | 13 | 2 | 9 | no |
 | Boros Energy | 35 | 21 | 4 | 10 | no |
 | Boros Land Destruction | 28 | 22 | 1 | 5 | no |
 | Burn | 28 | 25 | 1 | 2 | no |
@@ -39,9 +39,9 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 | Living End | 31 | 27 | 2 | 2 | no |
 | Mono-Black Midrange | 21 | 9 | 3 | 9 | no |
 | Neobrand | 28 | 19 | 5 | 4 | no |
-| Prowess | 28 | 23 | 2 | 3 | no |
+| Prowess | 28 | 24 | 2 | 2 | no |
 | Rhinos | 31 | 26 | 2 | 3 | no |
-| Ruby Storm | 33 | 22 | 5 | 6 | no |
+| Ruby Storm | 33 | 24 | 5 | 4 | no |
 | Sultai Midrange | 27 | 21 | 2 | 4 | no |
 | Yawgmoth | 30 | 22 | 4 | 4 | no |
 

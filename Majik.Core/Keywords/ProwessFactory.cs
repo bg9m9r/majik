@@ -31,7 +31,7 @@ public static class ProwessFactory
             effects.Register(new ProwessPumpEffect(source));
         });
 
-        return new TriggeredAbility(source, source.Controller!, condition, effects: new[] { pump });
+        return new TriggeredAbility(source, source.Controller!, condition, effects: new[] { pump }) { KeywordName = "Prowess" };
     }
 
     private sealed class ProwessPumpEffect : ContinuousEffect
