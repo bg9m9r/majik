@@ -268,7 +268,7 @@ public static class PriorityLegalActions
         {
             return false;
         }
-        if (!CanAfford(self, cost, sources)) return false;
+        if (!CanAfford(card, self, cost, sources)) return false;
 
         // CR 601.2c — a spell that requires targets can be cast only if enough
         // legal targets exist; for a modal spell, enough modes must have them.
@@ -307,7 +307,7 @@ public static class PriorityLegalActions
         var cost = card is Card { RuntimeExileCastSpendAsAnyColor: true } && option.Zone == ZoneType.Exile
             ? option.ManaCost.WithColoredFoldedToGeneric()
             : option.ManaCost;
-        if (!CanAfford(self, cost, sources)) return false;
+        if (!CanAfford(card, self, cost, sources)) return false;
         if (option.Additional is { } additional && !additional.All(c => c.CanPay(self))) return false;
 
         if (SpellSupport.IsUnsupported(card, self, ctx.SpellDefinitions)) return false;
@@ -360,7 +360,7 @@ public static class PriorityLegalActions
     /// colour" permission are ignored; sources whose abilities have extra
     /// costs (filter lands, painlands' life) count as their printed output.
     /// </summary>
-    private static bool CanAfford(Player self, ManaCost cost, IReadOnlyList<ManaSource> sources)
+    private static bool CanAfford(ICard card, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources)
     {
         var pool = self.ManaPool;
         if (pool.CanPay(cost)) return true;
@@ -377,6 +377,14 @@ public static class PriorityLegalActions
         // The same bounded search auto-pay uses (issue 3608): its work is
         // fixed by the cost, not by the number of sources, so a hand of
         // unaffordable cards on a large board stays cheap.
-        return ManaPaymentResolver.CanPayFrom(pool, sources.Select(s => s.Outputs).ToList(), cost);
+        // A search over its budget has not shown the cost is unpayable
+        // (issue 3611): the card stays offered, and the miss is reported.
+        var check = ManaPaymentResolver.CheckPayFrom(pool, sources.Select(s => s.Outputs).ToList(), cost);
+        if (check != PaymentCheck.Unknown) return check == PaymentCheck.Pays;
+        GameFacade.ReportContainedFaultOnce(card, "PriorityLegalActions:payment-budget",
+            new PaymentSearchBudgetExceededException(
+                $"the payment search for {card.Name} ({cost}) exceeded its budget of {ManaPaymentResolver.EffectiveSearchBudget} states"),
+            $"affordability of {card.Name} unknown; the card is offered and its payment is chosen at the mana prompt");
+        return true;
     }
 }
