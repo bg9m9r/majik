@@ -1,3 +1,4 @@
+using Majik.Core.CardData;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -58,6 +59,15 @@ public static class MonasterySwiftspearFactory
     public const int Power = 1;
     public const int Toughness = 2;
 
+    /// <summary>#3654 stage 1 — the deck-build entry point: wired against
+    /// the game's live services.</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, s.EventBus, s.Triggers, s.Effects);
+    }
+
     /// <summary>
     /// Construct Monastery Swiftspear with no live wiring. Haste + Prowess
     /// keyword markers are attached; the Prowess trigger is NOT wired
@@ -79,7 +89,7 @@ public static class MonasterySwiftspearFactory
     /// <param name="effects">ContinuousEffectsService for the Prowess pump
     /// effect (CR 613.1f, Layer 7c). May be null — Prowess trigger is
     /// not wired when null.</param>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers,

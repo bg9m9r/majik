@@ -93,6 +93,22 @@ public static class EffectiveManaAbilities
         var printedSubtypes = land.Subtypes.ToHashSet();
         var effective = layers.Compute(permanent).Subtypes;
 
+        // CR 305.7 — an effect that sets the land's subtype (Blood Moon,
+        // Spreading Seas) removes every ability from its rules text and old
+        // types; it has only the intrinsic mana ability of each basic type
+        // it now has, including one it already printed (Steam Vents under
+        // Blood Moon taps for {R} only, not {U} or {R}).
+        if (layers.LosesRulesTextAbilities(permanent))
+        {
+            var holder = controller ?? land.Controller
+                ?? throw new InvalidOperationException(
+                    $"Cannot synthesize basic mana ability for {land.Name}: no controller set.");
+            return effective
+                .Where(BasicLandManaColors.IsBasicLandSubtype)
+                .Select(st => (IManaAbility)BuildBasicMana(land, holder, st))
+                .ToList();
+        }
+
         // Effective basic-land subtypes the printed card didn't have →
         // they came from a Layer 4 retyping effect (Blood Moon, Spreading
         // Seas, etc.). CR 305.6 says the printed abilities are lost and

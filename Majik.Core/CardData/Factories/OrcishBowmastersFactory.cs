@@ -90,6 +90,15 @@ public static class OrcishBowmastersFactory
     public const int Power = 1;
     public const int Toughness = 1;
 
+    /// <summary>#3654 stage 1 — the deck-build entry point: wired against
+    /// the game's live services.</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, s.EventBus, s.Triggers, s.Zones);
+    }
+
     /// <summary>
     /// Construct Orcish Bowmasters with no live bus / trigger-manager
     /// wiring — Flash + both triggers' shapes are attached, but the
@@ -105,7 +114,7 @@ public static class OrcishBowmastersFactory
     /// per-opponent draw-step counter is reset on each opponent's
     /// Draw step via a bus subscription.
     /// </summary>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers,
