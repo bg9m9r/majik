@@ -420,9 +420,9 @@ public static class CombatDeclarationRules
     /// set, so only attackers needing several blockers (menace, "can't be
     /// blocked except by N or more") are searched: every subset of up to
     /// <see cref="ExactMultiBlockerLures"/> of them, and beyond that a greedy
-    /// chain that adds the one bringing the most creatures each step (exact for
-    /// the boards a game produces; a board with more such attackers than that
-    /// has not been seen).
+    /// chain that adds the one bringing the most creatures each step. The chain
+    /// is a heuristic, not exact: on such a board it can miss the set that
+    /// obeys the most requirements (#3774).
     /// </para>
     /// </summary>
     private static LureChoice BestLureChoice(BlockBoard board, List<AgentBlock>? preferred)
@@ -457,7 +457,8 @@ public static class CombatDeclarationRules
     }
 
     /// <summary>Above this many Lure-style attackers needing several blockers,
-    /// <see cref="BestLureChoice"/> searches a greedy chain instead of every subset.</summary>
+    /// <see cref="BestLureChoice"/> searches a greedy chain (a heuristic, #3774)
+    /// instead of every subset.</summary>
     internal const int ExactMultiBlockerLures = 10;
 
     private static IEnumerable<List<Permanent>> Candidates(BlockBoard board, List<Permanent> multi)

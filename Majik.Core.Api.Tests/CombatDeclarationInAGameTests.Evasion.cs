@@ -97,6 +97,63 @@ public partial class CombatDeclarationInAGameTests
         t.Bob.LifeTotal.Should().Be(18, "River Boa (2) is unblocked");
     }
 
+    /// <summary>Alice casts Blood Moon, or plays Urborg, in her first main
+    /// phase, then attacks with <paramref name="attacker"/>; Bob blocks with
+    /// Grizzly Bears.</summary>
+    private static Task<(LiveTable Table, Run Run)> LandwalkAfter(
+        string attacker, string[] aliceHand, string[] aliceLands, string[] bobLands, Action<LiveTable>? setup = null) =>
+        Play(
+            new Seat(Hand: aliceHand, Battlefield: [attacker, .. aliceLands]),
+            new Seat(Battlefield: ["Grizzly Bears", .. bobLands]),
+            aliceAttack: tb => Attack(tb, attacker), aliceFallback: null,
+            bobBlock: Block("Grizzly Bears", attacker),
+            bobFallback: _ => Array.Empty<BlockerDeclarationDto>(),
+            setup: setup,
+            beforeCombat: tb => new Queue<GameCommand>(aliceHand.Select(n =>
+            {
+                var card = tb.In(tb.Alice, ZoneType.Hand, n);
+                return card.HasType(Majik.Core.Cards.Types.CardType.Land)
+                    ? (GameCommand)new PlayLandCommand(card.InstanceId)
+                    : LiveTable.Cast(card);
+            })));
+
+    /// <summary>CR 305.7, 613.1d: under Blood Moon a nonbasic land is a
+    /// Mountain only, so Bob's Steam Vents is no Island and River Boa can be
+    /// blocked.</summary>
+    [Fact]
+    public async Task Islandwalk_UnderBloodMoon_ASteamVentsIsNoIsland_SoTheBlockIsAccepted()
+    {
+        var (t, run) = await LandwalkAfter("River Boa",
+            aliceHand: ["Blood Moon"], aliceLands: ["Mountain", "Mountain", "Mountain"], bobLands: ["Steam Vents"]);
+        t.In(t.Alice, ZoneType.Battlefield, "Blood Moon").Should().NotBeNull("Alice cast it before combat");
+        Accepted(t, run, "Grizzly Bears", "River Boa");
+    }
+
+    /// <summary>CR 305.7: under Blood Moon Bob's Watery Grave is a Mountain,
+    /// so a mountainwalker can't be blocked.</summary>
+    [Fact]
+    public async Task Mountainwalk_UnderBloodMoon_AWateryGraveIsAMountain_SoTheBlockIsRefused()
+    {
+        var (t, run) = await LandwalkAfter("Trained Armodon",
+            aliceHand: ["Blood Moon"], aliceLands: ["Mountain", "Mountain", "Mountain"], bobLands: ["Watery Grave"],
+            setup: Give("Mountainwalk", "Trained Armodon"));
+        t.In(t.Alice, ZoneType.Battlefield, "Blood Moon").Should().NotBeNull("Alice cast it before combat");
+        Refused(t, run, "Grizzly Bears", "Trained Armodon", "mountainwalk (CR 702.14c)");
+    }
+
+    /// <summary>Urborg, Tomb of Yawgmoth: "Each land is a Swamp in addition
+    /// to its other land types." Alice plays it, so Bob's Plains is a Swamp
+    /// and a swampwalker can't be blocked.</summary>
+    [Fact]
+    public async Task Swampwalk_AfterTheAttackersControllerPlaysUrborg_APlainsIsASwamp_SoTheBlockIsRefused()
+    {
+        var (t, run) = await LandwalkAfter("Trained Armodon",
+            aliceHand: ["Urborg, Tomb of Yawgmoth"], aliceLands: [], bobLands: ["Plains"],
+            setup: Give("Swampwalk", "Trained Armodon"));
+        t.In(t.Alice, ZoneType.Battlefield, "Urborg, Tomb of Yawgmoth").Should().NotBeNull("Alice played it before combat");
+        Refused(t, run, "Grizzly Bears", "Trained Armodon", "swampwalk (CR 702.14c)");
+    }
+
     [Fact]
     public async Task Islandwalk_CanBeBlockedWhenTheDefenderControlsNoIsland()
     {

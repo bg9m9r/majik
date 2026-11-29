@@ -35,7 +35,8 @@ public partial class CombatDeclarationInAGameTests
         Func<LiveTable, IReadOnlyList<AttackerDeclarationDto>>? aliceFallback,
         Func<LiveTable, IReadOnlyList<BlockerDeclarationDto>>? bobBlock = null,
         Func<LiveTable, IReadOnlyList<BlockerDeclarationDto>>? bobFallback = null,
-        Action<LiveTable>? setup = null)
+        Action<LiveTable>? setup = null,
+        Func<LiveTable, Queue<GameCommand>>? beforeCombat = null)
     {
         var t = LiveTable.Create(alice, bob);
         setup?.Invoke(t);
@@ -43,6 +44,7 @@ public partial class CombatDeclarationInAGameTests
         var f = t.Facade;
         var attackSent = false;
         var blockSent = false;
+        Queue<GameCommand>? main = null;
         void Send(GameCommand c, PromptDto p, Func<GameCommand>? fallback)
         {
             var sent = c with { PlayerId = p.PlayerId };
@@ -77,10 +79,27 @@ public partial class CombatDeclarationInAGameTests
             }
             if (p.ExpectedKinds.Contains(nameof(DeclareBlockersCommand)) && !isAlice && run.BlockPrompt == null)
                 run.BlockPrompt = p;
+            // Alice's first main phase: her scripted actions (play a land,
+            // cast a spell), one per priority with an empty stack.
+            if (isAlice && beforeCombat != null && t.AliceTurn && f.CurrentPhase == Majik.Core.StateMachine.StepStateType.PreCombatMain
+                && t.StackCount == 0 && p.ExpectedKinds.Contains(nameof(PassPriorityCommand)))
+            {
+                main ??= beforeCombat(t);
+                if (main.Count > 0)
+                {
+                    var next = main.Dequeue() with { PlayerId = p.PlayerId };
+                    _ = f.SubmitAsync(next).ContinueWith(r =>
+                    {
+                        lock (run.Problems) run.Problems.Add($"{next.GetType().Name} refused: {r.Exception!.GetBaseException().Message}");
+                    }, TaskContinuationOptions.OnlyOnFaulted);
+                    return;
+                }
+            }
             var answer = p.ExpectedKinds.Contains(nameof(MulliganCommand)) ? new MulliganCommand(Keep: true)
                 : p.ExpectedKinds.Contains(nameof(DeclareAttackersCommand)) ? new DeclareAttackersCommand(Array.Empty<AttackerDeclarationDto>())
                 : p.ExpectedKinds.Contains(nameof(DeclareBlockersCommand)) ? new DeclareBlockersCommand(Array.Empty<BlockerDeclarationDto>())
                 : p.ExpectedKinds.Contains(nameof(OrderTriggersCommand)) ? new OrderTriggersCommand(p.TriggerOptions!.Select(o => o.TriggerId).ToList())
+                : p.ExpectedKinds.Contains(nameof(ChooseManaCommand)) ? new ChooseManaCommand(Array.Empty<Guid>())
                 : (GameCommand)new PassPriorityCommand();
             _ = f.SubmitAsync(answer with { PlayerId = p.PlayerId }).ContinueWith(r =>
             {

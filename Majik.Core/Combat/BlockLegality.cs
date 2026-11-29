@@ -205,20 +205,24 @@ public static class BlockLegality
         {
             foreach (var (keyword, land) in Landwalks)
             {
-                if (CombatAbilities.HasKeyword(attacker, keyword) && ControlsLandOfType(defender, land))
+                if (CombatAbilities.HasKeyword(attacker, keyword) && ControlsLandOfType(defender, land, fx))
                     return $"attacker has {keyword.ToLowerInvariant()} and the defending player controls a {land} (CR 702.14c)";
             }
         }
         return null;
     }
 
-    /// <summary>CR 205.3i — whether the player controls a land with the
-    /// subtype, read from effective subtypes (Blood Moon, Urborg).</summary>
-    private static bool ControlsLandOfType(Majik.Core.Players.Player player, CardSubtype subtype) =>
+    /// <summary>CR 205.3i, 305.7, 613.1d — whether the player controls a land
+    /// with the subtype after type-changing effects (Blood Moon makes a
+    /// nonbasic land a Mountain only; Urborg makes each land a Swamp too).
+    /// The game's layer service is passed in: a land's own
+    /// <see cref="Permanent.ActiveEffects"/> is not wired in a real game, so
+    /// <see cref="Permanent.GetEffectiveSubtypes"/> alone reads printed types.</summary>
+    private static bool ControlsLandOfType(Majik.Core.Players.Player player, CardSubtype subtype, ContinuousEffectsService? fx) =>
         player.Zones.Battlefield.GetCards().OfType<Permanent>()
             .Any(p => ReferenceEquals(p.Controller ?? p.Owner, player)
-                && p.HasType(CardType.Land)
-                && p.GetEffectiveSubtypes().Contains(subtype));
+                && EffectiveTypes(p, fx).Contains(CardType.Land)
+                && ((fx ?? p.ActiveEffects)?.EffectiveSubtypes(p) ?? p.GetEffectiveSubtypes()).Contains(subtype));
 
     /// <summary>CR 613.1d — the permanent's card types after type-changing
     /// effects; its printed types when no effects service is wired.</summary>
