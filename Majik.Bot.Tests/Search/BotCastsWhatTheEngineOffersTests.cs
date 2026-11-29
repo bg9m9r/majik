@@ -100,4 +100,46 @@ public sealed class BotCastsWhatTheEngineOffersTests
         reversed.Should().NotContain(r => r.Contains("mana payment failed"));
         cast.Should().NotBeEmpty("the bot casts what it can pay");
     }
+
+    /// <summary>
+    /// Hybrid costs: auto-pay never pays a hybrid pip (the player chooses,
+    /// CR 107.4e), so the bot names the sources. Kitchen Finks
+    /// {1}{G/W}{G/W}, Fulminator Mage {1}{B/R}{B/R} and Manamorphose
+    /// {1}{R/G} were offered and then reversed at payment.
+    /// </summary>
+    [Theory]
+    [InlineData("Kitchen Finks", "Plains", "Forest")]
+    [InlineData("Fulminator Mage", "Mountain", "Swamp")]
+    [InlineData("Manamorphose", "Mountain", "Forest")]
+    public async Task HybridCosts_AreCastWithTheSourcesTheBotNames(string spell, string land1, string land2)
+    {
+        var (reversed, cast) = await Play(
+            Deck((land1, 10), (land2, 10), (spell, 20)),
+            Deck(("Forest", 20), ("Grizzly Bears", 20)),
+            seed: 3);
+
+        reversed.Should().NotContain(r => r.Contains("mana payment failed"));
+        cast.Should().Contain(spell, "the bot names sources for the hybrid pips and the cast is paid (CR 601.2h)");
+    }
+
+    /// <summary>
+    /// X spells: the bot's X was its land count, tapped lands included, so
+    /// every X spell was reversed at payment. X is now the largest the cost
+    /// can be paid with (CR 107.3a). Wrath of the Skies {X}{W}{W}, Green
+    /// Sun's Zenith {X}{G}, March of Wretched Sorrow {X}{B}.
+    /// </summary>
+    [Theory]
+    [InlineData("Green Sun's Zenith", "Forest", "Grizzly Bears")]
+    [InlineData("Wrath of the Skies", "Plains", "Grizzly Bears")]
+    [InlineData("March of Wretched Sorrow", "Swamp", "Grizzly Bears")]
+    public async Task XSpells_AreCastWithAnXTheBotCanPay(string spell, string land, string filler)
+    {
+        var (reversed, cast) = await Play(
+            Deck((land, 18), (spell, 12), (filler, 10)),
+            Deck(("Forest", 20), ("Grizzly Bears", 20)),
+            seed: 3);
+
+        reversed.Should().NotContain(r => r.Contains("mana payment failed"));
+        cast.Should().Contain(spell, "the X chosen is one the bot's mana pays (CR 107.3a, 601.2f)");
+    }
 }
