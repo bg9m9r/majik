@@ -412,21 +412,40 @@ public static class CombatDeclarationRules
     /// a single creature that can't block alone with no companion block
     /// available. Ties prefer the set that keeps most of
     /// <paramref name="preferred"/>.
+    /// <para>
+    /// Attackers that one blocker can block (minimum 1) need no search: adding
+    /// one to a feasible set either keeps it feasible or adds no creature, since
+    /// a failed matching means every creature able to block it already blocks
+    /// another attacker in the set. They are added greedily to each candidate
+    /// set, so only attackers needing several blockers (menace, "can't be
+    /// blocked except by N or more") are searched: every subset of up to
+    /// <see cref="ExactMultiBlockerLures"/> of them, and beyond that a greedy
+    /// chain that adds the one bringing the most creatures each step. The chain
+    /// is a heuristic, not exact: on such a board it can miss the set that
+    /// obeys the most requirements (#3774).
+    /// </para>
     /// </summary>
     private static LureChoice BestLureChoice(BlockBoard board, List<AgentBlock>? preferred)
     {
-        var lures = board.Lures;
+        bool Preferred(Permanent a) => preferred?.Any(d => ReferenceEquals(d.Attacker, a)) == true;
+        // An attacker with fewer able blockers than its minimum can never be blocked.
+        var able = board.Lures.Where(a => board.AbleCount(a) >= Math.Max(1, MinBlockers(a))).ToList();
+        var multi = able.Where(a => MinBlockers(a) > 1).OrderBy(a => Preferred(a) ? 0 : 1).ToList();
+        var single = able.Where(a => MinBlockers(a) <= 1).OrderBy(a => Preferred(a) ? 0 : 1).ToList();
+
         var best = new LureChoice(Array.Empty<Permanent>(), 0);
         var bestKept = -1;
-        // Lure-style attackers are few (usually one); the subsets are exact.
-        var subsets = 1L << Math.Min(lures.Count, 20);
-        for (long mask = 0; mask < subsets; mask++)
+        foreach (var core in Candidates(board, multi))
         {
-            var set = new List<Permanent>();
-            for (var i = 0; i < lures.Count && i < 20; i++)
-                if ((mask & (1L << i)) != 0) set.Add(lures[i]);
+            if (core.Count > 0 && !board.Feasible(core)) continue;
+            var set = new List<Permanent>(core);
+            foreach (var a in single)
+            {
+                set.Add(a);
+                if (!board.Feasible(set)) set.RemoveAt(set.Count - 1);
+            }
             var count = board.CountFor(set);
-            if (count < 0) continue; // the minimums can't all be met
+            if (count < 0) continue;
             var kept = preferred?.Count(d => set.Contains(d.Attacker) && board.CanBlock(d.Blocker, d.Attacker)) ?? 0;
             if (count > best.Count || (count == best.Count && kept > bestKept))
             {
@@ -435,6 +454,45 @@ public static class CombatDeclarationRules
             }
         }
         return best;
+    }
+
+    /// <summary>Above this many Lure-style attackers needing several blockers,
+    /// <see cref="BestLureChoice"/> searches a greedy chain (a heuristic, #3774)
+    /// instead of every subset.</summary>
+    internal const int ExactMultiBlockerLures = 10;
+
+    private static IEnumerable<List<Permanent>> Candidates(BlockBoard board, List<Permanent> multi)
+    {
+        if (multi.Count <= ExactMultiBlockerLures)
+        {
+            for (var mask = 0; mask < 1 << multi.Count; mask++)
+            {
+                var set = new List<Permanent>();
+                for (var i = 0; i < multi.Count; i++)
+                    if ((mask & (1 << i)) != 0) set.Add(multi[i]);
+                yield return set;
+            }
+            yield break;
+        }
+        var chain = new List<Permanent>();
+        yield return new List<Permanent>(chain);
+        var left = new List<Permanent>(multi);
+        while (left.Count > 0)
+        {
+            Permanent? pick = null;
+            var most = -1;
+            foreach (var a in left)
+            {
+                chain.Add(a);
+                var users = board.Feasible(chain) ? board.Users(chain) : -1;
+                chain.RemoveAt(chain.Count - 1);
+                if (users > most) { most = users; pick = a; }
+            }
+            if (pick is null || most < 0) yield break;
+            chain.Add(pick);
+            left.Remove(pick);
+            yield return new List<Permanent>(chain);
+        }
     }
 
     /// <summary>The legal pairs of one declare-blockers step.</summary>
@@ -474,6 +532,29 @@ public static class CombatDeclarationRules
         public int Obeyed(BlockPlan plan) =>
             plan.Blockers.Count(d => IsLure(d.Attacker) && CanBlock(d.Blocker, d.Attacker));
 
+        /// <summary>How many creatures are able to block <paramref name="attacker"/>.</summary>
+        public int AbleCount(Permanent attacker) => AbleFor(attacker).Count;
+
+        private readonly Dictionary<Permanent, List<Permanent>> _ableFor = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>The creatures able to block <paramref name="attacker"/>.</summary>
+        private List<Permanent> AbleFor(Permanent attacker)
+        {
+            if (!_ableFor.TryGetValue(attacker, out var able))
+            {
+                able = LureAble.Where(kv => kv.Value.Contains(attacker)).Select(kv => kv.Key).ToList();
+                _ableFor[attacker] = able;
+            }
+            return able;
+        }
+
+        /// <summary>Whether every attacker in <paramref name="set"/> can get its
+        /// minimum number of distinct blockers.</summary>
+        public bool Feasible(IReadOnlyList<Permanent> set) => Core(set, null) != null;
+
+        /// <summary>How many creatures are able to block an attacker in <paramref name="set"/>.</summary>
+        public int Users(IReadOnlyList<Permanent> set) => LureAble.Count(kv => kv.Value.Any(set.Contains));
+
         /// <summary>The requirements obeyed by blocking exactly the Lure-style
         /// attackers in <paramref name="set"/>, or -1 when their minimums can't
         /// all be met.</summary>
@@ -505,8 +586,9 @@ public static class CombatDeclarationRules
             return result;
 
             IEnumerable<Permanent> Candidates(Permanent attacker) =>
-                LureAble.Where(kv => kv.Value.Contains(attacker)).Select(kv => kv.Key)
-                    .OrderBy(b => preferred?.Any(d => ReferenceEquals(d.Blocker, b) && ReferenceEquals(d.Attacker, attacker)) == true ? 0 : 1);
+                preferred is null
+                    ? AbleFor(attacker)
+                    : AbleFor(attacker).OrderBy(b => preferred.Any(d => ReferenceEquals(d.Blocker, b) && ReferenceEquals(d.Attacker, attacker)) ? 0 : 1);
 
             bool Augment(int s, HashSet<Permanent> visited)
             {

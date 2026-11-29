@@ -129,6 +129,111 @@ public class CombatDeclarationRulesPropertyTests
         boardsWithRequirements.Should().BeGreaterThan(Boards / 4, "the generator must produce Lure-style boards");
     }
 
+    /// <summary>#3727 — larger boards (up to 4 attackers and 6 blockers):
+    /// the maximum still equals the brute force, and the repair of random
+    /// declarations is legal.</summary>
+    [Fact]
+    public void Blocks_OnLargerBoards_TheMaximumMatchesTheBruteForce_AndRepairsAreLegal()
+    {
+        var rng = new System.Random(3727);
+        for (var board = 0; board < 40; board++)
+        {
+            var alice = new Player("Alice", 20);
+            var bob = new Player("Bob", 20);
+            var attackers = Enumerable.Range(0, rng.Next(3, 5))
+                .Select(i => (Permanent)Make(alice, $"A{i}", rng, AttackerKeywords)).ToList();
+            var blockers = Enumerable.Range(0, rng.Next(4, 7))
+                .Select(i => (Permanent)Make(bob, $"B{i}", rng, BlockerKeywords)).ToList();
+
+            var plans = AllBlockPlans(attackers, blockers).ToList();
+            var max = plans.Where(p => BruteRestrictionsOk(p, attackers)).Max(BruteObeyed);
+            CombatDeclarationRules.MaxBlockRequirements(attackers, blockers, null)
+                .Should().Be(max, $"board {board}");
+            for (var k = 0; k < 20; k++)
+            {
+                var plan = plans[rng.Next(plans.Count)];
+                var repaired = CombatDeclarationRules.RepairBlocks(plan, attackers, blockers, null);
+                CombatDeclarationRules.ValidateBlocks(repaired, attackers, blockers, null)
+                    .Should().BeNull($"board {board}: the repair of {Describe(plan)} is {Describe(repaired)}");
+            }
+        }
+    }
+
+    private static (List<Permanent> Attackers, List<Permanent> Blockers) ManyLures(int lures, int menaceLures, int blockers)
+    {
+        var alice = new Player("Alice", 20);
+        var bob = new Player("Bob", 20);
+        var none = Array.Empty<(string, int)>();
+        var attackers = new List<Permanent>();
+        for (var i = 0; i < lures; i++)
+        {
+            var a = Make(alice, $"A{i}", new System.Random(i), none);
+            a.AddAbility(new KeywordAbility("MustBeBlockedByAllAble", a, alice));
+            if (i < menaceLures) a.AddAbility(new KeywordAbility("Menace", a, alice));
+            attackers.Add(a);
+        }
+        var bs = Enumerable.Range(0, blockers).Select(i => (Permanent)Make(bob, $"B{i}", new System.Random(i), none)).ToList();
+        return (attackers, bs);
+    }
+
+    /// <summary>#3727 — 20 Lure-style attackers against 20 blockers: the
+    /// maximum, the check and the repair together take under 50 ms (the
+    /// subset search took over a minute), and every blocker must block.</summary>
+    [Fact]
+    public void Blocks_TwentyLureAttackersAgainstTwentyBlockers_AreFast()
+    {
+        var (attackers, blockers) = ManyLures(20, menaceLures: 3, blockers: 20);
+        var none = new BlockPlan(Array.Empty<BlockerDeclaration>());
+        long best = long.MaxValue;
+        for (var run = 0; run < 3; run++)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var max = CombatDeclarationRules.MaxBlockRequirements(attackers, blockers, null);
+            var reason = CombatDeclarationRules.ValidateBlocks(none, attackers, blockers, null);
+            var repaired = CombatDeclarationRules.RepairBlocks(none, attackers, blockers, null);
+            sw.Stop();
+            best = Math.Min(best, sw.ElapsedMilliseconds);
+            max.Should().Be(20, "each of the 20 blockers can block a Lure-style attacker");
+            reason.Should().NotBeNull("blocking nothing obeys none of the 20 requirements");
+            CombatDeclarationRules.ValidateBlocks(repaired, attackers, blockers, null).Should().BeNull();
+        }
+        best.Should().BeLessThan(50, "the search no longer enumerates every subset of the attackers");
+    }
+
+    /// <summary>#3727 — more than 20 Lure-style attackers: none is ignored.
+    /// 25 attackers and 25 blockers, where only the last attacker can be
+    /// blocked by the last 5 blockers (the rest fly): all 25 must block.</summary>
+    [Fact]
+    public void Blocks_MoreThanTwentyLureAttackers_NoneIsIgnored()
+    {
+        var (attackers, blockers) = ManyLures(25, menaceLures: 0, blockers: 25);
+        for (var i = 0; i < 24; i++)
+            attackers[i].AddAbility(new KeywordAbility("Flying", attackers[i], attackers[i].Controller!));
+        for (var i = 0; i < 20; i++)
+            blockers[i].AddAbility(new KeywordAbility("Reach", blockers[i], blockers[i].Controller!));
+        CombatDeclarationRules.MaxBlockRequirements(attackers, blockers, null)
+            .Should().Be(25, "the 20 with reach block fliers, the 5 without block the 25th attacker");
+        var repaired = CombatDeclarationRules.RepairBlocks(new BlockPlan(Array.Empty<BlockerDeclaration>()), attackers, blockers, null);
+        repaired.Blockers.Should().HaveCount(25);
+        CombatDeclarationRules.ValidateBlocks(repaired, attackers, blockers, null).Should().BeNull();
+    }
+
+    /// <summary>#3709 — the minimum number of blockers is read through the
+    /// layer system: a creature that loses all abilities has none (CR 613.1f).</summary>
+    [Fact]
+    public void MinBlockers_OfACreatureThatLostItsAbilities_IsOne()
+    {
+        var alice = new Player("Alice", 20);
+        var svc = new Majik.Core.Effects.ContinuousEffectsService();
+        var troll = new Creature("Troll", "{5}{B}{B}", 6, 5) { Owner = alice, Controller = alice, Zone = ZoneType.Battlefield, ActiveEffects = svc };
+        troll.AddAbility(new KeywordAbility("CantBeBlockedExceptByMinBlockers", troll, alice, arg: 3));
+        CombatDeclarationRules.MinBlockers(troll).Should().Be(3);
+
+        var humility = new Enchantment("Humility", "{2}{W}{W}") { Owner = alice, Controller = alice, Zone = ZoneType.Battlefield };
+        svc.Register(new Majik.Core.Effects.LoseAllAbilitiesEffect(humility, new[] { troll }));
+        CombatDeclarationRules.MinBlockers(troll).Should().Be(1, "it lost \"can't be blocked except by three or more creatures\"");
+    }
+
     // ---- attacks -----------------------------------------------------------
 
     private static readonly (string, int)[] AttackKeywords =

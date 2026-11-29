@@ -1,5 +1,7 @@
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
+using Majik.Core.ValueObjects;
 
 namespace Majik.Core.Combat;
 
@@ -93,9 +95,14 @@ public static class BlockLegality
             reason = "attacker can't be blocked";
             return false;
         }
-        if (AttackerProtectedFrom(attacker, blocker))
+        if (AttackerProtectedFrom(attacker, blocker, fx))
         {
             reason = "attacker has protection from the blocker";
+            return false;
+        }
+        if (EvasionForbids(blocker, attacker, fx) is { } evasion)
+        {
+            reason = evasion;
             return false;
         }
         if (CombatAbilities.HasFlying(attacker) && !CombatAbilities.CanBlockFlying(blocker))
@@ -131,16 +138,98 @@ public static class BlockLegality
         return true;
     }
 
-    /// <summary>CR 702.16 — protection from a quality the blocker has (a
-    /// colour, read from its effective colours, or a creature type) means the
-    /// attacker can't be blocked by it.</summary>
-    private static bool AttackerProtectedFrom(Permanent attacker, Permanent blocker)
+    /// <summary>CR 702.16b / 702.16f — protection from a quality the blocker
+    /// has means the attacker can't be blocked by it: a colour (read from its
+    /// effective colours), a card type it has ("protection from creatures",
+    /// "from artifacts"), a creature type, or everything.</summary>
+    private static bool AttackerProtectedFrom(Permanent attacker, Permanent blocker, ContinuousEffectsService? fx)
     {
         foreach (var c in blocker.GetEffectiveColors())
         {
             if (Majik.Core.Rules.Protection.HasProtectionFromColor(attacker, c)) return true;
         }
-        return Majik.Core.Rules.Protection.HasProtectionFromSubtype(attacker, blocker);
+        foreach (var type in EffectiveTypes(blocker, fx))
+        {
+            if (Majik.Core.Rules.Protection.HasProtectionFromCardType(attacker, type)) return true;
+        }
+        return Majik.Core.Rules.Protection.HasProtectionFromEverything(attacker)
+            || Majik.Core.Rules.Protection.HasProtectionFromSubtype(attacker, blocker);
+    }
+
+    private static readonly (string Keyword, CardSubtype Land)[] Landwalks =
+    {
+        ("Plainswalk", CardSubtype.Plains), ("Islandwalk", CardSubtype.Island),
+        ("Swampwalk", CardSubtype.Swamp), ("Mountainwalk", CardSubtype.Mountain),
+        ("Forestwalk", CardSubtype.Forest), ("Desertwalk", CardSubtype.Desert),
+    };
+
+    /// <summary>
+    /// The evasion ability that forbids this blocker from blocking this
+    /// attacker, or null when none does. The defending player is the
+    /// blocker's controller (CR 506.2).
+    /// </summary>
+    private static string? EvasionForbids(Permanent blocker, Permanent attacker, ContinuousEffectsService? fx)
+    {
+        // CR 702.28b — a creature with shadow can block or be blocked by only
+        // creatures with shadow.
+        var attackerShadow = CombatAbilities.HasShadow(attacker);
+        var blockerShadow = CombatAbilities.HasShadow(blocker);
+        if (attackerShadow && !blockerShadow) return "attacker has shadow; blocker doesn't (CR 702.28b)";
+        if (blockerShadow && !attackerShadow) return "blocker has shadow, so it can block only creatures with shadow (CR 702.28b)";
+
+        // CR 702.31b — horsemanship: can't be blocked except by creatures with
+        // horsemanship (a creature with horsemanship may block one without).
+        if (CombatAbilities.HasHorsemanship(attacker) && !CombatAbilities.HasHorsemanship(blocker))
+            return "attacker has horsemanship; blocker doesn't (CR 702.31b)";
+
+        var blockerIsArtifact = EffectiveTypes(blocker, fx).Contains(CardType.Artifact);
+
+        // CR 702.36b — fear: only artifact creatures and/or black creatures.
+        if (CombatAbilities.HasFear(attacker) && !blockerIsArtifact
+            && !blocker.GetEffectiveColors().Contains(ManaColor.Black))
+            return "attacker has fear; blocker is neither an artifact nor black (CR 702.36b)";
+
+        // CR 702.13b — intimidate: only artifact creatures and/or creatures
+        // that share a colour with it.
+        if (CombatAbilities.HasIntimidate(attacker) && !blockerIsArtifact
+            && !blocker.GetEffectiveColors().Overlaps(attacker.GetEffectiveColors()))
+            return "attacker has intimidate; blocker is not an artifact and shares no colour with it (CR 702.13b)";
+
+        // CR 702.118b — skulk: can't be blocked by creatures with greater power.
+        if (CombatAbilities.HasSkulk(attacker) && blocker.GetEffectivePower() > attacker.GetEffectivePower())
+            return "attacker has skulk; blocker has greater power (CR 702.118b)";
+
+        // CR 702.14c — landwalk: can't be blocked as long as the defending
+        // player controls a land of that type.
+        if ((blocker.Controller ?? blocker.Owner) is { } defender)
+        {
+            foreach (var (keyword, land) in Landwalks)
+            {
+                if (CombatAbilities.HasKeyword(attacker, keyword) && ControlsLandOfType(defender, land, fx))
+                    return $"attacker has {keyword.ToLowerInvariant()} and the defending player controls a {land} (CR 702.14c)";
+            }
+        }
+        return null;
+    }
+
+    /// <summary>CR 205.3i, 305.7, 613.1d — whether the player controls a land
+    /// with the subtype after type-changing effects (Blood Moon makes a
+    /// nonbasic land a Mountain only; Urborg makes each land a Swamp too).
+    /// The game's layer service is passed in: a land's own
+    /// <see cref="Permanent.ActiveEffects"/> is not wired in a real game, so
+    /// <see cref="Permanent.GetEffectiveSubtypes"/> alone reads printed types.</summary>
+    private static bool ControlsLandOfType(Majik.Core.Players.Player player, CardSubtype subtype, ContinuousEffectsService? fx) =>
+        player.Zones.Battlefield.GetCards().OfType<Permanent>()
+            .Any(p => ReferenceEquals(p.Controller ?? p.Owner, player)
+                && EffectiveTypes(p, fx).Contains(CardType.Land)
+                && ((fx ?? p.ActiveEffects)?.EffectiveSubtypes(p) ?? p.GetEffectiveSubtypes()).Contains(subtype));
+
+    /// <summary>CR 613.1d — the permanent's card types after type-changing
+    /// effects; its printed types when no effects service is wired.</summary>
+    private static IReadOnlyCollection<CardType> EffectiveTypes(Permanent p, ContinuousEffectsService? fx)
+    {
+        var svc = fx ?? p.ActiveEffects;
+        return svc is null ? p.CardTypes.ToList() : svc.Compute(p).Types;
     }
 
     /// <summary>
