@@ -75,6 +75,10 @@ public partial class FactorySpellsInAGameTests
         public ZoneType From { get; init; } = ZoneType.Hand;
         /// <summary>The cast option kind to use (CR 601.2b), e.g. "Flashback"; null = normal cast.</summary>
         public string? OptionKind { get; init; }
+        /// <summary>The cast option id, when the kind has more than one option (a split card's halves).</summary>
+        public string? OptionId { get; init; }
+        /// <summary>The spell's name on the stack when it differs from the card's (a back face, an adventure, a split half).</summary>
+        public string? CastName { get; init; }
         /// <summary>Targets by name, in prompt order: "Alice"/"Bob" for a player, else a card name.</summary>
         public string[] Targets { get; init; } = [];
         /// <summary>Answers to the choose-X prompts that follow the cast (cast X, then resolution amounts).</summary>
@@ -329,7 +333,7 @@ public partial class FactorySpellsInAGameTests
                         }
                         else
                         {
-                            var option = p.LegalActions?.CastOptions?.FirstOrDefault(o => o.CardInstanceId == card.InstanceId && o.Kind == s.OptionKind);
+                            var option = p.LegalActions?.CastOptions?.FirstOrDefault(o => o.CardInstanceId == card.InstanceId && o.Kind == s.OptionKind && (s.OptionId is null || o.Id == s.OptionId));
                             if (option is null) continue;
                             optionId = option.Id;
                         }
@@ -387,7 +391,7 @@ public partial class FactorySpellsInAGameTests
         foreach (var s in steps.Where(s => s.Expected))
         {
             done.Should().Contain(s, $"the script cast {s.Card} (prompts: {string.Join(" | ", seen.TakeLast(10))})");
-            if (!s.PlayLand) t.Cast.Should().Contain(s.Card, $"{s.Card} was cast (SpellCastEvent)");
+            if (!s.PlayLand) t.Cast.Should().Contain(s.CastName ?? s.Card, $"{s.CastName ?? s.Card} was cast (SpellCastEvent)");
         }
         return done;
     }

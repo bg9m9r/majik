@@ -190,7 +190,7 @@ public sealed class ScryfallCardFactory
         if (card is not null && SplitCards.TryGetHalf(card, out var whole, out var half)
             && SplitCards.For(whole) is { } halfOf)
         {
-            var wholeEntity = _repo.GetByName(whole.Name);
+            var wholeEntity = _repo.GetByName(SplitCards.PrintedName(whole));
             if (wholeEntity == null
                 || !NamedSpellDefinitions.TryGet(halfOf[half].Name, out var halfDefinition)) return null;
             return halfDefinition(new SpellTemplates.SpellBindContext(

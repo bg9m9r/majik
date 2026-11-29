@@ -35,6 +35,9 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     private readonly HashSet<Guid> _failedThisTurn = new();
     private int _failedTurnNumber = -1;
     private Guid? _lastProposed;
+    // The alternative cost of the cast last proposed, so the X it is asked for
+    // next is chosen against that cast's total (CR 601.2f).
+    private IAlternativeCost? _lastProposedAlternative;
 
     // Activated abilities the bot has already fired this turn. Prevents
     // infinite-activation loops in the priority pump.
@@ -236,6 +239,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         var best = bids.OrderByDescending(b => b.Priority).FirstOrDefault();
         if (best.Card == null) return null;
         _lastProposed = best.Card.InstanceId;
+        _lastProposedAlternative = best.Alt;
         return new PriorityAction.CastSpell(
             best.Card,
             Array.Empty<object>(),
@@ -832,8 +836,11 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // reducer is in play. The {X} pip itself contributes 0 to TotalValue,
         // so the reduced TotalValue is exactly the non-X mana the bot must
         // hold back before sinking the rest into X.
+        // CR 601.2f — the same single calculation the cast pays, for the way
+        // of casting the bot proposed (an alternative cost when it chose one).
+        var alternative = _lastProposed == source.InstanceId ? _lastProposedAlternative : null;
         var nonXCost = Majik.Core.Costs.CostReduction
-            .GetEffectiveCost(source, ctx.Self, ctx.AllPlayers).TotalValue;
+            .TotalCost(source, ctx.Self, ctx.AllPlayers, alternative).TotalValue;
         var available = Math.Max(0, untapped - nonXCost);
 
         // Lethal-face heuristic: if there's an opponent at low life and the

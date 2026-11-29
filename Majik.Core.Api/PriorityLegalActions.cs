@@ -396,7 +396,17 @@ public static class PriorityLegalActions
             card, self, face.IsSorcerySpeed ? sorceryWindow : sorceryWindow || !card.HasType(CardType.Instant),
             option.Zone, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase);
         if (!Validator.ValidateAction(action).IsValid) return false;
-        if (!CanAfford(card, self, option.ManaCost, sources)) return false;
+        // CR 601.2f — cost increases and reductions apply to the spell cast.
+        ManaCost cost;
+        try
+        {
+            cost = CostReduction.TotalCost(card, self, ctx.AllPlayers, face, option.Additional);
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+        if (!CanAfford(card, self, cost, sources)) return false;
         if (face.Definition(card, self, ctx) is not { } definition) return false;
         return Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
     }

@@ -175,4 +175,101 @@ public partial class FactorySpellsInAGameTests
 
         t.Bob.LifeTotal.Should().Be(17);
     }
+
+    // A minimum and a reduction together on an alternative cost: flashback
+    // {2}{R} less Ruby Medallion's {1} is {1}{R}, then Trinisphere raises it
+    // to three mana. The minimum is applied last (CR 601.2f).
+    [Fact]
+    public async Task FaithlessLooting_Flashback_WithRubyMedallionAndTrinisphere_CostsThree()
+    {
+        var alice = new Seat { Graveyard = ["Faithless Looting"], Battlefield = ["Ruby Medallion"], Lands = Lands(CardSubtype.Mountain, 4), AutoPay = true };
+        var bob = new Seat { Battlefield = ["Trinisphere"] };
+
+        await CastAndCheckCost(alice, bob, 0,
+            new Step(true, "Faithless Looting", () => true) { From = ZoneType.Graveyard, OptionKind = "Flashback" }, "{2}{R}", 3);
+    }
+
+    // Cost modifiers read the spell as cast (CR 601.2f with CR 712.8, 715.3b,
+    // 709.3a): the back face, the adventure or the split half, not the card's
+    // front face, creature or left half. The option, the prompt and the lands agree.
+
+    // Harnfel, Horn of Bounty is an artifact: Thalia taxes it, though Birgi is a creature.
+    [Fact]
+    public async Task Harnfel_BackFace_WithThaliaOpposite_CostsFiveAndR()
+    {
+        var alice = new Seat { Hand = ["Birgi, God of Storytelling"], Lands = Lands(CardSubtype.Mountain, 7), AutoPay = true };
+        var bob = new Seat { Battlefield = ["Thalia, Guardian of Thraben"] };
+
+        var t = await CastAndCheckCost(alice, bob, 0,
+            new Step(true, "Birgi, God of Storytelling", () => true) { OptionKind = "BackFace", CastName = "Harnfel, Horn of Bounty" }, "{5}{R}", 6,
+            promptName: "Harnfel, Horn of Bounty");
+
+        t.Find(t.Alice, "Harnfel, Horn of Bounty", ZoneType.Battlefield).Should().NotBeNull();
+    }
+
+    // Lodestone Golem taxes nonartifact spells: Harnfel is an artifact, so it
+    // costs its printed {4}{R} and is offered with exactly five lands.
+    [Fact]
+    public async Task Harnfel_BackFace_WithLodestoneGolemOpposite_CostsFourAndR_WithFiveLands()
+    {
+        var alice = new Seat { Hand = ["Birgi, God of Storytelling"], Lands = Lands(CardSubtype.Mountain, 5), AutoPay = true };
+        var bob = new Seat { Battlefield = ["Lodestone Golem"] };
+
+        var t = await CastAndCheckCost(alice, bob, 0,
+            new Step(true, "Birgi, God of Storytelling", () => true) { OptionKind = "BackFace", CastName = "Harnfel, Horn of Bounty" }, "{4}{R}", 5,
+            promptName: "Harnfel, Horn of Bounty");
+
+        t.Find(t.Alice, "Harnfel, Horn of Bounty", ZoneType.Battlefield).Should().NotBeNull();
+    }
+
+    // Aura of Silence: artifact and enchantment spells cost {2} more.
+    [Fact]
+    public async Task Harnfel_BackFace_WithAuraOfSilenceOpposite_CostsSixAndR()
+    {
+        var alice = new Seat { Hand = ["Birgi, God of Storytelling"], Lands = Lands(CardSubtype.Mountain, 8), AutoPay = true };
+        var bob = new Seat { Battlefield = ["Aura of Silence"] };
+
+        await CastAndCheckCost(alice, bob, 0,
+            new Step(true, "Birgi, God of Storytelling", () => true) { OptionKind = "BackFace", CastName = "Harnfel, Horn of Bounty" }, "{6}{R}", 7,
+            promptName: "Harnfel, Horn of Bounty");
+    }
+
+    // Stomp is an instant: Thalia taxes it, though Bonecrusher Giant is a creature.
+    [Fact]
+    public async Task Stomp_Adventure_WithThaliaOpposite_CostsTwoAndR()
+    {
+        var alice = new Seat { Hand = ["Bonecrusher Giant"], Lands = Lands(CardSubtype.Mountain, 4), AutoPay = true };
+        var bob = new Seat { Battlefield = ["Thalia, Guardian of Thraben"] };
+
+        var t = await CastAndCheckCost(alice, bob, 0,
+            new Step(true, "Bonecrusher Giant", () => true) { OptionKind = "Adventure", Targets = ["Bob"], CastName = "Stomp" }, "{2}{R}", 3,
+            promptName: "Stomp");
+
+        t.Bob.LifeTotal.Should().Be(18, "Stomp deals 2 damage");
+    }
+
+    // Goblin Electromancer reduces instant and sorcery spells: Stomp costs {R}.
+    [Fact]
+    public async Task Stomp_Adventure_WithGoblinElectromancer_CostsR()
+    {
+        var alice = new Seat { Hand = ["Bonecrusher Giant"], Battlefield = ["Goblin Electromancer"], Lands = Lands(CardSubtype.Mountain, 3), AutoPay = true };
+
+        var t = await CastAndCheckCost(alice, new Seat(), 0,
+            new Step(true, "Bonecrusher Giant", () => true) { OptionKind = "Adventure", Targets = ["Bob"], CastName = "Stomp" }, "{R}", 1,
+            promptName: "Stomp");
+
+        t.Bob.LifeTotal.Should().Be(18, "Stomp deals 2 damage");
+    }
+
+    // Ice is blue: Ruby Medallion does not reduce it, though Fire // Ice is red off the stack.
+    [Fact]
+    public async Task Ice_SplitHalf_WithRubyMedallion_CostsOneAndU()
+    {
+        var alice = new Seat { Hand = ["Fire"], Battlefield = ["Ruby Medallion"], Lands = Lands(CardSubtype.Island, 3), AutoPay = true };
+        var bob = new Seat { Battlefield = ["Grizzly Bears"] };
+
+        await CastAndCheckCost(alice, bob, 0,
+            new Step(true, "Fire", () => true) { OptionKind = "SplitHalf", OptionId = "split-right", Targets = ["Grizzly Bears"], CastName = "Ice" }, "{1}{U}", 2,
+            promptName: "Ice");
+    }
 }
