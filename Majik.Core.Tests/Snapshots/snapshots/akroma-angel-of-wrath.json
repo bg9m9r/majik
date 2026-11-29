@@ -16,11 +16,12 @@
   "loyalty": null,
   "abilities": {
     "keyword": {
-      "count": 5,
+      "count": 6,
       "list": [
         "First strike",
         "Flying",
         "Haste",
+        "Protection",
         "Trample",
         "Vigilance"
       ]
