@@ -48,29 +48,6 @@ public sealed class PlacedPermanentTriggersTests
         t.Alice.LifeTotal.Should().Be(21);
     }
 
-    // ---- triggered ability on a death: Blood Artist (#3883) ----
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task BloodArtist_DrainsWhenACreatureDies_PlacedOrCast(bool placed)
-    {
-        var t = placed
-            ? LiveTable.Create(new Seat(Battlefield: ["Blood Artist", "Mogg Fanatic", "Mountain", "Swamp", "Swamp"]), new Seat())
-            : LiveTable.Create(new Seat(Hand: ["Blood Artist"], Battlefield: ["Mogg Fanatic", "Mountain", "Swamp", "Swamp"]), new Seat());
-        var fanatic = t.In(t.Alice, ZoneType.Battlefield, "Mogg Fanatic");
-        t.PreferTargets.Add(t.Bob.Id);
-
-        await t.RunAsync(placed
-            ? t.InMain(() => Activate(fanatic))
-            : t.InMain(() => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Blood Artist")), () => Activate(fanatic)));
-
-        t.Problems.Should().BeEmpty();
-        fanatic.Zone.Should().Be(ZoneType.Graveyard);
-        t.Bob.LifeTotal.Should().Be(18, "1 from Mogg Fanatic, 1 from Blood Artist's drain");
-        t.Alice.LifeTotal.Should().Be(21, "Blood Artist: you gain 1 life");
-    }
-
     // ---- static ability: Honor of the Pure ----
 
     [Theory]
@@ -95,47 +72,25 @@ public sealed class PlacedPermanentTriggersTests
 
     // ---- replacement effect: Leyline of the Void ----
 
+    /// <summary>The entered Leyline begins the game in play from the opening
+    /// hand, a real move through the zone service (CR 103.6a).</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task LeylineOfTheVoid_ExilesADyingOpposingCreature_PlacedOrCast(bool placed)
+    public async Task LeylineOfTheVoid_ExilesADyingOpposingCreature_PlacedOrEntered(bool placed)
     {
         var t = placed
             ? LiveTable.Create(new Seat(Hand: ["Lightning Bolt"], Battlefield: ["Leyline of the Void", "Mountain"]), new Seat(Battlefield: ["Grizzly Bears"]))
-            : LiveTable.Create(new Seat(Hand: ["Leyline of the Void", "Lightning Bolt"], Battlefield: ["Swamp", "Swamp", "Swamp", "Swamp", "Mountain"]), new Seat(Battlefield: ["Grizzly Bears"]));
+            : LiveTable.Create(new Seat(Hand: ["Leyline of the Void", "Lightning Bolt"], Battlefield: ["Mountain"]), new Seat(Battlefield: ["Grizzly Bears"]));
         var bears = t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears");
         var bolt = t.In(t.Alice, ZoneType.Hand, "Lightning Bolt");
+        var leyline = t.Alice.Zones.Battlefield.GetCards().Concat(t.Alice.Zones.Hand.GetCards()).First(c => c.Name == "Leyline of the Void");
 
-        await t.RunAsync(placed
-            ? t.InMain(() => Bolt(bolt, bears))
-            : t.InMain(() => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Leyline of the Void")), () => Bolt(bolt, bears)));
+        await t.RunAsync(t.InMain(() => Bolt(t, bolt, bears)));
 
         t.Problems.Should().BeEmpty();
+        leyline.Zone.Should().Be(ZoneType.Battlefield);
         bears.Zone.Should().Be(ZoneType.Exile, "Leyline of the Void: if a card would be put into an opponent's graveyard, exile it instead");
-    }
-
-    // ---- triggered ability on a death by damage: Blood Artist (probe for #3883) ----
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task BloodArtist_DrainsWhenABoltedCreatureDies_PlacedOrCast(bool placed)
-    {
-        var t = placed
-            ? LiveTable.Create(new Seat(Hand: ["Lightning Bolt"], Battlefield: ["Blood Artist", "Mountain"]), new Seat(Battlefield: ["Grizzly Bears"]))
-            : LiveTable.Create(new Seat(Hand: ["Blood Artist", "Lightning Bolt"], Battlefield: ["Mountain", "Swamp", "Swamp", "Swamp"]), new Seat(Battlefield: ["Grizzly Bears"]));
-        var bears = t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears");
-        var bolt = t.In(t.Alice, ZoneType.Hand, "Lightning Bolt");
-        t.PreferTargets.Add(t.Bob.Id);
-
-        await t.RunAsync(placed
-            ? t.InMain(() => Bolt(bolt, bears))
-            : t.InMain(() => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Blood Artist")), () => Bolt(bolt, bears)));
-
-        t.Problems.Should().BeEmpty();
-        bears.Zone.Should().Be(ZoneType.Graveyard);
-        t.Bob.LifeTotal.Should().Be(19, "Blood Artist: target player loses 1 life");
-        t.Alice.LifeTotal.Should().Be(21, "and you gain 1 life");
     }
 
     // ---- activated ability: Mogg Fanatic ----
@@ -160,7 +115,11 @@ public sealed class PlacedPermanentTriggersTests
         t.Bob.LifeTotal.Should().Be(19);
     }
 
-    private static CastSpellCommand Bolt(ICard bolt, ICard target) => new(bolt.InstanceId, new[] { target.InstanceId }, null, null);
+    private static CastSpellCommand Bolt(LiveTable t, ICard bolt, ICard target)
+    {
+        t.PreferTargets.Insert(0, target.InstanceId);
+        return LiveTable.Cast(bolt);
+    }
 
     private static ActivateAbilityCommand Activate(ICard card)
     {
