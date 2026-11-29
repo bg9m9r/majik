@@ -45,12 +45,22 @@ internal static class CastOptions
     /// <summary>The back face of a modal double-faced card in hand: a land
     /// face is played, a spell face is cast.</summary>
     public const string BackFaceKind = "BackFace";
+    /// <summary>One half of a split card (CR 709.3).</summary>
+    public const string SplitHalfKind = "SplitHalf";
+    /// <summary>Both halves of a split card with fuse (CR 702.102).</summary>
+    public const string FuseKind = "Fuse";
+    /// <summary>An adventurer card's adventure (CR 715.3).</summary>
+    public const string AdventureKind = "Adventure";
 
     public const string NormalId = "normal";
     public const string FlashbackId = "flashback";
     public const string GrantedFlashbackId = "flashback-granted";
     public const string FromExileId = "exile";
     public const string BackFaceId = "back-face";
+    public const string SplitLeftId = "split-left";
+    public const string SplitRightId = "split-right";
+    public const string FuseId = "fuse";
+    public const string AdventureId = "adventure";
     public const string PitchIdPrefix = "pitch:";
 
     /// <summary>Brace form ("{2}{R}"); "{0}" for a cost of no mana.</summary>
@@ -93,8 +103,35 @@ internal static class CastOptions
             yield break;
         }
 
+        // CR 709.3 — a split card offers each half: the left half is the
+        // card's printed spell, the right half (and, with fuse, both halves,
+        // CR 702.102) is cast for its own cost. The half travels with the
+        // option, so no prompt asks which half.
+        if (SplitCards.For(card) is { } split)
+        {
+            yield return new CastOption(SplitLeftId, card, ZoneType.Hand, SplitHalfKind, printed,
+                $"Cast {split.Left.Name}", Alternative: null, Additional: null);
+            yield return new CastOption(SplitRightId, card, ZoneType.Hand, SplitHalfKind, split.Right.Cost,
+                $"Cast {split.Right.Name}", new SplitCardCastCost(split, fused: false), Additional: null);
+            if (split.Fuse)
+            {
+                yield return new CastOption(FuseId, card, ZoneType.Hand, FuseKind, split.FusedCost,
+                    $"Cast {split.Left.Name} and {split.Right.Name} (fused)", new SplitCardCastCost(split, fused: true), Additional: null);
+            }
+            yield break;
+        }
+
         yield return new CastOption(NormalId, card, ZoneType.Hand, NormalKind, printed,
             $"Cast {card.Name}", Alternative: null, Additional: null);
+
+        // CR 715.3 — an adventurer card may be cast as its adventure. When the
+        // adventure resolves the card is exiled, and the adventure's caster (CR 715.3d) may cast the
+        // creature from exile (offered there as a cast from exile).
+        if (card is Card { AdventureSpec: { } adventure })
+        {
+            yield return new CastOption(AdventureId, card, ZoneType.Hand, AdventureKind, adventure.ManaCost,
+                $"Cast {adventure.Name} (adventure)", new AdventureAlternativeCost(adventure), Additional: null);
+        }
 
         // CR 118.9 — pitch: exile a card of the named colour from hand (and
         // maybe pay life) rather than pay the mana cost. One option per card

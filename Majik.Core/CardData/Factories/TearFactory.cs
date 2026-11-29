@@ -59,6 +59,16 @@ namespace Majik.Core.CardData.Factories;
 [CardName("Tear")]
 public static class TearFactory
 {
+    /// <summary>
+    /// Issue 3640, stage 2 — the Tear half's spell, cast from its split card
+    /// (CR 709.3): the cast dispatcher finds it by the half's name.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return TearFactory.BuildDefinition(ctx.Resolver);
+    }
+
     public const string CardName = "Tear";
     public const string SisterName = "Wear";
     public const string Slug = "tear";
