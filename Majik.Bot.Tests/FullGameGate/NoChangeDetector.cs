@@ -24,7 +24,7 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// <item><c>NoChange|Activation|name</c>: an activated ability of that card
 /// (CR 602) that resolved without changing the game.</item>
 /// </list>
-/// "The game" is a fingerprint: each player's life, loss, counters and the
+/// "The game" is a fingerprint: each player's life, loss, mana pool, counters and the
 /// instance ids in every zone (library order included); for each permanent
 /// its controller, tapped state, counters, power, toughness and damage as the
 /// game computes them (CR 613), keywords and attachment; the objects on the
@@ -161,6 +161,9 @@ public sealed class NoChangeDetector
         {
             fp[$"{who} life"] = p.LifeTotal.ToString();
             fp[$"{who} lost"] = p.HasLost.ToString();
+            // CR 106.4 — mana a spell or ability adds stays in the pool until
+            // the step ends, so a ritual's whole effect is here.
+            fp[$"{who} mana pool"] = p.ManaPool.ToString();
             foreach (var t in CounterTypes)
                 if (p.GetCounters(t) is var n && n != 0) fp[$"{who} {t.Name}"] = n.ToString();
             foreach (var z in Zones)
