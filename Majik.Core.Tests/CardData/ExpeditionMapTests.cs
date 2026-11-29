@@ -15,12 +15,12 @@ namespace Majik.Core.Tests.CardData;
 /// Unit tests for <see cref="ExpeditionMapFactory"/>.
 ///
 /// Expedition Map — Artifact {1}.
-///   "{1}, {T}, Sacrifice Expedition Map: Search your library for a land
+///   "{2}, {T}, Sacrifice this artifact: Search your library for a land
 ///    card, reveal it, put it into your hand, then shuffle."
 ///
 /// Covers:
 /// - Identity (Artifact, {1}) + NamedCardFactory dispatch.
-/// - Single activated ability with three costs ({1}, Tap, Sacrifice) +
+/// - Single activated ability with three costs ({2}, Tap, Sacrifice) +
 ///   no target requests.
 /// - Resolve: sacrifices the map AND moves a land from library to hand
 ///   (deterministic first-land fallback when no agent registered).
@@ -110,8 +110,8 @@ public class ExpeditionMapTests
         tutor.TargetRequests.Should().BeEmpty();
 
         tutor.Costs.OfType<ManaCostCost>()
-            .Should().ContainSingle(c => c.Description.Contains("1"),
-                "tutor costs {1}");
+            .Should().ContainSingle(c => c.Description.Contains("2"),
+                "tutor costs {2}");
         tutor.Costs.OfType<AdditionalCost>()
             .Should().ContainSingle(c => c.CostType == AdditionalCostType.Tap,
                 "tutor taps the map");
