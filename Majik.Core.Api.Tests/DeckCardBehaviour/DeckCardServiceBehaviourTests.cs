@@ -35,7 +35,6 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
         ["Cori-Steel Cutter"] = "the second spell of the turn made no Monk token (flurry)",
         ["Cursed Totem"] = "Walking Ballista can still be activated with Cursed Totem in play",
         ["Dragon's Rage Channeler"] = "is 1/1, should be 3/3",
-        ["Emperor of Bones"] = "has 0 +1/+1 counters after adapt 2, should be 2; the activation is offered but does nothing",
         ["Harbinger of the Seas"] = "Bob's Steam Vents has subtypes [Island,Mountain], should be only Island (CR 305.7)",
         ["Indatha Triome"] = "land, built by binders not its factory: has no cycling ability in the hand; cycling from the hand is also not offered by any prompt (#3652)",
         ["Karn, the Great Creator"] = "Bob can still activate Mishra's Bauble",
