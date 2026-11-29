@@ -21,7 +21,7 @@ public static class SacrificeChoice
 
     /// <summary>
     /// Ask <paramref name="player"/> which permanent of the kind to sacrifice.
-    /// Returns null when none is eligible.
+    /// Returns null when none is eligible or the resolver declines.
     /// </summary>
     public static async ValueTask<Permanent?> ChooseAsync(
         ResolutionContext rc,
@@ -36,8 +36,11 @@ public static class SacrificeChoice
         var agent = rc.Agent ?? AgentRegistry.Get(player);
         if (agent is null || rc.Game is null)
         {
-            var resolved = resolver?.Invoke();
-            return resolved is not null && eligible.Contains(resolved) ? resolved : eligible[0];
+            // A supplied resolver decides, and null from it declines; with
+            // none, the first eligible permanent.
+            if (resolver is null) return eligible[0];
+            var resolved = resolver();
+            return resolved is not null && eligible.Contains(resolved) ? resolved : null;
         }
         var chosen = await agent.ChooseAsync(rc.Game, new ChoiceRequest(
             Kind: ChoiceKind.PickOne,

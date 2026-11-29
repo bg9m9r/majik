@@ -1,3 +1,4 @@
+using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
@@ -66,8 +67,9 @@ public static class ReflexiveTrigger
     /// <summary>
     /// The action happened: the trigger goes to the pending queue, to be put
     /// on the stack the next time a player would receive priority. Without a
-    /// live game (a direct-resolution unit test) it resolves at once with no
-    /// targets chosen, as the legacy path did.
+    /// registered trigger manager it chooses its targets and resolves at once;
+    /// with no game either, it resolves with none chosen (factories' resolver
+    /// fallbacks), as the legacy direct-resolution path did.
     /// </summary>
     public static async ValueTask FireAsync(TriggeredAbility trigger, ResolutionContext rc)
     {
@@ -76,6 +78,20 @@ public static class ReflexiveTrigger
         {
             triggers.EnqueuePending(trigger);
             return;
+        }
+        // No trigger manager (a bare driver or a direct resolution): choose the
+        // targets now, as putting it on the stack would (CR 603.3d: none to
+        // choose, and it does nothing), then resolve it.
+        if (trigger.TargetRequests.Count > 0 && rc.Game is not null)
+        {
+            var agent = rc.Agent ?? AgentRegistry.Get(trigger.Controller);
+            var chosen = await Targeting.TargetCollection.CollectAsync(
+                trigger.TargetRequests, card: trigger.Source as ICard, rc.Game, agent,
+                throwOnInsufficient: false, rc.Ct, chooser: trigger.Controller).ConfigureAwait(false);
+            if (Enumerable.Range(0, trigger.TargetRequests.Count).Any(i =>
+                    trigger.TargetRequests[i].MinTargets > 0 && (i >= chosen.Count || chosen[i].Count < trigger.TargetRequests[i].MinTargets)))
+                return;
+            trigger.SetChosenTargets(chosen);
         }
         await trigger.ResolveAsync(rc.Agent, rc.Game, rc.Ct).ConfigureAwait(false);
     }
@@ -101,13 +117,29 @@ public static class ReflexiveTrigger
         if (may)
         {
             var agent = rc.Agent ?? AgentRegistry.Get(controller);
-            if (agent is not null
-                && !await agent.ChooseYesNoAsync(question, intent, rc.Ct).ConfigureAwait(false))
+            if (agent is not null && !await AskAsync(agent, rc, question, intent).ConfigureAwait(false))
                 return false;
         }
         if (!await action().ConfigureAwait(false)) return false;
         await FireAsync(trigger(), rc).ConfigureAwait(false);
         return true;
+    }
+
+    /// <summary>The "you may" question as a yes/no choice prompt, which a
+    /// person sees and a bot answers by <paramref name="intent"/>. With no
+    /// game (a direct-resolution test) the agent's plain yes/no answers.</summary>
+    private static async ValueTask<bool> AskAsync(IPlayerAgent agent, ResolutionContext rc, string question, BotIntent intent)
+    {
+        if (rc.Game is null) return await agent.ChooseYesNoAsync(question, intent, rc.Ct).ConfigureAwait(false);
+        var answer = await agent.ChooseAsync(rc.Game, new ChoiceRequest(
+            Kind: ChoiceKind.YesNo,
+            Description: question,
+            Min: 0,
+            Max: 1,
+            Candidates: Array.Empty<object>(),
+            Intent: intent,
+            Optional: true), rc.Ct).ConfigureAwait(false);
+        return answer.Count > 0;
     }
 
     /// <summary>CR 608.2b — a target is still legal when its request would

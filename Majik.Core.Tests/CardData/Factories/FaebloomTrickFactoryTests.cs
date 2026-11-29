@@ -94,8 +94,8 @@ public class FaebloomTrickFactoryTests
         _alice.Zones.Hand.AddCard(card);
 
         var agent = new ScriptedAgent();
-        agent.QueueTargets(new[] { (object)bear });
         agent.QueueMana(ManaPayment.Empty);
+        agent.QueueTargets(new[] { (object)bear });
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -104,7 +104,9 @@ public class FaebloomTrickFactoryTests
             agent, ctx,
             alternativeCost: null);
 
-        _resolver.ResolveTop(_stack);
+        // CR 603.12 — the tap is a reflexive trigger: with the game threaded it
+        // asks for its target (the queued Bear) once the Faeries exist.
+        await _resolver.ResolveTopAsync(_stack, _ => agent, ctx);
 
         // Two 1/1 blue Faerie creature tokens with flying under the caster.
         var faeries = _alice.Zones.Battlefield.GetCards()

@@ -111,17 +111,16 @@ public class AgathasSoulCauldronTests
     }
 
     [Fact]
-    public void AgathasSoulCauldron_TapAbility_DeclaresGraveyardAndCreatureTargets()
+    public void AgathasSoulCauldron_TapAbility_TargetsOnlyTheGraveyardCard()
     {
         var c = AgathasSoulCauldronFactory.Create(_alice);
         var ability = TapAbility(c);
 
-        ability.TargetRequests.Should().HaveCount(2);
+        // CR 603.12 — the counter's "target creature you control" belongs to
+        // the reflexive trigger, chosen only once a creature card was exiled.
+        ability.TargetRequests.Should().ContainSingle();
         ability.TargetRequests[0].Description.Should().Contain("graveyard");
         ability.TargetRequests[0].MinTargets.Should().Be(1, "must exile a card");
-        ability.TargetRequests[1].Description.Should().Contain("creature you control");
-        ability.TargetRequests[1].MinTargets.Should().Be(0,
-            "the counter recipient is optional — non-creature exile / no creatures");
     }
 
     // -----------------------------------------------------------------------

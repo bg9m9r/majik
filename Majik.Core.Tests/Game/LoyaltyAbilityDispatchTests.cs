@@ -231,6 +231,10 @@ public class LoyaltyAbilityDispatchTests
         var alice = new LoyaltyActivatingAgent(grist, loyaltyChange: -2)
         { TargetChoice = victim };
         var driver = NewDriver(alice, new PassAgent());
+        // CR 603.12 — the destroy is a reflexive trigger, queued on the game's
+        // trigger manager (GameDriver registers it; a bare TurnDriver does not).
+        using var registry = TriggerManagerRegistry.PushScope();
+        TriggerManagerRegistry.Set(_triggers);
 
         await driver.RunTurnAsync(_alice, turnNumber: 2);
 

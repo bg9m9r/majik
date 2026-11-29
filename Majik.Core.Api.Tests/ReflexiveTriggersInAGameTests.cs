@@ -19,10 +19,10 @@ public partial class FactorySpellsInAGameTests
 {
     private const string GristSacrificeQuestion = "Sacrifice a creature?";
 
-    private static Seat GristSeat(params string[] battlefield) => new()
+    private static Seat GristSeat(string[] battlefield, string[]? no = null) => new()
     {
         Hand = ["Grist, the Hunger Tide"], Battlefield = battlefield,
-        Lands = [CardSubtype.Swamp, CardSubtype.Forest, CardSubtype.Forest],
+        Lands = [CardSubtype.Swamp, CardSubtype.Forest, CardSubtype.Forest], No = no ?? [],
     };
 
     private static Step[] CastGristAndMinusTwo(params string[] targets) =>
@@ -38,13 +38,16 @@ public partial class FactorySpellsInAGameTests
     [Fact]
     public async Task Grist_MinusTwo_Declined_SacrificesAndDestroysNothing()
     {
-        var alice = GristSeat("Memnite") with { No = [GristSacrificeQuestion] };
+        var alice = GristSeat(["Memnite"], [GristSacrificeQuestion]);
         var bob = new Seat { Battlefield = ["Grizzly Bears"] };
         var t = Build(alice, bob);
+        var asked = new List<string>();
+        t.Observe = p => { if (p.PlayerId == t.Alice.Id && p.ChoiceView?.Kind == "YesNo") lock (asked) asked.Add(p.Label ?? ""); };
 
         await Play(t, alice, bob, 1, 0, CastGristAndMinusTwo());
 
-        t.Questions.Should().Contain(q => q.StartsWith("A:") && q.Contains(GristSacrificeQuestion), "\"you may\" is asked as the −2 resolves");
+        asked.Should().Contain(q => q.Contains(GristSacrificeQuestion), "\"you may\" is asked as the −2 resolves");
+        t.Kinds.Should().NotContain("A:ChooseTargetsCommand", "declined, so nothing triggered and no target was asked");
         t.Find(t.Alice, "Memnite", ZoneType.Battlefield).Should().NotBeNull("Alice declined the sacrifice");
         t.Find(t.Bob, "Grizzly Bears", ZoneType.Battlefield).Should().NotBeNull("no sacrifice, so nothing triggered");
         GristLoyalty(t).Should().Be(1, "CR 606.4 — the −2 is a cost, paid whether or not Alice sacrifices");
@@ -53,7 +56,7 @@ public partial class FactorySpellsInAGameTests
     [Fact]
     public async Task Grist_MinusTwo_SacrificeThenDestroyTargetCreature()
     {
-        var alice = GristSeat("Memnite");
+        var alice = GristSeat(["Memnite"]);
         var bob = new Seat { Battlefield = ["Grizzly Bears", "Llanowar Elves"] };
         var t = Build(alice, bob);
 
@@ -68,7 +71,7 @@ public partial class FactorySpellsInAGameTests
     [Fact]
     public async Task Grist_MinusTwo_SacrificeThenDestroyTargetPlaneswalker()
     {
-        var alice = GristSeat("Memnite");
+        var alice = GristSeat(["Memnite"]);
         var bob = new Seat { Battlefield = ["Grizzly Bears", "Liliana of the Veil"] };
         var t = Build(alice, bob);
 
@@ -83,7 +86,7 @@ public partial class FactorySpellsInAGameTests
     [Fact]
     public async Task Grist_MinusTwo_TheSacrificedCreatureIsNotOffered()
     {
-        var alice = GristSeat("Memnite");
+        var alice = GristSeat(["Memnite"]);
         var bob = new Seat { Battlefield = ["Grizzly Bears"] };
         var t = Build(alice, bob);
 
@@ -98,7 +101,7 @@ public partial class FactorySpellsInAGameTests
     [Fact]
     public async Task Grist_MinusTwo_BobKillsTheTargetInResponse_TheTriggerDoesNothing()
     {
-        var alice = GristSeat("Memnite");
+        var alice = GristSeat(["Memnite"]);
         var bob = new Seat { Hand = ["Lightning Bolt"], Battlefield = ["Grizzly Bears", "Llanowar Elves"], Lands = [CardSubtype.Mountain] };
         var t = Build(alice, bob);
 
@@ -123,18 +126,54 @@ public partial class FactorySpellsInAGameTests
     [Fact]
     public async Task Grist_MinusTwo_TheDiesTriggerAndTheReflexiveTriggerAreOrderedByAlice()
     {
-        var alice = GristSeat("Zulaport Cutthroat");
+        var alice = GristSeat(["Zulaport Cutthroat"]);
         var bob = new Seat { Battlefield = ["Grizzly Bears"] };
         var t = Build(alice, bob);
 
         await Play(t, alice, bob, 1, 0, CastGristAndMinusTwo("Grizzly Bears"));
 
-        t.Kinds.Should().Contain("A:OrderTriggers", "two of Alice's triggers waited together, and she orders them");
+        t.Kinds.Should().Contain("A:OrderTriggersCommand", "two of Alice's triggers waited together, and she orders them");
         t.Find(t.Bob, "Grizzly Bears", ZoneType.Graveyard).Should().NotBeNull();
         t.Bob.LifeTotal.Should().Be(19, "Zulaport Cutthroat's dies trigger");
         t.Alice.LifeTotal.Should().Be(21);
     }
 
+    // Agatha's Soul Cauldron: "{T}: Exile target card from a graveyard. When
+    // a creature card is exiled this way, put a +1/+1 counter on target
+    // creature you control." With Memnite, the trigger's target is asked
+    // after the exile and gets the counter.
+    [Fact]
+    public async Task AgathasSoulCauldron_ExilesACreatureCard_ThenTheTriggerPutsACounterOnTheTarget()
+    {
+        var alice = new Seat { Battlefield = ["Agatha's Soul Cauldron", "Memnite"] };
+        var bob = new Seat { Graveyard = ["Grizzly Bears"] };
+        var t = Build(alice, bob);
+
+        await Play(t, alice, bob, 1, 0,
+            new Step(true, "Agatha's Soul Cauldron", () => true)
+            { Activate = true, From = ZoneType.Battlefield, Targets = ["Grizzly Bears", "Memnite"] });
+
+        t.Find(t.Bob, "Grizzly Bears", ZoneType.Exile).Should().NotBeNull();
+        t.Kinds.Count(k => k == "A:ChooseTargetsCommand").Should().Be(2, "the {T} ability's target, then the reflexive trigger's");
+        ((Permanent)t.Find(t.Alice, "Memnite", ZoneType.Battlefield)!).Counters.Count(Majik.Core.Counters.CounterType.PlusOnePlusOne).Should().Be(1);
+    }
+
+    // CR 603.3d — with no creature to put the counter on, the trigger has no
+    // legal target and is not put on the stack; the exile still happened.
+    [Fact]
+    public async Task AgathasSoulCauldron_WithNoCreatureToTarget_TheTriggerIsRemoved_ButTheCardIsExiled()
+    {
+        var alice = new Seat { Battlefield = ["Agatha's Soul Cauldron"] };
+        var bob = new Seat { Graveyard = ["Grizzly Bears"] };
+        var t = Build(alice, bob);
+
+        await Play(t, alice, bob, 1, 0,
+            new Step(true, "Agatha's Soul Cauldron", () => true)
+            { Activate = true, From = ZoneType.Battlefield, Targets = ["Grizzly Bears"] });
+
+        t.Find(t.Bob, "Grizzly Bears", ZoneType.Exile).Should().NotBeNull("the exile happened");
+        t.Kinds.Count(k => k == "A:ChooseTargetsCommand").Should().Be(1, "only the {T} ability's target; the trigger had none to choose");
+    }
     // Sorin, Imperious Bloodlord's second +1: "You may sacrifice a Vampire.
     // When you do, Sorin deals 3 damage to any target and you gain 3 life."
     [Fact]
