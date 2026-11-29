@@ -14,6 +14,8 @@ using Majik.Core.Players;
 using Majik.Core.Random;
 using Majik.Core.Zones;
 
+using Majik.Core.Api.Tests.DeckCardBehaviour;
+
 namespace Majik.Core.Api.Tests.DeckCoverage;
 
 /// <summary>
@@ -257,26 +259,9 @@ public static class RealGameProbe
             p.Zones.Library.RemoveCard(built);
             return built;
         }
-        foreach (var name in s.Hand)
-        {
-            var c = Take(name);
-            p.Zones.Hand.AddCard(c);
-            c.SetZone(ZoneType.Hand);
-        }
-        foreach (var name in s.Graveyard)
-        {
-            var c = Take(name);
-            p.Zones.Graveyard.AddCard(c);
-            c.SetZone(ZoneType.Graveyard);
-        }
-        foreach (var name in s.Battlefield)
-        {
-            var c = Take(name);
-            c.SetController(p);
-            c.SetZone(ZoneType.Battlefield);
-            if (c is Permanent perm) perm.HasSummoningSickness = false;
-            p.Zones.Battlefield.AddCard(c);
-        }
+        foreach (var name in s.Hand) StartingPosition.Put(facade, p, Take(name), ZoneType.Hand);
+        foreach (var name in s.Graveyard) StartingPosition.Put(facade, p, Take(name), ZoneType.Graveyard);
+        foreach (var name in s.Battlefield) StartingPosition.Put(facade, p, Take(name), ZoneType.Battlefield);
         if (s.Sideboard.Length > 0)
             facade.PopulateSideboard(p, s.Sideboard.Select(Shell).ToList());
     }

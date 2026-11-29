@@ -1143,11 +1143,11 @@ public sealed class TurnDriver
             // too (issue 3779). The offer (CastOptions) uses the same call.
             var cost = Majik.Core.Costs.CostReduction.TotalCost(
                 castCard, actor, _players, cast.AlternativeCost, cast.AdditionalCosts, castFace,
-                xValue: chosenX);
+                xValue: def.XInManaCost ? chosenX : null);
             // CR 601.2f — the announced X is part of that one calculation, so
             // reductions and a minimum apply to it and the mana prompt shows the
-            // amount to pay, not {X} (issue 3803).
-
+            // amount to pay, not {X} (issue 3803). X paid as life (Toxic Deluge,
+            // SpellDefinition.XInManaCost false) is not mana and stays out.
             // CR 609.4b — "you may spend mana as though it were mana of any
             // color to cast that spell" (Robber of the Rich). When the cast is
             // happening under a runtime exile-cast grant that carries the

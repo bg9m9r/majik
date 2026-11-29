@@ -162,6 +162,50 @@ public sealed class SplitAndAdventureCharacteristicsInAGameTests
         c.Name.Should().Be(card, "off the stack the card is its whole self again (CR 709.4, 715.4)");
     }
 
+    /// <summary>CR 709.3a, 709.4d, 715.3b, 202.3 — a counterspell that reads
+    /// mana value reads the spell cast: Ice and Petty Theft have mana value
+    /// 2 (Spell Snare counters them), Tear has 1 (Spell Snare has no legal
+    /// target, Minor Misstep counters it), and fused Wear // Tear has both
+    /// halves' combined 3 (CR 702.102c; Spell Snare has no legal target).
+    /// A countered spell does nothing; an uncountered one resolves.</summary>
+    [Theory]
+    [InlineData("Spell Snare", "Fire", new[] { "Island", "Island" }, "Cast Ice", true)]
+    [InlineData("Spell Snare", "Brazen Borrower", new[] { "Island", "Island" }, "Cast Petty Theft (adventure)", true)]
+    [InlineData("Spell Snare", "Wear", new[] { "Plains" }, "Cast Tear", false)]
+    [InlineData("Spell Snare", "Wear", new[] { "Mountain", "Mountain", "Plains" }, "Cast Wear and Tear (fused)", false)]
+    [InlineData("Minor Misstep", "Wear", new[] { "Plains" }, "Cast Tear", true)]
+    public async Task ManaValueCounterspells_ReadTheHalfCast(string counterName, string card, string[] lands, string label, bool counters)
+    {
+        var t = LiveTable.Create(new Seat(Hand: new[] { card }, Battlefield: lands),
+            new Seat(Hand: new[] { counterName }, Battlefield: new[] { "Island", "Grizzly Bears", "Mind Stone", "Blood Moon" }));
+        var c = t.In(t.Alice, ZoneType.Hand, card);
+        var counter = t.In(t.Bob, ZoneType.Hand, counterName);
+        var bears = (Permanent)t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears");
+        var bloodMoon = t.In(t.Bob, ZoneType.Battlefield, "Blood Moon");
+        var mindStone = t.In(t.Bob, ZoneType.Battlefield, "Mind Stone");
+        t.PreferTargets.Add(label.Contains("Tear") ? mindStone.InstanceId : bears.InstanceId);
+        t.PreferTargets.Add(bloodMoon.InstanceId);
+        var alice = new AliceCasts(t, c, label);
+        var bob = new BobResponds(t, counter);
+
+        await t.RunAsync(alice.Next, bob.Next);
+
+        t.Problems.Should().BeEmpty();
+        alice.Sent.Should().BeTrue("offered: " + string.Join("; ", alice.Seen));
+        bob.Sent.Should().Be(counters, counters
+            ? $"{counterName} can target {label[5..]} by the mana value of the spell cast"
+            : $"{label[5..]} has a mana value {counterName} cannot target");
+        counter.Zone.Should().Be(counters ? ZoneType.Graveyard : ZoneType.Hand);
+        // The spell's own effect happened exactly when it was not countered.
+        bool resolved = label switch
+        {
+            "Cast Ice" => bears.IsTapped,
+            "Cast Petty Theft (adventure)" => bears.Zone == ZoneType.Hand,
+            _ => bloodMoon.Zone != ZoneType.Battlefield,
+        };
+        resolved.Should().Be(!counters, counters ? $"{counterName} countered it" : "it resolved");
+    }
+
     /// <summary>CR 709.3a / 105.2 — on the stack each half has its own colour
     /// only: Fire is red, Ice is blue, the fused Wear // Tear red and white,
     /// Petty Theft blue (CR 715.3b).</summary>
