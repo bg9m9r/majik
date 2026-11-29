@@ -60,17 +60,15 @@ public sealed class GateBotIsTheClientBotTests
         var botKinds = KindsTheBotEnumerates();
 
         engineKinds.Except(botKinds).Should().BeEquivalentTo(NotCastByTheBot,
-            "a cast-option kind the bot learns to cast leaves the list, and a new kind is cast by the bot or listed");
+            "a cast-option kind the bot learns to cast leaves the list, and a new kind is cast by the bot or listed (the bot cast: {0})", string.Join(", ", botKinds.Order()));
         botKinds.Should().BeSubsetOf(engineKinds);
     }
 
     /// <summary>Kinds the engine offers that the bot's action enumeration
     /// (<see cref="LegalActionEnumerator.ForPriority"/>) does not produce, so
-    /// no gate game casts them. Filed as bg9m9r/majik#3854.</summary>
-    private static readonly string[] NotCastByTheBot =
-    {
-        "Flashback", "Pitch", "SplitHalf", "Fuse", "Adventure",
-    };
+    /// no gate game casts them. Empty since the bot reads the engine's offer
+    /// (bg9m9r/majik#3673, which closes #3854); shrink-only.</summary>
+    private static readonly string[] NotCastByTheBot = Array.Empty<string>();
 
     private static HashSet<string> KindsTheBotEnumerates()
     {
@@ -79,38 +77,62 @@ public sealed class GateBotIsTheClientBotTests
             "Lightning Bolt", "Burst Lightning", "Mulldrifter",
             "Emeria's Call // Emeria, Shattered Skyclave", "Fire // Ice", "Wear // Tear",
             "Force of Negation", "Faithless Looting", "Opt",
+            "Solitude", "Bonecrusher Giant", "Force of Vigor", "Llanowar Elves", "Skewer the Critics",
         };
         var lands = new[] { "Mountain", "Mountain", "Mountain", "Island", "Island", "Plains" };
         var deck = names.Concat(lands)
             .Select(n => DeckCardShellBuilder.Build(Repo.GetByName(n) ?? throw new InvalidOperationException(n)))
             .Concat(Enumerable.Range(0, 40).Select(_ => DeckCardShellBuilder.Build(Repo.GetByName("Wastes")!)))
             .ToList();
-        var other = Enumerable.Range(0, 60).Select(_ => DeckCardShellBuilder.Build(Repo.GetByName("Wastes")!)).ToList();
+        // Targets for the opponent's side: a creature (Solitude, Stomp), an
+        // artifact and an enchantment (Wear // Tear fused).
+        var theirs = new[] { "Grizzly Bears", "Ornithopter", "Propaganda" };
+        var other = theirs.Select(n => DeckCardShellBuilder.Build(Repo.GetByName(n) ?? throw new InvalidOperationException(n)))
+            .Concat(Enumerable.Range(0, 57).Select(_ => DeckCardShellBuilder.Build(Repo.GetByName("Wastes")!))).ToList();
         var facade = GameFacade.Create("Bot", "Other", deck, other, cardRepo: Repo);
         var self = facade.Alice;
         var zones = new ZoneService();
         ICard Take(string name) => self.Zones.Library.GetCards().First(c => c.Name == name || name.StartsWith(c.Name + " // ", StringComparison.Ordinal));
         foreach (var n in lands) zones.MoveCardTo(Take(n), ZoneType.Battlefield, self);
+        foreach (var n in theirs)
+            zones.MoveCardTo(facade.Bob.Zones.Library.GetCards().First(c => c.Name == n), ZoneType.Battlefield, facade.Bob);
         foreach (var n in names.Where(n => n is not ("Faithless Looting" or "Opt"))) zones.MoveCardTo(Take(n), ZoneType.Hand, self);
         zones.MoveCardTo(Take("Faithless Looting"), ZoneType.Graveyard, self);
         var opt = (Card)Take("Opt");
         zones.MoveCardTo(opt, ZoneType.Exile, self);
         opt.GrantRuntimeExileCast(self, ManaCost.Parse("U"));
 
-        var ctx = new GameContext(self, new[] { self, facade.Bob }, self, turnNumber: 3,
-            currentPhase: Majik.Core.StateMachine.StepStateType.PreCombatMain, stack: new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
+        // The cast dispatcher's spell definitions, as in a game: the engine
+        // offers a spell only when it has rules for it and its targets exist.
+        var stack = new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus());
+        var definitions = SpellDefinitionResolverFactory.Create(Repo)!;
+        GameContext Context(Majik.Core.Players.Player active) =>
+            new(self, new[] { self, facade.Bob }, active, turnNumber: 3,
+                currentPhase: Majik.Core.StateMachine.StepStateType.PreCombatMain, stack: stack)
+            {
+                SpellDefinitions = (card, caster) => definitions(card, caster, stack),
+            };
+        facade.Bob.LoseLife(1); // CR 702.137a — spectacle: an opponent lost life this turn.
         var kinds = new HashSet<string>();
-        foreach (var action in LegalActionEnumerator.ForPriority(ctx, self).OfType<PriorityAction.CastSpell>())
+        // Its own main phase, and the opponent's (a pitch cost like Force of
+        // Vigor's is offered only when it is not the caster's turn).
+        var actions = LegalActionEnumerator.ForPriority(Context(self), self)
+            .Concat(LegalActionEnumerator.ForPriority(Context(facade.Bob), self));
+        foreach (var action in actions.OfType<PriorityAction.CastSpell>())
         {
             kinds.Add(action switch
             {
+                { MdfcBackFace: true } => "BackFace",
                 { AlternativeCost: EvokeAlternativeCost } => "Evoke",
                 { AlternativeCost: ExileCastAlternativeCost } => "FromExile",
+                { AlternativeCost: FlashbackAlternativeCost } => "Flashback",
+                { AlternativeCost: PitchAlternativeCost } => "Pitch",
+                { AlternativeCost: AdventureAlternativeCost } => "Adventure",
+                { AlternativeCost: SpectacleAlternativeCost } => "Spectacle",
+                { AlternativeCost: SplitCardCastCost { Fused: true } } => "Fuse",
+                { AlternativeCost: SplitCardCastCost } => "SplitHalf",
                 { AlternativeCost: not null } => "Other:" + action.AlternativeCost.GetType().Name,
                 { AdditionalCosts: { } extra } when extra.OfType<KickerAdditionalCost>().Any() => "Kicked",
-                // A modal double-faced card whose front face is not affordable
-                // (Emeria's Call, {4}{W}{W}{W}) is listed for its land face.
-                { Card: Card { MdfcState.CastableBackFace.IsLand: true, ManaCostValue.TotalValue: > 6 } } => "BackFace",
                 _ => "Normal",
             });
         }
