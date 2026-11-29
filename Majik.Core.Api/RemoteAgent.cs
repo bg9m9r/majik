@@ -119,6 +119,10 @@ public sealed class RemoteAgent : IPlayerAgent
         Player? Defender,
         Majik.Core.Combat.AttackRestrictionRegistry? Restrictions);
 
+    // Why a ChooseMana answer cannot pay, for the open mana prompt (an activated
+    // ability's, #3708); null when the engine checks the payment itself.
+    private Func<ManaPayment, string?>? _pendingManaRefusal;
+
     public RemoteAgent(
         Player player,
         Func<Guid, ICard?>? cardLookup = null,
@@ -354,9 +358,18 @@ public sealed class RemoteAgent : IPlayerAgent
                 complete = Done<int>(tcs, mc.ModeIndex);
                 break;
             case ChooseManaCommand mp:
-                complete = Done<ManaPayment>(tcs, 
-                    new ManaPayment(mp.SourceInstanceIds.Select(ResolveCard).ToList()));
+            {
+                var answer = new ManaPayment(mp.SourceInstanceIds.Select(ResolveCard).ToList());
+                // CR 601.2g — an answer that cannot pay is refused with the
+                // reason and the mana prompt stays open (nothing is tapped).
+                if (_pendingManaRefusal?.Invoke(answer) is { } why)
+                {
+                    throw new InvalidOperationException(why);
+                }
+                _pendingManaRefusal = null;
+                complete = Done<ManaPayment>(tcs, answer);
                 break;
+            }
             case CancelCastCommand when tcs is not TaskCompletionSource<ManaPayment>:
                 // CR 601.2 / 732.1 — backing out at a mode, X or targets
                 // prompt of a cast: the agent throws CastCancelledException
@@ -373,6 +386,7 @@ public sealed class RemoteAgent : IPlayerAgent
                 // (must be a ChooseManaCommand awaiting) is enforced by
                 // _pendingKinds in Submit — a CancelCastCommand sent at
                 // any other prompt is rejected before reaching here.
+                _pendingManaRefusal = null;
                 complete = Done<ManaPayment>(tcs, ManaPayment.Cancelled);
                 break;
             case ActivateManaAbilityCommand ama:
@@ -1621,6 +1635,7 @@ public sealed class RemoteAgent : IPlayerAgent
         ArgumentNullException.ThrowIfNull(cost);
         ArgumentNullException.ThrowIfNull(subject);
         if (_pending != null) throw new InvalidOperationException("A prompt is already pending.");
+        _pendingManaRefusal = subject.Refusal;
         _pendingPayload = new PromptPayload(ManaPayment: new ManaPaymentViewDto(
             subject.StackEntryId, subject.Source.InstanceId,
             StateSnapshotter.DisplayName(subject.Source, _player),

@@ -46,6 +46,7 @@ public static class NoChangeAllowList
         ["NoChange|Cast|Kozilek's Command"] = Defect(3656, "modal spell bound with no effects"),
         ["NoChange|Cast|Kozilek's Return"] = Undiagnosed(),
         ["NoChange|Cast|March of Wretched Sorrow"] = Undiagnosed(),
+        ["NoChange|Cast|Metallic Rebuke"] = LegitimateNoOp("aimed at a creature spell paid with Cavern of Souls mana, which can't be countered (CR 101.2, 106.4)"),
         ["NoChange|Cast|Nourishing Shoal"] = Undiagnosed(),
         ["NoChange|Cast|Prismatic Ending"] = Undiagnosed(),
         ["NoChange|Cast|Pyroclasm"] = Undiagnosed(),
