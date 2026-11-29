@@ -47,6 +47,14 @@ public sealed record SpellDefinition(
     public bool IsMultiMode => Modes.Count > 0 && MaxModes > 1;
 
     /// <summary>
+    /// CR 107.3 / 601.2f — whether the announced X is paid as generic mana.
+    /// True for {X} in a mana cost; false when X sizes only a non-mana
+    /// additional cost ("pay X life", Toxic Deluge), which
+    /// <see cref="IVariableXAdditionalCost"/> pays instead.
+    /// </summary>
+    public bool XInManaCost { get; init; } = true;
+
+    /// <summary>
     /// Non-null view of <see cref="ModeIntents"/> — empty when no per-mode
     /// intents have been computed. Consumers should prefer this accessor
     /// so they don't need null-checks at every read site.
