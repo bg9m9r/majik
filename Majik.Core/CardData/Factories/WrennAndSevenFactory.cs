@@ -59,13 +59,10 @@ namespace Majik.Core.CardData.Factories;
 ///   auto-picks every land in hand. <see cref="LoyaltyAbility"/> doesn't yet
 ///   declare interactive choices — same posture as
 ///   <see cref="WrennAndSixFactory"/> / <see cref="WrennAndRealmbreakerFactory"/>.
-/// - <b>−8 emblem "no maximum hand size"</b>: the engine does not enforce a
-///   maximum hand size (no cleanup-step discard-to-seven is run — see
-///   <see cref="ReliquaryTowerFactory"/> / <see cref="SeaGateRestorationFactory"/>),
-///   so the emblem's rider is structural only. The emblem is minted with no
-///   live ability so it shows up in <see cref="Player.Emblems"/> for log /
-///   UI; once the maximum-hand-size SBA is wired this clause becomes a no-op
-///   confirmation rather than new infra.
+/// - <b>−8 emblem "no maximum hand size"</b>: an emblem lasts for the rest
+///   of the game, so the −8 sets
+///   <see cref="Player.RemoveMaximumHandSizeForRestOfGame"/> (CR 402.2) and
+///   mints the emblem, with no live ability of its own, for log / UI.
 /// - <b>Shape-path −3 token CDA</b>: the single-argument
 ///   <see cref="Create(Player)"/> path mints the token but, with no
 ///   <see cref="ContinuousEffectsService"/>, the CDA P/T is not registered;
@@ -230,9 +227,8 @@ public static class WrennAndSevenFactory
         //     size."
         // CR 110.4a — a permanent card is an artifact / battle / creature /
         // enchantment / land / planeswalker card (instants / sorceries are
-        // NOT permanent cards). The emblem's "no maximum hand size" rider is
-        // structural only — the engine doesn't enforce a maximum hand size
-        // (ReliquaryTower / SeaGate Restoration precedent).
+        // NOT permanent cards). CR 402.2 — the emblem's "no maximum hand
+        // size" lasts the rest of the game.
         // -----------------------------------------------------------------
         wrenn.AddAbility(new LoyaltyAbility(wrenn, -8, () =>
         {
@@ -248,9 +244,9 @@ public static class WrennAndSevenFactory
                 card.SetZone(ZoneType.Hand);
             }
 
-            // CR 114 — emblem in the controller's command zone. Structural
-            // only (the "no maximum hand size" SBA isn't wired — see class
-            // xmldoc "Deferred").
+            // CR 114 — emblem in the controller's command zone; its
+            // "You have no maximum hand size" (CR 402.2) is the player switch.
+            controller.RemoveMaximumHandSizeForRestOfGame();
             var emblem = new Emblem(
                 controller: controller,
                 sourceName: "Wrenn and Seven — no-maximum-hand-size emblem",

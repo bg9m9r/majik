@@ -23,10 +23,10 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 | Azorius Blink | 29 | 26 | 0 | 3 | no |
 | Azorius Control | 31 | 22 | 5 | 4 | no |
 | Azorius Lotus Belcher | 26 | 10 | 5 | 11 | no |
-| Belcher | 24 | 11 | 4 | 9 | no |
-| Boros Energy | 35 | 20 | 6 | 9 | no |
-| Boros Land Destruction | 28 | 22 | 2 | 4 | no |
-| Burn | 28 | 25 | 2 | 1 | no |
+| Belcher | 24 | 11 | 3 | 10 | no |
+| Boros Energy | 35 | 20 | 5 | 10 | no |
+| Boros Land Destruction | 28 | 22 | 1 | 5 | no |
+| Burn | 28 | 25 | 1 | 2 | no |
 | Dimir Midrange | 32 | 24 | 5 | 3 | no |
 | Domain Zoo | 32 | 23 | 6 | 3 | no |
 | Eldrazi Broodscale | 26 | 18 | 2 | 6 | no |
@@ -40,7 +40,7 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 | Mono-Black Midrange | 21 | 9 | 3 | 9 | no |
 | Neobrand | 28 | 17 | 7 | 4 | no |
 | Prowess | 28 | 23 | 2 | 3 | no |
-| Rhinos | 31 | 22 | 7 | 2 | no |
+| Rhinos | 31 | 22 | 6 | 3 | no |
 | Ruby Storm | 33 | 22 | 5 | 6 | no |
 | Sultai Midrange | 27 | 19 | 4 | 4 | no |
 | Yawgmoth | 30 | 21 | 5 | 4 | no |
