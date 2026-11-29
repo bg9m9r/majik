@@ -467,7 +467,7 @@ public static class Fx
     /// <param name="eventBus">Optional explicit bus. When supplied the
     /// <see cref="DiscardedEvent"/> is published there directly; otherwise the
     /// player's registered bus (via <see cref="EventBusRegistry"/>) is used.</param>
-    public static void DiscardCard(Player player, ICard card, bool wasCost, IEventBus? eventBus = null)
+    public static void DiscardCard(Player player, ICard card, bool wasCost, IEventBus? eventBus = null, bool forCycling = false)
     {
         if (player is null) throw new ArgumentNullException(nameof(player));
         if (card is null) throw new ArgumentNullException(nameof(card));
@@ -569,7 +569,7 @@ public static class Fx
             }
         }
 
-        bus?.Publish(new DiscardedEvent(player, card, wasCost));
+        bus?.Publish(new DiscardedEvent(player, card, wasCost) { ForCycling = forCycling });
     }
 
     /// <summary>
