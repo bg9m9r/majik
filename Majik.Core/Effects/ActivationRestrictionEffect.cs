@@ -67,4 +67,7 @@ public sealed class ActivationRestrictionEffect : ContinuousEffect
     public override bool ExpiresAtEndOfTurn => _expiresEot;
 
     public override void Apply(CreatureCharacteristics chars) { /* no-op — queried instead */ }
+
+    /// <summary>Queried directly, never applied in the layer pass.</summary>
+    public override bool ChangesCharacteristics => false;
 }

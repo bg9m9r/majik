@@ -24,7 +24,6 @@ public static class NoChangeAllowList
         ["NoChange|Activation|Emry, Lurker of the Loch"] = Undiagnosed,
         ["NoChange|Activation|Fulminator Mage"] = Undiagnosed,
         ["NoChange|Activation|Ghost Quarter"] = Undiagnosed,
-        ["NoChange|Activation|Goblin Bombardment"] = Undiagnosed,
         ["NoChange|Activation|Guide of Souls"] = Undiagnosed,
         ["NoChange|Activation|Mishra's Bauble"] = Undiagnosed,
         ["NoChange|Activation|Mutavault"] = Undiagnosed,

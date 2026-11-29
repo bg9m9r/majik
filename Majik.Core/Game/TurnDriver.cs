@@ -595,7 +595,7 @@ public sealed class TurnDriver
 
         var eligibleBlockers = defender.Zones.Battlefield.GetCards()
             .OfType<Creature>()
-            .Where(c => !c.IsTapped)
+            .Where(c => !c.IsTapped && !CannotBlock(c))
             .ToList();
 
         var ctx = new GameContext(
@@ -1674,7 +1674,7 @@ public sealed class TurnDriver
             .ToList();
         var eligibleBlockers = defender.Zones.Battlefield.GetCards()
             .OfType<Permanent>()
-            .Where(c => c.IsEffectivelyCreature() && !c.IsTapped)
+            .Where(c => c.IsEffectivelyCreature() && !c.IsTapped && !CannotBlock(c))
             .ToList();
 
         // UX fast-path: if the active player has zero eligible attackers,
@@ -1732,6 +1732,11 @@ public sealed class TurnDriver
         await PriorityRound(attacker, ct);
     }
 
+    /// <summary>CR 509.1a — a creature under a "can't block" restriction this
+    /// turn (Falter, "creatures without flying can't block this turn") is
+    /// not offered as a blocker.</summary>
+    private bool CannotBlock(Permanent permanent) =>
+        _continuousEffects?.HasRestriction(permanent, Majik.Core.Effects.CombatRestriction.CannotBlock) == true;
     private void Cleanup(Player active)
     {
         // 1. Discard down to hand size (default 7).
