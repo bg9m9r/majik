@@ -1035,7 +1035,7 @@ public sealed class TurnDriver
             // existing prompt route hits when the agent picks no sources.
             var canAutoPayFromPool = cost.HybridPips.Count == 0
                 && cost.PhyrexianPips.Count == 0
-                && actor.ManaPool.CanPay(cost);
+                && actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor)).CanPay(cost);
 
             ManaPayment payment;
             if (canAutoPayFromPool)
@@ -1048,7 +1048,18 @@ public sealed class TurnDriver
                 // auto-pay works on the prompt (display only).
                 var subject = new Majik.Core.Players.Agents.ManaPaymentSubject(
                     castCard, castFlow.PeekNextCastId(castCard),
-                    manaResolver.CanAfford(actor, cost));
+                    manaResolver.CanAfford(actor, cost, castCard))
+                {
+                    // CR 601.2g / 106.4 — the same rule as an ability's mana: an
+                    // answer naming sources that cannot pay is refused and the
+                    // prompt stays open.
+                    Refusal = answer => Majik.Core.Costs.ActivationMana.RefusalFor(
+                        actor, cost, answer, exclude: null,
+                        Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor), manaResolver,
+                        // An empty answer goes on to payment, which fails and
+                        // reverses the cast when nothing can pay (CR 732.1).
+                        autoAvailable: true, castCard.Name),
+                };
                 payment = await _agents[actor].ChooseManaSourcesForAsync(ctx, cost, subject, ct);
                 // CR 601.2 / CR 727 — remote player aborted the cast at
                 // the cost-payment prompt. Nothing has been paid yet
@@ -1072,8 +1083,9 @@ public sealed class TurnDriver
                 // existing Pay call — which fails gracefully and rotates the
                 // hand, same as before.
                 if (payment.Sources.Count == 0
-                    && !actor.ManaPool.CanPay(cost)
-                    && manaResolver.TryAutoSelectSources(actor, cost, out var autoPayment))
+                    && !actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor)).CanPay(cost)
+                    && manaResolver.TryAutoSelectSources(actor, cost, out var autoPayment, exclude: null,
+                        spend: Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor)))
                 {
                     payment = autoPayment;
                 }

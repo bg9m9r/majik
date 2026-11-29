@@ -88,6 +88,17 @@ public sealed class ManaPaymentResolver
         payer.ManaPool.CanPay(cost) || TryAutoSelectSources(payer, cost, out _);
 
     /// <summary>
+    /// <see cref="CanAfford(Player, ManaCost)"/> for casting <paramref name="spell"/>:
+    /// floating mana and sources count only as far as the spell may spend
+    /// them (CR 106.4).
+    /// </summary>
+    public bool CanAfford(Player payer, ManaCost cost, ICard spell)
+    {
+        var spend = ManaSpendContext.ForProspectiveCast(spell, payer);
+        return payer.SpendablePool(spend).CanPay(cost) || TryAutoSelectSources(payer, cost, out _, exclude: null, spend);
+    }
+
+    /// <summary>
     /// The mana ability each source in <paramref name="payment"/> activates to
     /// pay <paramref name="matchCost"/>, or null when the sources cannot pay it
     /// together with the floating pool (nothing is tapped). Shared by
@@ -808,7 +819,13 @@ public sealed class ManaPaymentResolver
         // the player's pool buckets, so the reported colors-spent stay accurate.
         var matchCost = spendAsAnyColor ? cost.WithColoredFoldedToGeneric() : cost;
 
-        var abilities = PickAbilities(payer, matchCost, payment);
+        // CR 106.4 — pick each source's ability under the spell's spend: a
+        // source with restricted and unrestricted abilities (Delighted
+        // Halfling's {C} beside its legendary-only colours) pays a generic pip
+        // with the unrestricted one (#3673). The spell is probed, not cast.
+        var spellContext = spentOn != null ? new Mana.ProspectiveSpell(spentOn, payer) : null;
+        var spend = spellContext != null ? ManaSpendContext.ForSpell(spellContext) : ManaSpendContext.None;
+        var abilities = PickAbilities(payer, matchCost, payment, spend);
         if (abilities is null) return false;
         var simulated = payer.ManaPool;
         var produced = new List<ManaCost>(abilities.Count);
@@ -828,9 +845,6 @@ public sealed class ManaPaymentResolver
         // any restricted ability in THIS payment. Recompute payability with the
         // blocked colored units removed; if it no longer covers the cost,
         // reject atomically (nothing has been tapped yet).
-        var spellContext = spentOn != null
-            ? new Spells.Spell(spentOn, payer)
-            : null;
         var blockedW = CountBlocked(payer, abilities, ValueObjects.ManaColor.White, spellContext);
         var blockedU = CountBlocked(payer, abilities, ValueObjects.ManaColor.Blue, spellContext);
         var blockedB = CountBlocked(payer, abilities, ValueObjects.ManaColor.Black, spellContext);

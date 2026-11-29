@@ -88,7 +88,7 @@ public static class ActivationMana
         if (!autoAvailable && mana.HybridPips.Count == 0 && mana.PhyrexianPips.Count == 0) return ProducedMana.None;
         var subject = new ManaPaymentSubject(source, null, autoAvailable)
         {
-            Refusal = answer => Refusal(actor, mana, answer, exclude, spend, resolver, autoAvailable),
+            Refusal = answer => RefusalFor(actor, mana, answer, exclude, spend, resolver, autoAvailable, "this ability"),
         };
         var chosen = await agent.ChooseManaSourcesForAsync(ctx, mana, subject, ct).ConfigureAwait(false);
         if (chosen.IsCancelled) return null;
@@ -98,33 +98,43 @@ public static class ActivationMana
             chosen = auto;
         }
         if (exclude is not null && chosen.Sources.Any(s => ReferenceEquals(s, exclude))) return ProducedMana.None;
-        var before = chosen.Sources.OfType<Permanent>().Where(p => !p.IsTapped).ToList();
+        // Every permanent untapped now: a mana ability's own cost can tap one
+        // that is not a source (Springleaf Drum taps a creature).
+        var before = actor.Zones.Battlefield.GetCards().OfType<Permanent>().Where(p => !p.IsTapped).ToList();
         return resolver.ProduceFor(actor, mana, chosen, spend, out var produced)
             ? new ProducedMana(actor, produced, before)
             : ProducedMana.None;
     }
 
-    /// <summary>Why <paramref name="answer"/> cannot pay the ability's mana, or
-    /// null when it can.</summary>
-    private static string? Refusal(Player actor, ManaCost mana, ManaPayment answer, ICard? exclude,
-        ManaSpendContext spend, ManaPaymentResolver resolver, bool autoAvailable)
+    /// <summary>
+    /// Why <paramref name="answer"/> cannot pay <paramref name="mana"/> for
+    /// <paramref name="what"/> (an ability, or a spell by name), or null when it
+    /// can (CR 601.2g, 106.4). Casts and activations share this rule: the named
+    /// sources, each through an ability whose mana the spend may use, must pay
+    /// the cost together with the floating mana.
+    /// </summary>
+    public static string? RefusalFor(Player actor, ManaCost mana, ManaPayment answer, ICard? exclude,
+        ManaSpendContext spend, ManaPaymentResolver resolver, bool autoAvailable, string what)
     {
         if (answer.IsCancelled) return null;
         if (answer.Sources.Count == 0)
             return autoAvailable ? null
-                : $"Your untapped sources cannot pay {mana.ToBraceString()} for this ability; choose sources or cancel (CR 601.2g).";
+                : $"Your untapped sources cannot pay {mana.ToBraceString()} for {what}; choose sources or cancel (CR 601.2g).";
         if (exclude is not null && answer.Sources.Any(s => ReferenceEquals(s, exclude)))
-            return $"{exclude.Name} is tapped or sacrificed by this ability's own cost, so it cannot also pay its mana (CR 602.2b).";
+            return $"{exclude.Name} is tapped or sacrificed by {what}'s own cost, so it cannot also pay its mana (CR 602.2b).";
         return resolver.CanProduceFor(actor, mana, answer, spend) ? null
-            : $"Those sources cannot pay {mana.ToBraceString()} for this ability; mana they may spend only on spells does not count (CR 601.2g, 106.4).";
+            : $"Those sources cannot pay {mana.ToBraceString()} for {what}; mana they may not spend on it does not count (CR 601.2g, 106.4).";
     }
 }
 
 /// <summary>
 /// The mana abilities an activation's mana step activated (CR 605.3a). When
-/// the activation then turns out illegal, <see cref="Reverse"/> undoes them:
-/// each source tapped here is untapped and the mana it added leaves the pool
-/// with its provenance (CR 732.1), so nothing stays tapped.
+/// the activation then turns out illegal, <see cref="Reverse"/> undoes them
+/// (CR 732.1): every permanent the step tapped (the sources, and a creature
+/// Springleaf Drum's cost tapped) is untapped, and the mana the sources added
+/// leaves the pool with its provenance. Not reversed: a source sacrificed for
+/// its mana stays in the graveyard with its mana floating, and life paid for
+/// mana is not given back (#3759).
 /// </summary>
 public sealed class ProducedMana
 {
@@ -152,11 +162,12 @@ public sealed class ProducedMana
         _reversed = true;
         foreach (var (ability, m) in _produced)
         {
-            // Only a source that is still there to untap is reversed; a source
-            // sacrificed for mana (a Treasure) cannot be, and its mana stays.
+            // Only a source that is still there is reversed; a source
+            // sacrificed for mana (Wild Cantor, a Treasure) cannot be, and its
+            // mana stays. Life paid for mana (a pain land, Fiery Islet) is not
+            // given back either (#3759).
             if (ability.Source is not Permanent perm || perm.Zone != Zones.ZoneType.Battlefield) continue;
-            if (!_untappedBefore.Contains(perm) || !perm.IsTapped) continue;
-            perm.Untap();
+            if (!_untappedBefore.Contains(perm)) continue;
             _payer.WithholdColoredMana(m.White, m.Blue, m.Black, m.Red, m.Green, colorless: m.Colorless);
             Remove(ManaColor.White, m.White);
             Remove(ManaColor.Blue, m.Blue);
@@ -169,6 +180,13 @@ public sealed class ProducedMana
             {
                 if (n > 0) _payer.RemoveProvenanceSlots(ability, color, n); // slots are keyed by the ability (ManaAbilityActivator.Produce)
             }
+        }
+
+        // Untap everything the mana step tapped: the sources, and a permanent a
+        // mana ability's own cost tapped (the creature Springleaf Drum taps).
+        foreach (var perm in _untappedBefore)
+        {
+            if (perm.Zone == Zones.ZoneType.Battlefield && perm.IsTapped) perm.Untap();
         }
     }
 }

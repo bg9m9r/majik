@@ -1,0 +1,134 @@
+using FluentAssertions;
+using Majik.Core.Api.Commands;
+using Majik.Core.Api.Tests.DeckCardBehaviour;
+using Majik.Core.Cards;
+using Majik.Core.Zones;
+using Xunit;
+
+namespace Majik.Core.Api.Tests;
+
+/// <summary>
+/// #3708 / #3726 — a spell's mana under its spend context (CR 106.4), in real
+/// games through <see cref="GameFacade"/>. Ancient Ziggurat's mana and Cavern of
+/// Souls' coloured mana pay only creature spells; Cavern's "{T}: Add {C}" pays
+/// anything. The offer, auto-pay and a payment naming its sources all choose,
+/// per source, an ability whose mana this spell may spend, whatever order the
+/// sources are in.
+/// </summary>
+public sealed class SpellManaSpendInAGameTests
+{
+    public static TheoryData<string, string[], bool> Payable()
+    {
+        var rows = new (string Spell, string[] Lands)[]
+        {
+            ("Lightning Bolt", new[] { "Cavern of Souls", "Mountain" }),
+            ("Shock", new[] { "Ancient Ziggurat", "Mountain" }),
+            ("Opt", new[] { "Cavern of Souls", "Island" }),
+            ("Mind Stone", new[] { "Cavern of Souls", "Wastes", "Wastes" }),
+            ("Talisman of Impulse", new[] { "Cavern of Souls", "Wastes", "Wastes" }),
+            ("Mind Stone", new[] { "Cavern of Souls", "Wastes" }), // Cavern's {C} pays a generic pip
+        };
+        var data = new TheoryData<string, string[], bool>();
+        foreach (var (spell, lands) in rows)
+        {
+            foreach (var order in new[] { lands, lands.Reverse().ToArray() })
+            {
+                data.Add(spell, order, false);
+                data.Add(spell, order, true);
+            }
+        }
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(Payable))]
+    public async Task ANoncreatureSpellIsPaidWithTheManaItMaySpend(string spell, string[] lands, bool nameTheSources)
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: new[] { spell }, Battlefield: lands, Library: new[] { "Island", "Island", "Island" }),
+            new Seat());
+        var card = t.In(t.Alice, ZoneType.Hand, spell);
+        // Named: every land whose mana this spell may spend (the Ziggurat makes none for a noncreature spell).
+        var landIds = t.Alice.Zones.Battlefield.GetCards().Where(c => c.Name != "Ancient Ziggurat").Select(c => c.InstanceId).ToList();
+        if (nameTheSources) t.ManaAnswer = _ => new ChooseManaCommand(landIds);
+        t.PreferTargets.Add(t.Bob.Id);
+        bool? offered = null;
+        bool? autoPayShown = null;
+        var sent = false;
+
+        await t.RunAsync(p =>
+        {
+            if (!t.AliceTurn || !t.IsMain || t.StackCount > 0 || sent) return null;
+            sent = true;
+            offered = p.LegalActions?.CastableCardIds.Contains(card.InstanceId);
+            return new CastSpellCommand(card.InstanceId, Array.Empty<Guid>(), null, null);
+        });
+        autoPayShown = t.Prompts.FirstOrDefault(p => p.ManaPayment is not null)?.ManaPayment?.AutoPayAvailable;
+
+        offered.Should().BeTrue();
+        autoPayShown.Should().NotBe(false, "the prompt says auto-pay works");
+        card.Zone.Should().NotBe(ZoneType.Hand, $"{spell} was cast: {string.Join("; ", t.Problems)}");
+        t.Problems.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Shock", "Ancient Ziggurat")]
+    [InlineData("Opt", "Cavern of Souls")]
+    public async Task ANoncreatureSpellIsNotOffered_OnRestrictedColouredManaAlone(string spell, string land)
+    {
+        // #3726 — the Ziggurat makes no mana Shock may spend; the Cavern makes
+        // only {C} for Opt, which needs {U}. Neither is offered, and a cast sent
+        // anyway taps nothing.
+        var t = LiveTable.Create(
+            new Seat(Hand: new[] { spell }, Battlefield: new[] { land }, Library: new[] { "Island", "Island" }),
+            new Seat());
+        var card = t.In(t.Alice, ZoneType.Hand, spell);
+        var source = (Permanent)t.In(t.Alice, ZoneType.Battlefield, land);
+        t.PreferTargets.Add(t.Bob.Id);
+        bool? offered = null;
+        var sent = false;
+
+        await t.RunAsync(p =>
+        {
+            if (!t.AliceTurn || !t.IsMain || t.StackCount > 0 || sent) return null;
+            sent = true;
+            offered = p.LegalActions?.CastableCardIds.Contains(card.InstanceId);
+            return new CastSpellCommand(card.InstanceId, Array.Empty<Guid>(), null, null);
+        });
+
+        offered.Should().BeFalse();
+        t.Problems.Should().NotContain(s => s.Contains("did not finish"));
+        card.Zone.Should().Be(ZoneType.Hand);
+        source.IsTapped.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task NamingASourceWhoseManaTheSpellMayNotSpend_IsRefusedWithAReason()
+    {
+        // Shock with Ancient Ziggurat and a Mountain named: the Ziggurat makes no
+        // mana Shock may spend, so the answer is refused and the prompt stays
+        // open (CR 601.2g, 106.4); the table then answers auto-pay, which taps
+        // only the Mountain.
+        var t = LiveTable.Create(
+            new Seat(Hand: new[] { "Shock" }, Battlefield: new[] { "Ancient Ziggurat", "Mountain" }),
+            new Seat());
+        var shock = t.In(t.Alice, ZoneType.Hand, "Shock");
+        var ziggurat = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Ancient Ziggurat");
+        var mountain = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Mountain");
+        var asked = 0;
+        t.ManaAnswer = _ => asked++ == 0 ? new ChooseManaCommand(new[] { ziggurat.InstanceId, mountain.InstanceId }) : null;
+        t.PreferTargets.Add(t.Bob.Id);
+        var sent = false;
+
+        await t.RunAsync(p =>
+        {
+            if (!t.AliceTurn || !t.IsMain || t.StackCount > 0 || sent) return null;
+            sent = true;
+            return new CastSpellCommand(shock.InstanceId, Array.Empty<Guid>(), null, null);
+        });
+
+        t.Problems.Should().ContainSingle(s => s.StartsWith("ChooseManaCommand rejected") && s.Contains("cannot pay {R} for Shock"));
+        ziggurat.IsTapped.Should().BeFalse();
+        mountain.IsTapped.Should().BeTrue();
+        t.Bob.LifeTotal.Should().Be(18);
+    }}

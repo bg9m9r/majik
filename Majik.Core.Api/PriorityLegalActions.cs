@@ -413,8 +413,16 @@ public static class PriorityLegalActions
     /// colour" permission are ignored; sources whose abilities have extra
     /// costs (filter lands, painlands' life) count as their printed output.
     /// </summary>
-    private static bool CanAfford(ICard card, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources) =>
-        CanAfford(card, self.ManaPool, self, cost, sources);
+    // CR 106.4 — casting reads the sources and the floating pool under the
+    // spell's spend, as the payment does: Ancient Ziggurat's coloured mana
+    // pays only a creature spell, Cavern of Souls' only through its {C}
+    // otherwise (#3726).
+    private static bool CanAfford(ICard card, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources)
+    {
+        var spend = ManaSpendContext.ForProspectiveCast(card, self);
+        var usable = sources.Select(s => s.For(spend)).OfType<ManaSource>().ToList();
+        return CanAfford(card, self.SpendablePool(spend), self, cost, usable);
+    }
 
     private static bool CanAfford(ICard card, ManaPool pool, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources)
     {

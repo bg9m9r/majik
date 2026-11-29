@@ -332,15 +332,14 @@ public sealed class ActivationManaSpendInAGameTests
             return new CastSpellCommand(card.InstanceId, Array.Empty<Guid>(), null, null);
         });
 
+        offered.Should().Be(castable, "the cast offer reads spend restrictions (#3726)");
+        t.Problems.Should().NotContain(s => s.Contains("did not finish"));
         if (castable)
         {
-            offered.Should().BeTrue();
             card.Zone.Should().Be(ZoneType.Battlefield);
         }
         else
         {
-            // The cast offer does not read spend restrictions yet (#3726), so
-            // only the payment side is checked: nothing is cast or tapped.
             card.Zone.Should().Be(ZoneType.Hand);
             ((Permanent)t.In(t.Alice, ZoneType.Battlefield, land)).IsTapped.Should().BeFalse();
             t.Bob.LifeTotal.Should().Be(20);
@@ -382,4 +381,89 @@ public sealed class ActivationManaSpendInAGameTests
         aliceCast.Should().BeTrue("Alice cast Counterspell at the Bears");
         counter.Zone.Should().Be(ZoneType.Graveyard);
         bears.Zone.Should().Be(ZoneType.Battlefield, "a creature spell paid with Cavern mana can't be countered");
+    }
+
+    /// <summary>A cost payable only while <paramref name="probe"/> is untapped
+    /// and on the battlefield: tapping or sacrificing it for mana makes the
+    /// activation illegal after its mana was made.</summary>
+    private sealed class WhileReadyCost(Permanent probe) : ICost
+    {
+        public string Description => "while the source is untapped and on the battlefield";
+        public bool CanPay(Player player) => !probe.IsTapped && probe.Zone == ZoneType.Battlefield;
+        public void Pay(Player player) { }
+    }
+
+    private static async Task<(LiveTable Table, bool Offered, bool Resolved, int PoolAfter)> ActivateWhileReady(
+        string[] battlefield, string source, string mana)
+    {
+        var t = LiveTable.Create(new Seat(Hand: None, Battlefield: battlefield), new Seat());
+        var host = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
+        var src = (Permanent)t.In(t.Alice, ZoneType.Battlefield, source);
+        var resolved = false;
+        var ability = new ActivatedAbility(host, t.Alice, costs: new ICost[]
+        {
+            new ManaCostCost(ValueObjects.ManaCost.Parse(mana)),
+            new WhileReadyCost(src),
+        }, effects: new IEffect[] { new ProbeEffect(() => resolved = true) });
+        host.AddAbility(ability);
+        var sent = false;
+        var offered = false;
+        var poolAfter = -1;
+        await t.RunAsync(p =>
+        {
+            if (!t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            if (sent)
+            {
+                // The next prompt in the same step, before the pool empties (CR 500.4).
+                if (poolAfter < 0) poolAfter = t.Alice.ManaPool.Total;
+                return null;
+            }
+            sent = true;
+            offered = Offered(p, host, ability);
+            return offered ? new ActivateAbilityCommand(host.InstanceId, ability.Id) : null;
+        });
+        return (t, offered, resolved, poolAfter);
+    }
+
+    [Fact]
+    public async Task Reversal_UntapsTheCreatureSpringleafDrumTapped()
+    {
+        // Springleaf Drum: "{T}, Tap an untapped creature you control: Add one
+        // mana of any color." Its own cost taps Grizzly Bears; when the
+        // activation is reversed (CR 732.1) the Drum and the Bears both untap.
+        var (t, offered, resolved, poolAfter) = await ActivateWhileReady(new[] { "Grizzly Bears", "Springleaf Drum" }, "Springleaf Drum", "{G}");
+
+        offered.Should().BeTrue();
+        resolved.Should().BeFalse();
+        ((Permanent)t.In(t.Alice, ZoneType.Battlefield, "Springleaf Drum")).IsTapped.Should().BeFalse();
+        ((Permanent)t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears")).IsTapped.Should().BeFalse("the creature the Drum's cost tapped is untapped too");
+        poolAfter.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Reversal_Gap_ASourceSacrificedForManaIsNotRestored()
+    {
+        // Wild Cantor: "Sacrifice this creature: Add one mana of any color."
+        // Not reversed today (#3759): the Cantor stays in the graveyard and its
+        // mana stays in the pool.
+        var (t, offered, resolved, poolAfter) = await ActivateWhileReady(new[] { "Grizzly Bears", "Wild Cantor" }, "Wild Cantor", "{G}");
+
+        offered.Should().BeTrue();
+        resolved.Should().BeFalse();
+        t.Alice.Zones.Graveyard.GetCards().Should().Contain(c => c.Name == "Wild Cantor");
+        poolAfter.Should().Be(1, "the Cantor's mana stays floating (#3759)");
+    }
+
+    [Fact]
+    public async Task Reversal_Gap_LifePaidForManaIsNotGivenBack()
+    {
+        // Fiery Islet: "{T}, Pay 1 life: Add {U} or {R}." The land untaps and its
+        // mana leaves the pool, but the life is not given back today (#3759).
+        var (t, offered, resolved, poolAfter) = await ActivateWhileReady(new[] { "Grizzly Bears", "Fiery Islet" }, "Fiery Islet", "{R}");
+
+        offered.Should().BeTrue();
+        resolved.Should().BeFalse();
+        ((Permanent)t.In(t.Alice, ZoneType.Battlefield, "Fiery Islet")).IsTapped.Should().BeFalse();
+        poolAfter.Should().Be(0);
+        t.Alice.LifeTotal.Should().Be(19, "the life paid stays paid (#3759)");
     }}

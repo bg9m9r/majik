@@ -69,9 +69,6 @@ public static class NoChangeAllowList
         ["NoChange|Reversed|Malevolent Rumble"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),
         ["NoChange|Reversed|Metallic Rebuke"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),
         ["NoChange|Reversed|Ral, Monsoon Mage"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),
-        ["NoChange|Reversed|Springleaf Drum"] = Defect(3726, "cast offered on Cavern of Souls mana, which it may spend only on creature spells; payment refuses it (CR 106.4)"),
-        ["NoChange|Reversed|Talisman of Impulse"] = Defect(3726, "cast offered on Cavern of Souls mana, which it may spend only on creature spells; payment refuses it (CR 106.4)"),
-        ["NoChange|Reversed|Vexing Bauble"] = Defect(3726, "cast offered on Cavern of Souls mana, which it may spend only on creature spells; payment refuses it (CR 106.4)"),
         ["NoChange|Reversed|Yawgmoth, Thran Physician"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),
         ["NoChange|Reversed|Young Wolf"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),
     };
