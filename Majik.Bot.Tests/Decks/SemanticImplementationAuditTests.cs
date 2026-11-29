@@ -323,7 +323,6 @@ public class SemanticImplementationAuditTests
             "Nurturing Pixie",         // +1/+1 bound in the ETB trigger; desc reads "then grow if returned"
             "Phelia, Exuberant Shepherd", // +1/+1-on-Phelia bound in the attack trigger; desc omits "counter"
             "Ragavan, Nimble Pilferer", // creates a Treasure TOKEN bound; desc reads "Treasure"
-            "Tasigur, the Golden Fang", // the {…}: Mill two … ability is bound; desc omits "mill"
             "Stormchaser's Talent",    // Level-2 "return target instant/sorcery to hand" bound on the level-up trigger; desc names the level
             "Generous Ent",            // ETB Food TOKEN bound (investigate-style); desc focuses on the gain-life rider
             "Old-Growth Troll",        // the Troll TOKEN is created by the granted Aura ability after it dies — off-card (granted-ability), not a standing ability
