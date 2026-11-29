@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Counters;
+using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
@@ -102,8 +103,21 @@ public static class YawgmothFactory
     public const string CardName = "Yawgmoth, Thran Physician";
     public const string PrintedManaCost = "{2}{B}{B}";
 
+    /// <summary>
+    /// The live game's build (#3683): the sacrifice cost publishes
+    /// <see cref="PermanentSacrificedEvent"/> on the game's event bus (CR
+    /// 701.16a), so "whenever a player sacrifices" payoffs see this outlet.
+    /// </summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return Build(ctx.Owner, ctx.Services.EventBus);
+    }
+
     /// <summary>Canonical build — see class xmldoc.</summary>
-    public static Creature Create(Player owner)
+    public static Creature Create(Player owner) => Build(owner, eventBus: null);
+
+    private static Creature Build(Player owner, IEventBus? eventBus)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -125,7 +139,7 @@ public static class YawgmothFactory
         //           (CR 115.1b — optional target), then draw a card.
         // ----------------------------------------------------------------
 
-        var sacrificeCost = new SacrificeAnotherCreatureCost(card);
+        var sacrificeCost = new SacrificeAnotherCreatureCost(card, eventBus);
 
         // Holds the constructed ability so it can be attached at the end. The
         // effects read their chosen targets / controller off the live
@@ -186,9 +200,7 @@ public static class YawgmothFactory
                     drawer.MarkTriedToDrawFromEmptyLibrary();
                     return ValueTask.CompletedTask;
                 }
-                drawer.Zones.Library.RemoveCard(top);
-                drawer.Zones.Hand.AddCard(top);
-                top.SetZone(ZoneType.Hand);
+                Fx.CompleteDraw(drawer, top);
                 return ValueTask.CompletedTask;
             });
 

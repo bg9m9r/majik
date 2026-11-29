@@ -100,7 +100,7 @@ AzoriusLotusBelcher	main	Force of Negation	2	works
 AzoriusLotusBelcher	main	Goblin Charbelcher	4	works	
 AzoriusLotusBelcher	main	Hydroelectric Specimen	4	cannot tell	line 1 (no oracle text in the card data)
 AzoriusLotusBelcher	main	Jwari Disruption	4	cannot tell	line 1 (no oracle text in the card data)
-AzoriusLotusBelcher	main	Lotus Bloom	4	cannot be cast	it has no mana cost (CR 118.6) and no other way to cast it is offered
+AzoriusLotusBelcher	main	Lotus Bloom	4	cannot tell	suspended with 3 time counters (CR 702.62a); it is cast at a later upkeep, after this one-turn position (SuspendInAGameTests plays it out)
 AzoriusLotusBelcher	main	Orim's Chant	3	works	
 AzoriusLotusBelcher	main	Preordain	4	works	
 AzoriusLotusBelcher	main	Razorgrass Ambush	2	cannot tell	its spell face deals damage to target attacking or blocking creature, and the position has no combat (the card data has no face text)
@@ -183,7 +183,7 @@ BorosEnergy	sideboard	Wear // Tear	2	cannot tell	line 1 (no oracle text in the c
 BorosLandDestruction	main	Arid Mesa	4	works	
 BorosLandDestruction	main	Blood Moon	3	works	
 BorosLandDestruction	main	Boom // Bust	3	cannot be cast	not offered as a cast with mana and targets available
-BorosLandDestruction	main	Fulminator Mage	3	works	
+BorosLandDestruction	main	Fulminator Mage	3	cannot tell	line 1 Sacrifice this creature: Destroy target nonbasic land.
 BorosLandDestruction	main	Ghost Quarter	2	works	
 BorosLandDestruction	main	Goblin Dark-Dwellers	2	works	
 BorosLandDestruction	main	Inspiring Vantage	4	works	
@@ -226,7 +226,7 @@ Burn	main	Mountain	3	works
 Burn	main	Sacred Foundry	1	works	
 Burn	main	Scalding Tarn	1	works	
 Burn	main	Searing Blaze	4	works	
-Burn	main	Skewer the Critics	4	missing ability	line 1 Spectacle
+Burn	main	Skewer the Critics	4	works	
 Burn	main	Skullcrack	4	works	
 Burn	main	Sunbaked Canyon	4	works	
 Burn	main	Wooded Foothills	1	works	
@@ -485,7 +485,7 @@ GrixisReanimator	main	Thought Scour	3	works
 GrixisReanimator	main	Thoughtseize	3	works	
 GrixisReanimator	main	Troll of Khazad-dûm	1	cannot tell	line 1 This creature can't be blocked except by three or more cr...
 GrixisReanimator	main	Undercity Sewers	1	works	
-GrixisReanimator	main	Unearth	3	cannot be cast	not offered as a cast with mana and targets available
+GrixisReanimator	main	Unearth	3	works	
 GrixisReanimator	main	Watery Grave	2	works	
 GrixisReanimator	sideboard	Abrade	2	works	
 GrixisReanimator	sideboard	Anger of the Gods	2	works	
@@ -534,7 +534,7 @@ LivingEnd	main	Forest	1	works
 LivingEnd	main	Generous Ent	4	works	
 LivingEnd	main	Hedge Maze	1	works	
 LivingEnd	main	Island	1	works	
-LivingEnd	main	Living End	3	cannot be cast	it has no mana cost (CR 118.6) and no other way to cast it is offered
+LivingEnd	main	Living End	3	cannot tell	suspended with 3 time counters (CR 702.62a); it is cast at a later upkeep, after this one-turn position (SuspendInAGameTests plays it out)
 LivingEnd	main	Mistrise Village	1	missing ability	line 3 {U}, {T}: The next spell you cast this turn can't be coun...
 LivingEnd	main	Misty Rainforest	4	works	
 LivingEnd	main	Oliphaunt	1	works	
@@ -589,7 +589,7 @@ Neobrand	main	Eladamri's Call	4	works
 Neobrand	main	Eldritch Evolution	4	missing ability	line 1 As an additional cost to cast this spell, sacrifice a cre...
 Neobrand	main	Forest	4	works	
 Neobrand	main	Generous Ent	4	works	
-Neobrand	main	Glimpse of Tomorrow	2	cannot be cast	it has no mana cost (CR 118.6) and no other way to cast it is offered
+Neobrand	main	Glimpse of Tomorrow	2	cannot tell	suspended with 3 time counters (CR 702.62a); it is cast at a later upkeep, after this one-turn position (SuspendInAGameTests plays it out)
 Neobrand	main	Griselbrand	4	works	
 Neobrand	main	Laboratory Maniac	1	cannot tell	line 1 If you would draw a card while your library has no cards ...
 Neobrand	main	Manamorphose	4	works	
@@ -640,7 +640,7 @@ Prowess	sideboard	Surgical Extraction	2	works
 Rhinos	main	Boseiju, Who Endures	1	works	
 Rhinos	main	Breeding Pool	1	works	
 Rhinos	main	Commercial District	1	works	
-Rhinos	main	Crashing Footfalls	4	cannot be cast	it has no mana cost (CR 118.6) and no other way to cast it is offered
+Rhinos	main	Crashing Footfalls	4	cannot tell	suspended with 4 time counters (CR 702.62a); it is cast at a later upkeep, after this one-turn position (SuspendInAGameTests plays it out)
 Rhinos	main	Dismember	1	works	
 Rhinos	main	Endurance	1	works	
 Rhinos	main	Fire // Ice	4	cannot tell	line 1 (no oracle text in the card data)

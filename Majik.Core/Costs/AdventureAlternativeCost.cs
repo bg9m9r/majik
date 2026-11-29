@@ -83,6 +83,13 @@ public sealed class AdventureAlternativeCost : IFaceCastCost
     public Majik.Core.Game.SpellDefinition? Definition(ICard card, Player caster, Majik.Core.Game.GameContext ctx) =>
         (Spec ?? (card as Card)?.AdventureSpec)?.BuildDefinition(caster, raw => raw);
 
+    /// <summary>CR 715.3b — on the stack an adventure has only its
+    /// alternative characteristics: its name, mana cost and type.</summary>
+    public SpellFace? Face(ICard card) =>
+        (Spec ?? (card as Card)?.AdventureSpec) is { } adventure
+            ? SpellFace.Spell(adventure.Name, adventure.ManaCost, adventure.AdventureType)
+            : null;
+
     public bool CanCastFor(ICard card, Player caster)
     {
         if (card == null || caster == null) return false;
@@ -132,9 +139,13 @@ public sealed class AdventureAlternativeCost : IFaceCastCost
         // CanCastFor; we additionally clear the runtime grant here in
         // ExileCastAlternativeCost.OnResolved so the permission doesn't
         // dangle if the card returns to exile by some other route).
-        if (card is Card concreteCard && concreteCard.ManaCostValue != null)
+        if (card is Card concreteCard)
         {
-            concreteCard.GrantRuntimeExileCast(caster, concreteCard.ManaCostValue);
+            // CR 715.4 — the creature is cast for its own mana cost, not the
+            // adventure's (which the card still has while it resolves).
+            ValueObjects.ManaCost printed;
+            using (concreteCard.ReadAsFace(null)) printed = concreteCard.ManaCostValue;
+            concreteCard.GrantRuntimeExileCast(caster, printed);
         }
     }
 }

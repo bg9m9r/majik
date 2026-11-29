@@ -57,7 +57,7 @@ public class ExilePlayPermissionTests
     // ── EndOfTurn ("this turn") expiry — Harnfel ────────────────────────────
 
     [Fact]
-    public void GrantUntil_EndOfTurn_ClearsOnFirstCasterCleanup()
+    public void GrantUntil_EndOfTurn_ClearsAtTheCleanupOfTheCurrentTurn()
     {
         var bus = new EventBus();
         var card = NewExiled(_alice);
@@ -65,21 +65,31 @@ public class ExilePlayPermissionTests
         ExilePlayPermission.GrantUntil(
             card, _alice, card.ManaCostValue, ExilePlayExpiry.EndOfTurn, bus);
 
-        // A non-caster cleanup must NOT expire a "this turn" grant.
-        bus.Publish(new StepStartedEvent(StepStateType.Cleanup, _bob));
-        card.RuntimeExileCastAllowedCaster.Should().BeSameAs(_alice,
-            "Bob's cleanup is not the caster's cleanup — grant survives");
-
-        // First cleanup the CASTER owns ends "this turn" — grant clears.
+        card.RuntimeExileCastAllowedCaster.Should().BeSameAs(_alice);
         bus.Publish(new StepStartedEvent(StepStateType.Cleanup, _alice));
         card.RuntimeExileCastAllowedCaster.Should().BeNull(
-            "first caster cleanup = end of this turn — grant revoked (CR 514.2)");
+            "this turn's cleanup ends \"this turn\" — grant revoked (CR 514.2)");
+    }
+
+    [Fact]
+    public void GrantUntil_EndOfTurn_GrantedOnAnOpponentsTurn_ClearsAtThatTurnsCleanup()
+    {
+        var bus = new EventBus();
+        var card = NewExiled(_alice);
+
+        // Alice's grant is made during Bob's turn (an instant-speed impulse).
+        ExilePlayPermission.GrantUntil(
+            card, _alice, card.ManaCostValue, ExilePlayExpiry.EndOfTurn, bus);
+
+        bus.Publish(new StepStartedEvent(StepStateType.Cleanup, _bob));
+        card.RuntimeExileCastAllowedCaster.Should().BeNull(
+            "\"until end of turn\" ends at the current turn's cleanup, whoever's turn it is (CR 514.2)");
     }
 
     // ── EndOfYourNextTurn expiry — Reckless Impulse family ──────────────────
 
     [Fact]
-    public void GrantUntil_EndOfYourNextTurn_SurvivesFirstCleanup_ClearsOnSecond()
+    public void GrantUntil_EndOfYourNextTurn_OnOwnTurn_SurvivesThisCleanup_ClearsAtNextTurns()
     {
         var bus = new EventBus();
         var card = NewExiled(_alice);
@@ -87,19 +97,40 @@ public class ExilePlayPermissionTests
         ExilePlayPermission.GrantUntil(
             card, _alice, card.ManaCostValue, ExilePlayExpiry.EndOfYourNextTurn, bus);
 
-        // First caster cleanup = THIS turn — grant must survive.
+        // This turn's cleanup (Alice's) — grant must survive.
         bus.Publish(new StepStartedEvent(StepStateType.Cleanup, _alice));
         card.RuntimeExileCastAllowedCaster.Should().BeSameAs(_alice,
-            "first caster cleanup belongs to this turn — grant persists");
+            "this turn's cleanup is not the end of Alice's NEXT turn");
 
-        // An interleaved opponent turn cleanup does not count.
+        // Bob's turn does not count.
+        bus.Publish(new TurnStartedEvent(_bob, 2));
         bus.Publish(new StepStartedEvent(StepStateType.Cleanup, _bob));
         card.RuntimeExileCastAllowedCaster.Should().BeSameAs(_alice);
 
-        // Second caster cleanup = caster's NEXT turn — grant clears.
+        // Alice's next turn's cleanup — grant clears.
+        bus.Publish(new TurnStartedEvent(_alice, 3));
         bus.Publish(new StepStartedEvent(StepStateType.Cleanup, _alice));
         card.RuntimeExileCastAllowedCaster.Should().BeNull(
-            "second caster cleanup = end of caster's next turn — grant revoked");
+            "the cleanup of Alice's next turn ends the grant (CR 514.2)");
+    }
+
+    [Fact]
+    public void GrantUntil_EndOfYourNextTurn_GrantedOnAnOpponentsTurn_ClearsAtTheCastersVeryNextTurn()
+    {
+        var bus = new EventBus();
+        var card = NewExiled(_alice);
+
+        // Granted during Bob's turn 2 (an instant: March of Reckless Joy).
+        ExilePlayPermission.GrantUntil(
+            card, _alice, card.ManaCostValue, ExilePlayExpiry.EndOfYourNextTurn, bus);
+
+        bus.Publish(new StepStartedEvent(StepStateType.Cleanup, _bob));
+        card.RuntimeExileCastAllowedCaster.Should().BeSameAs(_alice);
+
+        bus.Publish(new TurnStartedEvent(_alice, 3));
+        bus.Publish(new StepStartedEvent(StepStateType.Cleanup, _alice));
+        card.RuntimeExileCastAllowedCaster.Should().BeNull(
+            "Alice's next turn is turn 3, so the grant ends at its cleanup (CR 514.2)");
     }
 
     // ── no bus = persists (test path) ───────────────────────────────────────
@@ -107,6 +138,7 @@ public class ExilePlayPermissionTests
     [Fact]
     public void GrantUntil_NoBus_PersistsUntilManuallyCleared()
     {
+        using var scope = EventBusRegistry.PushScope(); // no game: no live bus
         var card = NewExiled(_alice);
 
         var revoke = ExilePlayPermission.GrantUntil(
@@ -144,18 +176,46 @@ public class ExilePlayPermissionTests
     }
 
     [Fact]
-    public void ScheduleRevocation_NoBus_IsNoOp()
+    public void ScheduleRevocation_NoBusAndNoGame_ReportsTheMissingExpiry()
     {
+        using var scope = EventBusRegistry.PushScope(); // no game: no live bus
+        var card = NewExiled(_alice);
+        card.GrantRuntimeExileCast(_alice, card.ManaCostValue);
+        var reports = new List<string>();
+        void OnReport(Exception ex, string context) { lock (reports) reports.Add($"{context}: {ex.Message}"); }
+        Majik.Core.Game.EngineDiagnostics.Reported += OnReport;
+        try
+        {
+            var act = () => ExilePlayPermission.ScheduleRevocation(
+                _alice, ExilePlayExpiry.EndOfTurn, eventBus: null,
+                () => card.ClearRuntimeExileCast());
+
+            act.Should().NotThrow();
+        }
+        finally { Majik.Core.Game.EngineDiagnostics.Reported -= OnReport; }
+
+        card.RuntimeExileCastAllowedCaster.Should().BeSameAs(_alice,
+            "no bus = nothing scheduled; grant untouched");
+        reports.Should().Contain(r => r.StartsWith("ExilePlayPermission: EndOfTurn exile-play permission"),
+            "a permission that cannot expire is reported, never silent (#3613)");
+    }
+
+    [Fact]
+    public void ScheduleRevocation_NoCapturedBus_UsesTheLiveGamesBus()
+    {
+        // #3613 — a card built by the card-name dispatcher has no captured
+        // bus; the bus registered for the player at game start is used.
+        using var scope = EventBusRegistry.PushScope();
+        var bus = new EventBus();
+        EventBusRegistry.Set(_alice, bus);
         var card = NewExiled(_alice);
         card.GrantRuntimeExileCast(_alice, card.ManaCostValue);
 
-        var act = () => ExilePlayPermission.ScheduleRevocation(
-            _alice, ExilePlayExpiry.EndOfTurn, eventBus: null,
-            () => card.ClearRuntimeExileCast());
+        ExilePlayPermission.ScheduleRevocation(
+            _alice, ExilePlayExpiry.EndOfTurn, eventBus: null, card.ClearRuntimeExileCast);
 
-        act.Should().NotThrow();
-        card.RuntimeExileCastAllowedCaster.Should().BeSameAs(_alice,
-            "no bus = nothing scheduled; grant untouched");
+        bus.Publish(new StepStartedEvent(StepStateType.Cleanup, _alice));
+        card.RuntimeExileCastAllowedCaster.Should().BeNull("the live game's bus carried the expiry");
     }
 
     // ── land-play half of CR 305.2 (Harnfel) ────────────────────────────────

@@ -35,11 +35,20 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     private readonly HashSet<Guid> _failedThisTurn = new();
     private int _failedTurnNumber = -1;
     private Guid? _lastProposed;
+    // The alternative cost of the cast last proposed, so the X it is asked for
+    // next is chosen against that cast's total (CR 601.2f).
+    private IAlternativeCost? _lastProposedAlternative;
 
     // Activated abilities the bot has already fired this turn. Prevents
     // infinite-activation loops in the priority pump.
     private readonly HashSet<Guid> _abilityFiredThisTurn = new();
     private Guid? _lastAbilityProposed;
+
+    /// <summary>#3699 — the permanents the costs of the ability this bot last
+    /// proposed will sacrifice. Its targets are chosen before those costs are
+    /// paid (CR 602.2b, 601.2c), so they stay out of its picks while another
+    /// legal target exists.</summary>
+    private IReadOnlyList<Permanent> _sacrificedByActivation = Array.Empty<Permanent>();
 
     /// <summary>
     /// Optional probe that surfaces alternative-cost candidates per card
@@ -81,6 +90,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     public Task<PriorityAction> ChoosePriorityActionAsync(GameContext ctx, CancellationToken ct = default)
     {
         UpdateFailureMemos(ctx);
+        _sacrificedByActivation = Array.Empty<Permanent>();
 
         // Sorcery window: own main phase, empty stack. Instant window: any
         // other priority opportunity worth reacting to. Outside both → pass.
@@ -110,6 +120,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         if (fired != null)
         {
             _lastAbilityProposed = fired.Id;
+            _sacrificedByActivation = TargetPoolDefaults.SacrificedByCosts(fired);
             return Task.FromResult<PriorityAction>(
                 new PriorityAction.ActivateAbility(fired, Array.Empty<object>()));
         }
@@ -236,6 +247,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         var best = bids.OrderByDescending(b => b.Priority).FirstOrDefault();
         if (best.Card == null) return null;
         _lastProposed = best.Card.InstanceId;
+        _lastProposedAlternative = best.Alt;
         return new PriorityAction.CastSpell(
             best.Card,
             Array.Empty<object>(),
@@ -491,6 +503,10 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             // can't be activated.
             .Where(a => a is not Majik.Core.Abilities.ActivatedAbility withTargets
                 || Targeting.TargetFeasibility.HasLegalTargets(withTargets.TargetRequests, ctx))
+            // #3699 — not when the only target left is a permanent its own
+            // cost sacrifices (Ghost Quarter aimed at itself, CR 608.2b).
+            .Where(a => a is not Majik.Core.Abilities.ActivatedAbility sacrificing
+                || TargetPoolDefaults.HasTargetSurvivingCosts(sacrificing, ctx))
             .ToList();
         // Prefer abilities whose TargetRequests resolve cleanly (we have
         // an opponent / creature / etc. to point at). Simple "first
@@ -627,6 +643,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
 
     public Task<IReadOnlyList<object>> ChooseTargetsAsync(GameContext ctx, TargetRequest request, CancellationToken ct = default)
     {
+        request = TargetPoolDefaults.WithoutSacrificed(request, _sacrificedByActivation);
         var label = (request.Description ?? "").ToLowerInvariant();
         var opponent = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, ctx.Self));
         // Prefer self-side targets when the request's BotIntent flags a
@@ -832,8 +849,11 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // reducer is in play. The {X} pip itself contributes 0 to TotalValue,
         // so the reduced TotalValue is exactly the non-X mana the bot must
         // hold back before sinking the rest into X.
+        // CR 601.2f — the same single calculation the cast pays, for the way
+        // of casting the bot proposed (an alternative cost when it chose one).
+        var alternative = _lastProposed == source.InstanceId ? _lastProposedAlternative : null;
         var nonXCost = Majik.Core.Costs.CostReduction
-            .GetEffectiveCost(source, ctx.Self, ctx.AllPlayers).TotalValue;
+            .TotalCost(source, ctx.Self, ctx.AllPlayers, alternative).TotalValue;
         var available = Math.Max(0, untapped - nonXCost);
 
         // Lethal-face heuristic: if there's an opponent at low life and the

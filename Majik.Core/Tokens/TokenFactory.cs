@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.Tokens;
 
@@ -240,7 +241,7 @@ public static class TokenFactory
                 // Inspection seed = the printed ONE pip of this colour so the
                 // bot's mana picker / UI see the colour before activation; the
                 // generator still applies the live Goldspan multiplier on tap.
-                printedManaGenerated: ManaCost.Parse(pip)));
+                printedManaGenerated: ManaCost.Parse(pip)) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
         PutOnBattlefield(token, controller, zones);
         return token;
@@ -441,7 +442,7 @@ public static class TokenFactory
             manaGenerated: Majik.Core.ValueObjects.ManaCost.Parse("C"),
             canActivateCheck: () => token.Zone == ZoneType.Battlefield,
             additionalCostPayer: _ => SacrificeToken(token),
-            tapsAsCost: false));
+            tapsAsCost: false) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
 
         // Put the token onto the battlefield using the sentinel-library pattern
         // shared by CreateTreasure / CreateFood so CardMovedEvent fires correctly.
@@ -603,9 +604,7 @@ public static class TokenFactory
                     controller.MarkTriedToDrawFromEmptyLibrary();
                     return;
                 }
-                controller.Zones.Library.RemoveCard(top);
-                controller.Zones.Hand.AddCard(top);
-                top.SetZone(ZoneType.Hand);
+                Fx.CompleteDraw(controller, top);
             }),
         };
         return new ActivatedAbility(source, controller, costs: costs, effects: effects);
@@ -705,9 +704,7 @@ public static class TokenFactory
     {
         var top = player.Zones.Library.GetCards().FirstOrDefault();
         if (top == null) return;
-        player.Zones.Library.RemoveCard(top);
-        player.Zones.Hand.AddCard(top);
-        top.SetZone(ZoneType.Hand);
+        Fx.CompleteDraw(player, top);
     }
 
     private static void PutOnBattlefield(Artifact token, Player controller, ZoneService? zones)

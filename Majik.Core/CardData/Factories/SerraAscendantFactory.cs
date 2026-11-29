@@ -166,7 +166,7 @@ public static class SerraAscendantFactory
     /// (<see cref="IsActive"/> gate — belt-and-braces alongside the ETB/LTB
     /// lifecycle wiring in <see cref="LifeThresholdBuffLifecycle"/>).
     /// </summary>
-    public sealed class LifeThresholdPumpStaticEffect : ContinuousEffect
+    public sealed class LifeThresholdPumpStaticEffect : StaticAbilityEffect
     {
         private readonly Creature _source;
 
@@ -236,7 +236,7 @@ public static class SerraAscendantFactory
     /// <see cref="Apply"/> rather than here so the effect stays attached and
     /// re-evaluated across life-total changes without being unregistered).
     /// </summary>
-    public sealed class LifeThresholdFlyingStaticEffect : ContinuousEffect
+    public sealed class LifeThresholdFlyingStaticEffect : StaticAbilityEffect
     {
         private readonly Creature _source;
 

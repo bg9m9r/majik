@@ -228,7 +228,7 @@ public static class OutcasterGreenbladeFactory
     /// base 1/2 stands as the foundation). Same shape as
     /// <see cref="TerritorialKavuFactory.DomainPumpStaticEffect"/>.
     /// </summary>
-    public sealed class DesertPumpStaticEffect : ContinuousEffect
+    public sealed class DesertPumpStaticEffect : StaticAbilityEffect
     {
         private readonly Creature _source;
         private readonly Player _controller;

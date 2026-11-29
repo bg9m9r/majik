@@ -130,7 +130,7 @@ public static class SkirkProspectorFactory
             manaGenerated: ManaCost.Parse(ManaProduced),
             canActivateCheck: CanSacAGoblin,
             additionalCostPayer: SacrificeAGoblin,
-            tapsAsCost: false);
+            tapsAsCost: false) { CostSacrificesOrDiscards = true };
 
         card.AddAbility(manaAbility);
 

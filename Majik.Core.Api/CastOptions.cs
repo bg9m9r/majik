@@ -45,10 +45,16 @@ internal static class CastOptions
     /// <summary>The back face of a modal double-faced card in hand: a land
     /// face is played, a spell face is cast.</summary>
     public const string BackFaceKind = "BackFace";
+    /// <summary>CR 702.62a — suspend the card from hand (exile it with time
+    /// counters); a special action, not a cast (CR 116.2f).</summary>
+    public const string SuspendKind = "Suspend";
+    public const string SuspendId = "suspend";
     /// <summary>CR 702.33 — cast with the kicker paid.</summary>
     public const string KickedKind = "Kicked";
     /// <summary>CR 702.74 — cast for the evoke cost.</summary>
     public const string EvokeKind = "Evoke";
+    /// <summary>CR 702.118 — cast for the spectacle cost.</summary>
+    public const string SpectacleKind = "Spectacle";
     /// <summary>One half of a split card (CR 709.3).</summary>
     public const string SplitHalfKind = "SplitHalf";
     /// <summary>Both halves of a split card with fuse (CR 702.102).</summary>
@@ -68,6 +74,7 @@ internal static class CastOptions
     public const string PitchIdPrefix = "pitch:";
     public const string KickedId = "kicked";
     public const string EvokeId = "evoke";
+    public const string SpectacleId = "spectacle";
     /// <summary>An evoke that exiles a card from hand: the prefix plus that card's instance id.</summary>
     public const string EvokeIdPrefix = "evoke:";
 
@@ -114,7 +121,7 @@ internal static class CastOptions
         try
         {
             var total = CostReduction.TotalCost(option.Card, self, ctx.AllPlayers, option.Alternative, option.Additional,
-                faceCost: option.Alternative is null ? option.ManaCost : null);
+                face: option.BackFace == true ? CastFaces.BackFace(option.Card, self) : null);
             return option with { ManaCost = total };
         }
         catch (InvalidOperationException)
@@ -148,7 +155,7 @@ internal static class CastOptions
         // option, so no prompt asks which half.
         if (SplitCards.For(card) is { } split)
         {
-            yield return new CastOption(SplitLeftId, card, ZoneType.Hand, SplitHalfKind, printed,
+            yield return new CastOption(SplitLeftId, card, ZoneType.Hand, SplitHalfKind, split.Left.Cost,
                 $"Cast {split.Left.Name}", Alternative: null, Additional: null);
             yield return new CastOption(SplitRightId, card, ZoneType.Hand, SplitHalfKind, split.Right.Cost,
                 $"Cast {split.Right.Name}", new SplitCardCastCost(split, fused: false), Additional: null);
@@ -187,6 +194,14 @@ internal static class CastOptions
                     $"Evoke {card.Name} for {Braces(evoke.AlternativeManaCost)}", evoke, Additional: null);
         }
 
+        // CR 702.118a — spectacle: an alternative cost, offered (by
+        // PriorityLegalActions) only while an opponent has lost life this turn.
+        if (PrintedCastCosts.Spectacle(card, self, ctx.AllPlayers) is { } spectacle)
+        {
+            yield return new CastOption(SpectacleId, card, ZoneType.Hand, SpectacleKind, spectacle.AlternativeManaCost,
+                $"Cast {card.Name} for its spectacle cost {Braces(spectacle.AlternativeManaCost)}", spectacle, Additional: null);
+        }
+
         // CR 715.3 — an adventurer card may be cast as its adventure. When the
         // adventure resolves the card is exiled, and the adventure's caster (CR 715.3d) may cast the
         // creature from exile (offered there as a cast from exile).
@@ -194,6 +209,15 @@ internal static class CastOptions
         {
             yield return new CastOption(AdventureId, card, ZoneType.Hand, AdventureKind, adventure.ManaCost,
                 $"Cast {adventure.Name} (adventure)", new AdventureAlternativeCost(adventure), Additional: null);
+        }
+
+        // CR 702.62a — suspend: rather than cast it, pay the suspend cost and
+        // exile it with N time counters (a special action, CR 116.2f).
+        if (card is Card { PrintedSuspend: { } suspend })
+        {
+            var counters = suspend.TimeCounters == 1 ? "1 time counter" : $"{suspend.TimeCounters} time counters";
+            yield return new CastOption(SuspendId, card, ZoneType.Hand, SuspendKind, suspend.AlternativeManaCost,
+                $"Suspend {card.Name} for {Braces(suspend.AlternativeManaCost)} ({counters})", suspend, Additional: null);
         }
 
         // CR 118.9 — pitch: exile a card of the named colour from hand (and

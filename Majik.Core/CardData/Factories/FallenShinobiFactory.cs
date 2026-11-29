@@ -182,23 +182,18 @@ public static class FallenShinobiFactory
                     }
                 }
 
-                // EOT cleanup — CR 514.2 / CR 514.3. Schedule a one-shot
-                // handler that clears every grant stamped above on the first
-                // Cleanup step and unsubscribes. Skipped when no bus is wired
-                // (callers manage EOT manually in tests).
-                if (eventBus != null && topCards.Count > 0)
+                // EOT cleanup — CR 514.2. One revocation clears every grant
+                // stamped above at this turn's cleanup, on the live game's bus
+                // when none was captured (#3613).
+                if (topCards.Count > 0)
                 {
-                    Action<StepStartedEvent>? handler = null;
-                    handler = (e) =>
+                    ExilePlayPermission.ScheduleRevocation(owner, ExilePlayExpiry.EndOfTurn, eventBus, () =>
                     {
-                        if (e.StepType != StepStateType.Cleanup) return;
                         foreach (var top in topCards)
                         {
                             if (top is Card stampable) stampable.ClearRuntimeExileCast();
                         }
-                        if (handler != null) eventBus.Unsubscribe(handler);
-                    };
-                    eventBus.Subscribe(handler);
+                    });
                 }
             });
 

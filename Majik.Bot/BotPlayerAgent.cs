@@ -19,6 +19,12 @@ public sealed class BotPlayerAgent : IPlayerAgent
     private readonly IBotStrategy _strategy;
     private readonly Action<bool>? _onThinking;
 
+    /// <summary>#3699 — the permanents the costs of the ability this bot last
+    /// chose to activate will sacrifice. Its targets are chosen before those
+    /// costs are paid (CR 602.2b, 601.2c), so the bot keeps them out of its
+    /// picks while another legal target exists.</summary>
+    private IReadOnlyList<Permanent> _sacrificedByActivation = Array.Empty<Permanent>();
+
     public BotPlayerAgent(Player self, BotConfig config, Action<bool>? onThinking = null)
     {
         ArgumentNullException.ThrowIfNull(self);
@@ -100,7 +106,14 @@ public sealed class BotPlayerAgent : IPlayerAgent
     }
 
     public Task<PriorityAction> ChoosePriorityActionAsync(GameContext ctx, CancellationToken ct = default)
-        => WrapAsync(() => _strategy.PickPriorityAction(ctx, _self), ct);
+        => WrapAsync(() =>
+        {
+            var action = _strategy.PickPriorityAction(ctx, _self);
+            _sacrificedByActivation = action is PriorityAction.ActivateAbility a
+                ? TargetPoolDefaults.SacrificedByCosts(a.Ability)
+                : Array.Empty<Permanent>();
+            return action;
+        }, ct);
 
     public Task<MulliganDecision> ChooseMulliganAsync(GameContext ctx, IReadOnlyList<ICard> hand, int mulligansTaken, CancellationToken ct = default)
         => WrapAsync(() => _strategy.PickMulligan(hand, mulligansTaken), ct);
@@ -109,7 +122,8 @@ public sealed class BotPlayerAgent : IPlayerAgent
         => WrapAsync(() => _strategy.PickCardsToBottom(hand, countToBottom), ct);
 
     public Task<IReadOnlyList<object>> ChooseTargetsAsync(GameContext ctx, TargetRequest request, CancellationToken ct = default)
-        => WrapAsync(() => _strategy.PickTargets(ctx, _self, request), ct);
+        => WrapAsync(() => _strategy.PickTargets(ctx, _self,
+            TargetPoolDefaults.WithoutSacrificed(request, _sacrificedByActivation)), ct);
 
     public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default)
         => WrapAsync(() => PickXForSource(ctx, source), ct);
@@ -219,7 +233,31 @@ public sealed class BotPlayerAgent : IPlayerAgent
         => WrapAsync(() => _strategy.OrderTriggers(ctx, mine), ct);
 
     public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
-        => WrapAsync(() => _strategy.PickMana(ctx, _self, cost), ct);
+        => WrapAsync(() => SpendManaTokensIfNeeded(_strategy.PickMana(ctx, _self, cost), cost), ct);
+
+    /// <summary>
+    /// CR 601.2g — auto-pay never sacrifices a source (#3683), so when the
+    /// strategy answers auto-pay and only a source made to be spent for mana
+    /// can complete the cost (a Treasure, an Eldrazi Spawn or Scion, Lotus
+    /// Bloom, Chromatic Sphere: its cost sacrifices only itself, and it is a
+    /// token or not a creature), the bot names the sources itself. A creature
+    /// card that sacrifices itself (Wild Cantor) or a cost that sacrifices
+    /// another permanent (Phyrexian Tower) is never chosen here.
+    /// </summary>
+    private ManaPayment SpendManaTokensIfNeeded(ManaPayment picked, ManaCost cost)
+    {
+        if (picked.IsCancelled || picked.Sources.Count > 0 || _self.ManaPool.CanPay(cost)) return picked;
+        var layers = _self.Zones.Battlefield.GetCards().OfType<Permanent>()
+            .Select(p => p.ActiveEffects).FirstOrDefault(e => e != null);
+        var resolver = new Majik.Core.Costs.ManaPaymentResolver(layers);
+        if (resolver.TryAutoSelectSources(_self, cost, out _)) return picked;
+        return resolver.TrySelectSourcesAllowing(_self, cost, MadeToBeSpent, out var named) ? named : picked;
+    }
+
+    private static bool MadeToBeSpent(Majik.Core.Abilities.IManaAbility ability) =>
+        ability.CostSacrificesOnlyItsSource
+        && ability.Source is Permanent source
+        && (source.IsToken || source is not Creature);
 
     // Deferral animated-noncreature-as-combatant (4B) — the eligible lists are
     // now Permanent-typed; IBotStrategy still keys off Creature, so project to

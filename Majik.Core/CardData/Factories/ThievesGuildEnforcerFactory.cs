@@ -304,7 +304,7 @@ public static class ThievesGuildEnforcerFactory
 /// lifts dynamically as the gated game state changes — no manual SBA hook
 /// required.
 /// </summary>
-public sealed class ConditionalSelfPumpEffect : ContinuousEffect
+public sealed class ConditionalSelfPumpEffect : StaticAbilityEffect
 {
     private readonly Permanent _source;
     private readonly int _power;
@@ -343,7 +343,7 @@ public sealed class ConditionalSelfPumpEffect : ContinuousEffect
 /// Used by <see cref="Majik.Core.CardData.Factories.ThievesGuildEnforcerFactory"/>
 /// for the "and has deathtouch" rider on the conditional self-buff.
 /// </summary>
-public sealed class ConditionalSelfKeywordEffect : ContinuousEffect
+public sealed class ConditionalSelfKeywordEffect : StaticAbilityEffect
 {
     private readonly Permanent _source;
     private readonly string _keyword;

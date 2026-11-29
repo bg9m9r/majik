@@ -20,12 +20,16 @@ namespace Majik.Core.Costs;
 /// </summary>
 public static class ActivationMana
 {
-    /// <summary>The ability's mana cost, or null when it has none or more than
-    /// one mana cost component (left to the pool-only path).</summary>
-    public static ManaCost? ManaPart(IEnumerable<ICost> costs)
+    /// <summary>The ability's mana cost as <paramref name="payer"/> pays it
+    /// (<see cref="ManaCostCost.CostFor"/>: a channel land's reduction for
+    /// legendary creatures, #3717), or null when it has none or more than one
+    /// mana cost component (left to the pool-only path).</summary>
+    public static ManaCost? ManaPart(IEnumerable<ICost> costs, Player? payer)
     {
         var mana = costs.OfType<ManaCostCost>().ToList();
-        return mana.Count == 1 && mana[0].Cost.TotalValue > 0 ? mana[0].Cost : null;
+        if (mana.Count != 1) return null;
+        var cost = mana[0].CostFor(payer);
+        return cost.TotalValue > 0 ? cost : null;
     }
 
     /// <summary>The costs other than the mana cost.</summary>
@@ -77,7 +81,7 @@ public static class ActivationMana
         var spend = ManaSpendContext.ForAbilityCost(source);
         var payment = new CostPayment();
         if (payment.CanPayCosts(actor, costs, spend)) return ProducedMana.None;
-        if (ManaPart(costs) is not { } mana) return ProducedMana.None;
+        if (ManaPart(costs, actor) is not { } mana) return ProducedMana.None;
         if (!payment.CanPayCosts(actor, NonMana(costs), spend)) return ProducedMana.None;
 
         var exclude = SourceSpentByCost(costs, source);
@@ -85,7 +89,10 @@ public static class ActivationMana
         var autoAvailable = resolver.TryAutoSelectSources(actor, mana, out _, exclude, spend);
         // Nothing the player has can pay (no choice of pips is left to make):
         // no prompt with no answer; the activation fails at payment, unpaid.
-        if (!autoAvailable && mana.HybridPips.Count == 0 && mana.PhyrexianPips.Count == 0) return ProducedMana.None;
+        // A source auto-pay does not use (one whose cost sacrifices, #3683)
+        // still counts: the player names it at the prompt.
+        if (!autoAvailable && mana.HybridPips.Count == 0 && mana.PhyrexianPips.Count == 0
+            && !resolver.TrySelectSourcesAllowing(actor, mana, _ => true, out _, exclude, spend)) return ProducedMana.None;
         var subject = new ManaPaymentSubject(source, null, autoAvailable)
         {
             Refusal = answer => RefusalFor(actor, mana, answer, exclude, spend, resolver, autoAvailable, "this ability"),
@@ -129,11 +136,30 @@ public static class ActivationMana
     /// <summary>
     /// CR 601.2g / 605.3a — whether <paramref name="actor"/> could pay
     /// <paramref name="mana"/> from the floating pool and their untapped mana
-    /// sources.
+    /// sources, any of them: a source auto-pay does not use (its cost
+    /// sacrifices, #3683) is named by the player at the prompt.
     /// </summary>
     public static bool CanProduce(Player actor, ManaCost mana, ManaPaymentResolver resolver)
         => new ManaCostCost(mana).CanPay(actor)
-            || resolver.TryAutoSelectSources(actor, mana, out _, exclude: null, ManaSpendContext.None);
+            || resolver.TrySelectSourcesAllowing(actor, mana, _ => true, out _, exclude: null, ManaSpendContext.None);
+
+    /// <summary>
+    /// CR 601.2h — pay <paramref name="mana"/>, a part of a cost paid with no
+    /// prompt of its own (escalate's extra mana, a cost increase on a free
+    /// cast): from the floating pool, else auto-pay; when only a source auto-pay
+    /// does not use can pay (a Treasure, #3683), the player is asked for
+    /// sources as for any mana cost. False when it is not paid.
+    /// </summary>
+    public static async Task<bool> PayNowAsync(
+        Player actor, ManaCost mana, ICard subject, IPlayerAgent agent, GameContext ctx,
+        ManaPaymentResolver resolver, Func<ManaPayment, bool> pay, CancellationToken ct = default)
+    {
+        if (mana.TotalValue == 0) return true;
+        if (actor.ManaPool.CanPay(mana)) return pay(ManaPayment.Empty);
+        if (resolver.TryAutoSelectSources(actor, mana, out var auto)) return pay(auto);
+        if (!await EnsureInPoolAsync(actor, mana, subject, agent, ctx, resolver, ct).ConfigureAwait(false)) return false;
+        return pay(ManaPayment.Empty);
+    }
 
     /// <summary>
     /// CR 601.2g / 605.3a — make sure the floating pool holds

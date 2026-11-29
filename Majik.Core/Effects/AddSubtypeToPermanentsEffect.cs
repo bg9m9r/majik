@@ -17,7 +17,7 @@ namespace Majik.Core.Effects;
 /// subtype = <see cref="CardSubtype.Swamp"/>. Yavimaya, Cradle of Growth
 /// uses the same shape with <see cref="CardSubtype.Forest"/>.
 /// </summary>
-public sealed class AddSubtypeToPermanentsEffect : ContinuousEffect
+public sealed class AddSubtypeToPermanentsEffect : StaticAbilityEffect
 {
     private readonly Permanent _source;
     private readonly Func<Permanent, bool> _scope;

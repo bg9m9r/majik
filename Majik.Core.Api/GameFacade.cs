@@ -1122,6 +1122,15 @@ public sealed class GameFacade : IDisposable
                     $"{concrete.Name}: flashback is not offered; its cost \"{flashback.RawCostText}\" has a part the engine cannot pay ({unsupported})");
             }
         }
+        // CR 702.62a — record printed suspend ("Suspend 3—{2}{B}{B}") so the
+        // priority prompt can offer suspending the card from hand.
+        if (built is Card suspendable && suspendable.PrintedSuspend is null
+            && cardRepo?.GetByName(shell.Name)?.OracleText is { } suspendOracle
+            && Majik.Core.CardData.SuspendOracleParser.TryParse(suspendOracle) is { } suspend)
+        {
+            suspendable.SetPrintedSuspend(suspend);
+        }
+
         // CR 702.33a / 702.74a — record printed kicker and evoke so the
         // priority prompt can offer a kicked cast and an evoked cast
         // (CastOptions). Evoke is a creature keyword.
@@ -1131,7 +1140,9 @@ public sealed class GameFacade : IDisposable
                 Majik.Core.CardData.PrintedCastCostParser.Kicker(costText),
                 built.HasType(Majik.Core.Cards.Types.CardType.Creature)
                     ? Majik.Core.CardData.PrintedCastCostParser.Evoke(costText)
-                    : null);
+                    : null,
+                // CR 702.118a — spectacle, on any card type that prints it.
+                Majik.Core.CardData.PrintedCastCostParser.Spectacle(costText));
         }
         return built;
     }

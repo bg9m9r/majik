@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -221,9 +222,7 @@ public static class GlintSleeveSiphonerFactory
                 }
                 else
                 {
-                    controller.Zones.Library.RemoveCard(top);
-                    controller.Zones.Hand.AddCard(top);
-                    top.SetZone(ZoneType.Hand);
+                    Fx.CompleteDraw(controller, top);
                 }
 
                 // CR 119.3 — you lose 1 life.

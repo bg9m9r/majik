@@ -173,8 +173,7 @@ public static class KozilekTheGreatDistortionFactory
                         controller.MarkTriedToDrawFromEmptyLibrary();
                         break;
                     }
-                    controller.Zones.Library.RemoveCard(top);
-                    controller.Zones.Hand.AddCard(top);
+                    Fx.CompleteDraw(controller, top);
                 }
             });
 

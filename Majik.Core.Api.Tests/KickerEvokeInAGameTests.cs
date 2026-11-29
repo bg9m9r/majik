@@ -16,7 +16,7 @@ public partial class FactorySpellsInAGameTests
     /// <summary>Records Alice's cast option of <paramref name="kind"/> for
     /// <paramref name="spell"/> (first seen) and every mana prompt's total
     /// cost for that spell (CR 601.2f).</summary>
-    private sealed class CostWatch(Table t, string spell, string kind)
+    private sealed class CostWatch(Table t, string spell, string kind, string? id = null, string? promptName = null)
     {
         public CastOptionDto? Option { get; private set; }
         public List<string> Totals { get; } = new();
@@ -26,8 +26,8 @@ public partial class FactorySpellsInAGameTests
             if (p.PlayerId != t.Alice.Id) return;
             var card = t.Alice.Zones.Hand.GetCards().Concat(t.Alice.Zones.Graveyard.GetCards())
                 .FirstOrDefault(c => c.Name == spell);
-            Option ??= card is null ? null : p.LegalActions?.CastOptions?.FirstOrDefault(o => o.CardInstanceId == card.InstanceId && o.Kind == kind);
-            if (p.ManaPayment is { } m && m.SourceName == spell) lock (Totals) Totals.Add(m.TotalCost);
+            Option ??= card is null ? null : p.LegalActions?.CastOptions?.FirstOrDefault(o => o.CardInstanceId == card.InstanceId && o.Kind == kind && (id is null || o.Id == id));
+            if (p.ManaPayment is { } m && (m.SourceName == spell || m.SourceName == promptName)) lock (Totals) Totals.Add(m.TotalCost);
         }
     }
 
@@ -41,10 +41,10 @@ public partial class FactorySpellsInAGameTests
     /// mana prompt and the lands paid agree on <paramref name="total"/>
     /// (brace form). The seat has spare lands, so the untapped count
     /// shows what was paid.</summary>
-    private static async Task<Table> CastAndCheckCost(Seat alice, Seat bob, int firstSlot, Step step, string total, int lands, bool checkOption = true)
+    private static async Task<Table> CastAndCheckCost(Seat alice, Seat bob, int firstSlot, Step step, string total, int lands, bool checkOption = true, string? promptName = null)
     {
         var t = Build(alice, bob);
-        var watch = new CostWatch(t, step.Card, step.OptionKind ?? "Normal");
+        var watch = new CostWatch(t, step.Card, step.OptionKind ?? "Normal", step.OptionId, promptName);
         t.Observe = watch.Observe;
         await Play(t, alice, bob, 1, firstSlot, step);
         if (checkOption) watch.Option!.ManaCost.Should().Be(total, "the option's cost is the total cost (CR 601.2f)");

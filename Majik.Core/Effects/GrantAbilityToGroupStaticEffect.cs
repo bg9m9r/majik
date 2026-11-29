@@ -47,7 +47,7 @@ namespace Majik.Core.Effects;
 /// no-ops; reconciliation is driven by
 /// <see cref="ContinuousEffectsService"/> calling <see cref="Sync"/>.</para>
 /// </summary>
-public sealed class GrantAbilityToGroupStaticEffect : ContinuousEffect
+public sealed class GrantAbilityToGroupStaticEffect : StaticAbilityEffect
 {
     private readonly Permanent _source;
     private readonly Func<Permanent, bool> _scope;

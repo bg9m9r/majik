@@ -462,9 +462,7 @@ public sealed class TargetPlayerDrawsXTemplate : ISpellTemplate
                     {
                         var top = pl.Zones.Library.GetCards().FirstOrDefault();
                         if (top == null) return;
-                        pl.Zones.Library.RemoveCard(top);
-                        pl.Zones.Hand.AddCard(top);
-                        top.SetZone(Majik.Core.Zones.ZoneType.Hand);
+                        Fx.CompleteDraw(pl, top);
                     }
                 }) };
             });
@@ -887,9 +885,7 @@ public sealed class TargetPlayerDrawsNTemplate : ISpellTemplate
                     {
                         var top = pl.Zones.Library.GetCards().FirstOrDefault();
                         if (top == null) return;
-                        pl.Zones.Library.RemoveCard(top);
-                        pl.Zones.Hand.AddCard(top);
-                        top.SetZone(Majik.Core.Zones.ZoneType.Hand);
+                        Fx.CompleteDraw(pl, top);
                     }
                 }) };
             });

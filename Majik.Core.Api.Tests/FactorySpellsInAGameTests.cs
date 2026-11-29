@@ -75,14 +75,25 @@ public partial class FactorySpellsInAGameTests
         public ZoneType From { get; init; } = ZoneType.Hand;
         /// <summary>The cast option kind to use (CR 601.2b), e.g. "Flashback"; null = normal cast.</summary>
         public string? OptionKind { get; init; }
-        /// <summary>Targets by name, in prompt order: "Alice"/"Bob" for a player, else a card name.</summary>
+        /// <summary>The cast option id, when the kind has more than one option (a split card's halves).</summary>
+        public string? OptionId { get; init; }
+        /// <summary>The spell's name on the stack when it differs from the card's (a back face, an adventure, a split half).</summary>
+        public string? CastName { get; init; }
+        /// <summary>Targets by name, in prompt order: "Alice"/"Bob" for a player, else a card name;
+        /// "A+B" answers one prompt with both.</summary>
         public string[] Targets { get; init; } = [];
         /// <summary>Answers to the choose-X prompts that follow the cast (cast X, then resolution amounts).</summary>
         public int[] Xs { get; init; } = [];
         /// <summary>False when the script checks the cast never becomes possible.</summary>
         public bool Expected { get; init; } = true;
+        /// <summary>The mode chosen for a modal spell (CR 700.2).</summary>
+        public int Mode { get; init; }
         /// <summary>Play the card as the turn's land instead of casting it.</summary>
         public bool PlayLand { get; init; }
+        /// <summary>Activate the permanent's first activated ability (not a
+        /// mana ability) instead of casting it; set <see cref="From"/> to the
+        /// battlefield.</summary>
+        public bool Activate { get; init; }
     }
 
     private sealed class Table
@@ -201,6 +212,7 @@ public partial class FactorySpellsInAGameTests
         var seen = new List<string>();
         var targets = new Dictionary<Guid, Queue<string>> { [f.Alice.Id] = new(), [f.Bob.Id] = new() };
         var xs = new Dictionary<Guid, Queue<int>> { [f.Alice.Id] = new(), [f.Bob.Id] = new() };
+        var modes = new Dictionary<Guid, Queue<int>> { [f.Alice.Id] = new(), [f.Bob.Id] = new() };
         var stacked = false;
         var underpaid = new HashSet<Guid>();
         using var sub = f.SubscribePrompts(p =>
@@ -231,12 +243,15 @@ public partial class FactorySpellsInAGameTests
             if (Expects(nameof(MulliganCommand))) answer = new MulliganCommand(Keep: true);
             else if (Expects(nameof(ChooseTargetsCommand)))
             {
-                Guid? pick = null;
-                lock (targets) if (targets[me.Id].Count > 0) pick = Named(targets[me.Id].Dequeue());
-                pick ??= p.StackCandidates is { Count: > 0 } s ? s[0].Id
-                    : p.PlayerCandidates is { Count: > 0 } pl ? pl.First(c => c.Id == them.Id).Id
-                    : p.Candidates![0].InstanceId;
-                answer = new ChooseTargetsCommand(new[] { pick.Value });
+                var picks = new List<Guid>();
+                lock (targets) if (targets[me.Id].Count > 0)
+                    foreach (var n in targets[me.Id].Dequeue().Split('+'))
+                        if (Named(n) is { } id) picks.Add(id);
+                if (picks.Count == 0)
+                    picks.Add(p.StackCandidates is { Count: > 0 } s ? s[0].Id
+                        : p.PlayerCandidates is { Count: > 0 } pl ? pl.First(c => c.Id == them.Id).Id
+                        : p.Candidates![0].InstanceId);
+                answer = new ChooseTargetsCommand(picks);
             }
             else if (Expects(nameof(ChooseManaCommand)))
             {
@@ -255,7 +270,12 @@ public partial class FactorySpellsInAGameTests
                 lock (xs) if (xs[me.Id].Count > 0) x = xs[me.Id].Dequeue();
                 answer = new ChooseXCommand(x);
             }
-            else if (Expects(nameof(ChooseModeCommand))) answer = new ChooseModeCommand(0);
+            else if (Expects(nameof(ChooseModeCommand)))
+            {
+                var mode = 0;
+                lock (modes) if (modes[me.Id].Count > 0) mode = modes[me.Id].Dequeue();
+                answer = new ChooseModeCommand(mode);
+            }
             else if (Expects(nameof(ChooseYesNoCommand)))
                 answer = new ChooseYesNoCommand(!(seat.DeclineCascade && p.YesNoView?.Question.StartsWith("Cascade") == true)
                     && !seat.No.Any(n => (p.YesNoView?.Question ?? p.Label ?? "").Contains(n)));
@@ -323,13 +343,22 @@ public partial class FactorySpellsInAGameTests
                             answer = new PlayLandCommand(card.InstanceId);
                             break;
                         }
+                        if (s.Activate)
+                        {
+                            var ability = p.LegalActions?.ActivatableAbilities?.FirstOrDefault(a => a.PermanentInstanceId == card.InstanceId && a.Kind == "Activated");
+                            if (ability is null) continue;
+                            step = s;
+                            done.Add(s);
+                            answer = new ActivateAbilityCommand(card.InstanceId, ability.AbilityId);
+                            break;
+                        }
                         if (s.OptionKind is null)
                         {
                             if (p.LegalActions?.CastableCardIds.Contains(card.InstanceId) != true) continue;
                         }
                         else
                         {
-                            var option = p.LegalActions?.CastOptions?.FirstOrDefault(o => o.CardInstanceId == card.InstanceId && o.Kind == s.OptionKind);
+                            var option = p.LegalActions?.CastOptions?.FirstOrDefault(o => o.CardInstanceId == card.InstanceId && o.Kind == s.OptionKind && (s.OptionId is null || o.Id == s.OptionId));
                             if (option is null) continue;
                             optionId = option.Id;
                         }
@@ -337,6 +366,7 @@ public partial class FactorySpellsInAGameTests
                         done.Add(s);
                         lock (targets) foreach (var n in s.Targets) targets[me.Id].Enqueue(n);
                         lock (xs) foreach (var x in s.Xs) xs[me.Id].Enqueue(x);
+                        if (s.Mode != 0) lock (modes) modes[me.Id].Enqueue(s.Mode);
                         answer = new CastSpellCommand(card.InstanceId, Array.Empty<Guid>(), null, null, optionId);
                         break;
                     }
@@ -387,7 +417,7 @@ public partial class FactorySpellsInAGameTests
         foreach (var s in steps.Where(s => s.Expected))
         {
             done.Should().Contain(s, $"the script cast {s.Card} (prompts: {string.Join(" | ", seen.TakeLast(10))})");
-            if (!s.PlayLand) t.Cast.Should().Contain(s.Card, $"{s.Card} was cast (SpellCastEvent)");
+            if (!s.PlayLand && !s.Activate) t.Cast.Should().Contain(s.CastName ?? s.Card, $"{s.CastName ?? s.Card} was cast (SpellCastEvent)");
         }
         return done;
     }
@@ -924,7 +954,7 @@ public partial class FactorySpellsInAGameTests
         t.Find(t.Alice, "Lightning Bolt", ZoneType.Library).Should().NotBeNull();
     }
 
-    [Fact(Skip = "#3629: suspend is not wired in a live game (no Suspend cast option, no SuspendedCardRegistry), and with no mana cost Glimpse of Tomorrow can't be cast from hand")]
+    [Fact]
     public async Task GlimpseOfTomorrow_IsSuspended_AndResolvesWhenTheLastTimeCounterIsRemoved()
     {
         var alice = new Seat { Hand = ["Glimpse of Tomorrow"], Battlefield = ["Grizzly Bears"], Lands = Lands(CardSubtype.Mountain, 2) };
@@ -932,8 +962,10 @@ public partial class FactorySpellsInAGameTests
         var t = Build(alice, bob);
         var glimpse = t.Find(t.Alice, "Glimpse of Tomorrow", ZoneType.Hand)!;
 
-        // Suspend 3 — {R}{R}: exiled on turn 1, cast on Alice's third upkeep (turn 5).
-        await Play(t, alice, bob, 5, 0,
+        // Suspend 3—{R}{R}: exiled on turn 1 with 3 time counters; one is removed
+        // at each of Alice's upkeeps (turns 3, 5, 7) and the last removal casts it
+        // (CR 702.62a).
+        await Play(t, alice, bob, 7, 0,
             new Step(true, "Glimpse of Tomorrow", () => true) { OptionKind = "Suspend" });
 
         t.Cast.Should().Contain("Glimpse of Tomorrow");
