@@ -82,7 +82,7 @@ public sealed class RevealUntilNonlandDamageTemplate : ISpellTemplate
                 if (trigger == null) return;
                 var damage = ManaCost.Parse(trigger.ManaCost).TotalValue;
                 if (damage <= 0) return;
-                OracleSpellBinder.DealDamage(target, damage);
+                Majik.Core.Primitives.Fx.DealDamageAny(target, damage);
             }) };
         });
 }

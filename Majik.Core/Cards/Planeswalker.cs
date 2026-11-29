@@ -104,6 +104,19 @@ public class Planeswalker : Permanent
     }
 
     /// <summary>
+    /// CR 120.3c / 120.3e — damage marked on a planeswalker that is also a
+    /// creature (Kaito, Bane of Nightmares on his controller's turn) is both:
+    /// it removes that many loyalty counters and is marked on the creature.
+    /// Only a creature body is marked this way (combat damage to a blocker or
+    /// a blocked attacker, CR 510.2).
+    /// </summary>
+    public override void MarkDamage(int amount)
+    {
+        base.MarkDamage(amount);
+        RemoveLoyalty(amount);
+    }
+
+    /// <summary>
     /// Check if the planeswalker is dead (0 loyalty).
     /// </summary>
     public bool IsDead()
