@@ -564,6 +564,16 @@ public sealed class GameFacade : IDisposable
                 }
             }
 
+            // CR 609.4b — a cast from exile under a "spend mana as though it were
+            // mana of any color" grant (Robber of the Rich). Mirrors TurnDriver.
+            // DispatchCast: every check before payment uses the cost Pay pays.
+            var spendAsAnyColor =
+                cast.AlternativeCost is Majik.Core.Costs.ExileCastAlternativeCost
+                && cast.Card is Card grantCard
+                && grantCard.RuntimeExileCastSpendAsAnyColor
+                && ReferenceEquals(grantCard.RuntimeExileCastAllowedCaster, actor);
+            var payableCost = spendAsAnyColor ? cost.WithColoredFoldedToGeneric() : cost;
+
             // CR 601.2g + CR 106.4 — pay from floating pool first when it
             // fully covers the cost (drag-to-cast UX: float via
             // ActivateManaAbilityCommand, then cast silently). Mirrors
@@ -571,7 +581,7 @@ public sealed class GameFacade : IDisposable
             // and the hybrid/Phyrexian guardrail.
             var canAutoPayFromPool = cost.HybridPips.Count == 0
                 && cost.PhyrexianPips.Count == 0
-                && actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor)).CanPay(cost);
+                && actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor)).CanPay(payableCost);
 
             ManaPayment payment;
             if (canAutoPayFromPool)
@@ -582,13 +592,13 @@ public sealed class GameFacade : IDisposable
             {
                 var subject = new ManaPaymentSubject(
                     cast.Card, castFlow.PeekNextCastId(cast.Card),
-                    manaResolver.CanAfford(actor, cost, cast.Card))
+                    manaResolver.CanAfford(actor, payableCost, cast.Card))
                 {
                     // CR 601.2g / 106.4 — the same rule as an ability's mana: an
                     // answer naming sources that cannot pay is refused and the
                     // prompt stays open.
                     Refusal = answer => Majik.Core.Costs.ActivationMana.RefusalFor(
-                        actor, cost, answer, exclude: null,
+                        actor, payableCost, answer, exclude: null,
                         Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor), manaResolver,
                         // An empty answer goes on to payment, which fails and
                         // reverses the cast when nothing can pay (CR 732.1).
@@ -610,8 +620,8 @@ public sealed class GameFacade : IDisposable
                 // already cover the cost, auto-select untapped sources.
                 // Mirrors TurnDriver.DispatchCast.
                 if (payment.Sources.Count == 0
-                    && !actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor)).CanPay(cost)
-                    && manaResolver.TryAutoSelectSources(actor, cost, out var autoPayment, exclude: null,
+                    && !actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor)).CanPay(payableCost)
+                    && manaResolver.TryAutoSelectSources(actor, payableCost, out var autoPayment, exclude: null,
                         spend: Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor)))
                 {
                     payment = autoPayment;
@@ -630,7 +640,9 @@ public sealed class GameFacade : IDisposable
                     additionalCosts: cast.AdditionalCosts,
                     alternativeCost: cast.AlternativeCost,
                     preChosenMana: payment,
-                    payManaCost: _ => manaResolver.Pay(actor, cost, payment),
+                    // CR 106.4 — the spell is what the mana is spent on, as in
+                    // TurnDriver: the checks above used its spend context.
+                    payManaCost: flowCost => manaResolver.Pay(actor, cost, payment, spentOn: cast.Card, spendAsAnyColor, out _, out _),
                     preChosenX: chosenX);
             }
             catch (Majik.Core.Players.Agents.CastCancelledException)

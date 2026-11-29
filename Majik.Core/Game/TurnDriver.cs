@@ -1024,6 +1024,23 @@ public sealed class TurnDriver
                 cost = cost.AddGenericCost(xv);
             }
 
+            // CR 609.4b — "you may spend mana as though it were mana of any
+            // color to cast that spell" (Robber of the Rich). When the cast is
+            // happening under a runtime exile-cast grant that carries the
+            // any-color permission, AND this is that exile-cast (the alt cost is
+            // the ExileCastAlternativeCost reading the same grant), relax the
+            // colored pips so any mana qualifies (deferral:
+            // spend-mana-as-any-color-permission).
+            var spendAsAnyColor =
+                cast.AlternativeCost is Majik.Core.Costs.ExileCastAlternativeCost
+                && castCard is Majik.Core.Cards.Card grantCard
+                && grantCard.RuntimeExileCastSpendAsAnyColor
+                && ReferenceEquals(grantCard.RuntimeExileCastAllowedCaster, actor);
+            // The cost every check before payment uses: exactly what Pay pays
+            // (Pay folds the coloured pips the same way), so the offer, auto-pay
+            // and the refusal of a named answer accept what Pay accepts.
+            var payableCost = spendAsAnyColor ? cost.WithColoredFoldedToGeneric() : cost;
+
             // CR 601.2g + CR 106.4 — pay from the player's already-floating
             // mana pool first. When the pool fully covers the cost we don't
             // need to prompt the agent for sources at all (drag-to-cast UX
@@ -1036,7 +1053,7 @@ public sealed class TurnDriver
             // existing prompt route hits when the agent picks no sources.
             var canAutoPayFromPool = cost.HybridPips.Count == 0
                 && cost.PhyrexianPips.Count == 0
-                && actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor)).CanPay(cost);
+                && actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor)).CanPay(payableCost);
 
             ManaPayment payment;
             if (canAutoPayFromPool)
@@ -1049,13 +1066,13 @@ public sealed class TurnDriver
                 // auto-pay works on the prompt (display only).
                 var subject = new Majik.Core.Players.Agents.ManaPaymentSubject(
                     castCard, castFlow.PeekNextCastId(castCard),
-                    manaResolver.CanAfford(actor, cost, castCard))
+                    manaResolver.CanAfford(actor, payableCost, castCard))
                 {
                     // CR 601.2g / 106.4 — the same rule as an ability's mana: an
                     // answer naming sources that cannot pay is refused and the
                     // prompt stays open.
                     Refusal = answer => Majik.Core.Costs.ActivationMana.RefusalFor(
-                        actor, cost, answer, exclude: null,
+                        actor, payableCost, answer, exclude: null,
                         Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor), manaResolver,
                         // An empty answer goes on to payment, which fails and
                         // reverses the cast when nothing can pay (CR 732.1).
@@ -1084,26 +1101,13 @@ public sealed class TurnDriver
                 // existing Pay call — which fails gracefully and rotates the
                 // hand, same as before.
                 if (payment.Sources.Count == 0
-                    && !actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor)).CanPay(cost)
-                    && manaResolver.TryAutoSelectSources(actor, cost, out var autoPayment, exclude: null,
+                    && !actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor)).CanPay(payableCost)
+                    && manaResolver.TryAutoSelectSources(actor, payableCost, out var autoPayment, exclude: null,
                         spend: Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor)))
                 {
                     payment = autoPayment;
                 }
             }
-            // CR 609.4b — "you may spend mana as though it were mana of any
-            // color to cast that spell" (Robber of the Rich). When the cast is
-            // happening under a runtime exile-cast grant that carries the
-            // any-color permission, AND this is that exile-cast (the alt cost is
-            // the ExileCastAlternativeCost reading the same grant), relax the
-            // colored pips so any mana qualifies (deferral:
-            // spend-mana-as-any-color-permission).
-            var spendAsAnyColor =
-                cast.AlternativeCost is Majik.Core.Costs.ExileCastAlternativeCost
-                && castCard is Majik.Core.Cards.Card grantCard
-                && grantCard.RuntimeExileCastSpendAsAnyColor
-                && ReferenceEquals(grantCard.RuntimeExileCastAllowedCaster, actor);
-
             // CR 601.2c / 601.2h / CR 732.1 — the mana payment is executed
             // INSIDE the cast flow, at the 601.2h step, i.e. AFTER target
             // collection (601.2c). If the cast becomes illegal before then

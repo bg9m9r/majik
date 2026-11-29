@@ -367,6 +367,28 @@ public class CastOptionsInAGameTests
         bolt.Zone.Should().Be(ZoneType.Graveyard);
     }
 
+    /// <summary>
+    /// CR 609.4b — under "you may spend mana as though it were mana of any
+    /// color to cast that spell" (Robber of the Rich's exile-cast) a named
+    /// Forest pays Lightning Bolt's {R}: the check of the named answer accepts
+    /// exactly what the payment accepts.
+    /// </summary>
+    [Fact]
+    public async Task AnExileCastUnderAnyColourMana_PaidByANamedForest_IsCast()
+    {
+        var t = Build(new[] { ("Lightning Bolt", ZoneType.Exile) }, new[] { CardSubtype.Forest },
+            Array.Empty<(string, ZoneType)>(), Array.Empty<CardSubtype>());
+        var bolt = (Card)t.Find(t.Alice, "Lightning Bolt");
+        bolt.GrantRuntimeExileCast(t.Alice, ManaCost.Parse("R"), spendAsAnyColor: true);
+
+        var prompts = await Play(t, firstSlot: 0, maxTurns: 1, CastOnce(t, bolt, "exile"));
+
+        prompts.Where(p => p.PlayerId == t.Alice.Id).Select(p => p.Notice).Should().NotContain(n => n != null && n.Contains("cannot pay"),
+            "the named Forest may pay {R} as though it were red mana");
+        t.Bob.LifeTotal.Should().Be(17, "Bolt was cast with the Forest's mana and resolved");
+        bolt.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
     [Fact]
     public async Task AnUnknownCastOptionId_IsRejected_AndThePromptStays()
     {
