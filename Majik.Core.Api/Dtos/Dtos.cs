@@ -445,7 +445,63 @@ public sealed record PromptDto(
     /// legal target), shown once on the next prompt to that player. Null
     /// otherwise. A cast the player cancelled carries no notice.
     /// </summary>
-    string? Notice = null);
+    string? Notice = null,
+    /// <summary>
+    /// CR 508.1 — for each creature in <see cref="EligibleAttackerIds"/>, what
+    /// it may attack and the rules on it. Non-null only on declare-attackers
+    /// prompts. A declaration that breaks these is rejected and the prompt
+    /// stays open.
+    /// </summary>
+    IReadOnlyList<AttackOptionDto>? AttackOptions = null,
+    /// <summary>
+    /// CR 509.1a / 509.1b — for each creature in <see cref="EligibleBlockerIds"/>
+    /// that can block, the attackers it may legally block (flying and reach,
+    /// protection, "can't be blocked except by", "can't block" effects). Non-null
+    /// only on declare-blockers prompts; a blocker that can block nothing is
+    /// absent.
+    /// </summary>
+    IReadOnlyList<BlockOptionDto>? BlockOptions = null,
+    /// <summary>
+    /// CR 509.1b / 509.1c — for each attacker in <see cref="AttackerIds"/>, how
+    /// many creatures must block it if it is blocked at all (2 for menace) and
+    /// whether every creature able to block it must. Non-null only on
+    /// declare-blockers prompts.
+    /// </summary>
+    IReadOnlyList<AttackerBlockRuleDto>? AttackerBlockRules = null);
+
+/// <summary>Body of <see cref="PromptDto.AttackOptions"/>.</summary>
+/// <param name="AttackerId">The creature.</param>
+/// <param name="DefenderIds">The players and planeswalkers it may attack (CR 508.1b).</param>
+/// <param name="MustAttack">It attacks each combat if able (CR 508.1d): a
+/// declaration without it is rejected.</param>
+/// <param name="CantAttackAlone">It can't attack unless another creature also
+/// attacks (CR 506.5).</param>
+public sealed record AttackOptionDto(
+    Guid AttackerId,
+    IReadOnlyList<Guid> DefenderIds,
+    bool MustAttack,
+    bool CantAttackAlone);
+
+/// <summary>Body of <see cref="PromptDto.BlockOptions"/>.</summary>
+/// <param name="BlockerId">The creature.</param>
+/// <param name="AttackerIds">The attackers it may legally block (CR 509.1b).</param>
+/// <param name="CantBlockAlone">It can't block unless another creature also
+/// blocks (CR 506.5).</param>
+public sealed record BlockOptionDto(
+    Guid BlockerId,
+    IReadOnlyList<Guid> AttackerIds,
+    bool CantBlockAlone);
+
+/// <summary>Body of <see cref="PromptDto.AttackerBlockRules"/>.</summary>
+/// <param name="AttackerId">The attacking creature.</param>
+/// <param name="MinBlockers">The fewest creatures that may block it: 1, 2 for
+/// menace, or N for "can't be blocked except by N or more creatures" (CR 509.1b).</param>
+/// <param name="MustBeBlockedByAllAble">Every creature able to block it must
+/// (CR 509.1c).</param>
+public sealed record AttackerBlockRuleDto(
+    Guid AttackerId,
+    int MinBlockers,
+    bool MustBeBlockedByAllAble);
 
 /// <summary>Body of <see cref="PromptDto.ManaPayment"/>. Display only.</summary>
 /// <param name="StackEntryId">The id the spell has on the stack once cast. The

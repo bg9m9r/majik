@@ -154,11 +154,10 @@ public sealed class SandboxGame
         var sba = new StateBasedActions(bus, zones, triggers);
         var resolver = new StackResolver(bus, zones, sba);
         var priority = new PriorityManager(cloned.Players.ToList(), stack, bus, triggers);
-        var combatFlow = new CombatFlow(bus, sba, replacements);
-
         // Fresh ContinuousEffectsService scoped to the sandbox players.
         var continuousEffects = new ContinuousEffectsService(bus);
         continuousEffects.PlayersProvider = () => cloned.Players;
+        var combatFlow = new CombatFlow(bus, sba, replacements, effects: continuousEffects);
 
         // Build agent map keyed on the CLONED players.
         var agents = new Dictionary<Player, IPlayerAgent>(cloned.Players.Count);

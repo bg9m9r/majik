@@ -34,16 +34,34 @@ public sealed class CombatFlow
     private readonly StateBasedActions _sba;
     private readonly Majik.Core.Effects.ReplacementBus? _replacements;
     private readonly AttackRestrictionRegistry? _attackRestrictions;
+    private readonly Majik.Core.Effects.ContinuousEffectsService? _effects;
 
+    /// <param name="effects">The game's continuous-effects service, read to
+    /// check declarations against "can't attack / block" effects; null reads
+    /// each creature's own.</param>
     public CombatFlow(IEventBus bus, StateBasedActions sba,
         Majik.Core.Effects.ReplacementBus? replacements = null,
-        AttackRestrictionRegistry? attackRestrictions = null)
+        AttackRestrictionRegistry? attackRestrictions = null,
+        Majik.Core.Effects.ContinuousEffectsService? effects = null)
     {
         _bus = bus ?? throw new ArgumentNullException(nameof(bus));
         _sba = sba ?? throw new ArgumentNullException(nameof(sba));
         _replacements = replacements;
         _attackRestrictions = attackRestrictions;
+        _effects = effects;
     }
+
+    /// <summary>
+    /// CR 508.1 / 509.1 — a seat's declaration the engine received illegal.
+    /// A remote seat's declaration is checked before it reaches the engine
+    /// (the prompt stays open with the reason), so this is a bot or scripted
+    /// seat's defect: it is reported as a contained fault and the declaration
+    /// is replaced by the nearest legal one.
+    /// </summary>
+    private static void ReportIllegalDeclaration(Player player, string kind, string reason) =>
+        Majik.Core.Game.EngineDiagnostics.Report(
+            new IllegalCombatDeclarationException(reason),
+            $"{player.Name} declared illegal {kind}; the engine corrected the declaration");
 
     /// <param name="grantStepPriority">
     /// CR 508.4 / 509.4 — invoked at the end of the declare-attackers step
@@ -85,6 +103,18 @@ public sealed class CombatFlow
         // (then it was never "able" to attack — CR 508.1a). Mirrors the must-
         // block enforcement in CombatValidator.IsValidBlockDeclaration.
         attackPlan = ForceMustAttackers(attackPlan, attackers, defender);
+
+        // CR 508.1 — every seat's declaration obeys the restrictions and
+        // requirements (a remote seat's was checked before it got here).
+        var restrictions = _attackRestrictions ?? AttackRestrictionRegistryProvider.Current;
+        var players = ctx.AllPlayers.Count > 0 ? ctx.AllPlayers : new[] { attacker, defender };
+        if (CombatDeclarationRules.ValidateAttacks(
+                attackPlan, attackers, attacker, defender, players, _effects, restrictions) is { } badAttack)
+        {
+            ReportIllegalDeclaration(attacker, "attackers", badAttack);
+            attackPlan = CombatDeclarationRules.RepairAttacks(
+                attackPlan, attackers, attacker, defender, players, _effects, restrictions);
+        }
 
         // CR 508.1g — "can't attack [defender] unless its controller pays
         // {cost}" (Ghostly Prison / Propaganda / Sphere of Safety). The cost
@@ -187,8 +217,16 @@ public sealed class CombatFlow
             membership.RecordAttacker(decl.Attacker);
         }
 
-        var blockPlan = await defenderAgent.DeclareBlockersAsync(
-            ctx, attackPlan.Attackers.Select(a => a.Attacker).ToList(), blockers, ct);
+        var attacking = attackPlan.Attackers.Select(a => a.Attacker).ToList();
+        var blockPlan = await defenderAgent.DeclareBlockersAsync(ctx, attacking, blockers, ct);
+
+        // CR 509.1 — every seat's declaration obeys the restrictions and
+        // requirements (a remote seat's was checked before it got here).
+        if (CombatDeclarationRules.ValidateBlocks(blockPlan, attacking, blockers, _effects) is { } badBlock)
+        {
+            ReportIllegalDeclaration(defender, "blockers", badBlock);
+            blockPlan = CombatDeclarationRules.RepairBlocks(blockPlan, attacking, blockers, _effects);
+        }
 
         // CR 509 — record declared blockers into the live combat-membership
         // registry BEFORE the declare-blockers priority window runs, so an

@@ -65,6 +65,59 @@
         ],
         "type": "object"
       },
+      "AttackOptionDto": {
+        "properties": {
+          "attackerId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "cantAttackAlone": {
+            "type": "boolean"
+          },
+          "defenderIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "mustAttack": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "attackerId",
+          "defenderIds",
+          "mustAttack",
+          "cantAttackAlone"
+        ],
+        "type": "object"
+      },
+      "AttackerBlockRuleDto": {
+        "properties": {
+          "attackerId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "minBlockers": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "mustBeBlockedByAllAble": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "attackerId",
+          "minBlockers",
+          "mustBeBlockedByAllAble"
+        ],
+        "type": "object"
+      },
       "AttackerDeclarationDto": {
         "properties": {
           "attackerInstanceId": {
@@ -116,6 +169,30 @@
         "required": [
           "fullControl",
           "phaseStops"
+        ],
+        "type": "object"
+      },
+      "BlockOptionDto": {
+        "properties": {
+          "attackerIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "blockerId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "cantBlockAlone": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "blockerId",
+          "attackerIds",
+          "cantBlockAlone"
         ],
         "type": "object"
       },
@@ -3021,10 +3098,37 @@
       },
       "PromptDto": {
         "properties": {
+          "attackOptions": {
+            "items": {
+              "$ref": "#/components/schemas/AttackOptionDto"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "attackerBlockRules": {
+            "items": {
+              "$ref": "#/components/schemas/AttackerBlockRuleDto"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
           "attackerIds": {
             "items": {
               "format": "uuid",
               "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "blockOptions": {
+            "items": {
+              "$ref": "#/components/schemas/BlockOptionDto"
             },
             "type": [
               "null",

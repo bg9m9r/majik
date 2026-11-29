@@ -399,7 +399,7 @@ public sealed class GameFacade : IDisposable
         _sba = new StateBasedActions(_bus, _zones, _triggers);
         _resolver = new StackResolver(_bus, _zones, _sba);
         _priority = new PriorityManager(new List<Player> { alice, bob }, _stack, _bus, _triggers);
-        _combatFlow = new CombatFlow(_bus, _sba, Replacements);
+        _combatFlow = new CombatFlow(_bus, _sba, Replacements, effects: ContinuousEffects);
 
         _aliceAgent = new RemoteAgent(alice, LookupCard, LookupPlayer) { Layers = ContinuousEffects };
         _bobAgent = new RemoteAgent(bob, LookupCard, LookupPlayer) { Layers = ContinuousEffects };
@@ -2148,7 +2148,10 @@ public sealed class GameFacade : IDisposable
             MaxModes: payload?.MaxModes,
             ChoiceOptions: payload?.ChoiceOptions,
             ManaPayment: payload?.ManaPayment,
-            Notice: payload?.Notice);
+            Notice: payload?.Notice,
+            AttackOptions: payload?.AttackOptions,
+            BlockOptions: payload?.BlockOptions,
+            AttackerBlockRules: payload?.AttackerBlockRules);
     }
 
     private void BridgeEvent(GameEvent e)
