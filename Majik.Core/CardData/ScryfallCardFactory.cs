@@ -221,6 +221,18 @@ public sealed class ScryfallCardFactory
         // walks the live SpellTemplateRegistry — measured cost is sub-ms
         // per cast on the bounded template set, and the cache hit-rate was
         // already low after the registry grew beyond the cached snapshot.
+        // #3741 — a flicker spell with its own definition uses it: no template
+        // models "then return it to the battlefield", and one binding part of
+        // the text (the exile, or a trailing "draw a card") shadowed the
+        // definition, so the creature was exiled for good.
+        if (OracleSpellBinder.IsFlicker(entity.OracleText)
+            && NamedDefinition(name, entity) is { } flicker)
+        {
+            return flicker(new SpellTemplates.SpellBindContext(
+                entity, caster, targetResolver, _effects, stack, _replacements,
+                _triggers, _eventBus, _zones, card, _players?.Invoke()));
+        }
+
         var bound = OracleSpellBinder.Bind(
             entity, caster, targetResolver,
             effects: _effects, stack, replacements: _replacements,
@@ -234,12 +246,14 @@ public sealed class ScryfallCardFactory
         // the name being cast first: a modal double-faced card's front face
         // is cast under its own name, while its entity carries the combined
         // "Front // Back" name (issue 3623).
-        if (!NamedSpellDefinitions.TryGet(name, out var definition)
-            && !NamedSpellDefinitions.TryGet(entity.Name, out definition)) return null;
+        if (NamedDefinition(name, entity) is not { } definition) return null;
         return definition(new SpellTemplates.SpellBindContext(
             entity, caster, targetResolver, _effects, stack, _replacements,
             _triggers, _eventBus, _zones, card, _players?.Invoke()));
     }
+
+    private static Func<SpellTemplates.SpellBindContext, SpellDefinition>? NamedDefinition(string name, CardEntity entity) =>
+        NamedSpellDefinitions.TryGet(name, out var d) || NamedSpellDefinitions.TryGet(entity.Name, out d) ? d : null;
 
     private static CardType PickPrimaryType(IReadOnlyList<CardType> types)
     {
