@@ -71,6 +71,16 @@ public sealed class KickerAdditionalCost : IAdditionalCost
         }
         return cost;
     }
+    /// <summary>
+    /// CR 601.2f — the total cost of a cast for its mana cost: the printed
+    /// mana cost plus the mana of each kicker in <paramref name="additional"/>
+    /// paid with it, then cost increases, less cost reductions (floored at
+    /// zero once). With no kicker this is the plain effective cost.
+    /// </summary>
+    public static ManaCost TotalCost(ICard card, Player caster, IEnumerable<Player>? allPlayers, IReadOnlyList<IAdditionalCost>? additional) =>
+        CostReduction.GetEffectiveCost(card, caster, allPlayers,
+            AddManaPaidWithSpell(ManaCost.Parse(card.ManaCost ?? ""), additional));
+
     public ICard Card => _card;
 
     public string Description => $"Kicker {_kickerCost}";

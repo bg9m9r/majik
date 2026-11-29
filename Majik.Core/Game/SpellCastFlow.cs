@@ -227,6 +227,11 @@ public sealed class SpellCastFlow
                 additionalCosts, alternativeCost, preChosenMana, delveCost,
                 payManaCost, preChosenX, sourceZoneAtCast);
         }
+        catch when (ForgetKickerOfReversedCast(card))
+        {
+            // Never entered: the filter only clears the kicker and returns false.
+            throw;
+        }
         catch when (sourceZoneAtCast == ZoneType.Hand && card.Zone == ZoneType.Stack)
         {
             // CR 731.1 / CR 728.x — the proposal became illegal AFTER the
@@ -260,6 +265,24 @@ public sealed class SpellCastFlow
             // push) or abandoned: either way the in-progress entry is gone.
             _stack.EndCast(card);
         }
+    }
+
+    /// <summary>
+    /// CR 732.1 — a cast that is reversed is undone with its payments,
+    /// including the kicker: <see cref="Costs.KickerAdditionalCost.Pay"/>
+    /// marks the card kicked before the mana is paid, so a cast that fails
+    /// afterwards (an underpaid mana cost) would otherwise leave the card
+    /// kicked for its next cast. Clears the mark unless the spell reached the
+    /// stack. Used as an exception filter; always returns false.
+    /// </summary>
+    private bool ForgetKickerOfReversedCast(ICard card)
+    {
+        if (card is Card { WasKicked: true } concrete
+            && !_stack.GetAll().OfType<Spells.Spell>().Any(o => ReferenceEquals(o.Card, card)))
+        {
+            concrete.SetWasKicked(false);
+        }
+        return false;
     }
 
     // CR 601.2a — the id a spell being cast is shown under, and keeps once

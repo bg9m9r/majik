@@ -92,6 +92,21 @@ internal static class CastOptions
         }
     }
 
+    /// <summary>CR 601.2f — a kicked cast's total cost: the mana cost plus the
+    /// kicker, plus cost increases, less cost reductions. Null when the cost
+    /// cannot be computed (the option is then not offered).</summary>
+    private static ManaCost? KickedTotal(ICard card, Player self, GameContext ctx, ManaCost printed, Majik.Core.Costs.KickerAdditionalCost kicker)
+    {
+        try
+        {
+            return Majik.Core.Costs.CostReduction.GetEffectiveCost(card, self, ctx.AllPlayers, printed.Combine(kicker.KickerCost));
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
     private static IEnumerable<CastOption> FromHand(ICard card, Player self, GameContext ctx)
     {
         var printed = card is Card concrete ? concrete.ManaCostValue : ManaCost.Zero;
@@ -133,10 +148,12 @@ internal static class CastOptions
             $"Cast {card.Name}", Alternative: null, Additional: null);
 
         // CR 702.33a / 601.2b / 601.2f — kicker: an additional cost announced
-        // with the cast; its mana joins the mana cost in one payment.
-        if (PrintedCastCosts.Kicker(card) is { } kicker)
+        // with the cast; its mana joins the mana cost in one payment. The
+        // option's cost is the total the mana prompt asks for: the mana cost
+        // plus the kicker, then cost increases, less cost reductions.
+        if (PrintedCastCosts.Kicker(card) is { } kicker && KickedTotal(card, self, ctx, printed, kicker) is { } kickedTotal)
         {
-            yield return new CastOption(KickedId, card, ZoneType.Hand, KickedKind, printed.Combine(kicker.KickerCost),
+            yield return new CastOption(KickedId, card, ZoneType.Hand, KickedKind, kickedTotal,
                 $"Cast {card.Name} kicked (kicker {Braces(kicker.KickerCost)})", Alternative: null, Additional: [kicker]);
         }
 

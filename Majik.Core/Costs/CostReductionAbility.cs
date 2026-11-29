@@ -290,20 +290,35 @@ public static class CostReduction
     ///      Callers without a game-graph reference pass null and the
     ///      additive riders are silently skipped, preserving pre-rider
     ///      cost-calc behaviour for tests / agents.
-    /// Floor at zero applies once after the reduction step (CR 117.7c —
-    /// costs can't go below zero); additive riders are then layered back
-    /// on, so an additive rider can claw back into positive after a
-    /// reduction has driven the cost to zero.
+    /// CR 601.2f — the total cost is the mana cost plus cost increases, less
+    /// cost reductions; the generic part cannot be reduced below zero. So
+    /// the increases are added before the reductions are taken off and the
+    /// floor is applied once, at the end ({R} with Thalia's {1} more and a
+    /// Ruby Medallion's {1} less costs {R}).
     /// </summary>
     public static ManaCost GetEffectiveCost(
         ICard card,
         Player caster,
-        IEnumerable<Player>? allPlayers)
+        IEnumerable<Player>? allPlayers) =>
+        GetEffectiveCost(card, caster, allPlayers, baseCost: null);
+
+    /// <summary>
+    /// CR 601.2f — as <see cref="GetEffectiveCost(ICard, Player, IEnumerable{Player}?)"/>,
+    /// starting from <paramref name="baseCost"/> instead of the printed mana
+    /// cost: the mana cost plus the mana of additional costs (a kicker), so
+    /// increases and reductions apply to the whole total. Null starts from the
+    /// printed mana cost.
+    /// </summary>
+    public static ManaCost GetEffectiveCost(
+        ICard card,
+        Player caster,
+        IEnumerable<Player>? allPlayers,
+        ManaCost? baseCost)
     {
         if (card == null) throw new ArgumentNullException(nameof(card));
         if (caster == null) throw new ArgumentNullException(nameof(caster));
 
-        var cost = ManaCost.Parse(card.ManaCost ?? "");
+        var cost = baseCost ?? ManaCost.Parse(card.ManaCost ?? "");
         var reducers = card.Abilities.OfType<CostReductionAbility>().ToList();
 
         var totalReduction = 0;
@@ -380,7 +395,7 @@ public static class CostReduction
             }
         }
 
-        var newGeneric = Math.Max(0, cost.Generic - totalReduction) + totalIncrease;
+        var newGeneric = Math.Max(0, cost.Generic + totalIncrease - totalReduction);
         return cost.WithGeneric(newGeneric);
     }
 }

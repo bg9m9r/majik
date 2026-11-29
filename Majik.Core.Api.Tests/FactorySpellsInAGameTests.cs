@@ -55,6 +55,9 @@ public partial class FactorySpellsInAGameTests
         /// <summary>Cards this seat discards at cleanup (CR 514.1); the rest of
         /// the excess is filler first, so the script's own cards stay in hand.</summary>
         public string[] Discard { get; init; } = [];
+        /// <summary>Answer the first mana prompt with one source only (an
+        /// underpayment: the cast is reversed, CR 732.1).</summary>
+        public bool UnderpayFirstMana { get; init; }
     }
 
     /// <summary>A cast the script makes when its seat has priority, the
@@ -191,6 +194,7 @@ public partial class FactorySpellsInAGameTests
         var targets = new Dictionary<Guid, Queue<string>> { [f.Alice.Id] = new(), [f.Bob.Id] = new() };
         var xs = new Dictionary<Guid, Queue<int>> { [f.Alice.Id] = new(), [f.Bob.Id] = new() };
         var stacked = false;
+        var underpaid = new HashSet<Guid>();
         using var sub = f.SubscribePrompts(p =>
         {
             try { Answer(p); }
@@ -227,8 +231,11 @@ public partial class FactorySpellsInAGameTests
                 answer = new ChooseTargetsCommand(new[] { pick.Value });
             }
             else if (Expects(nameof(ChooseManaCommand)))
-                answer = new ChooseManaCommand(me.Zones.Battlefield.GetCards().OfType<Land>()
-                    .Where(l => !l.IsTapped).Select(l => l.InstanceId).ToList());
+            {
+                var untapped = me.Zones.Battlefield.GetCards().OfType<Land>().Where(l => !l.IsTapped).Select(l => l.InstanceId).ToList();
+                lock (underpaid) if (seat.UnderpayFirstMana && underpaid.Add(me.Id)) untapped = untapped.Take(1).ToList();
+                answer = new ChooseManaCommand(untapped);
+            }
             else if (Expects(nameof(ChooseXCommand)))
             {
                 var x = 0;

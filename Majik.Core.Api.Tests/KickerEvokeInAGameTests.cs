@@ -31,6 +31,85 @@ public partial class FactorySpellsInAGameTests
         chant.Zone.Should().Be(ZoneType.Graveyard, "the Chant resolved");
         t.Alice.LifeTotal.Should().Be(20, "CR 702.33 — kicked, creatures can't attack this turn");
         ((Permanent)t.Bob.Zones.Battlefield.GetCards().Single(c => c.Name == "Grizzly Bears")).IsTapped.Should().BeFalse();
+        LandsTapped(t.Alice).Should().Be(2, "the kicker's {W} was paid along with the mana cost {W}");
+    }
+
+    private static int LandsTapped(Majik.Core.Players.Player p) =>
+        p.Zones.Battlefield.GetCards().OfType<Land>().Count(l => l.IsTapped);
+
+    [Fact]
+    public async Task OrimsChant_Kicked_WithThaliaOpposite_CostsOneMore_AndIsPaidInFull()
+    {
+        var alice = new Seat { Hand = ["Orim's Chant"], Lands = Lands(CardSubtype.Plains, 3) };
+        var bob = new Seat { Battlefield = ["Thalia, Guardian of Thraben", "Grizzly Bears"], Attackers = ["Grizzly Bears"] };
+        var t = Build(alice, bob);
+        CastOptionDto? kicked = null;
+        t.Observe = p => kicked ??= p.PlayerId == t.Alice.Id ? p.LegalActions?.CastOptions?.FirstOrDefault(o => o.Kind == "Kicked") : null;
+
+        await Play(t, alice, bob, 1, 1,
+            new Step(true, "Orim's Chant", () => true) { OptionKind = "Kicked", Targets = ["Bob"] });
+
+        kicked!.ManaCost.Should().Be("{1}{W}{W}", "CR 601.2f: the mana cost W plus the kicker W, plus one generic for Thalia");
+        LandsTapped(t.Alice).Should().Be(3, "the whole total cost was paid");
+        t.Alice.LifeTotal.Should().Be(20, "kicked, creatures can't attack this turn");
+    }
+
+    [Fact]
+    public async Task OrimsChant_KickedIsNotOffered_WithThaliaOpposite_AndOnlyTwoPlains()
+    {
+        var alice = new Seat { Hand = ["Orim's Chant"], Lands = Lands(CardSubtype.Plains, 2) };
+        var bob = new Seat { Battlefield = ["Thalia, Guardian of Thraben"] };
+        var t = Build(alice, bob);
+        var offered = false;
+        t.Observe = p => offered |= p.PlayerId == t.Alice.Id && p.LegalActions?.CastOptions?.Any(o => o.Kind == "Kicked") == true;
+
+        await Play(t, alice, bob, 1, 1);
+
+        offered.Should().BeFalse("the kicked total (one generic and two W) cannot be paid with two Plains (CR 601.2f)");
+    }
+
+    [Fact]
+    public async Task BurstLightning_Kicked_WithRubyMedallion_CostsOneLess_AndIsPaidInFull()
+    {
+        var alice = new Seat { Hand = ["Burst Lightning"], Battlefield = ["Ruby Medallion"], Lands = Lands(CardSubtype.Mountain, 4) };
+        var bob = new Seat();
+        var t = Build(alice, bob);
+        CastOptionDto? kicked = null;
+        t.Observe = p => kicked ??= p.PlayerId == t.Alice.Id ? p.LegalActions?.CastOptions?.FirstOrDefault(o => o.Kind == "Kicked") : null;
+
+        await Play(t, alice, bob, 1, 0,
+            new Step(true, "Burst Lightning", () => true) { OptionKind = "Kicked", Targets = ["Bob"] });
+
+        kicked!.ManaCost.Should().Be("{3}{R}", "CR 601.2f: the mana cost R plus the kicker 4, less one for Ruby Medallion");
+        LandsTapped(t.Alice).Should().Be(4, "the whole total cost was paid");
+        t.Cast.Should().Contain("Burst Lightning");
+        // Kicked, it should deal 4; the spell template it binds to ignores the
+        // kicker and deals 2 (#3777).
+        t.Bob.LifeTotal.Should().BeLessThan(20);
+    }
+
+    [Fact]
+    public async Task OrimsChant_KickedCastReversed_ThenCastNormally_IsNotKicked()
+    {
+        // The kicked cast is underpaid (one Plains for {W}{W}) and reversed
+        // (CR 732.1); the Chant is then cast normally.
+        var alice = new Seat { Hand = ["Orim's Chant"], Lands = Lands(CardSubtype.Plains, 2), UnderpayFirstMana = true };
+        var bob = new Seat { Battlefield = ["Grizzly Bears"], Attackers = ["Grizzly Bears"] };
+        var t = Build(alice, bob);
+        var chant = (Card)t.Find(t.Alice, "Orim's Chant", ZoneType.Hand)!;
+        var kickedAtResolution = (bool?)null;
+        t.Facade.EventBus.Subscribe<Majik.Core.Domain.DomainEvents.SpellCastEvent>(e =>
+        {
+            if (ReferenceEquals(e.Spell.Card, chant)) kickedAtResolution = chant.WasKicked;
+        });
+
+        await Play(t, alice, bob, 1, 1,
+            new Step(true, "Orim's Chant", () => true) { OptionKind = "Kicked", Targets = ["Bob"], Expected = false },
+            new Step(true, "Orim's Chant", () => true) { OptionKind = "Normal", Targets = ["Bob"] });
+
+        kickedAtResolution.Should().BeFalse("the reversed kicked cast's kicker was undone with it (CR 732.1)");
+        chant.WasKicked.Should().BeFalse();
+        t.Alice.LifeTotal.Should().Be(18, "cast without kicker, the Chant stops only spells, so the Bears attack");
     }
 
     [Fact]
