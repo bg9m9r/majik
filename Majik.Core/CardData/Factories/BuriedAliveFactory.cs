@@ -70,6 +70,13 @@ public static class BuriedAliveFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Caster, ctx.Zones);
+
+    /// <summary>
     /// Build the resolve-time <see cref="SpellDefinition"/> for Buried
     /// Alive. No targets; effect-only. On resolution: prompt for up to
     /// three creature cards from the caster's library, move each to the

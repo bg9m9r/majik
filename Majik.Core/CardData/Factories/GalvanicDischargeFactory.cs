@@ -48,6 +48,13 @@ public static class GalvanicDischargeFactory
         (Instant)CardDefRuntime.Build(Define(), owner);
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Caster, ctx.Resolver);
+
+    /// <summary>
     /// Build the <see cref="SpellDefinition"/> used when Galvanic
     /// Discharge is cast. Single 1..1 "any target" request; on resolution
     /// the controller's battlefield is sampled for charge counters on

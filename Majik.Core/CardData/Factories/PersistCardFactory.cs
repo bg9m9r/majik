@@ -91,6 +91,13 @@ public static class PersistCardFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Caster, ctx.Zones, ctx.Triggers);
+
+    /// <summary>
     /// Build the cast-time <see cref="SpellDefinition"/> for Persist.
     /// Single target — a creature card in the caster's graveyard with
     /// printed mana value ≤ <see cref="ManaValueCeiling"/>. On resolution

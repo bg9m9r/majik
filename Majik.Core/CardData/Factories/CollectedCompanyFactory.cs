@@ -86,6 +86,13 @@ public static class CollectedCompanyFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Caster, ctx.Zones);
+
+    /// <summary>
     /// Build the <see cref="SpellDefinition"/> Collected Company uses on
     /// resolution.
     /// </summary>

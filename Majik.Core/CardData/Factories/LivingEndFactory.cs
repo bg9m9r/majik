@@ -165,6 +165,13 @@ public static class LivingEndFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Zones);
+
+    /// <summary>
     /// Build the <see cref="SpellDefinition"/> used when Living End
     /// resolves. No targets, no modes — the three sequential
     /// per-player clauses run in order on every player in

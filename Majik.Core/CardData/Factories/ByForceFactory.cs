@@ -79,6 +79,13 @@ public static class ByForceFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition();
+
+    /// <summary>
     /// Build the <see cref="SpellDefinition"/> By Force uses on resolution.
     /// <see cref="SpellDefinition.HasVariableX"/> is true so the engine prompts
     /// for X at cast time; the <see cref="TargetRequest"/> is open-cardinality

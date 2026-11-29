@@ -93,6 +93,13 @@ public static class HurkylsRecallFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildDefinition(ctx.Players ?? new[] { ctx.Caster }, ctx.Resolver, ctx.Zones);
+
+    /// <summary>
     /// Build the "return all artifacts target player owns to their hand"
     /// <see cref="SpellDefinition"/>. On resolve:
     /// <list type="number">

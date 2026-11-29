@@ -56,6 +56,13 @@ public static class WitsEndFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Resolver, targetAgent: null);
+
+    /// <summary>
     /// Build the <see cref="SpellDefinition"/> used when Wit's End is cast.
     /// Single 1..1 "target player" request; on resolution that player
     /// discards their entire hand (all cards, no choice involved).

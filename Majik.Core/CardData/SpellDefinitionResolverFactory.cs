@@ -47,7 +47,8 @@ public static class SpellDefinitionResolverFactory
         ContinuousEffectsService? effects = null,
         TriggerManager? triggers = null,
         IEventBus? eventBus = null,
-        ZoneService? zones = null)
+        ZoneService? zones = null,
+        Func<IReadOnlyList<Player>>? players = null)
     {
         if (cardRepo == null) return null;
 
@@ -57,9 +58,10 @@ public static class SpellDefinitionResolverFactory
             effects: effects,
             triggers: triggers,
             eventBus: eventBus,
-            zones: zones);
+            zones: zones,
+            players: players);
 
         return (card, caster, stk) =>
-            spellFactory.LookupSpellDefinition(card.Name, caster, raw => raw, stk);
+            spellFactory.LookupSpellDefinition(card.Name, caster, raw => raw, stk, card);
     }
 }

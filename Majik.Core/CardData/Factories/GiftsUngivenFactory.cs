@@ -97,6 +97,13 @@ public static class GiftsUngivenFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildDefinition(ctx.Caster, ctx.Resolver);
+
+    /// <summary>
     /// Build the Gifts Ungiven SpellDefinition (1..1 target opponent +
     /// pile-of-four tutor + opponent-picks-2 graveyard split).
     /// </summary>

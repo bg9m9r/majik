@@ -131,6 +131,13 @@ public static class BraveTheElementsFactory
     };
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildDefinition(ctx.Caster);
+
+    /// <summary>
     /// Build the resolve <see cref="SpellDefinition"/>. Five choose-one colour
     /// modes, no targets, no X. On resolution, <see cref="Resolve(Player,string)"/>
     /// grants protection-from-the-chosen-colour to every white creature

@@ -104,6 +104,13 @@ public static class NourishingShoalFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Caster);
+
+    /// <summary>
     /// Build the <see cref="SpellDefinition"/> for Nourishing Shoal.
     /// <see cref="SpellDefinition.HasVariableX"/> = true so the engine
     /// prompts for X at cast time; resolution reads

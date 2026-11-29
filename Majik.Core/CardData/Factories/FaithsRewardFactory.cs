@@ -106,6 +106,17 @@ public static class FaithsRewardFactory
         (Instant)CardDefRuntime.Build(Define(), owner);
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>).
+    /// The per-turn ledger is read from the live turn state at resolution.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx)
+    {
+        var live = new Majik.Core.CardData.LiveResolution();
+        return Majik.Core.CardData.LiveResolution.Attach(
+            BuildSpellDefinition(ctx.Caster, () => live.TurnState, ctx.Zones), live);
+    }
+
+    /// <summary>
     /// Build the resolve-time <see cref="SpellDefinition"/>. Reads the live
     /// <see cref="TurnState"/> via <paramref name="turnStateResolver"/> at
     /// resolution and returns every permanent card from the caster's

@@ -76,18 +76,25 @@ public static class AvacynsJudgmentFactory
     /// divided as you choose."</summary>
     public const int NormalTotalDamage = 2;
 
-    private static readonly CardDefinition Definition =
+    private static readonly CardDefinition CardShape =
         CardDefinitionLoader.FromEmbeddedResource("avacyns-judgment");
 
     public static Sorcery Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
-        var card = (Sorcery)CardDefinitionFactory.Build(Definition, owner);
+        var card = (Sorcery)CardDefinitionFactory.Build(CardShape, owner);
         card.SetOwner(owner);
         card.SetController(owner);
         return card;
     }
+
+    /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Resolver);
 
     /// <summary>
     /// Build the resolve-time "deal {2 or X} damage divided among any number of

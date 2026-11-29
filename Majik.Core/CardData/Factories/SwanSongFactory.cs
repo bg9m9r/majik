@@ -46,6 +46,13 @@ public static class SwanSongFactory
         (Instant)CardDefRuntime.Build(Define(), owner);
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Resolver, ctx.Stack, ctx.Zones);
+
+    /// <summary>
     /// Build the "counter target enchantment/instant/sorcery spell; its
     /// controller creates a 2/2 blue flying Bird" SpellDefinition.
     /// </summary>

@@ -99,6 +99,13 @@ public static class HarnessedLightningFactory
         (Instant)CardDefRuntime.Build(Define(), owner);
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Caster, ctx.Card!, ctx.Resolver);
+
+    /// <summary>
     /// Build the <see cref="SpellDefinition"/> used when Harnessed
     /// Lightning is cast. Declares a single 1..1 "target creature"
     /// <see cref="TargetRequest"/>; on resolution grants the controller

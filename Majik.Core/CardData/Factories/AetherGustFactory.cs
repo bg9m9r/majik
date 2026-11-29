@@ -70,6 +70,13 @@ public static class AetherGustFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildDefinition(ctx.Resolver, ctx.Stack);
+
+    /// <summary>
     /// Build the "put target red/green spell or permanent on top or bottom
     /// of its owner's library" SpellDefinition.
     /// CR 608.2b: if the chosen target isn't red or green at resolution
