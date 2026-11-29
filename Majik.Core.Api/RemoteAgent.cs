@@ -407,24 +407,49 @@ public sealed class RemoteAgent : IPlayerAgent
                 // and are validated by AbilityActivator / ActionValidator
                 // when GameFacade.DispatchActivate runs the activation.
                 var source = ResolveCard(aac.PermanentInstanceId);
-                if (source is not Permanent permanent)
+                IActivatedAbility? ability;
+                if (source.Zone is Majik.Core.Zones.ZoneType.Hand or Majik.Core.Zones.ZoneType.Graveyard)
                 {
-                    throw new InvalidOperationException(
-                        $"ActivateAbilityCommand source {aac.PermanentInstanceId} is not a Permanent ({source.GetType().Name}).");
+                    // CR 113.6 / 602.1 — a card in its owner's hand or
+                    // graveyard: only an ability whose cost names that zone
+                    // (cycling, channel, "Exile this card from your
+                    // graveyard") can be activated, by the card's owner.
+                    if (!ReferenceEquals(source.Owner, _player))
+                    {
+                        throw new InvalidOperationException(
+                            $"Player {_player.Id} does not own {source.Name} in {source.Zone}.");
+                    }
+                    ability = source.Abilities
+                        .OfType<IActivatedAbility>()
+                        .Where(a => a is not IManaAbility && Majik.Core.Abilities.ActivationZone.Of(a) == source.Zone)
+                        .FirstOrDefault(a => a.Id == aac.AbilityId);
+                    if (ability == null)
+                    {
+                        throw new InvalidOperationException(
+                            $"{source.Name} has no activated ability with id {aac.AbilityId} that works from the {source.Zone}.");
+                    }
                 }
-                if (permanent.Controller != null && !ReferenceEquals(permanent.Controller, _player))
+                else
                 {
-                    throw new InvalidOperationException(
-                        $"Player {_player.Id} does not control permanent {permanent.Name}.");
-                }
-                var ability = permanent.Abilities
-                    .OfType<IActivatedAbility>()
-                    .Where(a => a is not IManaAbility)
-                    .FirstOrDefault(a => a.Id == aac.AbilityId);
-                if (ability == null)
-                {
-                    throw new InvalidOperationException(
-                        $"Permanent {permanent.Name} has no non-mana activated ability with id {aac.AbilityId}.");
+                    if (source is not Permanent permanent)
+                    {
+                        throw new InvalidOperationException(
+                            $"ActivateAbilityCommand source {aac.PermanentInstanceId} is not a Permanent ({source.GetType().Name}).");
+                    }
+                    if (permanent.Controller != null && !ReferenceEquals(permanent.Controller, _player))
+                    {
+                        throw new InvalidOperationException(
+                            $"Player {_player.Id} does not control permanent {permanent.Name}.");
+                    }
+                    ability = permanent.Abilities
+                        .OfType<IActivatedAbility>()
+                        .Where(a => a is not IManaAbility)
+                        .FirstOrDefault(a => a.Id == aac.AbilityId);
+                    if (ability == null)
+                    {
+                        throw new InvalidOperationException(
+                            $"Permanent {permanent.Name} has no non-mana activated ability with id {aac.AbilityId}.");
+                    }
                 }
                 // Targets are not pre-resolved here — the activation flow
                 // re-prompts via ChooseTargetsAsync (mirrors the

@@ -105,6 +105,14 @@ public static class PriorityKinds
             c.Abilities.OfType<IActivatedAbility>()
                 .Where(a => a is not IManaAbility)
                 .Any(a => AbilityPlausiblyUsable(c, a)));
+        // CR 113.6 / 602.1 — an ability that works from the hand or the
+        // graveyard (cycling, channel) of a card Self owns there, when its
+        // costs can be paid (the discard / exile cost checks the zone).
+        hasActivatedAbility = hasActivatedAbility
+            || ctx.Self.Zones.Hand.GetCards().Concat(ctx.Self.Zones.Graveyard.GetCards()).Any(c =>
+                c.Abilities.OfType<IActivatedAbility>()
+                    .Where(a => a is not IManaAbility && ActivationZone.Of(a) == c.Zone)
+                    .Any(a => a.Costs.Where(cost => cost is not Majik.Core.Costs.ManaCostCost).All(cost => cost.CanPay(ctx.Self))));
         if (hasActivatedAbility)
         {
             kinds.Add(typeof(ActivateAbilityCommand));

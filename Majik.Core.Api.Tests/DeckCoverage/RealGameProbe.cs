@@ -35,7 +35,16 @@ public static class RealGameProbe
         /// creature, a noncreature artifact and an instant (for counterspells
         /// and other responses, CR 117.1a).</summary>
         InResponse,
+        /// <summary>Alice's first main phase, empty stack, with the card in her
+        /// hand (or graveyard): one of its abilities that work from there
+        /// (CR 113.6: cycling, channel) is activated instead of casting it.</summary>
+        OffBattlefield,
     }
+
+    /// <summary>The card's non-mana activated abilities that are activated
+    /// from the hand or a graveyard (CR 113.6), in the order the card lists them.</summary>
+    public static IReadOnlyList<IActivatedAbility> OffBattlefieldAbilities(IEnumerable<Majik.Core.Abilities.IAbility> abilities) =>
+        abilities.OfType<IActivatedAbility>().Where(a => a is not IManaAbility && ActivationZone.IsOffBattlefield(a)).ToList();
 
     public sealed class Observation
     {
@@ -79,6 +88,10 @@ public static class RealGameProbe
         /// turn once it was on Alice's battlefield (CR 602), in the order the
         /// permanent lists them.</summary>
         public List<Activation> Activations { get; } = new();
+        /// <summary>The abilities that work from the hand or a graveyard, each
+        /// activated from there in a game of its own (<see cref="Window.OffBattlefield"/>),
+        /// by their position among <see cref="OffBattlefieldAbilities"/>.</summary>
+        public List<Activation> OffBattlefieldActivations { get; } = new();
     }
 
     /// <summary>One activated ability of the subject, activated through the
@@ -185,7 +198,7 @@ public static class RealGameProbe
     /// "counter it unless its controller pays" spell.</summary>
     private static readonly string[] BobResponsePile = { "Mind Stone", "Ambush Viper", "Lightning Bolt" };
 
-    public static async Task<Observation> RunAsync(string cardName, Window window, int seed = 1)
+    public static async Task<Observation> RunAsync(string cardName, Window window, int seed = 1, int offBattlefieldAbility = 0)
     {
         EnsureSubscribed();
         using var ids = DeterministicIdScope.Push(new DeterministicIdSource(seed));
@@ -210,11 +223,24 @@ public static class RealGameProbe
         Place(facade, alice, AliceSetup);
         Place(facade, bob, BobSetup);
 
+        // CR 113.6 — an ability that works from the graveyard is tried there.
+        IActivatedAbility? offAbility = null;
+        if (window == Window.OffBattlefield)
+        {
+            offAbility = OffBattlefieldAbilities(subject.Abilities)[offBattlefieldAbility];
+            if (ActivationZone.Of(offAbility) == ZoneType.Graveyard)
+            {
+                alice.Zones.Hand.RemoveCard(subject);
+                alice.Zones.Graveyard.AddCard(subject);
+                subject.SetZone(ZoneType.Graveyard);
+            }
+        }
+
         var o = new Observation { Subject = subject, Window = window, Facade = facade };
         Current.Value = o;
         try
         {
-            await PlayAsync(facade, o, window, seed);
+            await PlayAsync(facade, o, window, seed, offAbility);
         }
         finally
         {
@@ -255,7 +281,7 @@ public static class RealGameProbe
             facade.PopulateSideboard(p, s.Sideboard.Select(Shell).ToList());
     }
 
-    private static async Task PlayAsync(GameFacade f, Observation o, Window window, int seed)
+    private static async Task PlayAsync(GameFacade f, Observation o, Window window, int seed, IActivatedAbility? offAbility)
     {
         var subject = o.Subject;
         var isLand = subject.HasType(CardType.Land);
@@ -325,7 +351,7 @@ public static class RealGameProbe
             if (!activationsListed)
             {
                 activationsListed = true;
-                foreach (var a in perm.EffectiveAbilities.OfType<IActivatedAbility>().Where(a => a is not IManaAbility))
+                foreach (var a in perm.EffectiveAbilities.OfType<IActivatedAbility>().Where(a => a is not IManaAbility && !ActivationZone.IsOffBattlefield(a)))
                     o.Activations.Add(new Activation { Ability = a });
                 // CR 302.6 — the probe treats the permanent as under Alice's
                 // control since her turn began, as it does the permanents it
@@ -351,6 +377,33 @@ public static class RealGameProbe
             }
             if (floating.TryDequeue(out var tap)) return new ActivateManaAbilityCommand(tap.Land, tap.Colour);
             return null;
+        }
+
+        // Called under the gate at Alice's priority in the OffBattlefield
+        // window: the card stays in her hand (or graveyard) and the one
+        // ability is activated from there once it is offered, after its
+        // mana is floated as for an ability of a permanent.
+        GameCommand? ActivateOff(LegalActionsDto legal)
+        {
+            if (f.LiveStack.Count > 0) return null;
+            if (activating is { } cur) { Settle(cur); return null; }
+            if (offAbility is null || f.ActivePlayerId != f.Alice.Id || !IsMain(f)) return null;
+            if (o.OffBattlefieldActivations.Count == 0) o.OffBattlefieldActivations.Add(new Activation { Ability = offAbility });
+            var a = o.OffBattlefieldActivations[0];
+            if (a.Submitted) return null;
+            if (legal.ActivatableAbilities.Any(r => r.Kind == "Activated" && r.PermanentInstanceId == subject.InstanceId && r.AbilityId == offAbility.Id))
+            {
+                a.Offered = a.Submitted = true;
+                a.Sent = Fingerprint.Take(f, subject, includeSubject: true);
+                activating = a;
+                return new ActivateAbilityCommand(subject.InstanceId, offAbility.Id);
+            }
+            if (floating.Count == 0 && !a.ManaFloated && ManaOf(offAbility) is { } mana)
+            {
+                a.ManaFloated = true;
+                foreach (var s in FloatFor(f.Alice, mana, subject)) floating.Enqueue(s);
+            }
+            return floating.TryDequeue(out var tap) ? new ActivateManaAbilityCommand(tap.Land, tap.Colour) : null;
         }
 
         void Settle(Activation a)
@@ -527,7 +580,7 @@ public static class RealGameProbe
                 lock (gate)
                 {
                     floating.Clear();
-                    floatedFor = o.Activations.LastOrDefault(a => a.ManaFloated);
+                    floatedFor = o.Activations.Concat(o.OffBattlefieldActivations).LastOrDefault(a => a.ManaFloated);
                 }
                 if (floatedFor is not null) lock (floatedFor.Problems) floatedFor.Problems.Add("tapping a land for its mana was rejected");
                 _ = f.SubmitAsync(new PassPriorityCommand { PlayerId = p.PlayerId }).ContinueWith(_ => { });
@@ -574,6 +627,8 @@ public static class RealGameProbe
                     o.Offered = o.Submitted = o.BeganOnBattlefield = true;
                 }
             }
+            if (window == Window.OffBattlefield)
+                lock (gate) return legal is null ? new PassPriorityCommand() : ActivateOff(legal) ?? new PassPriorityCommand();
             lock (gate)
             {
                 if (o.Submitted && legal is not null) return Activate(legal) ?? new PassPriorityCommand();
@@ -600,7 +655,7 @@ public static class RealGameProbe
             }
         }
 
-        await f.StartFullGameAsync(firstPlayerSlot: window == Window.OwnMainPhase ? 0 : 1, maxTurns: 1, rng: new GameRandom(seed));
+        await f.StartFullGameAsync(firstPlayerSlot: window == Window.InResponse ? 1 : 0, maxTurns: 1, rng: new GameRandom(seed));
         var game = f.FullGameTask!;
         if (await Task.WhenAny(game, Task.Delay(TimeSpan.FromSeconds(20))) != game)
         {
