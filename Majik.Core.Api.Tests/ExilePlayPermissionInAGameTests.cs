@@ -90,38 +90,37 @@ public sealed partial class FactorySpellsInAGameTests
         t.Bob.LifeTotal.Should().Be(20);
     }
 
-    // "Until the end of your next turn" with Hugs, Grisly Guardian ("When
-    // Hugs enters, exile the top X cards of your library. Until the end of
-    // your next turn, you may play those cards."). Reckless Impulse, the card
-    // named in issue 3613, cannot be cast in a real game: its oracle text
-    // binds to no spell template (deck coverage: "cannot be cast"), so its
-    // factory's expiry code never runs there (issue 3617).
+    // "Until the end of your next turn" with Mishra's Research Desk ("{1},
+    // {T}, Sacrifice: Exile the top two cards of your library. Choose one of
+    // them. Until the end of your next turn, you may play that card."). Reckless
+    // Impulse, the card named in issue 3613, cannot be cast in a real game
+    // (#3789), and Hugs, Grisly Guardian exiles nothing there (#3786).
     [Fact]
-    public async Task HugsGrislyGuardian_ExiledCard_IsPlayableUntilTheEndOfAlicesNextTurn_AndNotAfter()
+    public async Task MishrasResearchDesk_ChosenCard_IsPlayableUntilTheEndOfAlicesNextTurn_AndNotAfter()
     {
         var alice = new Seat
         {
-            Hand = ["Hugs, Grisly Guardian"],
-            Lands = [.. Lands(CardSubtype.Mountain, 4), .. Lands(CardSubtype.Forest, 2)],
-            LibraryTop = ["Lightning Bolt"],
+            Battlefield = ["Mishra's Research Desk"],
+            Lands = Lands(CardSubtype.Mountain, 2),
+            LibraryTop = ["Lightning Bolt", "Shock"],
+            Picks = ["Lightning Bolt"],
         };
         var bob = new Seat();
         var t = Build(alice, bob);
         var bolt = (Card)t.Find(t.Alice, "Lightning Bolt", ZoneType.Library)!;
         var watch = new ExileOfferWatch(t, bolt, submitOnTurn: 5);
 
-        // Turn 1: Hugs is cast with X = 1 and exiles Lightning Bolt. Turn 3 is
-        // Alice's next turn; turn 5 is after it.
+        // Turn 1: the Desk exiles Lightning Bolt and Shock; Alice chooses the
+        // Bolt. Turn 3 is Alice's next turn; turn 5 is after it.
         await PlayWatched(t, alice, bob, 5, watch, (w, rejection) =>
         {
-            t.Cast.Should().Contain("Hugs, Grisly Guardian");
-            t.Alice.Zones.Exile.GetCards().Select(c => c.Name).Should().Contain("Lightning Bolt", "Hugs exiles the top X = 1 card");
             bolt.Zone.Should().Be(ZoneType.Exile);
             w.OfferedOnTurns.Should().Contain(new[] { 1, 3 }, "the permission lasts until the end of Alice's next turn, turn 3");
             w.OfferedOnTurns.Should().NotContain(5, "it ended at turn 3's cleanup (CR 514.2)");
             rejection.Should().NotBeNull("a cast from exile without a permission is not legal (CR 118.9)");
-        }, new Step(true, "Hugs, Grisly Guardian", () => t.Facade.CurrentTurn == 1) { Xs = [1] });
+        }, new Step(true, "Mishra's Research Desk", () => t.Facade.CurrentTurn == 1) { Activate = true, From = ZoneType.Battlefield });
 
+        t.Find(t.Alice, "Mishra's Research Desk", ZoneType.Graveyard).Should().NotBeNull("it was sacrificed");
         bolt.RuntimeExileCastAllowedCaster.Should().BeNull("the grant was revoked");
         t.Cast.Should().NotContain("Lightning Bolt");
         t.Bob.LifeTotal.Should().Be(20);
