@@ -257,6 +257,25 @@ public sealed class ManaPaymentResolver
     /// </summary>
     internal const int SearchStateBudget = 100_000;
 
+    private static readonly AsyncLocal<int?> BudgetOverride = new();
+
+    /// <summary>The budget in force on this flow (<see cref="SearchStateBudget"/>
+    /// unless a test lowered it with <see cref="WithSearchBudget"/>).</summary>
+    internal static int EffectiveSearchBudget => BudgetOverride.Value ?? SearchStateBudget;
+
+    /// <summary>Tests only: lower the state budget on the current flow until disposed.</summary>
+    internal static IDisposable WithSearchBudget(int budget)
+    {
+        var previous = BudgetOverride.Value;
+        BudgetOverride.Value = budget;
+        return new Restore(() => BudgetOverride.Value = previous);
+    }
+
+    private sealed class Restore(Action restore) : IDisposable
+    {
+        public void Dispose() => restore();
+    }
+
     /// <summary>States the last search on this thread visited (for tests).</summary>
     [ThreadStatic]
     internal static int LastSearchStates;
@@ -271,7 +290,7 @@ public sealed class ManaPaymentResolver
     internal static IManaAbility[]? AssignAbilities(
         IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaPool pool, ManaCost cost)
     {
-        var picks = SearchPayment(Outputs(options), pool, cost, everySource: true);
+        var picks = SearchPayment(Outputs(options), pool, cost, everySource: true, out _);
         if (picks == null) return null;
         var abilities = new IManaAbility[options.Count];
         for (var i = 0; i < options.Count; i++) abilities[i] = options[i][picks[i]];
@@ -290,7 +309,7 @@ public sealed class ManaPaymentResolver
         IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaPool pool, ManaCost cost)
     {
         if (pool.CanPay(cost)) return Array.Empty<int>();
-        var picks = SearchPayment(Outputs(options), pool, cost, everySource: false);
+        var picks = SearchPayment(Outputs(options), pool, cost, everySource: false, out _);
         if (picks == null) return null;
         var chosen = new List<int>();
         for (var i = 0; i < picks.Length; i++)
@@ -318,15 +337,31 @@ public sealed class ManaPaymentResolver
     /// auto-pay uses; the legal-action hints call it for every card in hand.
     /// </summary>
     internal static bool CanPayFrom(ManaPool pool, IReadOnlyList<IReadOnlyList<ManaCost>> outputs, ManaCost cost) =>
-        pool.CanPay(cost) || SearchPayment(outputs, pool, cost, everySource: true) != null;
+        CheckPayFrom(pool, outputs, cost) == PaymentCheck.Pays;
+
+    /// <summary>
+    /// As <see cref="CanPayFrom"/>, but tells "cannot pay" apart from
+    /// "unknown": a search that exceeds its budget has not shown the cost is
+    /// unpayable, and a caller deciding whether to offer a card must not read
+    /// it as "cannot pay" (issue 3611).
+    /// </summary>
+    internal static PaymentCheck CheckPayFrom(ManaPool pool, IReadOnlyList<IReadOnlyList<ManaCost>> outputs, ManaCost cost)
+    {
+        if (pool.CanPay(cost)) return PaymentCheck.Pays;
+        if (SearchPayment(outputs, pool, cost, everySource: true, out var overBudget) != null) return PaymentCheck.Pays;
+        return overBudget ? PaymentCheck.Unknown : PaymentCheck.CannotPay;
+    }
 
     private static IReadOnlyList<IReadOnlyList<ManaCost>> Outputs(IReadOnlyList<IReadOnlyList<IManaAbility>> options) =>
         options.Select(o => (IReadOnlyList<ManaCost>)o.Select(a => a.ManaGenerated).ToList()).ToList();
 
     private static int[]? SearchPayment(
-        IReadOnlyList<IReadOnlyList<ManaCost>> options, ManaPool pool, ManaCost cost, bool everySource)
+        IReadOnlyList<IReadOnlyList<ManaCost>> options, ManaPool pool, ManaCost cost, bool everySource,
+        out bool overBudget)
     {
+        overBudget = false;
         LastSearchStates = 0;
+        var budget = EffectiveSearchBudget;
         var target = new PaymentTarget(cost);
         var start = target.Start(pool);
 
@@ -355,7 +390,11 @@ public sealed class ManaPaymentResolver
             next = target.Frontier(next);
             visited += next.Count;
             LastSearchStates = visited;
-            if (visited > SearchStateBudget) return null;
+            if (visited > budget)
+            {
+                overBudget = true;
+                return null;
+            }
             parents.Add(parent);
             current = next;
 
@@ -885,3 +924,19 @@ public sealed class ManaPaymentResolver
         return blocked;
     }
 }
+
+/// <summary>The answer of a bounded payment search (issue 3611).</summary>
+internal enum PaymentCheck
+{
+    /// <summary>An assignment of the sources pays the cost.</summary>
+    Pays,
+
+    /// <summary>No assignment pays the cost.</summary>
+    CannotPay,
+
+    /// <summary>The search exceeded its state budget before it could tell.</summary>
+    Unknown,
+}
+
+/// <summary>Reported (contained) when the payment search could not decide whether a card is affordable.</summary>
+public sealed class PaymentSearchBudgetExceededException(string message) : Exception(message);

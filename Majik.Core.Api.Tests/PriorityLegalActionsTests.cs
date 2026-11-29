@@ -146,6 +146,50 @@ public class PriorityLegalActionsTests
         legal.CastableCardIds.Should().NotContain(new[] { unpayable.InstanceId, tooBig.InstanceId, heavyBlack.InstanceId });
     }
 
+    /// <summary>
+    /// Issue 3611 — a search that runs out of budget has not shown a cost is
+    /// unpayable. With the budget lowered so the search cannot finish, a
+    /// payable card is still offered and the miss is reported once, naming
+    /// the card; a card a capacity check already rules out is still not
+    /// offered, and with the normal budget nothing is reported.
+    /// </summary>
+    [Fact]
+    [ExpectsContainedFault]
+    public void PaymentSearchOverBudget_StillOffersAPayableCard_AndReportsIt()
+    {
+        MultiLand("WU");
+        MultiLand("WU");
+        MultiLand("W");
+        var spell = InHand(new Sorcery("Dual Payer", "{1}{W}{U}"));
+        var tooBig = InHand(new Sorcery("Too Big", "{9}"));
+        var reports = new List<string>();
+        void Record(Exception ex, string context)
+        {
+            if (ex is PaymentSearchBudgetExceededException) lock (reports) reports.Add(ex.Message);
+        }
+        GameFacade.ContainedFaultReported += Record;
+        try
+        {
+            var ctx = Ctx(_alice, StepStateType.PreCombatMain, landPlayAvailable: false);
+            PriorityLegalActions.Build(ctx).CastableCardIds.Should().Contain(spell.InstanceId);
+            reports.Should().BeEmpty("the normal budget finishes the search");
+
+            using (ManaPaymentResolver.WithSearchBudget(1))
+            {
+                var legal = PriorityLegalActions.Build(ctx);
+                legal.CastableCardIds.Should().Contain(spell.InstanceId, "an unfinished search must not hide a payable card");
+                legal.CastableCardIds.Should().NotContain(tooBig.InstanceId, "the capacity check rules it out without searching");
+                PriorityLegalActions.Build(ctx);
+            }
+
+            reports.Should().ContainSingle("the miss is reported once per card").Which.Should().Contain("Dual Payer");
+        }
+        finally
+        {
+            GameFacade.ContainedFaultReported -= Record;
+        }
+    }
+
     private Land MultiLand(string colours)
     {
         var land = OnBattlefield(new Land("Land " + colours));
