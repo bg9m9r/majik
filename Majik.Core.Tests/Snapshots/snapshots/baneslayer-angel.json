@@ -14,11 +14,12 @@
   "loyalty": null,
   "abilities": {
     "keyword": {
-      "count": 3,
+      "count": 4,
       "list": [
         "First strike",
         "Flying",
-        "Lifelink"
+        "Lifelink",
+        "Protection"
       ]
     },
     "mana": {
