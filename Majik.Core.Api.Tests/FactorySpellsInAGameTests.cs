@@ -54,6 +54,9 @@ public partial class FactorySpellsInAGameTests
         public string[] No { get; init; } = [];
         /// <summary>Answer card choices with no card (a "you may choose" decline).</summary>
         public bool DeclineChoices { get; init; }
+        /// <summary>Cards this seat discards at cleanup (CR 514.1); the rest of
+        /// the excess is filler first, so the script's own cards stay in hand.</summary>
+        public string[] Discard { get; init; } = [];
     }
 
     /// <summary>A cast the script makes when its seat has priority, the
@@ -249,6 +252,12 @@ public partial class FactorySpellsInAGameTests
                     var chosen = options.Where(o => seat.Picks.Contains(o.Label)).Take(view.Max).Select(o => o.Id).ToList();
                     chosen.AddRange(options.Where(o => !chosen.Contains(o.Id)).Take(Math.Max(0, view.Min - chosen.Count)).Select(o => o.Id));
                     answer = new ChoiceCommand(view.Kind, chosen);
+                }
+                else if (p.Label?.StartsWith("Discard ") == true && p.Candidates is { } hand)
+                {
+                    // CR 514.1 — the cleanup discard: the seat's discards, then filler.
+                    var ordered = hand.OrderBy(c => seat.Discard.Contains(c.Name) ? 0 : c.Name == "Wastes" ? 1 : 2).ToList();
+                    answer = new ChoiceCommand(view.Kind, ordered.Take(view.Min).Select(c => c.InstanceId).ToList());
                 }
                 else if (seat.DeclineChoices)
                     answer = new ChoiceCommand(view.Kind, Array.Empty<Guid>());

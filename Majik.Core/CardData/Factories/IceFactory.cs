@@ -54,6 +54,16 @@ namespace Majik.Core.CardData.Factories;
 [CardName("Ice")]
 public static class IceFactory
 {
+    /// <summary>
+    /// Issue 3640, stage 2 — the Ice half's spell, cast from its split card
+    /// (CR 709.3): the cast dispatcher finds it by the half's name.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return IceFactory.BuildSpellDefinition(ctx.Caster, ctx.Resolver);
+    }
+
     public const string CardName = "Ice";
     public const string SisterName = "Fire";
     public const string Slug = "ice";

@@ -48,7 +48,12 @@ public static class GameRegistryScope
     /// returned handle (typically via <c>using</c>) at the end of the game's
     /// run to restore the previous stores and reclaim this game's entries.
     /// </summary>
-    public static IDisposable PushForGame()
+    public static IDisposable PushForGame() => PushForGame(null);
+
+    /// <summary>As <see cref="PushForGame()"/>, installing
+    /// <paramref name="attackRestrictions"/> (the game's own, which its cards
+    /// register on) as the ambient attack-restriction registry when given.</summary>
+    public static IDisposable PushForGame(Majik.Core.Combat.AttackRestrictionRegistry? attackRestrictions)
     {
         var scopes = new IDisposable[]
         {
@@ -68,7 +73,9 @@ public static class GameRegistryScope
             ControlPlayerRegistryProvider.PushScope(),
             Majik.Core.Effects.ContinuousEffectsServiceProvider.PushScope(),
             TriggerManagerRegistry.PushScope(),
-            Majik.Core.Combat.AttackRestrictionRegistryProvider.PushScope(),
+            attackRestrictions is null
+                ? Majik.Core.Combat.AttackRestrictionRegistryProvider.PushScope()
+                : Majik.Core.Combat.AttackRestrictionRegistryProvider.PushScope(attackRestrictions),
             Majik.Core.Combat.CombatMembershipRegistryProvider.PushScope(),
             AdditionalCombatRegistryProvider.PushScope(),
         };

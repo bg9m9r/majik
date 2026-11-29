@@ -38,7 +38,7 @@ public partial class FactorySpellsInAGameTests
         }
     }
 
-    private static List<string> Discards(Table t)
+    private static List<string> HandDiscards(Table t)
     {
         var list = new List<string>();
         t.Facade.EventBus.Subscribe<DiscardedEvent>(e => { lock (list) list.Add(e.Card.Name); });
@@ -53,7 +53,7 @@ public partial class FactorySpellsInAGameTests
         var t = Build(alice, bob);
         var watch = new ChoiceWatch();
         watch.Attach(t, "Counterspell");
-        var discards = Discards(t);
+        var discards = HandDiscards(t);
 
         await Play(t, alice, bob, maxTurns: 1, firstSlot: 0,
             new Step(true, "Duress", () => true) { Targets = ["Bob"] });
@@ -76,7 +76,7 @@ public partial class FactorySpellsInAGameTests
         var t = Build(alice, bob);
         var watch = new ChoiceWatch();
         watch.Attach(t, "Grizzly Bears");
-        var discards = Discards(t);
+        var discards = HandDiscards(t);
 
         await Play(t, alice, bob, maxTurns: 1, firstSlot: 0,
             new Step(true, "Nightsnare", () => true) { Targets = ["Bob"] });

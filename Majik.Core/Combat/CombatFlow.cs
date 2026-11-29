@@ -51,6 +51,10 @@ public sealed class CombatFlow
         _effects = effects;
     }
 
+    /// <summary>The attack restrictions this combat reads, when the game gave
+    /// it its own; null reads the ambient registry.</summary>
+    public AttackRestrictionRegistry? AttackRestrictions => _attackRestrictions;
+
     /// <summary>
     /// CR 508.1 / 509.1 — a seat's declaration the engine received illegal.
     /// A remote seat's declaration is checked before it reaches the engine
@@ -123,7 +127,25 @@ public sealed class CombatFlow
         // is part of declaring the attacker; a creature whose tax goes unpaid
         // was never legally declared, so it is removed from the attack before
         // it taps or fires its "attacks" trigger.
+        var beforeTaxes = attackPlan;
         attackPlan = await ChargeAttackTaxesAsync(attacker, attackerAgent, attackPlan, ctx, ct);
+
+        // CR 506.5 / 508.1g — an attacker dropped for an unpaid tax can leave
+        // the rest breaking a restriction (a creature that can't attack alone,
+        // now alone). Check what is left and correct it; this is the rules
+        // working, not a seat's mistake, so it is not reported.
+        if (!ReferenceEquals(attackPlan, beforeTaxes)
+            && CombatDeclarationRules.ValidateAttacks(
+                attackPlan, attackers, attacker, defender, players, _effects, restrictions) is not null)
+        {
+            attackPlan = CombatDeclarationRules.RepairAttacks(
+                attackPlan, attackers, attacker, defender, players, _effects, restrictions);
+            if (CombatDeclarationRules.ValidateAttacks(
+                    attackPlan, attackers, attacker, defender, players, _effects, restrictions) is { } stillBad)
+            {
+                ReportIllegalCorrection(attacker, "attackers after attack taxes", stillBad);
+            }
+        }
 
         foreach (var decl in attackPlan.Attackers)
         {
@@ -370,15 +392,22 @@ public sealed class CombatFlow
             // CR 508.1g — the controller pays only if they both CAN and CHOOSE
             // to. Ask the agent (declarative Yes/No) before charging; a
             // decline or an unaffordable cost un-declares the attacker.
+            // CR 601.2g / 605.3a — the tax is paid like any mana cost: from the
+            // floating pool and the player's untapped mana sources, which the
+            // player chooses (or leaves to auto-pay) once they agree to pay.
             var paid = false;
-            if (cost.CanPay(attackingPlayer))
+            var resolver = new Majik.Core.Costs.ManaPaymentResolver(_effects, _bus);
+            if (Majik.Core.Costs.ActivationMana.CanProduce(attackingPlayer, cost.Cost, resolver))
             {
                 var question = totalGeneric > 0
                     ? $"Pay {{{totalGeneric}}} for {decl.Attacker.Name} to attack?"
                     : $"Declare {decl.Attacker.Name} as an attacker?";
                 var wantsToPay = await attackerAgent.ChooseYesNoAsync(
                     ctx, question, decl.Attacker.Name, ct).ConfigureAwait(false);
-                if (wantsToPay && cost.CanPay(attackingPlayer))
+                if (wantsToPay
+                    && await Majik.Core.Costs.ActivationMana.EnsureInPoolAsync(
+                        attackingPlayer, cost.Cost, decl.Attacker, attackerAgent, ctx, resolver, ct).ConfigureAwait(false)
+                    && cost.CanPay(attackingPlayer))
                 {
                     cost.Pay(attackingPlayer);
                     paid = true;
