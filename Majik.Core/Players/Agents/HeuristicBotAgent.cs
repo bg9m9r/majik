@@ -265,7 +265,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // CR 117.7 / 601.2f — bot affordability mirrors the real cast
         // pipeline (includes SpellCostIncreaseAbility riders from each
         // player's battlefield).
-        var printedCost = Majik.Core.Costs.CostReduction.GetEffectiveCost(card, ctx.Self, ctx.AllPlayers);
+        var printedCost = Majik.Core.Costs.CostReduction.TotalCost(card, ctx.Self, ctx.AllPlayers);
         // CR 601.3e — a card the controller may cast from the top of their
         // library (Mystic Forge / Bolas's Citadel) is paid with its printed
         // cost, same as an in-hand spell — so route it through the in-hand bid
@@ -286,10 +286,13 @@ public sealed class HeuristicBotAgent : IPlayerAgent
                 Rules.LibraryTopPlayPermissions.MandatoryTopCastAltCostFor(ctx.Self, card);
             if (mandatoryAlt != null)
             {
+                // CR 601.2f — the alternative cost's total, taxed and reduced
+                // like the mana cost (the dispatcher pays this; issue 3779).
+                var mandatoryTotal = Majik.Core.Costs.CostReduction.TotalCost(card, ctx.Self, ctx.AllPlayers, mandatoryAlt);
                 if (mandatoryAlt.CanCastFor(card, ctx.Self)
-                    && TryPickManaSources(ctx.Self, mandatoryAlt.AlternativeManaCost) != null)
+                    && TryPickManaSources(ctx.Self, mandatoryTotal) != null)
                 {
-                    bids.Add((card, mandatoryAlt.AlternativeManaCost, mandatoryAlt,
+                    bids.Add((card, mandatoryTotal, mandatoryAlt,
                         printedCost.TotalValue + vanillaPenalty));
                 }
                 return;
@@ -327,8 +330,10 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         foreach (var alt in _altCostProbe.CandidatesFor(card, ctx.Self, ctx))
         {
             if (!alt.CanCastFor(card, ctx.Self)) continue;
-            if (TryPickManaSources(ctx.Self, alt.AlternativeManaCost) == null) continue;
-            altBids.Add((alt.AlternativeManaCost, alt));
+            // CR 601.2f — the total the dispatcher pays (issue 3779).
+            var total = Majik.Core.Costs.CostReduction.TotalCost(card, ctx.Self, ctx.AllPlayers, alt);
+            if (TryPickManaSources(ctx.Self, total) == null) continue;
+            altBids.Add((total, alt));
         }
         return altBids;
     }

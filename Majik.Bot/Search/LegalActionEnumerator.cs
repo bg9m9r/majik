@@ -136,7 +136,8 @@ internal static class LegalActionEnumerator
                 // a card, only the cheapest card to give up is offered, which
                 // keeps the search from branching on every candidate.
                 var evoke = Majik.Core.Costs.PrintedCastCosts.Evokes(card, self)
-                    .Where(e => e.AlternativeManaCost.TotalValue <= manaAvailable && e.CanCastFor(card, self))
+                    .Where(e => Majik.Core.Costs.CostReduction.TotalCost(card, self, ctx.AllPlayers, e).TotalValue <= manaAvailable
+                        && e.CanCastFor(card, self))
                     .OrderBy(e => e.ExiledCard is { } exiled ? ApproxCmc(exiled) : 0)
                     .FirstOrDefault();
                 if (evoke != null)
@@ -163,14 +164,16 @@ internal static class LegalActionEnumerator
                 var instantSpeed = IsInstantSpeed(c);
                 if (!instantSpeed && !sorceryWindow) continue;
 
-                if (exileCost.TotalValue > manaAvailable) continue;
+                // CR 601.2f — the total the dispatcher pays: the granted cost,
+                // taxed and reduced like a mana cost (issue 3779).
+                var exileCast = new Majik.Core.Costs.ExileCastAlternativeCost($"Cast {c.Name} from exile ({exileCost})", exileCost);
+                if (Majik.Core.Costs.CostReduction.TotalCost(c, self, ctx.AllPlayers, exileCast).TotalValue > manaAvailable) continue;
                 if (!TargetsExist(c, self, ctx)) continue;
 
                 result.Add(new PriorityAction.CastSpell(
                     card,
                     Array.Empty<object>(),
-                    AlternativeCost: new Majik.Core.Costs.ExileCastAlternativeCost(
-                        $"Cast {c.Name} from exile ({exileCost})", exileCost)));
+                    AlternativeCost: exileCast));
             }
         }
 

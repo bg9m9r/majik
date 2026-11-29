@@ -535,8 +535,10 @@ public sealed class GameFacade : IDisposable
             // three-arg overload folds in SpellCostIncreaseAbility riders
             // (Sphere of Resistance, Trinisphere, Thalia, Damping Sphere)
             // at cast-time, matching TurnDriver.PriorityRound.
-            var cost = cast.AlternativeCost?.AlternativeManaCost
-                ?? Majik.Core.Costs.KickerAdditionalCost.TotalCost(cast.Card, actor, ctx.AllPlayers, cast.AdditionalCosts);
+            // CR 601.2f — the same single calculation as TurnDriver.DispatchCast:
+            // an alternative cost is taxed and reduced like the mana cost (issue 3779).
+            var cost = Majik.Core.Costs.CostReduction.TotalCost(
+                cast.Card, actor, ctx.AllPlayers, cast.AlternativeCost, cast.AdditionalCosts);
 
             // CR 601.2b / 601.2e / 601.2f — variable-X permanent spell (Walking
             // Ballista, Hangarback Walker, Endless One): announce X NOW, BEFORE
@@ -563,10 +565,7 @@ public sealed class GameFacade : IDisposable
                     cost = cost.AddGenericCost(xv);
                 }
             }
-            // CR 601.2f / 702.33a — announced kicker mana joins the total cost
-            // (mirrors TurnDriver.DispatchCast).
-            // (A kicker on the mana cost is already in TotalCost above.)
-            if (cast.AlternativeCost != null) cost = Majik.Core.Costs.KickerAdditionalCost.AddManaPaidWithSpell(cost, cast.AdditionalCosts);
+
 
             // CR 609.4b — a cast from exile under a "spend mana as though it were
             // mana of any color" grant (Robber of the Rich). Mirrors TurnDriver.

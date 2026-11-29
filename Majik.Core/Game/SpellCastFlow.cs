@@ -397,8 +397,8 @@ public sealed class SpellCastFlow
             var baseManaCost = ManaCost.Zero;
             if (payManaCost != null)
             {
-                baseManaCost = alternativeCost?.AlternativeManaCost
-                    ?? Majik.Core.Costs.CostReduction.GetEffectiveCost(card, caster, ctx.AllPlayers);
+                baseManaCost = Majik.Core.Costs.CostReduction.TotalCost(
+                    card, caster, ctx.AllPlayers, alternativeCost, mergedAdditional);
                 if (preChosenX is { } px && px > 0) baseManaCost = baseManaCost.AddGenericCost(px);
             }
             BuildAndPrecheckEscalateCosts(escalate, card, caster, modeChoice.Count - 1, mergedAdditional, baseManaCost);
@@ -1441,8 +1441,11 @@ public sealed class SpellCastFlow
         DelveCost? delveCost,
         IReadOnlyList<IAdditionalCost> mergedAdditional)
     {
-        var totalCost = alternativeCost?.AlternativeManaCost
-            ?? Majik.Core.Costs.CostReduction.GetEffectiveCost(card, caster, ctx.AllPlayers);
+        // CR 601.2f — the single calculation (issue 3779): an alternative cost,
+        // including a cast without paying the mana cost ({0}), is taxed,
+        // reduced and held to a minimum like the mana cost.
+        var totalCost = Majik.Core.Costs.CostReduction.TotalCost(
+            card, caster, ctx.AllPlayers, alternativeCost, mergedAdditional);
         if (xValue is { } xv && xv > 0)
         {
             totalCost = totalCost.AddGenericCost(xv);

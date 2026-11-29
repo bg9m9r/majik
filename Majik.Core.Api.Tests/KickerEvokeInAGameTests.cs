@@ -24,7 +24,8 @@ public partial class FactorySpellsInAGameTests
         public void Observe(PromptDto p)
         {
             if (p.PlayerId != t.Alice.Id) return;
-            var card = t.Alice.Zones.Hand.GetCards().FirstOrDefault(c => c.Name == spell);
+            var card = t.Alice.Zones.Hand.GetCards().Concat(t.Alice.Zones.Graveyard.GetCards())
+                .FirstOrDefault(c => c.Name == spell);
             Option ??= card is null ? null : p.LegalActions?.CastOptions?.FirstOrDefault(o => o.CardInstanceId == card.InstanceId && o.Kind == kind);
             if (p.ManaPayment is { } m && m.SourceName == spell) lock (Totals) Totals.Add(m.TotalCost);
         }

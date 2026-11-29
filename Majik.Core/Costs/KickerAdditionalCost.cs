@@ -78,8 +78,7 @@ public sealed class KickerAdditionalCost : IAdditionalCost
     /// zero once). With no kicker this is the plain effective cost.
     /// </summary>
     public static ManaCost TotalCost(ICard card, Player caster, IEnumerable<Player>? allPlayers, IReadOnlyList<IAdditionalCost>? additional) =>
-        CostReduction.GetEffectiveCost(card, caster, allPlayers,
-            AddManaPaidWithSpell(ManaCost.Parse(card.ManaCost ?? ""), additional));
+        CostReduction.TotalCost(card, caster, allPlayers, alternative: null, additional);
 
     public ICard Card => _card;
 

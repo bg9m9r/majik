@@ -295,6 +295,44 @@ public sealed class SpellCostReductionAbility : IAbility
 /// </summary>
 public static class CostReduction
 {
+    /// <summary>
+    /// CR 601.2f — the total cost of one way of casting <paramref name="card"/>,
+    /// the single calculation every cast path uses (the offer, the mana
+    /// prompt, the refusal of a named answer and the payment):
+    ///   1. the base: <paramref name="faceCost"/> (a modal double-faced card's
+    ///      back face), else the alternative cost's mana (evoke, flashback, a
+    ///      pitch's {0}, a cast "without paying its mana cost"'s {0}), else
+    ///      the printed mana cost;
+    ///   2. plus the mana of additional costs paid with it (a kicker);
+    ///   3. plus cost increases (Thalia, Sphere of Resistance), less cost
+    ///      reductions, the generic part floored at zero once;
+    ///   4. then minimums (Trinisphere), last.
+    /// An alternative cost is no exception: a tax applies to an evoked or
+    /// pitched spell and to a free cast, and so does a minimum (issue 3779).
+    /// Delve, convoke and improvise are not cost reductions: they pay part of
+    /// the total once it is locked in (CR 702.66a, 702.51a, 702.127a), so they
+    /// are applied after the calculation (<see cref="IPaysPartOfTotalCost"/>).
+    /// </summary>
+    public static ManaCost TotalCost(
+        ICard card,
+        Player caster,
+        IEnumerable<Player>? allPlayers,
+        IAlternativeCost? alternative = null,
+        IReadOnlyList<IAdditionalCost>? additional = null,
+        ManaCost? faceCost = null)
+    {
+        if (card == null) throw new ArgumentNullException(nameof(card));
+        if (alternative is IPaysPartOfTotalCost partPayment)
+        {
+            var locked = TotalCost(card, caster, allPlayers, alternative: null, additional,
+                faceCost ?? partPayment.PrintedCost);
+            return partPayment.PayPartOf(locked);
+        }
+        var start = faceCost ?? alternative?.AlternativeManaCost ?? ManaCost.Parse(card.ManaCost ?? "");
+        start = KickerAdditionalCost.AddManaPaidWithSpell(start, additional);
+        return GetEffectiveCost(card, caster, allPlayers, start);
+    }
+
     public static ManaCost GetEffectiveCost(ICard card, Player caster) =>
         GetEffectiveCost(card, caster, allPlayers: null);
 

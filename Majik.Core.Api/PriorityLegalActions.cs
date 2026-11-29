@@ -323,7 +323,7 @@ public static class PriorityLegalActions
         ManaCost cost;
         try
         {
-            cost = CostReduction.GetEffectiveCost(card, self, ctx.AllPlayers);
+            cost = CostReduction.TotalCost(card, self, ctx.AllPlayers);
         }
         catch (InvalidOperationException)
         {
