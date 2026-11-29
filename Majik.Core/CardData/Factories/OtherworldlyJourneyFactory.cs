@@ -103,6 +103,13 @@ public static class OtherworldlyJourneyFactory
         return card;
     }
 
+    /// <summary>#3741 — the cast-time definition a real game uses
+    /// (<see cref="NamedSpellDefinitions"/>). Without it no template may bind
+    /// this text, and the generic exile template used to, so the creature
+    /// was exiled for good.</summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Caster, ctx.Triggers, ctx.Zones, ctx.Replacements);
+
     /// <summary>
     /// Build the <see cref="SpellDefinition"/> for Otherworldly Journey.
     /// Single 1..1 "target creature" request (any controller); on
