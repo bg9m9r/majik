@@ -85,6 +85,9 @@ public static class Fx
             // dealt noncombat damage. RemoveLoyalty alone is also a loyalty-
             // ability cost (not damage), so the flag is recorded at the damage
             // seam, not inside RemoveLoyalty.
+            // CR 120.3c / 120.3e — a planeswalker that is also a creature has
+            // the damage marked as well (MarkDamage removes the loyalty too).
+            case Planeswalker pw when pw.IsEffectivelyCreature(): pw.MarkDamage(amount); break;
             case Planeswalker pw: pw.RecordDamageDealt(amount); pw.RemoveLoyalty(amount); break;
             // CR 711 / 306.7 — a creature-front transform DFC flipped to its
             // planeswalker back carries a transient loyalty body (not a
@@ -110,6 +113,9 @@ public static class Fx
         {
             // CR 120.3 — see the parameterless overload: stamp the planeswalker
             // "was dealt damage this turn" flag at the damage seam.
+            // CR 120.3c / 120.3e — a planeswalker that is also a creature has
+            // the damage marked as well (MarkDamage removes the loyalty too).
+            case Planeswalker pw when pw.IsEffectivelyCreature(): pw.MarkDamage(amount); break;
             case Planeswalker pw: pw.RecordDamageDealt(amount); pw.RemoveLoyalty(amount); break;
             // CR 711 / 306.7 — transient-loyalty back-face planeswalker body on
             // a non-Planeswalker permanent absorbs damage as loyalty removal.

@@ -229,7 +229,7 @@ public sealed class FlingLikeTemplate : ISpellTemplate
                     if (sacrificed == null) return;
                     var dmg = sacrificed.Power;
                     if (dmg <= 0) return;
-                    OracleSpellBinder.DealDamage(target, dmg);
+                    Majik.Core.Primitives.Fx.DealDamageAny(target, dmg);
                     if (lifeGain) caster.GainLife(dmg);
                 }) };
             },
