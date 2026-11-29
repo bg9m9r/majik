@@ -67,7 +67,13 @@ public class CounterFactoriesInAGameTests
     /// priority, the condition holds and the card is castable; every other
     /// decision takes the first legal answer (targets: a spell on the stack,
     /// else the opponent).</summary>
-    private static async Task Play(Table t, int maxTurns, int firstSlot, params Step[] steps)
+    private static Task Play(Table t, int maxTurns, int firstSlot, params Step[] steps) =>
+        Play(t, maxTurns, firstSlot, observe: null, steps);
+
+    /// <summary><see cref="Play(Table, int, int, Step[])"/>, with
+    /// <paramref name="observe"/> shown every priority prompt before it is
+    /// answered; a command it returns answers that prompt instead.</summary>
+    private static async Task Play(Table t, int maxTurns, int firstSlot, Func<PromptDto, GameCommand?>? observe, params Step[] steps)
     {
         var f = t.Facade;
         var done = new HashSet<Step>();
@@ -101,11 +107,13 @@ public class CounterFactoriesInAGameTests
             else if (p.ExpectedKinds.Contains(nameof(ChooseYesNoCommand))) answer = new ChooseYesNoCommand(true);
             else if (p.ExpectedKinds.Contains(nameof(PassPriorityCommand)))
             {
+                var observed = observe?.Invoke(p);
                 Step? step;
                 lock (done)
                     step = steps.FirstOrDefault(s => s.Alice == alice && !done.Contains(s) && s.When()
                         && p.LegalActions?.CastableCardIds.Contains(t.Get(s.Card).InstanceId) == true);
-                if (step != null)
+                if (observed != null) answer = observed;
+                else if (step != null)
                 {
                     lock (done) done.Add(step);
                     answer = new CastSpellCommand(t.Get(step.Card).InstanceId, Array.Empty<Guid>(), null, null);
@@ -165,6 +173,113 @@ public class CounterFactoriesInAGameTests
 
         t.Facade.Alice.LifeTotal.Should().Be(20, "the countered Bolt does not resolve");
         ShouldBeOnlyIn(t.Facade.Bob, bolt, ZoneType.Graveyard);
+    }
+
+    // ── #3752 Spell Snare: "Counter target spell with mana value 2." ──────
+
+    [Fact]
+    public async Task SpellSnare_CountersASpellWithManaValueTwo()
+    {
+        var t = Build(new[] { "Spell Snare" }, new[] { CardSubtype.Island },
+            new[] { "Searing Spear" }, new[] { CardSubtype.Mountain, CardSubtype.Mountain });
+        var spear = t.Get("Searing Spear");
+        var snare = t.Get("Spell Snare");
+
+        await Play(t, 1, 0,
+            new Step(false, "Searing Spear", () => true),
+            new Step(true, "Spell Snare", () => spear.Zone == ZoneType.Stack));
+
+        t.Facade.Alice.LifeTotal.Should().Be(20, "Searing Spear (mana value 2) was countered");
+        ShouldBeOnlyIn(t.Facade.Bob, spear, ZoneType.Graveyard);
+        ShouldBeOnlyIn(t.Facade.Alice, snare, ZoneType.Graveyard);
+    }
+
+    [Theory]
+    [InlineData("Lightning Bolt", 1)]
+    [InlineData("Skewer the Critics", 3)]
+    public async Task SpellSnare_IsNotOffered_AndAForcedCastRewinds_AgainstOtherManaValues(string spell, int manaValue)
+    {
+        var t = Build(new[] { "Spell Snare" }, new[] { CardSubtype.Island },
+            new[] { spell }, new[] { CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Mountain });
+        var theirs = t.Get(spell);
+        var snare = t.Get("Spell Snare");
+        var sawItOnTheStack = false;
+        var offered = false;
+        var forced = false;
+
+        // Bob's turn first, so he can cast a sorcery.
+        await Play(t, 1, 1, p =>
+        {
+            if (p.PlayerId != t.Facade.Alice.Id || theirs.Zone != ZoneType.Stack) return null;
+            sawItOnTheStack = true;
+            offered |= p.LegalActions?.CastableCardIds.Contains(snare.InstanceId) == true;
+            if (forced || p.LegalActions is null) return null;
+            // A scripted cast aimed at it anyway finds no legal target and is
+            // rewound (CR 601.2c, 732.2), as any forced cast with none is.
+            forced = true;
+            return new CastSpellCommand(snare.InstanceId, new[] { theirs.InstanceId }, null, null);
+        }, new Step(false, spell, () => true));
+
+        sawItOnTheStack.Should().BeTrue();
+        offered.Should().BeFalse($"{spell} has mana value {manaValue}, not 2 (CR 202.3, 601.2c)");
+        forced.Should().BeTrue("control: the forced cast was submitted");
+        snare.Zone.Should().Be(ZoneType.Hand, "the cast is rewound: Spell Snare has no legal target");
+        t.Facade.Alice.LifeTotal.Should().Be(17, $"{spell} resolved");
+    }
+
+    // ── #3752 the class: "counter target [type] spell with mana value N
+    // [or less / or greater]" (CR 202.3, 601.2c, 608.2b) ─────────────────
+
+    [Theory]
+    [InlineData("Disdainful Stroke", 2, "Thundermaw Hellkite", "Lightning Bolt")]
+    [InlineData("Thoughtbind", 3, "Lightning Bolt", "Thundermaw Hellkite")]
+    [InlineData("Horribly Awry", 2, "Goblin Guide", "Thundermaw Hellkite")]
+    [InlineData("Minor Misstep", 1, "Lightning Bolt", "Searing Spear")]
+    public async Task ManaValueCounter_CountersAQualifyingSpell(string counter, int islands, string qualifying, string _)
+    {
+        var t = Build(new[] { counter }, Enumerable.Repeat(CardSubtype.Island, islands).ToArray(),
+            new[] { qualifying }, Enumerable.Repeat(CardSubtype.Mountain, 5).ToArray());
+        var theirs = t.Get(qualifying);
+        var mine = t.Get(counter);
+
+        // Bob's turn first, so he can cast a creature.
+        await Play(t, 1, 1,
+            new Step(false, qualifying, () => true),
+            new Step(true, counter, () => theirs.Zone == ZoneType.Stack));
+
+        ShouldBeOnlyIn(t.Facade.Alice, mine, ZoneType.Graveyard);
+        // Horribly Awry: "If that spell is countered this way, exile it instead."
+        ShouldBeOnlyIn(t.Facade.Bob, theirs, counter == "Horribly Awry" ? ZoneType.Exile : ZoneType.Graveyard);
+        t.Facade.Alice.LifeTotal.Should().Be(20, $"{qualifying} was countered");
+    }
+
+    [Theory]
+    [InlineData("Disdainful Stroke", 2, "Thundermaw Hellkite", "Lightning Bolt")]
+    [InlineData("Thoughtbind", 3, "Lightning Bolt", "Thundermaw Hellkite")]
+    [InlineData("Horribly Awry", 2, "Goblin Guide", "Thundermaw Hellkite")]
+    [InlineData("Horribly Awry", 2, "Goblin Guide", "Lightning Bolt")]
+    [InlineData("Minor Misstep", 1, "Lightning Bolt", "Searing Spear")]
+    public async Task ManaValueCounter_IsNotOfferedAgainstOtherSpells(string counter, int islands, string _, string other)
+    {
+        var t = Build(new[] { counter }, Enumerable.Repeat(CardSubtype.Island, islands).ToArray(),
+            new[] { other }, Enumerable.Repeat(CardSubtype.Mountain, 5).ToArray());
+        var theirs = t.Get(other);
+        var mine = t.Get(counter);
+        var sawItOnTheStack = false;
+        var offered = false;
+
+        await Play(t, 1, 1, p =>
+        {
+            if (p.PlayerId != t.Facade.Alice.Id || theirs.Zone != ZoneType.Stack) return null;
+            sawItOnTheStack = true;
+            offered |= p.LegalActions?.CastableCardIds.Contains(mine.InstanceId) == true;
+            return null;
+        }, new Step(false, other, () => true));
+
+        sawItOnTheStack.Should().BeTrue();
+        offered.Should().BeFalse($"{counter} cannot target {other} (CR 601.2c)");
+        mine.Zone.Should().Be(ZoneType.Hand);
+        theirs.Zone.Should().NotBe(ZoneType.Stack, $"{other} resolved");
     }
 
     [Fact]

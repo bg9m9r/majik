@@ -49,220 +49,83 @@ internal static class LegalActionEnumerator
 
     public static IReadOnlyList<PriorityAction> ForPriority(GameContext ctx, Player self)
     {
-        var result = new List<PriorityAction>();
+        // #3673 — the bot chooses among the actions the ENGINE offers: the
+        // same list a person's client receives (PriorityLegalActions), with
+        // each cast option as the exact cast its CastOptionId dispatches.
+        // Timing (CR 116.2a, 307.1), casting restrictions (CR 601.3), the land
+        // drop (CR 305.2), targets (CR 601.2c) and affordability (the engine's
+        // payment search over every untapped source, colours and spend
+        // restrictions included, CR 601.2g / 106.4) are the engine's, never a
+        // bot-side approximation: a cast the bot proposes is one the engine
+        // can pay. Only the bot's own choices narrow the list below.
+        if (!ReferenceEquals(ctx.Self, self))
+            throw new ArgumentException("the priority context must be the player's own (ctx.Self)", nameof(self));
 
-        // Pass is always legal (CR 117.3).
-        result.Add(PriorityAction.Pass);
+        var offered = Majik.Core.Api.OfferedPriorityActions.For(ctx, LayersOf(ctx));
+        var result = new List<PriorityAction>(offered.Count);
+        var landOffered = false;
+        // One alternative cost per card and kind that gives up a card (an
+        // evoke or pitch that exiles a card from hand): the cheapest card to
+        // give up, which keeps the search from branching on every candidate.
+        var cheapestGiveUp = offered.OfType<PriorityAction.CastSpell>()
+            .Where(c => GivenUp(c) is not null)
+            .GroupBy(c => (c.Card.InstanceId, c.AlternativeCost!.GetType()))
+            .Select(g => g.OrderBy(c => ApproxCmc(GivenUp(c)!)).First())
+            .ToHashSet(ReferenceEqualityComparer.Instance);
 
-        // CR 116.2a sorcery window: active player, main phase, empty stack.
-        var sorceryWindow = ctx.ActivePlayer == self
-            && ctx.CurrentPhase is { } phase && phase.IsMain()
-            && ctx.Stack.Count == 0;
-
-        // CR 305.2 — land play (sorcery speed). Use ctx.LandPlayAvailable, which
-        // is the authoritative per-turn-cap + phase + turn gate computed by the
-        // priority loop's LandDropTracker. This prevents the MCTS priority search
-        // from offering PlayLand on the opponent's turn, outside main, or after
-        // the land drop is already used — all of which the engine rejects, causing
-        // a spin loop (54k+ rejected PlayLand calls in Phase 2A measurement).
-        if (ctx.LandPlayAvailable)
+        foreach (var action in offered)
         {
-            var landInHand = self.Zones.Hand.GetCards().OfType<Land>().FirstOrDefault();
-            if (landInHand != null)
-                result.Add(new PriorityAction.PlayLand(landInHand));
-
-            // CR 305.2 — Harnfel, Horn of Bounty: "you may play those cards this
-            // turn." A LAND in our exile pile carries a runtime land-play grant
-            // and is PLAYED, not cast (CR 601.1) — surface it as a land drop so
-            // the search bot isn't blind to a free land sitting in exile. Played
-            // from Exile; still consumes the CR 305.2 land drop via the loop's
-            // LandDropTracker.
-            var exileLand = Majik.Core.Keywords.ExilePlayPermission
-                .PlayableLandsFromExile(self).FirstOrDefault();
-            if (landInHand == null && exileLand != null)
-                result.Add(new PriorityAction.PlayLand(exileLand));
-
-            // CR 305 / 712.3 — an MDFC back-face LAND play is a land play, not a
-            // spell: surface it whenever the land drop is available, regardless
-            // of front-face affordability (the engine's CastSpell dispatch raises
-            // the face prompt; MdfcFacePolicy picks the land face). Without this
-            // arm a 0-land MDFC hand is permanently mana-locked: the CastSpell arm
-            // below gates on front-face affordability, so at 0 mana the face-choice
-            // point is never reached (Belcher trace, 2026-06-12).
-            foreach (var card in self.Zones.Hand.GetCards())
+            switch (action)
             {
-                if (card is Card c
-                    && c.MdfcState is { CanCastEitherFace: true, CastableBackFace: { IsLand: true } })
-                {
-                    result.Add(new PriorityAction.CastSpell(c, Array.Empty<object>()));
-                }
+                case PriorityAction.PlayLand:
+                    // One land play: the search does not branch on which land.
+                    if (landOffered) continue;
+                    landOffered = true;
+                    break;
+                case PriorityAction.CastSpell cast when GivenUp(cast) is not null:
+                    if (!cheapestGiveUp.Contains(cast)) continue;
+                    if (!BotAimsIt(cast.Card, self, ctx)) continue;
+                    break;
+                case PriorityAction.CastSpell cast when cast.MdfcBackFace != true:
+                    if (!BotAimsIt(cast.Card, self, ctx)) continue;
+                    break;
+                // #3699 — not when the only target left is a permanent its
+                // own cost sacrifices (Ghost Quarter aimed at itself).
+                case PriorityAction.ActivateAbility { Ability: ActivatedAbility sacrificing }
+                    when !TargetPoolDefaults.HasTargetSurvivingCosts(sacrificing, ctx):
+                    continue;
             }
+            result.Add(action);
         }
-
-        // Spell casts: any player with priority may cast a spell when timing
-        // permits (CR 601.1). Instant-speed spells (Instants, Flash permanents)
-        // may be cast on any player's turn. Sorcery-speed spells require the
-        // caster to be the active player AND the stack to be empty (CR 116.2a).
-        {
-            var manaAvailable = UntappedManaSources(self);
-            foreach (var card in self.Zones.Hand.GetCards())
-            {
-                if (card is Land) continue;
-
-                var instantSpeed = IsInstantSpeed(card);
-                // Instant-speed: legal regardless of active player.
-                // Sorcery-speed: only legal in a sorcery window (active player
-                //   + main phase + empty stack — checked above).
-                if (!instantSpeed && !sorceryWindow) continue;
-
-                var targetsExist = TargetsExist(card, self, ctx);
-
-                // CR 702.33a / 601.2f — the kicked cast (printed cost plus the
-                // kicker, paid together) comes before the plain cast, so a
-                // policy that ties the two prefers kicking when it can pay.
-                if (Majik.Core.Costs.PrintedCastCosts.Kicker(card) is { } kicker
-                    && ApproxCmc(card) + kicker.KickerCost.TotalValue <= manaAvailable
-                    && targetsExist)
-                {
-                    result.Add(new PriorityAction.CastSpell(
-                        card, Array.Empty<object>(), AdditionalCosts: new[] { kicker }));
-                }
-
-                // CR 118.6 — a card with no mana cost (Living End) can't be cast
-                // for its mana cost; it is not offered as a normal cast.
-                var hasManaCost = card is not Card { ManaCost: var printed } || !string.IsNullOrWhiteSpace(printed);
-                if (hasManaCost && ApproxCmc(card) <= manaAvailable && targetsExist)
-                    result.Add(new PriorityAction.CastSpell(card, Array.Empty<object>()));
-
-                // CR 702.74a — evoke: the alternative cost (mana, or a card of
-                // the named colour exiled from hand). For an evoke that exiles
-                // a card, only the cheapest card to give up is offered, which
-                // keeps the search from branching on every candidate.
-                var evoke = Majik.Core.Costs.PrintedCastCosts.Evokes(card, self)
-                    .Where(e => Majik.Core.Costs.CostReduction.TotalCost(card, self, ctx.AllPlayers, e).TotalValue <= manaAvailable
-                        && e.CanCastFor(card, self))
-                    .OrderBy(e => e.ExiledCard is { } exiled ? ApproxCmc(exiled) : 0)
-                    .FirstOrDefault();
-                if (evoke != null)
-                {
-                    result.Add(new PriorityAction.CastSpell(
-                        card, Array.Empty<object>(), AlternativeCost: evoke));
-                }
-
-                // CR 702.118a — spectacle: the alternative cost, once an
-                // opponent has lost life this turn.
-                if (Majik.Core.Costs.PrintedCastCosts.Spectacle(card, self, ctx.AllPlayers) is { } spectacle
-                    && spectacle.CanCastFor(card, self)
-                    && Majik.Core.Costs.CostReduction.TotalCost(card, self, ctx.AllPlayers, spectacle).TotalValue <= manaAvailable
-                    && targetsExist)
-                {
-                    result.Add(new PriorityAction.CastSpell(
-                        card, Array.Empty<object>(), AlternativeCost: spectacle));
-                }
-
-                // CR 702.62a — suspend it instead, whenever it could be cast:
-                // pay the suspend cost and exile it with its time counters. Its
-                // targets are chosen when it is cast later, so none are needed now.
-                if (card is Card { PrintedSuspend: { } suspend }
-                    && suspend.AlternativeManaCost.TotalValue <= manaAvailable)
-                {
-                    result.Add(new PriorityAction.CastSpell(card, Array.Empty<object>(), AlternativeCost: suspend));
-                }
-            }
-
-            // CR 118.9 — cast-from-exile runtime grants (madness / Ragavan /
-            // foretell / impulse). A card in our EXILE zone carrying a
-            // RuntimeExileCast grant that nominates US is a legal cast at the
-            // granted cost via ExileCastAlternativeCost. The live priority loop
-            // surfaces these for human / remote agents; without this loop the
-            // search bot is blind to them. Mirror the hand-cast gates: instant
-            // vs. sorcery speed and colour-blind affordability.
-            foreach (var card in self.Zones.Exile.GetCards())
-            {
-                if (card is not Card c) continue;
-                if (!ReferenceEquals(c.RuntimeExileCastAllowedCaster, self)) continue;
-                if (c.RuntimeExileCastCost is not { } exileCost) continue;
-                if (c is Land) continue;
-
-                var instantSpeed = IsInstantSpeed(c);
-                if (!instantSpeed && !sorceryWindow) continue;
-
-                // CR 601.2f — the total the dispatcher pays: the granted cost,
-                // taxed and reduced like a mana cost (issue 3779).
-                var exileCast = new Majik.Core.Costs.ExileCastAlternativeCost($"Cast {c.Name} from exile ({exileCost})", exileCost);
-                if (Majik.Core.Costs.CostReduction.TotalCost(c, self, ctx.AllPlayers, exileCast).TotalValue > manaAvailable) continue;
-                if (!TargetsExist(c, self, ctx)) continue;
-
-                result.Add(new PriorityAction.CastSpell(
-                    card,
-                    Array.Empty<object>(),
-                    AlternativeCost: exileCast));
-            }
-        }
-
-        // CR 602 — activated abilities of permanents the player controls.
-        // Mana abilities are excluded (fired as part of mana payment, not here).
-        // Affordability is symmetric with casting (CR 116.2a / 602.2):
-        //   - Mana costs are checked against UntappedManaSources (floating + untapped
-        //     tappable sources), so the bot enumerates activations the engine can pay
-        //     by auto-tapping — not only when the mana is already floating.
-        //   - Non-mana costs (tap, sacrifice, pay-life, etc.) continue to use
-        //     cost.CanPay(self) which checks the actual game-state condition.
-        {
-            var manaAvailable = UntappedManaSources(self);
-            foreach (var card in self.Zones.Battlefield.GetCards())
-            {
-                foreach (var ability in card.Abilities.OfType<IActivatedAbility>())
-                {
-                    if (ability is IManaAbility) continue;
-                    // CR 602.5c — respect the "Activate only if <condition>" gate.
-                    // Prefer the context-aware overload (ctx is in scope) so a gate
-                    // that reads live game state — Hired Claw's "an opponent lost life
-                    // this turn" — is honoured here, matching the live driver. A
-                    // context-less gate still evaluates via the same overload's
-                    // fallback.
-                    var canActivate = ability is Majik.Core.Abilities.ActivatedAbility aa
-                        ? aa.CanActivateNow(ctx)
-                        : ability.CanActivateNow();
-                    if (!canActivate) continue;
-                    // CR 602.2b / 601.2c — an activation whose required
-                    // targets don't exist can't be activated.
-                    if (ability is Majik.Core.Abilities.ActivatedAbility withTargets
-                        && !Majik.Core.Targeting.TargetFeasibility.HasLegalTargets(withTargets.TargetRequests, ctx))
-                        continue;
-                    // #3699 — not when the only target left is a permanent its
-                    // own cost sacrifices (Ghost Quarter aimed at itself).
-                    if (ability is Majik.Core.Abilities.ActivatedAbility sacrificing
-                        && !TargetPoolDefaults.HasTargetSurvivingCosts(sacrificing, ctx))
-                        continue;
-                    // Affordability is symmetric with casting: mana portion against
-                    // UntappedManaSources (floating + tappable), non-mana costs via CanPay.
-                    if (CanAffordAbility(ability, self, manaAvailable))
-                        result.Add(new PriorityAction.ActivateAbility(ability, Array.Empty<object>()));
-                }
-            }
-        }
-
-        // CR 606.3 — loyalty abilities of planeswalkers the player controls.
-        // Sorcery-speed only (active player + main phase + empty stack — the
-        // same sorceryWindow predicate the land/sorcery-cast paths use), plus
-        // the once-per-turn + sufficient-loyalty gate (CR 606.3/606.5).
-        // LoyaltyAbility is its own ability shape (not IActivatedAbility); the
-        // dispatcher builds the stack object from it on activation.
-        if (sorceryWindow)
-        {
-            foreach (var card in self.Zones.Battlefield.GetCards())
-            {
-                foreach (var loyalty in card.Abilities.OfType<LoyaltyAbility>())
-                {
-                    if (loyalty.CanActivate())
-                        result.Add(new PriorityAction.ActivateLoyaltyAbility(loyalty, Array.Empty<object>()));
-                }
-            }
-        }
-
         return result;
     }
+
+    /// <summary>The card an evoke or pitch cost exiles from hand, if any.</summary>
+    private static ICard? GivenUp(PriorityAction.CastSpell cast) => cast.AlternativeCost switch
+    {
+        Majik.Core.Costs.EvokeAlternativeCost { ExiledCard: { } exiled } => exiled,
+        Majik.Core.Costs.PitchAlternativeCost { ExiledCard: { } pitched } => pitched,
+        _ => null,
+    };
+
+    /// <summary>
+    /// The bot's own narrowing of a legal cast: a spell whose only targets on
+    /// the stack are its own side's is not proposed (a counterspell with no
+    /// opposing spell to aim at).
+    /// </summary>
+    private static bool BotAimsIt(ICard card, Player self, GameContext ctx) =>
+        ctx.SpellDefinitions?.Invoke(card, self) is not { } definition
+        || TargetPoolDefaults.HasOpposingStackTarget(definition, ctx);
+
+    /// <summary>
+    /// The layer service (CR 613), so the offer sees layer-granted and
+    /// retyped mana abilities (CR 305.6 Blood Moon) as payment does. Read from
+    /// any permanent's ActiveEffects; null on an empty battlefield (printed
+    /// abilities then).
+    /// </summary>
+    private static Majik.Core.Effects.ContinuousEffectsService? LayersOf(GameContext ctx) =>
+        ctx.AllPlayers.SelectMany(p => p.Zones.Battlefield.GetCards()).OfType<Permanent>()
+            .Select(p => p.ActiveEffects).FirstOrDefault(e => e != null);
 
     // ── Helpers (same semantics as PriorityPolicy's private equivalents) ────────
 
