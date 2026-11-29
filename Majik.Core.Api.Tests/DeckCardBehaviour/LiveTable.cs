@@ -185,7 +185,7 @@ public sealed class LiveTable
                     _ = Facade.SubmitAsync(new ChooseManaCommand(Array.Empty<Guid>()) { PlayerId = p.PlayerId }).ContinueWith(_ => { });
             }, TaskContinuationOptions.OnlyOnFaulted);
         });
-        await Facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: maxTurns, rng: new GameRandom(1));
+        await Facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: maxTurns, rng: new GameRandom(1), logicalClock: StartingPosition.ClockFor(Facade));
         var game = Facade.FullGameTask!;
         if (await Task.WhenAny(game, Task.Delay(TimeSpan.FromSeconds(20))) != game)
         {
