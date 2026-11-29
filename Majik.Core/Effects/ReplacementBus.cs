@@ -21,6 +21,11 @@ public sealed class ReplacementBus
     /// guard and the card-build path compare counts, #3654 stage 1).</summary>
     public int Count => _effects.Count;
 
+    /// <summary>The registered replacements for <typeparamref name="TIntent"/>
+    /// (guard tests inspect what a card registered).</summary>
+    public IReadOnlyList<IReplacementEffect<TIntent>> Registered<TIntent>() where TIntent : class =>
+        _effects.OfType<IReplacementEffect<TIntent>>().ToList();
+
     public void Register<TIntent>(IReplacementEffect<TIntent> effect) where TIntent : class
     {
         if (effect == null) throw new ArgumentNullException(nameof(effect));
