@@ -329,17 +329,21 @@ public class ManaPaymentResolverTests
     }
 
     [Fact]
-    public void TryAutoSelectSources_HybridCost_ReturnsFalse_OutOfScope()
+    public void TryAutoSelectSources_HybridCost_IsPaidByOneOfItsHalves()
     {
-        // {R/G} hybrid pip needs an explicit choice — auto-select bails.
+        // CR 107.4e (#3718) — {R/G} is paid by red or green mana: a Forest
+        // pays it, an Island does not.
         var forest = NamedCardFactory.Create("Forest", _alice);
+        var island = NamedCardFactory.Create("Island", _alice);
         OnBattlefield(forest);
+        OnBattlefield(island);
         var resolver = new ManaPaymentResolver();
 
         var ok = resolver.TryAutoSelectSources(_alice, ManaCost.Parse("{R/G}"), out var payment);
 
-        ok.Should().BeFalse();
-        payment.Should().BeSameAs(ManaPayment.Empty);
+        ok.Should().BeTrue();
+        payment.Sources.Should().ContainSingle().Which.Should().BeSameAs(forest);
+        resolver.TryAutoSelectSources(_alice, ManaCost.Parse("{W/B}"), out _).Should().BeFalse("neither half is available");
     }
 
     [Fact]

@@ -183,6 +183,8 @@ public class ManaPool : IEquatable<ManaPool>
     /// <summary>
     /// Remove mana from the pool (for paying costs).
     /// Returns the new pool and whether the payment was successful.
+    /// CR 107.4e — a hybrid pip is paid by one mana of a matching half: the
+    /// pool pays the first of <see cref="ManaCost.HybridResolutions"/> it can.
     /// </summary>
     public (ManaPool NewPool, bool Success) Pay(ManaCost cost)
     {
@@ -191,11 +193,16 @@ public class ManaPool : IEquatable<ManaPool>
             throw new ArgumentNullException(nameof(cost));
         }
 
-        // Check if we have enough mana
-        if (!CanPay(cost))
+        foreach (var plain in cost.HybridResolutions())
         {
-            return (this, false);
+            if (CanPayPlain(plain)) return (PayPlain(plain), true);
         }
+        return (this, false);
+    }
+
+    /// <summary>Pays a cost with no hybrid pip; the caller checked <see cref="CanPayPlain"/>.</summary>
+    private ManaPool PayPlain(ManaCost cost)
+    {
 
         // Colorless is a subset of Generic; track a "plain generic" remainder
         // (generic units that are NOT colorless) so the {C}-pip spend and the
@@ -235,14 +242,14 @@ public class ManaPool : IEquatable<ManaPool>
 
         // Reassemble Generic = plain generic + remaining colorless (subset).
         var newGeneric = remainingPlainGeneric + remainingColorless;
-        var newPool = new ManaPool(
+        return new ManaPool(
             newGeneric, remainingWhite, remainingBlue, remainingBlack,
             remainingRed, remainingGreen, remainingColorless);
-        return (newPool, true);
     }
 
     /// <summary>
-    /// Check if the pool can pay the given cost.
+    /// Check if the pool can pay the given cost. CR 107.4e — a hybrid pip
+    /// needs one mana of a matching half (<see cref="ManaCost.HybridResolutions"/>).
     /// </summary>
     public bool CanPay(ManaCost cost)
     {
@@ -250,6 +257,17 @@ public class ManaPool : IEquatable<ManaPool>
         {
             return false;
         }
+        foreach (var plain in cost.HybridResolutions())
+        {
+            if (CanPayPlain(plain)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Whether the pool pays a cost's plain pips (its hybrid pips are
+    /// resolved by the caller; Phyrexian pips are not charged here, #3885).</summary>
+    private bool CanPayPlain(ManaCost cost)
+    {
 
         // Check colored mana requirements (CR 601.2g).
         if (White < cost.White || Blue < cost.Blue || Black < cost.Black || Red < cost.Red || Green < cost.Green)
