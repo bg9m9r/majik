@@ -49,6 +49,25 @@ public partial class FactorySpellsInAGameTests
         byTurn[2].Should().Be("6/4", "-X/-X lasts until end of turn: on turn 2 the Wurm is a 6/4 again");
     }
 
+    /// <summary>#3925 — CR 119.4: X equal to the caster's life total is
+    /// paid; the caster is then at 0 and loses (CR 704.5a).</summary>
+    [Fact]
+    [Validates("Toxic Deluge", 1)]
+    public async Task ToxicDeluge_XEqualToLife_IsPaid_AndTheCasterLoses()
+    {
+        var alice = new Seat { Hand = ["Toxic Deluge"], Lands = Lands(CardSubtype.Swamp, 3) };
+        var bob = new Seat { Battlefield = ["Grizzly Bears"] };
+        var t = Build(alice, bob);
+        var bears = t.Find(t.Bob, "Grizzly Bears", ZoneType.Battlefield)!;
+
+        await Play(t, alice, bob, 1, 0, new Step(true, "Toxic Deluge", () => true) { Xs = [20] });
+
+        t.Cast.Should().Contain("Toxic Deluge", "20 life can be paid from 20");
+        t.Alice.LifeTotal.Should().Be(0);
+        t.Alice.HasLost.Should().BeTrue("a player at 0 life loses the game (CR 704.5a)");
+        bears.Zone.Should().Be(ZoneType.Graveyard, "-20/-20");
+    }
+
     [Fact]
     [Validates("Toxic Deluge", 1)]
     public async Task ToxicDeluge_CannotPayMoreLifeThanItsCasterHas()
