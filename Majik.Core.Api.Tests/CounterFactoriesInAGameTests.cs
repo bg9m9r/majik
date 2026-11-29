@@ -72,8 +72,8 @@ public class CounterFactoriesInAGameTests
 
     /// <summary><see cref="Play(Table, int, int, Step[])"/>, with
     /// <paramref name="observe"/> shown every priority prompt before it is
-    /// answered.</summary>
-    private static async Task Play(Table t, int maxTurns, int firstSlot, Action<PromptDto>? observe, params Step[] steps)
+    /// answered; a command it returns answers that prompt instead.</summary>
+    private static async Task Play(Table t, int maxTurns, int firstSlot, Func<PromptDto, GameCommand?>? observe, params Step[] steps)
     {
         var f = t.Facade;
         var done = new HashSet<Step>();
@@ -107,12 +107,13 @@ public class CounterFactoriesInAGameTests
             else if (p.ExpectedKinds.Contains(nameof(ChooseYesNoCommand))) answer = new ChooseYesNoCommand(true);
             else if (p.ExpectedKinds.Contains(nameof(PassPriorityCommand)))
             {
-                observe?.Invoke(p);
+                var observed = observe?.Invoke(p);
                 Step? step;
                 lock (done)
                     step = steps.FirstOrDefault(s => s.Alice == alice && !done.Contains(s) && s.When()
                         && p.LegalActions?.CastableCardIds.Contains(t.Get(s.Card).InstanceId) == true);
-                if (step != null)
+                if (observed != null) answer = observed;
+                else if (step != null)
                 {
                     lock (done) done.Add(step);
                     answer = new CastSpellCommand(t.Get(step.Card).InstanceId, Array.Empty<Guid>(), null, null);
@@ -196,7 +197,7 @@ public class CounterFactoriesInAGameTests
     [Theory]
     [InlineData("Lightning Bolt", 1)]
     [InlineData("Skewer the Critics", 3)]
-    public async Task SpellSnare_IsNotOffered_AndIsRefused_AgainstOtherManaValues(string spell, int manaValue)
+    public async Task SpellSnare_IsNotOffered_AndAForcedCastRewinds_AgainstOtherManaValues(string spell, int manaValue)
     {
         var t = Build(new[] { "Spell Snare" }, new[] { CardSubtype.Island },
             new[] { spell }, new[] { CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Mountain });
@@ -204,35 +205,25 @@ public class CounterFactoriesInAGameTests
         var snare = t.Get("Spell Snare");
         var sawItOnTheStack = false;
         var offered = false;
-        Exception? refused = null;
-        var accepted = false;
+        var forced = false;
 
         // Bob's turn first, so he can cast a sorcery.
         await Play(t, 1, 1, p =>
         {
-            if (p.PlayerId != t.Facade.Alice.Id || theirs.Zone != ZoneType.Stack) return;
+            if (p.PlayerId != t.Facade.Alice.Id || theirs.Zone != ZoneType.Stack) return null;
             sawItOnTheStack = true;
             offered |= p.LegalActions?.CastableCardIds.Contains(snare.InstanceId) == true;
-            if (refused != null || accepted) return;
-            // A scripted cast aimed at it anyway is refused, and the prompt
-            // stays open for the script's own answer.
-            try
-            {
-                var cast = t.Facade.SubmitAsync(new CastSpellCommand(snare.InstanceId, new[] { theirs.InstanceId }, null, null)
-                    { PlayerId = t.Facade.Alice.Id });
-                cast.Wait(TimeSpan.FromSeconds(5));
-                accepted = true; // completed or still waiting: either way the cast took the prompt
-            }
-            catch (AggregateException ex) { refused = ex.InnerException; }
-            catch (InvalidOperationException ex) { refused = ex; }
+            if (forced || p.LegalActions is null) return null;
+            // A scripted cast aimed at it anyway finds no legal target and is
+            // rewound (CR 601.2c, 732.2), as any forced cast with none is.
+            forced = true;
+            return new CastSpellCommand(snare.InstanceId, new[] { theirs.InstanceId }, null, null);
         }, new Step(false, spell, () => true));
 
         sawItOnTheStack.Should().BeTrue();
         offered.Should().BeFalse($"{spell} has mana value {manaValue}, not 2 (CR 202.3, 601.2c)");
-        accepted.Should().BeFalse();
-        refused.Should().NotBeNull("Spell Snare has no legal target");
-        refused!.Message.Should().Contain("no legal target");
-        snare.Zone.Should().Be(ZoneType.Hand);
+        forced.Should().BeTrue("control: the forced cast was submitted");
+        snare.Zone.Should().Be(ZoneType.Hand, "the cast is rewound: Spell Snare has no legal target");
         t.Facade.Alice.LifeTotal.Should().Be(17, $"{spell} resolved");
     }
 
