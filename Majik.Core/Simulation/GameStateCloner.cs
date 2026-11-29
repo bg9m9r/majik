@@ -179,11 +179,13 @@ public static class GameStateCloner
                 if (!cardMap.TryGetValue(liveSrc.InstanceId, out var clonedCard)) continue;
                 if (clonedCard is not Permanent clonedSrc) continue;
 
-                // Gate 2: effect must currently be active (source on battlefield,
-                // duration not expired).  This screens out manland effects that
-                // registered while animated but since de-animated, transient "until
-                // end of turn" effects, etc.
-                if (!liveEffect.IsActive()) continue;
+                // Gate 2: the effect must not have ended — the same test the live
+                // game's Prune uses (#3805). An ended effect (a manland animation
+                // whose land left, a lapsed duration) is skipped; a static
+                // ability whose condition is false now (Dragon's Rage Channeler
+                // without delirium) is cloned so the look-ahead sees it apply
+                // when the condition comes true, as the live game does.
+                if (liveEffect.HasEnded()) continue;
 
                 // Delegate reconstruction to the effect itself.  Returns null for
                 // bespoke effect classes not yet ported (acceptable — they return the

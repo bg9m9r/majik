@@ -251,7 +251,7 @@ public static class PeltCollectorFactory
 /// moment the third counter lands and lifts if the count drops below the
 /// threshold (CR 121.4 / CR 122.6).
 /// </summary>
-public sealed class PeltCollectorTrampleEffect : ContinuousEffect
+public sealed class PeltCollectorTrampleEffect : StaticAbilityEffect
 {
     private readonly Creature _source;
 

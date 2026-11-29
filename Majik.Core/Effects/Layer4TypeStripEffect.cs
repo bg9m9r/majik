@@ -34,7 +34,7 @@ namespace Majik.Core.Effects;
 /// (e.g. Mutavault animating into a Creature), the timestamp order
 /// resolves the conflict — latest-timestamp wins per CR 613.7.
 /// </summary>
-public sealed class Layer4TypeStripEffect : ContinuousEffect
+public sealed class Layer4TypeStripEffect : StaticAbilityEffect
 {
     private readonly Permanent _source;
     private readonly Func<bool> _predicate;

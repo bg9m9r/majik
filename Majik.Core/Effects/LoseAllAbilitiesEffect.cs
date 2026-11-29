@@ -17,7 +17,7 @@ namespace Majik.Core.Effects;
 /// stripped by an active <see cref="LoseAllAbilitiesEffect"/> (cf. CR 613.8
 /// dependency-relationship handling between Layer 6 and other layers).
 /// </summary>
-public sealed class LoseAllAbilitiesEffect : ContinuousEffect
+public sealed class LoseAllAbilitiesEffect : StaticAbilityEffect
 {
     private readonly Permanent _source;
     private readonly IReadOnlyList<Creature> _pool;

@@ -149,7 +149,7 @@ public static class InventorsApprenticeFactory
     /// (<see cref="IsActive"/> gate — belt-and-braces alongside the ETB/LTB
     /// lifecycle wiring in <see cref="ArtifactPumpLifecycle"/>).
     /// </summary>
-    public sealed class ArtifactSelfPumpStaticEffect : ContinuousEffect
+    public sealed class ArtifactSelfPumpStaticEffect : StaticAbilityEffect
     {
         private readonly Creature _source;
 
