@@ -18,7 +18,7 @@ public sealed class ReanimateFromGraveyardTemplate : ISpellTemplate
     // it. Color/keyword/tribe restrictions in the oracle text ("green card",
     // "Goblin card", "with cycling") are also lossy at v1.
     private static readonly Regex Pattern = new(
-        @"return\s+(?:(?:up\s+to\s+)?(?:one|two|three|four|five|six|seven|eight|nine|ten|x)\s+)?target\s+(?<kind>(?:[\w-]+(?:\s+(?:or|and)\s+[\w-]+)*)?)\s*cards?\s+(?:[\w\s,-]*?\s+)?from\s+(?:your|a|an\s+opponent'?s?)\s+graveyard\s+to\s+your\s+hand",
+        @"return\s+(?:(?:up\s+to\s+)?(?:one|two|three|four|five|six|seven|eight|nine|ten|x)\s+)?(?<t>target\s+(?<kind>(?:[\w-]+(?:\s+(?:or|and)\s+[\w-]+)*)?)\s*cards?\s+(?:[\w\s,-]*?\s+)?from\s+(?:your|a|an\s+opponent'?s?)\s+graveyard)\s+to\s+your\s+hand",
         RegexOptions.IgnoreCase);
 
     public int Priority => 50;
@@ -32,10 +32,11 @@ public sealed class ReanimateFromGraveyardTemplate : ISpellTemplate
     {
         var m = Pattern.Match(oracleText);
         return m.Success
-            ? new Dictionary<string, string> { ["kind"] = m.Groups["kind"].Value }
+            ? new Dictionary<string, string> { ["kind"] = m.Groups["kind"].Value, ["target"] = LibrarySpellFactory.TargetPhrase(m) ?? "" }
             : null;
     }
 
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
-        LibrarySpellFactory.ReanimateSpell(ctx.Resolver, @params["kind"]);
+        LibrarySpellFactory.ReanimateSpell(ctx.Resolver, @params["kind"],
+            @params.TryGetValue("target", out var t) ? t : null);
 }
