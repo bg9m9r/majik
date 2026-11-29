@@ -49,6 +49,8 @@ internal static class CastOptions
     public const string KickedKind = "Kicked";
     /// <summary>CR 702.74 — cast for the evoke cost.</summary>
     public const string EvokeKind = "Evoke";
+    /// <summary>CR 702.118 — cast for the spectacle cost.</summary>
+    public const string SpectacleKind = "Spectacle";
     /// <summary>One half of a split card (CR 709.3).</summary>
     public const string SplitHalfKind = "SplitHalf";
     /// <summary>Both halves of a split card with fuse (CR 702.102).</summary>
@@ -68,6 +70,7 @@ internal static class CastOptions
     public const string PitchIdPrefix = "pitch:";
     public const string KickedId = "kicked";
     public const string EvokeId = "evoke";
+    public const string SpectacleId = "spectacle";
     /// <summary>An evoke that exiles a card from hand: the prefix plus that card's instance id.</summary>
     public const string EvokeIdPrefix = "evoke:";
 
@@ -169,6 +172,14 @@ internal static class CastOptions
                     evoke, Additional: null)
                 : new CastOption(EvokeId, card, ZoneType.Hand, EvokeKind, evoke.AlternativeManaCost,
                     $"Evoke {card.Name} for {Braces(evoke.AlternativeManaCost)}", evoke, Additional: null);
+        }
+
+        // CR 702.118a — spectacle: an alternative cost, offered (by
+        // PriorityLegalActions) only while an opponent has lost life this turn.
+        if (PrintedCastCosts.Spectacle(card, self, ctx.AllPlayers) is { } spectacle)
+        {
+            yield return new CastOption(SpectacleId, card, ZoneType.Hand, SpectacleKind, spectacle.AlternativeManaCost,
+                $"Cast {card.Name} for its spectacle cost {Braces(spectacle.AlternativeManaCost)}", spectacle, Additional: null);
         }
 
         // CR 715.3 — an adventurer card may be cast as its adventure. When the

@@ -144,6 +144,17 @@ internal static class LegalActionEnumerator
                     result.Add(new PriorityAction.CastSpell(
                         card, Array.Empty<object>(), AlternativeCost: evoke));
                 }
+
+                // CR 702.118a — spectacle: the alternative cost, once an
+                // opponent has lost life this turn.
+                if (Majik.Core.Costs.PrintedCastCosts.Spectacle(card, self, ctx.AllPlayers) is { } spectacle
+                    && spectacle.CanCastFor(card, self)
+                    && spectacle.AlternativeManaCost.TotalValue <= manaAvailable
+                    && targetsExist)
+                {
+                    result.Add(new PriorityAction.CastSpell(
+                        card, Array.Empty<object>(), AlternativeCost: spectacle));
+                }
             }
 
             // CR 118.9 — cast-from-exile runtime grants (madness / Ragavan /
