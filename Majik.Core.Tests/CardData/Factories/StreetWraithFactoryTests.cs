@@ -44,7 +44,7 @@ public class StreetWraithFactoryTests
         // CR 205.3m — printed "Creature — Wraith"; the engine has no Wraith
         // CardSubtype, so no subtype is carried and it is NOT a Zombie.
         wraith.HasSubtype(CardSubtype.Zombie).Should().BeFalse();
-        wraith.Subtypes.Should().BeEmpty();
+        wraith.Subtypes.Should().Equal(CardSubtype.Wraith);
         wraith.Owner.Should().BeSameAs(_alice);
         wraith.Controller.Should().BeSameAs(_alice);
     }

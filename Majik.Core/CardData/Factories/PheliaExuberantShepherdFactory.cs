@@ -127,7 +127,7 @@ public static class PheliaExuberantShepherdFactory
         card.SetController(owner);
 
         // CR 702.15 — Lifelink. Combat damage step gates the life gain.
-        card.AddAbility(new KeywordAbility("Lifelink", card, owner));
+        card.AddAbility(new KeywordAbility("Flash", card, owner)); // CR 702.8 (printed; it has no lifelink)
 
         // ----------------------------------------------------------------
         // Attack triggered ability — CR 508.1f / CR 701.21 / CR 603.7.

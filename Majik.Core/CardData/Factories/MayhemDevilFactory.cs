@@ -42,8 +42,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Target prompting</b>: activated-ability flow doesn't prompt for
 ///   targets via the v1 dispatcher — callers set
 ///   <see cref="TriggeredAbility.ChosenTargets"/> before the trigger
-///   resolves (mirrors Goblin Bombardment's <c>DamageTarget</c>
-///   pattern). A future agent-prompt MVP will close this.
+///   resolves. A future agent-prompt MVP will close this.
 /// - <b>Self-sacrifice fires once per permanent</b>: when Mayhem Devil
 ///   itself is sacrificed it would normally trigger off its own death
 ///   (LKI snapshot per CR 603.10), but the activeZones filter

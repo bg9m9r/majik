@@ -56,7 +56,7 @@ namespace Majik.Core.CardData.Factories;
 /// resolves to choose the any-target (Player / Creature / Planeswalker).
 /// When null at resolution the effect is a no-op (no implicit choice — the
 /// caller is expected to wire a real prompt or default in production
-/// code, mirroring Goblin Bombardment's <c>DamageTarget</c> pattern).
+/// code).
 /// </summary>
 [CardName("Boros Reckoner")]
 public static class BorosReckonerFactory
