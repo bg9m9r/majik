@@ -125,4 +125,41 @@ public sealed partial class FactorySpellsInAGameTests
         t.Cast.Should().NotContain("Lightning Bolt");
         t.Bob.LifeTotal.Should().Be(20);
     }
+
+    // CR 400.7 / 715.3d — Brazen Borrower's permission to be cast from exile
+    // after Petty Theft belongs to that exiled object. Cast from exile and
+    // countered, it goes to the graveyard; exiled from there by Bojuka Bog, it
+    // is a new object with no permission (issue 3753).
+    [Fact]
+    public async Task BrazenBorrower_CastFromExileAndCountered_ThenExiledAgain_IsNotOffered()
+    {
+        var alice = new Seat { Hand = ["Brazen Borrower"], Lands = Lands(CardSubtype.Island, 5) };
+        var bob = new Seat
+        {
+            Hand = ["Counterspell", "Bojuka Bog"],
+            Battlefield = ["Memnite"],
+            Lands = Lands(CardSubtype.Island, 2),
+        };
+        var t = Build(alice, bob);
+        var borrower = (Card)t.Find(t.Alice, "Brazen Borrower", ZoneType.Hand)!;
+        var countered = false;
+        var offeredAfter = new SortedSet<int>();
+        t.Observe = p =>
+        {
+            if (p.PlayerId != t.Alice.Id || !countered || borrower.Zone != ZoneType.Exile) return;
+            if (p.LegalActions?.CastOptions?.Any(o => o.CardInstanceId == borrower.InstanceId) == true)
+                lock (offeredAfter) offeredAfter.Add(t.Facade.CurrentTurn);
+        };
+
+        await Play(t, alice, bob, 3, 0,
+            new Step(true, "Brazen Borrower", () => t.Facade.CurrentTurn == 1) { OptionKind = "Adventure", Targets = ["Memnite"] },
+            new Step(true, "Brazen Borrower", () => t.Facade.CurrentTurn == 1 && borrower.Zone == ZoneType.Exile) { From = ZoneType.Exile, OptionKind = "FromExile" },
+            new Step(false, "Counterspell", () => borrower.Zone == ZoneType.Stack && t.Cast.Count(n => n == "Brazen Borrower") == 2) { Targets = ["Brazen Borrower"] },
+            new Step(false, "Bojuka Bog", () => { if (borrower.Zone == ZoneType.Graveyard) countered = true; return countered && t.Facade.CurrentTurn == 2; }) { PlayLand = true, Targets = ["Alice"] });
+
+        countered.Should().BeTrue("the Borrower cast from exile was countered");
+        borrower.Zone.Should().Be(ZoneType.Exile, "Bojuka Bog exiled Alice's graveyard");
+        borrower.RuntimeExileCastAllowedCaster.Should().BeNull("the permission ended when the card left exile (CR 400.7)");
+        offeredAfter.Should().BeEmpty("the card exiled by Bojuka Bog is a new object with no permission to cast it");
+    }
 }
