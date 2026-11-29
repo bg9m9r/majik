@@ -350,7 +350,7 @@ public sealed class DecisionProfileTests
             if (eligible.Count > 0)
             {
                 var (cus, cbytes) = MeasureMicro(warmup: 5, reps: 20,
-                    () => CombatSearch.FindBestAttackPlan(ctx, facade.Alice, eligible, weights, budgetMs: 20));
+                    () => CombatSearch.FindBestAttackPlan(ctx, facade.Alice, eligible, weights, workBudget: 600));
                 Log($"[PROF] combatSearch eligible={eligible.Count} budget=20ms n=20 median={cus:F0}µs alloc={Kb(cbytes)}");
             }
             else
