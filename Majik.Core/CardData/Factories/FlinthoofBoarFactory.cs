@@ -191,7 +191,7 @@ public static class FlinthoofBoarFactory
     /// (<see cref="IsActive"/> gate — belt-and-braces alongside the ETB/LTB
     /// lifecycle wiring in <see cref="MountainPumpLifecycle"/>).
     /// </summary>
-    public sealed class MountainSelfPumpStaticEffect : ContinuousEffect
+    public sealed class MountainSelfPumpStaticEffect : StaticAbilityEffect
     {
         private readonly Creature _source;
 

@@ -317,6 +317,17 @@ public class Card : ICard
                 _exiledFaceDown = false;
                 _faceDownLookers = System.Array.Empty<Player>();
             }
+            // CR 400.7 — a permission to play this card from exile belongs to
+            // that exiled object. It ends when the card goes to any zone other
+            // than exile or the stack. It survives a move to the stack, because
+            // the cast is still made under it and a reversed cast (CR 732)
+            // returns the card to exile with it. Issue 3753.
+            if (previousZone != value && value is not (ZoneType.Exile or ZoneType.Stack)
+                && (RuntimeExileCastAllowedCaster is not null || RuntimeExileLandPlayAllowedPlayer is not null))
+            {
+                ClearRuntimeExileCast();
+                ClearRuntimeExileLandPlay();
+            }
             // CR 400.7 / 120.3 — a permanent that enters the battlefield is a
             // new object with no damage marked on it. Damage stays on the card
             // it left behind (so a dead creature still reads as dead), but a
@@ -455,8 +466,16 @@ public class Card : ICard
     public Majik.Core.CardData.EvokeDescriptor? PrintedEvoke { get; private set; }
 
     /// <summary>Record the card's printed kicker and evoke costs (deck build time).</summary>
-    public void SetPrintedCastCosts(ValueObjects.ManaCost? kicker, Majik.Core.CardData.EvokeDescriptor? evoke)
+    /// <summary>
+    /// CR 702.118a — the card's printed spectacle cost, read from its oracle
+    /// text when a deck card is built. Null for a card without spectacle.
+    /// </summary>
+    public ValueObjects.ManaCost? PrintedSpectacleCost { get; private set; }
+
+    public void SetPrintedCastCosts(
+        ValueObjects.ManaCost? kicker, Majik.Core.CardData.EvokeDescriptor? evoke, ValueObjects.ManaCost? spectacle = null)
     {
+        PrintedSpectacleCost = spectacle;
         PrintedKickerCost = kicker;
         PrintedEvoke = evoke;
     }
@@ -2103,6 +2122,7 @@ public class Card : ICard
         PrintedFlashback = src.PrintedFlashback;        // printed flashback (CR 702.34a)
         PrintedKickerCost = src.PrintedKickerCost;      // printed kicker (CR 702.33a)
         PrintedEvoke = src.PrintedEvoke;                // printed evoke (CR 702.74a)
+        PrintedSpectacleCost = src.PrintedSpectacleCost; // printed spectacle (CR 702.118a)
         MiracleCost = src.MiracleCost;                  // printed miracle cost (CR 702.94)
         RuntimeMiracleCost = src.RuntimeMiracleCost;    // open miracle window (CR 702.94b)
         RuntimeGraveyardCastCost = src.RuntimeGraveyardCastCost;

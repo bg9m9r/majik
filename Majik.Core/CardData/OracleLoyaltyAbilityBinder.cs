@@ -7,6 +7,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 using static Majik.Core.CardData.SpellTemplates.SpellTemplateHelpers;
 
 namespace Majik.Core.CardData;
@@ -252,9 +253,7 @@ public static class OracleLoyaltyAbilityBinder
         {
             var top = player.Zones.Library.GetCards().FirstOrDefault();
             if (top == null) return;
-            player.Zones.Library.RemoveCard(top);
-            player.Zones.Hand.AddCard(top);
-            top.SetZone(ZoneType.Hand);
+            Fx.CompleteDraw(player, top);
         }
     }
 

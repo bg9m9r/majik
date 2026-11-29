@@ -244,7 +244,7 @@ public static class SpitefulPranksterFactory
     /// <see cref="GhituLavarunnerFactory.GhituHasteStaticEffect"/>; only the gate
     /// and granted keyword differ.
     /// </summary>
-    public sealed class ConditionalFirstStrikeStaticEffect : ContinuousEffect
+    public sealed class ConditionalFirstStrikeStaticEffect : StaticAbilityEffect
     {
         private readonly Creature _source;
         private readonly Func<bool> _isControllersTurn;

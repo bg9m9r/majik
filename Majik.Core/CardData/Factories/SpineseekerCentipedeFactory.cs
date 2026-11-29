@@ -212,7 +212,7 @@ public static class SpineseekerCentipedeFactory
     /// (CR 702.105). One instance per layer is registered by
     /// <see cref="DeliriumLifecycle"/>.
     /// </summary>
-    private sealed class DeliriumPumpEffect : ContinuousEffect
+    private sealed class DeliriumPumpEffect : StaticAbilityEffect
     {
         private readonly Creature _source;
         private readonly Player _controller;

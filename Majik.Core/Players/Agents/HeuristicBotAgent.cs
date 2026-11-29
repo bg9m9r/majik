@@ -44,6 +44,12 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     private readonly HashSet<Guid> _abilityFiredThisTurn = new();
     private Guid? _lastAbilityProposed;
 
+    /// <summary>#3699 — the permanents the costs of the ability this bot last
+    /// proposed will sacrifice. Its targets are chosen before those costs are
+    /// paid (CR 602.2b, 601.2c), so they stay out of its picks while another
+    /// legal target exists.</summary>
+    private IReadOnlyList<Permanent> _sacrificedByActivation = Array.Empty<Permanent>();
+
     /// <summary>
     /// Optional probe that surfaces alternative-cost candidates per card
     /// (CR 118.9 — flashback, spectacle, evoke, pitch). When null, the bot
@@ -84,6 +90,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     public Task<PriorityAction> ChoosePriorityActionAsync(GameContext ctx, CancellationToken ct = default)
     {
         UpdateFailureMemos(ctx);
+        _sacrificedByActivation = Array.Empty<Permanent>();
 
         // Sorcery window: own main phase, empty stack. Instant window: any
         // other priority opportunity worth reacting to. Outside both → pass.
@@ -113,6 +120,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         if (fired != null)
         {
             _lastAbilityProposed = fired.Id;
+            _sacrificedByActivation = TargetPoolDefaults.SacrificedByCosts(fired);
             return Task.FromResult<PriorityAction>(
                 new PriorityAction.ActivateAbility(fired, Array.Empty<object>()));
         }
@@ -495,6 +503,10 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             // can't be activated.
             .Where(a => a is not Majik.Core.Abilities.ActivatedAbility withTargets
                 || Targeting.TargetFeasibility.HasLegalTargets(withTargets.TargetRequests, ctx))
+            // #3699 — not when the only target left is a permanent its own
+            // cost sacrifices (Ghost Quarter aimed at itself, CR 608.2b).
+            .Where(a => a is not Majik.Core.Abilities.ActivatedAbility sacrificing
+                || TargetPoolDefaults.HasTargetSurvivingCosts(sacrificing, ctx))
             .ToList();
         // Prefer abilities whose TargetRequests resolve cleanly (we have
         // an opponent / creature / etc. to point at). Simple "first
@@ -631,6 +643,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
 
     public Task<IReadOnlyList<object>> ChooseTargetsAsync(GameContext ctx, TargetRequest request, CancellationToken ct = default)
     {
+        request = TargetPoolDefaults.WithoutSacrificed(request, _sacrificedByActivation);
         var label = (request.Description ?? "").ToLowerInvariant();
         var opponent = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, ctx.Self));
         // Prefer self-side targets when the request's BotIntent flags a

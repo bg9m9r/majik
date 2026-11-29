@@ -174,10 +174,8 @@ public class ModalTemplateCastFlowTests
         agent.QueueTargets(new object[] { theirs });  // mode 3: their creature
         await CastAndResolve(card, def, agent);
 
-        // The harness has no layer service, so the counter is not folded into
-        // Power (CR 613.4c); assert the counter itself.
         mine.Counters.Count(Majik.Core.Counters.CounterType.PlusOnePlusOne).Should().Be(1, "mode 2's counter landed on the creature chosen for mode 2");
-        theirs.Damage.Should().Be(2, "mode 3's fight hit the creature chosen for mode 3");
+        theirs.Damage.Should().Be(3, "mode 3's fight hit the creature chosen for mode 3, with mode 2's counter already on the fighter (CR 613.4c)");
         mine.Damage.Should().Be(2);
     }
 }
