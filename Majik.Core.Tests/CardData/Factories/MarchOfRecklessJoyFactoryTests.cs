@@ -273,6 +273,8 @@ public class MarchOfRecklessJoyFactoryTests
             "Bob's cleanup is not caster's next turn — grant survives");
 
         // 2nd Cleanup belonging to Alice — her next turn. Grant clears.
+        // CR 514.2 — Alice's next turn begins.
+        bus.Publish(new Majik.Core.Events.TurnStartedEvent(_alice, 3));
         bus.Publish(new StepStartedEvent(StepStateType.Cleanup, _alice));
         top1.RuntimeExileCastAllowedCaster.Should().BeNull(
             "second cleanup belonging to caster = end of caster's next turn — grant cleared");
@@ -296,6 +298,8 @@ public class MarchOfRecklessJoyFactoryTests
 
         // Fire both cleanups.
         bus.Publish(new StepStartedEvent(StepStateType.Cleanup, _alice));
+        // CR 514.2 — Alice's next turn begins.
+        bus.Publish(new Majik.Core.Events.TurnStartedEvent(_alice, 3));
         bus.Publish(new StepStartedEvent(StepStateType.Cleanup, _alice));
 
         top1.RuntimeExileCastAllowedCaster.Should().BeNull("grant cleared after next-turn cleanup");
