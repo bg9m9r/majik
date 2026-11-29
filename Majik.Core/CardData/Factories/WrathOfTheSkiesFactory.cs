@@ -183,7 +183,57 @@ public static class WrathOfTheSkiesFactory
     /// the game's own subsystems and players from the cast context.
     /// </summary>
     public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
-        BuildSpellDefinition(ctx.Caster, ctx.Players ?? new[] { ctx.Caster });
+        BuildOracleSpellDefinition(ctx.Caster, ctx.Card!, ctx.Players ?? new[] { ctx.Caster });
+
+    /// <summary>
+    /// The printed oracle text: "You get X {E}, then you may pay any amount of
+    /// {E}. Destroy each artifact, creature, and enchantment with mana value
+    /// less than or equal to the amount of {E} paid this way." The amount is
+    /// asked through the caster's agent (as Harnessed Lightning does) and
+    /// clamped to the energy they have (CR 107.16); paying none still
+    /// destroys those with mana value 0.
+    /// </summary>
+    public static SpellDefinition BuildOracleSpellDefinition(
+        Player caster,
+        ICard source,
+        IReadOnlyList<Player> allPlayers)
+    {
+        ArgumentNullException.ThrowIfNull(caster);
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(allPlayers);
+        return new SpellDefinition(
+            Modes: Array.Empty<string>(),
+            HasVariableX: true,
+            TargetRequests: Array.Empty<TargetRequest>(),
+            EffectFactory: p =>
+            {
+                var x = p.X ?? 0;
+                var players = p.AllPlayers ?? allPlayers;
+                return new IEffect[]
+                {
+                    new Effect($"{CardName}: get {x} {{E}}, pay any amount, destroy each artifact, creature and enchantment with mana value up to that", async ctx =>
+                    {
+                        caster.GainEnergy(x);
+                        var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+                        var paid = agent != null
+                            ? await agent.ChooseXAsync(ctx.Game!, source).ConfigureAwait(false)
+                            : caster.EnergyCounters;
+                        paid = Math.Clamp(paid, 0, caster.EnergyCounters);
+                        if (paid > 0 && !caster.PayEnergy(paid)) paid = 0;
+                        var victims = players
+                            .SelectMany(pl => pl.Zones.Battlefield.GetCards().OfType<Card>())
+                            .Where(c => c.HasType(CardType.Artifact) || c.HasType(CardType.Creature) || c.HasType(CardType.Enchantment))
+                            .Where(c => c.ManaCostValue.TotalValue <= paid)
+                            .Distinct()
+                            .ToList();
+                        foreach (var v in victims)
+                        {
+                            OracleSpellBinder.MoveToGraveyard(v, Majik.Core.Zones.ZoneMoveReason.Destroy);
+                        }
+                    }),
+                };
+            });
+    }
 
     /// <summary>
     /// Build the <see cref="SpellDefinition"/> Wrath of the Skies uses on
