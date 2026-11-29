@@ -22,6 +22,7 @@ public static class NoChangeAllowList
 
     public static readonly IReadOnlyDictionary<string, NoChangeEntry> Entries = new Dictionary<string, NoChangeEntry>(StringComparer.Ordinal)
     {
+        ["NoChange|Activation|Agatha's Soul Cauldron"] = Defect(3918, "the detector resets a resolving ability's snapshot when its reflexive trigger is put on the stack"),
         ["NoChange|Activation|Dryad Arbor"] = Defect(3898, "a costless activation resolves with no change; to diagnose"),
         ["NoChange|Cast|Counterspell"] = Defect(3899, "no target left at resolution; to diagnose"),
         ["NoChange|Cast|Flare of Denial"] = Defect(3899, "no target left at resolution; to diagnose"),

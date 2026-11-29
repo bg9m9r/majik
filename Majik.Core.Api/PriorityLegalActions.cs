@@ -324,7 +324,7 @@ public static class PriorityLegalActions
         ManaCost cost;
         try
         {
-            cost = CostReduction.GetEffectiveCost(card, self, ctx.AllPlayers);
+            cost = CostReduction.TotalCost(card, self, ctx.AllPlayers);
         }
         catch (InvalidOperationException)
         {
@@ -429,7 +429,7 @@ public static class PriorityLegalActions
         ManaCost cost;
         try
         {
-            cost = CastFaces.CastCost(card, self, ctx.AllPlayers, face);
+            cost = CostReduction.TotalCost(card, self, ctx.AllPlayers, face, option.Additional);
         }
         catch (InvalidOperationException)
         {

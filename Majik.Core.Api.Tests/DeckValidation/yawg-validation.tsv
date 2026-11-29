@@ -62,7 +62,7 @@ Yawgmoth, Thran Physician	1	-	Protection from Humans
 Yawgmoth, Thran Physician	2	-	Pay 1 life, Sacrifice another creature: Put a -1/-1 counter on up to one target creature and draw a card.
 Yawgmoth, Thran Physician	3	-	{B}{B}, Discard a card: Proliferate.
 Young Wolf	0	-	{G} Creature — Wolf 1/1
-Young Wolf	1	-	Undying
+Young Wolf	1	GraveyardFunnelInAGameTests.VisceraSeer_SacrificingYoungWolfTwice_ItReturnsOnce_ThenStaysDead, GraveyardFunnelInAGameTests.VisceraSeer_SacrificingYoungWolf_ItReturnsWithAPlusOneCounter	Undying
 Fatal Push	0	-	{B} Instant
 Fatal Push	1	-	Destroy target creature if it has mana value 2 or less.
 Fatal Push	2	-	Revolt — Destroy that creature if it has mana value 4 or less instead if a permanent left the battlefield under your control this turn.
