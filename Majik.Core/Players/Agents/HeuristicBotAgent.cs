@@ -29,6 +29,9 @@ namespace Majik.Core.Players.Agents;
 /// </summary>
 public sealed class HeuristicBotAgent : IPlayerAgent
 {
+    /// <inheritdoc/>
+    public bool RefusesLethalLifePayment => true;
+
     // Cards the bot proposed to cast but that didn't actually leave hand
     // (no SpellDef match, target-fill failed, etc.). Cleared each turn —
     // if the bot picks something up next turn it might be castable then.

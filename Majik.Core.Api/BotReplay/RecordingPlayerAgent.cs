@@ -55,6 +55,9 @@ public sealed class RecordingPlayerAgent : IPlayerAgent
     /// <summary>The wrapped live agent (used by tests / diagnostics).</summary>
     public IPlayerAgent Inner => _inner;
 
+    /// <inheritdoc/>
+    public bool RefusesLethalLifePayment => _inner.RefusesLethalLifePayment;
+
     private async Task<T> RecordAsync<T>(T answer, BotDecisionKind kind, Func<T, BotDecisionPayload> encode)
     {
         BotDecisionPayload payload;

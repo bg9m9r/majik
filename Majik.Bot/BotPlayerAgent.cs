@@ -15,6 +15,9 @@ namespace Majik.Bot;
 /// </summary>
 public sealed class BotPlayerAgent : IPlayerAgent
 {
+    /// <inheritdoc/>
+    public bool RefusesLethalLifePayment => true;
+
     private readonly Player _self;
     private readonly IBotStrategy _strategy;
     private readonly Action<bool>? _onThinking;
@@ -29,8 +32,6 @@ public sealed class BotPlayerAgent : IPlayerAgent
     {
         ArgumentNullException.ThrowIfNull(self);
         _self = self;
-        // #3925 — the bot never pays its last life (CR 119.4 / 704.5a).
-        self.RefusesLethalLifePayment = true;
         _onThinking = onThinking;
         // The decision sink is consumer-supplied: run it off the engine flow
         // (EngineFlow.RunExternal) like every other external callback.
@@ -74,8 +75,6 @@ public sealed class BotPlayerAgent : IPlayerAgent
         ArgumentNullException.ThrowIfNull(self);
         ArgumentNullException.ThrowIfNull(strategy);
         _self = self;
-        // #3925 — the bot never pays its last life (CR 119.4 / 704.5a).
-        self.RefusesLethalLifePayment = true;
         _strategy = strategy;
         _onThinking = onThinking;
     }

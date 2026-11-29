@@ -37,11 +37,14 @@ public sealed class BotLifePaymentTests
     public void ABotSeat_IsNeverOfferedALethalLifePayment_AHumanSeatIs()
     {
         var bot = new Player("Bot", startingLife: 1);
-        _ = new BotPlayerAgent(bot, new BotConfig("Burn"));
+        Majik.Core.Players.Agents.AgentRegistry.Set(bot, new BotPlayerAgent(bot, new BotConfig("Burn")));
+        var heuristic = new Player("Heuristic", startingLife: 1);
+        Majik.Core.Players.Agents.AgentRegistry.Set(heuristic, new Majik.Core.Players.Agents.HeuristicBotAgent());
         var human = new Player("Human", startingLife: 1);
 
         Majik.Core.Rules.LifePayment.CanPay(human, 1).Should().BeTrue("CR 119.4: a player may pay their last life");
         Majik.Core.Rules.LifePayment.CanPay(bot, 1).Should().BeFalse("the bot never pays its last life");
+        Majik.Core.Rules.LifePayment.CanPay(heuristic, 1).Should().BeFalse("nor does the heuristic bot");
         Majik.Core.Rules.LifePayment.CanPay(new Player("Bot2", startingLife: 2) { RefusesLethalLifePayment = true }, 1).Should().BeTrue();
     }
 }
