@@ -23,9 +23,8 @@ namespace Majik.Core.Tests.CardData;
 /// - Identity (name, type, cost, mana value).
 /// - <see cref="NamedCardFactory"/> dispatch.
 /// - Resolve effect (two 4/4 Rhino warrior tokens with Trample).
-/// - Cascade trigger fires on cast and routes through
-///   <see cref="CascadeAction.Cascade"/> with sourceManaValue = 4.
-/// - Cascade with only land/expensive cards yields no free cast.
+/// - No cascade trigger (its printed text is Suspend 4—{G} and the tokens).
+/// - Cascade at mana value 4 finds a lesser card or bottoms everything.
 /// </summary>
 public class CrashingFootfallsTests
 {
@@ -60,12 +59,13 @@ public class CrashingFootfallsTests
     }
 
     [Fact]
-    public void Card_HasCascadeTriggeredAbility()
+    public void Card_HasNoCascadeTrigger()
     {
+        // Printed text: Suspend 4—{G} and the tokens. No cascade.
         var card = CrashingFootfallsFactory.Create(_alice);
 
-        card.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
-            "Crashing Footfalls prints one triggered ability — Cascade.");
+        card.Abilities.OfType<TriggeredAbility>().Should().BeEmpty(
+            "Crashing Footfalls has no cascade; it is what a cascade finds.");
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public class CrashingFootfallsTests
     }
 
     [Fact]
-    public void CascadeTrigger_OnCast_InvokesCascadeAction_WithSourceMV4()
+    public void CascadeAtMV4_FindsFirstNonlandWithLesserManaValue()
     {
         // Library setup: Mountain on top (will be bottomed), then Lava Spike
         // (MV 1, eligible). Cascade sees Mountain → not eligible (land);
@@ -118,18 +118,7 @@ public class CrashingFootfallsTests
         _alice.Zones.Library.AddCard(spike);
         spike.SetZone(ZoneType.Library);
 
-        CascadeAction.CascadeResult? captured = null;
-        var card = CrashingFootfallsFactory.Create(
-            _alice,
-            triggers: null,
-            willCast: _ => true,
-            onCascadeResolved: r => captured = r);
-
-        // Pull the cascade trigger out and resolve its effect directly —
-        // this exercises the wired effect closure the same way TriggerManager
-        // would when the SpellCastEvent fires for this card.
-        var cascadeTrigger = card.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in cascadeTrigger.Effects) e.Execute();
+        var captured = CascadeAction.Cascade(_alice, sourceManaValue: 4, willCast: _ => true);
 
         captured.Should().NotBeNull();
         captured!.Eligible.Should().BeSameAs(spike);
@@ -143,7 +132,7 @@ public class CrashingFootfallsTests
     }
 
     [Fact]
-    public void CascadeTrigger_LibraryOnlyLandsOrExpensive_NoFreeCast_FootfallsStillResolves()
+    public void CascadeFindingNothing_BottomsAll_FootfallsStillResolves()
     {
         // Library has only lands + a too-expensive spell. Cascade exiles
         // everything, finds no eligible card, bottoms them all in random
@@ -160,14 +149,7 @@ public class CrashingFootfallsTests
             c.SetZone(ZoneType.Library);
         }
 
-        CascadeAction.CascadeResult? captured = null;
-        var card = CrashingFootfallsFactory.Create(
-            _alice, triggers: null, willCast: null,
-            onCascadeResolved: r => captured = r);
-
-        // Resolve cascade.
-        var cascadeTrigger = card.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in cascadeTrigger.Effects) e.Execute();
+        var captured = CascadeAction.Cascade(_alice, sourceManaValue: 4);
 
         captured.Should().NotBeNull();
         captured!.Eligible.Should().BeNull();
@@ -198,9 +180,10 @@ public class CrashingFootfallsTests
     [Fact]
     public void CascadeTrigger_Condition_MatchesOnlyThisCardsSpellCastEvent()
     {
-        // Sanity — trigger condition is keyed on this card's own SpellCastEvent
-        // (not on any cast of any spell, which would be a Snapcaster-shaped bug).
-        var card = CrashingFootfallsFactory.Create(_alice);
+        // Sanity — a cascade trigger is keyed on its own card's SpellCastEvent
+        // (not on any cast of any spell, which would be a Snapcaster-shaped
+        // bug). Violent Outburst is the cascade card Footfalls decks use.
+        var card = ViolentOutburstFactory.Create(_alice);
         var trigger = card.Abilities.OfType<TriggeredAbility>().Single();
         trigger.Condition.Should().BeOfType<EventTriggerCondition<SpellCastEvent>>();
 

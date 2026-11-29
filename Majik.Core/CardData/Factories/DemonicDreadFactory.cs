@@ -132,16 +132,8 @@ public static class DemonicDreadFactory
         // { Stack } so the trigger is live while it is on the stack as a
         // spell. Same shape as Violent Outburst / Ardent Plea.
         // ----------------------------------------------------------------
-        var cascadeEffect = new Effect(
-            $"{CardName} — Cascade (CR 702.85)",
-            () =>
-            {
-                var result = CascadeAction.Cascade(
-                    controller: owner,
-                    sourceManaValue: CascadeSourceManaValue,
-                    willCast: willCast);
-                onCascadeResolved?.Invoke(result);
-            });
+        var cascadeEffect = CascadeAction.BuildTriggerEffect(
+            CardName, owner, CascadeSourceManaValue, willCast, onCascadeResolved);
 
         var cascadeTrigger = new TriggeredAbility(
             source: card,

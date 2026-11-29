@@ -72,6 +72,7 @@ public sealed class PriorityLoop
     // pending triggers go on the stack, then the player gets priority.
     private readonly Action? _checkStateBasedActions;
     private readonly Func<Majik.Core.Cards.ICard, Player, SpellDefinition?>? _spellDefinitions;
+    private readonly Func<Player, Majik.Core.Cards.ICard, GameContext, CancellationToken, Task<bool>>? _castWithoutPayingManaCost;
     // Where a LoopSafetyNet trip is published. Null in harnesses without a bus.
     private readonly Majik.Core.Events.IEventBus? _eventBus;
     private Player? _activePlayer;
@@ -96,9 +97,11 @@ public sealed class PriorityLoop
         Func<TurnState?>? turnStateAccessor = null,
         Action? checkStateBasedActions = null,
         Majik.Core.Events.IEventBus? eventBus = null,
-        Func<Majik.Core.Cards.ICard, Player, SpellDefinition?>? spellDefinitions = null)
+        Func<Majik.Core.Cards.ICard, Player, SpellDefinition?>? spellDefinitions = null,
+        Func<Player, Majik.Core.Cards.ICard, GameContext, CancellationToken, Task<bool>>? castWithoutPayingManaCost = null)
     {
         _eventBus = eventBus;
+        _castWithoutPayingManaCost = castWithoutPayingManaCost;
         _castDispatcher = castDispatcher;
         _asyncTriggerDrain = asyncTriggerDrain;
         _checkStateBasedActions = checkStateBasedActions;
@@ -634,6 +637,11 @@ public sealed class PriorityLoop
             turnState: _turnStateAccessor?.Invoke())
         {
             SpellDefinitions = _spellDefinitions,
+            // CR 702.85a — a resolving effect casts for a player under that
+            // player's own context.
+            CastWithoutPayingManaCost = _castWithoutPayingManaCost is { } cast
+                ? (player, card, ct) => cast(player, card, MakeContext(player, activePlayer), ct)
+                : null,
         };
     }
 

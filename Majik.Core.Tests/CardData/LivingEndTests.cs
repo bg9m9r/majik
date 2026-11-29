@@ -16,13 +16,13 @@ using Xunit;
 namespace Majik.Core.Tests.CardData;
 
 /// <summary>
-/// Tests for Living End (Time Spiral, {2}{B}{B}{B}, Sorcery — "Cascade.
+/// Tests for Living End (Time Spiral, no mana cost, Sorcery — "Suspend 3—{2}{B}{B}.
 /// Each player exiles all creature cards from their graveyard, then
 /// sacrifices all creatures they control, then puts all cards they
 /// exiled this way onto the battlefield.").
 ///
 /// Covers:
-///   - Card identity (Sorcery, {2}{B}{B}{B}, owner/controller).
+///   - Card identity (Sorcery, no mana cost, owner/controller).
 ///   - NamedCardFactory dispatch.
 ///   - Both players reanimate their own graveyard's creatures while
 ///     their existing battlefield creatures are simultaneously sac'd.
@@ -30,8 +30,9 @@ namespace Majik.Core.Tests.CardData;
 ///     plumbing — ZoneService publishes CardMovedEvent for each move).
 ///   - Empty graveyard on one side: only sac happens for that player.
 ///   - No creatures anywhere: no-op (no exceptions, no state change).
-///   - Cascade (CR 702.85) trigger fires on cast and routes through
-///     <see cref="CascadeAction.Cascade"/> with sourceManaValue = 5.
+///   - No cascade: Living End is what a cascade finds, not a cascade card.
+///   - Cascade at mana value 5 (the cascade a Living End deck relies on)
+///     finds the first nonland card with lesser mana value.
 /// </summary>
 public class LivingEndTests
 {
@@ -82,16 +83,18 @@ public class LivingEndTests
     }
 
     // -----------------------------------------------------------------------
-    // Cascade trigger (CR 702.85)
+    // Cascade (CR 702.85)
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void LivingEnd_PrintsOneCascadeTriggeredAbility()
+    public void LivingEnd_HasNoCascadeTrigger()
     {
+        // Printed text: Suspend 3—{2}{B}{B} and the effect. No cascade, so
+        // casting it (usually off another spell's cascade) cascades nothing.
         var card = LivingEndFactory.Create(_alice);
 
-        card.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
-            "Living End prints one triggered ability — Cascade.");
+        card.Abilities.OfType<TriggeredAbility>().Should().BeEmpty(
+            "Living End has no cascade; a cascade from it would exile more cards and cast another spell.");
     }
 
     [Fact]
@@ -111,15 +114,7 @@ public class LivingEndTests
             c.SetZone(ZoneType.Library);
         }
 
-        CascadeAction.CascadeResult? captured = null;
-        var card = LivingEndFactory.Create(
-            _alice,
-            triggers: null,
-            willCast: _ => true,
-            onCascadeResolved: r => captured = r);
-
-        var cascadeTrigger = card.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in cascadeTrigger.Effects) e.Execute();
+        var captured = CascadeAction.Cascade(_alice, sourceManaValue: 5, willCast: _ => true);
 
         captured.Should().NotBeNull();
         captured!.Eligible.Should().BeSameAs(spike);
@@ -147,15 +142,7 @@ public class LivingEndTests
             c.SetZone(ZoneType.Library);
         }
 
-        CascadeAction.CascadeResult? captured = null;
-        var card = LivingEndFactory.Create(
-            _alice,
-            triggers: null,
-            willCast: _ => true,
-            onCascadeResolved: r => captured = r);
-
-        var cascadeTrigger = card.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in cascadeTrigger.Effects) e.Execute();
+        var captured = CascadeAction.Cascade(_alice, sourceManaValue: 5, willCast: _ => true);
 
         // Heavy has MV 5 == sourceManaValue, so NOT eligible (CR 702.85a —
         // "less than"). Mountain is a land → skip. Library exhausts with

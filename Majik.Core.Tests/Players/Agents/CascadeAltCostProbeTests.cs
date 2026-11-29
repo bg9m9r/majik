@@ -17,8 +17,8 @@ namespace Majik.Core.Tests.Players.Agents;
 /// alternative cost — the probe's
 /// <see cref="CascadeAltCostProbe.CandidatesFor"/> always yields empty.
 /// Its real surface is the <see cref="CascadeAltCostProbe.HasCascade"/>
-/// discovery query, exercised on the shipped cascade ship-list (Crashing
-/// Footfalls, Living End).
+/// discovery query, exercised on shipped cascade cards and on the two
+/// suspend cards cascade decks cast with it (which have no cascade).
 /// </summary>
 public class CascadeAltCostProbeTests
 {
@@ -32,19 +32,19 @@ public class CascadeAltCostProbeTests
     }
 
     [Fact]
-    public void HasCascade_CrashingFootfalls_IsTrue()
+    public void HasCascade_ShardlessAgent_And_ViolentOutburst_AreTrue()
     {
         var probe = new CascadeAltCostProbe();
-        var card = CrashingFootfallsFactory.Create(_alice);
-        probe.HasCascade(card).Should().BeTrue();
+        probe.HasCascade(ShardlessAgentFactory.Create(_alice)).Should().BeTrue();
+        probe.HasCascade(ViolentOutburstFactory.Create(_alice)).Should().BeTrue();
     }
 
     [Fact]
-    public void HasCascade_LivingEnd_IsTrue()
+    public void HasCascade_CrashingFootfalls_And_LivingEnd_AreFalse_TheyHaveSuspendNotCascade()
     {
         var probe = new CascadeAltCostProbe();
-        var card = LivingEndFactory.Create(_alice);
-        probe.HasCascade(card).Should().BeTrue();
+        probe.HasCascade(CrashingFootfallsFactory.Create(_alice)).Should().BeFalse();
+        probe.HasCascade(LivingEndFactory.Create(_alice)).Should().BeFalse();
     }
 
     [Fact]

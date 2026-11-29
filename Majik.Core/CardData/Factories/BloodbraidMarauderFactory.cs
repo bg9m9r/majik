@@ -167,17 +167,15 @@ public static class BloodbraidMarauderFactory
 
         var cascadeEffect = new Effect(
             $"{CardName} — Delirium Cascade (CR 702.85 / CR 702.105)",
-            () =>
+            async rc =>
             {
                 // Re-check delirium at resolution (CR 702.105): the spell
                 // only has cascade while four-plus card types sit in the
                 // graveyard.
                 if (!DragonsRageChannelerFactory.IsDeliriumActive(owner)) return;
 
-                var result = CascadeAction.Cascade(
-                    controller: owner,
-                    sourceManaValue: CascadeSourceManaValue,
-                    willCast: willCast);
+                var result = await CascadeAction.CascadeAsync(
+                    rc, owner, CascadeSourceManaValue, willCast).ConfigureAwait(false);
                 onCascadeResolved?.Invoke(result);
             });
 

@@ -44,6 +44,8 @@ public class FactorySpellsInAGameTests
         public string[] Attackers { get; init; } = [];
         /// <summary>Cards this seat picks on a library search or a choice.</summary>
         public string[] Picks { get; init; } = [];
+        /// <summary>Answer no to the cascade "cast it?" question.</summary>
+        public bool DeclineCascade { get; init; }
     }
 
     /// <summary>A cast the script makes when its seat has priority, the
@@ -65,6 +67,12 @@ public class FactorySpellsInAGameTests
     {
         public required GameFacade Facade { get; init; }
         public List<string> Cast { get; } = new();
+        /// <summary>Every yes/no question asked, as "A:question" or "B:question".</summary>
+        public List<string> Questions { get; } = new();
+        /// <summary>Every prompt kind asked, as "A:kind" or "B:kind".</summary>
+        public List<string> Kinds { get; } = new();
+        /// <summary>Every prompt in order, as "A:first kind" plus " notice: ..." when it carries one.</summary>
+        public List<string> Prompts { get; } = new();
         /// <summary>Sees every prompt before the script answers it.</summary>
         public Action<PromptDto>? Observe { get; set; }
         public Player Alice => Facade.Alice;
@@ -182,6 +190,9 @@ public class FactorySpellsInAGameTests
             t.Observe?.Invoke(p);
             var isAlice = p.PlayerId == f.Alice.Id;
             lock (seen) seen.Add($"{(isAlice ? "A" : "B")}:{string.Join("/", p.ExpectedKinds)}:{p.Label}");
+            lock (t.Kinds) foreach (var k in p.ExpectedKinds) t.Kinds.Add($"{(isAlice ? "A" : "B")}:{k}");
+            lock (t.Prompts) t.Prompts.Add($"{(isAlice ? "A" : "B")}:{p.ExpectedKinds.FirstOrDefault()}" + (p.Notice is { } n ? $" notice: {n}" : ""));
+            if (p.YesNoView is { } yn) lock (t.Questions) t.Questions.Add($"{(isAlice ? "A" : "B")}:{yn.Question}");
             var me = isAlice ? f.Alice : f.Bob;
             var them = isAlice ? f.Bob : f.Alice;
             var seat = isAlice ? alice : bob;
@@ -214,7 +225,8 @@ public class FactorySpellsInAGameTests
                 answer = new ChooseXCommand(x);
             }
             else if (Expects(nameof(ChooseModeCommand))) answer = new ChooseModeCommand(0);
-            else if (Expects(nameof(ChooseYesNoCommand))) answer = new ChooseYesNoCommand(true);
+            else if (Expects(nameof(ChooseYesNoCommand)))
+                answer = new ChooseYesNoCommand(!(seat.DeclineCascade && p.YesNoView?.Question.StartsWith("Cascade") == true));
             else if (Expects(nameof(ChoiceCommand)))
             {
                 var view = p.ChoiceView!;
@@ -584,7 +596,7 @@ public class FactorySpellsInAGameTests
         t.Alice.EnergyCounters.Should().Be(1, "X energy gained, two paid");
     }
 
-    [Fact(Skip = "#3628: the cascade trigger exiles Living End and leaves it in exile; nothing in a live game casts the card cascade found (CascadeAction expects its caller to)")]
+    [Fact]
     public async Task LivingEnd_CascadedInto_SwapsGraveyardCreaturesAndBattlefieldCreatures()
     {
         var alice = new Seat
@@ -606,6 +618,233 @@ public class FactorySpellsInAGameTests
         t.Cast.Should().Contain("Living End", $"cascade casts Living End (CR 702.85a); it is in {livingEnd.Zone}");
         wurm.Zone.Should().Be(ZoneType.Battlefield);
         bears.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
+    /// <summary>
+    /// Issue 3611 follow-up. With the payment search budget lowered so the
+    /// check cannot finish, a card is offered although the lands cannot pay
+    /// it ({W}{W}{U}{U} from three W/U lands and a G land). Casting it with
+    /// the chosen sources fails at payment: the cast is reversed with no mana
+    /// spent, the player is told why, and keeps priority (CR 732.1).
+    /// </summary>
+    [Fact]
+    [ExpectsContainedFault]
+    public async Task OfferedOnAnUnfinishedPaymentSearch_ButUnpayable_IsReversed_NoManaSpent_PriorityKept()
+    {
+        var alice = new Seat();
+        var bob = new Seat();
+        var t = Build(alice, bob);
+        var lands = new[] { "WU", "WU", "WU", "G" }.Select(colours =>
+        {
+            var land = new Land("Land " + colours);
+            land.SetOwner(t.Alice); land.ChangeController(t.Alice);
+            land.SetZone(ZoneType.Battlefield);
+            foreach (var c in colours)
+                land.AddAbility(new Majik.Core.Abilities.ManaAbility(land, t.Alice, Majik.Core.ValueObjects.ManaCost.Parse(c.ToString())));
+            t.Alice.Zones.Battlefield.AddCard(land);
+            return land;
+        }).ToList();
+        var sphinx = new Creature("Quad Pip Sphinx", "{W}{W}{U}{U}", 4, 4);
+        sphinx.SetOwner(t.Alice); sphinx.SetController(t.Alice);
+        sphinx.SetZone(ZoneType.Hand);
+        t.Alice.Zones.Hand.AddCard(sphinx);
+
+        var cast = new Step(true, "Quad Pip Sphinx", () => true) { Expected = false };
+        HashSet<Step> done;
+        using (Majik.Core.Costs.ManaPaymentResolver.WithSearchBudget(1))
+        {
+            done = await Play(t, alice, bob, 1, 0, cast);
+        }
+
+        done.Should().Contain(cast, "the card is offered although the search did not finish (issue 3611)");
+        sphinx.Zone.Should().Be(ZoneType.Hand, "the cast is reversed");
+        lands.Should().OnlyContain(l => !l.IsTapped, "no mana is spent on a reversed cast");
+        t.Alice.ManaPool.IsEmpty.Should().BeTrue();
+        t.Cast.Should().NotContain("Quad Pip Sphinx");
+        var noticed = t.Prompts.FindIndex(p => p.StartsWith("A:") && p.Contains("notice:") && p.Contains("Quad Pip Sphinx") && p.Contains("mana payment failed"));
+        noticed.Should().BeGreaterThan(-1, $"the player is told the cast was reversed (prompts: {string.Join(" | ", t.Prompts.Take(20))})");
+        t.Prompts[noticed].Should().StartWith("A:" + nameof(PassPriorityCommand), "the caster keeps priority (CR 732.1)");
+    }
+
+    // -----------------------------------------------------------------------
+    // Cascade (CR 702.85a): "exile cards from the top of your library until
+    // you exile a nonland card whose mana value is less than this spell's
+    // mana value. You may cast that card without paying its mana cost if the
+    // resulting spell's mana value is less than this spell's mana value.
+    // Then put all cards exiled this way that weren't cast on the bottom of
+    // your library in a random order."
+    // -----------------------------------------------------------------------
+
+    private static string[] Bottom(Player p, int n) =>
+        p.Zones.Library.GetCards().TakeLast(n).Select(c => c.Name).OrderBy(x => x).ToArray();
+
+    [Fact]
+    public async Task Cascade_TheRemoteSeatIsAsked_CastsTheCardFree_ChoosesItsTarget_AndBottomsTheRest()
+    {
+        var alice = new Seat
+        {
+            Hand = ["Violent Outburst"],
+            LibraryTop = ["Mountain", "Forest", "Lightning Bolt"],
+            Library = ["Mountain", "Forest"],
+            Lands = [CardSubtype.Mountain, CardSubtype.Forest, CardSubtype.Mountain],
+        };
+        var bob = new Seat();
+        var t = Build(alice, bob);
+        var bolt = t.Find(t.Alice, "Lightning Bolt", ZoneType.Library)!;
+
+        await Play(t, alice, bob, 1, 0,
+            new Step(true, "Violent Outburst", () => true) { Targets = ["Bob"] });
+
+        t.Questions.Should().ContainSingle(q => q.StartsWith("A:Cascade") && q.Contains("Lightning Bolt"),
+            "the remote seat chooses whether to cast the card cascade found");
+        t.Cast.Should().Contain("Lightning Bolt");
+        t.Bob.LifeTotal.Should().Be(17, "Lightning Bolt was cast with its target chosen");
+        bolt.Zone.Should().Be(ZoneType.Graveyard);
+        t.Alice.Zones.Exile.Count.Should().Be(0, "nothing stays in exile");
+        Bottom(t.Alice, 2).Should().Equal("Forest", "Mountain");
+        t.Alice.Zones.Battlefield.GetCards().OfType<Land>().Should().OnlyContain(l => l.IsTapped,
+            "the three lands paid for Violent Outburst; Lightning Bolt cost nothing");
+    }
+
+    [Fact]
+    public async Task Cascade_Declined_PutsTheCardOnTheBottomWithTheRest()
+    {
+        var alice = new Seat
+        {
+            Hand = ["Violent Outburst"],
+            LibraryTop = ["Mountain", "Lightning Bolt"],
+            Lands = [CardSubtype.Mountain, CardSubtype.Forest, CardSubtype.Mountain],
+            DeclineCascade = true,
+        };
+        var bob = new Seat();
+        var t = Build(alice, bob);
+
+        await Play(t, alice, bob, 1, 0, new Step(true, "Violent Outburst", () => true));
+
+        t.Questions.Should().Contain(q => q.StartsWith("A:Cascade"));
+        t.Cast.Should().NotContain("Lightning Bolt");
+        t.Bob.LifeTotal.Should().Be(20);
+        t.Alice.Zones.Exile.Count.Should().Be(0);
+        Bottom(t.Alice, 2).Should().Equal("Lightning Bolt", "Mountain");
+    }
+
+    [Fact]
+    public async Task Cascade_PassesOverACardWithEqualManaValue()
+    {
+        var alice = new Seat
+        {
+            Hand = ["Violent Outburst"],
+            LibraryTop = ["Stone Rain", "Lightning Bolt"],
+            Lands = [CardSubtype.Mountain, CardSubtype.Forest, CardSubtype.Mountain],
+        };
+        var bob = new Seat();
+        var t = Build(alice, bob);
+
+        await Play(t, alice, bob, 1, 0, new Step(true, "Violent Outburst", () => true) { Targets = ["Bob"] });
+
+        t.Cast.Should().NotContain("Stone Rain", "mana value 3 is not less than 3");
+        t.Cast.Should().Contain("Lightning Bolt");
+        Bottom(t.Alice, 1).Should().Equal("Stone Rain");
+    }
+
+    [Fact]
+    public async Task Cascade_IntoAnXSpell_CastsItWithXZero_WithoutAskingForX()
+    {
+        var alice = new Seat
+        {
+            Hand = ["Violent Outburst"],
+            Battlefield = ["Grizzly Bears"],
+            LibraryTop = ["Earthquake"],
+            Lands = [CardSubtype.Mountain, CardSubtype.Forest, CardSubtype.Mountain],
+        };
+        var bob = new Seat();
+        var t = Build(alice, bob);
+
+        await Play(t, alice, bob, 1, 0, new Step(true, "Violent Outburst", () => true));
+
+        t.Cast.Should().Contain("Earthquake");
+        t.Kinds.Should().NotContain("A:" + nameof(ChooseXCommand), "X is 0 for a spell cast without paying its mana cost (CR 107.3b)");
+        t.Bob.LifeTotal.Should().Be(20);
+        t.Find(t.Alice, "Grizzly Bears", ZoneType.Battlefield).Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task Cascade_FromACreatureSpell_CastsAPermanentSpell()
+    {
+        var alice = new Seat
+        {
+            Hand = ["Shardless Agent"],
+            LibraryTop = ["Island", "Grizzly Bears"],
+            Lands = [CardSubtype.Island, CardSubtype.Forest, CardSubtype.Forest],
+        };
+        var bob = new Seat();
+        var t = Build(alice, bob);
+
+        await Play(t, alice, bob, 1, 0, new Step(true, "Shardless Agent", () => true));
+
+        t.Cast.Should().Contain("Grizzly Bears");
+        t.Find(t.Alice, "Grizzly Bears", ZoneType.Battlefield).Should().NotBeNull();
+        t.Find(t.Alice, "Shardless Agent", ZoneType.Battlefield).Should().NotBeNull();
+        Bottom(t.Alice, 1).Should().Equal("Island");
+    }
+
+    [Fact]
+    public async Task BloodbraidElf_CascadesIntoATargetedSpell()
+    {
+        var alice = new Seat
+        {
+            Hand = ["Bloodbraid Elf"],
+            LibraryTop = ["Lightning Bolt"],
+            Lands = [CardSubtype.Mountain, CardSubtype.Forest, CardSubtype.Mountain, CardSubtype.Forest],
+        };
+        var bob = new Seat();
+        var t = Build(alice, bob);
+
+        await Play(t, alice, bob, 1, 0, new Step(true, "Bloodbraid Elf", () => true) { Targets = ["Bob"] });
+
+        t.Cast.Should().Contain("Lightning Bolt");
+        t.Bob.LifeTotal.Should().Be(17);
+        t.Find(t.Alice, "Bloodbraid Elf", ZoneType.Battlefield).Should().NotBeNull();
+    }
+
+    [Theory]
+    [InlineData("Demonic Dread", new[] { CardSubtype.Swamp, CardSubtype.Mountain, CardSubtype.Mountain })]
+    [InlineData("Ardent Plea", new[] { CardSubtype.Plains, CardSubtype.Island, CardSubtype.Mountain })]
+    [InlineData("Bituminous Blast", new[] { CardSubtype.Swamp, CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Swamp, CardSubtype.Mountain })]
+    public async Task EveryCascadeCard_CastsTheCardItFinds(string cascader, CardSubtype[] lands)
+    {
+        var alice = new Seat { Hand = [cascader], LibraryTop = ["Lightning Bolt"], Lands = lands };
+        var bob = new Seat { Battlefield = ["Grizzly Bears"] };
+        var t = Build(alice, bob);
+
+        await Play(t, alice, bob, 1, 0, new Step(true, cascader, () => true)
+        {
+            Targets = cascader == "Bituminous Blast" ? ["Grizzly Bears", "Bob"] : ["Bob"],
+        });
+
+        t.Cast.Should().Contain("Lightning Bolt", $"{cascader} cascades into Lightning Bolt and casts it");
+        t.Find(t.Alice, "Lightning Bolt", ZoneType.Graveyard).Should().NotBeNull("the free Lightning Bolt resolved");
+        t.Alice.Zones.Exile.Count.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task CrashingFootfalls_CastByCascade_DoesNotCascadeItself()
+    {
+        var alice = new Seat
+        {
+            Hand = ["Violent Outburst"],
+            LibraryTop = ["Crashing Footfalls", "Lightning Bolt"],
+            Lands = [CardSubtype.Mountain, CardSubtype.Forest, CardSubtype.Mountain],
+        };
+        var bob = new Seat();
+        var t = Build(alice, bob);
+
+        await Play(t, alice, bob, 1, 0, new Step(true, "Violent Outburst", () => true));
+
+        t.Cast.Should().Contain("Crashing Footfalls");
+        t.Cast.Should().NotContain("Lightning Bolt", "Crashing Footfalls has no cascade");
+        t.Alice.Zones.Battlefield.GetCards().Count(c => c.Name == "Rhino").Should().Be(2);
+        t.Find(t.Alice, "Lightning Bolt", ZoneType.Library).Should().NotBeNull();
     }
 
     [Fact(Skip = "#3629: suspend is not wired in a live game (no Suspend cast option, no SuspendedCardRegistry), and with no mana cost Glimpse of Tomorrow can't be cast from hand")]

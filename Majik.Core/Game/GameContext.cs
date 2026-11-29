@@ -53,6 +53,18 @@ public sealed class GameContext
     /// </summary>
     public Func<Majik.Core.Cards.ICard, Player, SpellDefinition?>? SpellDefinitions { get; init; }
 
+    /// <summary>
+    /// The game's cast path for an effect that lets a player cast a card
+    /// without paying its mana cost while it resolves (cascade, CR 702.85a).
+    /// Casts the card through the same flow as a cast from priority (CR 601.2):
+    /// the card is cast from exile, the player makes the spell's choices, no
+    /// mana is paid for its mana cost, and any {X} is 0 (CR 107.3b). Returns
+    /// true when the spell is put on the stack; false when it can't be cast
+    /// or the player backs out, in which case the card stays in exile. Null
+    /// outside the priority loop.
+    /// </summary>
+    public Func<Player, Majik.Core.Cards.ICard, CancellationToken, Task<bool>>? CastWithoutPayingManaCost { get; init; }
+
     // Memoized opponent set. The accessor sits on the MCTS legality hot path
     // (LegalActionEnumerator enumerates it per candidate action), so the prior
     // .Where(...).ToList() allocated a fresh list on every call. AllPlayers is

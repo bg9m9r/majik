@@ -45,18 +45,11 @@ namespace Majik.Core.CardData.Factories;
 ///         <c>LibrarySpellFactory.ReturnAllFromGraveyardSpell</c>).</item>
 /// </list>
 ///
-/// ## Cascade (CR 702.85)
+/// ## No cascade
 ///
-/// The printed Cascade ability is wired here on-cast: a triggered
-/// ability over <see cref="SpellCastEvent"/> for this card invokes
-/// <see cref="CascadeAction.Cascade"/> with sourceManaValue = 5 (the
-/// printed mana value of Living End). The eligible nonland-with-MV-&lt;-5
-/// card sits in exile so the caller can drive the optional free-cast
-/// via <see cref="Costs.CastFromExileAlternativeCost"/> + <see cref="SpellCastFlow"/>
-/// (CR 702.85a — "you may cast that spell without paying its mana
-/// cost"). The trigger's active zone is <see cref="ZoneType.Stack"/>
-/// — Living End needs to be on the stack when its cast event fires.
-/// Mirrors <c>CrashingFootfallsFactory</c>.
+/// Living End has no cascade (its printed text is Suspend 3—{2}{B}{B} and the
+/// effect). It is usually cast by another spell's cascade. Suspend is not
+/// wired yet (issue 3629).
 /// </summary>
 [CardName("Living End")]
 public static class LivingEndFactory
@@ -70,51 +63,15 @@ public static class LivingEndFactory
     /// uncastable from hand for its mana cost — its only legal cast path is
     /// the printed alternative-cast mechanic (Suspend 3—{2}{B}{B} / cascade
     /// free cast), which resolves from Exile. The <see cref="ZoneType.Hand"/>
-    /// cast restriction stamped in
-    /// <see cref="Create(Player, TriggerManager, Func{ICard, bool}, Action{CascadeAction.CascadeResult})"/>
-    /// enforces this (CR 601.2a).
+    /// cast restriction stamped in <see cref="Create(Player)"/> enforces this
+    /// (CR 601.2a).
     /// </summary>
     public const string PrintedManaCost = "";
 
     /// <summary>
-    /// CR 702.85b — the mana-value cap a cascade trigger on this card uses
-    /// when it fires. Kept as an explicit constant rather than derived from
-    /// the now-empty printed cost: a self-cascade off an MV-0 card whiffs,
-    /// but the surrounding cascade machinery reads this named cap.
+    /// Build a Living End sorcery. CR 202.1a — no printed mana cost.
     /// </summary>
-    public const int CascadeSourceManaValue = 5;
-
-    /// <summary>
-    /// Build a Living End sorcery with no runtime services. The cascade
-    /// trigger is attached to the card's ability list for shape inspection
-    /// but is not registered with a TriggerManager. Suitable for
-    /// dispatcher / shape-only tests.
-    /// </summary>
-    public static Sorcery Create(Player owner) =>
-        Create(owner, triggers: null, willCast: null, onCascadeResolved: null);
-
-    /// <summary>
-    /// Build a Living End sorcery with optional trigger-manager wiring
-    /// and "you may cast" decision predicate for cascade.
-    /// </summary>
-    /// <param name="owner">Card owner / controller.</param>
-    /// <param name="triggers">When supplied, the cascade trigger is
-    /// registered so a <see cref="SpellCastEvent"/> for this card lands
-    /// on the stack automatically.</param>
-    /// <param name="willCast">Forwarded to <see cref="CascadeAction.Cascade"/>
-    /// — the controller's "you may" decision for the eligible card.
-    /// Default = always cast.</param>
-    /// <param name="onCascadeResolved">Optional callback invoked with the
-    /// <see cref="CascadeAction.CascadeResult"/> when the cascade trigger
-    /// resolves. Production callers use this to drive the free-cast of
-    /// <see cref="CascadeAction.CascadeResult.Eligible"/> via
-    /// <see cref="Costs.CastFromExileAlternativeCost"/> + <see cref="SpellCastFlow"/>
-    /// (CR 702.85a). Tests use it to observe trigger firing.</param>
-    public static Sorcery Create(
-        Player owner,
-        TriggerManager? triggers,
-        Func<ICard, bool>? willCast = null,
-        Action<CascadeAction.CascadeResult>? onCascadeResolved = null)
+    public static Sorcery Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -128,38 +85,6 @@ public static class LivingEndFactory
         // from Exile, which this restriction does not touch. Mirrors
         // LotusBloomFactory's first-class no-mana-cost shape.
         card.AddRestrictedCastZone(ZoneType.Hand);
-
-        // CR 702.85 — Cascade. "When you cast this spell, exile cards from
-        // the top of your library until you exile a nonland card whose
-        // mana value is less than this spell's mana value …"
-        // Trigger fires off the SpellCastEvent for THIS card.
-        var cascadeCondition = new EventTriggerCondition<SpellCastEvent>(
-            (e, _) => ReferenceEquals(e.Spell.Card, card));
-
-        var cascadeEffect = new Effect(
-            "Living End — Cascade (CR 702.85)",
-            () =>
-            {
-                var result = CascadeAction.Cascade(
-                    controller: owner,
-                    sourceManaValue: CascadeSourceManaValue,
-                    willCast: willCast);
-                onCascadeResolved?.Invoke(result);
-            });
-
-        var cascadeTrigger = new TriggeredAbility(
-            source: card,
-            controller: owner,
-            condition: cascadeCondition,
-            effects: new IEffect[] { cascadeEffect },
-            // Cascade fires while the spell is on the stack (the cast
-            // event is published as the spell moves to the stack), so the
-            // ability needs to be active in the Stack zone — mirrors
-            // CrashingFootfallsFactory.
-            activeZones: new[] { ZoneType.Stack });
-
-        card.AddAbility(cascadeTrigger);
-        triggers?.RegisterTriggeredAbility(cascadeTrigger);
 
         return card;
     }
