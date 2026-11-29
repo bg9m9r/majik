@@ -58,10 +58,17 @@ public static class KeywordBinder
                 {
                     foreach (var stale in existing) concrete.RemoveAbility(stale);
                 }
-                card.AddAbility(new KeywordAbility(kw.Name, card, controller, kw.Arg) { Parameter = kw.Parameter });
+                card.AddAbility(new KeywordAbility(kw.Name, card, controller, kw.Arg)
+                {
+                    Parameter = kw.Parameter,
+                    // A marker that replaces a factory's own keeps the factory's claim.
+                    FromCardData = existing.Count == 0,
+                });
             }
 
-            if (card is not Creature creature || HasKeywordTrigger(card, kw.Name)) continue;
+            if (card is not Creature creature) continue;
+            RemoveDeadKeywordTriggers(card, kw.Name, effects);
+            if (HasKeywordTrigger(card, kw.Name)) continue;
 
             // Keywords that are triggered abilities beyond the marker.
             if (kw.Name.Equals("Undying", StringComparison.OrdinalIgnoreCase))
@@ -84,6 +91,23 @@ public static class KeywordBinder
                 card.AddAbility(EvokeFactory.Build(creature));
             }
         }
+    }
+
+    /// <summary>
+    /// #3871 — a keyword trigger that cannot act in this game does not count
+    /// as the keyword's trigger: a prowess trigger whose pump lands on a
+    /// service other than the game's (a factory built it on a throwaway one
+    /// when it had no live service) is removed, so the live one is built.
+    /// </summary>
+    private static void RemoveDeadKeywordTriggers(ICard card, string keyword, ContinuousEffectsService? effects)
+    {
+        if (effects is null || card is not Card concrete
+            || !keyword.Equals("Prowess", StringComparison.OrdinalIgnoreCase)) return;
+        foreach (var dead in card.Abilities.OfType<TriggeredAbility>()
+                     .Where(t => string.Equals(t.KeywordName, keyword, StringComparison.OrdinalIgnoreCase)
+                                 && !ProwessFactory.PumpsOn(t, effects))
+                     .ToList())
+            concrete.RemoveAbility(dead);
     }
 
     private static bool HasKeywordTrigger(ICard card, string keyword) =>

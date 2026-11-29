@@ -100,7 +100,7 @@ public static class AbilityPresence
         }
 
         var abilities = (card is Permanent perm && onBattlefield ? perm.EffectiveAbilities : card.Abilities).ToList();
-        var keywordMarkers = abilities.OfType<KeywordAbility>().Select(k => k.Keyword).ToList();
+        var keywordMarkers = abilities.OfType<KeywordAbility>().ToList();
         var protection = abilities.OfType<ProtectionAbility>().Count();
         var mana = abilities.OfType<IManaAbility>().Cast<object>().ToList();
         var loyalty = abilities.OfType<LoyaltyAbility>().ToList();
@@ -207,7 +207,7 @@ public static class AbilityPresence
             : new LineVerdict(l, Presence.Absent, "this alternative cost is never offered to a player seat");
     }
 
-    private static LineVerdict JudgeKeyword(OracleLine l, ICard card, List<string> markers, ref int protection,
+    private static LineVerdict JudgeKeyword(OracleLine l, ICard card, List<KeywordAbility> markers, ref int protection,
         ISet<string> castOptionKinds, List<object> activated, Func<OracleLine, string, LineVerdict> offBattlefield)
     {
         var k = l.Keyword!;
@@ -272,12 +272,16 @@ public static class AbilityPresence
             protection--;
             return new LineVerdict(l, Presence.Present, "protection ability");
         }
-        var hit = markers.FirstOrDefault(m => Norm(m) == Norm(k) || Norm(m).StartsWith(Norm(k), StringComparison.Ordinal)
-            || Norm(k).StartsWith(Norm(m), StringComparison.Ordinal) && Norm(m).Length > 3);
+        var hit = markers.FirstOrDefault(m => Norm(m.Keyword) == Norm(k) || Norm(m.Keyword).StartsWith(Norm(k), StringComparison.Ordinal)
+            || Norm(k).StartsWith(Norm(m.Keyword), StringComparison.Ordinal) && Norm(m.Keyword).Length > 3);
         if (hit is not null)
         {
             markers.Remove(hit);
-            return new LineVerdict(l, Presence.Present, "keyword marker");
+            // #3871 — a marker bound from the card data that no reader
+            // enforces and nothing builds is a label, not a working keyword.
+            return KeywordMarkers.IsLabelOnly(card, hit)
+                ? new LineVerdict(l, Presence.Absent, "label only: nothing reads or builds this keyword")
+                : new LineVerdict(l, Presence.Present, "keyword marker");
         }
         if (card is Creature cr && (cr.HasEffectiveKeyword(k) || cr.HasEffectiveKeyword(k.Replace(" ", "")) || cr.HasEffectiveKeyword(Title(k))))
             return new LineVerdict(l, Presence.Present, "effective keyword");

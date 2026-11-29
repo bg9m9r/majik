@@ -65,6 +65,12 @@ public sealed class PrintedKeywordsGuardTests(ITestOutputHelper output)
                 .GroupBy(t => t.KeywordName!, StringComparer.OrdinalIgnoreCase)
                 .Where(g => g.Count() > 1)
                 .Select(g => $"{g.Key} trigger x{g.Count()}"));
+            // #3871 — a printed prowess has exactly one trigger, and it pumps
+            // on the game's layers service (not a factory's throwaway one).
+            if (card is Creature && printed.Any(k => k.Name == "Prowess")
+                && card.Abilities.OfType<TriggeredAbility>().Count(t => t.KeywordName == "Prowess"
+                    && Majik.Core.Keywords.ProwessFactory.PumpsOn(t, s.Effects)) != 1)
+                problems.Add("prowess trigger not on the game's layers service");
             if (problems.Count > 0) mismatches[name] = string.Join("; ", problems);
         }
 
@@ -126,6 +132,69 @@ public sealed class PrintedKeywordsGuardTests(ITestOutputHelper output)
     public void Parse_ReadsKeywordLinesOnly(string oracle, string expected)
     {
         string.Join("|", PrintedKeywordLines.Parse(oracle).Select(k => k.Printed)).Should().Be(expected);
+    }
+
+    /// <summary>
+    /// #3871 — a line is a keyword line only when EVERY part of it is a
+    /// keyword (CR 702.1). Each of these has a part that is a keyword and a
+    /// part that is not, or grants keywords to something else, so none of
+    /// them gives the card a keyword.
+    /// </summary>
+    [Theory]
+    // Anthems: the keywords belong to other creatures (CR 611.3, 613.1f).
+    [InlineData("Creatures you control have flying, vigilance, and lifelink.")]
+    [InlineData("Other Humans you control get +1/+1 and have vigilance, menace.")]
+    // Conditional statics: "has X as long as" is not the keyword (CR 702.1).
+    [InlineData("This creature has flying, haste as long as you control an artifact.")]
+    [InlineData("As long as it's your turn, this creature has first strike, trample.")]
+    // Equipment and Auras grant to the creature they're attached to (CR 301.5, 303.4).
+    [InlineData("Equipped creature has flying, first strike.")]
+    [InlineData("Enchanted creature gets +2/+2 and has trample, haste.")]
+    // Ability words (CR 207.2c) followed by an ability that mentions keywords.
+    [InlineData("Metalcraft — This creature has flying, lifelink as long as you control three or more artifacts.")]
+    [InlineData("Landfall — Whenever a land you control enters, this creature gains haste, trample until end of turn.")]
+    // Quoted grants: the quoted keyword is the other object's (CR 113.2c).
+    [InlineData("Creature tokens you control have \"Flying\", \"Haste\".")]
+    [InlineData("Each other creature you control has \"Ward {1}\", vigilance.")]
+    // Keyword lists inside activated and triggered abilities (CR 602.1, 603.1).
+    [InlineData("{1}{W}: This creature gains flying, vigilance, and lifelink until end of turn.")]
+    [InlineData("{T}: Target creature gains flying, haste until end of turn.")]
+    [InlineData("Whenever this creature attacks, it gains deathtouch, lifelink until end of turn.")]
+    [InlineData("When this creature enters, target creature you control gains indestructible, hexproof until end of turn.")]
+    public void Parse_RejectsALineThatIsNotAllKeywords(string oracle)
+    {
+        PrintedKeywordLines.Parse(oracle).Select(k => k.Printed).Should().BeEmpty();
+    }
+
+    /// <summary>#3871 — keywords under a level band (CR 711.2) or a station
+    /// threshold (CR 721) apply only at that level; reading stops there.</summary>
+    [Theory]
+    [InlineData("Level up {1}{W}\nLEVEL 2-6\n3/3\nFirst strike\nLEVEL 7+\n4/4\nDouble strike", "Level up {1}{W}")]
+    [InlineData("Flying\nLevel up {2}\nLEVEL 4+\n6/6\nTrample, haste", "Flying|Level up {2}")]
+    [InlineData("Station (Tap another creature you control: Put charge counters equal to its power on this Spacecraft. Station only as a sorcery.)\nSTATION 7+\nFlying, vigilance\n5/5", "Station")]
+    public void Parse_StopsAtALevelOrStationBand(string oracle, string expected)
+    {
+        string.Join("|", PrintedKeywordLines.Parse(oracle).Select(k => k.Printed)).Should().Be(expected);
+    }
+
+    /// <summary>#3871 — a reader that models only part of a keyword (rebound:
+    /// the exile without the upkeep recast, CR 702.88a) acts only on a marker
+    /// a factory typed, never on one bound from the card data.</summary>
+    [Fact]
+    public void APartialKeywordReader_IgnoresAMarkerFromTheCardData()
+    {
+        var owner = new Player("Alice");
+        var fromData = NamedCardFactory.Create("Lightning Bolt", owner);
+        fromData.AddAbility(new KeywordAbility("Rebound", fromData, owner) { FromCardData = true });
+        var typed = NamedCardFactory.Create("Lightning Bolt", owner);
+        typed.AddAbility(new KeywordAbility("Rebound", typed, owner));
+
+        KeywordMarkers.HasFactoryMarker(fromData, "Rebound").Should().BeFalse();
+        KeywordMarkers.HasFactoryMarker(typed, "Rebound").Should().BeTrue();
+        KeywordMarkers.IsLabelOnly(fromData, fromData.Abilities.OfType<KeywordAbility>().Single()).Should().BeTrue(
+            "nothing reads or builds rebound from a marker bound from the card data");
+        var flying = new KeywordAbility("Flying", fromData, owner) { FromCardData = true };
+        KeywordMarkers.IsLabelOnly(fromData, flying).Should().BeFalse("combat reads flying from the marker");
     }
 
     [Theory]

@@ -89,7 +89,8 @@ public static class SpellStackExit
         card.SetZone(to);
     }
 
-    private static bool HasRebound(ICard card) =>
-        card.Abilities.OfType<KeywordAbility>()
-            .Any(k => string.Equals(k.Keyword, "Rebound", StringComparison.OrdinalIgnoreCase));
+    /// <summary>Rebound is modelled only in part (the exile, not the upkeep
+    /// recast), so only a factory that typed the marker opts into it; a
+    /// marker bound from the card data does not (<see cref="KeywordMarkers"/>).</summary>
+    private static bool HasRebound(ICard card) => KeywordMarkers.HasFactoryMarker(card, "Rebound");
 }

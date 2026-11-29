@@ -101,6 +101,62 @@ public class PrintedKeywordsInAGameTests
         mentor.Abilities.OfType<TriggeredAbility>().Count(a => a.KeywordName == "Prowess").Should().Be(1);
     }
 
+    /// <summary>CR 702.108a — Abbot of Keral Keep and Emberheart Challenger
+    /// built their prowess on a throwaway layers service when the game gave
+    /// them none, and that dead trigger stopped the binder wiring the live one
+    /// (#3871). Cast, each gets +1/+1 exactly once from Lightning Bolt.</summary>
+    [Theory]
+    [InlineData("Abbot of Keral Keep", 2, 1)]
+    [InlineData("Emberheart Challenger", 2, 2)]
+    public async Task AFactoryWithoutALiveService_StillGetsPlusOneOnce_WhenCast(string name, int power, int toughness)
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: [name, "Lightning Bolt"], Battlefield: ["Mountain", "Mountain", "Mountain"]),
+            new Seat());
+        var creature = (Creature)t.In(t.Alice, ZoneType.Hand, name);
+        var bolt = t.In(t.Alice, ZoneType.Hand, "Lightning Bolt");
+        int? p = null, tough = null;
+
+        await t.RunAsync(t.InMain(
+            () => LiveTable.Cast(creature),
+            () => LiveTable.Cast(bolt),
+            () =>
+            {
+                var c = t.Facade.ContinuousEffects.Compute(creature);
+                p = c.Power;
+                tough = c.Toughness;
+                return null;
+            }));
+
+        t.Problems.Should().BeEmpty();
+        creature.Zone.Should().Be(ZoneType.Battlefield);
+        t.Bob.LifeTotal.Should().Be(17, "Lightning Bolt resolved");
+        p.Should().Be(power + 1, "one prowess trigger: +1/+1 once");
+        tough.Should().Be(toughness + 1);
+        creature.Abilities.OfType<TriggeredAbility>().Count(a => a.KeywordName == "Prowess").Should().Be(1);
+    }
+
+    /// <summary>CR 702.88a — rebound is modelled only in part (the exile, not
+    /// the upkeep recast). Faithless Salvaging's rebound marker comes from the
+    /// card data, not a factory that opted into that partial behaviour, so it
+    /// goes to the graveyard as it did before #3839 instead of being exiled
+    /// and never cast again (#3871).</summary>
+    [Fact]
+    public async Task FaithlessSalvaging_ReboundFromTheCardData_GoesToTheGraveyard()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Faithless Salvaging", "Mountain"], Battlefield: ["Mountain", "Mountain"]),
+            new Seat());
+        var salvaging = t.In(t.Alice, ZoneType.Hand, "Faithless Salvaging");
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(salvaging)));
+
+        t.Problems.Should().BeEmpty();
+        salvaging.Abilities.OfType<KeywordAbility>().Should().Contain(k => k.Keyword == "Rebound" && k.FromCardData);
+        salvaging.Zone.Should().Be(ZoneType.Graveyard, "a partial rebound reader does not act on a marker from the card data");
+        t.In(t.Alice, ZoneType.Graveyard, "Mountain").Should().NotBeNull("it resolved: Alice discarded the Mountain");
+    }
+
     /// <summary>CR 702.9, 702.43 (modular), 702.21 (ward), 702.16 — the
     /// printed keywords reach the client with their parameters: Phoenix of
     /// Ash's flying (its factory left it off), Arcbound Ravager's Modular 1,
