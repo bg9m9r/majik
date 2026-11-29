@@ -9,6 +9,7 @@ using Majik.Core.Rules;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.Game;
 
@@ -842,9 +843,7 @@ public sealed class TurnDriver
             player.TriedToDrawFromEmptyLibrary = true;
             return;
         }
-        player.Zones.Library.RemoveCard(top);
-        player.Zones.Hand.AddCard(top);
-        top.SetZone(ZoneType.Hand);
+        Fx.CompleteDraw(player, top);
     }
 
     private async Task PriorityRound(Player activePlayer, CancellationToken ct)
@@ -1010,9 +1009,12 @@ public sealed class TurnDriver
             // three-arg overload folds in SpellCostIncreaseAbility riders
             // from every player's battlefield (Sphere of Resistance,
             // Trinisphere, Thalia, Damping Sphere).
+            // CR 601.2f — a kicker's mana is part of the total cost before
+            // increases and reductions apply (KickerAdditionalCost.TotalCost).
             var cost = faceCostOverride
                 ?? cast.AlternativeCost?.AlternativeManaCost
-                ?? Majik.Core.Costs.CostReduction.GetEffectiveCost(castCard, actor, _players);
+                ?? Majik.Core.Costs.KickerAdditionalCost.TotalCost(castCard, actor, _players, cast.AdditionalCosts);
+            var kickerFolded = faceCostOverride is null && cast.AlternativeCost is null;
 
             // CR 601.2f — fold the announced X into the effective cost as
             // generic mana, mirroring SpellCastFlow.ComputeAndApplyTotalCost
@@ -1024,6 +1026,9 @@ public sealed class TurnDriver
                 cost = cost.AddGenericCost(xv);
             }
 
+            // CR 601.2f / 702.33a — a kicker announced with the cast adds its
+            // mana to the total cost, paid in the same payment.
+            if (!kickerFolded) cost = Majik.Core.Costs.KickerAdditionalCost.AddManaPaidWithSpell(cost, cast.AdditionalCosts);
             // CR 609.4b — "you may spend mana as though it were mana of any
             // color to cast that spell" (Robber of the Rich). When the cast is
             // happening under a runtime exile-cast grant that carries the
@@ -1297,7 +1302,7 @@ public sealed class TurnDriver
             // cover it or a non-mana cost cannot be paid.
             if (!new Majik.Core.Costs.CostPayment().CanPayCosts(
                     actor, activate.Ability.Costs, activateSpendContext)
-                && !(Majik.Core.Costs.ActivationMana.ManaPart(activate.Ability.Costs) is { } activateMana
+                && !(Majik.Core.Costs.ActivationMana.ManaPart(activate.Ability.Costs, actor) is { } activateMana
                     && new Majik.Core.Costs.CostPayment().CanPayCosts(
                         actor, Majik.Core.Costs.ActivationMana.NonMana(activate.Ability.Costs), activateSpendContext)
                     && manaResolver.TryAutoSelectSources(actor, activateMana, out _,

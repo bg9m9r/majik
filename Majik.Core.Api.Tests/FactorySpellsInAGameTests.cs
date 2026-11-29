@@ -52,9 +52,17 @@ public partial class FactorySpellsInAGameTests
         public bool DeclineCascade { get; init; }
         /// <summary>Yes/no questions containing any of these are answered no.</summary>
         public string[] No { get; init; } = [];
+        /// <summary>Answer card choices with no card (a "you may choose" decline).</summary>
+        public bool DeclineChoices { get; init; }
         /// <summary>Cards this seat discards at cleanup (CR 514.1); the rest of
         /// the excess is filler first, so the script's own cards stay in hand.</summary>
         public string[] Discard { get; init; } = [];
+        /// <summary>Answer the first mana prompt with one source only (an
+        /// underpayment: the cast is reversed, CR 732.1).</summary>
+        public bool UnderpayFirstMana { get; init; }
+        /// <summary>Answer mana prompts with auto-pay (no sources) when it is
+        /// available, so only the lands the cost needs are tapped.</summary>
+        public bool AutoPay { get; init; }
     }
 
     /// <summary>A cast the script makes when its seat has priority, the
@@ -191,6 +199,7 @@ public partial class FactorySpellsInAGameTests
         var targets = new Dictionary<Guid, Queue<string>> { [f.Alice.Id] = new(), [f.Bob.Id] = new() };
         var xs = new Dictionary<Guid, Queue<int>> { [f.Alice.Id] = new(), [f.Bob.Id] = new() };
         var stacked = false;
+        var underpaid = new HashSet<Guid>();
         using var sub = f.SubscribePrompts(p =>
         {
             try { Answer(p); }
@@ -227,8 +236,14 @@ public partial class FactorySpellsInAGameTests
                 answer = new ChooseTargetsCommand(new[] { pick.Value });
             }
             else if (Expects(nameof(ChooseManaCommand)))
-                answer = new ChooseManaCommand(me.Zones.Battlefield.GetCards().OfType<Land>()
-                    .Where(l => !l.IsTapped).Select(l => l.InstanceId).ToList());
+            {
+                var untapped = me.Zones.Battlefield.GetCards().OfType<Land>().Where(l => !l.IsTapped).Select(l => l.InstanceId).ToList();
+                bool underpay;
+                lock (underpaid) underpay = seat.UnderpayFirstMana && underpaid.Add(me.Id);
+                if (underpay) untapped = untapped.Take(1).ToList();
+                else if (seat.AutoPay && p.ManaPayment is { AutoPayAvailable: true }) untapped = [];
+                answer = new ChooseManaCommand(untapped);
+            }
             else if (Expects(nameof(ChooseXCommand)))
             {
                 var x = 0;
@@ -257,6 +272,8 @@ public partial class FactorySpellsInAGameTests
                     var ordered = hand.OrderBy(c => seat.Discard.Contains(c.Name) ? 0 : c.Name == "Wastes" ? 1 : 2).ToList();
                     answer = new ChoiceCommand(view.Kind, ordered.Take(view.Min).Select(c => c.InstanceId).ToList());
                 }
+                else if (seat.DeclineChoices)
+                    answer = new ChoiceCommand(view.Kind, Array.Empty<Guid>());
                 else
                 {
                     var pool = p.Candidates ?? Array.Empty<CardSnapshotDto>();

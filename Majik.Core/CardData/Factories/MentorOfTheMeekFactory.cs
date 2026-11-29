@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -174,9 +175,7 @@ public static class MentorOfTheMeekFactory
                     triggerController.MarkTriedToDrawFromEmptyLibrary();
                     return;
                 }
-                triggerController.Zones.Library.RemoveCard(top);
-                triggerController.Zones.Hand.AddCard(top);
-                top.SetZone(ZoneType.Hand);
+                Fx.CompleteDraw(triggerController, top);
             });
 
         var trigger = new TriggeredAbility(

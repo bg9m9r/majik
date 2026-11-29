@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Library;
 
@@ -82,9 +83,7 @@ public sealed class WheelTemplate : ISpellTemplate
         {
             var top = pl.Zones.Library.GetCards().FirstOrDefault();
             if (top is null) return;
-            pl.Zones.Library.RemoveCard(top);
-            pl.Zones.Hand.AddCard(top);
-            top.SetZone(ZoneType.Hand);
+            Fx.CompleteDraw(pl, top);
         }
     }
 }

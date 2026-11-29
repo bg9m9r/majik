@@ -119,7 +119,15 @@ public sealed record CardSnapshotDto(
     // every other card of that hand stays the "(hidden)" placeholder. In the
     // viewer's own hand: true when some other player can currently see the
     // card. False everywhere else, and in the spectator (null viewer) view.
-    bool IsRevealed = false);
+    bool IsRevealed = false,
+    // #3729 — the permanent's keyword abilities (CR 702) by their printed
+    // names, as the layers compute them (CR 613.1f): printed and granted
+    // ("Flying", "First strike", "Ward 2", "Protection from red"), without
+    // those an effect removed and without the engine's internal marker
+    // keywords. Empty for a card with none, for a face-down permanent to a
+    // player who may not look at it beyond what its face-down state grants,
+    // and null only from constructions predating this field.
+    IReadOnlyList<string>? Keywords = null);
 
 public sealed record AbilityDto(string Kind, string Description, Guid? Id = null);
 
@@ -662,7 +670,11 @@ public sealed record LegalActionsDto(
 /// <c>"Graveyard"</c> or <c>"Exile"</c>.</param>
 /// <param name="Kind"><c>"Normal"</c> (printed cost), <c>"Flashback"</c>
 /// (CR 702.34), <c>"Pitch"</c> (an alternative cost that exiles a card from
-/// hand, CR 118.9) or <c>"FromExile"</c> (a permission to cast it from exile).
+/// hand, CR 118.9), <c>"FromExile"</c> (a permission to cast it from exile),
+/// <c>"BackFace"</c> (a modal double-faced card's back face), <c>"Kicked"</c>
+/// (the kicker paid with the mana cost, CR 702.33; <paramref name="ManaCost"/>
+/// includes the kicker) or <c>"Evoke"</c> (the evoke cost, CR 702.74: mana, or
+/// a card exiled from hand that the label names).
 /// More kinds may be added; show <paramref name="Label"/> for any kind.</param>
 /// <param name="ManaCost">The mana to pay, e.g. <c>"{2}{R}"</c>; <c>"{0}"</c>
 /// when the option costs no mana.</param>

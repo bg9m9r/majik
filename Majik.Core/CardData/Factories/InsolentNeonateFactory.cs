@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -160,9 +161,7 @@ public static class InsolentNeonateFactory
                     drawer.MarkTriedToDrawFromEmptyLibrary();
                     return ValueTask.CompletedTask;
                 }
-                drawer.Zones.Library.RemoveCard(top);
-                drawer.Zones.Hand.AddCard(top);
-                top.SetZone(ZoneType.Hand);
+                Fx.CompleteDraw(drawer, top);
                 return ValueTask.CompletedTask;
             });
 

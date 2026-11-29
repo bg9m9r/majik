@@ -124,9 +124,7 @@ public static class FaithfulMendingFactory
                         caster.MarkTriedToDrawFromEmptyLibrary();
                         break;
                     }
-                    caster.Zones.Library.RemoveCard(top);
-                    caster.Zones.Hand.AddCard(top);
-                    top.SetZone(ZoneType.Hand);
+                    Fx.CompleteDraw(caster, top);
                 }
 
                 // ----------------------------------------------------------
