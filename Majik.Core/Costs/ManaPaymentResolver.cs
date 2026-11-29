@@ -88,6 +88,17 @@ public sealed class ManaPaymentResolver
         payer.ManaPool.CanPay(cost) || TryAutoSelectSources(payer, cost, out _);
 
     /// <summary>
+    /// CR 601.2g / 605.3a — the offer's and the refusal's question: can
+    /// <paramref name="cost"/> be paid from the floating pool and ANY of the
+    /// payer's untapped sources, including one whose cost sacrifices or
+    /// discards (a Treasure)? Auto-pay does not use such a source (#3683), so
+    /// when only it can pay, the player is asked and names it. Probes only.
+    /// </summary>
+    public bool CanPayWithAnySource(Player payer, ManaCost cost, ManaSpendContext? spend = null) =>
+        (spend is { } s ? payer.SpendablePool(s) : payer.ManaPool).CanPay(cost)
+        || TrySelectSourcesAllowing(payer, cost, _ => true, out _, exclude: null, spend);
+
+    /// <summary>
     /// <see cref="CanAfford(Player, ManaCost)"/> for casting <paramref name="spell"/>:
     /// floating mana and sources count only as far as the spell may spend
     /// them (CR 106.4).

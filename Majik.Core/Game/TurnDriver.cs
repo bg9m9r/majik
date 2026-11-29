@@ -1235,12 +1235,12 @@ public sealed class TurnDriver
             var definition = resolved
                 ?? Majik.Core.Game.SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>());
 
-            bool PayCostIncrease(Majik.Core.ValueObjects.ManaCost total)
-            {
-                if (total.TotalValue == 0) return true;
-                return manaResolver.TryAutoSelectSources(actor, total, out var auto)
-                    && manaResolver.Pay(actor, total, auto, spentOn: card, false, out _, out _);
-            }
+            // CR 601.2f-h — a cost increase on the free cast: auto-paid, or
+            // paid from sources the player names when only a source auto-pay
+            // does not use can pay it (a Treasure, #3683).
+            Task<bool> PayCostIncreaseAsync(Majik.Core.ValueObjects.ManaCost total, CancellationToken token) =>
+                Majik.Core.Costs.ActivationMana.PayNowAsync(actor, total, card, _agents[actor], ctx, manaResolver,
+                    payment => manaResolver.Pay(actor, total, payment, spentOn: card, false, out _, out _), token);
 
             try
             {
@@ -1250,7 +1250,7 @@ public sealed class TurnDriver
                         "Cast without paying its mana cost",
                         Majik.Core.ValueObjects.ManaCost.Parse(string.Empty)),
                     preChosenMana: Majik.Core.Players.Agents.ManaPayment.Empty,
-                    payManaCost: PayCostIncrease,
+                    payManaCostAsync: PayCostIncreaseAsync,
                     preChosenX: definition.HasVariableX ? 0 : null);
                 return true;
             }

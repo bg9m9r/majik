@@ -194,6 +194,59 @@ public sealed class AutoPaySacrificeSourcesInAGameTests
         return (t, bears, source);
     }
 
+    /// <summary>
+    /// #3683 review — a cost that is not a spell's or an ability's mana cost is
+    /// still asked and paid when only a sacrifice source completes it: the
+    /// question's offer check counts every source, and the player names the
+    /// Treasure. Ghostly Prison's attack tax (CR 508.1g), escalate's extra mana
+    /// (CR 702.121a).
+    /// </summary>
+    [Fact]
+    public async Task GhostlyPrisonsTax_PayableOnlyWithATreasure_IsAskedAndPaid()
+    {
+        var t = LiveTable.Create(
+            new Seat(Battlefield: new[] { "Grizzly Bears", "Wastes" }),
+            new Seat(Battlefield: new[] { "Ghostly Prison" }));
+        var bears = t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
+        var wastes = t.In(t.Alice, ZoneType.Battlefield, "Wastes");
+        var treasure = TokenFactory.CreateTreasure(t.Alice);
+        t.Attack.Add(bears.InstanceId);
+        t.ManaAnswer = _ => new ChooseManaCommand(new[] { wastes.InstanceId, treasure.InstanceId });
+
+        await t.RunAsync(_ => null, maxTurns: 1);
+
+        t.Problems.Should().BeEmpty();
+        lock (t.Prompts)
+            t.Prompts.Should().Contain(p => p.YesNoView != null && p.YesNoView.Question.Contains("{2}"),
+                "Alice is asked to pay {2} for Grizzly Bears (CR 508.1g)");
+        t.Bob.LifeTotal.Should().Be(18, "the tax was paid and Grizzly Bears attacked");
+        treasure.Zone.Should().NotBe(ZoneType.Battlefield, "the Treasure paid half of the tax");
+    }
+
+    [Fact]
+    public async Task EscalatesExtraMana_PayableOnlyWithATreasure_IsPaid()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: new[] { "Collective Defiance" }, Battlefield: new[] { "Mountain", "Mountain", "Mountain" }),
+            new Seat(Battlefield: new[] { "Grizzly Bears" }));
+        var defiance = t.In(t.Alice, ZoneType.Hand, "Collective Defiance");
+        var mountains = t.Alice.Zones.Battlefield.GetCards().Where(c => c.Name == "Mountain").Select(c => c.InstanceId).ToArray();
+        var bobsBears = t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears");
+        var treasure = TokenFactory.CreateTreasure(t.Alice);
+        t.ChoiceTake = 2;
+        t.PreferTargets.Add(bobsBears.InstanceId);
+        t.ManaAnswer = p => new ChooseManaCommand(p.ManaPayment?.TotalCost == "{1}"
+            ? new[] { treasure.InstanceId }
+            : mountains);
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(defiance)), maxTurns: 1);
+
+        t.Problems.Should().BeEmpty();
+        defiance.Zone.Should().Be(ZoneType.Graveyard, "Collective Defiance was cast with two modes and resolved");
+        treasure.Zone.Should().NotBe(ZoneType.Battlefield, "the Treasure paid the escalate {1}");
+        bobsBears.Zone.Should().Be(ZoneType.Graveyard, "the 4 damage mode resolved");
+    }
+
     private static Majik.Core.Api.Dtos.ManaPaymentViewDto ManaPrompt(LiveTable t)
     {
         lock (t.Prompts)
