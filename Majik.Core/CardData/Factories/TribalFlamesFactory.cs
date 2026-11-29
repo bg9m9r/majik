@@ -65,6 +65,17 @@ public static class TribalFlamesFactory
     public static Sorcery Create(Player owner) =>
         (Sorcery)CardDefRuntime.Build(Define(), owner);
 
+    /// <summary>#3698 — the real-game definition (#3617): the cast path
+    /// reaches it once no template binds the oracle text, and the domain
+    /// "where X is" text no longer binds the cast-time X-damage template
+    /// (<see cref="SpellTemplates.SpellTemplateRegistry.DefinesXInText"/>).
+    /// The domain count reads the live layer system as the spell resolves.</summary>
+    public static SpellDefinition Definition(SpellTemplates.SpellBindContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return BuildSpellDefinition(ctx.Caster, ctx.Effects, ctx.Resolver);
+    }
+
     /// <summary>
     /// Build the <see cref="SpellDefinition"/> used when Tribal Flames
     /// is cast. Single 1..1 "any target" request; on resolution the
