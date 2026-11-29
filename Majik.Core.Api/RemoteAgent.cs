@@ -245,6 +245,14 @@ public sealed class RemoteAgent : IPlayerAgent
                 // bot agents that already build full plans) can use the
                 // metadata if needed.
                 var card = ResolveCard(cs.CardInstanceId);
+                // CR 608.2 — an instant or sorcery the cast dispatcher has no
+                // definition for would do nothing; the cast is refused with
+                // the reason instead of being accepted and dropped.
+                if (_pendingPriorityContext is { } castCtx
+                    && SpellSupport.IsUnsupported(card, _player, castCtx.SpellDefinitions))
+                {
+                    throw new InvalidOperationException(SpellSupport.NotSupportedMessage(card));
+                }
                 var resolvedTargets = cs.TargetInstanceIds.Count == 0
                     ? (IReadOnlyList<object>)Array.Empty<object>()
                     : cs.TargetInstanceIds.Select(id => (object)ResolveCard(id)).ToList();
@@ -1006,6 +1014,7 @@ public sealed class RemoteAgent : IPlayerAgent
             throw new InvalidOperationException("A prompt is already pending.");
         }
         _pendingPayload = new PromptPayload(LegalActions: BuildLegalActionsHint(ctx));
+        _pendingPriorityContext = ctx;
         var kinds = PriorityKinds.Build(ctx);
         // CR 601.2 — a cast offered from another zone (flashback, exile) or
         // only through an alternative cost is a cast the player may submit
@@ -1022,6 +1031,7 @@ public sealed class RemoteAgent : IPlayerAgent
         {
             _pendingPayload = null;
             _pendingCastOptions = null;
+            _pendingPriorityContext = null;
             throw;
         }
     }
@@ -2255,11 +2265,16 @@ public sealed class RemoteAgent : IPlayerAgent
         _pendingModeUnavailable = null;
         _pendingPayload = null;
         _pendingCastOptions = null;
+        _pendingPriorityContext = null;
     }
 
     // The cast options offered on the pending priority prompt, with the
     // engine objects each one casts with (CastSpellCommand.CastOptionId).
     private IReadOnlyList<CastOption>? _pendingCastOptions;
+
+    // The context of the pending priority prompt: a cast command is checked
+    // against the cast dispatcher's own definition resolver on it.
+    private GameContext? _pendingPriorityContext;
 
     private static void Decline<T>(TaskCompletionSource<T> tcs)
     {

@@ -71,6 +71,14 @@ public static class MdfcCastFlow
             return null;
         }
 
+        // CR 608.2 — a front-face instant or sorcery the cast dispatcher has
+        // no definition for would do nothing if cast; only the back face can
+        // be chosen (SpellSupport, issue 3617).
+        if (SpellSupport.FrontFaceIsUnsupported(card, caster, ctx.SpellDefinitions))
+        {
+            return back;
+        }
+
         var frontChoice = new MdfcFaceChoice(state.FrontFaceName, card.ManaCost ?? "", IsBack: false);
         var backChoice = new MdfcFaceChoice(back.Name, back.ManaCost, IsBack: true);
 

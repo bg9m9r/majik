@@ -568,6 +568,36 @@ public class HeuristicBotAgentTests
     }
 
     /// <summary>
+    /// CR 608.2 — an instant the cast dispatcher has no definition for would
+    /// do nothing if cast; the bot does not start that cast. With a
+    /// definition it does.
+    /// </summary>
+    [Fact]
+    public async Task Priority_DoesNotCastAnInstantTheDispatcherCannotResolve()
+    {
+        var mountain = NamedCardFactory.Create("Mountain", _alice);
+        mountain.SetZone(ZoneType.Battlefield);
+        _alice.Zones.Battlefield.AddCard(mountain);
+        var spell = new Instant("Unbound Instant", "{R}") { Owner = _alice, Controller = _alice };
+        spell.SetZone(ZoneType.Hand);
+        _alice.Zones.Hand.AddCard(spell);
+
+        SpellDefinition? def = null;
+        var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
+            1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack())
+        {
+            SpellDefinitions = (_, _) => def,
+        };
+
+        (await new HeuristicBotAgent().ChoosePriorityActionAsync(ctx))
+            .Should().NotBeOfType<PriorityAction.CastSpell>("the dispatcher has no definition for it");
+
+        def = SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>());
+        (await new HeuristicBotAgent().ChoosePriorityActionAsync(ctx))
+            .Should().BeOfType<PriorityAction.CastSpell>().Which.Card.Should().BeSameAs(spell);
+    }
+
+    /// <summary>
     /// CR 106.1b / 601.2g — a {C} pip is paid only with colorless mana. With
     /// only Mountains the bot can't cast a {C} spell (the engine would rewind
     /// it at payment: Kozilek's Command, Glaring Fleshraker in the gate); with

@@ -36,10 +36,15 @@ internal static class LegalActionEnumerator
     /// definition and feasibility check, the one the live legal-actions list
     /// uses, so the bot stops proposing casts the engine can only rewind.
     /// With no definition resolver (a bare test context) every spell passes.
+    /// An instant or sorcery the dispatcher has no definition for is not
+    /// proposed (CR 608.2: casting it would do nothing).
     /// </summary>
-    private static bool TargetsExist(ICard card, Player self, GameContext ctx) =>
-        ctx.SpellDefinitions?.Invoke(card, self) is not { } definition
-        || Majik.Core.Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
+    private static bool TargetsExist(ICard card, Player self, GameContext ctx)
+    {
+        if (Majik.Core.Game.SpellSupport.IsUnsupported(card, self, ctx.SpellDefinitions)) return false;
+        return ctx.SpellDefinitions?.Invoke(card, self) is not { } definition
+            || Majik.Core.Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
+    }
 
     public static IReadOnlyList<PriorityAction> ForPriority(GameContext ctx, Player self)
     {

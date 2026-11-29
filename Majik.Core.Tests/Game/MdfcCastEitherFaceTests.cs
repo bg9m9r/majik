@@ -73,6 +73,34 @@ public class MdfcCastEitherFaceTests : IDisposable
     // ResolveFaceAsync — the face prompt (CR 712.3)
     // =====================================================================
 
+    /// <summary>
+    /// CR 608.2 / 712.3 — when the cast dispatcher has no definition for the
+    /// front-face instant, casting it would do nothing: the face prompt is
+    /// skipped and the back face is chosen (the scripted agent throws if it is
+    /// asked to choose). With a definition the caster chooses as usual.
+    /// </summary>
+    [Fact]
+    public async Task ResolveFace_FrontFaceWithNoDefinition_OnlyTheBackFaceCanBeChosen()
+    {
+        var alice = new Player("Alice", 20);
+        var sink = SinkIntoStuporFactory.Create(alice);
+        Majik.Core.Game.SpellDefinition? def = null;
+        var ctx = new GameContext(alice, new[] { alice }, alice, 1,
+            StepStateType.PreCombatMain, new Majik.Core.Stack.Stack(new EventBus()))
+        {
+            SpellDefinitions = (_, _) => def,
+        };
+
+        var chosen = await MdfcCastFlow.ResolveFaceAsync(sink, alice, new ScriptedAgent(), ctx);
+        chosen.Should().NotBeNull();
+        chosen!.Name.Should().Be("Soporific Springs");
+
+        def = Majik.Core.Game.SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>());
+        var agent = new ScriptedAgent();
+        agent.QueueChoiceIndex(0);
+        (await MdfcCastFlow.ResolveFaceAsync(sink, alice, agent, ctx)).Should().BeNull("the caster chose the front face");
+    }
+
     [Fact]
     public async Task ResolveFace_ChoosingFront_ReturnsNull_CastFrontNormally()
     {

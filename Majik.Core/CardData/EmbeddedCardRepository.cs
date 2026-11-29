@@ -245,11 +245,16 @@ public sealed class EmbeddedCardRepository : ICardRepository
     /// only the front-face name via <c>[CardName("Front")]</c>. A secondary
     /// front-face check (<see cref="FrontFaceImplemented"/>) ensures those
     /// cards are not incorrectly flagged <c>IsImplemented=false</c>.</summary>
+    ///
+    /// <para>An instant or sorcery in <see cref="UnsupportedSpells"/> is not
+    /// implemented even with a factory: the cast path cannot resolve it, so
+    /// a deck list must show it will not work.</para>
     internal static CardEntity DeriveImplemented(CardEntity entity)
     {
         entity.IsImplemented =
-            Factories.ImplementedCardNames.Contains(entity.Name)
-            || FrontFaceImplemented(entity.Name);
+            (Factories.ImplementedCardNames.Contains(entity.Name)
+             || FrontFaceImplemented(entity.Name))
+            && !UnsupportedSpells.Contains(entity.Name);
         return entity;
     }
 
