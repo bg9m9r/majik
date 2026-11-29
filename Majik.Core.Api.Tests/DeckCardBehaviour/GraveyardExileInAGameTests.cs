@@ -34,7 +34,6 @@ public sealed class GraveyardExileInAGameTests
         p.Zones.GetZone(zone).GetCards().Count(c => c.Name == name);
 
     [Fact]
-    [Validates("Rest in Peace", 2)]
     public async Task RestInPeace_ADestroyedCreatureAndTheResolvedSpell_AreExiled_NotPutIntoAGraveyard()
     {
         var t = await BoltTheBears("Rest in Peace");
@@ -46,7 +45,6 @@ public sealed class GraveyardExileInAGameTests
     }
 
     [Fact]
-    [Validates("Rest in Peace", 2)]
     public async Task RestInPeace_AnUndyingCreature_IsExiled_AndDoesNotReturn()
     {
         var t = await BoltTheBears("Rest in Peace", bobsCreature: "Young Wolf");
@@ -96,6 +94,55 @@ public sealed class GraveyardExileInAGameTests
         t.Problems.Should().BeEmpty();
         offered.Should().BeFalse("its cost has {W}");
         rip.Zone.Should().Be(ZoneType.Hand);
+    }
+
+    /// <summary>Ruling 2012-10-01: Rest in Peace sees itself leave. Destroyed,
+    /// it is exiled; the spell that destroyed it resolves after it is gone and
+    /// goes to the graveyard.</summary>
+    [Fact]
+    public async Task RestInPeace_DestroyedByTear_IsExiled_AndTearGoesToTheGraveyard()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Wear"], Battlefield: ["Plains"]),
+            new Seat(Battlefield: ["Rest in Peace"]));
+        var card = t.In(t.Alice, ZoneType.Hand, "Wear");
+        var rip = t.In(t.Bob, ZoneType.Battlefield, "Rest in Peace");
+        t.PreferTargets.Add(rip.InstanceId);
+        var sent = false;
+
+        await t.RunAsync(p =>
+        {
+            if (sent || !t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            var o = p.LegalActions?.CastOptions?.FirstOrDefault(x => x.CardInstanceId == card.InstanceId && x.Label == "Cast Tear");
+            if (o is null) return null;
+            sent = true;
+            return new Majik.Core.Api.Commands.CastSpellCommand(card.InstanceId, Array.Empty<Guid>(), null, null, o.Id);
+        });
+
+        t.Problems.Should().BeEmpty();
+        sent.Should().BeTrue();
+        rip.Zone.Should().Be(ZoneType.Exile, "Rest in Peace's own move to the graveyard is replaced (ruling 2012-10-01)");
+        card.Zone.Should().Be(ZoneType.Graveyard, "Tear resolves after Rest in Peace has left");
+    }
+
+    /// <summary>A destroy spell's move now goes through the zone service and is
+    /// announced: a "when this dies" trigger fires, exactly once.</summary>
+    [Fact]
+    public async Task Murder_OnDoomedTraveler_ItsDiesTriggerFiresExactlyOnce()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Murder"], Battlefield: ["Swamp", "Swamp", "Swamp"]),
+            new Seat(Battlefield: ["Doomed Traveler"]));
+        var murder = t.In(t.Alice, ZoneType.Hand, "Murder");
+        var traveler = t.In(t.Bob, ZoneType.Battlefield, "Doomed Traveler");
+        t.PreferTargets.Add(traveler.InstanceId);
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(murder)));
+
+        t.Problems.Should().BeEmpty();
+        traveler.Zone.Should().Be(ZoneType.Graveyard);
+        t.Bob.Zones.Battlefield.GetCards().Count(c => c is Permanent { IsToken: true }).Should().Be(1,
+            "Doomed Traveler died once: one Spirit token");
     }
 
     [Fact]

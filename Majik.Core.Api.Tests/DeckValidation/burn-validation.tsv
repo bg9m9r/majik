@@ -62,7 +62,7 @@ Path to Exile	0	-	{W} Instant
 Path to Exile	1	-	Exile target creature. Its controller may search their library for a basic land card, put that card onto the battlefield tapped, then shuffle.
 Rest in Peace	0	GraveyardExileInAGameTests.RestInPeace_TwoMountains_CannotPayItsWhite, GraveyardExileInAGameTests.RestInPeace_WhenItEnters_EveryGraveyardIsExiled	{1}{W} Enchantment
 Rest in Peace	1	GraveyardExileInAGameTests.RestInPeace_WhenItEnters_EveryGraveyardIsExiled	When this enchantment enters, exile all graveyards.
-Rest in Peace	2	GraveyardExileInAGameTests.RestInPeace_ADestroyedCreatureAndTheResolvedSpell_AreExiled_NotPutIntoAGraveyard, GraveyardExileInAGameTests.RestInPeace_AnUndyingCreature_IsExiled_AndDoesNotReturn	If a card or token would be put into a graveyard from anywhere, exile it instead.
+Rest in Peace	2	-	If a card or token would be put into a graveyard from anywhere, exile it instead.
 Roiling Vortex	0	-	{1}{R} Enchantment
 Roiling Vortex	1	-	At the beginning of each player's upkeep, this enchantment deals 1 damage to them.
 Roiling Vortex	2	-	Whenever a player casts a spell, if no mana was spent to cast that spell, this enchantment deals 5 damage to that player.
