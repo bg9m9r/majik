@@ -1,0 +1,87 @@
+using Majik.Core.Abilities;
+using Majik.Core.Cards;
+using Majik.Core.Events;
+using Majik.Core.Players;
+using Majik.Core.Players.Agents;
+using Majik.Core.Zones;
+
+namespace Majik.Core.Effects;
+
+/// <summary>
+/// CR 614.1c — "As this land enters, you may pay N life. If you don't, it
+/// enters tapped." On the async zone-move path (a land played from hand,
+/// including the back face of a modal double-faced card) the controller's
+/// agent is asked through the resolution context, so a remote seat gets a
+/// yes/no prompt. The synchronous path keeps the card's own
+/// <c>entersUntappedIf</c> predicate, which cannot await a prompt.
+/// </summary>
+public sealed class PayLifeOrEntersTappedReplacement : IReplacementEffect<ZoneMoveIntent>
+{
+    private readonly ICard _land;
+    private readonly int _life;
+    private readonly Func<Player, ICard, bool> _syncEntersUntappedIf;
+
+    /// <param name="land">The land this replacement is bound to.</param>
+    /// <param name="life">The life paid for it to enter untapped.</param>
+    /// <param name="syncEntersUntappedIf">The decision on the synchronous move
+    /// path (no resolution context to prompt on).</param>
+    public PayLifeOrEntersTappedReplacement(ICard land, int life, Func<Player, ICard, bool> syncEntersUntappedIf)
+    {
+        _land = land ?? throw new ArgumentNullException(nameof(land));
+        if (life < 1) throw new ArgumentOutOfRangeException(nameof(life));
+        _life = life;
+        _syncEntersUntappedIf = syncEntersUntappedIf ?? throw new ArgumentNullException(nameof(syncEntersUntappedIf));
+    }
+
+    public bool OneShot => false;
+    public object? Tag => this;
+
+    public bool Applies(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
+        ReferenceEquals(intent.Card, _land)
+        && intent.ToZone == ZoneType.Battlefield
+        && intent.FromZone != ZoneType.Battlefield;
+
+    public ZoneMoveIntent? Replace(ZoneMoveIntent intent, IReadOnlyList<object> history)
+    {
+        var controller = intent.Controller ?? _land.Owner;
+        if (controller is null) return intent with { EntersTapped = true };
+        return _syncEntersUntappedIf(controller, _land) ? intent : intent with { EntersTapped = true };
+    }
+
+    public async ValueTask<ZoneMoveIntent?> ReplaceAsync(
+        ZoneMoveIntent intent, IReadOnlyList<object> history, ResolutionContext ctx)
+    {
+        var controller = intent.Controller ?? _land.Owner;
+        // CR 119.4 — a player can pay life only up to their life total.
+        if (controller is null || controller.LifeTotal < _life) return intent with { EntersTapped = true };
+
+        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        if (agent is null) return intent with { EntersTapped = true };
+
+        bool pay;
+        try
+        {
+            pay = await agent.ChooseYesNoAsync(
+                ctx: ctx.Game,
+                question: $"Pay {_life} life for {_land.Name} to enter untapped?",
+                sourceCardName: _land.Name,
+                ct: ctx.Ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch
+        {
+            // An agent fault declines the optional payment.
+            return intent with { EntersTapped = true };
+        }
+
+        if (!pay) return intent with { EntersTapped = true };
+
+        // CR 118.8 / 119.4 — the life is paid; publish the payment.
+        controller.LoseLife(_life);
+        EventBusRegistry.Get(controller)?.Publish(new LifePaidEvent(controller, _life, wasCost: true));
+        return intent with { EntersTapped = false };
+    }
+}

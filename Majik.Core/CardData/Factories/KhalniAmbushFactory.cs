@@ -178,4 +178,11 @@ public static class KhalniAmbushFactory
         if (aPower > 0) cb.TakeDamage(aPower);
         if (bPower > 0) ca.TakeDamage(bPower);
     }
+
+    /// <summary>
+    /// The live cast path's definition for the front face (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildDefinition(ctx.Resolver);
 }

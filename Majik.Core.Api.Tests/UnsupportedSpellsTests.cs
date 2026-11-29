@@ -60,6 +60,53 @@ public class UnsupportedSpellsTests
             "these listed cards now resolve in a real game: remove them from UnsupportedSpells");
     }
 
+    /// <summary>
+    /// Every implemented modal double-faced card whose front face is an
+    /// instant or sorcery, built as a deck builds it, has a live definition
+    /// for that face (issue 3623): the front face is cast under its own name.
+    /// The ones that do not are exactly the checked-in
+    /// <see cref="UnsupportedSpells.ModalDoubleFacedFrontFaces"/>; their front
+    /// face is not offered as a cast (see the in-game test below).
+    /// </summary>
+    [Fact]
+    public void TheModalDoubleFacedFrontFacesWithoutADefinition_AreExactlyTheListedOnes()
+    {
+        ICard Wastes() => new Land("Wastes");
+        var facade = GameFacade.Create("Alice", "Bob",
+            Enumerable.Range(0, 40).Select(_ => Wastes()).ToList(),
+            Enumerable.Range(0, 40).Select(_ => Wastes()).ToList(), cardRepo: Repo);
+        var resolver = SpellDefinitionResolverFactory.Create(
+            Repo, facade.Replacements, facade.ContinuousEffects, facade.Triggers, facade.EventBus)!;
+        var stack = new Majik.Core.Stack.Stack();
+
+        var checkedFaces = 0;
+        var unresolved = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var name in ImplementedCardNames.All)
+        {
+            if (Repo.GetByName(name) is not { TypeLine: { } typeLine } entity || !typeLine.Contains("//")) continue;
+            ICard card;
+            try
+            {
+                card = DeckCardBuilder.BuildFromShell(DeckCardShellBuilder.Build(entity), facade.Alice, Repo,
+                    facade.Replacements, facade.ContinuousEffects, routeThroughNamedFactories: true);
+            }
+            catch (Exception) { continue; }
+            if (card is not Card { MdfcState: { CanCastEitherFace: true } }) continue;
+            if (!card.HasType(CardType.Instant) && !card.HasType(CardType.Sorcery)) continue;
+            checkedFaces++;
+            Majik.Core.Game.SpellDefinition? def;
+            try { def = resolver(card, facade.Alice, stack); }
+            catch (InvalidOperationException) { def = null; }
+            if (def is null) unresolved.Add(card.Name);
+        }
+
+        checkedFaces.Should().BeGreaterThan(20, "about thirty modal double-faced spells are implemented");
+        string.Join(", ", unresolved.Except(UnsupportedSpells.ModalDoubleFacedFrontFaces)).Should().BeEmpty(
+            "these front faces have no live definition: implement them, or (only if that cannot be done now) list them");
+        string.Join(", ", UnsupportedSpells.ModalDoubleFacedFrontFaces.Except(unresolved).Order(StringComparer.Ordinal)).Should().BeEmpty(
+            "these listed front faces now resolve: remove them from the list");
+    }
+
     [Fact]
     public void AnUnsupportedSpell_IsReportedAsNotImplemented()
     {
