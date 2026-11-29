@@ -91,7 +91,7 @@ public static class ActivationMana
         // no prompt with no answer; the activation fails at payment, unpaid.
         // A source auto-pay does not use (one whose cost sacrifices, #3683)
         // still counts: the player names it at the prompt.
-        if (!autoAvailable && mana.HybridPips.Count == 0 && mana.PhyrexianPips.Count == 0
+        if (!autoAvailable && mana.PhyrexianPips.Count == 0
             && !resolver.TrySelectSourcesAllowing(actor, mana, _ => true, out _, exclude, spend)) return ProducedMana.None;
         var subject = new ManaPaymentSubject(source, null, autoAvailable)
         {

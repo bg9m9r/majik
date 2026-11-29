@@ -50,15 +50,17 @@ public class KeywordBinderTests
     }
 
     [Fact]
-    public void Bind_SkipsUnknownNonEvergreenKeywords()
+    public void Bind_MarksEveryPrintedKeyword_AndSkipsWordsThatAreNotKeywords()
     {
+        // #3839 — a card has every keyword it prints (CR 702), whether or not
+        // the engine acts on it; a word that is not a CR 702 keyword ("Scry")
+        // is not one.
         var card = new Creature("Test", "1", 1, 1);
-        var entity = new CardEntity { Name = "Test", Keywords = "[\"Storm\",\"Suspend\"]" };
+        var entity = new CardEntity { Name = "Test", Keywords = "[\"Storm\",\"Suspend\",\"Scry\"]" };
 
         KeywordBinder.Bind(card, entity, _alice);
 
-        card.Abilities.OfType<KeywordAbility>().Should().BeEmpty(
-            "non-combat keywords need bespoke handling, not just markers");
+        card.Abilities.OfType<KeywordAbility>().Select(k => k.Keyword).Should().Equal("Storm", "Suspend");
     }
 
     [Fact]

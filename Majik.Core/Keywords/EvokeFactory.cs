@@ -57,6 +57,6 @@ public static class EvokeFactory
             // Active on Battlefield (where ETB fires); also on Graveyard so the
             // TriggerManager's zone-guard (IsTriggered) doesn't drop the trigger
             // after the sacrifice has moved the card to the graveyard.
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard }) { KeywordName = "Evoke" };
     }
 }
