@@ -67,7 +67,13 @@ public class CounterFactoriesInAGameTests
     /// priority, the condition holds and the card is castable; every other
     /// decision takes the first legal answer (targets: a spell on the stack,
     /// else the opponent).</summary>
-    private static async Task Play(Table t, int maxTurns, int firstSlot, params Step[] steps)
+    private static Task Play(Table t, int maxTurns, int firstSlot, params Step[] steps) =>
+        Play(t, maxTurns, firstSlot, observe: null, steps);
+
+    /// <summary><see cref="Play(Table, int, int, Step[])"/>, with
+    /// <paramref name="observe"/> shown every priority prompt before it is
+    /// answered.</summary>
+    private static async Task Play(Table t, int maxTurns, int firstSlot, Action<PromptDto>? observe, params Step[] steps)
     {
         var f = t.Facade;
         var done = new HashSet<Step>();
@@ -101,6 +107,7 @@ public class CounterFactoriesInAGameTests
             else if (p.ExpectedKinds.Contains(nameof(ChooseYesNoCommand))) answer = new ChooseYesNoCommand(true);
             else if (p.ExpectedKinds.Contains(nameof(PassPriorityCommand)))
             {
+                observe?.Invoke(p);
                 Step? step;
                 lock (done)
                     step = steps.FirstOrDefault(s => s.Alice == alice && !done.Contains(s) && s.When()
@@ -165,6 +172,68 @@ public class CounterFactoriesInAGameTests
 
         t.Facade.Alice.LifeTotal.Should().Be(20, "the countered Bolt does not resolve");
         ShouldBeOnlyIn(t.Facade.Bob, bolt, ZoneType.Graveyard);
+    }
+
+    // ── #3752 Spell Snare: "Counter target spell with mana value 2." ──────
+
+    [Fact]
+    public async Task SpellSnare_CountersASpellWithManaValueTwo()
+    {
+        var t = Build(new[] { "Spell Snare" }, new[] { CardSubtype.Island },
+            new[] { "Searing Spear" }, new[] { CardSubtype.Mountain, CardSubtype.Mountain });
+        var spear = t.Get("Searing Spear");
+        var snare = t.Get("Spell Snare");
+
+        await Play(t, 1, 0,
+            new Step(false, "Searing Spear", () => true),
+            new Step(true, "Spell Snare", () => spear.Zone == ZoneType.Stack));
+
+        t.Facade.Alice.LifeTotal.Should().Be(20, "Searing Spear (mana value 2) was countered");
+        ShouldBeOnlyIn(t.Facade.Bob, spear, ZoneType.Graveyard);
+        ShouldBeOnlyIn(t.Facade.Alice, snare, ZoneType.Graveyard);
+    }
+
+    [Theory]
+    [InlineData("Lightning Bolt", 1)]
+    [InlineData("Skewer the Critics", 3)]
+    public async Task SpellSnare_IsNotOffered_AndIsRefused_AgainstOtherManaValues(string spell, int manaValue)
+    {
+        var t = Build(new[] { "Spell Snare" }, new[] { CardSubtype.Island },
+            new[] { spell }, new[] { CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Mountain });
+        var theirs = t.Get(spell);
+        var snare = t.Get("Spell Snare");
+        var sawItOnTheStack = false;
+        var offered = false;
+        Exception? refused = null;
+        var accepted = false;
+
+        // Bob's turn first, so he can cast a sorcery.
+        await Play(t, 1, 1, p =>
+        {
+            if (p.PlayerId != t.Facade.Alice.Id || theirs.Zone != ZoneType.Stack) return;
+            sawItOnTheStack = true;
+            offered |= p.LegalActions?.CastableCardIds.Contains(snare.InstanceId) == true;
+            if (refused != null || accepted) return;
+            // A scripted cast aimed at it anyway is refused, and the prompt
+            // stays open for the script's own answer.
+            try
+            {
+                var cast = t.Facade.SubmitAsync(new CastSpellCommand(snare.InstanceId, new[] { theirs.InstanceId }, null, null)
+                    { PlayerId = t.Facade.Alice.Id });
+                cast.Wait(TimeSpan.FromSeconds(5));
+                accepted = true; // completed or still waiting: either way the cast took the prompt
+            }
+            catch (AggregateException ex) { refused = ex.InnerException; }
+            catch (InvalidOperationException ex) { refused = ex; }
+        }, new Step(false, spell, () => true));
+
+        sawItOnTheStack.Should().BeTrue();
+        offered.Should().BeFalse($"{spell} has mana value {manaValue}, not 2 (CR 202.3, 601.2c)");
+        accepted.Should().BeFalse();
+        refused.Should().NotBeNull("Spell Snare has no legal target");
+        refused!.Message.Should().Contain("no legal target");
+        snare.Zone.Should().Be(ZoneType.Hand);
+        t.Facade.Alice.LifeTotal.Should().Be(17, $"{spell} resolved");
     }
 
     [Fact]

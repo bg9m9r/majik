@@ -263,6 +263,16 @@ public sealed class RemoteAgent : IPlayerAgent
                 {
                     throw new InvalidOperationException(SpellSupport.NotSupportedMessage(card));
                 }
+                // CR 601.2c — a spell that requires targets can't be cast
+                // without enough legal ones (#3752: Spell Snare with no spell
+                // of mana value 2 on the stack). The same check that keeps it
+                // off the prompt's castable list refuses the command.
+                if (_pendingPriorityContext is { } targetCtx
+                    && targetCtx.SpellDefinitions?.Invoke(card, _player) is { } castDefinition
+                    && !Majik.Core.Targeting.TargetFeasibility.HasLegalTargets(castDefinition, targetCtx))
+                {
+                    throw new InvalidOperationException($"{card.Name} has no legal target (CR 601.2c).");
+                }
                 var resolvedTargets = cs.TargetInstanceIds.Count == 0
                     ? (IReadOnlyList<object>)Array.Empty<object>()
                     : cs.TargetInstanceIds.Select(id => (object)ResolveCard(id)).ToList();
