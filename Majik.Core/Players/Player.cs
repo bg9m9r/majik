@@ -334,6 +334,14 @@ public class Player
     /// </summary>
     public void MarkCompanionUsed() => CompanionUsedThisGame = true;
 
+    /// <summary>CR 402.2 — "you have no maximum hand size for the rest of
+    /// the game" (Sea Gate Restoration, the Wrenn and Seven emblem). Read by
+    /// <see cref="Majik.Core.Rules.MaximumHandSize.For"/> at cleanup.</summary>
+    public bool HasNoMaximumHandSizeForRestOfGame { get; private set; }
+
+    /// <summary>CR 402.2 — this player has no maximum hand size for the rest of the game.</summary>
+    public void RemoveMaximumHandSizeForRestOfGame() => HasNoMaximumHandSizeForRestOfGame = true;
+
     /// <summary>
     /// CR 702.139 / CR 100.4 — the player's sideboard zone (holds the
     /// nominated companion plus any 15-card MTG sideboard). Convenience
@@ -1054,6 +1062,7 @@ public class Player
         clone.LifeLostThisTurn = LifeLostThisTurn;
         clone.WasDealtDamageThisTurn = WasDealtDamageThisTurn;
         clone.CompanionUsedThisGame = CompanionUsedThisGame;
+        clone.HasNoMaximumHandSizeForRestOfGame = HasNoMaximumHandSizeForRestOfGame;
         clone._hasCitysBlessing = _hasCitysBlessing;
 
         // ── Emblems ──────────────────────────────────────────────────────────

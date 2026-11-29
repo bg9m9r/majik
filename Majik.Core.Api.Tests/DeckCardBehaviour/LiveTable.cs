@@ -58,6 +58,18 @@ public sealed class LiveTable
     /// After a refused mana answer the table answers auto-pay.</summary>
     public Func<PromptDto, ChooseManaCommand?>? ManaAnswer { get; set; }
 
+    /// <summary>
+    /// Put a card built outside the deck path (a factory-built card) on
+    /// <paramref name="p"/>'s battlefield, as a permanent the position starts with.
+    /// </summary>
+    public void PlaceBuilt(Player p, ICard card)
+    {
+        card.SetController(p);
+        if (card is Creature creature) creature.ClearSummoningSickness();
+        else if (card is Permanent perm) perm.HasSummoningSickness = false;
+        Move(p, card, ZoneType.Battlefield);
+    }
+
     private readonly HashSet<Guid> _placedHand = new();
     private readonly HashSet<Guid> _tidied = new();
 
@@ -159,6 +171,9 @@ public sealed class LiveTable
                 // A refused command leaves the prompt open: pass it.
                 if (sent is not PassPriorityCommand && p.ExpectedKinds.Contains(nameof(PassPriorityCommand)))
                     _ = Facade.SubmitAsync(new PassPriorityCommand { PlayerId = p.PlayerId }).ContinueWith(_ => { });
+                // A refused mana answer leaves the mana prompt open: auto-pay it.
+                else if (sent is ChooseManaCommand { SourceInstanceIds.Count: > 0 })
+                    _ = Facade.SubmitAsync(new ChooseManaCommand(Array.Empty<Guid>()) { PlayerId = p.PlayerId }).ContinueWith(_ => { });
             }, TaskContinuationOptions.OnlyOnFaulted);
         });
         await Facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: maxTurns, rng: new GameRandom(1));

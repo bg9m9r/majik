@@ -88,6 +88,17 @@ public sealed class ManaPaymentResolver
         payer.ManaPool.CanPay(cost) || TryAutoSelectSources(payer, cost, out _);
 
     /// <summary>
+    /// <see cref="CanAfford(Player, ManaCost)"/> for casting <paramref name="spell"/>:
+    /// floating mana and sources count only as far as the spell may spend
+    /// them (CR 106.4).
+    /// </summary>
+    public bool CanAfford(Player payer, ManaCost cost, ICard spell)
+    {
+        var spend = ManaSpendContext.ForProspectiveCast(spell, payer);
+        return payer.SpendablePool(spend).CanPay(cost) || TryAutoSelectSources(payer, cost, out _, exclude: null, spend);
+    }
+
+    /// <summary>
     /// The mana ability each source in <paramref name="payment"/> activates to
     /// pay <paramref name="matchCost"/>, or null when the sources cannot pay it
     /// together with the floating pool (nothing is tapped). Shared by
