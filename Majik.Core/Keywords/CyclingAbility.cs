@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.Keywords;
 
@@ -50,9 +51,7 @@ public sealed class CyclingAbility : IAbility
             controller.TriedToDrawFromEmptyLibrary = true;
             return true;
         }
-        controller.Zones.Library.RemoveCard(top);
-        controller.Zones.Hand.AddCard(top);
-        top.SetZone(ZoneType.Hand);
+        Fx.CompleteDraw(controller, top);
         return true;
     }
 }

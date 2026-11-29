@@ -303,9 +303,7 @@ public static class TameshiRealityArchitectFactory
     {
         var top = player.Zones.Library.GetCards().FirstOrDefault();
         if (top == null) return; // empty library — see helper xmldoc.
-        player.Zones.Library.RemoveCard(top);
-        player.Zones.Hand.AddCard(top);
-        top.SetZone(ZoneType.Hand);
+        Fx.CompleteDraw(player, top);
     }
 }
 

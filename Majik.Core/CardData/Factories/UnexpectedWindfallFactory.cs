@@ -7,6 +7,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -188,9 +189,7 @@ public static class UnexpectedWindfallFactory
                             caster.MarkTriedToDrawFromEmptyLibrary();
                             break;
                         }
-                        caster.Zones.Library.RemoveCard(top);
-                        caster.Zones.Hand.AddCard(top);
-                        top.SetZone(ZoneType.Hand);
+                        Fx.CompleteDraw(caster, top);
                     }
 
                     // ------------------------------------------------------

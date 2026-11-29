@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -222,9 +223,7 @@ public static class CrypticCommandFactory
         {
             var top = caster.Zones.Library.GetCards().FirstOrDefault();
             if (top == null) return;
-            caster.Zones.Library.RemoveCard(top);
-            caster.Zones.Hand.AddCard(top);
-            top.SetZone(ZoneType.Hand);
+            Fx.CompleteDraw(caster, top);
         });
 
     private static void ReturnToOwnersHand(ICard card)

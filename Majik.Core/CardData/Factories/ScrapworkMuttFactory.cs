@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -222,9 +223,7 @@ public static class ScrapworkMuttFactory
             controller.MarkTriedToDrawFromEmptyLibrary();
             return;
         }
-        controller.Zones.Library.RemoveCard(top);
-        controller.Zones.Hand.AddCard(top);
-        top.SetZone(ZoneType.Hand);
+        Fx.CompleteDraw(controller, top);
     }
 
     /// <summary>

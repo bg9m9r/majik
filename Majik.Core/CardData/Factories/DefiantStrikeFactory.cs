@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -130,8 +131,6 @@ public static class DefiantStrikeFactory
             caster.MarkTriedToDrawFromEmptyLibrary();
             return;
         }
-        caster.Zones.Library.RemoveCard(top);
-        caster.Zones.Hand.AddCard(top);
-        top.SetZone(ZoneType.Hand);
+        Fx.CompleteDraw(caster, top);
     }
 }
