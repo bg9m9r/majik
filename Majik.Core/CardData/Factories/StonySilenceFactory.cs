@@ -10,8 +10,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// Enchantment — {1}{W}.
 /// Oracle text:
-///   "Activated abilities of artifacts can't be activated unless they're
-///    mana abilities."
+///   "Activated abilities of artifacts can't be activated."
 ///
 /// ## Implemented (v1)
 /// - Enchantment with mana cost {1}{W} and correct identity / owner /
@@ -25,12 +24,9 @@ namespace Majik.Core.CardData.Factories;
 ///   registry during activation validation. Both players' artifacts are
 ///   gated — Stony Silence is symmetric, unlike
 ///   <see cref="KarnTheGreatCreatorFactory"/>'s opponent-only variant.
-/// - <b>CR 605 mana-ability exemption</b>: the registry short-circuits on
-///   <see cref="Majik.Core.Abilities.IManaAbility"/>; mana abilities also
-///   route through <see cref="Majik.Core.Services.ManaAbilityActivator"/>
-///   which bypasses <see cref="Majik.Core.Rules.ActionValidator"/>, so
-///   {T}: Add {C} on a Mox / Sol Ring / etc. still works under Stony
-///   Silence.
+/// - <b>Mana abilities too</b> (CR 605.1a): a mana ability is an activated
+///   ability and the text has no exemption, so {T}: Add {C} on a Mind Stone
+///   or a Mox cannot be activated under Stony Silence either.
 /// </summary>
 [CardName("Stony Silence")]
 public static class StonySilenceFactory
@@ -47,13 +43,26 @@ public static class StonySilenceFactory
         Create(owner, eventBus: null);
 
     /// <summary>
+    /// The live game's build (#3654): while Stony Silence is on the
+    /// battlefield, activated abilities of artifacts, mana abilities included
+    /// (CR 605.1a), can't be activated (CR 602.5c).
+    /// </summary>
+    public static Enchantment Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var card = Create(ctx.Owner, eventBus: null);
+        ctx.WhileOnBattlefield(card, () => StonySilenceStaticEffect.Register(card));
+        return card;
+    }
+
+    /// <summary>
     /// Construct a Stony Silence whose printed static is wired against
     /// <paramref name="eventBus"/>.
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="eventBus">Event bus for ETB/LTB tracking. May be
     /// null — the lifecycle will still sync once on Attach.</param>
-    public static Enchantment Create(Player owner, IEventBus? eventBus)
+    internal static Enchantment Create(Player owner, IEventBus? eventBus)
     {
         ArgumentNullException.ThrowIfNull(owner);
 

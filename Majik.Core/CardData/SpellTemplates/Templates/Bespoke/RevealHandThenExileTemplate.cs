@@ -15,29 +15,30 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 /// it[ and exile that card | . Exile that card]."
 ///
 /// Sister template to <see cref="RevealHandThenDiscardTemplate"/> — same shape,
-/// just exile instead of discard. Does NOT cover the graveyard-alt-source
-/// variants (Agonizing Remorse, Psychic Intrusion, Covetous Urge, Memory Leak,
-/// Never Happened) because those choose from "graveyard or hand", which is a
-/// different effect tree.
+/// just exile instead of discard. The "graveyard or hand" wording (Psychic
+/// Intrusion, Covetous Urge, …) belongs to
+/// <see cref="RevealHandGraveOrHandExileTemplate"/>; Agonizing Remorse's
+/// "a nonland card from it or a card from their graveyard" is handled here.
 ///
-/// v1 stub: card-type filter captured but ignored; trailing rider clauses
-/// (Aggressive Negotiations' +1/+1 counter, Soul Search's spirit-token,
-/// Check for Traps' flash-card life rider, Pick the Brain's delirium clause)
-/// are silently dropped. Deterministic picker takes the first non-land card in
-/// the opponent's hand and exiles it.
+/// The caster chooses among the matching cards while the hand is revealed
+/// (CR 701.20). Trailing rider clauses (Aggressive Negotiations' +1/+1
+/// counter, Soul Search's Spirit token, Check for Traps' life rider, Pick the
+/// Brain's delirium clause) are dropped.
 /// </summary>
 public sealed class RevealHandThenExileTemplate : ISpellTemplate
 {
     // Two shapes:
     //   "...You choose a nonland card from it and exile that card."
     //   "...You choose a nonland card from it. Exile that card."
-    // Filter qualifier (nonland, noncreature/nonland, artifact, …) captured.
-    // The clause between "card from it" and the exile resolution can carry a
-    // filter qualifier ("with mana value 4 or greater", "of your choice", etc.)
-    // — accept up to a sentence boundary so Appetite for Brains and friends
-    // bind. The captured filter is informational; runtime ignores it.
+    // The clause between "card from it" and the exile may qualify the choice:
+    // "with mana value 4 or greater" (Appetite for Brains) or "or a card from
+    // their graveyard" (Agonizing Remorse).
     private static readonly Regex Pattern = new(
-        @"^target\s+(?:opponent|player)\s+reveals\s+their\s+hand\.\s*you\s+choose\s+(?:a|an)\s+(?<filter>[a-z][a-z0-9\s,\-]{0,80}?\s+)?card\s+from\s+it(?:\s+[^.]{0,80}?)?(?:\s+and\s+exile\s+that\s+card|\.\s*exile\s+that\s+card)\.",
+        @"^target\s+(?:opponent|player)\s+reveals\s+their\s+hand\.\s*you\s+choose\s+(?:a|an)\s+(?<filter>[a-z][a-z0-9\s,\-]{0,80}?\s+)?card\s+from\s+it(?:\s+(?<tail>[^.]{0,80}?))?(?:\s+and\s+exile\s+that\s+card|\.\s*exile\s+that\s+card)\.",
+        RegexOptions.IgnoreCase);
+
+    private static readonly Regex OrGraveyardTail = new(
+        @"^or\s+a\s+card\s+from\s+(?:their|that\s+player'?s)\s+graveyard$",
         RegexOptions.IgnoreCase);
 
     public int Priority => 95;
@@ -52,36 +53,45 @@ public sealed class RevealHandThenExileTemplate : ISpellTemplate
         var m = Pattern.Match(oracleText);
         if (!m.Success) return null;
         var filter = m.Groups["filter"].Success ? m.Groups["filter"].Value.Trim() : "";
-        return new Dictionary<string, string> { ["filter"] = filter };
+        var tail = m.Groups["tail"].Success ? m.Groups["tail"].Value.Trim() : "";
+        var @params = new Dictionary<string, string> { ["filter"] = filter };
+        if (OrGraveyardTail.IsMatch(tail))
+        {
+            @params["graveyard"] = "any";
+            tail = "";
+        }
+        if (!HandCardFilter.IsSupported(filter, tail)) return null;
+        if (tail.Length > 0) @params["tail"] = tail;
+        return @params;
     }
 
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
-        CastigateSpell(ctx.Resolver, ctx.EventBus);
+        CastigateSpell(ctx.Resolver, ctx.EventBus,
+            HandCardFilter.Parse(@params.GetValueOrDefault("filter", ""), @params.GetValueOrDefault("tail", ""))
+                ?? (_ => true),
+            orAnyGraveyardCard: @params.ContainsKey("graveyard"));
 
-    /// <summary>
-    /// v1 stub: deterministic pick — first non-land card in opponent's hand
-    /// goes to exile. Card-type filter is ignored (lossy semantic).
-    /// </summary>
     private static SpellDefinition CastigateSpell(
         Func<object, object> resolver,
-        Majik.Core.Events.IEventBus? eventBus) => new(
+        Majik.Core.Events.IEventBus? eventBus,
+        Func<ICard, bool> eligible,
+        bool orAnyGraveyardCard) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: new[] { new TargetRequest("target opponent", 1, 1, Array.Empty<object>()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect("reveal-hand-then-exile", () =>
+            return new IEffect[] { new Effect("reveal-hand-then-exile", async ctx =>
             {
                 if (target is not Player tp) return;
-                // CR 701.16 — "Target opponent reveals their hand": one
-                // CardRevealedEvent per card before the exile fires.
+                // CR 701.20 — "Target opponent reveals their hand": shown to
+                // every player while the caster chooses.
                 using var revealedHand = RevealHelper.RevealHand(eventBus, tp, "RevealHandThenExile");
-                var pick = tp.Zones.Hand.GetCards()
-                    .FirstOrDefault(c => !c.HasType(Majik.Core.Cards.Types.CardType.Land));
+                var cards = tp.Zones.Hand.GetCards().Where(eligible).ToList();
+                if (orAnyGraveyardCard) cards.AddRange(tp.Zones.Graveyard.GetCards());
+                var pick = await HandChoice.ChooseAmongAsync(ctx, tp, cards, optional: false).ConfigureAwait(false);
                 if (pick is null) return;
-                tp.Zones.Hand.RemoveCard(pick);
-                tp.Zones.Exile.AddCard(pick);
-                pick.SetZone(ZoneType.Exile);
+                Majik.Core.Primitives.Fx.MoveToExile(pick);
             }) };
         });
 }

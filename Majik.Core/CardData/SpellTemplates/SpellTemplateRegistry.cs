@@ -22,10 +22,25 @@ public sealed class SpellTemplateRegistry
 
     public SpellDefinition? TryBind(SpellBindContext ctx)
     {
+        var computedX = DefinesXInText(ctx.Entity);
         foreach (var t in OrderedTemplates)
         {
-            if (t.TryBind(ctx) is { } def) return def.WithIntentStamp(t.Intent);
+            if (t.TryBind(ctx) is not { } def) continue;
+            // A lower-priority template would bind only part of the text.
+            if (computedX && def.HasVariableX) return null;
+            return def.WithIntentStamp(t.Intent);
         }
         return null;
     }
+
+    /// <summary>
+    /// CR 107.3 — a spell's X is chosen as it is cast only when {X} is in its
+    /// mana cost. "..., where X is the number of ..." with no {X} in the cost
+    /// defines X by the text (Tribal Flames' domain count), so a template that
+    /// reads it as a cast-time X (and gets 0) misbinds the card: no template
+    /// binds it, and the card's factory definition (if any) is used (#3698).
+    /// </summary>
+    internal static bool DefinesXInText(CardEntity entity) =>
+        entity.OracleText?.Contains("where X is", StringComparison.OrdinalIgnoreCase) == true
+        && entity.ManaCost?.Contains("{X}", StringComparison.Ordinal) != true;
 }

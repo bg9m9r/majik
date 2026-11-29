@@ -21,8 +21,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// Covers:
 /// - Identity ({5}{G} Creature — Treefolk 5/7).
 /// - Reach + Forestcycling-marker + Cycling keyword markers.
-/// - ETB trigger shape — single 1..1 "target player" request.
-/// - ETB resolve gains the chosen target player 4 life.
+/// - ETB trigger shape — no target.
+/// - ETB resolve creates a Food token (CR 111.10b) under its controller.
 /// - Cycling activated ability ({G} mana + DiscardSelfCost) shape.
 /// - Cycling end-to-end pays {G}, discards, draws, publishes
 ///   <see cref="CardCycledEvent"/>.
@@ -57,70 +57,33 @@ public class GenerousEntFactoryTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void GenerousEnt_HasEtbTrigger_WithTargetPlayerRequest()
+    public void GenerousEnt_HasEtbTrigger_WithNoTarget()
     {
         var card = GenerousEntFactory.Create(_alice);
         var trigger = card.Abilities.OfType<TriggeredAbility>().Single();
 
         trigger.Condition.Should().BeOfType<EventTriggerCondition<CardMovedEvent>>();
         trigger.ActiveZones.Should().Contain(ZoneType.Battlefield);
-
-        trigger.TargetRequests.Should().HaveCount(1);
-        var req = trigger.TargetRequests[0];
-        req.Description.Should().Contain("target player");
-        req.MinTargets.Should().Be(1);
-        req.MaxTargets.Should().Be(1);
+        trigger.TargetRequests.Should().BeEmpty("printed: 'create a Food token' — no target");
     }
 
     // -----------------------------------------------------------------------
-    // ETB resolve — target player gains 4 life
+    // ETB resolve — create a Food token (CR 111.10b)
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void GenerousEnt_EtbResolve_TargetPlayerGains4Life()
+    public void GenerousEnt_EtbResolve_CreatesAFoodForItsController_AndNoOneGainsLife()
     {
         var card = GenerousEntFactory.Create(_alice);
         var trigger = card.Abilities.OfType<TriggeredAbility>().Single();
 
-        // Pre-supply Bob as the target.
-        trigger.SetChosenTargets(new[] { new object[] { _bob } });
-
-        var bobLifeBefore = _bob.LifeTotal;
         foreach (var effect in trigger.Effects) effect.Execute();
 
-        _bob.LifeTotal.Should().Be(bobLifeBefore + 4);
-        _alice.LifeTotal.Should().Be(20, "controller unchanged when targeting opponent");
-    }
-
-    [Fact]
-    public void GenerousEnt_EtbResolve_SelfTargetIsLegal()
-    {
-        var card = GenerousEntFactory.Create(_alice);
-        var trigger = card.Abilities.OfType<TriggeredAbility>().Single();
-
-        // Self-target — printed wording is "target player" (no opponent gate).
-        trigger.SetChosenTargets(new[] { new object[] { _alice } });
-
-        var aliceLifeBefore = _alice.LifeTotal;
-        foreach (var effect in trigger.Effects) effect.Execute();
-
-        _alice.LifeTotal.Should().Be(aliceLifeBefore + 4);
-    }
-
-    [Fact]
-    public void GenerousEnt_EtbResolve_NoTarget_IsNoOp()
-    {
-        var card = GenerousEntFactory.Create(_alice);
-        var trigger = card.Abilities.OfType<TriggeredAbility>().Single();
-
-        // No targets set — illegal/missing target per CR 608.2b.
-        var aliceLifeBefore = _alice.LifeTotal;
-        var bobLifeBefore = _bob.LifeTotal;
-
-        foreach (var effect in trigger.Effects) effect.Execute();
-
-        _alice.LifeTotal.Should().Be(aliceLifeBefore);
-        _bob.LifeTotal.Should().Be(bobLifeBefore);
+        var food = _alice.Zones.Battlefield.GetCards().Should().ContainSingle(c => c.Name == "Food").Subject;
+        food.HasSubtype(CardSubtype.Food).Should().BeTrue();
+        food.Controller.Should().BeSameAs(_alice);
+        _alice.LifeTotal.Should().Be(20);
+        _bob.LifeTotal.Should().Be(20);
     }
 
     // -----------------------------------------------------------------------
