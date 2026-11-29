@@ -93,4 +93,28 @@ public sealed class ContextLifetimeInAGameTests
         afterTeferi.Should().Contain(true, "once Teferi has died, Bob can cast Bolt at instant speed again");
         t.Problems.Should().BeEmpty();
     }
-}
+
+    [Fact]
+    public async Task Control_NoTeferi_BobIsOfferedBolt_AtEveryStepOfAlicesTurnWhereHeHasPriority()
+    {
+        // CR 117.1a / 307.1 — an instant may be cast whenever its controller
+        // has priority. With no Teferi, Bob (an untapped Mountain, Bolt in
+        // hand) is offered Bolt at every priority prompt on Alice's turns.
+        var t = LiveTable.Create(
+            new Seat(Hand: None, Battlefield: new[] { "Plains" }),
+            new Seat(new[] { "Lightning Bolt" }, new[] { "Mountain" }, None, None));
+        var bolt = t.In(t.Bob, ZoneType.Hand, "Lightning Bolt");
+        var offered = new List<(StepStateType Step, bool Castable)>();
+
+        await t.RunAsync(_ => null, p =>
+        {
+            if (t.AliceTurn)
+                offered.Add((t.Facade.CurrentPhase, (p.LegalActions?.CastableCardIds ?? Array.Empty<Guid>()).Contains(bolt.InstanceId)));
+            return null;
+        }, maxTurns: 3);
+
+        offered.Should().NotBeEmpty();
+        offered.Select(o => o.Step).Distinct().Should().Contain(new[] { StepStateType.Upkeep, StepStateType.PreCombatMain, StepStateType.End });
+        offered.Should().OnlyContain(o => o.Castable, "Bob holds priority with Bolt castable at every step of Alice's turn");
+        t.Problems.Should().BeEmpty();
+    }}
