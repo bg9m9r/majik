@@ -64,7 +64,6 @@ public static class NoChangeAllowList
         ["NoChange|Cast|Supreme Verdict"] = Undiagnosed(),
         ["NoChange|Cast|Thraben Charm"] = Defect(3656, "modal spell bound with no effects"),
         ["NoChange|Cast|Violent Outburst"] = Undiagnosed(),
-        ["NoChange|Cast|Wish"] = Undiagnosed(),
         ["NoChange|Cast|Wrath of the Skies"] = Undiagnosed(),
         ["NoChange|Reversed|Drown in the Loch"] = Defect(3900, "the bot chooses a mode or target the engine did not offer"),
         ["NoChange|Reversed|Kozilek's Command"] = Defect(3900, "the bot chooses a mode or target the engine did not offer"),

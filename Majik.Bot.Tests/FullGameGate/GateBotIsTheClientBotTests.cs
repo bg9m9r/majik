@@ -16,8 +16,10 @@ namespace Majik.Bot.Tests.FullGameGate;
 
 /// <summary>
 /// #3849 — the full-game gate plays the bot a player meets in the desktop
-/// client: both are built by <see cref="BotSeat"/>, so a cost or cast-option
-/// change the client's bot can use moves gate games.
+/// client: the gate builds its seats with <see cref="BotSeat"/>, the same
+/// agent and config the client's GameHost builds (it calls BotSeat itself once
+/// bg9m9r/majik.client#45 lands), so a cost or cast-option change the client's
+/// bot can use moves gate games.
 /// </summary>
 public sealed class GateBotIsTheClientBotTests
 {
@@ -31,8 +33,9 @@ public sealed class GateBotIsTheClientBotTests
         var player = new Player("Bot", 20);
 
         var gate = FullGameGateRunner.CreateAgent(player, deck, seed);
-        // The client's GameHost builds its bot seat with BotSeat.Create and the
-        // default (heuristic) policy.
+        // BotSeat.Create with the default (heuristic) policy is the client's
+        // bot seat once bg9m9r/majik.client#45 switches GameHost to it; until
+        // then GameHost builds the same BotPlayerAgent with the same config.
         var client = BotSeat.Create(player, deck, seed);
 
         gate.Should().BeOfType<BotPlayerAgent>();

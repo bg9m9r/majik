@@ -26,6 +26,10 @@ public sealed record GateGameResult(GateGame Game, IReadOnlyDictionary<string, s
     /// <summary>"A" (the first deck's seat), "B", "draw" (no winner, e.g. the
     /// turn cap), or "none" when the game did not finish.</summary>
     public string Winner { get; init; } = "none";
+
+    /// <summary>Events the game published: with the winner and turns, the
+    /// game's fingerprint for replay checks.</summary>
+    public long Events { get; init; }
 }
 
 /// <summary>
@@ -148,6 +152,7 @@ public static class FullGameGateRunner
         var sw = Stopwatch.StartNew();
         int turns = 0;
         var winner = "none";
+        long eventCount = 0;
         NoChangeDetector? noChange = null;
         try
         {
@@ -155,6 +160,10 @@ public static class FullGameGateRunner
             var facade = GameFacade.Create(
                 $"{game.DeckA}-A", $"{game.DeckB}-B",
                 Deck(game.DeckA), Deck(game.DeckB), cardRepo: Repo);
+            // As the desktop client starts a game: each seat's sideboard
+            // (wishboard) is filled from its deck list.
+            facade.PopulateSideboard(facade.Alice, Cards(Majik.Bot.Decks.BotDeckCatalog.GetSideboard(game.DeckA)));
+            facade.PopulateSideboard(facade.Bob, Cards(Majik.Bot.Decks.BotDeckCatalog.GetSideboard(game.DeckB)));
             facade.ReplaceAliceAgent(CreateAgent(facade.Alice, game.DeckA, game.Seed));
             facade.ReplaceBobAgent(CreateAgent(facade.Bob, game.DeckB, game.Seed));
             var players = new[] { facade.Alice, facade.Bob };
@@ -170,7 +179,6 @@ public static class FullGameGateRunner
             // (b) CR 400.1 at every step boundary. A read-only walk of the zones.
             string lastEvent = "";
             int lastTurn = 0;
-            long eventCount = 0;
             string lastDetail = "";
             facade.EventBus.SubscribeAll(e =>
             {
@@ -186,7 +194,7 @@ public static class FullGameGateRunner
             using var cts = new CancellationTokenSource(timeout);
             try
             {
-                await facade.StartFullGameAsync(firstPlayerSlot: game.Seed % 2, maxTurns: maxTurns,
+                await facade.StartFullGameAsync(firstPlayerSlot: Majik.Bot.BotSeat.FirstPlayerSlot(game.Seed), maxTurns: maxTurns,
                     ct: cts.Token, rng: new GameRandom(game.Seed)).ConfigureAwait(false);
                 var result = await facade.FullGameTask!.ConfigureAwait(false);
                 turns = result.TurnsPlayed;
@@ -221,6 +229,7 @@ public static class FullGameGateRunner
         {
             NoChange = noChange?.Counts ?? new Dictionary<string, int>(),
             Winner = winner,
+            Events = eventCount,
         };
     }
 
@@ -229,9 +238,10 @@ public static class FullGameGateRunner
     public static Majik.Bot.BotPlayerAgent CreateAgent(Majik.Core.Players.Player player, string deck, int seed) =>
         Majik.Bot.BotSeat.Create(player, deck, seed);
 
-    private static List<ICard> Deck(string archetype) =>
-        Majik.Bot.Decks.BotDeckCatalog.Get(archetype)
-            .Select(n => DeckCardShellBuilder.Build(Repo.GetByName(n)
+    private static List<ICard> Deck(string archetype) => Cards(Majik.Bot.Decks.BotDeckCatalog.Get(archetype));
+
+    private static List<ICard> Cards(IReadOnlyList<string> names) =>
+        names.Select(n => DeckCardShellBuilder.Build(Repo.GetByName(n)
                 ?? throw new InvalidOperationException($"not in seed: {n}")))
             .ToList();
 

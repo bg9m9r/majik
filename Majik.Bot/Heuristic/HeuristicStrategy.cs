@@ -41,11 +41,11 @@ internal sealed class HeuristicStrategy : IBotStrategy
         // path; in production we ask the registry (null → unchanged behavior).
         _deckStrategy = deckOverride ?? DeckStrategyRegistry.For(config.ArchetypeName);
         _priority = new PriorityPolicy(_weights, _sink, _vanillaTracker, _deckStrategy);
-        // SimCombatBudgetMs caps the CombatPolicy stopwatch budget for sandbox
-        // opponent agents inside MCTS. The production default (~800 ms) is used
-        // when the field is null (live agent or test without an explicit cap).
-        var combatBudgetMs = config.SimCombatBudgetMs ?? 800;
-        _combat = new CombatPolicy(_weights, budgetMs: combatBudgetMs, sink: _sink);
+        // SimCombatWorkBudget caps the attack search's work for sandbox
+        // opponent agents inside MCTS; null is the default, which always
+        // completes it. Work, not time: the same seed plays the same game.
+        _combat = new CombatPolicy(_weights,
+            workBudget: config.SimCombatWorkBudget ?? Combat.CombatSearch.DefaultWorkBudget, sink: _sink);
     }
 
     public PriorityAction PickPriorityAction(GameContext ctx, Player self)
