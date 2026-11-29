@@ -356,6 +356,8 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
             if (ReferenceEquals(t, this)) continue;
             var p = SpellTemplateBindHelper.CachedTryExtractParams(t, clauseText);
             if (p is null) continue;
+            // #3538 — a clause is bound only by a template that accounts for all of it.
+            if (!SpellTemplateCoverage.AccountsForAll(t, clauseText)) continue;
             return new EncodedClause
             {
                 t = t.Name,

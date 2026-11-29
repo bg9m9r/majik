@@ -186,7 +186,7 @@ public sealed class ScryfallCardFactory
         LookupSpellDefinitionWithSource(name, caster, targetResolver, stack, card).Definition;
 
     /// <summary>Where a cast spell's definition came from.</summary>
-    internal enum SpellDefinitionSource { None, SplitHalf, Factory, Template }
+    internal enum SpellDefinitionSource { None, SplitHalf, Factory, Template, Adapted }
 
     /// <summary><see cref="LookupSpellDefinition"/>, saying which source supplied
     /// the definition (the guard test reads it).</summary>
@@ -261,8 +261,24 @@ public sealed class ScryfallCardFactory
             entity, caster, targetResolver,
             effects: _effects, stack, replacements: _replacements,
             triggers: _triggers, eventBus: _eventBus, zones: _zones);
-        return (bound, bound is null ? SpellDefinitionSource.None : SpellDefinitionSource.Template);
+        if (bound is not null) return (bound, SpellDefinitionSource.Template);
+
+        // #3538 / #3847 — no template accounts for the whole text: the
+        // factory's own builder, adapted to the bind context, if it has one.
+        if (AdaptedDefinition(name, entity) is { } adapted)
+        {
+            return (adapted(new SpellTemplates.SpellBindContext(
+                entity, caster, targetResolver, _effects, stack, _replacements,
+                _triggers, _eventBus, _zones, card, _players?.Invoke())), SpellDefinitionSource.Adapted);
+        }
+        return (null, SpellDefinitionSource.None);
     }
+
+    private static Func<SpellTemplates.SpellBindContext, SpellDefinition>? AdaptedDefinition(string name, CardEntity entity) =>
+        NamedSpellDefinitions.TryGetAdapted(name, out var d)
+        || NamedSpellDefinitions.TryGetAdapted(entity.Name, out d)
+            ? d
+            : null;
 
     private static Func<SpellTemplates.SpellBindContext, SpellDefinition>? NamedDefinition(string name, CardEntity entity) =>
         NamedSpellDefinitions.TryGet(name, out var d)

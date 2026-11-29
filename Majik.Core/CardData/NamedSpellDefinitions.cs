@@ -37,6 +37,29 @@ public static partial class NamedSpellDefinitions
         definition = null!;
         return false;
     }
+
+    /// <summary>The card names whose factory builder is adapted (#3847).</summary>
+    public static IReadOnlyCollection<string> AdaptedNames => Adapted.Keys;
+
+    /// <summary>
+    /// #3847 — the definition a factory declares as <c>BuildSpellDefinition</c>
+    /// or <c>BuildDefinition</c> without a <c>Definition(SpellBindContext)</c>,
+    /// called with the bind context's services by the generator. It ranks
+    /// below a template that accounts for the card's whole text (those
+    /// templates carry the engine's later fixes, and a card proved through
+    /// one keeps it) and above none: it is how a card whose text no template
+    /// fully covers (#3538) stays castable with its whole behaviour.
+    /// </summary>
+    public static bool TryGetAdapted(string name, out Func<SpellBindContext, SpellDefinition> definition)
+    {
+        if (!string.IsNullOrEmpty(name) && Adapted.TryGetValue(name, out var d))
+        {
+            definition = d;
+            return true;
+        }
+        definition = null!;
+        return false;
+    }
 }
 
 /// <summary>

@@ -26,6 +26,10 @@ public sealed class SpellTemplateRegistry
         foreach (var t in OrderedTemplates)
         {
             if (t.TryBind(ctx) is not { } def) continue;
+            // #3538 — a template binds only when its match accounts for the
+            // whole text; one that would drop a rider (Lightning Helix's life
+            // gain) does not bind, and a later template may.
+            if (!SpellTemplateCoverage.AccountsForAll(t, ctx.Text)) continue;
             // A lower-priority template would bind only part of the text.
             if (computedX && def.HasVariableX) return null;
             return def.WithIntentStamp(t.Intent);
