@@ -13,14 +13,14 @@ namespace Majik.Core.CardData.Factories;
 /// Named-card factory for Krosan Tusker (Onslaught, {5}{G}{G}).
 ///
 /// Creature — Beast 6/5. Oracle text (Scryfall):
-///   "Cycling {2} ({2}, Discard this card: Draw a card.)
+///   "Cycling {2}{G} ({2}{G}, Discard this card: Draw a card.)
 ///    When you cycle Krosan Tusker, you may search your library for a
 ///    basic land card, reveal it, put it into your hand, then shuffle."
 ///
 /// ## Implemented (v1)
 /// - <b>Creature — Beast {5}{G}{G} 6/5</b>. Big-stupid-Onslaught beater
 ///   designed to be cycled for a basic land far more often than cast.
-/// - <b>Cycling {2}</b> (CR 702.32) — routed through the shared
+/// - <b>Cycling {2}{G}</b> (CR 702.32) — routed through the shared
 ///   <see cref="CyclingFactory.Build"/> primitive with cycle cost
 ///   <see cref="ManaCostCost"/>("{2}"). The primitive attaches the
 ///   <see cref="ActivatedAbility"/> + a <see cref="KeywordAbility"/>
@@ -78,7 +78,7 @@ public static class KrosanTuskerFactory
     public const string PrintedManaCost = "{5}{G}{G}";
     public const int Power = 6;
     public const int Toughness = 5;
-    public const string CyclingCost = "{2}";
+    public const string CyclingCost = "{2}{G}"; // printed "Cycling {2}{G}"
 
     /// <summary>
     /// Construct Krosan Tusker with no live wiring. On-cycle trigger
@@ -114,7 +114,7 @@ public static class KrosanTuskerFactory
         card.SetController(owner);
 
         // ----------------------------------------------------------------
-        // Cycling {2} — CR 702.32. Routed through the shared
+        // Cycling {2}{G} — CR 702.32. Routed through the shared
         // CyclingFactory primitive; the primitive appends the
         // DiscardSelfCost hand-zone gate (CR 702.32a), draws a card
         // (CR 702.32a "Draw a card"), and publishes CardCycledEvent

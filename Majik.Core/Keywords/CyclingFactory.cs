@@ -25,15 +25,14 @@ namespace Majik.Core.Keywords;
 /// </para>
 ///
 /// <para>
-/// CR 702.32d — "Some cards with cycling have abilities that trigger when
-/// they're cycled." Publishing <see cref="CardCycledEvent"/> at the tail
-/// of the resolve body is the surface those triggers (Lightning Rift,
-/// Astral Slide, Astral Drift, Decree of Justice) subscribe to via the
-/// standard <see cref="Abilities.EventTriggerCondition{TEvent}"/>
-/// machinery. The event fires after the discard + draw so the card sits
-/// in its owner's graveyard and the replacement card is in hand by the
-/// time the trigger evaluates — matches CR 702.32d's "the cycling
-/// ability has finished resolving" timing.
+/// CR 702.29c — "When you cycle" means "when you discard this card to pay a
+/// cycling cost", so the ability's <see cref="DiscardSelfCost"/> is marked as
+/// a cycling discard: paying it publishes <see cref="CardCycledEvent"/> (on
+/// the game bus, or the bus passed here) as the ability is activated. Those
+/// triggers (Nimble Obstructionist, Curator of Mysteries) go on the stack
+/// above the cycling ability and fire even if it is countered. The paired
+/// <see cref="DiscardedEvent"/> carries <see cref="DiscardedEvent.ForCycling"/>
+/// so a "cycle or discard" ability counts the act once (CR 702.29d).
 /// </para>
 ///
 /// <para>
@@ -65,13 +64,9 @@ public static class CyclingFactory
     /// </para>
     ///
     /// <para>
-    /// When an <paramref name="eventBus"/> is supplied the resolve body
-    /// publishes a <see cref="CardCycledEvent"/> after the draw so
-    /// CR 702.32d "Whenever a player cycles a card" triggers fire. Shape-
-    /// only callers (no bus) get the ability attached without the
-    /// publish step — same posture as
-    /// <see cref="Majik.Core.CardData.Factories.BojukaBogFactory"/>'s
-    /// shape-only overload.
+    /// <paramref name="eventBus"/>, when supplied, is where the cycling cost
+    /// publishes <see cref="CardCycledEvent"/> if it is paid without a bus;
+    /// otherwise the owner's game bus (<see cref="EventBusRegistry"/>) is used.
     /// </para>
     /// </summary>
     /// <param name="source">The card the cycling ability lives on. Must
@@ -83,9 +78,8 @@ public static class CyclingFactory
     /// <see cref="PayLifeCost"/>, sacrifice-rider, etc. are all
     /// supported. Must NOT include the discard-self half — that's
     /// appended automatically.</param>
-    /// <param name="eventBus">Optional event bus the resolve body
-    /// publishes <see cref="CardCycledEvent"/> against. When null no
-    /// event fires (shape-only path).</param>
+    /// <param name="eventBus">Optional bus for <see cref="CardCycledEvent"/>
+    /// when the cost is paid without one; null means the owner's game bus.</param>
     /// <returns>The attached <see cref="ActivatedAbility"/>, for callers
     /// that need to wire test assertions or stamp additional metadata.
     /// The ability has already been added to <paramref name="source"/>
@@ -125,11 +119,6 @@ public static class CyclingFactory
             () =>
             {
                 Fx.DrawCards(owner, 1);
-                // CR 702.32d — publish the "cycled" event AFTER the draw
-                // so subscribers (Lightning Rift, Astral Slide, etc.)
-                // see the post-resolve state (card in graveyard +
-                // replacement in hand).
-                eventBus?.Publish(new CardCycledEvent(source, owner));
             });
 
         var ability = new ActivatedAbility(
@@ -138,7 +127,11 @@ public static class CyclingFactory
             costs: new ICost[]
             {
                 cycleCost,
-                new DiscardSelfCost(source),
+                // CR 702.29c — paying this discard is cycling the card:
+                // it publishes CardCycledEvent on the game bus (or the
+                // bus supplied here), so "when you cycle" triggers fire on
+                // activation, in a real game as well as in a wired test.
+                new DiscardSelfCost(source, cycling: true, cyclingBus: eventBus),
             },
             effects: new IEffect[] { drawEffect });
 
