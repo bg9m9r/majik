@@ -109,5 +109,6 @@ public sealed class PhyrexianTowerManaAbility : ManaAbility
             additionalCostPayer: p => sacrificeCost.Pay(p))
     {
         SacrificeChoice = sacrificeCost;
+        CostSacrificesOrDiscards = true;
     }
 }

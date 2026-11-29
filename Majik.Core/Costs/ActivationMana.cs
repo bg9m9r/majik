@@ -85,7 +85,10 @@ public static class ActivationMana
         var autoAvailable = resolver.TryAutoSelectSources(actor, mana, out _, exclude, spend);
         // Nothing the player has can pay (no choice of pips is left to make):
         // no prompt with no answer; the activation fails at payment, unpaid.
-        if (!autoAvailable && mana.HybridPips.Count == 0 && mana.PhyrexianPips.Count == 0) return ProducedMana.None;
+        // A source auto-pay does not use (one whose cost sacrifices, #3683)
+        // still counts: the player names it at the prompt.
+        if (!autoAvailable && mana.HybridPips.Count == 0 && mana.PhyrexianPips.Count == 0
+            && !resolver.TrySelectSourcesAllowing(actor, mana, _ => true, out _, exclude, spend)) return ProducedMana.None;
         var subject = new ManaPaymentSubject(source, null, autoAvailable)
         {
             Refusal = answer => RefusalFor(actor, mana, answer, exclude, spend, resolver, autoAvailable, "this ability"),

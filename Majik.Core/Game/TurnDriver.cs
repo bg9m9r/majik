@@ -1306,7 +1306,9 @@ public sealed class TurnDriver
                 && !(Majik.Core.Costs.ActivationMana.ManaPart(activate.Ability.Costs) is { } activateMana
                     && new Majik.Core.Costs.CostPayment().CanPayCosts(
                         actor, Majik.Core.Costs.ActivationMana.NonMana(activate.Ability.Costs), activateSpendContext)
-                    && manaResolver.TryAutoSelectSources(actor, activateMana, out _,
+                    // #3683 — a source auto-pay does not use (its cost
+                    // sacrifices) still counts: the player names it.
+                    && manaResolver.TrySelectSourcesAllowing(actor, activateMana, _ => true, out _,
                         Majik.Core.Costs.ActivationMana.SourceSpentByCost(
                             activate.Ability.Costs, activate.Ability.Source as Majik.Core.Cards.ICard))))
             {

@@ -240,7 +240,7 @@ public static class TokenFactory
                 // Inspection seed = the printed ONE pip of this colour so the
                 // bot's mana picker / UI see the colour before activation; the
                 // generator still applies the live Goldspan multiplier on tap.
-                printedManaGenerated: ManaCost.Parse(pip)));
+                printedManaGenerated: ManaCost.Parse(pip)) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
         PutOnBattlefield(token, controller, zones);
         return token;
@@ -441,7 +441,7 @@ public static class TokenFactory
             manaGenerated: Majik.Core.ValueObjects.ManaCost.Parse("C"),
             canActivateCheck: () => token.Zone == ZoneType.Battlefield,
             additionalCostPayer: _ => SacrificeToken(token),
-            tapsAsCost: false));
+            tapsAsCost: false) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
 
         // Put the token onto the battlefield using the sentinel-library pattern
         // shared by CreateTreasure / CreateFood so CardMovedEvent fires correctly.

@@ -30,4 +30,22 @@ public interface IManaAbility : IAbility
     /// Activate the mana ability and generate mana.
     /// </summary>
     ValueObjects.ManaCost Activate();
+
+    /// <summary>
+    /// CR 601.2g / 605.3a — true when this ability's cost sacrifices a
+    /// permanent (its own source included: a Treasure, an Eldrazi Spawn,
+    /// Chromatic Sphere, Phyrexian Tower's creature) or discards a card.
+    /// Auto-pay (<see cref="Costs.ManaPaymentResolver.TryAutoSelectSources(Players.Player, ValueObjects.ManaCost, out Players.Agents.ManaPayment, Cards.ICard?, Mana.ManaSpendContext?)"/>)
+    /// never chooses such an ability; a seat that wants it names the source.
+    /// Paying life, taking damage, paying mana or tapping another untapped
+    /// permanent (Springleaf Drum) does not count.
+    /// </summary>
+    bool CostSacrificesOrDiscards => false;
+
+    /// <summary>
+    /// True when the only thing this ability's cost sacrifices is its own
+    /// source (a Treasure, an Eldrazi Spawn, Chromatic Sphere, Wild Cantor).
+    /// A bot may choose such a source deliberately when nothing else pays.
+    /// </summary>
+    bool CostSacrificesOnlyItsSource => false;
 }
