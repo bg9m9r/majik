@@ -151,4 +151,28 @@ public sealed class WearTearValidationTests
         seen.Should().Contain("SplitHalf|Cast Wear|{1}{R}");
         seen.Should().NotContain(s => s.StartsWith("Fuse|"), "two lands cannot pay {1}{W}{R}");
     }
+
+    [Fact]
+    [Validates("Wear // Tear", 0)]
+    public async Task Characteristics_AnInstant_IsCastOnTheOpponentsTurn()
+    {
+        var t = Table(["Plains"], ["Blood Moon"]);
+        var card = t.In(t.Alice, ZoneType.Hand, "Wear");
+        var moon = t.In(t.Bob, ZoneType.Battlefield, "Blood Moon");
+        t.PreferTargets.Add(moon.InstanceId);
+        var castOnBobsTurn = false;
+
+        await t.RunAsync(p =>
+        {
+            if (castOnBobsTurn || t.AliceTurn || p.PlayerId != t.Alice.Id || t.StackCount > 0) return null;
+            var o = p.LegalActions?.CastOptions?.FirstOrDefault(x => x.CardInstanceId == card.InstanceId && x.Label == "Cast Tear");
+            if (o is null) return null;
+            castOnBobsTurn = true;
+            return new CastSpellCommand(card.InstanceId, Array.Empty<Guid>(), null, null, o.Id);
+        }, null, maxTurns: 2);
+
+        t.Problems.Should().BeEmpty();
+        castOnBobsTurn.Should().BeTrue("an instant can be cast whenever its controller has priority (CR 304.1)");
+        moon.Zone.Should().Be(ZoneType.Graveyard);
+    }
 }

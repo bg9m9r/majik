@@ -56,4 +56,42 @@ public sealed class SkewerTheCriticsValidationTests
         offered.Should().BeFalse("{2}{R} needs three mana, and no opponent lost life for spectacle");
         t.Bob.LifeTotal.Should().Be(20);
     }
+
+    [Fact]
+    [Validates("Skewer the Critics", 0)]
+    public async Task ForItsManaCost_ThreePlains_CannotCastIt_ItNeedsRed()
+    {
+        var t = LiveTable.Create(new Seat(Hand: ["Skewer the Critics"], Battlefield: ["Plains", "Plains", "Plains"]), new Seat());
+        var skewer = t.In(t.Alice, ZoneType.Hand, "Skewer the Critics");
+        var offered = false;
+
+        await t.RunAsync(p =>
+        {
+            offered |= t.AliceTurn && p.LegalActions?.CastOptions?.Any(o => o.CardInstanceId == skewer.InstanceId) == true;
+            return null;
+        });
+
+        t.Problems.Should().BeEmpty();
+        offered.Should().BeFalse("{2}{R} needs one red mana");
+    }
+
+    [Fact]
+    [Validates("Skewer the Critics", 0)]
+    [Validates("Skewer the Critics", 2)]
+    public async Task ForItsManaCost_PlainsPlainsMountain_CastIt_AndThreeDamageKillsAThreeToughnessCreature()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Skewer the Critics"], Battlefield: ["Plains", "Plains", "Mountain"]),
+            new Seat(Battlefield: ["Centaur Courser"]));
+        var skewer = t.In(t.Alice, ZoneType.Hand, "Skewer the Critics");
+        var courser = t.In(t.Bob, ZoneType.Battlefield, "Centaur Courser");
+        t.PreferTargets.Add(courser.InstanceId);
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(skewer)));
+
+        t.Problems.Should().BeEmpty();
+        skewer.Zone.Should().Be(ZoneType.Graveyard, "the generic {2} is paid with two Plains and {R} with the Mountain");
+        courser.Zone.Should().Be(ZoneType.Graveyard, "any target: 3 damage to a 3/3 creature destroys it");
+        t.Bob.LifeTotal.Should().Be(20);
+    }
 }
