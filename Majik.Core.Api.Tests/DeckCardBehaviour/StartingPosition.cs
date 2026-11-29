@@ -1,0 +1,49 @@
+using Majik.Core.Cards;
+using Majik.Core.Players;
+using Majik.Core.Zones;
+
+namespace Majik.Core.Api.Tests.DeckCardBehaviour;
+
+/// <summary>
+/// The one way a real-game test harness puts a card into a starting position
+/// (<see cref="LiveTable"/> and the deck-coverage probe). A placed card is the
+/// card as it would be had it entered on an earlier turn, so it must be
+/// indistinguishable from a card that entered for everything that outlasts
+/// the entry (#3887):
+/// <list type="bullet">
+///   <item>its zone and zone-change count, and what it registers while on the
+///   battlefield (static and continuous effects, replacement effects:
+///   <c>Card.Zone</c>'s setter runs the battlefield registrations, CR 611.3a);</item>
+///   <item>its controller, set before that runs, so the registrations read it;</item>
+///   <item>its triggered abilities, registered for the zone it is in. The
+///   trigger manager binds a card when it sees a <c>CardMovedEvent</c>, which
+///   a placement does not publish, so this binds it directly (CR 603.6a);</item>
+///   <item>its battlefield timestamp (CR 613.7d; the legend rule's order);</item>
+///   <item>no summoning sickness: it has been under its controller's control
+///   since the start of their most recent turn (CR 302.6).</item>
+/// </list>
+/// What a placement deliberately does not do, because it belongs to the entry
+/// itself and not to the permanent afterwards: publish a move event (so no
+/// enters-the-battlefield trigger fires and no "entered this turn" tally
+/// counts it), apply enters-the-battlefield replacements (enters tapped, enters
+/// with counters, "as enters" choices, CR 614.1c-e), or attach an Aura or
+/// Equipment. A test that needs those casts or puts the card onto the
+/// battlefield in the game.
+/// </summary>
+internal static class StartingPosition
+{
+    public static ICard Put(GameFacade facade, Player p, ICard card, ZoneType to)
+    {
+        if (to == ZoneType.Battlefield) card.SetController(p);
+        p.Zones.GetZone(to).AddCard(card);
+        card.SetZone(to);
+        if (to == ZoneType.Battlefield && card is Permanent permanent)
+        {
+            permanent.MarkEnteredBattlefield();
+            if (permanent is Creature creature) creature.ClearSummoningSickness();
+            else permanent.HasSummoningSickness = false;
+        }
+        facade.Triggers.BindCard(card);
+        return card;
+    }
+}
