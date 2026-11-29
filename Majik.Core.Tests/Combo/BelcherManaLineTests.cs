@@ -241,6 +241,10 @@ public sealed class BelcherManaLineTests
             // MDFC face choice (CR 712.3): pick the BACK (land) face.
             OnChoose = (ctx, req) =>
             {
+                // "As this land enters, you may pay 3 life. If you don't, it
+                // enters tapped." Pay, so the land can be tapped this turn.
+                if (req.Kind == ChoiceKind.YesNo && req.Description.Contains("Soporific Springs"))
+                    return new object[] { true };
                 var back = req.ResolveCandidates(ctx)
                     .OfType<MdfcFaceChoice>()
                     .FirstOrDefault(f => f.IsBack);

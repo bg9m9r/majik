@@ -23,7 +23,8 @@ internal sealed record CastOption(
     ManaCost ManaCost,
     string Label,
     IAlternativeCost? Alternative,
-    IReadOnlyList<IAdditionalCost>? Additional)
+    IReadOnlyList<IAdditionalCost>? Additional,
+    bool? BackFace = null)
 {
     public CastOptionDto ToDto() =>
         new(Id, Card.InstanceId, Zone.ToString(), Kind, CastOptions.Braces(ManaCost), Label);
@@ -41,11 +42,15 @@ internal static class CastOptions
     public const string FlashbackKind = "Flashback";
     public const string PitchKind = "Pitch";
     public const string FromExileKind = "FromExile";
+    /// <summary>The back face of a modal double-faced card in hand: a land
+    /// face is played, a spell face is cast.</summary>
+    public const string BackFaceKind = "BackFace";
 
     public const string NormalId = "normal";
     public const string FlashbackId = "flashback";
     public const string GrantedFlashbackId = "flashback-granted";
     public const string FromExileId = "exile";
+    public const string BackFaceId = "back-face";
     public const string PitchIdPrefix = "pitch:";
 
     /// <summary>Brace form ("{2}{R}"); "{0}" for a cost of no mana.</summary>
@@ -72,6 +77,22 @@ internal static class CastOptions
     private static IEnumerable<CastOption> FromHand(ICard card, Player self, GameContext ctx)
     {
         var printed = card is Card concrete ? concrete.ManaCostValue : ManaCost.Zero;
+
+        // A modal double-faced card offers each face: the front face cast for
+        // its own cost, and the back face, played as a land or cast for its
+        // cost. The choice travels with the option, so no face prompt follows.
+        if (card is Card { MdfcState: { CanCastEitherFace: true, CastableBackFace: { } back } })
+        {
+            yield return new CastOption(NormalId, card, ZoneType.Hand, NormalKind, printed,
+                $"Cast {card.Name}", Alternative: null, Additional: null, BackFace: false);
+            yield return back.IsLand
+                ? new CastOption(BackFaceId, card, ZoneType.Hand, BackFaceKind, ManaCost.Zero,
+                    $"Play {back.Name} (land)", Alternative: null, Additional: null, BackFace: true)
+                : new CastOption(BackFaceId, card, ZoneType.Hand, BackFaceKind, ManaCost.Parse(back.ManaCost),
+                    $"Cast {back.Name}", Alternative: null, Additional: null, BackFace: true);
+            yield break;
+        }
+
         yield return new CastOption(NormalId, card, ZoneType.Hand, NormalKind, printed,
             $"Cast {card.Name}", Alternative: null, Additional: null);
 

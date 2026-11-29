@@ -230,8 +230,12 @@ public sealed class ScryfallCardFactory
         // Issue 3617, stage 2 — no template binds: the card's factory
         // definition, when it declares one (NamedSpellDefinitions). Template
         // first keeps every card that works today unchanged; a factory wins
-        // over a binding template only once it is proven (stage 3).
-        if (!NamedSpellDefinitions.TryGet(entity.Name, out var definition)) return null;
+        // over a binding template only once it is proven (stage 3). Keyed by
+        // the name being cast first: a modal double-faced card's front face
+        // is cast under its own name, while its entity carries the combined
+        // "Front // Back" name (issue 3623).
+        if (!NamedSpellDefinitions.TryGet(name, out var definition)
+            && !NamedSpellDefinitions.TryGet(entity.Name, out definition)) return null;
         return definition(new SpellTemplates.SpellBindContext(
             entity, caster, targetResolver, _effects, stack, _replacements,
             _triggers, _eventBus, _zones, card, _players?.Invoke()));

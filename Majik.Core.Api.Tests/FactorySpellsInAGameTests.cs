@@ -22,7 +22,7 @@ namespace Majik.Core.Api.Tests;
 /// answers every prompt of both seats, and checks what the oracle text says
 /// happened.
 /// </summary>
-public class FactorySpellsInAGameTests
+public partial class FactorySpellsInAGameTests
 {
     private static readonly EmbeddedCardRepository Repo = new();
 
@@ -46,6 +46,8 @@ public class FactorySpellsInAGameTests
         public string[] Picks { get; init; } = [];
         /// <summary>Answer no to the cascade "cast it?" question.</summary>
         public bool DeclineCascade { get; init; }
+        /// <summary>Yes/no questions containing any of these are answered no.</summary>
+        public string[] No { get; init; } = [];
     }
 
     /// <summary>A cast the script makes when its seat has priority, the
@@ -226,11 +228,20 @@ public class FactorySpellsInAGameTests
             }
             else if (Expects(nameof(ChooseModeCommand))) answer = new ChooseModeCommand(0);
             else if (Expects(nameof(ChooseYesNoCommand)))
-                answer = new ChooseYesNoCommand(!(seat.DeclineCascade && p.YesNoView?.Question.StartsWith("Cascade") == true));
+                answer = new ChooseYesNoCommand(!(seat.DeclineCascade && p.YesNoView?.Question.StartsWith("Cascade") == true)
+                    && !seat.No.Any(n => (p.YesNoView?.Question ?? p.Label ?? "").Contains(n)));
             else if (Expects(nameof(ChoiceCommand)))
             {
                 var view = p.ChoiceView!;
-                if (view.Kind == "YesNo") answer = new ChoiceCommand(view.Kind, Array.Empty<Guid>(), YesNo: true);
+                if (view.Kind == "YesNo")
+                    answer = new ChoiceCommand(view.Kind, Array.Empty<Guid>(), YesNo: !seat.No.Any(n => (p.Label ?? "").Contains(n)));
+                else if (p.Candidates is not { Count: > 0 } && p.ChoiceOptions is { Count: > 0 } options)
+                {
+                    // Options that are not cards (an MDFC face): by the seat's picks, else the first.
+                    var chosen = options.Where(o => seat.Picks.Contains(o.Label)).Take(view.Max).Select(o => o.Id).ToList();
+                    chosen.AddRange(options.Where(o => !chosen.Contains(o.Id)).Take(Math.Max(0, view.Min - chosen.Count)).Select(o => o.Id));
+                    answer = new ChoiceCommand(view.Kind, chosen);
+                }
                 else
                 {
                     var pool = p.Candidates ?? Array.Empty<CardSnapshotDto>();

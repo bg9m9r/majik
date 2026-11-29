@@ -20,6 +20,22 @@ namespace Majik.Core.CardData;
 /// </summary>
 public static class UnsupportedSpells
 {
+    /// <summary>
+    /// Modal double-faced cards whose front face (an instant or sorcery) has
+    /// no live definition yet. The front face is not offered as a cast; the
+    /// back face can still be played. Checked by <c>UnsupportedSpellsTests</c>
+    /// the same way as <see cref="Names"/>: the list may only shrink.
+    /// </summary>
+    public static readonly ImmutableHashSet<string> ModalDoubleFacedFrontFaces = ImmutableHashSet.Create(
+        StringComparer.Ordinal,
+        new[]
+        {
+            "Kazuul's Fury",
+            "Pelakka Predation",
+            "Sejiri Shelter",
+            "Silundi Vision",
+        });
+
     /// <summary>The checked-in set (ordinal).</summary>
     public static readonly ImmutableHashSet<string> Names = ImmutableHashSet.Create(
         StringComparer.Ordinal,

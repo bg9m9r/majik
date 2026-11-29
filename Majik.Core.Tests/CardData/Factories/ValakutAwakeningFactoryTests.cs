@@ -119,9 +119,9 @@ public class ValakutAwakeningFactoryTests : IDisposable
             lib.Add(c);
         }
 
-        // Agent bottoms exactly two of the hand cards (hand0, hand1).
+        // Agent bottoms two of the hand cards (hand0, hand1): "any number".
         var agent = new ScriptedAgent();
-        agent.QueueCardsToBottom(_ => new ICard[] { hand0, hand1 });
+        agent.QueueChoice(_ => new object[] { hand0, hand1 });
         AgentRegistry.Set(alice, agent);
 
         foreach (var effect in ValakutAwakeningFactory.BuildResolveEffect(alice)) effect.Execute();
@@ -160,7 +160,7 @@ public class ValakutAwakeningFactoryTests : IDisposable
         alice.Zones.Library.AddCard(lib0);
 
         var agent = new ScriptedAgent();
-        agent.QueueCardsToBottom(_ => Array.Empty<ICard>());
+        agent.QueueChoice(_ => Array.Empty<object>());
         AgentRegistry.Set(alice, agent);
 
         foreach (var effect in ValakutAwakeningFactory.BuildResolveEffect(alice)) effect.Execute();

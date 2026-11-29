@@ -126,9 +126,16 @@ public static class PriorityLegalActions
             () => CastOptions.Candidates(self, ctx).ToList(), fallback: Array.Empty<CastOption>());
         foreach (var option in candidates)
         {
-            var legal = option.Kind == CastOptions.NormalKind
-                ? Guard(option.Card, "cast", () => IsCastable(option.Card, self, ctx, sorceryWindow, sources))
-                : Guard(option.Card, "cast " + option.Kind, () => IsCastableAs(option, self, ctx, sorceryWindow, sources));
+            var legal = option.Kind switch
+            {
+                CastOptions.NormalKind when option.BackFace == false =>
+                    Guard(option.Card, "cast front face", () =>
+                        !SpellSupport.FrontFaceIsUnsupported(option.Card, self, ctx.SpellDefinitions)
+                        && IsCastable(option.Card, self, ctx, sorceryWindow, sources)),
+                CastOptions.NormalKind => Guard(option.Card, "cast", () => IsCastable(option.Card, self, ctx, sorceryWindow, sources)),
+                CastOptions.BackFaceKind => Guard(option.Card, "back face", () => IsBackFaceLegal(option, self, ctx, sorceryWindow, sources)),
+                _ => Guard(option.Card, "cast " + option.Kind, () => IsCastableAs(option, self, ctx, sorceryWindow, sources)),
+            };
             if (!legal) continue;
             castOptions.Add(option);
             if (!casts.Contains(option.Card.InstanceId)) casts.Add(option.Card.InstanceId);
@@ -313,6 +320,19 @@ public static class PriorityLegalActions
         if (SpellSupport.IsUnsupported(card, self, ctx.SpellDefinitions)) return false;
         var definition = ctx.SpellDefinitions?.Invoke(card, self);
         return definition is null || Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
+    }
+
+    /// <summary>
+    /// The back face of a modal double-faced card. A land face is played only
+    /// when a land play is available (CR 305.2); a spell face is cast at
+    /// sorcery speed for its own cost.
+    /// </summary>
+    private static bool IsBackFaceLegal(
+        CastOption option, Player self, GameContext ctx, bool sorceryWindow, IReadOnlyList<ManaSource> sources)
+    {
+        if (option.Card is not Card { MdfcState.CastableBackFace: { } back }) return false;
+        if (back.IsLand) return ctx.LandPlayAvailable;
+        return sorceryWindow && CanAfford(option.Card, self, option.ManaCost, sources);
     }
 
     /// <summary>One untapped permanent's mana capability (each source taps once).</summary>

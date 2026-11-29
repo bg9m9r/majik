@@ -272,7 +272,8 @@ public sealed class RemoteAgent : IPlayerAgent
                 complete = Done<PriorityAction>(tcs, new PriorityAction.CastSpell(
                     option.Card, resolvedTargets,
                     AlternativeCost: option.Alternative,
-                    AdditionalCosts: option.Additional));
+                    AdditionalCosts: option.Additional,
+                    MdfcBackFace: option.BackFace));
                 break;
             case MulliganCommand m:
                 complete = Done<MulliganDecision>(tcs, 

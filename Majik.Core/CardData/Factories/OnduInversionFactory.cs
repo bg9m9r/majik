@@ -178,4 +178,14 @@ public static class OnduInversionFactory
             TargetRequests: Array.Empty<TargetRequest>(),
             EffectFactory: _ => BuildResolveEffect(allPlayers));
     }
+
+    /// <summary>
+    /// The live cast path's definition for the front face (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// every player's battlefield, read from the cast when it resolves.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Players ?? new[] { ctx.Caster }) with
+        {
+            EffectFactory = chosen => BuildResolveEffect(chosen.AllPlayers ?? ctx.Players ?? new[] { ctx.Caster }),
+        };
 }
