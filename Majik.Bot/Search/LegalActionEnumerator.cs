@@ -204,6 +204,11 @@ internal static class LegalActionEnumerator
                     if (ability is Majik.Core.Abilities.ActivatedAbility withTargets
                         && !Majik.Core.Targeting.TargetFeasibility.HasLegalTargets(withTargets.TargetRequests, ctx))
                         continue;
+                    // #3699 — not when the only target left is a permanent its
+                    // own cost sacrifices (Ghost Quarter aimed at itself).
+                    if (ability is Majik.Core.Abilities.ActivatedAbility sacrificing
+                        && !TargetPoolDefaults.HasTargetSurvivingCosts(sacrificing, ctx))
+                        continue;
                     // Affordability is symmetric with casting: mana portion against
                     // UntappedManaSources (floating + tappable), non-mana costs via CanPay.
                     if (CanAffordAbility(ability, self, manaAvailable))
