@@ -116,7 +116,7 @@ public partial class FactorySpellsInAGameTests
         var alice = new Seat { Hand = ["Lightning Bolt"], Battlefield = ["Ruby Medallion"], Lands = Lands(CardSubtype.Mountain, 3), AutoPay = true };
         var bob = new Seat { Battlefield = ["Thalia, Guardian of Thraben"] };
 
-        // The Normal option shows the printed cost (filed); the prompt and
+        // The Normal option shows the printed cost (#3804); the prompt and
         // the lands paid show the total.
         var t = await CastAndCheckCost(alice, bob, 0,
             new Step(true, "Lightning Bolt", () => true) { Targets = ["Bob"] }, "{R}", 1, checkOption: false);
@@ -132,7 +132,7 @@ public partial class FactorySpellsInAGameTests
         var t = Build(alice, bob);
 
         // {X}{R}, X = 2: {2}{R} + Thalia's {1} - Ruby Medallion's {1} = {2}{R}.
-        // The prompt's text for an X spell is filed; the lands paid show it.
+        // The prompt's text for an X spell is #3803; the lands paid show it.
         await Play(t, alice, bob, 1, 0,
             new Step(true, "Blaze", () => true) { Targets = ["Bob"], Xs = [2] });
 
