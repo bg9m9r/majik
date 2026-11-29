@@ -64,7 +64,6 @@ public static class NoChangeAllowList
         ["NoChange|Reversed|Blade of the Bloodchief"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),
         ["NoChange|Reversed|Delighted Halfling"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),
         ["NoChange|Reversed|Dredger's Insight"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),
-        ["NoChange|Reversed|Emrakul, the Promised End"] = Undiagnosed(),
         ["NoChange|Reversed|Green Sun's Zenith"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),
         ["NoChange|Reversed|Grist, the Hunger Tide"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),
         ["NoChange|Reversed|Kappa Cannoneer"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),
