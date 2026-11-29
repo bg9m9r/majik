@@ -66,9 +66,9 @@ namespace Majik.Core.CardData.Factories;
 ///   the splice rider {2}{B} is structural-only on the oracle text
 ///   and will be added when Arcane-spell awareness lands. Documented
 ///   here as <see cref="SpliceOntoArcaneManaCost"/>.
-/// - <b>"Target" prompt</b>: defaults to the first legendary creature
-///   card in the caster's graveyard. Real agent-driven choose-from-
-///   graveyard awaits the prompt MVP (same posture as Reanimate).
+/// - <b>Target</b>: the printed cast (<see cref="Definition"/>) asks for
+///   its target; only the splice rider still picks the first legendary
+///   creature card in the caster's graveyard.
 /// - <b>Empty-graveyard / no-legendary-creature</b>: clean no-op. The
 ///   spell still resolves; no creature is reanimated and no delayed
 ///   trigger is registered (there is no creature to exile).
@@ -167,20 +167,69 @@ public static class GoryosVengeanceFactory
         };
     }
 
+    /// <summary>The target request of the printed cast (CR 115.1, 601.2c):
+    /// the engine builds its pool from the words.</summary>
+    public const string TargetDescription = "target legendary creature card from your graveyard";
+
+    /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// one target, a legendary creature card in the caster's graveyard
+    /// (CR 115.1, 601.2c), returned to the battlefield with haste and exiled
+    /// at the beginning of the next end step (CR 603.7). Before, the card had
+    /// no live definition and was never offered (#3706).
+    /// </summary>
+    public static Majik.Core.Game.SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) => new(
+        Modes: Array.Empty<string>(), HasVariableX: false,
+        TargetRequests: new[]
+        {
+            new Majik.Core.Players.Agents.TargetRequest(
+                TargetDescription, 1, 1, Array.Empty<object>(), BotIntent.Reanimate),
+        },
+        EffectFactory: p =>
+        {
+            var target = ctx.Resolver(p.Targets[0][0]);
+            return new IEffect[]
+            {
+                new Effect(
+                    $"{CardName}: return target legendary creature card to the battlefield, haste, exile next end step.",
+                    () =>
+                    {
+                        // CR 608.2b — still a legendary creature card in its
+                        // caster's graveyard, or the spell does nothing.
+                        if (target is Creature c && c.Zone == ZoneType.Graveyard
+                            && ctx.Caster.Zones.Graveyard.GetCards().Contains(c)
+                            && c.HasSupertype(CardSupertype.Legendary))
+                        {
+                            ReturnWithHaste(ctx.Caster, c, ctx.Zones, ctx.Triggers);
+                        }
+                    }),
+            };
+        });
+
+    private static Player caster(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) => ctx.Caster;
+
     private static void ResolveBody(
         Player caster,
         ZoneService? zoneService,
         TriggerManager? triggers)
     {
         // -------------------------------------------------------------------
-        // "Return target legendary creature card from your graveyard…"
-        // v1 deterministic: first legendary creature card in caster's
-        // graveyard. No legal target → no-op (CR 117.x).
+        // Splice rider (no target prompt): the first legendary creature card
+        // in the caster's graveyard. No legal target → no-op.
         // -------------------------------------------------------------------
         var pick = caster.Zones.Graveyard.GetCards()
             .OfType<Creature>()
             .FirstOrDefault(c => c.HasSupertype(CardSupertype.Legendary));
         if (pick == null) return;
+        ReturnWithHaste(caster, pick, zoneService, triggers);
+    }
+
+    private static void ReturnWithHaste(
+        Player caster,
+        Creature pick,
+        ZoneService? zoneService,
+        TriggerManager? triggers)
+    {
 
         // -------------------------------------------------------------------
         // Graveyard → Battlefield. Fx.ReturnFromGraveyardToBattlefield

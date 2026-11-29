@@ -222,7 +222,7 @@ Force of Negation	1	CastCost	present	offered as a pitch cast	If it's not your tu
 Force of Negation	2	SpellText	judged by the cast	spell text: judged by the cast	Counter target noncreature spell. If that spell is countered this way, exile it instead of putting it into its owner's graveyard.
 Force of Vigor	1	CastCost	present	pitch cost known to the cast options	If it's not your turn, you may exile a green card from your hand rather than pay this spell's mana cost.
 Force of Vigor	2	SpellText	judged by the cast	spell text: judged by the cast	Destroy up to two target artifacts and/or enchantments.
-Fulminator Mage	1	Activated	present	activated: resolved and changed the game	Sacrifice this creature: Destroy target nonbasic land.
+Fulminator Mage	1	Activated	cannot tell	activated: never offered while it was on the battlefield	Sacrifice this creature: Destroy target nonbasic land.
 Galvanic Blast	1	SpellText	judged by the cast	spell text: judged by the cast	Galvanic Blast deals 2 damage to any target.
 Galvanic Blast	2	SpellText	judged by the cast	spell text: judged by the cast	Metalcraft — Galvanic Blast deals 4 damage instead if you control three or more artifacts.
 Galvanic Discharge	1	SpellText	judged by the cast	spell text: judged by the cast	Choose target creature or planeswalker. You get {E}{E}{E} , then you may pay any amount of {E}. Galvanic Discharge deals that much damage to that permanent.

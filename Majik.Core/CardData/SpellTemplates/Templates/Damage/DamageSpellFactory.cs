@@ -351,6 +351,36 @@ internal static class DamageSpellFactory
         });
 
     /// <summary>
+    /// "~ deals N damage to each of one or two targets" (Prismari Charm):
+    /// one request for <paramref name="min"/> to <paramref name="max"/>
+    /// different targets (CR 115.4 — "targets" with no noun is any target;
+    /// CR 601.2c), and each target still legal as it resolves takes N
+    /// (CR 608.2b). Nothing is divided.
+    /// </summary>
+    internal static SpellDefinition DamageEachTargetSpell(
+        int n, int min, int max, string description, Func<object, object> resolver,
+        ReplacementBus? replacements, Player? caster, IEventBus? bus,
+        Majik.Core.Stack.Stack? stack = null) => new(
+        Modes: Array.Empty<string>(), HasVariableX: false,
+        TargetRequests: new[] { new TargetRequest(description, min, max, Array.Empty<object>(), BotIntent.Burn) },
+        EffectFactory: p =>
+        {
+            var slots = p.Targets.Count > 0 ? p.Targets[0] : Array.Empty<object>();
+            return new IEffect[] { new Effect($"deal {n} to each of {slots.Count} targets", () =>
+            {
+                foreach (var slot in slots)
+                {
+                    var target = resolver(slot);
+                    if (target is null) continue; // illegal at resolution (CR 608.2b)
+                    var amount = Filter(replacements, stack, (object?)caster ?? target, target, n);
+                    if (amount <= 0) continue;
+                    Majik.Core.Primitives.Fx.DealDamageAny(target, amount);
+                    EmitDamageDealt(bus, caster, stack, target, amount);
+                }
+            }) };
+        });
+
+    /// <summary>
     /// "~ deals N damage to each player" — Flame Rift family. Hits every
     /// player including the caster (CR 109.5 — "each player" is inclusive).
     /// </summary>

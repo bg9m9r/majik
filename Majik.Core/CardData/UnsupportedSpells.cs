@@ -48,7 +48,6 @@ public static class UnsupportedSpells
             "Desperate Ritual",
             "Engulf the Shore",
             "Galvanic Relay",
-            "Goryo's Vengeance",
             "Irencrag Feat",
             "Lead the Stampede",
             "Light Up the Stage",
