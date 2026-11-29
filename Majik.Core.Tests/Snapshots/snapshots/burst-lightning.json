@@ -12,8 +12,10 @@
   "loyalty": null,
   "abilities": {
     "keyword": {
-      "count": 0,
-      "list": []
+      "count": 1,
+      "list": [
+        "Kicker"
+      ]
     },
     "mana": {
       "count": 0,

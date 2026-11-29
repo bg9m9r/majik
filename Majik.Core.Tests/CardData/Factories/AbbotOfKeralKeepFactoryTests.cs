@@ -78,10 +78,15 @@ public class AbbotOfKeralKeepFactoryTests
         card.Controller.Should().BeSameAs(_alice);
     }
     [Fact]
-    public void Abbot_HasTwoTriggeredAbilities_ProwessAndEtb()
+    public void Abbot_BuildsProwessOnlyOnALiveService()
     {
+        // #3871 — without a live layers service the factory builds no prowess
+        // (a throwaway one would pump nothing); the keyword binder builds it
+        // on the game's service.
         var card = AbbotOfKeralKeepFactory.Create(_alice);
-        card.Abilities.OfType<TriggeredAbility>().Should().HaveCount(2);
+        card.Abilities.OfType<TriggeredAbility>().Should().ContainSingle("only the ETB trigger");
+        var live = AbbotOfKeralKeepFactory.Create(_alice, null, null, new ContinuousEffectsService());
+        live.Abilities.OfType<TriggeredAbility>().Should().HaveCount(2, "prowess and the ETB trigger");
     }
 
     [Fact]

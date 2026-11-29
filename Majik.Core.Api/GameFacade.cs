@@ -589,8 +589,7 @@ public sealed class GameFacade : IDisposable
             // ActivateManaAbilityCommand, then cast silently). Mirrors
             // TurnDriver.DispatchCast — see comment there for rationale
             // and the hybrid/Phyrexian guardrail.
-            var canAutoPayFromPool = cost.HybridPips.Count == 0
-                && cost.PhyrexianPips.Count == 0
+            var canAutoPayFromPool = cost.PhyrexianPips.Count == 0
                 && actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor)).CanPay(payableCost);
 
             ManaPayment payment;
