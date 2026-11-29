@@ -87,8 +87,9 @@ public static class AjaniNacatlPariahFactory
             name: FrontName,
             manaCost: FrontCost,
             power: 1,
-            toughness: 1,
-            subtypes: new[] { CardSubtype.Cat });
+            toughness: 2,
+            supertypes: new[] { CardSupertype.Legendary }, // CR 205.4
+            subtypes: new[] { CardSubtype.Cat, CardSubtype.Warrior });
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -98,9 +99,6 @@ public static class AjaniNacatlPariahFactory
         // transform() flips IsBackFace.
         card.MdfcState = new MdfcState(FrontName, BackName);
 
-        // CR 702.20 — Vigilance. KeywordAbility marker consumed by
-        // CombatAbilities.HasVigilance / CombatValidator / Attacker.HasVigilance.
-        card.AddAbility(new KeywordAbility("Vigilance", card, owner));
 
         // CR 500.4 / CR 603.1 — "At the beginning of your end step, you may
         // sacrifice another creature. If you do, transform Ajani, Nacatl

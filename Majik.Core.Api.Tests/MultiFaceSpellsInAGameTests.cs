@@ -265,6 +265,33 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
+    public async Task SunderingEruption_WithCreaturesOnTheBattlefield_CreaturesWithoutFlyingCannotBlockThisTurn()
+    {
+        // #3665 — the restriction's "without flying" test read the creature's
+        // characteristics inside the layer pass it was part of and recursed
+        // until the process died. Now: the land is destroyed, the Bears cannot
+        // block, the Lions' 2 damage goes through.
+        var alice = new Seat { Hand = ["Sundering Eruption"], Lands = Lands(CardSubtype.Mountain, 3), Battlefield = ["Savannah Lions"], Attackers = ["Savannah Lions"] };
+        var bob = new Seat { Lands = [CardSubtype.Forest], Battlefield = ["Grizzly Bears"], Blocks = [("Grizzly Bears", "Savannah Lions")] };
+        var t = Build(alice, bob);
+        var forest = t.Find(t.Bob, "Forest", ZoneType.Battlefield)!;
+        var faults = new List<string>();
+        void OnFault(Exception ex, string context) { lock (faults) faults.Add(context); }
+        GameFacade.ContainedFaultReported += OnFault;
+        try
+        {
+            await Play(t, alice, bob, 1, 0,
+                new Step(true, "Sundering Eruption", () => true) { OptionKind = "Normal", Targets = ["Forest"] });
+        }
+        finally { GameFacade.ContainedFaultReported -= OnFault; }
+
+        forest.Zone.Should().Be(ZoneType.Graveyard);
+        t.Find(t.Bob, "Grizzly Bears", ZoneType.Battlefield).Should().NotBeNull("it could not block, so it did not die");
+        t.Bob.LifeTotal.Should().Be(18, "the unblocked Lions dealt 2");
+        faults.Where(f => f.Contains("layer pass")).Should().BeEmpty("the restriction is not part of the layer pass");
+    }
+
+    [Fact]
     public async Task SuppressionRay_TapsAllCreaturesTheTargetPlayerControls()
     {
         var alice = new Seat { Hand = ["Suppression Ray"], Lands = Lands(CardSubtype.Plains, 5) };

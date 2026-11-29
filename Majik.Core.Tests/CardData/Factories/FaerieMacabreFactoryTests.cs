@@ -61,7 +61,7 @@ public class FaerieMacabreFactoryTests
         var macabre = FaerieMacabreFactory.Create(_alice);
 
         var keywords = macabre.Abilities.OfType<KeywordAbility>().Select(k => k.Keyword).ToList();
-        keywords.Should().Contain("Flash");
+        keywords.Should().NotContain("Flash", "Faerie Macabre does not print flash; its discard ability is activated from the hand");
         keywords.Should().Contain("Flying");
     }
 

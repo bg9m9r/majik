@@ -45,7 +45,7 @@ public class DauthiVoidwalkerTests
         var dauthi = DauthiVoidwalkerFactory.Create(_alice);
 
         dauthi.Name.Should().Be("Dauthi Voidwalker");
-        dauthi.ManaCost.Should().Be("{1}{B}");
+        dauthi.ManaCost.Should().Be("{B}{B}");
         dauthi.HasType(CardType.Creature).Should().BeTrue();
         dauthi.HasSubtype(CardSubtype.Dauthi).Should().BeTrue();
         dauthi.HasSubtype(CardSubtype.Rogue).Should().BeTrue();

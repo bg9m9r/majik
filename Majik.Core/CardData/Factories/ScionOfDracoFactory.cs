@@ -70,6 +70,9 @@ public static class ScionOfDracoFactory
         // Wurmcoil Engine).
         card.AddCardType(CardType.Artifact);
 
+        // CR 702.9 — Flying (printed).
+        card.AddAbility(new Majik.Core.Abilities.KeywordAbility("Flying", card, owner));
+
         card.SetOwner(owner);
         card.SetController(owner);
 

@@ -11,7 +11,7 @@ using Majik.Core.Zones;
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
-/// Named-card factory for Subtlety (Modern Horizons 2, {3}{U}).
+/// Named-card factory for Subtlety (Modern Horizons 2, {2}{U}{U}).
 ///
 /// Creature — Elemental Incarnation 3/3. Oracle text:
 ///   "Flash
@@ -58,7 +58,7 @@ namespace Majik.Core.CardData.Factories;
 public static class SubtletyFactory
 {
     public const string CardName = "Subtlety";
-    public const string PrintedManaCost = "{3}{U}";
+    public const string PrintedManaCost = "{2}{U}{U}"; // CR 202.1
 
     /// <summary>Construct Subtlety owned and controlled by <paramref name="owner"/>.</summary>
     public static Creature Create(Player owner)
@@ -81,6 +81,7 @@ public static class SubtletyFactory
         // so attach the markers here for parity with the data-driven load.
         // ----------------------------------------------------------------
         card.AddAbility(new KeywordAbility("Flash", card, owner));
+        card.AddAbility(new KeywordAbility("Flying", card, owner)); // CR 702.9
         card.AddAbility(new KeywordAbility("Evoke", card, owner));
 
         // ----------------------------------------------------------------

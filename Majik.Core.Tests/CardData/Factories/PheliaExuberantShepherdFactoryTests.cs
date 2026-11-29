@@ -49,7 +49,7 @@ public class PheliaExuberantShepherdFactoryTests
         p.Owner.Should().BeSameAs(_alice);
 
         p.Abilities.OfType<KeywordAbility>().Select(k => k.Keyword)
-            .Should().Contain("Lifelink");
+            .Should().Contain("Flash").And.NotContain("Lifelink"); // CR 702.8: Phelia prints flash, not lifelink
 
         p.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1);
     }

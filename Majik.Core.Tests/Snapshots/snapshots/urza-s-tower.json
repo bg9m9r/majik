@@ -7,7 +7,8 @@
   ],
   "supertypes": [],
   "subtypes": [
-    "Tower"
+    "Tower",
+    "Urzas"
   ],
   "power": null,
   "toughness": null,
