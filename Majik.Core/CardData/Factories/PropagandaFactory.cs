@@ -1,3 +1,4 @@
+using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Players;
 
@@ -20,9 +21,16 @@ public static class PropagandaFactory
     public const string CardName = "Propaganda";
     public const string PrintedManaCost = "{2}{U}";
 
-    public static Enchantment Create(Player owner)
+    /// <summary>The card shape only: the tax goes on scratch services that no
+    /// game reads. A game builds the card through <see cref="Create(CardBuildContext)"/>.</summary>
+    public static Enchantment Create(Player owner) =>
+        Create(new CardBuildContext(owner, null, GameServices.Scratch()));
+
+    /// <summary>#3728 — the deck-build entry point: the tax goes on the game's
+    /// attack restrictions while the enchantment is on the battlefield.</summary>
+    public static Enchantment Create(CardBuildContext ctx)
     {
-        ArgumentNullException.ThrowIfNull(owner);
-        return AttackTaxPaywallBuilder.BuildFlat(CardName, PrintedManaCost, owner, genericPerAttacker: 2);
+        ArgumentNullException.ThrowIfNull(ctx);
+        return AttackTaxPaywallBuilder.BuildFlat(ctx, CardName, PrintedManaCost, genericPerAttacker: 2);
     }
 }

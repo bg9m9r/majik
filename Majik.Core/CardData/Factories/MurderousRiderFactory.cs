@@ -18,7 +18,7 @@ namespace Majik.Core.CardData.Factories;
 ///     "Lifelink
 ///      When this creature dies, exile it." (LTB exile clause deferred —
 ///     see Deferred section.)
-/// - Swift End (Adventure) — Sorcery — Adventure {1}{B}{B}.
+/// - Swift End (Adventure) — Instant — Adventure {1}{B}{B}.
 ///     "Destroy target creature or planeswalker. You lose 2 life."
 ///
 /// ## Implemented (v1)
@@ -41,9 +41,9 @@ namespace Majik.Core.CardData.Factories;
 ///   attached as an <see cref="AdventureSpec"/> on the card. The cast
 ///   flow (<see cref="Costs.AdventureAlternativeCost"/> +
 ///   <see cref="SpellCastFlow"/>) routes Swift End through the standard
-///   Rule 601 sequence with the Adventure mana cost (sorcery-speed
-///   gated — Swift End is a Sorcery), exiles the card on resolve
-///   (CR 715.3d), and grants the owner a runtime "may cast from exile"
+///   Rule 601 sequence with the Adventure mana cost (cast at instant
+///   speed — Swift End is an Instant), exiles the card on resolve
+///   (CR 715.3d), and grants the adventure's caster a runtime "may cast from exile"
 ///   permission for the printed Murderous Rider cost via
 ///   <see cref="Card.GrantRuntimeExileCast"/>.
 ///
@@ -99,7 +99,7 @@ public static class MurderousRiderFactory
         card.AdventureSpec = new AdventureSpec(
             Name: AdventureName,
             ManaCost: ManaCost.Parse(AdventureManaCost),
-            AdventureType: CardType.Sorcery,
+            AdventureType: CardType.Instant,
             BuildDefinition: BuildAdventureSpell);
 
         return card;

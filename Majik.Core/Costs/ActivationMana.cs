@@ -125,6 +125,53 @@ public static class ActivationMana
         return resolver.CanProduceFor(actor, mana, answer, spend) ? null
             : $"Those sources cannot pay {mana.ToBraceString()} for {what}; mana they may not spend on it does not count (CR 601.2g, 106.4).";
     }
+
+    /// <summary>
+    /// CR 601.2g / 605.3a — whether <paramref name="actor"/> could pay
+    /// <paramref name="mana"/> from the floating pool and their untapped mana
+    /// sources.
+    /// </summary>
+    public static bool CanProduce(Player actor, ManaCost mana, ManaPaymentResolver resolver)
+        => new ManaCostCost(mana).CanPay(actor)
+            || resolver.TryAutoSelectSources(actor, mana, out _, exclude: null, ManaSpendContext.None);
+
+    /// <summary>
+    /// CR 601.2g / 605.3a — make sure the floating pool holds
+    /// <paramref name="mana"/>, a cost that is not an ability's (an attack tax,
+    /// CR 508.1g): the player is asked for mana sources as for a spell, an empty
+    /// answer means "auto-pay", and the chosen sources' mana abilities are
+    /// activated into the pool. <paramref name="subject"/> is the card the
+    /// payment is for. Returns false when the player cancelled or the mana
+    /// can't be produced.
+    /// </summary>
+    public static async Task<bool> EnsureInPoolAsync(
+        Player actor,
+        ManaCost mana,
+        ICard subject,
+        IPlayerAgent agent,
+        GameContext ctx,
+        ManaPaymentResolver resolver,
+        CancellationToken ct = default)
+    {
+        if (new ManaCostCost(mana).CanPay(actor)) return true;
+        // CR 106.4 — the same rule as a spell's or an ability's mana: this cost
+        // is neither, so mana with a spend restriction does not pay it.
+        var spend = ManaSpendContext.None;
+        var autoOk = resolver.TryAutoSelectSources(actor, mana, out var auto, exclude: null, spend);
+        var paymentSubject = new ManaPaymentSubject(subject, null, autoOk)
+        {
+            Refusal = answer => RefusalFor(actor, mana, answer, exclude: null, spend, resolver, autoAvailable: true, "this cost"),
+        };
+        var chosen = await agent.ChooseManaSourcesForAsync(ctx, mana, paymentSubject, ct).ConfigureAwait(false);
+        if (chosen.IsCancelled) return false;
+        if (chosen.Sources.Count == 0)
+        {
+            if (!autoOk) return false;
+            chosen = auto;
+        }
+        resolver.ProduceFor(actor, mana, chosen, spend);
+        return new ManaCostCost(mana).CanPay(actor);
+    }
 }
 
 /// <summary>

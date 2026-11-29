@@ -23,6 +23,11 @@ public sealed record GameServices(
     Majik.Core.Stack.Stack Stack,
     Func<IReadOnlyList<Player>> Players)
 {
+    /// <summary>The game's attack restrictions ("can't attack you unless its
+    /// controller pays …", CR 508.1d, 508.1g): what combat reads, and what the
+    /// game installs as the ambient registry while it runs.</summary>
+    public Majik.Core.Combat.AttackRestrictionRegistry AttackRestrictions { get; init; } = new();
+
     /// <summary>
     /// A self-contained set of fresh services for building a card outside a
     /// running game (the bot's determinization sampler). Nothing registered
