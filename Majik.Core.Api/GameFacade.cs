@@ -560,10 +560,10 @@ public sealed class GameFacade : IDisposable
                 // A CastCancelledException here propagates to PriorityLoop,
                 // which treats the cancel as a no-op (nothing moved or paid).
                 chosenX = await agent.ChooseXAsync(ctx, cast.Card, CancellationToken.None);
-                if (chosenX is { } xv && xv > 0)
-                {
-                    cost = cost.AddGenericCost(xv);
-                }
+                // CR 601.2f — X is part of the one calculation (issue 3803).
+                cost = Majik.Core.Costs.CostReduction.TotalCost(
+                    cast.Card, actor, ctx.AllPlayers, cast.AlternativeCost, cast.AdditionalCosts,
+                    xValue: chosenX);
             }
 
 
