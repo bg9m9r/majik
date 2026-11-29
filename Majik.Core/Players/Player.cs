@@ -1075,6 +1075,7 @@ public class Player
         clone._hasLost = _hasLost;
         clone.TriedToDrawFromEmptyLibrary = TriedToDrawFromEmptyLibrary;
         clone.LifeLostThisTurn = LifeLostThisTurn;
+        clone.SpellsCastThisTurn = SpellsCastThisTurn;
         clone.WasDealtDamageThisTurn = WasDealtDamageThisTurn;
         clone.CompanionUsedThisGame = CompanionUsedThisGame;
         clone.HasNoMaximumHandSizeForRestOfGame = HasNoMaximumHandSizeForRestOfGame;

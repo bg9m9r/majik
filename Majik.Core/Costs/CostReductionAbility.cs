@@ -351,9 +351,10 @@ public static class CostReduction
         var start = alternative is null or IFaceCastCost
             ? ManaCost.Parse(card.ManaCost ?? "")
             : alternative.AlternativeManaCost;
-        // CR 107.3 / 601.2f — once X is chosen the total includes it; a cost
-        // with no {X} to pay (an alternative cost without one) ignores it.
-        if (xValue is { } x && start.HasX) start = start.WithXPaid(Math.Max(0, x));
+        // CR 107.3 / 601.2f — once X is chosen the total includes it. An
+        // alternative cost with no {X} ignores it; the spell's own cost adds it
+        // even where the engine's cost string omits the {X} (as it always did).
+        if (xValue is { } x && (start.HasX || alternative is null or IFaceCastCost)) start = start.WithXPaid(Math.Max(0, x));
         start = KickerAdditionalCost.AddManaPaidWithSpell(start, additional);
         var paidReduction = 0;
         if (additional != null)
