@@ -22,7 +22,7 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 | Affinity | 28 | 16 | 4 | 8 | no |
 | Azorius Blink | 29 | 26 | 0 | 3 | no |
 | Azorius Control | 31 | 20 | 7 | 4 | no |
-| Azorius Lotus Belcher | 26 | 8 | 6 | 12 | no |
+| Azorius Lotus Belcher | 26 | 9 | 6 | 11 | no |
 | Belcher | 24 | 11 | 4 | 9 | no |
 | Boros Energy | 35 | 17 | 7 | 11 | no |
 | Boros Land Destruction | 28 | 20 | 3 | 5 | no |
