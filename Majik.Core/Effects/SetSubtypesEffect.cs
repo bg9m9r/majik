@@ -14,7 +14,7 @@ namespace Majik.Core.Effects;
 /// constructs this with Category = LandSubtypes, NewSubtypes = { Mountain },
 /// scoped via a predicate matching every nonbasic land in play.
 /// </summary>
-public sealed class SetSubtypesEffect : ContinuousEffect
+public sealed class SetSubtypesEffect : StaticAbilityEffect
 {
     private readonly Permanent _source;
     private readonly Func<Permanent, bool> _scope;

@@ -9,6 +9,8 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 
+using Majik.Core.Keywords;
+
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
@@ -196,19 +198,11 @@ public static class RobberOfTheRichFactory
                     stampable.GrantRuntimeExileCast(
                         caster, stampable.ManaCostValue, spendAsAnyColor: true);
 
-                    // CR 514.2 — clear the grant on the first Cleanup step and
-                    // unsubscribe. Skipped when no bus is wired (tests manage
-                    // EOT manually).
-                    if (eventBus != null)
+                    // CR 514.2 — the grant ends at this turn's cleanup, on the
+                    // live game's bus when none was captured (#3613).
                     {
-                        Action<StepStartedEvent>? handler = null;
-                        handler = (e) =>
-                        {
-                            if (e.StepType != StepStateType.Cleanup) return;
-                            stampable.ClearRuntimeExileCast();
-                            if (handler != null) eventBus.Unsubscribe(handler);
-                        };
-                        eventBus.Subscribe(handler);
+                        ExilePlayPermission.ScheduleRevocation(
+                            caster, ExilePlayExpiry.EndOfTurn, eventBus, stampable.ClearRuntimeExileCast);
                     }
                 }
             });

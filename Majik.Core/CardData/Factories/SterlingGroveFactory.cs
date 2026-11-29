@@ -259,7 +259,7 @@ public static class SterlingGroveFactory
 /// non-creature permanents picks the grant up automatically.
 /// </para>
 /// </summary>
-public sealed class OtherEnchantmentsShroudEffect : ContinuousEffect
+public sealed class OtherEnchantmentsShroudEffect : StaticAbilityEffect
 {
     private readonly Enchantment _source;
 

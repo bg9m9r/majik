@@ -71,6 +71,27 @@ public class FactoryLiveStackScanTests
             "a listed factory no longer has the shape: remove it from the list (issue 3593)");
     }
 
+    // Issue 3613: a permission to play an exiled card ("until end of turn",
+    // "until the end of your next turn") whose expiry is scheduled only when
+    // a bus was captured at construction never ends in a real game.
+    private static readonly Regex GrantsExilePlay = new(@"\.GrantRuntimeExile(Cast|LandPlay)\(");
+    // An early return, or a guard on the expiry, keyed on the captured bus.
+    private static readonly Regex CapturedBusNullCheck = new(
+        @"(?<![\w.])eventBus\s*(==\s*null|is\s+null)\s*\)\s*return|(?<![\w.])eventBus\s*(!=\s*null|is\s+not\s+null)\s*&&");
+    private static readonly Regex OwnStepSubscription = new(@"Action<StepStartedEvent>");
+    private static readonly Regex ResolvesLiveBus = new(@"ExilePlayPermission\.(LiveBus|ScheduleRevocation|GrantUntil)\(");
+
+    [Fact]
+    public void NoDispatchedFactory_SchedulesAnExilePlayExpiryOnlyWhenBuiltWithABus()
+    {
+        var found = Scan(code => GrantsExilePlay.IsMatch(code)
+            && (CapturedBusNullCheck.IsMatch(code) || (OwnStepSubscription.IsMatch(code) && !ResolvesLiveBus.IsMatch(code))));
+
+        found.Should().BeEmpty(
+            "a dispatcher-built card has no captured bus: schedule the expiry with ExilePlayPermission.ScheduleRevocation " +
+            "(or resolve the bus with ExilePlayPermission.LiveBus) when the grant is stamped (issue 3613)");
+    }
+
     [Fact]
     public void LiveStack_WithNoStackAnywhere_ReportsAContainedFault_InsteadOfSkippingSilently()
     {

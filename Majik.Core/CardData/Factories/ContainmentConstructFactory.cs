@@ -7,6 +7,8 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 
+using Majik.Core.Keywords;
+
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
@@ -245,22 +247,15 @@ public static class ContainmentConstructFactory
         Player controller,
         IEventBus? eventBus)
     {
-        if (eventBus == null) return;
-
-        // The discard can happen on any player's turn, so the cleanup we
-        // wait for is the next one regardless of who is active. Only
-        // revoke if the stamp is still the live grant — a re-stamp by a
-        // later effect overwrites and we must not clobber it.
-        Action<StepStartedEvent>? handler = null;
-        handler = (e) =>
+        // CR 514.2 — the discard can happen on any player's turn; the grant
+        // ends at this turn's cleanup. Only revoke if the stamp is still the
+        // live grant — a re-stamp by a later effect overwrites and we must
+        // not clobber it. The bus is the live game's when none was captured
+        // (#3613).
+        ExilePlayPermission.ScheduleRevocation(controller, ExilePlayExpiry.EndOfTurn, eventBus, () =>
         {
-            if (e.StepType != StepStateType.Cleanup) return;
             if (ReferenceEquals(stampable.RuntimeExileCastAllowedCaster, controller))
-            {
                 stampable.ClearRuntimeExileCast();
-            }
-            if (handler != null) eventBus.Unsubscribe(handler);
-        };
-        eventBus.Subscribe(handler);
+        });
     }
 }

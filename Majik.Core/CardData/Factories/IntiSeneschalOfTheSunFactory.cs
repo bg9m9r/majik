@@ -7,6 +7,7 @@ using Majik.Core.Counters;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
+using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
@@ -343,7 +344,10 @@ public static class IntiSeneschalOfTheSunFactory
         Player controller,
         IEventBus? eventBus)
     {
-        if (eventBus == null) return;
+        // The bus is the live game's when none was captured at construction
+        // (#3613); with no game at all the missing expiry is reported.
+        var bus = ExilePlayPermission.LiveBus(eventBus, controller, $"{CardName} exile-play permission");
+        if (bus == null) return;
 
         var controllerEndStepsSeen = new int[] { 0 };
         Action<StepStartedEvent>? handler = null;
@@ -367,8 +371,8 @@ public static class IntiSeneschalOfTheSunFactory
             {
                 stampable.ClearRuntimeExileCast();
             }
-            if (handler != null) eventBus.Unsubscribe(handler);
+            if (handler != null) bus.Unsubscribe(handler);
         };
-        eventBus.Subscribe(handler);
+        bus.Subscribe(handler);
     }
 }

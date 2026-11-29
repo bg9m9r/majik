@@ -255,9 +255,7 @@ public static class BirgiGodOfStorytellingFactory
                             // alternate-cost rider → the printed mana cost.
                             // Grant WITHOUT scheduling per-card (bus passed null)
                             // so we can revoke all under ONE shared subscription.
-                            ExilePlayPermission.GrantUntil(
-                                concrete, controller, concrete.ManaCostValue,
-                                ExilePlayExpiry.EndOfTurn, eventBus: null);
+                            ExilePlayPermission.Grant(concrete, controller, concrete.ManaCostValue);
                             stamped.Add(concrete);
                         }
 

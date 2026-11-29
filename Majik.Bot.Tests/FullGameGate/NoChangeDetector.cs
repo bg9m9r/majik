@@ -204,6 +204,8 @@ public sealed class NoChangeDetector
     private string Describe(Permanent c)
     {
         var parts = new List<string> { c.IsTapped ? "T" : "U", c.Controller?.Name ?? "-" };
+        // CR 400.7: a permanent that left and came back (a flicker) is a new object.
+        parts.Add("zc" + c.ZoneChangeCount);
         foreach (var (t, n) in c.Counters.All.OrderBy(x => x.Key.Name, StringComparer.Ordinal))
             if (n != 0) parts.Add($"{t.Name}={n}");
         if (c is Creature cr)

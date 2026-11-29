@@ -136,7 +136,8 @@ public static class CrypticCoatFactory
                 predicate: c => ReferenceEquals(card.AttachedTo, c),
                 isActiveGate: () =>
                     card.Zone == ZoneType.Battlefield && card.AttachedTo != null,
-                expiresAtEndOfTurn: false));
+                expiresAtEndOfTurn: false,
+                staticSource: card));
         }
 
         // --------------------------------------------------------------
