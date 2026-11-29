@@ -44,7 +44,7 @@ public sealed class Spike_SandboxLivelockTests
         var sandbox = SandboxGame.From(
             new[] { alice, bob },
             new GameRandom(1),
-            p => new BotPlayerAgent(p, new BotConfig("Burn", Strategy: "heuristic", SimCombatBudgetMs: 20)));
+            p => new BotPlayerAgent(p, new BotConfig("Burn", Strategy: "heuristic", SimCombatWorkBudget: 600)));
         var result = await sandbox.ResumeAsync(
             PhaseStateType.PreCombatMain,
             sandbox.State.PlayerFor(alice),
@@ -63,7 +63,7 @@ public sealed class Spike_SandboxLivelockTests
         var sandbox = SandboxGame.From(
             new[] { alice, bob },
             new GameRandom(1),
-            p => new BotPlayerAgent(p, new BotConfig("Burn", Strategy: "heuristic", SimCombatBudgetMs: 20)));
+            p => new BotPlayerAgent(p, new BotConfig("Burn", Strategy: "heuristic", SimCombatWorkBudget: 600)));
         var result = await sandbox.ResumeAsync(
             PhaseStateType.PreCombatMain,
             sandbox.State.PlayerFor(alice),
@@ -90,7 +90,7 @@ public sealed class Spike_SandboxLivelockTests
         var sandbox = SandboxGame.From(
             new[] { alice, bob },
             new GameRandom(1),
-            p => new BotPlayerAgent(p, new BotConfig("Burn", Strategy: "heuristic", SimCombatBudgetMs: 20)));
+            p => new BotPlayerAgent(p, new BotConfig("Burn", Strategy: "heuristic", SimCombatWorkBudget: 600)));
         var result = await sandbox.ResumeAsync(
             PhaseStateType.PreCombatMain,
             sandbox.State.PlayerFor(alice),
@@ -109,7 +109,7 @@ public sealed class Spike_SandboxLivelockTests
         var sandbox = SandboxGame.From(
             new[] { alice, bob },
             new GameRandom(1),
-            p => new BotPlayerAgent(p, new BotConfig("Burn", Strategy: "heuristic", SimCombatBudgetMs: 20)));
+            p => new BotPlayerAgent(p, new BotConfig("Burn", Strategy: "heuristic", SimCombatWorkBudget: 600)));
         var result = await sandbox.ResumeAsync(
             PhaseStateType.PreCombatMain,
             sandbox.State.PlayerFor(alice),
@@ -139,7 +139,7 @@ public sealed class Spike_SandboxLivelockTests
             var sandbox = SandboxGame.From(
                 new[] { alice, bob },
                 new GameRandom(1),
-                p => new BotPlayerAgent(p, new BotConfig("Burn", Strategy: "heuristic", SimCombatBudgetMs: 20)));
+                p => new BotPlayerAgent(p, new BotConfig("Burn", Strategy: "heuristic", SimCombatWorkBudget: 600)));
             await sandbox.ResumeAsync(
                 PhaseStateType.PreCombatMain,
                 sandbox.State.PlayerFor(alice),
