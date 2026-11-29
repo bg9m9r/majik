@@ -219,6 +219,10 @@ public static class DeckCoverage
             }
             if (o.Rejected is { } r) return (CannotBeCast, "cast rejected: " + Clean(r));
             if (o.BeganOnBattlefield) { }
+            // CR 702.62a — suspended: exiled with time counters, cast at a
+            // later upkeep, after this one-turn position ends.
+            else if (subject is Majik.Core.Cards.Card { IsSuspended: true, SuspendTimeCounters: { } time })
+                return (CannotTell, $"suspended with {time} time counter{(time == 1 ? "" : "s")} (CR 702.62a); it is cast at a later upkeep, after this one-turn position (SuspendInAGameTests plays it out)");
             else if (!o.ReachedStack) return (CannotBeCast, "the cast was accepted but the spell never reached the stack");
             else if (!o.LeftStack) return (CannotTell, "the spell did not leave the stack before the turn ended");
         }

@@ -20,6 +20,17 @@ public static partial class TargetCandidateService
     /// </summary>
     public static Func<object, bool>? BuildLegalityPredicate(string? description)
     {
+        var category = CategoryPredicate(description);
+        if (category == null) return null;
+        // CR 105.2 / 202.3 / 205 — the target's colour, type and mana value
+        // words still hold as it resolves ("nonblack creature").
+        if (CharacteristicRider(description) == null && CardManaValueRider(description) == null
+            && KeywordAbilityRider(description) == null) return category;
+        return o => category(o) && MeetsCharacteristicRiders(o, description);
+    }
+
+    private static Func<object, bool>? CategoryPredicate(string? description)
+    {
         var cat = Classify(description);
         return cat switch
         {
@@ -44,6 +55,7 @@ public static partial class TargetCandidateService
             TargetCategory.CreatureSpell => o => o is Majik.Core.Spells.ISpell s && SpellIsCreature(s),
             TargetCategory.GraveyardCard => o => o is ICard,
             TargetCategory.StackObject => o => IsStackKind(o, description),
+            TargetCategory.PermanentTypes => o => HasAnyPermanentType(o, PermanentTypes(description)!),
             TargetCategory.SpellOrPermanent => o => o is Majik.Core.Spells.ISpell
                 || (BuildLegalityPredicate(PermanentHalfOfSpellOrPermanent(description)) is { } half && half(o)),
             _ => null,

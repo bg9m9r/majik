@@ -1,0 +1,237 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
+using Majik.Core.ValueObjects;
+
+namespace Majik.Core.Targeting;
+
+public static partial class TargetCandidateService
+{
+    private static readonly Regex NounPhraseEnd = new(
+        @"\s+(?:with|without|where|whose|that|equal\s+to|less\s+than|greater\s+than|for\s+each|from|in|to|if|and\s+(?:it|that|its|each|you|then))\b",
+        RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// The part of a target description that describes the target itself:
+    /// "target creature with mana value less than or equal to the number of
+    /// lands you control" is "target creature". A controller or colour word
+    /// after it ("the number of lands you control") qualifies something else
+    /// (CR 115.1: only the words naming the target restrict it).
+    /// </summary>
+    internal static string TargetNounPhrase(string? description)
+    {
+        var d = (description ?? string.Empty).ToLowerInvariant().Trim();
+        var m = NounPhraseEnd.Match(d);
+        return m.Success ? d[..m.Index] : d;
+    }
+
+    private static readonly Regex NTargets = new(
+        @"(?:\b(?:one|two|three|four|five|six|x|\d+)\s+targets\b|\bany\s+number\s+of\s+targets\b)(?!\s*\()",
+        RegexOptions.CultureInvariant);
+
+    /// <summary>CR 115.4 — "one or two targets", "each of three targets",
+    /// "any number of targets" (with no noun) are each any target: a
+    /// creature, player, planeswalker or battle.</summary>
+    internal static bool NamesAnyTarget(string d) => d.Contains("any target") || NTargets.IsMatch(d);
+
+    private static readonly string[] ColorWords = { "white", "blue", "black", "red", "green" };
+
+    private static readonly Regex Word = new(@"[a-z]+(?:-[a-z]+)?", RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// CR 105.2 / 205 — the characteristic riders of a target's own words:
+    /// colours ("black or red permanent"; "monocolored", "multicolored",
+    /// "colorless"), colour exclusions ("nonblack"), card type, supertype
+    /// and subtype exclusions ("nonartifact", "nonlegendary", "non-Vampire"),
+    /// "legendary" / "basic", and "nontoken". Returns null when the
+    /// description has none. Applies to a permanent, a card or a spell's card.
+    /// </summary>
+    internal static Func<ICard, bool>? CharacteristicRider(string? description)
+    {
+        var phrase = TargetNounPhrase(description);
+        var words = Word.Matches(phrase).Select(m => m.Value).ToList();
+        if (words.Count == 0) return null;
+
+        var colors = words.Where(ColorWords.Contains).Select(ParseColor).ToList();
+        var excludedColors = words.Where(w => w.StartsWith("non", StringComparison.Ordinal))
+            .Select(StripNon).Where(ColorWords.Contains).Select(ParseColor).ToList();
+        var mono = words.Contains("monocolored");
+        var multi = words.Contains("multicolored");
+        var colorless = words.Contains("colorless");
+
+        var excludedTypes = new List<CardType>();
+        var excludedSupertypes = new List<CardSupertype>();
+        var excludedSubtypes = new List<CardSubtype>();
+        var nontoken = false;
+        foreach (var w in words.Where(w => w.StartsWith("non", StringComparison.Ordinal) && w.Length > 3))
+        {
+            var rest = StripNon(w);
+            if (ColorWords.Contains(rest)) continue;
+            if (rest == "token") { nontoken = true; continue; }
+            // "nonland permanent" and "noncreature spell" are categories too;
+            // excluding the type again is harmless.
+            if (Enum.TryParse<CardType>(rest, ignoreCase: true, out var t)) excludedTypes.Add(t);
+            else if (Enum.TryParse<CardSupertype>(rest, ignoreCase: true, out var st)) excludedSupertypes.Add(st);
+            else if (Enum.TryParse<CardSubtype>(rest, ignoreCase: true, out var sub)) excludedSubtypes.Add(sub);
+        }
+        var requiredSupertypes = new List<CardSupertype>();
+        if (words.Contains("legendary")) requiredSupertypes.Add(CardSupertype.Legendary);
+        if (words.Contains("basic")) requiredSupertypes.Add(CardSupertype.Basic);
+
+        if (colors.Count == 0 && excludedColors.Count == 0 && !mono && !multi && !colorless
+            && excludedTypes.Count == 0 && excludedSupertypes.Count == 0 && excludedSubtypes.Count == 0
+            && !nontoken && requiredSupertypes.Count == 0)
+        {
+            return null;
+        }
+
+        return c =>
+        {
+            var cs = CardColors.GetColors(c);
+            var real = cs.Count(x => x is not (ManaColor.Colorless or ManaColor.Generic));
+            if (colors.Count > 0 && !colors.Any(cs.Contains)) return false;
+            if (excludedColors.Any(cs.Contains)) return false;
+            if (mono && real != 1) return false;
+            if (multi && real < 2) return false;
+            if (colorless && real != 0) return false;
+            if (excludedTypes.Any(t => HasCardType(c, t))) return false;
+            if (excludedSupertypes.Any(c.HasSupertype)) return false;
+            if (excludedSubtypes.Any(c.HasSubtype)) return false;
+            if (nontoken && c is Permanent { IsToken: true }) return false;
+            if (requiredSupertypes.Any(st => !c.HasSupertype(st))) return false;
+            return true;
+        };
+    }
+
+    private static readonly Regex CardManaValue = new(
+        @"\b(?:card|cards|permanent|permanents|creature|creatures|artifact|artifacts|enchantment|enchantments|land|lands|planeswalker|planeswalkers)\s+with\s+mana\s+value\s+(\d+)(?:\s+or\s+(less|greater|more))?",
+        RegexOptions.CultureInvariant);
+
+    /// <summary>CR 202.3 — "creature card with mana value 3 or less",
+    /// "permanent with mana value 2 or greater": the card's mana value. Null
+    /// when the description has no such rider (spells: <see cref="SpellRider"/>).</summary>
+    internal static Func<ICard, bool>? CardManaValueRider(string? description)
+    {
+        var m = CardManaValue.Match((description ?? string.Empty).ToLowerInvariant());
+        if (!m.Success || !int.TryParse(m.Groups[1].Value, out var n)) return null;
+        var cmp = m.Groups[2].Value;
+        return c =>
+        {
+            var mv = c is Card card ? card.ManaCostValue.TotalValue : ManaCost.Parse(c.ManaCost).TotalValue;
+            return cmp switch
+            {
+                "less" => mv <= n,
+                "greater" or "more" => mv >= n,
+                _ => mv == n,
+            };
+        };
+    }
+
+    private static readonly Regex KeywordRider = new(
+        @"\b(?:card|cards|permanent|permanents|creature|creatures|artifact|artifacts|enchantment|enchantments|planeswalker|planeswalkers)\s+(with|without)\s+(flying|reach|defender|trample|haste|deathtouch|lifelink|vigilance|first\s+strike|double\s+strike|menace|flash)\b",
+        RegexOptions.CultureInvariant);
+
+    /// <summary>CR 702 — "creature with flying", "attacking creature without
+    /// flying": whether the permanent has the keyword. Null when the
+    /// description has no such rider.</summary>
+    internal static Func<ICard, bool>? KeywordAbilityRider(string? description)
+    {
+        var d = (description ?? string.Empty).ToLowerInvariant();
+        var m = KeywordRider.Match(d);
+        if (!m.Success) return null;
+        var with = m.Groups[1].Value == "with";
+        var keyword = Regex.Replace(m.Groups[2].Value, @"\s+", " ");
+        // In a list of types the rider belongs to the word it follows:
+        // "artifact, enchantment, or creature with flying" (Airship Crash)
+        // is an artifact, an enchantment, or a creature with flying
+        // (CR 115.1). A permanent of another listed type needs no keyword.
+        var riderWord = Regex.Match(m.Value, @"^\w+").Value;
+        var others = ListedTypes.Matches(d[..m.Index])
+            .Select(x => x.Groups[1].Value)
+            .Where(w => w != riderWord.TrimEnd('s'))
+            .Select(w => Enum.Parse<CardType>(w, ignoreCase: true))
+            .Distinct()
+            .ToList();
+        if (others.Count == 0) return c => HasKeyword(c, keyword) == with;
+        return c => others.Any(c.HasType) || HasKeyword(c, keyword) == with;
+    }
+
+    private static readonly Regex ListedTypes = new(
+        @"\b(artifact|creature|enchantment|land|planeswalker)s?\s*(?:,|\bor\b)",
+        RegexOptions.CultureInvariant);
+
+    private static bool HasKeyword(ICard c, string keyword)
+    {
+        IEnumerable<string> keywords = c is Permanent { ActiveEffects: { } effects } p
+            ? effects.Compute(p).Keywords
+            : c.Abilities.OfType<Majik.Core.Abilities.KeywordAbility>().Select(k => k.Keyword);
+        return keywords.Any(k => string.Equals(k, keyword, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The card a candidate is or carries (a spell's card), or null
+    /// for a player or an ability.</summary>
+    private static ICard? CardOf(object o) => o switch
+    {
+        Majik.Core.Spells.ISpell s => s.Card,
+        ICard c => c,
+        _ => null,
+    };
+
+    /// <summary>Whether <paramref name="o"/> meets the characteristic and
+    /// mana value riders of <paramref name="description"/>.</summary>
+    internal static bool MeetsCharacteristicRiders(object o, string? description)
+    {
+        if (CardOf(o) is not { } c) return true;
+        if (CharacteristicRider(description) is { } chars && !chars(c)) return false;
+        if (o is not Majik.Core.Spells.ISpell && CardManaValueRider(description) is { } mv && !mv(c)) return false;
+        if (o is not Majik.Core.Spells.ISpell && KeywordAbilityRider(description) is { } kw && !kw(c)) return false;
+        return true;
+    }
+
+    private static bool HasCardType(ICard c, CardType t) => t switch
+    {
+        CardType.Creature when c is Permanent { Zone: Majik.Core.Zones.ZoneType.Battlefield } p => p.IsEffectivelyCreature(),
+        CardType.Planeswalker when c is Permanent { Zone: Majik.Core.Zones.ZoneType.Battlefield } p => p.IsEffectivePlaneswalker(),
+        _ => c.HasType(t),
+    };
+
+    private static string StripNon(string w) => w.StartsWith("non-", StringComparison.Ordinal) ? w[4..] : w[3..];
+
+    private static ManaColor ParseColor(string w) => Enum.Parse<ManaColor>(w, ignoreCase: true);
+
+    private static readonly Regex PermanentTypeList = new(
+        @"\b((?:artifact|creature|enchantment|land|planeswalker)s?(?:(?:,\s*(?:or\s+|and/or\s+)?|\s+or\s+|\s+and/or\s+)(?:artifact|creature|enchantment|land|planeswalker)s?)+)\b(?!\s+(?:spell|card|artifact|creature|enchantment|land|planeswalker))",
+        RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// CR 115.1 / 205.2a — "target artifact, creature, or planeswalker",
+    /// "target artifact or creature", "target artifact, enchantment, or
+    /// land": a permanent of any of the listed types. Null for a single type,
+    /// for the two lists with their own categories ("creature or
+    /// planeswalker", "artifact or enchantment"), and for lists of spells or
+    /// cards.
+    /// </summary>
+    internal static IReadOnlyList<CardType>? PermanentTypes(string? description)
+    {
+        var phrase = TargetNounPhrase(description);
+        if (phrase.Contains("player") || phrase.Contains("spell") || phrase.Contains("card")
+            || phrase.Contains("graveyard") || phrase.Contains("opponent") && !phrase.Contains("control")) return null;
+        var m = PermanentTypeList.Match(phrase);
+        if (!m.Success) return null;
+        var types = Regex.Matches(m.Groups[1].Value, @"artifact|creature|enchantment|land|planeswalker")
+            .Select(x => Enum.Parse<CardType>(x.Value, ignoreCase: true))
+            .Distinct()
+            .ToList();
+        if (types.Count < 2) return null;
+        var set = types.ToHashSet();
+        if (set.SetEquals(new[] { CardType.Creature, CardType.Planeswalker })
+            || set.SetEquals(new[] { CardType.Artifact, CardType.Enchantment })) return null;
+        return types;
+    }
+
+    private static bool HasAnyPermanentType(object o, IReadOnlyList<CardType> types) =>
+        o is Permanent p && types.Any(t => HasCardType(p, t));
+}

@@ -72,7 +72,8 @@ public partial class FactorySpellsInAGameTests
         public ZoneType From { get; init; } = ZoneType.Hand;
         /// <summary>The cast option kind to use (CR 601.2b), e.g. "Flashback"; null = normal cast.</summary>
         public string? OptionKind { get; init; }
-        /// <summary>Targets by name, in prompt order: "Alice"/"Bob" for a player, else a card name.</summary>
+        /// <summary>Targets by name, in prompt order: "Alice"/"Bob" for a player, else a card name;
+        /// "A+B" answers one prompt with both.</summary>
         public string[] Targets { get; init; } = [];
         /// <summary>Answers to the choose-X prompts that follow the cast (cast X, then resolution amounts).</summary>
         public int[] Xs { get; init; } = [];
@@ -235,12 +236,15 @@ public partial class FactorySpellsInAGameTests
             if (Expects(nameof(MulliganCommand))) answer = new MulliganCommand(Keep: true);
             else if (Expects(nameof(ChooseTargetsCommand)))
             {
-                Guid? pick = null;
-                lock (targets) if (targets[me.Id].Count > 0) pick = Named(targets[me.Id].Dequeue());
-                pick ??= p.StackCandidates is { Count: > 0 } s ? s[0].Id
-                    : p.PlayerCandidates is { Count: > 0 } pl ? pl.First(c => c.Id == them.Id).Id
-                    : p.Candidates![0].InstanceId;
-                answer = new ChooseTargetsCommand(new[] { pick.Value });
+                var picks = new List<Guid>();
+                lock (targets) if (targets[me.Id].Count > 0)
+                    foreach (var n in targets[me.Id].Dequeue().Split('+'))
+                        if (Named(n) is { } id) picks.Add(id);
+                if (picks.Count == 0)
+                    picks.Add(p.StackCandidates is { Count: > 0 } s ? s[0].Id
+                        : p.PlayerCandidates is { Count: > 0 } pl ? pl.First(c => c.Id == them.Id).Id
+                        : p.Candidates![0].InstanceId);
+                answer = new ChooseTargetsCommand(picks);
             }
             else if (Expects(nameof(ChooseManaCommand)))
             {
@@ -941,7 +945,7 @@ public partial class FactorySpellsInAGameTests
         t.Find(t.Alice, "Lightning Bolt", ZoneType.Library).Should().NotBeNull();
     }
 
-    [Fact(Skip = "#3629: suspend is not wired in a live game (no Suspend cast option, no SuspendedCardRegistry), and with no mana cost Glimpse of Tomorrow can't be cast from hand")]
+    [Fact]
     public async Task GlimpseOfTomorrow_IsSuspended_AndResolvesWhenTheLastTimeCounterIsRemoved()
     {
         var alice = new Seat { Hand = ["Glimpse of Tomorrow"], Battlefield = ["Grizzly Bears"], Lands = Lands(CardSubtype.Mountain, 2) };
@@ -949,8 +953,10 @@ public partial class FactorySpellsInAGameTests
         var t = Build(alice, bob);
         var glimpse = t.Find(t.Alice, "Glimpse of Tomorrow", ZoneType.Hand)!;
 
-        // Suspend 3 — {R}{R}: exiled on turn 1, cast on Alice's third upkeep (turn 5).
-        await Play(t, alice, bob, 5, 0,
+        // Suspend 3—{R}{R}: exiled on turn 1 with 3 time counters; one is removed
+        // at each of Alice's upkeeps (turns 3, 5, 7) and the last removal casts it
+        // (CR 702.62a).
+        await Play(t, alice, bob, 7, 0,
             new Step(true, "Glimpse of Tomorrow", () => true) { OptionKind = "Suspend" });
 
         t.Cast.Should().Contain("Glimpse of Tomorrow");
