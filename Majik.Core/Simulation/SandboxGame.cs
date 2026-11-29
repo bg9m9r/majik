@@ -203,12 +203,8 @@ public sealed class SandboxGame
             // behaviour for instants/sorceries.
             spellDefinitionResolver: Majik.Core.CardData.SpellDefinitionResolverFactory.Create(
                 cardRepo,
-                replacements: replacements,
-                effects: continuousEffects,
-                triggers: triggers,
-                eventBus: bus,
-                zones: zones,
-                players: () => cloned.Players.ToList()),
+                new Majik.Core.CardData.GameServices(continuousEffects, replacements, triggers, bus, zones, stack,
+                    () => cloned.Players.ToList())),
             continuousEffects: continuousEffects,
             landDropTracker: landDropTracker);
 

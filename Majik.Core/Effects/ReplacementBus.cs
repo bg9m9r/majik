@@ -17,6 +17,10 @@ public sealed class ReplacementBus
 {
     private readonly List<object> _effects = new();
 
+    /// <summary>Registered replacement effects (the double-registration
+    /// guard and the card-build path compare counts, #3654 stage 1).</summary>
+    public int Count => _effects.Count;
+
     public void Register<TIntent>(IReplacementEffect<TIntent> effect) where TIntent : class
     {
         if (effect == null) throw new ArgumentNullException(nameof(effect));

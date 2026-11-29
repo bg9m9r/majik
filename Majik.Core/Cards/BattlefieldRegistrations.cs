@@ -1,0 +1,68 @@
+using Majik.Core.Zones;
+
+namespace Majik.Core.Cards;
+
+/// <summary>
+/// What a card puts into the game's services only while it is on the
+/// battlefield: a static ability's continuous effect (CR 611.3a), a
+/// replacement effect that applies while it is in play (CR 614), a rules
+/// restriction (Teferi's sorcery-speed casting, CR 307.1 / 117.1a).
+///
+/// The card owns the lifetime. <see cref="Card.Zone"/> is the one place every
+/// zone move goes through (ZoneService and every direct move set it), so the
+/// registrations are made when the card enters the battlefield and undone
+/// when it leaves for any zone (graveyard, exile, hand, library, stack),
+/// whatever moved it. A card that comes back is a new object (CR 400.7) and
+/// registers afresh. A control change (CR 108.4, 110.2) undoes and redoes
+/// them, so a registration that reads the controller reads the new one. A
+/// factory therefore cannot forget to remove what it registered.
+/// </summary>
+internal sealed class BattlefieldRegistrations
+{
+    private readonly List<Entry> _entries = new();
+
+    /// <summary>How many registrations are made right now (guard tests).</summary>
+    internal int ActiveCount => _entries.Count(e => e.IsActive);
+
+    internal int Count => _entries.Count;
+
+    internal void Add(Func<Action> register, bool onBattlefield)
+    {
+        var entry = new Entry(register);
+        _entries.Add(entry);
+        if (onBattlefield) entry.Activate();
+    }
+
+    internal void OnZoneChanged(ZoneType from, ZoneType to)
+    {
+        if (from == to) return;
+        if (from == ZoneType.Battlefield) foreach (var e in _entries) e.Deactivate();
+        if (to == ZoneType.Battlefield) foreach (var e in _entries) e.Activate();
+    }
+
+    internal void OnControllerChanged()
+    {
+        foreach (var e in _entries)
+        {
+            if (!e.IsActive) continue;
+            e.Deactivate();
+            e.Activate();
+        }
+    }
+
+    private sealed class Entry(Func<Action> register)
+    {
+        private Action? _undo;
+
+        public bool IsActive => _undo is not null;
+
+        public void Activate() => _undo ??= register();
+
+        public void Deactivate()
+        {
+            var undo = _undo;
+            _undo = null;
+            undo?.Invoke();
+        }
+    }
+}

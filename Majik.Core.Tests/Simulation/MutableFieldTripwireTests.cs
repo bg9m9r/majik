@@ -33,6 +33,8 @@ public sealed class MutableFieldTripwireTests
         {
             // ── raw backing fields ──────────────────────────────────────────
             "_abilities",                           // COPIED (AddRange — shared ability refs, definition)
+            "_battlefieldRegistrations",            // NOT COPIED: the live card's while-on-battlefield registrations (#3654 stage 1) close over the live game's services; a sim clone must never make them (the clone's continuous effects are cloned with the effects service)
+            "ZoneChanged",                          // NOT COPIED: live-game listeners (the trigger binding of a context-built card); a sim clone has none
             "_abilitiesView",                       // DERIVED-CACHE: lazy AsReadOnly wrapper over _abilities; not copied — clone re-creates lazily over its OWN list
             "_cardTypesView",                       // DERIVED-CACHE: lazy AsReadOnly wrapper over _cardTypes; not copied — clone re-creates lazily
             "_supertypesView",                      // DERIVED-CACHE: lazy AsReadOnly wrapper over _supertypes; not copied — clone re-creates lazily
