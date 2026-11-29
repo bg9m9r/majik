@@ -233,7 +233,31 @@ public sealed class BotPlayerAgent : IPlayerAgent
         => WrapAsync(() => _strategy.OrderTriggers(ctx, mine), ct);
 
     public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
-        => WrapAsync(() => _strategy.PickMana(ctx, _self, cost), ct);
+        => WrapAsync(() => SpendManaTokensIfNeeded(_strategy.PickMana(ctx, _self, cost), cost), ct);
+
+    /// <summary>
+    /// CR 601.2g — auto-pay never sacrifices a source (#3683), so when the
+    /// strategy answers auto-pay and only a source made to be spent for mana
+    /// can complete the cost (a Treasure, an Eldrazi Spawn or Scion, Lotus
+    /// Bloom, Chromatic Sphere: its cost sacrifices only itself, and it is a
+    /// token or not a creature), the bot names the sources itself. A creature
+    /// card that sacrifices itself (Wild Cantor) or a cost that sacrifices
+    /// another permanent (Phyrexian Tower) is never chosen here.
+    /// </summary>
+    private ManaPayment SpendManaTokensIfNeeded(ManaPayment picked, ManaCost cost)
+    {
+        if (picked.IsCancelled || picked.Sources.Count > 0 || _self.ManaPool.CanPay(cost)) return picked;
+        var layers = _self.Zones.Battlefield.GetCards().OfType<Permanent>()
+            .Select(p => p.ActiveEffects).FirstOrDefault(e => e != null);
+        var resolver = new Majik.Core.Costs.ManaPaymentResolver(layers);
+        if (resolver.TryAutoSelectSources(_self, cost, out _)) return picked;
+        return resolver.TrySelectSourcesAllowing(_self, cost, MadeToBeSpent, out var named) ? named : picked;
+    }
+
+    private static bool MadeToBeSpent(Majik.Core.Abilities.IManaAbility ability) =>
+        ability.CostSacrificesOnlyItsSource
+        && ability.Source is Permanent source
+        && (source.IsToken || source is not Creature);
 
     // Deferral animated-noncreature-as-combatant (4B) — the eligible lists are
     // now Permanent-typed; IBotStrategy still keys off Creature, so project to
