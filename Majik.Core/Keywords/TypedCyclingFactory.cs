@@ -52,14 +52,9 @@ namespace Majik.Core.Keywords;
 /// </para>
 ///
 /// <para>
-/// CR 702.32d also stipulates that typed-cycling activated abilities
-/// publish the same <see cref="CardCycledEvent"/> as generic Cycling so
-/// CR 702.32d "Whenever a player cycles" subscribers (Lightning Rift,
-/// Astral Slide, Astral Drift, Decree of Justice) fire uniformly across
-/// generic Cycling and every Type-cycling variant. Publication happens
-/// at the tail of the resolve body — after the discard + tutor + shuffle
-/// — matching the post-resolve timing the generic
-/// <see cref="CyclingFactory"/> uses.
+/// Typecycling is cycling (CR 702.29e), so its discard is a cycling
+/// discard exactly as in <see cref="CyclingFactory"/>: paying it publishes
+/// <see cref="CardCycledEvent"/> as the ability is activated (CR 702.29c).
 /// </para>
 ///
 /// <para>
@@ -88,9 +83,8 @@ public static class TypedCyclingFactory
     /// library for the first card matching <paramref name="predicate"/>,
     /// reveal it (no event emission in v1 — same posture as Stoneforge
     /// Mystic / Sylvan Scrying), zone-move to hand, then shuffle (CR
-    /// 701.20a). When an <paramref name="eventBus"/> is supplied the
-    /// resolve body publishes <see cref="CardCycledEvent"/> at the tail
-    /// so CR 702.32d "Whenever a player cycles" subscribers fire.
+    /// 701.20a). Paying the discard publishes <see cref="CardCycledEvent"/>
+    /// (CR 702.29c).
     /// </para>
     ///
     /// <para>
@@ -122,9 +116,8 @@ public static class TypedCyclingFactory
     /// target for agent prompt UIs ("Forest card", "Sliver card",
     /// "land card"). Default is <paramref name="typedKeyword"/> minus
     /// the trailing "cycling" — i.e. "Forestcycling" → "Forest card".</param>
-    /// <param name="eventBus">Optional event bus the resolve body
-    /// publishes <see cref="CardCycledEvent"/> against. When null no
-    /// event fires (shape-only path).</param>
+    /// <param name="eventBus">Optional bus for <see cref="CardCycledEvent"/>
+    /// when the cost is paid without one; null means the owner's game bus.</param>
     /// <returns>The attached <see cref="ActivatedAbility"/>, for callers
     /// that need to wire test assertions or stamp additional metadata.
     /// The ability has already been added to <paramref name="source"/>.</returns>
@@ -181,12 +174,6 @@ public static class TypedCyclingFactory
                         // CR 702.32d — typecycling prints "reveal it".
                         revealReason: source.Name)
                     .ConfigureAwait(false);
-
-                // CR 702.32d — publish the "cycled" event after the
-                // tutor + shuffle so subscribers (Lightning Rift,
-                // Astral Slide, etc.) see the post-resolve state
-                // (card in graveyard + tutored card in hand).
-                eventBus?.Publish(new CardCycledEvent(source, owner));
             });
 
         var ability = new ActivatedAbility(
@@ -195,7 +182,9 @@ public static class TypedCyclingFactory
             costs: new ICost[]
             {
                 cycleCost,
-                new DiscardSelfCost(source),
+                // CR 702.29c — paying this discard is cycling the card
+                // (CardCycledEvent on activation; see CyclingFactory).
+                new DiscardSelfCost(source, cycling: true, cyclingBus: eventBus),
             },
             effects: new IEffect[] { tutorEffect });
 

@@ -98,7 +98,7 @@ public class CastPromptDeadEndTests
                     if (cast) _zoneAfterCast ??= card.Zone;
                     answer = new PassPriorityCommand();
                 }
-                else answer = onCastPrompt(p);
+                else answer = (GameCommand?)CleanupDiscardAnswer.For(p) ?? onCastPrompt(p);
             }
             if (answer != null) _ = facade.SubmitAsync(answer with { PlayerId = p.PlayerId });
         });
