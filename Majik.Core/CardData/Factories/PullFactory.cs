@@ -88,6 +88,16 @@ namespace Majik.Core.CardData.Factories;
 [CardName("Pull")]
 public static class PullFactory
 {
+    /// <summary>
+    /// Issue 3640, stage 2 — the Pull half's spell, cast from its split card
+    /// (CR 709.3): the cast dispatcher finds it by the half's name.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return PullFactory.BuildSpellDefinition(ctx.Caster, ctx.Resolver, ctx.Zones, ctx.Triggers);
+    }
+
     public const string CardName = "Pull";
     public const string SisterName = "Push";
     public const string Slug = "pull";

@@ -184,6 +184,20 @@ public sealed class ScryfallCardFactory
         Majik.Core.Stack.Stack? stack = null,
         ICard? card = null)
     {
+        // CR 709.3 — one half of a split card, looked up through its stand-in
+        // (SplitCards.HalfReference): that half's stage-2 definition, keyed
+        // by the half's name, bound against the whole card.
+        if (card is not null && SplitCards.TryGetHalf(card, out var whole, out var half)
+            && SplitCards.For(whole) is { } halfOf)
+        {
+            var wholeEntity = _repo.GetByName(whole.Name);
+            if (wholeEntity == null
+                || !NamedSpellDefinitions.TryGet(halfOf[half].Name, out var halfDefinition)) return null;
+            return halfDefinition(new SpellTemplates.SpellBindContext(
+                wholeEntity, caster, targetResolver, _effects, stack, _replacements,
+                _triggers, _eventBus, _zones, whole, _players?.Invoke()));
+        }
+
         var entity = _repo.GetByName(name);
         if (entity == null) return null;
 
@@ -234,8 +248,12 @@ public sealed class ScryfallCardFactory
         // the name being cast first: a modal double-faced card's front face
         // is cast under its own name, while its entity carries the combined
         // "Front // Back" name (issue 3623).
+        // A split card cast without naming a half is cast as its left half,
+        // whose characteristics the card object carries (CR 709.3).
         if (!NamedSpellDefinitions.TryGet(name, out var definition)
-            && !NamedSpellDefinitions.TryGet(entity.Name, out definition)) return null;
+            && !NamedSpellDefinitions.TryGet(entity.Name, out definition)
+            && !(SplitCards.Named(entity.Name) is { } split
+                 && NamedSpellDefinitions.TryGet(split.Left.Name, out definition))) return null;
         return definition(new SpellTemplates.SpellBindContext(
             entity, caster, targetResolver, _effects, stack, _replacements,
             _triggers, _eventBus, _zones, card, _players?.Invoke()));
