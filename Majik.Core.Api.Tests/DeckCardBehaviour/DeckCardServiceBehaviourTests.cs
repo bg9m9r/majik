@@ -53,7 +53,7 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
         ["Nishoba Brawler"] = "is 0/3, should be 2/3",
         ["Ocelot Pride"] = "no Cat token at the end step after gaining life (life 23)",
         ["Orcish Bowmasters"] = "no Orc Army was amassed",
-        ["Pinnacle Monk"] = "after a noncreature spell it is 2/2, should be 3/4 (prowess, CR 702.108)",
+        ["Pinnacle Monk"] = "after a noncreature spell it is 2/2, should be 3/3 (printed 2/2, prowess, CR 702.108)",
         ["Pithing Needle"] = "Bob can still activate Mishra's Bauble",
         ["Quantum Riddler"] = "its enters-draw with an empty hand left 1 cards in hand, should be 2 (one card, plus one more)",
         ["Rest in Peace"] = "graveyards hold [Lightning Bolt,Grizzly Bears]; its enters-trigger and replacement should leave none",
@@ -99,8 +99,6 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
         // ---- lands: enters tapped (CR 614.1c) and their printed abilities ----
         ["Agna Qel'a"] = () => Both(EntersTapped("Agna Qel'a", Array.Empty<string>(), true), EntersTapped("Agna Qel'a", new[] { "Island" }, false)),
         ["Arena of Glory"] = () => Both(EntersTapped("Arena of Glory", Array.Empty<string>(), true), EntersTapped("Arena of Glory", new[] { "Mountain" }, false, anyAbilities: 2)),
-        ["Castle Locthwain"] = () => Both(EntersTapped("Castle Locthwain", Array.Empty<string>(), true), EntersTapped("Castle Locthwain", new[] { "Swamp" }, false, activated: 1)),
-        ["Dalkovan Encampment"] = () => Both(EntersTapped("Dalkovan Encampment", Array.Empty<string>(), true), EntersTapped("Dalkovan Encampment", new[] { "Mountain" }, false, activated: 1)),
         ["Mistrise Village"] = () => Both(EntersTapped("Mistrise Village", Array.Empty<string>(), true), EntersTapped("Mistrise Village", new[] { "Forest" }, false, activated: 1)),
         ["Monumental Henge"] = () => Both(EntersTapped("Monumental Henge", Array.Empty<string>(), true), EntersTapped("Monumental Henge", new[] { "Plains" }, false, activated: 1)),
         ["Shifting Woodland"] = () => Both(EntersTapped("Shifting Woodland", Array.Empty<string>(), true), EntersTapped("Shifting Woodland", new[] { "Forest" }, false, activated: 1)),
@@ -111,13 +109,18 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
         ["Seachrome Coast"] = () => FastLand("Seachrome Coast"),
         ["Spirebluff Canal"] = () => FastLand("Spirebluff Canal"),
         ["Hall of Storm Giants"] = () => Both(EntersTapped("Hall of Storm Giants", W(2), true), EntersTapped("Hall of Storm Giants", W(1), false)),
-        ["Celestial Colonnade"] = () => EntersTapped("Celestial Colonnade", Array.Empty<string>(), true, activated: 1),
         ["Indatha Triome"] = () => Both(EntersTapped("Indatha Triome", Array.Empty<string>(), true), CyclingOffered("Indatha Triome")),
         ["Ketria Triome"] = () => Both(EntersTapped("Ketria Triome", Array.Empty<string>(), true), CyclingOffered("Ketria Triome")),
         ["Xander's Lounge"] = () => Both(EntersTapped("Xander's Lounge", Array.Empty<string>(), true), CyclingOffered("Xander's Lounge")),
-        ["Cavern of Souls"] = () => EntersTapped("Cavern of Souls", Array.Empty<string>(), false, manaAbilities: 2),
         ["Bojuka Bog"] = BojukaBog,
         ["Ugin's Labyrinth"] = UginsLabyrinth,
+
+        // ---- lands: ability present, not exercised (the check counts the
+        //      printed ability; exercising it is a later item) ----
+        ["Castle Locthwain"] = () => Both(EntersTapped("Castle Locthwain", Array.Empty<string>(), true), EntersTapped("Castle Locthwain", new[] { "Swamp" }, false, activated: 1)),
+        ["Dalkovan Encampment"] = () => Both(EntersTapped("Dalkovan Encampment", Array.Empty<string>(), true), EntersTapped("Dalkovan Encampment", new[] { "Mountain" }, false, activated: 1)),
+        ["Celestial Colonnade"] = () => EntersTapped("Celestial Colonnade", Array.Empty<string>(), true, activated: 1),
+        ["Cavern of Souls"] = () => EntersTapped("Cavern of Souls", Array.Empty<string>(), false, manaAbilities: 2),
 
         // ---- characteristic-defining and static P/T (CR 604.3, 613.4) ----
         ["Wild Nacatl"] = () => CreatureSize("Wild Nacatl", new[] { "Mountain", "Plains", "Forest" }, 3, 3),
@@ -144,16 +147,18 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
         ["Laboratory Maniac"] = LaboratoryManiac,
         ["Quantum Riddler"] = QuantumRiddler,
 
-        // ---- restrictions on the opponent (CR 101.2, 602.5) ----
+        // ---- activation restrictions on the opponent (CR 101.2, 602.5) ----
         ["Cursed Totem"] = CursedTotem,
         ["Karn, the Great Creator"] = () => BobCannotActivateBauble("Karn, the Great Creator"),
         ["Pithing Needle"] = () => BobCannotActivateBauble("Pithing Needle"),
+
+        // ---- casting restrictions on the opponent (CR 101.2, 601.3) ----
         ["Teferi, Time Raveler"] = () => BobCannotCastBolt("Teferi, Time Raveler"),
         ["Voice of Victory"] = () => BobCannotCastBolt("Voice of Victory"),
 
         // ---- triggered abilities (CR 603) ----
         ["Monastery Swiftspear"] = () => Prowess("Monastery Swiftspear", 2, 3),
-        ["Pinnacle Monk"] = () => Prowess("Pinnacle Monk", 3, 4, graveyard: new[] { "Opt" }),
+        ["Pinnacle Monk"] = () => Prowess("Pinnacle Monk", 3, 3, graveyard: new[] { "Opt" }),
         ["Orcish Bowmasters"] = OrcishBowmasters,
         ["Ocelot Pride"] = OcelotPride,
         ["Ranger-Captain of Eos"] = RangerCaptain,
