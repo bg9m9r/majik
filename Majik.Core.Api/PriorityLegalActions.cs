@@ -38,9 +38,11 @@ namespace Majik.Core.Api;
 /// gates via <see cref="ActionValidator"/> (CR 602.5c / 307.5), the context-aware
 /// <see cref="ActivatedAbility.CanActivateNow(GameContext?)"/>, and
 /// <see cref="CostPayment.CanPayCosts(Player, IEnumerable{ICost}, ManaSpendContext)"/>
-/// — exactly DispatchActivate's gate. That gate pays mana from the FLOATING POOL
-/// ONLY, so an ability with a mana cost is listed only once enough mana is
-/// floating ({T} costs honour CR 302.6 summoning sickness).</item>
+/// for the costs other than mana, and for the mana cost the same pool-then-sources
+/// check as a cast (CR 601.2g-h, 602.2b), leaving out the ability's own source when
+/// its cost taps or sacrifices it — the dispatchers pay it the same way
+/// (<see cref="ActivationMana"/>, #3692). {T} costs honour CR 302.6 summoning
+/// sickness.</item>
 /// <item><b>Activated from the hand or a graveyard</b> — CR 113.6 / 602.1: the
 /// same checks for a non-mana activated ability of a card Self owns in its hand
 /// or graveyard, when the ability's cost names that zone
@@ -157,7 +159,7 @@ public static class PriorityLegalActions
                 var controller = permanent.Controller ?? permanent.Owner;
                 if (!ReferenceEquals(controller, self)) continue;
                 var list = Guard<IReadOnlyList<IAbility>>(permanent, "abilities", () => permanent.Abilities.ToList(), fallback: Array.Empty<IAbility>());
-                CollectAbilities(permanent, list, self, ctx, sorceryWindow, abilities);
+                CollectAbilities(permanent, list, self, ctx, sorceryWindow, sources, abilities);
             }
         }
 
@@ -171,7 +173,7 @@ public static class PriorityLegalActions
             {
                 if (activated is IManaAbility) continue;
                 if (Guard(card, "ability", () => ActivationZone.Of(activated) == card.Zone
-                        && IsActivatable(activated, card, self, ctx, sorceryWindow)))
+                        && IsActivatable(activated, card, self, ctx, sorceryWindow, sources)))
                 {
                     abilities.Add(new AbilityRefDto(card.InstanceId, activated.Id, ActivatedKind));
                 }
@@ -206,7 +208,7 @@ public static class PriorityLegalActions
 
     private static void CollectAbilities(
         Permanent permanent, IEnumerable<IAbility> abilities, Player self, GameContext ctx, bool sorceryWindow,
-        List<AbilityRefDto> into)
+        IReadOnlyList<ManaSource> sources, List<AbilityRefDto> into)
     {
         var manaListed = false;
         foreach (var ability in abilities)
@@ -242,7 +244,7 @@ public static class PriorityLegalActions
                     // CR 113.6 — an ability that works from the hand or a
                     // graveyard is not activated from the battlefield.
                     if (!ActivationZone.IsOffBattlefield(activated)
-                        && IsActivatable(activated, permanent, self, ctx, sorceryWindow))
+                        && IsActivatable(activated, permanent, self, ctx, sorceryWindow, sources))
                     {
                         into.Add(new AbilityRefDto(permanent.InstanceId, activated.Id, ActivatedKind));
                     }
@@ -258,7 +260,8 @@ public static class PriorityLegalActions
     }
 
     private static bool IsActivatable(
-        IActivatedAbility ability, ICard source, Player self, GameContext ctx, bool sorceryWindow)
+        IActivatedAbility ability, ICard source, Player self, GameContext ctx, bool sorceryWindow,
+        IReadOnlyList<ManaSource> sources)
     {
         // CR 602.5c / 307.5 — suppression, activate-only-if, sorcery-speed rider.
         if (!Validator.ValidateAction(new ActivateAbilityAction(ability, self, sorceryWindow)).IsValid)
@@ -270,13 +273,28 @@ public static class PriorityLegalActions
         {
             return false;
         }
-        // CR 602.2b / 601.2h — DispatchActivate's own payability gate (floating
-        // pool for mana; {T} via AdditionalCost → CR 302.6 summoning sickness).
-        if (!new CostPayment().CanPayCosts(self, ability.Costs, ManaSpendContext.ForAbilityCost(source))) return false;
+        // CR 602.2b / 601.2g-h — the costs are payable: everything but mana as
+        // DispatchActivate pays it ({T} via AdditionalCost → CR 302.6 summoning
+        // sickness), and the mana from the pool plus untapped sources, as for a
+        // cast (#3692). A source the cost taps or sacrifices makes no mana for it.
+        if (!CanPayActivationCosts(ability, source, self, sources)) return false;
         // CR 602.2b — an ability that requires targets is activated only if
         // enough legal targets exist (same pools the activation prompts with).
         return ability is not ActivatedAbility withTargets
             || Targeting.TargetFeasibility.HasLegalTargets(withTargets.TargetRequests, ctx);
+    }
+
+    private static bool CanPayActivationCosts(
+        IActivatedAbility ability, ICard source, Player self, IReadOnlyList<ManaSource> sources)
+    {
+        var spend = ManaSpendContext.ForAbilityCost(source);
+        var payment = new CostPayment();
+        if (payment.CanPayCosts(self, ability.Costs, spend)) return true;
+        if (ActivationMana.ManaPart(ability.Costs) is not { } mana) return false;
+        if (!payment.CanPayCosts(self, ActivationMana.NonMana(ability.Costs), spend)) return false;
+        var spent = ActivationMana.SourceSpentByCost(ability.Costs, source);
+        var usable = spent is null ? sources : sources.Where(s => !ReferenceEquals(s.Permanent, spent)).ToList();
+        return CanAfford(source, self, mana, usable);
     }
 
     private static bool IsCastable(
@@ -362,7 +380,7 @@ public static class PriorityLegalActions
     }
 
     /// <summary>One untapped permanent's mana capability (each source taps once).</summary>
-    private sealed record ManaSource(IReadOnlyList<ManaCost> Outputs)
+    private sealed record ManaSource(Permanent Permanent, IReadOnlyList<ManaCost> Outputs)
     {
         public int MaxTotal => Outputs.Count == 0 ? 0 : Outputs.Max(o => o.TotalValue);
     }
@@ -379,7 +397,7 @@ public static class PriorityLegalActions
                 .Where(SafeCanActivate)
                 .Select(a => a.ManaGenerated)
                 .ToList(), fallback: Array.Empty<ManaCost>());
-            if (outputs.Count > 0) list.Add(new ManaSource(outputs));
+            if (outputs.Count > 0) list.Add(new ManaSource(perm, outputs));
         }
         return list;
     }
