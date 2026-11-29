@@ -644,7 +644,7 @@ public static class RealGameProbe
             }
         }
 
-        await f.StartFullGameAsync(firstPlayerSlot: window == Window.InResponse ? 1 : 0, maxTurns: 1, rng: new GameRandom(seed));
+        await f.StartFullGameAsync(firstPlayerSlot: window == Window.InResponse ? 1 : 0, maxTurns: 1, rng: new GameRandom(seed), logicalClock: StartingPosition.ClockFor(f));
         var game = f.FullGameTask!;
         if (await Task.WhenAny(game, Task.Delay(TimeSpan.FromSeconds(20))) != game)
         {
