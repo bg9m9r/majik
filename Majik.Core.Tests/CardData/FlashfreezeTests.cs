@@ -136,14 +136,16 @@ public class FlashfreezeTests
         agent.QueueMana(ManaPayment.Empty);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
-        await _flow.CastAsync(
+        // CR 601.2c / 115.1 — a blue spell is not a legal target for "target
+        // red or green spell": the cast is illegal and reversed (CR 732.1).
+        var cast = () => _flow.CastAsync(
             _alice, card,
             FlashfreezeFactory.BuildSpellDefinition(o => o, _stack),
             agent, ctx, alternativeCost: null);
 
-        _resolver.ResolveTop(_stack);
-
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Cancel is not a legal target*");
         bobCounter.Zone.Should().NotBe(ZoneType.Graveyard,
             because: "Flashfreeze does not counter blue (non-red, non-green) spells");
+        card.Zone.Should().Be(ZoneType.Hand, "the illegal cast is reversed");
     }
 }

@@ -165,7 +165,7 @@ public static class TerrarionFactory
                 canActivateCheck: () => !card.IsTapped
                                         && card.Zone == ZoneType.Battlefield
                                         && owner.ManaPool.CanPay(twoGeneric),
-                additionalCostPayer: payer => PayCostAndSacrifice(card, owner, payer, twoGeneric)));
+                additionalCostPayer: payer => PayCostAndSacrifice(card, owner, payer, twoGeneric)) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
 
         // ----------------------------------------------------------------

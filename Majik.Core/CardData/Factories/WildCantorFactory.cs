@@ -91,7 +91,7 @@ public static class WildCantorFactory
                 manaGenerated: ManaCost.Parse(color),
                 canActivateCheck: () => cantor.Zone == ZoneType.Battlefield,
                 additionalCostPayer: _ => SacrificeCantor(cantor),
-                tapsAsCost: false));
+                tapsAsCost: false) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
 
         return cantor;
