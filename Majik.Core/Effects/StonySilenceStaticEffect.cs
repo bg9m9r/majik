@@ -9,8 +9,8 @@ namespace Majik.Core.Effects;
 
 /// <summary>
 /// Stony Silence — printed static (CR 602.5c / 605):
-/// "Activated abilities of artifacts can't be activated unless they're
-/// mana abilities."
+/// "Activated abilities of artifacts can't be activated." (mana abilities
+/// included, CR 605.1a)
 ///
 /// Lifecycle binder analogous to
 /// <see cref="OpponentArtifactActivatedSuppressionEffect"/>, but global —
@@ -22,13 +22,11 @@ namespace Majik.Core.Effects;
 /// On Detach (or on LTB via <see cref="CardMovedEvent"/>), the
 /// registration is removed.
 ///
-/// CR 605 mana-ability exemption is enforced by
-/// <see cref="ActivatedAbilityRestrictions.IsActivatedAbilityRestricted(IActivatedAbility)"/>
-/// before the predicate runs — Stony Silence's printed text is consistent
-/// with that since "activated abilities" in CR vocabulary excludes mana
-/// abilities (CR 605.1a). <see cref="Majik.Core.Services.ManaAbilityActivator"/>
-/// further routes mana abilities around <see cref="ActionValidator"/>
-/// entirely.
+/// CR 605.1a — a mana ability is an activated ability, and the printed text
+/// has no "unless they're mana abilities" exemption, so artifact mana
+/// abilities are stopped too: a second registration
+/// (<see cref="ActivatedAbilityRestrictions.AddManaAbilityRestriction"/>) is
+/// consulted by <see cref="ManaAbility.CanActivate"/>.
 /// </summary>
 public sealed class StonySilenceStaticEffect
 {
@@ -37,6 +35,7 @@ public sealed class StonySilenceStaticEffect
     private readonly object _token = new();
     private readonly Action<CardMovedEvent> _handler;
     private readonly Predicate<IActivatedAbility> _predicate;
+    private readonly Predicate<IManaAbility> _manaPredicate;
     private bool _attached;
     private bool _registered;
 
@@ -54,6 +53,25 @@ public sealed class StonySilenceStaticEffect
         _eventBus = eventBus;
         _handler = OnEvent;
         _predicate = IsBlocked;
+        _manaPredicate = m => IsBlockedSource(m.Source);
+    }
+
+    /// <summary>
+    /// CR 605.1a — the abilities this stops as a registration pair (activated
+    /// and mana), for a caller that owns its own lifetime
+    /// (<see cref="Majik.Core.CardData.CardBuildContext.WhileOnBattlefield"/>):
+    /// registers both and returns the undo.
+    /// </summary>
+    public static Action Register(Permanent source)
+    {
+        var effect = new StonySilenceStaticEffect(source, eventBus: null);
+        ActivatedAbilityRestrictions.AddPredicateRestriction(effect._token, effect._predicate);
+        ActivatedAbilityRestrictions.AddManaAbilityRestriction(effect._token, effect._manaPredicate);
+        return () =>
+        {
+            ActivatedAbilityRestrictions.RemovePredicateRestriction(effect._token);
+            ActivatedAbilityRestrictions.RemoveManaAbilityRestriction(effect._token);
+        };
     }
 
     /// <summary>Whether the suppression is currently registered.</summary>
@@ -101,6 +119,7 @@ public sealed class StonySilenceStaticEffect
         {
             if (_registered) return;
             ActivatedAbilityRestrictions.AddPredicateRestriction(_token, _predicate);
+            ActivatedAbilityRestrictions.AddManaAbilityRestriction(_token, _manaPredicate);
             _registered = true;
         }
         else
@@ -113,6 +132,7 @@ public sealed class StonySilenceStaticEffect
     {
         if (!_registered) return;
         ActivatedAbilityRestrictions.RemovePredicateRestriction(_token);
+        ActivatedAbilityRestrictions.RemoveManaAbilityRestriction(_token);
         _registered = false;
     }
 
@@ -131,9 +151,14 @@ public sealed class StonySilenceStaticEffect
         // unregister on LTB (e.g. xUnit parallel-tests leaking state),
         // honour the printed "while on the battlefield" implicit scope
         // (CR 604.2) at consult time.
+        return IsBlockedSource(ability.Source);
+    }
+
+    private bool IsBlockedSource(object? source)
+    {
         if (_source != null && _source.Zone != ZoneType.Battlefield) return false;
 
-        if (ability.Source is not ICard card) return false;
+        if (source is not ICard card) return false;
         if (!card.HasType(CardType.Artifact)) return false;
         // Only on-battlefield artifacts — Stony Silence's printed static
         // targets artifact permanents, not "artifact cards" in any zone.

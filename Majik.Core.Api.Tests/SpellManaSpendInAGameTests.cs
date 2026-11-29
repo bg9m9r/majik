@@ -131,4 +131,94 @@ public sealed class SpellManaSpendInAGameTests
         ziggurat.IsTapped.Should().BeFalse();
         mountain.IsTapped.Should().BeTrue();
         t.Bob.LifeTotal.Should().Be(18);
-    }}
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StonySilence_AndASpendRestriction_TogetherLeaveNoSourceForBolt(bool silenced)
+    {
+        // Talisman of Impulse's {R} would pay Bolt, but Stony Silence stops an
+        // artifact's mana ability (CR 605.1a, 602.5c); Ancient Ziggurat's mana
+        // pays only creature spells (CR 106.4). Together: Bolt is not offered.
+        var t = LiveTable.Create(
+            new Seat(Hand: silenced ? new[] { "Lightning Bolt", "Stony Silence" } : new[] { "Lightning Bolt" },
+                Battlefield: new[] { "Plains", "Plains", "Talisman of Impulse", "Ancient Ziggurat" },
+                Library: new[] { "Island", "Island" }),
+            new Seat());
+        var bolt = t.In(t.Alice, ZoneType.Hand, "Lightning Bolt");
+        var silence = silenced ? t.In(t.Alice, ZoneType.Hand, "Stony Silence") : null;
+        var talisman = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Talisman of Impulse");
+        var ziggurat = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Ancient Ziggurat");
+        t.PreferTargets.Add(t.Bob.Id);
+        bool? offered = null;
+        var sent = false;
+
+        await t.RunAsync(p =>
+        {
+            if (!t.AliceTurn || !t.IsMain || t.StackCount > 0 || sent) return null;
+            if (CastStonySilence(t, silence) is { } first) return first;
+            sent = true;
+            offered = p.LegalActions?.CastableCardIds.Contains(bolt.InstanceId);
+            return new CastSpellCommand(bolt.InstanceId, Array.Empty<Guid>(), null, null);
+        });
+
+        t.Problems.Should().NotContain(s => s.Contains("did not finish"));
+        if (silenced) silence!.Zone.Should().Be(ZoneType.Battlefield);
+        ziggurat.IsTapped.Should().BeFalse("the Ziggurat's mana cannot be spent on Bolt");
+        if (silenced)
+        {
+            offered.Should().BeFalse();
+            bolt.Zone.Should().Be(ZoneType.Hand);
+            talisman.IsTapped.Should().BeFalse("a silenced Talisman is neither offered nor auto-paid with");
+        }
+        else
+        {
+            offered.Should().BeTrue("the Talisman's {R} pays Bolt");
+            t.Bob.LifeTotal.Should().Be(17);
+        }
+    }
+
+    [Fact]
+    public async Task NamingASilencedArtifact_IsRefusedWithAReason_AndAutoPayUsesTheMountain()
+    {
+        // #3792 — a named source whose mana ability cannot be activated (Stony
+        // Silence, CR 602.5c) cannot pay: the answer is refused and the prompt
+        // stays open instead of the cast being reversed.
+        var t = LiveTable.Create(
+            new Seat(Hand: new[] { "Lightning Bolt", "Stony Silence" }, Battlefield: new[] { "Plains", "Plains", "Talisman of Impulse", "Mountain" }),
+            new Seat());
+        var bolt = t.In(t.Alice, ZoneType.Hand, "Lightning Bolt");
+        var silence = t.In(t.Alice, ZoneType.Hand, "Stony Silence");
+        var talisman = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Talisman of Impulse");
+        var mountain = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Mountain");
+        var asked = 0;
+        t.ManaAnswer = _ => asked++ == 0 ? new ChooseManaCommand(new[] { talisman.InstanceId }) : null;
+        t.PreferTargets.Add(t.Bob.Id);
+        var sent = false;
+
+        await t.RunAsync(p =>
+        {
+            if (!t.AliceTurn || !t.IsMain || t.StackCount > 0 || sent) return null;
+            if (CastStonySilence(t, silence) is { } first) return first;
+            sent = true;
+            return new CastSpellCommand(bolt.InstanceId, Array.Empty<Guid>(), null, null);
+        });
+
+        silence.Zone.Should().Be(ZoneType.Battlefield);
+        t.Problems.Should().ContainSingle(s => s.StartsWith("ChooseManaCommand rejected") && s.Contains("cannot pay {R} for Lightning Bolt"));
+        talisman.IsTapped.Should().BeFalse();
+        mountain.IsTapped.Should().BeTrue();
+        t.Bob.LifeTotal.Should().Be(17);
+    }
+
+    /// <summary>Casts Stony Silence first, from mana floated off the two
+    /// Plains (so no other source is tapped for it); null once it is cast.</summary>
+    private static GameCommand? CastStonySilence(LiveTable t, ICard? silence)
+    {
+        if (silence is null || silence.Zone != ZoneType.Hand) return null;
+        if (t.Alice.Zones.Battlefield.GetCards().FirstOrDefault(c => c.Name == "Plains" && !((Permanent)c).IsTapped) is { } plains)
+            return new ActivateManaAbilityCommand(plains.InstanceId, "W");
+        return LiveTable.Cast(silence);
+    }
+}

@@ -428,8 +428,8 @@ Pillage	1	SpellText	judged by the cast	spell text: judged by the cast	Destroy ta
 Pinnacle Emissary	1	Triggered	present	triggered ability	Whenever you cast an artifact spell, create a 1/1 colorless Drone artifact creature token with flying and "This token can block only creatures with flying."
 Pinnacle Emissary	2	Keyword:Warp	absent	Warp: a player seat is never offered this way to cast	Warp {U/R}
 Pinnacle Monk	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
-Pithing Needle	1	Static	cannot tell	no object of its shape; left over: 2 event handlers	As this artifact enters, choose a card name.
-Pithing Needle	2	Static	cannot tell	no object of its shape; left over: 2 event handlers	Activated abilities of sources with the chosen name can't be activated unless they're mana abilities.
+Pithing Needle	1	Static	cannot tell	no object of its shape; left over: 3 event handlers	As this artifact enters, choose a card name.
+Pithing Needle	2	Static	cannot tell	no object of its shape; left over: 3 event handlers	Activated abilities of sources with the chosen name can't be activated unless they're mana abilities.
 Plague Engineer	1	Keyword:Deathtouch	present	on the creature in play	Deathtouch
 Plague Engineer	2	Static	cannot tell	no object of its shape; left over: 2 event handlers	As this creature enters, choose a creature type.
 Plague Engineer	3	Static	cannot tell	no object of its shape; left over: 2 event handlers	Creatures of the chosen type your opponents control get -1/-1.
