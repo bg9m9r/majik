@@ -13,6 +13,7 @@ using Majik.Core.Zones;
 using Xunit;
 using Xunit.Abstractions;
 
+using Majik.Core.Api.Tests.DeckCardBehaviour;
 namespace Majik.Core.Api.Tests;
 
 /// <summary>
@@ -35,14 +36,13 @@ public sealed class YawgmothMinusCounterLivePlayTests
 
     public YawgmothMinusCounterLivePlayTests(ITestOutputHelper output) => _out = output;
 
-    private static Creature SeedCreature(Player owner, string name, int power = 1, int toughness = 1)
+    private static Creature SeedCreature(GameFacade facade, Player owner, string name, int power = 1, int toughness = 1)
     {
         var c = new Creature(name, "{G}", power, toughness);
         c.SetOwner(owner);
         c.SetController(owner);
         c.ClearSummoningSickness();
-        owner.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        StartingPosition.Put(facade, owner, c, ZoneType.Battlefield);
         return c;
     }
 
@@ -76,13 +76,12 @@ public sealed class YawgmothMinusCounterLivePlayTests
 
         var yawgmoth = YawgmothFactory.Create(alice);
         yawgmoth.ClearSummoningSickness();
-        alice.Zones.Battlefield.AddCard(yawgmoth);
-        yawgmoth.SetZone(ZoneType.Battlefield);
+        StartingPosition.Put(facade, alice, yawgmoth, ZoneType.Battlefield);
 
-        var fodder = SeedCreature(alice, "Dryad Arbor");
-        SeedCreature(alice, "Memnite"); // second sacrificeable → genuine choice
+        var fodder = SeedCreature(facade, alice, "Dryad Arbor");
+        SeedCreature(facade, alice, "Memnite"); // second sacrificeable → genuine choice
         // A juicy 3-toughness victim (either player's creature is a legal target).
-        var victim = SeedCreature(bob, "Grizzly Bears", 2, 3);
+        var victim = SeedCreature(facade, bob, "Grizzly Bears", 2, 3);
         // Wire the CR 613 layer executor so the victim's EFFECTIVE P/T reflects
         // the -1/-1 counter (a manually-seeded creature otherwise has a null
         // ActiveEffects and falls back to BaseToughness). In a real game every

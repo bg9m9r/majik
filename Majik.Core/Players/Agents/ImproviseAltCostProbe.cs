@@ -147,7 +147,7 @@ public sealed class ImproviseAltCostProbe : IAlternativeCostProbe
 /// actual tap-side-effect ran during the additional-cost loop at cast
 /// time.</para>
 /// </summary>
-public sealed class ImproviseAlternativeCost : IAlternativeCost
+public sealed class ImproviseAlternativeCost : IPaysPartOfTotalCost
 {
     /// <summary>The underlying additional cost — this is what the cast
     /// flow consumes via its additionalCosts loop. The bot pulls it via
@@ -160,6 +160,10 @@ public sealed class ImproviseAlternativeCost : IAlternativeCost
     public ManaCost PrintedCost { get; }
 
     public ManaCost AlternativeManaCost { get; }
+
+    /// <summary>CR 702.127a — each tapped artifact pays for {1} of the total.</summary>
+    public ManaCost PayPartOf(ManaCost total) =>
+        total.WithGeneric(total.Generic - Math.Min(AdditionalCost.ReductionAmount, total.Generic));
 
     public string Description =>
         $"Improvise — tap {AdditionalCost.ReductionAmount} artifact(s), pay {AlternativeManaCost}";

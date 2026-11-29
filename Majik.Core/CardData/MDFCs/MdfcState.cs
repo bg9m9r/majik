@@ -246,6 +246,23 @@ public sealed class MdfcFace
         _buildDefinition = buildDefinition;
     }
 
+    private Majik.Core.Cards.SpellFace? _spellFace;
+
+    /// <summary>
+    /// CR 712.8 / 601.2f — the characteristics this face has as a spell (its
+    /// name, mana cost and types), so a cost or legality check can read the
+    /// card as the spell a back-face cast puts on the stack
+    /// (<see cref="Majik.Core.Costs.CostReduction.TotalCost"/>). Null for a
+    /// land face, which is played, not cast. Built once from the face's card.
+    /// </summary>
+    public Majik.Core.Cards.SpellFace? SpellFace(Player owner)
+    {
+        if (IsLand) return null;
+        if (_spellFace is { } known) return known;
+        var built = _buildCard(owner, null);
+        return _spellFace = new Majik.Core.Cards.SpellFace(
+            Name, Majik.Core.ValueObjects.ManaCost.Parse(ManaCost), built.CardTypes.ToList(), built.Subtypes.ToList());
+    }
     /// <summary>Materialize a fresh runtime card instance for this face,
     /// owned by <paramref name="owner"/>, wired to <paramref name="replacements"/>
     /// (used by a land face's ETB replacement; ignored by spell faces).</summary>
