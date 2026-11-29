@@ -46,6 +46,14 @@ public sealed class BotTestScenario
     {
         var l = new Land(name);
         l.ChangeOwner(p);
+        l.ChangeController(p);
+        // #3673 — the bot reads the engine's offer, whose payment search uses
+        // real mana abilities: a test land taps for its basic type's colour
+        // by name ("Mountain2" -> {R}), else for {C}.
+        var produced = new[] { ("Plains", "{W}"), ("Island", "{U}"), ("Swamp", "{B}"), ("Mountain", "{R}"), ("Forest", "{G}") }
+            .FirstOrDefault(t => name.StartsWith(t.Item1, StringComparison.Ordinal)).Item2 ?? "{C}";
+        l.AddAbility(new Majik.Core.Abilities.ManaAbility(
+            source: l, controller: p, manaGenerated: Majik.Core.ValueObjects.ManaCost.Parse(produced)));
         p.Zones.Battlefield.AddCard(l);
         return l;
     }

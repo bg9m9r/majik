@@ -12,6 +12,29 @@ internal static class CounterSpellFactory
     /// <summary>Template parameter naming where a spell countered this way goes.</summary>
     internal const string DestinationParam = "dest";
 
+    /// <summary>Template parameter holding the target phrase when it carries
+    /// a numeric mana value rider ("target spell with mana value 2").</summary>
+    internal const string TargetParam = "target";
+
+    private static readonly System.Text.RegularExpressions.Regex ManaValueTarget = new(
+        @"target\s+(?:[\w-]+\s+)?spell\s+with\s+mana\s+value\s+\d+(?:\s+or\s+(?:less|greater|more))?",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>#3752 — the template parameters for a counter's oracle text:
+    /// its destination (<see cref="DestinationParams"/>), plus its target
+    /// phrase when that names a mana value (CR 202.3: Spell Snare's "target
+    /// spell with mana value 2", Disdainful Stroke's "... 4 or greater").</summary>
+    internal static IReadOnlyDictionary<string, string> CounterParams(string oracleText)
+    {
+        var dest = DestinationParams(oracleText);
+        var m = ManaValueTarget.Match(oracleText);
+        if (!m.Success) return dest;
+        return new Dictionary<string, string>(dest) { [TargetParam] = m.Value.ToLowerInvariant() };
+    }
+
+    internal static string TargetDescription(IReadOnlyDictionary<string, string> @params) =>
+        @params.TryGetValue(TargetParam, out var target) ? target : "target spell";
+
     private static readonly System.Text.RegularExpressions.Regex ExileInstead = new(
         @"if\s+(?:that|the)\s+spell\s+is\s+countered\s+this\s+way,\s+exile\s+it\s+instead\s+of\s+putting\s+it\s+into\s+its\s+owner's\s+graveyard",
         System.Text.RegularExpressions.RegexOptions.IgnoreCase);
@@ -60,9 +83,17 @@ internal static class CounterSpellFactory
         Majik.Core.Stack.Stack? stack,
         bool requireCreature = false,
         bool requireNonCreature = false,
-        ZoneType destination = ZoneType.Graveyard) => new(
+        ZoneType destination = ZoneType.Graveyard,
+        string targetDescription = "target spell")
+    {
+        // #3752 — the same mana value rider as CounterTargetSpell (Horribly
+        // Awry's "target creature spell with mana value 4 or less").
+        var rider = Majik.Core.Targeting.TargetCandidateService.SpellRider(targetDescription);
+        return new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest(TypedSpellTarget(requireCreature, requireNonCreature), 1, 1, Array.Empty<object>()) },
+        // #3752 — the printed words (Horribly Awry's mana value rider) when
+        // the template read them; otherwise the typed wording (#3731).
+        TargetRequests: new[] { new TargetRequest(targetDescription == "target spell" ? TypedSpellTarget(requireCreature, requireNonCreature) : targetDescription, 1, 1, Array.Empty<object>()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
@@ -71,6 +102,7 @@ internal static class CounterSpellFactory
                 // CR 608.2b — a target that is no longer a spell on the stack
                 // (or no longer of the required type) is illegal: do nothing.
                 if (target is not ISpell spell) return ValueTask.CompletedTask;
+                if (rider != null && !rider(spell)) return ValueTask.CompletedTask;
                 var isCreature = spell.Card.HasType(Majik.Core.Cards.Types.CardType.Creature);
                 if (requireCreature && !isCreature) return ValueTask.CompletedTask;
                 if (requireNonCreature && isCreature) return ValueTask.CompletedTask;
@@ -82,19 +114,28 @@ internal static class CounterSpellFactory
                 return ValueTask.CompletedTask;
             }) };
         });
+    }
 
     internal static SpellDefinition CounterTargetSpell(
         Func<object, object> resolver,
         Majik.Core.Stack.Stack? stack,
-        ZoneType destination = ZoneType.Graveyard) => new(
+        ZoneType destination = ZoneType.Graveyard,
+        string targetDescription = "target spell")
+    {
+        // CR 202.3 / 601.2c — a mana value rider limits the legal targets
+        // (the candidate pool reads it from the description) and is checked
+        // again on resolution (CR 608.2b).
+        var rider = Majik.Core.Targeting.TargetCandidateService.SpellRider(targetDescription);
+        return new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("target spell", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { new TargetRequest(targetDescription, 1, 1, Array.Empty<object>()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
             return new IEffect[] { new Effect("counter target spell", ctx =>
             {
                 if (target is not ISpell spell) return ValueTask.CompletedTask;
+                if (rider != null && !rider(spell)) return ValueTask.CompletedTask;
                 if (OracleSpellBinder.LiveStack(stack, ctx, "counter target spell") is { } live)
                 {
                     // CR 701.5b — uncounterable spells survive the attempt.
@@ -103,6 +144,7 @@ internal static class CounterSpellFactory
                 return ValueTask.CompletedTask;
             }) };
         });
+    }
 
     /// <summary>
     /// "Counter target [type] spell unless its controller pays {N}." —

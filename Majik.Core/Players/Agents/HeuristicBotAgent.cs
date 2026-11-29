@@ -295,7 +295,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             if (mandatoryAlt != null)
             {
                 if (mandatoryAlt.CanCastFor(card, ctx.Self)
-                    && TryPickManaSources(ctx.Self, mandatoryAlt.AlternativeManaCost) != null)
+                    && TryPickManaSources(ctx.Self, mandatoryAlt.AlternativeManaCost, Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(card, ctx.Self)) != null)
                 {
                     bids.Add((card, mandatoryAlt.AlternativeManaCost, mandatoryAlt,
                         printedCost.TotalValue + vanillaPenalty));
@@ -335,7 +335,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         foreach (var alt in _altCostProbe.CandidatesFor(card, ctx.Self, ctx))
         {
             if (!alt.CanCastFor(card, ctx.Self)) continue;
-            if (TryPickManaSources(ctx.Self, alt.AlternativeManaCost) == null) continue;
+            if (TryPickManaSources(ctx.Self, alt.AlternativeManaCost, Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(card, ctx.Self)) == null) continue;
             altBids.Add((alt.AlternativeManaCost, alt));
         }
         return altBids;
@@ -360,7 +360,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // Skipped when this bid IS the reactive card (we're casting it).
         var reserve = sorceryWindow && !IsInstantSpeed(card)
             ? ManaHoldReserve(ctx) : 0;
-        if (CanAffordWithReserve(ctx.Self, printedCost, reserve))
+        if (CanAffordWithReserve(ctx.Self, printedCost, reserve, Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(card, ctx.Self)))
         {
             var intent = _cardRepository?.IntentFor(card.Name) ?? BotIntent.None;
             bids.Add((card, printedCost, null, printedCost.TotalValue
@@ -422,19 +422,19 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     /// <paramref name="reserve"/> untapped sources left over. Reserve is
     /// generic-only for the simple model (refinements can extend to
     /// color-specific reserves).</summary>
-    private static bool CanAffordWithReserve(Player self, Majik.Core.ValueObjects.ManaCost cost, int reserve)
+    private static bool CanAffordWithReserve(Player self, Majik.Core.ValueObjects.ManaCost cost, int reserve, Majik.Core.Mana.ManaSpendContext spend)
     {
-        if (reserve <= 0) return TryPickManaSources(self, cost) != null;
+        if (reserve <= 0) return TryPickManaSources(self, cost, spend) != null;
         var untapped = self.Zones.Battlefield.GetCards()
             .OfType<Permanent>()
             .Where(p => !p.IsTapped)
             // CR 305.6 / 305.7 — the land's effective mana abilities, from the
             // game's layer service, exactly as the payment reads them: under
             // Blood Moon a Steam Vents makes only {R}.
-            .Where(p => Majik.Core.Effects.EffectiveManaAbilities.For(p, Majik.Core.Effects.ContinuousEffectsServiceProvider.Get(p.Controller)).Count > 0)
+            .Where(p => HasActivatableManaAbility(p, spend))
             .Count();
         if (untapped < cost.TotalValue + reserve) return false;
-        return TryPickManaSources(self, cost) != null;
+        return TryPickManaSources(self, cost, spend) != null;
     }
 
     /// <summary>Sequencing bonus to break CMC ties:
@@ -565,7 +565,23 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     /// Returns null when the cost can't be paid from current untapped lands.
     /// Pure (doesn't tap anything) — engine's ManaPaymentResolver does the
     /// actual tapping once the payment commits.</summary>
-    private static List<ICard>? TryPickManaSources(Player self, ManaCost cost)
+    /// <summary>
+    /// CR 605.3a / 302.6 — the mana abilities of <paramref name="p"/> that can
+    /// be activated now, read through the layers (CR 305.7). A summoning-sick
+    /// creature (Dryad Arbor, Delighted Halfling), Springleaf Drum with no
+    /// untapped creature, or Mox Opal without metalcraft makes no mana, so the
+    /// pick and the affordability check must not count it; the engine's
+    /// payment rejects it (#3673).
+    /// </summary>
+    private static IEnumerable<IManaAbility> ActivatableManaAbilities(Permanent p, Majik.Core.Mana.ManaSpendContext spend)
+        => Majik.Core.Effects.EffectiveManaAbilities.For(p, Majik.Core.Effects.ContinuousEffectsServiceProvider.Get(p.Controller)).Where(a => spend.Permits((a as Majik.Core.Abilities.ManaAbility)?.SpendRestriction)).Where(a =>
+        {
+            try { return a.CanActivate(); }
+            catch (InvalidOperationException) { return false; }
+        });
+
+    private static bool HasActivatableManaAbility(Permanent p, Majik.Core.Mana.ManaSpendContext spend) => ActivatableManaAbilities(p, spend).Any();
+    private static List<ICard>? TryPickManaSources(Player self, ManaCost cost, Majik.Core.Mana.ManaSpendContext spend)
     {
         // CR 305.6 — same null-layers fallback as CanAffordWithReserve.
         // When the bot is wired with a ContinuousEffectsService accessor
@@ -574,19 +590,16 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         var pool = self.Zones.Battlefield.GetCards()
             .OfType<Permanent>()
             .Where(p => !p.IsTapped)
-            .Where(p => Majik.Core.Effects.EffectiveManaAbilities.For(p, Majik.Core.Effects.ContinuousEffectsServiceProvider.Get(p.Controller)).Count > 0)
+            .Where(p => HasActivatableManaAbility(p, spend))
             .ToList();
 
         var picked = new List<ICard>();
         var used = new HashSet<Permanent>();
 
+        // Any of the source's activatable abilities may pay the pip: a dual
+        // land's second colour is its second ability, not its first.
         bool Produces(Permanent p, Func<ManaCost, int> selector)
-        {
-            var abilities = Majik.Core.Effects.EffectiveManaAbilities.For(p, Majik.Core.Effects.ContinuousEffectsServiceProvider.Get(p.Controller));
-            if (abilities.Count == 0) return false;
-            var mana = abilities[0].ManaGenerated;
-            return selector(mana) > 0;
-        }
+            => ActivatableManaAbilities(p, spend).Any(a => selector(a.ManaGenerated) > 0);
 
         var quotas = new (Func<ManaCost, int> selector, int needed)[]
         {
@@ -827,7 +840,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             .Where(p => !p.IsTapped)
             // CR 305.6 — null layers ⇒ printed-abilities fallback; same
             // rationale as CanAffordWithReserve.
-            .Where(p => Majik.Core.Effects.EffectiveManaAbilities.For(p, Majik.Core.Effects.ContinuousEffectsServiceProvider.Get(p.Controller)).Count > 0)
+            .Where(p => HasActivatableManaAbility(p, Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(source, ctx.Self)))
             .Count();
         // Subtract the EFFECTIVE non-X portion of the cost — the engine has
         // already required the (reduced) non-X cost paid; X mana sits on top.
@@ -990,9 +1003,27 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
         => Task.FromResult<IReadOnlyList<ITriggeredAbility>>(mine.ToList());
 
+    /// <summary>No subject: restricted mana is left out (CR 106.4), so the pick
+    /// never names a source the payment refuses.</summary>
     public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
     {
-        var sources = TryPickManaSources(ctx.Self, cost) ?? new List<ICard>();
+        var sources = TryPickManaSources(ctx.Self, cost, Majik.Core.Mana.ManaSpendContext.None) ?? new List<ICard>();
+        return Task.FromResult(new ManaPayment(sources));
+    }
+
+    /// <summary>
+    /// CR 106.4 / 601.2g — pick sources under the spend the payment uses: the
+    /// spell being cast, or the ability whose cost this is (a subject with no
+    /// stack entry). Delighted Halfling's coloured mana pays only a legendary
+    /// spell, so it is not picked for any other (#3673).
+    /// </summary>
+    public Task<ManaPayment> ChooseManaSourcesForAsync(
+        GameContext ctx, ManaCost cost, ManaPaymentSubject subject, CancellationToken ct = default)
+    {
+        var spend = subject.StackEntryId is null
+            ? Majik.Core.Mana.ManaSpendContext.ForAbilityCost(subject.Source)
+            : Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(subject.Source, ctx.Self);
+        var sources = TryPickManaSources(ctx.Self, cost, spend) ?? new List<ICard>();
         return Task.FromResult(new ManaPayment(sources));
     }
 
