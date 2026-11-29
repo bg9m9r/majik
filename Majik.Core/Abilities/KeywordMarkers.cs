@@ -71,9 +71,27 @@ public static class KeywordMarkers
         ArgumentNullException.ThrowIfNull(marker);
         if (!marker.FromCardData) return false;
         if (IsReadFromMarker(marker.Keyword)) return false;
-        return !card.Abilities.OfType<TriggeredAbility>().Any(t =>
-            string.Equals(t.KeywordName, marker.Keyword, StringComparison.OrdinalIgnoreCase));
+        return !card.Abilities.Any(a => IsBuiltFor(a, marker.Keyword));
     }
+
+    /// <summary>
+    /// True when <paramref name="ability"/> is the built ability of
+    /// <paramref name="keyword"/>: a triggered ability tagged with it
+    /// (prowess, undying, evoke, storm, mobilize), or another ability object
+    /// that names itself after it ("Affinity for artifacts").
+    /// </summary>
+    private static bool IsBuiltFor(object ability, string keyword) => ability switch
+    {
+        KeywordAbility => false,
+        TriggeredAbility t => string.Equals(t.KeywordName, keyword, StringComparison.OrdinalIgnoreCase),
+        IStaticAbility s => NamesItself(s.Description, keyword),
+        Majik.Core.Costs.CostReductionAbility c => NamesItself(c.Description, keyword),
+        _ => false,
+    };
+
+    private static bool NamesItself(string? description, string keyword) =>
+        description is { } d && d.StartsWith(keyword, StringComparison.OrdinalIgnoreCase)
+        && (d.Length == keyword.Length || !char.IsLetter(d[keyword.Length]));
 
     /// <summary>
     /// True when <paramref name="card"/> carries a <paramref name="keyword"/>

@@ -279,9 +279,16 @@ public static class AbilityPresence
             markers.Remove(hit);
             // #3871 — a marker bound from the card data that no reader
             // enforces and nothing builds is a label, not a working keyword.
-            return KeywordMarkers.IsLabelOnly(card, hit)
+            // Protection works only through a ProtectionAbility (counted
+            // above), so its bare marker is always a label. Other keywords a
+            // factory may wire without an ability object this judge can see
+            // (Sunburst's counters, an Aura's enchant) stay "cannot tell".
+            if (!KeywordMarkers.IsLabelOnly(card, hit))
+                return new LineVerdict(l, Presence.Present, "keyword marker");
+            return string.Equals(k, "Protection", StringComparison.OrdinalIgnoreCase)
+                   || !Majik.Core.CardData.Factories.ImplementedCardNames.Contains(card.Name)
                 ? new LineVerdict(l, Presence.Absent, "label only: nothing reads or builds this keyword")
-                : new LineVerdict(l, Presence.Present, "keyword marker");
+                : new LineVerdict(l, Presence.CannotTell, "marker from the card data only; the factory's wiring is not judged here");
         }
         if (card is Creature cr && (cr.HasEffectiveKeyword(k) || cr.HasEffectiveKeyword(k.Replace(" ", "")) || cr.HasEffectiveKeyword(Title(k))))
             return new LineVerdict(l, Presence.Present, "effective keyword");

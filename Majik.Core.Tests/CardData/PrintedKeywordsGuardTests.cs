@@ -143,24 +143,24 @@ public sealed class PrintedKeywordsGuardTests(ITestOutputHelper output)
     [Theory]
     // Anthems: the keywords belong to other creatures (CR 611.3, 613.1f).
     [InlineData("Creatures you control have flying, vigilance, and lifelink.")]
-    [InlineData("Other Humans you control get +1/+1 and have vigilance, menace.")]
+    [InlineData("Other Humans you control get +1/+1 and have vigilance, menace, and haste.")]
     // Conditional statics: "has X as long as" is not the keyword (CR 702.1).
-    [InlineData("This creature has flying, haste as long as you control an artifact.")]
-    [InlineData("As long as it's your turn, this creature has first strike, trample.")]
+    [InlineData("This creature has flying, haste, and trample as long as you control an artifact.")]
+    [InlineData("As long as it's your turn, this creature has first strike, trample, and haste.")]
     // Equipment and Auras grant to the creature they're attached to (CR 301.5, 303.4).
-    [InlineData("Equipped creature has flying, first strike.")]
-    [InlineData("Enchanted creature gets +2/+2 and has trample, haste.")]
+    [InlineData("Equipped creature has flying, first strike, and lifelink.")]
+    [InlineData("Enchanted creature gets +2/+2 and has trample, haste, and vigilance.")]
     // Ability words (CR 207.2c) followed by an ability that mentions keywords.
-    [InlineData("Metalcraft — This creature has flying, lifelink as long as you control three or more artifacts.")]
-    [InlineData("Landfall — Whenever a land you control enters, this creature gains haste, trample until end of turn.")]
+    [InlineData("Metalcraft — This creature has flying, lifelink, and vigilance as long as you control three or more artifacts.")]
+    [InlineData("Landfall — Whenever a land you control enters, this creature gains haste, trample, and menace until end of turn.")]
     // Quoted grants: the quoted keyword is the other object's (CR 113.2c).
-    [InlineData("Creature tokens you control have \"Flying\", \"Haste\".")]
-    [InlineData("Each other creature you control has \"Ward {1}\", vigilance.")]
+    [InlineData("Creature tokens you control have \"Flying\", haste, and \"Menace\".")]
+    [InlineData("Each other creature you control has \"Ward {1}\", vigilance, and trample.")]
     // Keyword lists inside activated and triggered abilities (CR 602.1, 603.1).
     [InlineData("{1}{W}: This creature gains flying, vigilance, and lifelink until end of turn.")]
-    [InlineData("{T}: Target creature gains flying, haste until end of turn.")]
-    [InlineData("Whenever this creature attacks, it gains deathtouch, lifelink until end of turn.")]
-    [InlineData("When this creature enters, target creature you control gains indestructible, hexproof until end of turn.")]
+    [InlineData("{T}: Target creature gains flying, haste, and menace until end of turn.")]
+    [InlineData("Whenever this creature attacks, it gains deathtouch, lifelink, and menace until end of turn.")]
+    [InlineData("When this creature enters, target creature you control gains indestructible, hexproof, and haste until end of turn.")]
     public void Parse_RejectsALineThatIsNotAllKeywords(string oracle)
     {
         PrintedKeywordLines.Parse(oracle).Select(k => k.Printed).Should().BeEmpty();

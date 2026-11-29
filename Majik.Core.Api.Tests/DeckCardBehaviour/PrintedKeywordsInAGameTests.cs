@@ -148,13 +148,15 @@ public class PrintedKeywordsInAGameTests
             new Seat(Hand: ["Faithless Salvaging", "Mountain"], Battlefield: ["Mountain", "Mountain"]),
             new Seat());
         var salvaging = t.In(t.Alice, ZoneType.Hand, "Faithless Salvaging");
+        var library = 0;
 
-        await t.RunAsync(t.InMain(() => LiveTable.Cast(salvaging)));
+        await t.RunAsync(t.InMain(
+            () => { library = t.Alice.Zones.Library.GetCards().Count(); return LiveTable.Cast(salvaging); }));
 
         t.Problems.Should().BeEmpty();
         salvaging.Abilities.OfType<KeywordAbility>().Should().Contain(k => k.Keyword == "Rebound" && k.FromCardData);
         salvaging.Zone.Should().Be(ZoneType.Graveyard, "a partial rebound reader does not act on a marker from the card data");
-        t.In(t.Alice, ZoneType.Graveyard, "Mountain").Should().NotBeNull("it resolved: Alice discarded the Mountain");
+        t.Alice.Zones.Library.GetCards().Count().Should().Be(library - 1, "it resolved: Alice drew a card");
     }
 
     /// <summary>CR 702.9, 702.43 (modular), 702.21 (ward), 702.16 — the

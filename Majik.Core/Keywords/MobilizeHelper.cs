@@ -72,7 +72,7 @@ public static class MobilizeHelper
             controller: owner!,
             condition: Triggers.OnAttackSelf(source),
             effects: new IEffect[] { effect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield }) { KeywordName = "Mobilize" };
 
         source.AddAbility(trigger);
         triggers?.RegisterTriggeredAbility(trigger);
