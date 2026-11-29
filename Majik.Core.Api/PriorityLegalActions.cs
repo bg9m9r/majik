@@ -136,6 +136,9 @@ public static class PriorityLegalActions
                         && IsCastable(option.Card, self, ctx, sorceryWindow, sources)),
                 CastOptions.NormalKind => Guard(option.Card, "cast", () => IsCastable(option.Card, self, ctx, sorceryWindow, sources)),
                 CastOptions.BackFaceKind => Guard(option.Card, "back face", () => IsBackFaceLegal(option, self, ctx, sorceryWindow, sources)),
+                _ when option.Alternative is IFaceCastCost face =>
+                    Guard(option.Card, "cast " + face.FaceName, () => IsFaceCastLegal(option, face, self, ctx, sorceryWindow, sources)),
+                CastOptions.SplitHalfKind => Guard(option.Card, "cast " + option.Label, () => IsCastable(option.Card, self, ctx, sorceryWindow, sources)),
                 _ => Guard(option.Card, "cast " + option.Kind, () => IsCastableAs(option, self, ctx, sorceryWindow, sources)),
             };
             if (!legal) continue;
@@ -338,6 +341,31 @@ public static class PriorityLegalActions
         if (SpellSupport.IsUnsupported(card, self, ctx.SpellDefinitions)) return false;
         var definition = ctx.SpellDefinitions?.Invoke(card, self);
         return definition is null || Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
+    }
+
+    /// <summary>
+    /// CR 709.3 / 702.102 / 715.3 — a split card's right half, a fused split
+    /// card, or an adventure: the cost allows this card and caster; the
+    /// spell's own timing (an adventurer creature without flash may still
+    /// cast an instant adventure at instant speed); its mana is payable; the
+    /// engine has a definition for the spell (else it is not offered,
+    /// issue 3617); and the spell has legal targets (CR 601.2c).
+    /// </summary>
+    private static bool IsFaceCastLegal(
+        CastOption option, IFaceCastCost face, Player self, GameContext ctx, bool sorceryWindow, IReadOnlyList<ManaSource> sources)
+    {
+        var card = option.Card;
+        if (!face.CanCastFor(card, self)) return false;
+        if (!face.IsLegalInContext(ctx.ActivePlayer, ctx.CurrentPhase, ctx.Stack.Count == 0, self)) return false;
+        // Casting restrictions other than timing (CR 601.3); the spell's own
+        // timing was checked above.
+        var action = new CastSpellAction(
+            card, self, face.IsSorcerySpeed ? sorceryWindow : sorceryWindow || !card.HasType(CardType.Instant),
+            option.Zone, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase);
+        if (!Validator.ValidateAction(action).IsValid) return false;
+        if (!CanAfford(card, self, option.ManaCost, sources)) return false;
+        if (face.Definition(card, self, ctx) is not { } definition) return false;
+        return Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
     }
 
     /// <summary>

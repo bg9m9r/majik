@@ -37,7 +37,7 @@ namespace Majik.Core.Costs;
 /// <see cref="IsLegalInContext"/> — same pattern Pitch alt-cost uses for
 /// its own contextual ("if it's not your turn") gate.
 /// </summary>
-public sealed class AdventureAlternativeCost : IAlternativeCost
+public sealed class AdventureAlternativeCost : IFaceCastCost
 {
     public string Description => $"Adventure {AlternativeManaCost}";
     public ManaCost AlternativeManaCost { get; }
@@ -61,6 +61,27 @@ public sealed class AdventureAlternativeCost : IAlternativeCost
         AlternativeManaCost = adventureCost ?? throw new ArgumentNullException(nameof(adventureCost));
         IsSorcerySpeed = isSorcerySpeed;
     }
+
+    /// <summary>The adventure <paramref name="spec"/> describes, for its
+    /// card: its mana cost and timing, and the spell cast.</summary>
+    public AdventureAlternativeCost(Majik.Core.CardData.Adventures.AdventureSpec spec)
+        : this((spec ?? throw new ArgumentNullException(nameof(spec))).ManaCost, spec.IsSorcery)
+    {
+        Spec = spec;
+    }
+
+    /// <summary>The adventure, when the cost was built from one.</summary>
+    public Majik.Core.CardData.Adventures.AdventureSpec? Spec { get; }
+
+    /// <inheritdoc/>
+    public string FaceName => Spec?.Name ?? "Adventure";
+
+    /// <summary>
+    /// CR 715.3 — the adventure spell: the card's <see cref="Card.AdventureSpec"/>
+    /// definition, with targets resolved as chosen.
+    /// </summary>
+    public Majik.Core.Game.SpellDefinition? Definition(ICard card, Player caster, Majik.Core.Game.GameContext ctx) =>
+        (Spec ?? (card as Card)?.AdventureSpec)?.BuildDefinition(caster, raw => raw);
 
     public bool CanCastFor(ICard card, Player caster)
     {
