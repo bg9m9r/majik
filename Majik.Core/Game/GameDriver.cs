@@ -78,6 +78,10 @@ public sealed class GameDriver
 
     public sealed record GameResult(int TurnsPlayed, Player? Winner, Player? StartingPlayer);
 
+    /// <summary>The game's own attack restrictions, installed as the ambient
+    /// registry while the game runs; null installs a fresh one.</summary>
+    private readonly Majik.Core.Combat.AttackRestrictionRegistry? _attackRestrictions;
+
     public GameDriver(
         IReadOnlyList<Player> players,
         IReadOnlyDictionary<Player, IPlayerAgent> agents,
@@ -100,6 +104,7 @@ public sealed class GameDriver
         IDeterministicIdSource? idSource = null)
     {
         _players = players ?? throw new ArgumentNullException(nameof(players));
+        _attackRestrictions = combatFlow.AttackRestrictions;
         // Determinism (PLAN 08 prerequisite): own a logical clock for the game.
         // Callers that want reproducible ordering (replay / determinism tests)
         // pass an explicit clock; otherwise default to a fresh per-game one.
@@ -313,7 +318,7 @@ public sealed class GameDriver
         // calls below run INSIDE this scope so they populate the freshly
         // minted per-game stores; before this change they ran in the ctor
         // against the shared statics.
-        using var registryScope = GameRegistryScope.PushForGame();
+        using var registryScope = GameRegistryScope.PushForGame(_attackRestrictions);
         RegisterAmbientRegistries();
 
         // CR 103.1 — shuffle libraries.
@@ -507,7 +512,7 @@ public sealed class GameDriver
         var effectiveIdSource = DeterministicIdScope.Current ?? _idSource;
         using var idScope = DeterministicIdScope.Push(effectiveIdSource);
 
-        using var registryScope = GameRegistryScope.PushForGame();
+        using var registryScope = GameRegistryScope.PushForGame(_attackRestrictions);
         RegisterAmbientRegistries();
 
         // Check terminal condition before doing any work.
