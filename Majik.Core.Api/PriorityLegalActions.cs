@@ -43,6 +43,12 @@ namespace Majik.Core.Api;
 /// its cost taps or sacrifices it — the dispatchers pay it the same way
 /// (<see cref="ActivationMana"/>, #3692). {T} costs honour CR 302.6 summoning
 /// sickness.</item>
+/// <item><b>Activated from the hand or a graveyard</b> — CR 113.6 / 602.1: the
+/// same checks for a non-mana activated ability of a card Self owns in its hand
+/// or graveyard, when the ability's cost names that zone
+/// (<see cref="ActivationZone"/>: "Discard this card" for cycling and channel,
+/// "Exile this card from your graveyard"). <see cref="AbilityRefDto.PermanentInstanceId"/>
+/// is then the card's instance id in that zone.</item>
 /// <item><b>Loyalty</b> — CR 606.3: sorcery window, once per turn, loyalty cost
 /// payable (<see cref="LoyaltyAbility.CanActivate"/>).</item>
 /// <item><b>Mana</b> — CR 605.3a: one entry per permanent Self controls with at
@@ -160,6 +166,23 @@ public static class PriorityLegalActions
             }
         }
 
+        // CR 113.6 / 602.1 — activated abilities that work from the hand or
+        // the graveyard (cycling, typecycling, channel, "Discard this card:",
+        // "Exile this card from your graveyard:"), of cards Self owns there.
+        foreach (var card in self.Zones.Hand.GetCards().Concat(self.Zones.Graveyard.GetCards()))
+        {
+            var list = Guard<IReadOnlyList<IAbility>>(card, "abilities", () => card.Abilities.ToList(), fallback: Array.Empty<IAbility>());
+            foreach (var activated in list.OfType<IActivatedAbility>())
+            {
+                if (activated is IManaAbility) continue;
+                if (Guard(card, "ability", () => ActivationZone.Of(activated) == card.Zone
+                        && IsActivatable(activated, card, self, ctx, sorceryWindow, sources)))
+                {
+                    abilities.Add(new AbilityRefDto(card.InstanceId, activated.Id, ActivatedKind));
+                }
+            }
+        }
+
         return (new LegalActionsDto(lands, casts, abilities, castOptions.Select(o => o.ToDto()).ToList()), castOptions);
     }
 
@@ -221,7 +244,10 @@ public static class PriorityLegalActions
                     }
                     break;
                 case IActivatedAbility activated:
-                    if (IsActivatable(activated, permanent, self, ctx, sorceryWindow, sources))
+                    // CR 113.6 — an ability that works from the hand or a
+                    // graveyard is not activated from the battlefield.
+                    if (!ActivationZone.IsOffBattlefield(activated)
+                        && IsActivatable(activated, permanent, self, ctx, sorceryWindow, sources))
                     {
                         into.Add(new AbilityRefDto(permanent.InstanceId, activated.Id, ActivatedKind));
                     }
@@ -237,7 +263,7 @@ public static class PriorityLegalActions
     }
 
     private static bool IsActivatable(
-        IActivatedAbility ability, Permanent source, Player self, GameContext ctx, bool sorceryWindow,
+        IActivatedAbility ability, ICard source, Player self, GameContext ctx, bool sorceryWindow,
         IReadOnlyList<ManaSource> sources)
     {
         // CR 602.5c / 307.5 — suppression, activate-only-if, sorcery-speed rider.
@@ -262,7 +288,7 @@ public static class PriorityLegalActions
     }
 
     private static bool CanPayActivationCosts(
-        IActivatedAbility ability, Permanent source, Player self, IReadOnlyList<ManaSource> sources)
+        IActivatedAbility ability, ICard source, Player self, IReadOnlyList<ManaSource> sources)
     {
         var spend = ManaSpendContext.ForAbilityCost(source);
         var payment = new CostPayment();

@@ -12,7 +12,7 @@ namespace Majik.Core.Costs;
 /// Adventure mana cost INSTEAD of the printed creature cost (CR 715.3,
 /// 715.3a). On resolution the card is exiled instead of going to the
 /// graveyard or the battlefield (CR 715.3d); while it remains in exile
-/// its owner may cast the main (creature) face from exile for its
+/// the player who cast the adventure may cast the creature from exile for its
 /// printed mana cost — modelled via the existing
 /// <see cref="Card.RuntimeExileCastAllowedCaster"/> probe surface +
 /// <see cref="ExileCastAlternativeCost"/>, same shape Ragavan / Cascade /
@@ -120,8 +120,8 @@ public sealed class AdventureAlternativeCost : IFaceCastCost
         // play it." The card is on the stack at this point (the Spell
         // wrapper's destination handover happens AFTER OnResolved runs,
         // via Spell.PostResolutionZoneOverride). We stamp the runtime
-        // exile-cast permission for the printed mana cost so the owner
-        // may cast the creature face from exile via the existing
+        // exile-cast permission for the printed mana cost so the player
+        // who cast the adventure (CR 715.3d) may cast the creature face from exile via the existing
         // ExileCastAlternativeCost probe surface; the actual zone move
         // (Stack → Exile) is performed by StackResolver consulting
         // PostResolutionZoneOverride.

@@ -110,16 +110,19 @@ public static class DeckCoverage
     private static LineVerdict? ByActivation(LineVerdict v, RealGameProbe.Observation o)
     {
         if (v.Ability is not Majik.Core.Abilities.IActivatedAbility ability) return null;
-        var a = o.Activations.FirstOrDefault(x => x.Ability.Id == ability.Id);
+        var a = v.OffBattlefieldOrdinal is { } ordinal
+            ? o.OffBattlefieldActivations.ElementAtOrDefault(ordinal)
+            : o.Activations.FirstOrDefault(x => x.Ability.Id == ability.Id);
         if (a is null) return null;
+        var where = v.OffBattlefieldOrdinal is null ? "while it was on the battlefield" : "from the hand or graveyard";
         LineVerdict As(Presence p, string why) => new(v.Line, p, why) { Ability = v.Ability };
         if (!a.Offered && a.Problems.Count > 0) return As(Presence.CannotTell, "activated: not offered; " + string.Join("; ", a.Problems.Distinct()));
-        var afterEarlier = o.Activations.TakeWhile(x => !ReferenceEquals(x, a)).Any(x => x.Submitted);
+        var afterEarlier = v.OffBattlefieldOrdinal is null && o.Activations.TakeWhile(x => !ReferenceEquals(x, a)).Any(x => x.Submitted);
         if (!a.Offered && afterEarlier)
             return As(Presence.CannotTell, "activated: not offered after an earlier ability of it was activated (it was tapped, sacrificed or exiled)");
         if (!a.Offered) return As(Presence.CannotTell, a.ManaFloated
             ? "activated: not offered, even with mana for its cost in Alice's pool"
-            : "activated: never offered while it was on the battlefield");
+            : "activated: never offered " + where);
         if (a.Rejected is { } r) return As(Presence.CannotTell, "activated: activation rejected: " + Clean(r));
         if (a.Problems.Count > 0) return As(Presence.CannotTell, "activated: the test could not finish it: " + string.Join("; ", a.Problems.Distinct()));
         if (!a.ReachedStack) return As(Presence.CannotTell, a.ChangesWithoutStack.Count == 0
@@ -169,6 +172,17 @@ public static class DeckCoverage
         bool? flashOffered = null;
         if (isPermanent && !isLand && oracleLines.Any(l => l.Kind == LineKind.Keyword && l.Keyword == "Flash"))
             flashOffered = (inResponse ?? await RealGameProbe.RunAsync(name, RealGameProbe.Window.InResponse)).Offered;
+        // CR 113.6 — each ability that works from the hand or a graveyard is
+        // activated from there, in a game of its own (it discards or exiles
+        // the card).
+        var offCount = RealGameProbe.OffBattlefieldAbilities(o.Subject.Abilities).Count;
+        for (var i = 0; i < offCount; i++)
+        {
+            var off = await RealGameProbe.RunAsync(name, RealGameProbe.Window.OffBattlefield, offBattlefieldAbility: i);
+            o.OffBattlefieldActivations.Add(off.OffBattlefieldActivations.FirstOrDefault()
+                ?? new RealGameProbe.Activation { Ability = RealGameProbe.OffBattlefieldAbilities(off.Subject.Abilities)[i] });
+            foreach (var fault in off.Faults) o.Faults.Add(fault);
+        }
         lines = lines.Select(v => Refine(v, o, flashOffered)).ToList();
 
         var (status, detail) = Status(entity, front, o, isLand, isPermanent, lines);

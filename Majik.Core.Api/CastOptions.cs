@@ -125,7 +125,7 @@ internal static class CastOptions
             $"Cast {card.Name}", Alternative: null, Additional: null);
 
         // CR 715.3 — an adventurer card may be cast as its adventure. When the
-        // adventure resolves the card is exiled, and its owner may cast the
+        // adventure resolves the card is exiled, and the adventure's caster (CR 715.3d) may cast the
         // creature from exile (offered there as a cast from exile).
         if (card is Card { AdventureSpec: { } adventure })
         {

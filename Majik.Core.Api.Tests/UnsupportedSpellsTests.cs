@@ -263,6 +263,16 @@ public class UnsupportedSpellsTests
                 catch (Exception) { continue; }
                 if (built is not Card { AdventureSpec: { } adventure }) continue;
                 adventures++;
+                // CR 715.2 — the adventure's characteristics are the data's
+                // second face: its name, mana cost and card type.
+                var faceNames = entity.Name.Split(" // ");
+                var faceCosts = (entity.ManaCost ?? "").Split(" // ");
+                adventure.Name.Should().Be(faceNames[1], $"{name}'s adventure name");
+                faceCosts.Should().HaveCount(2, $"{name}'s card data gives a cost per face");
+                adventure.ManaCost.Should().Be(Majik.Core.ValueObjects.ManaCost.Parse(faceCosts[1]),
+                    $"{adventure.Name}'s mana cost is printed {faceCosts[1]}");
+                adventure.IsSorcery.Should().Be(sides[1].StartsWith("Sorcery"), $"{adventure.Name} is a{(sides[1].StartsWith("Sorcery") ? " sorcery" : "n instant")}");
+                (sides[1].StartsWith("Sorcery") || sides[1].StartsWith("Instant")).Should().BeTrue($"{adventure.Name}'s type line {sides[1]}");
                 adventure.BuildDefinition(facade.Alice, raw => raw).Should().NotBeNull($"{adventure.Name}'s definition");
             }
         }

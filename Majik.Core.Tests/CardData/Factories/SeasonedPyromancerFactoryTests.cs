@@ -3,6 +3,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
+using Majik.Core.Costs;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -196,6 +197,10 @@ public class SeasonedPyromancerFactoryTests
         alice.Zones.Graveyard.AddCard(sp);
 
         var activatedAbility = sp.Abilities.OfType<ActivatedAbility>().Single();
+        // CR 602.2b — the exile is a cost, paid before the ability resolves.
+        var exile = activatedAbility.Costs.OfType<ExileSelfFromGraveyardCost>().Single();
+        exile.CanPay(alice).Should().BeTrue();
+        exile.Pay(alice);
         activatedAbility.Resolve();
 
         var tokens = alice.Zones.Battlefield.GetCards()
@@ -233,6 +238,7 @@ public class SeasonedPyromancerFactoryTests
         alice.Zones.Graveyard.AddCard(sp);
 
         var activated = sp.Abilities.OfType<ActivatedAbility>().Single();
+        activated.Costs.OfType<ExileSelfFromGraveyardCost>().Single().Pay(alice);
         await activated.ResolveAsync(agent: null, game: null);
 
         var tokens = alice.Zones.Battlefield.GetCards()
@@ -244,21 +250,18 @@ public class SeasonedPyromancerFactoryTests
     }
 
     [Fact]
-    public void GraveyardAbility_NoOp_WhenNotInGraveyard()
+    public void GraveyardAbility_CannotBePaid_WhenNotInGraveyard()
     {
+        // CR 113.6 — "Exile this card from your graveyard" can be paid only
+        // from the graveyard, so the ability is not activated from the
+        // battlefield.
         var alice = new Player("Alice", 20);
         var sp = SeasonedPyromancerFactory.Create(alice);
         sp.SetZone(ZoneType.Battlefield);
         alice.Zones.Battlefield.AddCard(sp);
 
         var activatedAbility = sp.Abilities.OfType<ActivatedAbility>().Single();
-        activatedAbility.Resolve();
-
-        // Should create no tokens — card is not in graveyard.
-        var tokens = alice.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
-            .Where(c => c.Name == "Elemental")
-            .ToList();
-        tokens.Should().BeEmpty("graveyard ability is a no-op when the card is not in the graveyard");
+        activatedAbility.Costs.OfType<ExileSelfFromGraveyardCost>().Single().CanPay(alice).Should().BeFalse();
+        ActivationZone.Of(activatedAbility).Should().Be(ZoneType.Graveyard);
     }
 }

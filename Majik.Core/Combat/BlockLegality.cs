@@ -11,11 +11,23 @@ namespace Majik.Core.Combat;
 public static class BlockLegality
 {
     /// <summary>
-    /// CR 508.1a — a creature can attack unless it has defender or
-    /// summoning sickness (without haste) or is tapped.
+    /// CR 508.1a / 508.1c — a creature can attack unless it has defender or
+    /// summoning sickness (without haste), is tapped, or is under a "can't
+    /// attack" effect (Pacifism, Orim's Chant). <paramref name="effects"/> is
+    /// the game's continuous-effects service; null reads the creature's own.
     /// </summary>
-    public static bool CanAttack(Permanent creature, out string reason)
+    public static bool CanAttack(Permanent creature, out string reason, ContinuousEffectsService? effects = null)
     {
+        if (!creature.IsEffectivelyCreature())
+        {
+            reason = "it is not a creature";
+            return false;
+        }
+        if ((effects ?? creature.ActiveEffects)?.HasRestriction(creature, CombatRestriction.CannotAttack) == true)
+        {
+            reason = "an effect says it can't attack";
+            return false;
+        }
         // CR 702.3b — defender forbids attacking, UNLESS an effect lets this
         // creature attack "as though it didn't have defender" this turn
         // (CR 508.1a relaxation — Nivix Cyclops). The flag is a per-turn
@@ -42,15 +54,48 @@ public static class BlockLegality
     }
 
     /// <summary>
-    /// CR 509.1b — a creature can block unless it is tapped, and any
-    /// "can't be blocked by" / "can only be blocked by" restrictions on
-    /// the attacker are satisfied. Currently handled: Flying.
+    /// CR 509.1a / 509.1b — whether <paramref name="blocker"/> may block
+    /// <paramref name="attacker"/>: the blocker is an untapped creature that
+    /// can block, and every restriction between the two is obeyed (flying and
+    /// reach, "can block only creatures with flying", "can't be blocked except
+    /// by …", protection, "can't block" and "can't be blocked" effects).
+    /// Restrictions on the whole declaration (menace, "can't block alone",
+    /// must-block requirements) are checked by
+    /// <see cref="CombatDeclarationRules.ValidateBlocks"/>.
+    /// <paramref name="effects"/> is the game's continuous-effects service;
+    /// null reads the creatures' own.
     /// </summary>
-    public static bool CanBlock(Permanent blocker, Permanent attacker, out string reason)
+    public static bool CanBlock(Permanent blocker, Permanent attacker, out string reason, ContinuousEffectsService? effects = null)
     {
+        if (!blocker.IsEffectivelyCreature())
+        {
+            reason = "blocker is not a creature";
+            return false;
+        }
         if (blocker.IsTapped)
         {
             reason = "blocker is tapped";
+            return false;
+        }
+        if (CombatAbilities.HasCantBlock(blocker))
+        {
+            reason = "blocker can't block";
+            return false;
+        }
+        var fx = effects ?? blocker.ActiveEffects ?? attacker.ActiveEffects;
+        if (fx?.HasRestriction(blocker, CombatRestriction.CannotBlock) == true)
+        {
+            reason = "an effect says the blocker can't block";
+            return false;
+        }
+        if (fx?.HasRestriction(attacker, CombatRestriction.CannotBeBlocked) == true)
+        {
+            reason = "attacker can't be blocked";
+            return false;
+        }
+        if (AttackerProtectedFrom(attacker, blocker))
+        {
+            reason = "attacker has protection from the blocker";
             return false;
         }
         if (CombatAbilities.HasFlying(attacker) && !CombatAbilities.CanBlockFlying(blocker))
@@ -84,6 +129,18 @@ public static class BlockLegality
 
         reason = string.Empty;
         return true;
+    }
+
+    /// <summary>CR 702.16 — protection from a quality the blocker has (a
+    /// colour, read from its effective colours, or a creature type) means the
+    /// attacker can't be blocked by it.</summary>
+    private static bool AttackerProtectedFrom(Permanent attacker, Permanent blocker)
+    {
+        foreach (var c in blocker.GetEffectiveColors())
+        {
+            if (Majik.Core.Rules.Protection.HasProtectionFromColor(attacker, c)) return true;
+        }
+        return Majik.Core.Rules.Protection.HasProtectionFromSubtype(attacker, blocker);
     }
 
     /// <summary>
