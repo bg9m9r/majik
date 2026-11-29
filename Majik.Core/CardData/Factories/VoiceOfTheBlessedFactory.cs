@@ -186,7 +186,7 @@ public static class VoiceOfTheBlessedFactory
 /// moment the fourth +1/+1 counter lands and lift if the count drops below the
 /// threshold (CR 121.4 / CR 122.6).
 /// </summary>
-public sealed class VoiceOfTheBlessedFlyingVigilanceEffect : ContinuousEffect
+public sealed class VoiceOfTheBlessedFlyingVigilanceEffect : StaticAbilityEffect
 {
     private readonly Creature _source;
 
@@ -227,7 +227,7 @@ public sealed class VoiceOfTheBlessedFlyingVigilanceEffect : ContinuousEffect
 /// moment the tenth +1/+1 counter lands and lifts if the count drops below the
 /// threshold (CR 121.4 / CR 122.6).
 /// </summary>
-public sealed class VoiceOfTheBlessedIndestructibleEffect : ContinuousEffect
+public sealed class VoiceOfTheBlessedIndestructibleEffect : StaticAbilityEffect
 {
     private readonly Creature _source;
 

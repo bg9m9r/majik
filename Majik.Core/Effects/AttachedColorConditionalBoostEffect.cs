@@ -35,7 +35,7 @@ namespace Majik.Core.Effects;
 /// the aura is re-attached because the source's <see cref="Permanent.AttachedTo"/>
 /// is read on every layer pass.</para>
 /// </summary>
-public sealed class AttachedColorConditionalBoostEffect : ContinuousEffect
+public sealed class AttachedColorConditionalBoostEffect : StaticAbilityEffect
 {
     private readonly Permanent _source;
     private readonly ManaColor _requiredColor;

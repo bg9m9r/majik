@@ -173,7 +173,7 @@ public static class GrimFlayerFactory
     /// +2/+2, gated on delirium (CR 702.105) and on Grim Flayer being on the
     /// battlefield.
     /// </summary>
-    private sealed class DeliriumPumpEffect : ContinuousEffect
+    private sealed class DeliriumPumpEffect : StaticAbilityEffect
     {
         private readonly Creature _source;
         private readonly Player _controller;
