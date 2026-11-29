@@ -295,9 +295,16 @@ public static class PriorityLegalActions
         if (payment.CanPayCosts(self, ability.Costs, spend)) return true;
         if (ActivationMana.ManaPart(ability.Costs) is not { } mana) return false;
         if (!payment.CanPayCosts(self, ActivationMana.NonMana(ability.Costs), spend)) return false;
+        // CR 106.4 — only mana this ability's cost may spend: a source's
+        // restricted ability (Ancient Ziggurat: creature spells only) and
+        // restricted floating mana do not count. Payment uses the same context.
         var spent = ActivationMana.SourceSpentByCost(ability.Costs, source);
-        var usable = spent is null ? sources : sources.Where(s => !ReferenceEquals(s.Permanent, spent)).ToList();
-        return CanAfford(source, self, mana, usable);
+        var usable = sources
+            .Where(s => !ReferenceEquals(s.Permanent, spent))
+            .Select(s => s.For(spend))
+            .OfType<ManaSource>()
+            .ToList();
+        return CanAfford(source, self.SpendablePool(spend), self, mana, usable);
     }
 
     private static bool IsCastable(
@@ -408,9 +415,18 @@ public static class PriorityLegalActions
     }
 
     /// <summary>One untapped permanent's mana capability (each source taps once).</summary>
-    private sealed record ManaSource(Permanent Permanent, IReadOnlyList<ManaCost> Outputs)
+    private sealed record ManaSource(Permanent Permanent, IReadOnlyList<IManaAbility> Abilities)
     {
+        public IReadOnlyList<ManaCost> Outputs { get; } = Abilities.Select(a => a.ManaGenerated).ToList();
         public int MaxTotal => Outputs.Count == 0 ? 0 : Outputs.Max(o => o.TotalValue);
+
+        /// <summary>CR 106.4 — this source with only the abilities whose mana
+        /// <paramref name="spend"/> may spend; null when none is left.</summary>
+        public ManaSource? For(ManaSpendContext spend)
+        {
+            var permitted = Abilities.Where(a => spend.Permits((a as ManaAbility)?.SpendRestriction)).ToList();
+            return permitted.Count == Abilities.Count ? this : permitted.Count == 0 ? null : new ManaSource(Permanent, permitted);
+        }
     }
 
     private static IReadOnlyList<ManaSource> ManaSources(Player self, ContinuousEffectsService? layers)
@@ -421,11 +437,10 @@ public static class PriorityLegalActions
         foreach (var card in self.Zones.Battlefield.GetCards())
         {
             if (card is not Permanent perm || perm.IsTapped) continue;
-            var outputs = Guard<IReadOnlyList<ManaCost>>(perm, "mana source", () => EffectiveManaAbilities.For(perm, layers)
+            var abilities = Guard<IReadOnlyList<IManaAbility>>(perm, "mana source", () => EffectiveManaAbilities.For(perm, layers)
                 .Where(SafeCanActivate)
-                .Select(a => a.ManaGenerated)
-                .ToList(), fallback: Array.Empty<ManaCost>());
-            if (outputs.Count > 0) list.Add(new ManaSource(perm, outputs));
+                .ToList(), fallback: Array.Empty<IManaAbility>());
+            if (abilities.Count > 0) list.Add(new ManaSource(perm, abilities));
         }
         return list;
     }
@@ -452,9 +467,19 @@ public static class PriorityLegalActions
     /// colour" permission are ignored; sources whose abilities have extra
     /// costs (filter lands, painlands' life) count as their printed output.
     /// </summary>
+    // CR 106.4 — casting reads the sources and the floating pool under the
+    // spell's spend, as the payment does: Ancient Ziggurat's coloured mana
+    // pays only a creature spell, Cavern of Souls' only through its {C}
+    // otherwise (#3726).
     private static bool CanAfford(ICard card, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources)
     {
-        var pool = self.ManaPool;
+        var spend = ManaSpendContext.ForProspectiveCast(card, self);
+        var usable = sources.Select(s => s.For(spend)).OfType<ManaSource>().ToList();
+        return CanAfford(card, self.SpendablePool(spend), self, cost, usable);
+    }
+
+    private static bool CanAfford(ICard card, ManaPool pool, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources)
+    {
         if (pool.CanPay(cost)) return true;
         if (pool.Total + sources.Sum(s => s.MaxTotal) < cost.TotalValue - cost.PhyrexianPips.Count) return false;
 
