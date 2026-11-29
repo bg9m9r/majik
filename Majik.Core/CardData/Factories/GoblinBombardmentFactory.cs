@@ -152,13 +152,25 @@ public sealed class GoblinBombardmentAbility : ActivatedAbility
             effects: new IEffect[]
             {
                 new Effect(
-                    "Goblin Bombardment: 1 damage to chosen target",
-                    () =>
+                    "Goblin Bombardment: 1 damage to any target",
+                    ctx =>
                     {
-                        if (damageState.Target == null) return; // no chosen target — no-op
-                        OracleSpellBinder.DealDamage(damageState.Target, 1);
+                        // CR 115.1 / 602.2b — "any target" is chosen as the
+                        // ability is activated; the resolution reads the
+                        // chosen target (CR 608.2b — an illegal one is not
+                        // dealt damage). DamageTarget is only a fallback for
+                        // callers that preset it without the target step.
+                        var target = ctx.ChosenTargets is { Count: > 0 } chosen && chosen[0].Count > 0
+                            ? chosen[0][0]
+                            : damageState.Target;
+                        if (target != null) OracleSpellBinder.DealDamage(target, 1);
+                        return ValueTask.CompletedTask;
                     }),
-            })
+            },
+            // CR 115.4 — "any target": a creature, a player, a planeswalker or
+            // a battle; the shared gatherer offers exactly those.
+            targetRequests: new[] { Definitions.TargetFilters.ToTargetRequest("any", "deal 1 damage") },
+            rebindSafe: true)
     {
         SacrificeChoice = sacrificeCost;
         _state = damageState;
