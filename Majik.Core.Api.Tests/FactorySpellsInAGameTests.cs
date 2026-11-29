@@ -1,5 +1,7 @@
 using FluentAssertions;
+using Majik.Core.Abilities;
 using Majik.Core.Api.Commands;
+using Majik.Core.Api.Tests.DeckCardBehaviour;
 using Majik.Core.Api.Dtos;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
@@ -63,6 +65,9 @@ public partial class FactorySpellsInAGameTests
         /// <summary>Answer mana prompts with auto-pay (no sources) when it is
         /// available, so only the lands the cost needs are tapped.</summary>
         public bool AutoPay { get; init; }
+        /// <summary>Cancel the cast at the first mana prompt (CR 732.1: the
+        /// cast is reversed and nothing is paid).</summary>
+        public bool CancelFirstMana { get; init; }
     }
 
     /// <summary>A cast the script makes when its seat has priority, the
@@ -72,6 +77,10 @@ public partial class FactorySpellsInAGameTests
         public ZoneType From { get; init; } = ZoneType.Hand;
         /// <summary>The cast option kind to use (CR 601.2b), e.g. "Flashback"; null = normal cast.</summary>
         public string? OptionKind { get; init; }
+        /// <summary>The cast option id, when the kind has more than one option (a split card's halves).</summary>
+        public string? OptionId { get; init; }
+        /// <summary>The spell's name on the stack when it differs from the card's (a back face, an adventure, a split half).</summary>
+        public string? CastName { get; init; }
         /// <summary>Targets by name, in prompt order: "Alice"/"Bob" for a player, else a card name;
         /// "A+B" answers one prompt with both.</summary>
         public string[] Targets { get; init; } = [];
@@ -83,10 +92,19 @@ public partial class FactorySpellsInAGameTests
         public int Mode { get; init; }
         /// <summary>Play the card as the turn's land instead of casting it.</summary>
         public bool PlayLand { get; init; }
-        /// <summary>Activate the permanent's first activated ability (not a
-        /// mana ability) instead of casting it; set <see cref="From"/> to the
-        /// battlefield.</summary>
+        /// <summary>Activate one of the permanent's abilities instead of
+        /// casting it (CR 602, 606); set <see cref="From"/> to the battlefield.
+        /// The step's <see cref="Targets"/>, <see cref="Xs"/> and
+        /// <see cref="Mode"/> answer the activation's prompts, as they do a
+        /// cast's.</summary>
         public bool Activate { get; init; }
+        /// <summary>With <see cref="Activate"/>: which ability, from 0 in the
+        /// order the permanent has them: its activated abilities that are not
+        /// mana abilities, or its loyalty abilities with <see cref="Loyalty"/>.</summary>
+        public int Ability { get; init; }
+        /// <summary>With <see cref="Activate"/>: a planeswalker's loyalty
+        /// ability (CR 606), activated with <see cref="ActivateLoyaltyAbilityCommand"/>.</summary>
+        public bool Loyalty { get; init; }
     }
 
     private sealed class Table
@@ -134,33 +152,17 @@ public partial class FactorySpellsInAGameTests
                 p.Zones.Library.RemoveCard(built);
                 return built;
             }
-            foreach (var name in s.Hand)
-            {
-                var c = Take(name);
-                p.Zones.Hand.AddCard(c);
-                c.SetZone(ZoneType.Hand);
-            }
-            foreach (var name in s.Graveyard)
-            {
-                var c = Take(name);
-                p.Zones.Graveyard.AddCard(c);
-                c.SetZone(ZoneType.Graveyard);
-            }
-            foreach (var name in s.Battlefield)
-            {
-                var c = Take(name);
-                c.SetController(p);
-                c.SetZone(ZoneType.Battlefield);
-                if (c is Permanent perm) perm.HasSummoningSickness = false;
-                p.Zones.Battlefield.AddCard(c);
-            }
+            // #3887 / #3909 — one way to place a card, so a placed permanent is
+            // the same as one that entered (triggers bound, timestamp set).
+            foreach (var name in s.Hand) StartingPosition.Put(facade, p, Take(name), ZoneType.Hand);
+            foreach (var name in s.Graveyard) StartingPosition.Put(facade, p, Take(name), ZoneType.Graveyard);
+            foreach (var name in s.Battlefield) StartingPosition.Put(facade, p, Take(name), ZoneType.Battlefield);
             foreach (var sub in s.Lands)
             {
                 var land = new Land(sub.ToString(), supertypes: new[] { CardSupertype.Basic }, subtypes: new[] { sub });
-                land.SetOwner(p); land.ChangeController(p);
-                land.SetZone(ZoneType.Battlefield);
+                land.SetOwner(p);
                 OracleManaBinder.BindBasicLandMana(land, p);
-                p.Zones.Battlefield.AddCard(land);
+                StartingPosition.Put(facade, p, land, ZoneType.Battlefield);
             }
             if (s.Sideboard.Length > 0)
                 facade.PopulateSideboard(p, s.Sideboard.Select(n => DeckCardShellBuilder.Build(Repo.GetByName(n)!)).ToList());
@@ -208,6 +210,13 @@ public partial class FactorySpellsInAGameTests
         var modes = new Dictionary<Guid, Queue<int>> { [f.Alice.Id] = new(), [f.Bob.Id] = new() };
         var stacked = false;
         var underpaid = new HashSet<Guid>();
+        void Queue(Step s)
+        {
+            var id = s.Alice ? f.Alice.Id : f.Bob.Id;
+            lock (targets) foreach (var n in s.Targets) targets[id].Enqueue(n);
+            lock (xs) foreach (var x in s.Xs) xs[id].Enqueue(x);
+            if (s.Mode != 0) lock (modes) modes[id].Enqueue(s.Mode);
+        }
         using var sub = f.SubscribePrompts(p =>
         {
             try { Answer(p); }
@@ -237,10 +246,20 @@ public partial class FactorySpellsInAGameTests
             else if (Expects(nameof(ChooseTargetsCommand)))
             {
                 var picks = new List<Guid>();
+                var named = false;
                 lock (targets) if (targets[me.Id].Count > 0)
+                {
+                    named = true;
                     foreach (var n in targets[me.Id].Dequeue().Split('+'))
+                    {
+                        if (n == "none") continue; // "up to one": no target
                         if (Named(n) is { } id) picks.Add(id);
-                if (picks.Count == 0)
+                        // A named target the prompt does not offer is a script
+                        // error, not a cue to take the first candidate (#3909).
+                        else lock (problems) problems.Add($"target {n} is not offered by \"{p.Label}\"");
+                    }
+                }
+                if (picks.Count == 0 && !named)
                     picks.Add(p.StackCandidates is { Count: > 0 } s ? s[0].Id
                         : p.PlayerCandidates is { Count: > 0 } pl ? pl.First(c => c.Id == them.Id).Id
                         : p.Candidates![0].InstanceId);
@@ -253,7 +272,9 @@ public partial class FactorySpellsInAGameTests
                 lock (underpaid) underpay = seat.UnderpayFirstMana && underpaid.Add(me.Id);
                 if (underpay) untapped = untapped.Take(1).ToList();
                 else if (seat.AutoPay && p.ManaPayment is { AutoPayAvailable: true }) untapped = [];
-                answer = new ChooseManaCommand(untapped);
+                bool cancel;
+                lock (underpaid) cancel = seat.CancelFirstMana && underpaid.Add(me.Id);
+                answer = cancel ? new CancelCastCommand { PlayerId = me.Id } : new ChooseManaCommand(untapped);
             }
             else if (Expects(nameof(ChooseXCommand)))
             {
@@ -336,11 +357,16 @@ public partial class FactorySpellsInAGameTests
                         }
                         if (s.Activate)
                         {
-                            var ability = p.LegalActions?.ActivatableAbilities?.FirstOrDefault(a => a.PermanentInstanceId == card.InstanceId && a.Kind == "Activated");
-                            if (ability is null) continue;
+                            var abilityId = AbilityIdOf(card, s);
+                            var kind = s.Loyalty ? "Loyalty" : "Activated";
+                            if (p.LegalActions?.ActivatableAbilities?.Any(a => a.PermanentInstanceId == card.InstanceId
+                                    && a.Kind == kind && a.AbilityId == abilityId) != true) continue;
                             step = s;
                             done.Add(s);
-                            answer = new ActivateAbilityCommand(card.InstanceId, ability.AbilityId);
+                            Queue(s);
+                            answer = s.Loyalty
+                                ? new ActivateLoyaltyAbilityCommand(card.InstanceId, abilityId)
+                                : new ActivateAbilityCommand(card.InstanceId, abilityId);
                             break;
                         }
                         if (s.OptionKind is null)
@@ -349,15 +375,13 @@ public partial class FactorySpellsInAGameTests
                         }
                         else
                         {
-                            var option = p.LegalActions?.CastOptions?.FirstOrDefault(o => o.CardInstanceId == card.InstanceId && o.Kind == s.OptionKind);
+                            var option = p.LegalActions?.CastOptions?.FirstOrDefault(o => o.CardInstanceId == card.InstanceId && o.Kind == s.OptionKind && (s.OptionId is null || o.Id == s.OptionId));
                             if (option is null) continue;
                             optionId = option.Id;
                         }
                         step = s;
                         done.Add(s);
-                        lock (targets) foreach (var n in s.Targets) targets[me.Id].Enqueue(n);
-                        lock (xs) foreach (var x in s.Xs) xs[me.Id].Enqueue(x);
-                        if (s.Mode != 0) lock (modes) modes[me.Id].Enqueue(s.Mode);
+                        Queue(s);
                         answer = new CastSpellCommand(card.InstanceId, Array.Empty<Guid>(), null, null, optionId);
                         break;
                     }
@@ -399,7 +423,7 @@ public partial class FactorySpellsInAGameTests
                 }, TaskContinuationOptions.OnlyOnFaulted);
             }
         }
-        await f.StartFullGameAsync(firstPlayerSlot: firstSlot, maxTurns: maxTurns, rng: new GameRandom(1));
+        await f.StartFullGameAsync(firstPlayerSlot: firstSlot, maxTurns: maxTurns, rng: new GameRandom(1), logicalClock: StartingPosition.ClockFor(f));
         var game = f.FullGameTask!;
         var finished = await Task.WhenAny(game, Task.Delay(TimeSpan.FromSeconds(30))) == game;
         problems.Should().BeEmpty("the script answers every prompt and nothing is rejected");
@@ -408,9 +432,21 @@ public partial class FactorySpellsInAGameTests
         foreach (var s in steps.Where(s => s.Expected))
         {
             done.Should().Contain(s, $"the script cast {s.Card} (prompts: {string.Join(" | ", seen.TakeLast(10))})");
-            if (!s.PlayLand && !s.Activate) t.Cast.Should().Contain(s.Card, $"{s.Card} was cast (SpellCastEvent)");
+            if (!s.PlayLand && !s.Activate) t.Cast.Should().Contain(s.CastName ?? s.Card, $"{s.CastName ?? s.Card} was cast (SpellCastEvent)");
         }
         return done;
+    }
+
+    /// <summary>The id of the ability a <see cref="Step.Activate"/> step names.</summary>
+    private static Guid AbilityIdOf(ICard card, Step s)
+    {
+        var perm = (Permanent)card;
+        var ids = s.Loyalty
+            ? perm.EffectiveAbilities.OfType<LoyaltyAbility>().Select(a => a.Id).ToList()
+            : perm.EffectiveAbilities.OfType<IActivatedAbility>().Where(a => a is not IManaAbility).Select(a => a.Id).ToList();
+        if (s.Ability >= ids.Count)
+            throw new InvalidOperationException($"{card.Name} has no {(s.Loyalty ? "loyalty" : "activated")} ability {s.Ability}");
+        return ids[s.Ability];
     }
 
     private static Func<ICard> Real(string name) => () => DeckCardShellBuilder.Build(Repo.GetByName(name)!);
@@ -734,11 +770,10 @@ public partial class FactorySpellsInAGameTests
         var lands = new[] { "WU", "WU", "WU", "G" }.Select(colours =>
         {
             var land = new Land("Land " + colours);
-            land.SetOwner(t.Alice); land.ChangeController(t.Alice);
-            land.SetZone(ZoneType.Battlefield);
+            land.SetOwner(t.Alice);
             foreach (var c in colours)
                 land.AddAbility(new Majik.Core.Abilities.ManaAbility(land, t.Alice, Majik.Core.ValueObjects.ManaCost.Parse(c.ToString())));
-            t.Alice.Zones.Battlefield.AddCard(land);
+            StartingPosition.Put(t.Facade, t.Alice, land, ZoneType.Battlefield);
             return land;
         }).ToList();
         var sphinx = new Creature("Quad Pip Sphinx", "{W}{W}{U}{U}", 4, 4);

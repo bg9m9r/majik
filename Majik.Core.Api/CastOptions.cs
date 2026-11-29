@@ -87,26 +87,42 @@ internal static class CastOptions
         foreach (var card in self.Zones.Hand.GetCards())
         {
             if (card.HasType(CardType.Land)) continue;
-            foreach (var option in FromHand(card, self, ctx)) yield return option;
+            foreach (var option in FromHand(card, self, ctx))
+            {
+                if (WithTotalCost(option, self, ctx) is { } priced) yield return priced;
+            }
         }
         foreach (var card in self.Zones.Graveyard.GetCards())
         {
-            foreach (var option in FromGraveyard(card, self)) yield return option;
+            foreach (var option in FromGraveyard(card, self))
+            {
+                if (WithTotalCost(option, self, ctx) is { } priced) yield return priced;
+            }
         }
         foreach (var card in self.Zones.Exile.GetCards())
         {
-            if (FromExile(card, self) is { } option) yield return option;
+            if (FromExile(card, self) is { } option && WithTotalCost(option, self, ctx) is { } priced) yield return priced;
         }
     }
 
-    /// <summary>CR 601.2f — a kicked cast's total cost: the mana cost plus the
-    /// kicker, plus cost increases, less cost reductions. Null when the cost
-    /// cannot be computed (the option is then not offered).</summary>
-    private static ManaCost? KickedTotal(ICard card, Player self, GameContext ctx, ManaCost printed, Majik.Core.Costs.KickerAdditionalCost kicker)
+    /// <summary>
+    /// CR 601.2f — the option's cost is the total the mana prompt asks for and
+    /// the payment pays: <see cref="CostReduction.TotalCost"/>, the same call
+    /// the cast dispatchers make, from the option's base (the mana cost, a
+    /// face's cost, or the alternative cost) plus a kicker, with increases,
+    /// reductions and minimums (issue 3779). A land face is played, not cast,
+    /// and keeps no cost. Null when the cost cannot be computed (the option is
+    /// then not offered).
+    /// </summary>
+    private static CastOption? WithTotalCost(CastOption option, Player self, GameContext ctx)
     {
+        if (option is { Kind: BackFaceKind, ManaCost.IsZero: true } && option.Card is Card { MdfcState.CastableBackFace.IsLand: true })
+            return option;
         try
         {
-            return Majik.Core.Costs.CostReduction.GetEffectiveCost(card, self, ctx.AllPlayers, printed.Combine(kicker.KickerCost));
+            var total = CostReduction.TotalCost(option.Card, self, ctx.AllPlayers, option.Alternative, option.Additional,
+                face: option.BackFace == true ? CastFaces.BackFace(option.Card, self) : null);
+            return option with { ManaCost = total };
         }
         catch (InvalidOperationException)
         {
@@ -158,9 +174,9 @@ internal static class CastOptions
         // with the cast; its mana joins the mana cost in one payment. The
         // option's cost is the total the mana prompt asks for: the mana cost
         // plus the kicker, then cost increases, less cost reductions.
-        if (PrintedCastCosts.Kicker(card) is { } kicker && KickedTotal(card, self, ctx, printed, kicker) is { } kickedTotal)
+        if (PrintedCastCosts.Kicker(card) is { } kicker)
         {
-            yield return new CastOption(KickedId, card, ZoneType.Hand, KickedKind, kickedTotal,
+            yield return new CastOption(KickedId, card, ZoneType.Hand, KickedKind, printed,
                 $"Cast {card.Name} kicked (kicker {Braces(kicker.KickerCost)})", Alternative: null, Additional: [kicker]);
         }
 

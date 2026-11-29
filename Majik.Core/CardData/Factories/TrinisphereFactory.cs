@@ -30,12 +30,14 @@ namespace Majik.Core.CardData.Factories;
 /// The rider is a <see cref="SpellCostMinimumAbility"/>, not an increase:
 /// it applies to the total after the mana cost, additional costs (kicker),
 /// every increase and every reduction. Lightning Bolt with Ruby Medallion
-/// costs {2}{R}; a kicked Burst Lightning ({R} plus {4}) is unchanged.
+/// costs {2}{R}; a kicked Burst Lightning ({R} plus {4}) is unchanged. An
+/// alternative cost is the base like the mana cost (CostReduction.TotalCost,
+/// issue 3779): evoking Solitude by exiling a white card costs {3}.
 ///
 /// ## Not modelled
 /// - X spells: the chosen X is added after the cost calculation, so the
-///   minimum skips spells with {X} in their cost.
-/// - Alternative costs (evoke, pitch) do not go through the calculation (#3779)./// </summary>
+///   minimum skips spells with {X} in their cost (issue 3803).
+/// </summary>
 [CardName("Trinisphere")]
 public static class TrinisphereFactory
 {
