@@ -23,7 +23,7 @@ namespace Majik.Core.Effects;
 /// First strike granted before the combat-damage step is therefore in place for
 /// CR 510.5 first-strike damage assignment (CR 702.7c).</para>
 /// </summary>
-public sealed class AttackingControlledKeywordStaticEffect : ContinuousEffect
+public sealed class AttackingControlledKeywordStaticEffect : StaticAbilityEffect
 {
     private readonly Permanent _source;
     private readonly string _keyword;

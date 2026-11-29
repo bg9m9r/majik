@@ -215,7 +215,7 @@ public static class IceFangCoatlFactory
     /// pass via the <c>snowSource</c> closure. The Coatl itself must be
     /// excluded from the closure by the caller.
     /// </summary>
-    public sealed class ConditionalDeathtouchEffect : ContinuousEffect
+    public sealed class ConditionalDeathtouchEffect : StaticAbilityEffect
     {
         private readonly Creature _coatl;
         private readonly Func<IEnumerable<ICard>> _snowSource;

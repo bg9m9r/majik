@@ -12,16 +12,17 @@ namespace Majik.Core.Api.Tests.DeckValidation;
 /// table no longer matches the deck list, the card data or the tests
 /// (regenerate with <c>MAJIK_UPDATE_DECK_VALIDATION=1</c> and review the
 /// diff), when a <see cref="ValidatesAttribute"/> names a card or line that no
-/// validated deck has, or when a deck has more unproved lines than its
-/// allowance. The allowance only shrinks; a deck is validated at 0.
+/// validated deck has, or when a deck's unproved lines differ from its
+/// allowance. The allowance equals the gap, so a newly proved line lowers it
+/// in the same change; it only shrinks, and a deck is validated at 0.
 /// </summary>
 public class DeckValidationTableTests(ITestOutputHelper output)
 {
-    /// <summary>Unproved lines allowed per deck. Shrink-only.</summary>
+    /// <summary>Unproved lines per deck. Must equal the table's gap; shrink-only.</summary>
     private static readonly Dictionary<string, int> GapAllowance = new(StringComparer.Ordinal)
     {
         ["Burn"] = 74,
-        ["Yawg"] = 88,
+        ["Yawg"] = 85,
     };
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
@@ -58,6 +59,7 @@ public class DeckValidationTableTests(ITestOutputHelper output)
         foreach (var l in added.Take(40)) output.WriteLine($"actual:   {l}");
         (gone.Count + added.Count).Should().Be(0,
             $"{Path.GetFileName(path)} must match the deck list, the card data and the [Validates] tests; regenerate with MAJIK_UPDATE_DECK_VALIDATION=1 and review the diff");
-        gap.Should().BeLessThanOrEqualTo(GapAllowance[deck], "the allowance of unproved lines only shrinks");
+        gap.Should().Be(GapAllowance[deck],
+            "the number of unproved lines in this file is the truth: a newly proved line lowers it in the same change, and it never rises");
     }
 }

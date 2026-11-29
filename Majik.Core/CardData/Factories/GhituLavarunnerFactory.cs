@@ -175,7 +175,7 @@ public static class GhituLavarunnerFactory
     /// so the bonus appears the moment the threshold is reached and lifts if the
     /// graveyard drops below two qualifying cards.
     /// </summary>
-    public sealed class GhituPumpStaticEffect : ContinuousEffect
+    public sealed class GhituPumpStaticEffect : StaticAbilityEffect
     {
         private readonly Creature _source;
 
@@ -236,7 +236,7 @@ public static class GhituLavarunnerFactory
     /// the keyword appears / lifts with the threshold; the IsActive gate folds
     /// the threshold in so the keyword set is empty below it.
     /// </summary>
-    public sealed class GhituHasteStaticEffect : ContinuousEffect
+    public sealed class GhituHasteStaticEffect : StaticAbilityEffect
     {
         private readonly Creature _source;
 

@@ -83,6 +83,10 @@ public partial class FactorySpellsInAGameTests
         public int Mode { get; init; }
         /// <summary>Play the card as the turn's land instead of casting it.</summary>
         public bool PlayLand { get; init; }
+        /// <summary>Activate the permanent's first activated ability (not a
+        /// mana ability) instead of casting it; set <see cref="From"/> to the
+        /// battlefield.</summary>
+        public bool Activate { get; init; }
     }
 
     private sealed class Table
@@ -330,6 +334,15 @@ public partial class FactorySpellsInAGameTests
                             answer = new PlayLandCommand(card.InstanceId);
                             break;
                         }
+                        if (s.Activate)
+                        {
+                            var ability = p.LegalActions?.ActivatableAbilities?.FirstOrDefault(a => a.PermanentInstanceId == card.InstanceId && a.Kind == "Activated");
+                            if (ability is null) continue;
+                            step = s;
+                            done.Add(s);
+                            answer = new ActivateAbilityCommand(card.InstanceId, ability.AbilityId);
+                            break;
+                        }
                         if (s.OptionKind is null)
                         {
                             if (p.LegalActions?.CastableCardIds.Contains(card.InstanceId) != true) continue;
@@ -395,7 +408,7 @@ public partial class FactorySpellsInAGameTests
         foreach (var s in steps.Where(s => s.Expected))
         {
             done.Should().Contain(s, $"the script cast {s.Card} (prompts: {string.Join(" | ", seen.TakeLast(10))})");
-            if (!s.PlayLand) t.Cast.Should().Contain(s.Card, $"{s.Card} was cast (SpellCastEvent)");
+            if (!s.PlayLand && !s.Activate) t.Cast.Should().Contain(s.Card, $"{s.Card} was cast (SpellCastEvent)");
         }
         return done;
     }

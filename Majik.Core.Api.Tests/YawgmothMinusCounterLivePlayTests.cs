@@ -151,6 +151,7 @@ public sealed class YawgmothMinusCounterLivePlayTests
     // ── Case 1: choose a creature → counter placed + draw ───────────────────
 
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Yawgmoth, Thran Physician", 2)]
     public async Task Yawgmoth_Activate_PromptsForCounterTarget_PlacesCounter_AndDraws()
     {
         var (facade, yawgmoth, ability, fodder, victim, startLife, startHand) =
@@ -198,6 +199,7 @@ public sealed class YawgmothMinusCounterLivePlayTests
     // ── Case 2: decline the optional target → no counter, still draws ───────
 
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Yawgmoth, Thran Physician", 2)]
     public async Task Yawgmoth_Activate_DeclineOptionalTarget_NoCounter_StillDraws()
     {
         var (facade, yawgmoth, ability, fodder, victim, startLife, startHand) =

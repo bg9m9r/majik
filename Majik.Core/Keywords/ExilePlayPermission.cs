@@ -110,6 +110,23 @@ public static class ExilePlayPermission
         IEventBus? eventBus = null,
         bool spendAsAnyColor = false)
     {
+        var revoke = Grant(exiledCard, caster, cost, spendAsAnyColor);
+        ScheduleRevocation(caster, expiry, eventBus, revoke);
+        return revoke;
+    }
+
+    /// <summary>
+    /// Stamp the permission only, with no expiry, and return the action that
+    /// revokes it. For callers that stamp several cards under one duration
+    /// and schedule a single shared <see cref="ScheduleRevocation"/> for all
+    /// of them (Reckless Impulse, Light Up the Stage, Birgi, Hugs).
+    /// </summary>
+    public static Action Grant(
+        Card exiledCard,
+        Player caster,
+        ManaCost cost,
+        bool spendAsAnyColor = false)
+    {
         ArgumentNullException.ThrowIfNull(exiledCard);
         ArgumentNullException.ThrowIfNull(caster);
         ArgumentNullException.ThrowIfNull(cost);
@@ -131,15 +148,18 @@ public static class ExilePlayPermission
             if (isLand) exiledCard.ClearRuntimeExileLandPlay();
         }
 
-        ScheduleRevocation(caster, expiry, eventBus, Revoke);
         return Revoke;
     }
 
     /// <summary>
     /// Schedule a single <paramref name="revoke"/> callback to run at the
-    /// <paramref name="expiry"/> moment for <paramref name="caster"/> by
-    /// counting Cleanup steps the caster owns (CR 514.2). No-op when
-    /// <paramref name="eventBus"/> is null (test path — caller clears by hand).
+    /// <paramref name="expiry"/> moment for <paramref name="caster"/>
+    /// (CR 514.2). Call it when the grant is stamped (at resolution), not when
+    /// the card is built: the bus is <paramref name="eventBus"/> when one was
+    /// captured, else the live game's bus for <paramref name="caster"/>
+    /// (<see cref="LiveBus"/>). With neither, the fault is reported through
+    /// <see cref="Game.EngineDiagnostics"/> and the grant is left for the
+    /// caller to clear.
     ///
     /// <para>
     /// Exposed for callers (e.g. Harnfel) that stamp several exiled cards under
@@ -147,6 +167,14 @@ public static class ExilePlayPermission
     /// at once, rather than one subscription per card. The
     /// <paramref name="revoke"/> closure should clear every grant the caller
     /// stamped under this window.
+    /// </para>
+    ///
+    /// <para>
+    /// CR 514.2: "until end of turn" ends at the cleanup step of the CURRENT
+    /// turn, whoever's turn it is. "Until the end of your next turn" ends at
+    /// the cleanup step of the caster's next turn: the first cleanup the
+    /// caster owns that belongs to a turn begun after the grant. A grant made
+    /// during an opponent's turn therefore ends at the caster's very next turn.
     /// </para>
     /// </summary>
     public static void ScheduleRevocation(
@@ -157,26 +185,48 @@ public static class ExilePlayPermission
     {
         ArgumentNullException.ThrowIfNull(caster);
         ArgumentNullException.ThrowIfNull(revoke);
-        if (eventBus == null) return;
+        var bus = LiveBus(eventBus, caster, $"{expiry} exile-play permission");
+        if (bus == null) return;
 
-        // CR 514.2 — "until end of turn" clears at the FIRST cleanup the caster
-        // owns; "until end of your next turn" at the SECOND (the first belongs
-        // to the turn the grant was stamped on).
-        var cleanupsNeeded = expiry == ExilePlayExpiry.EndOfTurn ? 1 : 2;
-        var cleanupsSeen = 0;
-
-        Action<StepStartedEvent>? handler = null;
-        handler = e =>
+        var laterTurnBegan = false;
+        Action<TurnStartedEvent>? onTurn = null;
+        Action<StepStartedEvent>? onStep = null;
+        onTurn = _ => laterTurnBegan = true;
+        onStep = e =>
         {
             if (e.StepType != StepStateType.Cleanup) return;
-            if (!ReferenceEquals(e.Player, caster)) return;
-            cleanupsSeen++;
-            if (cleanupsSeen < cleanupsNeeded) return;
+            if (expiry == ExilePlayExpiry.EndOfYourNextTurn
+                && (!laterTurnBegan || !ReferenceEquals(e.Player, caster))) return;
 
             revoke();
-            if (handler != null) eventBus.Unsubscribe(handler);
+            bus.Unsubscribe(onStep!);
+            bus.Unsubscribe(onTurn!);
         };
-        eventBus.Subscribe(handler);
+        bus.Subscribe(onTurn);
+        bus.Subscribe(onStep);
+    }
+
+    /// <summary>
+    /// The bus a duration that starts now should be scheduled on:
+    /// <paramref name="captured"/> when the card was built with one, else the
+    /// live game's bus for <paramref name="player"/>
+    /// (<see cref="EventBusRegistry.Get"/>, registered at game start). A card
+    /// built by the card-name dispatcher has no captured bus (#3613), so
+    /// callers must resolve it when the effect resolves, not at construction.
+    /// With no bus at all (no game is running) the missing expiry is reported
+    /// through <see cref="Game.EngineDiagnostics"/>, never silently skipped,
+    /// and <see langword="null"/> is returned.
+    /// </summary>
+    public static IEventBus? LiveBus(IEventBus? captured, Player player, string what)
+    {
+        var bus = captured ?? EventBusRegistry.Get(player);
+        if (bus == null)
+        {
+            Game.EngineDiagnostics.Report(
+                new InvalidOperationException($"{what}: no event bus to schedule its expiry on (CR 514.2); the permission will not end."),
+                "ExilePlayPermission");
+        }
+        return bus;
     }
 
     /// <summary>

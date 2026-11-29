@@ -220,7 +220,7 @@ public static class RuinationGuideFactory
 /// receives the P/T delta. <see cref="IsActive"/> short-circuits when the
 /// source leaves the battlefield (CR 614), so the bonus lifts on LTB.</para>
 /// </summary>
-public sealed class ColorlessCreatureAnthemEffect : ContinuousEffect
+public sealed class ColorlessCreatureAnthemEffect : StaticAbilityEffect
 {
     private readonly Permanent _source;
     private readonly int _power;
