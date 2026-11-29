@@ -1,3 +1,4 @@
+using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
@@ -46,6 +47,15 @@ public static class BloodMoonFactory
     private static readonly IReadOnlySet<CardSubtype> MountainOnly =
         new HashSet<CardSubtype> { CardSubtype.Mountain };
 
+    /// <summary>#3654 stage 1 — the deck-build entry point: wired against
+    /// the game's live services.</summary>
+    public static Enchantment Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, s.Effects, s.EventBus);
+    }
+
     /// <summary>
     /// Creates a Blood Moon with correct card identity only (no live
     /// Layer 4 effect). Suitable for factory-shape / naming tests.
@@ -62,7 +72,7 @@ public static class BloodMoonFactory
     /// the lifecycle wiring is silently skipped (matches the
     /// shape-only overload).
     /// </summary>
-    public static Enchantment Create(
+    internal static Enchantment Create(
         Player owner,
         ContinuousEffectsService? effects,
         IEventBus? eventBus)

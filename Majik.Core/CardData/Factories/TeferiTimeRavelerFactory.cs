@@ -1,3 +1,4 @@
+using Majik.Core.CardData;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -58,6 +59,15 @@ public static class TeferiTimeRavelerFactory
     public const string Cost = "{1}{W}{U}";
     public const int StartingLoyalty = 4;
 
+    /// <summary>#3654 stage 1 — the deck-build entry point: wired against
+    /// the game's live services.</summary>
+    public static Planeswalker Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, opponentResolver: () => s.Players().Where(p => p != ctx.Owner).ToList(), targetResolver: () => ctx.Services.Players().OrderBy(p => p == ctx.Owner).SelectMany(p => p.Zones.Battlefield.GetCards().OfType<Permanent>()).ToList(), effects: s.Effects, eventBus: s.EventBus);
+    }
+
     /// <summary>
     /// Construct Teferi, Time Raveler with no resolvers wired. Suitable
     /// for shape / dispatcher tests — the printed static and -3 will not
@@ -85,7 +95,7 @@ public static class TeferiTimeRavelerFactory
     /// restrictions are a rules-modifier registry, not a layer effect).</param>
     /// <param name="eventBus">Event bus for ETB/LTB tracking of the
     /// printed static. May be null — Attach will still sync once.</param>
-    public static Planeswalker Create(
+    internal static Planeswalker Create(
         Player owner,
         Func<IReadOnlyList<Player>>? opponentResolver,
         Func<IReadOnlyList<Permanent>>? targetResolver,

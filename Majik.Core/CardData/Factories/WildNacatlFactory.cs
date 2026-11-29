@@ -1,3 +1,4 @@
+using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
@@ -80,6 +81,15 @@ public static class WildNacatlFactory
     public const int Toughness = 1;
     public const int ClauseBonus = 1;
 
+    /// <summary>#3654 stage 1 — the deck-build entry point: wired against
+    /// the game's live services.</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, s.Effects, s.EventBus);
+    }
+
     /// <summary>
     /// Construct Wild Nacatl with no live wiring. The conditional pumps
     /// are NOT attached (no continuous-effects service). Card shape
@@ -100,7 +110,7 @@ public static class WildNacatlFactory
     /// on ETB and unregisters on LTB (mirrors
     /// <see cref="ArdentRecruitFactory"/>'s lifecycle wiring).
     /// </summary>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         ContinuousEffectsService? effects,
         IEventBus? eventBus)

@@ -21,6 +21,10 @@ public sealed class ContinuousEffectsService
 {
     private readonly List<ContinuousEffect> _effects = new();
 
+    /// <summary>Registered continuous effects (the card-build double-registration
+    /// guard compares counts, #3654 stage 1).</summary>
+    public int EffectCount => _effects.Count;
+
     // -----------------------------------------------------------------------
     // CR 613 layer-pipeline memoization.
     //

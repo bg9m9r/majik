@@ -46,7 +46,8 @@ public static class DeckCardBuilder
         TriggerManager? triggers,
         ZoneService? zones,
         IEventBus? eventBus,
-        bool routeThroughNamedFactories)
+        bool routeThroughNamedFactories,
+        GameServices? services = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(repo);
@@ -57,7 +58,7 @@ public static class DeckCardBuilder
             ?? throw new ArgumentException($"unknown card: {name}", nameof(name));
         var shell = DeckCardShellBuilder.Build(entity);
         return BuildFromShell(shell, owner, repo, replacements, effects,
-            routeThroughNamedFactories, triggers, zones, eventBus);
+            routeThroughNamedFactories, triggers, zones, eventBus, services);
     }
 
     /// <summary>
@@ -88,8 +89,27 @@ public static class DeckCardBuilder
         bool routeThroughNamedFactories,
         TriggerManager? triggers = null,
         ZoneService? zones = null,
-        IEventBus? eventBus = null)
+        IEventBus? eventBus = null,
+        GameServices? services = null)
     {
+        // #3654 stage 1 — one build path for every card type, lands included:
+        // a factory that declares Create(CardBuildContext) builds its card
+        // against the game's live services and is authoritative for it. The
+        // oracle binders run only as the dedupe-guarded additive overlay.
+        if (routeThroughNamedFactories && services != null)
+        {
+            var contextEntity = cardRepo?.GetByName(shell.Name);
+            var replacementsBefore = services.Replacements.Count;
+            var contextBuilt = Majik.Core.CardData.NamedCardFactory.TryCreate(
+                shell.Name, new CardBuildContext(owner, contextEntity, services));
+            if (contextBuilt != null)
+            {
+                return FinishRoutedBuild(contextBuilt, contextEntity, owner, services.Replacements, services.Effects,
+                    services.Triggers, services.Zones, services.EventBus,
+                    factoryRegisteredReplacements: services.Replacements.Count > replacementsBefore);
+            }
+        }
+
         // CR 712.3 / 712.4 — Modal Double-Faced Card: real cast-either-face
         // (deferral #3). The seed stores MDFCs under the composite name
         // "Front // Back"; the per-face factories register only their face
@@ -158,50 +178,7 @@ public static class DeckCardBuilder
             // Grove / every LordStaticEffect anthem). Names with no effects-aware
             // overload fall back to the single-arg build — identical result.
             var built = Majik.Core.CardData.NamedCardFactory.Create(shell.Name, owner, effects);
-
-            // Hook the CES so creatures get layer-system P/T (mirrors
-            // BindCardAbilities). The effects-aware overload registers the
-            // lord's OWN static but does not set ActiveEffects on the built
-            // card itself, so it must still be wired for the card to READ its
-            // own (and others') layer P/T.
-            if (built is Majik.Core.Cards.Creature creature)
-            {
-                creature.ActiveEffects = effects;
-            }
-
-            var entity = cardRepo?.GetByName(shell.Name);
-            if (entity != null)
-            {
-                // Re-apply the color indicator the shell loader stamped
-                // (CR 202.2c) — the factory may not. SetColorIndicator is
-                // idempotent; the union with mana-cost pips is duplicate-safe.
-                if (built is Majik.Core.Cards.Card concrete)
-                {
-                    var colors = Majik.Core.Cards.CardColors.ParseScryfallColors(entity.Colors);
-                    if (colors.Count > 0) concrete.SetColorIndicator(colors);
-                }
-
-                OverlayAdditiveBinders(built, entity, owner, replacements, effects);
-
-                // CR 714.2b — the [CardName] factory attached a SagaState with
-                // no live runtime services (NamedCardFactory.Create takes only
-                // the owner), so chapters would resolve synchronously and the
-                // chapter-I/III triggers + rummage prompt would be inert in a
-                // real match. Re-bind the Saga with the live TriggerManager /
-                // ZoneService / EventBus so chapter abilities go on the stack
-                // (an opponent can respond) and the Fable rummage prompts the
-                // controller's agent. Idempotent: SagaBinder.Bind overwrites
-                // the SagaState in place.
-                if (built is Majik.Core.Cards.Permanent sagaPerm
-                    && sagaPerm.SagaState != null
-                    && triggers != null)
-                {
-                    Majik.Core.CardData.SagaBinder.Bind(
-                        built, entity, effects, zones, triggers, eventBus);
-                }
-            }
-
-            return built;
+            return FinishRoutedBuild(built, cardRepo?.GetByName(shell.Name), owner, replacements, effects, triggers, zones, eventBus);
         }
 
         shell.SetOwner(owner);
@@ -228,6 +205,58 @@ public static class DeckCardBuilder
         }
 
         return shell;
+    }
+
+    /// <summary>
+    /// The steps every factory-built card gets after its factory returns:
+    /// layer-system P/T, the colour indicator, the dedupe-guarded additive
+    /// binders and the live Saga rebind.
+    /// </summary>
+    private static ICard FinishRoutedBuild(
+        ICard built,
+        CardEntity? entity,
+        Player owner,
+        ReplacementBus replacements,
+        ContinuousEffectsService effects,
+        TriggerManager? triggers,
+        ZoneService? zones,
+        IEventBus? eventBus,
+        bool factoryRegisteredReplacements = false)
+    {
+        // Hook the CES so creatures get layer-system P/T (mirrors
+        // BindCardAbilities). A factory that registers its own static does
+        // not set ActiveEffects on the built card itself, so it must still be
+        // wired for the card to READ its own (and others') layer P/T.
+        if (built is Majik.Core.Cards.Creature creature)
+        {
+            creature.ActiveEffects = effects;
+        }
+
+        if (entity == null) return built;
+
+        // Re-apply the color indicator the shell loader stamped (CR 202.2c) —
+        // the factory may not. SetColorIndicator is idempotent; the union with
+        // mana-cost pips is duplicate-safe.
+        if (built is Majik.Core.Cards.Card concrete)
+        {
+            var colors = Majik.Core.Cards.CardColors.ParseScryfallColors(entity.Colors);
+            if (colors.Count > 0) concrete.SetColorIndicator(colors);
+        }
+
+        OverlayAdditiveBinders(built, entity, owner, replacements, effects, factoryRegisteredReplacements);
+
+        // CR 714.2b — re-bind a factory-attached Saga with the live
+        // TriggerManager / ZoneService / EventBus so chapter abilities go on
+        // the stack (an opponent can respond) and the Fable rummage prompts
+        // the controller's agent. Idempotent: SagaBinder.Bind overwrites the
+        // SagaState in place.
+        if (built is Majik.Core.Cards.Permanent sagaPerm
+            && sagaPerm.SagaState != null
+            && triggers != null)
+        {
+            Majik.Core.CardData.SagaBinder.Bind(built, entity, effects, zones, triggers, eventBus);
+        }
+        return built;
     }
 
     /// <summary>
@@ -262,7 +291,8 @@ public static class DeckCardBuilder
         CardEntity entity,
         Player controller,
         ReplacementBus replacements,
-        ContinuousEffectsService effects)
+        ContinuousEffectsService effects,
+        bool factoryRegisteredReplacements = false)
     {
         // CR 205.1b — preserve EVERY printed card type. A [CardName] factory
         // builds a single concrete subclass (Creature / Land / …) that only
@@ -311,14 +341,20 @@ public static class DeckCardBuilder
         // ETB replacement / counter / copy chain — generic, additive, and not
         // something a non-land factory typically registers. Mirrors
         // ScryfallCardFactory so the two binder entry points don't diverge.
-        if (!ShockLandBinder.Bind(card, entity, replacements) &&
-            !SubtypeEntersTappedBinder.Bind(card, entity, replacements) &&
-            !ConditionalEntersTappedBinder.Bind(card, entity, replacements))
+        // A context-built factory that registered its own replacement effects
+        // (#3654 stage 1) owns how its card enters: the binders' copies would
+        // register a second one.
+        if (!factoryRegisteredReplacements)
         {
-            EntersTappedBinder.Bind(card, entity, replacements);
+            if (!ShockLandBinder.Bind(card, entity, replacements) &&
+                !SubtypeEntersTappedBinder.Bind(card, entity, replacements) &&
+                !ConditionalEntersTappedBinder.Bind(card, entity, replacements))
+            {
+                EntersTappedBinder.Bind(card, entity, replacements);
+            }
+            EntersWithCountersBinder.Bind(card, entity, replacements);
+            EntersAsCopyBinder.Bind(card, entity, replacements, effects);
         }
-        EntersWithCountersBinder.Bind(card, entity, replacements);
-        EntersAsCopyBinder.Bind(card, entity, replacements, effects);
 
         // CR 614.12 — "as this enters, choose a color" for the NON-LAND members
         // of the family (Coldsteel Heart's artifact, Utopia Sprawl's Aura). Their

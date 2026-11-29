@@ -1,3 +1,4 @@
+using Majik.Core.CardData;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
@@ -74,6 +75,15 @@ public static class DragonsRageChannelerFactory
     private static readonly Majik.Core.CardData.Definitions.CardDefinition Definition =
         Majik.Core.CardData.Definitions.CardDefinitionLoader.FromEmbeddedResource(Slug);
 
+    /// <summary>#3654 stage 1 — the deck-build entry point: wired against
+    /// the game's live services.</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, s.EventBus, s.Triggers, s.Effects);
+    }
+
     /// <summary>
     /// Construct Dragon's Rage Channeler with no live wiring. The
     /// surveil trigger is attached to the card for shape observability;
@@ -86,7 +96,7 @@ public static class DragonsRageChannelerFactory
     /// <summary>
     /// Construct Dragon's Rage Channeler with optional runtime services.
     /// </summary>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers,

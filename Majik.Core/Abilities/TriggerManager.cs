@@ -30,6 +30,10 @@ namespace Majik.Core.Abilities;
 public class TriggerManager
 {
     private readonly HashSet<ITriggeredAbility> _abilities = new();
+
+    /// <summary>Registered triggered abilities (the card-build double-registration
+    /// guard compares counts, #3654 stage 1).</summary>
+    public int RegisteredCount => _abilities.Count;
     private readonly List<ITriggeredAbility> _pending = new();
     private readonly HashSet<ICard> _boundCards = new();
 
