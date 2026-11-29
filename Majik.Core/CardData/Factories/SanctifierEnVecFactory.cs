@@ -71,6 +71,11 @@ namespace Majik.Core.CardData.Factories;
 [CardName("Sanctifier en-Vec")]
 public static class SanctifierEnVecFactory
 {
+    /// <summary>CR 614.1a — the printed graveyard replacement, bound by
+    /// <see cref="GraveyardExileBinder"/> (the same binding every card with this
+    /// wording gets at deck build).</summary>
+    public const string GraveyardExileLine = "If a black or red permanent, spell, or card not on the battlefield would be put into a graveyard, exile it instead.";
+
     public const string CardName = "Sanctifier en-Vec";
     public const string Slug = "sanctifier-en-vec";
 
@@ -130,7 +135,7 @@ public static class SanctifierEnVecFactory
         // ----------------------------------------------------------------
         if (replacements != null)
         {
-            replacements.Register<ZoneMoveIntent>(new SanctifierEnVecGraveyardRewrite(card));
+            GraveyardExileBinder.Bind(card, GraveyardExileLine, replacements);
         }
 
         // ----------------------------------------------------------------
@@ -208,35 +213,4 @@ public static class SanctifierEnVecFactory
             }
         }
     }
-}
-
-/// <summary>
-/// CR 614 replacement effect: while Sanctifier en-Vec is on the
-/// battlefield, every <see cref="ZoneMoveIntent"/> headed to
-/// <see cref="ZoneType.Graveyard"/> whose moving object is black or red
-/// is rewritten to <see cref="ZoneType.Exile"/>. Not EOT-expirable — the
-/// static stays live as long as the creature is on the battlefield
-/// (CR 614.6).
-/// </summary>
-public sealed class SanctifierEnVecGraveyardRewrite : IReplacementEffect<ZoneMoveIntent>
-{
-    private readonly Creature _source;
-
-    public SanctifierEnVecGraveyardRewrite(Creature source)
-    {
-        _source = source ?? throw new ArgumentNullException(nameof(source));
-    }
-
-    public bool OneShot => false;
-    public object? Tag => this;
-
-    public bool Applies(ZoneMoveIntent intent, IReadOnlyList<object> history)
-    {
-        if (_source.Zone != ZoneType.Battlefield) return false;
-        if (intent.ToZone != ZoneType.Graveyard) return false;
-        return SanctifierEnVecFactory.IsBlackOrRed(intent.Card);
-    }
-
-    public ZoneMoveIntent? Replace(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
-        intent with { ToZone = ZoneType.Exile };
 }
