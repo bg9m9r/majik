@@ -40,6 +40,13 @@ public static class ConditionalEntersTappedBinder
         @"enters\s+(?:the\s+battlefield\s+)?tapped\s+unless\s+you\s+control\s+(?<count>one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+or\s+(?<direction>more|fewer)\s+other\s+lands",
         RegexOptions.IgnoreCase);
 
+    // "If you control <count> or more other lands, this land enters tapped." —
+    // the inverted wording of the same count (Hall of Storm Giants and the
+    // Adventures in the Forgotten Realms creature-land cycle). CR 614.1c.
+    private static readonly Regex IfOtherLandsEntersTappedClause = new(
+        @"if\s+you\s+control\s+(?<count>one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+or\s+more\s+other\s+lands,\s+(?:this\s+land|this|it|~)\s+enters\s+(?:the\s+battlefield\s+)?tapped",
+        RegexOptions.IgnoreCase);
+
     // "enters tapped unless you control <count> or more other <Subtype>s." —
     // the ELD "cottage" cycle (Witch's Cottage: "…three or more other Swamps";
     // Mystic Sanctuary: Islands; …). Subtype-count variant the generic
@@ -105,6 +112,18 @@ public static class ConditionalEntersTappedBinder
                 card,
                 entersUntappedIf: (controller, self) =>
                     CountOtherSubtype(controller, self, subtype) >= subtypeThreshold));
+            return true;
+        }
+
+        // "If you control N or more other lands, this land enters tapped":
+        // enters untapped while the controller has fewer than N other lands.
+        var ifMatch = IfOtherLandsEntersTappedClause.Match(text);
+        if (ifMatch.Success)
+        {
+            var tappedAt = WordToInt(ifMatch.Groups["count"].Value);
+            replacements.Register(new ConditionalEntersTappedReplacement(
+                card,
+                entersUntappedIf: (controller, self) => CountOtherLands(controller, self) < tappedAt));
             return true;
         }
 
