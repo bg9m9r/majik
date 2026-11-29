@@ -267,7 +267,7 @@ public static class ElvishReclaimerFactory
     /// (<see cref="IsActive"/> gate — belt-and-braces alongside the ETB/LTB
     /// lifecycle wiring in <see cref="ReclaimerPumpLifecycle"/>).</para>
     /// </summary>
-    public sealed class ThreeLandThresholdPumpEffect : ContinuousEffect
+    public sealed class ThreeLandThresholdPumpEffect : StaticAbilityEffect
     {
         private readonly Creature _source;
 

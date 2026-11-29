@@ -128,7 +128,7 @@ public static class MindDrillAssailantFactory
     /// power by +3 (toughness unchanged), gated on threshold (CR 702.85) and on
     /// the creature being on the battlefield.
     /// </summary>
-    private sealed class ThresholdPumpEffect : ContinuousEffect
+    private sealed class ThresholdPumpEffect : StaticAbilityEffect
     {
         private readonly Creature _source;
         private readonly Player _controller;

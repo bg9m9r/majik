@@ -241,7 +241,7 @@ public static class CombatResearchFactory
 /// consultation lands engine-wide in a follow-up (see
 /// <see cref="CombatResearchFactory"/> deferred notes).
 /// </summary>
-internal sealed class ConditionalWardWhileLegendaryEffect : ContinuousEffect
+internal sealed class ConditionalWardWhileLegendaryEffect : StaticAbilityEffect
 {
     private readonly Permanent _aura;
 

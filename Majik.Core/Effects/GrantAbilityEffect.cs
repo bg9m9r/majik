@@ -39,7 +39,7 @@ namespace Majik.Core.Effects;
 /// <see cref="Card.Abilities"/> list, which is what downstream consumers
 /// (trigger manager, target legality, protection helpers) read.
 /// </summary>
-public sealed class GrantAbilityEffect : ContinuousEffect
+public sealed class GrantAbilityEffect : StaticAbilityEffect
 {
     private readonly Permanent _source;
     private readonly Func<Permanent?> _targetSelector;
