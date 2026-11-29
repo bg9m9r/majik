@@ -4,58 +4,33 @@ using Majik.Core.Cards.Types;
 using Majik.Core.CardData.MDFCs;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
+using Majik.Core.Services;
+using Majik.Core.Tokens;
+using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
-/// Named-card factory for Ajani, Nacatl Pariah — DFC front face (Modern
-/// Horizons 3, {1}{W}).
+/// Named-card factory for Ajani, Nacatl Pariah — the front face of a
+/// transforming double-faced card (Modern Horizons 3, {1}{W}).
 ///
-/// Creature — Cat 1/1, Vigilance.
-/// Oracle text (front):
-///   "Vigilance
-///    At the beginning of your end step, you may sacrifice another
-///    creature. If you do, transform Ajani, Nacatl Pariah."
+/// Legendary Creature — Cat Warrior, 1/2. Oracle text (front):
+///   "When Ajani, Nacatl Pariah enters, create a 2/1 white Cat Warrior
+///    creature token.
+///    Whenever one or more other Cats you control die, you may exile Ajani,
+///    Nacatl Pariah, then return him to the battlefield transformed under his
+///    owner's control."
 ///
-/// Back face (Ajani, Nacatl Avenger): Legendary Planeswalker — Ajani,
-/// loyalty 3. The back-face loyalty abilities are not modelled by this
-/// factory — only the DFC plumbing (front face shape + transform trigger).
+/// Back face (Ajani, Nacatl Avenger): Legendary Planeswalker — Ajani, red and
+/// white, loyalty 3. Its loyalty abilities are not modelled here; the back
+/// face carries its type, colours and loyalty (CR 711, 306.5b).
 ///
-/// ## Implemented (v1)
-/// - 1/1 Creature — Cat at {1}{W}, owner / controller set.
-/// - <see cref="KeywordAbility"/> Vigilance marker (CR 702.20), consumed by
-///   <see cref="Majik.Core.Combat.CombatAbilities.HasVigilance"/>.
-/// - End-step triggered ability (CR 500.4 / CR 603.1 + CR 701.16 sacrifice,
-///   CR 701.28 transform): on the controller's End step, if the controller
-///   controls another creature, sacrifice that creature and flip the
-///   attached <see cref="MdfcState"/> to its back face. The "you may" is
-///   auto-accepted when a sacrificable creature exists (mirrors every
-///   other "you may" v1 deferral — see Sun Titan / Priest of Fell Rites).
-/// - <see cref="MdfcState"/> exposed via <see cref="MdfcState"/> property on
-///   the returned card so tests / runtime can observe the active face.
-///   <see cref="Card.MdfcState"/> is the canonical attachment point for
-///   DFC front/back tracking (CR 711).
-///
-/// ## Deferred (v1 gaps)
-/// - <b>Back-face hot-swap on the battlefield.</b> The transform only flips
-///   the MdfcState; the Creature object remains in place. A full DFC
-///   characteristic-replacement (replace the Cat with a Planeswalker —
-///   Ajani body, loyalty 3) would require Layer 0 / per-face cardpool
-///   support that the engine does not yet have. The MdfcState flip is the
-///   v1 observation surface — combat / loyalty interactions on the back
-///   face are deferred.
-/// - <b>Back-face loyalty abilities.</b> Nacatl Avenger's [+1] / [-2] /
-///   [-X] loyalty abilities are not wired. The back face is shape-only
-///   tracked through MdfcState.BackFaceName.
-/// - <b>Two 1/1 Cat token rider (actual MH3 print).</b> The shipped MH3
-///   card creates two 1/1 white Cat tokens when it transforms. v1 omits
-///   that rider to keep the first DFC slice focused on the
-///   transform-on-sacrifice plumbing.
-/// - <b>"You may" prompt.</b> Auto-accepts the sacrifice when a candidate
-///   exists (deterministic first other-creature pick scoped to the
-///   controller's battlefield). A real agent-driven yes/no + target
-///   prompt is deferred — same queue as Sun Titan / Stoneforge Mystic.
+/// #3685 — the enters trigger and the Cat-death transform replace the old
+/// end-step sacrifice trigger, which the card does not print. The token and
+/// the exile-and-return go through the game's zone service, and the "may" is
+/// asked of the controller's seat.
 /// </summary>
 [CardName("Ajani, Nacatl Pariah")]
 public static class AjaniNacatlPariahFactory
@@ -63,23 +38,14 @@ public static class AjaniNacatlPariahFactory
     public const string FrontName = "Ajani, Nacatl Pariah";
     public const string BackName = "Ajani, Nacatl Avenger";
     public const string FrontCost = "{1}{W}";
+    public const int BackLoyalty = 3;
 
-    /// <summary>
-    /// Construct Ajani, Nacatl Pariah with no live TriggerManager wiring
-    /// (shape / dispatcher path). The Vigilance keyword and end-step
-    /// transform trigger are attached to the card so structural assertions
-    /// still see them; the trigger is not registered with a manager.
-    /// </summary>
-    public static Creature Create(Player owner) =>
-        Create(owner, triggers: null);
+    /// <summary>The dispatcher entry point. A game binds the card's triggers
+    /// to its zone (CR 603.6), and the effects find the game's zone service
+    /// through the controller.</summary>
+    public static Creature Create(Player owner) => Create(owner, triggers: null, zones: null);
 
-    /// <summary>
-    /// Construct Ajani, Nacatl Pariah with optional <see cref="TriggerManager"/>
-    /// wiring. When <paramref name="triggers"/> is supplied the end-step
-    /// transform trigger is registered so the runtime places it on the
-    /// stack at the start of the controller's End step.
-    /// </summary>
-    public static Creature Create(Player owner, TriggerManager? triggers)
+    internal static Creature Create(Player owner, TriggerManager? triggers, ZoneService? zones)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -94,54 +60,111 @@ public static class AjaniNacatlPariahFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        // CR 711 — attach the DFC face-tracker so callers can observe the
-        // active face. Starts on the front face (Ajani, Nacatl Pariah);
-        // transform() flips IsBackFace.
-        card.MdfcState = new MdfcState(FrontName, BackName);
+        // CR 711 — the face tracker, with the planeswalker back face's
+        // characteristics (CR 306.5b loyalty 3).
+        card.MdfcState = new MdfcState(
+            FrontName,
+            BackName,
+            new BackFaceCharacteristics(
+                name: BackName,
+                isCreature: false,
+                power: 0,
+                toughness: 0,
+                types: new[] { CardType.Planeswalker },
+                subtypes: new[] { CardSubtype.Ajani },
+                supertypes: new[] { CardSupertype.Legendary },
+                keywords: null,
+                colors: new[] { ManaColor.Red, ManaColor.White },
+                loyalty: BackLoyalty));
 
+        bool FrontFaceUp() => card.MdfcState is { IsBackFace: false };
 
-        // CR 500.4 / CR 603.1 — "At the beginning of your end step, you may
-        // sacrifice another creature. If you do, transform Ajani, Nacatl
-        // Pariah." Triggers.OnStepBegin filters StepStartedEvent on (End,
-        // controller) so it only fires on the controller's own end step.
-        //
-        // Resolution:
-        //   1. Find another creature the controller controls (deterministic
-        //      first other-creature pick). If none, no-op (CR 117 — "you may"
-        //      with no valid candidate resolves as a no-op).
-        //   2. Sacrifice the picked creature (CR 701.16) — move to its
-        //      owner's graveyard via OracleSpellBinder.MoveToGraveyard.
-        //   3. Transform Ajani by flipping the attached MdfcState
-        //      (CR 701.28). The Creature object stays in place — full
-        //      Layer 0 / per-face hot-swap is deferred.
-        var transformEffect = new Effect(
-            $"{FrontName}: end-step may-sacrifice-another → transform",
+        // ---- "When Ajani, Nacatl Pariah enters, create a 2/1 white Cat
+        // Warrior creature token." (CR 603.6a) ---------------------------
+        var tokenEffect = new Effect(
+            $"{FrontName}: create a 2/1 white Cat Warrior creature token",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
-                if (card.MdfcState == null || card.MdfcState.IsBackFace) return;
-
                 var controller = card.Controller ?? owner;
-                var sacrificeTarget = controller.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
-                    .FirstOrDefault(c => !ReferenceEquals(c, card));
-                if (sacrificeTarget == null) return;
-
-                // CR 701.16 — sacrifice. Bypasses Indestructible /
-                // regeneration per CR 702.12b.
-                OracleSpellBinder.MoveToGraveyard(sacrificeTarget, Majik.Core.Zones.ZoneMoveReason.Sacrifice);
-                card.MdfcState.Transform();
+                // Through the zone service, so the token's entering is seen
+                // (CR 111.1, 603.6a).
+                TokenFactory.CreateOnBattlefield(
+                    new TokenFactory.TokenSpec(
+                        Name: "Cat Warrior",
+                        Power: 2,
+                        Toughness: 1,
+                        Subtypes: new[] { CardSubtype.Cat, CardSubtype.Warrior },
+                        Colors: new[] { ManaColor.White }),
+                    controller,
+                    zones ?? ZoneServiceRegistry.Get(controller));
             });
-
-        var endStepTransform = new TriggeredAbility(
+        var enters = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: Triggers.OnStepBegin(owner, Majik.Core.StateMachine.StepStateType.End),
+            // Only the front face has this ability: returning transformed
+            // (CR 711.8) puts the back face onto the battlefield.
+            condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
+                ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield && FrontFaceUp()),
+            effects: new IEffect[] { tokenEffect },
+            activeZones: new[] { ZoneType.Battlefield });
+        card.AddAbility(enters);
+        triggers?.RegisterTriggeredAbility(enters);
+
+        // ---- "Whenever one or more other Cats you control die, you may
+        // exile Ajani, then return him to the battlefield transformed under
+        // his owner's control." (CR 603.10a leaves-the-battlefield trigger,
+        // CR 701.28, 711.8) ----------------------------------------------
+        var catDied = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+            e.FromZone == ZoneType.Battlefield
+            && e.ToZone == ZoneType.Graveyard
+            && !ReferenceEquals(e.Card, card)
+            && e.Card.HasType(CardType.Creature)
+            && e.Card.HasSubtype(CardSubtype.Cat)
+            && ReferenceEquals(e.LkiController ?? e.Card.Controller, card.Controller ?? owner)
+            && FrontFaceUp());
+
+        var transformEffect = new Effect(
+            $"{FrontName}: you may exile him, then return him transformed",
+            async ctx =>
+            {
+                // "One or more ... die" triggers once per event (CR 603.2c):
+                // a second trigger from the same deaths finds him gone or
+                // already transformed and does nothing.
+                if (card.Zone != ZoneType.Battlefield || !FrontFaceUp()) return;
+                var controller = card.Controller ?? owner;
+
+                var agent = AgentRegistry.Get(controller);
+                var yes = agent == null || await agent.ChooseYesNoAsync(ctx.Game,
+                    $"Exile {FrontName}, then return him transformed?", FrontName, ctx.Ct).ConfigureAwait(false);
+                if (!yes) return;
+
+                var mover = zones ?? ZoneServiceRegistry.Get(controller);
+                var cardOwner = card.Owner ?? owner;
+                if (mover != null)
+                {
+                    mover.MoveCardTo(card, ZoneType.Exile, cardOwner);
+                    if (card.Zone != ZoneType.Exile) return;
+                    // CR 711.8 — it enters with its back face up.
+                    card.MdfcState!.Transform();
+                    mover.MoveCardTo(card, ZoneType.Battlefield, cardOwner);
+                }
+                else
+                {
+                    controller.Zones.Battlefield.RemoveCard(card);
+                    card.MdfcState!.Transform();
+                    cardOwner.Zones.Battlefield.AddCard(card);
+                    card.ChangeController(cardOwner);
+                    card.SetZone(ZoneType.Battlefield);
+                }
+            });
+        var transform = new TriggeredAbility(
+            source: card,
+            controller: owner,
+            condition: catDied,
             effects: new IEffect[] { transformEffect },
             activeZones: new[] { ZoneType.Battlefield });
-
-        card.AddAbility(endStepTransform);
-        triggers?.RegisterTriggeredAbility(endStepTransform);
+        card.AddAbility(transform);
+        triggers?.RegisterTriggeredAbility(transform);
 
         return card;
     }

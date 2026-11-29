@@ -93,116 +93,95 @@ public class AjaniNacatlPariahTests
     }
 
     // ------------------------------------------------------------------
-    // CR 500.4 / CR 603.1 + CR 701.28 — end-step transform trigger
+    // #3685 — the printed triggers (CR 603.6a enters, CR 603.10a dies)
     // ------------------------------------------------------------------
 
-    /// <summary>
-    /// On the controller's End step, with another creature available to
-    /// sacrifice, the trigger fires and resolves by sending that creature
-    /// to the graveyard and flipping the MdfcState to its back face.
-    /// </summary>
-    [Fact]
-    public void AjaniNacatlPariah_AtControllersEndStep_SacrificesAnotherCreature_AndTransforms()
+    private (Creature Ajani, GameServices Services) OnBattlefield()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
-
-        var ajani = AjaniNacatlPariahFactory.Create(_alice, triggers);
-        ajani.SetZone(ZoneType.Battlefield);
+        var services = GameServices.Scratch(() => new[] { _alice, _bob });
+        var ajani = AjaniNacatlPariahFactory.Create(_alice, triggers: null, services.Zones);
         _alice.Zones.Battlefield.AddCard(ajani);
+        ajani.SetZone(ZoneType.Battlefield);
+        // A game binds a deck-built card's triggers to its zone (CR 603.6).
+        services.Triggers.BindCard(ajani);
+        return (ajani, services);
+    }
 
-        // Another creature on the controller's battlefield to feed the
-        // sacrifice cost.
-        var bears = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bears.SetOwner(_alice);
-        bears.SetController(_alice);
-        bears.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bears);
+    private static Creature Creature(Player controller, string name, params CardSubtype[] subtypes)
+    {
+        var c = new Creature(name, "{1}", 2, 1, subtypes: subtypes);
+        c.SetOwner(controller);
+        c.SetController(controller);
+        c.SetZone(ZoneType.Battlefield);
+        controller.Zones.Battlefield.AddCard(c);
+        return c;
+    }
 
-        // Fire the End step on the controller's turn — the trigger should
-        // queue and resolve to sacrifice + transform.
-        _bus.Publish(new StepStartedEvent(StepStateType.End, _alice));
+    [Fact]
+    public void AjaniNacatlPariah_HasOnlyItsTwoPrintedTriggers()
+    {
+        var ajani = AjaniNacatlPariahFactory.Create(_alice);
 
-        triggers.PendingCount.Should().Be(1,
-            "the end-step transform trigger fires at the start of the controller's End step");
+        ajani.Abilities.OfType<TriggeredAbility>().Should().HaveCount(2,
+            "it prints an enters trigger and a Cats-die trigger, and nothing else");
+    }
 
-        triggers.PutPendingTriggersOnStack(_alice);
-        stack.Count.Should().Be(1);
-        stack.Pop()!.Resolve();
+    [Fact]
+    public void AjaniNacatlPariah_Entering_CreatesA21WhiteCatWarriorToken()
+    {
+        var (ajani, services) = OnBattlefield();
 
-        bears.Zone.Should().Be(ZoneType.Graveyard,
-            "the sacrificed creature moves to its owner's graveyard (CR 701.16)");
-        _alice.Zones.Graveyard.GetCards().Should().Contain(bears);
-        _alice.Zones.Battlefield.GetCards().Should().NotContain(bears);
+        services.EventBus.Publish(new CardMovedEvent(ajani, ZoneType.Stack, ZoneType.Battlefield));
+        services.Triggers.PendingCount.Should().Be(1, "When Ajani enters (CR 603.6a)");
+        services.Triggers.PutPendingTriggersOnStack(_alice);
+        services.Stack.Pop()!.Resolve();
 
-        ajani.Zone.Should().Be(ZoneType.Battlefield,
-            "Ajani is not sacrificed — only flipped (CR 701.28)");
-        ajani.MdfcState!.IsBackFace.Should().BeTrue(
-            "CR 701.28 — transform flips the MdfcState to the back face");
+        var token = _alice.Zones.Battlefield.GetCards().OfType<Creature>().Single(c => !ReferenceEquals(c, ajani));
+        token.Name.Should().Be("Cat Warrior");
+        token.Power.Should().Be(2);
+        token.Toughness.Should().Be(1);
+        token.HasSubtype(CardSubtype.Cat).Should().BeTrue();
+        token.HasSubtype(CardSubtype.Warrior).Should().BeTrue();
+    }
+
+    [Fact]
+    public void AjaniNacatlPariah_NoLongerHasAnEndStepTrigger()
+    {
+        var (_, services) = OnBattlefield();
+        Creature(_alice, "Grizzly Bears", CardSubtype.Bear);
+
+        services.EventBus.Publish(new StepStartedEvent(StepStateType.End, _alice));
+
+        services.Triggers.PendingCount.Should().Be(0, "the card prints no end-step trigger");
+    }
+
+    [Fact]
+    public void AjaniNacatlPariah_AnotherCatYouControlDying_ReturnsHimTransformed()
+    {
+        var (ajani, services) = OnBattlefield();
+        var cat = Creature(_alice, "Cat Warrior", CardSubtype.Cat, CardSubtype.Warrior);
+
+        services.EventBus.Publish(new CardMovedEvent(cat, ZoneType.Battlefield, ZoneType.Graveyard, _alice));
+        services.Triggers.PendingCount.Should().Be(1, "one other Cat you control died");
+        services.Triggers.PutPendingTriggersOnStack(_alice);
+        services.Stack.Pop()!.Resolve();
+
+        ajani.Zone.Should().Be(ZoneType.Battlefield, "exiled, then returned (CR 711.8)");
+        ajani.MdfcState!.IsBackFace.Should().BeTrue("he returns transformed (CR 701.28)");
         ajani.MdfcState.ActiveFaceName.Should().Be("Ajani, Nacatl Avenger");
+        ajani.GetEffectiveLoyalty().Should().Be(3, "the back face is a loyalty-3 planeswalker (CR 306.5b)");
     }
 
-    /// <summary>
-    /// CR 117 — a "you may" effect with no valid candidate resolves as a
-    /// no-op. With no other creature on the controller's battlefield, the
-    /// trigger still fires (it's an "at the beginning of your end step"
-    /// shape) but resolves without flipping the MdfcState.
-    /// </summary>
     [Fact]
-    public void AjaniNacatlPariah_AtControllersEndStep_WithNoOtherCreature_DoesNotTransform()
+    public void AjaniNacatlPariah_NonCatOrOpponentsCatDying_DoesNotTrigger()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
+        var (_, services) = OnBattlefield();
+        var bears = Creature(_alice, "Grizzly Bears", CardSubtype.Bear);
+        var theirCat = Creature(_bob, "Cat Warrior", CardSubtype.Cat, CardSubtype.Warrior);
 
-        var ajani = AjaniNacatlPariahFactory.Create(_alice, triggers);
-        ajani.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(ajani);
+        services.EventBus.Publish(new CardMovedEvent(bears, ZoneType.Battlefield, ZoneType.Graveyard, _alice));
+        services.EventBus.Publish(new CardMovedEvent(theirCat, ZoneType.Battlefield, ZoneType.Graveyard, _bob));
 
-        _bus.Publish(new StepStartedEvent(StepStateType.End, _alice));
-        triggers.PutPendingTriggersOnStack(_alice);
-        if (stack.Count > 0) stack.Pop()!.Resolve();
-
-        ajani.MdfcState!.IsBackFace.Should().BeFalse(
-            "no candidate to sacrifice → no flip (CR 117 no-op)");
-        ajani.MdfcState.ActiveFaceName.Should().Be("Ajani, Nacatl Pariah");
-        ajani.Zone.Should().Be(ZoneType.Battlefield);
-    }
-
-    /// <summary>
-    /// End step on the OPPONENT's turn must not fire the trigger
-    /// (Triggers.OnStepBegin filters on controller). Other steps on the
-    /// controller's turn must also not fire.
-    /// </summary>
-    [Fact]
-    public void AjaniNacatlPariah_EndStepOnOpponentsTurn_DoesNotTransform()
-    {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
-
-        var ajani = AjaniNacatlPariahFactory.Create(_alice, triggers);
-        ajani.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(ajani);
-
-        // Plenty of sacrifice fodder on the controller's battlefield —
-        // proves the gate is the controller filter, not target availability.
-        var bears = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bears.SetOwner(_alice);
-        bears.SetController(_alice);
-        bears.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bears);
-
-        // Opponent's end step + controller's non-end steps — none of these
-        // should fire the trigger.
-        _bus.Publish(new StepStartedEvent(StepStateType.End, _bob));
-        _bus.Publish(new StepStartedEvent(StepStateType.Upkeep, _alice));
-        _bus.Publish(new StepStartedEvent(StepStateType.PreCombatMain, _alice));
-        _bus.Publish(new StepStartedEvent(StepStateType.Cleanup, _alice));
-
-        triggers.PendingCount.Should().Be(0,
-            "the trigger only fires on the controller's End step");
-        ajani.MdfcState!.IsBackFace.Should().BeFalse(
-            "no End-step-on-controller-turn → no flip");
-        bears.Zone.Should().Be(ZoneType.Battlefield,
-            "no trigger fired → no sacrifice");
+        services.Triggers.PendingCount.Should().Be(0, "only other Cats you control count");
     }
 }

@@ -145,6 +145,7 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
         ["Pinnacle Monk"] = () => Prowess("Pinnacle Monk", 3, 3, graveyard: new[] { "Opt" }),
         ["Orcish Bowmasters"] = () => Both(OrcishBowmasters(), BowmastersOpponentDraws()),
         ["Ocelot Pride"] = OcelotPride,
+        ["Ajani, Nacatl Pariah"] = AjaniNacatlPariah,
         ["Ranger-Captain of Eos"] = RangerCaptain,
         ["Static Prison"] = StaticPrison,
         ["Skateboard"] = Skateboard,
@@ -594,6 +595,30 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
             if (!t.StepsSeen.Contains(StepStateType.End)) return "control failed: the end step was not reached";
             var cats = t.Alice.Zones.Battlefield.GetCards().Count(c => !ReferenceEquals(c, ocelot) && c.HasSubtype(CardSubtype.Cat));
             return cats >= 1 ? null : $"no Cat token at the end step after gaining life (life {t.Alice.LifeTotal})";
+        });
+
+    private static Task<string?> AjaniNacatlPariah() => CastThen(
+        new Seat(Hand: new[] { "Ajani, Nacatl Pariah", "Lightning Bolt" }, Battlefield: Basics2), new Seat(),
+        "Ajani, Nacatl Pariah", (t, ajani) => new Func<GameCommand?>[]
+        {
+            () =>
+            {
+                // Bolt Alice's own Cat Warrior token: one other Cat she controls dies.
+                var token = t.Alice.Zones.Battlefield.GetCards().FirstOrDefault(c => c.Name == "Cat Warrior");
+                if (token is null) return null;
+                t.PreferTargets.Insert(0, token.InstanceId);
+                var bolt = t.Alice.Zones.Hand.GetCards().FirstOrDefault(c => c.Name == "Lightning Bolt");
+                return bolt is null ? null : LiveTable.Cast(bolt);
+            },
+        },
+        (t, ajani) =>
+        {
+            if (t.Alice.Zones.Hand.GetCards().Any(c => c.Name == "Lightning Bolt")) return "control failed: Lightning Bolt was not cast (no Cat Warrior token to target?)";
+            if (ajani.Zone != ZoneType.Battlefield) return $"Ajani is in {ajani.Zone}, should be back on the battlefield transformed";
+            if (((Card)ajani).MdfcState is not { IsBackFace: true }) return "a Cat died but Ajani did not return transformed";
+            var avenger = (Permanent)ajani;
+            if (avenger.IsEffectivelyCreature()) return "returned transformed, but is still a creature";
+            return avenger.GetEffectiveLoyalty() == 3 ? null : $"returned transformed with loyalty {avenger.GetEffectiveLoyalty()}, should be 3";
         });
 
     private static Task<string?> RangerCaptain() => CastThen(
