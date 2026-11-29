@@ -2,7 +2,6 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
-using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 
@@ -49,22 +48,9 @@ public static class PhyrexianAltarFactory
     public const string Cost = "{3}";
 
     /// <summary>
-    /// The live game's build (#3683): the sacrifice cost publishes
-    /// <see cref="PermanentSacrificedEvent"/> on the game's event bus (CR
-    /// 701.16a), so "whenever a player sacrifices" payoffs see this outlet.
-    /// </summary>
-    public static Artifact Create(CardBuildContext ctx)
-    {
-        ArgumentNullException.ThrowIfNull(ctx);
-        return Build(ctx.Owner, ctx.Services.EventBus);
-    }
-
-    /// <summary>
     /// Construct Phyrexian Altar owned and controlled by <paramref name="owner"/>.
     /// </summary>
-    public static Artifact Create(Player owner) => Build(owner, eventBus: null);
-
-    private static Artifact Build(Player owner, IEventBus? eventBus)
+    public static Artifact Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -80,7 +66,7 @@ public static class PhyrexianAltarFactory
         // abilities (one sacrifice produces one mana of the chosen colour
         // — only one of the five can be activated per payment).
         // ----------------------------------------------------------------
-        var sacrificeCost = new SacrificeAnotherCreatureCost(altar, eventBus);
+        var sacrificeCost = new SacrificeAnotherCreatureCost(altar);
 
         foreach (var color in new[] { "W", "U", "B", "R", "G" })
         {
