@@ -240,16 +240,17 @@ public sealed class BotPlayerAgent : IPlayerAgent
         => WrapAsync(() => NameSourcesWhenAutoPayCannot(SpendManaTokensIfNeeded(_strategy.PickMana(ctx, _self, cost), cost), cost), ct);
 
     /// <summary>
-    /// #3673 — auto-pay (an empty answer) never pays a hybrid or Phyrexian
-    /// pip: the player chooses how each is paid (CR 107.4e, 601.2h). When the
-    /// strategy answers auto-pay for such a cost, name the fewest untapped
+    /// #3673 — auto-pay (an empty answer) does not pay a Phyrexian pip: the
+    /// player chooses mana or life (CR 107.4f, 601.2h; #3885). A hybrid pip
+    /// auto-pay pays with one of its halves (#3718). When the strategy
+    /// answers auto-pay for a Phyrexian cost, name the fewest untapped
     /// sources the engine's resolver accepts for it; the empty answer stands
     /// when none do (the engine then reverses the cast, as for a person).
     /// </summary>
     private ManaPayment NameSourcesWhenAutoPayCannot(ManaPayment picked, ManaCost cost)
     {
         if (picked.Sources.Count > 0 || picked.IsCancelled) return picked;
-        if (cost.HybridPips.Count == 0 && cost.PhyrexianPips.Count == 0) return picked;
+        if (cost.PhyrexianPips.Count == 0) return picked;
         if (_self.ManaPool.CanPay(cost)) return picked;
         return SourcesThatPay(cost) is { } named ? named : picked;
     }
@@ -299,12 +300,13 @@ public sealed class BotPlayerAgent : IPlayerAgent
     }
 
     /// <summary>Whether <paramref name="cost"/> can be paid now: the floating
-    /// pool, auto-pay, or (for a hybrid or Phyrexian cost) named sources.</summary>
+    /// pool, auto-pay (which pays hybrid pips, #3718), or (for a Phyrexian
+    /// cost) named sources.</summary>
     private bool CanPay(ManaCost cost) =>
         _self.ManaPool.CanPay(cost)
         || Resolver().TryAutoSelectSources(_self, cost, out _)
         || Resolver().TrySelectSourcesAllowing(_self, cost, MadeToBeSpent, out _)
-        || ((cost.HybridPips.Count > 0 || cost.PhyrexianPips.Count > 0) && SourcesThatPay(cost) is not null);
+        || (cost.PhyrexianPips.Count > 0 && SourcesThatPay(cost) is not null);
 
     /// <summary>CR 107.3a / 601.2f — the largest X, at most
     /// <paramref name="upTo"/>, for which the spell's cost with X added can be

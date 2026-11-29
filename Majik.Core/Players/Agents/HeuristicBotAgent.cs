@@ -583,6 +583,17 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     private static bool HasActivatableManaAbility(Permanent p, Majik.Core.Mana.ManaSpendContext spend) => ActivatableManaAbilities(p, spend).Any();
     private static List<ICard>? TryPickManaSources(Player self, ManaCost cost, Majik.Core.Mana.ManaSpendContext spend)
     {
+        // CR 107.4e (#3718) — a hybrid pip is paid by one of its halves: the
+        // cost is affordable when one of its plain resolutions is.
+        foreach (var plain in cost.HybridResolutions())
+        {
+            if (TryPickPlainManaSources(self, plain, spend) is { } picked) return picked;
+        }
+        return null;
+    }
+
+    private static List<ICard>? TryPickPlainManaSources(Player self, ManaCost cost, Majik.Core.Mana.ManaSpendContext spend)
+    {
         // CR 305.6 — same null-layers fallback as CanAffordWithReserve.
         // When the bot is wired with a ContinuousEffectsService accessor
         // in the future, switch from null to the real service here so

@@ -375,6 +375,18 @@ public class ManaCost : IEquatable<ManaCost>
             Colorless + other.Colorless);
     }
 
+    /// <summary>
+    /// This cost with new generic and coloured amounts, keeping its hybrid,
+    /// Phyrexian and {C} pips and its X (#3718). For an effect that reduces
+    /// only the plain pips (convoke, CR 702.51b): rebuilding the cost from
+    /// those amounts alone would drop the other pips, and the spell would be
+    /// cast without paying them. {C} pips are a subset of generic, so they
+    /// are kept only up to the new generic amount.
+    /// </summary>
+    public ManaCost WithPlainPips(int generic, int white, int blue, int black, int red, int green)
+        => new(Math.Max(0, generic), Math.Max(0, white), Math.Max(0, blue), Math.Max(0, black), Math.Max(0, red),
+            Math.Max(0, green), HasX, HybridPips, PhyrexianPips, Math.Min(Colorless, Math.Max(0, generic)));
+
     /// <summary>Construct a new ManaCost with a different generic component
     /// (other components preserved). Used by cost-reduction effects. Generic
     /// reduction never eats {C} colorless pips (they remain part of Generic as a

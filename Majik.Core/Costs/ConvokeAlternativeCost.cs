@@ -174,16 +174,11 @@ public sealed class ConvokeAlternativeCost : IAlternativeCost
             break;
         }
 
-        return BuildCost(generic, w, u, b, r, g, printedCost.HasX);
+        // #3718 — hybrid, Phyrexian and {C} pips are kept: convoke here
+        // reduces only generic and coloured pips.
+        return printedCost.WithPlainPips(generic, w, u, b, r, g);
     }
 
-    private static ManaCost BuildCost(int gen, int w, int u, int bl, int r, int g, bool hasX)
-    {
-        var s = (hasX ? "X" : "") + (gen > 0 ? gen.ToString() : "")
-              + new string('W', w) + new string('U', u) + new string('B', bl)
-              + new string('R', r) + new string('G', g);
-        return ManaCost.Parse(s);
-    }
 
     public bool CanCastFor(ICard card, Player caster) =>
         card != null
