@@ -1,0 +1,64 @@
+card	lists	line	text	tests
+Agatha's Soul Cauldron	main	1	You may spend mana as though it were mana of any color to activate abilities of creatures you control.	NONE
+Agatha's Soul Cauldron	main	2	Creatures you control with +1/+1 counters on them have all activated abilities of all creature cards exiled with Agatha's Soul Cauldron.	NONE
+Agatha's Soul Cauldron	main	3	{T}: Exile target card from a graveyard. When a creature card is exiled this way, put a +1/+1 counter on target creature you control.	NONE
+Assaultron Invader	main	1	This creature enters with X +1/+1 counters on it.	NONE
+Assaultron Invader	main	2	{4}: Put a +1/+1 counter on this creature.	NONE
+Assaultron Invader	main	3	Remove a +1/+1 counter from this creature: It deals 1 damage to any target.	NONE
+Badgermole Cub	main	1	When this creature enters, earthbend 1. (Target land you control becomes a 0/0 creature with haste that's still a land. Put a +1/+1 counter on it. When it dies or is exiled, return it to the battlefield tapped.)	NONE
+Badgermole Cub	main	2	Whenever you tap a creature for mana, add an additional {G}.	NONE
+Boseiju, Who Endures	main	1	{T}: Add {G}.	NONE
+Boseiju, Who Endures	main	2	Channel — {1}{G}, Discard this card: Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. This ability costs {1} less to activate for each legendary creature you control.	NONE
+Delighted Halfling	main	1	{T}: Add {C}.	NONE
+Delighted Halfling	main	2	{T}: Add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered.	NONE
+Dredger's Insight	main	1	Whenever one or more artifact and/or creature cards leave your graveyard, you gain 1 life.	NONE
+Dredger's Insight	main	2	When this enchantment enters, mill four cards. You may put an artifact, creature, or land card from among the milled cards into your hand. (To mill four cards, put the top four cards of your library into your graveyard.)	NONE
+Dryad Arbor	main	1	(This land isn't a spell, it's affected by summoning sickness, and it has "{T}: Add {G}.")	NONE
+Endurance	main+sideboard	1	Flash	NONE
+Endurance	main+sideboard	2	Reach	NONE
+Endurance	main+sideboard	3	When this creature enters, up to one target player puts all the cards from their graveyard on the bottom of their library in a random order.	NONE
+Endurance	main+sideboard	4	Evoke—Exile a green card from your hand.	NONE
+Fatal Push	sideboard	1	Destroy target creature if it has mana value 2 or less.	NONE
+Fatal Push	sideboard	2	Revolt — Destroy that creature if it has mana value 4 or less instead if a permanent left the battlefield under your control this turn.	NONE
+Forest	main	1	({T}: Add {G}.)	NONE
+Green Sun's Zenith	main	1	Search your library for a green creature card with mana value X or less, put it onto the battlefield, then shuffle. Shuffle Green Sun's Zenith into its owner's library.	NONE
+Grist, the Hunger Tide	main	1	As long as Grist isn't on the battlefield, it's a 1/1 Insect creature in addition to its other types.	NONE
+Grist, the Hunger Tide	main	2	+1: Create a 1/1 black and green Insect creature token, then mill a card. If an Insect card was milled this way, put a loyalty counter on Grist and repeat this process.	NONE
+Grist, the Hunger Tide	main	3	−2: You may sacrifice a creature. When you do, destroy target creature or planeswalker.	SacrificeAnotherCreatureLivePlayTests.GristMinus2_PromptsForSacrifice_ThenDestroysTarget
+Grist, the Hunger Tide	main	4	−5: Each opponent loses life equal to the number of creature cards in your graveyard.	NONE
+Malevolent Rumble	main	1	Reveal the top four cards of your library. You may put a permanent card from among them into your hand. Put the rest into your graveyard. Create a 0/1 colorless Eldrazi Spawn creature token with "Sacrifice this token: Add {C}."	NONE
+Misty Rainforest	main	1	{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle.	NONE
+Nature's Claim	sideboard	1	Destroy target artifact or enchantment. Its controller gains 4 life.	NONE
+Orcish Bowmasters	main	1	Flash	NONE
+Orcish Bowmasters	main	2	When this creature enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, this creature deals 1 damage to any target. Then amass Orcs 1.	NONE
+Overgrown Tomb	main	1	({T}: Add {B} or {G}.)	NONE
+Overgrown Tomb	main	2	As this land enters, you may pay 2 life. If you don't, it enters tapped.	ShockLandLivePlayTests.PlayingTomb_DeliversPay2LifePrompt_AndHonoursTheAnswer
+Pick Your Poison	sideboard	1	Choose one —	NONE
+Pick Your Poison	sideboard	2	• Each opponent sacrifices an artifact of their choice.	NONE
+Pick Your Poison	sideboard	3	• Each opponent sacrifices an enchantment of their choice.	NONE
+Pick Your Poison	sideboard	4	• Each opponent sacrifices a creature with flying of their choice.	NONE
+Plague Engineer	sideboard	1	Deathtouch	NONE
+Plague Engineer	sideboard	2	As this creature enters, choose a creature type.	NONE
+Plague Engineer	sideboard	3	Creatures of the chosen type your opponents control get -1/-1.	NONE
+Sheoldred's Edict	sideboard	1	Choose one —	NONE
+Sheoldred's Edict	sideboard	2	• Each opponent sacrifices a nontoken creature of their choice.	NONE
+Sheoldred's Edict	sideboard	3	• Each opponent sacrifices a creature token of their choice.	NONE
+Sheoldred's Edict	sideboard	4	• Each opponent sacrifices a planeswalker of their choice.	NONE
+Spymaster's Vault	main	1	This land enters tapped unless you control a Swamp.	NONE
+Spymaster's Vault	main	2	{T}: Add {B}.	NONE
+Spymaster's Vault	main	3	{B}, {T}: Target creature you control connives X, where X is the number of creatures that died this turn. (Draw X cards, then discard X cards. Put a +1/+1 counter on that creature for each nonland card discarded this way.)	NONE
+Swamp	main	1	({T}: Add {B}.)	NONE
+Thoughtseize	sideboard	1	Target player reveals their hand. You choose a nonland card from it. That player discards that card. You lose 2 life.	NONE
+Toxic Deluge	sideboard	1	As an additional cost to cast this spell, pay X life.	NONE
+Toxic Deluge	sideboard	2	All creatures get -X/-X until end of turn.	NONE
+Underground Mortuary	main	1	({T}: Add {B} or {G}.)	NONE
+Underground Mortuary	main	2	This land enters tapped.	NONE
+Underground Mortuary	main	3	When this land enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)	NONE
+Verdant Catacombs	main	1	{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle.	NONE
+Wastewood Verge	main	1	{T}: Add {G}.	NONE
+Wastewood Verge	main	2	{T}: Add {B}. Activate only if you control a Swamp or a Forest.	NONE
+Windswept Heath	main	1	{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle.	NONE
+Yawgmoth, Thran Physician	main	1	Protection from Humans	NONE
+Yawgmoth, Thran Physician	main	2	Pay 1 life, Sacrifice another creature: Put a -1/-1 counter on up to one target creature and draw a card.	YawgmothMinusCounterLivePlayTests.Yawgmoth_Activate_PromptsForCounterTarget_PlacesCounter_AndDraws; YawgmothMinusCounterLivePlayTests.Yawgmoth_Activate_DeclineOptionalTarget_NoCounter_StillDraws; SacrificeAnotherCreatureLivePlayTests.Yawgmoth_Activate_PromptsForSacrifice_PaysCost_AndDraws
+Yawgmoth, Thran Physician	main	3	{B}{B}, Discard a card: Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)	NONE
+Young Wolf	main	1	Undying (When this creature dies, if it had no +1/+1 counters on it, return it to the battlefield under its owner's control with a +1/+1 counter on it.)	NONE
