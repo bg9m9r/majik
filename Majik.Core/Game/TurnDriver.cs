@@ -880,6 +880,14 @@ public sealed class TurnDriver
             var def = _spellDefResolver?.Invoke(card, activePlayer, _stack)
                 ?? Majik.Core.Game.SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>());
             var ctx = new GameContext(activePlayer, _players, activePlayer, _currentTurnNumber, _currentPhase, _stack);
+            // CR 702.62a — "you MAY cast it without paying its mana cost. If
+            // you don't, it remains exiled."
+            var cast = await agent.ChooseAsync(ctx, new Majik.Core.Players.Agents.ChoiceRequest(
+                Majik.Core.Players.Agents.ChoiceKind.YesNo,
+                $"{card.Name}: its last time counter was removed. Cast it without paying its mana cost?",
+                Min: 0, Max: 1, Candidates: Array.Empty<object>(),
+                Intent: Majik.Core.Cards.BotIntent.CardAdvantage, Optional: true), ct).ConfigureAwait(false);
+            if (cast.Count == 0) continue;
             try
             {
                 await castFlow.CastAsync(
@@ -888,6 +896,12 @@ public sealed class TurnDriver
                         $"Cast {card.Name} from suspend", Majik.Core.ValueObjects.ManaCost.Zero, isSuspendCast: true),
                     preChosenMana: Majik.Core.Players.Agents.ManaPayment.Empty,
                     payManaCost: _ => true);
+
+                // CR 702.62a — "If you cast a creature spell this way, it
+                // gains haste until you lose control of the spell or the
+                // permanent it becomes."
+                if (card is Majik.Core.Cards.Creature creature)
+                    _continuousEffects?.Register(new Majik.Core.Effects.SuspendHasteEffect(creature, activePlayer));
             }
             catch (Majik.Core.Players.Agents.CastCancelledException)
             {

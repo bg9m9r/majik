@@ -223,6 +223,9 @@ public class Card : ICard
             // CR 400.7 / 406.3 — a card leaving exile is a new object, face up.
             if (previousZone == ZoneType.Exile && value != ZoneType.Exile)
             {
+                // CR 400.7 / 702.62 — its time counters stay behind: it is no
+                // longer suspended, and is not if it returns to exile.
+                SuspendTimeCounters = null;
                 _exiledFaceDown = false;
                 _faceDownLookers = System.Array.Empty<Player>();
             }

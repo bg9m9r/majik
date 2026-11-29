@@ -148,4 +148,40 @@ public sealed partial class FactorySpellsInAGameTests
         t.Alice.Zones.Battlefield.GetCards().Count(c => c.HasType(CardType.Creature) && c.Name.Contains("Rhino"))
             .Should().Be(2, "Crashing Footfalls creates two 4/4 Rhino tokens with trample");
     }
+
+    [Fact]
+    public async Task KeldonHalberdier_CastFromSuspend_HasHaste_AndAttacksThatTurn()
+    {
+        var alice = new Seat { Hand = ["Keldon Halberdier"], Lands = Lands(CardSubtype.Mountain, 1), Attackers = ["Keldon Halberdier"] };
+        var bob = new Seat();
+        var t = Build(alice, bob);
+        var halberdier = (Card)t.Find(t.Alice, "Keldon Halberdier", ZoneType.Hand)!;
+
+        // Suspend 4—{R}: suspended turn 1; counters removed on turns 3, 5, 7
+        // and 9. Cast at the turn-9 upkeep, it attacks that turn.
+        await Play(t, alice, bob, 9, 0,
+            new Step(true, "Keldon Halberdier", () => true) { OptionKind = "Suspend" });
+
+        t.Cast.Should().Contain("Keldon Halberdier");
+        halberdier.Zone.Should().Be(ZoneType.Battlefield);
+        t.Bob.LifeTotal.Should().Be(16, "CR 702.62a — a creature cast from suspend has haste, so the 4/1 attacks the turn it is cast");
+    }
+
+    [Fact]
+    public async Task RiftBolt_LastTimeCounterRemoved_TheCastIsOptional_AndDecliningLeavesItExiled()
+    {
+        var alice = new Seat { Hand = ["Rift Bolt"], Lands = Lands(CardSubtype.Mountain, 1), No = ["Rift Bolt"] };
+        var bob = new Seat();
+        var t = Build(alice, bob);
+        var bolt = (Card)t.Find(t.Alice, "Rift Bolt", ZoneType.Hand)!;
+
+        await Play(t, alice, bob, 3, 0,
+            new Step(true, "Rift Bolt", () => true) { OptionKind = "Suspend", Expected = false });
+
+        t.Prompts.Should().Contain(p => p.StartsWith("A:ChoiceCommand"), "the cast is a \"you may\" (CR 702.62a)");
+        t.Cast.Should().NotContain("Rift Bolt", "Alice declined");
+        bolt.Zone.Should().Be(ZoneType.Exile, "if you don't cast it, it remains exiled (CR 702.62a)");
+        bolt.IsSuspended.Should().BeFalse("it has no time counters left");
+        t.Bob.LifeTotal.Should().Be(20);
+    }
 }
