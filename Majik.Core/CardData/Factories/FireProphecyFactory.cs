@@ -178,8 +178,6 @@ public static class FireProphecyFactory
             controller.MarkTriedToDrawFromEmptyLibrary();
             return;
         }
-        controller.Zones.Library.RemoveCard(top);
-        controller.Zones.Hand.AddCard(top);
-        top.SetZone(ZoneType.Hand);
+        Fx.CompleteDraw(controller, top);
     }
 }

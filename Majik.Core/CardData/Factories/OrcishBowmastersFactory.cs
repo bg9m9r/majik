@@ -41,12 +41,11 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Triggers.OnEnterBattlefieldSelf"/> — captures the
 ///   firing opponent as the deterministic fallback target.
 /// - <b>Opponent-draw trigger</b> over <see cref="CardDrawnEvent"/>
-///   filtered to (player != controller) AND
-///   (player's draw-step-draw counter &gt; 1). The per-opponent
-///   draw counter is keyed by Player reference and reset to 0 at the
-///   start of THAT opponent's Draw step via a
-///   <see cref="StepStartedEvent"/> bus subscription (CR 504.1 — only
-///   the first draw each draw step is free).
+///   filtered to (player != controller) AND not the first card that
+///   player draws in their own draw step (CR 504.1). That card is
+///   tracked from <see cref="StepStartedEvent"/> and
+///   <see cref="CardDrawnEvent"/> bus subscriptions, so it does not
+///   depend on Bowmasters being on the battlefield when it is drawn.
 /// - <b>Effect — 1 damage to any target + Amass Orcs 1</b>: composite
 ///   resolve body running:
 ///     a. Read agent-set target (any-target — creature OR player); fall
@@ -65,22 +64,14 @@ namespace Majik.Core.CardData.Factories;
 ///   structurally (no bus → triggers never fire).
 /// - <b>(owner, eventBus, triggers, zones) overload</b> registers both
 ///   triggers with the supplied <see cref="TriggerManager"/> AND
-///   subscribes the per-opponent draw-step reset to
-///   <see cref="StepStartedEvent"/>. Same posture as
-///   <see cref="EsperSentinelFactory"/>'s per-turn reset.
+///   subscribes the free draw-step card tracking to
+///   <see cref="StepStartedEvent"/> and <see cref="CardDrawnEvent"/>.
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Agent any-target prompt</b>: deterministic fallback picks the
 ///   firing opponent as the damage target. The
 ///   <see cref="TriggeredAbility.SetChosenTargets"/> path overrides
 ///   when an agent is wired (mirrors Snapcaster / Eternal Witness).
-/// - <b>Multiple-draw-replacement edges</b>: the per-opponent counter
-///   is incremented on every <see cref="CardDrawnEvent"/>, so the
-///   FIRST CardDrawnEvent during an opponent's draw step is the "free"
-///   draw (CR 504.1) and every subsequent draw fires Bowmasters. If a
-///   draw-step replacement (e.g. Sylvan Library second-draw rider)
-///   reshapes draws, the counter still increments correctly because
-///   the gate is "counter &gt; 1" not "in draw step".
 /// </summary>
 [CardName("Orcish Bowmasters")]
 public static class OrcishBowmastersFactory
@@ -110,9 +101,8 @@ public static class OrcishBowmastersFactory
     /// <summary>
     /// Construct Orcish Bowmasters with full bus + trigger-manager +
     /// optional <see cref="ZoneService"/> wiring. Both triggers are
-    /// registered with the manager for bus-driven firing; the
-    /// per-opponent draw-step counter is reset on each opponent's
-    /// Draw step via a bus subscription.
+    /// registered with the manager for bus-driven firing; the free
+    /// draw-step card is tracked through bus subscriptions.
     /// </summary>
     internal static Creature Create(
         Player owner,
@@ -135,13 +125,19 @@ public static class OrcishBowmastersFactory
         // CR 702.8 — Flash. KeywordAbility marker; TimingRules reads.
         card.AddAbility(new KeywordAbility("Flash", card, owner));
 
-        // ----------------------------------------------------------------
-        // Per-opponent draw-counter map. Keyed by Player reference —
-        // tracks "draws so far this step" for each opponent. The first
-        // draw each draw step is FREE (CR 504.1); subsequent draws fire
-        // Bowmasters' damage + amass.
-        // ----------------------------------------------------------------
-        var drawsThisStep = new Dictionary<Player, int>();
+        // CR 504.1 — the one free card: the first card the active player
+        // draws in their own draw step. Tracked from the step and the draw
+        // event themselves (bus subscriptions below), not by counting draws
+        // while Bowmasters happens to be on the battlefield: a draw outside
+        // the drawer's draw step always triggers, and a Bowmasters flashed in
+        // after that first card still sees the next draw as a trigger.
+        var step = (Step: (StepStateType?)null, Active: (Player?)null, FirstDraw: (ICard?)null);
+        bool IsDrawStepFreeDraw(CardDrawnEvent e)
+        {
+            if (step.Step != StepStateType.Draw || !ReferenceEquals(e.Player, step.Active)) return false;
+            step.FirstDraw ??= e.Card;
+            return ReferenceEquals(step.FirstDraw, e.Card);
+        }
 
         // Captured fallback damage target for the resolve body. Set by
         // the firing predicate (opponent for draw trigger, controller for
@@ -229,10 +225,8 @@ public static class OrcishBowmastersFactory
         // Opponent-draw trigger — CR 603.1.
         //   "Whenever an opponent draws a card except the first one they
         //    draw in each of their draw steps, ..."
-        // Per-opponent counter gates the "first draw is free" rule. The
-        // counter is reset to 0 at the start of THAT opponent's Draw
-        // step (subscription below). Out-of-step draws were never reset
-        // → counter is whatever it was (likely >= 1) → they fire too.
+        // Every draw but the free draw-step card triggers (see
+        // IsDrawStepFreeDraw).
         // ----------------------------------------------------------------
         var drawCondition = new EventTriggerCondition<CardDrawnEvent>((e, _) =>
         {
@@ -240,12 +234,7 @@ public static class OrcishBowmastersFactory
             if (drawer == null) return false;
             if (ReferenceEquals(drawer, card.Controller ?? owner)) return false;
 
-            if (!drawsThisStep.TryGetValue(drawer, out var n)) n = 0;
-            n++;
-            drawsThisStep[drawer] = n;
-
-            // CR 504.1 — first draw each draw step is free.
-            if (n <= 1) return false;
+            if (IsDrawStepFreeDraw(e)) return false;
 
             pendingTarget[0] = drawer;
             return true;
@@ -272,21 +261,15 @@ public static class OrcishBowmastersFactory
         triggers?.RegisterTriggeredAbility(drawTrigger);
 
         // ----------------------------------------------------------------
-        // Reset the per-opponent draw counter at the start of each
-        // player's Draw step (CR 504.1 — only one "free" draw per draw
-        // step, scoped to the active player whose step it is). Each
-        // opponent's counter is reset to 0 when their own draw step
-        // begins, so subsequent draws in that step register as the
-        // "first" draw being free.
+        // CR 504.1 — each step's start records the step and its active
+        // player, and the first card that player draws in their draw step
+        // is recorded as it is drawn, whether or not Bowmasters is on the
+        // battlefield then.
         // ----------------------------------------------------------------
         if (eventBus != null)
         {
-            eventBus.Subscribe<StepStartedEvent>(e =>
-            {
-                if (e.StepType != StepStateType.Draw) return;
-                if (e.Player == null) return;
-                drawsThisStep[e.Player] = 0;
-            });
+            eventBus.Subscribe<StepStartedEvent>(e => step = (e.StepType, e.Player, null));
+            eventBus.Subscribe<CardDrawnEvent>(e => IsDrawStepFreeDraw(e));
         }
 
         return card;

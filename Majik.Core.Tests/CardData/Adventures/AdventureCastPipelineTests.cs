@@ -91,7 +91,7 @@ public class AdventureCastPipelineTests
 
         card.AdventureSpec.Should().NotBeNull();
         card.AdventureSpec!.Name.Should().Be("Swift End");
-        card.AdventureSpec.IsSorcery.Should().BeTrue("Swift End is a Sorcery");
+        card.AdventureSpec.IsSorcery.Should().BeFalse("Swift End is an Instant");
         card.AdventureSpec.ManaCost.Generic.Should().Be(1);
         card.AdventureSpec.ManaCost.Black.Should().Be(2);
     }
@@ -342,7 +342,9 @@ public class AdventureCastPipelineTests
     [Fact]
     public async Task AdventureSorceryCast_OutsideMainPhase_Throws()
     {
-        var mr = MurderousRiderFactory.Create(_alice);
+        // Heart's Desire (Lovestruck Beast) is a sorcery adventure; Swift End
+        // is an instant.
+        var mr = LovestruckBeastFactory.Create(_alice);
         mr.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(mr);
 

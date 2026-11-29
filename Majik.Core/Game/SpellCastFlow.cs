@@ -155,6 +155,16 @@ public sealed class SpellCastFlow
         if (definition == null) throw new ArgumentNullException(nameof(definition));
         if (agent == null) throw new ArgumentNullException(nameof(agent));
 
+        // CR 709.3 / 702.102 / 715.3 — a cast of a split card's right half, a
+        // fused split card or an adventure casts that spell, not the card's
+        // printed one: its definition replaces the one passed in.
+        if (alternativeCost is IFaceCastCost face)
+        {
+            definition = face.Definition(card, caster, ctx)
+                ?? throw new InvalidOperationException(
+                    $"{face.FaceName} is not supported yet: the engine has no rules for this spell, so it can't be cast.");
+        }
+
         // CR 601.2a — verify casting permission + alt-cost legality BEFORE any
         // mutation (sorcery-speed gate, alt-cost CanCastFor, Pitch/Surge/
         // Adventure context predicates).
@@ -217,6 +227,11 @@ public sealed class SpellCastFlow
                 additionalCosts, alternativeCost, preChosenMana, delveCost,
                 payManaCost, preChosenX, sourceZoneAtCast);
         }
+        catch when (ForgetKickerOfReversedCast(card))
+        {
+            // Never entered: the filter only clears the kicker and returns false.
+            throw;
+        }
         catch when (sourceZoneAtCast == ZoneType.Hand && card.Zone == ZoneType.Stack)
         {
             // CR 731.1 / CR 728.x — the proposal became illegal AFTER the
@@ -250,6 +265,24 @@ public sealed class SpellCastFlow
             // push) or abandoned: either way the in-progress entry is gone.
             _stack.EndCast(card);
         }
+    }
+
+    /// <summary>
+    /// CR 732.1 — a cast that is reversed is undone with its payments,
+    /// including the kicker: <see cref="Costs.KickerAdditionalCost.Pay"/>
+    /// marks the card kicked before the mana is paid, so a cast that fails
+    /// afterwards (an underpaid mana cost) would otherwise leave the card
+    /// kicked for its next cast. Clears the mark unless the spell reached the
+    /// stack. Used as an exception filter; always returns false.
+    /// </summary>
+    private bool ForgetKickerOfReversedCast(ICard card)
+    {
+        if (card is Card { WasKicked: true } concrete
+            && !_stack.GetAll().OfType<Spells.Spell>().Any(o => ReferenceEquals(o.Card, card)))
+        {
+            concrete.SetWasKicked(false);
+        }
+        return false;
     }
 
     // CR 601.2a — the id a spell being cast is shown under, and keeps once
@@ -782,11 +815,13 @@ public sealed class SpellCastFlow
 
         // CR 117.1 + CR 715.3b — Adventure alt-cost. A sorcery-typed
         // Adventure must be cast at sorcery speed.
-        if (alternativeCost is AdventureAlternativeCost adv
-            && !adv.IsLegalInContext(ctx.ActivePlayer, ctx.CurrentPhase, _stack.IsEmpty, caster))
+        // The same for a split card's half (CR 709.3).
+        if (alternativeCost is IFaceCastCost face
+            && !face.IsLegalInContext(ctx.ActivePlayer, ctx.CurrentPhase, _stack.IsEmpty, caster))
         {
-            throw new InvalidOperationException(
-                $"Cannot cast {card.Name} as Adventure: sorcery-speed restriction (CR 117.1 / 715.3b).");
+            throw new InvalidOperationException(alternativeCost is AdventureAlternativeCost
+                ? $"Cannot cast {card.Name} as Adventure: sorcery-speed restriction (CR 117.1 / 715.3b)."
+                : $"Cannot cast {face.FaceName}: a sorcery is cast only in its caster's main phase with an empty stack (CR 117.1 / 307.1).");
         }
 
         // CR 601.2a / 113.6 / 601.3 — from-zone cast-restriction enforcement.

@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -172,9 +173,7 @@ public static class RelicOfProgenitusFactory
                     owner.MarkTriedToDrawFromEmptyLibrary();
                     return ValueTask.CompletedTask;
                 }
-                owner.Zones.Library.RemoveCard(top);
-                owner.Zones.Hand.AddCard(top);
-                top.SetZone(ZoneType.Hand);
+                Fx.CompleteDraw(owner, top);
                 return ValueTask.CompletedTask;
             });
 

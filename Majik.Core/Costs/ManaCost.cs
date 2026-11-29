@@ -33,6 +33,15 @@ public class ManaCostCost : ICost, ISpendContextCost
         }
     }
 
+    /// <summary>
+    /// The mana this cost asks <paramref name="player"/> for. The printed
+    /// cost, unless a subclass changes it for the payer
+    /// (<see cref="DynamicGenericReductionManaCost"/>, CR 601.2f applied to an
+    /// activation by CR 602.2b). Every check, payment and source selection
+    /// reads this, so the offer, the payment and the mana-source prompt agree.
+    /// </summary>
+    public virtual ValueObjects.ManaCost CostFor(Player? player) => _manaCost;
+
     public virtual bool CanPay(Player player) => CanPay(player, ManaSpendContext.None);
 
     public virtual void Pay(Player player) => Pay(player, ManaSpendContext.None);
@@ -54,7 +63,7 @@ public class ManaCostCost : ICost, ISpendContextCost
             return false;
         }
 
-        return player.CanPayManaUnderSpendContext(_manaCost, context);
+        return player.CanPayManaUnderSpendContext(CostFor(player), context);
     }
 
     /// <summary>
@@ -75,12 +84,13 @@ public class ManaCostCost : ICost, ISpendContextCost
 
         if (!CanPay(player, context))
         {
-            throw new InvalidPlayerActionException($"Cannot pay mana cost: {Description}");
+            throw new InvalidPlayerActionException($"Cannot pay mana cost: {CostFor(player)}");
         }
 
-        if (!player.PayManaUnderSpendContext(_manaCost, context))
+        var cost = CostFor(player);
+        if (!player.PayManaUnderSpendContext(cost, context))
         {
-            throw new InvalidPlayerActionException($"Failed to pay mana cost: {Description}");
+            throw new InvalidPlayerActionException($"Failed to pay mana cost: {cost}");
         }
     }
 }

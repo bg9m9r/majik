@@ -21,28 +21,28 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 |---|---|---|---|---|---|
 | Affinity | 28 | 16 | 4 | 8 | no |
 | Azorius Blink | 29 | 26 | 0 | 3 | no |
-| Azorius Control | 31 | 22 | 5 | 4 | no |
-| Azorius Lotus Belcher | 26 | 10 | 5 | 11 | no |
-| Belcher | 24 | 11 | 4 | 9 | no |
-| Boros Energy | 35 | 20 | 6 | 9 | no |
-| Boros Land Destruction | 28 | 22 | 2 | 4 | no |
-| Burn | 28 | 25 | 2 | 1 | no |
-| Dimir Midrange | 32 | 24 | 5 | 3 | no |
-| Domain Zoo | 32 | 23 | 6 | 3 | no |
+| Azorius Control | 31 | 25 | 2 | 4 | no |
+| Azorius Lotus Belcher | 26 | 12 | 3 | 11 | no |
+| Belcher | 24 | 12 | 2 | 10 | no |
+| Boros Energy | 35 | 21 | 4 | 10 | no |
+| Boros Land Destruction | 28 | 22 | 1 | 5 | no |
+| Burn | 28 | 25 | 1 | 2 | no |
+| Dimir Midrange | 32 | 25 | 4 | 3 | no |
+| Domain Zoo | 32 | 26 | 3 | 3 | no |
 | Eldrazi Broodscale | 26 | 18 | 2 | 6 | no |
-| Eldrazi Ramp | 33 | 21 | 7 | 5 | no |
-| Eldrazi Tron | 29 | 18 | 3 | 8 | no |
-| Esper Blink | 30 | 21 | 4 | 5 | no |
-| Goryo's Vengeance | 31 | 28 | 3 | 0 | no |
+| Eldrazi Ramp | 33 | 23 | 5 | 5 | no |
+| Eldrazi Tron | 29 | 19 | 2 | 8 | no |
+| Esper Blink | 30 | 23 | 2 | 5 | no |
+| Goryo's Vengeance | 31 | 29 | 2 | 0 | no |
 | Grixis Reanimator | 28 | 23 | 3 | 2 | no |
-| Gruul Broodscale | 28 | 20 | 4 | 4 | no |
-| Living End | 31 | 24 | 5 | 2 | no |
+| Gruul Broodscale | 28 | 21 | 3 | 4 | no |
+| Living End | 31 | 27 | 2 | 2 | no |
 | Mono-Black Midrange | 21 | 9 | 3 | 9 | no |
-| Neobrand | 28 | 17 | 7 | 4 | no |
+| Neobrand | 28 | 19 | 5 | 4 | no |
 | Prowess | 28 | 23 | 2 | 3 | no |
-| Rhinos | 31 | 22 | 7 | 2 | no |
+| Rhinos | 31 | 26 | 2 | 3 | no |
 | Ruby Storm | 33 | 22 | 5 | 6 | no |
-| Sultai Midrange | 27 | 19 | 4 | 4 | no |
-| Yawgmoth | 30 | 21 | 5 | 4 | no |
+| Sultai Midrange | 27 | 21 | 2 | 4 | no |
+| Yawgmoth | 30 | 22 | 4 | 4 | no |
 
 Counts are distinct cards (main deck and sideboard together), not copies.

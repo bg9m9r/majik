@@ -290,6 +290,16 @@ public class ManaAbility : IManaAbility
             return false;
         }
 
+        // CR 605.1a / 602.5c — a mana ability is an activated ability, so a
+        // restriction whose text has no mana exemption (Stony Silence's
+        // "Activated abilities of artifacts can't be activated") stops it.
+        // Checked here so every path that offers, pays with or activates a
+        // mana ability sees it.
+        if (Majik.Core.Rules.ActivatedAbilityRestrictions.IsManaAbilityRestricted(this))
+        {
+            return false;
+        }
+
         if (_canActivateCheck != null)
         {
             return _canActivateCheck();

@@ -17,51 +17,25 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implementation
 ///
-/// ### Cost floor at three (CR 117.7 / CR 601.2f)
-/// Wired as a <see cref="SpellCostIncreaseAbility"/> on the card. Predicate
-/// matches every spell whose printed total mana value is &lt; 3; the
-/// per-cast delta is <c>3 - printedTotal</c> generic, which raises the
-/// effective cost to exactly three. The parenthetical reminder text is
-/// captured naturally — <see cref="ManaCost.TotalValue"/> already counts
-/// coloured pips and generic pips, so {U}{U} (TotalValue = 2) is tagged
-/// less-than-three and floored to {1}{U}{U} (TotalValue = 3). Symmetric —
-/// applies to both players' spells. <see cref="CostReduction.GetEffectiveCost(
-/// ICard, Player, IEnumerable{Player}?)"/> scans every player's battlefield
-/// for these riders, so opposing copies of Trinisphere also raise the
-/// floor.
+/// ### Cost floor at three (CR 601.2f)
+/// Wired as a <see cref="SpellCostMinimumAbility"/> with a minimum total of
+/// three. Coloured pips count toward the total, so {U}{U} costs {1}{U}{U}.
+/// Symmetric: <see cref="CostReduction.GetEffectiveCost(ICard, Player,
+/// IEnumerable{Player}?)"/> scans every player's battlefield.
+////// ### Untapped gate (printed conditional)
+/// The minimum's predicate reads <see cref="Permanent.IsTapped"/> on each
+/// evaluation, so a tapped Trinisphere sets no minimum (Voltaic Key).
 ///
-/// ### Untapped gate (CR 110.5 / printed conditional)
-/// The cost rider is gated on Trinisphere being untapped at evaluation
-/// time. The factory captures the constructed <see cref="Artifact"/> in the
-/// rider's closure and reads <see cref="Permanent.IsTapped"/> on each
-/// invocation — when Trinisphere is tapped, <see cref="SpellCostIncreaseAbility.ExtraGeneric"/>
-/// returns 0 and no rider applies. Tapping Trinisphere to disable its
-/// effect (the classic combo with Voltaic Key etc.) is therefore captured.
+/// ### Applies last (CR 601.2f)
+/// The rider is a <see cref="SpellCostMinimumAbility"/>, not an increase:
+/// it applies to the total after the mana cost, additional costs (kicker),
+/// every increase and every reduction. Lightning Bolt with Ruby Medallion
+/// costs {2}{R}; a kicked Burst Lightning ({R} plus {4}) is unchanged.
 ///
-/// ## Caveats / Deferred
-/// - Printed total vs. effective total — the rider compares against the
-///   printed <see cref="ManaCost.TotalValue"/> rather than the in-flight
-///   reduced cost. Interactions with cost-reduction effects (Goblin
-///   Electromancer reducing a {2} spell to {1}, then Trinisphere flooring
-///   to {3}) are not modelled — the spell pays its reduced cost without
-///   the Trinisphere floor kicking back in. The CR-strict reading would
-///   walk the reduced effective cost, but layering Trinisphere through
-///   <see cref="CostReduction.GetEffectiveCost"/> requires the rider to
-///   read its own siblings' output, which is structurally tricky in the
-///   current additive-after-reduction pipeline. Tracked as a follow-up.
-/// - X spells — when <see cref="ManaCost.HasX"/> is set the printed total
-///   doesn't include the chosen X value, so we skip the floor for X spells
-///   to avoid prematurely flooring {X}{R} (value 1 printed, chosen X may
-///   already exceed three). Strict CR would compute after X is chosen at
-///   cast time — same plumbing follow-up as above.
-/// - <see cref="CostReduction.GetEffectiveCost"/> call sites
-///   (<see cref="Majik.Core.Game.SpellCastFlow"/>,
-///   <see cref="Majik.Core.Game.TurnDriver"/>,
-///   <see cref="Majik.Core.Players.Agents.HeuristicBotAgent"/>) currently
-///   call the two-arg overload; they need to forward the all-players list
-///   for the cost rider to apply in live play. Same follow-up tracked for
-///   Damping Sphere / Thalia / Sphere of Resistance.
-/// </summary>
+/// ## Not modelled
+/// - X spells: the chosen X is added after the cost calculation, so the
+///   minimum skips spells with {X} in their cost.
+/// - Alternative costs (evoke, pitch) do not go through the calculation (#3779)./// </summary>
 [CardName("Trinisphere")]
 public static class TrinisphereFactory
 {
@@ -82,30 +56,16 @@ public static class TrinisphereFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        // CR 117.7 / CR 601.2f — "As long as Trinisphere is untapped, each
-        // spell that would cost less than three mana to cast costs three
-        // mana to cast." The closure on `card` reads IsTapped at evaluation
-        // time so tapping Trinisphere disables the floor for that cast.
-        // The delta is `3 - printedTotal` generic so the floored cost is
-        // exactly three. X spells (HasX) are skipped — see class XML for
-        // the deferred note on chosen-X cost calc.
+        // CR 601.2f — "As long as Trinisphere is untapped, each spell that
+        // would cost less than three mana to cast costs three mana to cast."
+        // A minimum on the total cost, applied after every increase,
+        // reduction and additional cost (kicker), not an increase. The
+        // closure reads IsTapped at evaluation time, so a tapped Trinisphere
+        // sets no minimum.
         var self = card;
-        card.AddAbility(new SpellCostIncreaseAbility(
-            predicate: spell =>
-            {
-                if (self.IsTapped) return false;
-                var printed = ManaCost.Parse(spell.ManaCost ?? "");
-                if (printed.HasX) return false;
-                return printed.TotalValue < 3;
-            },
-            extraGeneric: (spell, _) =>
-            {
-                if (self.IsTapped) return 0;
-                var printed = ManaCost.Parse(spell.ManaCost ?? "");
-                if (printed.HasX) return 0;
-                var total = printed.TotalValue;
-                return total < 3 ? 3 - total : 0;
-            },
+        card.AddAbility(new SpellCostMinimumAbility(
+            predicate: _ => !self.IsTapped,
+            minimumTotal: 3,
             description: "As long as Trinisphere is untapped, each spell that would cost less than three mana to cast costs three mana to cast."));
 
         return card;
