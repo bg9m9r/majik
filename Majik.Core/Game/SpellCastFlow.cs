@@ -148,7 +148,8 @@ public sealed class SpellCastFlow
         Majik.Core.Players.Agents.ManaPayment? preChosenMana = null,
         DelveCost? delveCost = null,
         Func<ManaCost, bool>? payManaCost = null,
-        int? preChosenX = null)
+        int? preChosenX = null,
+        Func<ManaCost, CancellationToken, Task<bool>>? payManaCostAsync = null)
     {
         if (caster == null) throw new ArgumentNullException(nameof(caster));
         if (card == null) throw new ArgumentNullException(nameof(card));
@@ -175,7 +176,7 @@ public sealed class SpellCastFlow
         try
         {
             return await CastAsFaceAsync(caster, card, definition, agent, ctx, ct,
-                additionalCosts, alternativeCost, preChosenMana, delveCost, payManaCost, preChosenX);
+                additionalCosts, alternativeCost, preChosenMana, delveCost, payManaCost, preChosenX, payManaCostAsync);
         }
         finally
         {
@@ -195,7 +196,8 @@ public sealed class SpellCastFlow
         Majik.Core.Players.Agents.ManaPayment? preChosenMana,
         DelveCost? delveCost,
         Func<ManaCost, bool>? payManaCost,
-        int? preChosenX)
+        int? preChosenX,
+        Func<ManaCost, CancellationToken, Task<bool>>? payManaCostAsync)
     {
 
         // CR 601.2a — verify casting permission + alt-cost legality BEFORE any
@@ -258,7 +260,7 @@ public sealed class SpellCastFlow
             return await ProposeAndPushAsync(
                 caster, card, definition, agent, ctx, ct,
                 additionalCosts, alternativeCost, preChosenMana, delveCost,
-                payManaCost, preChosenX, sourceZoneAtCast);
+                payManaCost, preChosenX, sourceZoneAtCast, payManaCostAsync);
         }
         catch when (ForgetKickerOfReversedCast(card))
         {
@@ -379,7 +381,8 @@ public sealed class SpellCastFlow
         DelveCost? delveCost,
         Func<ManaCost, bool>? payManaCost,
         int? preChosenX,
-        ZoneType sourceZoneAtCast)
+        ZoneType sourceZoneAtCast,
+        Func<ManaCost, CancellationToken, Task<bool>>? payManaCostAsync)
     {
         // CR 601.2f — merge caller-supplied additional costs with the ones the
         // SpellDefinition itself declares and pre-check legality (CR 601.2g —
@@ -428,7 +431,7 @@ public sealed class SpellCastFlow
             // base plus the escalate mana, with the same affordability check
             // the dispatcher uses for the base cost.
             var baseManaCost = ManaCost.Zero;
-            if (payManaCost != null)
+            if (payManaCost != null || payManaCostAsync != null)
             {
                 baseManaCost = Majik.Core.Costs.CostReduction.TotalCost(
                     card, caster, ctx.AllPlayers, alternativeCost, mergedAdditional);
@@ -547,7 +550,8 @@ public sealed class SpellCastFlow
         // up front and a targeting failure stranded the payment: the live
         // bot repeatedly tapped lands for casts that never happened. A false
         // return (payment failed) makes the cast illegal too.
-        if (payManaCost != null && !payManaCost(totalCost))
+        if ((payManaCost != null && !payManaCost(totalCost))
+            || (payManaCostAsync != null && !await payManaCostAsync(totalCost, ct).ConfigureAwait(false)))
         {
             throw new InvalidOperationException(
                 $"Cannot cast {card.Name}: mana payment failed (CR 601.2h).");
@@ -555,7 +559,7 @@ public sealed class SpellCastFlow
 
         // CR 601.2h / CR 702.121a — the escalate mana, paid after the base
         // cost so it never takes a source chosen for the base cost.
-        PayEscalateMana(mergedAdditional, card, caster);
+        await PayEscalateManaAsync(mergedAdditional, card, caster, agent, ctx, ct).ConfigureAwait(false);
 
         // CR 601.2h — pay the alternative cost's non-mana part now, as the
         // spell is cast (CR 118.9: it is paid "rather than" the mana cost, so
@@ -1241,7 +1245,7 @@ public sealed class SpellCastFlow
         // escalate mana must be affordable, by the cast path's check (floating
         // pool, else untapped sources), not by the floating pool alone.
         if (!escalateMana.IsZero
-            && !ManaResolverFor(caster, null).CanAfford(caster, baseManaCost.Combine(escalateMana)))
+            && !ManaResolverFor(caster, null).CanPayWithAnySource(caster, baseManaCost.Combine(escalateMana)))
         {
             throw new InvalidOperationException(
                 $"Cannot pay Escalate cost ({escalate.Description}) for {card.Name}: " +
@@ -1257,9 +1261,11 @@ public sealed class SpellCastFlow
 
     /// <summary>CR 601.2h / CR 702.121a — pay the escalate mana for the
     /// extra modes: from the floating pool when it covers it, else from
-    /// auto-selected untapped sources. Throws (an illegal cast) when it
-    /// cannot be paid.</summary>
-    private void PayEscalateMana(IReadOnlyList<IAdditionalCost> mergedAdditional, ICard card, Player caster)
+    /// auto-selected untapped sources, else from the sources the player names
+    /// (a Treasure auto-pay does not use, #3683). Throws (an illegal cast)
+    /// when it cannot be paid.</summary>
+    private async Task PayEscalateManaAsync(IReadOnlyList<IAdditionalCost> mergedAdditional, ICard card, Player caster,
+        IPlayerAgent agent, GameContext ctx, CancellationToken ct)
     {
         var total = ManaCost.Zero;
         foreach (var c in mergedAdditional.OfType<EscalateManaAdditionalCost>())
@@ -1267,10 +1273,9 @@ public sealed class SpellCastFlow
         if (total.IsZero) return;
 
         var resolver = ManaResolverFor(caster, _eventBus);
-        var payment = Majik.Core.Players.Agents.ManaPayment.Empty;
-        var paid = caster.ManaPool.CanPay(total)
-            || resolver.TryAutoSelectSources(caster, total, out payment);
-        if (!paid || !resolver.Pay(caster, total, payment))
+        var paid = await Majik.Core.Costs.ActivationMana.PayNowAsync(caster, total, card, agent, ctx, resolver,
+            payment => resolver.Pay(caster, total, payment), ct).ConfigureAwait(false);
+        if (!paid)
         {
             throw new InvalidOperationException(
                 $"Cannot pay Escalate cost ({total}) for {card.Name} (CR 601.2h).");
