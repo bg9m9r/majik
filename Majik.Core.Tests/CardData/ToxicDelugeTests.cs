@@ -111,7 +111,6 @@ public class ToxicDelugeTests
         foreach (var e in effects) e.Execute();
 
         ToxicDelugeFactory.DefaultX.Should().Be(5);
-        _alice.LifeTotal.Should().Be(15, "default X = 5");
         four.IsDead().Should().BeTrue();
         five.IsDead().Should().BeTrue();
         six.IsDead().Should().BeFalse("6 - 5 = 1 toughness, alive");

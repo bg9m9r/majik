@@ -49,8 +49,11 @@ public partial class FactorySpellsInAGameTests
         var t = Build(alice, bob);
         var bears = t.Find(t.Bob, "Grizzly Bears", ZoneType.Battlefield)!;
 
-        await Play(t, alice, bob, 1, 0,
-            new Step(true, "Toxic Deluge", () => true) { Xs = [21] });
+        var cast = new Step(true, "Toxic Deluge", () => true) { Xs = [21], Expected = false };
+        var done = await Play(t, alice, bob, 1, 0, cast);
+
+        done.Should().Contain(cast, "control: the cast was made with X = 21");
+        t.Cast.Should().NotContain("Toxic Deluge", "the cast is illegal");
 
         t.Alice.LifeTotal.Should().Be(20, "CR 119.4 — 21 life can't be paid from 20, so nothing is paid");
         t.Alice.Zones.Hand.GetCards().Should().Contain(c => c.Name == "Toxic Deluge", "the illegal cast is rewound (CR 731.1)");
