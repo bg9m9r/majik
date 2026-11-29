@@ -58,6 +58,8 @@ public static class NoChangeAllowList
         ["NoChange|Cast|Prismatic Ending"] = Undiagnosed(),
         ["NoChange|Cast|Pyroclasm"] = Undiagnosed(),
         ["NoChange|Cast|Disrupting Shoal"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
+        ["NoChange|Activation|(face-down manifested creature)"] = Defect(3914, "turning face up uses the stack, so a second activation finds it face up; a special action (CR 116.2b)"),
+        ["NoChange|Cast|Spell Snare"] = Defect(3899, "no target left at resolution; to diagnose"),
         ["NoChange|Cast|Shatterskull Smashing"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
         ["NoChange|Cast|Stern Scolding"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
         ["NoChange|Cast|Suppression Ray"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),

@@ -1147,7 +1147,7 @@ public sealed class TurnDriver
             // (totalCost.AddGenericCost(xv)). This is what makes the mana
             // prompt + payManaCost callback below see — and pay — the
             // X-inclusive cost. An X=0 spell adds nothing (X is legally 0).
-            if (chosenX is { } xv && xv > 0)
+            if (chosenX is { } xv && xv > 0 && def.XInManaCost)
             {
                 cost = cost.AddGenericCost(xv);
             }

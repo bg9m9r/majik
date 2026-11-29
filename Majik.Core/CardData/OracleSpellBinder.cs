@@ -454,6 +454,18 @@ public static class OracleSpellBinder
         }
 
         var owner = card.Owner;
+
+        // CR 614.1a — in a game the move goes through the zone service, so a
+        // replacement ("exile it instead") sees it, the moving permanent's
+        // own included (Rest in Peace destroyed is exiled, ruling 2012-10-01),
+        // and the move is announced like any other.
+        if (card.Zone == ZoneType.Battlefield
+            && Majik.Core.Services.ZoneServiceRegistry.Get(owner) is { } zones)
+        {
+            zones.MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard);
+            return;
+        }
+
         if (owner != null)
         {
             owner.Zones.Battlefield.RemoveCard(card);

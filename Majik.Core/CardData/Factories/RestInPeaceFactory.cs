@@ -37,10 +37,9 @@ namespace Majik.Core.CardData.Factories;
 ///    graveyard is rewritten to <see cref="ZoneType.Exile"/>. The
 ///    rewrite is unconditional (no source-zone gate, no controller
 ///    scope — matches "from anywhere"). The
-///    <see cref="RestInPeaceGraveyardRewrite"/> gates its
-///    <c>Applies</c> on Rest in Peace being on the battlefield, so
-///    blink / bounce / destroy stop the rewrite immediately without
-///    explicit deregistration. The replacement is NOT EOT-expirable —
+///    <see cref="GraveyardExileBinder"/> registers it only while
+///    Rest in Peace is on the battlefield, so blink / bounce / destroy
+///    stop the rewrite immediately. The replacement is NOT EOT-expirable —
 ///    static effects from on-battlefield permanents do not sweep at
 ///    end of turn (CR 614.6).
 ///
@@ -71,6 +70,11 @@ namespace Majik.Core.CardData.Factories;
 [CardName("Rest in Peace")]
 public static class RestInPeaceFactory
 {
+    /// <summary>CR 614.1a — the printed graveyard replacement, bound by
+    /// <see cref="GraveyardExileBinder"/> (the same binding every card with this
+    /// wording gets at deck build).</summary>
+    public const string GraveyardExileLine = "If a card or token would be put into a graveyard from anywhere, exile it instead.";
+
     public const string CardName = "Rest in Peace";
     public const string PrintedManaCost = "{1}{W}";
 
@@ -122,7 +126,7 @@ public static class RestInPeaceFactory
         // ----------------------------------------------------------------
         if (replacements != null)
         {
-            replacements.Register<ZoneMoveIntent>(new RestInPeaceGraveyardRewrite(card));
+            GraveyardExileBinder.Bind(card, GraveyardExileLine, replacements);
         }
 
         // ----------------------------------------------------------------
@@ -185,34 +189,4 @@ public static class RestInPeaceFactory
             }
         }
     }
-}
-
-/// <summary>
-/// CR 614 replacement effect: while Rest in Peace is on the
-/// battlefield, every <see cref="ZoneMoveIntent"/> headed to
-/// <see cref="ZoneType.Graveyard"/> (from any source zone, any
-/// controller) is rewritten to <see cref="ZoneType.Exile"/>. Not
-/// EOT-expirable — the static stays live as long as the enchantment
-/// is on the battlefield (CR 614.6).
-/// </summary>
-public sealed class RestInPeaceGraveyardRewrite : IReplacementEffect<ZoneMoveIntent>
-{
-    private readonly Enchantment _source;
-
-    public RestInPeaceGraveyardRewrite(Enchantment source)
-    {
-        _source = source ?? throw new ArgumentNullException(nameof(source));
-    }
-
-    public bool OneShot => false;
-    public object? Tag => this;
-
-    public bool Applies(ZoneMoveIntent intent, IReadOnlyList<object> history)
-    {
-        if (_source.Zone != ZoneType.Battlefield) return false;
-        return intent.ToZone == ZoneType.Graveyard;
-    }
-
-    public ZoneMoveIntent? Replace(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
-        intent with { ToZone = ZoneType.Exile };
 }

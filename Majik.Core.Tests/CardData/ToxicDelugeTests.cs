@@ -71,48 +71,17 @@ public class ToxicDelugeTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void Resolve_PaysX_LifeFromCaster()
-    {
-        var effects = ToxicDelugeFactory.BuildResolveEffect(
-            new[] { _alice, _bob }, caster: _alice, x: 3);
-        foreach (var e in effects) e.Execute();
-
-        _alice.LifeTotal.Should().Be(17, "20 - 3 = 17");
-        _bob.LifeTotal.Should().Be(20, "Bob isn't the caster");
-    }
-
-    [Fact]
-    public void Resolve_WithoutCaster_SkipsLifePayment()
+    public void Resolve_PaysNoLife_TheLifeIsACost()
     {
         var bear = NewCreatureOnBattlefield(_alice, "Grizzly Bears", "{1}{G}", 2, 2);
 
         var effects = ToxicDelugeFactory.BuildResolveEffect(
-            new[] { _alice, _bob }, caster: null, x: 4);
+            new[] { _alice, _bob }, x: 4);
         foreach (var e in effects) e.Execute();
 
-        _alice.LifeTotal.Should().Be(20, "no caster → no payment");
+        _alice.LifeTotal.Should().Be(20, "CR 601.2h — the life is paid as a cost when the spell is cast, not on resolution");
         bear.IsDead().Should().BeTrue("sweep still applies");
     }
-
-    [Fact]
-    public void Resolve_CapsLifePayment_AtCurrentLifeTotal()
-    {
-        // Toxic Deluge can technically be paid for X > LifeTotal in proper
-        // rules (CR 119.4 — can't pay life you don't have, so it can't be
-        // cast); the v1 fold-into-resolve guards by clamping to LifeTotal
-        // so the test doesn't ArgumentOutOfRange on a Player.LoseLife.
-        _alice.LoseLife(15); // alice = 5 life
-
-        var effects = ToxicDelugeFactory.BuildResolveEffect(
-            new[] { _alice, _bob }, caster: _alice, x: 10);
-        foreach (var e in effects) e.Execute();
-
-        _alice.LifeTotal.Should().Be(0, "payment clamped to remaining life");
-    }
-
-    // -----------------------------------------------------------------------
-    // Resolve — -X/-X sweep
-    // -----------------------------------------------------------------------
 
     [Fact]
     public void Resolve_Applies_MinusX_Symmetrically_AcrossBothPlayers()
@@ -121,7 +90,7 @@ public class ToxicDelugeTests
         var bobBig = NewCreatureOnBattlefield(_bob, "Serra Angel", "{3}{W}{W}", 4, 4);
 
         var effects = ToxicDelugeFactory.BuildResolveEffect(
-            new[] { _alice, _bob }, caster: _alice, x: 3);
+            new[] { _alice, _bob }, x: 3);
         foreach (var e in effects) e.Execute();
 
         aliceBear.Toughness.Should().Be(-1, "2 - 3 = -1");
@@ -138,11 +107,10 @@ public class ToxicDelugeTests
         var six = NewCreatureOnBattlefield(_bob, "Mahamoti Djinn", "{4}{U}{U}", 5, 6);
 
         var effects = ToxicDelugeFactory.BuildResolveEffect(
-            new[] { _alice, _bob }, caster: _alice);
+            new[] { _alice, _bob });
         foreach (var e in effects) e.Execute();
 
         ToxicDelugeFactory.DefaultX.Should().Be(5);
-        _alice.LifeTotal.Should().Be(15, "default X = 5");
         four.IsDead().Should().BeTrue();
         five.IsDead().Should().BeTrue();
         six.IsDead().Should().BeFalse("6 - 5 = 1 toughness, alive");
@@ -155,7 +123,7 @@ public class ToxicDelugeTests
         var bear = NewCreatureOnBattlefield(_alice, "Grizzly Bears", "{1}{G}", 2, 2);
 
         var effects = ToxicDelugeFactory.BuildResolveEffect(
-            new[] { _alice, _bob }, caster: _alice, x: 0);
+            new[] { _alice, _bob }, x: 0);
         foreach (var e in effects) e.Execute();
 
         _alice.LifeTotal.Should().Be(20, "0 life paid");
@@ -167,7 +135,7 @@ public class ToxicDelugeTests
     public void BuildResolveEffect_NegativeX_Throws()
     {
         var act = () => ToxicDelugeFactory.BuildResolveEffect(
-            new[] { _alice, _bob }, caster: _alice, x: -1);
+            new[] { _alice, _bob }, x: -1);
 
         act.Should().Throw<ArgumentOutOfRangeException>(
             "X must be non-negative — CR 107.1b");
