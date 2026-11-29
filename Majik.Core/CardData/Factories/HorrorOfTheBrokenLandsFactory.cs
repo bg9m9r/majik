@@ -198,7 +198,8 @@ public static class HorrorOfTheBrokenLandsFactory
 
         var discardCondition = new EventTriggerCondition<DiscardedEvent>(
             (e, _) =>
-                ReferenceEquals(e.Player, card.Controller ?? owner)
+                !e.ForCycling // CR 702.29d: a cycle is counted once, by the cycle leg
+                && ReferenceEquals(e.Player, card.Controller ?? owner)
                 && !ReferenceEquals(e.Card, card));
 
         var discardTrigger = new TriggeredAbility(
