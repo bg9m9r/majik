@@ -50,7 +50,7 @@ namespace Majik.Core.CardData.Factories;
 /// avoids a duplicate <c>name</c> collision — the source generator's MJK003
 /// guard requires each JSON <c>name</c> to map to a single embedded resource —
 /// and keeps the resolve-time draw effect ("draw cards equal to the number of
-/// cards in your hand plus one") and the no-op "no maximum hand size" rider in
+/// cards in your hand plus one") and the "no maximum hand size" rider in
 /// exactly one place (<see cref="SeaGateRestorationFactory.BuildSpellDefinition"/>).
 /// </summary>
 [CardName("Sea Gate Restoration // Sea Gate, Reborn")]

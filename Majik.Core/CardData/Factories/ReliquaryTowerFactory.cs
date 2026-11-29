@@ -28,19 +28,10 @@ namespace Majik.Core.CardData.Factories;
 ///   (CR 605.1), declared in the JSON. {C} folds to one colourless mana via
 ///   <see cref="Majik.Core.ValueObjects.ManaCost.Parse"/>. This is the card's
 ///   fully-observable behaviour.
-///
-/// ## Deferred (v1 gaps)
-/// - <b>"You have no maximum hand size."</b> (CR 402.2 — the 7-card maximum
-///   hand size; CR 514.1 / cleanup-step discard). The engine does not yet
-///   enforce a maximum hand size at all: no player is ever forced to discard
-///   down to seven during the cleanup step, so there is no maximum hand size
-///   for this static ability to remove. The rider is therefore a no-op against
-///   the current engine — the same documented posture as
-///   <see cref="SeaGateRestorationFactory"/>'s "no maximum hand size for the
-///   rest of the game" clause. When a real maximum-hand-size mechanic lands,
-///   this clause should set a per-player "no maximum hand size" flag consulted
-///   by the cleanup step. The card's primary effect (the mana ability) is
-///   complete; this is the only gap.
+/// - <b>"You have no maximum hand size."</b> (CR 402.2) — a
+///   <see cref="Majik.Core.Rules.NoMaximumHandSizeAbility"/>: while the land is
+///   on the battlefield its controller has no maximum hand size, so the
+///   cleanup step (CR 514.1) discards nothing.
 /// </summary>
 [CardName("Reliquary Tower")]
 public static class ReliquaryTowerFactory
@@ -54,8 +45,8 @@ public static class ReliquaryTowerFactory
     /// <summary>
     /// Construct Reliquary Tower owned and controlled by
     /// <paramref name="owner"/>. The {T}: Add {C} mana ability comes from the
-    /// embedded JSON; the "You have no maximum hand size." static rider is a
-    /// documented no-op against the current engine (see class doc).
+    /// embedded JSON; "You have no maximum hand size." is a
+    /// <see cref="Majik.Core.Rules.NoMaximumHandSizeAbility"/>.
     /// </summary>
     public static Land Create(Player owner)
     {
@@ -65,6 +56,9 @@ public static class ReliquaryTowerFactory
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
         land.SetOwner(owner);
         land.SetController(owner);
+
+        // CR 402.2 — "You have no maximum hand size."
+        land.AddAbility(new Majik.Core.Rules.NoMaximumHandSizeAbility(land));
 
         return land;
     }

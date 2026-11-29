@@ -456,7 +456,7 @@ public static class Fx
     /// <para>EVERY real discard route funnels through here: effect discards
     /// (<see cref="Discard(Player, int)"/>), the discard-cost surface in
     /// <c>Majik.Core/Costs/</c>, and the cleanup-step max-hand-size trim
-    /// (<c>CleanupStep.DiscardToHandSize</c>).</para>
+    /// (<c>TurnDriver.DiscardToMaximumHandSizeAsync</c>, CR 514.1).</para>
     /// </summary>
     /// <param name="player">The discarding player (CR 701.8a).</param>
     /// <param name="card">The card to discard. Must currently be in
