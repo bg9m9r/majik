@@ -262,20 +262,6 @@ public static class OracleSpellBinder
             triggers, eventBus, zones));
     }
 
-    // #3741: "exile target creature ..., then return it to the battlefield"
-    // (Ephemerate, Cloudshift, Otherworldly Journey). No template models the
-    // return: one that binds part of the text (ExileTarget: the exile;
-    // DrawCards: Acrobatic Maneuver's "draw a card") exiles the creature for
-    // good, or does nothing to it.
-    private static readonly System.Text.RegularExpressions.Regex Flicker = new(
-        @"\bexile\b[^.]*\btarget\b[^.]*\.?[^.]*\breturn\s+(?:it|that card|them|those cards)\s+to\s+the\s+battlefield\b",
-        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-
-    /// <summary>Whether <paramref name="oracleText"/> exiles a target and then
-    /// returns it to the battlefield (a flicker), which no template models.</summary>
-    internal static bool IsFlicker(string? oracleText) =>
-        oracleText is not null && Flicker.IsMatch(oracleText);
-
     /// <summary>
     /// Compiled fast-path entry. When a card has a row in
     /// <c>CompiledSpellTemplates</c>, the caller (typically
