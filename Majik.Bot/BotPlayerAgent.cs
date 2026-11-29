@@ -19,6 +19,12 @@ public sealed class BotPlayerAgent : IPlayerAgent
     private readonly IBotStrategy _strategy;
     private readonly Action<bool>? _onThinking;
 
+    /// <summary>#3699 — the permanents the costs of the ability this bot last
+    /// chose to activate will sacrifice. Its targets are chosen before those
+    /// costs are paid (CR 602.2b, 601.2c), so the bot keeps them out of its
+    /// picks while another legal target exists.</summary>
+    private IReadOnlyList<Permanent> _sacrificedByActivation = Array.Empty<Permanent>();
+
     public BotPlayerAgent(Player self, BotConfig config, Action<bool>? onThinking = null)
     {
         ArgumentNullException.ThrowIfNull(self);
@@ -100,7 +106,14 @@ public sealed class BotPlayerAgent : IPlayerAgent
     }
 
     public Task<PriorityAction> ChoosePriorityActionAsync(GameContext ctx, CancellationToken ct = default)
-        => WrapAsync(() => _strategy.PickPriorityAction(ctx, _self), ct);
+        => WrapAsync(() =>
+        {
+            var action = _strategy.PickPriorityAction(ctx, _self);
+            _sacrificedByActivation = action is PriorityAction.ActivateAbility a
+                ? TargetPoolDefaults.SacrificedByCosts(a.Ability)
+                : Array.Empty<Permanent>();
+            return action;
+        }, ct);
 
     public Task<MulliganDecision> ChooseMulliganAsync(GameContext ctx, IReadOnlyList<ICard> hand, int mulligansTaken, CancellationToken ct = default)
         => WrapAsync(() => _strategy.PickMulligan(hand, mulligansTaken), ct);
@@ -109,7 +122,8 @@ public sealed class BotPlayerAgent : IPlayerAgent
         => WrapAsync(() => _strategy.PickCardsToBottom(hand, countToBottom), ct);
 
     public Task<IReadOnlyList<object>> ChooseTargetsAsync(GameContext ctx, TargetRequest request, CancellationToken ct = default)
-        => WrapAsync(() => _strategy.PickTargets(ctx, _self, request), ct);
+        => WrapAsync(() => _strategy.PickTargets(ctx, _self,
+            TargetPoolDefaults.WithoutSacrificed(request, _sacrificedByActivation)), ct);
 
     public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default)
         => WrapAsync(() => PickXForSource(ctx, source), ct);
