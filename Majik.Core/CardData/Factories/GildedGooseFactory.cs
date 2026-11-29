@@ -302,5 +302,6 @@ public sealed class GildedGooseManaAbility : ManaAbility
             additionalCostPayer: p => sacrificeCost.Pay(p))
     {
         SacrificeChoice = sacrificeCost;
+        CostSacrificesOrDiscards = true;
     }
 }

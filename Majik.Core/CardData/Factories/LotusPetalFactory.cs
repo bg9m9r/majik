@@ -82,7 +82,7 @@ public static class LotusPetalFactory
                 manaGenerated: ManaCost.Parse(color),
                 canActivateCheck: () => !petal.IsTapped
                                         && petal.Zone == ZoneType.Battlefield,
-                additionalCostPayer: _ => SacrificePetal(petal)));
+                additionalCostPayer: _ => SacrificePetal(petal)) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
 
         return petal;

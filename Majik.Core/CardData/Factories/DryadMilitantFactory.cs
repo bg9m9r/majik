@@ -57,6 +57,11 @@ namespace Majik.Core.CardData.Factories;
 [CardName("Dryad Militant")]
 public static class DryadMilitantFactory
 {
+    /// <summary>CR 614.1a — the printed graveyard replacement, bound by
+    /// <see cref="GraveyardExileBinder"/> (the same binding every card with this
+    /// wording gets at deck build).</summary>
+    public const string GraveyardExileLine = "If an instant or sorcery card would be put into a graveyard from anywhere, exile it instead.";
+
     public const string CardName = "Dryad Militant";
     public const string Slug = "dryad-militant";
 
@@ -95,7 +100,7 @@ public static class DryadMilitantFactory
         // ----------------------------------------------------------------
         if (replacements != null)
         {
-            replacements.Register<ZoneMoveIntent>(new DryadMilitantGraveyardRewrite(card));
+            GraveyardExileBinder.Bind(card, GraveyardExileLine, replacements);
         }
 
         return card;
@@ -111,35 +116,4 @@ public static class DryadMilitantFactory
         if (card == null) return false;
         return card.HasType(CardType.Instant) || card.HasType(CardType.Sorcery);
     }
-}
-
-/// <summary>
-/// CR 614 replacement effect: while Dryad Militant is on the battlefield,
-/// every <see cref="ZoneMoveIntent"/> headed to <see cref="ZoneType.Graveyard"/>
-/// whose moving card is an instant or sorcery card (from any source zone, any
-/// controller — "from anywhere") is rewritten to <see cref="ZoneType.Exile"/>.
-/// Not EOT-expirable — the static stays live as long as the creature is on the
-/// battlefield (CR 614.6).
-/// </summary>
-public sealed class DryadMilitantGraveyardRewrite : IReplacementEffect<ZoneMoveIntent>
-{
-    private readonly Creature _source;
-
-    public DryadMilitantGraveyardRewrite(Creature source)
-    {
-        _source = source ?? throw new ArgumentNullException(nameof(source));
-    }
-
-    public bool OneShot => false;
-    public object? Tag => this;
-
-    public bool Applies(ZoneMoveIntent intent, IReadOnlyList<object> history)
-    {
-        if (_source.Zone != ZoneType.Battlefield) return false;
-        if (intent.ToZone != ZoneType.Graveyard) return false;
-        return DryadMilitantFactory.IsInstantOrSorcery(intent.Card);
-    }
-
-    public ZoneMoveIntent? Replace(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
-        intent with { ToZone = ZoneType.Exile };
 }

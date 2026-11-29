@@ -102,7 +102,7 @@ public static class ChromaticStarFactory
                 manaGenerated: ManaCost.Parse(color),
                 canActivateCheck: () => !star.IsTapped
                                         && star.Zone == ZoneType.Battlefield,
-                additionalCostPayer: _ => SacrificeSelf(star, owner)));
+                additionalCostPayer: _ => SacrificeSelf(star, owner)) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
 
         // ----------------------------------------------------------------

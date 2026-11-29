@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
+using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
 
@@ -24,15 +25,28 @@ namespace Majik.Core.CardData.Factories;
 [CardName("Goblin Bombardment")]
 public static class GoblinBombardmentFactory
 {
+    /// <summary>
+    /// The live game's build (#3683): the sacrifice cost publishes
+    /// <see cref="PermanentSacrificedEvent"/> on the game's event bus (CR
+    /// 701.16a), so "whenever a player sacrifices" payoffs see this outlet.
+    /// </summary>
+    public static Enchantment Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return Build(ctx.Owner, ctx.Services.EventBus);
+    }
+
     /// <summary>Construct Goblin Bombardment with its activated ability.</summary>
-    public static Enchantment Create(Player owner)
+    public static Enchantment Create(Player owner) => Build(owner, eventBus: null);
+
+    private static Enchantment Build(Player owner, IEventBus? eventBus)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
         var goblin = new Enchantment("Goblin Bombardment", "{1}{R}");
         goblin.SetOwner(owner);
         goblin.SetController(owner);
-        goblin.AddAbility(new GoblinBombardmentAbility(goblin, owner, new SacrificeAnotherCreatureCost(goblin)));
+        goblin.AddAbility(new GoblinBombardmentAbility(goblin, owner, new SacrificeAnotherCreatureCost(goblin, eventBus)));
         return goblin;
     }
 }

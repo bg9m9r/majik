@@ -176,7 +176,7 @@ public static class EldraziSkyspawnerFactory
             manaGenerated: ManaCost.Parse("C"),
             canActivateCheck: () => scion.Zone == ZoneType.Battlefield,
             additionalCostPayer: _ => TokenFactory.SacrificeToken(scion),
-            tapsAsCost: false));
+            tapsAsCost: false) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
 
         return scion;
     }
