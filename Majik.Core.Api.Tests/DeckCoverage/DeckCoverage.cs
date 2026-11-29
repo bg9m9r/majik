@@ -70,7 +70,6 @@ public static class DeckCoverage
     /// </summary>
     public static readonly IReadOnlyDictionary<string, int> CrashesTheProcess = new Dictionary<string, int>(StringComparer.Ordinal)
     {
-        ["Sundering Eruption"] = 3665,
     };
 
     /// <summary>

@@ -31,8 +31,15 @@ public class BuiltInDeckCoverageTests(ITestOutputHelper output)
         var names = entries.Select(e => e.Card).Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList();
         DeckCoverage.CrashesTheProcess.Keys.Except(names).Should().BeEmpty("every card listed as crashing the process is in a built-in deck");
         DeckCoverage.CombatOnly.Keys.Except(names).Should().BeEmpty("every card listed as acting only in combat is in a built-in deck");
-        if (Environment.GetEnvironmentVariable("MAJIK_DECK_COVERAGE_ONLY") is { } only)
-            names = names.Where(n => only.Split('|').Contains(n)).ToList();
+        // MAJIK_DECK_COVERAGE_ONLY="A|B" plays only those cards and prints their
+        // rows; a subset cannot match the checked-in tables, so it neither
+        // compares nor writes them.
+        var only = Environment.GetEnvironmentVariable("MAJIK_DECK_COVERAGE_ONLY")?.Split('|');
+        if (only is not null)
+        {
+            names = names.Where(only.Contains).ToList();
+            entries = entries.Where(e => only.Contains(e.Card)).ToList();
+        }
         var results = new ConcurrentDictionary<string, CardResult>();
         var wall = Stopwatch.StartNew();
         using (RealGameProbe.CaptureHandlerFaults())
@@ -52,6 +59,11 @@ public class BuiltInDeckCoverageTests(ITestOutputHelper output)
             ["card-lines.tsv"] = DeckCoverage.LineTable(sorted),
             ["deck-coverage.md"] = DeckCoverage.Summary(entries, sorted),
         };
+        if (only is not null)
+        {
+            foreach (var line in actual["deck-coverage.tsv"].Split('\n')) output.WriteLine(line);
+            return;
+        }
         if (Environment.GetEnvironmentVariable("MAJIK_UPDATE_DECK_COVERAGE") == "1")
         {
             foreach (var (file, text) in actual) File.WriteAllText(Path.Combine(Here(), file), text);

@@ -65,7 +65,7 @@ AzoriusControl	main	Consult the Star Charts	4	cannot be cast	not offered as a ca
 AzoriusControl	main	Counterspell	4	works	
 AzoriusControl	main	Demolition Field	2	cannot tell	line 2 {2}, {T}, Sacrifice this land: Destroy target nonbasic la...
 AzoriusControl	main	Flooded Strand	4	works	
-AzoriusControl	main	Hall of Storm Giants	1	missing ability	line 1 If you control two or more other lands, this land enters ...
+AzoriusControl	main	Hall of Storm Giants	1	works	
 AzoriusControl	main	Hallowed Fountain	2	works	
 AzoriusControl	main	Island	3	works	
 AzoriusControl	main	Isochron Scepter	2	missing ability	line 2 {2}, {T}: You may copy the exiled card. If you do, you ma...
@@ -80,7 +80,7 @@ AzoriusControl	main	Prismatic Ending	4	works
 AzoriusControl	main	Solitude	4	missing ability	line 4 Evoke
 AzoriusControl	main	Steam Vents	1	works	
 AzoriusControl	main	Stock Up	2	works	
-AzoriusControl	main	Subtlety	1	missing ability	line 2 Flying; line 4 Evoke
+AzoriusControl	main	Subtlety	1	missing ability	line 4 Evoke
 AzoriusControl	main	Supreme Verdict	2	works	
 AzoriusControl	main	Teferi, Hero of Dominaria	2	works	
 AzoriusControl	main	Teferi, Time Raveler	4	cannot tell	line 1 Each opponent can cast spells only any time they could ca...
@@ -92,7 +92,7 @@ AzoriusControl	sideboard	Dovin's Veto	2	works
 AzoriusControl	sideboard	Mystical Dispute	2	cannot tell	line 1 This spell costs {2} less to cast if it targets a blue sp...
 AzoriusControl	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be put into a graveyard from any...
 AzoriusControl	sideboard	Solitude	2	missing ability	line 4 Evoke
-AzoriusControl	sideboard	Subtlety	2	missing ability	line 2 Flying; line 4 Evoke
+AzoriusControl	sideboard	Subtlety	2	missing ability	line 4 Evoke
 AzoriusControl	sideboard	Supreme Verdict	1	works	
 AzoriusControl	sideboard	Wrath of the Skies	1	works	
 AzoriusLotusBelcher	main	Disrupting Shoal	4	missing ability	line 1 You may exile a blue card with mana value X from your han...
@@ -119,7 +119,7 @@ AzoriusLotusBelcher	sideboard	Flusterstorm	1	cannot tell	line 2 Storm
 AzoriusLotusBelcher	sideboard	Hurkyl's Recall	2	works	
 AzoriusLotusBelcher	sideboard	Mystical Dispute	2	cannot tell	line 1 This spell costs {2} less to cast if it targets a blue sp...
 AzoriusLotusBelcher	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be put into a graveyard from any...
-AzoriusLotusBelcher	sideboard	Subtlety	2	missing ability	line 2 Flying; line 4 Evoke
+AzoriusLotusBelcher	sideboard	Subtlety	2	missing ability	line 4 Evoke
 AzoriusLotusBelcher	sideboard	Supreme Verdict	2	works	
 Belcher	main	Desperate Ritual	4	cannot be cast	not offered as a cast with mana and targets available
 Belcher	main	Goblin Charbelcher	4	cannot tell	line 1 {3}, {T}: Reveal cards from the top of your library until...
@@ -134,7 +134,7 @@ Belcher	main	Razorgrass Ambush	1	cannot tell	its spell face deals damage to targ
 Belcher	main	Shatterskull Smashing	4	cannot tell	line 1 (no oracle text in the card data)
 Belcher	main	Stormscale Scion	4	cannot tell	line 3 Storm
 Belcher	main	Strike It Rich	4	works	
-Belcher	main	Sundering Eruption	4	engine fault	not played: playing it overflows the stack and ends the test process (#3665)
+Belcher	main	Sundering Eruption	4	cannot tell	line 1 (no oracle text in the card data)
 Belcher	main	Talisman of Conviction	4	works	
 Belcher	main	Witch Enchanter	4	cannot tell	line 1 (no oracle text in the card data)
 Belcher	sideboard	Abrade	2	works	
@@ -145,7 +145,7 @@ Belcher	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be
 Belcher	sideboard	Roiling Vortex	2	cannot tell	line 3 {R}: Your opponents can't gain life this turn.
 Belcher	sideboard	Smash to Smithereens	2	works	
 Belcher	sideboard	Wear // Tear	2	cannot be cast	not offered as a cast with mana and targets available
-BorosEnergy	main	Ajani, Nacatl Pariah	4	enters wrong	not legendary
+BorosEnergy	main	Ajani, Nacatl Pariah	4	cannot tell	line 1 (no oracle text in the card data)
 BorosEnergy	main	Arena of Glory	1	cannot tell	line 3 {R}, {T}, Exert this land: Add {R}{R}. If that mana is sp...
 BorosEnergy	main	Arid Mesa	4	works	
 BorosEnergy	main	Blood Moon	1	cannot tell	line 1 Nonbasic lands are Mountains.
@@ -155,12 +155,12 @@ BorosEnergy	main	Elegant Parlor	2	works
 BorosEnergy	main	Fable of the Mirror-Breaker	2	cannot tell	line 1 (no oracle text in the card data)
 BorosEnergy	main	Flooded Strand	3	works	
 BorosEnergy	main	Galvanic Discharge	4	works	
-BorosEnergy	main	Goblin Bombardment	3	missing ability	line 1 Sacrifice a creature: This enchantment deals 1 damage to ...
+BorosEnergy	main	Goblin Bombardment	3	works	
 BorosEnergy	main	Guide of Souls	4	cannot tell	line 2 Whenever you attack, you may pay {E}{E}{E}. When you do, ...
 BorosEnergy	main	Mana Tithe	2	works	
 BorosEnergy	main	Marsh Flats	3	works	
 BorosEnergy	main	Mountain	1	works	
-BorosEnergy	main	Ocelot Pride	4	missing ability	line 1 First strike
+BorosEnergy	main	Ocelot Pride	4	cannot tell	line 2 Ascend
 BorosEnergy	main	Plains	2	works	
 BorosEnergy	main	Ragavan, Nimble Pilferer	3	missing ability	line 2 Dash
 BorosEnergy	main	Ranger-Captain of Eos	1	missing ability	line 2 Sacrifice this creature: Your opponents can't cast noncre...
@@ -258,7 +258,7 @@ DimirMidrange	main	Psychic Frog	4	works
 DimirMidrange	main	Quantum Riddler	3	missing ability	line 4 Warp
 DimirMidrange	main	Sink into Stupor	2	cannot tell	line 1 (no oracle text in the card data)
 DimirMidrange	main	Spell Snare	2	works	
-DimirMidrange	main	Subtlety	2	missing ability	line 2 Flying; line 4 Evoke
+DimirMidrange	main	Subtlety	2	missing ability	line 4 Evoke
 DimirMidrange	main	Swamp	1	works	
 DimirMidrange	main	Tamiyo, Inquisitive Student	2	cannot tell	line 1 (no oracle text in the card data)
 DimirMidrange	main	Tasigur, the Golden Fang	2	missing ability	line 2 {2}{G/U}{G/U}: Mill two cards, then return a nonland card...
@@ -289,7 +289,7 @@ DomainZoo	main	Nishoba Brawler	3	missing ability	line 2 Domain — Nishoba Brawl
 DomainZoo	main	Plains	1	works	
 DomainZoo	main	Ragavan, Nimble Pilferer	4	missing ability	line 2 Dash
 DomainZoo	main	Sacred Foundry	1	works	
-DomainZoo	main	Scion of Draco	4	missing ability	line 2 Flying
+DomainZoo	main	Scion of Draco	4	cannot tell	line 1 Domain — This spell costs {2} less to cast for each basic...; line 3 Each creature you control has vigilance if it's white, he...
 DomainZoo	main	Steam Vents	1	works	
 DomainZoo	main	Stubborn Denial	3	works	
 DomainZoo	main	Temple Garden	1	works	
@@ -357,7 +357,7 @@ EldraziRamp	main	Ugin, Eye of the Storms	1	works
 EldraziRamp	main	Utopia Sprawl	4	enters wrong	did not stay on the battlefield (it is in Graveyard)
 EldraziRamp	main	Verdant Catacombs	2	works	
 EldraziRamp	main	Wooded Foothills	3	works	
-EldraziRamp	main	World Breaker	2	missing ability	line 1 Devoid; line 4 {2}{C}, Sacrifice a land: Return this card from your grav...
+EldraziRamp	main	World Breaker	2	missing ability	line 4 {2}{C}, Sacrifice a land: Return this card from your grav...
 EldraziRamp	main	Writhing Chrysalis	4	works	
 EldraziRamp	sideboard	All Is Dust	1	cannot be cast	not offered as a cast with mana and targets available
 EldraziRamp	sideboard	Boseiju, Who Endures	1	missing ability	line 2 Channel
@@ -410,7 +410,7 @@ EsperBlink	main	March of Otherworldly Light	1	cannot tell	line 1 As an additiona
 EsperBlink	main	Marsh Flats	4	works	
 EsperBlink	main	Meticulous Archive	1	works	
 EsperBlink	main	Overlord of the Balemurk	4	missing ability	line 1 Impending
-EsperBlink	main	Phelia, Exuberant Shepherd	4	missing ability	line 1 Flash
+EsperBlink	main	Phelia, Exuberant Shepherd	4	works	
 EsperBlink	main	Plains	2	works	
 EsperBlink	main	Polluted Delta	1	works	
 EsperBlink	main	Prismatic Ending	2	works	
@@ -428,7 +428,7 @@ EsperBlink	sideboard	Force of Negation	2	works
 EsperBlink	sideboard	Prismatic Ending	2	works	
 EsperBlink	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be put into a graveyard from any...
 EsperBlink	sideboard	Solitude	2	missing ability	line 4 Evoke
-EsperBlink	sideboard	Subtlety	2	missing ability	line 2 Flying; line 4 Evoke
+EsperBlink	sideboard	Subtlety	2	missing ability	line 4 Evoke
 EsperBlink	sideboard	Thoughtseize	2	works	
 EsperBlink	sideboard	Wrath of God	1	works	
 GoryoVengeance	main	Atraxa, Grand Unifier	4	works	
@@ -545,7 +545,7 @@ LivingEnd	main	Sink into Stupor	2	cannot tell	line 1 (no oracle text in the card
 LivingEnd	main	Steam Vents	1	works	
 LivingEnd	main	Stomping Ground	1	works	
 LivingEnd	main	Street Wraith	4	missing ability	line 2 Cycling
-LivingEnd	main	Subtlety	4	missing ability	line 2 Flying; line 4 Evoke
+LivingEnd	main	Subtlety	4	missing ability	line 4 Evoke
 LivingEnd	main	Thundering Falls	1	works	
 LivingEnd	main	Violent Outburst	4	works	
 LivingEnd	main	Waker of Waves	1	missing ability	line 2 {1}{U}, Discard this card: Look at the top two cards of y...
@@ -557,7 +557,7 @@ LivingEnd	sideboard	Faerie Macabre	2	missing ability	line 2 Discard this card: E
 LivingEnd	sideboard	Force of Negation	2	works	
 LivingEnd	sideboard	Force of Vigor	2	works	
 LivingEnd	sideboard	Mystic Snake	1	works	
-LivingEnd	sideboard	Subtlety	2	missing ability	line 2 Flying; line 4 Evoke
+LivingEnd	sideboard	Subtlety	2	missing ability	line 4 Evoke
 MonoBlackMidrange	main	Boggart Trawler	4	cannot tell	line 1 (no oracle text in the card data)
 MonoBlackMidrange	main	Castle Locthwain	3	works	
 MonoBlackMidrange	main	Dauthi Voidwalker	2	cannot tell	line 1 Shadow; line 2 If a card would be put into an opponent's graveyard from ...; line 3 {T}, Sacrifice this creature: Choose an exiled card an op...
@@ -607,7 +607,7 @@ Neobrand	sideboard	Force of Negation	2	works
 Neobrand	sideboard	Force of Vigor	2	works	
 Neobrand	sideboard	Mystic Snake	1	works	
 Neobrand	sideboard	Nature's Claim	2	works	
-Neobrand	sideboard	Subtlety	2	missing ability	line 2 Flying; line 4 Evoke
+Neobrand	sideboard	Subtlety	2	missing ability	line 4 Evoke
 Neobrand	sideboard	Veil of Summer	2	works	
 Prowess	main	Arid Mesa	2	works	
 Prowess	main	Bloodstained Mire	3	works	
@@ -659,7 +659,7 @@ Rhinos	main	Shardless Agent	4	works
 Rhinos	main	Sink into Stupor // Soporific Springs	2	cannot tell	line 1 (no oracle text in the card data)
 Rhinos	main	Steam Vents	1	works	
 Rhinos	main	Stomping Ground	1	works	
-Rhinos	main	Subtlety	4	missing ability	line 2 Flying; line 4 Evoke
+Rhinos	main	Subtlety	4	missing ability	line 4 Evoke
 Rhinos	main	Vibrance	2	missing ability	line 3 Evoke
 Rhinos	main	Violent Outburst	4	works	
 Rhinos	main	Wistfulness	2	missing ability	line 3 Evoke
@@ -670,7 +670,7 @@ Rhinos	sideboard	Endurance	2	missing ability	line 4 Evoke
 Rhinos	sideboard	Force of Negation	2	works	
 Rhinos	sideboard	Force of Vigor	2	works	
 Rhinos	sideboard	Mystic Snake	2	works	
-Rhinos	sideboard	Subtlety	2	missing ability	line 2 Flying; line 4 Evoke
+Rhinos	sideboard	Subtlety	2	missing ability	line 4 Evoke
 Rhinos	sideboard	Veil of Summer	2	works	
 RubyStorm	main	Arid Mesa	3	works	
 RubyStorm	main	Artist's Talent	2	missing ability	line 2 {2}{R}: Level 2; line 4 {2}{R}: Level 3
@@ -701,7 +701,7 @@ RubyStorm	sideboard	Blood Moon	2	cannot tell	line 1 Nonbasic lands are Mountains
 RubyStorm	sideboard	Brotherhood's End	1	works	
 RubyStorm	sideboard	Echoing Truth	2	works	
 RubyStorm	sideboard	Empty the Warrens	1	cannot tell	line 2 Storm
-RubyStorm	sideboard	Goblin Bombardment	1	missing ability	line 1 Sacrifice a creature: This enchantment deals 1 damage to ...
+RubyStorm	sideboard	Goblin Bombardment	1	works	
 RubyStorm	sideboard	Grapeshot	1	cannot tell	line 2 Storm
 RubyStorm	sideboard	Pyroclasm	2	works	
 RubyStorm	sideboard	Pyromancer Ascension	1	works	
@@ -725,7 +725,7 @@ SultaiMidrange	main	Shardless Agent	4	works
 SultaiMidrange	main	Sink into Stupor	3	cannot tell	line 1 (no oracle text in the card data)
 SultaiMidrange	main	Snow-Covered Forest	2	works	
 SultaiMidrange	main	Snow-Covered Island	2	works	
-SultaiMidrange	main	Subtlety	4	missing ability	line 2 Flying; line 4 Evoke
+SultaiMidrange	main	Subtlety	4	missing ability	line 4 Evoke
 SultaiMidrange	main	Verdant Catacombs	4	works	
 SultaiMidrange	main	Watery Grave	1	works	
 SultaiMidrange	main	Witherbloom Charm	2	works	
@@ -734,7 +734,7 @@ SultaiMidrange	sideboard	Endurance	2	missing ability	line 4 Evoke
 SultaiMidrange	sideboard	Fatal Push	2	works	
 SultaiMidrange	sideboard	Force of Negation	2	works	
 SultaiMidrange	sideboard	Go for the Throat	2	works	
-SultaiMidrange	sideboard	Subtlety	2	missing ability	line 2 Flying; line 4 Evoke
+SultaiMidrange	sideboard	Subtlety	2	missing ability	line 4 Evoke
 SultaiMidrange	sideboard	Toxic Deluge	2	cannot be cast	not offered as a cast with mana and targets available
 SultaiMidrange	sideboard	Veil of Summer	2	works	
 Yawg	main	Agatha's Soul Cauldron	4	works	

@@ -242,7 +242,7 @@ Glimpse the Impossible	1	SpellText	judged by the cast	spell text: judged by the 
 Gloomlake Verge	1	Mana	present	mana ability	{T}: Add {U}.
 Gloomlake Verge	2	Mana	present	mana ability	{T}: Add {B}. Activate only if you control an Island or a Swamp.
 Go for the Throat	1	SpellText	judged by the cast	spell text: judged by the cast	Destroy target nonartifact creature.
-Goblin Bombardment	1	Activated	absent	activated: resolved with no change	Sacrifice a creature: This enchantment deals 1 damage to any target.
+Goblin Bombardment	1	Activated	present	activated: resolved and changed the game	Sacrifice a creature: This enchantment deals 1 damage to any target.
 Goblin Charbelcher	1	Activated	cannot tell	activated: accepted, but it never went on the stack and nothing changed (not even its cost)	{3}, {T}: Reveal cards from the top of your library until you reveal a land card. This artifact deals damage equal to the number of nonland cards revealed this way to any target. If the revealed land card was a Mountain, this artifact deals double that damage instead. Put the revealed cards on the bottom of your library in any order.
 Goblin Dark-Dwellers	1	Keyword:Menace	present	on the creature in play	Menace
 Goblin Dark-Dwellers	2	Triggered	present	triggered ability	When this creature enters, you may cast target instant or sorcery card with mana value 3 or less from your graveyard without paying its mana cost. If that spell would be put into your graveyard, exile it instead.
@@ -266,7 +266,7 @@ Grove of the Burnwillows	1	Mana	present	mana ability	{T}: Add {C}.
 Grove of the Burnwillows	2	Mana	present	mana ability	{T}: Add {R} or {G}. Each opponent gains 1 life.
 Guide of Souls	1	Triggered	present	triggered ability	Whenever another creature you control enters, you gain 1 life and get {E} .
 Guide of Souls	2	Triggered	cannot tell	no object of its shape; left over: 1 unmatched activated, 2 event handlers	Whenever you attack, you may pay {E}{E}{E}. When you do, put two +1/+1 counters and a flying counter on target attacking creature. It becomes an Angel in addition to its other types.
-Hall of Storm Giants	1	Static	absent	entered untapped although Alice has many lands	If you control two or more other lands, this land enters tapped.
+Hall of Storm Giants	1	Static	present	entered tapped (Alice has many lands)	If you control two or more other lands, this land enters tapped.
 Hall of Storm Giants	2	Mana	present	mana ability	{T}: Add {U}.
 Hall of Storm Giants	3	Activated	present	activated: resolved and changed the game	{5}{U}: Until end of turn, this land becomes a 7/7 blue Giant creature with ward {3}. It's still a land.
 Hallowed Fountain	1	Static	present	2 life paid, entered untapped	As this land enters, you may pay 2 life. If you don't, it enters tapped.
@@ -396,7 +396,7 @@ Nishoba Brawler	1	Keyword:Trample	present	on the creature in play	Trample
 Nishoba Brawler	2	Static	absent	its condition holds but it is 0/3, its printed size	Domain — Nishoba Brawler's power is equal to the number of basic land types among lands you control.
 Nourishing Shoal	1	CastCost	absent	this alternative cost is never offered to a player seat	You may exile a green card with mana value X from your hand rather than pay this spell's mana cost.
 Nourishing Shoal	2	SpellText	judged by the cast	spell text: judged by the cast	You gain X life.
-Ocelot Pride	1	Keyword:First strike	absent	the creature in play lacks first strike	First strike, lifelink
+Ocelot Pride	1	Keyword:First strike	present	on the creature in play	First strike, lifelink
 Ocelot Pride	1	Keyword:Lifelink	present	on the creature in play	First strike, lifelink
 Ocelot Pride	2	Static	cannot tell	no object of its shape; left over: 1 unmatched triggered, 2 event handlers	Ascend
 Ocelot Pride	3	Triggered	present	triggered ability	At the beginning of your end step, if you gained life this turn, create a 1/1 white Cat creature token. Then if you have the city's blessing, for each token you control that entered this turn, create a token that's a copy of it.
@@ -418,7 +418,7 @@ Past in Flames	1	SpellText	judged by the cast	spell text: judged by the cast	Eac
 Past in Flames	2	Keyword:Flashback	present	flashback cast option	Flashback {4}{R}
 Path to Exile	1	SpellText	judged by the cast	spell text: judged by the cast	Exile target creature. Its controller may search their library for a basic land card, put that card onto the battlefield tapped, then shuffle.
 Persist	1	SpellText	judged by the cast	spell text: judged by the cast	Return target nonlegendary creature card from your graveyard to the battlefield with a -1/-1 counter on it.
-Phelia, Exuberant Shepherd	1	Keyword:Flash	absent	not offered as a response with mana available	Flash
+Phelia, Exuberant Shepherd	1	Keyword:Flash	present	offered as a response	Flash
 Phelia, Exuberant Shepherd	2	Triggered	present	triggered ability	Whenever Phelia attacks, exile up to one other target nonland permanent. At the beginning of the next end step, return that card to the battlefield under its owner's control. If it entered under your control, put a +1/+1 counter on Phelia.
 Pick Your Poison	1	SpellText	judged by the cast	spell text: judged by the cast	Choose one —
 Pick Your Poison	2	SpellText	judged by the cast	spell text: judged by the cast	• Each opponent sacrifices an artifact of their choice.
@@ -483,7 +483,7 @@ Sanctum of Ugin	1	Mana	present	mana ability	{T}: Add {C}.
 Sanctum of Ugin	2	Triggered	present	triggered ability	Whenever you cast a colorless spell with mana value 7 or greater, you may sacrifice this land. If you do, search your library for a colorless creature card, reveal it, put it into your hand, then shuffle.
 Scalding Tarn	1	Activated	present	activated: resolved and changed the game	{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle.
 Scion of Draco	1	CastCost	cannot tell	a cost written in text: not visible as an object	Domain — This spell costs {2} less to cast for each basic land type among lands you control.
-Scion of Draco	2	Keyword:Flying	absent	the creature in play lacks flying	Flying
+Scion of Draco	2	Keyword:Flying	present	on the creature in play	Flying
 Scion of Draco	3	Static	cannot tell	no object of its shape; left over: 1 other, 2 event handlers	Each creature you control has vigilance if it's white, hexproof if it's blue, lifelink if it's black, first strike if it's red, and trample if it's green.
 Sea Gate Restoration	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
 Seachrome Coast	1	Static	present	entered tapped (Alice has many lands)	This land enters tapped unless you control two or fewer other lands.
@@ -571,13 +571,14 @@ Strike It Rich	2	Keyword:Flashback	present	flashback cast option	Flashback {2}{R
 Stubborn Denial	1	SpellText	judged by the cast	spell text: judged by the cast	Counter target noncreature spell unless its controller pays {1}.
 Stubborn Denial	2	SpellText	judged by the cast	spell text: judged by the cast	Ferocious — If you control a creature with power 4 or greater, counter that spell instead.
 Subtlety	1	Keyword:Flash	present	offered as a response	Flash
-Subtlety	2	Keyword:Flying	absent	the creature in play lacks flying	Flying
+Subtlety	2	Keyword:Flying	present	on the creature in play	Flying
 Subtlety	3	Triggered	present	triggered ability	When this creature enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice of the top or bottom of their library.
 Subtlety	4	Keyword:Evoke	absent	Evoke: a player seat is never offered this way to cast	Evoke—Exile a blue card from your hand.
 Summoner's Pact	1	SpellText	judged by the cast	spell text: judged by the cast	Search your library for a green creature card, reveal it, put it into your hand, then shuffle.
 Summoner's Pact	2	Triggered	cannot tell	no object of its shape; left over: 2 event handlers	At the beginning of your next upkeep, pay {2}{G}{G}. If you don't, you lose the game.
 Sunbaked Canyon	1	Mana	present	mana ability	{T}, Pay 1 life: Add {R} or {W}.
 Sunbaked Canyon	2	Activated	present	activated: resolved and changed the game	{1}, {T}, Sacrifice this land: Draw a card.
+Sundering Eruption	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
 Suppression Ray	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
 Supreme Verdict	1	SpellText	judged by the cast	spell text: judged by the cast	This spell can't be countered.
 Supreme Verdict	2	SpellText	judged by the cast	spell text: judged by the cast	Destroy all creatures.
@@ -712,7 +713,7 @@ Witherbloom Charm	2	SpellText	judged by the cast	spell text: judged by the cast	
 Witherbloom Charm	3	SpellText	judged by the cast	spell text: judged by the cast	• You gain 5 life.
 Witherbloom Charm	4	SpellText	judged by the cast	spell text: judged by the cast	• Destroy target nonland permanent with mana value 2 or less.
 Wooded Foothills	1	Activated	present	activated: resolved and changed the game	{T}, Pay 1 life, Sacrifice this land: Search your library for a Mountain or Forest card, put it onto the battlefield, then shuffle.
-World Breaker	1	Keyword:Devoid	absent	has a colour	Devoid
+World Breaker	1	Keyword:Devoid	present	colourless	Devoid
 World Breaker	2	Triggered	present	triggered ability	When you cast this spell, exile target artifact, enchantment, or land.
 World Breaker	3	Keyword:Reach	present	on the creature in play	Reach
 World Breaker	4	Activated	absent	activated from the hand or a graveyard: a player seat cannot activate it	{2}{C}, Sacrifice a land: Return this card from your graveyard to your hand.
