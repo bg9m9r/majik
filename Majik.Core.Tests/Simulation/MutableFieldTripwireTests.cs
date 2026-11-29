@@ -39,6 +39,7 @@ public sealed class MutableFieldTripwireTests
             "_cardTypesView",                       // DERIVED-CACHE: lazy AsReadOnly wrapper over _cardTypes; not copied — clone re-creates lazily
             "_supertypesView",                      // DERIVED-CACHE: lazy AsReadOnly wrapper over _supertypes; not copied — clone re-creates lazily
             "_subtypesView",                        // DERIVED-CACHE: lazy AsReadOnly wrapper over _subtypes; not copied — clone re-creates lazily
+            "_ignoreGraveyardSetAt",                // NOT COPIED: a one-shot latch that lives only inside one direct graveyard add (#3882, GraveyardZone); a clone is taken between actions, never inside one
             "_exiledFaceDown",                      // COPIED (CR 406.3 face-down exile flag; FaceDownExileTests.ASimulationClone_KeepsTheFlag_WithItsLookersRemapped).
             "_faceDownLookers",                     // COPIED + RELINKED (players remapped in Card.RelinkReferences).
             "_backFaceLoyaltyAbilities",            // COPIED (AddRange — back-face loyalty DETACH LEDGER; sub-refs of _abilities, shared refs so a flip-back in sim detaches exactly these). Pairs with _mdfcState SKIPPED-DEFER.

@@ -27,7 +27,7 @@ public class ZoneManager
         _zones[ZoneType.Library] = new Zone(ZoneType.Library, $"{_player.Name}'s Library");
         _zones[ZoneType.Hand] = new Zone(ZoneType.Hand, $"{_player.Name}'s Hand");
         _zones[ZoneType.Battlefield] = new Zone(ZoneType.Battlefield, $"{_player.Name}'s Battlefield");
-        _zones[ZoneType.Graveyard] = new Zone(ZoneType.Graveyard, $"{_player.Name}'s Graveyard");
+        _zones[ZoneType.Graveyard] = new GraveyardZone(_player, $"{_player.Name}'s Graveyard");
         _zones[ZoneType.Exile] = new Zone(ZoneType.Exile, $"{_player.Name}'s Exile");
         _zones[ZoneType.Stack] = new Zone(ZoneType.Stack, $"{_player.Name}'s Stack");
         _zones[ZoneType.Command] = new Zone(ZoneType.Command, $"{_player.Name}'s Command");
@@ -52,7 +52,9 @@ public class ZoneManager
 
         if (sourceZone.RemoveCard(card))
         {
-            targetZone.AddCard(card);
+            // The zone service's own move: already replaced and announced.
+            if (targetZone is GraveyardZone graveyard) graveyard.AddAnnounced(card);
+            else targetZone.AddCard(card);
             _eventBus?.Publish(new CardMovedEvent(card, fromZone, toZone));
         }
     }
