@@ -7,8 +7,8 @@
   ],
   "supertypes": [],
   "subtypes": [
-    "Urzas",
-    "Mine"
+    "Mine",
+    "Urzas"
   ],
   "power": null,
   "toughness": null,
