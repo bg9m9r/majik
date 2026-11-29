@@ -1023,6 +1023,10 @@ public sealed class TurnDriver
                 cost = cost.AddGenericCost(xv);
             }
 
+            // CR 601.2f / 702.33a — a kicker announced with the cast adds its
+            // mana to the total cost, paid in the same payment.
+            cost = Majik.Core.Costs.KickerAdditionalCost.AddManaPaidWithSpell(cost, cast.AdditionalCosts);
+
             // CR 601.2g + CR 106.4 — pay from the player's already-floating
             // mana pool first. When the pool fully covers the cost we don't
             // need to prompt the agent for sources at all (drag-to-cast UX
@@ -1651,6 +1655,9 @@ public sealed class TurnDriver
             // this filter a Wall would be offered as an attacker.
             .Where(c => !Majik.Core.Combat.CombatAbilities.HasDefender(c)
                 || (c is Creature cr && cr.CanAttackAsThoughItDidntHaveDefenderThisTurn))
+            // CR 508.1c — a creature under a "can't attack" restriction
+            // (Orim's Chant kicked, Pacifism, Ensnaring Bridge) is not offered.
+            .Where(c => !CannotAttack(c))
             .ToList();
         var eligibleBlockers = defender.Zones.Battlefield.GetCards()
             .OfType<Permanent>()
@@ -1717,6 +1724,11 @@ public sealed class TurnDriver
     /// not offered as a blocker.</summary>
     private bool CannotBlock(Permanent permanent) =>
         _continuousEffects?.HasRestriction(permanent, Majik.Core.Effects.CombatRestriction.CannotBlock) == true;
+
+    /// <summary>CR 508.1c — a creature under a "can't attack" restriction is
+    /// not offered as an attacker.</summary>
+    private bool CannotAttack(Permanent permanent) =>
+        _continuousEffects?.HasRestriction(permanent, Majik.Core.Effects.CombatRestriction.CannotAttack) == true;
     private void Cleanup(Player active)
     {
         // 1. Discard down to hand size (default 7).

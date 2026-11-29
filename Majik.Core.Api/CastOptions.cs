@@ -45,6 +45,10 @@ internal static class CastOptions
     /// <summary>The back face of a modal double-faced card in hand: a land
     /// face is played, a spell face is cast.</summary>
     public const string BackFaceKind = "BackFace";
+    /// <summary>CR 702.33 — cast with the kicker paid.</summary>
+    public const string KickedKind = "Kicked";
+    /// <summary>CR 702.74 — cast for the evoke cost.</summary>
+    public const string EvokeKind = "Evoke";
 
     public const string NormalId = "normal";
     public const string FlashbackId = "flashback";
@@ -52,6 +56,10 @@ internal static class CastOptions
     public const string FromExileId = "exile";
     public const string BackFaceId = "back-face";
     public const string PitchIdPrefix = "pitch:";
+    public const string KickedId = "kicked";
+    public const string EvokeId = "evoke";
+    /// <summary>An evoke that exiles a card from hand: the prefix plus that card's instance id.</summary>
+    public const string EvokeIdPrefix = "evoke:";
 
     /// <summary>Brace form ("{2}{R}"); "{0}" for a cost of no mana.</summary>
     public static string Braces(ManaCost cost) =>
@@ -95,6 +103,28 @@ internal static class CastOptions
 
         yield return new CastOption(NormalId, card, ZoneType.Hand, NormalKind, printed,
             $"Cast {card.Name}", Alternative: null, Additional: null);
+
+        // CR 702.33a / 601.2b / 601.2f — kicker: an additional cost announced
+        // with the cast; its mana joins the mana cost in one payment.
+        if (PrintedCastCosts.Kicker(card) is { } kicker)
+        {
+            yield return new CastOption(KickedId, card, ZoneType.Hand, KickedKind, printed.Combine(kicker.KickerCost),
+                $"Cast {card.Name} kicked (kicker {Braces(kicker.KickerCost)})", Alternative: null, Additional: [kicker]);
+        }
+
+        // CR 702.74a / 118.9 — evoke: an alternative cost. A mana evoke is
+        // one option; an evoke that exiles a card from hand is one option
+        // per card that could be exiled, so the label names it.
+        foreach (var evoke in PrintedCastCosts.Evokes(card, self))
+        {
+            yield return evoke.ExiledCard is { } exiled
+                ? new CastOption(EvokeIdPrefix + exiled.InstanceId, card, ZoneType.Hand, EvokeKind, evoke.AlternativeManaCost,
+                    $"Evoke {card.Name}: exile {exiled.Name} from your hand" +
+                        (evoke.AlternativeManaCost.IsZero ? "" : $" and pay {Braces(evoke.AlternativeManaCost)}"),
+                    evoke, Additional: null)
+                : new CastOption(EvokeId, card, ZoneType.Hand, EvokeKind, evoke.AlternativeManaCost,
+                    $"Evoke {card.Name} for {Braces(evoke.AlternativeManaCost)}", evoke, Additional: null);
+        }
 
         // CR 118.9 — pitch: exile a card of the named colour from hand (and
         // maybe pay life) rather than pay the mana cost. One option per card

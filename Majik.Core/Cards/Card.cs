@@ -315,6 +315,26 @@ public class Card : ICard
     }
 
     /// <summary>
+    /// CR 702.33a — the card's printed kicker mana cost, read from its oracle
+    /// text when a deck card is built. Null for a card without (a plain mana)
+    /// kicker. Lets a kicked cast be offered without per-card wiring.
+    /// </summary>
+    public ValueObjects.ManaCost? PrintedKickerCost { get; private set; }
+
+    /// <summary>
+    /// CR 702.74a — the card's printed evoke cost, read from its oracle text
+    /// when a deck card is built. Null for a card without evoke.
+    /// </summary>
+    public Majik.Core.CardData.EvokeDescriptor? PrintedEvoke { get; private set; }
+
+    /// <summary>Record the card's printed kicker and evoke costs (deck build time).</summary>
+    public void SetPrintedCastCosts(ValueObjects.ManaCost? kicker, Majik.Core.CardData.EvokeDescriptor? evoke)
+    {
+        PrintedKickerCost = kicker;
+        PrintedEvoke = evoke;
+    }
+
+    /// <summary>
     /// CR 702.94 — the printed Miracle cost of this card, set at construction
     /// by the card factory (e.g. Terminus = <c>{W}</c>, Bonfire of the Damned
     /// = <c>{X}{R}</c>). Null for cards without Miracle. This is the STATIC
@@ -1950,6 +1970,8 @@ public class Card : ICard
         // runtime grants (immutable value-object refs or scalars)
         RuntimeFlashbackCost = src.RuntimeFlashbackCost;
         PrintedFlashback = src.PrintedFlashback;        // printed flashback (CR 702.34a)
+        PrintedKickerCost = src.PrintedKickerCost;      // printed kicker (CR 702.33a)
+        PrintedEvoke = src.PrintedEvoke;                // printed evoke (CR 702.74a)
         MiracleCost = src.MiracleCost;                  // printed miracle cost (CR 702.94)
         RuntimeMiracleCost = src.RuntimeMiracleCost;    // open miracle window (CR 702.94b)
         RuntimeGraveyardCastCost = src.RuntimeGraveyardCastCost;

@@ -548,6 +548,9 @@ public sealed class GameFacade : IDisposable
                     cost = cost.AddGenericCost(xv);
                 }
             }
+            // CR 601.2f / 702.33a — announced kicker mana joins the total cost
+            // (mirrors TurnDriver.DispatchCast).
+            cost = Majik.Core.Costs.KickerAdditionalCost.AddManaPaidWithSpell(cost, cast.AdditionalCosts);
 
             // CR 601.2g + CR 106.4 — pay from floating pool first when it
             // fully covers the cost (drag-to-cast UX: float via
@@ -1062,6 +1065,17 @@ public sealed class GameFacade : IDisposable
                     new NotSupportedException($"Flashback cost part not supported: {unsupported}"),
                     $"{concrete.Name}: flashback is not offered; its cost \"{flashback.RawCostText}\" has a part the engine cannot pay ({unsupported})");
             }
+        }
+        // CR 702.33a / 702.74a — record printed kicker and evoke so the
+        // priority prompt can offer a kicked cast and an evoked cast
+        // (CastOptions). Evoke is a creature keyword.
+        if (built is Card withCosts && cardRepo?.GetByName(shell.Name)?.OracleText is { } costText)
+        {
+            withCosts.SetPrintedCastCosts(
+                Majik.Core.CardData.PrintedCastCostParser.Kicker(costText),
+                built.HasType(Majik.Core.Cards.Types.CardType.Creature)
+                    ? Majik.Core.CardData.PrintedCastCostParser.Evoke(costText)
+                    : null);
         }
         return built;
     }
@@ -1763,6 +1777,13 @@ public sealed class GameFacade : IDisposable
         IReadOnlyList<Guid> Cards(IReadOnlyList<Guid> ids) =>
             ids.Select(Card).ToList();
 
+        string? RemapExiledCardOption(string? optionId, string prefix) =>
+            optionId is not null
+            && optionId.StartsWith(prefix, StringComparison.Ordinal)
+            && Guid.TryParse(optionId[prefix.Length..], out var exiled)
+                ? prefix + Card(exiled)
+                : null;
+
         return withSeat switch
         {
             PlayLandCommand c => c with { LandInstanceId = Card(c.LandInstanceId) },
@@ -1770,12 +1791,10 @@ public sealed class GameFacade : IDisposable
             {
                 CardInstanceId = Card(c.CardInstanceId),
                 TargetInstanceIds = Cards(c.TargetInstanceIds),
-                // A pitch option names the card to exile by instance id.
-                CastOptionId = c.CastOptionId is { } optionId
-                    && optionId.StartsWith(CastOptions.PitchIdPrefix, StringComparison.Ordinal)
-                    && Guid.TryParse(optionId[CastOptions.PitchIdPrefix.Length..], out var pitched)
-                        ? CastOptions.PitchIdPrefix + Card(pitched)
-                        : c.CastOptionId,
+                // A pitch or evoke option names the card to exile by instance id.
+                CastOptionId = RemapExiledCardOption(c.CastOptionId, CastOptions.PitchIdPrefix)
+                    ?? RemapExiledCardOption(c.CastOptionId, CastOptions.EvokeIdPrefix)
+                    ?? c.CastOptionId,
             },
             ChooseTargetsCommand c => c with { TargetInstanceIds = Cards(c.TargetInstanceIds) },
             ChooseManaCommand c => c with { SourceInstanceIds = Cards(c.SourceInstanceIds) },
