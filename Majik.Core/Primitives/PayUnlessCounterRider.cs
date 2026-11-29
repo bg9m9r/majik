@@ -65,7 +65,8 @@ public static class PayUnlessCounterRider
         string description,
         Majik.Core.Stack.Stack? stack,
         Func<ISpell?> resolveTarget,
-        int unlessPayN)
+        int unlessPayN,
+        Majik.Core.Zones.ZoneType destination = Majik.Core.Zones.ZoneType.Graveyard)
     {
         ArgumentNullException.ThrowIfNull(description);
         ArgumentNullException.ThrowIfNull(resolveTarget);
@@ -73,7 +74,8 @@ public static class PayUnlessCounterRider
         return new Effect(description, async ctx =>
         {
             var spell = resolveTarget();
-            if (stack == null || spell is null) return;
+            if (spell is null) return;
+            if (Majik.Core.CardData.OracleSpellBinder.LiveStack(stack, ctx, description) is not { } live) return;
 
             var controller = spell.Controller;
             if (await TryPayUnlessAsync(controller, unlessPayN, ctx).ConfigureAwait(false))
@@ -83,8 +85,10 @@ public static class PayUnlessCounterRider
             }
 
             // Not paid (declined / can't afford / no decision surface) —
-            // counter the spell (CR 701.5; uncounterable spells survive).
-            Fx.Counter(stack, spell);
+            // counter the spell (CR 701.5; uncounterable spells survive),
+            // into the counter's own destination when it names one.
+            if (destination == Majik.Core.Zones.ZoneType.Graveyard) Fx.Counter(live, spell);
+            else Majik.Core.CardData.OracleSpellBinder.CounterSpell(live, spell, destination);
         });
     }
 

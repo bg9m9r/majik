@@ -256,7 +256,7 @@ public class CastOptionsInAGameTests
         option.Label.Should().Be("Exile Opt from your hand rather than pay Force of Negation's mana cost");
 
         t.Alice.LifeTotal.Should().Be(20, "the countered Bolt does not resolve");
-        bolt.Zone.Should().NotBe(ZoneType.Stack).And.NotBe(ZoneType.Hand);
+        bolt.Zone.Should().Be(ZoneType.Exile, "Force of Negation exiles the spell it counters");
         opt.Zone.Should().Be(ZoneType.Exile, "the pitched card is exiled");
         force.Zone.Should().Be(ZoneType.Graveyard);
     }

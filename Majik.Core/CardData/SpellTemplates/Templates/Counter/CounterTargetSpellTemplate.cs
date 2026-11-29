@@ -25,8 +25,8 @@ public sealed class CounterTargetSpellTemplate : ISpellTemplate
         SpellTemplateBindHelper.DefaultTryBind(this, ctx);
 
     public IReadOnlyDictionary<string, string>? TryExtractParams(string oracleText) =>
-        Pattern.IsMatch(oracleText) ? EmptyParams.Instance : null;
+        Pattern.IsMatch(oracleText) ? CounterSpellFactory.DestinationParams(oracleText) : null;
 
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
-        CounterSpellFactory.CounterTargetSpell(ctx.Resolver, ctx.Stack);
+        CounterSpellFactory.CounterTargetSpell(ctx.Resolver, ctx.Stack, CounterSpellFactory.Destination(@params));
 }

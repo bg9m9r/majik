@@ -9,38 +9,89 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Counter;
 
 internal static class CounterSpellFactory
 {
+    /// <summary>Template parameter naming where a spell countered this way goes.</summary>
+    internal const string DestinationParam = "dest";
+
+    private static readonly System.Text.RegularExpressions.Regex ExileInstead = new(
+        @"if\s+(?:that|the)\s+spell\s+is\s+countered\s+this\s+way,\s+exile\s+it\s+instead\s+of\s+putting\s+it\s+into\s+its\s+owner's\s+graveyard",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    private static readonly System.Text.RegularExpressions.Regex HandInstead = new(
+        @"if\s+(?:that|the)\s+spell\s+is\s+countered\s+this\s+way,\s+put\s+it\s+into\s+its\s+owner's\s+hand\s+instead",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// Where the counter's own text puts a spell it counters: its
+    /// owner's graveyard unless the card says "If that spell is countered
+    /// this way, exile it instead ..." (Force of Negation, No More Lies) or
+    /// "... put it into its owner's hand instead ..." (Remand).
+    /// </summary>
+    internal static ZoneType CounteredDestination(string? oracleText)
+    {
+        if (string.IsNullOrEmpty(oracleText)) return ZoneType.Graveyard;
+        if (ExileInstead.IsMatch(oracleText)) return ZoneType.Exile;
+        if (HandInstead.IsMatch(oracleText)) return ZoneType.Hand;
+        return ZoneType.Graveyard;
+    }
+
+    /// <summary>The template parameters for <paramref name="oracleText"/>'s
+    /// destination: empty for the graveyard, so existing rows are unchanged.</summary>
+    internal static IReadOnlyDictionary<string, string> DestinationParams(string oracleText) =>
+        CounteredDestination(oracleText) is var zone && zone != ZoneType.Graveyard
+            ? new Dictionary<string, string> { [DestinationParam] = zone.ToString() }
+            : EmptyParams.Instance;
+
+    internal static ZoneType Destination(IReadOnlyDictionary<string, string> @params) =>
+        @params.TryGetValue(DestinationParam, out var raw) && Enum.TryParse<ZoneType>(raw, out var zone)
+            ? zone
+            : ZoneType.Graveyard;
+
     internal static SpellDefinition CounterTypedSpell(
         Func<object, object> resolver,
         Majik.Core.Stack.Stack? stack,
         bool requireCreature = false,
-        bool requireNonCreature = false) => new(
+        bool requireNonCreature = false,
+        ZoneType destination = ZoneType.Graveyard) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: new[] { new TargetRequest("target spell", 1, 1, Array.Empty<object>()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect("counter target typed spell", () =>
+            return new IEffect[] { new Effect("counter target typed spell", ctx =>
             {
-                if (stack == null || target is not ISpell spell) return;
+                // CR 608.2b — a target that is no longer a spell on the stack
+                // (or no longer of the required type) is illegal: do nothing.
+                if (target is not ISpell spell) return ValueTask.CompletedTask;
                 var isCreature = spell.Card.HasType(Majik.Core.Cards.Types.CardType.Creature);
-                if (requireCreature && !isCreature) return;
-                if (requireNonCreature && isCreature) return;
-                // CR 701.5b — uncounterable spells survive the attempt.
-                if (!OracleSpellBinder.CounterSpell(stack, spell)) return;
+                if (requireCreature && !isCreature) return ValueTask.CompletedTask;
+                if (requireNonCreature && isCreature) return ValueTask.CompletedTask;
+                if (OracleSpellBinder.LiveStack(stack, ctx, "counter target typed spell") is { } live)
+                {
+                    // CR 701.5b — uncounterable spells survive the attempt.
+                    OracleSpellBinder.CounterSpell(live, spell, destination);
+                }
+                return ValueTask.CompletedTask;
             }) };
         });
 
-    internal static SpellDefinition CounterTargetSpell(Func<object, object> resolver, Majik.Core.Stack.Stack? stack) => new(
+    internal static SpellDefinition CounterTargetSpell(
+        Func<object, object> resolver,
+        Majik.Core.Stack.Stack? stack,
+        ZoneType destination = ZoneType.Graveyard) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: new[] { new TargetRequest("target spell", 1, 1, Array.Empty<object>()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect("counter target spell", () =>
+            return new IEffect[] { new Effect("counter target spell", ctx =>
             {
-                if (stack == null || target is not ISpell spell) return;
-                // CR 701.5b — uncounterable spells survive the attempt.
-                if (!OracleSpellBinder.CounterSpell(stack, spell)) return;
+                if (target is not ISpell spell) return ValueTask.CompletedTask;
+                if (OracleSpellBinder.LiveStack(stack, ctx, "counter target spell") is { } live)
+                {
+                    // CR 701.5b — uncounterable spells survive the attempt.
+                    OracleSpellBinder.CounterSpell(live, spell, destination);
+                }
+                return ValueTask.CompletedTask;
             }) };
         });
 
@@ -63,7 +114,8 @@ internal static class CounterSpellFactory
         Majik.Core.Stack.Stack? stack,
         int unlessPayN,
         bool requireCreature = false,
-        bool requireNonCreature = false) => new(
+        bool requireNonCreature = false,
+        ZoneType destination = ZoneType.Graveyard) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: new[] { new TargetRequest("target spell", 1, 1, Array.Empty<object>()) },
         EffectFactory: p =>
@@ -85,7 +137,8 @@ internal static class CounterSpellFactory
                         if (requireNonCreature && isCreature) return null;
                         return spell;
                     },
-                    unlessPayN: unlessPayN),
+                    unlessPayN: unlessPayN,
+                    destination: destination),
             };
         });
 }

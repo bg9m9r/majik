@@ -31,11 +31,13 @@ public sealed class CounterUnlessPayTemplate : ISpellTemplate
         var qualifier = m.Groups["qualifier"].Success
             ? m.Groups["qualifier"].Value.Trim().ToLowerInvariant()
             : string.Empty;
-        return new Dictionary<string, string>
+        var result = new Dictionary<string, string>
         {
             ["n"] = m.Groups["n"].Value,
             ["q"] = qualifier,
         };
+        foreach (var (key, value) in CounterSpellFactory.DestinationParams(oracleText)) result[key] = value;
+        return result;
     }
 
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx)
@@ -45,6 +47,7 @@ public sealed class CounterUnlessPayTemplate : ISpellTemplate
         var requireCreature = string.Equals(qualifier, "creature", StringComparison.OrdinalIgnoreCase);
         var requireNonCreature = string.Equals(qualifier, "noncreature", StringComparison.OrdinalIgnoreCase);
         return CounterSpellFactory.CounterTargetSpellUnlessPay(
-            ctx.Resolver, ctx.Stack, n, requireCreature, requireNonCreature);
+            ctx.Resolver, ctx.Stack, n, requireCreature, requireNonCreature,
+            CounterSpellFactory.Destination(@params));
     }
 }

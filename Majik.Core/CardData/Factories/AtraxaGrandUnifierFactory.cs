@@ -52,7 +52,7 @@ namespace Majik.Core.CardData.Factories;
 ///   no <c>CardsRevealedEvent</c> fires. No live observer cares yet (same
 ///   gap as the rest of the reveal-and-pick factories — Ancient Stirrings,
 ///   Goblin Matron, Mystical Tutor).
-
+///
 /// - The ETB trigger is attached for shape; the single-arg dispatcher
 ///   path here produces the correct card shape without TriggerManager
 ///   registration. Tests drive the effect by invoking it directly.

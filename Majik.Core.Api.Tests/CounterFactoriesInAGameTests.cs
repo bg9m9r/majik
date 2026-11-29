@@ -227,4 +227,57 @@ public class CounterFactoriesInAGameTests
 
         ShouldBeOnlyIn(t.Facade.Bob, bears, ZoneType.Graveyard);
     }
+
+    // ── "If that spell is countered this way, ... instead" (issue 3604) ──
+
+    [Fact]
+    public async Task ForceOfNegation_ExilesTheSpellItCounters()
+    {
+        var t = Build(new[] { "Force of Negation" },
+            new[] { CardSubtype.Island, CardSubtype.Island, CardSubtype.Island },
+            new[] { "Lightning Bolt" }, new[] { CardSubtype.Mountain });
+        var bolt = t.Get("Lightning Bolt");
+
+        await Play(t, 1, 1,
+            new Step(false, "Lightning Bolt", () => true),
+            new Step(true, "Force of Negation", () => bolt.Zone == ZoneType.Stack));
+
+        t.Facade.Alice.LifeTotal.Should().Be(20, "the countered Bolt does not resolve");
+        ShouldBeOnlyIn(t.Facade.Bob, bolt, ZoneType.Exile);
+    }
+
+    [Fact]
+    public async Task NoMoreLies_ExilesTheSpell_WhoseControllerCannotPay()
+    {
+        var t = Build(new[] { "No More Lies" }, new[] { CardSubtype.Plains, CardSubtype.Island },
+            new[] { "Lightning Bolt" }, new[] { CardSubtype.Mountain });
+        var bolt = t.Get("Lightning Bolt");
+
+        await Play(t, 1, 1,
+            new Step(false, "Lightning Bolt", () => true),
+            new Step(true, "No More Lies", () => bolt.Zone == ZoneType.Stack));
+
+        t.Facade.Alice.LifeTotal.Should().Be(20, "Bob has no mana left to pay {3}");
+        ShouldBeOnlyIn(t.Facade.Bob, bolt, ZoneType.Exile);
+    }
+
+    [Fact]
+    public async Task Remand_ReturnsTheSpellToItsOwnersHand_AndDrawsACard()
+    {
+        var t = Build(new[] { "Remand" }, new[] { CardSubtype.Island, CardSubtype.Island },
+            new[] { "Lightning Bolt" }, new[] { CardSubtype.Mountain });
+        var bolt = t.Get("Lightning Bolt");
+        var remand = t.Get("Remand");
+        var aliceLibrary = t.Facade.Alice.Zones.Library.Count;
+
+        await Play(t, 1, 1,
+            new Step(false, "Lightning Bolt", () => true),
+            new Step(true, "Remand", () => bolt.Zone == ZoneType.Stack));
+
+        t.Facade.Alice.LifeTotal.Should().Be(20);
+        remand.Zone.Should().Be(ZoneType.Graveyard);
+        ShouldBeOnlyIn(t.Facade.Bob, bolt, ZoneType.Hand);
+        t.Facade.Alice.Zones.Library.Count.Should().Be(aliceLibrary - 7 - 1,
+            "Alice draws her opening seven, then Remand's card (she is not the active player, so she has no draw step)");
+    }
 }
