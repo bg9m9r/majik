@@ -74,6 +74,6 @@ public static class SpellDefinitionResolverFactory
             players: players);
 
         return (card, caster, stk) =>
-            spellFactory.LookupSpellDefinition(card.Name, caster, raw => raw, stk, card);
+            spellFactory.LookupSpellDefinition(SplitCards.PrintedName(card), caster, raw => raw, stk, card);
     }
 }

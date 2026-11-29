@@ -69,6 +69,15 @@ internal static class CounterSpellFactory
             ? zone
             : ZoneType.Graveyard;
 
+    /// <summary>CR 115.1 / 601.2c — a typed counterspell targets only a spell
+    /// of its type: "target creature spell" (Essence Scatter) or "target
+    /// noncreature spell" (Negate, Spell Pierce). The type is checked again on
+    /// resolution (CR 608.2b).</summary>
+    private static string TypedSpellTarget(bool requireCreature, bool requireNonCreature) =>
+        requireCreature ? "target creature spell"
+        : requireNonCreature ? "target noncreature spell"
+        : "target spell";
+
     internal static SpellDefinition CounterTypedSpell(
         Func<object, object> resolver,
         Majik.Core.Stack.Stack? stack,
@@ -82,7 +91,9 @@ internal static class CounterSpellFactory
         var rider = Majik.Core.Targeting.TargetCandidateService.SpellRider(targetDescription);
         return new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest(targetDescription, 1, 1, Array.Empty<object>()) },
+        // #3752 — the printed words (Horribly Awry's mana value rider) when
+        // the template read them; otherwise the typed wording (#3731).
+        TargetRequests: new[] { new TargetRequest(targetDescription == "target spell" ? TypedSpellTarget(requireCreature, requireNonCreature) : targetDescription, 1, 1, Array.Empty<object>()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
@@ -157,7 +168,7 @@ internal static class CounterSpellFactory
         bool requireNonCreature = false,
         ZoneType destination = ZoneType.Graveyard) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("target spell", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { new TargetRequest(TypedSpellTarget(requireCreature, requireNonCreature), 1, 1, Array.Empty<object>()) },
         EffectFactory: p =>
         {
             var raw = p.Targets[0][0];

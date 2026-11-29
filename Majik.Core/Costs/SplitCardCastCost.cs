@@ -44,6 +44,9 @@ public sealed class SplitCardCastCost : IFaceCastCost
         && card.Zone == ZoneType.Hand
         && ReferenceEquals(card.Owner, caster);
 
+    /// <inheritdoc/>
+    public SpellFace? Face(ICard card) => Fused ? Spec.FusedFace : Spec.Right.Face;
+
     public SpellDefinition? Definition(ICard card, Player caster, GameContext ctx)
     {
         if (ctx.SpellDefinitions is not { } definitions) return null;
