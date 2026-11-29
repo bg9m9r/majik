@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 
@@ -37,9 +38,22 @@ public static class PhyrexianTowerFactory
     public const string CardName = "Phyrexian Tower";
 
     /// <summary>
+    /// The live game's build (#3683): the sacrifice cost publishes
+    /// <see cref="PermanentSacrificedEvent"/> on the game's event bus (CR
+    /// 701.16a), so "whenever a player sacrifices" payoffs see this outlet.
+    /// </summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return Build(ctx.Owner, ctx.Services.EventBus);
+    }
+
+    /// <summary>
     /// Construct Phyrexian Tower owned and controlled by <paramref name="owner"/>.
     /// </summary>
-    public static Land Create(Player owner)
+    public static Land Create(Player owner) => Build(owner, eventBus: null);
+
+    private static Land Build(Player owner, IEventBus? eventBus)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -60,7 +74,7 @@ public static class PhyrexianTowerFactory
         // {T}, Sacrifice a creature: Add {B}{B}
         // Additional-cost ManaAbility — CR 605.1 still applies.
         // ----------------------------------------------------------------
-        var sacrificeCost = new SacrificeAnotherCreatureCost(land);
+        var sacrificeCost = new SacrificeAnotherCreatureCost(land, eventBus);
         land.AddAbility(new PhyrexianTowerManaAbility(land, owner, sacrificeCost));
 
         return land;
@@ -95,5 +109,6 @@ public sealed class PhyrexianTowerManaAbility : ManaAbility
             additionalCostPayer: p => sacrificeCost.Pay(p))
     {
         SacrificeChoice = sacrificeCost;
+        CostSacrificesOrDiscards = true;
     }
 }
