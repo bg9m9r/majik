@@ -957,6 +957,12 @@ public sealed class TurnDriver
                 || castCard.HasType(Majik.Core.Cards.Types.CardType.Planeswalker);
             if (resolved == null && !isPermanent)
             {
+                // CR 608.2 — with no definition the spell would do nothing.
+                // Offers and remote casts already exclude such a card
+                // (SpellSupport); reaching here means a path bypassed that
+                // check, so it is reported (once per card name per game)
+                // rather than silently dropped.
+                if (_spellDefResolver != null) ReportUnsupportedSpellOnce(castCard);
                 RotateHand(castCard, "no SpellDef for instant/sorcery");
                 return false; // not committed: no definition, card stays in hand
             }
@@ -1557,6 +1563,19 @@ public sealed class TurnDriver
     // the oracle binder is too slow to rerun that often. Only target requests
     // are read from it; the cast itself resolves its own definition.
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<ICard, Tuple<Player, Majik.Core.Game.SpellDefinition?>> _definitionMemo = new();
+
+    private readonly HashSet<string> _reportedUnsupportedSpells = new(StringComparer.Ordinal);
+
+    private void ReportUnsupportedSpellOnce(ICard card)
+    {
+        lock (_reportedUnsupportedSpells)
+        {
+            if (!_reportedUnsupportedSpells.Add(card.Name)) return;
+        }
+        EngineDiagnostics.Report(
+            new NotSupportedException(SpellSupport.NotSupportedMessage(card)),
+            $"cast of {card.Name} reached the dispatcher with no spell definition; the card stays in hand");
+    }
 
     private Majik.Core.Game.SpellDefinition? SpellDefinitionFor(ICard card, Player caster)
     {

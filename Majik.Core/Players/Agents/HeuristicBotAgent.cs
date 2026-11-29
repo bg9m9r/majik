@@ -502,10 +502,15 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     /// definition and feasibility check — the one the client's legal-action
     /// list uses — so the bot stops starting casts the engine can only
     /// rewind. With no definition resolver on the context every spell passes.
+    /// An instant or sorcery the dispatcher has no definition for is not
+    /// proposed (CR 608.2: casting it would do nothing).
     /// </summary>
-    private static bool TargetsExist(ICard card, GameContext ctx) =>
-        ctx.SpellDefinitions?.Invoke(card, ctx.Self) is not { } definition
-        || Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
+    private static bool TargetsExist(ICard card, GameContext ctx)
+    {
+        if (SpellSupport.IsUnsupported(card, ctx.Self, ctx.SpellDefinitions)) return false;
+        return ctx.SpellDefinitions?.Invoke(card, ctx.Self) is not { } definition
+            || Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
+    }
 
     private static bool IsCastableSpell(ICard c) =>
         c.HasType(CardType.Creature)

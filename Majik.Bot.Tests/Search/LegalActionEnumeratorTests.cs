@@ -148,4 +148,33 @@ public class LegalActionEnumeratorTests
         LegalActionEnumerator.ForPriority(ctx, s.Self)
             .OfType<PriorityAction.CastSpell>().Should().Contain(c => ReferenceEquals(c.Card, bolt));
     }
+
+    /// <summary>
+    /// CR 608.2 — an instant the cast dispatcher has no definition for would
+    /// do nothing if cast, so the bot does not propose it; with a definition
+    /// it does.
+    /// </summary>
+    [Fact]
+    public void ForPriority_DoesNotOfferAnInstantTheDispatcherCannotResolve()
+    {
+        var s = new BotTestScenario();
+        s.AddLandToBattlefield(s.Self, "Island");
+        var spell = new Instant("Unbound Instant", "{U}");
+        s.AddCardToHand(s.Self, spell);
+        Majik.Core.Game.SpellDefinition? def = null;
+        var ctx = new Majik.Core.Game.GameContext(
+            s.Self, new[] { s.Self, s.Opponent }, activePlayer: s.Self,
+            turnNumber: 1, currentPhase: Majik.Core.StateMachine.StepStateType.PreCombatMain,
+            stack: s.Stack, landPlayAvailable: true)
+        {
+            SpellDefinitions = (_, _) => def,
+        };
+
+        LegalActionEnumerator.ForPriority(ctx, s.Self)
+            .Should().NotContain(a => a is PriorityAction.CastSpell, "the dispatcher has no definition for it");
+
+        def = Majik.Core.Game.SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>());
+        LegalActionEnumerator.ForPriority(ctx, s.Self)
+            .OfType<PriorityAction.CastSpell>().Should().Contain(c => ReferenceEquals(c.Card, spell));
+    }
 }
