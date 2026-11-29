@@ -107,12 +107,21 @@ public sealed class BloodMoonInAGameTests
     {
         // Bojuka Bog is a Mountain with no abilities as it enters, so its
         // enters-trigger does not trigger (CR 305.7, 603.6a).
+        // Alice casts Blood Moon on turn 1 and plays the Bog on turn 3.
         var t = LiveTable.Create(
-            new Seat(Hand: new[] { "Bojuka Bog" }, Battlefield: new[] { "Blood Moon" }),
+            new Seat(Hand: new[] { "Blood Moon", "Bojuka Bog" }, Battlefield: new[] { "Mountain", "Mountain", "Mountain" }),
             new Seat(Graveyard: new[] { "Grizzly Bears", "Lightning Bolt" }));
+        var moon = t.In(t.Alice, ZoneType.Hand, "Blood Moon");
         var bog = t.In(t.Alice, ZoneType.Hand, "Bojuka Bog");
 
-        await t.RunAsync(t.InMain(() => new PlayLandCommand(bog.InstanceId)));
+        await t.RunAsync(maxTurns: 3, alice: _ =>
+        {
+            if (!t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            if (moon.Zone == ZoneType.Hand) return LiveTable.Cast(moon);
+            return t.BobHadATurn && bog.Zone == ZoneType.Hand ? new PlayLandCommand(bog.InstanceId) : null;
+        });
+
+        moon.Zone.Should().Be(ZoneType.Battlefield);
 
         bog.Zone.Should().Be(ZoneType.Battlefield);
         t.Bob.Zones.Graveyard.GetCards().Should().HaveCount(2, "Bog's enters-trigger is gone under Blood Moon");

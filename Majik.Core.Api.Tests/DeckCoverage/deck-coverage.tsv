@@ -1,0 +1,770 @@
+deck	list	card	copies	status	detail
+Affinity	main	Arcbound Ravager	2	works	
+Affinity	main	Claws of Gix	3	works	
+Affinity	main	Emry, Lurker of the Loch	1	cannot tell	line 1 Affinity
+Affinity	main	Engineered Explosives	4	cannot tell	line 1 Sunburst
+Affinity	main	Fiery Islet	4	works	
+Affinity	main	Galvanic Blast	1	works	
+Affinity	main	Island	2	works	
+Affinity	main	Kappa Cannoneer	4	works	
+Affinity	main	Krang, Master Mind	1	missing ability	line 3 Krang gets +1/+0 for each other artifact you control.
+Affinity	main	Metallic Rebuke	2	works	
+Affinity	main	Mishra's Bauble	4	missing ability	line 1 {T}, Sacrifice this artifact: Look at the top card of tar...
+Affinity	main	Mox Opal	4	works	
+Affinity	main	Pinnacle Emissary	4	missing ability	line 2 Warp
+Affinity	main	Pithing Needle	1	cannot tell	line 1 As this artifact enters, choose a card name.; line 2 Activated abilities of sources with the chosen name can't...
+Affinity	main	Shadowspear	1	cannot tell	line 1 Equipped creature gets +1/+1 and has trample and lifelink.
+Affinity	main	Sink into Stupor	2	cannot tell	line 1 (no oracle text in the card data)
+Affinity	main	Skateboard	1	cannot tell	line 2 Equipped creature gets +1/+0 and has haste.
+Affinity	main	Spirebluff Canal	4	works	
+Affinity	main	Steam Vents	1	works	
+Affinity	main	Tormod's Crypt	4	works	
+Affinity	main	Urza's Saga	4	cannot tell	line 1 I — This Saga gains "{T}: Add {C}."; line 2 II — This Saga gains "{2}, {T}: Create a 0/0 colorless Co...; line 3 III — Search your library for an artifact card with mana ...
+Affinity	main	Weapons Manufacturing	4	works	
+Affinity	main	Welding Jar	2	missing ability	line 1 Sacrifice this artifact: Regenerate target artifact.
+Affinity	sideboard	Ceremonious Rejection	2	works	
+Affinity	sideboard	Dispel	1	works	
+Affinity	sideboard	Galvanic Blast	2	works	
+Affinity	sideboard	Hurkyl's Recall	2	works	
+Affinity	sideboard	Metallic Rebuke	2	works	
+Affinity	sideboard	Soul-Guide Lantern	2	cannot tell	line 3 {1}, {T}, Sacrifice this artifact: Draw a card.
+Affinity	sideboard	Spell Pierce	2	works	
+Affinity	sideboard	Welding Jar	2	missing ability	line 1 Sacrifice this artifact: Regenerate target artifact.
+AzoriusBlink	main	Adarkar Wastes	4	works	
+AzoriusBlink	main	Aether Vial	4	works	
+AzoriusBlink	main	Celestial Colonnade	1	works	
+AzoriusBlink	main	Eldrazi Displacer	4	works	
+AzoriusBlink	main	Eldrazi Temple	4	works	
+AzoriusBlink	main	Flickerwisp	3	works	
+AzoriusBlink	main	Flooded Strand	1	works	
+AzoriusBlink	main	Hallowed Fountain	2	works	
+AzoriusBlink	main	Island	1	works	
+AzoriusBlink	main	Kitchen Finks	1	works	
+AzoriusBlink	main	Mutavault	4	works	
+AzoriusBlink	main	Path to Exile	4	works	
+AzoriusBlink	main	Plains	3	works	
+AzoriusBlink	main	Reflector Mage	3	works	
+AzoriusBlink	main	Relic of Progenitus	1	works	
+AzoriusBlink	main	Seachrome Coast	3	works	
+AzoriusBlink	main	Spellstutter Sprite	4	works	
+AzoriusBlink	main	Thalia, Guardian of Thraben	3	cannot tell	line 2 Noncreature spells cost {1} more to cast.
+AzoriusBlink	main	Thought-Knot Seer	4	works	
+AzoriusBlink	main	Vendilion Clique	1	works	
+AzoriusBlink	main	Venser, Shaper Savant	1	works	
+AzoriusBlink	main	Wall of Omens	4	works	
+AzoriusBlink	sideboard	Counterspell	2	works	
+AzoriusBlink	sideboard	Disenchant	2	works	
+AzoriusBlink	sideboard	Dovin's Veto	2	works	
+AzoriusBlink	sideboard	Path to Exile	2	works	
+AzoriusBlink	sideboard	Prismatic Ending	2	works	
+AzoriusBlink	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be put into a graveyard from any...
+AzoriusBlink	sideboard	Settle the Wreckage	1	cannot tell	resolved with no change, but it acts on attacking or blocking creatures and the position has no combat
+AzoriusBlink	sideboard	Supreme Verdict	2	works	
+AzoriusControl	main	Arid Mesa	2	works	
+AzoriusControl	main	Consult the Star Charts	4	cannot be cast	not offered as a cast with mana and targets available
+AzoriusControl	main	Counterspell	4	works	
+AzoriusControl	main	Demolition Field	2	works	
+AzoriusControl	main	Flooded Strand	4	works	
+AzoriusControl	main	Hall of Storm Giants	1	works	
+AzoriusControl	main	Hallowed Fountain	2	works	
+AzoriusControl	main	Island	3	works	
+AzoriusControl	main	Isochron Scepter	2	missing ability	line 2 {2}, {T}: You may copy the exiled card. If you do, you ma...
+AzoriusControl	main	Lórien Revealed	2	missing ability	line 2 Cycling
+AzoriusControl	main	Meticulous Archive	2	works	
+AzoriusControl	main	Monumental Henge	1	cannot tell	line 3 {2}{W}{W}, {T}: Look at the top five cards of your librar...
+AzoriusControl	main	Mystic Gate	1	works	
+AzoriusControl	main	Orim's Chant	4	missing ability	line 1 Kicker
+AzoriusControl	main	Otawara, Soaring City	1	missing ability	line 2 Channel
+AzoriusControl	main	Plains	2	works	
+AzoriusControl	main	Prismatic Ending	4	works	
+AzoriusControl	main	Solitude	4	missing ability	line 4 Evoke
+AzoriusControl	main	Steam Vents	1	works	
+AzoriusControl	main	Stock Up	2	works	
+AzoriusControl	main	Subtlety	1	missing ability	line 4 Evoke
+AzoriusControl	main	Supreme Verdict	2	works	
+AzoriusControl	main	Teferi, Hero of Dominaria	2	works	
+AzoriusControl	main	Teferi, Time Raveler	4	cannot tell	line 1 Each opponent can cast spells only any time they could ca...
+AzoriusControl	main	Thundering Falls	1	works	
+AzoriusControl	main	Wrath of the Skies	2	works	
+AzoriusControl	sideboard	Celestial Purge	2	works	
+AzoriusControl	sideboard	Disenchant	1	works	
+AzoriusControl	sideboard	Dovin's Veto	2	works	
+AzoriusControl	sideboard	Mystical Dispute	2	cannot tell	line 1 This spell costs {2} less to cast if it targets a blue sp...
+AzoriusControl	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be put into a graveyard from any...
+AzoriusControl	sideboard	Solitude	2	missing ability	line 4 Evoke
+AzoriusControl	sideboard	Subtlety	2	missing ability	line 4 Evoke
+AzoriusControl	sideboard	Supreme Verdict	1	works	
+AzoriusControl	sideboard	Wrath of the Skies	1	works	
+AzoriusLotusBelcher	main	Disrupting Shoal	4	missing ability	line 1 You may exile a blue card with mana value X from your han...
+AzoriusLotusBelcher	main	Force of Negation	2	works	
+AzoriusLotusBelcher	main	Goblin Charbelcher	4	works	
+AzoriusLotusBelcher	main	Hydroelectric Specimen	4	cannot tell	line 1 (no oracle text in the card data)
+AzoriusLotusBelcher	main	Jwari Disruption	4	cannot tell	line 1 (no oracle text in the card data)
+AzoriusLotusBelcher	main	Lotus Bloom	4	cannot be cast	it has no mana cost (CR 118.6) and no other way to cast it is offered
+AzoriusLotusBelcher	main	Orim's Chant	3	missing ability	line 1 Kicker
+AzoriusLotusBelcher	main	Preordain	4	works	
+AzoriusLotusBelcher	main	Razorgrass Ambush	2	cannot tell	its spell face deals damage to target attacking or blocking creature, and the position has no combat (the card data has no face text)
+AzoriusLotusBelcher	main	Sea Gate Restoration	4	cannot tell	line 1 (no oracle text in the card data)
+AzoriusLotusBelcher	main	Sink into Stupor	4	cannot tell	line 1 (no oracle text in the card data)
+AzoriusLotusBelcher	main	Stern Scolding	3	works	
+AzoriusLotusBelcher	main	Suppression Ray	4	cannot tell	line 1 (no oracle text in the card data)
+AzoriusLotusBelcher	main	Tameshi, Reality Architect	4	works	
+AzoriusLotusBelcher	main	Tamiyo, Inquisitive Student	1	cannot tell	line 1 (no oracle text in the card data)
+AzoriusLotusBelcher	main	Thundertrap Trainer	3	missing ability	line 1 Offspring
+AzoriusLotusBelcher	main	Waterlogged Teachings	2	cannot tell	line 1 (no oracle text in the card data)
+AzoriusLotusBelcher	main	Whir of Invention	4	works	
+AzoriusLotusBelcher	sideboard	Boseiju, Who Endures	2	missing ability	line 2 Channel
+AzoriusLotusBelcher	sideboard	Dovin's Veto	2	works	
+AzoriusLotusBelcher	sideboard	Flusterstorm	1	cannot tell	line 2 Storm
+AzoriusLotusBelcher	sideboard	Hurkyl's Recall	2	works	
+AzoriusLotusBelcher	sideboard	Mystical Dispute	2	cannot tell	line 1 This spell costs {2} less to cast if it targets a blue sp...
+AzoriusLotusBelcher	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be put into a graveyard from any...
+AzoriusLotusBelcher	sideboard	Subtlety	2	missing ability	line 4 Evoke
+AzoriusLotusBelcher	sideboard	Supreme Verdict	2	works	
+Belcher	main	Desperate Ritual	4	cannot be cast	not offered as a cast with mana and targets available
+Belcher	main	Goblin Charbelcher	4	works	
+Belcher	main	Irencrag Feat	4	cannot be cast	not offered as a cast with mana and targets available
+Belcher	main	Legion Leadership	4	cannot tell	line 1 (no oracle text in the card data)
+Belcher	main	Manamorphose	4	works	
+Belcher	main	March of Reckless Joy	3	cannot tell	line 1 As an additional cost to cast this spell, you may exile a...
+Belcher	main	Orim's Chant	4	missing ability	line 1 Kicker
+Belcher	main	Pinnacle Monk	4	cannot tell	line 1 (no oracle text in the card data)
+Belcher	main	Pyretic Ritual	4	works	
+Belcher	main	Razorgrass Ambush	1	cannot tell	its spell face deals damage to target attacking or blocking creature, and the position has no combat (the card data has no face text)
+Belcher	main	Shatterskull Smashing	4	cannot tell	line 1 (no oracle text in the card data)
+Belcher	main	Stormscale Scion	4	cannot tell	line 3 Storm
+Belcher	main	Strike It Rich	4	works	
+Belcher	main	Sundering Eruption	4	cannot tell	line 1 (no oracle text in the card data)
+Belcher	main	Talisman of Conviction	4	works	
+Belcher	main	Witch Enchanter	4	cannot tell	line 1 (no oracle text in the card data)
+Belcher	sideboard	Abrade	2	works	
+Belcher	sideboard	Brotherhood's End	1	works	
+Belcher	sideboard	Deflecting Palm	2	works	
+Belcher	sideboard	Pyroclasm	2	works	
+Belcher	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be put into a graveyard from any...
+Belcher	sideboard	Roiling Vortex	2	works	
+Belcher	sideboard	Smash to Smithereens	2	works	
+Belcher	sideboard	Wear // Tear	2	cannot be cast	not offered as a cast with mana and targets available
+BorosEnergy	main	Ajani, Nacatl Pariah	4	cannot tell	line 1 (no oracle text in the card data)
+BorosEnergy	main	Arena of Glory	1	works	
+BorosEnergy	main	Arid Mesa	4	works	
+BorosEnergy	main	Blood Moon	1	works	
+BorosEnergy	main	Boromir, Warden of the Tower	1	works	
+BorosEnergy	main	Dalkovan Encampment	1	missing ability	line 3 {2}{W}, {T}: Whenever you attack this turn, create two 1/...
+BorosEnergy	main	Elegant Parlor	2	works	
+BorosEnergy	main	Fable of the Mirror-Breaker	2	cannot tell	line 1 (no oracle text in the card data)
+BorosEnergy	main	Flooded Strand	3	works	
+BorosEnergy	main	Galvanic Discharge	4	works	
+BorosEnergy	main	Goblin Bombardment	3	works	
+BorosEnergy	main	Guide of Souls	4	cannot tell	line 2 Whenever you attack, you may pay {E}{E}{E}. When you do, ...
+BorosEnergy	main	Mana Tithe	2	works	
+BorosEnergy	main	Marsh Flats	3	works	
+BorosEnergy	main	Mountain	1	works	
+BorosEnergy	main	Ocelot Pride	4	cannot tell	line 2 Ascend
+BorosEnergy	main	Plains	2	works	
+BorosEnergy	main	Ragavan, Nimble Pilferer	3	missing ability	line 2 Dash
+BorosEnergy	main	Ranger-Captain of Eos	1	missing ability	line 2 Sacrifice this creature: Your opponents can't cast noncre...
+BorosEnergy	main	Sacred Foundry	3	works	
+BorosEnergy	main	Seasoned Pyromancer	2	missing ability	line 2 {3}{R}{R}, Exile this card from your graveyard: Create tw...
+BorosEnergy	main	Solitude	1	missing ability	line 4 Evoke
+BorosEnergy	main	Static Prison	1	works	
+BorosEnergy	main	The Legend of Roku	1	cannot tell	line 1 (no oracle text in the card data)
+BorosEnergy	main	Thraben Charm	2	cast changes nothing	resolved with no change to the game
+BorosEnergy	main	Voice of Victory	2	cannot tell	line 1 Mobilize; line 2 Your opponents can't cast spells during your turn.
+BorosEnergy	main	Windswept Heath	2	works	
+BorosEnergy	sideboard	Brotherhood's End	2	works	
+BorosEnergy	sideboard	Deflecting Palm	2	works	
+BorosEnergy	sideboard	Kataki, War's Wage	1	works	
+BorosEnergy	sideboard	Path to Exile	2	works	
+BorosEnergy	sideboard	Pithing Needle	2	cannot tell	line 1 As this artifact enters, choose a card name.; line 2 Activated abilities of sources with the chosen name can't...
+BorosEnergy	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be put into a graveyard from any...
+BorosEnergy	sideboard	Sanctifier en-Vec	2	cannot tell	line 3 If a black or red permanent, spell, or card not on the ba...
+BorosEnergy	sideboard	Wear // Tear	2	cannot be cast	not offered as a cast with mana and targets available
+BorosLandDestruction	main	Arid Mesa	4	works	
+BorosLandDestruction	main	Blood Moon	3	works	
+BorosLandDestruction	main	Boom // Bust	3	cannot be cast	not offered as a cast with mana and targets available
+BorosLandDestruction	main	Fulminator Mage	3	works	
+BorosLandDestruction	main	Ghost Quarter	2	works	
+BorosLandDestruction	main	Goblin Dark-Dwellers	2	works	
+BorosLandDestruction	main	Inspiring Vantage	4	works	
+BorosLandDestruction	main	Lightning Bolt	4	works	
+BorosLandDestruction	main	Magus of the Moon	2	cannot tell	line 1 Nonbasic lands are Mountains.
+BorosLandDestruction	main	Molten Rain	4	works	
+BorosLandDestruction	main	Mountain	4	works	
+BorosLandDestruction	main	Nahiri, the Harbinger	2	works	
+BorosLandDestruction	main	Pillage	2	works	
+BorosLandDestruction	main	Plains	2	works	
+BorosLandDestruction	main	Pyroclasm	2	works	
+BorosLandDestruction	main	Sacred Foundry	4	works	
+BorosLandDestruction	main	Seasoned Pyromancer	3	missing ability	line 2 {3}{R}{R}, Exile this card from your graveyard: Create tw...
+BorosLandDestruction	main	Stone Rain	2	works	
+BorosLandDestruction	main	Umezawa's Jitte	2	cannot tell	line 2 Remove a charge counter from Umezawa's Jitte: Choose one —; line 3 • Equipped creature gets +2/+2 until end of turn.; line 4 • Target creature gets -1/-1 until end of turn.; line 5 • You gain 2 life.
+BorosLandDestruction	main	Urza's Saga	2	cannot tell	line 1 I — This Saga gains "{T}: Add {C}."; line 2 II — This Saga gains "{2}, {T}: Create a 0/0 colorless Co...; line 3 III — Search your library for an artifact card with mana ...
+BorosLandDestruction	main	Wrath of the Skies	2	works	
+BorosLandDestruction	main	Wrenn and Six	2	works	
+BorosLandDestruction	sideboard	Blood Moon	2	works	
+BorosLandDestruction	sideboard	Brotherhood's End	1	works	
+BorosLandDestruction	sideboard	Deflecting Palm	2	works	
+BorosLandDestruction	sideboard	Magus of the Moon	2	cannot tell	line 1 Nonbasic lands are Mountains.
+BorosLandDestruction	sideboard	Path to Exile	2	works	
+BorosLandDestruction	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be put into a graveyard from any...
+BorosLandDestruction	sideboard	Smash to Smithereens	2	works	
+BorosLandDestruction	sideboard	Wear // Tear	2	cannot be cast	not offered as a cast with mana and targets available
+Burn	main	Arid Mesa	1	works	
+Burn	main	Barbarian Ring	4	works	
+Burn	main	Bloodstained Mire	1	works	
+Burn	main	Boltwave	4	works	
+Burn	main	Boros Charm	4	works	
+Burn	main	Eidolon of the Great Revel	4	works	
+Burn	main	Elegant Parlor	1	works	
+Burn	main	Goblin Guide	4	works	
+Burn	main	Inspiring Vantage	3	works	
+Burn	main	Lava Spike	4	works	
+Burn	main	Lightning Bolt	4	works	
+Burn	main	Monastery Swiftspear	4	works	
+Burn	main	Mountain	3	works	
+Burn	main	Sacred Foundry	1	works	
+Burn	main	Scalding Tarn	1	works	
+Burn	main	Searing Blaze	4	works	
+Burn	main	Skewer the Critics	4	missing ability	line 1 Spectacle
+Burn	main	Skullcrack	4	works	
+Burn	main	Sunbaked Canyon	4	works	
+Burn	main	Wooded Foothills	1	works	
+Burn	sideboard	Brotherhood's End	1	works	
+Burn	sideboard	Deflecting Palm	2	works	
+Burn	sideboard	Kor Firewalker	2	works	
+Burn	sideboard	Path to Exile	2	works	
+Burn	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be put into a graveyard from any...
+Burn	sideboard	Roiling Vortex	2	works	
+Burn	sideboard	Smash to Smithereens	2	works	
+Burn	sideboard	Wear // Tear	2	cannot be cast	not offered as a cast with mana and targets available
+DimirMidrange	main	Agna Qel'a	1	works	
+DimirMidrange	main	Cling to Dust	1	works	
+DimirMidrange	main	Consign to Memory	1	missing ability	line 1 Replicate
+DimirMidrange	main	Counterspell	3	works	
+DimirMidrange	main	Darkslick Shores	1	works	
+DimirMidrange	main	Drown in the Loch	2	works	
+DimirMidrange	main	Fatal Push	4	works	
+DimirMidrange	main	Flooded Strand	3	works	
+DimirMidrange	main	Force of Despair	2	works	
+DimirMidrange	main	Force of Negation	3	works	
+DimirMidrange	main	Gloomlake Verge	1	works	
+DimirMidrange	main	Island	2	works	
+DimirMidrange	main	Kaito, Bane of Nightmares	1	missing ability	line 1 Ninjutsu
+DimirMidrange	main	Marsh Flats	2	works	
+DimirMidrange	main	Orcish Bowmasters	3	works	
+DimirMidrange	main	Polluted Delta	4	works	
+DimirMidrange	main	Psychic Frog	4	works	
+DimirMidrange	main	Quantum Riddler	3	missing ability	line 4 Warp
+DimirMidrange	main	Sink into Stupor	2	cannot tell	line 1 (no oracle text in the card data)
+DimirMidrange	main	Spell Snare	2	works	
+DimirMidrange	main	Subtlety	2	missing ability	line 4 Evoke
+DimirMidrange	main	Swamp	1	works	
+DimirMidrange	main	Tamiyo, Inquisitive Student	2	cannot tell	line 1 (no oracle text in the card data)
+DimirMidrange	main	Tasigur, the Golden Fang	2	missing ability	line 2 {2}{G/U}{G/U}: Mill two cards, then return a nonland card...
+DimirMidrange	main	Thoughtseize	4	works	
+DimirMidrange	main	Undercity Sewers	2	works	
+DimirMidrange	main	Watery Grave	2	works	
+DimirMidrange	sideboard	Counterspell	2	works	
+DimirMidrange	sideboard	Damnation	2	works	
+DimirMidrange	sideboard	Dispel	1	works	
+DimirMidrange	sideboard	Fatal Push	2	works	
+DimirMidrange	sideboard	Go for the Throat	2	works	
+DimirMidrange	sideboard	Mystical Dispute	2	cannot tell	line 1 This spell costs {2} less to cast if it targets a blue sp...
+DimirMidrange	sideboard	Surgical Extraction	2	works	
+DimirMidrange	sideboard	Thoughtseize	2	works	
+DomainZoo	main	Arena of Glory	1	works	
+DomainZoo	main	Arid Mesa	4	works	
+DomainZoo	main	Blood Crypt	1	works	
+DomainZoo	main	Flooded Strand	2	works	
+DomainZoo	main	Godless Shrine	1	works	
+DomainZoo	main	Indatha Triome	1	missing ability	line 2 Cycling
+DomainZoo	main	Leyline Binding	4	cannot tell	line 2 Domain — This spell costs {1} less to cast for each basic...
+DomainZoo	main	Leyline of the Guildpact	4	cannot tell	line 1 If this card is in your opening hand, you may begin the g...; line 2 Each nonland permanent you control is all colors.; line 3 Lands you control are every basic land type in addition t...
+DomainZoo	main	Lightning Bolt	4	works	
+DomainZoo	main	Lush Portico	1	works	
+DomainZoo	main	Marsh Flats	1	works	
+DomainZoo	main	Mountain	1	works	
+DomainZoo	main	Nishoba Brawler	3	missing ability	line 2 Domain — Nishoba Brawler's power is equal to the number o...
+DomainZoo	main	Plains	1	works	
+DomainZoo	main	Ragavan, Nimble Pilferer	4	missing ability	line 2 Dash
+DomainZoo	main	Sacred Foundry	1	works	
+DomainZoo	main	Scion of Draco	4	cannot tell	line 1 Domain — This spell costs {2} less to cast for each basic...; line 3 Each creature you control has vigilance if it's white, he...
+DomainZoo	main	Steam Vents	1	works	
+DomainZoo	main	Stubborn Denial	3	works	
+DomainZoo	main	Temple Garden	1	works	
+DomainZoo	main	Territorial Kavu	4	missing ability	line 1 Domain — Territorial Kavu's power and toughness are each ...
+DomainZoo	main	Tribal Flames	4	works	
+DomainZoo	main	Wild Nacatl	4	works	
+DomainZoo	main	Wooded Foothills	4	works	
+DomainZoo	main	Xander's Lounge	1	missing ability	line 2 Cycling
+DomainZoo	sideboard	Endurance	2	missing ability	line 4 Evoke
+DomainZoo	sideboard	Force of Vigor	2	works	
+DomainZoo	sideboard	Get Lost	2	works	
+DomainZoo	sideboard	Leyline Binding	2	cannot tell	line 2 Domain — This spell costs {1} less to cast for each basic...
+DomainZoo	sideboard	Path to Exile	2	works	
+DomainZoo	sideboard	Solitude	2	missing ability	line 4 Evoke
+DomainZoo	sideboard	Tear Asunder	1	missing ability	line 1 Kicker
+DomainZoo	sideboard	Veil of Summer	2	works	
+EldraziBroodscale	main	Ancient Stirrings	4	works	
+EldraziBroodscale	main	Basking Broodscale	4	works	
+EldraziBroodscale	main	Blade of the Bloodchief	4	works	
+EldraziBroodscale	main	Boseiju, Who Endures	2	missing ability	line 2 Channel
+EldraziBroodscale	main	Cavern of Souls	2	cannot tell	line 1 As this land enters, choose a creature type.
+EldraziBroodscale	main	Eldrazi Temple	4	works	
+EldraziBroodscale	main	Emrakul, the Promised End	2	cannot tell	line 1 This spell costs {1} less to cast for each card type amon...
+EldraziBroodscale	main	Forest	1	works	
+EldraziBroodscale	main	Glaring Fleshraker	4	works	
+EldraziBroodscale	main	Grove of the Burnwillows	4	works	
+EldraziBroodscale	main	Haywire Mite	1	works	
+EldraziBroodscale	main	Kozilek's Command	4	cast changes nothing	resolved with no change to the game
+EldraziBroodscale	main	Malevolent Rumble	4	works	
+EldraziBroodscale	main	Soul-Guide Lantern	1	cannot tell	line 3 {1}, {T}, Sacrifice this artifact: Draw a card.
+EldraziBroodscale	main	Springleaf Drum	1	works	
+EldraziBroodscale	main	Stomping Ground	1	works	
+EldraziBroodscale	main	Urza's Saga	4	cannot tell	line 1 I — This Saga gains "{T}: Add {C}."; line 2 II — This Saga gains "{2}, {T}: Create a 0/0 colorless Co...; line 3 III — Search your library for an artifact card with mana ...
+EldraziBroodscale	main	Vexing Bauble	1	works	
+EldraziBroodscale	main	Walking Ballista	4	enters wrong	did not stay on the battlefield (it is in Graveyard)
+EldraziBroodscale	main	Wooded Foothills	4	works	
+EldraziBroodscale	main	Writhing Chrysalis	4	works	
+EldraziBroodscale	sideboard	Ceremonious Rejection	2	works	
+EldraziBroodscale	sideboard	Chalice of the Void	2	cannot tell	line 1 This artifact enters with X charge counters on it.
+EldraziBroodscale	sideboard	Dismember	2	works	
+EldraziBroodscale	sideboard	Haywire Mite	2	works	
+EldraziBroodscale	sideboard	Pithing Needle	2	cannot tell	line 1 As this artifact enters, choose a card name.; line 2 Activated abilities of sources with the chosen name can't...
+EldraziBroodscale	sideboard	Soul-Guide Lantern	2	cannot tell	line 3 {1}, {T}, Sacrifice this artifact: Draw a card.
+EldraziBroodscale	sideboard	Walking Ballista	1	enters wrong	did not stay on the battlefield (it is in Graveyard)
+EldraziBroodscale	sideboard	Warping Wail	2	works	
+EldraziRamp	main	Bojuka Bog	1	works	
+EldraziRamp	main	Cavern of Souls	1	cannot tell	line 1 As this land enters, choose a creature type.
+EldraziRamp	main	Commercial District	1	works	
+EldraziRamp	main	Devourer of Destiny	2	cannot tell	line 1 You may reveal this card from your opening hand. If you d...
+EldraziRamp	main	Eldrazi Temple	4	works	
+EldraziRamp	main	Emrakul, the Promised End	3	cannot tell	line 1 This spell costs {1} less to cast for each card type amon...
+EldraziRamp	main	Forest	3	works	
+EldraziRamp	main	Ghost Quarter	1	works	
+EldraziRamp	main	Kozilek's Command	4	cast changes nothing	resolved with no change to the game
+EldraziRamp	main	Kozilek's Return	2	works	
+EldraziRamp	main	Malevolent Rumble	4	works	
+EldraziRamp	main	Mutable Explorer	1	works	
+EldraziRamp	main	Shifting Woodland	1	cannot tell	line 3 Delirium — {2}{G}{G}: This land becomes a copy of target ...
+EldraziRamp	main	Sire of Seven Deaths	3	works	
+EldraziRamp	main	Sowing Mycospawn	4	missing ability	line 2 Kicker
+EldraziRamp	main	Stomping Ground	1	works	
+EldraziRamp	main	Talisman of Impulse	4	works	
+EldraziRamp	main	Ugin's Labyrinth	4	cannot tell	line 1 Imprint — When this land enters, you may exile a colorles...; line 3 {T}: Return the exiled card to its owner's hand.
+EldraziRamp	main	Ugin, Eye of the Storms	1	works	
+EldraziRamp	main	Utopia Sprawl	4	enters wrong	did not stay on the battlefield (it is in Graveyard)
+EldraziRamp	main	Verdant Catacombs	2	works	
+EldraziRamp	main	Wooded Foothills	3	works	
+EldraziRamp	main	World Breaker	2	missing ability	line 4 {2}{C}, Sacrifice a land: Return this card from your grav...
+EldraziRamp	main	Writhing Chrysalis	4	works	
+EldraziRamp	sideboard	All Is Dust	1	cannot be cast	not offered as a cast with mana and targets available
+EldraziRamp	sideboard	Boseiju, Who Endures	1	missing ability	line 2 Channel
+EldraziRamp	sideboard	Ceremonious Rejection	2	works	
+EldraziRamp	sideboard	Dismember	2	works	
+EldraziRamp	sideboard	Endurance	2	missing ability	line 4 Evoke
+EldraziRamp	sideboard	Force of Vigor	2	works	
+EldraziRamp	sideboard	Veil of Summer	2	works	
+EldraziRamp	sideboard	Walking Ballista	1	enters wrong	did not stay on the battlefield (it is in Graveyard)
+EldraziRamp	sideboard	Warping Wail	2	works	
+EldraziTron	main	Cavern of Souls	2	cannot tell	line 1 As this land enters, choose a creature type.
+EldraziTron	main	Chalice of the Void	4	cannot tell	line 1 This artifact enters with X charge counters on it.
+EldraziTron	main	Devourer of Destiny	4	cannot tell	line 1 You may reveal this card from your opening hand. If you d...
+EldraziTron	main	Eldrazi Temple	4	works	
+EldraziTron	main	Endurance	2	missing ability	line 4 Evoke
+EldraziTron	main	Expedition Map	4	works	
+EldraziTron	main	Karn, the Great Creator	4	cannot tell	line 1 Activated abilities of artifacts your opponents control c...
+EldraziTron	main	Matter Reshaper	4	works	
+EldraziTron	main	Reality Smasher	4	works	
+EldraziTron	main	Relic of Progenitus	2	works	
+EldraziTron	main	Sanctum of Ugin	2	works	
+EldraziTron	main	Talisman of Resilience	2	works	
+EldraziTron	main	Thought-Knot Seer	4	works	
+EldraziTron	main	Urza's Mine	4	works	
+EldraziTron	main	Urza's Power Plant	4	works	
+EldraziTron	main	Urza's Tower	4	works	
+EldraziTron	main	Walking Ballista	2	enters wrong	did not stay on the battlefield (it is in Graveyard)
+EldraziTron	main	Wastes	4	works	
+EldraziTron	sideboard	All Is Dust	1	cannot be cast	not offered as a cast with mana and targets available
+EldraziTron	sideboard	Ceremonious Rejection	2	works	
+EldraziTron	sideboard	Cursed Totem	1	cannot tell	line 1 Activated abilities of creatures can't be activated.
+EldraziTron	sideboard	Dismember	2	works	
+EldraziTron	sideboard	Liquimetal Coating	1	works	
+EldraziTron	sideboard	Pithing Needle	1	cannot tell	line 1 As this artifact enters, choose a card name.; line 2 Activated abilities of sources with the chosen name can't...
+EldraziTron	sideboard	Ratchet Bomb	1	cannot tell	line 2 {T}, Sacrifice this artifact: Destroy each nonland perman...
+EldraziTron	sideboard	Soul-Guide Lantern	1	cannot tell	line 3 {1}, {T}, Sacrifice this artifact: Draw a card.
+EldraziTron	sideboard	The Stone Brain	1	works	
+EldraziTron	sideboard	Walking Ballista	1	enters wrong	did not stay on the battlefield (it is in Graveyard)
+EldraziTron	sideboard	Warping Wail	2	works	
+EldraziTron	sideboard	Wurmcoil Engine	1	works	
+EsperBlink	main	Boggart Trawler	1	cannot tell	line 1 (no oracle text in the card data)
+EsperBlink	main	Emperor of Bones	3	works	
+EsperBlink	main	Ephemerate	3	works	
+EsperBlink	main	Fatal Push	3	works	
+EsperBlink	main	Flickerwisp	1	works	
+EsperBlink	main	Flooded Strand	4	works	
+EsperBlink	main	Godless Shrine	2	works	
+EsperBlink	main	Hallowed Fountain	1	works	
+EsperBlink	main	March of Otherworldly Light	1	cannot tell	line 1 As an additional cost to cast this spell, you may exile a...
+EsperBlink	main	Marsh Flats	4	works	
+EsperBlink	main	Meticulous Archive	1	works	
+EsperBlink	main	Overlord of the Balemurk	4	missing ability	line 1 Impending
+EsperBlink	main	Phelia, Exuberant Shepherd	4	works	
+EsperBlink	main	Plains	2	works	
+EsperBlink	main	Polluted Delta	1	works	
+EsperBlink	main	Prismatic Ending	2	works	
+EsperBlink	main	Quantum Riddler	4	missing ability	line 4 Warp
+EsperBlink	main	Shadowy Backstreet	1	works	
+EsperBlink	main	Solitude	4	missing ability	line 4 Evoke
+EsperBlink	main	Swamp	1	works	
+EsperBlink	main	Teferi, Time Raveler	3	cannot tell	line 1 Each opponent can cast spells only any time they could ca...
+EsperBlink	main	Thoughtseize	4	works	
+EsperBlink	main	Undercity Sewers	1	works	
+EsperBlink	main	Watery Grave	1	works	
+EsperBlink	main	Witch Enchanter	4	cannot tell	line 1 (no oracle text in the card data)
+EsperBlink	sideboard	Dovin's Veto	2	works	
+EsperBlink	sideboard	Force of Negation	2	works	
+EsperBlink	sideboard	Prismatic Ending	2	works	
+EsperBlink	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be put into a graveyard from any...
+EsperBlink	sideboard	Solitude	2	missing ability	line 4 Evoke
+EsperBlink	sideboard	Subtlety	2	missing ability	line 4 Evoke
+EsperBlink	sideboard	Thoughtseize	2	works	
+EsperBlink	sideboard	Wrath of God	1	works	
+GoryoVengeance	main	Atraxa, Grand Unifier	4	works	
+GoryoVengeance	main	Breeding Pool	1	works	
+GoryoVengeance	main	Emperor of Bones	1	works	
+GoryoVengeance	main	Ephemerate	4	works	
+GoryoVengeance	main	Faithful Mending	2	works	
+GoryoVengeance	main	Flooded Strand	4	works	
+GoryoVengeance	main	Force of Negation	3	works	
+GoryoVengeance	main	Godless Shrine	1	works	
+GoryoVengeance	main	Goryo's Vengeance	4	cannot be cast	not offered as a cast with mana and targets available
+GoryoVengeance	main	Griselbrand	1	works	
+GoryoVengeance	main	Hallowed Fountain	1	works	
+GoryoVengeance	main	Island	1	works	
+GoryoVengeance	main	Marsh Flats	3	works	
+GoryoVengeance	main	Meticulous Archive	1	works	
+GoryoVengeance	main	Plains	1	works	
+GoryoVengeance	main	Polluted Delta	4	works	
+GoryoVengeance	main	Prismatic Ending	3	works	
+GoryoVengeance	main	Psychic Frog	4	works	
+GoryoVengeance	main	Quantum Riddler	3	missing ability	line 4 Warp
+GoryoVengeance	main	Shadowy Backstreet	1	works	
+GoryoVengeance	main	Solitude	4	missing ability	line 4 Evoke
+GoryoVengeance	main	Swamp	1	works	
+GoryoVengeance	main	Tainted Indulgence	2	works	
+GoryoVengeance	main	Thoughtseize	4	works	
+GoryoVengeance	main	Undercity Sewers	1	works	
+GoryoVengeance	main	Watery Grave	1	works	
+GoryoVengeance	sideboard	Dispel	1	works	
+GoryoVengeance	sideboard	Echoing Truth	2	works	
+GoryoVengeance	sideboard	Faerie Macabre	2	missing ability	line 2 Discard this card: Exile up to two target cards from grav...
+GoryoVengeance	sideboard	Fatal Push	2	works	
+GoryoVengeance	sideboard	Force of Negation	2	works	
+GoryoVengeance	sideboard	Prismatic Ending	2	works	
+GoryoVengeance	sideboard	Surgical Extraction	2	works	
+GoryoVengeance	sideboard	Thoughtseize	2	works	
+GrixisReanimator	main	Abhorrent Oculus	3	missing ability	line 1 As an additional cost to cast this spell, exile six cards...
+GrixisReanimator	main	Archon of Cruelty	4	works	
+GrixisReanimator	main	Bitter Triumph	1	missing ability	line 1 As an additional cost to cast this spell, discard a card ...
+GrixisReanimator	main	Blood Crypt	1	works	
+GrixisReanimator	main	Bloodstained Mire	4	works	
+GrixisReanimator	main	Emperor of Bones	4	works	
+GrixisReanimator	main	Faithless Looting	4	works	
+GrixisReanimator	main	Fatal Push	4	works	
+GrixisReanimator	main	Island	2	works	
+GrixisReanimator	main	Persist	4	works	
+GrixisReanimator	main	Polluted Delta	4	works	
+GrixisReanimator	main	Prismari Charm	2	works	
+GrixisReanimator	main	Psychic Frog	4	works	
+GrixisReanimator	main	Raucous Theater	1	works	
+GrixisReanimator	main	Spell Pierce	2	works	
+GrixisReanimator	main	Swamp	3	works	
+GrixisReanimator	main	Thought Scour	3	works	
+GrixisReanimator	main	Thoughtseize	3	works	
+GrixisReanimator	main	Troll of Khazad-dûm	1	missing ability	line 2 Cycling
+GrixisReanimator	main	Undercity Sewers	1	works	
+GrixisReanimator	main	Unearth	3	cannot be cast	not offered as a cast with mana and targets available
+GrixisReanimator	main	Watery Grave	2	works	
+GrixisReanimator	sideboard	Abrade	2	works	
+GrixisReanimator	sideboard	Anger of the Gods	2	works	
+GrixisReanimator	sideboard	Blood Moon	1	works	
+GrixisReanimator	sideboard	Brazen Borrower	2	cannot tell	line 1 (no oracle text in the card data)
+GrixisReanimator	sideboard	Counterspell	2	works	
+GrixisReanimator	sideboard	Fatal Push	2	works	
+GrixisReanimator	sideboard	Surgical Extraction	2	works	
+GrixisReanimator	sideboard	Thoughtseize	2	works	
+GruulBroodscale	main	Ancient Stirrings	4	works	
+GruulBroodscale	main	Basking Broodscale	4	works	
+GruulBroodscale	main	Blade of the Bloodchief	4	works	
+GruulBroodscale	main	Boseiju, Who Endures	1	missing ability	line 2 Channel
+GruulBroodscale	main	Cavern of Souls	1	cannot tell	line 1 As this land enters, choose a creature type.
+GruulBroodscale	main	Chromatic Star	1	works	
+GruulBroodscale	main	Copperline Gorge	1	works	
+GruulBroodscale	main	Eldrazi Temple	4	works	
+GruulBroodscale	main	Emrakul, the Promised End	2	cannot tell	line 1 This spell costs {1} less to cast for each card type amon...
+GruulBroodscale	main	Forest	3	works	
+GruulBroodscale	main	Glaring Fleshraker	4	works	
+GruulBroodscale	main	Grist, the Hunger Tide	1	cannot tell	line 1 As long as Grist isn't on the battlefield, it's a 1/1 Ins...
+GruulBroodscale	main	Grove of the Burnwillows	2	works	
+GruulBroodscale	main	Kozilek's Command	4	cast changes nothing	resolved with no change to the game
+GruulBroodscale	main	Malevolent Rumble	4	works	
+GruulBroodscale	main	Mountain	1	works	
+GruulBroodscale	main	Prismatic Vista	4	works	
+GruulBroodscale	main	Stomping Ground	3	works	
+GruulBroodscale	main	Urza's Saga	4	cannot tell	line 1 I — This Saga gains "{T}: Add {C}."; line 2 II — This Saga gains "{2}, {T}: Create a 0/0 colorless Co...; line 3 III — Search your library for an artifact card with mana ...
+GruulBroodscale	main	Walking Ballista	4	enters wrong	did not stay on the battlefield (it is in Graveyard)
+GruulBroodscale	main	Writhing Chrysalis	4	works	
+GruulBroodscale	sideboard	Abrade	2	works	
+GruulBroodscale	sideboard	Blood Moon	1	works	
+GruulBroodscale	sideboard	Boseiju, Who Endures	2	missing ability	line 2 Channel
+GruulBroodscale	sideboard	Endurance	2	missing ability	line 4 Evoke
+GruulBroodscale	sideboard	Force of Vigor	2	works	
+GruulBroodscale	sideboard	Nature's Claim	2	works	
+GruulBroodscale	sideboard	Pick Your Poison	2	cast changes nothing	resolved with no change to the game
+GruulBroodscale	sideboard	Veil of Summer	2	works	
+LivingEnd	main	Breeding Pool	1	works	
+LivingEnd	main	Colossal Skyturtle	2	missing ability	line 2 Channel; line 3 Channel
+LivingEnd	main	Commercial District	1	works	
+LivingEnd	main	Curator of Mysteries	4	missing ability	line 3 Cycling
+LivingEnd	main	Endurance	4	missing ability	line 4 Evoke
+LivingEnd	main	Force of Negation	4	works	
+LivingEnd	main	Forest	1	works	
+LivingEnd	main	Generous Ent	4	missing ability	line 3 Cycling
+LivingEnd	main	Hedge Maze	1	works	
+LivingEnd	main	Island	1	works	
+LivingEnd	main	Living End	3	cannot be cast	it has no mana cost (CR 118.6) and no other way to cast it is offered
+LivingEnd	main	Mistrise Village	1	missing ability	line 3 {U}, {T}: The next spell you cast this turn can't be coun...
+LivingEnd	main	Misty Rainforest	4	works	
+LivingEnd	main	Oliphaunt	1	missing ability	line 3 Cycling
+LivingEnd	main	Otawara, Soaring City	1	missing ability	line 2 Channel
+LivingEnd	main	Scalding Tarn	1	works	
+LivingEnd	main	Shardless Agent	4	works	
+LivingEnd	main	Sink into Stupor	2	cannot tell	line 1 (no oracle text in the card data)
+LivingEnd	main	Steam Vents	1	works	
+LivingEnd	main	Stomping Ground	1	works	
+LivingEnd	main	Street Wraith	4	missing ability	line 2 Cycling
+LivingEnd	main	Subtlety	4	missing ability	line 4 Evoke
+LivingEnd	main	Thundering Falls	1	works	
+LivingEnd	main	Violent Outburst	4	works	
+LivingEnd	main	Waker of Waves	1	missing ability	line 2 {1}{U}, Discard this card: Look at the top two cards of y...
+LivingEnd	main	Wistfulness	4	missing ability	line 3 Evoke
+LivingEnd	sideboard	Anger of the Gods	2	works	
+LivingEnd	sideboard	Brazen Borrower	2	cannot tell	line 1 (no oracle text in the card data)
+LivingEnd	sideboard	Endurance	2	missing ability	line 4 Evoke
+LivingEnd	sideboard	Faerie Macabre	2	missing ability	line 2 Discard this card: Exile up to two target cards from grav...
+LivingEnd	sideboard	Force of Negation	2	works	
+LivingEnd	sideboard	Force of Vigor	2	works	
+LivingEnd	sideboard	Mystic Snake	1	works	
+LivingEnd	sideboard	Subtlety	2	missing ability	line 4 Evoke
+MonoBlackMidrange	main	Boggart Trawler	4	cannot tell	line 1 (no oracle text in the card data)
+MonoBlackMidrange	main	Castle Locthwain	3	works	
+MonoBlackMidrange	main	Dauthi Voidwalker	2	cannot tell	line 1 Shadow; line 2 If a card would be put into an opponent's graveyard from ...; line 3 {T}, Sacrifice this creature: Choose an exiled card an op...
+MonoBlackMidrange	main	Fatal Push	4	works	
+MonoBlackMidrange	main	Fell the Profane	4	cannot tell	line 1 (no oracle text in the card data)
+MonoBlackMidrange	main	Force of Despair	3	works	
+MonoBlackMidrange	main	Graveyard Trespasser	2	cannot tell	line 1 (no oracle text in the card data)
+MonoBlackMidrange	main	Inquisition of Kozilek	2	works	
+MonoBlackMidrange	main	March of Wretched Sorrow	3	cannot tell	line 1 As an additional cost to cast this spell, you may exile a...
+MonoBlackMidrange	main	Necrodominance	4	cannot tell	line 4 If a card or token would be put into your graveyard from ...
+MonoBlackMidrange	main	Orcish Bowmasters	4	works	
+MonoBlackMidrange	main	Sheoldred, the Apocalypse	4	cannot tell	line 3 Whenever an opponent draws a card, they lose 2 life.
+MonoBlackMidrange	main	Soul Spike	4	missing ability	line 1 You may exile two black cards from your hand rather than ...
+MonoBlackMidrange	main	Swamp	13	works	
+MonoBlackMidrange	main	Thoughtseize	4	works	
+MonoBlackMidrange	sideboard	Damping Sphere	1	cannot tell	line 1 If a land is tapped for two or more mana, it produces {C}...; line 2 Each spell a player casts costs {1} more to cast for each...
+MonoBlackMidrange	sideboard	Duress	2	works	
+MonoBlackMidrange	sideboard	Fatal Push	2	works	
+MonoBlackMidrange	sideboard	Go for the Throat	2	works	
+MonoBlackMidrange	sideboard	Leyline of the Void	2	cannot tell	line 1 If this card is in your opening hand, you may begin the g...; line 2 If a card would be put into an opponent's graveyard from ...
+MonoBlackMidrange	sideboard	Sheoldred's Edict	2	cast changes nothing	resolved with no change to the game
+MonoBlackMidrange	sideboard	Thoughtseize	2	works	
+MonoBlackMidrange	sideboard	Toxic Deluge	2	cannot be cast	not offered as a cast with mana and targets available
+Neobrand	main	Allosaurus Rider	4	enters wrong	did not stay on the battlefield (it is in Graveyard)
+Neobrand	main	Autochthon Wurm	1	works	
+Neobrand	main	Burning-Tree Emissary	4	works	
+Neobrand	main	Chancellor of the Tangle	4	cannot tell	line 1 You may reveal this card from your opening hand. If you d...
+Neobrand	main	Eladamri's Call	4	works	
+Neobrand	main	Eldritch Evolution	4	missing ability	line 1 As an additional cost to cast this spell, sacrifice a cre...
+Neobrand	main	Forest	4	works	
+Neobrand	main	Generous Ent	4	missing ability	line 3 Cycling
+Neobrand	main	Glimpse of Tomorrow	2	cannot be cast	it has no mana cost (CR 118.6) and no other way to cast it is offered
+Neobrand	main	Griselbrand	4	works	
+Neobrand	main	Laboratory Maniac	1	cannot tell	line 1 If you would draw a card while your library has no cards ...
+Neobrand	main	Manamorphose	4	works	
+Neobrand	main	Misty Rainforest	2	works	
+Neobrand	main	Neoform	4	missing ability	line 1 As an additional cost to cast this spell, sacrifice a cre...
+Neobrand	main	Nourishing Shoal	2	missing ability	line 1 You may exile a green card with mana value X from your ha...
+Neobrand	main	Pact of Negation	2	cannot tell	line 2 At the beginning of your next upkeep, pay {3}{U}{U}. If y...
+Neobrand	main	Stomping Ground	2	works	
+Neobrand	main	Summoner's Pact	4	cannot tell	line 2 At the beginning of your next upkeep, pay {2}{G}{G}. If y...
+Neobrand	main	Verdant Catacombs	2	works	
+Neobrand	main	Wooded Foothills	2	works	
+Neobrand	sideboard	Endurance	2	missing ability	line 4 Evoke
+Neobrand	sideboard	Faerie Macabre	2	missing ability	line 2 Discard this card: Exile up to two target cards from grav...
+Neobrand	sideboard	Force of Negation	2	works	
+Neobrand	sideboard	Force of Vigor	2	works	
+Neobrand	sideboard	Mystic Snake	1	works	
+Neobrand	sideboard	Nature's Claim	2	works	
+Neobrand	sideboard	Subtlety	2	missing ability	line 4 Evoke
+Neobrand	sideboard	Veil of Summer	2	works	
+Prowess	main	Arid Mesa	2	works	
+Prowess	main	Bloodstained Mire	3	works	
+Prowess	main	Cori-Steel Cutter	4	cannot tell	line 1 Equipped creature gets +1/+1 and has trample and haste.
+Prowess	main	Dragon's Rage Channeler	4	works	
+Prowess	main	Expressive Iteration	3	works	
+Prowess	main	Faithless Looting	2	works	
+Prowess	main	Fiery Islet	2	works	
+Prowess	main	Lava Dart	4	works	
+Prowess	main	Lightning Bolt	4	works	
+Prowess	main	Mishra's Bauble	4	missing ability	line 1 {T}, Sacrifice this artifact: Look at the top card of tar...
+Prowess	main	Monastery Swiftspear	4	works	
+Prowess	main	Mountain	3	works	
+Prowess	main	Mutagenic Growth	4	works	
+Prowess	main	Preordain	4	works	
+Prowess	main	Scalding Tarn	2	works	
+Prowess	main	Slickshot Show-Off	4	missing ability	line 3 Plot
+Prowess	main	Steam Vents	3	works	
+Prowess	main	Thundering Falls	1	works	
+Prowess	main	Violent Urge	1	works	
+Prowess	main	Wooded Foothills	2	works	
+Prowess	sideboard	Abrade	2	works	
+Prowess	sideboard	Anger of the Gods	2	works	
+Prowess	sideboard	Blood Moon	1	works	
+Prowess	sideboard	Echoing Truth	2	works	
+Prowess	sideboard	Engineered Explosives	2	cannot tell	line 1 Sunburst
+Prowess	sideboard	Mystical Dispute	2	cannot tell	line 1 This spell costs {2} less to cast if it targets a blue sp...
+Prowess	sideboard	Spell Pierce	2	works	
+Prowess	sideboard	Surgical Extraction	2	works	
+Rhinos	main	Boseiju, Who Endures	1	missing ability	line 2 Channel
+Rhinos	main	Breeding Pool	1	works	
+Rhinos	main	Commercial District	1	works	
+Rhinos	main	Crashing Footfalls	4	cannot be cast	it has no mana cost (CR 118.6) and no other way to cast it is offered
+Rhinos	main	Dismember	1	works	
+Rhinos	main	Endurance	1	missing ability	line 4 Evoke
+Rhinos	main	Fire // Ice	4	cannot be cast	not offered as a cast with mana and targets available
+Rhinos	main	Force of Negation	4	works	
+Rhinos	main	Forest	1	works	
+Rhinos	main	Hedge Maze	1	works	
+Rhinos	main	Island	2	works	
+Rhinos	main	Ketria Triome	2	missing ability	line 2 Cycling
+Rhinos	main	Lórien Revealed	1	missing ability	line 2 Cycling
+Rhinos	main	Misty Rainforest	4	works	
+Rhinos	main	Mountain	1	works	
+Rhinos	main	Otawara, Soaring City	1	missing ability	line 2 Channel
+Rhinos	main	Quantum Riddler	3	missing ability	line 4 Warp
+Rhinos	main	Scalding Tarn	4	works	
+Rhinos	main	Shardless Agent	4	works	
+Rhinos	main	Sink into Stupor // Soporific Springs	2	cannot tell	line 1 (no oracle text in the card data)
+Rhinos	main	Steam Vents	1	works	
+Rhinos	main	Stomping Ground	1	works	
+Rhinos	main	Subtlety	4	missing ability	line 4 Evoke
+Rhinos	main	Vibrance	2	missing ability	line 3 Evoke
+Rhinos	main	Violent Outburst	4	works	
+Rhinos	main	Wistfulness	2	missing ability	line 3 Evoke
+Rhinos	main	Wooded Foothills	3	works	
+Rhinos	sideboard	Boseiju, Who Endures	1	missing ability	line 2 Channel
+Rhinos	sideboard	Brazen Borrower	2	cannot tell	line 1 (no oracle text in the card data)
+Rhinos	sideboard	Endurance	2	missing ability	line 4 Evoke
+Rhinos	sideboard	Force of Negation	2	works	
+Rhinos	sideboard	Force of Vigor	2	works	
+Rhinos	sideboard	Mystic Snake	2	works	
+Rhinos	sideboard	Subtlety	2	missing ability	line 4 Evoke
+Rhinos	sideboard	Veil of Summer	2	works	
+RubyStorm	main	Arid Mesa	3	works	
+RubyStorm	main	Artist's Talent	2	missing ability	line 2 {2}{R}: Level 2; line 4 {2}{R}: Level 3
+RubyStorm	main	Bloodstained Mire	2	works	
+RubyStorm	main	Commercial District	1	works	
+RubyStorm	main	Desperate Ritual	4	cannot be cast	not offered as a cast with mana and targets available
+RubyStorm	main	Elegant Parlor	1	works	
+RubyStorm	main	Flashback	2	works	
+RubyStorm	main	Gemstone Caverns	1	cannot tell	line 1 If this card is in your opening hand and you're not the s...
+RubyStorm	main	Glimpse the Impossible	2	works	
+RubyStorm	main	Grapeshot	1	cannot tell	line 2 Storm
+RubyStorm	main	Manamorphose	4	works	
+RubyStorm	main	Mountain	4	works	
+RubyStorm	main	Past in Flames	3	cannot be cast	not offered as a cast with mana and targets available
+RubyStorm	main	Pyretic Ritual	4	works	
+RubyStorm	main	Ral, Monsoon Mage	4	cannot tell	line 1 (no oracle text in the card data)
+RubyStorm	main	Reckless Impulse	4	cannot be cast	not offered as a cast with mana and targets available
+RubyStorm	main	Ruby Medallion	4	cannot tell	line 1 Red spells you cast cost {1} less to cast.
+RubyStorm	main	Sacred Foundry	1	works	
+RubyStorm	main	Scalding Tarn	2	works	
+RubyStorm	main	Sunbaked Canyon	1	works	
+RubyStorm	main	Valakut Awakening	2	cannot tell	line 1 (no oracle text in the card data)
+RubyStorm	main	Wish	2	works	
+RubyStorm	main	Wooded Foothills	2	works	
+RubyStorm	main	Wrenn's Resolve	4	cannot be cast	not offered as a cast with mana and targets available
+RubyStorm	sideboard	Abrade	2	works	
+RubyStorm	sideboard	Blood Moon	2	works	
+RubyStorm	sideboard	Brotherhood's End	1	works	
+RubyStorm	sideboard	Echoing Truth	2	works	
+RubyStorm	sideboard	Empty the Warrens	1	cannot tell	line 2 Storm
+RubyStorm	sideboard	Goblin Bombardment	1	works	
+RubyStorm	sideboard	Grapeshot	1	cannot tell	line 2 Storm
+RubyStorm	sideboard	Pyroclasm	2	works	
+RubyStorm	sideboard	Pyromancer Ascension	1	works	
+RubyStorm	sideboard	Roiling Vortex	2	works	
+SultaiMidrange	main	Abhorrent Oculus	4	missing ability	line 1 As an additional cost to cast this spell, exile six cards...
+SultaiMidrange	main	Birthing Ritual	4	works	
+SultaiMidrange	main	Boseiju, Who Endures	1	missing ability	line 2 Channel
+SultaiMidrange	main	Breeding Pool	1	works	
+SultaiMidrange	main	Coiling Oracle	4	works	
+SultaiMidrange	main	Endurance	3	missing ability	line 4 Evoke
+SultaiMidrange	main	Fblthp, the Lost	1	works	
+SultaiMidrange	main	Flare of Denial	4	cannot tell	line 1 You may sacrifice a nontoken blue creature rather than pa...
+SultaiMidrange	main	Force of Negation	2	works	
+SultaiMidrange	main	Harbinger of the Seas	2	cannot tell	line 1 Nonbasic lands are Islands.
+SultaiMidrange	main	Hedge Maze	2	works	
+SultaiMidrange	main	Ice-Fang Coatl	4	cannot tell	line 4 This creature has deathtouch as long as you control at le...
+SultaiMidrange	main	Misty Rainforest	4	works	
+SultaiMidrange	main	Otawara, Soaring City	1	missing ability	line 2 Channel
+SultaiMidrange	main	Overgrown Tomb	1	works	
+SultaiMidrange	main	Shardless Agent	4	works	
+SultaiMidrange	main	Sink into Stupor	3	cannot tell	line 1 (no oracle text in the card data)
+SultaiMidrange	main	Snow-Covered Forest	2	works	
+SultaiMidrange	main	Snow-Covered Island	2	works	
+SultaiMidrange	main	Subtlety	4	missing ability	line 4 Evoke
+SultaiMidrange	main	Verdant Catacombs	4	works	
+SultaiMidrange	main	Watery Grave	1	works	
+SultaiMidrange	main	Witherbloom Charm	2	works	
+SultaiMidrange	sideboard	Boseiju, Who Endures	1	missing ability	line 2 Channel
+SultaiMidrange	sideboard	Endurance	2	missing ability	line 4 Evoke
+SultaiMidrange	sideboard	Fatal Push	2	works	
+SultaiMidrange	sideboard	Force of Negation	2	works	
+SultaiMidrange	sideboard	Go for the Throat	2	works	
+SultaiMidrange	sideboard	Subtlety	2	missing ability	line 4 Evoke
+SultaiMidrange	sideboard	Toxic Deluge	2	cannot be cast	not offered as a cast with mana and targets available
+SultaiMidrange	sideboard	Veil of Summer	2	works	
+Yawg	main	Agatha's Soul Cauldron	4	works	
+Yawg	main	Assaultron Invader	3	enters wrong	did not stay on the battlefield (it is in Graveyard)
+Yawg	main	Badgermole Cub	4	works	
+Yawg	main	Boseiju, Who Endures	2	missing ability	line 2 Channel
+Yawg	main	Delighted Halfling	4	works	
+Yawg	main	Dredger's Insight	4	works	
+Yawg	main	Dryad Arbor	1	works	
+Yawg	main	Endurance	1	missing ability	line 4 Evoke
+Yawg	main	Forest	3	works	
+Yawg	main	Green Sun's Zenith	4	works	
+Yawg	main	Grist, the Hunger Tide	2	cannot tell	line 1 As long as Grist isn't on the battlefield, it's a 1/1 Ins...
+Yawg	main	Malevolent Rumble	4	works	
+Yawg	main	Misty Rainforest	1	works	
+Yawg	main	Orcish Bowmasters	1	works	
+Yawg	main	Overgrown Tomb	2	works	
+Yawg	main	Spymaster's Vault	3	cannot tell	line 3 {B}, {T}: Target creature you control connives X, where X...
+Yawg	main	Swamp	1	works	
+Yawg	main	Underground Mortuary	1	works	
+Yawg	main	Verdant Catacombs	4	works	
+Yawg	main	Wastewood Verge	1	works	
+Yawg	main	Windswept Heath	2	works	
+Yawg	main	Yawgmoth, Thran Physician	4	cannot tell	line 1 Protection; line 3 {B}{B}, Discard a card: Proliferate.
+Yawg	main	Young Wolf	4	works	
+Yawg	sideboard	Endurance	2	missing ability	line 4 Evoke
+Yawg	sideboard	Fatal Push	2	works	
+Yawg	sideboard	Nature's Claim	2	works	
+Yawg	sideboard	Pick Your Poison	1	cast changes nothing	resolved with no change to the game
+Yawg	sideboard	Plague Engineer	2	cannot tell	line 2 As this creature enters, choose a creature type.; line 3 Creatures of the chosen type your opponents control get -...
+Yawg	sideboard	Sheoldred's Edict	2	cast changes nothing	resolved with no change to the game
+Yawg	sideboard	Thoughtseize	2	works	
+Yawg	sideboard	Toxic Deluge	2	cannot be cast	not offered as a cast with mana and targets available

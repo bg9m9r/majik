@@ -30,7 +30,6 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
         ["Allosaurus Rider"] = "did not reach the battlefield (Graveyard)",
         ["Cori-Steel Cutter"] = "the second spell of the turn made no Monk token (flurry)",
         ["Cursed Totem"] = "Walking Ballista can still be activated with Cursed Totem in play",
-        ["Emperor of Bones"] = "has 0 +1/+1 counters after adapt 2, should be 2; the activation is offered but does nothing",
         ["Harbinger of the Seas"] = "not migrated to the build context, so the deck-built card wires no effect: Steam Vents keeps Mountain, taps for {R} and Mutavault keeps its ability (CR 305.7; the shared LandTypeSetting applies once migrated, #3654)",
         ["Indatha Triome"] = "land, built by binders not its factory: has no cycling ability in the hand; cycling from the hand is also not offered by any prompt (#3652)",
         ["Karn, the Great Creator"] = "Bob can still activate Mishra's Bauble",

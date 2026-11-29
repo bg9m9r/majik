@@ -175,7 +175,16 @@ public static class GrimLavamancerFactory
                     Description: "any target",
                     MinTargets: 1,
                     MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                    LegalCandidates: Array.Empty<object>(),
+                    // CR 115.4 — "any target": a creature, planeswalker or battle
+                    // on the battlefield, or a player. Without a gatherer the
+                    // request had no candidates and the activation was dropped.
+                    CandidateGatherer: ctx => ctx.AllPlayers
+                        .SelectMany(p => p.Zones.Battlefield.GetCards())
+                        .Where(Majik.Core.Targeting.DamageTargeting.IsAnyDamageTarget)
+                        .Cast<object>()
+                        .Concat(ctx.AllPlayers.Cast<object>())
+                        .ToList()),
             });
 
         card.AddAbility(pingAbility);

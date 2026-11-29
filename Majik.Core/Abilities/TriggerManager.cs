@@ -473,7 +473,7 @@ public class TriggerManager
                             }
                             var one = await Targeting.TargetCollection.CollectAsync(
                                 new[] { req.AsChosenMode() }, card: ta.Source as Cards.ICard,
-                                ctx, agent, throwOnInsufficient: false, ct);
+                                ctx, agent, throwOnInsufficient: false, ct, chooser: ta.Controller);
                             collected.Add(one.Count > 0 ? one[0] : Array.Empty<object>());
                         }
                     }
@@ -485,7 +485,8 @@ public class TriggerManager
                             ctx,
                             agent,
                             throwOnInsufficient: false,
-                            ct);
+                            ct,
+                            chooser: ta.Controller);
                     }
                     ta.SetChosenTargets(collected);
 

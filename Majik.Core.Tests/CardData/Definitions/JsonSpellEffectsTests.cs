@@ -117,9 +117,12 @@ public class JsonSpellEffectsTests
         _bob.Zones.Graveyard.AddCard(bear);
 
         var card = CastInstant("Unsummon", "{U}");
-        await CastAndResolve(card, def, bear);
+        // CR 601.2c: the target is already illegal when the spell is cast, so
+        // the cast is reversed and nothing happens to the target (#3667).
+        var cast = () => CastAndResolve(card, def, bear);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
 
-        bear.Zone.Should().Be(ZoneType.Graveyard, "illegal target at resolution → no-op (CR 608.2b)");
+        bear.Zone.Should().Be(ZoneType.Graveyard, "the cast was reversed: nothing happens to an illegal target (CR 601.2c)");
         _bob.Zones.Hand.GetCards().Should().NotContain(bear);
     }
 
@@ -313,7 +316,10 @@ public class JsonSpellEffectsTests
         _bob.Zones.Graveyard.AddCard(theirs);
 
         var card = CastInstant("Prey Upon", "{G}");
-        await CastFightAndResolve(card, PreyUponDef(), mine, theirs);
+        // CR 601.2c: the target is already illegal when the spell is cast, so
+        // the cast is reversed and nothing happens to the target (#3667).
+        var cast = () => CastFightAndResolve(card, PreyUponDef(), mine, theirs);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
 
         mine.Damage.Should().Be(0, "a fight needs both creatures — the other is gone");
         theirs.Damage.Should().Be(0);
@@ -405,9 +411,12 @@ public class JsonSpellEffectsTests
         _bob.Zones.Graveyard.AddCard(bear);
 
         var card = CastInstant("Excommunicate", "{2}{W}");
-        await CastAndResolve(card, def, bear);
+        // CR 601.2c: the target is already illegal when the spell is cast, so
+        // the cast is reversed and nothing happens to the target (#3667).
+        var cast = () => CastAndResolve(card, def, bear);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
 
-        bear.Zone.Should().Be(ZoneType.Graveyard, "illegal target at resolution → no-op (CR 608.2b)");
+        bear.Zone.Should().Be(ZoneType.Graveyard, "the cast was reversed: nothing happens to an illegal target (CR 601.2c)");
         _bob.Zones.Exile.GetCards().Should().NotContain(bear);
     }
 
@@ -475,7 +484,10 @@ public class JsonSpellEffectsTests
         _bob.Zones.Graveyard.AddCard(bear);
 
         var card = CastInstant("Vapor Snag", "{U}");
-        await CastAndResolve(card, def, bear);
+        // CR 601.2c: the target is already illegal when the spell is cast, so
+        // the cast is reversed and nothing happens to the target (#3667).
+        var cast = () => CastAndResolve(card, def, bear);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
 
         bear.Zone.Should().Be(ZoneType.Graveyard, "illegal target → no bounce (CR 608.2b)");
         _bob.LifeTotal.Should().Be(20, "no life loss when the target fizzles");
@@ -575,7 +587,10 @@ public class JsonSpellEffectsTests
         _bob.Zones.Graveyard.AddCard(bear);
 
         var card = CastInstant("Act of Treason", "{2}{R}");
-        await CastAndResolve(card, def, bear);
+        // CR 601.2c: the target is already illegal when the spell is cast, so
+        // the cast is reversed and nothing happens to the target (#3667).
+        var cast = () => CastAndResolve(card, def, bear);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
 
         bear.Controller.Should().BeSameAs(_bob, "illegal target at resolution → no control change (CR 608.2b)");
     }
@@ -668,7 +683,10 @@ public class JsonSpellEffectsTests
         var bobSpell = BobCasts(bear);
 
         var card = CastInstant("Negate", "{1}{U}");
-        await CastAndResolveWithGame(card, def, bobSpell);
+        // CR 601.2c: the target is already illegal when the spell is cast, so
+        // the cast is reversed and nothing happens to the target (#3667).
+        var cast = () => CastAndResolveWithGame(card, def, bobSpell);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
 
         // CR 608.2b — a creature spell is an illegal target for the noncreature
         // rider; the counter does nothing and the creature spell stays.

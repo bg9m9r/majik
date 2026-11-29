@@ -232,8 +232,10 @@ public class StubbornDenialTests
         var bobCreatureSpell = new Majik.Core.Spells.Spell(bobBear, _bob);
         _stack.Push(bobCreatureSpell);
 
-        await CastStubbornDenial(target: bobCreatureSpell, willOpponentPay: () => false);
-        _resolver.ResolveTop(_stack);
+        // CR 601.2c: the target is already illegal when the spell is cast, so
+        // the cast is reversed and nothing happens to the target (#3667).
+        var cast = () => CastStubbornDenial(target: bobCreatureSpell, willOpponentPay: () => false);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
 
         bobBear.Zone.Should().NotBe(ZoneType.Graveyard,
             because: "creature spell is illegal target → effect does nothing");

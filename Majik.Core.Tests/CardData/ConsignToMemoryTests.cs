@@ -202,17 +202,17 @@ public class ConsignToMemoryTests
         agent.QueueMana(ManaPayment.Empty);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
-        await _flow.CastAsync(
+        // CR 601.2c — a coloured spell is not a legal target for "target triggered ability or colorless spell":
+        // the cast is illegal and is reversed (CR 732.1).
+        var cast = () => _flow.CastAsync(
             _alice, consign,
             ConsignToMemoryFactory.BuildSpellDefinition(o => o, _stack),
             agent, ctx,
             alternativeCost: null);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
+        consign.Zone.Should().Be(ZoneType.Hand, "the illegal cast is reversed");
 
-        _resolver.ResolveTop(_stack);
-
-        // CR 608.2b — coloured spell is not in the printed predicate.
-        // Consign's effect does nothing; the spell is NOT sent to the
-        // graveyard by Consign (it may resolve normally on its own).
+        // The target is untouched.
         bobBolt.Zone.Should().NotBe(ZoneType.Graveyard,
             because: "Consign to Memory does not counter coloured spells");
     }
@@ -247,17 +247,17 @@ public class ConsignToMemoryTests
         agent.QueueMana(ManaPayment.Empty);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
-        await _flow.CastAsync(
+        // CR 601.2c — an activated ability is not a legal target for "target triggered ability or colorless spell":
+        // the cast is illegal and is reversed (CR 732.1).
+        var cast = () => _flow.CastAsync(
             _alice, consign,
             ConsignToMemoryFactory.BuildSpellDefinition(o => o, _stack),
             agent, ctx,
             alternativeCost: null);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
+        consign.Zone.Should().Be(ZoneType.Hand, "the illegal cast is reversed");
 
-        _resolver.ResolveTop(_stack);
-
-        // CR 608.2b — activated abilities are not in Consign's printed
-        // predicate. The ability remains on the stack (Consign's effect
-        // is a clean no-op).
+        // The target is untouched.
         _stack.GetAll().Should().Contain(ability,
             because: "Consign to Memory does not counter activated abilities — only triggered abilities");
         ranEffect.Should().BeFalse(

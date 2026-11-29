@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Players;
 using Majik.Core.Cards.Types;
 using Majik.Core.Rules;
 
@@ -45,8 +46,14 @@ public static class LandTypeSetting
         var retype = new SetSubtypesEffect(source, scope: p => scope(p), category: LandSubtypes.All, newSubtypes: newSubtypes);
         effects.Register(retype);
 
+        // The restriction registry is per game but ambient; a land of another
+        // game (or a fallback store shared by tests) is never this effect's.
+        bool InThisGame(Land land) =>
+            effects.PlayersProvider?.Invoke() is not { } players
+            || players.Any(p => ReferenceEquals(p, land.Controller ?? land.Owner));
+
         bool Loses(object? abilitySource) =>
-            abilitySource is Land land && effects.LosesRulesTextAbilities(land);
+            abilitySource is Land land && InThisGame(land) && effects.LosesRulesTextAbilities(land);
 
         var token = new object();
         ActivatedAbilityRestrictions.AddPredicateRestriction(token, a => a is not IManaAbility && Loses(a.Source));

@@ -1243,23 +1243,6 @@ public sealed class TurnDriver
             }
         }
 
-        // CR 602.2b / 601.2c — an ability is activated only with its required
-        // targets. Checked before the prompt for an agent that can pick only
-        // from the offered pool (a remote player: a prompt with no legal
-        // answer would strand them), and after it for every agent. Nothing
-        // is paid before targets, so abandoning is a clean rewind (CR 732.1);
-        // the player is told why. True = abandon.
-        bool ActivationTargetsShort(Player actor, string name, TargetRequest req, int offered, int? chosen)
-        {
-            var agent = _agents[actor];
-            var have = chosen ?? (agent.WantsSynthesizedTargetCandidates ? offered : int.MaxValue);
-            if (have >= req.MinTargets) return false;
-            agent.NotifyActionReversed(
-                $"Cannot activate {name}: target request '{req.Description}' needs {req.MinTargets} " +
-                $"legal target(s); {(chosen.HasValue ? "chosen" : "there are")} {have} (CR 602.2b).");
-            return true;
-        }
-
         async Task DispatchActivate(Player actor, PriorityAction.ActivateAbility activate, GameContext ctx)
         {
             // CR 602.5c / 305.7 — an ability an effect says can't be activated
@@ -1291,8 +1274,18 @@ public sealed class TurnDriver
             // same context). Matches the spell-cast gate's posture.
             var activateSpendContext = Majik.Core.Mana.ManaSpendContext.ForAbilityCost(
                 activate.Ability.Source as Majik.Core.Cards.ICard);
+            // #3692 — the mana part may also come from untapped sources (paid
+            // below, before the costs, exactly as a spell's mana is), so a
+            // proposal is stale only when the pool and those sources cannot
+            // cover it or a non-mana cost cannot be paid.
             if (!new Majik.Core.Costs.CostPayment().CanPayCosts(
-                    actor, activate.Ability.Costs, activateSpendContext))
+                    actor, activate.Ability.Costs, activateSpendContext)
+                && !(Majik.Core.Costs.ActivationMana.ManaPart(activate.Ability.Costs) is { } activateMana
+                    && new Majik.Core.Costs.CostPayment().CanPayCosts(
+                        actor, Majik.Core.Costs.ActivationMana.NonMana(activate.Ability.Costs), activateSpendContext)
+                    && manaResolver.TryAutoSelectSources(actor, activateMana, out _,
+                        Majik.Core.Costs.ActivationMana.SourceSpentByCost(
+                            activate.Ability.Costs, activate.Ability.Source as Majik.Core.Cards.ICard))))
             {
                 return;
             }
@@ -1323,40 +1316,25 @@ public sealed class TurnDriver
                 // agent declines still contributes an EMPTY inner list so later
                 // requests keep their index (Agatha reads chosen[1][0] for the
                 // recipient — request index 1 must stay the recipient group).
-                var chosenTargets = new List<IReadOnlyList<object>>();
-                foreach (var req in aa.TargetRequests)
+                // CR 601.2c / 602.2b — the shared pipeline: the legal pool for every
+                // seat kind, each chosen target checked against it, and an activation
+                // without its required targets reversed before anything is paid
+                // (CR 732.1); the player is told why.
+                List<IReadOnlyList<object>> chosenTargets;
+                try
                 {
-                    // Resolve any lazy CandidateGatherer against the live ctx
-                    // (mirrors AbilityActivationFlow / SpellCastFlow / TriggerManager
-                    // so the activated-ability dispatcher path honours the same
-                    // gatherer surface).
-                    var live = req.ResolveCandidates(ctx);
-                    var promptReq = ReferenceEquals(live, req.LegalCandidates)
-                        ? req
-                        : req.WithCandidates(live);
-                    // Name the source card/ability on the prompt label so the
-                    // player knows what they're choosing a target FOR (label-
-                    // only; targeting semantics unchanged). Mirrors
-                    // GameFacade.DispatchActivate.
-                    promptReq = promptReq.WithSourceLabel(aa.Source);
-                    var abilityName = (aa.Source as Majik.Core.Cards.ICard)?.Name ?? "ability";
-                    if (ActivationTargetsShort(actor, abilityName, req, live.Count, chosen: null)) return;
-                    var chosen = await _agents[actor].ChooseTargetsAsync(ctx, promptReq, ct: default);
-                    if (ActivationTargetsShort(actor, abilityName, req, live.Count, chosen.Count)) return;
-                    chosenTargets.Add(chosen);
-                    foreach (var obj in chosen)
-                    {
-                        var wrapper = obj switch
-                        {
-                            Majik.Core.Cards.Permanent perm => Majik.Core.Targeting.Target.Permanent(perm),
-                            Majik.Core.Cards.ICard card => Majik.Core.Targeting.Target.Card(card),
-                            Player p => Majik.Core.Targeting.Target.Player(p),
-                            Majik.Core.Spells.ISpell spell => Majik.Core.Targeting.Target.Spell(spell),
-                            Majik.Core.Abilities.IActivatedAbility ab => Majik.Core.Targeting.Target.Ability(ab),
-                            _ => null,
-                        };
-                        if (wrapper != null) targets.Add(wrapper);
-                    }
+                    chosenTargets = await Majik.Core.Targeting.TargetCollection.CollectAsync(
+                        aa.TargetRequests, card: null, ctx, _agents[actor], throwOnInsufficient: true,
+                        ct: default, labelSource: aa.Source, verb: "activate", chooser: actor);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    _agents[actor].NotifyActionReversed(ex.Message);
+                    return;
+                }
+                foreach (var obj in chosenTargets.SelectMany(slot => slot))
+                {
+                    if (Majik.Core.Targeting.Target.Wrap(obj) is { } wrapper) targets.Add(wrapper);
                 }
                 if (chosenTargets.Count > 0)
                 {
@@ -1417,6 +1395,14 @@ public sealed class TurnDriver
                     activate.Ability.Costs, x);
             }
 
+            // CR 601.2g / 602.2b — pay the mana from the pool and untapped
+            // sources, as for a spell (#3692). Mirrors GameFacade.DispatchActivate.
+            if (!await Majik.Core.Costs.ActivationMana.EnsureInPoolAsync(
+                    actor, activate.Ability, costsToPay, _agents[actor], ctx, manaResolver))
+            {
+                throw new Majik.Core.Players.Agents.CastCancelledException();
+            }
+
             var activator = new Majik.Core.Services.AbilityActivator(_stack, _eventBus);
             try
             {
@@ -1459,33 +1445,27 @@ public sealed class TurnDriver
             // TargetRequests via the activating player's agent (same loop the
             // ActivatedAbility dispatcher uses). The chosen objects are stored
             // on the stack object so its effects read them at resolution.
-            var chosenTargets = new List<IReadOnlyList<object>>();
             var targetWrappers = new List<Majik.Core.Targeting.ITarget>();
-            foreach (var req in loyalty.TargetRequests)
+            // CR 601.2c / 602.2b — the shared pipeline: the legal pool for every
+            // seat kind, each chosen target checked against it, and an activation
+            // without its required targets reversed before anything is paid
+            // (CR 732.1); the player is told why.
+            List<IReadOnlyList<object>> chosenTargets;
+            try
             {
-                var live = req.ResolveCandidates(ctx);
-                var promptReq = ReferenceEquals(live, req.LegalCandidates)
-                    ? req
-                    : req.WithCandidates(live);
-                if (ActivationTargetsShort(actor, loyalty.Source.Name, req, live.Count, chosen: null)) return;
-                var chosen = await _agents[actor].ChooseTargetsAsync(ctx, promptReq, ct: default);
-                if (ActivationTargetsShort(actor, loyalty.Source.Name, req, live.Count, chosen.Count)) return;
-                chosenTargets.Add(chosen);
-                foreach (var obj in chosen)
-                {
-                    Majik.Core.Targeting.ITarget? wrapper = obj switch
-                    {
-                        Majik.Core.Cards.Permanent perm => Majik.Core.Targeting.Target.Permanent(perm),
-                        Majik.Core.Cards.ICard card => Majik.Core.Targeting.Target.Card(card),
-                        Player p => Majik.Core.Targeting.Target.Player(p),
-                        Majik.Core.Spells.ISpell spell => Majik.Core.Targeting.Target.Spell(spell),
-                        Majik.Core.Abilities.IActivatedAbility ab => Majik.Core.Targeting.Target.Ability(ab),
-                        _ => null,
-                    };
-                    if (wrapper != null) targetWrappers.Add(wrapper);
-                }
+                chosenTargets = await Majik.Core.Targeting.TargetCollection.CollectAsync(
+                    loyalty.TargetRequests, card: null, ctx, _agents[actor], throwOnInsufficient: true,
+                    ct: default, labelSource: loyalty.Source, verb: "activate", chooser: actor);
             }
-
+            catch (InvalidOperationException ex)
+            {
+                _agents[actor].NotifyActionReversed(ex.Message);
+                return;
+            }
+            foreach (var obj in chosenTargets.SelectMany(slot => slot))
+            {
+                if (Majik.Core.Targeting.Target.Wrap(obj) is { } wrapper) targetWrappers.Add(wrapper);
+            }
             // CR 606.3/606.5 — pay the loyalty cost as the ability is put on
             // the stack (add/remove loyalty + mark once-per-turn).
             try

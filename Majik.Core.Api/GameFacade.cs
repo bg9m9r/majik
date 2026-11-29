@@ -649,38 +649,25 @@ public sealed class GameFacade : IDisposable
                 // SOURCE ability — without this stamp the chosen target was
                 // dropped (e.g. Yawgmoth's "-1/-1 on up to one target" never
                 // placed a counter). Mirrors DispatchLoyalty / TurnDriver.
-                var chosenTargets = new List<IReadOnlyList<object>>();
-                foreach (var req in aa.TargetRequests)
+                // CR 601.2c / 602.2b — the shared pipeline: the legal pool for every
+                // seat kind, each chosen target checked against it, and an activation
+                // without its required targets reversed before anything is paid
+                // (CR 732.1); the player is told why.
+                List<IReadOnlyList<object>> chosenTargets;
+                try
                 {
-                    // Resolve any lazy CandidateGatherer against the live ctx so
-                    // the prompt ships the legal candidate pool (the portal
-                    // renders only legal targets); mirrors TurnDriver /
-                    // SpellCastFlow / TriggerManager.
-                    var live = req.ResolveCandidates(ctx);
-                    var promptReq = ReferenceEquals(live, req.LegalCandidates)
-                        ? req
-                        : req.WithCandidates(live);
-                    // Name the source card/ability on the prompt label so the
-                    // player knows what they're choosing a target FOR (the bare
-                    // "up to one target creature" gave no clue which permanent
-                    // raised the prompt). Label-only — targeting semantics
-                    // unchanged. Mirrors TurnDriver.DispatchActivate.
-                    promptReq = promptReq.WithSourceLabel(aa.Source);
-                    var chosen = await agents[actor].ChooseTargetsAsync(ctx, promptReq, ct: default);
-                    chosenTargets.Add(chosen);
-                    foreach (var obj in chosen)
-                    {
-                        var wrapper = obj switch
-                        {
-                            Majik.Core.Cards.Permanent perm => Majik.Core.Targeting.Target.Permanent(perm),
-                            Majik.Core.Cards.ICard card => Majik.Core.Targeting.Target.Card(card),
-                            Player p => Majik.Core.Targeting.Target.Player(p),
-                            Majik.Core.Spells.ISpell spell => Majik.Core.Targeting.Target.Spell(spell),
-                            Majik.Core.Abilities.IActivatedAbility ab => Majik.Core.Targeting.Target.Ability(ab),
-                            _ => null,
-                        };
-                        if (wrapper != null) targets.Add(wrapper);
-                    }
+                    chosenTargets = await Majik.Core.Targeting.TargetCollection.CollectAsync(
+                        aa.TargetRequests, card: null, ctx, agents[actor], throwOnInsufficient: true,
+                        ct: default, labelSource: aa.Source, verb: "activate", chooser: actor);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    agents[actor].NotifyActionReversed(ex.Message);
+                    return;
+                }
+                foreach (var obj in chosenTargets.SelectMany(slot => slot))
+                {
+                    if (Majik.Core.Targeting.Target.Wrap(obj) is { } wrapper) targets.Add(wrapper);
                 }
                 if (chosenTargets.Count > 0)
                 {
@@ -736,6 +723,17 @@ public sealed class GameFacade : IDisposable
                     activate.Ability.Costs, x);
             }
 
+            // CR 601.2g / 602.2b — the mana cost is paid from the pool and the
+            // player's untapped mana sources, as for a spell (#3692): the
+            // player is asked for sources (empty means auto-pay) and their
+            // mana is added to the pool before the costs are paid. A cancel
+            // is a no-op for PriorityLoop, as for a cast.
+            if (!await Majik.Core.Costs.ActivationMana.EnsureInPoolAsync(
+                    actor, activate.Ability, costsToPay, agents[actor], ctx, manaResolver))
+            {
+                throw new Majik.Core.Players.Agents.CastCancelledException();
+            }
+
             var activator = new Majik.Core.Services.AbilityActivator(_stack, _bus);
             try
             {
@@ -767,31 +765,27 @@ public sealed class GameFacade : IDisposable
 
             // CR 602.2b — collect targets from the loyalty ability's
             // TargetRequests via the activating player's agent.
-            var chosenTargets = new List<IReadOnlyList<object>>();
             var targetWrappers = new List<Majik.Core.Targeting.ITarget>();
-            foreach (var req in loyalty.TargetRequests)
+            // CR 601.2c / 602.2b — the shared pipeline: the legal pool for every
+            // seat kind, each chosen target checked against it, and an activation
+            // without its required targets reversed before anything is paid
+            // (CR 732.1); the player is told why.
+            List<IReadOnlyList<object>> chosenTargets;
+            try
             {
-                var live = req.ResolveCandidates(ctx);
-                var promptReq = ReferenceEquals(live, req.LegalCandidates)
-                    ? req
-                    : req.WithCandidates(live);
-                var chosen = await agents[actor].ChooseTargetsAsync(ctx, promptReq, ct: default);
-                chosenTargets.Add(chosen);
-                foreach (var obj in chosen)
-                {
-                    Majik.Core.Targeting.ITarget? wrapper = obj switch
-                    {
-                        Majik.Core.Cards.Permanent perm => Majik.Core.Targeting.Target.Permanent(perm),
-                        Majik.Core.Cards.ICard card => Majik.Core.Targeting.Target.Card(card),
-                        Player p => Majik.Core.Targeting.Target.Player(p),
-                        Majik.Core.Spells.ISpell spell => Majik.Core.Targeting.Target.Spell(spell),
-                        Majik.Core.Abilities.IActivatedAbility ab => Majik.Core.Targeting.Target.Ability(ab),
-                        _ => null,
-                    };
-                    if (wrapper != null) targetWrappers.Add(wrapper);
-                }
+                chosenTargets = await Majik.Core.Targeting.TargetCollection.CollectAsync(
+                    loyalty.TargetRequests, card: null, ctx, agents[actor], throwOnInsufficient: true,
+                    ct: default, labelSource: loyalty.Source, verb: "activate", chooser: actor);
             }
-
+            catch (InvalidOperationException ex)
+            {
+                agents[actor].NotifyActionReversed(ex.Message);
+                return;
+            }
+            foreach (var obj in chosenTargets.SelectMany(slot => slot))
+            {
+                if (Majik.Core.Targeting.Target.Wrap(obj) is { } wrapper) targetWrappers.Add(wrapper);
+            }
             // CR 606.3/606.5 — pay the loyalty cost as the ability is put on the
             // stack (add/remove loyalty + mark once-per-turn).
             try

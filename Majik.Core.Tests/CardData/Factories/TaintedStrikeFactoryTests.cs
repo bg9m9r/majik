@@ -126,7 +126,10 @@ public class TaintedStrikeFactoryTests
         dead.SetZone(ZoneType.Graveyard);
         _bob.Zones.Graveyard.AddCard(dead);
 
-        await CastAndResolve(dead);
+        // CR 601.2c: the target is already illegal when the spell is cast, so
+        // the cast is reversed and nothing happens to the target (#3667).
+        var cast = () => CastAndResolve(dead);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
 
         dead.GetPower().Should().Be(2);
         dead.GetToughness().Should().Be(2);

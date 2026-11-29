@@ -84,6 +84,9 @@ public class FullGameGateTests
                        $"p50={P(0.50):F1}ms p95={P(0.95):F1}ms p99={P(0.99):F1}ms max={times[^1]:F0}ms");
         var slowest = results.OrderByDescending(r => r.Elapsed).First();
         _out.WriteLine($"GATE slowest: {slowest.Game} {slowest.Elapsed.TotalMilliseconds:F0}ms turns={slowest.Turns}");
+        // Games that ran to the turn cap: a rise means the bots
+        // stall more (holding a spell with nothing to aim it at, for example).
+        _out.WriteLine($"GATE turn-cap games={results.Count(r => r.Turns >= MaxTurns)} of {results.Count} (cap {MaxTurns} turns)");
 
         var bySignature = results
             .SelectMany(r => r.Signatures.Select(s => (Signature: s.Key, Detail: s.Value, r.Game)))
@@ -106,12 +109,23 @@ public class FullGameGateTests
             .GroupBy(x => x.Key).OrderBy(g => g.Key, StringComparer.Ordinal).ToList();
         foreach (var g in noChange)
         {
-            var tag = NoChangeAllowList.Entries.ContainsKey(g.Key) ? "known" : "NEW";
+            var tag = NoChangeAllowList.Entries.TryGetValue(g.Key, out var known) ? "known " + known : "NEW";
             var eg = g.Select(x => x.Game.ToString()).OrderBy(s => s, StringComparer.Ordinal).First();
             _out.WriteLine($"GATE nochange [{tag}] {g.Sum(x => x.Value)}x in {g.Count()} games {g.Key}  e.g. {eg}");
         }
+        foreach (var c in NoChangeAllowList.Entries.Values.GroupBy(e => e.Category).OrderBy(c => c.Key))
+            _out.WriteLine($"GATE nochange allow-list {c.Key}: {c.Count()}");
         var newNoChange = noChange.Select(g => g.Key).Where(k => !NoChangeAllowList.Entries.ContainsKey(k)).ToList();
         var goneNoChange = NoChangeAllowList.Entries.Keys.Except(noChange.Select(g => g.Key)).OrderBy(k => k, StringComparer.Ordinal).ToList();
+        if (NoChangeAllowListFile.UpdateRequested)
+        {
+            // MAJIK_UPDATE_NOCHANGE_ALLOWLIST=1: rewrite the list from this run (see NoChangeAllowList).
+            NoChangeAllowListFile.Write(noChange.Select(g => g.Key));
+            _out.WriteLine($"GATE nochange allow-list rewritten: {newNoChange.Count} added, {goneNoChange.Count} removed ({NoChangeAllowListFile.PathOnDisk})");
+            newNoChange.Clear();
+            goneNoChange.Clear();
+        }
+        foreach (var k in goneNoChange) _out.WriteLine($"GATE nochange [GONE] {k}");
 
         unlisted.Should().BeEmpty("a failure signature that is not on the allow-list is a new engine bug");
         newNoChange.Should().BeEmpty("a card whose cast or activation changed nothing, not on NoChangeAllowList, is a new engine bug");
