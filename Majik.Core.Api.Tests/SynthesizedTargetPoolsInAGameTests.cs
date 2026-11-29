@@ -70,7 +70,7 @@ public partial class FactorySpellsInAGameTests
     public async Task Bedevil_IsOfferedArtifactsCreaturesAndPlaneswalkers_AndDestroysANoncreatureArtifact()
     {
         var alice = new Seat { Hand = ["Bedevil"], Lands = [CardSubtype.Swamp, CardSubtype.Swamp, CardSubtype.Mountain] };
-        var bob = new Seat { Battlefield = ["Mind Stone", "Grizzly Bears", "Spreading Seas"] };
+        var bob = new Seat { Battlefield = ["Mind Stone", "Grizzly Bears", "Ghostly Prison"] };
         var t = Build(alice, bob);
         var offered = OfferedToAlice(t);
         var stone = t.Find(t.Bob, "Mind Stone", ZoneType.Battlefield)!;
@@ -79,7 +79,7 @@ public partial class FactorySpellsInAGameTests
             new Step(true, "Bedevil", () => true) { Targets = ["Mind Stone"] });
 
         offered.Should().Contain(new[] { "Mind Stone", "Grizzly Bears" })
-            .And.NotContain("Spreading Seas", "an enchantment is not an artifact, creature or planeswalker");
+            .And.NotContain("Ghostly Prison", "an enchantment is not an artifact, creature or planeswalker");
         offered.Should().NotContain(c => c == "Swamp" || c == "Mountain", "a land is not one of the listed types");
         stone.Zone.Should().Be(ZoneType.Graveyard);
     }
@@ -149,7 +149,7 @@ public partial class FactorySpellsInAGameTests
     public async Task AirshipCrash_IsOfferedArtifactsEnchantmentsAndFlyingCreatures_AndDestroysAnArtifact()
     {
         var alice = new Seat { Hand = ["Airship Crash"], Lands = Lands(CardSubtype.Forest, 3) };
-        var bob = new Seat { Battlefield = ["Mind Stone", "Spreading Seas", "Birds of Paradise", "Grizzly Bears"] };
+        var bob = new Seat { Battlefield = ["Mind Stone", "Ghostly Prison", "Birds of Paradise", "Grizzly Bears"] };
         var t = Build(alice, bob);
         var offered = OfferedToAlice(t);
         var stone = t.Find(t.Bob, "Mind Stone", ZoneType.Battlefield)!;
@@ -157,7 +157,7 @@ public partial class FactorySpellsInAGameTests
         await Play(t, alice, bob, 1, 0,
             new Step(true, "Airship Crash", () => true) { Targets = ["Mind Stone"] });
 
-        offered.Should().Contain(new[] { "Mind Stone", "Spreading Seas", "Birds of Paradise" },
+        offered.Should().Contain(new[] { "Mind Stone", "Ghostly Prison", "Birds of Paradise" },
             "an artifact, an enchantment, or a creature with flying (CR 115.1)");
         offered.Should().NotContain("Grizzly Bears", "a creature without flying is not a legal target");
         stone.Zone.Should().Be(ZoneType.Graveyard);
@@ -168,18 +168,24 @@ public partial class FactorySpellsInAGameTests
     {
         var alice = new Seat
         {
-            Hand = ["Goryo's Vengeance", "Ephemerate"], Graveyard = ["Griselbrand"],
-            Lands = [CardSubtype.Swamp, CardSubtype.Swamp, CardSubtype.Plains],
+            Hand = ["Goryo's Vengeance", "Lightning Bolt", "Unearth"], Graveyard = ["Thalia, Guardian of Thraben"],
+            Lands = [CardSubtype.Swamp, CardSubtype.Swamp, CardSubtype.Swamp, CardSubtype.Swamp, CardSubtype.Mountain, CardSubtype.Mountain], // Thalia taxes the Bolt and Unearth
         };
         var t = Build(alice, new Seat());
-        var griselbrand = t.Find(t.Alice, "Griselbrand", ZoneType.Graveyard)!;
+        var thalia = t.Find(t.Alice, "Thalia, Guardian of Thraben", ZoneType.Graveyard)!;
+        var returns = 0;
+        t.Facade.EventBus.Subscribe<Majik.Core.Events.CardMovedEvent>(e =>
+        {
+            if (ReferenceEquals(e.Card, thalia) && e.ToZone == ZoneType.Battlefield) returns++;
+        });
 
         await Play(t, alice, new Seat(), 1, 0,
-            new Step(true, "Goryo's Vengeance", () => true) { Targets = ["Griselbrand"] },
-            new Step(true, "Ephemerate", () => griselbrand.Zone == ZoneType.Battlefield) { Targets = ["Griselbrand"] });
+            new Step(true, "Goryo's Vengeance", () => true) { Targets = ["Thalia, Guardian of Thraben"] },
+            new Step(true, "Lightning Bolt", () => returns == 1 && thalia.Zone == ZoneType.Battlefield) { Targets = ["Thalia, Guardian of Thraben"] },
+            new Step(true, "Unearth", () => returns == 1 && thalia.Zone == ZoneType.Graveyard) { Targets = ["Thalia, Guardian of Thraben"] });
 
-        t.Alice.Zones.Exile.GetCards().Should().Contain(c => c.Name == "Ephemerate", "control: Ephemerate resolved");
-        griselbrand.Zone.Should().Be(ZoneType.Battlefield,
-            "CR 400.7 — after Ephemerate it is a new object, and Goryo's delayed exile does not follow it");
+        returns.Should().Be(2, "control: Goryo's Vengeance and then Unearth each returned her");
+        thalia.Zone.Should().Be(ZoneType.Battlefield,
+            "CR 400.7 — after she died and came back she is a new object, and Goryo's delayed exile does not follow her");
     }
 }
