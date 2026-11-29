@@ -94,7 +94,6 @@ public static class FaerieMacabreFactory
         // markers aren't supplied by KeywordBinder, so attach them inline
         // for consistency with SolitudeFactory / EnduranceFactory.
         // ----------------------------------------------------------------
-        card.AddAbility(new KeywordAbility("Flash", card, owner));
         card.AddAbility(new KeywordAbility("Flying", card, owner));
 
         // ----------------------------------------------------------------

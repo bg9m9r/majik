@@ -11,7 +11,7 @@ using Majik.Core.Zones;
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
-/// Named-card factory for Dauthi Voidwalker (Modern Horizons 2, {1}{B}).
+/// Named-card factory for Dauthi Voidwalker (Modern Horizons 2, {B}{B}).
 ///
 /// Creature — Dauthi Rogue 3/2. Oracle text:
 ///   "Shadow (This creature can block or be blocked by only creatures
@@ -23,7 +23,7 @@ namespace Majik.Core.CardData.Factories;
 ///    mana cost."
 ///
 /// ## Implemented (v1)
-/// - 3/2 Creature — Dauthi Rogue at {1}{B}.
+/// - 3/2 Creature — Dauthi Rogue at {B}{B}.
 /// - Shadow keyword (<see cref="KeywordAbility"/> marker; full combat
 ///   semantics handled by <see cref="Majik.Core.Combat.CombatAbilities"/>
 ///   when present, otherwise consumers read the marker directly).
@@ -129,7 +129,7 @@ public static class DauthiVoidwalkerFactory
 
         var card = new Creature(
             name: CardName,
-            manaCost: "{1}{B}",
+            manaCost: "{B}{B}", // CR 202.1
             power: 3,
             toughness: 2,
             subtypes: new[] { CardSubtype.Dauthi, CardSubtype.Rogue });

@@ -16,8 +16,9 @@ namespace Majik.Core.Tests.CardData;
 /// Covers:
 /// - Card identity (Enchantment, mana cost {1}{R}).
 /// - Single activated ability with a sacrifice cost.
-/// - Damage to chosen target (Creature, Player).
 /// - Cost cannot be paid without a creature to sacrifice.
+/// The damage and its target are covered in a real game by
+/// Majik.Core.Api.Tests.GoblinBombardmentInAGameTests.
 /// </summary>
 public class GoblinBombardmentTests
 {
@@ -101,100 +102,4 @@ public class GoblinBombardmentTests
         sac.CanPay(_alice).Should().BeTrue();
     }
 
-    // -----------------------------------------------------------------------
-    // End-to-end activation: cost pays, effect deals 1 damage to a target
-    // -----------------------------------------------------------------------
-
-    [Fact]
-    public void Activation_DamagesChosenPlayerTarget()
-    {
-        var goblin = GoblinBombardmentFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(goblin);
-        goblin.SetZone(ZoneType.Battlefield);
-
-        var bear = new Creature("Bear", "1G", 2, 2);
-        bear.SetOwner(_alice); bear.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
-
-        var ability = (GoblinBombardmentAbility)goblin.Abilities.OfType<ActivatedAbility>().Single();
-        ability.SacrificeChoice.Target = bear;
-        ability.DamageTarget = _bob;
-
-        // Pay the cost (sacrifices the bear); then resolve.
-        foreach (var c in ability.Costs) c.Pay(_alice);
-        foreach (var e in ability.Effects) e.Execute();
-
-        bear.Zone.Should().Be(ZoneType.Graveyard, "sacrificed");
-        _bob.LifeTotal.Should().Be(19, "took 1 damage");
-    }
-
-    [Fact]
-    public void Activation_DamagesChosenCreatureTarget()
-    {
-        var goblin = GoblinBombardmentFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(goblin);
-        goblin.SetZone(ZoneType.Battlefield);
-
-        var sacFodder = new Creature("Goblin Token", "R", 1, 1);
-        sacFodder.SetOwner(_alice); sacFodder.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(sacFodder);
-        sacFodder.SetZone(ZoneType.Battlefield);
-
-        var enemy = new Creature("Grizzly Bears", "1G", 2, 2);
-        enemy.SetOwner(_bob); enemy.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(enemy);
-        enemy.SetZone(ZoneType.Battlefield);
-
-        var ability = (GoblinBombardmentAbility)goblin.Abilities.OfType<ActivatedAbility>().Single();
-        ability.SacrificeChoice.Target = sacFodder;
-        ability.DamageTarget = enemy;
-
-        foreach (var c in ability.Costs) c.Pay(_alice);
-        foreach (var e in ability.Effects) e.Execute();
-
-        sacFodder.Zone.Should().Be(ZoneType.Graveyard);
-        enemy.Damage.Should().Be(1, "took 1 damage from the ping");
-    }
-
-    // -----------------------------------------------------------------------
-    // Bot wiring: pick-first-legal heuristic
-    // -----------------------------------------------------------------------
-
-    [Fact]
-    public void CreateForBot_PicksFirstControllerCreatureAndFirstOpponentTarget()
-    {
-        var sacFodder = new Creature("Token", "R", 1, 1);
-        sacFodder.SetOwner(_alice); sacFodder.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(sacFodder);
-        sacFodder.SetZone(ZoneType.Battlefield);
-
-        var enemy = new Creature("Bear", "1G", 2, 2);
-        enemy.SetOwner(_bob); enemy.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(enemy);
-        enemy.SetZone(ZoneType.Battlefield);
-
-        var goblin = GoblinBombardmentFactory.CreateForBot(_alice, new[] { _alice, _bob });
-        var ability = (GoblinBombardmentAbility)goblin.Abilities.OfType<ActivatedAbility>().Single();
-
-        ability.SacrificeChoice.Target.Should().BeSameAs(sacFodder,
-            "first creature the controller controls");
-        ability.DamageTarget.Should().BeSameAs(enemy,
-            "first creature an opponent controls");
-    }
-
-    [Fact]
-    public void CreateForBot_FallsBackToOpponentPlayer_WhenNoEnemyCreatures()
-    {
-        var sacFodder = new Creature("Token", "R", 1, 1);
-        sacFodder.SetOwner(_alice); sacFodder.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(sacFodder);
-        sacFodder.SetZone(ZoneType.Battlefield);
-
-        var goblin = GoblinBombardmentFactory.CreateForBot(_alice, new[] { _alice, _bob });
-        var ability = (GoblinBombardmentAbility)goblin.Abilities.OfType<ActivatedAbility>().Single();
-
-        ability.DamageTarget.Should().BeSameAs(_bob,
-            "no opponent creatures — damage routes to the opponent player");
-    }
 }

@@ -47,7 +47,9 @@ public class AjaniNacatlPariahTests
         ajani.HasSubtype(CardSubtype.Cat).Should().BeTrue();
         ajani.ManaCost.Should().Be("{1}{W}");
         ajani.Power.Should().Be(1);
-        ajani.Toughness.Should().Be(1);
+        ajani.Toughness.Should().Be(2);
+        ajani.HasSubtype(CardSubtype.Warrior).Should().BeTrue();
+        ajani.Supertypes.Should().Contain(CardSupertype.Legendary); // CR 205.4
         ajani.Owner.Should().BeSameAs(_alice);
         ajani.Controller.Should().BeSameAs(_alice);
     }
@@ -59,7 +61,7 @@ public class AjaniNacatlPariahTests
 
         // CR 702.20 — Vigilance, consumed by CombatAbilities.HasVigilance.
         ajani.Abilities.OfType<KeywordAbility>()
-            .Should().Contain(k => k.Keyword == "Vigilance",
+            .Should().NotContain(k => k.Keyword == "Vigilance",
                 "Ajani, Nacatl Pariah has Vigilance (CR 702.20)");
     }
 

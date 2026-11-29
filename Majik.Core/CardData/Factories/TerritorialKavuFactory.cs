@@ -10,7 +10,7 @@ using Majik.Core.Zones;
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
-/// Named-card factory for Territorial Kavu (Modern Horizons 2, {G}{W}).
+/// Named-card factory for Territorial Kavu (Modern Horizons 2, {R}{G}).
 ///
 /// Creature — Kavu 2/2. Oracle text:
 ///   "Domain — Territorial Kavu gets +1/+1 for each basic land type among
@@ -78,7 +78,7 @@ namespace Majik.Core.CardData.Factories;
 public static class TerritorialKavuFactory
 {
     public const string CardName = "Territorial Kavu";
-    public const string PrintedManaCost = "{G}{W}";
+    public const string PrintedManaCost = "{R}{G}"; // CR 202.1
 
     /// <summary>
     /// Construct Territorial Kavu with no live <see cref="ContinuousEffectsService"/>

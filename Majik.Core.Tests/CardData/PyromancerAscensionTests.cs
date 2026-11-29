@@ -48,10 +48,10 @@ public class PyromancerAscensionTests
 
         p.Name.Should().Be("Pyromancer Ascension");
         p.HasType(CardType.Enchantment).Should().BeTrue();
-        p.ManaCost.Should().Be("{U}{R}");
+        p.ManaCost.Should().Be("{1}{R}");
         p.ManaCostValue.TotalValue.Should().Be(2);
         var colors = CardColors.GetColors(p);
-        colors.Should().Contain(ManaColor.Blue);
+        colors.Should().NotContain(ManaColor.Blue);
         colors.Should().Contain(ManaColor.Red);
         p.Owner.Should().BeSameAs(_alice);
         p.Controller.Should().BeSameAs(_alice);
@@ -65,7 +65,7 @@ public class PyromancerAscensionTests
         dispatched.Should().BeOfType<Enchantment>();
         dispatched.Name.Should().Be("Pyromancer Ascension");
         dispatched.HasType(CardType.Enchantment).Should().BeTrue();
-        dispatched.ManaCost.Should().Be("{U}{R}");
+        dispatched.ManaCost.Should().Be("{1}{R}");
     }
 
     // ---------------------------------------------------------------

@@ -108,6 +108,7 @@ public static class OcelotPrideFactory
 
         // CR 702.15 — Lifelink. KeywordAbility marker consumed by the
         // standard combat-damage life-gain pipeline.
+        card.AddAbility(new KeywordAbility("First strike", card, owner)); // CR 702.7
         card.AddAbility(new KeywordAbility("Lifelink", card, owner));
 
         // ----------------------------------------------------------------
