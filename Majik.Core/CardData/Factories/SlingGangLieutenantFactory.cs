@@ -194,8 +194,7 @@ public static class SlingGangLieutenantFactory
 
 /// <summary>
 /// Mutable box for the chosen drain target so the effect closure can
-/// re-read it across activations (mirrors Goblin Bombardment's
-/// <c>PingEffectState</c>). Populated either directly by tests / bots via
+/// re-read it across activations. Populated either directly by tests / bots via
 /// <see cref="SlingGangLieutenantAbility.DrainTarget"/>, or from
 /// <see cref="ActivatedAbility.ChosenTargets"/> at resolution time when the
 /// real targeting flow supplied a "target player".

@@ -81,6 +81,83 @@ public sealed class GoblinBombardmentInAGameTests
         bob.LifeTotal.Should().Be(life - 1, "damage dealt to a player causes that much life loss (CR 120.3a)");
     }
 
+    [Fact]
+    public async Task Activated_AtAPlaneswalker_RemovesOneLoyalty()
+    {
+        var facade = GameFacade.Create("Alice", "Bob",
+            new[] { Shell("Goblin Bombardment"), Shell("Memnite") },
+            new[] { Shell("Teferi, Time Raveler") },
+            cardRepo: Repo);
+        var alice = facade.Alice;
+        var bob = facade.Bob;
+        var bombardment = OntoBattlefield(alice, "Goblin Bombardment");
+        OntoBattlefield(alice, "Memnite");
+        var teferi = (Planeswalker)OntoBattlefield(bob, "Teferi, Time Raveler");
+        teferi.AddLoyalty(4 - teferi.Loyalty);
+
+        await facade.StartAsync();
+        var ability = bombardment.Abilities.OfType<ActivatedAbility>().Single();
+        await facade.SubmitAsync(new ActivateAbilityCommand(bombardment.InstanceId, ability.Id) { PlayerId = alice.Id });
+        await facade.SubmitAsync(new ChooseTargetsCommand(new[] { teferi.InstanceId }) { PlayerId = alice.Id });
+        await facade.SubmitAsync(new PassPriorityCommand { PlayerId = alice.Id });
+        await facade.SubmitAsync(new PassPriorityCommand { PlayerId = bob.Id });
+
+        teferi.Loyalty.Should().Be(3, "damage dealt to a planeswalker removes that much loyalty (CR 120.3c, 306.7)");
+    }
+
+    [Fact]
+    public async Task TargetThatLeavesInResponse_IsDealtNoDamage()
+    {
+        var facade = GameFacade.Create("Alice", "Bob",
+            new[] { Shell("Goblin Bombardment"), Shell("Memnite"), Shell("Ornithopter") },
+            Array.Empty<ICard>(),
+            cardRepo: Repo);
+        var alice = facade.Alice;
+        var bob = facade.Bob;
+        var bombardment = OntoBattlefield(alice, "Goblin Bombardment");
+        var memnite = OntoBattlefield(alice, "Memnite");
+        var ornithopter = (Creature)OntoBattlefield(alice, "Ornithopter");
+        var prompts = new List<PromptDto>();
+        facade.SubscribePrompts(prompts.Add);
+        await facade.StartAsync();
+        var ability = bombardment.Abilities.OfType<ActivatedAbility>().Single();
+        var life = bob.LifeTotal;
+
+        // First activation: sacrifice Memnite, aim at Ornithopter.
+        await Activate(facade, prompts, alice.Id, bombardment, ability, sacrifice: memnite.InstanceId, target: ornithopter.InstanceId);
+        memnite.Zone.Should().Be(ZoneType.Graveyard);
+        // In response: sacrifice Ornithopter, the first activation's target, aim at Bob.
+        await Activate(facade, prompts, alice.Id, bombardment, ability, sacrifice: ornithopter.InstanceId, target: bob.Id);
+        ornithopter.Zone.Should().Be(ZoneType.Graveyard, "the target leaves the battlefield while the first activation waits");
+        facade.LiveStack.Count.Should().Be(2);
+
+        for (var i = 0; i < 2; i++)
+        {
+            await facade.SubmitAsync(new PassPriorityCommand { PlayerId = alice.Id });
+            await facade.SubmitAsync(new PassPriorityCommand { PlayerId = bob.Id });
+        }
+
+        facade.LiveStack.Count.Should().Be(0, "both activations have resolved");
+        bob.LifeTotal.Should().Be(life - 1, "the second activation dealt its damage");
+        ornithopter.Damage.Should().Be(0, "a target that left the battlefield is illegal and is dealt no damage (CR 608.2b)");
+    }
+
+    /// <summary>Activate and answer the target and sacrifice prompts.</summary>
+    private static async Task Activate(GameFacade facade, List<PromptDto> prompts, Guid seat, ICard source, ActivatedAbility ability, Guid sacrifice, Guid target)
+    {
+        await facade.SubmitAsync(new ActivateAbilityCommand(source.InstanceId, ability.Id) { PlayerId = seat });
+        for (var i = 0; i < 4; i++)
+        {
+            var p = prompts.Last();
+            if (p.ExpectedKinds.Contains(nameof(ChooseTargetsCommand)))
+                await facade.SubmitAsync(new ChooseTargetsCommand(new[] { target }) { PlayerId = seat });
+            else if (p.ExpectedKinds.Contains(nameof(ChoiceCommand)))
+                await facade.SubmitAsync(new ChoiceCommand(p.ChoiceView!.Kind, new[] { sacrifice }) { PlayerId = seat });
+            else break;
+        }
+    }
+
+
     /// <summary>Move the deck-built card from wherever setup put it onto its
     /// owner's battlefield, without summoning sickness.</summary>
     private static Permanent OntoBattlefield(Majik.Core.Players.Player owner, string name)
