@@ -65,8 +65,11 @@ public partial class FactorySpellsInAGameTests
     // An X spell under Trinisphere: Wrath of the Skies {X}{W}{W} with X = 0
     // is raised to {1}{W}{W}; with X = 2 its total, {2}{W}{W}, is above the
     // minimum and is not raised. (Permanent X spells: issues 3655, 3855.)
+    // X = 1 is the case that tells the order apart: the total {1}{W}{W} is
+    // already three, so it is not raised; X added after the minimum asked four.
     [Theory]
     [InlineData(0, "{1}{W}{W}", 3)]
+    [InlineData(1, "{1}{W}{W}", 3)]
     [InlineData(2, "{2}{W}{W}", 4)]
     public async Task WrathOfTheSkies_WithTrinisphere_PaysTheChosenXOrTheMinimum(int x, string total, int lands)
     {
@@ -77,6 +80,72 @@ public partial class FactorySpellsInAGameTests
             new Step(true, "Wrath of the Skies", () => true) { Xs = [x, 0] }, total, lands, checkOption: false);
 
         t.Find(t.Alice, "Wrath of the Skies", ZoneType.Graveyard).Should().NotBeNull("the Wrath resolved");
+    }
+
+    // Damping Sphere: "Each spell a player casts costs {1} more to cast for
+    // each other spell that player has cast this turn." The count is the
+    // caster's spells this turn, read before the spell being cast counts
+    // (CR 601.2f), and it starts again each turn: Alice's first Bolt on her
+    // turn is {R}, her second {1}{R}, and her Bolt on Bob's turn {R} again.
+    [Fact]
+    public async Task DampingSphere_TaxesEachOtherSpellCastThisTurn_AndResetsNextTurn()
+    {
+        var alice = new Seat
+        {
+            Hand = ["Lightning Bolt", "Lightning Bolt", "Lightning Bolt"], Lands = Lands(CardSubtype.Mountain, 4), AutoPay = true,
+        };
+        var bob = new Seat { Battlefield = ["Damping Sphere"] };
+        var t = Build(alice, bob);
+        var watch = new CostWatch(t, "Lightning Bolt", "Normal");
+        var offered = new List<string>();
+        t.Observe = p =>
+        {
+            watch.Observe(p);
+            if (p.PlayerId != t.Alice.Id) return;
+            var bolt = t.Alice.Zones.Hand.GetCards().FirstOrDefault(c => c.Name == "Lightning Bolt");
+            var option = bolt is null ? null : p.LegalActions?.CastOptions?.FirstOrDefault(o => o.CardInstanceId == bolt.InstanceId && o.Kind == "Normal");
+            if (option is not null) lock (offered) if (offered.Count == 0 || offered[^1] != $"{t.Facade.CurrentTurn}:{option.ManaCost}") offered.Add($"{t.Facade.CurrentTurn}:{option.ManaCost}");
+        };
+
+        await Play(t, alice, bob, 2, 0,
+            new Step(true, "Lightning Bolt", () => t.Facade.CurrentTurn == 1) { Targets = ["Bob"] },
+            new Step(true, "Lightning Bolt", () => t.Facade.CurrentTurn == 1 && t.Alice.Zones.Graveyard.GetCards().Any(c => c.Name == "Lightning Bolt")) { Targets = ["Bob"] },
+            new Step(true, "Lightning Bolt", () => t.Facade.CurrentTurn == 2) { Targets = ["Bob"] });
+
+        watch.Totals.Should().Equal(["{R}", "{1}{R}", "{R}"], "the mana prompt asks {1} more for each other spell Alice cast this turn");
+        offered.Should().ContainInOrder(["1:{R}", "1:{1}{R}", "2:{R}"], "the cast option is priced the same way");
+        LandsTapped(t.Alice).Should().Be(4, "three on her turn, one on Bob's");
+        t.Bob.LifeTotal.Should().Be(11);
+    }
+
+    // X paid with mana and with life (Bond of Agony {X}{B}, "as an additional
+    // cost, pay X life"): X = 1 makes the mana total {1}{B}, which Trinisphere
+    // raises to {2}{B}; the life is paid as well, and not raised.
+    [Fact]
+    public async Task BondOfAgony_XIsOne_WithTrinisphere_CostsTwoAndB_AndOneLife()
+    {
+        var alice = new Seat { Hand = ["Bond of Agony"], Lands = Lands(CardSubtype.Swamp, 4), AutoPay = true };
+        var bob = new Seat { Battlefield = ["Trinisphere"] };
+
+        var t = await CastAndCheckCost(alice, bob, 0,
+            new Step(true, "Bond of Agony", () => true) { Xs = [1] }, "{2}{B}", 3, checkOption: false);
+
+        t.Alice.LifeTotal.Should().Be(19, "X = 1 is paid as 1 life (CR 119.4)");
+        t.Bob.LifeTotal.Should().Be(19, "each other player loses X life");
+    }
+
+    // X paid only with life (Toxic Deluge {2}{B}): X is not mana, so the mana
+    // total is the printed {2}{B}, already three under Trinisphere (#3881).
+    [Fact]
+    public async Task ToxicDeluge_XIsFour_WithTrinisphere_CostsTwoAndB_AndFourLife()
+    {
+        var alice = new Seat { Hand = ["Toxic Deluge"], Lands = Lands(CardSubtype.Swamp, 4), AutoPay = true };
+        var bob = new Seat { Battlefield = ["Trinisphere"] };
+
+        var t = await CastAndCheckCost(alice, bob, 0,
+            new Step(true, "Toxic Deluge", () => true) { Xs = [4] }, "{2}{B}", 3, checkOption: false);
+
+        t.Alice.LifeTotal.Should().Be(16, "X = 4 is paid as 4 life, not mana");
     }
     // A conditional reduction on the spell itself (Avatar of Woe): with ten
     // creature cards in all graveyards it costs {B}{B}.
