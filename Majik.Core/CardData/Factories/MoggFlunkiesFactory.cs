@@ -7,7 +7,7 @@ using Majik.Core.Players;
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
-/// Mogg Flunkies ({2}{R}, Creature — Goblin 3/3): "This creature can't attack
+/// Mogg Flunkies ({1}{R}, Creature — Goblin 3/3): "This creature can't attack
 /// or block alone." The shape comes from <c>mogg-flunkies.json</c>; the
 /// restriction is two markers, <see cref="CombatDeclarationRules.CantAttackAloneKeyword"/>
 /// and <see cref="CombatDeclarationRules.CantBlockAloneKeyword"/>, which

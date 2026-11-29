@@ -2,7 +2,7 @@
   "name": "Mogg Flunkies",
   "types": ["Creature"],
   "subtypes": ["Goblin"],
-  "manaCost": "{2}{R}",
+  "manaCost": "{1}{R}",
   "power": 3,
   "toughness": 3,
   "abilities": []
