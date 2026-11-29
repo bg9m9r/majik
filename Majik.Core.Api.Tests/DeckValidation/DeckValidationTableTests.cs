@@ -21,7 +21,7 @@ public class DeckValidationTableTests(ITestOutputHelper output)
     private static readonly Dictionary<string, int> GapAllowance = new(StringComparer.Ordinal)
     {
         ["Burn"] = 74,
-        ["Yawg"] = 88,
+        ["Yawg"] = 85,
     };
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
