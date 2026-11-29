@@ -206,4 +206,83 @@ public class UnsupportedSpellsTests
         rejection.Should().Contain("not supported yet");
         cast.Should().NotContain("Reckless Impulse", "the rejected cast never began");
     }
+    /// <summary>
+    /// Issue 3640 — the split-card table matches the card data, covers every
+    /// implemented split card, and the halves with no live definition are
+    /// exactly <see cref="UnsupportedSpells.SplitHalves"/>. Every implemented
+    /// adventurer card has a definition for its adventure.
+    /// </summary>
+    [Fact]
+    public void SplitHalvesAndAdventures_WithoutADefinition_AreExactlyTheListedOnes()
+    {
+        ICard Wastes() => new Land("Wastes");
+        var facade = GameFacade.Create("Alice", "Bob",
+            Enumerable.Range(0, 40).Select(_ => Wastes()).ToList(),
+            Enumerable.Range(0, 40).Select(_ => Wastes()).ToList(), cardRepo: Repo);
+        var resolver = SpellDefinitionResolverFactory.Create(
+            Repo, facade.Replacements, facade.ContinuousEffects, facade.Triggers, facade.EventBus)!;
+        var stack = new Majik.Core.Stack.Stack();
+
+        var unresolved = new SortedSet<string>(StringComparer.Ordinal);
+        var tableNames = Majik.Core.Game.SplitCards.All.Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
+        var dataSplitCards = new SortedSet<string>(StringComparer.Ordinal);
+        var adventures = 0;
+        foreach (var name in ImplementedCardNames.All)
+        {
+            if (Repo.GetByName(name) is not { TypeLine: { } typeLine } entity || !typeLine.Contains("//")) continue;
+            var sides = typeLine.Split(" // ");
+            static bool Spell(string side) => side.StartsWith("Instant") || side.StartsWith("Sorcery");
+            if (sides.Length == 2 && Spell(sides[0]) && Spell(sides[1]) && !sides[1].Contains("Adventure")
+                && entity.Name == name)
+            {
+                dataSplitCards.Add(name);
+                var spec = Majik.Core.Game.SplitCards.Named(name);
+                spec.Should().NotBeNull($"{name} is a split card: add it to SplitCards");
+                entity.ManaCost.Should().Be($"{spec!.Left.ManaCost} // {spec.Right.ManaCost}", $"{name}'s half costs");
+                sides[0].StartsWith("Sorcery").Should().Be(spec.Left.IsSorcery, $"{name}'s left half type");
+                sides[1].StartsWith("Sorcery").Should().Be(spec.Right.IsSorcery, $"{name}'s right half type");
+                var card = DeckCardBuilder.BuildFromShell(DeckCardShellBuilder.Build(entity), facade.Alice, Repo,
+                    facade.Replacements, facade.ContinuousEffects, routeThroughNamedFactories: true);
+                Majik.Core.Game.SplitCards.For(card).Should().BeSameAs(spec, $"the deck-built {card.Name} is {name}");
+                foreach (var half in new[] { Majik.Core.Game.SplitCardCast.Half.Left, Majik.Core.Game.SplitCardCast.Half.Right })
+                {
+                    Majik.Core.Game.SpellDefinition? def;
+                    try { def = resolver(Majik.Core.Game.SplitCards.HalfReference(card, half), facade.Alice, stack); }
+                    catch (InvalidOperationException) { def = null; }
+                    if (def is null) unresolved.Add(spec[half].Name);
+                }
+                continue;
+            }
+            if (sides.Length == 2 && sides[1].Contains("Adventure"))
+            {
+                ICard built;
+                try
+                {
+                    built = DeckCardBuilder.BuildFromShell(DeckCardShellBuilder.Build(entity), facade.Alice, Repo,
+                        facade.Replacements, facade.ContinuousEffects, routeThroughNamedFactories: true);
+                }
+                catch (Exception) { continue; }
+                if (built is not Card { AdventureSpec: { } adventure }) continue;
+                adventures++;
+                // CR 715.2 — the adventure's characteristics are the data's
+                // second face: its name, mana cost and card type.
+                var faceNames = entity.Name.Split(" // ");
+                var faceCosts = (entity.ManaCost ?? "").Split(" // ");
+                adventure.Name.Should().Be(faceNames[1], $"{name}'s adventure name");
+                faceCosts.Should().HaveCount(2, $"{name}'s card data gives a cost per face");
+                adventure.ManaCost.Should().Be(Majik.Core.ValueObjects.ManaCost.Parse(faceCosts[1]),
+                    $"{adventure.Name}'s mana cost is printed {faceCosts[1]}");
+                adventure.IsSorcery.Should().Be(sides[1].StartsWith("Sorcery"), $"{adventure.Name} is a{(sides[1].StartsWith("Sorcery") ? " sorcery" : "n instant")}");
+                (sides[1].StartsWith("Sorcery") || sides[1].StartsWith("Instant")).Should().BeTrue($"{adventure.Name}'s type line {sides[1]}");
+                adventure.BuildDefinition(facade.Alice, raw => raw).Should().NotBeNull($"{adventure.Name}'s definition");
+            }
+        }
+
+        dataSplitCards.Should().BeEquivalentTo(tableNames, "SplitCards lists exactly the implemented split cards");
+        adventures.Should().BeGreaterThan(4, "Bonecrusher Giant, Brazen Borrower, Murderous Rider and others are implemented");
+        string.Join(", ", unresolved.Except(UnsupportedSpells.SplitHalves)).Should().BeEmpty(
+            "these split halves have no live definition: implement them, or (only if that cannot be done now) list them");
+        string.Join(", ", UnsupportedSpells.SplitHalves.Except(unresolved).Order(StringComparer.Ordinal)).Should().BeEmpty(
+            "these listed split halves now resolve: remove them from the list");
+    }
 }

@@ -330,8 +330,15 @@ public class PriorityPolicy
                 // card converts into a long-term battlefield asset.
                 current + _weights.ManaSources * 1,
 
+            PriorityAction.CastSpell { AlternativeCost: Majik.Core.Costs.EvokeAlternativeCost evoke } cs =>
+                current + ProjectEvokeDelta(cs.Card, evoke, ctx, self),
+
+            // CR 702.33 — a kicked spell does more; credit the extra mana
+            // spent like a bigger spell, so kicking wins when it can be paid.
             PriorityAction.CastSpell cs =>
-                ScoreCastSpell(cs.Card, self, current),
+                ScoreCastSpell(cs.Card, self, current)
+                + (cs.AdditionalCosts?.OfType<Majik.Core.Costs.KickerAdditionalCost>()
+                    .Sum(k => _weights.Tempo * k.KickerCost.TotalValue) ?? 0),
 
             PriorityAction.ActivateAbility aa =>
                 // CR 602 — activated abilities. Mana abilities are already
@@ -415,6 +422,28 @@ public class PriorityPolicy
                 break;
         }
 
+        return delta;
+    }
+
+    /// <summary>
+    /// CR 702.74a — an evoked creature is sacrificed as it enters, so only its
+    /// enters-the-battlefield effect is worth anything; no body is credited.
+    /// The card leaves hand, and an evoke that exiles a card costs a second
+    /// card. The effect is credited like a one-shot spell (its mana value in
+    /// tempo), and only when there is something to aim it at: an opposing
+    /// creature or a spell on the stack. Otherwise evoking scores below passing.
+    /// </summary>
+    private double ProjectEvokeDelta(
+        ICard card, Majik.Core.Costs.EvokeAlternativeCost evoke, GameContext ctx, Player self)
+    {
+        double delta = -_weights.HandSize * (evoke.ExiledCard is null ? 1 : 2);
+        var opponentHasCreature = ctx.AllPlayers
+            .Where(p => !ReferenceEquals(p, self))
+            .Any(p => p.Zones.Battlefield.GetCards().Any(c => c.HasType(Majik.Core.Cards.Types.CardType.Creature)));
+        if (opponentHasCreature || ctx.Stack.Count > 0)
+        {
+            delta += _weights.Tempo * Math.Max(1, ApproxCmc(card));
+        }
         return delta;
     }
 
