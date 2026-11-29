@@ -84,6 +84,6 @@ Sheoldred's Edict	3	-	• Each opponent sacrifices a creature token of their cho
 Sheoldred's Edict	4	-	• Each opponent sacrifices a planeswalker of their choice.
 Thoughtseize	0	-	{B} Sorcery
 Thoughtseize	1	-	Target player reveals their hand. You choose a nonland card from it. That player discards that card. You lose 2 life.
-Toxic Deluge	0	FactorySpellsInAGameTests.ToxicDeluge_PaysXLife_NotMana_AndGivesEveryCreatureMinusX	{2}{B} Sorcery
+Toxic Deluge	0	FactorySpellsInAGameTests.ToxicDeluge_Characteristics_ThreeManaOneBlack_ASorcery	{2}{B} Sorcery
 Toxic Deluge	1	FactorySpellsInAGameTests.ToxicDeluge_CannotPayMoreLifeThanItsCasterHas, FactorySpellsInAGameTests.ToxicDeluge_PaysXLife_NotMana_AndGivesEveryCreatureMinusX	As an additional cost to cast this spell, pay X life.
 Toxic Deluge	2	FactorySpellsInAGameTests.ToxicDeluge_PaysXLife_NotMana_AndGivesEveryCreatureMinusX	All creatures get -X/-X until end of turn.

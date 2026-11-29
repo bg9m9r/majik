@@ -19,6 +19,10 @@ public partial class FactorySpellsInAGameTests
 {
     [Fact]
     [Validates("Toxic Deluge", 0)]
+    public Task ToxicDeluge_Characteristics_ThreeManaOneBlack_ASorcery() =>
+        ProveSpellCharacteristics("Toxic Deluge", CardSubtype.Swamp, CardSubtype.Forest, 3, instant: false, ["Grizzly Bears"]);
+
+    [Fact]
     [Validates("Toxic Deluge", 1)]
     [Validates("Toxic Deluge", 2)]
     public async Task ToxicDeluge_PaysXLife_NotMana_AndGivesEveryCreatureMinusX()
