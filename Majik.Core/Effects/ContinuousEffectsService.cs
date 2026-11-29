@@ -258,6 +258,10 @@ public sealed class ContinuousEffectsService
         // expire only at its controller's NEXT untap step (see
         // ExpireAtControllersNextUntap). Harmless for all other effects.
         effect.CreatedOnTurn = _currentTurnNumber;
+        // CR 400.7 / 611.3a — a static ability's effect remembers whether its
+        // source was on the battlefield as it was registered (see
+        // StaticAbilityEffect.HasEnded).
+        if (effect is StaticAbilityEffect staticEffect) staticEffect.NoteRegistered();
         _effects.Add(effect);
         // CR 613 — an effect's existence/applicability frequently gates on its
         // SOURCE permanent's state (IsActive() ⇒ source on battlefield; "you
@@ -295,7 +299,13 @@ public sealed class ContinuousEffectsService
         BumpGeneration();
     }
 
-    /// <summary>Drop any inactive (expired) effects.</summary>
+    /// <summary>
+    /// Drop every effect that has ended (<see cref="ContinuousEffect.HasEnded"/>).
+    /// An effect that only does not apply right now stays: a static ability
+    /// whose condition is false (Dragon's Rage Channeler without delirium,
+    /// CR 611.3a) or whose source has not entered yet (Equipment in the
+    /// library) must apply again once the condition holds (#3805).
+    /// </summary>
     public void Prune()
     {
         // CR 613.6e — when a Layer-6 ability-grant ends, the granted ability
@@ -316,7 +326,7 @@ public sealed class ContinuousEffectsService
         // each inactive effect as it is removed.
         _effects.RemoveAll(e =>
         {
-            if (e.IsActive()) return false;
+            if (!e.HasEnded()) return false;
             e.OnExpired();
             // Log-only removal surface — published here (this is its own
             // funnel; Prune does NOT route through Unregister, so no

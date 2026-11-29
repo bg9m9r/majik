@@ -169,7 +169,7 @@ public static class ArdentRecruitFactory
     /// (<see cref="IsActive"/> gate — belt-and-braces alongside the
     /// ETB/LTB lifecycle wiring in <see cref="MetalcraftLifecycle"/>).
     /// </summary>
-    public sealed class MetalcraftSelfPumpStaticEffect : ContinuousEffect
+    public sealed class MetalcraftSelfPumpStaticEffect : StaticAbilityEffect
     {
         private readonly Creature _source;
 

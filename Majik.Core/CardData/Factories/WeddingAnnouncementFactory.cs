@@ -289,7 +289,7 @@ public static class WeddingAnnouncementFactory
     /// <see cref="ControllerCreatureAnthemEffect"/> (which is sealed); the
     /// AppliesTo / Apply logic mirrors that anthem's all-creatures branch.</para>
     /// </summary>
-    private sealed class BackFaceAnthemEffect : ContinuousEffect
+    private sealed class BackFaceAnthemEffect : StaticAbilityEffect
     {
         private readonly Permanent _src;
         private readonly int _power;

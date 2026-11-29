@@ -111,7 +111,7 @@ public static class TemperedSteelFactory
 ///     control").
 ///   - Target has <see cref="CardType.Artifact"/>.
 /// </summary>
-public sealed class TemperedSteelAnthemEffect : ContinuousEffect
+public sealed class TemperedSteelAnthemEffect : StaticAbilityEffect
 {
     private readonly Permanent _source;
 

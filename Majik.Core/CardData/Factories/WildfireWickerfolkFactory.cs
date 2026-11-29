@@ -145,7 +145,7 @@ public static class WildfireWickerfolkFactory
     /// delirium (CR 702.105) and on the creature being on the battlefield. One
     /// instance per layer is registered by <see cref="DeliriumLifecycle"/>.
     /// </summary>
-    private sealed class DeliriumGrantEffect : ContinuousEffect
+    private sealed class DeliriumGrantEffect : StaticAbilityEffect
     {
         private readonly Creature _source;
         private readonly Player _controller;
