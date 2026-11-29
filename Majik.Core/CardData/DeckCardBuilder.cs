@@ -104,9 +104,11 @@ public static class DeckCardBuilder
                 shell.Name, new CardBuildContext(owner, contextEntity, services));
             if (contextBuilt != null)
             {
-                return FinishRoutedBuild(contextBuilt, contextEntity, owner, services.Replacements, services.Effects,
+                var finished = FinishRoutedBuild(contextBuilt, contextEntity, owner, services.Replacements, services.Effects,
                     services.Triggers, services.Zones, services.EventBus,
                     factoryRegisteredReplacements: services.Replacements.Count > replacementsBefore);
+                BindTriggersToZone(finished, services.Triggers);
+                return finished;
             }
         }
 
@@ -399,6 +401,19 @@ public static class DeckCardBuilder
     /// registers onto it unconditionally whenever the repo returns a matching
     /// shock-land entity (CR 614).
     /// </summary>
+    /// <summary>
+    /// CR 603.6 / 113.6 — a context-built card's triggered abilities are
+    /// registered exactly while the card is in one of their active zones. The
+    /// TriggerManager re-syncs on <c>CardMovedEvent</c>, which a direct move
+    /// (an effect that edits the zones itself) never publishes; binding on
+    /// the card's own zone change covers every move.
+    /// </summary>
+    private static void BindTriggersToZone(ICard card, TriggerManager triggers)
+    {
+        if (card is not Majik.Core.Cards.Card concrete) return;
+        triggers.BindCard(card);
+        concrete.ZoneChanged += (_, _) => triggers.BindCard(card);
+    }
     private static void BindCardAbilities(
         ICard card,
         Player controller,

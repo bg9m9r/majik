@@ -87,7 +87,15 @@ public static class WildNacatlFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var s = ctx.Services;
-        return Create(ctx.Owner, s.Effects, s.EventBus);
+        var card = Create(ctx.Owner, effects: null, eventBus: null);
+        // CR 611.3a — the land-subtype pumps apply while Nacatl is in play.
+        ctx.WhileOnBattlefield(card, () =>
+        {
+            var pump = new LandSubtypeSelfPumpStaticEffect(card, s.Effects);
+            s.Effects.Register(pump);
+            return () => s.Effects.Unregister(pump);
+        });
+        return card;
     }
 
     /// <summary>

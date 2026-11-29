@@ -31,18 +31,18 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
         ["Cori-Steel Cutter"] = "the second spell of the turn made no Monk token (flurry)",
         ["Cursed Totem"] = "Walking Ballista can still be activated with Cursed Totem in play",
         ["Emperor of Bones"] = "has 0 +1/+1 counters after adapt 2, should be 2; the activation is offered but does nothing",
-        ["Harbinger of the Seas"] = "Bob's Steam Vents has subtypes [Island,Mountain], should be only Island (CR 305.7)",
+        ["Harbinger of the Seas"] = "not migrated to the build context, so the deck-built card wires no effect: Steam Vents keeps Mountain, taps for {R} and Mutavault keeps its ability (CR 305.7; the shared LandTypeSetting applies once migrated, #3654)",
         ["Indatha Triome"] = "land, built by binders not its factory: has no cycling ability in the hand; cycling from the hand is also not offered by any prompt (#3652)",
         ["Karn, the Great Creator"] = "Bob can still activate Mishra's Bauble",
         ["Kataki, War's Wage"] = "Bob kept Mishra's Bauble through his upkeep without paying {1}",
         ["Krang, Master Mind"] = "is 1/4, should be 3/4",
         ["Laboratory Maniac"] = "Alice lost drawing from an empty library (CR 704.5b); the replacement should win the game",
         ["Leyline of the Guildpact"] = "Grizzly Bears has 1 colours, should be all five; Island has [Island], should have every basic land type",
-        ["Magus of the Moon"] = "Bob's Steam Vents has subtypes [Island,Mountain], should be only Mountain (CR 305.7)",
+        ["Magus of the Moon"] = "not migrated to the build context, so the deck-built card wires no effect: Steam Vents keeps Island, taps for {U} and Mutavault keeps its ability (CR 305.7; the shared LandTypeSetting applies once migrated, #3654)",
         ["Monumental Henge"] = "land, built by binders not its factory: has 0 activated abilities in play, prints 1",
         ["Nishoba Brawler"] = "is 0/3, should be 2/3",
         ["Ocelot Pride"] = "no Cat token at the end step after gaining life (life 23)",
-        ["Orcish Bowmasters"] = "no Orc Army was amassed: the token dies as a 0/0 (#3695)",
+        ["Orcish Bowmasters"] = "no Orc Army was amassed: the token dies as a 0/0; and the opponent-draw trigger never fires, because no CardDrawnEvent is published for a draw (#3695)",
         ["Pinnacle Monk"] = "after a noncreature spell it is 2/2, should be 3/3 (printed 2/2, prowess, CR 702.108)",
         ["Pithing Needle"] = "Bob can still activate Mishra's Bauble",
         ["Quantum Riddler"] = "its enters-draw with an empty hand left 1 cards in hand, should be 2 (one card, plus one more)",
@@ -141,13 +141,13 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
         ["Pithing Needle"] = () => BobCannotActivateBauble("Pithing Needle"),
 
         // ---- casting restrictions on the opponent (CR 101.2, 601.3) ----
-        ["Teferi, Time Raveler"] = () => BobCannotCastBolt("Teferi, Time Raveler"),
+        ["Teferi, Time Raveler"] = () => Both(BobCannotCastBolt("Teferi, Time Raveler"), TeferiLeavesBobCastsAgain()),
         ["Voice of Victory"] = () => BobCannotCastBolt("Voice of Victory"),
 
         // ---- triggered abilities (CR 603) ----
         ["Monastery Swiftspear"] = () => Prowess("Monastery Swiftspear", 2, 3),
         ["Pinnacle Monk"] = () => Prowess("Pinnacle Monk", 3, 3, graveyard: new[] { "Opt" }),
-        ["Orcish Bowmasters"] = OrcishBowmasters,
+        ["Orcish Bowmasters"] = () => Both(OrcishBowmasters(), BowmastersOpponentDraws()),
         ["Ocelot Pride"] = OcelotPride,
         ["Ranger-Captain of Eos"] = RangerCaptain,
         ["Static Prison"] = StaticPrison,
@@ -345,14 +345,26 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
     }
 
     private static Task<string?> NonbasicBecomes(string subject, CardSubtype has, CardSubtype lost) => CastThen(
-        new Seat(Hand: new[] { subject }, Battlefield: Basics2), new Seat(Battlefield: new[] { "Steam Vents" }),
+        new Seat(Hand: new[] { subject }, Battlefield: Basics2), new Seat(Battlefield: new[] { "Steam Vents", "Mutavault" }),
         subject, (_, _) => Array.Empty<Func<GameCommand?>>(),
         (t, _) =>
         {
+            // CR 305.7 — subtypes, mana and abilities: Steam Vents is only a
+            // {has} and taps only for that colour; Mutavault loses its
+            // activated ability (BloodMoonInAGameTests plays this out).
+            var problems = new List<string>();
             var vents = (Permanent)t.In(t.Bob, ZoneType.Battlefield, "Steam Vents");
+            var mutavault = (Permanent)t.In(t.Bob, ZoneType.Battlefield, "Mutavault");
             var cc = t.Facade.ContinuousEffects.Compute(vents);
-            return cc.Subtypes.Contains(has) && !cc.Subtypes.Contains(lost) ? null
-                : $"Bob's Steam Vents has subtypes [{string.Join(",", cc.Subtypes)}], should be only {has} (CR 305.7)";
+            if (!cc.Subtypes.Contains(has) || cc.Subtypes.Contains(lost))
+                problems.Add($"Bob's Steam Vents has subtypes [{string.Join(",", cc.Subtypes)}], should be only {has}");
+            var mana = string.Join(",", EffectiveManaAbilities.For(vents, t.Facade.ContinuousEffects)
+                .Select(a => a.ManaGenerated.ToString()).Distinct().Order());
+            var expected = Majik.Core.ValueObjects.ManaCost.Parse(BasicLandManaColors.Map[has]).ToString();
+            if (mana != expected) problems.Add($"Bob's Steam Vents taps for [{mana}], should be only {expected}");
+            if (!t.Facade.ContinuousEffects.LosesRulesTextAbilities(mutavault))
+                problems.Add("Bob's Mutavault keeps its activated ability");
+            return problems.Count == 0 ? null : string.Join("; ", problems) + " (CR 305.7)";
         });
 
     private static Task<string?> LeylineOfTheGuildpact() => CastThen(
@@ -501,6 +513,50 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
         return after ? "Bob can still cast Lightning Bolt on Alice's turn" : null;
     }
 
+    /// <summary>Teferi's restriction lasts only while he is on the battlefield
+    /// (CR 611.3a): Bob's 6/4 kills him in combat and Bob can cast Bolt on
+    /// Alice's turn again.</summary>
+    private static async Task<string?> TeferiLeavesBobCastsAgain()
+    {
+        var t = LiveTable.Create(new Seat(Hand: new[] { "Teferi, Time Raveler" }, Battlefield: Basics2),
+            new Seat(Hand: new[] { "Lightning Bolt" }, Battlefield: new[] { "Mountain", "Craw Wurm" }));
+        var teferi = t.In(t.Alice, ZoneType.Hand, "Teferi, Time Raveler");
+        var bolt = t.In(t.Bob, ZoneType.Hand, "Lightning Bolt");
+        t.BobAttacks.Add((t.In(t.Bob, ZoneType.Battlefield, "Craw Wurm").InstanceId, () => teferi.InstanceId));
+        var after = false;
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(teferi)), p =>
+        {
+            if (t.AliceTurn && teferi.Zone == ZoneType.Graveyard)
+                after |= p.LegalActions?.CastableCardIds.Contains(bolt.InstanceId) == true;
+            return null;
+        }, maxTurns: 3);
+        if (teferi.Zone != ZoneType.Graveyard) return $"control failed: Teferi did not die in combat (in {teferi.Zone}){Why(t)}";
+        return after ? null : "after Teferi died, Bob still cannot cast Lightning Bolt on Alice's turn";
+    }
+
+    /// <summary>"Whenever an opponent draws a card except the first one they
+    /// draw in each of their draw steps" — Bob's Opt on his turn draws a
+    /// second card: 1 damage and an Orc Army (CR 603.2).</summary>
+    private static async Task<string?> BowmastersOpponentDraws()
+    {
+        var t = LiveTable.Create(new Seat(Hand: new[] { "Orcish Bowmasters" }, Battlefield: Basics2),
+            new Seat(Hand: new[] { "Opt" }, Battlefield: new[] { "Island" }));
+        var bowmasters = t.In(t.Alice, ZoneType.Hand, "Orcish Bowmasters");
+        var opt = t.In(t.Bob, ZoneType.Hand, "Opt");
+        t.PreferTargets.Add(t.Bob.Id);
+        var lifeBeforeOpt = -1;
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(bowmasters)), p =>
+        {
+            if (t.AliceTurn || !t.IsMain || t.StackCount > 0 || opt.Zone != ZoneType.Hand) return null;
+            if (bowmasters.Zone != ZoneType.Battlefield) return null;
+            lifeBeforeOpt = t.Bob.LifeTotal;
+            return LiveTable.Cast(opt);
+        }, maxTurns: 2);
+        if (bowmasters.Zone != ZoneType.Battlefield) return $"control failed: Bowmasters was not on the battlefield{Why(t)}";
+        if (opt.Zone == ZoneType.Hand || lifeBeforeOpt < 0) return $"control failed: Bob did not cast Opt{Why(t)}";
+        return t.Bob.LifeTotal == lifeBeforeOpt - 1 ? null
+            : $"Bob drew a second card on his turn (Opt) and is at {t.Bob.LifeTotal}, should be {lifeBeforeOpt - 1}: the draw trigger never fires (no CardDrawnEvent is published for a draw, #3695)";
+    }
     // =====================================================================
     // triggered abilities
     // =====================================================================

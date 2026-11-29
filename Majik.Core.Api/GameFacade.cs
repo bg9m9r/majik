@@ -629,6 +629,15 @@ public sealed class GameFacade : IDisposable
 
         async Task DispatchActivate(Player actor, PriorityAction.ActivateAbility activate, GameContext ctx)
         {
+            // CR 602.5c / 305.7 — an ability an effect says can't be activated
+            // (Pithing Needle, Stony Silence, a land under Blood Moon) is not
+            // offered; one sent anyway is refused before anything is paid.
+            if (Majik.Core.Rules.ActivatedAbilityRestrictions.IsActivatedAbilityRestricted(activate.Ability))
+            {
+                agents[actor].NotifyActionReversed(
+                    $"Cannot activate {(activate.Ability.Source as Majik.Core.Cards.ICard)?.Name ?? "that ability"}: an effect says it can't be activated (CR 602.5c).");
+                return;
+            }
             var targets = new List<Majik.Core.Targeting.ITarget>();
             if (activate.Ability is Majik.Core.Abilities.ActivatedAbility aa)
             {

@@ -65,7 +65,25 @@ public static class TeferiTimeRavelerFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var s = ctx.Services;
-        return Create(ctx.Owner, opponentResolver: () => s.Players().Where(p => p != ctx.Owner).ToList(), targetResolver: () => ctx.Services.Players().OrderBy(p => p == ctx.Owner).SelectMany(p => p.Zones.Battlefield.GetCards().OfType<Permanent>()).ToList(), effects: s.Effects, eventBus: s.EventBus);
+        Planeswalker? teferi = null;
+        Player Me() => teferi is null ? ctx.Owner : CardBuildContext.ControllerOf(teferi);
+        teferi = Create(ctx.Owner,
+            opponentResolver: null,
+            targetResolver: () => s.Players().OrderBy(p => p == Me())
+                .SelectMany(p => p.Zones.Battlefield.GetCards().OfType<Permanent>()).ToList(),
+            effects: s.Effects,
+            eventBus: s.EventBus);
+        // CR 307.1 / 117.1a — "Each opponent can cast spells only any time
+        // they could cast a sorcery" while Teferi is on the battlefield; the
+        // opponents are those of his current controller (CR 108.4).
+        ctx.WhileOnBattlefield(teferi, () =>
+        {
+            var token = new object();
+            foreach (var p in s.Players().Where(p => !ReferenceEquals(p, Me())))
+                Majik.Core.Rules.CastingRestrictions.AddSorcerySpeedRestriction(token, p);
+            return () => Majik.Core.Rules.CastingRestrictions.RemoveSorcerySpeedRestriction(token);
+        });
+        return teferi;
     }
 
     /// <summary>

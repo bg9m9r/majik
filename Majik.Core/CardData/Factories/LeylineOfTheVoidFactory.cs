@@ -76,7 +76,15 @@ public static class LeylineOfTheVoidFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var s = ctx.Services;
-        return Create(ctx.Owner, s.Replacements);
+        var card = Create(ctx.Owner, replacements: null);
+        // CR 614.1a — the graveyard rewrite applies while Leyline is in play.
+        ctx.WhileOnBattlefield(card, () =>
+        {
+            var rewrite = new LeylineOfTheVoidRewrite(card);
+            s.Replacements.Register<ZoneMoveIntent>(rewrite);
+            return () => s.Replacements.Unregister<ZoneMoveIntent>(rewrite);
+        });
+        return card;
     }
 
     /// <summary>

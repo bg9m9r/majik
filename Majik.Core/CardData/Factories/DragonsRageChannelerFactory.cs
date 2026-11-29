@@ -81,7 +81,20 @@ public static class DragonsRageChannelerFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var s = ctx.Services;
-        return Create(ctx.Owner, s.EventBus, s.Triggers, s.Effects);
+        var card = Create(ctx.Owner, s.EventBus, s.Triggers, effects: null);
+        card.ActiveEffects = s.Effects;
+        // CR 702.105 / 611.3a — the delirium static (+2/+2, flying) applies
+        // only while DRC is on the battlefield, for its current controller.
+        ctx.WhileOnBattlefield(card, () =>
+        {
+            var controller = CardBuildContext.ControllerOf(card);
+            var pump = new DeliriumPumpEffect(card, controller, Layer.PT_Modify);
+            var flying = new DeliriumPumpEffect(card, controller, Layer.Abilities);
+            s.Effects.Register(pump);
+            s.Effects.Register(flying);
+            return () => { s.Effects.Unregister(pump); s.Effects.Unregister(flying); };
+        });
+        return card;
     }
 
     /// <summary>
