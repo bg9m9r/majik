@@ -57,9 +57,9 @@ public static class GalvanicDischargeFactory
     /// <summary>
     /// The printed oracle text: "Choose target creature or planeswalker. You
     /// get {E}{E}{E}, then you may pay any amount of {E}. Galvanic Discharge
-    /// deals that much damage to that permanent." The energy is gained even
-    /// if the target is gone at resolution (CR 608.2b: only the parts that
-    /// need the illegal target are skipped). The amount is asked through
+    /// deals that much damage to that permanent." Its only target being
+    /// illegal at resolution means the spell does not resolve (CR 608.2b), so
+    /// no energy is gained then. The amount is asked through
     /// the controller's agent (as Harnessed Lightning does) and clamped to
     /// the energy they have (CR 107.16).
     /// </summary>
@@ -87,10 +87,11 @@ public static class GalvanicDischargeFactory
                 {
                     Fx.Inline($"{CardName}: get {{E}}{{E}}{{E}}, pay any amount of {{E}}, deal that much damage", async ctx =>
                     {
-                        controller.GainEnergy(3);
+                        // CR 608.2b — an illegal sole target: the spell doesn't resolve.
                         if (targetRaw is not Permanent target) return;
                         if (target.Zone != Majik.Core.Zones.ZoneType.Battlefield) return;
                         if (!target.HasType(CardType.Creature) && !target.HasType(CardType.Planeswalker)) return;
+                        controller.GainEnergy(3);
                         var agent = ctx.Agent ?? AgentRegistry.Get(controller);
                         var paid = agent != null
                             ? await agent.ChooseXAsync(ctx.Game!, source: source).ConfigureAwait(false)

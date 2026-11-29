@@ -492,7 +492,7 @@ public class FactorySpellsInAGameTests
         AssertSettled(t, bears, courser);
     }
 
-    [Fact(Skip = "real-game bug: CombatFlow grants the declare-attackers priority window before it records the attackers in CombatMembershipRegistry, so a spell cast in that step sees no attacking creatures")]
+    [Fact(Skip = "#3627: CombatFlow grants the declare-attackers priority window before it records the attackers in CombatMembershipRegistry, so a spell cast in that step sees no attacking creatures")]
     public async Task SettleTheWreckage_InTheDeclareAttackersStep_ExilesTheAttackers()
     {
         var alice = new Seat { Hand = ["Settle the Wreckage"], Lands = Lands(CardSubtype.Plains, 4) };
@@ -584,7 +584,7 @@ public class FactorySpellsInAGameTests
         t.Alice.EnergyCounters.Should().Be(1, "X energy gained, two paid");
     }
 
-    [Fact(Skip = "real-game bug: the cascade trigger exiles Living End and leaves it in exile; nothing in a live game casts the card cascade found (CascadeAction expects its caller to)")]
+    [Fact(Skip = "#3628: the cascade trigger exiles Living End and leaves it in exile; nothing in a live game casts the card cascade found (CascadeAction expects its caller to)")]
     public async Task LivingEnd_CascadedInto_SwapsGraveyardCreaturesAndBattlefieldCreatures()
     {
         var alice = new Seat
@@ -608,7 +608,7 @@ public class FactorySpellsInAGameTests
         bears.Zone.Should().Be(ZoneType.Graveyard);
     }
 
-    [Fact(Skip = "real-game gap: suspend is not wired in a live game (no Suspend cast option, no SuspendedCardRegistry), and with no mana cost Glimpse of Tomorrow can't be cast from hand")]
+    [Fact(Skip = "#3629: suspend is not wired in a live game (no Suspend cast option, no SuspendedCardRegistry), and with no mana cost Glimpse of Tomorrow can't be cast from hand")]
     public async Task GlimpseOfTomorrow_IsSuspended_AndResolvesWhenTheLastTimeCounterIsRemoved()
     {
         var alice = new Seat { Hand = ["Glimpse of Tomorrow"], Battlefield = ["Grizzly Bears"], Lands = Lands(CardSubtype.Mountain, 2) };
