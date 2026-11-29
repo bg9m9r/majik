@@ -1175,14 +1175,13 @@ public sealed class TurnDriver
             // mana pool first. When the pool fully covers the cost we don't
             // need to prompt the agent for sources at all (drag-to-cast UX
             // in the portal: float mana via ActivateManaAbilityCommand,
-            // then cast and have the cost paid silently). Hybrid/Phyrexian
-            // pips need agent input even when raw colour counts add up, so
-            // we restrict the auto-pay short-circuit to plain WUBRG+generic
-            // costs. ManaPaymentResolver.Pay with an empty source list
-            // still consumes from the actual pool — same code path the
-            // existing prompt route hits when the agent picks no sources.
-            var canAutoPayFromPool = cost.HybridPips.Count == 0
-                && cost.PhyrexianPips.Count == 0
+            // then cast and have the cost paid silently). The pool pays a
+            // hybrid pip with a matching half (CR 107.4e); Phyrexian pips need
+            // the player's choice of mana or life (CR 107.4f, #3885), so a
+            // cost with one is not paid silently. ManaPaymentResolver.Pay
+            // with an empty source list still consumes from the actual pool —
+            // same code path the prompt route hits when the agent picks no sources.
+            var canAutoPayFromPool = cost.PhyrexianPips.Count == 0
                 && actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor)).CanPay(payableCost);
 
             ManaPayment payment;
@@ -1436,6 +1435,15 @@ public sealed class TurnDriver
                         Majik.Core.Costs.ActivationMana.SourceSpentByCost(
                             activate.Ability.Costs, activate.Ability.Source as Majik.Core.Cards.ICard))))
             {
+                // #3718 — say why: a stale proposal or a cost the player's
+                // mana cannot pay (a hybrid pip needs one of its halves,
+                // CR 107.4e) is refused before anything is paid (CR 602.2b).
+                var costText = Majik.Core.Costs.ActivationMana.ManaPart(activate.Ability.Costs, actor)?.ToBraceString();
+                _agents[actor].NotifyActionReversed(
+                    $"Cannot activate {(activate.Ability.Source as Majik.Core.Cards.ICard)?.Name ?? "that ability"}: " +
+                    (costText is null
+                        ? "its cost cannot be paid now (CR 602.2b)."
+                        : $"its cost {costText} cannot be paid with the mana available (CR 602.2b, 107.4e)."));
                 return;
             }
 

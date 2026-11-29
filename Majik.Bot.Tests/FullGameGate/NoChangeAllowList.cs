@@ -22,6 +22,7 @@ public static class NoChangeAllowList
 
     public static readonly IReadOnlyDictionary<string, NoChangeEntry> Entries = new Dictionary<string, NoChangeEntry>(StringComparer.Ordinal)
     {
+        ["NoChange|Activation|(face-down manifested creature)"] = Defect(3914, "turning face up uses the stack, so a second activation finds it face up; a special action (CR 116.2b)"),
         ["NoChange|Activation|Aether Vial"] = Undiagnosed(),
         ["NoChange|Activation|Arcbound Ravager"] = Undiagnosed(),
         ["NoChange|Activation|Artist's Talent"] = Undiagnosed(),
@@ -32,6 +33,7 @@ public static class NoChangeAllowList
         ["NoChange|Activation|Dalkovan Encampment"] = Defect(3897, "a permission or 'this turn' trigger the gate does not see, or the engine does not register"),
         ["NoChange|Activation|Dryad Arbor"] = Defect(3898, "a loyalty or costless activation resolves with no change; to diagnose"),
         ["NoChange|Activation|Emperor of Bones"] = Defect(3896, "the bot adapts a creature that already has +1/+1 counters (CR 701.46a)"),
+        ["NoChange|Activation|Ghost Quarter"] = Defect(3899, "two Ghost Quarters target the same land; the second finds it gone at resolution (CR 608.2b)"),
         ["NoChange|Activation|Guide of Souls"] = Undiagnosed(),
         ["NoChange|Activation|Karn, the Great Creator"] = Defect(3898, "a loyalty or costless activation resolves with no change; to diagnose"),
         ["NoChange|Activation|Mistrise Village"] = Defect(3897, "a permission or 'this turn' trigger the gate does not see, or the engine does not register"),
@@ -46,6 +48,7 @@ public static class NoChangeAllowList
         ["NoChange|Activation|Umezawa's Jitte"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b)"),
         ["NoChange|Activation|World Breaker"] = Undiagnosed(),
         ["NoChange|Activation|Young Wolf"] = Defect(3898, "a loyalty or costless activation resolves with no change; to diagnose"),
+        ["NoChange|Cast|Disrupting Shoal"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
         ["NoChange|Cast|Flashback"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
         ["NoChange|Cast|Force of Despair"] = Undiagnosed(),
         ["NoChange|Cast|Force of Negation"] = Defect(3553, "the spell template binds 'target spell' for 'target noncreature spell', so the bot aims it at a creature spell and the effect does nothing (the factory definition is unused, #3617)"),
@@ -57,17 +60,13 @@ public static class NoChangeAllowList
         ["NoChange|Cast|Nourishing Shoal"] = Undiagnosed(),
         ["NoChange|Cast|Prismatic Ending"] = Undiagnosed(),
         ["NoChange|Cast|Pyroclasm"] = Undiagnosed(),
-        ["NoChange|Cast|Disrupting Shoal"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
-        ["NoChange|Activation|(face-down manifested creature)"] = Defect(3914, "turning face up uses the stack, so a second activation finds it face up; a special action (CR 116.2b)"),
-        ["NoChange|Cast|Spell Snare"] = Defect(3899, "no target left at resolution; to diagnose"),
         ["NoChange|Cast|Shatterskull Smashing"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
-        ["NoChange|Cast|Stern Scolding"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
+        ["NoChange|Cast|Spell Snare"] = Defect(3899, "no target left at resolution; to diagnose"),
         ["NoChange|Cast|Suppression Ray"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
         ["NoChange|Cast|Supreme Verdict"] = Undiagnosed(),
         ["NoChange|Cast|Thraben Charm"] = Defect(3656, "modal spell bound with no effects"),
         ["NoChange|Cast|Violent Outburst"] = Undiagnosed(),
         ["NoChange|Cast|Wrath of the Skies"] = Undiagnosed(),
-        ["NoChange|Reversed|Drown in the Loch"] = Defect(3900, "the bot chooses a mode or target the engine did not offer"),
         ["NoChange|Reversed|Kozilek's Command"] = Defect(3900, "the bot chooses a mode or target the engine did not offer"),
         ["NoChange|Reversed|Witherbloom Charm"] = Defect(3900, "the bot chooses a mode or target the engine did not offer"),
     };
