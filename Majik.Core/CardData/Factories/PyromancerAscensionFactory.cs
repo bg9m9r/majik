@@ -10,7 +10,7 @@ using Majik.Core.Zones;
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
-/// Named-card factory for Pyromancer Ascension (Zendikar, {U}{R}).
+/// Named-card factory for Pyromancer Ascension (Zendikar, {1}{R}).
 ///
 /// Enchantment. Oracle text:
 ///   "Whenever you cast an instant or sorcery spell that has the same name
@@ -21,7 +21,7 @@ namespace Majik.Core.CardData.Factories;
 ///    spell and a copy of it."
 ///
 /// ## Implemented (v1)
-/// - <b>Enchantment {U}{R}</b> — card shape, owner / controller wired.
+/// - <b>Enchantment {1}{R}</b> — card shape, owner / controller wired.
 /// - <b>Quest-counter trigger (CR 603.1)</b>: an <see cref="EventTriggerCondition{T}"/>
 ///   over <see cref="SpellCastEvent"/> fires whenever the controller casts
 ///   an instant/sorcery whose name matches a card in their graveyard. On
@@ -83,7 +83,7 @@ namespace Majik.Core.CardData.Factories;
 public static class PyromancerAscensionFactory
 {
     public const string CardName = "Pyromancer Ascension";
-    public const string PrintedManaCost = "{U}{R}";
+    public const string PrintedManaCost = "{1}{R}"; // CR 202.1
     public const int CopyThreshold = 2;
 
     /// <summary>

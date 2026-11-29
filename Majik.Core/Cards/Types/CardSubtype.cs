@@ -700,4 +700,10 @@ public enum CardSubtype
     /// (Edge of Eternities) and the broader evasive hand-attack Specter lineage.
     /// CR 205.3m — flavour subtype with no inherent rules meaning of its own.</summary>
     Specter,
+
+    /// <summary>Wraith creature subtype — Street Wraith. CR 205.3m.</summary>
+    Wraith,
+
+    /// <summary>Carrier creature subtype — Plague Engineer. CR 205.3m.</summary>
+    Carrier,
 }

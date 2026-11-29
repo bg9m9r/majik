@@ -117,7 +117,7 @@ public static class PlagueEngineerFactory
             manaCost: Cost,
             power: Power,
             toughness: Toughness,
-            subtypes: new[] { CardSubtype.Phyrexian });
+            subtypes: new[] { CardSubtype.Phyrexian, CardSubtype.Carrier });
 
         card.SetOwner(owner);
         card.SetController(owner);

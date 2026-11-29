@@ -44,7 +44,7 @@ public class EldraziDisplacerFactoryTests
         var ed = EldraziDisplacerFactory.Create(_alice);
 
         ed.Name.Should().Be("Eldrazi Displacer");
-        ed.ManaCost.Should().Be("{2}{C}");
+        ed.ManaCost.Should().Be("{2}{W}");
         ed.Power.Should().Be(3);
         ed.Toughness.Should().Be(3);
         ed.HasType(CardType.Creature).Should().BeTrue();

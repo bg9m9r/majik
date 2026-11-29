@@ -91,7 +91,10 @@ public static class TypeLineParser
                 }
             }
 
-            if (Enum.TryParse<CardSubtype>(rightTokens[i], ignoreCase: true, out var sub))
+            // CR 205.3 — printed subtypes may carry an apostrophe or hyphen
+            // ("Urza's", "Power-Plant"); the enum names drop them.
+            var token = rightTokens[i].Replace("'", "").Replace("’", "").Replace("-", "");
+            if (Enum.TryParse<CardSubtype>(token, ignoreCase: true, out var sub))
             {
                 subtypes.Add(sub);
             }

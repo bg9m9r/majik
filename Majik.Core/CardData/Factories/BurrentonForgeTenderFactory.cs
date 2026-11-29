@@ -145,8 +145,7 @@ public sealed class BurrentonForgeTenderAbility : ActivatedAbility
 
     /// <summary>
     /// The chosen creature for damage prevention. Set this between
-    /// activations; <c>null</c> means the effect is a no-op (mirrors
-    /// Goblin Bombardment's <c>DamageTarget</c>).
+    /// activations; <c>null</c> means the effect is a no-op.
     /// </summary>
     public Creature? PreventionTarget
     {
@@ -235,7 +234,7 @@ public sealed record BurrentonForgeTenderResolution(
 /// <summary>
 /// Mutable box shared between the activated ability and its effect
 /// closure so the chosen target + last resolution travel with the
-/// instance (mirrors Goblin Bombardment's <c>PingEffectState</c>).
+/// instance.
 /// </summary>
 internal sealed class BurrentonForgeTenderState
 {

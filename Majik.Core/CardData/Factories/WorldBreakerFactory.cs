@@ -115,6 +115,10 @@ public static class WorldBreakerFactory
         // reads from the keyword set during attack/block validation.
         card.AddAbility(new KeywordAbility("Reach", card, owner));
 
+        // CR 702.114a — Devoid: this card has no colour.
+        card.SetDevoid(true);
+        card.AddAbility(new KeywordAbility("Devoid", card, owner));
+
         // ----------------------------------------------------------------
         // ETB trigger — "When this creature enters, exile target nonbasic
         // land." CR 603.6a + CR 701.21.

@@ -1,0 +1,250 @@
+using Majik.Core.Api.Commands;
+using Majik.Core.Api.Dtos;
+using Majik.Core.CardData;
+using Majik.Core.Cards;
+using Majik.Core.Players;
+using Majik.Core.Random;
+using Majik.Core.StateMachine;
+using Majik.Core.Zones;
+
+namespace Majik.Core.Api.Tests.DeckCardBehaviour;
+
+/// <summary>One seat's starting position. Every card is built from a deck shell
+/// through <see cref="GameFacade.Create"/>, the way a real game builds it.</summary>
+public sealed record Seat(
+    string[]? Hand = null,
+    string[]? Battlefield = null,
+    string[]? Graveyard = null,
+    string[]? Library = null,
+    int Wastes = 20);
+
+/// <summary>
+/// A real game through <see cref="GameFacade.StartFullGameAsync"/> with both
+/// seats answered by a script: the test decides what Alice (and Bob) do at
+/// each of their priority prompts; every other prompt gets a plain answer
+/// (targets from <see cref="PreferTargets"/> or the opponent's side, mana
+/// auto-paid, "may" answered yes, the first option of a choice, no attackers
+/// unless <see cref="Attack"/> is set).
+/// </summary>
+public sealed class LiveTable
+{
+    private static readonly ICardRepository Repo = new EmbeddedCardRepository();
+
+    public GameFacade Facade { get; }
+    public Player Alice => Facade.Alice;
+    public Player Bob => Facade.Bob;
+    public List<PromptDto> Prompts { get; } = new();
+    public List<string> Problems { get; } = new();
+
+    /// <summary>Ids tried first when a targets or choice prompt offers them.</summary>
+    public List<Guid> PreferTargets { get; } = new();
+
+    /// <summary>Names tried first when a choice offers named options.</summary>
+    public List<string> PreferNames { get; } = new();
+
+    /// <summary>Alice's attackers when she is asked to declare them.</summary>
+    public List<Guid> Attack { get; } = new();
+
+    /// <summary>The steps any prompt was seen in, and whether Bob had a turn:
+    /// a check that depends on a later step can tell it was reached.</summary>
+    public HashSet<StepStateType> StepsSeen { get; } = new();
+    public bool BobHadATurn { get; private set; }
+
+    private readonly HashSet<Guid> _placedHand = new();
+    private readonly HashSet<Guid> _tidied = new();
+
+    private LiveTable(GameFacade facade) => Facade = facade;
+
+    /// <summary>
+    /// The opening hand is drawn on top of the placed hand. At a seat's first
+    /// priority prompt the drawn cards go back to the bottom of its library,
+    /// so the hand is exactly the cards the test placed.
+    /// </summary>
+    private void Tidy(Player p)
+    {
+        if (!_tidied.Add(p.Id)) return;
+        foreach (var c in p.Zones.Hand.GetCards().Where(c => !_placedHand.Contains(c.InstanceId)).ToList())
+        {
+            p.Zones.Hand.RemoveCard(c);
+            p.Zones.Library.AddCard(c);
+            c.SetZone(ZoneType.Library);
+        }
+    }
+
+    public static LiveTable Create(Seat alice, Seat bob)
+    {
+        List<ICard> Deck(Seat s) =>
+            Enumerable.Range(0, s.Wastes).Select(_ => Shell("Wastes"))
+                .Concat((s.Hand ?? []).Concat(s.Battlefield ?? []).Concat(s.Graveyard ?? []).Concat(s.Library ?? []).Select(Shell))
+                .ToList();
+        var facade = GameFacade.Create("Alice", "Bob", Deck(alice), Deck(bob), cardRepo: Repo);
+        var t = new LiveTable(facade);
+        t.Place(facade.Alice, alice);
+        t.Place(facade.Bob, bob);
+        return t;
+    }
+
+    private static ICard Shell(string name) => DeckCardShellBuilder.Build(Repo.GetByName(name)
+        ?? throw new InvalidOperationException($"not in the card data: {name}"));
+
+    private void Place(Player p, Seat s)
+    {
+        ICard Take(string name)
+        {
+            var built = p.Zones.Library.GetCards().First(c => c.Name == name);
+            p.Zones.Library.RemoveCard(built);
+            return built;
+        }
+        foreach (var name in s.Hand ?? [])
+        {
+            var c = Take(name);
+            _placedHand.Add(c.InstanceId);
+            Move(p, c, ZoneType.Hand);
+        }
+        foreach (var name in s.Graveyard ?? []) Move(p, Take(name), ZoneType.Graveyard);
+        foreach (var name in s.Battlefield ?? [])
+        {
+            // Placed, not entered: the permanents a position starts with.
+            var c = Take(name);
+            c.SetController(p);
+            if (c is Creature creature) creature.ClearSummoningSickness();
+            else if (c is Permanent perm) perm.HasSummoningSickness = false;
+            Move(p, c, ZoneType.Battlefield);
+        }
+    }
+
+    private static void Move(Player p, ICard c, ZoneType to)
+    {
+        p.Zones.GetZone(to).AddCard(c);
+        c.SetZone(to);
+    }
+
+    public ICard In(Player p, ZoneType zone, string name) =>
+        p.Zones.GetZone(zone).GetCards().First(c => c.Name == name);
+
+    public bool IsMain => Facade.CurrentPhase is StepStateType.PreCombatMain or StepStateType.PostCombatMain;
+    public bool AliceTurn => Facade.ActivePlayerId == Alice.Id;
+    public int StackCount => Facade.LiveStack.Count;
+
+    /// <summary>
+    /// Play until the game ends or <paramref name="maxTurns"/> turns pass.
+    /// <paramref name="alice"/> / <paramref name="bob"/> are asked at every
+    /// priority prompt of that seat and return a command, or null to pass.
+    /// </summary>
+    public async Task RunAsync(
+        Func<PromptDto, GameCommand?> alice,
+        Func<PromptDto, GameCommand?>? bob = null,
+        int maxTurns = 1)
+    {
+        using var sub = Facade.SubscribePrompts(p =>
+        {
+            lock (Prompts) Prompts.Add(p);
+            GameCommand? answer;
+            try { answer = Answer(p, alice, bob); }
+            catch (Exception ex) { lock (Problems) Problems.Add($"script threw: {ex.Message}"); answer = new PassPriorityCommand(); }
+            if (answer is null) return;
+            var sent = answer with { PlayerId = p.PlayerId };
+            var task = Facade.SubmitAsync(sent);
+            _ = task.ContinueWith(r =>
+            {
+                lock (Problems) Problems.Add($"{sent.GetType().Name} rejected: {r.Exception!.GetBaseException().Message}");
+                // A refused command leaves the prompt open: pass it.
+                if (sent is not PassPriorityCommand && p.ExpectedKinds.Contains(nameof(PassPriorityCommand)))
+                    _ = Facade.SubmitAsync(new PassPriorityCommand { PlayerId = p.PlayerId }).ContinueWith(_ => { });
+            }, TaskContinuationOptions.OnlyOnFaulted);
+        });
+        await Facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: maxTurns, rng: new GameRandom(1));
+        var game = Facade.FullGameTask!;
+        if (await Task.WhenAny(game, Task.Delay(TimeSpan.FromSeconds(20))) != game)
+        {
+            lock (Problems) Problems.Add("the game did not finish in 20 seconds");
+            return;
+        }
+        try { await game; }
+        catch (Exception ex) { lock (Problems) Problems.Add($"game faulted: {ex.GetBaseException().Message}"); }
+    }
+
+    private GameCommand? Answer(PromptDto p, Func<PromptDto, GameCommand?> alice, Func<PromptDto, GameCommand?>? bob)
+    {
+        var isAlice = p.PlayerId == Alice.Id;
+        var me = isAlice ? Alice : Bob;
+        var them = isAlice ? Bob : Alice;
+        bool Expects(string kind) => p.ExpectedKinds.Contains(kind);
+
+        StepsSeen.Add(Facade.CurrentPhase);
+        if (Facade.ActivePlayerId == Bob.Id) BobHadATurn = true;
+        if (Expects(nameof(MulliganCommand))) return new MulliganCommand(Keep: true);
+        if (Expects(nameof(PassPriorityCommand)))
+        {
+            Tidy(me);
+            return (isAlice ? alice(p) : bob?.Invoke(p)) ?? new PassPriorityCommand();
+        }
+        if (Expects(nameof(ChooseTargetsCommand)))
+        {
+            var ids = (p.Candidates ?? Array.Empty<CardSnapshotDto>()).Select(c => c.InstanceId)
+                .Concat((p.PlayerCandidates ?? Array.Empty<PlayerCandidateDto>()).Select(c => c.Id))
+                .Concat((p.StackCandidates ?? Array.Empty<StackCandidateDto>()).Select(c => c.Id)).ToList();
+            Guid? pick = PreferTargets.FirstOrDefault(ids.Contains) is var pref && pref != Guid.Empty ? pref
+                : p.PlayerCandidates?.FirstOrDefault(c => c.Id == them.Id)?.Id
+                ?? ids.Cast<Guid?>().FirstOrDefault();
+            return new ChooseTargetsCommand(pick is { } id ? new[] { id } : Array.Empty<Guid>());
+        }
+        if (Expects(nameof(ChooseManaCommand))) return new ChooseManaCommand(Array.Empty<Guid>());
+        if (Expects(nameof(ChooseXCommand))) return new ChooseXCommand(Math.Clamp(1, p.MinX ?? 0, p.MaxX ?? 1));
+        if (Expects(nameof(ChooseModeCommand)))
+            return new ChooseModeCommand(p.ModeOptions?.FirstOrDefault(m => m.IsChoosable)?.Index ?? 0);
+        if (Expects(nameof(ChooseYesNoCommand))) return new ChooseYesNoCommand(true);
+        if (Expects(nameof(ChoiceCommand)))
+        {
+            var view = p.ChoiceView!;
+            if (view.Kind == "YesNo") return new ChoiceCommand(view.Kind, Array.Empty<Guid>(), YesNo: true);
+            var options = p.ChoiceOptions?.Select(o => (o.Id, o.Label)).ToList()
+                ?? (p.Candidates ?? Array.Empty<CardSnapshotDto>()).Select(c => (c.InstanceId, c.Name)).ToList();
+            var ordered = options
+                .OrderBy(o => PreferTargets.Contains(o.Item1) ? 0 : 1)
+                .ThenBy(o => PreferNames.FindIndex(n => string.Equals(n, o.Item2, StringComparison.OrdinalIgnoreCase)) is var i and >= 0 ? i : int.MaxValue)
+                .Select(o => o.Item1).ToList();
+            var n = Math.Min(view.Max, Math.Max(view.Min, 1));
+            return new ChoiceCommand(view.Kind, ordered.Take(n).ToList());
+        }
+        if (Expects(nameof(ChooseLibraryPickCommand)))
+            return new ChooseLibraryPickCommand((p.Candidates ?? p.LibraryView ?? Array.Empty<CardSnapshotDto>()).FirstOrDefault()?.InstanceId);
+        if (Expects(nameof(ChooseFromRevealedCommand)))
+            return new ChooseFromRevealedCommand(p.RevealView?.EligibleInstanceIds.FirstOrDefault() is { } rid && rid != Guid.Empty ? rid : null);
+        if (Expects(nameof(ChooseScryCommand)))
+            return new ChooseScryCommand(Array.Empty<Guid>(), (p.ScryView ?? Array.Empty<CardSnapshotDto>()).Select(c => c.InstanceId).ToList());
+        if (Expects(nameof(ChooseSurveilCommand)))
+            return new ChooseSurveilCommand(Array.Empty<Guid>(), (p.SurveilView ?? Array.Empty<CardSnapshotDto>()).Select(c => c.InstanceId).ToList());
+        if (Expects(nameof(ChooseCardsToBottomCommand)))
+            return new ChooseCardsToBottomCommand(me.Zones.Hand.GetCards().Take(p.BottomCount ?? 0).Select(c => c.InstanceId).ToList());
+        if (Expects(nameof(ChooseDamageDivisionCommand)))
+        {
+            var view = p.DamageDivisionView!;
+            return new ChooseDamageDivisionCommand(view.Targets.Select((t, i) =>
+                new DamageDivisionAllocationDto(t.TargetId, i == 0 ? view.TotalDamage - (view.Targets.Count - 1) : 1)).ToList());
+        }
+        if (Expects(nameof(OrderTriggersCommand)))
+            return new OrderTriggersCommand(p.TriggerOptions!.Select(t => t.TriggerId).ToList());
+        if (Expects(nameof(DeclareAttackersCommand)))
+            return new DeclareAttackersCommand(isAlice
+                ? Attack.Select(id => new AttackerDeclarationDto(id, them.Id)).ToList()
+                : Array.Empty<AttackerDeclarationDto>());
+        if (Expects(nameof(DeclareBlockersCommand))) return new DeclareBlockersCommand(Array.Empty<BlockerDeclarationDto>());
+        lock (Problems) Problems.Add("a prompt the table cannot answer: " + string.Join("/", p.ExpectedKinds));
+        return null;
+    }
+
+    /// <summary>A script that sends each command once, in order, at Alice's
+    /// priority prompts in her first main phase with an empty stack.</summary>
+    public Func<PromptDto, GameCommand?> InMain(params Func<GameCommand?>[] steps)
+    {
+        var next = 0;
+        return p =>
+        {
+            if (next >= steps.Length || !AliceTurn || !IsMain || StackCount > 0) return null;
+            return steps[next++]();
+        };
+    }
+
+    public static CastSpellCommand Cast(ICard card, int? x = null) => new(card.InstanceId, Array.Empty<Guid>(), x, null);
+}

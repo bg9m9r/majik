@@ -14,14 +14,14 @@ namespace Majik.Core.CardData.Factories;
 
 /// <summary>
 /// Named-card factory for Eldrazi Displacer (Oath of the Gatewatch,
-/// {2}{C}). Creature — Eldrazi 3/3. Oracle text (verified against
+/// {2}{W}). Creature — Eldrazi 3/3. Oracle text (verified against
 /// Scryfall):
 ///   "Devoid (This card has no color.)
 ///    {2}{C}: Exile another target creature, then return it to the
 ///    battlefield tapped under its owner's control. ({C} represents
 ///    colorless mana.)"
 ///
-/// The card's base shape (name, Creature, Eldrazi subtype, {2}{C}, 3/3)
+/// The card's base shape (name, Creature, Eldrazi subtype, {2}{W}, 3/3)
 /// is materialised from the embedded JSON definition
 /// (<c>eldrazi-displacer.json</c>) via
 /// <see cref="CardDefinitionLoader.FromEmbeddedResource"/> +
@@ -109,7 +109,7 @@ public static class EldraziDisplacerFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         // Base shape from the embedded JSON definition (name, Creature,
-        // Eldrazi subtype, {2}{C}, 3/3). The JSON carries no abilities —
+        // Eldrazi subtype, {2}{W}, 3/3). The JSON carries no abilities —
         // Devoid + the activated ability are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);

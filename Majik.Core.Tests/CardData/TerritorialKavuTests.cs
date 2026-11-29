@@ -59,7 +59,7 @@ public class TerritorialKavuTests
         kavu.Power.Should().Be(2);
         kavu.Toughness.Should().Be(2);
         kavu.HasSubtype(CardSubtype.Kavu).Should().BeTrue("Territorial Kavu is a Kavu (CR 205.3m)");
-        kavu.ManaCost.Should().Be("{G}{W}");
+        kavu.ManaCost.Should().Be("{R}{G}");
         kavu.Owner.Should().BeSameAs(_alice);
         kavu.Controller.Should().BeSameAs(_alice);
     }
@@ -73,7 +73,7 @@ public class TerritorialKavuTests
         card.Name.Should().Be("Territorial Kavu");
         card.HasType(CardType.Creature).Should().BeTrue();
         card.HasSubtype(CardSubtype.Kavu).Should().BeTrue();
-        card.ManaCost.Should().Be("{G}{W}");
+        card.ManaCost.Should().Be("{R}{G}");
     }
 
     // -----------------------------------------------------------------------

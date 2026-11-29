@@ -90,7 +90,7 @@ public static class StreetWraithFactory
             // CardSubtype enum has no Wraith value, so (matching the seed
             // type line, which TypeLineParser drops to an empty subtype set)
             // no subtype is assigned — NOT Zombie, which Street Wraith is not.
-            subtypes: System.Array.Empty<CardSubtype>());
+            subtypes: new[] { CardSubtype.Wraith });
 
         card.SetOwner(owner);
         card.SetController(owner);
