@@ -44,6 +44,29 @@ public class CombatSearchTests
     }
 
     [Fact]
+    public void AnExhaustedBudget_StillScoresEveryAttack_SoTheLethalSwingIsTaken()
+    {
+        // Issue 3602 — the shape of ScriptedBlockRemapTests: a lethal 4/4
+        // into a 1/1 chump blocker, opponent at 3. With no time left (a busy
+        // machine, simulated by a budget already used up) the greedy pass used to stop
+        // before scoring any attack, so the bot never attacked.
+        var s = new BotTestScenario(oppLife: 3);
+        var brute = s.AddCreatureToBattlefield(s.Self, "Brute44", 4, 4);
+        s.AddCreatureToBattlefield(s.Opponent, "Chump11", 1, 1);
+        var expected = new CombatPolicy(ArchetypeWeights.Burn, budgetMs: 800)
+            .PickAttackers(s.Context, s.Self, new Creature[] { brute });
+
+        for (var i = 0; i < 20; i++)
+        {
+            // budgetMs: -1 — the stopwatch is past the budget from the start.
+            var plan = new CombatPolicy(ArchetypeWeights.Burn, budgetMs: -1)
+                .PickAttackers(s.Context, s.Self, new Creature[] { brute });
+            plan.Attackers.Select(a => a.Attacker).Should().Equal(brute);
+        }
+        expected.Attackers.Select(a => a.Attacker).Should().Equal(brute);
+    }
+
+    [Fact]
     public void Budget_Honored_LargeBoard()
     {
         var s = new BotTestScenario();

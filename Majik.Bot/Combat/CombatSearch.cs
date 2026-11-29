@@ -14,12 +14,17 @@ namespace Majik.Bot.Combat;
 ///
 /// Two passes (iterative deepening):
 ///   Pass 1 — for each attacker subset, project opponent blocks greedily
-///   (cheap, used for every board size).
+///   (cheap, used for every board size). Always runs to completion: it is
+///   bounded by 2^TopKAttackers subsets, and cutting it short on the clock
+///   made the answer depend on machine load (a busy runner could stop
+///   before scoring any attack and so never attack; issue 3602).
 ///   Pass 2 — if time remains AND the board is small enough that exhaustive
 ///   opponent block assignment is tractable, redo the search with true
 ///   minimax over opponent block assignments (pessimistic for bot). This
 ///   catches cases where the greedy block projection is over-optimistic for
-///   the attacker, leading to a false-positive attack.
+///   the attacker, leading to a false-positive attack. Its result is used
+///   only when it scored every subset; a pass cut short by the budget is
+///   discarded and the pass-1 plan stands.
 /// </summary>
 internal static class CombatSearch
 {
@@ -56,8 +61,8 @@ internal static class CombatSearch
         var scored = new List<(IReadOnlyList<Creature> subset, double score, bool deep)>();
 
         // Pass 1: greedy block projection over all attacker subsets.
-        var (best, bestScore) = SearchSubsets(
-            usable, oppBlockers, opp, weights, sw, budgetMs,
+        var (best, bestScore, _) = SearchSubsets(
+            usable, oppBlockers, opp, weights, sw, budgetMs: null,
             (subset, blockers) => ScoreSubsetGreedy(subset, blockers, weights, oppLifeBefore, memo),
             scored, deep: false);
 
@@ -70,26 +75,34 @@ internal static class CombatSearch
             && oppBlockers.Count <= DeepBlockerCap
             && sw.ElapsedMilliseconds < budgetMs)
         {
-            scored.Clear();
-            var (deepBest, deepScore) = SearchSubsets(
+            var deepScored = new List<(IReadOnlyList<Creature> subset, double score, bool deep)>();
+            var (deepBest, deepScore, completed) = SearchSubsets(
                 usable, oppBlockers, opp, weights, sw, budgetMs,
                 (subset, blockers) => ScoreSubsetMinimax(subset, blockers, weights, oppLifeBefore, memo),
-                scored, deep: true);
-            best = deepBest;
-            bestScore = deepScore;
-            usedDeep = true;
+                deepScored, deep: true);
+            if (completed)
+            {
+                scored.Clear();
+                scored.AddRange(deepScored);
+                best = deepBest;
+                bestScore = deepScore;
+                usedDeep = true;
+            }
         }
 
         EmitDecision(self, opp, best, bestScore, scored, oppBlockers, usedDeep, sink);
         return (best, bestScore);
     }
 
-    private static (CombatPlan plan, double score) SearchSubsets(
+    /// <summary>Scores every attacker subset. With a <paramref name="budgetMs"/>
+    /// it stops when the stopwatch passes it, and reports whether every subset
+    /// was scored; null means no time limit.</summary>
+    private static (CombatPlan plan, double score, bool completed) SearchSubsets(
         IReadOnlyList<Creature> usable,
         IReadOnlyList<Creature> oppBlockers,
         Player opp,
         ArchetypeWeights weights,
-        Stopwatch sw, int budgetMs,
+        Stopwatch sw, int? budgetMs,
         Func<IReadOnlyList<Creature>, IReadOnlyList<Creature>, double> scorer,
         List<(IReadOnlyList<Creature> subset, double score, bool deep)> scored,
         bool deep)
@@ -102,7 +115,7 @@ internal static class CombatSearch
         var n = usable.Count;
         for (long mask = 1; mask < (1L << n); mask++)
         {
-            if (sw.ElapsedMilliseconds > budgetMs) break;
+            if (budgetMs is { } limit && sw.ElapsedMilliseconds > limit) return (best, bestScore, false);
             var subset = new List<Creature>();
             for (int i = 0; i < n; i++)
                 if ((mask & (1L << i)) != 0) subset.Add(usable[i]);
@@ -116,7 +129,7 @@ internal static class CombatSearch
                     subset.Select(c => new AttackerDeclaration(c, opp)).ToList());
             }
         }
-        return (best, bestScore);
+        return (best, bestScore, true);
     }
 
     private static void EmitDecision(
