@@ -420,12 +420,10 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         var untapped = self.Zones.Battlefield.GetCards()
             .OfType<Permanent>()
             .Where(p => !p.IsTapped)
-            // CR 305.6 — route through EffectiveManaAbilities for parity
-            // with the mana-payment side. Null layers here ⇒ printed-
-            // abilities path (bot has no path to ContinuousEffectsService
-            // via GameContext yet); identical behaviour to the prior
-            // .OfType<IManaAbility>() enumeration.
-            .Where(p => Majik.Core.Effects.EffectiveManaAbilities.For(p, layers: null).Count > 0)
+            // CR 305.6 / 305.7 — the land's effective mana abilities, from the
+            // game's layer service, exactly as the payment reads them: under
+            // Blood Moon a Steam Vents makes only {R}.
+            .Where(p => Majik.Core.Effects.EffectiveManaAbilities.For(p, Majik.Core.Effects.ContinuousEffectsServiceProvider.Get(p.Controller)).Count > 0)
             .Count();
         if (untapped < cost.TotalValue + reserve) return false;
         return TryPickManaSources(self, cost) != null;
@@ -564,7 +562,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         var pool = self.Zones.Battlefield.GetCards()
             .OfType<Permanent>()
             .Where(p => !p.IsTapped)
-            .Where(p => Majik.Core.Effects.EffectiveManaAbilities.For(p, layers: null).Count > 0)
+            .Where(p => Majik.Core.Effects.EffectiveManaAbilities.For(p, Majik.Core.Effects.ContinuousEffectsServiceProvider.Get(p.Controller)).Count > 0)
             .ToList();
 
         var picked = new List<ICard>();
@@ -572,7 +570,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
 
         bool Produces(Permanent p, Func<ManaCost, int> selector)
         {
-            var abilities = Majik.Core.Effects.EffectiveManaAbilities.For(p, layers: null);
+            var abilities = Majik.Core.Effects.EffectiveManaAbilities.For(p, Majik.Core.Effects.ContinuousEffectsServiceProvider.Get(p.Controller));
             if (abilities.Count == 0) return false;
             var mana = abilities[0].ManaGenerated;
             return selector(mana) > 0;
@@ -816,7 +814,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             .Where(p => !p.IsTapped)
             // CR 305.6 — null layers ⇒ printed-abilities fallback; same
             // rationale as CanAffordWithReserve.
-            .Where(p => Majik.Core.Effects.EffectiveManaAbilities.For(p, layers: null).Count > 0)
+            .Where(p => Majik.Core.Effects.EffectiveManaAbilities.For(p, Majik.Core.Effects.ContinuousEffectsServiceProvider.Get(p.Controller)).Count > 0)
             .Count();
         // Subtract the EFFECTIVE non-X portion of the cost — the engine has
         // already required the (reduced) non-X cost paid; X mana sits on top.

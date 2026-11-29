@@ -717,7 +717,8 @@ public sealed class EngineSimulator : ISearchSimulator
     private static ICard BuildSampledCard(string name, Player owner) =>
         DeckCardBuilder.Build(name, owner, SharedCardData.Repo,
             new ReplacementBus(), new ContinuousEffectsService(),
-            triggers: null, zones: null, eventBus: null, routeThroughNamedFactories: true);
+            triggers: null, zones: null, eventBus: null, routeThroughNamedFactories: true,
+            services: GameServices.Scratch());
 
     /// <summary>
     /// Resolves the cloned active player by <see cref="Player.Id"/> (stable across

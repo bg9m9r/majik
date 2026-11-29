@@ -47,7 +47,7 @@ public sealed class RetypeLandsStaticEffect
     private readonly Func<Permanent, bool> _scope;
     private readonly IReadOnlySet<CardSubtype> _newSubtypes;
     private readonly Action<CardMovedEvent> _handler;
-    private SetSubtypesEffect? _registered;
+    private Action? _registered;
     private bool _attached;
 
     /// <summary>
@@ -123,12 +123,9 @@ public sealed class RetypeLandsStaticEffect
         var shouldBeActive = _source.Zone == ZoneType.Battlefield;
         if (shouldBeActive && _registered == null)
         {
-            _registered = new SetSubtypesEffect(
-                _source,
-                scope: _scope,
-                category: LandSubtypes.All,
-                newSubtypes: _newSubtypes);
-            _effects.Register(_registered);
+            // CR 305.7 — the shared land-type-setting effect (types, mana, abilities).
+            _registered = LandTypeSetting.Apply(_source, _effects, _scope, _newSubtypes);
+
         }
         else if (!shouldBeActive)
         {
@@ -139,7 +136,8 @@ public sealed class RetypeLandsStaticEffect
     private void Unregister()
     {
         if (_registered == null) return;
-        _effects.Unregister(_registered);
+        _registered();
         _registered = null;
+
     }
 }

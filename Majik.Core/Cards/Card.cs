@@ -108,9 +108,11 @@ public class Card : ICard
         get => _controller;
         internal set
         {
+            var changed = !ReferenceEquals(_controller, value);
             _controller = value;
             // CR 613 — see ChangeController: control-scoped effects re-evaluate.
             if (this is Permanent p) p.ActiveEffects?.BumpGeneration();
+            if (changed) _battlefieldRegistrations?.OnControllerChanged();
         }
     }
 
@@ -248,8 +250,39 @@ public class Card : ICard
             // every permanent in a game, bumping its generation here
             // invalidates the whole memoization cache on any zone change.
             if (this is Permanent p) p.ActiveEffects?.BumpGeneration();
+            // CR 611.3a / 400.7 — what the card registered while on the
+            // battlefield is undone as it leaves and made as it enters.
+            _battlefieldRegistrations?.OnZoneChanged(previousZone, value);
+            if (previousZone != value) ZoneChanged?.Invoke(previousZone, value);
         }
     }
+
+    private BattlefieldRegistrations? _battlefieldRegistrations;
+
+    /// <summary>Raised after every zone change (from, to). The one funnel every
+    /// move goes through; services that track a card by zone listen here.</summary>
+    internal event Action<ZoneType, ZoneType>? ZoneChanged;
+
+    /// <summary>
+    /// Register something with the game only while this card is on the
+    /// battlefield. <paramref name="register"/> runs as the card enters (now,
+    /// when it is already there) and returns the action that undoes it, which
+    /// runs as the card leaves or before a re-run on a control change. See
+    /// <see cref="BattlefieldRegistrations"/>; a factory reaches this through
+    /// <c>CardBuildContext.WhileOnBattlefield</c>.
+    /// </summary>
+    internal void AddBattlefieldRegistration(Func<Action> register)
+    {
+        ArgumentNullException.ThrowIfNull(register);
+        (_battlefieldRegistrations ??= new BattlefieldRegistrations())
+            .Add(register, _zone == ZoneType.Battlefield);
+    }
+
+    /// <summary>Registrations made right now (guard tests).</summary>
+    internal int ActiveBattlefieldRegistrations => _battlefieldRegistrations?.ActiveCount ?? 0;
+
+    /// <summary>Registrations declared (guard tests).</summary>
+    internal int BattlefieldRegistrationCount => _battlefieldRegistrations?.Count ?? 0;
 
     /// <summary>
     /// CR 110.2 — change the controller of this card. Public seam for
@@ -257,7 +290,10 @@ public class Card : ICard
     /// </summary>
     public void ChangeController(Player? newController)
     {
+        var changed = !ReferenceEquals(_controller, newController);
         _controller = newController;
+        // CR 108.4 — registrations that read the controller are redone.
+        if (changed) _battlefieldRegistrations?.OnControllerChanged();
         // CR 613 — control-scoped lords/anthems ("creatures you control")
         // re-evaluate when control changes; invalidate the shared cache.
         if (this is Permanent p) p.ActiveEffects?.BumpGeneration();

@@ -1,3 +1,4 @@
+using Majik.Core.CardData;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -58,6 +59,33 @@ public static class TeferiTimeRavelerFactory
     public const string Cost = "{1}{W}{U}";
     public const int StartingLoyalty = 4;
 
+    /// <summary>#3654 stage 1 — the deck-build entry point: wired against
+    /// the game's live services.</summary>
+    public static Planeswalker Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        Planeswalker? teferi = null;
+        Player Me() => teferi is null ? ctx.Owner : CardBuildContext.ControllerOf(teferi);
+        teferi = Create(ctx.Owner,
+            opponentResolver: null,
+            targetResolver: () => s.Players().OrderBy(p => p == Me())
+                .SelectMany(p => p.Zones.Battlefield.GetCards().OfType<Permanent>()).ToList(),
+            effects: s.Effects,
+            eventBus: s.EventBus);
+        // CR 307.1 / 117.1a — "Each opponent can cast spells only any time
+        // they could cast a sorcery" while Teferi is on the battlefield; the
+        // opponents are those of his current controller (CR 108.4).
+        ctx.WhileOnBattlefield(teferi, () =>
+        {
+            var token = new object();
+            foreach (var p in s.Players().Where(p => !ReferenceEquals(p, Me())))
+                Majik.Core.Rules.CastingRestrictions.AddSorcerySpeedRestriction(token, p);
+            return () => Majik.Core.Rules.CastingRestrictions.RemoveSorcerySpeedRestriction(token);
+        });
+        return teferi;
+    }
+
     /// <summary>
     /// Construct Teferi, Time Raveler with no resolvers wired. Suitable
     /// for shape / dispatcher tests — the printed static and -3 will not
@@ -85,7 +113,7 @@ public static class TeferiTimeRavelerFactory
     /// restrictions are a rules-modifier registry, not a layer effect).</param>
     /// <param name="eventBus">Event bus for ETB/LTB tracking of the
     /// printed static. May be null — Attach will still sync once.</param>
-    public static Planeswalker Create(
+    internal static Planeswalker Create(
         Player owner,
         Func<IReadOnlyList<Player>>? opponentResolver,
         Func<IReadOnlyList<Permanent>>? targetResolver,

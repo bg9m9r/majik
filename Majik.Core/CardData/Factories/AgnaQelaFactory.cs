@@ -1,3 +1,4 @@
+using Majik.Core.CardData;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -57,6 +58,15 @@ public static class AgnaQelaFactory
 {
     public const string CardName = "Agna Qel'a";
 
+    /// <summary>#3654 stage 1 — the deck-build entry point: wired against
+    /// the game's live services.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, s.Replacements);
+    }
+
     /// <summary>
     /// Fallback overload — constructs Agna Qel'a without a
     /// <see cref="ReplacementBus"/> (no ETB-tapped replacement wired).
@@ -72,7 +82,7 @@ public static class AgnaQelaFactory
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="replacements">When supplied, the "enters tapped unless
     /// you control a basic land" replacement is registered (CR 614.1c).</param>
-    public static Land Create(Player owner, ReplacementBus? replacements)
+    internal static Land Create(Player owner, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 

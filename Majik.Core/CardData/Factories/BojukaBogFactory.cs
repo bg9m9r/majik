@@ -1,3 +1,4 @@
+using Majik.Core.CardData;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -70,6 +71,15 @@ public static class BojukaBogFactory
 {
     public const string CardName = "Bojuka Bog";
 
+    /// <summary>#3654 stage 1 — the deck-build entry point: wired against
+    /// the game's live services.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, s.EventBus, s.Triggers, s.Replacements);
+    }
+
     /// <summary>
     /// Construct Bojuka Bog with no live wiring. The ETB trigger is
     /// attached for shape inspection (not registered with a
@@ -88,7 +98,7 @@ public static class BojukaBogFactory
     /// supplied the enters-tapped restriction is registered so the
     /// Bog enters tapped (CR 614.1c).
     /// </summary>
-    public static Land Create(
+    internal static Land Create(
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers,

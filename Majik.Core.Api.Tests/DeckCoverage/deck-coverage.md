@@ -24,24 +24,24 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 | Azorius Control | 31 | 23 | 4 | 4 | no |
 | Azorius Lotus Belcher | 26 | 11 | 4 | 11 | no |
 | Belcher | 24 | 12 | 3 | 9 | no |
-| Boros Energy | 35 | 18 | 6 | 11 | no |
-| Boros Land Destruction | 28 | 20 | 3 | 5 | no |
+| Boros Energy | 35 | 20 | 6 | 9 | no |
+| Boros Land Destruction | 28 | 21 | 3 | 4 | no |
 | Burn | 28 | 25 | 2 | 1 | no |
 | Dimir Midrange | 32 | 25 | 4 | 3 | no |
-| Domain Zoo | 32 | 22 | 6 | 4 | no |
+| Domain Zoo | 32 | 24 | 5 | 3 | no |
 | Eldrazi Broodscale | 26 | 17 | 3 | 6 | no |
 | Eldrazi Ramp | 33 | 22 | 6 | 5 | no |
 | Eldrazi Tron | 29 | 19 | 2 | 8 | no |
 | Esper Blink | 30 | 23 | 2 | 5 | no |
 | Goryo's Vengeance | 31 | 28 | 3 | 0 | no |
-| Grixis Reanimator | 28 | 22 | 4 | 2 | no |
-| Gruul Broodscale | 28 | 19 | 4 | 5 | no |
-| Living End | 31 | 19 | 9 | 3 | no |
+| Grixis Reanimator | 28 | 23 | 4 | 1 | no |
+| Gruul Broodscale | 28 | 20 | 4 | 4 | no |
+| Living End | 31 | 19 | 10 | 2 | no |
 | Mono-Black Midrange | 21 | 9 | 3 | 9 | no |
 | Neobrand | 28 | 17 | 7 | 4 | no |
-| Prowess | 28 | 21 | 3 | 4 | no |
+| Prowess | 28 | 23 | 2 | 3 | no |
 | Rhinos | 31 | 22 | 7 | 2 | no |
-| Ruby Storm | 33 | 21 | 5 | 7 | no |
+| Ruby Storm | 33 | 22 | 5 | 6 | no |
 | Sultai Midrange | 27 | 19 | 4 | 4 | no |
 | Yawgmoth | 30 | 21 | 5 | 4 | no |
 

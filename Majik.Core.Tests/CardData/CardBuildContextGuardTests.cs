@@ -1,0 +1,176 @@
+using FluentAssertions;
+using Majik.Core.Abilities;
+using Majik.Core.CardData;
+using Majik.Core.Cards;
+using Majik.Core.Events;
+using Majik.Core.Players;
+using Majik.Core.Rules;
+using Majik.Core.Zones;
+using Xunit;
+
+namespace Majik.Core.Tests.CardData;
+
+/// <summary>
+/// #3654 stage 1 — the double-registration guard. A factory that declares
+/// <c>Create(CardBuildContext)</c> is authoritative for its card: building it
+/// through the deck path (factory plus the additive binder overlay) must
+/// register exactly what the factory alone registers on every service, and
+/// must not end up with a keyword or ability twice. A binder that registers
+/// a second enters-tapped replacement, trigger, continuous effect or event
+/// handler on top of the factory's own fails here.
+/// </summary>
+public sealed class CardBuildContextGuardTests
+{
+    private static readonly EmbeddedCardRepository Repo = new();
+
+    public static TheoryData<string> ContextNames()
+    {
+        var data = new TheoryData<string>();
+        foreach (var n in NamedCardFactory.ContextEntryPointNames) data.Add(n);
+        return data;
+    }
+
+    [Fact]
+    public void SomeFactoriesDeclareTheContextEntryPoint()
+        => NamedCardFactory.ContextEntryPointNames.Should().NotBeEmpty();
+
+    [Theory]
+    [MemberData(nameof(ContextNames))]
+    public void DeckBuild_RegistersExactlyWhatTheFactoryRegisters(string name)
+    {
+        Repo.GetByName(name).Should().NotBeNull($"{name} must be in the card data");
+
+        var (direct, directServices) = Built(name, deckPath: false);
+        var (deck, deckServices) = Built(name, deckPath: true);
+
+        Counts(deckServices).Should().BeEquivalentTo(Counts(directServices),
+            $"building {name} through the deck path must register exactly what its factory registers");
+
+        Keywords(deck).Should().OnlyHaveUniqueItems($"{name} must not get a keyword twice");
+        Keywords(direct).Except(Keywords(deck)).Should().BeEmpty($"{name} must keep its factory's keywords");
+
+        var directMana = Abilities(direct).OfType<IManaAbility>().Count();
+        var deckMana = Abilities(deck).OfType<IManaAbility>().Count();
+        if (directMana > 0) deckMana.Should().Be(directMana, $"{name}'s factory gives its mana abilities; the binders must not add more");
+
+        Abilities(deck).Count(a => a is not IManaAbility and not KeywordAbility)
+            .Should().Be(Abilities(direct).Count(a => a is not IManaAbility and not KeywordAbility),
+                $"{name}'s factory gives its abilities; the binders must not add more");
+    }
+
+public static TheoryData<string, ZoneType> ContextNamesByDestination()
+    {
+        var data = new TheoryData<string, ZoneType>();
+        foreach (var n in NamedCardFactory.ContextEntryPointNames)
+            foreach (var z in new[] { ZoneType.Graveyard, ZoneType.Exile, ZoneType.Hand, ZoneType.Library })
+                data.Add(n, z);
+        return data;
+    }
+
+    /// <summary>
+    /// The lifetime rule (CardBuildContext): what a card registers while on
+    /// the battlefield is gone once it leaves, for every destination, whether
+    /// the move goes through the ZoneService or straight through the zones
+    /// (the 300-odd direct moves in effects). Every service, the rules
+    /// registries included, must be back at its registrations from before the
+    /// card entered; entering again registers again (CR 400.7).
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(ContextNamesByDestination))]
+    public void EnterThenLeave_LeavesEveryServiceAsBeforeEntering(string name, ZoneType destination)
+    {
+        using var scope = CastingRestrictions.PushScope();
+        using var activation = ActivatedAbilityRestrictions.PushScope();
+        var (card, s, owner) = BuiltInLibrary(name);
+        var before = Counts(s, card);
+
+        s.Zones.MoveCard(card, ZoneType.Library, ZoneType.Battlefield, owner);
+        ((Card)card).ActiveBattlefieldRegistrations.Should().Be(((Card)card).BattlefieldRegistrationCount,
+            $"{name} makes its battlefield registrations as it enters");
+
+        s.Zones.MoveCard(card, ZoneType.Battlefield, destination, owner);
+        Counts(s, card).Should().BeEquivalentTo(before,
+            $"{name} leaving the battlefield for the {destination} must undo what it registered there");
+
+        // A direct move (no ZoneService, no CardMovedEvent) is undone the same way.
+        s.Zones.MoveCard(card, destination, ZoneType.Battlefield, owner);
+        owner.Zones.Battlefield.RemoveCard(card);
+        owner.Zones.Graveyard.AddCard(card);
+        card.SetZone(ZoneType.Graveyard);
+        Counts(s, card).Should().BeEquivalentTo(before,
+            $"{name} moved off the battlefield directly must undo what it registered there");
+    }
+
+    [Theory]
+    [MemberData(nameof(ContextNames))]
+    public void ControlChange_RedoesTheRegistrations(string name)
+    {
+        using var scope = CastingRestrictions.PushScope();
+        using var activation = ActivatedAbilityRestrictions.PushScope();
+        var (card, s, owner) = BuiltInLibrary(name);
+        var before = Counts(s, card);
+        s.Zones.MoveCard(card, ZoneType.Library, ZoneType.Battlefield, owner);
+        var onBattlefield = Counts(s, card);
+
+        ((Card)card).ChangeController(s.Players().First(p => !ReferenceEquals(p, owner)));
+        Counts(s, card).Should().BeEquivalentTo(onBattlefield,
+            $"{name} under a new controller holds the same registrations, made again (CR 108.4)");
+
+        s.Zones.MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard, owner);
+        Counts(s, card).Should().BeEquivalentTo(before);
+    }
+
+    private static (ICard Card, GameServices Services, Player Owner) BuiltInLibrary(string name)
+    {
+        var owner = new Player("Alice");
+        var opponent = new Player("Bob");
+        var services = GameServices.Scratch(() => new[] { owner, opponent });
+        var card = DeckCardBuilder.Build(name, owner, Repo, services.Replacements, services.Effects,
+            services.Triggers, services.Zones, services.EventBus,
+            routeThroughNamedFactories: true, services: services);
+        owner.Zones.Library.AddCard(card);
+        card.SetZone(ZoneType.Library);
+        return (card, services, owner);
+    }
+
+    private static object Counts(GameServices s, ICard card) => new
+    {
+        Replacements = s.Replacements.Count,
+        Triggers = s.Triggers.RegisteredCount,
+        Effects = s.Effects.EffectCount,
+        Handlers = ((EventBus)s.EventBus).HandlerCount,
+        SorcerySpeed = CastingRestrictions.SorcerySpeedRestrictionCount,
+        Activation = ActivatedAbilityRestrictions.RestrictionCount,
+        TriggerSuppressions = s.Triggers.SourceSuppressionCount,
+        Battlefield = ((Card)card).ActiveBattlefieldRegistrations,
+    };
+
+    private static (ICard Card, GameServices Services) Built(string name, bool deckPath)
+    {
+        var owner = new Player("Alice");
+        var services = GameServices.Scratch(() => new[] { owner });
+        var card = deckPath
+            ? DeckCardBuilder.Build(name, owner, Repo, services.Replacements, services.Effects,
+                services.Triggers, services.Zones, services.EventBus,
+                routeThroughNamedFactories: true, services: services)
+            : NamedCardFactory.TryCreate(name, new CardBuildContext(owner, Repo.GetByName(name), services))!;
+        // The deck path binds a context-built card's triggers to its zone (CR 603.6);
+        // bind the factory-only card the same way so the counts compare like for like.
+        if (!deckPath) services.Triggers.BindCard(card);
+        card.Should().NotBeNull();
+        return (card, services);
+    }
+
+    private static object Counts(GameServices s) => new
+    {
+        Replacements = s.Replacements.Count,
+        Triggers = s.Triggers.RegisteredCount,
+        Effects = s.Effects.EffectCount,
+        Handlers = ((EventBus)s.EventBus).HandlerCount,
+    };
+
+    private static IReadOnlyList<string> Keywords(ICard card)
+        => card.Abilities.OfType<KeywordAbility>().Select(k => k.Keyword.ToLowerInvariant()).ToList();
+
+    private static IReadOnlyList<object> Abilities(ICard card) => card.Abilities.Cast<object>().ToList();
+}
