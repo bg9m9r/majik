@@ -165,6 +165,39 @@ public sealed class SpellCastFlow
                     $"{face.FaceName} is not supported yet: the engine has no rules for this spell, so it can't be cast.");
         }
 
+        // CR 709.3a / 709.4d / 715.3b — from here the spell has only the
+        // characteristics of the face cast (a split card's half, both halves
+        // fused, an adventure): its name, mana cost, colours and types are
+        // that face's while it is on the stack. Cleared when it leaves the
+        // stack, and below when the cast is abandoned before it got there.
+        var concreteCard = card as Card;
+        concreteCard?.SetCastFace(CastFaces.For(card, alternativeCost));
+        try
+        {
+            return await CastAsFaceAsync(caster, card, definition, agent, ctx, ct,
+                additionalCosts, alternativeCost, preChosenMana, delveCost, payManaCost, preChosenX);
+        }
+        finally
+        {
+            if (concreteCard is not null && concreteCard.Zone != ZoneType.Stack) concreteCard.SetCastFace(null);
+        }
+    }
+
+    private async Task<Spells.Spell> CastAsFaceAsync(
+        Player caster,
+        ICard card,
+        SpellDefinition definition,
+        IPlayerAgent agent,
+        GameContext ctx,
+        CancellationToken ct,
+        IReadOnlyList<IAdditionalCost>? additionalCosts,
+        IAlternativeCost? alternativeCost,
+        Majik.Core.Players.Agents.ManaPayment? preChosenMana,
+        DelveCost? delveCost,
+        Func<ManaCost, bool>? payManaCost,
+        int? preChosenX)
+    {
+
         // CR 601.2a — verify casting permission + alt-cost legality BEFORE any
         // mutation (sorcery-speed gate, alt-cost CanCastFor, Pitch/Surge/
         // Adventure context predicates).
@@ -397,8 +430,7 @@ public sealed class SpellCastFlow
             var baseManaCost = ManaCost.Zero;
             if (payManaCost != null)
             {
-                baseManaCost = alternativeCost?.AlternativeManaCost
-                    ?? Majik.Core.Costs.CostReduction.GetEffectiveCost(card, caster, ctx.AllPlayers);
+                baseManaCost = CastFaces.CastCost(card, caster, ctx.AllPlayers, alternativeCost);
                 if (preChosenX is { } px && px > 0) baseManaCost = baseManaCost.AddGenericCost(px);
             }
             BuildAndPrecheckEscalateCosts(escalate, card, caster, modeChoice.Count - 1, mergedAdditional, baseManaCost);
@@ -1441,8 +1473,9 @@ public sealed class SpellCastFlow
         DelveCost? delveCost,
         IReadOnlyList<IAdditionalCost> mergedAdditional)
     {
-        var totalCost = alternativeCost?.AlternativeManaCost
-            ?? Majik.Core.Costs.CostReduction.GetEffectiveCost(card, caster, ctx.AllPlayers);
+        // CR 601.2f — cost increases and reductions apply to the spell cast,
+        // a split half or an adventure included (CastFaces.CastCost).
+        var totalCost = CastFaces.CastCost(card, caster, ctx.AllPlayers, alternativeCost);
         if (xValue is { } xv && xv > 0)
         {
             totalCost = totalCost.AddGenericCost(xv);

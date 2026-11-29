@@ -21,6 +21,10 @@ public interface IFaceCastCost : IAlternativeCost
     /// when the engine has none (the cast is then refused).</summary>
     SpellDefinition? Definition(ICard card, Player caster, GameContext ctx);
 
+    /// <summary>CR 709.3a / 709.4d / 715.3b — the characteristics the spell
+    /// has on the stack, or null when unknown (it then keeps the card's).</summary>
+    SpellFace? Face(ICard card);
+
     /// <summary>CR 117.1 / 307.1 — the spell's own timing: a sorcery is cast
     /// only in its caster's main phase with an empty stack.</summary>
     bool IsSorcerySpeed { get; }

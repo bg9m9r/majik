@@ -1136,8 +1136,10 @@ public sealed class TurnDriver
             // CR 601.2f — a kicker's mana is part of the total cost before
             // increases and reductions apply (KickerAdditionalCost.TotalCost).
             var cost = faceCostOverride
-                ?? cast.AlternativeCost?.AlternativeManaCost
-                ?? Majik.Core.Costs.KickerAdditionalCost.TotalCost(castCard, actor, _players, cast.AdditionalCosts);
+                ?? (cast.AlternativeCost is { } alternative
+                    // CR 601.2f — a face cast (split half, adventure) is priced as that spell.
+                    ? Majik.Core.Costs.CastFaces.CastCost(castCard, actor, _players, alternative)
+                    : Majik.Core.Costs.KickerAdditionalCost.TotalCost(castCard, actor, _players, cast.AdditionalCosts));
             var kickerFolded = faceCostOverride is null && cast.AlternativeCost is null;
 
             // CR 601.2f — fold the announced X into the effective cost as

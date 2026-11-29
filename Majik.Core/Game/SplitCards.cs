@@ -9,6 +9,12 @@ namespace Majik.Core.Game;
 public sealed record SplitHalfSpec(string Name, string ManaCost, bool IsSorcery)
 {
     public ManaCost Cost => ValueObjects.ManaCost.Parse(ManaCost);
+
+    public Cards.Types.CardType Type => IsSorcery ? Cards.Types.CardType.Sorcery : Cards.Types.CardType.Instant;
+
+    /// <summary>CR 709.3a — this half as a spell on the stack: its own name,
+    /// mana cost and type only.</summary>
+    public SpellFace Face => SpellFace.Spell(Name, Cost, Type);
 }
 
 /// <summary>A split card (CR 709): its two halves, and whether it has fuse
@@ -16,15 +22,24 @@ public sealed record SplitHalfSpec(string Name, string ManaCost, bool IsSorcery)
 public sealed record SplitCardSpec(string Name, SplitHalfSpec Left, SplitHalfSpec Right, bool Fuse)
 {
     /// <summary>Whether <paramref name="card"/> is this split card (by its
-    /// combined name or, when built as its left half, that half's name).</summary>
+    /// combined name or, when built as its left half, that half's name). The
+    /// printed name is read, so a half being cast still counts.</summary>
     public bool Is(ICard card) => card is not null
-        && (string.Equals(card.Name, Name, StringComparison.Ordinal) || string.Equals(card.Name, Left.Name, StringComparison.Ordinal));
+        && (string.Equals(SplitCards.PrintedName(card), Name, StringComparison.Ordinal)
+            || string.Equals(SplitCards.PrintedName(card), Left.Name, StringComparison.Ordinal));
 
     public SplitHalfSpec this[SplitCardCast.Half half] => half == SplitCardCast.Half.Left ? Left : Right;
 
     /// <summary>CR 702.102c — a fused split spell's mana cost is the total of
     /// both halves' mana costs.</summary>
     public ManaCost FusedCost => SplitCardCast.FuseCost(Left.ManaCost, Right.ManaCost);
+
+    /// <summary>CR 709.4d / 702.102c — a fused split spell has both halves'
+    /// characteristics combined: both names, the total mana cost, both types.</summary>
+    public SpellFace FusedFace => new(
+        Name, FusedCost,
+        Left.Type == Right.Type ? new[] { Left.Type } : new[] { Left.Type, Right.Type },
+        Array.Empty<Cards.Types.CardSubtype>());
 }
 
 /// <summary>
@@ -70,8 +85,14 @@ public static class SplitCards
     public static SplitCardSpec? For(ICard card)
     {
         if (card is null || TryGetHalf(card, out _, out _)) return null;
-        return Table.TryGetValue(card.Name, out var spec) || ByLeftName.TryGetValue(card.Name, out spec) ? spec : null;
+        if (card is Card { SplitSpec: { } stamped }) return stamped;
+        var name = PrintedName(card);
+        return Table.TryGetValue(name, out var spec) || ByLeftName.TryGetValue(name, out spec) ? spec : null;
     }
+
+    /// <summary>The name <paramref name="card"/> was built with, not the face
+    /// it may be being cast as (<see cref="Card.PrintedName"/>).</summary>
+    public static string PrintedName(ICard card) => card is Card c ? c.PrintedName : card.Name;
 
     /// <summary>The split card named <paramref name="name"/>, or null.</summary>
     public static SplitCardSpec? Named(string name) =>
