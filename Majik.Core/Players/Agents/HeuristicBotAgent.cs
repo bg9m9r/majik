@@ -433,7 +433,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             // Blood Moon a Steam Vents makes only {R}.
             .Where(p => HasActivatableManaAbility(p, spend))
             .Count();
-        if (untapped < cost.TotalValue + reserve) return false;
+        if (untapped < cost.CheapestTotal + reserve) return false;
         return TryPickManaSources(self, cost, spend) != null;
     }
 
@@ -865,7 +865,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // so the reduced TotalValue is exactly the non-X mana the bot must
         // hold back before sinking the rest into X.
         var nonXCost = Majik.Core.Costs.CostReduction
-            .GetEffectiveCost(source, ctx.Self, ctx.AllPlayers).TotalValue;
+            .GetEffectiveCost(source, ctx.Self, ctx.AllPlayers).CheapestTotal;
         var available = Math.Max(0, untapped - nonXCost);
 
         // Lethal-face heuristic: if there's an opponent at low life and the

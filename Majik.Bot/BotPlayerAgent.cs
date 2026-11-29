@@ -173,7 +173,7 @@ public sealed class BotPlayerAgent : IPlayerAgent
         var fixedPips = xAbility.Costs
             .OfType<Majik.Core.Costs.ManaCostCost>()
             .Where(m => m.Cost.HasX)
-            .Sum(m => m.Cost.TotalValue); // {X} contributes 0; counts the {W}/{G}/… base.
+            .Sum(m => m.Cost.CheapestTotal); // {X} contributes 0; the least mana the rest needs ({2/W} as one).
         var available = Majik.Bot.Search.LegalActionEnumerator.UntappedManaSources(_self);
         var affordableX = Math.Max(0, available - fixedPips);
 

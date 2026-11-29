@@ -376,6 +376,14 @@ public class ManaCost : IEquatable<ManaCost>
     }
 
     /// <summary>
+    /// CR 107.4e — the least mana that can pay this cost: a hybrid pip paid by
+    /// the cheaper of its halves (a {2/W} pip by one {W}, not two). The
+    /// affordability bound; <see cref="TotalValue"/> is the mana value (CR
+    /// 202.3f counts {2/W} as 2) and over-counts what paying needs.
+    /// </summary>
+    public int CheapestTotal => HybridResolutions().Min(r => r.TotalValue);
+
+    /// <summary>
     /// This cost with new generic and coloured amounts, keeping its hybrid,
     /// Phyrexian and {C} pips and its X (#3718). For an effect that reduces
     /// only the plain pips (convoke, CR 702.51b): rebuilding the cost from

@@ -202,6 +202,40 @@ public sealed class HybridPipsArePaidInAGameTests
     private static CastSpellCommand Evoke(ICard card) =>
         new(card.InstanceId, Array.Empty<Guid>(), null, null, CastOptions.EvokeId);
 
+    /// <summary>
+    /// CR 107.4e — a {2/W} pip is paid by one {W}: three Plains, or a Plains
+    /// and four Wastes, can cast Spectral Procession, so the cast is offered
+    /// (the client builds its buttons from the offer). Five Wastes cannot.
+    /// Reaper King ({2/W}{2/U}{2/B}{2/R}{2/G}) is offered with one land of each
+    /// colour, and not with nine Wastes.
+    /// </summary>
+    [Theory]
+    [InlineData("Spectral Procession", new[] { "Plains", "Plains", "Plains" }, true)]
+    [InlineData("Spectral Procession", new[] { "Plains", "Wastes", "Wastes", "Wastes", "Wastes" }, true)]
+    [InlineData("Spectral Procession", new[] { "Wastes", "Wastes", "Wastes", "Wastes", "Wastes" }, false)]
+    [InlineData("Reaper King", new[] { "Plains", "Island", "Swamp", "Mountain", "Forest" }, true)]
+    [InlineData("Reaper King", new[] { "Wastes", "Wastes", "Wastes", "Wastes", "Wastes", "Wastes", "Wastes", "Wastes", "Wastes" }, false)]
+    public async Task TwoOrColourPips_AreOffered_WhenTheCheaperHalfsCanPay(string name, string[] lands, bool castable)
+    {
+        var t = LiveTable.Create(new Seat(Hand: new[] { name }, Battlefield: lands), new Seat());
+        var card = t.In(t.Alice, ZoneType.Hand, name);
+        bool? offered = null;
+
+        await t.RunAsync(p =>
+        {
+            if (offered != null || !t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            offered = p.LegalActions?.CastOptions?.Any(o => o.CardInstanceId == card.InstanceId) == true;
+            return offered == true ? LiveTable.Cast(card) : null;
+        }, maxTurns: 1);
+
+        t.Problems.Should().BeEmpty();
+        offered.Should().Be(castable, $"{string.Join(", ", lands)} {(castable ? "can" : "cannot")} pay {name}");
+        card.Zone.Should().Be(castable ? (name == "Reaper King" ? ZoneType.Battlefield : ZoneType.Graveyard) : ZoneType.Hand,
+            "what is offered is cast and resolves");
+        if (castable && name == "Spectral Procession")
+            t.Alice.Zones.Battlefield.GetCards().Count(c => c is Permanent { IsToken: true }).Should().Be(3);
+    }
+
     // ── Class guard: every implemented card with a hybrid pip ──────────────
 
     /// <summary>A hybrid symbol ({R/G}, {2/W}); not a Phyrexian one ({B/P}).</summary>

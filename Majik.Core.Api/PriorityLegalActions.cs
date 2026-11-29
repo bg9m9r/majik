@@ -520,7 +520,8 @@ public static class PriorityLegalActions
     private static bool CanAfford(ICard card, ManaPool pool, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources)
     {
         if (pool.CanPay(cost)) return true;
-        if (pool.Total + sources.Sum(s => s.MaxTotal) < cost.TotalValue - cost.PhyrexianPips.Count) return false;
+        // The least mana that can pay it (a {2/W} pip as one {W}); a Phyrexian pip may be life.
+        if (pool.Total + sources.Sum(s => s.MaxTotal) < cost.CheapestTotal - cost.PhyrexianPips.Count) return false;
 
         // CR 107.4f — a Phyrexian pip may be paid with 2 life (#3885): counted
         // here. A hybrid pip (CR 107.4e) goes through the payment search,

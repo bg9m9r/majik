@@ -1398,7 +1398,7 @@ public sealed class RemoteAgent : IPlayerAgent
         try
         {
             var xSymbols = Math.Max(1, card.ManaCost.Count(ch => ch == 'X' || ch == 'x'));
-            var rest = Majik.Core.Costs.CostReduction.GetEffectiveCost(card, _player, ctx?.AllPlayers).TotalValue;
+            var rest = Majik.Core.Costs.CostReduction.GetEffectiveCost(card, _player, ctx?.AllPlayers).CheapestTotal;
             var available = PriorityLegalActions.PotentialMana(_player, Layers);
             return Math.Max(0, (available - rest) / xSymbols);
         }
