@@ -150,7 +150,7 @@ internal static class LegalActionEnumerator
                 // opponent has lost life this turn.
                 if (Majik.Core.Costs.PrintedCastCosts.Spectacle(card, self, ctx.AllPlayers) is { } spectacle
                     && spectacle.CanCastFor(card, self)
-                    && spectacle.AlternativeManaCost.TotalValue <= manaAvailable
+                    && Majik.Core.Costs.CostReduction.TotalCost(card, self, ctx.AllPlayers, spectacle).TotalValue <= manaAvailable
                     && targetsExist)
                 {
                     result.Add(new PriorityAction.CastSpell(
