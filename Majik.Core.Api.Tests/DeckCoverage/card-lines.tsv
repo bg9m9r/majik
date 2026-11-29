@@ -626,7 +626,7 @@ Thundering Falls	2	Triggered	present	triggered ability	When this land enters, su
 Thundertrap Trainer	1	Keyword:Offspring	absent	Offspring: a player seat is never offered this way to cast	Offspring {4}
 Thundertrap Trainer	2	Triggered	present	triggered ability	When this creature enters, look at the top four cards of your library. You may reveal a noncreature, nonland card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.
 Tormod's Crypt	1	Activated	present	activated: resolved and changed the game	{T}, Sacrifice this artifact: Exile target player's graveyard.
-Toxic Deluge	1	CastCost	cannot tell	a cost written in text: not visible as an object	As an additional cost to cast this spell, pay X life.
+Toxic Deluge	1	CastCost	present	paid as it was cast	As an additional cost to cast this spell, pay X life.
 Toxic Deluge	2	SpellText	judged by the cast	spell text: judged by the cast	All creatures get -X/-X until end of turn.
 Tribal Flames	1	SpellText	judged by the cast	spell text: judged by the cast	Domain — Tribal Flames deals X damage to any target, where X is the number of basic land types among lands you control.
 Troll of Khazad-dûm	1	Static	cannot tell	no object of its shape; left over: 2 event handlers	This creature can't be blocked except by three or more creatures.
