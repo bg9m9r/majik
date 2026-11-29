@@ -114,15 +114,16 @@ public class CeremoniousRejectionTests
         agent.QueueMana(ManaPayment.Empty);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
-        await _flow.CastAsync(
+        // CR 601.2c — a colored spell is not a legal target for "target colorless spell":
+        // the cast is illegal and is reversed (CR 732.1).
+        var cast = () => _flow.CastAsync(
             _alice, card,
             CeremoniousRejectionFactory.BuildSpellDefinition(o => o, _stack),
             agent, ctx, alternativeCost: null);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
+        card.Zone.Should().Be(ZoneType.Hand, "the illegal cast is reversed");
 
-        _resolver.ResolveTop(_stack);
-
-        // CR 608.2b — a colored spell is an illegal target at resolution.
-        // Ceremonious Rejection does nothing for it.
+        // The target is untouched.
         bobBolt.Zone.Should().NotBe(ZoneType.Graveyard,
             because: "Ceremonious Rejection does not counter colored spells");
     }

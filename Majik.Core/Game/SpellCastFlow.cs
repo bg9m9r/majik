@@ -691,14 +691,7 @@ public sealed class SpellCastFlow
     /// trigger predicates) can read <c>TargetType</c> + <c>TargetObject</c>.
     /// Returns null for an unrecognised shape (defensive — never block the cast).
     /// </summary>
-    private static Majik.Core.Targeting.Target? WrapTarget(object obj) => obj switch
-    {
-        Permanent perm => Majik.Core.Targeting.Target.Permanent(perm),
-        Player player => Majik.Core.Targeting.Target.Player(player),
-        Spells.ISpell s => Majik.Core.Targeting.Target.Spell(s),
-        ICard card => Majik.Core.Targeting.Target.Card(card),
-        _ => null,
-    };
+    private static Majik.Core.Targeting.Target? WrapTarget(object obj) => Majik.Core.Targeting.Target.Wrap(obj);
 
     // ---------------------------------------------------------------------
     // Per-step helpers — one extraction per CR 601.2 sub-rule (plus the

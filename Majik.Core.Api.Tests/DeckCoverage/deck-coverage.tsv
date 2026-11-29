@@ -13,15 +13,15 @@ Affinity	main	Mishra's Bauble	4	missing ability	line 1 {T}, Sacrifice this artif
 Affinity	main	Mox Opal	4	works	
 Affinity	main	Pinnacle Emissary	4	missing ability	line 2 Warp
 Affinity	main	Pithing Needle	1	cannot tell	line 1 As this artifact enters, choose a card name.; line 2 Activated abilities of sources with the chosen name can't...
-Affinity	main	Shadowspear	1	cannot tell	line 1 Equipped creature gets +1/+1 and has trample and lifelink.; line 2 {1}: Permanents your opponents control lose hexproof and ...
+Affinity	main	Shadowspear	1	cannot tell	line 1 Equipped creature gets +1/+1 and has trample and lifelink.
 Affinity	main	Sink into Stupor	2	cannot tell	line 1 (no oracle text in the card data)
 Affinity	main	Skateboard	1	cannot tell	line 2 Equipped creature gets +1/+0 and has haste.
 Affinity	main	Spirebluff Canal	4	works	
 Affinity	main	Steam Vents	1	works	
-Affinity	main	Tormod's Crypt	4	cannot tell	line 1 {T}, Sacrifice this artifact: Exile target player's grave...
+Affinity	main	Tormod's Crypt	4	works	
 Affinity	main	Urza's Saga	4	cannot tell	line 1 I — This Saga gains "{T}: Add {C}."; line 2 II — This Saga gains "{2}, {T}: Create a 0/0 colorless Co...; line 3 III — Search your library for an artifact card with mana ...
 Affinity	main	Weapons Manufacturing	4	works	
-Affinity	main	Welding Jar	2	cannot tell	line 1 Sacrifice this artifact: Regenerate target artifact.
+Affinity	main	Welding Jar	2	missing ability	line 1 Sacrifice this artifact: Regenerate target artifact.
 Affinity	sideboard	Ceremonious Rejection	2	works	
 Affinity	sideboard	Dispel	1	works	
 Affinity	sideboard	Galvanic Blast	2	works	
@@ -29,7 +29,7 @@ Affinity	sideboard	Hurkyl's Recall	2	works
 Affinity	sideboard	Metallic Rebuke	2	works	
 Affinity	sideboard	Soul-Guide Lantern	2	cannot tell	line 3 {1}, {T}, Sacrifice this artifact: Draw a card.
 Affinity	sideboard	Spell Pierce	2	works	
-Affinity	sideboard	Welding Jar	2	cannot tell	line 1 Sacrifice this artifact: Regenerate target artifact.
+Affinity	sideboard	Welding Jar	2	missing ability	line 1 Sacrifice this artifact: Regenerate target artifact.
 AzoriusBlink	main	Adarkar Wastes	4	works	
 AzoriusBlink	main	Aether Vial	4	works	
 AzoriusBlink	main	Celestial Colonnade	1	works	
@@ -44,7 +44,7 @@ AzoriusBlink	main	Mutavault	4	works
 AzoriusBlink	main	Path to Exile	4	works	
 AzoriusBlink	main	Plains	3	works	
 AzoriusBlink	main	Reflector Mage	3	works	
-AzoriusBlink	main	Relic of Progenitus	1	cannot tell	line 1 {T}: Target player exiles a card from their graveyard.
+AzoriusBlink	main	Relic of Progenitus	1	works	
 AzoriusBlink	main	Seachrome Coast	3	works	
 AzoriusBlink	main	Spellstutter Sprite	4	works	
 AzoriusBlink	main	Thalia, Guardian of Thraben	3	cannot tell	line 2 Noncreature spells cost {1} more to cast.
@@ -63,7 +63,7 @@ AzoriusBlink	sideboard	Supreme Verdict	2	works
 AzoriusControl	main	Arid Mesa	2	works	
 AzoriusControl	main	Consult the Star Charts	4	cannot be cast	not offered as a cast with mana and targets available
 AzoriusControl	main	Counterspell	4	works	
-AzoriusControl	main	Demolition Field	2	cannot tell	line 2 {2}, {T}, Sacrifice this land: Destroy target nonbasic la...
+AzoriusControl	main	Demolition Field	2	works	
 AzoriusControl	main	Flooded Strand	4	works	
 AzoriusControl	main	Hall of Storm Giants	1	works	
 AzoriusControl	main	Hallowed Fountain	2	works	
@@ -97,7 +97,7 @@ AzoriusControl	sideboard	Supreme Verdict	1	works
 AzoriusControl	sideboard	Wrath of the Skies	1	works	
 AzoriusLotusBelcher	main	Disrupting Shoal	4	missing ability	line 1 You may exile a blue card with mana value X from your han...
 AzoriusLotusBelcher	main	Force of Negation	2	works	
-AzoriusLotusBelcher	main	Goblin Charbelcher	4	cannot tell	line 1 {3}, {T}: Reveal cards from the top of your library until...
+AzoriusLotusBelcher	main	Goblin Charbelcher	4	works	
 AzoriusLotusBelcher	main	Hydroelectric Specimen	4	cannot tell	line 1 (no oracle text in the card data)
 AzoriusLotusBelcher	main	Jwari Disruption	4	cannot tell	line 1 (no oracle text in the card data)
 AzoriusLotusBelcher	main	Lotus Bloom	4	cannot be cast	it has no mana cost (CR 118.6) and no other way to cast it is offered
@@ -122,7 +122,7 @@ AzoriusLotusBelcher	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or to
 AzoriusLotusBelcher	sideboard	Subtlety	2	missing ability	line 4 Evoke
 AzoriusLotusBelcher	sideboard	Supreme Verdict	2	works	
 Belcher	main	Desperate Ritual	4	cannot be cast	not offered as a cast with mana and targets available
-Belcher	main	Goblin Charbelcher	4	cannot tell	line 1 {3}, {T}: Reveal cards from the top of your library until...
+Belcher	main	Goblin Charbelcher	4	works	
 Belcher	main	Irencrag Feat	4	cannot be cast	not offered as a cast with mana and targets available
 Belcher	main	Legion Leadership	4	cannot tell	line 1 (no oracle text in the card data)
 Belcher	main	Manamorphose	4	works	
@@ -142,7 +142,7 @@ Belcher	sideboard	Brotherhood's End	1	works
 Belcher	sideboard	Deflecting Palm	2	works	
 Belcher	sideboard	Pyroclasm	2	works	
 Belcher	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be put into a graveyard from any...
-Belcher	sideboard	Roiling Vortex	2	cannot tell	line 3 {R}: Your opponents can't gain life this turn.
+Belcher	sideboard	Roiling Vortex	2	works	
 Belcher	sideboard	Smash to Smithereens	2	works	
 Belcher	sideboard	Wear // Tear	2	cannot be cast	not offered as a cast with mana and targets available
 BorosEnergy	main	Ajani, Nacatl Pariah	4	cannot tell	line 1 (no oracle text in the card data)
@@ -183,7 +183,7 @@ BorosEnergy	sideboard	Wear // Tear	2	cannot be cast	not offered as a cast with m
 BorosLandDestruction	main	Arid Mesa	4	works	
 BorosLandDestruction	main	Blood Moon	3	cannot tell	line 1 Nonbasic lands are Mountains.
 BorosLandDestruction	main	Boom // Bust	3	cannot be cast	not offered as a cast with mana and targets available
-BorosLandDestruction	main	Fulminator Mage	3	cannot tell	line 1 Sacrifice this creature: Destroy target nonbasic land.
+BorosLandDestruction	main	Fulminator Mage	3	works	
 BorosLandDestruction	main	Ghost Quarter	2	works	
 BorosLandDestruction	main	Goblin Dark-Dwellers	2	works	
 BorosLandDestruction	main	Inspiring Vantage	4	works	
@@ -235,7 +235,7 @@ Burn	sideboard	Deflecting Palm	2	works
 Burn	sideboard	Kor Firewalker	2	works	
 Burn	sideboard	Path to Exile	2	works	
 Burn	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be put into a graveyard from any...
-Burn	sideboard	Roiling Vortex	2	cannot tell	line 3 {R}: Your opponents can't gain life this turn.
+Burn	sideboard	Roiling Vortex	2	works	
 Burn	sideboard	Smash to Smithereens	2	works	
 Burn	sideboard	Wear // Tear	2	cannot be cast	not offered as a cast with mana and targets available
 DimirMidrange	main	Agna Qel'a	1	works	
@@ -377,7 +377,7 @@ EldraziTron	main	Expedition Map	4	works
 EldraziTron	main	Karn, the Great Creator	4	cannot tell	line 1 Activated abilities of artifacts your opponents control c...
 EldraziTron	main	Matter Reshaper	4	works	
 EldraziTron	main	Reality Smasher	4	works	
-EldraziTron	main	Relic of Progenitus	2	cannot tell	line 1 {T}: Target player exiles a card from their graveyard.
+EldraziTron	main	Relic of Progenitus	2	works	
 EldraziTron	main	Sanctum of Ugin	2	works	
 EldraziTron	main	Talisman of Resilience	2	works	
 EldraziTron	main	Thought-Knot Seer	4	works	
@@ -390,7 +390,7 @@ EldraziTron	sideboard	All Is Dust	1	cannot be cast	not offered as a cast with ma
 EldraziTron	sideboard	Ceremonious Rejection	2	works	
 EldraziTron	sideboard	Cursed Totem	1	cannot tell	line 1 Activated abilities of creatures can't be activated.
 EldraziTron	sideboard	Dismember	2	works	
-EldraziTron	sideboard	Liquimetal Coating	1	cannot tell	line 1 {T}: Target permanent becomes an artifact in addition to ...
+EldraziTron	sideboard	Liquimetal Coating	1	works	
 EldraziTron	sideboard	Pithing Needle	1	cannot tell	line 1 As this artifact enters, choose a card name.; line 2 Activated abilities of sources with the chosen name can't...
 EldraziTron	sideboard	Ratchet Bomb	1	cannot tell	line 2 {T}, Sacrifice this artifact: Destroy each nonland perman...
 EldraziTron	sideboard	Soul-Guide Lantern	1	cannot tell	line 3 {1}, {T}, Sacrifice this artifact: Draw a card.
@@ -485,7 +485,7 @@ GrixisReanimator	main	Thought Scour	3	works
 GrixisReanimator	main	Thoughtseize	3	works	
 GrixisReanimator	main	Troll of Khazad-dûm	1	missing ability	line 2 Cycling
 GrixisReanimator	main	Undercity Sewers	1	works	
-GrixisReanimator	main	Unearth	3	missing ability	line 2 Cycling
+GrixisReanimator	main	Unearth	3	cannot be cast	not offered as a cast with mana and targets available
 GrixisReanimator	main	Watery Grave	2	works	
 GrixisReanimator	sideboard	Abrade	2	works	
 GrixisReanimator	sideboard	Anger of the Gods	2	works	
@@ -705,7 +705,7 @@ RubyStorm	sideboard	Goblin Bombardment	1	works
 RubyStorm	sideboard	Grapeshot	1	cannot tell	line 2 Storm
 RubyStorm	sideboard	Pyroclasm	2	works	
 RubyStorm	sideboard	Pyromancer Ascension	1	works	
-RubyStorm	sideboard	Roiling Vortex	2	cannot tell	line 3 {R}: Your opponents can't gain life this turn.
+RubyStorm	sideboard	Roiling Vortex	2	works	
 SultaiMidrange	main	Abhorrent Oculus	4	missing ability	line 1 As an additional cost to cast this spell, exile six cards...
 SultaiMidrange	main	Birthing Ritual	4	works	
 SultaiMidrange	main	Boseiju, Who Endures	1	missing ability	line 2 Channel

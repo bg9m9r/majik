@@ -89,6 +89,7 @@ public class PillarOfLightFactoryTests
         var defender = new Creature("Wall of Omens", "{1}{W}", 0, 4);
         defender.SetOwner(_bob);
         defender.SetController(_bob);
+        _bob.Zones.Library.AddCard(defender); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(defender, ZoneType.Library, ZoneType.Battlefield, _bob);
 
         var pol = PillarOfLightFactory.Create(_alice);
@@ -113,6 +114,7 @@ public class PillarOfLightFactoryTests
         var colossal = new Creature("Colossal Dreadmaw", "{4}{G}{G}", 6, 6);
         colossal.SetOwner(_bob);
         colossal.SetController(_bob);
+        _bob.Zones.Library.AddCard(colossal); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(colossal, ZoneType.Library, ZoneType.Battlefield, _bob);
 
         var pol = PillarOfLightFactory.Create(_alice);
@@ -136,6 +138,7 @@ public class PillarOfLightFactoryTests
         var goblin = new Creature("Goblin Guide", "{R}", 2, 2);
         goblin.SetOwner(_bob);
         goblin.SetController(_bob);
+        _bob.Zones.Library.AddCard(goblin); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(goblin, ZoneType.Library, ZoneType.Battlefield, _bob);
 
         var pol = PillarOfLightFactory.Create(_alice);
@@ -159,10 +162,13 @@ public class PillarOfLightFactoryTests
         var angel = new Creature("Serra Angel", "{3}{W}{W}", 4, 4);
         angel.SetOwner(_bob);
         angel.SetController(_bob);
+        _bob.Zones.Library.AddCard(angel); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(angel, ZoneType.Library, ZoneType.Battlefield, _bob);
 
-        // Move it off the battlefield before casting/resolving.
-        _zones.MoveCard(angel, ZoneType.Battlefield, ZoneType.Graveyard, _bob);
+        // It leaves the battlefield after the spell is cast, before it resolves
+        // (a target already gone at cast is illegal: the cast is reversed).
+        _bus.Subscribe<Majik.Core.Domain.DomainEvents.SpellCastEvent>(_ =>
+            _zones.MoveCard(angel, ZoneType.Battlefield, ZoneType.Graveyard, _bob));
 
         var pol = PillarOfLightFactory.Create(_alice);
         pol.SetZone(ZoneType.Hand);

@@ -43,7 +43,8 @@ internal static class LegalActionEnumerator
     {
         if (Majik.Core.Game.SpellSupport.IsUnsupported(card, self, ctx.SpellDefinitions)) return false;
         return ctx.SpellDefinitions?.Invoke(card, self) is not { } definition
-            || Majik.Core.Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
+            || (Majik.Core.Targeting.TargetFeasibility.HasLegalTargets(definition, ctx)
+                && Majik.Core.Players.Agents.TargetPoolDefaults.HasOpposingStackTarget(definition, ctx));
     }
 
     public static IReadOnlyList<PriorityAction> ForPriority(GameContext ctx, Player self)
