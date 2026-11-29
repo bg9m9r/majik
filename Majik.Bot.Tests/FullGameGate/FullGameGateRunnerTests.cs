@@ -14,6 +14,7 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// failure signature, and the gate restores the process-wide handler-error
 /// hook when it is done.
 /// </summary>
+[Collection(HandlerHookCollection.Name)]
 public class FullGameGateRunnerTests
 {
     private static GateGame AnyGame()

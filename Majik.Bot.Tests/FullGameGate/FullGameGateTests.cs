@@ -19,6 +19,7 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// list cannot go stale and hide a regression).</para>
 /// </summary>
 [Trait("Category", "FullGameGate")]
+[Collection(HandlerHookCollection.Name)]
 public class FullGameGateTests
 {
     private const int MaxTurns = 30;
