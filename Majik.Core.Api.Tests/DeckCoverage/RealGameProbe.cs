@@ -870,6 +870,8 @@ public static class Fingerprint
         // Alice's lands pay for her spells; Bob's only tap when he pays for something.
         if (!c.HasType(CardType.Land) || ReferenceEquals(c.Controller, f.Bob)) parts.Add(c.IsTapped ? "tapped" : "untapped");
         parts.Add("ctl " + (c.Controller?.Name ?? "-"));
+        // CR 400.7: a permanent that left and came back (a flicker) is a new object.
+        parts.Add("zc " + c.ZoneChangeCount);
         foreach (var (t, n) in c.Counters.All.OrderBy(x => x.Key.Name, StringComparer.Ordinal))
             if (n != 0) parts.Add($"{t.Name}={n}");
         if (c is Creature cr)

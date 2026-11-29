@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -114,9 +115,7 @@ public static class WallOfBlossomsFactory
                 }
 
                 // Move Library → Hand (CR 121).
-                controller.Zones.Library.RemoveCard(top);
-                controller.Zones.Hand.AddCard(top);
-                top.SetZone(ZoneType.Hand);
+                Fx.CompleteDraw(controller, top);
             });
 
         var etbTrigger = new TriggeredAbility(

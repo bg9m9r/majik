@@ -12,6 +12,8 @@ using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
+using Majik.Core.Keywords;
+
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
@@ -159,18 +161,10 @@ public static class ExperimentalSynthesizerFactory
                 // or destroyed at instant speed — so we clear on the first
                 // Cleanup seen rather than gating on the controller; CR 514.2
                 // ends the duration at the current turn's cleanup regardless
-                // of whose turn it is.) Without a bus the grant persists until
-                // cleared by hand (test path).
-                if (eventBus == null) return;
-
-                Action<StepStartedEvent>? handler = null;
-                handler = (se) =>
-                {
-                    if (se.StepType != StepStateType.Cleanup) return;
-                    concrete.ClearRuntimeExileCast();
-                    if (handler != null) eventBus.Unsubscribe(handler);
-                };
-                eventBus.Subscribe(handler);
+                // of whose turn it is.) The bus is the live game's when none
+                // was captured (#3613).
+                ExilePlayPermission.ScheduleRevocation(
+                    controller, ExilePlayExpiry.EndOfTurn, eventBus, concrete.ClearRuntimeExileCast);
             });
 
         var entersOrLeavesTrigger = new TriggeredAbility(

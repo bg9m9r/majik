@@ -1141,7 +1141,9 @@ public sealed class GameFacade : IDisposable
                 Majik.Core.CardData.PrintedCastCostParser.Kicker(costText),
                 built.HasType(Majik.Core.Cards.Types.CardType.Creature)
                     ? Majik.Core.CardData.PrintedCastCostParser.Evoke(costText)
-                    : null);
+                    : null,
+                // CR 702.118a — spectacle, on any card type that prints it.
+                Majik.Core.CardData.PrintedCastCostParser.Spectacle(costText));
         }
         return built;
     }

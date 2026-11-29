@@ -7,6 +7,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -358,9 +359,7 @@ public sealed class LifesLegacyTemplate : ISpellTemplate
                     {
                         var top = caster.Zones.Library.GetCards().FirstOrDefault();
                         if (top == null) break;
-                        caster.Zones.Library.RemoveCard(top);
-                        caster.Zones.Hand.AddCard(top);
-                        top.SetZone(ZoneType.Hand);
+                        Fx.CompleteDraw(caster, top);
                     }
                     if (drawAndGain)
                     {

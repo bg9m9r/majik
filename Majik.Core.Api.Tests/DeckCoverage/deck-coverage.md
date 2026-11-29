@@ -26,7 +26,7 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 | Belcher | 24 | 12 | 2 | 10 | no |
 | Boros Energy | 35 | 21 | 4 | 10 | no |
 | Boros Land Destruction | 28 | 22 | 1 | 5 | no |
-| Burn | 28 | 25 | 1 | 2 | no |
+| Burn | 28 | 26 | 0 | 2 | no |
 | Dimir Midrange | 32 | 25 | 4 | 3 | no |
 | Domain Zoo | 32 | 26 | 3 | 3 | no |
 | Eldrazi Broodscale | 26 | 18 | 2 | 6 | no |

@@ -160,7 +160,7 @@ public static class CourtHomunculusFactory
     /// (<see cref="IsActive"/> gate — belt-and-braces alongside the ETB/LTB
     /// lifecycle wiring in <see cref="ConditionalPumpLifecycle"/>).
     /// </summary>
-    public sealed class ConditionalSelfPumpStaticEffect : ContinuousEffect
+    public sealed class ConditionalSelfPumpStaticEffect : StaticAbilityEffect
     {
         private readonly Creature _source;
 

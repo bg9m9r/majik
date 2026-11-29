@@ -7,6 +7,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Rules;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -137,8 +138,6 @@ public static class VeilOfSummerFactory
             p.TriedToDrawFromEmptyLibrary = true;
             return;
         }
-        p.Zones.Library.RemoveCard(top);
-        p.Zones.Hand.AddCard(top);
-        top.SetZone(ZoneType.Hand);
+        Fx.CompleteDraw(p, top);
     }
 }

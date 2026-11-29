@@ -251,7 +251,7 @@ public static class MasterOfEtheriumFactory
 ///   - Target has both <see cref="CardType.Creature"/> and
 ///     <see cref="CardType.Artifact"/>.
 /// </summary>
-public sealed class MasterOfEtheriumLordEffect : ContinuousEffect
+public sealed class MasterOfEtheriumLordEffect : StaticAbilityEffect
 {
     private readonly Permanent _source;
 

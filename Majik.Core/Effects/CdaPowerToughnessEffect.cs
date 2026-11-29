@@ -24,7 +24,7 @@ namespace Majik.Core.Effects;
 /// top of the CDA-defined base. Other 7c pump effects (anthems, Giant
 /// Growth) also stack on top, since 7a runs before 7c.
 /// </summary>
-public sealed class CdaPowerToughnessEffect : ContinuousEffect
+public sealed class CdaPowerToughnessEffect : StaticAbilityEffect
 {
     private readonly Permanent _source;
     private readonly Func<Permanent, int> _powerOf;

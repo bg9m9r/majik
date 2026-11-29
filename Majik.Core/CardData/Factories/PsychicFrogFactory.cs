@@ -9,6 +9,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -147,8 +148,7 @@ public static class PsychicFrogFactory
                     controller.MarkTriedToDrawFromEmptyLibrary();
                     return;
                 }
-                controller.Zones.Library.RemoveCard(top);
-                controller.Zones.Hand.AddCard(top);
+                Fx.CompleteDraw(controller, top);
             });
 
         var drawTrigger = new TriggeredAbility(

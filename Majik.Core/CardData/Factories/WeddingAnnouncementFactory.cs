@@ -13,6 +13,7 @@ using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
+using Majik.Core.Primitives;
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
@@ -235,9 +236,7 @@ public static class WeddingAnnouncementFactory
                     }
                     else
                     {
-                        controller.Zones.Library.RemoveCard(top);
-                        controller.Zones.Hand.AddCard(top);
-                        top.SetZone(ZoneType.Hand);
+                        Fx.CompleteDraw(controller, top);
                     }
                 }
                 else
@@ -290,7 +289,7 @@ public static class WeddingAnnouncementFactory
     /// <see cref="ControllerCreatureAnthemEffect"/> (which is sealed); the
     /// AppliesTo / Apply logic mirrors that anthem's all-creatures branch.</para>
     /// </summary>
-    private sealed class BackFaceAnthemEffect : ContinuousEffect
+    private sealed class BackFaceAnthemEffect : StaticAbilityEffect
     {
         private readonly Permanent _src;
         private readonly int _power;

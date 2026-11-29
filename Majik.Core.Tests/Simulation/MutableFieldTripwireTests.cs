@@ -94,6 +94,7 @@ public sealed class MutableFieldTripwireTests
             "SuspendTimeCounters",                  // COPIED (time counters while suspended, CR 702.62b)
             "PrintedKickerCost",                    // COPIED (immutable value — printed kicker, CR 702.33a)
             "PrintedEvoke",                         // COPIED (immutable record — printed evoke, CR 702.74a)
+            "PrintedSpectacleCost",                 // COPIED (immutable value — printed spectacle, CR 702.118a)
             "RuntimeMiracleCost",                   // COPIED (immutable value-object ref — open miracle window, CR 702.94b)
             "RuntimeGraveyardCastCost",             // COPIED (immutable value-object ref)
             "RuntimeGraveyardNonOwnerCastAllowedCaster", // COPIED + relinked via RelinkReferences (GrantRuntimeGraveyardNonOwnerCast → cloned player)

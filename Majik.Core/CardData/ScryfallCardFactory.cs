@@ -182,6 +182,19 @@ public sealed class ScryfallCardFactory
         Player caster,
         Func<object, object> targetResolver,
         Majik.Core.Stack.Stack? stack = null,
+        ICard? card = null) =>
+        LookupSpellDefinitionWithSource(name, caster, targetResolver, stack, card).Definition;
+
+    /// <summary>Where a cast spell's definition came from.</summary>
+    internal enum SpellDefinitionSource { None, SplitHalf, Factory, Template }
+
+    /// <summary><see cref="LookupSpellDefinition"/>, saying which source supplied
+    /// the definition (the guard test reads it).</summary>
+    internal (SpellDefinition? Definition, SpellDefinitionSource Source) LookupSpellDefinitionWithSource(
+        string name,
+        Player caster,
+        Func<object, object> targetResolver,
+        Majik.Core.Stack.Stack? stack = null,
         ICard? card = null)
     {
         // CR 709.3 — one half of a split card, looked up through its stand-in
@@ -192,14 +205,14 @@ public sealed class ScryfallCardFactory
         {
             var wholeEntity = _repo.GetByName(whole.Name);
             if (wholeEntity == null
-                || !NamedSpellDefinitions.TryGet(halfOf[half].Name, out var halfDefinition)) return null;
-            return halfDefinition(new SpellTemplates.SpellBindContext(
+                || !NamedSpellDefinitions.TryGet(halfOf[half].Name, out var halfDefinition)) return (null, SpellDefinitionSource.None);
+            return (halfDefinition(new SpellTemplates.SpellBindContext(
                 wholeEntity, caster, targetResolver, _effects, stack, _replacements,
-                _triggers, _eventBus, _zones, whole, _players?.Invoke()));
+                _triggers, _eventBus, _zones, whole, _players?.Invoke())), SpellDefinitionSource.SplitHalf);
         }
 
         var entity = _repo.GetByName(name);
-        if (entity == null) return null;
+        if (entity == null) return (null, SpellDefinitionSource.None);
 
         // CR 608.3 / 608.2 — the spell-template registry binds an oracle text
         // to a RESOLUTION effect, which is only meaningful for INSTANT /
@@ -228,36 +241,35 @@ public sealed class ScryfallCardFactory
         var isInstantOrSorcery =
             parsed.Types.Contains(CardType.Instant)
             || parsed.Types.Contains(CardType.Sorcery);
-        if (!isInstantOrSorcery) return null;
+        if (!isInstantOrSorcery) return (null, SpellDefinitionSource.None);
 
-        // The offline compiled-template cache (DbCompiledSpellTemplateRepository)
-        // was deleted along with the SQLite backing store. Every cast now
-        // walks the live SpellTemplateRegistry — measured cost is sub-ms
-        // per cast on the bounded template set, and the cache hit-rate was
-        // already low after the registry grew beyond the cached snapshot.
+        // #3741 — a card's own definition always wins over a generic text
+        // template. A template matches wording, and a card's text can match one
+        // that models only part of it (Ephemerate bound "exile target creature"
+        // and never returned the creature). The factory definition is written
+        // for the whole card, so it is consulted first; templates are for cards
+        // that have none. The guard test
+        // (SpellDefinitionPrecedenceTests) checks it over every factory definition.
+        if (NamedDefinition(name, entity) is { } definition)
+        {
+            return (definition(new SpellTemplates.SpellBindContext(
+                entity, caster, targetResolver, _effects, stack, _replacements,
+                _triggers, _eventBus, _zones, card, _players?.Invoke())), SpellDefinitionSource.Factory);
+        }
+
         var bound = OracleSpellBinder.Bind(
             entity, caster, targetResolver,
             effects: _effects, stack, replacements: _replacements,
             triggers: _triggers, eventBus: _eventBus, zones: _zones);
-        if (bound != null) return bound;
-
-        // Issue 3617, stage 2 — no template binds: the card's factory
-        // definition, when it declares one (NamedSpellDefinitions). Template
-        // first keeps every card that works today unchanged; a factory wins
-        // over a binding template only once it is proven (stage 3). Keyed by
-        // the name being cast first: a modal double-faced card's front face
-        // is cast under its own name, while its entity carries the combined
-        // "Front // Back" name (issue 3623).
-        // A split card cast without naming a half is cast as its left half,
-        // whose characteristics the card object carries (CR 709.3).
-        if (!NamedSpellDefinitions.TryGet(name, out var definition)
-            && !NamedSpellDefinitions.TryGet(entity.Name, out definition)
-            && !(SplitCards.Named(entity.Name) is { } split
-                 && NamedSpellDefinitions.TryGet(split.Left.Name, out definition))) return null;
-        return definition(new SpellTemplates.SpellBindContext(
-            entity, caster, targetResolver, _effects, stack, _replacements,
-            _triggers, _eventBus, _zones, card, _players?.Invoke()));
+        return (bound, bound is null ? SpellDefinitionSource.None : SpellDefinitionSource.Template);
     }
+
+    private static Func<SpellTemplates.SpellBindContext, SpellDefinition>? NamedDefinition(string name, CardEntity entity) =>
+        NamedSpellDefinitions.TryGet(name, out var d)
+        || NamedSpellDefinitions.TryGet(entity.Name, out d)
+        || (SplitCards.Named(entity.Name) is { } split && NamedSpellDefinitions.TryGet(split.Left.Name, out d))
+            ? d
+            : null;
 
     private static CardType PickPrimaryType(IReadOnlyList<CardType> types)
     {
