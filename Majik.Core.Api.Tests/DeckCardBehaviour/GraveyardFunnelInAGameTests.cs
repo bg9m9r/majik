@@ -73,6 +73,26 @@ public sealed class GraveyardFunnelInAGameTests
     }
 
     [Fact]
+    [Validates("Young Wolf", 1)]
+    public async Task VisceraSeer_SacrificingYoungWolfTwice_ItReturnsOnce_ThenStaysDead()
+    {
+        var t = LiveTable.Create(new Seat(Battlefield: ["Viscera Seer", "Young Wolf"]), new Seat());
+        var seer = t.In(t.Alice, ZoneType.Battlefield, "Viscera Seer");
+        var wolf = t.In(t.Alice, ZoneType.Battlefield, "Young Wolf");
+        var returned = false;
+
+        await t.RunAsync(t.InMain(
+            Sacrifice(t, seer, () => wolf),
+            () => { returned = wolf.Zone == ZoneType.Battlefield && ((Permanent)wolf).Counters.Count(CounterType.PlusOnePlusOne) == 1; return null; },
+            Sacrifice(t, seer, () => wolf)));
+
+        t.Problems.Should().BeEmpty();
+        returned.Should().BeTrue("undying: it had no +1/+1 counter, so it returns with one (CR 702.93a)");
+        wolf.Zone.Should().Be(ZoneType.Graveyard, "the second time it had a +1/+1 counter: undying does not return it");
+    }
+
+    [Fact]
+    [Validates("Young Wolf", 1)]
     public async Task VisceraSeer_SacrificingYoungWolf_ItReturnsWithAPlusOneCounter()
     {
         var t = LiveTable.Create(new Seat(Battlefield: ["Viscera Seer", "Young Wolf"]), new Seat());
@@ -225,6 +245,7 @@ public sealed class GraveyardFunnelInAGameTests
     {
         var t = LiveTable.Create(new Seat(Hand: ["Consider"], Battlefield: ["Rest in Peace", "Island"]), new Seat());
         var consider = t.In(t.Alice, ZoneType.Hand, "Consider");
+        t.SurveilToGraveyard = true;
         var exiledBefore = t.Alice.Zones.Exile.Count;
 
         await t.RunAsync(t.InMain(() => LiveTable.Cast(consider)));
@@ -271,20 +292,21 @@ public sealed class GraveyardFunnelInAGameTests
         t.Alice.Zones.Graveyard.Count.Should().Be(0);
     }
 
+    /// <summary>A cleanup discard to the maximum hand size (CR 514.1).
+    /// (Thrill of Possibility's own discard is lost to a partial template bind
+    /// in the deck build, #3538, so it cannot prove this line yet.)</summary>
     [Fact]
     [Validates("Rest in Peace", 2)]
-    public async Task RestInPeace_ThrillOfPossibilitysDiscardedCard_IsExiled()
+    public async Task RestInPeace_ACardDiscardedToHandSize_IsExiled()
     {
-        var t = LiveTable.Create(new Seat(Hand: ["Thrill of Possibility", "Grizzly Bears"], Battlefield: ["Rest in Peace", "Mountain", "Mountain"]), new Seat());
-        var thrill = t.In(t.Alice, ZoneType.Hand, "Thrill of Possibility");
-        var bears = t.In(t.Alice, ZoneType.Hand, "Grizzly Bears");
+        var t = LiveTable.Create(new Seat(Hand: Enumerable.Repeat("Grizzly Bears", 9).ToArray(), Battlefield: ["Rest in Peace"]), new Seat());
 
-        await t.RunAsync(t.InMain(() => { t.PreferTargets.Insert(0, bears.InstanceId); return LiveTable.Cast(thrill); }));
+        await t.RunAsync(_ => null, maxTurns: 1);
 
         t.Problems.Should().BeEmpty();
-        bears.Zone.Should().Be(ZoneType.Exile, "discarded as the additional cost: exiled instead");
-        thrill.Zone.Should().Be(ZoneType.Exile);
+        t.Alice.Zones.Hand.Count.Should().Be(7);
         t.Alice.Zones.Graveyard.Count.Should().Be(0);
+        t.Alice.Zones.Exile.GetCards().Count(c => c.Name == "Grizzly Bears").Should().Be(2, "the two discarded cards: exiled instead");
     }
 
     /// <summary>CR 616.1: two replacement effects apply to the same move (Rest
