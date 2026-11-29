@@ -62,6 +62,12 @@ public class ManaAbility : IManaAbility
     /// </summary>
     public SpendRestriction? SpendRestriction { get; }
 
+    /// <inheritdoc/>
+    public bool CostSacrificesOrDiscards { get; init; }
+
+    /// <inheritdoc/>
+    public bool CostSacrificesOnlyItsSource { get; init; }
+
     /// <summary>
     /// Optional slot-level provenance reaction (CR 106.4 — deferral #1). When
     /// non-null, the <see cref="Majik.Core.Services.ManaAbilityActivator"/>
