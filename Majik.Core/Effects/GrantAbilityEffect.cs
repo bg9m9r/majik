@@ -97,6 +97,8 @@ public sealed class GrantAbilityEffect : StaticAbilityEffect
             _ => ability,
             expiresAtEndOfTurn)
     {
+        // CR 611.2 / 400.7 — granted "until end of turn" to this object.
+        if (expiresAtEndOfTurn) Tracks(target);
     }
 
     public override Layer Layer => Layer.Abilities;

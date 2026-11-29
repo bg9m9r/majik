@@ -41,6 +41,7 @@ public sealed class KarnAnimateArtifactEffect : ContinuousEffect
     public KarnAnimateArtifactEffect(Permanent target)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
     }
 
     /// <summary>The permanent being animated.</summary>

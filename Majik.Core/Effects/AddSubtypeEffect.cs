@@ -14,9 +14,10 @@ public sealed class AddSubtypeEffect : ContinuousEffect
     private readonly Creature _target;
     public CardSubtype Subtype { get; }
 
-    public AddSubtypeEffect(Creature target, CardSubtype subtype)
+    public AddSubtypeEffect(Creature target, CardSubtype subtype, ObjectTracking tracking = ObjectTracking.ThisObject)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target, tracking);
         Subtype = subtype;
     }
 

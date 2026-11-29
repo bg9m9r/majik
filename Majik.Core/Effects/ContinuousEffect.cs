@@ -181,6 +181,127 @@ public abstract class ContinuousEffect
     /// <see cref="GrantAbilityEffect.Revoke"/>).</para>
     /// </summary>
     public virtual void OnExpired() { }
+
+    // ── CR 400.7 / 611.2c — the objects a created effect applies to ─────────
+
+    private List<TrackedObject>? _tracked;
+
+    private sealed class TrackedObject(Card card, bool nextBattlefieldIncarnation)
+    {
+        public Card Card { get; } = card;
+        public bool NextBattlefieldIncarnation { get; } = nextBattlefieldIncarnation;
+        /// <summary>The <see cref="Card.ZoneChangeCount"/> of the object the
+        /// effect applies to: stamped when the effect is registered, or, for
+        /// the next battlefield object, when the card is first seen there.</summary>
+        public int? Incarnation { get; set; }
+        /// <summary>The count when the effect was registered (next battlefield object only).</summary>
+        public int Registered { get; set; }
+
+        /// <summary>For the next battlefield object: lock onto the permanent
+        /// the card became, the first time it is seen on the battlefield after
+        /// registration. On its way it may pass through the stack (a spell cast
+        /// from the hand, graveyard or exile); any other zone ends it.</summary>
+        public void Observe()
+        {
+            if (!NextBattlefieldIncarnation || Incarnation is not null) return;
+            if (Card.ZoneChangeCount > Registered && Card.Zone == Majik.Core.Zones.ZoneType.Battlefield)
+                Incarnation = Card.ZoneChangeCount;
+        }
+
+        /// <summary>For the next battlefield object not yet locked: the card
+        /// moved somewhere other than the stack or the battlefield (countered,
+        /// exiled, returned to hand), so no permanent will be that object.</summary>
+        public bool MissedTheBattlefield =>
+            NextBattlefieldIncarnation && Incarnation is null
+            && Card.ZoneChangeCount > Registered
+            && Card.Zone is not (Majik.Core.Zones.ZoneType.Stack or Majik.Core.Zones.ZoneType.Battlefield);
+    }
+
+    /// <summary>
+    /// CR 611.2c / 400.7 — this effect, created by a resolving spell or
+    /// ability, applies to <paramref name="card"/> as the object it is when
+    /// the effect is registered. If the card changes zones, the new object
+    /// is not affected: the effect stops applying and is pruned (Dismember's
+    /// -5/-5 does not follow an undying Young Wolf back). Declared by each
+    /// created effect that applies to particular objects; the service checks it.
+    /// </summary>
+    protected void Tracks(ICard? card, ObjectTracking how)
+    {
+        switch (how)
+        {
+            case ObjectTracking.ThisObject: Tracks(card); break;
+            case ObjectTracking.NextBattlefieldObject: TracksNextBattlefieldIncarnation(card); break;
+        }
+    }
+
+    /// <inheritdoc cref="Tracks(ICard?, ObjectTracking)"/>
+    protected void Tracks(ICard? card)
+    {
+        if (card is not Card c) return;
+        (_tracked ??= new()).Add(new TrackedObject(c, nextBattlefieldIncarnation: false));
+    }
+
+    /// <summary>
+    /// CR 611.2 — as <see cref="Tracks"/>, for an effect created for a
+    /// permanent spell (or a card being put onto the battlefield) before it
+    /// lands: it applies to the permanent the card becomes when it next
+    /// arrives on the battlefield, passing through the stack if it is being
+    /// cast, and to nothing if it goes elsewhere first (countered, exiled).
+    /// Never a default: each class that uses it says why.
+    /// </summary>
+    protected void TracksNextBattlefieldIncarnation(ICard? card)
+    {
+        if (card is not Card c) return;
+        if (c.Zone == Majik.Core.Zones.ZoneType.Battlefield) { Tracks(c); return; }
+        (_tracked ??= new()).Add(new TrackedObject(c, nextBattlefieldIncarnation: true));
+    }
+
+    /// <summary>Stamped by <see cref="ContinuousEffectsService.Register"/>.</summary>
+    internal void StampTrackedObjects()
+    {
+        if (_tracked is null) return;
+        foreach (var t in _tracked)
+        {
+            if (t.NextBattlefieldIncarnation) t.Registered = t.Card.ZoneChangeCount;
+            else t.Incarnation ??= t.Card.ZoneChangeCount;
+        }
+    }
+
+    /// <summary>The objects this effect applies to are still those objects
+    /// (CR 400.7). An effect that tracks nothing is unaffected.</summary>
+    internal bool TrackedObjectsPresent()
+    {
+        if (_tracked is null) return true;
+        foreach (var t in _tracked)
+        {
+            t.Observe();
+            if (t.NextBattlefieldIncarnation && t.Incarnation is null) return false; // not on the battlefield yet
+            if (t.Incarnation is not { } n) continue;
+            if (t.Card.ZoneChangeCount != n) return false;
+        }
+        return true;
+    }
+
+    /// <summary>A tracked object is gone for good: it changed zones again (or
+    /// its next zone change was not onto the battlefield).</summary>
+    internal bool TrackedObjectGone()
+    {
+        if (_tracked is null) return false;
+        foreach (var t in _tracked)
+        {
+            t.Observe();
+            if (t.MissedTheBattlefield) return true;
+            if (t.Incarnation is { } n && t.Card.ZoneChangeCount != n) return true;
+        }
+        return false;
+    }
+
+    /// <summary>What the service asks: the effect applies now and its objects
+    /// are still the objects it was created for.</summary>
+    public bool IsLive() => IsActive() && TrackedObjectsPresent();
+
+    /// <summary>The objects this effect tracks, for the sim clone and tests.</summary>
+    internal IEnumerable<Card> TrackedCards => _tracked?.Select(t => t.Card) ?? Enumerable.Empty<Card>();
 }
 
 /// <summary>
@@ -188,6 +309,25 @@ public abstract class ContinuousEffect
 /// printed values; each layer mutates in turn. The service hands the final
 /// result back to <see cref="Creature.Power"/> / Toughness / keyword checks.
 /// </summary>
+/// <summary>
+/// CR 400.7 / 611.2 — which object a created continuous effect applies to.
+/// </summary>
+public enum ObjectTracking
+{
+    /// <summary>The object the card is when the effect is registered; a zone
+    /// change ends the effect for it (the default for created effects).</summary>
+    ThisObject,
+    /// <summary>The permanent the card's very next zone change puts onto the
+    /// battlefield: an effect created for a card as it enters (an enters-as-copy
+    /// replacement, a spell's "it gains haste"). Never a default; each caller
+    /// says why.</summary>
+    NextBattlefieldObject,
+    /// <summary>Not tracked: the card's own static ability built with the card
+    /// (a type chosen when the card is built), which applies to whatever
+    /// object the card is on the battlefield.</summary>
+    None,
+}
+
 public sealed class CreatureCharacteristics : PermanentCharacteristics
 {
     public int Power { get; set; }

@@ -46,6 +46,9 @@ public sealed class SetColorsEffect : StaticAbilityEffect
             .Distinct()
             .ToList();
         _expiresAtEndOfTurn = expiresAtEndOfTurn;
+        // CR 611.2 / 400.7 — an "until end of turn" colour (a manland's
+        // animation) applies to its source as the object it is now.
+        if (expiresAtEndOfTurn) Tracks(_source);
     }
 
     /// <summary>CR 105.2c — "is all colors" convenience: SET to W/U/B/R/G.</summary>

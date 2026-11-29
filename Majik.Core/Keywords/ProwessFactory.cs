@@ -37,7 +37,7 @@ public static class ProwessFactory
     private sealed class ProwessPumpEffect : ContinuousEffect
     {
         private readonly Creature _target;
-        public ProwessPumpEffect(Creature t) { _target = t; }
+        public ProwessPumpEffect(Creature t) { _target = t; Tracks(_target); }
         public override Layer Layer => Layer.PT_Modify;
         public override bool ExpiresAtEndOfTurn => true;
         public override bool AppliesTo(Creature c) => ReferenceEquals(c, _target);

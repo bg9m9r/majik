@@ -11,7 +11,7 @@ public sealed class PumpUntilEndOfTurnEffect : ContinuousEffect
     private readonly Creature _target;
     private readonly int _p, _t;
     public PumpUntilEndOfTurnEffect(Creature target, int p, int t)
-    { _target = target; _p = p; _t = t; }
+    { _target = target; _p = p; _t = t; Tracks(_target); }
     public override Layer Layer => Layer.PT_Modify;
     public override bool ExpiresAtEndOfTurn => true;
     // Sim-only: the cloner routes this effect to the cloned _target permanent.
@@ -42,8 +42,8 @@ public sealed class GrantKeywordUntilEndOfTurnEffect : ContinuousEffect
 {
     private readonly Creature _target;
     private readonly string _kw;
-    public GrantKeywordUntilEndOfTurnEffect(Creature target, string kw)
-    { _target = target; _kw = kw; }
+    public GrantKeywordUntilEndOfTurnEffect(Creature target, string kw, ObjectTracking tracking = ObjectTracking.ThisObject)
+    { _target = target; _kw = kw; Tracks(_target, tracking); }
     public override Layer Layer => Layer.Abilities;
     public override bool ExpiresAtEndOfTurn => true;
     public override bool AppliesTo(Creature c) => ReferenceEquals(c, _target);
@@ -73,6 +73,7 @@ public sealed class LoseKeywordUntilEndOfTurnEffect : ContinuousEffect
     public LoseKeywordUntilEndOfTurnEffect(Creature target, string kw)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
         if (string.IsNullOrWhiteSpace(kw))
             throw new ArgumentException("Keyword required", nameof(kw));
         _kw = kw;
