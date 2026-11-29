@@ -41,7 +41,7 @@ Orcish Bowmasters	0	-	{1}{B} Creature — Orc Archer 1/1
 Orcish Bowmasters	1	-	Flash
 Orcish Bowmasters	2	-	When this creature enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, this creature deals 1 damage to any target. Then amass Orcs 1.
 Overgrown Tomb	0	-	(no mana cost) Land — Swamp Forest
-Overgrown Tomb	1	YawgmothAndShockLandLinesInAGameTests.OvergrownTomb_Played_AsksToPay2Life_OrEntersTapped	As this land enters, you may pay 2 life. If you don't, it enters tapped.
+Overgrown Tomb	1	-	As this land enters, you may pay 2 life. If you don't, it enters tapped.
 Spymaster's Vault	0	-	(no mana cost) Land
 Spymaster's Vault	1	-	This land enters tapped unless you control a Swamp.
 Spymaster's Vault	2	-	{T}: Add {B}.
@@ -59,7 +59,7 @@ Windswept Heath	0	-	(no mana cost) Land
 Windswept Heath	1	-	{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle.
 Yawgmoth, Thran Physician	0	-	{2}{B}{B} Legendary Creature — Human Cleric 2/4
 Yawgmoth, Thran Physician	1	-	Protection from Humans
-Yawgmoth, Thran Physician	2	YawgmothAndShockLandLinesInAGameTests.Yawgmoth_PaysLife_SacrificesAnother_PutsTheCounter_AndDraws, YawgmothAndShockLandLinesInAGameTests.Yawgmoth_WithNoOtherCreatureOfYours_IsNotActivatable	Pay 1 life, Sacrifice another creature: Put a -1/-1 counter on up to one target creature and draw a card.
+Yawgmoth, Thran Physician	2	-	Pay 1 life, Sacrifice another creature: Put a -1/-1 counter on up to one target creature and draw a card.
 Yawgmoth, Thran Physician	3	-	{B}{B}, Discard a card: Proliferate.
 Young Wolf	0	-	{G} Creature — Wolf 1/1
 Young Wolf	1	-	Undying

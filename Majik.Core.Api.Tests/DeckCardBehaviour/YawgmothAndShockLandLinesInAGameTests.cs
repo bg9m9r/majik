@@ -37,7 +37,7 @@ public sealed class YawgmothAndShockLandLinesInAGameTests
     /// alone on Alice's side (Bob has a creature); its ability is never offered.
     /// </summary>
     [Fact]
-    [DeckValidation.Validates(Yawgmoth, 2)]
+    // Not [Validates] yet: the line fails at the life boundary (#3925, CR 119.4).
     public async Task Yawgmoth_WithNoOtherCreatureOfYours_IsNotActivatable()
     {
         var t = LiveTable.Create(
@@ -84,7 +84,7 @@ public sealed class YawgmothAndShockLandLinesInAGameTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    [DeckValidation.Validates(Yawgmoth, 2)]
+    // Not [Validates] yet: the line fails at the life boundary (#3925, CR 119.4).
     public async Task Yawgmoth_PaysLife_SacrificesAnother_PutsTheCounter_AndDraws(bool onOwnCreature)
     {
         var t = LiveTable.Create(
@@ -159,6 +159,54 @@ public sealed class YawgmothAndShockLandLinesInAGameTests
     }
 
     /// <summary>
+    /// "Up to one target creature" with no target chosen (CR 115.1b): the cost
+    /// is still paid, no -1/-1 counter is put anywhere, and Alice draws.
+    /// </summary>
+    [Fact]
+    // Not [Validates] yet: the line fails at the life boundary (#3925, CR 119.4).
+    public async Task Yawgmoth_WithNoTargetChosen_StillPaysSacrificesAndDraws()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: new[] { Yawgmoth },
+                Battlefield: new[] { "Swamp", "Swamp", "Swamp", "Swamp", "Grizzly Bears", "Centaur Courser" }),
+            new Seat(Battlefield: new[] { "Craw Wurm" }));
+        var card = t.In(t.Alice, ZoneType.Hand, Yawgmoth);
+        var bears = t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
+        var courser = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Centaur Courser");
+        var wurm = (Permanent)t.In(t.Bob, ZoneType.Battlefield, "Craw Wurm");
+        t.PreferNames.Add("Grizzly Bears");
+        t.DeclineTargets = true;
+        var cast = false;
+        var activated = false;
+        var handBefore = -1;
+
+        GameCommand? Alice(PromptDto p)
+        {
+            if (!t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            if (!cast) { cast = true; return LiveTable.Cast(card); }
+            if (activated || OnBattlefield(t.Alice, Yawgmoth) is not { } y) return null;
+            var id = SacrificeAbilityId(y);
+            if (p.LegalActions?.ActivatableAbilities?.Any(a => a.AbilityId == id) != true) return null;
+            activated = true;
+            handBefore = t.Alice.Zones.Hand.Count;
+            return new ActivateAbilityCommand(y.InstanceId, id);
+        }
+
+        await t.RunAsync(Alice);
+
+        t.Problems.Should().BeEmpty();
+        activated.Should().BeTrue();
+        t.Prompts.Should().Contain(p => p.PlayerId == t.Alice.Id && p.ExpectedKinds.Contains(nameof(ChooseTargetsCommand)),
+            "Alice was asked for up to one target and chose none");
+        bears.Zone.Should().Be(ZoneType.Graveyard, "the sacrifice is paid with no target chosen");
+        t.Alice.LifeTotal.Should().Be(19, "the 1 life is paid with no target chosen");
+        var y2 = OnBattlefield(t.Alice, Yawgmoth)!;
+        foreach (var c in new[] { y2, courser, wurm })
+            c.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(0, $"no -1/-1 counter is put on {c.Name}");
+        t.Alice.Zones.Hand.Count.Should().Be(handBefore + 1, "Alice drew a card");
+    }
+
+    /// <summary>
     /// Overgrown Tomb played from hand: Alice is asked; paying 2 life lets it
     /// enter untapped and tap for Llanowar Elves at once; declining keeps her
     /// life and it enters tapped, so the Elves are not castable.
@@ -166,7 +214,7 @@ public sealed class YawgmothAndShockLandLinesInAGameTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    [DeckValidation.Validates("Overgrown Tomb", 1)]
+    // Not [Validates] yet: the line fails at the life boundary (#3925, CR 119.4).
     public async Task OvergrownTomb_Played_AsksToPay2Life_OrEntersTapped(bool pay)
     {
         var t = LiveTable.Create(new Seat(Hand: new[] { "Overgrown Tomb", "Llanowar Elves" }), new Seat());
