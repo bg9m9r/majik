@@ -20,7 +20,7 @@ public class DeckValidationTableTests(ITestOutputHelper output)
     /// <summary>Unproved lines allowed per deck. Shrink-only.</summary>
     private static readonly Dictionary<string, int> GapAllowance = new(StringComparer.Ordinal)
     {
-        ["Burn"] = 74,
+        ["Burn"] = 71,
         ["Yawg"] = 88,
     };
 
