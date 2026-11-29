@@ -53,19 +53,10 @@ namespace Majik.Core.CardData.Factories;
 ///   and the empty-library SBA flag (CR 704.5c) is stamped if the library
 ///   runs out.
 ///
-/// ## Deferred (v1 gaps)
-///
 /// - <b>"You have no maximum hand size for the rest of the game."</b>
-///   (CR 402.2 — the 7-card maximum hand size; CR 103.5 / cleanup-step
-///   discard). The engine does not yet enforce a maximum hand size at all:
-///   <c>TurnDriver</c>'s cleanup step discards excess cards only against the
-///   default 7-card limit (it is never invoked with a raised limit), so
-///   no player is ever forced to discard down to 7. With no maximum hand
-///   size to remove, this rider is a no-op against the current engine — the
-///   observable draw is fully modelled. When a real maximum-hand-size
-///   mechanic lands, this clause should set a per-player "no maximum hand
-///   size" flag consulted by the cleanup step. Tracked as the only gap; the
-///   card's primary effect (the draw) is complete.
+///   (CR 402.2) — sets <see cref="Player.RemoveMaximumHandSizeForRestOfGame"/>
+///   when the spell resolves; the cleanup step (CR 514.1) reads it through
+///   <see cref="Majik.Core.Rules.MaximumHandSize.For"/>.
 ///
 /// ## References
 ///
@@ -131,9 +122,8 @@ public static class SeaGateRestorationFactory
 
     /// <summary>
     /// Build Sea Gate Restoration's resolve effect — draw (hand size + 1)
-    /// cards. The "no maximum hand size for the rest of the game" rider is a
-    /// no-op against the current engine (see class doc) and is intentionally
-    /// not modelled.
+    /// cards, then the caster has no maximum hand size for the rest of the
+    /// game (CR 402.2).
     /// </summary>
     public static IReadOnlyList<IEffect> BuildResolveEffect(Player caster)
     {
@@ -153,6 +143,10 @@ public static class SeaGateRestorationFactory
                     // draw and an empty library stamps the draw-from-empty
                     // SBA flag (CR 704.5c).
                     Fx.DrawCards(caster, handCount + 1);
+
+                    // CR 402.2 — "You have no maximum hand size for the
+                    // rest of the game."
+                    caster.RemoveMaximumHandSizeForRestOfGame();
                 }),
         };
     }

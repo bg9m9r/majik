@@ -17,7 +17,7 @@ namespace Majik.Core.CardData.Factories;
 /// Creature — Treefolk 5/7. Oracle text (Scryfall):
 ///   "Reach
 ///    When this creature enters, target player gains 4 life.
-///    Forestcycling {G} ({G}, Discard this card: Search your library for
+///    Forestcycling {1} ({1}, Discard this card: Search your library for
 ///    a Forest card, reveal it, put it into your hand, then shuffle.)"
 ///
 /// ## Implemented (v1)
@@ -33,7 +33,7 @@ namespace Majik.Core.CardData.Factories;
 ///   608.2b — illegal target → no-op), and calls
 ///   <see cref="Player.GainLife"/>(4). Self-target legal per the printed
 ///   "target player" wording (no opponent gate).
-/// - <b>Forestcycling {G}</b> (CR 702.32d) — routed through
+/// - <b>Forestcycling {1}</b> (CR 702.32d) — routed through
 ///   <see cref="TypedCyclingFactory.Build"/> with cycle cost
 ///   <see cref="ManaCostCost"/>("{G}") and predicate
 ///   <c>c =&gt; c.HasSubtype(CardSubtype.Forest)</c>. The primitive
@@ -67,7 +67,7 @@ public static class GenerousEntFactory
     public const string PrintedManaCost = "{5}{G}";
     public const int Power = 5;
     public const int Toughness = 7;
-    public const string CyclingCost = "{G}";
+    public const string CyclingCost = "{1}"; // printed "Forestcycling {1}"
     public const int LifeGainAmount = 4;
 
     /// <summary>
@@ -159,7 +159,7 @@ public static class GenerousEntFactory
         triggers?.RegisterTriggeredAbility(etbTrigger);
 
         // ----------------------------------------------------------------
-        // Forestcycling {G} — CR 702.32d. Routed through the shared
+        // Forestcycling {1} — CR 702.32d. Routed through the shared
         // TypedCyclingFactory primitive with predicate
         //   c => c.HasSubtype(CardSubtype.Forest)
         // for the Forest-card tutor target. The primitive appends the

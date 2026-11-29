@@ -291,6 +291,19 @@ public sealed class BotPlayerAgent : IPlayerAgent
             if (MdfcFacePolicy.TryPick(ctx, _self, candidates, out var face))
                 return new object[] { face };
 
+            // CR 514.1 — the cleanup discard to maximum hand size: exactly N
+            // cards from hand. The bot keeps the hand its strategy would keep
+            // after a mulligan, so it discards what it would put on the bottom.
+            if (req.Kind == ChoiceKind.PickN
+                && req.Intent.HasAny(BotIntent.Discard)
+                && req.Min == req.Max && req.Min > 0
+                && candidates.Count > 0 && candidates.All(c => c is ICard))
+            {
+                var hand = candidates.Cast<ICard>().ToList();
+                return _strategy.PickCardsToBottom(hand, Math.Min(req.Min, hand.Count))
+                    .Cast<object>().ToList();
+            }
+
             if (req.Kind == ChoiceKind.YesNo)
             {
                 // Bot always accepts (mirrors the wire Yes/No posture above).
