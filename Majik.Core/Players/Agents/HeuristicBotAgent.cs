@@ -420,12 +420,10 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         var untapped = self.Zones.Battlefield.GetCards()
             .OfType<Permanent>()
             .Where(p => !p.IsTapped)
-            // CR 305.6 — route through EffectiveManaAbilities for parity
-            // with the mana-payment side. Null layers here ⇒ printed-
-            // abilities path (bot has no path to ContinuousEffectsService
-            // via GameContext yet); identical behaviour to the prior
-            // .OfType<IManaAbility>() enumeration.
-            .Where(p => Majik.Core.Effects.EffectiveManaAbilities.For(p, layers: null).Count > 0)
+            // CR 305.6 / 305.7 — the land's effective mana abilities, from the
+            // game's layer service, exactly as the payment reads them: under
+            // Blood Moon a Steam Vents makes only {R}.
+            .Where(p => Majik.Core.Effects.EffectiveManaAbilities.For(p, Majik.Core.Effects.ContinuousEffectsServiceProvider.Get(p.Controller)).Count > 0)
             .Count();
         if (untapped < cost.TotalValue + reserve) return false;
         return TryPickManaSources(self, cost) != null;
@@ -564,7 +562,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         var pool = self.Zones.Battlefield.GetCards()
             .OfType<Permanent>()
             .Where(p => !p.IsTapped)
-            .Where(p => Majik.Core.Effects.EffectiveManaAbilities.For(p, layers: null).Count > 0)
+            .Where(p => Majik.Core.Effects.EffectiveManaAbilities.For(p, Majik.Core.Effects.ContinuousEffectsServiceProvider.Get(p.Controller)).Count > 0)
             .ToList();
 
         var picked = new List<ICard>();
@@ -572,7 +570,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
 
         bool Produces(Permanent p, Func<ManaCost, int> selector)
         {
-            var abilities = Majik.Core.Effects.EffectiveManaAbilities.For(p, layers: null);
+            var abilities = Majik.Core.Effects.EffectiveManaAbilities.For(p, Majik.Core.Effects.ContinuousEffectsServiceProvider.Get(p.Controller));
             if (abilities.Count == 0) return false;
             var mana = abilities[0].ManaGenerated;
             return selector(mana) > 0;
@@ -816,7 +814,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             .Where(p => !p.IsTapped)
             // CR 305.6 — null layers ⇒ printed-abilities fallback; same
             // rationale as CanAffordWithReserve.
-            .Where(p => Majik.Core.Effects.EffectiveManaAbilities.For(p, layers: null).Count > 0)
+            .Where(p => Majik.Core.Effects.EffectiveManaAbilities.For(p, Majik.Core.Effects.ContinuousEffectsServiceProvider.Get(p.Controller)).Count > 0)
             .Count();
         // Subtract the EFFECTIVE non-X portion of the cost — the engine has
         // already required the (reduced) non-X cost paid; X mana sits on top.
@@ -1086,7 +1084,16 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             }
         }
 
-        return Task.FromResult(new CombatPlan(attacks));
+        // CR 508.1 — settle the rules on the whole declaration ("can't attack
+        // alone", "attacks each combat if able") the engine's way.
+        var plan = new CombatPlan(attacks);
+        var restrictions = Majik.Core.Combat.AttackRestrictionRegistryProvider.Current;
+        return Task.FromResult(
+            Majik.Core.Combat.CombatDeclarationRules.ValidateAttacks(
+                plan, eligibleAttackersAll, ctx.Self, defender, ctx.AllPlayers, null, restrictions) is null
+                ? plan
+                : Majik.Core.Combat.CombatDeclarationRules.RepairAttacks(
+                    plan, eligibleAttackersAll, ctx.Self, defender, ctx.AllPlayers, null, restrictions));
     }
 
     private static int EffectivePower(Creature c)
@@ -1156,12 +1163,17 @@ public sealed class HeuristicBotAgent : IPlayerAgent
                                   || Majik.Core.Combat.CombatAbilities.HasDoubleStrike(atk);
             var atkTrample = Majik.Core.Combat.CombatAbilities.HasTrample(atk);
             var atkDeathtouch = Majik.Core.Combat.CombatAbilities.HasDeathtouch(atk);
-            var atkMenace = Majik.Core.Combat.CombatAbilities.HasMenace(atk);
+            var atkMenace = Majik.Core.Combat.CombatAbilities.HasMenace(atk)
+                || Majik.Core.Combat.CombatDeclarationRules.MinBlockers(atk) > 1;
+
+            // CR 509.1b — only creatures that may legally block this attacker
+            // (flying and reach, protection, "can't be blocked" effects, …).
+            var able = available.Where(b => Majik.Core.Combat.BlockLegality.CanBlock(b, atk, out _)).ToList();
 
             // 1. Deathtouch blocker (any toughness ≥ 1) profitably kills any
             //    attacker, except when first-strike would kill the blocker
             //    before its damage applies.
-            var dtBlocker = available
+            var dtBlocker = able
                 .Where(b => Majik.Core.Combat.CombatAbilities.HasDeathtouch(b))
                 .Where(b => !atkFirstStrike
                     || Majik.Core.Combat.CombatAbilities.HasFirstStrike(b)
@@ -1172,7 +1184,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             // 2. Safe block that ALSO kills attacker — survives + kills.
             //    First-strike asymmetry: attacker FS without our FS kills
             //    blocker before its damage applies (blocker doesn't kill).
-            var safeKill = available
+            var safeKill = able
                 .Where(b => CanSurvive(b, atk, atkFirstStrike) && CanKill(b, atk, atkDeathtouch))
                 .OrderBy(b => b.Power)            // preserve bigger blockers
                 .FirstOrDefault();
@@ -1196,7 +1208,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             }
 
             // 3. Profitable trade — both die, attacker's CMC ≥ blocker's.
-            var trade = available
+            var trade = able
                 .Where(b => CanKill(b, atk, atkDeathtouch) && !CanSurvive(b, atk, atkFirstStrike))
                 .Where(b => Cmc(atk) >= Cmc(b))
                 .OrderBy(b => Cmc(b))
@@ -1212,8 +1224,8 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             //    combined power kills attacker AND it's a profitable trade
             //    (we trade ≤ attacker's CMC worth of creatures). Mandatory
             //    when attacker has menace (CR 702.110a — needs ≥ 2).
-            var gangSize = atkMenace ? 2 : 2;
-            var gang = PickGangBlock(available, atk, atkFirstStrike, atkDeathtouch, gangSize, ctx.Self.LifeTotal, incomingDamage);
+            var gangSize = Math.Max(2, Majik.Core.Combat.CombatDeclarationRules.MinBlockers(atk));
+            var gang = PickGangBlock(able, atk, atkFirstStrike, atkDeathtouch, gangSize, ctx.Self.LifeTotal, incomingDamage);
             if (gang != null && (atkMenace || ShouldGang(atk, gang, atkTrample, lethalIncoming)))
             {
                 foreach (var b in gang)
@@ -1235,7 +1247,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             }
 
             // 5. Safe-but-doesn't-kill — smallest tough that survives.
-            var safe = available
+            var safe = able
                 .Where(b => CanSurvive(b, atk, atkFirstStrike))
                 .OrderBy(b => b.Toughness)
                 .FirstOrDefault();
@@ -1250,7 +1262,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             //    lethal this combat step.
             if (lethalIncoming && !atkMenace)
             {
-                var chump = available
+                var chump = able
                     .OrderBy(b => Cmc(b))
                     .FirstOrDefault();
                 if (chump != null)
@@ -1264,7 +1276,14 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             }
         }
 
-        return Task.FromResult(new BlockPlan(assignments));
+        // CR 509.1b / 509.1c — the per-attacker picks above don't weigh the
+        // rules on the whole declaration ("must be blocked by all able",
+        // "can't block alone"); settle them the engine's way.
+        var plan = new BlockPlan(assignments);
+        return Task.FromResult(
+            Majik.Core.Combat.CombatDeclarationRules.ValidateBlocks(plan, attackersAll, eligibleBlockersAll, null) is null
+                ? plan
+                : Majik.Core.Combat.CombatDeclarationRules.RepairBlocks(plan, attackersAll, eligibleBlockersAll, null));
     }
 
     // ----- combat-block helpers -----

@@ -1245,6 +1245,15 @@ public sealed class TurnDriver
 
         async Task DispatchActivate(Player actor, PriorityAction.ActivateAbility activate, GameContext ctx)
         {
+            // CR 602.5c / 305.7 — an ability an effect says can't be activated
+            // (Pithing Needle, Stony Silence, a land under Blood Moon) is not
+            // offered; one sent anyway is refused before anything is paid.
+            if (Majik.Core.Rules.ActivatedAbilityRestrictions.IsActivatedAbilityRestricted(activate.Ability))
+            {
+                _agents[actor].NotifyActionReversed(
+                    $"Cannot activate {(activate.Ability.Source as Majik.Core.Cards.ICard)?.Name ?? "that ability"}: an effect says it can't be activated (CR 602.5c).");
+                return;
+            }
             // CR 601.2h-analogue for abilities (CR 602.2b) — re-validate
             // affordability AT DISPATCH, before prompting for targets or
             // mutating anything. The bot enumerates activations against
@@ -1663,6 +1672,9 @@ public sealed class TurnDriver
             // this filter a Wall would be offered as an attacker.
             .Where(c => !Majik.Core.Combat.CombatAbilities.HasDefender(c)
                 || (c is Creature cr && cr.CanAttackAsThoughItDidntHaveDefenderThisTurn))
+            // CR 508.1c — nor one under a "can't attack" effect (Pacifism,
+            // Orim's Chant).
+            .Where(c => !Majik.Core.Combat.CombatDeclarationRules.ForbiddenToAttack(c, _continuousEffects))
             .ToList();
         var eligibleBlockers = defender.Zones.Battlefield.GetCards()
             .OfType<Permanent>()

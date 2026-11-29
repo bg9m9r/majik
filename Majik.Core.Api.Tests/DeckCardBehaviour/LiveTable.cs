@@ -45,6 +45,10 @@ public sealed class LiveTable
     /// <summary>Alice's attackers when she is asked to declare them.</summary>
     public List<Guid> Attack { get; } = new();
 
+    /// <summary>Bob's attackers and what each attacks (a player or a planeswalker id,
+    /// read when attackers are declared).</summary>
+    public List<(Guid Attacker, Func<Guid> Defender)> BobAttacks { get; } = new();
+
     /// <summary>The steps any prompt was seen in, and whether Bob had a turn:
     /// a check that depends on a later step can tell it was reached.</summary>
     public HashSet<StepStateType> StepsSeen { get; } = new();
@@ -247,7 +251,7 @@ public sealed class LiveTable
         if (Expects(nameof(DeclareAttackersCommand)))
             return new DeclareAttackersCommand(isAlice
                 ? Attack.Select(id => new AttackerDeclarationDto(id, them.Id)).ToList()
-                : Array.Empty<AttackerDeclarationDto>());
+                : BobAttacks.Select(a => new AttackerDeclarationDto(a.Attacker, a.Defender())).ToList());
         if (Expects(nameof(DeclareBlockersCommand))) return new DeclareBlockersCommand(Array.Empty<BlockerDeclarationDto>());
         lock (Problems) Problems.Add("a prompt the table cannot answer: " + string.Join("/", p.ExpectedKinds));
         return null;

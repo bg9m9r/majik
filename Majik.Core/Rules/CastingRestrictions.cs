@@ -213,6 +213,12 @@ public static class CastingRestrictions
     /// keyed by <paramref name="token"/>. Idempotent for the same (token,
     /// player) pair — re-registering does not add a second entry.
     /// </summary>
+    /// <summary>Sorcery-speed restrictions registered in this game (guard tests).</summary>
+    internal static int SorcerySpeedRestrictionCount
+    {
+        get { var store = Current; lock (store.Gate) return store.SorcerySpeed.Count; }
+    }
+
     public static void AddSorcerySpeedRestriction(object token, Player player)
     {
         ArgumentNullException.ThrowIfNull(token);

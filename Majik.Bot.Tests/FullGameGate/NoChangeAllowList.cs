@@ -53,7 +53,6 @@ public static class NoChangeAllowList
         ["NoChange|Cast|Stubborn Denial"] = Defect(3553, "the spell template binds 'target spell' for 'target noncreature spell', so the bot aims it at a creature spell and the effect does nothing (the factory definition is unused, #3617)"),
         ["NoChange|Cast|Supreme Verdict"] = Undiagnosed(),
         ["NoChange|Cast|Thraben Charm"] = Defect(3656, "modal spell bound with no effects"),
-        ["NoChange|Cast|Tribal Flames"] = Defect(3698, "the template reads domain as {X}, so it deals 0 damage"),
         ["NoChange|Cast|Violent Outburst"] = Undiagnosed(),
         ["NoChange|Cast|Violent Urge"] = Undiagnosed(),
         ["NoChange|Cast|Wish"] = Undiagnosed(),
