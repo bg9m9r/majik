@@ -295,6 +295,61 @@ public sealed class SpellCostReductionAbility : IAbility
 /// </summary>
 public static class CostReduction
 {
+    /// <summary>
+    /// CR 601.2f — the total cost of one way of casting <paramref name="card"/>,
+    /// the single calculation every cast path uses (the offer, the mana
+    /// prompt, the refusal of a named answer and the payment):
+    ///   0. the spell is read as cast (CR 601.2f applies cost changes to the
+    ///      spell being cast): a modal double-faced card's back face
+    ///      (<paramref name="face"/>, CR 712.3 / 712.8), a split card's half or
+    ///      both halves fused (CR 709.3a / 709.4d) or an adventure (CR 715.3b)
+    ///      (<see cref="CastFaces.For"/>). Its name, mana cost, colours and
+    ///      types are that face's, so a modifier that asks "noncreature" or
+    ///      "red" or "instant" reads the spell that goes on the stack;
+    ///   1. the base: the face's mana cost, else the alternative cost's mana
+    ///      (evoke, flashback, a pitch's {0}, a cast "without paying its mana
+    ///      cost"'s {0}), else the printed mana cost;
+    ///   2. plus the mana of additional costs paid with it (a kicker);
+    ///   3. plus cost increases (Thalia, Sphere of Resistance), less cost
+    ///      reductions, the generic part floored at zero once;
+    ///   4. then minimums (Trinisphere), last.
+    /// An alternative cost is no exception: a tax applies to an evoked or
+    /// pitched spell and to a free cast, and so does a minimum (issue 3779).
+    /// Delve, convoke and improvise are not cost reductions: they pay part of
+    /// the total once it is locked in (CR 702.66a, 702.51a, 702.127a), so they
+    /// are applied after the calculation (<see cref="IPaysPartOfTotalCost"/>).
+    /// </summary>
+    public static ManaCost TotalCost(
+        ICard card,
+        Player caster,
+        IEnumerable<Player>? allPlayers,
+        IAlternativeCost? alternative = null,
+        IReadOnlyList<IAdditionalCost>? additional = null,
+        SpellFace? face = null)
+    {
+        if (card == null) throw new ArgumentNullException(nameof(card));
+        // CR 601.2f / 712.8 / 715.3b / 709.3 — one mechanism for every face:
+        // read the card as the spell cast while the cost is computed.
+        face ??= CastFaces.For(card, alternative);
+        if (face != null && card is Card concrete && !ReferenceEquals(concrete.CastFace, face))
+        {
+            using (concrete.ReadAsFace(face))
+                return TotalCost(card, caster, allPlayers, alternative, additional, face);
+        }
+        if (alternative is IPaysPartOfTotalCost partPayment)
+        {
+            var locked = TotalCost(card, caster, allPlayers, alternative: null, additional, face);
+            return partPayment.PayPartOf(locked);
+        }
+        // A face cast (a half, an adventure, a back face) starts from the
+        // face's own mana cost, which the card now reads as.
+        var start = alternative is null or IFaceCastCost
+            ? ManaCost.Parse(card.ManaCost ?? "")
+            : alternative.AlternativeManaCost;
+        start = KickerAdditionalCost.AddManaPaidWithSpell(start, additional);
+        return GetEffectiveCost(card, caster, allPlayers, start);
+    }
+
     public static ManaCost GetEffectiveCost(ICard card, Player caster) =>
         GetEffectiveCost(card, caster, allPlayers: null);
 

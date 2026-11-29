@@ -88,21 +88,11 @@ internal static class DeckStrategyHelpers
         var card = self.Zones.Hand.GetCards().FirstOrDefault(c => c.Name == cardName);
         if (card is null) return null;
 
-        // Affordability gate — mirrors LegalActionEnumerator.ForPriority (line 74–76).
-        var manaAvailable = LegalActionEnumerator.UntappedManaSources(self);
-        if (LegalActionEnumerator.ApproxCmc(card) > manaAvailable) return null;
-
-        // Timing gate — mirrors LegalActionEnumerator.ForPriority (lines 62–76).
-        var instantSpeed = LegalActionEnumerator.IsInstantSpeed(card);
-        if (!instantSpeed)
-        {
-            // Sorcery-speed: require active player + main phase + empty stack
-            // (CR 116.2a) — same sorceryWindow predicate as the enumerator.
-            var sorceryWindow = ctx.ActivePlayer == self
-                && ctx.CurrentPhase is { } phase && phase.IsMain()
-                && ctx.Stack.Count == 0;
-            if (!sorceryWindow) return null;
-        }
+        // #3673 — castable means offered by the engine now (timing, targets,
+        // affordability with colours): the plain cast from hand.
+        if (!LegalActionEnumerator.ForPriority(ctx, self).OfType<PriorityAction.CastSpell>()
+                .Any(c => ReferenceEquals(c.Card, card) && c.AlternativeCost is null && c.AdditionalCosts is not { Count: > 0 }))
+            return null;
 
         // Construct CastSpell identically to LegalActionEnumerator (line 75):
         //   new PriorityAction.CastSpell(card, Array.Empty<object>())
@@ -152,16 +142,10 @@ internal static class DeckStrategyHelpers
             .FirstOrDefault(c => c.Name == sourceName);
         if (permanent is null) return null;
 
-        // Find first activatable + affordable non-mana IActivatedAbility —
-        // mirrors the enumerator's CR 602.5c gate + symmetric affordability
-        // (mana portion vs UntappedManaSources, non-mana costs via CanPay).
-        var manaAvailable = LegalActionEnumerator.UntappedManaSources(self);
-        var ability = permanent.Abilities
-            .OfType<IActivatedAbility>()
-            .FirstOrDefault(a =>
-                a is not IManaAbility
-                && (a is ActivatedAbility aa ? aa.CanActivateNow(ctx) : a.CanActivateNow())
-                && LegalActionEnumerator.CanAffordAbility(a, self, manaAvailable));
+        // #3673 — the first of its abilities the engine offers now.
+        var ability = LegalActionEnumerator.ForPriority(ctx, self).OfType<PriorityAction.ActivateAbility>()
+            .Select(a => a.Ability)
+            .FirstOrDefault(a => ReferenceEquals(a.Source, permanent));
         if (ability is null) return null;
 
         IReadOnlyList<object> targets = target is null

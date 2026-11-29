@@ -16,7 +16,7 @@ public partial class FactorySpellsInAGameTests
     /// <summary>Records Alice's cast option of <paramref name="kind"/> for
     /// <paramref name="spell"/> (first seen) and every mana prompt's total
     /// cost for that spell (CR 601.2f).</summary>
-    private sealed class CostWatch(Table t, string spell, string kind)
+    private sealed class CostWatch(Table t, string spell, string kind, string? id = null, string? promptName = null)
     {
         public CastOptionDto? Option { get; private set; }
         public List<string> Totals { get; } = new();
@@ -24,9 +24,10 @@ public partial class FactorySpellsInAGameTests
         public void Observe(PromptDto p)
         {
             if (p.PlayerId != t.Alice.Id) return;
-            var card = t.Alice.Zones.Hand.GetCards().FirstOrDefault(c => c.Name == spell);
-            Option ??= card is null ? null : p.LegalActions?.CastOptions?.FirstOrDefault(o => o.CardInstanceId == card.InstanceId && o.Kind == kind);
-            if (p.ManaPayment is { } m && m.SourceName == spell) lock (Totals) Totals.Add(m.TotalCost);
+            var card = t.Alice.Zones.Hand.GetCards().Concat(t.Alice.Zones.Graveyard.GetCards())
+                .FirstOrDefault(c => c.Name == spell);
+            Option ??= card is null ? null : p.LegalActions?.CastOptions?.FirstOrDefault(o => o.CardInstanceId == card.InstanceId && o.Kind == kind && (id is null || o.Id == id));
+            if (p.ManaPayment is { } m && (m.SourceName == spell || m.SourceName == promptName)) lock (Totals) Totals.Add(m.TotalCost);
         }
     }
 
@@ -40,10 +41,10 @@ public partial class FactorySpellsInAGameTests
     /// mana prompt and the lands paid agree on <paramref name="total"/>
     /// (brace form). The seat has spare lands, so the untapped count
     /// shows what was paid.</summary>
-    private static async Task<Table> CastAndCheckCost(Seat alice, Seat bob, int firstSlot, Step step, string total, int lands, bool checkOption = true)
+    private static async Task<Table> CastAndCheckCost(Seat alice, Seat bob, int firstSlot, Step step, string total, int lands, bool checkOption = true, string? promptName = null)
     {
         var t = Build(alice, bob);
-        var watch = new CostWatch(t, step.Card, step.OptionKind ?? "Normal");
+        var watch = new CostWatch(t, step.Card, step.OptionKind ?? "Normal", step.OptionId, promptName);
         t.Observe = watch.Observe;
         await Play(t, alice, bob, 1, firstSlot, step);
         if (checkOption) watch.Option!.ManaCost.Should().Be(total, "the option's cost is the total cost (CR 601.2f)");
@@ -116,10 +117,10 @@ public partial class FactorySpellsInAGameTests
         var alice = new Seat { Hand = ["Lightning Bolt"], Battlefield = ["Ruby Medallion"], Lands = Lands(CardSubtype.Mountain, 3), AutoPay = true };
         var bob = new Seat { Battlefield = ["Thalia, Guardian of Thraben"] };
 
-        // The Normal option shows the printed cost (#3804); the prompt and
-        // the lands paid show the total.
+        // The Normal option, the prompt and the lands paid all show the
+        // total (#3804).
         var t = await CastAndCheckCost(alice, bob, 0,
-            new Step(true, "Lightning Bolt", () => true) { Targets = ["Bob"] }, "{R}", 1, checkOption: false);
+            new Step(true, "Lightning Bolt", () => true) { Targets = ["Bob"] }, "{R}", 1);
 
         t.Bob.LifeTotal.Should().Be(17);
     }
@@ -148,7 +149,7 @@ public partial class FactorySpellsInAGameTests
         var bob = new Seat { Battlefield = ["Trinisphere"] };
 
         var t = await CastAndCheckCost(alice, bob, 0,
-            new Step(true, "Lightning Bolt", () => true) { Targets = ["Bob"] }, "{2}{R}", 3, checkOption: false);
+            new Step(true, "Lightning Bolt", () => true) { Targets = ["Bob"] }, "{2}{R}", 3);
 
         t.Bob.LifeTotal.Should().Be(17);
     }
@@ -160,7 +161,7 @@ public partial class FactorySpellsInAGameTests
         var bob = new Seat { Battlefield = ["Trinisphere"] };
 
         var t = await CastAndCheckCost(alice, bob, 0,
-            new Step(true, "Incinerate", () => true) { Targets = ["Bob"] }, "{2}{R}", 3, checkOption: false);
+            new Step(true, "Incinerate", () => true) { Targets = ["Bob"] }, "{2}{R}", 3);
 
         t.Bob.LifeTotal.Should().Be(17);
     }
@@ -192,7 +193,7 @@ public partial class FactorySpellsInAGameTests
         var bob = new Seat { Battlefield = ["Trinisphere"] };
 
         var t = await CastAndCheckCost(alice, bob, 0,
-            new Step(true, "Frogmite", () => true), "{3}", 3, checkOption: false);
+            new Step(true, "Frogmite", () => true), "{3}", 3);
 
         t.Find(t.Alice, "Frogmite", ZoneType.Battlefield).Should().NotBeNull();
     }

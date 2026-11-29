@@ -433,8 +433,9 @@ public sealed class SpellCastFlow
             var baseManaCost = ManaCost.Zero;
             if (payManaCost != null || payManaCostAsync != null)
             {
-                baseManaCost = CastFaces.CastCost(card, caster, ctx.AllPlayers, alternativeCost);
-                if (preChosenX is { } px && px > 0) baseManaCost = baseManaCost.AddGenericCost(px);
+                baseManaCost = Majik.Core.Costs.CostReduction.TotalCost(
+                    card, caster, ctx.AllPlayers, alternativeCost, mergedAdditional);
+                if (preChosenX is { } px && px > 0 && definition.XInManaCost) baseManaCost = baseManaCost.AddGenericCost(px);
             }
             BuildAndPrecheckEscalateCosts(escalate, card, caster, modeChoice.Count - 1, mergedAdditional, baseManaCost);
         }
@@ -452,6 +453,19 @@ public sealed class SpellCastFlow
         if (preChosenX is { } && definition.HasVariableX && card is Card concretePreX)
         {
             concretePreX.SetPendingCastX(preChosenX.Value);
+        }
+
+        // CR 601.2b / 601.2f — an additional cost sized by X ("pay X life")
+        // learns X now. One it can't pay makes the cast illegal (CR 601.2h,
+        // 119.4), and the cast is rewound before anything is paid.
+        foreach (var variable in mergedAdditional.OfType<IVariableXAdditionalCost>())
+        {
+            variable.SetX(xValue ?? 0);
+            if (!variable.CanPay(caster))
+            {
+                throw new InvalidOperationException(
+                    $"Cannot cast {card.Name}: {variable.Description} can't be paid (CR 119.4).");
+            }
         }
 
         // CR 601.2c — collect targets in declaration order. For a multi-mode
@@ -484,7 +498,7 @@ public sealed class SpellCastFlow
         // alt cost; + X; − cost reductions; − Delve, Improvise, Convoke
         // reductions). Delve pays its exile portion here per CR 702.66b.
         var totalCost = ComputeAndApplyTotalCost(
-            card, caster, ctx, alternativeCost, xValue, delveCost, mergedAdditional);
+            card, caster, ctx, alternativeCost, definition.XInManaCost ? xValue : null, delveCost, mergedAdditional);
 
         // CR 601.2g / CR 605.1 — mana sourcing. Reuse pre-chosen mana when the
         // caller (TurnDriver) already prompted, otherwise prompt the agent.
@@ -1478,9 +1492,11 @@ public sealed class SpellCastFlow
         DelveCost? delveCost,
         IReadOnlyList<IAdditionalCost> mergedAdditional)
     {
-        // CR 601.2f — cost increases and reductions apply to the spell cast,
-        // a split half or an adventure included (CastFaces.CastCost).
-        var totalCost = CastFaces.CastCost(card, caster, ctx.AllPlayers, alternativeCost);
+        // CR 601.2f — the single calculation (issue 3779): an alternative cost,
+        // including a cast without paying the mana cost ({0}), is taxed,
+        // reduced and held to a minimum like the mana cost.
+        var totalCost = Majik.Core.Costs.CostReduction.TotalCost(
+            card, caster, ctx.AllPlayers, alternativeCost, mergedAdditional);
         if (xValue is { } xv && xv > 0)
         {
             totalCost = totalCost.AddGenericCost(xv);

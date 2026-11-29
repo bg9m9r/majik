@@ -47,3 +47,20 @@ public interface IAlternativeCost
     /// </summary>
     ZoneType? PostResolutionZone => null;
 }
+
+/// <summary>
+/// CR 702.66a / 702.51a / 702.127a — delve, convoke and improvise as an
+/// alternative-cost shim: they do not change the spell's total cost; each
+/// exiled card or tapped permanent pays part of it once the total (with its
+/// increases, reductions and minimums, CR 601.2f) is locked in.
+/// <see cref="CostReduction.TotalCost"/> computes the total from
+/// <see cref="PrintedCost"/> and then applies <see cref="PayPartOf"/>.
+/// </summary>
+public interface IPaysPartOfTotalCost : IAlternativeCost
+{
+    /// <summary>The spell's printed mana cost, the base of the total.</summary>
+    ManaCost PrintedCost { get; }
+
+    /// <summary>The mana left to pay once this pays its part of <paramref name="total"/>.</summary>
+    ManaCost PayPartOf(ManaCost total);
+}
