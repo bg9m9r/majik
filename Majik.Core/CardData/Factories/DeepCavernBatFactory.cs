@@ -44,12 +44,10 @@ namespace Majik.Core.CardData.Factories;
 ///       trigger-placement; the resolution reads
 ///       <see cref="TriggeredAbility.ChosenTargets"/> (CR 109.5 / CR 608.2b
 ///       — opponents only).</item>
-///     <item>On resolve: the controller "looks at" the target opponent's
-///       hand (CR 701.18 — the engine's hand state is already observable to
-///       agents; the private peek is a UI concern surfaced via the outer
-///       event bus). v1 then exiles the first nonland card in that hand
-///       deterministically (mirrors <see cref="BrainMaggotFactory"/>'s pick;
-///       caster-choice prompt deferred).</item>
+///     <item>On resolve: the controller looks at the target opponent's
+///       hand (shown to the controller only, through
+///       <c>RevealHelper.LookAtHand</c>) and, while looking, may choose a
+///       nonland card from it or decline (CR 608.2d).</item>
 ///     <item>The chosen card is exiled (CR 701.21) — moved Hand → Exile via
 ///       the card's owner (the target opponent). A reference to the exiled
 ///       card is captured in a per-Bat closure shared with the LTB ability so
@@ -61,16 +59,6 @@ namespace Majik.Core.CardData.Factories;
 ///   On resolve: if a card was exiled and is still in exile, it is returned
 ///   to its owner's hand (Exile → Hand). If no card was exiled (the target
 ///   had only lands, or an empty hand), the LTB no-ops cleanly.
-///
-/// ## Deferred (v1 gaps — shared with Brain Maggot)
-/// - <b>Caster's-choice prompt</b>: CR 701.18 / CR 701.21 — "You may exile a
-///   nonland card". v1 always exiles the first nonland card deterministically
-///   rather than prompting the controller to pick (or to decline). Same
-///   posture as <see cref="BrainMaggotFactory"/> / <see cref="GriefFactory"/>.
-/// - <b>Private "look at" event</b>: a dedicated reveal/peek event for UI
-///   fan-out is not synthesised by the factory shell path; the target's hand
-///   state is already inspectable when a live event bus is wired at the game
-///   level.
 /// </summary>
 [CardName("Deep-Cavern Bat")]
 public static class DeepCavernBatFactory
@@ -116,7 +104,7 @@ public static class DeepCavernBatFactory
 
         var etbEffect = new Effect(
             $"{CardName}: look at target opponent's hand; exile a nonland card until this leaves",
-            () =>
+            async ctx =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -126,19 +114,24 @@ public static class DeepCavernBatFactory
 
                 // CR 109.5 — "target opponent" must be a player other than
                 // the source's controller at resolution time.
-                if (ReferenceEquals(targetOpponent, card.Controller ?? owner)) return;
+                var looker = card.Controller ?? owner;
+                if (ReferenceEquals(targetOpponent, looker)) return;
 
-                // CR 701.18 — "look at … hand" is a private peek. The engine's
-                // hand state is already observable to agents; UI surfaces the
-                // private look via the outer event bus.
+                // "Look at target opponent's hand": the Bat's controller sees
+                // the hand while the ability resolves; no one else does (a
+                // look is not a reveal, CR 701.20).
+                using var looked = Majik.Core.CardData.SpellTemplates.Templates.Bespoke.RevealHelper
+                    .LookAtHand(EventBusRegistry.Get(targetOpponent), looker, targetOpponent, CardName);
 
-                // v1 deterministic pick — first nonland card in the target's
-                // hand. Agent-driven caster-choice ("You may exile") deferred
-                // (same posture as Brain Maggot / Grief).
-                var pick = targetOpponent.Zones.Hand.GetCards()
-                    .FirstOrDefault(c => !c.HasType(CardType.Land));
+                // "You may exile a nonland card from it": the controller
+                // chooses while looking and may decline (CR 608.2d).
+                var nonland = targetOpponent.Zones.Hand.GetCards()
+                    .Where(c => !c.HasType(CardType.Land))
+                    .ToList();
+                var pick = await Majik.Core.CardData.SpellTemplates.Templates.Bespoke.HandChoice
+                    .ChooseAmongAsync(ctx, targetOpponent, nonland, optional: true).ConfigureAwait(false);
 
-                if (pick == null) return; // empty / land-only hand → no exile.
+                if (pick == null) return; // declined, or an empty / land-only hand → no exile.
 
                 // CR 701.21 — exile from hand. Routed through the target's own
                 // zones (the card's owner is the target).

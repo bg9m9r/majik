@@ -52,6 +52,8 @@ public partial class FactorySpellsInAGameTests
         public bool DeclineCascade { get; init; }
         /// <summary>Yes/no questions containing any of these are answered no.</summary>
         public string[] No { get; init; } = [];
+        /// <summary>Answer card choices with no card (a "you may choose" decline).</summary>
+        public bool DeclineChoices { get; init; }
     }
 
     /// <summary>A cast the script makes when its seat has priority, the
@@ -248,6 +250,8 @@ public partial class FactorySpellsInAGameTests
                     chosen.AddRange(options.Where(o => !chosen.Contains(o.Id)).Take(Math.Max(0, view.Min - chosen.Count)).Select(o => o.Id));
                     answer = new ChoiceCommand(view.Kind, chosen);
                 }
+                else if (seat.DeclineChoices)
+                    answer = new ChoiceCommand(view.Kind, Array.Empty<Guid>());
                 else
                 {
                     var pool = p.Candidates ?? Array.Empty<CardSnapshotDto>();
