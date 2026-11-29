@@ -65,6 +65,17 @@ public static class TribalFlamesFactory
     public static Sorcery Create(Player owner) =>
         (Sorcery)CardDefRuntime.Build(Define(), owner);
 
+    /// <summary>#3698 — the real-game definition (#3617): the cast path
+    /// reaches it once no template binds the oracle text, and the domain
+    /// "where X is" text no longer binds the cast-time X-damage template
+    /// (<see cref="SpellTemplates.SpellTemplateRegistry.DefinesXInText"/>).
+    /// The domain count reads the live layer system as the spell resolves.</summary>
+    public static SpellDefinition Definition(SpellTemplates.SpellBindContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return BuildSpellDefinition(ctx.Caster, ctx.Effects, ctx.Resolver, ctx.Replacements, ctx.EventBus, ctx.Stack);
+    }
+
     /// <summary>
     /// Build the <see cref="SpellDefinition"/> used when Tribal Flames
     /// is cast. Single 1..1 "any target" request; on resolution the
@@ -80,10 +91,20 @@ public static class TribalFlamesFactory
     /// When null, printed subtypes are used.</param>
     /// <param name="resolver">Target resolver supplied by the caller's
     /// <see cref="GameContext"/> (chosen target → live game object).</param>
+    /// <param name="replacements">When supplied, the damage passes through
+    /// the replacement bus with Tribal Flames as its source (CR 615
+    /// prevention, CR 120.3).</param>
+    /// <param name="bus">When supplied, the damage is published with Tribal
+    /// Flames as its source (CR 120.3, 702.15b).</param>
+    /// <param name="stack">The live stack: Tribal Flames is the spell
+    /// resolving on it, and so the damage's source.</param>
     public static SpellDefinition BuildSpellDefinition(
         Player controller,
         ContinuousEffectsService? effects,
-        Func<object, object> resolver)
+        Func<object, object> resolver,
+        Majik.Core.Effects.ReplacementBus? replacements = null,
+        Majik.Core.Events.IEventBus? bus = null,
+        Majik.Core.Stack.Stack? stack = null)
     {
         ArgumentNullException.ThrowIfNull(controller);
         ArgumentNullException.ThrowIfNull(resolver);
@@ -102,8 +123,16 @@ public static class TribalFlamesFactory
                 {
                     Fx.Inline("Tribal Flames: deal Domain damage", () =>
                     {
-                        var amount = DomainRule.CountTypes(controller, effects);
-                        Fx.DealDamage(target, amount);
+                        // CR 120.3 / 306.7 — any target, a planeswalker
+                        // included; Tribal Flames is the damage's source.
+                        var domain = DomainRule.CountTypes(controller, effects);
+                        if (domain <= 0) return;
+                        var amount = SpellTemplates.Templates.Damage.DamageSpellFactory.Filter(
+                            replacements, stack, controller, target, domain);
+                        if (amount <= 0) return;
+                        Fx.DealDamageAny(target, amount);
+                        SpellTemplates.Templates.Damage.DamageSpellFactory.EmitDamageDealt(
+                            bus, controller, stack, target, amount);
                     }),
                 };
             });

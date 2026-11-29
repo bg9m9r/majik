@@ -139,9 +139,7 @@ public static class OmenOfTheSeaFactory
                     owner.MarkTriedToDrawFromEmptyLibrary();
                     return;
                 }
-                owner.Zones.Library.RemoveCard(top);
-                owner.Zones.Hand.AddCard(top);
-                top.SetZone(ZoneType.Hand);
+                Fx.CompleteDraw(owner, top);
             });
 
         var etbTrigger = new TriggeredAbility(

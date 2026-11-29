@@ -138,6 +138,7 @@ public static TheoryData<string, ZoneType> ContextNamesByDestination()
         Replacements = s.Replacements.Count,
         Triggers = s.Triggers.RegisteredCount,
         Effects = s.Effects.EffectCount,
+        AttackRestrictions = s.AttackRestrictions.Active.Count,
         Handlers = ((EventBus)s.EventBus).HandlerCount,
         SorcerySpeed = CastingRestrictions.SorcerySpeedRestrictionCount,
         Activation = ActivatedAbilityRestrictions.RestrictionCount,
@@ -166,6 +167,7 @@ public static TheoryData<string, ZoneType> ContextNamesByDestination()
         Replacements = s.Replacements.Count,
         Triggers = s.Triggers.RegisteredCount,
         Effects = s.Effects.EffectCount,
+        AttackRestrictions = s.AttackRestrictions.Active.Count,
         Handlers = ((EventBus)s.EventBus).HandlerCount,
     };
 

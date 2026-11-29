@@ -204,6 +204,21 @@ public static class OracleManaBinder
     private static readonly Majik.Core.Mana.SpendRestriction SunkenCitadelLandAbilitiesOnly =
         new("land source ability", _ => false);
 
+    // "{T}: Add one mana of any color. Spend this mana only to cast a creature
+    // spell[ of the chosen type, and that spell can't be countered]." —
+    // Ancient Ziggurat, Cavern of Souls (CR 106.4). Five WUBRG options stamped
+    // with a creature-spell-only SpendRestriction, so the mana pays neither a
+    // noncreature spell nor an activated ability (#3708). Group "uncounterable"
+    // marks Cavern's rider. Cavern's chosen creature type is not modelled on any
+    // path yet: its coloured mana pays any creature spell.
+    private static readonly Regex CreatureSpellOnlyAnyColorRegex = new(
+        @"\{T\}\s*:\s*Add\s+one\s+mana\s+of\s+any\s+color\.\s*Spend\s+this\s+mana\s+only\s+to\s+cast\s+a\s+creature\s+spell"
+        + @"(?:\s+of\s+the\s+chosen\s+type)?(?<uncounterable>,\s*and\s+that\s+spell\s+can't\s+be\s+countered)?\.?",
+        RegexOptions.IgnoreCase);
+
+    // Shared by reference (SpendRestriction equality is by reference).
+    private static readonly Majik.Core.Mana.SpendRestriction CreatureSpellOnly =
+        new("creature spell", spell => spell.Card.HasType(Majik.Core.Cards.Types.CardType.Creature));
     // The five colours plus colorless — the complete set of mana "types" a
     // Reflecting Pool can ever reflect (CR 107.4c / 106.1b).
     private static readonly string[] ReflectingPoolManaTypes = { "W", "U", "B", "R", "G", "C" };
@@ -352,6 +367,23 @@ public static class OracleManaBinder
                 text = EachOpponentGainsLifeDualManaRegex.Replace(text, string.Empty);
             }
 
+            // Ancient Ziggurat / Cavern of Souls — restricted any-colour mana
+            // (CR 106.4). Bind the five restricted options, then strip the
+            // clause so a residual "{T}: Add {C}." (Cavern) binds normally below.
+            var creatureOnly = CreatureSpellOnlyAnyColorRegex.Match(text);
+            if (creatureOnly.Success)
+            {
+                foreach (var color in new[] { "W", "U", "B", "R", "G" })
+                {
+                    var restricted = new ManaAbility(payLifeLand, controller, ManaCost.Parse(color),
+                        canActivateCheck: null, spendRestriction: CreatureSpellOnly);
+                    if (creatureOnly.Groups["uncounterable"].Success)
+                        restricted.ProvenanceReaction = MarkUncounterableIfCreatureSpell;
+                    payLifeLand.AddAbility(restricted);
+                }
+                text = CreatureSpellOnlyAnyColorRegex.Replace(text, string.Empty);
+                if (!TapForManaRegex.IsMatch(text)) return;
+            }
             // Reflecting Pool — six dynamic-output mana abilities (WUBRG + {C}),
             // each gated on some OTHER land the controller controls being able
             // to produce that type (recomputed every legality check). Ports the
@@ -728,6 +760,14 @@ public static class OracleManaBinder
     /// (<paramref name="spentOn"/> is null or not an instant/sorcery card). Kept
     /// in lock-step with <c>BoseijuWhoSheltersAllFactory</c>'s identical reaction.
     /// </summary>
+    // CR 106.4 / 701.5b — Cavern of Souls: a creature spell this mana paid for
+    // can't be countered (same provenance seam as CavernOfSoulsFactory).
+    private static void MarkUncounterableIfCreatureSpell(ICard? spentOn)
+    {
+        if (spentOn is not Majik.Core.Cards.Card card) return;
+        if (!card.HasType(Majik.Core.Cards.Types.CardType.Creature)) return;
+        card.MarkPendingCastUncounterable();
+    }
     private static void MarkUncounterableIfInstantOrSorcery(ICard? spentOn)
     {
         if (spentOn is not Card card) return;

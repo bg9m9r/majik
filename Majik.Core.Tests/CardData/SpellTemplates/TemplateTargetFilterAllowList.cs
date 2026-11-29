@@ -65,7 +65,6 @@ internal static class TemplateTargetFilterAllowList
         "Controller|Feat of Resistance|spell|target creature|target creature",
         "Controller|Felonious Rage|spell|target creature|target creature",
         "Controller|Flames of the Raze-Boar|spell|target creature|target creature",
-        "Controller|Foray of Orcs|spell|target creature|target creature",
         "Controller|Form a Posse|spell|target creature|target creature",
         "Controller|Freeze in Place|spell|target creature|target creature",
         "Controller|Full Bore|spell|target creature|target creature",

@@ -148,9 +148,7 @@ public static class ElectrolyzeFactory
                         }
                         else
                         {
-                            caster.Zones.Library.RemoveCard(top);
-                            caster.Zones.Hand.AddCard(top);
-                            top.SetZone(ZoneType.Hand);
+                            Fx.CompleteDraw(caster, top);
                         }
                     }),
                 };

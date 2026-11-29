@@ -300,9 +300,7 @@ public static class PriestOfForgottenGodsFactory
                             controller.MarkTriedToDrawFromEmptyLibrary();
                             return ValueTask.CompletedTask;
                         }
-                        controller.Zones.Library.RemoveCard(top);
-                        controller.Zones.Hand.AddCard(top);
-                        top.SetZone(ZoneType.Hand);
+                        Fx.CompleteDraw(controller, top);
                         return ValueTask.CompletedTask;
                     }),
             },

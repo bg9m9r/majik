@@ -36,6 +36,23 @@ public static class UnsupportedSpells
             "Silundi Vision",
         });
 
+    /// <summary>
+    /// Issue 3640 — split-card halves (CR 709) with no live definition yet:
+    /// the half is not offered as a cast option and a remote cast of it is
+    /// refused. A test checks this list both ways against the cast path.
+    /// </summary>
+    public static readonly ImmutableHashSet<string> SplitHalves = ImmutableHashSet.Create(
+        StringComparer.Ordinal,
+        new[]
+        {
+            "Boom",
+            "Bust",
+            "Crime",
+            "Dead",
+            "Gone",
+            "Punishment",
+        });
+
     /// <summary>The checked-in set (ordinal).</summary>
     public static readonly ImmutableHashSet<string> Names = ImmutableHashSet.Create(
         StringComparer.Ordinal,

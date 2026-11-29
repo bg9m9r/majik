@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -21,7 +22,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Mosswood Dreadknight — Creature — Human Knight {B/G}{B/G}, 3/2.
 ///     "Trample
 ///      When this creature dies, return it to its owner's hand."
-/// - Dread Whispers (Adventure) — Sorcery — Adventure {B/G}.
+/// - Dread Whispers (Adventure) — Sorcery — Adventure {1}{B}.
 ///     "Look at the top two cards of your library. Put one of them into
 ///      your hand and the other into your graveyard."
 ///
@@ -105,7 +106,7 @@ public static class MosswoodDreadknightFactory
     public const int Toughness = 2;
 
     public const string AdventureName = "Dread Whispers";
-    public const string AdventureManaCost = "{B/G}";
+    public const string AdventureManaCost = "{1}{B}";
 
     /// <summary>
     /// Construct Mosswood Dreadknight with no live wiring. The dies
@@ -248,9 +249,7 @@ public static class MosswoodDreadknightFactory
                         if (libCards.Count >= 1)
                         {
                             var top = libCards[0];
-                            caster.Zones.Library.RemoveCard(top);
-                            caster.Zones.Hand.AddCard(top);
-                            top.SetZone(ZoneType.Hand);
+                            Fx.CompleteDraw(caster, top);
                         }
                         if (libCards.Count >= 2)
                         {

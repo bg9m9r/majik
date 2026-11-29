@@ -214,6 +214,35 @@ public sealed class SpellCostIncreaseAbility : IAbility
 }
 
 /// <summary>
+/// CR 601.2f — a minimum on a spell's total cost: "each spell that would cost
+/// less than three mana to cast costs three mana to cast" (Trinisphere). It is
+/// not an increase. It applies last, to the total after the mana cost (plus
+/// additional costs such as kicker), every increase and every reduction: if
+/// that total is below <see cref="MinimumTotal"/>, generic mana is added to
+/// reach it. Lives on a permanent on the battlefield;
+/// <see cref="CostReduction.GetEffectiveCost(ICard, Player, IEnumerable{Player}?, ValueObjects.ManaCost?)"/>
+/// scans every player's battlefield for it.
+/// </summary>
+public sealed class SpellCostMinimumAbility : IAbility
+{
+    /// <summary>Whether the minimum applies now to the spell being cast
+    /// (Trinisphere: only while it is untapped).</summary>
+    public Func<ICard, bool> Predicate { get; }
+
+    /// <summary>The least total mana the spell costs.</summary>
+    public int MinimumTotal { get; }
+
+    public string Description { get; }
+
+    public SpellCostMinimumAbility(Func<ICard, bool> predicate, int minimumTotal, string description)
+    {
+        Predicate = predicate ?? throw new ArgumentNullException(nameof(predicate));
+        MinimumTotal = minimumTotal;
+        Description = description ?? string.Empty;
+    }
+}
+
+/// <summary>
 /// CR 117.7 — subtractive sibling to <see cref="SpellCostIncreaseAbility"/>.
 /// "&lt;Spell-shape&gt; spells you cast cost {N} less to cast" (Goblin
 /// Electromancer, Baral Chief of Compliance, Goblin Anarchomancer family).
@@ -290,20 +319,35 @@ public static class CostReduction
     ///      Callers without a game-graph reference pass null and the
     ///      additive riders are silently skipped, preserving pre-rider
     ///      cost-calc behaviour for tests / agents.
-    /// Floor at zero applies once after the reduction step (CR 117.7c —
-    /// costs can't go below zero); additive riders are then layered back
-    /// on, so an additive rider can claw back into positive after a
-    /// reduction has driven the cost to zero.
+    /// CR 601.2f — the total cost is the mana cost plus cost increases, less
+    /// cost reductions; the generic part cannot be reduced below zero. So
+    /// the increases are added before the reductions are taken off and the
+    /// floor is applied once, at the end ({R} with Thalia's {1} more and a
+    /// Ruby Medallion's {1} less costs {R}).
     /// </summary>
     public static ManaCost GetEffectiveCost(
         ICard card,
         Player caster,
-        IEnumerable<Player>? allPlayers)
+        IEnumerable<Player>? allPlayers) =>
+        GetEffectiveCost(card, caster, allPlayers, baseCost: null);
+
+    /// <summary>
+    /// CR 601.2f — as <see cref="GetEffectiveCost(ICard, Player, IEnumerable{Player}?)"/>,
+    /// starting from <paramref name="baseCost"/> instead of the printed mana
+    /// cost: the mana cost plus the mana of additional costs (a kicker), so
+    /// increases and reductions apply to the whole total. Null starts from the
+    /// printed mana cost.
+    /// </summary>
+    public static ManaCost GetEffectiveCost(
+        ICard card,
+        Player caster,
+        IEnumerable<Player>? allPlayers,
+        ManaCost? baseCost)
     {
         if (card == null) throw new ArgumentNullException(nameof(card));
         if (caster == null) throw new ArgumentNullException(nameof(caster));
 
-        var cost = ManaCost.Parse(card.ManaCost ?? "");
+        var cost = baseCost ?? ManaCost.Parse(card.ManaCost ?? "");
         var reducers = card.Abilities.OfType<CostReductionAbility>().ToList();
 
         var totalReduction = 0;
@@ -363,6 +407,7 @@ public static class CostReduction
         }
 
         var totalIncrease = 0;
+        var minimumTotal = 0;
         if (allPlayers != null)
         {
             foreach (var p in allPlayers)
@@ -376,11 +421,22 @@ public static class CostReduction
                         var delta = inc.ExtraGeneric(card, caster);
                         if (delta > 0) totalIncrease += delta;
                     }
+                    foreach (var min in perm.Abilities.OfType<SpellCostMinimumAbility>())
+                    {
+                        if (min.Predicate(card)) minimumTotal = Math.Max(minimumTotal, min.MinimumTotal);
+                    }
                 }
             }
         }
 
-        var newGeneric = Math.Max(0, cost.Generic - totalReduction) + totalIncrease;
-        return cost.WithGeneric(newGeneric);
+        var newGeneric = Math.Max(0, cost.Generic + totalIncrease - totalReduction);
+        var result = cost.WithGeneric(newGeneric);
+
+        // CR 601.2f — a minimum (Trinisphere) applies to the total last, after
+        // every increase and reduction. An X spell is skipped: its total
+        // includes the X chosen, which is added after this calculation.
+        if (minimumTotal > 0 && !cost.HasX && result.TotalValue < minimumTotal)
+            result = result.WithGeneric(newGeneric + minimumTotal - result.TotalValue);
+        return result;
     }
 }

@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 
+using Majik.Core.Primitives;
 // NOTE: ProtectionAbility is referenced in xmldoc only — the structural
 // ETB effect is a no-op pending a player-scoped protection layer.
 
@@ -210,9 +211,7 @@ public static class TheOneRingFactory
                         controller.MarkTriedToDrawFromEmptyLibrary();
                         continue;
                     }
-                    controller.Zones.Library.RemoveCard(top);
-                    controller.Zones.Hand.AddCard(top);
-                    top.SetZone(ZoneType.Hand);
+                    Fx.CompleteDraw(controller, top);
                 }
             });
 

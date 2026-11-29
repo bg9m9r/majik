@@ -92,6 +92,40 @@ public static class DeckCardBuilder
         IEventBus? eventBus = null,
         GameServices? services = null)
     {
+        var built = BuildFromShellCore(shell, owner, cardRepo, replacements, effects,
+            routeThroughNamedFactories, triggers, zones, eventBus, services);
+        AddNoMaximumHandSize(built, cardRepo);
+        return built;
+    }
+
+    /// <summary>CR 402.2 — a permanent printed with "You have no maximum hand
+    /// size." (Reliquary Tower, Thought Vessel, …) gets the
+    /// <see cref="Majik.Core.Rules.NoMaximumHandSizeAbility"/>, whichever
+    /// path built it (lands do not go through the named factories). The
+    /// "for the rest of the game" form is a one-shot effect, not this.</summary>
+    private static void AddNoMaximumHandSize(ICard built, ICardRepository? cardRepo)
+    {
+        if (built is not Permanent permanent) return;
+        if (permanent.Abilities.OfType<Majik.Core.Rules.NoMaximumHandSizeAbility>().Any()) return;
+        var oracle = cardRepo?.GetByName(built.Name)?.OracleText;
+        if (oracle is null) return;
+        var printed = oracle.Split('\n').Any(line =>
+            string.Equals(line.Trim(), "You have no maximum hand size.", StringComparison.Ordinal));
+        if (printed) permanent.AddAbility(new Majik.Core.Rules.NoMaximumHandSizeAbility(permanent));
+    }
+
+    private static ICard BuildFromShellCore(
+        ICard shell,
+        Player owner,
+        ICardRepository? cardRepo,
+        ReplacementBus replacements,
+        ContinuousEffectsService effects,
+        bool routeThroughNamedFactories,
+        TriggerManager? triggers,
+        ZoneService? zones,
+        IEventBus? eventBus,
+        GameServices? services)
+    {
         // #3654 stage 1 — one build path for every card type, lands included:
         // a factory that declares Create(CardBuildContext) builds its card
         // against the game's live services and is authoritative for it. The

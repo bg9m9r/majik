@@ -9,6 +9,7 @@ using Majik.Core.Rules;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.Game;
 
@@ -135,7 +136,11 @@ public sealed class TurnDriver
         _isPassOnlyDeadWindow = isPassOnlyDeadWindow;
         _clock = clock;
         _continuousEffects = continuousEffects;
-        _replacements = replacements;
+        // CR 514.2 / CR 615 — the game's replacement bus: the one supplied, or
+        // else the one every zone move consults. A live game passes it
+        // (GameDriver); a unit harness without one falls back to the zone
+        // service's, so the driver never holds a second, disconnected bus.
+        _replacements = replacements ?? zoneService?.Replacements;
         // CR 305.2 — PriorityLoop requires a non-null LandDropTracker. Callers
         // that don't supply one get a fresh per-driver instance; the rule is
         // enforced uniformly regardless.
@@ -647,8 +652,7 @@ public sealed class TurnDriver
         SetPhase(StepStateType.End);
         await PriorityRound(activePlayer, ct);
 
-        SetPhase(StepStateType.Cleanup);
-        Cleanup(activePlayer);
+        await RunCleanupStepsAsync(activePlayer, ct);
 
         // CR 502.2 / 730.2 — remember this turn's active player so the NEXT
         // turn's untap-step day/night check can read how many spells they
@@ -839,9 +843,7 @@ public sealed class TurnDriver
             player.TriedToDrawFromEmptyLibrary = true;
             return;
         }
-        player.Zones.Library.RemoveCard(top);
-        player.Zones.Hand.AddCard(top);
-        top.SetZone(ZoneType.Hand);
+        Fx.CompleteDraw(player, top);
     }
 
     private async Task PriorityRound(Player activePlayer, CancellationToken ct)
@@ -909,9 +911,7 @@ public sealed class TurnDriver
                             backFace: chosenFace,
                             caster: actor,
                             zones: _zoneService,
-                            // The live bus the zone moves consult (the driver
-                            // is not always handed one of its own).
-                            replacements: _replacements ?? _zoneService.Replacements,
+                            replacements: _replacements,
                             landDropTracker: _landDropTracker,
                             activePlayer: ctx.ActivePlayer,
                             phase: _currentPhase,
@@ -922,7 +922,7 @@ public sealed class TurnDriver
 
                     // CR 712.3 — back spell face: swap the cast object to a
                     // freshly-built back-face spell, with its own cost / def.
-                    var backCard = chosenFace.BuildCard(actor, _replacements ?? _zoneService.Replacements);
+                    var backCard = chosenFace.BuildCard(actor, _replacements);
                     backCard.SetOwner(actor);
                     if (backCard is Majik.Core.Cards.Card backConcrete)
                     {
@@ -1009,9 +1009,12 @@ public sealed class TurnDriver
             // three-arg overload folds in SpellCostIncreaseAbility riders
             // from every player's battlefield (Sphere of Resistance,
             // Trinisphere, Thalia, Damping Sphere).
+            // CR 601.2f — a kicker's mana is part of the total cost before
+            // increases and reductions apply (KickerAdditionalCost.TotalCost).
             var cost = faceCostOverride
                 ?? cast.AlternativeCost?.AlternativeManaCost
-                ?? Majik.Core.Costs.CostReduction.GetEffectiveCost(castCard, actor, _players);
+                ?? Majik.Core.Costs.KickerAdditionalCost.TotalCost(castCard, actor, _players, cast.AdditionalCosts);
+            var kickerFolded = faceCostOverride is null && cast.AlternativeCost is null;
 
             // CR 601.2f — fold the announced X into the effective cost as
             // generic mana, mirroring SpellCastFlow.ComputeAndApplyTotalCost
@@ -1022,6 +1025,26 @@ public sealed class TurnDriver
             {
                 cost = cost.AddGenericCost(xv);
             }
+
+            // CR 601.2f / 702.33a — a kicker announced with the cast adds its
+            // mana to the total cost, paid in the same payment.
+            if (!kickerFolded) cost = Majik.Core.Costs.KickerAdditionalCost.AddManaPaidWithSpell(cost, cast.AdditionalCosts);
+            // CR 609.4b — "you may spend mana as though it were mana of any
+            // color to cast that spell" (Robber of the Rich). When the cast is
+            // happening under a runtime exile-cast grant that carries the
+            // any-color permission, AND this is that exile-cast (the alt cost is
+            // the ExileCastAlternativeCost reading the same grant), relax the
+            // colored pips so any mana qualifies (deferral:
+            // spend-mana-as-any-color-permission).
+            var spendAsAnyColor =
+                cast.AlternativeCost is Majik.Core.Costs.ExileCastAlternativeCost
+                && castCard is Majik.Core.Cards.Card grantCard
+                && grantCard.RuntimeExileCastSpendAsAnyColor
+                && ReferenceEquals(grantCard.RuntimeExileCastAllowedCaster, actor);
+            // The cost every check before payment uses: exactly what Pay pays
+            // (Pay folds the coloured pips the same way), so the offer, auto-pay
+            // and the refusal of a named answer accept what Pay accepts.
+            var payableCost = spendAsAnyColor ? cost.WithColoredFoldedToGeneric() : cost;
 
             // CR 601.2g + CR 106.4 — pay from the player's already-floating
             // mana pool first. When the pool fully covers the cost we don't
@@ -1035,7 +1058,7 @@ public sealed class TurnDriver
             // existing prompt route hits when the agent picks no sources.
             var canAutoPayFromPool = cost.HybridPips.Count == 0
                 && cost.PhyrexianPips.Count == 0
-                && actor.ManaPool.CanPay(cost);
+                && actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor)).CanPay(payableCost);
 
             ManaPayment payment;
             if (canAutoPayFromPool)
@@ -1048,7 +1071,18 @@ public sealed class TurnDriver
                 // auto-pay works on the prompt (display only).
                 var subject = new Majik.Core.Players.Agents.ManaPaymentSubject(
                     castCard, castFlow.PeekNextCastId(castCard),
-                    manaResolver.CanAfford(actor, cost));
+                    manaResolver.CanAfford(actor, payableCost, castCard))
+                {
+                    // CR 601.2g / 106.4 — the same rule as an ability's mana: an
+                    // answer naming sources that cannot pay is refused and the
+                    // prompt stays open.
+                    Refusal = answer => Majik.Core.Costs.ActivationMana.RefusalFor(
+                        actor, payableCost, answer, exclude: null,
+                        Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor), manaResolver,
+                        // An empty answer goes on to payment, which fails and
+                        // reverses the cast when nothing can pay (CR 732.1).
+                        autoAvailable: true, castCard.Name),
+                };
                 payment = await _agents[actor].ChooseManaSourcesForAsync(ctx, cost, subject, ct);
                 // CR 601.2 / CR 727 — remote player aborted the cast at
                 // the cost-payment prompt. Nothing has been paid yet
@@ -1072,25 +1106,13 @@ public sealed class TurnDriver
                 // existing Pay call — which fails gracefully and rotates the
                 // hand, same as before.
                 if (payment.Sources.Count == 0
-                    && !actor.ManaPool.CanPay(cost)
-                    && manaResolver.TryAutoSelectSources(actor, cost, out var autoPayment))
+                    && !actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor)).CanPay(payableCost)
+                    && manaResolver.TryAutoSelectSources(actor, payableCost, out var autoPayment, exclude: null,
+                        spend: Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor)))
                 {
                     payment = autoPayment;
                 }
             }
-            // CR 609.4b — "you may spend mana as though it were mana of any
-            // color to cast that spell" (Robber of the Rich). When the cast is
-            // happening under a runtime exile-cast grant that carries the
-            // any-color permission, AND this is that exile-cast (the alt cost is
-            // the ExileCastAlternativeCost reading the same grant), relax the
-            // colored pips so any mana qualifies (deferral:
-            // spend-mana-as-any-color-permission).
-            var spendAsAnyColor =
-                cast.AlternativeCost is Majik.Core.Costs.ExileCastAlternativeCost
-                && castCard is Majik.Core.Cards.Card grantCard
-                && grantCard.RuntimeExileCastSpendAsAnyColor
-                && ReferenceEquals(grantCard.RuntimeExileCastAllowedCaster, actor);
-
             // CR 601.2c / 601.2h / CR 732.1 — the mana payment is executed
             // INSIDE the cast flow, at the 601.2h step, i.e. AFTER target
             // collection (601.2c). If the cast becomes illegal before then
@@ -1397,16 +1419,18 @@ public sealed class TurnDriver
 
             // CR 601.2g / 602.2b — pay the mana from the pool and untapped
             // sources, as for a spell (#3692). Mirrors GameFacade.DispatchActivate.
-            if (!await Majik.Core.Costs.ActivationMana.EnsureInPoolAsync(
-                    actor, activate.Ability, costsToPay, _agents[actor], ctx, manaResolver))
-            {
-                throw new Majik.Core.Players.Agents.CastCancelledException();
-            }
+            var produced = await Majik.Core.Costs.ActivationMana.EnsureInPoolAsync(
+                    actor, activate.Ability, costsToPay, _agents[actor], ctx, manaResolver)
+                ?? throw new Majik.Core.Players.Agents.CastCancelledException();
+            // CR 732.1 — an activation that turns out illegal is reversed with
+            // the mana abilities its mana step activated: nothing stays tapped.
+            var activated = false;
 
             var activator = new Majik.Core.Services.AbilityActivator(_stack, _eventBus);
             try
             {
                 activator.ActivateAbility(activate.Ability, actor, targets, costsToPay, ctx);
+                activated = true;
             }
             catch (InvalidOperationException)
             {
@@ -1424,6 +1448,16 @@ public sealed class TurnDriver
                 // DispatchManaAbility: CostPayment validates every cost
                 // BEFORE paying any (atomic), so nothing was mutated when
                 // this throw fires.
+            }
+            finally
+            {
+                if (!activated)
+                {
+                    produced.Reverse();
+                    _agents[actor].NotifyActionReversed(
+                        $"Cannot activate {(activate.Ability.Source as Majik.Core.Cards.ICard)?.Name ?? "that ability"}: the activation was illegal" +
+                        (produced.IsEmpty ? " (CR 732.1)." : "; the mana abilities activated for it were reversed (CR 732.1)."));
+                }
             }
         }
 
@@ -1729,19 +1763,85 @@ public sealed class TurnDriver
     /// not offered as a blocker.</summary>
     private bool CannotBlock(Permanent permanent) =>
         _continuousEffects?.HasRestriction(permanent, Majik.Core.Effects.CombatRestriction.CannotBlock) == true;
+
+    /// <summary>
+    /// CR 514 — the cleanup step. Its turn-based actions (CR 514.1 discard to
+    /// maximum hand size, CR 514.2 damage removal and "until end of turn"
+    /// expiry) happen first; normally no player then receives priority
+    /// (CR 514.3). CR 514.3a — if state-based actions are performed or
+    /// triggered abilities are waiting (a discard trigger from the cleanup
+    /// discard, for example), they are performed / put on the stack, the
+    /// active player gets priority, and once the round ends another cleanup
+    /// step follows. The bound guards against an endless loop of cleanup
+    /// triggers; real games never get close to it.
+    /// </summary>
+    private async Task RunCleanupStepsAsync(Player activePlayer, CancellationToken ct)
+    {
+        const int maxCleanupSteps = 32;
+        for (var step = 0; step < maxCleanupSteps; step++)
+        {
+            SetPhase(StepStateType.Cleanup);
+            await DiscardToMaximumHandSizeAsync(activePlayer, ct);
+            Cleanup(activePlayer);
+            if (GameIsOver()) return;
+
+            var performed = _sba.CheckStateBasedActions(
+                _players,
+                _players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList());
+            if (GameIsOver()) return;
+            if (!performed && _triggerManager.PendingCount == 0) return;
+
+            // CR 514.3a — players receive priority in this cleanup step (the
+            // round puts the waiting triggers on the stack first, CR 603.3).
+            await PriorityRound(activePlayer, ct);
+            if (GameIsOver()) return;
+        }
+    }
+
+    /// <summary>
+    /// CR 514.1 — the first cleanup action: if the active player's hand holds
+    /// more cards than their maximum hand size (CR 402.2: seven, unless an
+    /// effect says otherwise), they choose and discard the excess. The choice
+    /// is the player's: one prompt for exactly the excess. Each card goes
+    /// through <see cref="Majik.Core.Primitives.Fx.DiscardCard"/>, so discard events fire and
+    /// madness applies.
+    /// </summary>
+    private async Task DiscardToMaximumHandSizeAsync(Player active, CancellationToken ct)
+    {
+        if (Majik.Core.Rules.MaximumHandSize.For(active, _players) is not int max) return;
+        var hand = active.Zones.Hand.GetCards().ToList();
+        var excess = hand.Count - max;
+        if (excess <= 0) return;
+
+        var chosen = new List<ICard>();
+        if (_agents.TryGetValue(active, out var agent))
+        {
+            var ctx = new GameContext(active, _players, active, _currentTurnNumber, _currentPhase, _stack);
+            var request = new ChoiceRequest(
+                ChoiceKind.PickN,
+                $"Discard {excess} card{(excess == 1 ? "" : "s")} (maximum hand size {max})",
+                Min: excess,
+                Max: excess,
+                Candidates: hand.Cast<object>().ToList(),
+                Intent: BotIntent.Discard);
+            var picked = await agent.ChooseAsync(ctx, request, ct).ConfigureAwait(false);
+            chosen.AddRange(picked.OfType<ICard>().Where(c => hand.Contains(c)).Distinct().Take(excess));
+        }
+        // An agent that answers short (or none at all): the rest come from the
+        // start of the hand, so the hand always ends at the maximum.
+        chosen.AddRange(hand.Where(c => !chosen.Contains(c)).Take(excess - chosen.Count));
+
+        foreach (var card in chosen)
+        {
+            if (card.Zone != ZoneType.Hand) continue;
+            Majik.Core.Primitives.Fx.DiscardCard(active, card, wasCost: false, _eventBus);
+        }
+    }
+
     private void Cleanup(Player active)
     {
-        // 1. Discard down to hand size (default 7).
-        const int maxHandSize = 7;
-        var hand = active.Zones.Hand.GetCards().ToList();
-        while (hand.Count > maxHandSize)
-        {
-            var discard = hand[0]; // simplification: first card
-            active.Zones.Hand.RemoveCard(discard);
-            active.Zones.Graveyard.AddCard(discard);
-            discard.SetZone(ZoneType.Graveyard);
-            hand.RemoveAt(0);
-        }
+        // 1. Discarding to the maximum hand size (CR 514.1) is done first, by
+        // DiscardToMaximumHandSizeAsync, because the active player chooses.
 
         // 2. Remove damage from creatures.
         //    Also drop any remaining regeneration shields (CR 701.15a /

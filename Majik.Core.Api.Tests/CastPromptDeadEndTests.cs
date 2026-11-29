@@ -70,6 +70,8 @@ public class CastPromptDeadEndTests
     /// <summary>Every prompt in order: (Alice?, kinds).</summary>
     private readonly List<(bool Alice, IReadOnlyList<string> Kinds)> _order = new();
 
+    private readonly List<string> _refusals = new();
+
     private async Task<List<PromptDto>> Drive(GameFacade facade, Card card, Func<PromptDto, GameCommand?> onCastPrompt)
     {
         var seen = new List<PromptDto>();
@@ -98,9 +100,20 @@ public class CastPromptDeadEndTests
                     if (cast) _zoneAfterCast ??= card.Zone;
                     answer = new PassPriorityCommand();
                 }
-                else answer = onCastPrompt(p);
+                else answer = (GameCommand?)CleanupDiscardAnswer.For(p) ?? onCastPrompt(p);
             }
-            if (answer != null) _ = facade.SubmitAsync(answer with { PlayerId = p.PlayerId });
+            if (answer is ChooseManaCommand)
+            {
+                // A refused mana answer keeps the prompt open (CR 601.2g):
+                // record the reason and cancel the cast.
+                var player = p.PlayerId;
+                _ = facade.SubmitAsync(answer with { PlayerId = player }).ContinueWith(r =>
+                {
+                    lock (_refusals) _refusals.Add(r.Exception!.GetBaseException().Message);
+                    _ = facade.SubmitAsync(new CancelCastCommand { PlayerId = player });
+                }, TaskContinuationOptions.OnlyOnFaulted);
+            }
+            else if (answer != null) _ = facade.SubmitAsync(answer with { PlayerId = p.PlayerId });
         });
         await facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 1, rng: new GameRandom(1));
         await facade.FullGameTask!.WaitAsync(TimeSpan.FromSeconds(30));
@@ -181,7 +194,18 @@ public class CastPromptDeadEndTests
             else if (p.ExpectedKinds.Contains(nameof(ChooseManaCommand)))
                 answer = new ChooseManaCommand(new List<Guid> { mountain.InstanceId });
             else if (p.ExpectedKinds.Contains(nameof(PassPriorityCommand))) answer = new PassPriorityCommand();
-            if (answer != null) _ = facade.SubmitAsync(answer with { PlayerId = p.PlayerId });
+            if (answer is ChooseManaCommand)
+            {
+                // A refused mana answer keeps the prompt open (CR 601.2g):
+                // record the reason and cancel the cast.
+                var player = p.PlayerId;
+                _ = facade.SubmitAsync(answer with { PlayerId = player }).ContinueWith(r =>
+                {
+                    lock (_refusals) _refusals.Add(r.Exception!.GetBaseException().Message);
+                    _ = facade.SubmitAsync(new CancelCastCommand { PlayerId = player });
+                }, TaskContinuationOptions.OnlyOnFaulted);
+            }
+            else if (answer != null) _ = facade.SubmitAsync(answer with { PlayerId = p.PlayerId });
         });
         await facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 1, rng: new GameRandom(1));
         await facade.FullGameTask!.WaitAsync(TimeSpan.FromSeconds(30));
@@ -198,9 +222,10 @@ public class CastPromptDeadEndTests
     [Fact]
     public async Task ACastReversedForUnpayableMana_AsksTheSamePersonAgain_WithTheReason()
     {
-        // CR 732.1 — Alice picks a Mountain to pay for Opt ({U}); the engine
-        // reverses the cast. She is told why and keeps priority, as after a
-        // cancel, instead of losing it to a forced pass.
+        // CR 601.2g / 106.4 — Alice names a Mountain to pay for Opt ({U}). The
+        // answer is refused with the reason and the mana prompt stays open
+        // (#3708); she cancels and keeps priority, instead of losing it to a
+        // forced pass.
         var (facade, _) = Game(("Mountain", CardSubtype.Mountain));
         var opt = InHand(facade, new Instant("Opt", "{U}"));
         var prompts = await Drive(facade, opt, _ => null);
@@ -209,7 +234,7 @@ public class CastPromptDeadEndTests
         var after = _order.SkipWhile(o => !o.Kinds.Contains(nameof(ChooseManaCommand))).Skip(1).First();
         after.Alice.Should().BeTrue("a person whose cast the engine reversed is asked again");
         after.Kinds.Should().Contain(nameof(CastSpellCommand));
-        prompts.Should().Contain(p => p.Notice != null && p.Notice.Contains("Opt"));
+        lock (_refusals) _refusals.Should().ContainSingle(r => r.Contains("cannot pay {U} for Opt"));
     }
 
     [Fact]

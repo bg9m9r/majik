@@ -119,7 +119,15 @@ public sealed record CardSnapshotDto(
     // every other card of that hand stays the "(hidden)" placeholder. In the
     // viewer's own hand: true when some other player can currently see the
     // card. False everywhere else, and in the spectator (null viewer) view.
-    bool IsRevealed = false);
+    bool IsRevealed = false,
+    // #3729 — the permanent's keyword abilities (CR 702) by their printed
+    // names, as the layers compute them (CR 613.1f): printed and granted
+    // ("Flying", "First strike", "Ward 2", "Protection from red"), without
+    // those an effect removed and without the engine's internal marker
+    // keywords. Empty for a card with none, for a face-down permanent to a
+    // player who may not look at it beyond what its face-down state grants,
+    // and null only from constructions predating this field.
+    IReadOnlyList<string>? Keywords = null);
 
 public sealed record AbilityDto(string Kind, string Description, Guid? Id = null);
 
@@ -440,7 +448,8 @@ public sealed record PromptDto(
     IReadOnlyList<ChoiceOptionDto>? ChoiceOptions = null,
     /// <summary>
     /// CR 601.2g-h — what a mana payment prompt (<c>ChooseManaCommand</c>) pays
-    /// for. Non-null on a spell's mana prompt; null on every other prompt kind.
+    /// for: a spell, or an activated ability (CR 602.2b). Non-null on a mana
+    /// prompt; null on every other prompt kind.
     /// </summary>
     ManaPaymentViewDto? ManaPayment = null,
     /// <summary>
@@ -571,11 +580,19 @@ public sealed record AttackerBlockRuleDto(
     bool MustBeBlockedByAllAble);
 
 /// <summary>Body of <see cref="PromptDto.ManaPayment"/>. Display only.</summary>
-/// <param name="StackEntryId">The id the spell has on the stack once cast. The
-/// mana prompt comes before the spell moves to the stack, so the entry is not in
-/// a snapshot taken while the prompt is open; it appears under this id.</param>
-/// <param name="SourceCardId">The spell's card (still in its origin zone).</param>
-/// <param name="SourceName">The spell's name.</param>
+/// <remarks>The prompt pays for a spell or for an activated ability's mana
+/// cost. For an ability, <c>StackEntryId</c> is null and the source is the
+/// permanent whose ability is being activated. A <c>ChooseManaCommand</c>
+/// whose sources cannot pay an ability's cost (too few, mana they may spend
+/// only on spells, or the permanent the cost itself taps or sacrifices) is
+/// refused with the reason and the prompt stays open (CR 601.2g, 106.4).</remarks>
+/// <param name="StackEntryId">For a spell: the id the spell has on the stack
+/// once cast. The mana prompt comes before the spell moves to the stack, so the
+/// entry is not in a snapshot taken while the prompt is open; it appears under
+/// this id. Null for an activated ability.</param>
+/// <param name="SourceCardId">The spell's card (still in its origin zone), or
+/// the permanent whose ability is being activated.</param>
+/// <param name="SourceName">The spell's or the permanent's name.</param>
 /// <param name="TotalCost">The full cost being paid, brace form (<c>{1}{R}</c>).</param>
 /// <param name="RemainingCost">What the floating mana pool does not cover, brace
 /// form; <c>{0}</c> when it covers everything.</param>
@@ -653,7 +670,11 @@ public sealed record LegalActionsDto(
 /// <c>"Graveyard"</c> or <c>"Exile"</c>.</param>
 /// <param name="Kind"><c>"Normal"</c> (printed cost), <c>"Flashback"</c>
 /// (CR 702.34), <c>"Pitch"</c> (an alternative cost that exiles a card from
-/// hand, CR 118.9) or <c>"FromExile"</c> (a permission to cast it from exile).
+/// hand, CR 118.9), <c>"FromExile"</c> (a permission to cast it from exile),
+/// <c>"BackFace"</c> (a modal double-faced card's back face), <c>"Kicked"</c>
+/// (the kicker paid with the mana cost, CR 702.33; <paramref name="ManaCost"/>
+/// includes the kicker) or <c>"Evoke"</c> (the evoke cost, CR 702.74: mana, or
+/// a card exiled from hand that the label names).
 /// More kinds may be added; show <paramref name="Label"/> for any kind.</param>
 /// <param name="ManaCost">The mana to pay, e.g. <c>"{2}{R}"</c>; <c>"{0}"</c>
 /// when the option costs no mana.</param>

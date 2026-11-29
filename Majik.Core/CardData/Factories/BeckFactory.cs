@@ -2,9 +2,11 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.CardData.MDFCs;
 using Majik.Core.Cards;
+using Majik.Core.Game;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -66,6 +68,16 @@ namespace Majik.Core.CardData.Factories;
 [CardName("Beck")]
 public static class BeckFactory
 {
+    /// <summary>
+    /// Issue 3640, stage 2 — the Beck half's spell, cast from its split card
+    /// (CR 709.3): the cast dispatcher finds it by the half's name.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return SpellDefinition.Vanilla(_ => BeckFactory.BuildResolveEffect(ctx.Caster, ctx.Triggers));
+    }
+
     public const string CardName = "Beck";
     public const string SisterName = "Call";
     public const string Slug = "beck";
@@ -168,8 +180,6 @@ public static class BeckFactory
             player.MarkTriedToDrawFromEmptyLibrary();
             return;
         }
-        player.Zones.Library.RemoveCard(top);
-        player.Zones.Hand.AddCard(top);
-        top.SetZone(ZoneType.Hand);
+        Fx.CompleteDraw(player, top);
     }
 }
