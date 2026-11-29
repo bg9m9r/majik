@@ -11,6 +11,8 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
+using Majik.Core.Keywords;
+
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
@@ -223,22 +225,15 @@ public static class UrzaLordHighArtificerFactory
     private static void ScheduleEndOfTurnGrantClear(
         Card stampable, Player controller, IEventBus? eventBus)
     {
-        if (eventBus == null) return;
-
         // "Until end of turn" — CR 514.2. The ability is any-speed, so the
-        // exile can happen on any player's turn; clear on the next Cleanup
-        // regardless of who is active. Only revoke the live grant — a
-        // re-stamp by a later effect overwrites and must not be clobbered.
-        Action<StepStartedEvent>? handler = null;
-        handler = (e) =>
+        // exile can happen on any player's turn; the grant ends at this
+        // turn's cleanup. Only revoke the live grant — a re-stamp by a later
+        // effect overwrites and must not be clobbered. The bus is the live
+        // game's when none was captured (#3613).
+        ExilePlayPermission.ScheduleRevocation(controller, ExilePlayExpiry.EndOfTurn, eventBus, () =>
         {
-            if (e.StepType != StepStateType.Cleanup) return;
             if (ReferenceEquals(stampable.RuntimeExileCastAllowedCaster, controller))
-            {
                 stampable.ClearRuntimeExileCast();
-            }
-            if (handler != null) eventBus.Unsubscribe(handler);
-        };
-        eventBus.Subscribe(handler);
+        });
     }
 }

@@ -9,6 +9,8 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 
+using Majik.Core.Keywords;
+
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
@@ -213,19 +215,11 @@ public static class MagmaticChannelerFactory
                 {
                     concreteChosen.GrantRuntimeExileCast(controller, concreteChosen.ManaCostValue);
 
-                    // CR 514.2 — "this turn" = until the next Cleanup. Clear
-                    // the grant at the next Cleanup step when a bus is wired.
-                    if (eventBus != null)
-                    {
-                        Action<StepStartedEvent>? handler = null;
-                        handler = se =>
-                        {
-                            if (se.StepType != StepStateType.Cleanup) return;
-                            concreteChosen.ClearRuntimeExileCast();
-                            if (handler != null) eventBus.Unsubscribe(handler);
-                        };
-                        eventBus.Subscribe(handler);
-                    }
+                    // CR 514.2 — "this turn": the grant ends at this turn's
+                    // cleanup, on the live game's bus when none was captured
+                    // (#3613).
+                    ExilePlayPermission.ScheduleRevocation(
+                        controller, ExilePlayExpiry.EndOfTurn, eventBus, concreteChosen.ClearRuntimeExileCast);
                 }
             });
 

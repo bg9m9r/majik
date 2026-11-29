@@ -269,7 +269,11 @@ public class AdventureCastPipelineTests
         // exiled". The card is on the battlefield now, so the alt-cost
         // probe must refuse a re-cast attempt (Zone gate inside
         // ExileCastAlternativeCost.CanCastFor returns false).
-        var probe = new ExileCastAlternativeCost("re-probe", bcg.RuntimeExileCastCost!);
+        // CR 400.7 — the permission belonged to the exiled object; it is
+        // cleared when the card leaves exile (issue 3753).
+        bcg.RuntimeExileCastAllowedCaster.Should().BeNull();
+        bcg.RuntimeExileCastCost.Should().BeNull();
+        var probe = new ExileCastAlternativeCost("re-probe", advSpec.ManaCost);
         probe.CanCastFor(bcg, _alice).Should().BeFalse(
             because: "the card is no longer in exile, so the cast-from-exile gate fails");
     }
