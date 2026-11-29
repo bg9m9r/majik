@@ -41,11 +41,16 @@ public static class TargetCollection
     /// controller — trigger path), every request resolves to an empty pick.
     /// </param>
     /// <param name="throwOnInsufficient">
-    /// When true (spell-cast path, CR 601.2c) an agent that returns fewer than
-    /// <see cref="TargetRequest.MinTargets"/> picks makes the action illegal —
-    /// the method throws. When false (ability / trigger paths, which historically
-    /// did not gate on min cardinality) the under-filled pick is accepted as-is.
+    /// When true (casts, CR 601.2c, and activations, CR 602.2b) an agent that
+    /// returns fewer than <see cref="TargetRequest.MinTargets"/> picks, or an
+    /// illegal one, makes the action illegal: the method throws, and the caller
+    /// reverses the action. When false (triggers, CR 603.3d) an illegal pick is
+    /// dropped and an under-filled pick is accepted as-is.
     /// </param>
+    /// <param name="labelSource">The source named on the prompt label
+    /// ("Goblin Bombardment: any target"); legality reads the request's own
+    /// description.</param>
+    /// <param name="verb">"cast" or "activate", for the reversal message.</param>
     public static async Task<List<IReadOnlyList<object>>> CollectAsync(
         IReadOnlyList<TargetRequest> requests,
         ICard? card,
@@ -53,7 +58,9 @@ public static class TargetCollection
         IPlayerAgent? agent,
         bool throwOnInsufficient = false,
         CancellationToken ct = default,
-        Action<IReadOnlyList<IReadOnlyList<object>>>? onSlotChosen = null)
+        Action<IReadOnlyList<IReadOnlyList<object>>>? onSlotChosen = null,
+        object? labelSource = null,
+        string verb = "cast")
     {
         var collected = new List<IReadOnlyList<object>>(requests?.Count ?? 0);
         if (requests == null || requests.Count == 0)
@@ -63,20 +70,24 @@ public static class TargetCollection
 
         foreach (var req in requests)
         {
-            // Resolve any lazy CandidateGatherer against the live ctx, then
-            // hand the agent the merged candidate list. Static LegalCandidates
-            // pass through unchanged (ReferenceEquals fast-path). When the card
-            // ships NO machine-readable pool the central TargetCandidateService
-            // fills it from the description's category (incl. players) so the
-            // portal can render legal targets — see ResolveLivePool.
-            var live = ResolveLivePool(
-                req, ctx, agent?.WantsSynthesizedTargetCandidates ?? false);
+            // Resolve any lazy CandidateGatherer against the live ctx. When the
+            // card ships NO machine-readable pool, the central
+            // TargetCandidateService fills it from the description's category
+            // (see ResolveLivePool). That pool is offered to, and every choice
+            // checked against, for every seat kind (#3667); a synthesized pool
+            // is marked so a bot applies its label defaults within it.
+            var live = ResolveLivePool(req, ctx, synthesizeWhenEmpty: true);
+            var ownPoolEmpty = req.ResolveCandidates(ctx).Count == 0;
+
+            // CR 115.5 — a spell or ability can't target itself.
+            if (card != null && live.Any(o => o is Majik.Core.Spells.ISpell s && ReferenceEquals(s.Card, card)))
+            {
+                live = live.Where(o => !(o is Majik.Core.Spells.ISpell s && ReferenceEquals(s.Card, card))).ToList();
+            }
 
             // CR 601.2c — "any other target": the earlier request's picks are
             // not candidates. With no pool of its own, the pool is the earlier
-            // request's ("any other target" is any target), synthesized even
-            // for a bot (which otherwise picks from an empty pool) so there is
-            // a pool to filter.
+            // request's ("any other target" is any target).
             IReadOnlyList<object> earlier = Array.Empty<object>();
             if (req.DistinctFromRequest is { } other && other >= 0 && other < collected.Count)
             {
@@ -85,29 +96,26 @@ public static class TargetCollection
                 live = live.Where(c => !earlier.Contains(c)).ToList();
             }
 
-            // CR 601.2c — an agent that can only pick from the offered pool
-            // can't answer a required request whose pool is too small: the
-            // cast is illegal, so reverse it now rather than raise a prompt
+            // CR 601.2c / 602.2b — an agent that can only pick from the offered
+            // pool can't answer a required request whose pool is too small: the
+            // action is illegal, so reverse it now rather than raise a prompt
             // with no legal answer.
             if (throwOnInsufficient && agent is { WantsSynthesizedTargetCandidates: true }
                 && live.Count < req.MinTargets)
             {
                 throw new InvalidOperationException(
-                    $"Cannot cast {card?.Name ?? "ability"}: target request '{req.Description}' " +
-                    $"needs {req.MinTargets} legal target(s); there are {live.Count} (CR 601.2c).");
+                    $"Cannot {verb} {SourceName(card, labelSource)}: target request '{req.Description}' " +
+                    $"needs {req.MinTargets} legal target(s); there are {live.Count} ({Rule(verb)}).");
             }
 
             var promptReq = ReferenceEquals(live, req.LegalCandidates)
                 ? req
-                : req.WithCandidates(live);
+                : req.WithCandidates(live) with { CandidatesSynthesized = ownPoolEmpty && live.Count > 0 };
+            if (labelSource != null) promptReq = promptReq.WithSourceLabel(labelSource);
 
-            // Only skip the prompt for agents that rely on a synthesized pool
-            // (WantsSynthesizedTargetCandidates = true, i.e. RemoteAgent) when
-            // that pool came back empty — firing a SignalR prompt with 0
-            // candidates deadlocks the portal (issue #3495). Bots opt OUT of
-            // synthesis (WantsSynthesizedTargetCandidates = false) and handle
-            // empty pools via their own TargetPolicy heuristic; the guard must
-            // NOT skip them or targeted-spell tests break.
+            // A remote seat's prompt with 0 candidates deadlocks its client
+            // (#3495): no prompt then. A bot with an empty pool still guesses
+            // from the label, and its guess is checked below.
             var picked = agent != null && (live.Count > 0 || !agent.WantsSynthesizedTargetCandidates)
                 ? await agent.ChooseTargetsAsync(ctx, promptReq, ct).ConfigureAwait(false)
                 : (IReadOnlyList<object>)Array.Empty<object>();
@@ -117,18 +125,40 @@ public static class TargetCollection
                 if (throwOnInsufficient)
                 {
                     throw new InvalidOperationException(
-                        $"Cannot resolve {card?.Name ?? "ability"}: target request " +
-                        $"'{req.Description}' must be a different target (CR 601.2c).");
+                        $"Cannot {verb} {SourceName(card, labelSource)}: target request " +
+                        $"'{req.Description}' must be a different target ({Rule(verb)}).");
                 }
                 picked = picked.Where(p => !earlier.Contains(p)).ToList();
             }
 
+            // CR 601.2c / 602.2b / 115.1 — every chosen target must be legal
+            // for its request: of the kind the request names (a spell for
+            // "target spell", not an ability), meeting its riders ("with mana
+            // value 2", "you don't control") and targetable (hexproof,
+            // protection), and never the spell itself (CR 115.5). An illegal
+            // choice makes the action illegal, and it is reversed (CR 732.1);
+            // on a trigger it is dropped.
+            var chooser = ctx.Self;
+            bool Legal(object p) =>
+                !(card != null && p is Majik.Core.Spells.ISpell self && ReferenceEquals(self.Card, card))
+                && (chooser is null || TargetCandidateService.IsLegalChoice(p, req.Description, chooser));
+            if (picked.Any(p => !Legal(p)))
+            {
+                var bad = picked.First(p => !Legal(p));
+                if (throwOnInsufficient)
+                {
+                    throw new InvalidOperationException(
+                        $"Cannot {verb} {SourceName(card, labelSource)}: {Describe(bad)} is not a legal target " +
+                        $"for '{req.Description}' ({Rule(verb)}).");
+                }
+                picked = picked.Where(Legal).ToList();
+            }
+
             if (throwOnInsufficient && picked.Count < req.MinTargets)
             {
-                var name = card?.Name ?? "ability";
                 throw new InvalidOperationException(
-                    $"Cannot resolve {name}: target request '{req.Description}' " +
-                    $"needs {req.MinTargets}, agent provided {picked.Count}.");
+                    $"Cannot {verb} {SourceName(card, labelSource)}: target request '{req.Description}' " +
+                    $"needs {req.MinTargets}, agent provided {picked.Count} ({Rule(verb)}).");
             }
 
             collected.Add(picked);
@@ -140,6 +170,20 @@ public static class TargetCollection
         return collected;
     }
 
+    private static string Rule(string verb) => verb == "activate" ? "CR 602.2b" : "CR 601.2c";
+
+    private static string SourceName(ICard? card, object? labelSource) =>
+        card?.Name ?? (labelSource as ICard)?.Name ?? "ability";
+
+    private static string Describe(object o) => o switch
+    {
+        Majik.Core.Spells.ISpell s => $"the spell {s.Card.Name}",
+        Majik.Core.Abilities.ITriggeredAbility t => $"a triggered ability of {(t.Source as ICard)?.Name ?? "a source"}",
+        Majik.Core.Abilities.IActivatedAbility a => $"an activated ability of {(a.Source as ICard)?.Name ?? "a source"}",
+        ICard c => c.Name,
+        Majik.Core.Players.Player p => p.Name,
+        _ => o.GetType().Name,
+    };
     /// <summary>
     /// CR 115 — resolve the live candidate pool for a single request. First
     /// resolves the request's own <see cref="Players.Agents.TargetRequest.CandidateGatherer"/>
@@ -150,9 +194,10 @@ public static class TargetCollection
     /// gatherer a complete legal pool (creatures, players, planeswalkers,
     /// permanents, stack spells, graveyard cards). No behaviour change when a
     /// card already supplies candidates. The central fallback is applied only
-    /// when <paramref name="synthesizeWhenEmpty"/> is true (the consuming agent
-    /// opted in via IPlayerAgent.WantsSynthesizedTargetCandidates) — bots keep
-    /// the empty-pool path so their TargetPolicy heuristic is unchanged.
+    /// when <paramref name="synthesizeWhenEmpty"/> is true; the collection
+    /// pipeline always asks for it, marking the pool
+    /// <see cref="TargetRequest.CandidatesSynthesized"/> so a bot keeps its
+    /// label defaults within it (#3667).
     /// </summary>
     internal static IReadOnlyList<object> ResolveLivePool(
         TargetRequest req, GameContext ctx, bool synthesizeWhenEmpty = true)

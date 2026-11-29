@@ -139,7 +139,7 @@ public class DisdainfulStrokeTests
     }
 
     [Fact]
-    public async Task TargetingManaValue3Spell_IsNoOp_AtResolution()
+    public async Task TargetingManaValue3Spell_IsIllegal_CastReversed()
     {
         var stroke = DisdainfulStrokeFactory.Create(_alice);
         stroke.SetZone(ZoneType.Hand);
@@ -155,15 +155,17 @@ public class DisdainfulStrokeTests
         agent.QueueMana(ManaPayment.Empty);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
-        await _flow.CastAsync(
+        // CR 601.2c — a mana value 3 spell is not a legal target for "target spell with mana value 4 or greater":
+        // the cast is illegal and is reversed (CR 732.1).
+        var cast = () => _flow.CastAsync(
             _alice, stroke,
             DisdainfulStrokeFactory.BuildDefinition(o => o, _stack),
             agent, ctx,
             alternativeCost: null);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
+        stroke.Zone.Should().Be(ZoneType.Hand, "the illegal cast is reversed");
 
-        _resolver.ResolveTop(_stack);
-
-        // CR 608.2b — illegal-mv target (mv 3 < 4) → effect does nothing.
+        // The target is untouched.
         bobCancel.Zone.Should().NotBe(ZoneType.Graveyard,
             because: "Disdainful Stroke does not counter spells with mana value 3 or less");
     }

@@ -557,7 +557,7 @@ public sealed class SearchAgent : IPlayerAgent
     /// </summary>
     public Task<IReadOnlyList<object>> ChooseTargetsAsync(
         GameContext ctx, TargetRequest request, CancellationToken ct = default)
-        => request.LegalCandidates.Count == 0 && request.MinTargets > 0
+        => (request.LegalCandidates.Count == 0 || request.CandidatesSynthesized) && request.MinTargets > 0
             ? Task.FromResult(Heuristic.TargetPolicy.Pick(ctx, _seat, request))
             : _fallback.ChooseTargetsAsync(ctx, request, ct);
 

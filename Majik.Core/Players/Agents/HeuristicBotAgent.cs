@@ -509,7 +509,8 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     {
         if (SpellSupport.IsUnsupported(card, ctx.Self, ctx.SpellDefinitions)) return false;
         return ctx.SpellDefinitions?.Invoke(card, ctx.Self) is not { } definition
-            || Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
+            || (Targeting.TargetFeasibility.HasLegalTargets(definition, ctx)
+                && TargetPoolDefaults.HasOpposingStackTarget(definition, ctx));
     }
 
     private static bool IsCastableSpell(ICard c) =>
@@ -640,7 +641,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // by insertion order. Buff-style effects (label hints like "you
         // control", "you may", or no-opponent-context) flip the ranking to
         // prefer caster-side targets.
-        if (request.LegalCandidates.Count > 0)
+        if (request.LegalCandidates.Count > 0 && !request.CandidatesSynthesized)
         {
             // Vanilla-shell graceful degrade: notice any unimplemented card
             // in the candidate pool so the operator hears about it. We still
@@ -679,6 +680,10 @@ public sealed class HeuristicBotAgent : IPlayerAgent
                     => ctx.Stack.Top,
                 _ => opponent,
             };
+            // #3667 — only a legal target: the top of the stack is not a
+            // spell when it is an ability, and a "mana value 2" rider is not
+            // in the label sniff.
+            choice = TargetPoolDefaults.WithinPool(choice, request, picked, ctx.Self);
             if (choice != null) picked.Add(choice);
         }
         return Task.FromResult<IReadOnlyList<object>>(picked);

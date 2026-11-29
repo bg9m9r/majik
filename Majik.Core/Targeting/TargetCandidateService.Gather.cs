@@ -63,6 +63,7 @@ public static partial class TargetCandidateService
             TargetCategory.Spell => Spells(),
             TargetCategory.NoncreatureSpell => Spells().Where(s => !SpellIsCreature(s)),
             TargetCategory.CreatureSpell => Spells().Where(SpellIsCreature),
+            TargetCategory.StackObject => ctx.Stack.GetAll().Where(o => IsStackKind(o, description)),
             TargetCategory.GraveyardCard =>
                 ctx.AllPlayers.SelectMany(p => p.Zones.Graveyard.GetCards()).Cast<object>(),
             _ => Array.Empty<object>(),
@@ -77,6 +78,7 @@ public static partial class TargetCandidateService
         // "... you don't control") restricts the permanents in the pool. The
         // category alone ignored it and offered every controller's.
         var controlledBy = ControllerQualifier(d0: description);
+        var rider = SpellRider(description);
 
         var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
         var result = new List<object>();
@@ -85,6 +87,11 @@ public static partial class TargetCandidateService
             if (!seen.Add(o)) continue;
             if (controlledBy != 0 && o is Permanent perm
                 && (controlledBy > 0) != ReferenceEquals(perm.Controller, caster)) continue;
+            // The same qualifier on a spell or ability ("target activated or
+            // triggered ability you don't control").
+            if (controlledBy != 0 && o is Majik.Core.Stack.IStackObject so
+                && (controlledBy > 0) != ReferenceEquals(so.Controller, caster)) continue;
+            if (rider != null && o is Majik.Core.Spells.ISpell riderSpell && !rider(riderSpell)) continue;
             if (IsTargetableNow(o, caster)) result.Add(o);
         }
         return result;
@@ -92,6 +99,77 @@ public static partial class TargetCandidateService
 
     /// <summary>+1: the caster's permanents only; -1: other players' only;
     /// 0: no controller qualifier.</summary>
+    /// <summary>
+    /// CR 115.1 / 601.2c — whether <paramref name="o"/> can be a legal choice
+    /// for a request described as <paramref name="description"/>, chosen by
+    /// <paramref name="chooser"/>. Checks what a description states reliably:
+    /// <list type="bullet">
+    ///   <item>the kind of object: a spell only for a description naming a
+    ///   spell, an activated or triggered ability only for one naming that
+    ///   kind, a player only for one naming a player, an opponent or "any
+    ///   target", a permanent or card only for one naming something other than
+    ///   spells, abilities and players;</item>
+    ///   <item>a spell's mana value and colorless riders (CR 202.3), and a
+    ///   controller rider on a spell or ability;</item>
+    ///   <item>targetability by the chooser of a permanent on the battlefield
+    ///   or a player (hexproof, shroud, protection: CR 702.11, 702.18,
+    ///   702.16).</item>
+    /// </list>
+    /// Type riders on permanents and spells ("creature spell", "black or red
+    /// permanent") are left to the request's own candidate pool and the
+    /// resolution recheck (CR 608.2b): a spell's own rules can widen them
+    /// (a promised gift, CR 701.59). True for a description naming no
+    /// category.
+    /// </summary>
+    public static bool IsLegalChoice(object o, string? description, Majik.Core.Players.Player chooser)
+    {
+        ArgumentNullException.ThrowIfNull(o);
+        ArgumentNullException.ThrowIfNull(chooser);
+        if (Classify(description) == TargetCategory.None) return true;
+        var d = (description ?? string.Empty).ToLowerInvariant();
+
+        switch (o)
+        {
+            case Majik.Core.Spells.ISpell spell:
+                if (!d.Contains("spell")) return false;
+                if (SpellRider(description) is { } rider && !rider(spell)) return false;
+                return ControllerAllows(spell.Controller, d, chooser);
+            case Majik.Core.Abilities.IActivatedAbility activated:
+                return StackKinds(d) is { Activated: true } && ControllerAllows(activated.Controller, d, chooser);
+            case Majik.Core.Abilities.ITriggeredAbility triggered:
+                return StackKinds(d) is { Triggered: true } && ControllerAllows(triggered.Controller, d, chooser);
+            case Majik.Core.Players.Player player:
+                if (!(d.Contains("player") || d.Contains("opponent") || d.Contains("any target"))) return false;
+                if (d.Contains("opponent") && !d.Contains("player") && !d.Contains("any target")
+                    && !d.Contains("opponent controls") && !d.Contains("opponents control")
+                    && ReferenceEquals(player, chooser)) return false;
+                return IsTargetableBy(player, chooser, null);
+            default:
+                if (!NamesPermanentOrCard(d)) return false;
+                return IsTargetableBy(o, chooser, null);
+        }
+    }
+
+    private static bool ControllerAllows(Majik.Core.Players.Player controller, string d, Majik.Core.Players.Player chooser)
+    {
+        var q = ControllerQualifier(d);
+        return q == 0 || (q > 0) == ReferenceEquals(controller, chooser);
+    }
+
+    private static readonly string[] PermanentOrCardNouns =
+    {
+        "permanent", "creature", "artifact", "enchantment", "land", "planeswalker",
+        "battle", "any target", "card", "vehicle", "equipment", "aura", "token",
+    };
+
+    /// <summary>Whether a description names a permanent or a card, once its
+    /// "&lt;type&gt; spell" phrases are set aside ("target creature spell"
+    /// names only a spell; "target spell or creature" names a creature).</summary>
+    private static bool NamesPermanentOrCard(string d)
+    {
+        var rest = System.Text.RegularExpressions.Regex.Replace(d, @"\b(non)?(\w+ )?spells?\b", " ");
+        return PermanentOrCardNouns.Any(rest.Contains);
+    }
     private static int ControllerQualifier(string? d0)
     {
         var d = (d0 ?? string.Empty).ToLowerInvariant();
