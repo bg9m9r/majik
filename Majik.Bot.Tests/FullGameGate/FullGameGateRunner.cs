@@ -10,7 +10,7 @@ using Majik.Core.Random;
 
 namespace Majik.Bot.Tests.FullGameGate;
 
-/// <summary>One full game of the gate: heuristic bot on both seats.</summary>
+/// <summary>One full game of the gate: the client's bot (<see cref="Majik.Bot.BotSeat"/>) on both seats.</summary>
 public sealed record GateGame(string DeckA, string DeckB, int Seed)
 {
     public override string ToString() => $"{DeckA} vs {DeckB} seed {Seed}";
@@ -155,8 +155,8 @@ public static class FullGameGateRunner
             var facade = GameFacade.Create(
                 $"{game.DeckA}-A", $"{game.DeckB}-B",
                 Deck(game.DeckA), Deck(game.DeckB), cardRepo: Repo);
-            facade.ReplaceAliceAgent(new HeuristicBotAgent(cardRepository: Repo));
-            facade.ReplaceBobAgent(new HeuristicBotAgent(cardRepository: Repo));
+            facade.ReplaceAliceAgent(CreateAgent(facade.Alice, game.DeckA, game.Seed));
+            facade.ReplaceBobAgent(CreateAgent(facade.Bob, game.DeckB, game.Seed));
             var players = new[] { facade.Alice, facade.Bob };
             noChange = new NoChangeDetector(facade);
             configure?.Invoke(facade);
@@ -223,6 +223,11 @@ public static class FullGameGateRunner
             Winner = winner,
         };
     }
+
+    /// <summary>The gate's bot for one seat: the bot a player meets in the
+    /// desktop client (<see cref="Majik.Bot.BotSeat"/>, #3849).</summary>
+    public static Majik.Bot.BotPlayerAgent CreateAgent(Majik.Core.Players.Player player, string deck, int seed) =>
+        Majik.Bot.BotSeat.Create(player, deck, seed);
 
     private static List<ICard> Deck(string archetype) =>
         Majik.Bot.Decks.BotDeckCatalog.Get(archetype)
