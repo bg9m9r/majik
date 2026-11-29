@@ -228,9 +228,7 @@ public static class HeritageReclamationFactory
             var top = caster.Zones.Library.GetCards().FirstOrDefault();
             if (top != null)
             {
-                caster.Zones.Library.RemoveCard(top);
-                caster.Zones.Hand.AddCard(top);
-                top.SetZone(ZoneType.Hand);
+                Fx.CompleteDraw(caster, top);
             }
             else
             {

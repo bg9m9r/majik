@@ -5,6 +5,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -88,9 +89,7 @@ public static class UpTheBeanstalkFactory
         {
             var top = owner.Zones.Library.GetCards().FirstOrDefault();
             if (top == null) return;
-            owner.Zones.Library.RemoveCard(top);
-            owner.Zones.Hand.AddCard(top);
-            top.SetZone(ZoneType.Hand);
+            Fx.CompleteDraw(owner, top);
         }
 
         // Trigger 1: "When Up the Beanstalk enters, draw a card." (CR 603.6a)
