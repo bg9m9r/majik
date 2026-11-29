@@ -215,7 +215,7 @@ public static class CollectiveBrutalityFactory
             if (resolver(slot[0]) is not Player victim) return;
 
             // CR 701.16 — reveal the target opponent's hand.
-            RevealHelper.RevealHand(eventBus, victim, CardName);
+            using var revealedHand = RevealHelper.RevealHand(eventBus, victim, CardName);
 
             // CR 700.2 — "You choose an instant or sorcery card from it."
             var eligible = victim.Zones.Hand.GetCards()

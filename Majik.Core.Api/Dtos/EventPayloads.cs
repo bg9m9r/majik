@@ -83,14 +83,19 @@ public sealed record CardDrawnPayload(
     IReadOnlyList<string>? Types = null,
     bool? Hidden = null);
 
-/// <summary>CR 701.16 — a card revealed from a (possibly hidden) zone.
-/// Always public (the controller chose to show it), so no masking.</summary>
+/// <summary>CR 701.20 — a card revealed from a (possibly hidden) zone. A
+/// reveal is shown to every player. A "look at" names its
+/// <see cref="ViewerIds"/>: any other viewer gets the card masked
+/// (<see cref="CardId"/> empty, <see cref="CardName"/> "(hidden)",
+/// <see cref="Hidden"/> true).</summary>
 public sealed record CardRevealedPayload(
     Guid CardId,
     string CardName,
     Guid PlayerId,
     string From,
-    string Reason);
+    string Reason,
+    IReadOnlyList<Guid>? ViewerIds = null,
+    bool? Hidden = null);
 
 /// <summary>CR 119 — a player's life total changing.</summary>
 public sealed record LifeChangedPayload(

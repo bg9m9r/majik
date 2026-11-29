@@ -63,7 +63,7 @@ public sealed class RevealHandMayChooseTemplate : ISpellTemplate
                     if (target is not Player tp) return;
                     // CR 701.16 — opponent reveals their hand before the
                     // caster makes their "may choose" decision.
-                    RevealHelper.RevealHand(eventBus, tp, "RevealHandMayChoose");
+                    using var revealedHand = RevealHelper.RevealHand(eventBus, tp, "RevealHandMayChoose");
                     var pick = tp.Zones.Hand.GetCards()
                         .FirstOrDefault(c => !c.HasType(Majik.Core.Cards.Types.CardType.Land));
                     if (pick is null) return;

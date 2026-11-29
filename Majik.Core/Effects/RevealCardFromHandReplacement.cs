@@ -105,7 +105,15 @@ public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveI
                 matching: matching,
                 matchLabel: _matchLabel,
                 ct: ctx.Ct).ConfigureAwait(false);
-            if (revealed is not null) _flag.MarkRevealed();
+            if (revealed is not null)
+            {
+                _flag.MarkRevealed();
+                // CR 701.20 — the card is shown to every player, briefly:
+                // the reveal is over once the land has entered, so the
+                // card is not left visible in the hand afterwards.
+                Majik.Core.Events.EventBusRegistry.Get(controller)?.Publish(
+                    new Majik.Core.Events.CardRevealedEvent(revealed, controller, ZoneType.Hand, _matchLabel));
+            }
         }
         catch
         {

@@ -65,7 +65,7 @@ public static class DivestFactory
                         if (raw is not Player victim) return;
 
                         // CR 701.16 — reveal the hand.
-                        RevealHelper.RevealHand(eventBus, victim, CardName);
+                        using var revealedHand = RevealHelper.RevealHand(eventBus, victim, CardName);
 
                         // CR 700.2 — "You choose an artifact or creature card."
                         var legal = victim.Zones.Hand.GetCards()

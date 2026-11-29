@@ -67,6 +67,8 @@ public partial class FactorySpellsInAGameTests
         public int[] Xs { get; init; } = [];
         /// <summary>False when the script checks the cast never becomes possible.</summary>
         public bool Expected { get; init; } = true;
+        /// <summary>Play the card as the turn's land instead of casting it.</summary>
+        public bool PlayLand { get; init; }
     }
 
     private sealed class Table
@@ -282,6 +284,14 @@ public partial class FactorySpellsInAGameTests
                     {
                         if (!s.When()) continue;
                         if (t.Find(me, s.Card, s.From) is not { } card) continue;
+                        if (s.PlayLand)
+                        {
+                            if (p.LegalActions?.PlayableLandIds.Contains(card.InstanceId) != true) continue;
+                            step = s;
+                            done.Add(s);
+                            answer = new PlayLandCommand(card.InstanceId);
+                            break;
+                        }
                         if (s.OptionKind is null)
                         {
                             if (p.LegalActions?.CastableCardIds.Contains(card.InstanceId) != true) continue;
@@ -337,7 +347,7 @@ public partial class FactorySpellsInAGameTests
         foreach (var s in steps.Where(s => s.Expected))
         {
             done.Should().Contain(s, $"the script cast {s.Card} (prompts: {string.Join(" | ", seen.TakeLast(10))})");
-            t.Cast.Should().Contain(s.Card, $"{s.Card} was cast (SpellCastEvent)");
+            if (!s.PlayLand) t.Cast.Should().Contain(s.Card, $"{s.Card} was cast (SpellCastEvent)");
         }
         return done;
     }

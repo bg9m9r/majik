@@ -124,7 +124,7 @@ public static class PsychoticEpisodeFactory
 
         // CR 701.16 — "Target player reveals their hand and the top card of
         // their library." Reveal the whole hand…
-        RevealHelper.RevealHand(eventBus, victim, CardName);
+        using var revealedHand = RevealHelper.RevealHand(eventBus, victim, CardName);
 
         // …and the top card of the library (library index 0 is the top).
         var top = victim.Zones.Library.GetCards().FirstOrDefault();

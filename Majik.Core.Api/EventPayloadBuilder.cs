@@ -52,7 +52,8 @@ public static class EventPayloadBuilder
     //     (a non-creature land's null power/toughness drop out, matching
     //     the CardSnapshotDto contract the portal reducer reads
     //     defensively via pickNumber).
-    // Only these two records use it; every other payload keeps the
+    // CardRevealedPayload uses it too, so a public reveal keeps its
+    // historical key set. Every other payload keeps the
     // legacy Opts (null fields serialized verbatim) so non-dual-shape
     // shapes are byte-identical to the pre-PLAN-07 anonymous objects.
     private static readonly JsonSerializerOptions NullOmittingOpts = new()
@@ -82,20 +83,32 @@ public static class EventPayloadBuilder
 
     /// <param name="stack">The live stack, when known: lets a move to the stack
     /// name the stack entry the card becomes (CR 601.2a).</param>
+    /// <summary>CR 701.20 — a reveal is public; a "look at" is shown only to
+    /// its viewers (and the card's owner). Everyone else gets the card masked.</summary>
+    private static JsonElement BuildCardRevealed(CardRevealedEvent x, Player? viewer)
+    {
+        var viewerIds = x.Viewers?.Select(v => v.Id).ToList();
+        var sees = x.Viewers is null || viewer is null
+            || ReferenceEquals(viewer, x.Player)
+            || x.Viewers.Any(v => ReferenceEquals(v, viewer));
+        // Null-omitting: a public reveal keeps exactly its historical key set;
+        // a look adds viewerIds, and hidden for a masked recipient.
+        return SerializeCard(new CardRevealedPayload(
+            CardId: sees ? x.Card.InstanceId : Guid.Empty,
+            CardName: sees ? x.Card.Name : "(hidden)",
+            PlayerId: x.Player.Id,
+            From: x.From.ToString(),
+            Reason: x.Reason,
+            ViewerIds: viewerIds,
+            Hidden: sees ? null : true));
+    }
+
     internal static JsonElement Build(GameEvent e, Player? viewer, PhaseStateType? turnState,
         Majik.Core.Stack.Stack? stack) => e switch
     {
         CardMovedEvent x => BuildCardMoved(x, viewer, stack),
         CardDrawnEvent x => BuildCardDrawn(x, viewer),
-        // CardRevealedEvent: hand-reveal effects (CR 701.16) are public
-        // by definition — the controller chose to show the card to all
-        // players. No per-viewer masking required.
-        CardRevealedEvent x => Serialize(new CardRevealedPayload(
-            CardId: x.Card.InstanceId,
-            CardName: x.Card.Name,
-            PlayerId: x.Player.Id,
-            From: x.From.ToString(),
-            Reason: x.Reason)),
+        CardRevealedEvent x => BuildCardRevealed(x, viewer),
         LifeChangedEvent x => Serialize(new LifeChangedPayload(
             PlayerId: x.Player.Id,
             Previous: x.PreviousLife,
@@ -307,6 +320,8 @@ public static class EventPayloadBuilder
         CardDrawnEvent => true, // library → hand: always both hidden
         // Library-bound cards are shown only to the surveilling player.
         SurveilEvent => true,
+        // CR 701.20 — a "look at" shows the card to its viewers only.
+        CardRevealedEvent x => x.Viewers is not null,
         TriggeredAbilityTriggeredEvent x => x.Ability.Source is ICard c
             && (IsHiddenZone(c.Zone) || IsFaceDown(c) || StateSnapshotter.IsExiledFaceDown(c)),
         TargetsChosenEvent x => x.Targets.Select(TargetObject)
