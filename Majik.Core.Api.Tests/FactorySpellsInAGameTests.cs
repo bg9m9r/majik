@@ -883,7 +883,7 @@ public partial class FactorySpellsInAGameTests
         t.Find(t.Alice, "Lightning Bolt", ZoneType.Library).Should().NotBeNull();
     }
 
-    [Fact(Skip = "#3629: suspend is not wired in a live game (no Suspend cast option, no SuspendedCardRegistry), and with no mana cost Glimpse of Tomorrow can't be cast from hand")]
+    [Fact]
     public async Task GlimpseOfTomorrow_IsSuspended_AndResolvesWhenTheLastTimeCounterIsRemoved()
     {
         var alice = new Seat { Hand = ["Glimpse of Tomorrow"], Battlefield = ["Grizzly Bears"], Lands = Lands(CardSubtype.Mountain, 2) };
@@ -891,8 +891,10 @@ public partial class FactorySpellsInAGameTests
         var t = Build(alice, bob);
         var glimpse = t.Find(t.Alice, "Glimpse of Tomorrow", ZoneType.Hand)!;
 
-        // Suspend 3 — {R}{R}: exiled on turn 1, cast on Alice's third upkeep (turn 5).
-        await Play(t, alice, bob, 5, 0,
+        // Suspend 3—{R}{R}: exiled on turn 1 with 3 time counters; one is removed
+        // at each of Alice's upkeeps (turns 3, 5, 7) and the last removal casts it
+        // (CR 702.62a).
+        await Play(t, alice, bob, 7, 0,
             new Step(true, "Glimpse of Tomorrow", () => true) { OptionKind = "Suspend" });
 
         t.Cast.Should().Contain("Glimpse of Tomorrow");

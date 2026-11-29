@@ -90,6 +90,8 @@ public sealed class MutableFieldTripwireTests
             "RuntimeExileLandPlayAllowedPlayer",    // COPIED + relinked via RelinkReferences (GrantRuntimeExileLandPlay → cloned player)
             "RuntimeFlashbackCost",                 // COPIED (immutable value-object ref)
             "PrintedFlashback",                     // COPIED (immutable record — printed flashback, CR 702.34a)
+            "PrintedSuspend",                       // COPIED (immutable value — printed suspend, CR 702.62a)
+            "SuspendTimeCounters",                  // COPIED (time counters while suspended, CR 702.62b)
             "RuntimeMiracleCost",                   // COPIED (immutable value-object ref — open miracle window, CR 702.94b)
             "RuntimeGraveyardCastCost",             // COPIED (immutable value-object ref)
             "RuntimeGraveyardNonOwnerCastAllowedCaster", // COPIED + relinked via RelinkReferences (GrantRuntimeGraveyardNonOwnerCast → cloned player)

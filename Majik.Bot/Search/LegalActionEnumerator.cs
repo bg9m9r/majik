@@ -115,8 +115,20 @@ internal static class LegalActionEnumerator
                 //   + main phase + empty stack — checked above).
                 if (!instantSpeed && !sorceryWindow) continue;
 
-                if (ApproxCmc(card) <= manaAvailable && TargetsExist(card, self, ctx))
+                // CR 118.6 — a card with no mana cost (Living End) can't be cast
+                // for its mana cost; it is not offered as a normal cast.
+                var hasManaCost = card is not Card { ManaCost: var printed } || !string.IsNullOrWhiteSpace(printed);
+                if (hasManaCost && ApproxCmc(card) <= manaAvailable && TargetsExist(card, self, ctx))
                     result.Add(new PriorityAction.CastSpell(card, Array.Empty<object>()));
+
+                // CR 702.62a — suspend it instead, whenever it could be cast:
+                // pay the suspend cost and exile it with its time counters. Its
+                // targets are chosen when it is cast later, so none are needed now.
+                if (card is Card { PrintedSuspend: { } suspend }
+                    && suspend.AlternativeManaCost.TotalValue <= manaAvailable)
+                {
+                    result.Add(new PriorityAction.CastSpell(card, Array.Empty<object>(), AlternativeCost: suspend));
+                }
             }
 
             // CR 118.9 — cast-from-exile runtime grants (madness / Ragavan /

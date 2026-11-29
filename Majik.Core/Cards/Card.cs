@@ -351,6 +351,35 @@ public class Card : ICard
     }
 
     /// <summary>
+    /// CR 702.62a — the card's printed "Suspend N—[cost]", parsed from its
+    /// oracle text when a deck card is built. Null for a card without suspend.
+    /// Lets suspending it from hand be offered without per-card wiring.
+    /// </summary>
+    public Majik.Core.Costs.SuspendAlternativeCost? PrintedSuspend { get; private set; }
+
+    /// <summary>Record the card's printed suspend cost (deck build time).</summary>
+    public void SetPrintedSuspend(Majik.Core.Costs.SuspendAlternativeCost? suspend)
+    {
+        PrintedSuspend = suspend;
+    }
+
+    /// <summary>
+    /// CR 702.62b — the time counters on this card while it is suspended (in
+    /// exile, with time counters, and with suspend), or null when it is not
+    /// suspended. Kept on the card so a game copy carries it.
+    /// </summary>
+    public int? SuspendTimeCounters { get; private set; }
+
+    /// <summary>True while the card is suspended (CR 702.62b).</summary>
+    public bool IsSuspended => SuspendTimeCounters is not null && Zone == Majik.Core.Zones.ZoneType.Exile;
+
+    /// <summary>Set (or clear, with null) the time counters of a suspended card.</summary>
+    public void SetSuspendTimeCounters(int? counters)
+    {
+        SuspendTimeCounters = counters;
+    }
+
+    /// <summary>
     /// CR 702.94 — the printed Miracle cost of this card, set at construction
     /// by the card factory (e.g. Terminus = <c>{W}</c>, Bonfire of the Damned
     /// = <c>{X}{R}</c>). Null for cards without Miracle. This is the STATIC
@@ -1986,6 +2015,8 @@ public class Card : ICard
         // runtime grants (immutable value-object refs or scalars)
         RuntimeFlashbackCost = src.RuntimeFlashbackCost;
         PrintedFlashback = src.PrintedFlashback;        // printed flashback (CR 702.34a)
+        PrintedSuspend = src.PrintedSuspend;            // printed suspend (CR 702.62a)
+        SuspendTimeCounters = src.SuspendTimeCounters;  // time counters while suspended (CR 702.62b)
         MiracleCost = src.MiracleCost;                  // printed miracle cost (CR 702.94)
         RuntimeMiracleCost = src.RuntimeMiracleCost;    // open miracle window (CR 702.94b)
         RuntimeGraveyardCastCost = src.RuntimeGraveyardCastCost;

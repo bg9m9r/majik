@@ -1075,6 +1075,14 @@ public sealed class GameFacade : IDisposable
                     $"{concrete.Name}: flashback is not offered; its cost \"{flashback.RawCostText}\" has a part the engine cannot pay ({unsupported})");
             }
         }
+        // CR 702.62a — record printed suspend ("Suspend 3—{2}{B}{B}") so the
+        // priority prompt can offer suspending the card from hand.
+        if (built is Card suspendable && suspendable.PrintedSuspend is null
+            && cardRepo?.GetByName(shell.Name)?.OracleText is { } suspendOracle
+            && Majik.Core.CardData.SuspendOracleParser.TryParse(suspendOracle) is { } suspend)
+        {
+            suspendable.SetPrintedSuspend(suspend);
+        }
         return built;
     }
 

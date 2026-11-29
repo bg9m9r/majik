@@ -653,7 +653,11 @@ public sealed record LegalActionsDto(
 /// <c>"Graveyard"</c> or <c>"Exile"</c>.</param>
 /// <param name="Kind"><c>"Normal"</c> (printed cost), <c>"Flashback"</c>
 /// (CR 702.34), <c>"Pitch"</c> (an alternative cost that exiles a card from
-/// hand, CR 118.9) or <c>"FromExile"</c> (a permission to cast it from exile).
+/// hand, CR 118.9), <c>"FromExile"</c> (a permission to cast it from exile),
+/// <c>"BackFace"</c> (a modal double-faced card's back face) or
+/// <c>"Suspend"</c> (CR 702.62: pay the suspend cost and exile the card with
+/// time counters; not a cast, and nothing goes on the stack. The card is cast
+/// when its last time counter is removed at its owner's upkeep).
 /// More kinds may be added; show <paramref name="Label"/> for any kind.</param>
 /// <param name="ManaCost">The mana to pay, e.g. <c>"{2}{R}"</c>; <c>"{0}"</c>
 /// when the option costs no mana.</param>
