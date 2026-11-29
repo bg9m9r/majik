@@ -297,7 +297,6 @@ internal static class TemplateTargetFilterAllowList
         "Spell|Get Out|mode 0|target creature or enchantment spell|target spell",
         "Spell|Glorious Gale|spell|target creature spell|target spell",
         "Spell|Hornswoggle|spell|target creature spell|target spell",
-        "Spell|Horribly Awry|spell|target creature spell|target spell",
         "Spell|Hurl into History|spell|target artifact or creature spell|target spell",
         "Spell|Invasive Surgery|spell|target sorcery spell|target spell",
         "Spell|Izzet Charm|mode 0|target noncreature spell|target spell",
