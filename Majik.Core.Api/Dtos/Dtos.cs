@@ -119,7 +119,15 @@ public sealed record CardSnapshotDto(
     // every other card of that hand stays the "(hidden)" placeholder. In the
     // viewer's own hand: true when some other player can currently see the
     // card. False everywhere else, and in the spectator (null viewer) view.
-    bool IsRevealed = false);
+    bool IsRevealed = false,
+    // #3729 — the permanent's keyword abilities (CR 702) by their printed
+    // names, as the layers compute them (CR 613.1f): printed and granted
+    // ("Flying", "First strike", "Ward 2", "Protection from red"), without
+    // those an effect removed and without the engine's internal marker
+    // keywords. Empty for a card with none, for a face-down permanent to a
+    // player who may not look at it beyond what its face-down state grants,
+    // and null only from constructions predating this field.
+    IReadOnlyList<string>? Keywords = null);
 
 public sealed record AbilityDto(string Kind, string Description, Guid? Id = null);
 
