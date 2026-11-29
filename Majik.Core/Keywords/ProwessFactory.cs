@@ -31,8 +31,22 @@ public static class ProwessFactory
             effects.Register(new ProwessPumpEffect(source));
         });
 
-        return new TriggeredAbility(source, source.Controller!, condition, effects: new[] { pump });
+        var trigger = new TriggeredAbility(source, source.Controller!, condition, effects: new[] { pump }) { KeywordName = "Prowess" };
+        BoundServices.AddOrUpdate(trigger, effects);
+        return trigger;
     }
+
+    /// <summary>The layers service each prowess trigger registers its pump on.</summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TriggeredAbility, ContinuousEffectsService> BoundServices = new();
+
+    /// <summary>
+    /// True when <paramref name="trigger"/> is a prowess trigger whose pump
+    /// lands on <paramref name="effects"/>. A prowess trigger built on any
+    /// other service (a throwaway one a factory made when it had no live
+    /// service) pumps nothing the game reads (#3871).
+    /// </summary>
+    public static bool PumpsOn(TriggeredAbility trigger, ContinuousEffectsService effects) =>
+        BoundServices.TryGetValue(trigger, out var bound) && ReferenceEquals(bound, effects);
 
     private sealed class ProwessPumpEffect : ContinuousEffect
     {

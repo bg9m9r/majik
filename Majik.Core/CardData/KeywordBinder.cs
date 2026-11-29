@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
+using Majik.Core.CardData.Parsing;
 using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Keywords;
@@ -9,66 +10,33 @@ using Majik.Core.Players;
 namespace Majik.Core.CardData;
 
 /// <summary>
-/// Reads the Scryfall <see cref="CardEntity.Keywords"/> JSON array and
-/// attaches a <see cref="KeywordAbility"/> for each evergreen keyword the
-/// engine knows how to act on (currently: combat-relevant + Flash + Undying
-/// + Prowess). Non-evergreen / mechanically-complex keywords (Storm,
-/// Suspend, Kicker, …) are ignored here and would need bespoke binders.
+/// #3839 — gives every card the keyword abilities it prints (CR 702), read
+/// from the card data. The embedded seed carries no keyword list, so the
+/// keywords come from the oracle text's keyword lines
+/// (<see cref="PrintedKeywordLines"/>); an entity that does carry a
+/// <see cref="CardEntity.Keywords"/> list (a hand-built test entity) uses that
+/// list instead. Each keyword becomes a <see cref="KeywordAbility"/> marker
+/// with its printed parameter (Ward {2}, Modular 1, Protection from Demons),
+/// unless the card's factory already attached that keyword. Prowess, Undying
+/// and Evoke also get their triggered ability (CR 702.108, 702.93, 702.74b)
+/// unless the factory already wired it.
 /// </summary>
 public static class KeywordBinder
 {
-    /// <summary>
-    /// Evergreen / runtime-handled keywords. Anything not in this set is
-    /// dropped on the floor (the card still loads — just without that
-    /// keyword's behavior).
-    /// </summary>
-    private static readonly HashSet<string> Recognized = new(StringComparer.OrdinalIgnoreCase)
+    /// <summary>The keywords <paramref name="entity"/> prints.</summary>
+    public static IReadOnlyList<PrintedKeyword> PrintedKeywords(CardEntity entity)
     {
-        "Flying", "Trample", "Vigilance", "Haste",
-        "First strike", "Double strike",
-        "Deathtouch", "Lifelink", "Reach", "Menace",
-        "Defender", "Indestructible", "Flash",
-        // Wither (CR 702.90a). The marker is read at every creature-damage
-        // application site (CombatFlow / Fx.Fight) via
-        // CombatAbilities.DealsCreatureDamageAsMinusCounters — wither damage to
-        // a creature is dealt as -1/-1 counters instead of marked damage
-        // (CR 702.90b). Wither only changes the form of damage to CREATURES;
-        // damage to players / planeswalkers stays normal.
-        "Wither",
-        // Infect (CR 702.90c). Infect's creature-damage form is identical to
-        // wither (-1/-1 counters, shared via
-        // CombatAbilities.DealsCreatureDamageAsMinusCounters), AND it converts
-        // damage to PLAYERS into poison counters instead of life loss
-        // (CombatAbilities.DealsPlayerDamageAsPoison, read at every
-        // player-damage application site: CombatFlow.DealDamageToPlayer plus
-        // the source-aware Fx.DealDamageAny / OracleSpellBinder.DealDamage
-        // noncombat paths). The 10-poison loss is the CR 704.5c state-based
-        // action. Binding the marker generically loads every infect creature
-        // (Glistener Elf, Phyrexian Crusader, Plague Stinger, Blighted Agent,
-        // …) with correct creature AND player damage.
-        "Infect",
-        // Death-triggered keywords
-        "Undying",
-        // Cast-noncreature-spell triggered keyword (CR 702.108). Requires a
-        // ContinuousEffectsService — when none is supplied the marker is
-        // attached but the pump won't fire.
-        "Prowess",
-        // Alternative-cost keyword (CR 702.74). The KeywordAbility marker is
-        // attached so downstream code (UI, action validator) can introspect
-        // "this creature has evoke". The evoke alt-cost path itself is wired
-        // bespoke per-card (see EvokeAlternativeCost + EvokeFactory and the
-        // incarnation card factories) — Scryfall does not encode the evoke
-        // cost in a way KeywordBinder can parse generically.
-        "Evoke",
-        // Alternative-cost keyword (CR 702.152). The KeywordAbility marker is
-        // attached so downstream code (UI, action validator, bot probes) can
-        // introspect "this creature has blitz". The blitz alt-cost path itself
-        // is wired bespoke per-card (see BlitzAlternativeCost + BlitzFactory and
-        // the Tenacious Underdog factory) — Scryfall does not encode the blitz
-        // cost (or the per-card graveyard-cast permission) in a way
-        // KeywordBinder can parse generically.
-        "Blitz",
-    };
+        ArgumentNullException.ThrowIfNull(entity);
+        var listed = ParseKeywordsArray(entity.Keywords);
+        if (listed.Count == 0) return PrintedKeywordLines.Parse(entity.OracleText);
+        var result = new List<PrintedKeyword>();
+        foreach (var name in listed)
+        {
+            if (KeywordNames.TryCanonical(name, out var printed))
+                result.Add(new PrintedKeyword(printed, null, null));
+        }
+        return result;
+    }
 
     public static void Bind(ICard card, CardEntity entity, Player controller,
         ContinuousEffectsService? effects = null)
@@ -77,47 +45,74 @@ public static class KeywordBinder
         if (entity == null) throw new ArgumentNullException(nameof(entity));
         if (controller == null) throw new ArgumentNullException(nameof(controller));
 
-        var keywords = ParseKeywordsArray(entity.Keywords);
-        foreach (var kw in keywords)
+        foreach (var kw in PrintedKeywords(entity))
         {
-            if (!Recognized.Contains(kw)) continue;
-
-            card.AddAbility(new KeywordAbility(kw, card, controller));
-
-            // Keywords that require an additional triggered ability beyond the
-            // marker. Each factory handles its own preconditions.
-            if (kw.Equals("Undying", StringComparison.OrdinalIgnoreCase)
-                && card is Creature undyingCreature)
+            var existing = card.Abilities.OfType<KeywordAbility>()
+                .Where(k => string.Equals(k.Keyword, kw.Name, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (existing.Count == 0 || (kw.Arg is not null && existing.All(k => k.Arg != kw.Arg)))
             {
-                // Set controller on the card if not already set, so the factory
-                // can bind the trigger correctly.
-                if (undyingCreature.Controller == null)
-                    undyingCreature.SetController(controller);
-                card.AddAbility(UndyingFactory.Build(undyingCreature));
+                // The data's parameter wins over a hand-typed marker without it
+                // (a factory's bare "Ward" on a Ward {2} card).
+                if (card is Card concrete)
+                {
+                    foreach (var stale in existing) concrete.RemoveAbility(stale);
+                }
+                card.AddAbility(new KeywordAbility(kw.Name, card, controller, kw.Arg)
+                {
+                    Parameter = kw.Parameter,
+                    // A marker that replaces a factory's own keeps the factory's claim.
+                    FromCardData = existing.Count == 0,
+                });
             }
-            else if (kw.Equals("Prowess", StringComparison.OrdinalIgnoreCase)
-                && card is Creature prowessCreature
-                && effects != null)
+
+            if (card is not Creature creature) continue;
+            RemoveDeadKeywordTriggers(card, kw.Name, effects);
+            if (HasKeywordTrigger(card, kw.Name)) continue;
+
+            // Keywords that are triggered abilities beyond the marker.
+            if (kw.Name.Equals("Undying", StringComparison.OrdinalIgnoreCase))
             {
-                if (prowessCreature.Controller == null)
-                    prowessCreature.SetController(controller);
-                card.AddAbility(ProwessFactory.Build(prowessCreature, effects));
+                if (creature.Controller == null) creature.SetController(controller);
+                card.AddAbility(UndyingFactory.Build(creature));
             }
-            else if (kw.Equals("Evoke", StringComparison.OrdinalIgnoreCase)
-                && card is Creature evokeCreature)
+            else if (kw.Name.Equals("Prowess", StringComparison.OrdinalIgnoreCase) && effects != null)
             {
-                // CR 702.74b — every evoke creature has the printed trigger
-                // "When this creature enters, if its evoke cost was paid,
-                // sacrifice it." Wire it generically here. The intervening-if
-                // gates on Creature.EvokeWasPaid, which is set only when the
-                // EvokeAlternativeCost was used; a normal cast leaves it false
-                // and the trigger is harmless.
-                if (evokeCreature.Controller == null)
-                    evokeCreature.SetController(controller);
-                card.AddAbility(Majik.Core.Keywords.EvokeFactory.Build(evokeCreature));
+                if (creature.Controller == null) creature.SetController(controller);
+                card.AddAbility(ProwessFactory.Build(creature, effects));
+            }
+            else if (kw.Name.Equals("Evoke", StringComparison.OrdinalIgnoreCase))
+            {
+                // CR 702.74b — "When this creature enters, if its evoke cost
+                // was paid, sacrifice it." The intervening-if reads
+                // Creature.EvokeWasPaid, set only when the evoke cost was
+                // paid; the evoke cost itself is wired per card.
+                if (creature.Controller == null) creature.SetController(controller);
+                card.AddAbility(EvokeFactory.Build(creature));
             }
         }
     }
+
+    /// <summary>
+    /// #3871 — a keyword trigger that cannot act in this game does not count
+    /// as the keyword's trigger: a prowess trigger whose pump lands on a
+    /// service other than the game's (a factory built it on a throwaway one
+    /// when it had no live service) is removed, so the live one is built.
+    /// </summary>
+    private static void RemoveDeadKeywordTriggers(ICard card, string keyword, ContinuousEffectsService? effects)
+    {
+        if (effects is null || card is not Card concrete
+            || !keyword.Equals("Prowess", StringComparison.OrdinalIgnoreCase)) return;
+        foreach (var dead in card.Abilities.OfType<TriggeredAbility>()
+                     .Where(t => string.Equals(t.KeywordName, keyword, StringComparison.OrdinalIgnoreCase)
+                                 && !ProwessFactory.PumpsOn(t, effects))
+                     .ToList())
+            concrete.RemoveAbility(dead);
+    }
+
+    private static bool HasKeywordTrigger(ICard card, string keyword) =>
+        card.Abilities.OfType<TriggeredAbility>().Any(t =>
+            string.Equals(t.KeywordName, keyword, StringComparison.OrdinalIgnoreCase));
 
     private static IReadOnlyList<string> ParseKeywordsArray(string? json)
     {
