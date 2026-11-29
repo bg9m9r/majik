@@ -38,9 +38,12 @@ namespace Majik.Core.Rules;
 /// only predicate restrictions can apply — name-targeting requires a
 /// named source object.
 ///
-/// Mana abilities (CR 605) are always exempt — both lookup paths short-
-/// circuit for <see cref="IManaAbility"/>. ManaAbilityActivator further
-/// routes mana abilities around <see cref="ActionValidator"/> entirely.
+/// Mana abilities (CR 605) are exempt from the name and predicate rails —
+/// both short-circuit for <see cref="IManaAbility"/>, which is right for a
+/// text that says "unless they're mana abilities" (Pithing Needle). A text
+/// with no such exemption (Stony Silence) also registers on the mana rail,
+/// <see cref="AddManaAbilityRestriction"/>, which
+/// <see cref="ManaAbility.CanActivate"/> consults (CR 605.1a).
 ///
 /// Tests that mutate the registry should call <see cref="Clear"/> in a
 /// fixture/dispose path to avoid leakage across cases.
@@ -58,6 +61,10 @@ public static class ActivatedAbilityRestrictions
         // ability should be suppressed. Mana-ability exemption applies before
         // predicates are consulted (see IsActivatedAbilityRestricted).
         internal readonly List<(object Token, Predicate<IActivatedAbility> Match)> ByPredicate = new();
+        // Each entry: (token, predicate) over MANA abilities, for a source
+        // whose text also stops mana abilities (CR 605.1a: a mana ability is
+        // an activated ability; Stony Silence prints no exemption).
+        internal readonly List<(object Token, Predicate<IManaAbility> Match)> ManaByPredicate = new();
         internal readonly object Gate = new();
     }
 
@@ -132,6 +139,65 @@ public static class ActivatedAbilityRestrictions
         }
     }
 
+    /// <summary>Restrictions registered in this game (guard tests).</summary>
+    internal static int RestrictionCount
+    {
+        get { var store = Current; lock (store.Gate) return store.ByName.Count + store.ByPredicate.Count + store.ManaByPredicate.Count; }
+    }
+
+    /// <summary>
+    /// CR 605.1a — register a suppression of MANA abilities under
+    /// <paramref name="token"/>, for a source whose text does not exempt them
+    /// ("Activated abilities of artifacts can't be activated": Stony Silence,
+    /// Null Rod, Collector Ouphe). A mana ability is an activated ability; only
+    /// a text that says "unless they're mana abilities" (Pithing Needle,
+    /// Damping Matrix) leaves them alone. Consulted by
+    /// <see cref="IsManaAbilityRestricted"/> from <see cref="ManaAbility.CanActivate"/>,
+    /// so every path that activates or offers a mana ability sees it.
+    /// </summary>
+    public static void AddManaAbilityRestriction(object token, Predicate<IManaAbility> match)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+        ArgumentNullException.ThrowIfNull(match);
+        var store = Current;
+        lock (store.Gate)
+        {
+            foreach (var entry in store.ManaByPredicate)
+            {
+                if (ReferenceEquals(entry.Token, token) && ReferenceEquals(entry.Match, match)) return;
+            }
+            store.ManaByPredicate.Add((token, match));
+        }
+    }
+
+    /// <summary>Remove every mana-ability restriction registered under <paramref name="token"/>.</summary>
+    public static void RemoveManaAbilityRestriction(object token)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+        var store = Current;
+        lock (store.Gate)
+        {
+            store.ManaByPredicate.RemoveAll(e => ReferenceEquals(e.Token, token));
+        }
+    }
+
+    /// <summary>CR 605.1a — whether a registered restriction stops
+    /// <paramref name="ability"/>, a mana ability.</summary>
+    public static bool IsManaAbilityRestricted(IManaAbility ability)
+    {
+        if (ability == null) return false;
+        var store = Current;
+        lock (store.Gate)
+        {
+            if (store.ManaByPredicate.Count == 0) return false;
+            foreach (var entry in store.ManaByPredicate)
+            {
+                if (entry.Match(ability)) return true;
+            }
+            return false;
+        }
+    }
+
     /// <summary>
     /// Register a predicate-driven activated-ability suppression under
     /// <paramref name="token"/>. <paramref name="match"/> is invoked at
@@ -145,12 +211,6 @@ public static class ActivatedAbilityRestrictions
     /// Used by Karn the Great Creator's "activated abilities of artifacts
     /// your opponents control can't be activated" static.
     /// </summary>
-    /// <summary>Restrictions registered in this game (guard tests).</summary>
-    internal static int RestrictionCount
-    {
-        get { var store = Current; lock (store.Gate) return store.ByName.Count + store.ByPredicate.Count; }
-    }
-
     public static void AddPredicateRestriction(object token, Predicate<IActivatedAbility> match)
     {
         ArgumentNullException.ThrowIfNull(token);
@@ -233,6 +293,7 @@ public static class ActivatedAbilityRestrictions
         {
             store.ByName.Clear();
             store.ByPredicate.Clear();
+            store.ManaByPredicate.Clear();
         }
     }
 }

@@ -46,7 +46,15 @@ public static class Protection
             CardType.Sorcery => "sorceries",
             _ => "",
         };
-        return Qualities(card).Any(q => q == plural);
+        return Qualities(card).Any(q => q == plural || q == "everything");
+    }
+
+    /// <summary>CR 702.16j — protection from everything: protection from each
+    /// object, whatever its characteristics.</summary>
+    public static bool HasProtectionFromEverything(ICard card)
+    {
+        if (card == null) throw new ArgumentNullException(nameof(card));
+        return Qualities(card).Any(q => q == "everything");
     }
 
     /// <summary>

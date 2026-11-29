@@ -19,7 +19,7 @@ internal static class DamageSpellFactory
     /// resolution, CR 608.2). <paramref name="caster"/> is the source only
     /// when no resolving spell is known (a direct effect call with no stack).
     /// </summary>
-    private static void EmitDamageDealt(
+    internal static void EmitDamageDealt(
         IEventBus? bus, Player? caster, Majik.Core.Stack.Stack? stack, object target, int amount)
     {
         if (bus == null || caster == null || amount <= 0) return;
@@ -61,7 +61,7 @@ internal static class DamageSpellFactory
     /// <paramref name="fallbackSource"/> (the caster) is used only when no
     /// spell is resolving (a direct effect call with no stack).
     /// </summary>
-    private static int Filter(
+    internal static int Filter(
         ReplacementBus? bus, Majik.Core.Stack.Stack? stack, object fallbackSource, object target, int n)
     {
         if (bus == null) return n;
