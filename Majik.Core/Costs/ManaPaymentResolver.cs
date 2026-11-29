@@ -88,6 +88,17 @@ public sealed class ManaPaymentResolver
         payer.ManaPool.CanPay(cost) || TryAutoSelectSources(payer, cost, out _);
 
     /// <summary>
+    /// CR 601.2g / 605.3a — the offer's and the refusal's question: can
+    /// <paramref name="cost"/> be paid from the floating pool and ANY of the
+    /// payer's untapped sources, including one whose cost sacrifices or
+    /// discards (a Treasure)? Auto-pay does not use such a source (#3683), so
+    /// when only it can pay, the player is asked and names it. Probes only.
+    /// </summary>
+    public bool CanPayWithAnySource(Player payer, ManaCost cost, ManaSpendContext? spend = null) =>
+        (spend is { } s ? payer.SpendablePool(s) : payer.ManaPool).CanPay(cost)
+        || TrySelectSourcesAllowing(payer, cost, _ => true, out _, exclude: null, spend);
+
+    /// <summary>
     /// <see cref="CanAfford(Player, ManaCost)"/> for casting <paramref name="spell"/>:
     /// floating mana and sources count only as far as the spell may spend
     /// them (CR 106.4).
@@ -136,7 +147,10 @@ public sealed class ManaPaymentResolver
             // CR 605.3a — only an ability that can be activated now is a
             // payment option (it threw "Cannot activate mana ability" when the
             // pick landed on one that could not, which rewound the cast).
-            var activatable = options.Where(o => Permitted(o, spend) && SafeCanActivate(o)).ToList();
+            // A named source pays through an ability that sacrifices or
+            // discards only when none of its other abilities will do.
+            var activatable = options.Where(o => Permitted(o, spend) && SafeCanActivate(o))
+                .OrderBy(o => o.CostSacrificesOrDiscards).ToList();
             if (activatable.Count == 0) return null;
             options = activatable;
             optionsPerSource.Add(options);
@@ -253,7 +267,24 @@ public sealed class ManaPaymentResolver
     /// for a spend context (an activated ability's cost, CR 106.4): mana the
     /// context may not spend, floating or from a source, does not count.
     /// </summary>
-    public bool TryAutoSelectSources(Player payer, ManaCost cost, out ManaPayment payment, ICard? exclude, ManaSpendContext? spend)
+    public bool TryAutoSelectSources(Player payer, ManaCost cost, out ManaPayment payment, ICard? exclude, ManaSpendContext? spend) =>
+        AutoSelect(payer, cost, out payment, exclude, spend, alsoAllow: null);
+
+    /// <summary>
+    /// The selection <see cref="TryAutoSelectSources(Player, ManaCost, out ManaPayment, ICard?, ManaSpendContext?)"/>
+    /// makes, but also using abilities with a sacrifice or discard cost that
+    /// <paramref name="alsoAllow"/> accepts. Not auto-pay: an agent that calls
+    /// this names the sources it returns (a bot choosing to spend a Treasure).
+    /// </summary>
+    public bool TrySelectSourcesAllowing(Player payer, ManaCost cost, Func<IManaAbility, bool> alsoAllow, out ManaPayment payment,
+        ICard? exclude = null, ManaSpendContext? spend = null)
+    {
+        ArgumentNullException.ThrowIfNull(alsoAllow);
+        return AutoSelect(payer, cost, out payment, exclude, spend, alsoAllow);
+    }
+
+    private bool AutoSelect(Player payer, ManaCost cost, out ManaPayment payment, ICard? exclude, ManaSpendContext? spend,
+        Func<IManaAbility, bool>? alsoAllow)
     {
         if (payer == null) throw new ArgumentNullException(nameof(payer));
         if (cost == null) throw new ArgumentNullException(nameof(cost));
@@ -296,6 +327,7 @@ public sealed class ManaPaymentResolver
 
         // Candidate untapped mana sources the player controls.
         var candidates = new List<(ICard Card, IReadOnlyList<IManaAbility> Abilities)>();
+        var keepForLast = new List<(ICard Card, IReadOnlyList<IManaAbility> Abilities)>();
         foreach (var card in payer.Zones.Battlefield.GetCards())
         {
             if (card is not Permanent perm) continue;
@@ -304,13 +336,25 @@ public sealed class ManaPaymentResolver
             // tap that source for mana (CR 602.2b, 605.3a).
             if (ReferenceEquals(card, exclude)) continue;
 
-            var abilities = EffectiveManaAbilities.For(perm, _layers)
-                .Where(a => Permitted(a, spend) && a.CanActivate())
+            // CR 601.2g / 605.3a — auto-pay never chooses an ability whose
+            // cost sacrifices or discards (a Treasure, Phyrexian Tower's
+            // creature): which permanent or card to give up is the player's
+            // choice, made by naming the source. The cast or activation is
+            // still offered when only such a source can pay.
+            var all = EffectiveManaAbilities.For(perm, _layers);
+            var abilities = all
+                .Where(a => Permitted(a, spend)
+                    && (!a.CostSacrificesOrDiscards || alsoAllow?.Invoke(a) == true)
+                    && a.CanActivate())
                 .ToList();
             if (abilities.Count == 0) continue;
 
-            candidates.Add((card, abilities));
+            // A source that also has such an ability (Phyrexian Tower's
+            // {B}{B}) is used last, so tapping it does not take that choice
+            // away when another source can pay.
+            (all.Any(a => a.CostSacrificesOrDiscards) ? keepForLast : candidates).Add((card, abilities));
         }
+        candidates.AddRange(keepForLast);
 
         var selected = Greedy();
         if (selected != null)
