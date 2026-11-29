@@ -119,6 +119,10 @@ public sealed class RemoteAgent : IPlayerAgent
         Player? Defender,
         Majik.Core.Combat.AttackRestrictionRegistry? Restrictions);
 
+    // Why a ChooseMana answer cannot pay, for the open mana prompt (an activated
+    // ability's, #3708); null when the engine checks the payment itself.
+    private Func<ManaPayment, string?>? _pendingManaRefusal;
+
     public RemoteAgent(
         Player player,
         Func<Guid, ICard?>? cardLookup = null,
@@ -354,9 +358,18 @@ public sealed class RemoteAgent : IPlayerAgent
                 complete = Done<int>(tcs, mc.ModeIndex);
                 break;
             case ChooseManaCommand mp:
-                complete = Done<ManaPayment>(tcs, 
-                    new ManaPayment(mp.SourceInstanceIds.Select(ResolveCard).ToList()));
+            {
+                var answer = new ManaPayment(mp.SourceInstanceIds.Select(ResolveCard).ToList());
+                // CR 601.2g — an answer that cannot pay is refused with the
+                // reason and the mana prompt stays open (nothing is tapped).
+                if (_pendingManaRefusal?.Invoke(answer) is { } why)
+                {
+                    throw new InvalidOperationException(why);
+                }
+                _pendingManaRefusal = null;
+                complete = Done<ManaPayment>(tcs, answer);
                 break;
+            }
             case CancelCastCommand when tcs is not TaskCompletionSource<ManaPayment>:
                 // CR 601.2 / 732.1 — backing out at a mode, X or targets
                 // prompt of a cast: the agent throws CastCancelledException
@@ -373,6 +386,7 @@ public sealed class RemoteAgent : IPlayerAgent
                 // (must be a ChooseManaCommand awaiting) is enforced by
                 // _pendingKinds in Submit — a CancelCastCommand sent at
                 // any other prompt is rejected before reaching here.
+                _pendingManaRefusal = null;
                 complete = Done<ManaPayment>(tcs, ManaPayment.Cancelled);
                 break;
             case ActivateManaAbilityCommand ama:
@@ -417,24 +431,49 @@ public sealed class RemoteAgent : IPlayerAgent
                 // and are validated by AbilityActivator / ActionValidator
                 // when GameFacade.DispatchActivate runs the activation.
                 var source = ResolveCard(aac.PermanentInstanceId);
-                if (source is not Permanent permanent)
+                IActivatedAbility? ability;
+                if (source.Zone is Majik.Core.Zones.ZoneType.Hand or Majik.Core.Zones.ZoneType.Graveyard)
                 {
-                    throw new InvalidOperationException(
-                        $"ActivateAbilityCommand source {aac.PermanentInstanceId} is not a Permanent ({source.GetType().Name}).");
+                    // CR 113.6 / 602.1 — a card in its owner's hand or
+                    // graveyard: only an ability whose cost names that zone
+                    // (cycling, channel, "Exile this card from your
+                    // graveyard") can be activated, by the card's owner.
+                    if (!ReferenceEquals(source.Owner, _player))
+                    {
+                        throw new InvalidOperationException(
+                            $"Player {_player.Id} does not own {source.Name} in {source.Zone}.");
+                    }
+                    ability = source.Abilities
+                        .OfType<IActivatedAbility>()
+                        .Where(a => a is not IManaAbility && Majik.Core.Abilities.ActivationZone.Of(a) == source.Zone)
+                        .FirstOrDefault(a => a.Id == aac.AbilityId);
+                    if (ability == null)
+                    {
+                        throw new InvalidOperationException(
+                            $"{source.Name} has no activated ability with id {aac.AbilityId} that works from the {source.Zone}.");
+                    }
                 }
-                if (permanent.Controller != null && !ReferenceEquals(permanent.Controller, _player))
+                else
                 {
-                    throw new InvalidOperationException(
-                        $"Player {_player.Id} does not control permanent {permanent.Name}.");
-                }
-                var ability = permanent.Abilities
-                    .OfType<IActivatedAbility>()
-                    .Where(a => a is not IManaAbility)
-                    .FirstOrDefault(a => a.Id == aac.AbilityId);
-                if (ability == null)
-                {
-                    throw new InvalidOperationException(
-                        $"Permanent {permanent.Name} has no non-mana activated ability with id {aac.AbilityId}.");
+                    if (source is not Permanent permanent)
+                    {
+                        throw new InvalidOperationException(
+                            $"ActivateAbilityCommand source {aac.PermanentInstanceId} is not a Permanent ({source.GetType().Name}).");
+                    }
+                    if (permanent.Controller != null && !ReferenceEquals(permanent.Controller, _player))
+                    {
+                        throw new InvalidOperationException(
+                            $"Player {_player.Id} does not control permanent {permanent.Name}.");
+                    }
+                    ability = permanent.Abilities
+                        .OfType<IActivatedAbility>()
+                        .Where(a => a is not IManaAbility)
+                        .FirstOrDefault(a => a.Id == aac.AbilityId);
+                    if (ability == null)
+                    {
+                        throw new InvalidOperationException(
+                            $"Permanent {permanent.Name} has no non-mana activated ability with id {aac.AbilityId}.");
+                    }
                 }
                 // Targets are not pre-resolved here — the activation flow
                 // re-prompts via ChooseTargetsAsync (mirrors the
@@ -1596,6 +1635,7 @@ public sealed class RemoteAgent : IPlayerAgent
         ArgumentNullException.ThrowIfNull(cost);
         ArgumentNullException.ThrowIfNull(subject);
         if (_pending != null) throw new InvalidOperationException("A prompt is already pending.");
+        _pendingManaRefusal = subject.Refusal;
         _pendingPayload = new PromptPayload(ManaPayment: new ManaPaymentViewDto(
             subject.StackEntryId, subject.Source.InstanceId,
             StateSnapshotter.DisplayName(subject.Source, _player),

@@ -400,14 +400,21 @@ public sealed class GameFacade : IDisposable
         _triggers = new TriggerManager(_stack, _bus);
         _zones = new ZoneService(_bus, Replacements);
         _stack.ZoneService = _zones;
-        _sba = new StateBasedActions(_bus, _zones, _triggers);
+        _sba = new StateBasedActions(_bus, _zones, _triggers, Replacements);
         _resolver = new StackResolver(_bus, _zones, _sba);
         _priority = new PriorityManager(new List<Player> { alice, bob }, _stack, _bus, _triggers);
-        _combatFlow = new CombatFlow(_bus, _sba, Replacements, effects: ContinuousEffects);
+        // #3728 — one attack-restriction registry per game: the cards built
+        // for it register their attack taxes on it, combat reads it, and the
+        // run installs it as the ambient registry.
+        var attackRestrictions = new Majik.Core.Combat.AttackRestrictionRegistry();
+        _combatFlow = new CombatFlow(_bus, _sba, Replacements, attackRestrictions: attackRestrictions, effects: ContinuousEffects);
 
         // #3654 stage 1 — the one bundle of live services both the deck-card
         // build and the cast-time spell resolver use.
-        _services = new Majik.Core.CardData.GameServices(ContinuousEffects, Replacements, _triggers, _bus, _zones, _stack, () => new[] { _alice, _bob });
+        _services = new Majik.Core.CardData.GameServices(ContinuousEffects, Replacements, _triggers, _bus, _zones, _stack, () => new[] { _alice, _bob })
+        {
+            AttackRestrictions = attackRestrictions,
+        };
 
         _aliceAgent = new RemoteAgent(alice, LookupCard, LookupPlayer) { Layers = ContinuousEffects };
         _bobAgent = new RemoteAgent(bob, LookupCard, LookupPlayer) { Layers = ContinuousEffects };
@@ -529,7 +536,7 @@ public sealed class GameFacade : IDisposable
             // (Sphere of Resistance, Trinisphere, Thalia, Damping Sphere)
             // at cast-time, matching TurnDriver.PriorityRound.
             var cost = cast.AlternativeCost?.AlternativeManaCost
-                ?? Majik.Core.Costs.CostReduction.GetEffectiveCost(cast.Card, actor, ctx.AllPlayers);
+                ?? Majik.Core.Costs.KickerAdditionalCost.TotalCost(cast.Card, actor, ctx.AllPlayers, cast.AdditionalCosts);
 
             // CR 601.2b / 601.2e / 601.2f — variable-X permanent spell (Walking
             // Ballista, Hangarback Walker, Endless One): announce X NOW, BEFORE
@@ -556,6 +563,20 @@ public sealed class GameFacade : IDisposable
                     cost = cost.AddGenericCost(xv);
                 }
             }
+            // CR 601.2f / 702.33a — announced kicker mana joins the total cost
+            // (mirrors TurnDriver.DispatchCast).
+            // (A kicker on the mana cost is already in TotalCost above.)
+            if (cast.AlternativeCost != null) cost = Majik.Core.Costs.KickerAdditionalCost.AddManaPaidWithSpell(cost, cast.AdditionalCosts);
+
+            // CR 609.4b — a cast from exile under a "spend mana as though it were
+            // mana of any color" grant (Robber of the Rich). Mirrors TurnDriver.
+            // DispatchCast: every check before payment uses the cost Pay pays.
+            var spendAsAnyColor =
+                cast.AlternativeCost is Majik.Core.Costs.ExileCastAlternativeCost
+                && cast.Card is Card grantCard
+                && grantCard.RuntimeExileCastSpendAsAnyColor
+                && ReferenceEquals(grantCard.RuntimeExileCastAllowedCaster, actor);
+            var payableCost = spendAsAnyColor ? cost.WithColoredFoldedToGeneric() : cost;
 
             // CR 601.2g + CR 106.4 — pay from floating pool first when it
             // fully covers the cost (drag-to-cast UX: float via
@@ -564,7 +585,7 @@ public sealed class GameFacade : IDisposable
             // and the hybrid/Phyrexian guardrail.
             var canAutoPayFromPool = cost.HybridPips.Count == 0
                 && cost.PhyrexianPips.Count == 0
-                && actor.ManaPool.CanPay(cost);
+                && actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor)).CanPay(payableCost);
 
             ManaPayment payment;
             if (canAutoPayFromPool)
@@ -575,7 +596,18 @@ public sealed class GameFacade : IDisposable
             {
                 var subject = new ManaPaymentSubject(
                     cast.Card, castFlow.PeekNextCastId(cast.Card),
-                    actor.ManaPool.CanPay(cost) || manaResolver.TryAutoSelectSources(actor, cost, out _));
+                    manaResolver.CanAfford(actor, payableCost, cast.Card))
+                {
+                    // CR 601.2g / 106.4 — the same rule as an ability's mana: an
+                    // answer naming sources that cannot pay is refused and the
+                    // prompt stays open.
+                    Refusal = answer => Majik.Core.Costs.ActivationMana.RefusalFor(
+                        actor, payableCost, answer, exclude: null,
+                        Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor), manaResolver,
+                        // An empty answer goes on to payment, which fails and
+                        // reverses the cast when nothing can pay (CR 732.1).
+                        autoAvailable: true, cast.Card.Name),
+                };
                 payment = await agent.ChooseManaSourcesForAsync(ctx, cost, subject, CancellationToken.None);
                 // CR 601.2 / CR 727 — CancelCastCommand surfaces as the
                 // Cancelled sentinel. Spell stays in hand, nothing fires.
@@ -592,8 +624,9 @@ public sealed class GameFacade : IDisposable
                 // already cover the cost, auto-select untapped sources.
                 // Mirrors TurnDriver.DispatchCast.
                 if (payment.Sources.Count == 0
-                    && !actor.ManaPool.CanPay(cost)
-                    && manaResolver.TryAutoSelectSources(actor, cost, out var autoPayment))
+                    && !actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor)).CanPay(payableCost)
+                    && manaResolver.TryAutoSelectSources(actor, payableCost, out var autoPayment, exclude: null,
+                        spend: Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor)))
                 {
                     payment = autoPayment;
                 }
@@ -611,7 +644,9 @@ public sealed class GameFacade : IDisposable
                     additionalCosts: cast.AdditionalCosts,
                     alternativeCost: cast.AlternativeCost,
                     preChosenMana: payment,
-                    payManaCost: _ => manaResolver.Pay(actor, cost, payment),
+                    // CR 106.4 — the spell is what the mana is spent on, as in
+                    // TurnDriver: the checks above used its spend context.
+                    payManaCost: flowCost => manaResolver.Pay(actor, cost, payment, spentOn: cast.Card, spendAsAnyColor, out _, out _),
                     preChosenX: chosenX);
             }
             catch (Majik.Core.Players.Agents.CastCancelledException)
@@ -728,20 +763,32 @@ public sealed class GameFacade : IDisposable
             // player is asked for sources (empty means auto-pay) and their
             // mana is added to the pool before the costs are paid. A cancel
             // is a no-op for PriorityLoop, as for a cast.
-            if (!await Majik.Core.Costs.ActivationMana.EnsureInPoolAsync(
-                    actor, activate.Ability, costsToPay, agents[actor], ctx, manaResolver))
-            {
-                throw new Majik.Core.Players.Agents.CastCancelledException();
-            }
+            var produced = await Majik.Core.Costs.ActivationMana.EnsureInPoolAsync(
+                    actor, activate.Ability, costsToPay, agents[actor], ctx, manaResolver)
+                ?? throw new Majik.Core.Players.Agents.CastCancelledException();
+            // CR 732.1 — an activation that turns out illegal is reversed with
+            // the mana abilities its mana step activated: nothing stays tapped.
+            var activated = false;
 
             var activator = new Majik.Core.Services.AbilityActivator(_stack, _bus);
             try
             {
                 activator.ActivateAbility(activate.Ability, actor, targets, costsToPay);
+                activated = true;
             }
             catch (InvalidOperationException)
             {
                 // Cost-payment or zone-gate failed — let the priority loop move on.
+            }
+            finally
+            {
+                if (!activated)
+                {
+                    produced.Reverse();
+                    agents[actor].NotifyActionReversed(
+                        $"Cannot activate {(activate.Ability.Source as Majik.Core.Cards.ICard)?.Name ?? "that ability"}: the activation was illegal" +
+                        (produced.IsEmpty ? " (CR 732.1)." : "; the mana abilities activated for it were reversed (CR 732.1)."));
+                }
             }
         }
 
@@ -854,6 +901,7 @@ public sealed class GameFacade : IDisposable
         }
 
         return new PriorityLoop(
+            eventBus: _bus,
             players: new[] { _alice, _bob },
             priority: _priority,
             stack: _stack,
@@ -1075,6 +1123,17 @@ public sealed class GameFacade : IDisposable
                     $"{concrete.Name}: flashback is not offered; its cost \"{flashback.RawCostText}\" has a part the engine cannot pay ({unsupported})");
             }
         }
+        // CR 702.33a / 702.74a — record printed kicker and evoke so the
+        // priority prompt can offer a kicked cast and an evoked cast
+        // (CastOptions). Evoke is a creature keyword.
+        if (built is Card withCosts && cardRepo?.GetByName(shell.Name)?.OracleText is { } costText)
+        {
+            withCosts.SetPrintedCastCosts(
+                Majik.Core.CardData.PrintedCastCostParser.Kicker(costText),
+                built.HasType(Majik.Core.Cards.Types.CardType.Creature)
+                    ? Majik.Core.CardData.PrintedCastCostParser.Evoke(costText)
+                    : null);
+        }
         return built;
     }
 
@@ -1118,7 +1177,7 @@ public sealed class GameFacade : IDisposable
     /// </summary>
     private async Task RunSingleRoundWithScopeAsync(CancellationToken ct)
     {
-        using var registryScope = Majik.Core.Game.GameRegistryScope.PushForGame();
+        using var registryScope = Majik.Core.Game.GameRegistryScope.PushForGame(_combatFlow.AttackRestrictions);
         AgentRegistry.Set(_alice, _aliceAgentEffective);
         AgentRegistry.Set(_bob, _bobAgentEffective);
         // CR 102.4 — register the live seats so mana-ability "each opponent"
@@ -1238,6 +1297,7 @@ public sealed class GameFacade : IDisposable
             // GameSnapshot.Seed) mints the SAME id sequence → id-identical replay.
             idSource: idSource);
 
+        Driver = driver;
         var settled = _nextPromptSignal.Task;
         // CR 103.2 / 103.4 / 103.7 — the starting player is decided UPSTREAM
         // by the pre-game die roll + the winner's play/draw choice (see
@@ -1250,6 +1310,11 @@ public sealed class GameFacade : IDisposable
             RunDriverAsync(driver.RunGameAsync(maxTurns, startingPlayerIndex: 0, ct: ct), orderedPlayers[0]));
         return WaitForPromptOrLoopAsync(settled, _fullGameTask, ct);
     }
+
+    /// <summary>The driver of the full game started by
+    /// <see cref="StartFullGameAsync"/>; null before then. Lets the
+    /// composition test walk the live object graph.</summary>
+    internal GameDriver? Driver { get; private set; }
 
     /// <summary>
     /// Await the driver run. On a concession (CR 104.3a) the run ends through
@@ -1775,6 +1840,13 @@ public sealed class GameFacade : IDisposable
         IReadOnlyList<Guid> Cards(IReadOnlyList<Guid> ids) =>
             ids.Select(Card).ToList();
 
+        string? RemapExiledCardOption(string? optionId, string prefix) =>
+            optionId is not null
+            && optionId.StartsWith(prefix, StringComparison.Ordinal)
+            && Guid.TryParse(optionId[prefix.Length..], out var exiled)
+                ? prefix + Card(exiled)
+                : null;
+
         return withSeat switch
         {
             PlayLandCommand c => c with { LandInstanceId = Card(c.LandInstanceId) },
@@ -1782,12 +1854,10 @@ public sealed class GameFacade : IDisposable
             {
                 CardInstanceId = Card(c.CardInstanceId),
                 TargetInstanceIds = Cards(c.TargetInstanceIds),
-                // A pitch option names the card to exile by instance id.
-                CastOptionId = c.CastOptionId is { } optionId
-                    && optionId.StartsWith(CastOptions.PitchIdPrefix, StringComparison.Ordinal)
-                    && Guid.TryParse(optionId[CastOptions.PitchIdPrefix.Length..], out var pitched)
-                        ? CastOptions.PitchIdPrefix + Card(pitched)
-                        : c.CastOptionId,
+                // A pitch or evoke option names the card to exile by instance id.
+                CastOptionId = RemapExiledCardOption(c.CastOptionId, CastOptions.PitchIdPrefix)
+                    ?? RemapExiledCardOption(c.CastOptionId, CastOptions.EvokeIdPrefix)
+                    ?? c.CastOptionId,
             },
             ChooseTargetsCommand c => c with { TargetInstanceIds = Cards(c.TargetInstanceIds) },
             ChooseManaCommand c => c with { SourceInstanceIds = Cards(c.SourceInstanceIds) },

@@ -236,7 +236,8 @@ public static class StateSnapshotter
             Abilities: f.Abilities,
             ProducedManaColors: f.ProducedManaColors,
             Counters: f.Counters,
-            ImprintedCards: imprinted);
+            ImprintedCards: imprinted,
+            Keywords: SnapshotKeywords(card));
     }
 
     /// <summary>
@@ -272,6 +273,7 @@ public static class StateSnapshotter
             Counters: f.Counters,
             ImprintedCards: imprinted,
             IsFaceDown: true,
+            Keywords: SnapshotKeywords(perm),
             FaceDownCard: looks && !ReferenceEquals(represented, perm)
                 ? SnapshotCard(represented, includeImprints: false, viewer: null)
                 : null);
@@ -445,6 +447,39 @@ public static class StateSnapshotter
             r ? "R" : "",
             g ? "G" : "",
             c ? "C" : "");
+    }
+
+    /// <summary>
+    /// #3729 — <paramref name="card"/>'s keyword abilities (CR 702) by their
+    /// printed names. On the battlefield the layers decide (CR 613.1f): printed
+    /// and granted keywords, minus any an effect removed. Elsewhere the printed
+    /// keyword markers. A numeric argument is taken from the marker that
+    /// carries it ("Ward 2"); protection from a quality is listed as
+    /// "Protection from …" (CR 702.16). Engine marker keywords are left out.
+    /// </summary>
+    internal static IReadOnlyList<string> SnapshotKeywords(ICard card)
+    {
+        var printed = card.Abilities.OfType<KeywordAbility>().ToList();
+        IEnumerable<string> names = card is Permanent { ActiveEffects: { } fx, Zone: ZoneType.Battlefield } perm
+            ? fx.Compute(perm).Keywords
+            : printed.Select(k => k.Keyword);
+        var result = new List<string>();
+        void Add(string name)
+        {
+            if (!result.Contains(name, StringComparer.OrdinalIgnoreCase)) result.Add(name);
+        }
+        foreach (var name in names)
+        {
+            if (!KeywordNames.TryCanonical(name, out var shown)) continue;
+            var arg = printed.FirstOrDefault(k => k.Arg is not null
+                && string.Equals(k.Keyword, name, StringComparison.OrdinalIgnoreCase))?.Arg;
+            Add(arg is int n ? $"{shown} {n}" : shown);
+        }
+        foreach (var p in card.Abilities.OfType<ProtectionAbility>().Where(p => p.IsCurrentlyActive))
+        {
+            if (KeywordNames.TryCanonical("Protection from " + p.Quality, out var shown)) Add(shown);
+        }
+        return result;
     }
 
     private static AbilityDto SnapshotAbility(IAbility ability) => ability switch

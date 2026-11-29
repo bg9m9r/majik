@@ -334,6 +334,14 @@ public class Player
     /// </summary>
     public void MarkCompanionUsed() => CompanionUsedThisGame = true;
 
+    /// <summary>CR 402.2 — "you have no maximum hand size for the rest of
+    /// the game" (Sea Gate Restoration, the Wrenn and Seven emblem). Read by
+    /// <see cref="Majik.Core.Rules.MaximumHandSize.For"/> at cleanup.</summary>
+    public bool HasNoMaximumHandSizeForRestOfGame { get; private set; }
+
+    /// <summary>CR 402.2 — this player has no maximum hand size for the rest of the game.</summary>
+    public void RemoveMaximumHandSizeForRestOfGame() => HasNoMaximumHandSizeForRestOfGame = true;
+
     /// <summary>
     /// CR 702.139 / CR 100.4 — the player's sideboard zone (holds the
     /// nominated companion plus any 15-card MTG sideboard). Convenience
@@ -829,6 +837,18 @@ public class Player
             red: blockedR, green: blockedG, colorless: blockedC);
         return spendable.CanPay(cost);
     }
+    /// <summary>
+    /// CR 106.4 — the floating pool without the spend-restricted mana
+    /// <paramref name="context"/> does not permit (what that spend can use).
+    /// </summary>
+    public ValueObjects.ManaPool SpendablePool(Mana.ManaSpendContext context) =>
+        _manaPool.RemoveColored(
+            white: CountBlockedSlots(ValueObjects.ManaColor.White, context),
+            blue: CountBlockedSlots(ValueObjects.ManaColor.Blue, context),
+            black: CountBlockedSlots(ValueObjects.ManaColor.Black, context),
+            red: CountBlockedSlots(ValueObjects.ManaColor.Red, context),
+            green: CountBlockedSlots(ValueObjects.ManaColor.Green, context),
+            colorless: CountBlockedSlots(ValueObjects.ManaColor.Colorless, context));
 
     /// <summary>
     /// CR 106.4 — pay <paramref name="cost"/> honouring spend restrictions under
@@ -1042,6 +1062,7 @@ public class Player
         clone.LifeLostThisTurn = LifeLostThisTurn;
         clone.WasDealtDamageThisTurn = WasDealtDamageThisTurn;
         clone.CompanionUsedThisGame = CompanionUsedThisGame;
+        clone.HasNoMaximumHandSizeForRestOfGame = HasNoMaximumHandSizeForRestOfGame;
         clone._hasCitysBlessing = _hasCitysBlessing;
 
         // ── Emblems ──────────────────────────────────────────────────────────

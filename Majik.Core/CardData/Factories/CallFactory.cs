@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.CardData.MDFCs;
 using Majik.Core.Cards;
+using Majik.Core.Game;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Services;
@@ -56,6 +57,16 @@ namespace Majik.Core.CardData.Factories;
 [CardName("Call")]
 public static class CallFactory
 {
+    /// <summary>
+    /// Issue 3640, stage 2 — the Call half's spell, cast from its split card
+    /// (CR 709.3): the cast dispatcher finds it by the half's name.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return SpellDefinition.Vanilla(_ => CallFactory.BuildResolveEffect(ctx.Caster, ctx.Zones));
+    }
+
     public const string CardName = "Call";
     public const string SisterName = "Beck";
     public const string Slug = "call";

@@ -174,7 +174,8 @@ public static class FlamebladeAdeptFactory
             () => layers.Register(new PumpUntilEndOfTurnEffect(card, PumpPower, PumpToughness)));
 
         var discardCondition = new EventTriggerCondition<DiscardedEvent>(
-            (e, _) => ReferenceEquals(e.Player, card.Controller ?? owner));
+            (e, _) => !e.ForCycling // CR 702.29d: a cycle is counted once, by the cycle leg
+                && ReferenceEquals(e.Player, card.Controller ?? owner));
 
         var discardTrigger = new TriggeredAbility(
             source: card,

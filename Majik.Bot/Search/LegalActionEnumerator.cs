@@ -115,8 +115,35 @@ internal static class LegalActionEnumerator
                 //   + main phase + empty stack — checked above).
                 if (!instantSpeed && !sorceryWindow) continue;
 
-                if (ApproxCmc(card) <= manaAvailable && TargetsExist(card, self, ctx))
+                var targetsExist = TargetsExist(card, self, ctx);
+
+                // CR 702.33a / 601.2f — the kicked cast (printed cost plus the
+                // kicker, paid together) comes before the plain cast, so a
+                // policy that ties the two prefers kicking when it can pay.
+                if (Majik.Core.Costs.PrintedCastCosts.Kicker(card) is { } kicker
+                    && ApproxCmc(card) + kicker.KickerCost.TotalValue <= manaAvailable
+                    && targetsExist)
+                {
+                    result.Add(new PriorityAction.CastSpell(
+                        card, Array.Empty<object>(), AdditionalCosts: new[] { kicker }));
+                }
+
+                if (ApproxCmc(card) <= manaAvailable && targetsExist)
                     result.Add(new PriorityAction.CastSpell(card, Array.Empty<object>()));
+
+                // CR 702.74a — evoke: the alternative cost (mana, or a card of
+                // the named colour exiled from hand). For an evoke that exiles
+                // a card, only the cheapest card to give up is offered, which
+                // keeps the search from branching on every candidate.
+                var evoke = Majik.Core.Costs.PrintedCastCosts.Evokes(card, self)
+                    .Where(e => e.AlternativeManaCost.TotalValue <= manaAvailable && e.CanCastFor(card, self))
+                    .OrderBy(e => e.ExiledCard is { } exiled ? ApproxCmc(exiled) : 0)
+                    .FirstOrDefault();
+                if (evoke != null)
+                {
+                    result.Add(new PriorityAction.CastSpell(
+                        card, Array.Empty<object>(), AlternativeCost: evoke));
+                }
             }
 
             // CR 118.9 — cast-from-exile runtime grants (madness / Ragavan /

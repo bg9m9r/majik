@@ -40,18 +40,11 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Graveyard-activated ability (CR 113.6 / 117.1a / 307.5)</b>:
 ///   "{3}{R}{R}, Exile this card from your graveyard: Create two 1/1 red
 ///    Elemental creature tokens. Activate only as a sorcery."
-///   Mirrors <see cref="SqueeDubiousMonarchFactory"/>'s graveyard-activated
-///   shape. The mana cost {3}{R}{R} is exposed as a <see cref="ManaCostCost"/>
-///   on the <see cref="ActivatedAbility"/>. The "exile this card from your
-///   graveyard" cost is performed inside the resolve closure (graveyard zone
-///   check + self-exile). The ability is sorcery-speed (CR 307.5) via the
-///   <see cref="ActivatedAbility.IsSorcerySpeed"/> flag.
-///   <para>
-///   Zone guard: the closure short-circuits if the card is not currently in
-///   the graveyard — same pattern as Squee. The engine doesn't presently
-///   gate activated abilities on source zone (CR 113.6 deferred) so the
-///   guard enforces correctness at resolve time.
-///   </para>
+///   The costs are the mana {3}{R}{R} (<see cref="ManaCostCost"/>) and
+///   <see cref="ExileSelfFromGraveyardCost"/>: the ability is offered and
+///   payable only while the card is in its owner's graveyard, and the card is
+///   exiled as the cost is paid (CR 602.2b). Sorcery-speed (CR 307.5) via
+///   <see cref="ActivatedAbility.IsSorcerySpeed"/>.
 ///
 /// ## Wiring overloads
 /// - <see cref="Create(Player)"/> — card shape only. ETB trigger is attached
@@ -154,14 +147,10 @@ public static class SeasonedPyromancerFactory
         //   "{3}{R}{R}, Exile this card from your graveyard: Create two
         //    1/1 red Elemental creature tokens. Activate only as a sorcery."
         //
-        // Mirrors SqueeDubiousMonarchFactory's graveyard-activated shape.
-        // Mana cost is exposed as a ManaCostCost on the ActivatedAbility;
-        // the "exile this card from your graveyard" cost is inlined inside
-        // the resolve closure. The ability is sorcery-speed (IsSorcerySpeed).
-        //
-        // Zone guard: short-circuit if the card is not in the graveyard at
-        // resolve time (same posture as Squee). The cost was already paid
-        // (mana) by the cost layer but the body is a no-op.
+        // Costs: the mana and ExileSelfFromGraveyardCost, so the ability is
+        // offered and payable only while the card is in its owner's
+        // graveyard (CR 113.6), and the card is exiled as the cost is paid
+        // (CR 602.2b), not on resolution. The ability is sorcery-speed.
         // --------------------------------------------------------------------
         var activatedEffect = new Effect(
             $"{CardName}: exile self from graveyard, create two 1/1 red Elemental tokens",
@@ -170,7 +159,7 @@ public static class SeasonedPyromancerFactory
         var activatedAbility = new ActivatedAbility(
             source: card,
             controller: owner,
-            costs: new ICost[] { new ManaCostCost(GraveyardActivationCost) },
+            costs: new ICost[] { new ManaCostCost(GraveyardActivationCost), new ExileSelfFromGraveyardCost(card) },
             effects: new IEffect[] { activatedEffect },
             sorcerySpeed: true,
             // Agatha's Soul Cauldron re-home soundness (agatha-bespoke
@@ -283,15 +272,8 @@ public static class SeasonedPyromancerFactory
     {
         var self = (ctx.Source as ICard) ?? card;
 
-        // Zone guard — only payable from graveyard.
-        if (self.Zone != ZoneType.Graveyard) return ValueTask.CompletedTask;
-
-        var cardOwner = self.Owner ?? owner;
-
-        // Exile this card from the graveyard as part of the cost.
-        cardOwner.Zones.Graveyard.RemoveCard(self);
-        cardOwner.Zones.Exile.AddCard(self);
-        self.SetZone(ZoneType.Exile);
+        // The card was exiled as a cost (ExileSelfFromGraveyardCost); the
+        // tokens are made even if it has since left exile (CR 113.7a).
 
         // Create two 1/1 red Elemental creature tokens.
         var controller = self.Controller ?? owner;

@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -16,8 +17,8 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// Creature — Treefolk 5/7. Oracle text (Scryfall):
 ///   "Reach
-///    When this creature enters, target player gains 4 life.
-///    Forestcycling {G} ({G}, Discard this card: Search your library for
+///    When this creature enters, create a Food token.
+///    Forestcycling {1} ({1}, Discard this card: Search your library for
 ///    a Forest card, reveal it, put it into your hand, then shuffle.)"
 ///
 /// ## Implemented (v1)
@@ -25,17 +26,12 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="CardSubtype.Treefolk"/>.
 /// - <b>Reach</b> (CR 702.17) — <see cref="KeywordAbility"/> marker
 ///   consumed by <see cref="Majik.Core.Combat.CombatAbilities.HasReach"/>.
-/// - <b>ETB target-player-gains-4-life trigger</b> (CR 603.6a): wired
-///   via <see cref="Triggers.OnEnterBattlefieldSelf"/> with one 1..1
-///   "target player" <see cref="TargetRequest"/> (<see cref="BotIntent.Heal"/>).
-///   On resolution reads <see cref="TriggeredAbility.ChosenTargets"/>[0][0],
-///   gates on the picked object still being a <see cref="Player"/> (CR
-///   608.2b — illegal target → no-op), and calls
-///   <see cref="Player.GainLife"/>(4). Self-target legal per the printed
-///   "target player" wording (no opponent gate).
-/// - <b>Forestcycling {G}</b> (CR 702.32d) — routed through
+/// - <b>ETB Food trigger</b> (CR 603.6a): wired via
+///   <see cref="Triggers.OnEnterBattlefieldSelf"/>; creates a Food token
+///   (CR 111.10b) under its controller.
+/// - <b>Forestcycling {1}</b> (CR 702.32d) — routed through
 ///   <see cref="TypedCyclingFactory.Build"/> with cycle cost
-///   <see cref="ManaCostCost"/>("{G}") and predicate
+///   <see cref="ManaCostCost"/>("{1}") and predicate
 ///   <c>c =&gt; c.HasSubtype(CardSubtype.Forest)</c>. The primitive
 ///   attaches the <see cref="ActivatedAbility"/> + a
 ///   <see cref="KeywordAbility"/>("Forestcycling") typed marker + a
@@ -67,8 +63,7 @@ public static class GenerousEntFactory
     public const string PrintedManaCost = "{5}{G}";
     public const int Power = 5;
     public const int Toughness = 7;
-    public const string CyclingCost = "{G}";
-    public const int LifeGainAmount = 4;
+    public const string CyclingCost = "{1}"; // printed "Forestcycling {1}"
 
     /// <summary>
     /// Construct Generous Ent with no live wiring. ETB trigger attached
@@ -111,32 +106,20 @@ public static class GenerousEntFactory
 
         // ----------------------------------------------------------------
         // ETB trigger (CR 603.6a):
-        //   "When this creature enters, target player gains 4 life."
-        // Single 1..1 "target player" TargetRequest. On resolve the
-        // ChosenTargets[0][0] is read; if still a Player the engine
-        // applies the lifegain. Self-target legal per the printed
-        // "target player" wording (no opponent gate).
+        //   "When this creature enters, create a Food token."
+        // CR 111.10b — a Food is a colorless artifact token with "{2}, {T},
+        // Sacrifice this token: You gain 3 life." It is created under the
+        // ability's controller, through the game's ZoneService when one is
+        // registered so the token's entering is seen (CR 111.1).
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
 
         var etbEffect = new Effect(
-            $"{CardName}: target player gains {LifeGainAmount} life",
+            $"{CardName}: create a Food token",
             () =>
             {
-                if (etbTrigger is null) return;
-                if (etbTrigger.ChosenTargets.Count == 0
-                    || etbTrigger.ChosenTargets[0].Count == 0)
-                {
-                    // CR 608.2b — no legal target, do nothing.
-                    return;
-                }
-
-                if (etbTrigger.ChosenTargets[0][0] is not Player target)
-                {
-                    return;
-                }
-
-                target.GainLife(LifeGainAmount);
+                var controller = etbTrigger?.Controller ?? card.Controller ?? owner;
+                Majik.Core.Primitives.Fx.CreateFood(controller, ZoneServiceRegistry.Get(controller));
             });
 
         etbTrigger = new TriggeredAbility(
@@ -144,22 +127,13 @@ public static class GenerousEntFactory
             controller: owner,
             condition: Triggers.OnEnterBattlefieldSelf(card),
             effects: new IEffect[] { etbEffect },
-            activeZones: new[] { ZoneType.Battlefield },
-            targetRequests: new[]
-            {
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Heal),
-            });
+            activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(etbTrigger);
         triggers?.RegisterTriggeredAbility(etbTrigger);
 
         // ----------------------------------------------------------------
-        // Forestcycling {G} — CR 702.32d. Routed through the shared
+        // Forestcycling {1} — CR 702.32d. Routed through the shared
         // TypedCyclingFactory primitive with predicate
         //   c => c.HasSubtype(CardSubtype.Forest)
         // for the Forest-card tutor target. The primitive appends the

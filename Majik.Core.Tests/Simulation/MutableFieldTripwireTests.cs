@@ -90,6 +90,8 @@ public sealed class MutableFieldTripwireTests
             "RuntimeExileLandPlayAllowedPlayer",    // COPIED + relinked via RelinkReferences (GrantRuntimeExileLandPlay → cloned player)
             "RuntimeFlashbackCost",                 // COPIED (immutable value-object ref)
             "PrintedFlashback",                     // COPIED (immutable record — printed flashback, CR 702.34a)
+            "PrintedKickerCost",                    // COPIED (immutable value — printed kicker, CR 702.33a)
+            "PrintedEvoke",                         // COPIED (immutable record — printed evoke, CR 702.74a)
             "RuntimeMiracleCost",                   // COPIED (immutable value-object ref — open miracle window, CR 702.94b)
             "RuntimeGraveyardCastCost",             // COPIED (immutable value-object ref)
             "RuntimeGraveyardNonOwnerCastAllowedCaster", // COPIED + relinked via RelinkReferences (GrantRuntimeGraveyardNonOwnerCast → cloned player)
@@ -169,6 +171,7 @@ public sealed class MutableFieldTripwireTests
             "Commander",                // SKIPPED-DEFER: CommanderState ref — commander format deferred for sim
             "CompanionUsedThisGame",    // COPIED (clone.CompanionUsedThisGame = CompanionUsedThisGame)
             "EnergyCounters",           // COPIED (clone.EnergyCounters = EnergyCounters)
+            "HasNoMaximumHandSizeForRestOfGame", // COPIED (clone.HasNoMaximumHandSizeForRestOfGame = ...)
             "Id",                       // COPIED (clone.Id = Id — stable identity)
             "LifeLostThisTurn",         // COPIED (clone.LifeLostThisTurn = LifeLostThisTurn)
             "Name",                     // SHARED-IMMUT (passed as ctor arg)

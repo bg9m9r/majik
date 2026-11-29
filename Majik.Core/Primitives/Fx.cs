@@ -476,7 +476,7 @@ public static class Fx
     /// <para>EVERY real discard route funnels through here: effect discards
     /// (<see cref="Discard(Player, int)"/>), the discard-cost surface in
     /// <c>Majik.Core/Costs/</c>, and the cleanup-step max-hand-size trim
-    /// (<c>CleanupStep.DiscardToHandSize</c>).</para>
+    /// (<c>TurnDriver.DiscardToMaximumHandSizeAsync</c>, CR 514.1).</para>
     /// </summary>
     /// <param name="player">The discarding player (CR 701.8a).</param>
     /// <param name="card">The card to discard. Must currently be in
@@ -487,7 +487,7 @@ public static class Fx
     /// <param name="eventBus">Optional explicit bus. When supplied the
     /// <see cref="DiscardedEvent"/> is published there directly; otherwise the
     /// player's registered bus (via <see cref="EventBusRegistry"/>) is used.</param>
-    public static void DiscardCard(Player player, ICard card, bool wasCost, IEventBus? eventBus = null)
+    public static void DiscardCard(Player player, ICard card, bool wasCost, IEventBus? eventBus = null, bool forCycling = false)
     {
         if (player is null) throw new ArgumentNullException(nameof(player));
         if (card is null) throw new ArgumentNullException(nameof(card));
@@ -589,7 +589,7 @@ public static class Fx
             }
         }
 
-        bus?.Publish(new DiscardedEvent(player, card, wasCost));
+        bus?.Publish(new DiscardedEvent(player, card, wasCost) { ForCycling = forCycling });
     }
 
     /// <summary>
