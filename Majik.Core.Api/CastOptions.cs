@@ -109,7 +109,7 @@ internal static class CastOptions
         // option, so no prompt asks which half.
         if (SplitCards.For(card) is { } split)
         {
-            yield return new CastOption(SplitLeftId, card, ZoneType.Hand, SplitHalfKind, printed,
+            yield return new CastOption(SplitLeftId, card, ZoneType.Hand, SplitHalfKind, split.Left.Cost,
                 $"Cast {split.Left.Name}", Alternative: null, Additional: null);
             yield return new CastOption(SplitRightId, card, ZoneType.Hand, SplitHalfKind, split.Right.Cost,
                 $"Cast {split.Right.Name}", new SplitCardCastCost(split, fused: false), Additional: null);

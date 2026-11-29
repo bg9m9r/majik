@@ -303,6 +303,15 @@ public static class CostReduction
         if (card == null) throw new ArgumentNullException(nameof(card));
         if (caster == null) throw new ArgumentNullException(nameof(caster));
 
+        // CR 709.3 / 709.4b — a split card off the stack has both halves'
+        // mana costs combined, but it is cast as one half: with no half
+        // chosen, its left half (the cost and characteristics that spell has).
+        if (card is Card { CastFace: null, SplitSpec: { } split } splitCard)
+        {
+            using (splitCard.ReadAsFace(split.Left.Face))
+                return GetEffectiveCost(card, caster, allPlayers);
+        }
+
         var cost = ManaCost.Parse(card.ManaCost ?? "");
         var reducers = card.Abilities.OfType<CostReductionAbility>().ToList();
 

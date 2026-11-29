@@ -44,6 +44,12 @@ public sealed class MutableFieldTripwireTests
             "_backFaceLoyaltyAbilities",            // COPIED (AddRange — back-face loyalty DETACH LEDGER; sub-refs of _abilities, shared refs so a flip-back in sim detaches exactly these). Pairs with _mdfcState SKIPPED-DEFER.
             "_cardTypes",                           // COPIED (AddRange — definition)
             "_controller",                          // COPIED (set null; re-linked via RelinkReferences)
+            "_castFace",                            // COPIED (_castFace = src._castFace — immutable SpellFace record, CR 709.3a / 715.3b)
+            "_splitCombinedCost",                   // COPIED (immutable value tuple — CR 709.4b combined split cost)
+            "_printedManaCost",                     // SHARED-IMMUT (definition string)
+            "_printedManaCostValue",                // SHARED-IMMUT (immutable value object)
+            "PrintedName",                          // SHARED-IMMUT (definition string)
+            "SplitSpec",                            // COPIED (immutable SplitCardSpec record)
             "_mdfcState",                           // SKIPPED-DEFER: complex, has lambda callbacks — see Task 8 concern
             "_offBattlefieldTypes",                 // SHARED-IMMUT (off-battlefield CDA def — shared by ref in copy-ctor)
             "_offBattlefieldSubtypes",              // SHARED-IMMUT (off-battlefield CDA def — shared by ref in copy-ctor)

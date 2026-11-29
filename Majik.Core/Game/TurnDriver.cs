@@ -1011,8 +1011,7 @@ public sealed class TurnDriver
             // from every player's battlefield (Sphere of Resistance,
             // Trinisphere, Thalia, Damping Sphere).
             var cost = faceCostOverride
-                ?? cast.AlternativeCost?.AlternativeManaCost
-                ?? Majik.Core.Costs.CostReduction.GetEffectiveCost(castCard, actor, _players);
+                ?? Majik.Core.Costs.CastFaces.CastCost(castCard, actor, _players, cast.AlternativeCost);
 
             // CR 601.2f — fold the announced X into the effective cost as
             // generic mana, mirroring SpellCastFlow.ComputeAndApplyTotalCost
