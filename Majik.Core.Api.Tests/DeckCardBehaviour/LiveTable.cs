@@ -46,6 +46,12 @@ public sealed class LiveTable
     /// it (escalate's modes); null = the minimum, at least one.</summary>
     public int? ChoiceTake { get; set; }
 
+    /// <summary>Choose no target at a target prompt ("up to one"); off by default.</summary>
+    public bool DeclineTargets { get; set; }
+
+    /// <summary>The answer to a yes/no ("you may") prompt; yes by default.</summary>
+    public bool YesNoAnswer { get; set; } = true;
+
     /// <summary>A surveil puts every card it looks at into the graveyard
     /// (default: back on top).</summary>
     public bool SurveilToGraveyard { get; set; }
@@ -213,6 +219,7 @@ public sealed class LiveTable
         }
         if (Expects(nameof(ChooseTargetsCommand)))
         {
+            if (DeclineTargets) return new ChooseTargetsCommand(Array.Empty<Guid>());
             var ids = (p.Candidates ?? Array.Empty<CardSnapshotDto>()).Select(c => c.InstanceId)
                 .Concat((p.PlayerCandidates ?? Array.Empty<PlayerCandidateDto>()).Select(c => c.Id))
                 .Concat((p.StackCandidates ?? Array.Empty<StackCandidateDto>()).Select(c => c.Id)).ToList();
@@ -225,11 +232,11 @@ public sealed class LiveTable
         if (Expects(nameof(ChooseXCommand))) return new ChooseXCommand(Math.Clamp(1, p.MinX ?? 0, p.MaxX ?? 1));
         if (Expects(nameof(ChooseModeCommand)))
             return new ChooseModeCommand(p.ModeOptions?.FirstOrDefault(m => m.IsChoosable)?.Index ?? 0);
-        if (Expects(nameof(ChooseYesNoCommand))) return new ChooseYesNoCommand(true);
+        if (Expects(nameof(ChooseYesNoCommand))) return new ChooseYesNoCommand(YesNoAnswer);
         if (Expects(nameof(ChoiceCommand)))
         {
             var view = p.ChoiceView!;
-            if (view.Kind == "YesNo") return new ChoiceCommand(view.Kind, Array.Empty<Guid>(), YesNo: true);
+            if (view.Kind == "YesNo") return new ChoiceCommand(view.Kind, Array.Empty<Guid>(), YesNo: YesNoAnswer);
             var options = p.ChoiceOptions?.Select(o => (o.Id, o.Label)).ToList()
                 ?? (p.Candidates ?? Array.Empty<CardSnapshotDto>()).Select(c => (c.InstanceId, c.Name)).ToList();
             var ordered = options
