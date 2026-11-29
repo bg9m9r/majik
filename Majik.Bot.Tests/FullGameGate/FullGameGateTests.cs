@@ -88,6 +88,14 @@ public class FullGameGateTests
         // stall more (holding a spell with nothing to aim it at, for example).
         _out.WriteLine($"GATE turn-cap games={results.Count(r => r.Turns >= MaxTurns)} of {results.Count} (cap {MaxTurns} turns)");
 
+        // MAJIK_GATE_RESULTS=<path>: one line per game (game, winner, turns),
+        // sorted, so two runs (a branch and main) can be compared game by game
+        // when a change alters bot play.
+        if (Environment.GetEnvironmentVariable("MAJIK_GATE_RESULTS") is { Length: > 0 } resultsPath)
+            File.WriteAllLines(resultsPath, results
+                .Select(r => $"{r.Game.DeckA}\t{r.Game.DeckB}\t{r.Game.Seed}\t{r.Winner}\t{r.Turns}")
+                .OrderBy(l => l, StringComparer.Ordinal));
+
         var bySignature = results
             .SelectMany(r => r.Signatures.Select(s => (Signature: s.Key, Detail: s.Value, r.Game)))
             .GroupBy(x => x.Signature)

@@ -171,6 +171,7 @@ public sealed class MutableFieldTripwireTests
             "Commander",                // SKIPPED-DEFER: CommanderState ref — commander format deferred for sim
             "CompanionUsedThisGame",    // COPIED (clone.CompanionUsedThisGame = CompanionUsedThisGame)
             "EnergyCounters",           // COPIED (clone.EnergyCounters = EnergyCounters)
+            "HasNoMaximumHandSizeForRestOfGame", // COPIED (clone.HasNoMaximumHandSizeForRestOfGame = ...)
             "Id",                       // COPIED (clone.Id = Id — stable identity)
             "LifeLostThisTurn",         // COPIED (clone.LifeLostThisTurn = LifeLostThisTurn)
             "Name",                     // SHARED-IMMUT (passed as ctor arg)
