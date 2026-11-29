@@ -47,14 +47,15 @@ namespace Majik.Core.CardData.Factories;
 ///   rejects any cast whose <see cref="CastSpellAction.Card"/> is not a
 ///   Creature. Creature spells pass through (CR 601.3 — the restriction is
 ///   strictly "noncreature").
-/// - <b>Turn-end clearing</b>: when an <see cref="IEventBus"/> is supplied,
-///   the factory subscribes a one-shot
-///   <see cref="TurnEndedEvent"/> handler that calls
-///   <see cref="CastingRestrictions.ClearNoncreatureRestrictionForTurn"/>
-///   when the current turn ends (CR 514.2 — "this turn" effects expire at
-///   cleanup). Without a bus the caller is responsible for clearing the
-///   restriction (matching Veil of Summer's posture — see
-///   <see cref="CastingRestrictions.ClearUncounterableForTurn"/>).
+/// - <b>Turn-end clearing</b> (#3688): when an <see cref="IEventBus"/> is
+///   supplied, each resolution subscribes a one-shot handler for that turn's
+///   cleanup step (<see cref="StepStartedEvent"/>, CR 514.2 — "this turn"
+///   effects end there) that calls
+///   <see cref="CastingRestrictions.ClearNoncreatureRestrictionForTurn"/> and
+///   unsubscribes itself. The live engine publishes no
+///   <see cref="TurnEndedEvent"/>. A real game builds the card through
+///   <see cref="Create(CardBuildContext)"/>, which supplies the game's bus
+///   and trigger manager. Without a bus the caller clears the restriction.
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Agent-driven tutor prompt</b>: the ETB body picks the first
@@ -89,6 +90,15 @@ public static class RangerCaptainOfEosFactory
     public const int Toughness = 3;
     public const int TutorMaxManaValue = 1;
 
+    /// <summary>#3688 — the deck-build entry point: wired against the game's
+    /// live services, so the restriction ends with the turn and the ETB
+    /// trigger is registered.</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return Create(ctx.Owner, ctx.Services.EventBus, ctx.Services.Triggers);
+    }
+
     /// <summary>
     /// Construct Ranger-Captain of Eos with no live
     /// <see cref="TriggerManager"/> / <see cref="IEventBus"/> wiring.
@@ -113,7 +123,7 @@ public static class RangerCaptainOfEosFactory
     /// <see cref="CardMovedEvent"/> to the battlefield places it on the
     /// stack automatically.
     /// </summary>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers)
@@ -212,6 +222,18 @@ public static class RangerCaptainOfEosFactory
                     CastingRestrictions.AddNoncreatureSpellRestrictionForTurn(opp);
                 }
 
+                // ---- "This turn": it ends at this turn's cleanup (CR 514.2) ----
+                if (eventBus != null)
+                {
+                    void EndOfTurn(StepStartedEvent e)
+                    {
+                        if (e.StepType != Majik.Core.StateMachine.StepStateType.Cleanup) return;
+                        CastingRestrictions.ClearNoncreatureRestrictionForTurn();
+                        eventBus.Unsubscribe<StepStartedEvent>(EndOfTurn);
+                    }
+                    eventBus.Subscribe<StepStartedEvent>(EndOfTurn);
+                }
+
                 return ValueTask.CompletedTask;
             });
 
@@ -224,21 +246,6 @@ public static class RangerCaptainOfEosFactory
             effects: new IEffect[] { sacEffect });
 
         card.AddAbility(sacAbility);
-
-        // ----------------------------------------------------------------
-        // Turn-end cleanup — CR 514.2.
-        // When an event bus is supplied, subscribe a long-lived
-        // TurnEndedEvent handler that clears the turn-scoped
-        // noncreature-spell restriction at the end of every turn. The
-        // global registry is the single shared source of truth for the
-        // rider — one subscription suffices, even if the ability is
-        // activated multiple times across turns.
-        // ----------------------------------------------------------------
-        if (eventBus != null)
-        {
-            eventBus.Subscribe<TurnEndedEvent>(_ =>
-                CastingRestrictions.ClearNoncreatureRestrictionForTurn());
-        }
 
         return card;
     }
