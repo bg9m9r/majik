@@ -1,4 +1,5 @@
 using System.Linq;
+using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
@@ -27,13 +28,20 @@ public static class SphereOfSafetyFactory
     public const string CardName = "Sphere of Safety";
     public const string PrintedManaCost = "{4}{W}";
 
-    public static Enchantment Create(Player owner)
+    /// <summary>The card shape only: the tax goes on scratch services that no
+    /// game reads. A game builds the card through <see cref="Create(CardBuildContext)"/>.</summary>
+    public static Enchantment Create(Player owner) =>
+        Create(new CardBuildContext(owner, null, GameServices.Scratch()));
+
+    /// <summary>#3728 — the deck-build entry point: the tax goes on the game's
+    /// attack restrictions while the enchantment is on the battlefield.</summary>
+    public static Enchantment Create(CardBuildContext ctx)
     {
-        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(ctx);
         return AttackTaxPaywallBuilder.BuildDynamic(
+            ctx,
             CardName,
             PrintedManaCost,
-            owner,
             genericPerAttacker: controller => CountEnchantments(controller),
             protectsPlaneswalkers: true);
     }
