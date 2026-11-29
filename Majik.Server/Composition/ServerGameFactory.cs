@@ -174,7 +174,7 @@ public sealed class ServerGameFactory
         var botCfg = BuildBotConfig(botSeatArchetype, effectiveSink);
 
         Majik.Core.Players.Agents.IPlayerAgent agent =
-            new Majik.Bot.BotPlayerAgent(facade.Bob, botCfg, onBotThinking);
+            Majik.Bot.BotSeat.Create(facade.Bob, botCfg, onBotThinking);
 
         if (botDecisionRecorder != null)
         {

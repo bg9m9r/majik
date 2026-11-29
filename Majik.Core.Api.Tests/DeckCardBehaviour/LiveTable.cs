@@ -46,7 +46,10 @@ public sealed class LiveTable
     /// it (escalate's modes); null = the minimum, at least one.</summary>
     public int? ChoiceTake { get; set; }
 
-    /// <summary>The answer to every yes/no question ("may", "pay 2 life?").</summary>
+    /// <summary>Choose no target at a target prompt ("up to one"); off by default.</summary>
+    public bool DeclineTargets { get; set; }
+
+    /// <summary>The answer to a yes/no ("you may") prompt; yes by default.</summary>
     public bool YesNoAnswer { get; set; } = true;
 
     /// <summary>A surveil puts every card it looks at into the graveyard
@@ -220,7 +223,7 @@ public sealed class LiveTable
                     _ = Facade.SubmitAsync(new ChooseManaCommand(Array.Empty<Guid>()) { PlayerId = p.PlayerId }).ContinueWith(_ => { });
             }, TaskContinuationOptions.OnlyOnFaulted);
         });
-        await Facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: maxTurns, rng: new GameRandom(1));
+        await Facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: maxTurns, rng: new GameRandom(1), logicalClock: StartingPosition.ClockFor(Facade));
         var game = Facade.FullGameTask!;
         if (await Task.WhenAny(game, Task.Delay(TimeSpan.FromSeconds(20))) != game)
         {
@@ -248,6 +251,7 @@ public sealed class LiveTable
         }
         if (Expects(nameof(ChooseTargetsCommand)))
         {
+            if (DeclineTargets) return new ChooseTargetsCommand(Array.Empty<Guid>());
             var ids = (p.Candidates ?? Array.Empty<CardSnapshotDto>()).Select(c => c.InstanceId)
                 .Concat((p.PlayerCandidates ?? Array.Empty<PlayerCandidateDto>()).Select(c => c.Id))
                 .Concat((p.StackCandidates ?? Array.Empty<StackCandidateDto>()).Select(c => c.Id)).ToList();

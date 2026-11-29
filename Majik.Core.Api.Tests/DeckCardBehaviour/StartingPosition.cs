@@ -1,4 +1,6 @@
+using System.Runtime.CompilerServices;
 using Majik.Core.Cards;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 
@@ -18,7 +20,10 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 ///   <item>its triggered abilities, registered for the zone it is in. The
 ///   trigger manager binds a card when it sees a <c>CardMovedEvent</c>, which
 ///   a placement does not publish, so this binds it directly (CR 603.6a);</item>
-///   <item>its battlefield timestamp (CR 613.7d; the legend rule's order);</item>
+///   <item>its battlefield timestamp (CR 613.7d; the legend rule's order),
+///   from the game's own logical clock, so it is older than anything that
+///   enters in the game: the harness starts the game with
+///   <see cref="ClockFor"/> (#3909);</item>
 ///   <item>no summoning sickness: it has been under its controller's control
 ///   since the start of their most recent turn (CR 302.6).</item>
 /// </list>
@@ -32,8 +37,18 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// </summary>
 internal static class StartingPosition
 {
+    private static readonly ConditionalWeakTable<GameFacade, LogicalClock> Clocks = new();
+
+    /// <summary>The logical clock this facade's placements are stamped with.
+    /// The game must run on it (<c>StartFullGameAsync(logicalClock: ...)</c>):
+    /// before the game starts there is no game clock, and the process-wide
+    /// fallback would stamp a placed permanent later than everything that
+    /// enters in the game.</summary>
+    public static ILogicalClock ClockFor(GameFacade facade) => Clocks.GetValue(facade, _ => new LogicalClock());
+
     public static ICard Put(GameFacade facade, Player p, ICard card, ZoneType to)
     {
+        using var clock = LogicalClockScope.Push(ClockFor(facade));
         if (to == ZoneType.Battlefield) card.SetController(p);
         // Placed, not moved: in a live game a plain add would be a move the
         // zone service replaces and announces (#3929, Zones.Zone). A placement
