@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
+using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -46,9 +47,22 @@ public static class VisceraSeerFactory
     public const string CardName = "Viscera Seer";
 
     /// <summary>
+    /// The live game's build (#3683): the sacrifice cost publishes
+    /// <see cref="PermanentSacrificedEvent"/> on the game's event bus (CR
+    /// 701.16a), so "whenever a player sacrifices" payoffs see this outlet.
+    /// </summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return Build(ctx.Owner, ctx.Services.EventBus);
+    }
+
+    /// <summary>
     /// Construct Viscera Seer owned and controlled by <paramref name="owner"/>.
     /// </summary>
-    public static Creature Create(Player owner)
+    public static Creature Create(Player owner) => Build(owner, eventBus: null);
+
+    private static Creature Build(Player owner, IEventBus? eventBus)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -66,7 +80,7 @@ public static class VisceraSeerFactory
         // Sacrifice a creature: Scry 1.
         // CR 602 (activated abilities) + CR 701.20 (scry).
         // ----------------------------------------------------------------
-        var sacrificeCost = new SacrificeAnotherCreatureCost(card);
+        var sacrificeCost = new SacrificeAnotherCreatureCost(card, eventBus);
 
         var ability = new VisceraSeerAbility(
             source: card,
