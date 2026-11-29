@@ -23,6 +23,19 @@ public static class PrintedCastCosts
             : null;
 
     /// <summary>
+    /// CR 702.118a — the spectacle cost of <paramref name="card"/> for
+    /// <paramref name="caster"/>, or null when the card has none. It may be
+    /// paid only if an opponent lost life this turn: the cost's
+    /// <see cref="SpectacleAlternativeCost.CanCastFor"/> reads each opponent's
+    /// <see cref="Player.LifeLostThisTurn"/>, the one record of life lost this
+    /// turn that every "lost life this turn" check reads.
+    /// </summary>
+    public static SpectacleAlternativeCost? Spectacle(ICard card, Player caster, IReadOnlyList<Player> allPlayers) =>
+        card is Card { PrintedSpectacleCost: { } cost }
+            ? new SpectacleAlternativeCost(cost, allPlayers.Where(p => !ReferenceEquals(p, caster)).ToList())
+            : null;
+
+    /// <summary>
     /// CR 702.74a — the evoke costs <paramref name="caster"/> could cast
     /// <paramref name="card"/> for from hand: one for a mana evoke, and one per
     /// other card of the named colour in hand for an evoke that exiles a card.

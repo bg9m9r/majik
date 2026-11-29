@@ -195,7 +195,7 @@ public static class WildNacatlFactory
     /// (<see cref="IsActive"/> gate — belt-and-braces alongside the
     /// ETB/LTB lifecycle wiring in <see cref="LandSubtypeLifecycle"/>).
     /// </summary>
-    public sealed class LandSubtypeSelfPumpStaticEffect : ContinuousEffect
+    public sealed class LandSubtypeSelfPumpStaticEffect : StaticAbilityEffect
     {
         private readonly Creature _source;
         private readonly ContinuousEffectsService? _effects;

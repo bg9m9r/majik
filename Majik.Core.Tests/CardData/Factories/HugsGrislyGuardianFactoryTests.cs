@@ -169,6 +169,8 @@ public class HugsGrislyGuardianFactoryTests
             "Bob's cleanup is not Alice's next turn — grant survives");
 
         // 2nd Cleanup belonging to Alice — her next turn. Grant clears.
+        // CR 514.2 — Alice's next turn begins.
+        bus.Publish(new Majik.Core.Events.TurnStartedEvent(_alice, 3));
         bus.Publish(new StepStartedEvent(StepStateType.Cleanup, _alice));
         top.RuntimeExileCastAllowedCaster.Should().BeNull(
             "second cleanup belonging to the controller = end of their next turn — grant cleared");

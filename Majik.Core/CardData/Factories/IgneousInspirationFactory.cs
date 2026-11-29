@@ -14,6 +14,8 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using DomainRule = Majik.Core.Rules.Domain;
 
+using Majik.Core.Keywords;
+
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
@@ -195,24 +197,9 @@ public static class IgneousInspirationFactory
         // with no alt-cost rider).
         concrete.GrantRuntimeExileCast(caster, concrete.ManaCostValue);
 
-        if (eventBus == null) return;
-
-        // CR 514.2 — schedule the "end of your next turn" clear.
-        // Count Cleanup steps owned by the caster: the FIRST cleanup
-        // belongs to this turn (sorcery resolved on caster's own turn),
-        // the SECOND belongs to the caster's NEXT turn.
-        var cleanupsSeen = 0;
-        Action<StepStartedEvent>? handler = null;
-        handler = (e) =>
-        {
-            if (e.StepType != StepStateType.Cleanup) return;
-            if (!ReferenceEquals(e.Player, caster)) return;
-            cleanupsSeen++;
-            if (cleanupsSeen < 2) return;
-
-            concrete.ClearRuntimeExileCast();
-            if (handler != null) eventBus.Unsubscribe(handler);
-        };
-        eventBus.Subscribe(handler);
+        // CR 514.2 — "until the end of your next turn", on the live game's
+        // bus when none was captured (#3613).
+        ExilePlayPermission.ScheduleRevocation(
+            caster, ExilePlayExpiry.EndOfYourNextTurn, eventBus, concrete.ClearRuntimeExileCast);
     }
 }

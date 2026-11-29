@@ -17,8 +17,19 @@ public abstract class ContinuousEffect
     /// <summary>Card the effect targets — used by the service to scope.</summary>
     public abstract bool AppliesTo(Creature creature);
 
-    /// <summary>Active while this returns true; service drops it otherwise.</summary>
+    /// <summary>Whether the effect applies at this moment. See <see cref="HasEnded"/>
+    /// for whether it is over for good.</summary>
     public virtual bool IsActive() => true;
+
+    /// <summary>
+    /// CR 611.2b, 400.7 — true when this effect is over for good, so
+    /// <see cref="ContinuousEffectsService.Prune"/> drops it. For an effect of a
+    /// resolved spell or ability, inactive means over: the object it affects
+    /// left the battlefield, or its "for as long as" duration lapsed. A static
+    /// ability's effect derives from <see cref="StaticAbilityEffect"/>, which
+    /// ends only with its source object (CR 611.3a).
+    /// </summary>
+    public virtual bool HasEnded() => !IsActive();
 
     /// <summary>True if this effect expires in the cleanup step (CR 514).</summary>
     public virtual bool ExpiresAtEndOfTurn => false;
