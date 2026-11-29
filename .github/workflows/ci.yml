@@ -50,11 +50,12 @@ jobs:
           echo "::group::test Majik.Core.Tests"
           dotnet test Majik.Core.Tests/Majik.Core.Tests.csproj --no-build --configuration Release --verbosity normal --filter "Category!=Scanner"
           echo "::endgroup::"
-          for proj in Majik.Core.Api.Tests Majik.Server.Tests; do
-            echo "::group::test $proj"
-            dotnet test "$proj/$proj.csproj" --no-build --configuration Release --verbosity normal
-            echo "::endgroup::"
-          done
+          echo "::group::test Majik.Core.Api.Tests"
+          dotnet test Majik.Core.Api.Tests/Majik.Core.Api.Tests.csproj --no-build --configuration Release --verbosity normal --filter "Category!=DeckCoverage"
+          echo "::endgroup::"
+          echo "::group::test Majik.Server.Tests"
+          dotnet test Majik.Server.Tests/Majik.Server.Tests.csproj --no-build --configuration Release --verbosity normal
+          echo "::endgroup::"
           echo "::group::test Majik.Bot.Tests"
           dotnet test Majik.Bot.Tests/Majik.Bot.Tests.csproj --no-build --configuration Release --verbosity normal --filter "Category!=FullGameGate"
           echo "::endgroup::"
@@ -67,6 +68,15 @@ jobs:
         # or on a listed one that no longer occurs. Its own step so the
         # mismatch table (detailed logger) is readable in the log.
         run: dotnet test Majik.Core.Tests/Majik.Core.Tests.csproj --no-build --configuration Release --filter "Category=Scanner" --logger "console;verbosity=detailed"
+
+      - name: Built-in deck coverage
+        # Every card of every built-in deck (main deck and sideboard) played in
+        # a real game through GameFacade, against the checked-in tables in
+        # Majik.Core.Api.Tests/DeckCoverage (deck-coverage.tsv, card-lines.tsv,
+        # deck-coverage.md). Fails when a card's status or an ability line's
+        # verdict differs in either direction (~5 s on 4 cores). Its own step so
+        # the differing rows (detailed logger) are readable in the log.
+        run: dotnet test Majik.Core.Api.Tests/Majik.Core.Api.Tests.csproj --no-build --configuration Release --filter "Category=DeckCoverage" --logger "console;verbosity=detailed"
 
       - name: Full-game gate
         # #3543 — every ordered BotDeckCatalog archetype pair x 2 seeds,
