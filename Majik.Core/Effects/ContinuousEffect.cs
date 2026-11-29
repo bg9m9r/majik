@@ -23,6 +23,15 @@ public abstract class ContinuousEffect
     /// <summary>True if this effect expires in the cleanup step (CR 514).</summary>
     public virtual bool ExpiresAtEndOfTurn => false;
 
+    /// <summary>False for an effect that changes no characteristic (CR 613):
+    /// a restriction the combat or activation checks query directly, whose
+    /// <see cref="Apply(CreatureCharacteristics)"/> is a no-op. The layer
+    /// pass skips it without evaluating <see cref="AppliesTo(Creature)"/>,
+    /// so its predicate may itself read a permanent's characteristics
+    /// ("creatures without flying can't block") without re-entering the
+    /// pass it would otherwise be part of.</summary>
+    public virtual bool ChangesCharacteristics => true;
+
     /// <summary>
     /// CR 514.2 / CR 800.4-class duration — true iff this effect lasts "until
     /// <see cref="ExpiryController"/>'s next turn" rather than merely until end

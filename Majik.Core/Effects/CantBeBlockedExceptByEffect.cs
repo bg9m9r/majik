@@ -83,4 +83,7 @@ public class CantBeBlockedExceptByEffect : ContinuousEffect
     public override bool AppliesTo(Creature creature) => ReferenceEquals(SourceCard, creature);
 
     public override void Apply(CreatureCharacteristics chars) { /* no-op — queried instead */ }
+
+    /// <summary>Queried directly, never applied in the layer pass.</summary>
+    public override bool ChangesCharacteristics => false;
 }
