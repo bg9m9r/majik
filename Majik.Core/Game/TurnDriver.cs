@@ -1664,9 +1664,9 @@ public sealed class TurnDriver
             // this filter a Wall would be offered as an attacker.
             .Where(c => !Majik.Core.Combat.CombatAbilities.HasDefender(c)
                 || (c is Creature cr && cr.CanAttackAsThoughItDidntHaveDefenderThisTurn))
-            // CR 508.1c — a creature under a "can't attack" restriction
-            // (Orim's Chant kicked, Pacifism, Ensnaring Bridge) is not offered.
-            .Where(c => !CannotAttack(c))
+            // CR 508.1c — nor one under a "can't attack" effect (Pacifism,
+            // Orim's Chant).
+            .Where(c => !Majik.Core.Combat.CombatDeclarationRules.ForbiddenToAttack(c, _continuousEffects))
             .ToList();
         var eligibleBlockers = defender.Zones.Battlefield.GetCards()
             .OfType<Permanent>()
@@ -1733,11 +1733,6 @@ public sealed class TurnDriver
     /// not offered as a blocker.</summary>
     private bool CannotBlock(Permanent permanent) =>
         _continuousEffects?.HasRestriction(permanent, Majik.Core.Effects.CombatRestriction.CannotBlock) == true;
-
-    /// <summary>CR 508.1c — a creature under a "can't attack" restriction is
-    /// not offered as an attacker.</summary>
-    private bool CannotAttack(Permanent permanent) =>
-        _continuousEffects?.HasRestriction(permanent, Majik.Core.Effects.CombatRestriction.CannotAttack) == true;
     private void Cleanup(Player active)
     {
         // 1. Discard down to hand size (default 7).

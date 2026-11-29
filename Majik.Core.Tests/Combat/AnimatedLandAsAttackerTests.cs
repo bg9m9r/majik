@@ -158,6 +158,9 @@ public class AnimatedLandAsAttackerTests
         var land = AnimatedColonnade(effects, _alice); // 4/4
 
         var blocker = NewCreature("Wall", 5, 5, _bob);
+        // The animated Colonnade has flying: only a creature with flying or
+        // reach can block it (CR 509.1b).
+        blocker.AddAbility(new Majik.Core.Abilities.KeywordAbility("Reach", blocker, _bob));
         blocker.SetZone(ZoneType.Battlefield);
         _bob.Zones.Battlefield.AddCard(blocker);
 
