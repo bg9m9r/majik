@@ -67,7 +67,11 @@ public sealed record PlayerCandidateDto(Guid Id, string Name, int Life);
 /// spells in the resolved pool were silently dropped by the card+player-only
 /// candidate snapshot, so a spell could never be chosen as a target in the UI.
 /// </summary>
-public sealed record StackCandidateDto(Guid Id, string CardName, Guid ControllerId);
+/// <summary>A spell or ability on the stack offered as a target. <c>CardName</c>
+/// is the spell's name, or the ability's description as the stack shows it
+/// ("Goblin Guide trigger"). <c>Kind</c> matches <see cref="StackObjectDto.Kind"/>:
+/// "Spell", "TriggeredAbility" or "ActivatedAbility" (CR 115.1, 113.3).</summary>
+public sealed record StackCandidateDto(Guid Id, string CardName, Guid ControllerId, string? Kind = null);
 
 public sealed record ZoneDto(IReadOnlyList<CardSnapshotDto> Cards);
 

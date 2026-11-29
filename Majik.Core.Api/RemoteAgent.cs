@@ -920,7 +920,7 @@ public sealed class RemoteAgent : IPlayerAgent
     {
         ICard card => card.InstanceId == id,
         Player player => player.Id == id,
-        Majik.Core.Spells.ISpell spell => spell.Id == id,
+        Majik.Core.Stack.IStackObject stackObject => stackObject.Id == id,
         _ => false,
     };
 
@@ -1179,10 +1179,13 @@ public sealed class RemoteAgent : IPlayerAgent
             // so Controller.Id is safe here. _pendingTargetCandidates (above) keeps
             // the FULL pool incl. spells, so inbound validation still matches
             // ISpell.Id (CandidateMatchesId).
+            // CR 115.1 / 113.3 — abilities on the stack are targets too
+            // ("counter target triggered ability"): ship them with their kind.
             var stackSnapshots = candidates
-                .OfType<Majik.Core.Spells.ISpell>()
-                .Select(spell => new Majik.Core.Api.Dtos.StackCandidateDto(
-                    spell.Id, spell.Card.Name, spell.Controller.Id))
+                .OfType<Majik.Core.Stack.IStackObject>()
+                .Select(obj => StateSnapshotter.SnapshotStackObjectCore(obj, _player))
+                .Select(dto => new Majik.Core.Api.Dtos.StackCandidateDto(
+                    dto.Id, dto.Description, dto.ControllerId ?? Guid.Empty, dto.Kind))
                 .ToList();
             _pendingPayload = new PromptPayload(
                 Candidates: cardSnapshots.Count > 0 ? cardSnapshots : null,

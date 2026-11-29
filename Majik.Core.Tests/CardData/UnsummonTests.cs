@@ -106,12 +106,13 @@ public class UnsummonTests
         agent.QueueMana(ManaPayment.Empty);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
-        await _flow.CastAsync(
+        // CR 601.2c: the target is already illegal when the spell is cast, so
+        // the cast is reversed and nothing happens to the target (#3667).
+        var cast = () => _flow.CastAsync(
             _alice, card, UnsummonFactory.BuildDefinition(), agent, ctx, alternativeCost: null);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
 
-        _resolver.ResolveTop(_stack);
-
-        bear.Zone.Should().Be(ZoneType.Graveyard, because: "illegal target at resolution → no-op");
+        bear.Zone.Should().Be(ZoneType.Graveyard, because: "the cast was reversed (CR 601.2c)");
         _bob.Zones.Hand.GetCards().Should().NotContain(bear);
     }
 }

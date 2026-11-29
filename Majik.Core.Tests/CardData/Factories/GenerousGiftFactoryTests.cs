@@ -127,7 +127,10 @@ public class GenerousGiftFactoryTests
         bears.SetZone(ZoneType.Graveyard);
         _bob.Zones.Graveyard.AddCard(bears);
 
-        await CastAndResolve_GenerousGift(bears);
+        // CR 601.2c: the target is already illegal when the spell is cast, so
+        // the cast is reversed and nothing happens to the target (#3667).
+        var cast = () => CastAndResolve_GenerousGift(bears);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
 
         // No Elephant token created for anyone.
         _bob.Zones.Battlefield.GetCards()

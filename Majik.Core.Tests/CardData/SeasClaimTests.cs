@@ -76,6 +76,7 @@ public class SeasClaimTests
         mountain.SetOwner(_alice);
         mountain.SetController(_alice);
         OracleManaBinder.BindBasicLandMana(mountain, _alice);
+        _alice.Zones.Library.AddCard(mountain); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(mountain, ZoneType.Library, ZoneType.Battlefield, _alice);
 
         // Baseline: Mountain taps for {R}.
@@ -84,6 +85,7 @@ public class SeasClaimTests
 
         var sc = SeasClaimFactory.Create(_alice, _effects, _bus);
         sc.AttachTo(mountain);
+        _alice.Zones.Library.AddCard(sc); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(sc, ZoneType.Library, ZoneType.Battlefield, _alice);
 
         var attached = EffectiveManaAbilities.For(mountain, _effects, _alice);
@@ -112,6 +114,7 @@ public class SeasClaimTests
         mountain.SetOwner(_alice);
         mountain.SetController(_alice);
         OracleManaBinder.BindBasicLandMana(mountain, _alice);
+        _alice.Zones.Library.AddCard(mountain); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(mountain, ZoneType.Library, ZoneType.Battlefield, _alice);
 
         var sc = SeasClaimFactory.Create(_alice, _effects, _bus);

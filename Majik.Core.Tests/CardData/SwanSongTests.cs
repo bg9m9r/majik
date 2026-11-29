@@ -123,10 +123,11 @@ public class SwanSongTests
         agent.QueueMana(ManaPayment.Empty);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
-        await _flow.CastAsync(
+        // CR 601.2c: the target is already illegal when the spell is cast, so
+        // the cast is reversed and nothing happens to the target (#3667).
+        var cast = () => _flow.CastAsync(
             _alice, card, SwanSongFactory.BuildSpellDefinition(o => o, _stack, _zones), agent, ctx, alternativeCost: null);
-
-        _resolver.ResolveTop(_stack);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
 
         bobBear.Zone.Should().NotBe(ZoneType.Graveyard, because: "creature spell is not a legal target");
         _bob.Zones.Battlefield.GetCards().OfType<Creature>()

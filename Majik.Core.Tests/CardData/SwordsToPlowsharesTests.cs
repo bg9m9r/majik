@@ -90,6 +90,7 @@ public class SwordsToPlowsharesTests
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.SetOwner(_bob);
         bear.SetController(_bob);
+        _bob.Zones.Library.AddCard(bear); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(bear, ZoneType.Library, ZoneType.Battlefield, _bob);
 
         var startingLife = _bob.LifeTotal;
@@ -113,6 +114,7 @@ public class SwordsToPlowsharesTests
             _alice.Zones.Graveyard.GetCards().Concat(_bob.Zones.Graveyard.GetCards());
         var goyf = TarmogoyfFactory.Create(_bob, effects, _bus, allGraveyards);
         goyf.ActiveEffects = effects;
+        _bob.Zones.Library.AddCard(goyf); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(goyf, ZoneType.Library, ZoneType.Battlefield, _bob);
 
         // Three distinct card types in graveyards (Instant, Sorcery, Artifact).
@@ -151,6 +153,7 @@ public class SwordsToPlowsharesTests
         var wall = new Creature("Tiny Wall", "{W}", 0, 1);
         wall.SetOwner(_bob);
         wall.SetController(_bob);
+        _bob.Zones.Library.AddCard(wall); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(wall, ZoneType.Library, ZoneType.Battlefield, _bob);
 
         var stp = SwordsToPlowsharesFactory.Create(_alice);

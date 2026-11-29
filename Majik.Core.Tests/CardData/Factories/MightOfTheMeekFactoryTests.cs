@@ -157,23 +157,25 @@ public class MightOfTheMeekFactoryTests
     // ── Fizzle: illegal target still draws ────────────────────────────────────
 
     [Fact]
-    public async Task TargetNotOnBattlefield_NoBuff_StillDraws()
+    public async Task TargetNotOnBattlefield_CastIsReversed_NoBuff_NoDraw()
     {
-        // CR 608.2b — illegal target at resolution → the buff clause no-ops, but
-        // the independent "Draw a card." sentence still fires.
+        // A creature in the graveyard is not a legal target for "target
+        // creature": the cast is reversed (CR 601.2c), so neither the buff nor
+        // the draw happens.
         var dead = new Creature("Grizzly Bears", "{1}{G}", 2, 2, subtypes: new[] { CardSubtype.Bear })
         { Owner = _alice, Controller = _alice, ActiveEffects = new ContinuousEffectsService() };
         dead.SetZone(ZoneType.Graveyard);
         _alice.Zones.Graveyard.AddCard(dead);
         FillLibrary(_alice, 3);
-        var handBefore = _alice.Zones.Hand.GetCards().Count();
 
-        await CastAndResolve(dead);
+        // CR 601.2c: the target is already illegal when the spell is cast, so
+        // the cast is reversed and nothing happens to the target (#3667).
+        var cast = () => CastAndResolve(dead);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
 
         dead.GetPower().Should().Be(2);
         dead.ActiveEffects!.Compute(dead).Keywords.Contains("Trample").Should().BeFalse();
-        _alice.Zones.Hand.GetCards().Count().Should().Be(handBefore + 1,
-            because: "the cantrip is an independent sentence and fires even on a fizzled target");
+        _alice.Zones.Library.GetCards().Count().Should().Be(3, because: "the reversed spell draws nothing");
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

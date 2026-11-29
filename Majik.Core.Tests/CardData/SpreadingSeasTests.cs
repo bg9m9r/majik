@@ -92,6 +92,7 @@ public class SpreadingSeasTests
         forest.SetOwner(_alice);
         forest.SetController(_alice);
         OracleManaBinder.BindBasicLandMana(forest, _alice);
+        _alice.Zones.Library.AddCard(forest); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(forest, ZoneType.Library, ZoneType.Battlefield, _alice);
 
         // Baseline: a printed Forest taps for {G}.
@@ -105,6 +106,7 @@ public class SpreadingSeasTests
         // scope predicate is evaluated lazily), but doing it pre-move
         // exercises the simpler control flow.
         ss.AttachTo(forest);
+        _alice.Zones.Library.AddCard(ss); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(ss, ZoneType.Library, ZoneType.Battlefield, _alice);
 
         var attached = EffectiveManaAbilities.For(forest, _effects, _alice);
@@ -128,10 +130,12 @@ public class SpreadingSeasTests
         forest.SetOwner(_alice);
         forest.SetController(_alice);
         OracleManaBinder.BindBasicLandMana(forest, _alice);
+        _alice.Zones.Library.AddCard(forest); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(forest, ZoneType.Library, ZoneType.Battlefield, _alice);
 
         var ss = SpreadingSeasFactory.Create(_alice, _effects, _bus);
         ss.AttachTo(forest);
+        _alice.Zones.Library.AddCard(ss); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(ss, ZoneType.Library, ZoneType.Battlefield, _alice);
 
         // Sanity: Forest is currently an Island, tapping for {U}.
@@ -169,6 +173,7 @@ public class SpreadingSeasTests
         // Fire a synthetic CardMovedEvent for this card hitting the
         // battlefield — IsTriggered should be true.
         // Library → Battlefield via ZoneService to set zone state too.
+        _alice.Zones.Library.AddCard(ss); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(ss, ZoneType.Library, ZoneType.Battlefield, _alice);
         var etb = new CardMovedEvent(ss, ZoneType.Library, ZoneType.Battlefield);
         trigger.IsTriggered(etb).Should().BeTrue();
@@ -195,6 +200,7 @@ public class SpreadingSeasTests
         forest.SetOwner(_alice);
         forest.SetController(_alice);
         OracleManaBinder.BindBasicLandMana(forest, _alice);
+        _alice.Zones.Library.AddCard(forest); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(forest, ZoneType.Library, ZoneType.Battlefield, _alice);
 
         var ss = SpreadingSeasFactory.Create(_alice, _effects, _bus);
@@ -290,6 +296,7 @@ public class SpreadingSeasTests
         forest.SetOwner(_alice);
         forest.SetController(_alice);
         OracleManaBinder.BindBasicLandMana(forest, _alice);
+        _alice.Zones.Library.AddCard(forest); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(forest, ZoneType.Library, ZoneType.Battlefield, _alice);
 
         var ss = SpreadingSeasFactory.Create(_alice, _effects, _bus);
