@@ -21,7 +21,7 @@ public class DeckValidationTableTests(ITestOutputHelper output)
     /// <summary>Unproved lines per deck. Must equal the table's gap; shrink-only.</summary>
     private static readonly Dictionary<string, int> GapAllowance = new(StringComparer.Ordinal)
     {
-        ["Burn"] = 72,
+        ["Burn"] = 65,
         // #3907: Grist line 3's proof is withdrawn (+1).
         ["Yawg"] = 83,
     };
