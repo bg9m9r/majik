@@ -16,6 +16,12 @@ public sealed record LineVerdict(OracleLine Line, Presence Presence, string Why)
     /// <summary>The activated ability matched to the line, when one was; it is
     /// then judged in play as well (<see cref="DeckCoverage"/>).</summary>
     public object? Ability { get; init; }
+
+    /// <summary>For an ability that works from the hand or a graveyard: its
+    /// position among the card's such abilities
+    /// (<see cref="RealGameProbe.OffBattlefieldAbilities"/>); it is judged by
+    /// activating it from there.</summary>
+    public int? OffBattlefieldOrdinal { get; init; }
 }
 
 /// <summary>
@@ -34,10 +40,11 @@ public sealed record LineVerdict(OracleLine Line, Presence Presence, string Why)
 /// cannot say.</item>
 /// </list>
 /// Ways to cast that a player seat is never offered (CR 601.2b: only the
-/// normal cast, flashback, pitch costs and casts from exile are offered),
-/// and abilities of a card in hand or a graveyard (a player seat can only
-/// activate abilities of permanents it controls) are absent in a real game
-/// whatever the card carries.
+/// normal cast, flashback, pitch costs and casts from exile are offered) are
+/// absent in a real game whatever the card carries. An ability that works
+/// from the hand or a graveyard (CR 113.6: cycling, channel) is matched to an
+/// activated ability whose cost names that zone, and then judged by
+/// activating it from there.
 /// </summary>
 public static class AbilityPresence
 {
@@ -69,7 +76,7 @@ public static class AbilityPresence
     };
 
     /// <summary>Abilities activated from the hand or a graveyard (CR 602.1, 702.29, 702.84 …).</summary>
-    private static readonly HashSet<string> OffBattlefieldAbilities = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> OffBattlefieldKeywords = new(StringComparer.OrdinalIgnoreCase)
     {
         "Cycling", "Channel", "Ninjutsu", "Transmute", "Forecast", "Unearth", "Embalm", "Eternalize", "Encore", "Scavenge",
     };
@@ -97,7 +104,15 @@ public static class AbilityPresence
         var protection = abilities.OfType<ProtectionAbility>().Count();
         var mana = abilities.OfType<IManaAbility>().Cast<object>().ToList();
         var loyalty = abilities.OfType<LoyaltyAbility>().ToList();
-        var activated = abilities.OfType<IActivatedAbility>().Where(a => a is not IManaAbility).Cast<object>().ToList();
+        var activated = abilities.OfType<IActivatedAbility>().Where(a => a is not IManaAbility && !ActivationZone.IsOffBattlefield(a)).Cast<object>().ToList();
+        // CR 113.6 — abilities that work from the hand or a graveyard, taken
+        // in order by the lines that print them.
+        var offBattlefield = RealGameProbe.OffBattlefieldAbilities(card.Abilities);
+        var offTaken = 0;
+        LineVerdict OffBattlefield(OracleLine l, string what) => offTaken < offBattlefield.Count
+            ? new LineVerdict(l, Presence.Present, what + ": an activated ability that works from the hand or a graveyard")
+                { Ability = offBattlefield[offTaken], OffBattlefieldOrdinal = offTaken++ }
+            : new LineVerdict(l, Presence.Absent, what + ": no activated ability for it that works from the hand or a graveyard");
         var triggered = abilities.OfType<ITriggeredAbility>().Cast<object>()
             .Concat(RegisteredTriggers(facade, card).Where(t => !abilities.Contains(t))).Distinct().ToList();
         var statics = abilities.OfType<IStaticAbility>().Where(s => s is not KeywordAbility).Cast<object>()
@@ -116,7 +131,7 @@ public static class AbilityPresence
                     verdicts[i] = new LineVerdict(l, Presence.NotJudgedHere, "spell text: judged by the cast");
                     break;
                 case LineKind.Keyword:
-                    verdicts[i] = JudgeKeyword(l, card, keywordMarkers, ref protection, castOptionKinds, activated);
+                    verdicts[i] = JudgeKeyword(l, card, keywordMarkers, ref protection, castOptionKinds, activated, OffBattlefield);
                     break;
                 case LineKind.Loyalty:
                     var match = loyalty.FirstOrDefault(a => LoyaltyText(a.LoyaltyChange) == l.Cost || l.Cost!.EndsWith("X", StringComparison.Ordinal));
@@ -128,7 +143,7 @@ public static class AbilityPresence
                     break;
                 case LineKind.Activated:
                     if (IsOffBattlefieldCost(l.Cost!) || IsOffBattlefieldCost(l.Text))
-                        verdicts[i] = new LineVerdict(l, Presence.Absent, "activated from the hand or a graveyard: a player seat cannot activate it");
+                        verdicts[i] = OffBattlefield(l, "activated");
                     break;
             }
         }
@@ -159,7 +174,7 @@ public static class AbilityPresence
         }
         // Pass 3: what is left is absent, or cannot tell when an unmatched hook remains.
         var leftovers = new List<string>();
-        if (activated.Count > 0) leftovers.Add($"{activated.Count} unmatched activated");
+        if (activated.Count + offBattlefield.Count - offTaken > 0) leftovers.Add($"{activated.Count + offBattlefield.Count - offTaken} unmatched activated");
         if (triggered.Count > 0) leftovers.Add($"{triggered.Count} unmatched triggered");
         if (statics.Count > 0) leftovers.Add($"{statics.Count} unmatched static");
         if (mana.Count > 0) leftovers.Add($"{mana.Count} unmatched mana");
@@ -193,7 +208,7 @@ public static class AbilityPresence
     }
 
     private static LineVerdict JudgeKeyword(OracleLine l, ICard card, List<string> markers, ref int protection,
-        ISet<string> castOptionKinds, List<object> activated)
+        ISet<string> castOptionKinds, List<object> activated, Func<OracleLine, string, LineVerdict> offBattlefield)
     {
         var k = l.Keyword!;
         if (string.Equals(k, "Flashback", StringComparison.OrdinalIgnoreCase))
@@ -210,8 +225,9 @@ public static class AbilityPresence
         {
             return new LineVerdict(l, Presence.Absent, $"{k}: a player seat is never offered this way to cast");
         }
-        if (OffBattlefieldAbilities.Contains(k))
-            return new LineVerdict(l, Presence.Absent, $"{k}: activated from the hand or a graveyard, which a player seat cannot do");
+        // CR 702.29e — typecycling ("Islandcycling", "Basic landcycling") is cycling.
+        if (OffBattlefieldKeywords.Contains(k) || k.EndsWith("cycling", StringComparison.OrdinalIgnoreCase))
+            return offBattlefield(l, k);
         if (BattlefieldActivated.Contains(k))
         {
             // The keyword's own ability object (EquipActivatedAbility) when

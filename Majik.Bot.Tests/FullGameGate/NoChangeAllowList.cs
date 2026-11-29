@@ -23,6 +23,7 @@ public static class NoChangeAllowList
     public static readonly IReadOnlyDictionary<string, NoChangeEntry> Entries = new Dictionary<string, NoChangeEntry>(StringComparer.Ordinal)
     {
         ["NoChange|Activation|Aether Vial"] = Undiagnosed(),
+        ["NoChange|Activation|Agatha's Soul Cauldron"] = Undiagnosed(),
         ["NoChange|Activation|Arcbound Ravager"] = Undiagnosed(),
         ["NoChange|Activation|Artist's Talent"] = Undiagnosed(),
         ["NoChange|Activation|Blade of the Bloodchief"] = Undiagnosed(),
@@ -53,6 +54,7 @@ public static class NoChangeAllowList
         ["NoChange|Cast|Stubborn Denial"] = Defect(3553, "the spell template binds 'target spell' for 'target noncreature spell', so the bot aims it at a creature spell and the effect does nothing (the factory definition is unused, #3617)"),
         ["NoChange|Cast|Supreme Verdict"] = Undiagnosed(),
         ["NoChange|Cast|Thraben Charm"] = Defect(3656, "modal spell bound with no effects"),
+        ["NoChange|Cast|Tribal Flames"] = LegitimateNoOp("cast with only fetch lands in play: no basic land types, so it deals 0 damage, which is no damage (CR 120.8)"),
         ["NoChange|Cast|Violent Outburst"] = Undiagnosed(),
         ["NoChange|Cast|Violent Urge"] = Undiagnosed(),
         ["NoChange|Cast|Wish"] = Undiagnosed(),
