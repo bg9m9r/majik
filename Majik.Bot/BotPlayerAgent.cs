@@ -384,7 +384,17 @@ public sealed class BotPlayerAgent : IPlayerAgent
         string question,
         string? sourceCardName,
         CancellationToken ct = default)
-        => WrapAsync(() => true, ct);
+        // CR 119.4 / 704.5a — a "pay N life" offer that would take the bot to
+        // 0 or less loses the game, so the bot declines it.
+        => WrapAsync(() => !(LifeOffered(question) is { } life
+            && Majik.Core.Rules.LifePayment.IsLethal(_self, life)), ct);
+
+    private static readonly System.Text.RegularExpressions.Regex PayLife =
+        new(@"pay (\d+) life", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>The life a yes/no prompt asks the bot to pay, if it asks.</summary>
+    private static int? LifeOffered(string question) =>
+        PayLife.Match(question ?? string.Empty) is { Success: true } m ? int.Parse(m.Groups[1].Value) : null;
 
     /// <summary>
     /// PLAN 01 (Slice C) — declarative choice sink. Yes/No routes through this

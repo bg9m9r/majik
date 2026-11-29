@@ -226,7 +226,7 @@ public class AdditionalCost : ICost, IBusAwareCost
                 && !permanent.IsTapped
                 && Abilities.SummoningSicknessTapGate.CanTapForAbility(permanent),
             AdditionalCostType.Sacrifice => _costParameter is Cards.Permanent permanent && permanent.Controller == player,
-            AdditionalCostType.PayLife => _costParameter is int amount && player.LifeTotal > amount,
+            AdditionalCostType.PayLife => _costParameter is int amount && Rules.LifePayment.CanPay(player, amount),
 
             // CR 118.3 / CR 602.2 — the bearer must hold at least the required
             // number of counters of the named type for the cost to be payable.
