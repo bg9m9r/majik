@@ -837,6 +837,18 @@ public class Player
             red: blockedR, green: blockedG, colorless: blockedC);
         return spendable.CanPay(cost);
     }
+    /// <summary>
+    /// CR 106.4 — the floating pool without the spend-restricted mana
+    /// <paramref name="context"/> does not permit (what that spend can use).
+    /// </summary>
+    public ValueObjects.ManaPool SpendablePool(Mana.ManaSpendContext context) =>
+        _manaPool.RemoveColored(
+            white: CountBlockedSlots(ValueObjects.ManaColor.White, context),
+            blue: CountBlockedSlots(ValueObjects.ManaColor.Blue, context),
+            black: CountBlockedSlots(ValueObjects.ManaColor.Black, context),
+            red: CountBlockedSlots(ValueObjects.ManaColor.Red, context),
+            green: CountBlockedSlots(ValueObjects.ManaColor.Green, context),
+            colorless: CountBlockedSlots(ValueObjects.ManaColor.Colorless, context));
 
     /// <summary>
     /// CR 106.4 — pay <paramref name="cost"/> honouring spend restrictions under

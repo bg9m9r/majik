@@ -813,12 +813,9 @@ internal sealed class SearchStrategy : IBotStrategy
         if (sandboxAction.Targets.Count == 0)
         {
             // preserves: liveCard (remapped by InstanceId), HoldPriority, AlternativeCost, AdditionalCosts
-            return new PriorityAction.CastSpell(
-                liveCard,
-                Array.Empty<object>(),
-                sandboxAction.HoldPriority,
-                sandboxAction.AlternativeCost,
-                sandboxAction.AdditionalCosts);
+            // (kicker / evoke costs rebound to the live cards they name).
+            return (PriorityAction?)CastCostRemap.Rebind(sandboxAction, liveCard, self, Array.Empty<object>())
+                ?? _heuristic.PickPriorityAction(ctx, self);
         }
 
         // Non-empty targets: attempt best-effort remap by InstanceId / Player.Id.
@@ -858,12 +855,9 @@ internal sealed class SearchStrategy : IBotStrategy
         }
 
         // preserves: liveCard, remappedTargets, HoldPriority, AlternativeCost, AdditionalCosts
-        return new PriorityAction.CastSpell(
-            liveCard,
-            remappedTargets,
-            sandboxAction.HoldPriority,
-            sandboxAction.AlternativeCost,
-            sandboxAction.AdditionalCosts);
+        // (kicker / evoke costs rebound to the live cards they name).
+        return (PriorityAction?)CastCostRemap.Rebind(sandboxAction, liveCard, self, remappedTargets)
+            ?? _heuristic.PickPriorityAction(ctx, self);
     }
 
     /// <summary>

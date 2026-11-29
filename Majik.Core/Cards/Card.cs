@@ -220,6 +220,13 @@ public class Card : ICard
             {
                 leaving.ResetOnLeaveBattlefield();
             }
+            // CR 400.7 / 702.33 — "kicked" describes the spell. A card that
+            // leaves the stack any way (resolved, countered, Remanded,
+            // reversed) is a new object that was not kicked.
+            if (previousZone == ZoneType.Stack && value != ZoneType.Stack && (WasKicked || TimesKicked > 0))
+            {
+                ClearWasKicked();
+            }
             // CR 400.7 / 406.3 — a card leaving exile is a new object, face up.
             if (previousZone == ZoneType.Exile && value != ZoneType.Exile)
             {
@@ -380,6 +387,26 @@ public class Card : ICard
     public void SetSuspendTimeCounters(int? counters)
     {
         SuspendTimeCounters = counters;
+    }
+
+    /// <summary>
+    /// CR 702.33a — the card's printed kicker mana cost, read from its oracle
+    /// text when a deck card is built. Null for a card without (a plain mana)
+    /// kicker. Lets a kicked cast be offered without per-card wiring.
+    /// </summary>
+    public ValueObjects.ManaCost? PrintedKickerCost { get; private set; }
+
+    /// <summary>
+    /// CR 702.74a — the card's printed evoke cost, read from its oracle text
+    /// when a deck card is built. Null for a card without evoke.
+    /// </summary>
+    public Majik.Core.CardData.EvokeDescriptor? PrintedEvoke { get; private set; }
+
+    /// <summary>Record the card's printed kicker and evoke costs (deck build time).</summary>
+    public void SetPrintedCastCosts(ValueObjects.ManaCost? kicker, Majik.Core.CardData.EvokeDescriptor? evoke)
+    {
+        PrintedKickerCost = kicker;
+        PrintedEvoke = evoke;
     }
 
     /// <summary>
@@ -2020,6 +2047,8 @@ public class Card : ICard
         PrintedFlashback = src.PrintedFlashback;        // printed flashback (CR 702.34a)
         PrintedSuspend = src.PrintedSuspend;            // printed suspend (CR 702.62a)
         SuspendTimeCounters = src.SuspendTimeCounters;  // time counters while suspended (CR 702.62b)
+        PrintedKickerCost = src.PrintedKickerCost;      // printed kicker (CR 702.33a)
+        PrintedEvoke = src.PrintedEvoke;                // printed evoke (CR 702.74a)
         MiracleCost = src.MiracleCost;                  // printed miracle cost (CR 702.94)
         RuntimeMiracleCost = src.RuntimeMiracleCost;    // open miracle window (CR 702.94b)
         RuntimeGraveyardCastCost = src.RuntimeGraveyardCastCost;

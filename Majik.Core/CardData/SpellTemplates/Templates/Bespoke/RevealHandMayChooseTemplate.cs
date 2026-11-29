@@ -19,9 +19,10 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 /// Cards: Binding Negotiation, Nightsnare, Reckoner Shakedown, Specter's
 /// Shriek, Traumatic Revelation.
 ///
-/// v1 stub: always-pick (the caster always "may choose"), so the discard or
-/// exile branch always fires. Trailing "If you don't" riders are dropped, as
-/// are downstream rider clauses on the "If you do" path.
+/// The caster chooses among the cards matching the filter while the hand is
+/// revealed (CR 701.20) and may decline (CR 608.2d). A discard goes through
+/// <see cref="Majik.Core.Primitives.Fx.DiscardCard"/> (CR 701.9). Trailing
+/// "If you don't" riders and riders on the "If you do" path are dropped.
 /// </summary>
 public sealed class RevealHandMayChooseTemplate : ISpellTemplate
 {
@@ -40,16 +41,19 @@ public sealed class RevealHandMayChooseTemplate : ISpellTemplate
     {
         var m = Pattern.Match(oracleText);
         if (!m.Success) return null;
+        var filter = m.Groups["filter"].Success ? m.Groups["filter"].Value.Trim() : "";
+        if (!HandCardFilter.IsSupported(filter)) return null;
         var verb = m.Groups["verb"].Value.ToLowerInvariant();
         // Normalise: "discards" → "discard", "exiles" → "exile".
         verb = verb.TrimEnd('s');
-        return new Dictionary<string, string> { ["verb"] = verb };
+        return new Dictionary<string, string> { ["verb"] = verb, ["filter"] = filter };
     }
 
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx)
     {
         var verb = @params.GetValueOrDefault("verb", "discard");
         var toExile = verb == "exile";
+        var eligible = HandCardFilter.Parse(@params.GetValueOrDefault("filter", "")) ?? (_ => true);
         var resolver = ctx.Resolver;
         var eventBus = ctx.EventBus;
         return new SpellDefinition(
@@ -58,26 +62,17 @@ public sealed class RevealHandMayChooseTemplate : ISpellTemplate
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
-                return new IEffect[] { new Effect($"reveal-hand-may-choose-{verb}", () =>
+                return new IEffect[] { new Effect($"reveal-hand-may-choose-{verb}", async ctx =>
                 {
                     if (target is not Player tp) return;
-                    // CR 701.16 — opponent reveals their hand before the
-                    // caster makes their "may choose" decision.
+                    // CR 701.20 — the hand stays revealed while the caster
+                    // makes the "may choose" decision.
                     using var revealedHand = RevealHelper.RevealHand(eventBus, tp, "RevealHandMayChoose");
-                    var pick = tp.Zones.Hand.GetCards()
-                        .FirstOrDefault(c => !c.HasType(Majik.Core.Cards.Types.CardType.Land));
+                    var cards = tp.Zones.Hand.GetCards().Where(eligible).ToList();
+                    var pick = await HandChoice.ChooseAmongAsync(ctx, tp, cards, optional: true).ConfigureAwait(false);
                     if (pick is null) return;
-                    tp.Zones.Hand.RemoveCard(pick);
-                    if (toExile)
-                    {
-                        tp.Zones.Exile.AddCard(pick);
-                        pick.SetZone(ZoneType.Exile);
-                    }
-                    else
-                    {
-                        tp.Zones.Graveyard.AddCard(pick);
-                        pick.SetZone(ZoneType.Graveyard);
-                    }
+                    if (toExile) Majik.Core.Primitives.Fx.MoveToExile(pick);
+                    else Majik.Core.Primitives.Fx.DiscardCard(tp, pick, wasCost: false, eventBus);
                 }) };
             });
     }

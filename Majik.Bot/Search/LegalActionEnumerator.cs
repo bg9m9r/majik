@@ -115,11 +115,39 @@ internal static class LegalActionEnumerator
                 //   + main phase + empty stack — checked above).
                 if (!instantSpeed && !sorceryWindow) continue;
 
+                var targetsExist = TargetsExist(card, self, ctx);
+
+                // CR 702.33a / 601.2f — the kicked cast (printed cost plus the
+                // kicker, paid together) comes before the plain cast, so a
+                // policy that ties the two prefers kicking when it can pay.
+                if (Majik.Core.Costs.PrintedCastCosts.Kicker(card) is { } kicker
+                    && ApproxCmc(card) + kicker.KickerCost.TotalValue <= manaAvailable
+                    && targetsExist)
+                {
+                    result.Add(new PriorityAction.CastSpell(
+                        card, Array.Empty<object>(), AdditionalCosts: new[] { kicker }));
+                }
+
                 // CR 118.6 — a card with no mana cost (Living End) can't be cast
                 // for its mana cost; it is not offered as a normal cast.
                 var hasManaCost = card is not Card { ManaCost: var printed } || !string.IsNullOrWhiteSpace(printed);
-                if (hasManaCost && ApproxCmc(card) <= manaAvailable && TargetsExist(card, self, ctx))
+                if (hasManaCost && ApproxCmc(card) <= manaAvailable && targetsExist)
                     result.Add(new PriorityAction.CastSpell(card, Array.Empty<object>()));
+
+                // CR 702.74a — evoke: the alternative cost (mana, or a card of
+                // the named colour exiled from hand). For an evoke that exiles
+                // a card, only the cheapest card to give up is offered, which
+                // keeps the search from branching on every candidate.
+                var evoke = Majik.Core.Costs.PrintedCastCosts.Evokes(card, self)
+                    .Where(e => e.AlternativeManaCost.TotalValue <= manaAvailable && e.CanCastFor(card, self))
+                    .OrderBy(e => e.ExiledCard is { } exiled ? ApproxCmc(exiled) : 0)
+                    .FirstOrDefault();
+                if (evoke != null)
+                {
+                    result.Add(new PriorityAction.CastSpell(
+                        card, Array.Empty<object>(), AlternativeCost: evoke));
+                }
+
 
                 // CR 702.62a — suspend it instead, whenever it could be cast:
                 // pay the suspend cost and exile it with its time counters. Its

@@ -68,7 +68,7 @@ public static class AbilityPresence
     /// kinds <see cref="CastOptions"/> lists; these are never among them.</summary>
     private static readonly HashSet<string> CastTimeWays = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Kicker", "Multikicker", "Evoke", "Dash", "Blitz", "Escape", "Overload", "Spectacle", "Surge",
+        "Multikicker", "Dash", "Blitz", "Escape", "Overload", "Spectacle", "Surge",
         "Emerge", "Bestow", "Foretell", "Plot", "Disturb", "Mutate", "Entwine", "Escalate", "Replicate", "Splice",
         "Buyback", "Retrace", "Jump-start", "Megamorph", "Morph", "Disguise", "Cleave", "Squad", "Offspring",
         "Bargain", "Casualty", "Prototype", "Miracle", "Awaken", "Freerunning", "Prowl", "Aftermath", "Fuse",
@@ -228,6 +228,20 @@ public static class AbilityPresence
             return card is Card { PrintedSuspend: not null } || castOptionKinds.Contains("Suspend")
                 ? new LineVerdict(l, Presence.Present, "suspend option")
                 : new LineVerdict(l, Presence.Absent, "Suspend: this suspend cost is never offered to a player seat");
+        }
+        // CR 702.33a / 702.74a — kicker and evoke are offered as cast options
+        // when the deck card carries the printed cost (read from its text).
+        if (string.Equals(k, "Kicker", StringComparison.OrdinalIgnoreCase))
+        {
+            return card is Card { PrintedKickerCost: not null } || castOptionKinds.Contains("Kicked")
+                ? new LineVerdict(l, Presence.Present, "kicked cast option")
+                : new LineVerdict(l, Presence.Absent, "Kicker: this kicker cost is never offered to a player seat");
+        }
+        if (string.Equals(k, "Evoke", StringComparison.OrdinalIgnoreCase))
+        {
+            return card is Card { PrintedEvoke: not null } || castOptionKinds.Contains("Evoke")
+                ? new LineVerdict(l, Presence.Present, "evoke cast option")
+                : new LineVerdict(l, Presence.Absent, "Evoke: this evoke cost is never offered to a player seat");
         }
         if (CastTimeWays.Contains(k))
         {

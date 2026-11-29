@@ -941,20 +941,33 @@ public sealed class TurnDriver
             var cost = suspend.AlternativeManaCost;
             if (cost.TotalValue > 0)
             {
+                // CR 116.2f / 106.4 — the suspend cost is paid as a special
+                // action, not for a spell: one spend context (none) for the
+                // offer (PriorityLegalActions), auto-pay, the refusal of a
+                // named answer and the payment, so restricted mana (Cavern of
+                // Souls) is never counted.
+                var spend = Majik.Core.Mana.ManaSpendContext.None;
                 var payment = Majik.Core.Players.Agents.ManaPayment.Empty;
-                if (!actor.ManaPool.CanPay(cost))
+                if (!actor.SpendablePool(spend).CanPay(cost))
                 {
                     var subject = new Majik.Core.Players.Agents.ManaPaymentSubject(
-                        card, castFlow.PeekNextCastId(card), manaResolver.CanAfford(actor, cost));
+                        card, castFlow.PeekNextCastId(card),
+                        manaResolver.TryAutoSelectSources(actor, cost, out _, exclude: null, spend))
+                    {
+                        Refusal = answer => Majik.Core.Costs.ActivationMana.RefusalFor(
+                            actor, cost, answer, exclude: null, spend, manaResolver,
+                            autoAvailable: true, card.Name),
+                    };
                     payment = await _agents[actor].ChooseManaSourcesForAsync(ctx, cost, subject, ct);
                     if (payment.IsCancelled) throw new Majik.Core.Players.Agents.CastCancelledException();
                     if (payment.Sources.Count == 0
-                        && manaResolver.TryAutoSelectSources(actor, cost, out var autoPayment))
+                        && manaResolver.TryAutoSelectSources(actor, cost, out var autoPayment, exclude: null, spend))
                     {
                         payment = autoPayment;
                     }
                 }
-                if (!manaResolver.Pay(actor, cost, payment, spentOn: card, spendAsAnyColor: false, out _, out _))
+                // spentOn: null pays with the spend context None (not a spell).
+                if (!manaResolver.Pay(actor, cost, payment, spentOn: null, spendAsAnyColor: false, out _, out _))
                 {
                     _agents[actor].NotifyActionReversed($"{card.Name} was not suspended: its suspend cost {cost} could not be paid.");
                     return false;
@@ -1121,9 +1134,12 @@ public sealed class TurnDriver
             // three-arg overload folds in SpellCostIncreaseAbility riders
             // from every player's battlefield (Sphere of Resistance,
             // Trinisphere, Thalia, Damping Sphere).
+            // CR 601.2f — a kicker's mana is part of the total cost before
+            // increases and reductions apply (KickerAdditionalCost.TotalCost).
             var cost = faceCostOverride
                 ?? cast.AlternativeCost?.AlternativeManaCost
-                ?? Majik.Core.Costs.CostReduction.GetEffectiveCost(castCard, actor, _players);
+                ?? Majik.Core.Costs.KickerAdditionalCost.TotalCost(castCard, actor, _players, cast.AdditionalCosts);
+            var kickerFolded = faceCostOverride is null && cast.AlternativeCost is null;
 
             // CR 601.2f — fold the announced X into the effective cost as
             // generic mana, mirroring SpellCastFlow.ComputeAndApplyTotalCost
@@ -1134,6 +1150,26 @@ public sealed class TurnDriver
             {
                 cost = cost.AddGenericCost(xv);
             }
+
+            // CR 601.2f / 702.33a — a kicker announced with the cast adds its
+            // mana to the total cost, paid in the same payment.
+            if (!kickerFolded) cost = Majik.Core.Costs.KickerAdditionalCost.AddManaPaidWithSpell(cost, cast.AdditionalCosts);
+            // CR 609.4b — "you may spend mana as though it were mana of any
+            // color to cast that spell" (Robber of the Rich). When the cast is
+            // happening under a runtime exile-cast grant that carries the
+            // any-color permission, AND this is that exile-cast (the alt cost is
+            // the ExileCastAlternativeCost reading the same grant), relax the
+            // colored pips so any mana qualifies (deferral:
+            // spend-mana-as-any-color-permission).
+            var spendAsAnyColor =
+                cast.AlternativeCost is Majik.Core.Costs.ExileCastAlternativeCost
+                && castCard is Majik.Core.Cards.Card grantCard
+                && grantCard.RuntimeExileCastSpendAsAnyColor
+                && ReferenceEquals(grantCard.RuntimeExileCastAllowedCaster, actor);
+            // The cost every check before payment uses: exactly what Pay pays
+            // (Pay folds the coloured pips the same way), so the offer, auto-pay
+            // and the refusal of a named answer accept what Pay accepts.
+            var payableCost = spendAsAnyColor ? cost.WithColoredFoldedToGeneric() : cost;
 
             // CR 601.2g + CR 106.4 — pay from the player's already-floating
             // mana pool first. When the pool fully covers the cost we don't
@@ -1147,7 +1183,7 @@ public sealed class TurnDriver
             // existing prompt route hits when the agent picks no sources.
             var canAutoPayFromPool = cost.HybridPips.Count == 0
                 && cost.PhyrexianPips.Count == 0
-                && actor.ManaPool.CanPay(cost);
+                && actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor)).CanPay(payableCost);
 
             ManaPayment payment;
             if (canAutoPayFromPool)
@@ -1160,7 +1196,18 @@ public sealed class TurnDriver
                 // auto-pay works on the prompt (display only).
                 var subject = new Majik.Core.Players.Agents.ManaPaymentSubject(
                     castCard, castFlow.PeekNextCastId(castCard),
-                    manaResolver.CanAfford(actor, cost));
+                    manaResolver.CanAfford(actor, payableCost, castCard))
+                {
+                    // CR 601.2g / 106.4 — the same rule as an ability's mana: an
+                    // answer naming sources that cannot pay is refused and the
+                    // prompt stays open.
+                    Refusal = answer => Majik.Core.Costs.ActivationMana.RefusalFor(
+                        actor, payableCost, answer, exclude: null,
+                        Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor), manaResolver,
+                        // An empty answer goes on to payment, which fails and
+                        // reverses the cast when nothing can pay (CR 732.1).
+                        autoAvailable: true, castCard.Name),
+                };
                 payment = await _agents[actor].ChooseManaSourcesForAsync(ctx, cost, subject, ct);
                 // CR 601.2 / CR 727 — remote player aborted the cast at
                 // the cost-payment prompt. Nothing has been paid yet
@@ -1184,25 +1231,13 @@ public sealed class TurnDriver
                 // existing Pay call — which fails gracefully and rotates the
                 // hand, same as before.
                 if (payment.Sources.Count == 0
-                    && !actor.ManaPool.CanPay(cost)
-                    && manaResolver.TryAutoSelectSources(actor, cost, out var autoPayment))
+                    && !actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor)).CanPay(payableCost)
+                    && manaResolver.TryAutoSelectSources(actor, payableCost, out var autoPayment, exclude: null,
+                        spend: Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor)))
                 {
                     payment = autoPayment;
                 }
             }
-            // CR 609.4b — "you may spend mana as though it were mana of any
-            // color to cast that spell" (Robber of the Rich). When the cast is
-            // happening under a runtime exile-cast grant that carries the
-            // any-color permission, AND this is that exile-cast (the alt cost is
-            // the ExileCastAlternativeCost reading the same grant), relax the
-            // colored pips so any mana qualifies (deferral:
-            // spend-mana-as-any-color-permission).
-            var spendAsAnyColor =
-                cast.AlternativeCost is Majik.Core.Costs.ExileCastAlternativeCost
-                && castCard is Majik.Core.Cards.Card grantCard
-                && grantCard.RuntimeExileCastSpendAsAnyColor
-                && ReferenceEquals(grantCard.RuntimeExileCastAllowedCaster, actor);
-
             // CR 601.2c / 601.2h / CR 732.1 — the mana payment is executed
             // INSIDE the cast flow, at the 601.2h step, i.e. AFTER target
             // collection (601.2c). If the cast becomes illegal before then
@@ -1509,16 +1544,18 @@ public sealed class TurnDriver
 
             // CR 601.2g / 602.2b — pay the mana from the pool and untapped
             // sources, as for a spell (#3692). Mirrors GameFacade.DispatchActivate.
-            if (!await Majik.Core.Costs.ActivationMana.EnsureInPoolAsync(
-                    actor, activate.Ability, costsToPay, _agents[actor], ctx, manaResolver))
-            {
-                throw new Majik.Core.Players.Agents.CastCancelledException();
-            }
+            var produced = await Majik.Core.Costs.ActivationMana.EnsureInPoolAsync(
+                    actor, activate.Ability, costsToPay, _agents[actor], ctx, manaResolver)
+                ?? throw new Majik.Core.Players.Agents.CastCancelledException();
+            // CR 732.1 — an activation that turns out illegal is reversed with
+            // the mana abilities its mana step activated: nothing stays tapped.
+            var activated = false;
 
             var activator = new Majik.Core.Services.AbilityActivator(_stack, _eventBus);
             try
             {
                 activator.ActivateAbility(activate.Ability, actor, targets, costsToPay, ctx);
+                activated = true;
             }
             catch (InvalidOperationException)
             {
@@ -1536,6 +1573,16 @@ public sealed class TurnDriver
                 // DispatchManaAbility: CostPayment validates every cost
                 // BEFORE paying any (atomic), so nothing was mutated when
                 // this throw fires.
+            }
+            finally
+            {
+                if (!activated)
+                {
+                    produced.Reverse();
+                    _agents[actor].NotifyActionReversed(
+                        $"Cannot activate {(activate.Ability.Source as Majik.Core.Cards.ICard)?.Name ?? "that ability"}: the activation was illegal" +
+                        (produced.IsEmpty ? " (CR 732.1)." : "; the mana abilities activated for it were reversed (CR 732.1)."));
+                }
             }
         }
 
