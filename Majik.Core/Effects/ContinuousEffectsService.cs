@@ -21,6 +21,10 @@ public sealed class ContinuousEffectsService
 {
     private readonly List<ContinuousEffect> _effects = new();
 
+    /// <summary>Registered continuous effects (the card-build double-registration
+    /// guard compares counts, #3654 stage 1).</summary>
+    public int EffectCount => _effects.Count;
+
     // -----------------------------------------------------------------------
     // CR 613 layer-pipeline memoization.
     //
@@ -1091,6 +1095,29 @@ public sealed class ContinuousEffectsService
         return r.Target == null || ReferenceEquals(r.Target, creature);
     }
 
+    /// <summary>
+    /// CR 305.7 — true while an effect sets <paramref name="permanent"/>'s land
+    /// subtypes to a basic land type (Blood Moon, Magus of the Moon, Harbinger
+    /// of the Seas, Spreading Seas): the land loses every ability generated
+    /// from its rules text and its old land types, and has only the intrinsic
+    /// mana ability of each basic land type it now has (CR 305.6). Everything
+    /// that lists a land's abilities reads this: its mana abilities
+    /// (<see cref="EffectiveManaAbilities"/>), the activated abilities a
+    /// player is offered and may activate, and its triggered abilities. The
+    /// abilities come back when the effect ends.
+    /// </summary>
+    public bool LosesRulesTextAbilities(Permanent permanent)
+    {
+        ArgumentNullException.ThrowIfNull(permanent);
+        foreach (var e in _effects)
+        {
+            if (e is not SetSubtypesEffect set) continue;
+            if (!set.Category.SetEquals(Majik.Core.Cards.Types.LandSubtypes.All)) continue;
+            if (!set.IsActive() || !set.AppliesTo(permanent)) continue;
+            return true;
+        }
+        return false;
+    }
     /// <summary>
     /// CR 602.5 / 605.1a — true iff any registered
     /// <see cref="ActivationRestrictionEffect"/> matches

@@ -145,6 +145,12 @@ public static class ActivatedAbilityRestrictions
     /// Used by Karn the Great Creator's "activated abilities of artifacts
     /// your opponents control can't be activated" static.
     /// </summary>
+    /// <summary>Restrictions registered in this game (guard tests).</summary>
+    internal static int RestrictionCount
+    {
+        get { var store = Current; lock (store.Gate) return store.ByName.Count + store.ByPredicate.Count; }
+    }
+
     public static void AddPredicateRestriction(object token, Predicate<IActivatedAbility> match)
     {
         ArgumentNullException.ThrowIfNull(token);

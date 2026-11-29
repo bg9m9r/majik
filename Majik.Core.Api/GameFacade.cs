@@ -280,6 +280,10 @@ public sealed class GameFacade : IDisposable
     /// </summary>
     internal Majik.Core.Stack.Stack LiveStack => _stack;
 
+    /// <summary>The game's live services (#3654 stage 1).</summary>
+    internal Majik.Core.CardData.GameServices Services => _services;
+    private readonly Majik.Core.CardData.GameServices _services;
+
     /// <summary>
     /// Test-only: the live per-turn state tally. Exposed as internal so
     /// simulation tests (SandboxParityTests) can pass it to
@@ -400,6 +404,10 @@ public sealed class GameFacade : IDisposable
         _resolver = new StackResolver(_bus, _zones, _sba);
         _priority = new PriorityManager(new List<Player> { alice, bob }, _stack, _bus, _triggers);
         _combatFlow = new CombatFlow(_bus, _sba, Replacements);
+
+        // #3654 stage 1 — the one bundle of live services both the deck-card
+        // build and the cast-time spell resolver use.
+        _services = new Majik.Core.CardData.GameServices(ContinuousEffects, Replacements, _triggers, _bus, _zones, _stack, () => new[] { _alice, _bob });
 
         _aliceAgent = new RemoteAgent(alice, LookupCard, LookupPlayer) { Layers = ContinuousEffects };
         _bobAgent = new RemoteAgent(bob, LookupCard, LookupPlayer) { Layers = ContinuousEffects };
@@ -621,6 +629,15 @@ public sealed class GameFacade : IDisposable
 
         async Task DispatchActivate(Player actor, PriorityAction.ActivateAbility activate, GameContext ctx)
         {
+            // CR 602.5c / 305.7 — an ability an effect says can't be activated
+            // (Pithing Needle, Stony Silence, a land under Blood Moon) is not
+            // offered; one sent anyway is refused before anything is paid.
+            if (Majik.Core.Rules.ActivatedAbilityRestrictions.IsActivatedAbilityRestricted(activate.Ability))
+            {
+                agents[actor].NotifyActionReversed(
+                    $"Cannot activate {(activate.Ability.Source as Majik.Core.Cards.ICard)?.Name ?? "that ability"}: an effect says it can't be activated (CR 602.5c).");
+                return;
+            }
             var targets = new List<Majik.Core.Targeting.ITarget>();
             if (activate.Ability is Majik.Core.Abilities.ActivatedAbility aa)
             {
@@ -704,6 +721,17 @@ public sealed class GameFacade : IDisposable
                 aaForX.SetChosenX(x);
                 costsToPay = Majik.Core.Costs.VariableXCostExpansion.Expand(
                     activate.Ability.Costs, x);
+            }
+
+            // CR 601.2g / 602.2b — the mana cost is paid from the pool and the
+            // player's untapped mana sources, as for a spell (#3692): the
+            // player is asked for sources (empty means auto-pay) and their
+            // mana is added to the pool before the costs are paid. A cancel
+            // is a no-op for PriorityLoop, as for a cast.
+            if (!await Majik.Core.Costs.ActivationMana.EnsureInPoolAsync(
+                    actor, activate.Ability, costsToPay, agents[actor], ctx, manaResolver))
+            {
+                throw new Majik.Core.Players.Agents.CastCancelledException();
             }
 
             var activator = new Majik.Core.Services.AbilityActivator(_stack, _bus);
@@ -870,14 +898,7 @@ public sealed class GameFacade : IDisposable
     /// resolver shape over its sandbox-local subsystems.</para>
     /// </summary>
     private Func<ICard, Player, Majik.Core.Stack.Stack?, SpellDefinition?>? BuildSpellDefinitionResolver()
-        => SpellDefinitionResolverFactory.Create(
-            _cardRepo,
-            replacements: Replacements,
-            effects: ContinuousEffects,
-            triggers: _triggers,
-            eventBus: _bus,
-            zones: _zones,
-            players: () => new[] { _alice, _bob });
+        => SpellDefinitionResolverFactory.Create(_cardRepo, _services);
 
     /// <summary>Replaces the Alice-seat agent (typically with a
     /// <see cref="Majik.Bot.BotPlayerAgent"/>). Must be called before
@@ -952,13 +973,13 @@ public sealed class GameFacade : IDisposable
         foreach (var card in aliceDeck)
         {
             var live = BuildDeckCard(card, alice, cardRepo, bus, facade.ContinuousEffects,
-                route, facade._triggers, facade._zones, facade._bus);
+                route, facade._triggers, facade._zones, facade._bus, facade._services);
             alice.Zones.GetZone(ZoneType.Library).AddCard(live);
         }
         foreach (var card in bobDeck)
         {
             var live = BuildDeckCard(card, bob, cardRepo, bus, facade.ContinuousEffects,
-                route, facade._triggers, facade._zones, facade._bus);
+                route, facade._triggers, facade._zones, facade._bus, facade._services);
             bob.Zones.GetZone(ZoneType.Library).AddCard(live);
         }
 
@@ -994,7 +1015,7 @@ public sealed class GameFacade : IDisposable
         var route = _routeThroughNamedFactories;
         foreach (var card in sideboard)
         {
-            var live = BuildDeckCard(card, seat, _cardRepo, Replacements, ContinuousEffects, route);
+            var live = BuildDeckCard(card, seat, _cardRepo, Replacements, ContinuousEffects, route, _triggers, _zones, _bus, _services);
             live.SetZone(ZoneType.Sideboard);
             seat.Zones.Sideboard.AddCard(live);
         }
@@ -1018,7 +1039,8 @@ public sealed class GameFacade : IDisposable
         bool routeThroughNamedFactories,
         TriggerManager? triggers = null,
         ZoneService? zones = null,
-        IEventBus? eventBus = null)
+        IEventBus? eventBus = null,
+        Majik.Core.CardData.GameServices? services = null)
     {
         var built = Majik.Core.CardData.DeckCardBuilder.BuildFromShell(
             shell: shell,
@@ -1029,7 +1051,8 @@ public sealed class GameFacade : IDisposable
             routeThroughNamedFactories: routeThroughNamedFactories,
             triggers: triggers,
             zones: zones,
-            eventBus: eventBus);
+            eventBus: eventBus,
+            services: services);
         // CR 702.34a — record printed flashback so the priority prompt can
         // offer a cast from the graveyard (CastOptions). Only a keyword line
         // ("Flashback {2}{R}") on an instant or sorcery counts; text that

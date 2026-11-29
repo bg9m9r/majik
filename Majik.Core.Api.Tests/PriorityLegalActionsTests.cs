@@ -304,23 +304,44 @@ public class PriorityLegalActionsTests
     }
 
     [Fact]
-    public void ActivatedAbility_ManaCost_RequiresFloatingMana_MatchingTheEngineDispatchGate()
+    public void ActivatedAbility_ManaCost_IsPayableFromUntappedSources_AsForACast()
     {
-        // The live dispatcher (TurnDriver.DispatchActivate) pays a non-mana
-        // activated ability's mana cost from the FLOATING POOL only
-        // (CostPayment.CanPayCosts → ManaPool.CanPay); an unfloated activation
-        // is silently dropped. The list therefore mirrors that gate.
-        UntappedBasic("Mountain", "R");
+        // #3692 — CR 602.2b / 601.2g-h: an activated ability's mana cost is
+        // paid from the floating pool and the player's untapped mana sources,
+        // as a spell's is; the dispatchers pay it the same way
+        // (ActivationMana.EnsureInPoolAsync).
         var shade = ReadyCreature("Shade", summoningSick: false);
         var pump = new ActivatedAbility(shade, _alice, costs: new ICost[] { new ManaCostCost(ManaCost.Parse("{R}")) });
         shade.AddAbility(pump);
 
-        var before = PriorityLegalActions.Build(Ctx(_alice, StepStateType.PreCombatMain, landPlayAvailable: false));
-        before.ActivatableAbilities.Should().NotContain(a => a.AbilityId == pump.Id);
+        var none = PriorityLegalActions.Build(Ctx(_alice, StepStateType.PreCombatMain, landPlayAvailable: false));
+        none.ActivatableAbilities.Should().NotContain(a => a.AbilityId == pump.Id, "nothing can pay {R}");
 
-        _alice.AddManaToPool(ManaCost.Parse("{R}"));
-        var after = PriorityLegalActions.Build(Ctx(_alice, StepStateType.PreCombatMain, landPlayAvailable: false));
-        after.ActivatableAbilities.Should().Contain(a => a.AbilityId == pump.Id && a.Kind == "Activated");
+        UntappedBasic("Mountain", "R");
+        var fromLand = PriorityLegalActions.Build(Ctx(_alice, StepStateType.PreCombatMain, landPlayAvailable: false));
+        fromLand.ActivatableAbilities.Should().Contain(a => a.AbilityId == pump.Id && a.Kind == "Activated",
+            "an untapped Mountain pays {R} with an empty pool");
+    }
+
+    [Fact]
+    public void ActivatedAbility_ThatTapsItsSource_CannotUseThatSourcesMana()
+    {
+        // CR 602.2b / 605.3a — a {T} in the cost taps the source, so it
+        // cannot also be tapped for mana to pay the same cost.
+        var land = UntappedBasic("Mountain", "R");
+        var ability = new ActivatedAbility(land, _alice, costs: new ICost[]
+        {
+            new ManaCostCost(ManaCost.Parse("{R}")),
+            AdditionalCost.Tap(land),
+        });
+        land.AddAbility(ability);
+
+        PriorityLegalActions.Build(Ctx(_alice, StepStateType.PreCombatMain, landPlayAvailable: false))
+            .ActivatableAbilities.Should().NotContain(a => a.AbilityId == ability.Id);
+
+        UntappedBasic("Mountain", "R");
+        PriorityLegalActions.Build(Ctx(_alice, StepStateType.PreCombatMain, landPlayAvailable: false))
+            .ActivatableAbilities.Should().Contain(a => a.AbilityId == ability.Id, "a second Mountain pays {R}");
     }
 
     [Fact]

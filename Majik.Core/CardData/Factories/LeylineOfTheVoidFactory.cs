@@ -1,3 +1,4 @@
+using Majik.Core.CardData;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -69,6 +70,23 @@ public static class LeylineOfTheVoidFactory
     public const string CardName = "Leyline of the Void";
     public const string PrintedManaCost = "{2}{B}{B}";
 
+    /// <summary>#3654 stage 1 — the deck-build entry point: wired against
+    /// the game's live services.</summary>
+    public static Enchantment Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        var card = Create(ctx.Owner, replacements: null);
+        // CR 614.1a — the graveyard rewrite applies while Leyline is in play.
+        ctx.WhileOnBattlefield(card, () =>
+        {
+            var rewrite = new LeylineOfTheVoidRewrite(card);
+            s.Replacements.Register<ZoneMoveIntent>(rewrite);
+            return () => s.Replacements.Unregister<ZoneMoveIntent>(rewrite);
+        });
+        return card;
+    }
+
     /// <summary>
     /// Constructs a Leyline of the Void with card identity only.
     /// Suitable for shape / dispatcher tests.
@@ -83,7 +101,7 @@ public static class LeylineOfTheVoidFactory
     /// internally gates on Leyline being on the battlefield, so
     /// registration is idempotent across the card's lifecycle.
     /// </summary>
-    public static Enchantment Create(Player owner, ReplacementBus? replacements)
+    internal static Enchantment Create(Player owner, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 

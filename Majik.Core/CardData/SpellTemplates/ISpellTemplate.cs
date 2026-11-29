@@ -127,6 +127,23 @@ public sealed record SpellBindContext(
     Majik.Core.Cards.ICard? Card = null,
     IReadOnlyList<Player>? Players = null)
 {
+    /// <summary>
+    /// A cast-time context whose services come from the game's one
+    /// <see cref="GameServices"/> bundle, the same bundle the card-build
+    /// path (<see cref="CardBuildContext"/>) uses (#3654 stage 1).
+    /// </summary>
+    public static SpellBindContext For(
+        CardEntity entity,
+        Player caster,
+        Func<object, object> resolver,
+        GameServices services,
+        Majik.Core.Cards.ICard? card = null)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        return new SpellBindContext(entity, caster, resolver, services.Effects, services.Stack,
+            services.Replacements, services.Triggers, services.EventBus, services.Zones, card, services.Players());
+    }
+
     public string Text => OracleTextNormalizer.NormalizeForCard(Entity.OracleText ?? string.Empty, Entity.Name);
 
     /// <summary>
