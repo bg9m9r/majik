@@ -17,7 +17,7 @@ public class ZzPartialBindInventory
         var repo = new EmbeddedCardRepository();
         var factory = new ScryfallCardFactory(repo);
         var caster = new Player("Alice", 20);
-        var rows = new List<string> { "name\timplemented\tsource\ttemplate\tunaccounted\ttext" };
+        var rows = new List<string> { "name\timplemented\tsource\ttemplate\tunaccounted\ttext\tpartialOnly" };
         foreach (var e in repo.Search(null, false, int.MaxValue))
         {
             var types = TypeLineParser.Parse(e.TypeLine).Types;
@@ -33,10 +33,11 @@ public class ZzPartialBindInventory
                 try { d = t.TryBind(ctx); } catch { d = null; }
                 if (d is null) continue;
                 tname = t.Name;
-                rest = SpellTemplateCoverage.Unaccounted(t, ctx.Text);
+                rest = SpellTemplateCoverage.Unaccounted(t, ctx);
                 break;
             }
-            rows.Add($"{e.Name}\t{e.IsImplemented}\t{source}\t{tname}\t{rest}\t{ctx.Text}");
+            var partialOnly = OracleSpellBinder.Registry.TryBind(ctx, true) is not null && OracleSpellBinder.Registry.TryBind(ctx, false) is null;
+            rows.Add($"{e.Name}\t{e.IsImplemented}\t{source}\t{tname}\t{rest}\t{ctx.Text}\t{partialOnly}");
         }
         File.WriteAllLines(path, rows);
     }

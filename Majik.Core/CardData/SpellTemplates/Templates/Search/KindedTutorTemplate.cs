@@ -20,6 +20,11 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Search;
 /// </summary>
 public sealed class KindedTutorTemplate : ISpellTemplate
 {
+    /// <summary>#3538 — the search reveals and shuffles (SearchSpellFactory.SearchLibrarySpell).</summary>
+    public IReadOnlyList<System.Text.RegularExpressions.Regex> ImpliedText { get; } = SpellTemplateCoverage.Implied(
+        @"reveal\s+(?:it|that\s+card|them|those\s+cards),",
+        @"(?:then\s+)?shuffle(?:\s+your\s+library)?\.");
+
     // Anchors on the full tutor shape: "search your library for <head> card[s] …
     // put it/them into your hand … shuffle". The intervening prose (reveal it,
     // reveal those cards, and, then) is consumed by [^.]* so single-sentence

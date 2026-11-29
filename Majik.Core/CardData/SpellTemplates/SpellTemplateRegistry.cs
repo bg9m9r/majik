@@ -20,7 +20,13 @@ public sealed class SpellTemplateRegistry
             .ToList();
     }
 
-    public SpellDefinition? TryBind(SpellBindContext ctx)
+    public SpellDefinition? TryBind(SpellBindContext ctx) =>
+        TryBind(ctx, PartialTemplateBinds.Contains(ctx.Entity.Name));
+
+    /// <summary><see cref="TryBind(SpellBindContext)"/>; with
+    /// <paramref name="allowPartial"/>, a template that leaves text over may
+    /// bind (the spells on <see cref="PartialTemplateBinds"/>).</summary>
+    public SpellDefinition? TryBind(SpellBindContext ctx, bool allowPartial)
     {
         var computedX = DefinesXInText(ctx.Entity);
         foreach (var t in OrderedTemplates)
@@ -29,7 +35,7 @@ public sealed class SpellTemplateRegistry
             // #3538 — a template binds only when its match accounts for the
             // whole text; one that would drop a rider (Lightning Helix's life
             // gain) does not bind, and a later template may.
-            if (!SpellTemplateCoverage.AccountsForAll(t, ctx.Text)) continue;
+            if (!allowPartial && SpellTemplateCoverage.Unaccounted(t, ctx).Length > 0) continue;
             // A lower-priority template would bind only part of the text.
             if (computedX && def.HasVariableX) return null;
             return def.WithIntentStamp(t.Intent);
