@@ -1,3 +1,4 @@
+using Majik.Core.Costs;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -13,70 +14,22 @@ namespace Majik.Core.CardData.Factories;
 ///   "As an additional cost to cast this spell, pay X life.
 ///    All creatures get -X/-X until end of turn."
 ///
-/// ## Implementation (v1)
+/// ## Implementation
 ///
-/// Card shape at the dispatcher; the sweep is built on demand via
-/// <see cref="BuildResolveEffect"/>. The caller supplies the chosen
-/// X value (the printed "pay X life" additional cost) at resolve-build
-/// time — see <see cref="DefaultX"/> for the v1 fallback.
-///
-/// Resolve has two halves:
-///
-/// 1. <b>Pay X life</b> (CR 118.8 + CR 601.2f — additional cost paid at
-///    cast time; in v1 the payment is folded into the resolve effect
-///    because the engine doesn't yet expose a spell-time "additional
-///    cost" hook for sorceries — see the deferred section below). Routes
-///    through <see cref="Player.LoseLife"/> so any life-loss replacement
-///    / triggers (Sanguine Bond, Vito, Vizkopa Guildmage, etc.) fire as
-///    expected. Skipped when <paramref name="caster"/> is null
-///    (suitable for the simplest shape tests — sweep still applies).
-/// 2. <b>-X/-X EOT sweep</b>: register a
-///    <see cref="PumpUntilEndOfTurnEffect"/>(c, -X, -X) per
-///    <see cref="Creature"/> on every supplied player's battlefield
-///    against the engine's per-creature continuous-effects service
-///    (<see cref="Card.ActiveEffects"/>). Layer 7c modify with EOT
-///    expiry (CR 613.4 / CR 514.2). Same shape every -N/-N sweep uses
-///    (mirrors <see cref="DecreeOfPainFactory.BuildCycleEffect"/> and
-///    <see cref="LanguishFactory.BuildResolveEffect"/>).
-///
-/// ## Why a named factory (over the existing template)
-/// <see cref="Majik.Core.CardData.SpellTemplates.Templates.Counters.AllCreaturesPumpTemplate"/>
-/// only binds fixed -N/-N text (e.g. Languish, Infest); the printed
-/// Toxic Deluge text references "X" twice (additional cost + sweep
-/// magnitude) which the regex template doesn't model. The named factory
-/// carries both halves (life payment + magnitude-driven sweep) in one
-/// <see cref="IEffect"/> sequence with the caller-chosen X plumbed
-/// through explicitly.
-///
-/// ## v1 simplifications (deferred)
-/// - <b>Variable X at cast time</b>: the engine doesn't yet expose a
-///   spell-time "as an additional cost" hook for sorceries (today only
-///   activated abilities take <see cref="Majik.Core.Costs.PayLifeCost"/>
-///   in their cost list). The factory therefore takes X as a parameter
-///   on <see cref="BuildResolveEffect"/>; callers (the bot, tests,
-///   future spell-cost pipeline) pick X. Default is
-///   <see cref="DefaultX"/> (5) — a reasonable midrange wrath value.
-///   When the spell-cost pipeline adds a variable-X life additional-cost
-///   shape, the factory should switch to driving X off the cast-time
-///   choice instead of <see cref="BuildResolveEffect"/>'s parameter, and
-///   the life payment should move out of the resolve effect into the
-///   cast-time cost step (CR 601.2f).
-/// - <b>Pay-life ordering</b>: in proper play the life payment happens
-///   at cast time, not on resolve, so a Sanguine Bond-style life-loss
-///   trigger fires when the spell is cast — not when it resolves. The
-///   v1 fold-into-resolve approximation gets the totals right but the
-///   trigger queues onto a resolving spell instead of an empty-after-
-///   cast stack. Same surface every "additional cost folded into
-///   resolve" deferral takes in the existing factory pool.
-/// - <b>Indestructible / protection</b>: not handled here — the layer
-///   system applies -X/-X uniformly; SBA death is the standard
-///   toughness-0 check (CR 704.5f). Indestructible creatures with
-///   positive base toughness don't die from -X/-X going to ≤ 0 unless
-///   X ≥ base toughness AND not indestructible (Rule 704.5f — checks
-///   toughness, not damage). Standard layer-system semantics.
+/// <see cref="Definition"/> is the live cast path. X is announced with the
+/// cast (CR 601.2b) and paid as life with the spell's costs by
+/// <see cref="PayXLifeAdditionalCost"/> (CR 601.2f, 601.2h, 119.4: a caster
+/// with less than X life can't cast it with that X). X is not paid as mana
+/// (<see cref="Majik.Core.Game.SpellDefinition.XInManaCost"/> is false). On
+/// resolution <see cref="BuildResolveEffect"/> registers a
+/// <see cref="PumpUntilEndOfTurnEffect"/>(c, -X, -X) on every creature on
+/// the battlefield (layer 7c, CR 613.4; it ends in the cleanup step,
+/// CR 514.2). A creature left with 0 toughness dies to the state-based
+/// action (CR 704.5f), indestructible or not. The other cards of the class
+/// are served by <see cref="PayXLifeSpellsFactory"/>.
 ///
 /// CR rule references: 107.1b (X in costs / effects), 109.5 (symmetric
-/// sweep), 117.5 (mana cost), 118.8 (life payment), 514.2 (EOT cleanup),
+/// sweep), 117.5 (mana cost), 119.4 (paying life), 514.2 (EOT cleanup),
 /// 601.2f (additional costs at cast time), 613.4 (continuous-effects
 /// layer 7c), 704.5f (toughness 0 creature-death SBA).
 /// </summary>
@@ -99,6 +52,18 @@ public static class ToxicDelugeFactory
     /// Card shape only — the resolve effect (pay X life + -X/-X sweep)
     /// is built on demand via <see cref="BuildResolveEffect"/>.
     /// </summary>
+    /// <summary>
+    /// The live cast path's definition (<see cref="NamedSpellDefinitions"/>).
+    /// CR 601.2b / 601.2f / 119.4 — X is announced with the cast and paid as
+    /// life with the spell's costs (<see cref="PayXLifeAdditionalCost"/>), not
+    /// as mana; the sweep reads the same X.
+    /// </summary>
+    public static Majik.Core.Game.SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        new(Array.Empty<string>(), HasVariableX: true, Array.Empty<Majik.Core.Players.Agents.TargetRequest>(),
+            p => BuildResolveEffect(p.AllPlayers ?? new[] { ctx.Caster }, p.X ?? 0),
+            AdditionalCosts: new IAdditionalCost[] { new PayXLifeAdditionalCost() })
+        { XInManaCost = false };
+
     public static Sorcery Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -137,7 +102,6 @@ public static class ToxicDelugeFactory
     /// <see cref="DefaultX"/>.</param>
     public static IReadOnlyList<IEffect> BuildResolveEffect(
         IReadOnlyList<Player> allPlayers,
-        Player? caster = null,
         int x = DefaultX)
     {
         ArgumentNullException.ThrowIfNull(allPlayers);
@@ -148,21 +112,9 @@ public static class ToxicDelugeFactory
         return new IEffect[]
         {
             new Effect(
-                $"{CardName}: pay {x} life; all creatures -{x}/-{x} EOT",
+                $"{CardName}: all creatures -{x}/-{x} EOT",
                 () =>
                 {
-                    // ---------------------------------------------------------
-                    // Step 1 — pay X life (CR 118.8). Folded into resolve in
-                    // v1; the proper cast-time additional-cost hook isn't
-                    // wired yet (see class doc). Routes through LoseLife so
-                    // any life-loss replacement / trigger fires.
-                    // ---------------------------------------------------------
-                    if (caster != null && x > 0)
-                    {
-                        var paid = Math.Min(x, caster.LifeTotal);
-                        if (paid > 0) caster.LoseLife(paid);
-                    }
-
                     // ---------------------------------------------------------
                     // Step 2 — symmetric -X/-X sweep (CR 109.5 + CR 613.4).
                     // Same shape every -N/-N sweep uses; EOT cleanup runs
