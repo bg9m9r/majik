@@ -31,7 +31,7 @@ Green Sun's Zenith	1	-	Search your library for a green creature card with mana v
 Grist, the Hunger Tide	0	-	{1}{B}{G} Legendary Planeswalker — Grist loyalty 3
 Grist, the Hunger Tide	1	-	As long as Grist isn't on the battlefield, it's a 1/1 Insect creature in addition to its other types.
 Grist, the Hunger Tide	2	-	+1: Create a 1/1 black and green Insect creature token, then mill a card. If an Insect card was milled this way, put a loyalty counter on Grist and repeat this process.
-Grist, the Hunger Tide	3	-	−2: You may sacrifice a creature. When you do, destroy target creature or planeswalker.
+Grist, the Hunger Tide	3	SacrificeAnotherCreatureLivePlayTests.GristMinus2_PromptsForSacrifice_ThenDestroysTarget	−2: You may sacrifice a creature. When you do, destroy target creature or planeswalker.
 Grist, the Hunger Tide	4	-	−5: Each opponent loses life equal to the number of creature cards in your graveyard.
 Malevolent Rumble	0	-	{1}{G} Sorcery
 Malevolent Rumble	1	-	Reveal the top four cards of your library. You may put a permanent card from among them into your hand. Put the rest into your graveyard. Create a 0/1 colorless Eldrazi Spawn creature token with "Sacrifice this token: Add {C}."
@@ -41,7 +41,7 @@ Orcish Bowmasters	0	-	{1}{B} Creature — Orc Archer 1/1
 Orcish Bowmasters	1	-	Flash
 Orcish Bowmasters	2	-	When this creature enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, this creature deals 1 damage to any target. Then amass Orcs 1.
 Overgrown Tomb	0	-	(no mana cost) Land — Swamp Forest
-Overgrown Tomb	1	-	As this land enters, you may pay 2 life. If you don't, it enters tapped.
+Overgrown Tomb	1	ShockLandLivePlayTests.PlayingTomb_DeliversPay2LifePrompt_AndHonoursTheAnswer	As this land enters, you may pay 2 life. If you don't, it enters tapped.
 Spymaster's Vault	0	-	(no mana cost) Land
 Spymaster's Vault	1	-	This land enters tapped unless you control a Swamp.
 Spymaster's Vault	2	-	{T}: Add {B}.
@@ -59,7 +59,7 @@ Windswept Heath	0	-	(no mana cost) Land
 Windswept Heath	1	-	{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle.
 Yawgmoth, Thran Physician	0	-	{2}{B}{B} Legendary Creature — Human Cleric 2/4
 Yawgmoth, Thran Physician	1	-	Protection from Humans
-Yawgmoth, Thran Physician	2	-	Pay 1 life, Sacrifice another creature: Put a -1/-1 counter on up to one target creature and draw a card.
+Yawgmoth, Thran Physician	2	SacrificeAnotherCreatureLivePlayTests.Yawgmoth_Activate_PromptsForSacrifice_PaysCost_AndDraws, YawgmothMinusCounterLivePlayTests.Yawgmoth_Activate_DeclineOptionalTarget_NoCounter_StillDraws, YawgmothMinusCounterLivePlayTests.Yawgmoth_Activate_PromptsForCounterTarget_PlacesCounter_AndDraws	Pay 1 life, Sacrifice another creature: Put a -1/-1 counter on up to one target creature and draw a card.
 Yawgmoth, Thran Physician	3	-	{B}{B}, Discard a card: Proliferate.
 Young Wolf	0	-	{G} Creature — Wolf 1/1
 Young Wolf	1	-	Undying

@@ -126,10 +126,25 @@ internal static class LibrarySpellFactory
             }
         }) });
 
-    internal static SpellDefinition ReanimateSpell(Func<object, object> resolver, string kindRaw) => new(
+    /// <summary>CR 115.1 — the printed target phrase ("target creature card
+    /// with mana value 3 or less from your graveyard") when the template
+    /// captured it, so the engine's pool and the resolution recheck honour
+    /// whose graveyard and the card's type, colour and mana value words;
+    /// otherwise the kind label.</summary>
+    private static string GraveyardTargetDescription(string kindRaw, string? description) =>
+        !string.IsNullOrWhiteSpace(description) ? description
+        : string.IsNullOrEmpty(kindRaw) ? "target card in graveyard" : $"target {kindRaw} card in graveyard";
+
+    /// <summary>Normalises a captured target phrase for a request description.</summary>
+    internal static string? TargetPhrase(System.Text.RegularExpressions.Match m) =>
+        m.Groups["t"].Success
+            ? System.Text.RegularExpressions.Regex.Replace(m.Groups["t"].Value.ToLowerInvariant(), @"\s+", " ").Trim()
+            : null;
+
+    internal static SpellDefinition ReanimateSpell(Func<object, object> resolver, string kindRaw, string? description = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: new[] { new TargetRequest(
-            string.IsNullOrEmpty(kindRaw) ? "target card in graveyard" : $"target {kindRaw} card in graveyard",
+            GraveyardTargetDescription(kindRaw, description),
             1, 1, Array.Empty<object>()) },
         EffectFactory: p =>
         {
@@ -149,10 +164,11 @@ internal static class LibrarySpellFactory
         Player caster,
         Func<object, object> resolver,
         string kindRaw,
-        Majik.Core.Services.ZoneService? zones = null) => new(
+        Majik.Core.Services.ZoneService? zones = null,
+        string? description = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: new[] { new TargetRequest(
-            string.IsNullOrEmpty(kindRaw) ? "target card in graveyard" : $"target {kindRaw} card in graveyard",
+            GraveyardTargetDescription(kindRaw, description),
             1, 1, Array.Empty<object>()) },
         EffectFactory: p =>
         {
@@ -223,10 +239,10 @@ internal static class LibrarySpellFactory
             }
         }) });
 
-    internal static SpellDefinition ExileFromGraveyardSpell(Func<object, object> resolver, string kindRaw) => new(
+    internal static SpellDefinition ExileFromGraveyardSpell(Func<object, object> resolver, string kindRaw, string? description = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: new[] { new TargetRequest(
-            string.IsNullOrEmpty(kindRaw) ? "target card in graveyard" : $"target {kindRaw} card in graveyard",
+            GraveyardTargetDescription(kindRaw, description),
             1, 1, Array.Empty<object>()) },
         EffectFactory: p =>
         {

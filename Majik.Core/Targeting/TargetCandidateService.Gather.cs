@@ -69,6 +69,7 @@ public static partial class TargetCandidateService
             TargetCategory.CreatureSpell => Spells().Where(SpellIsCreature),
             TargetCategory.StackObject => ctx.Stack.GetAll().Where(o => IsStackKind(o, description)),
             TargetCategory.GraveyardCard => GraveyardCards(description, ctx, caster),
+            TargetCategory.PermanentTypes => AllPermanents().Where(p => HasAnyPermanentType(p, PermanentTypes(description)!)),
             _ => Array.Empty<object>(),
         };
 
@@ -95,13 +96,17 @@ public static partial class TargetCandidateService
             if (o is Majik.Core.Stack.IStackObject so
                 && !ControllerAllows(so.Controller, (description ?? string.Empty).ToLowerInvariant(), caster)) continue;
             if (rider != null && o is Majik.Core.Spells.ISpell riderSpell && !rider(riderSpell)) continue;
-            if (IsTargetableNow(o, caster)) result.Add(o);
+            // CR 105.2 / 202.3 / 205 — the target's own colour, type and
+            // mana value words ("nonblack creature", "creature card with
+            // mana value 3 or less").
+            if (!MeetsCharacteristicRiders(o, description)) continue;
+            // Battlefield untargetability only: a card in a graveyard has no
+            // hexproof or shroud to check (CR 115.5, 702.11, 702.18).
+            if (IsTargetableBy(o, caster, null)) result.Add(o);
         }
         return result;
     }
 
-    /// <summary>+1: the caster's permanents only; -1: other players' only;
-    /// 0: no controller qualifier.</summary>
     /// <summary>
     /// CR 115.1 / 601.2c — whether <paramref name="o"/> can be a legal choice
     /// for a request described as <paramref name="description"/>, chosen by
@@ -142,8 +147,8 @@ public static partial class TargetCandidateService
             case Majik.Core.Abilities.ITriggeredAbility triggered:
                 return StackKinds(d) is { Triggered: true } && ControllerAllows(triggered.Controller, d, chooser);
             case Majik.Core.Players.Player player:
-                if (!(d.Contains("player") || d.Contains("opponent") || d.Contains("any target"))) return false;
-                if (d.Contains("opponent") && !d.Contains("player") && !d.Contains("any target")
+                if (!(d.Contains("player") || d.Contains("opponent") || NamesAnyTarget(d))) return false;
+                if (d.Contains("opponent") && !d.Contains("player") && !NamesAnyTarget(d)
                     && !d.Contains("opponent controls") && !d.Contains("opponents control")
                     && ReferenceEquals(player, chooser)) return false;
                 return IsTargetableBy(player, chooser, null);
@@ -187,11 +192,18 @@ public static partial class TargetCandidateService
     private static bool NamesPermanentOrCard(string d)
     {
         var rest = System.Text.RegularExpressions.Regex.Replace(d, @"\b(non)?(\w+ )?spells?\b", " ");
-        return PermanentOrCardNouns.Any(rest.Contains);
+        return PermanentOrCardNouns.Any(rest.Contains) || NamesAnyTarget(rest);
     }
+
+    /// <summary>CR 109.5 / 115.1 — the controller words of the target's own
+    /// noun phrase ("target creature you control", "... an opponent
+    /// controls"): +1 for the caster's permanents only, -1 for other
+    /// players' only, 0 for none. "Lands you control" in a later clause
+    /// ("with mana value less than or equal to the number of lands you
+    /// control") qualifies the lands, not the target.</summary>
     private static int ControllerQualifier(string? d0)
     {
-        var d = (d0 ?? string.Empty).ToLowerInvariant();
+        var d = TargetNounPhrase(d0);
         if (d.Contains("you don't control") || d.Contains("you do not control")
             || d.Contains("an opponent controls") || d.Contains("opponents control")) return -1;
         if (d.Contains("you control")) return +1;
@@ -236,12 +248,4 @@ public static partial class TargetCandidateService
         return true;
     }
 
-    private static bool IsTargetableNow(object o, Player caster)
-    {
-        if (o is Permanent || o is Player)
-        {
-            return TargetLegality.IsLegal(PermissiveSpec, o, caster);
-        }
-        return true;
-    }
 }

@@ -95,6 +95,13 @@ public static class DeckCardBuilder
         var built = BuildFromShellCore(shell, owner, cardRepo, replacements, effects,
             routeThroughNamedFactories, triggers, zones, eventBus, services);
         AddNoMaximumHandSize(built, cardRepo);
+        // CR 709.4b — a split card's mana cost off the stack is both halves'
+        // combined (so its mana value and colours are too).
+        if (built is Majik.Core.Cards.Card { SplitSpec: null } concrete
+            && Majik.Core.Game.SplitCards.For(concrete) is { } split)
+        {
+            concrete.SetSplitCard(split);
+        }
         return built;
     }
 

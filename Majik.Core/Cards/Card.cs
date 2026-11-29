@@ -47,8 +47,87 @@ public class Card : ICard
     // the ambient DeterministicIdSource when a game scope is installed; falls
     // back to Guid.NewGuid() for scope-less direct construction (unit tests).
     public Guid InstanceId { get; } = Majik.Core.Game.DeterministicIdScope.NewId();
-    public string Name { get; }
-    public string ManaCost { get; }
+    /// <summary>The card's name. While the card is a spell cast as one of
+    /// its faces (a split card's half, a fused split card, an adventure), the
+    /// face's name (CR 709.3a, 715.3b); otherwise <see cref="PrintedName"/>.</summary>
+    public string Name => _castFace?.Name ?? PrintedName;
+
+    /// <summary>The name this card object was built with, whatever face it is
+    /// being cast as: the key for card data and definition lookups. A split
+    /// card is built as its left half ("Fire" for Fire // Ice).</summary>
+    public string PrintedName { get; }
+
+    /// <summary>The mana cost. While cast as a face, the face's (CR 709.3a,
+    /// 715.3b); off the stack, a split card's is both halves' combined
+    /// (CR 709.4b); otherwise the printed cost.</summary>
+    public string ManaCost => _castFace?.ManaCostText ?? _splitCombinedCost?.Text ?? _printedManaCost;
+
+    private readonly string _printedManaCost;
+    private readonly ValueObjects.ManaCost _printedManaCostValue;
+
+    // CR 709.3a / 709.4d / 715.3b — the face this card is being cast as, set
+    // by SpellCastFlow when the cast begins and cleared when the card leaves
+    // the stack (or the cast is abandoned). Null for every other card.
+    private SpellFace? _castFace;
+
+    // CR 709.4b — a split card's combined mana cost, for every zone but the
+    // stack (where the half cast has only its own). Set once at build time
+    // (SetSplitCard); null for every other card.
+    private (string Text, ValueObjects.ManaCost Value)? _splitCombinedCost;
+
+    /// <summary>The split card this card is (CR 709), when it was built as one;
+    /// see <see cref="SetSplitCard"/>.</summary>
+    public Majik.Core.Game.SplitCardSpec? SplitSpec { get; private set; }
+
+    /// <summary>
+    /// CR 709.4b — mark this card as the split card <paramref name="spec"/>:
+    /// off the stack its mana cost (and so its mana value and colours) is both
+    /// halves' combined. Its name stays <see cref="PrintedName"/>.
+    /// </summary>
+    public void SetSplitCard(Majik.Core.Game.SplitCardSpec spec)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+        SplitSpec = spec;
+        var combined = spec.FusedCost;
+        _splitCombinedCost = (combined.ToBraceString(), combined);
+    }
+
+    /// <summary>
+    /// The face this card is being cast as (CR 709.3a, 709.4d, 715.3b), or
+    /// null. While set, <see cref="Name"/>, <see cref="ManaCost"/>,
+    /// <see cref="ManaCostValue"/>, <see cref="CardTypes"/>,
+    /// <see cref="Subtypes"/>, <see cref="Supertypes"/> and the colours
+    /// (<see cref="CardColors.GetColors"/>) are the face's only.
+    /// </summary>
+    public SpellFace? CastFace => _castFace;
+
+    /// <summary>Begin a cast of this card as <paramref name="face"/> (null:
+    /// its printed self). Cleared when the card leaves the stack.</summary>
+    internal void SetCastFace(SpellFace? face) => _castFace = face;
+
+    /// <summary>
+    /// Read this card as <paramref name="face"/> until the returned scope is
+    /// disposed (the previous face is restored): lets a cost or legality
+    /// check see the spell a cast option would put on the stack (CR 601.2f
+    /// applies cost changes to that spell).
+    /// </summary>
+    public IDisposable ReadAsFace(SpellFace? face)
+    {
+        var previous = _castFace;
+        _castFace = face;
+        return new FaceScope(this, previous);
+    }
+
+    private sealed class FaceScope(Card card, SpellFace? previous) : IDisposable
+    {
+        private bool _done;
+        public void Dispose()
+        {
+            if (_done) return;
+            _done = true;
+            card._castFace = previous;
+        }
+    }
 
     /// <summary>
     /// See <see cref="ICard.IsVanillaShell"/>. Stamped by
@@ -75,7 +154,8 @@ public class Card : ICard
     /// <summary>
     /// The mana cost as a value object.
     /// </summary>
-    public ValueObjects.ManaCost ManaCostValue { get; }
+    public ValueObjects.ManaCost ManaCostValue =>
+        _castFace?.ManaCost ?? _splitCombinedCost?.Value ?? _printedManaCostValue;
 
     // Cached AsReadOnly wrappers — ReadOnlyCollection is a LIVE view over the
     // backing list (later mutations remain visible through it), but each
@@ -89,17 +169,17 @@ public class Card : ICard
     /// <summary>
     /// The card types (cards can have multiple types).
     /// </summary>
-    public IReadOnlyList<CardType> CardTypes => _cardTypesView ??= _cardTypes.AsReadOnly();
+    public IReadOnlyList<CardType> CardTypes => _castFace?.CardTypes ?? (_cardTypesView ??= _cardTypes.AsReadOnly());
 
     /// <summary>
     /// The card supertypes.
     /// </summary>
-    public IReadOnlyList<CardSupertype> Supertypes => _supertypesView ??= _supertypes.AsReadOnly();
+    public IReadOnlyList<CardSupertype> Supertypes => _castFace != null ? Array.Empty<CardSupertype>() : (_supertypesView ??= _supertypes.AsReadOnly());
 
     /// <summary>
     /// The card subtypes.
     /// </summary>
-    public IReadOnlyList<CardSubtype> Subtypes => _subtypesView ??= _subtypes.AsReadOnly();
+    public IReadOnlyList<CardSubtype> Subtypes => _castFace?.Subtypes ?? (_subtypesView ??= _subtypes.AsReadOnly());
     
     public Player? Owner { get; internal set; }
 
@@ -203,6 +283,10 @@ public class Card : ICard
             var previousZone = _zone;
             _zone = value;
             if (previousZone != value) ZoneChangeCount++;
+            // CR 709.4 / 715.4 — a spell cast as one of its faces has that
+            // face's characteristics only on the stack; anywhere else it is
+            // its whole card again.
+            if (previousZone == ZoneType.Stack && value != ZoneType.Stack) _castFace = null;
             // CR 400.7 / 613.7 / 614 — a permanent that leaves the battlefield
             // becomes a NEW object in its destination zone and loses all status
             // it had on the battlefield, including its tapped/untapped state.
@@ -230,8 +314,22 @@ public class Card : ICard
             // CR 400.7 / 406.3 — a card leaving exile is a new object, face up.
             if (previousZone == ZoneType.Exile && value != ZoneType.Exile)
             {
+                // CR 400.7 / 702.62 — its time counters stay behind: it is no
+                // longer suspended, and is not if it returns to exile.
+                SuspendTimeCounters = null;
                 _exiledFaceDown = false;
                 _faceDownLookers = System.Array.Empty<Player>();
+            }
+            // CR 400.7 — a permission to play this card from exile belongs to
+            // that exiled object. It ends when the card goes to any zone other
+            // than exile or the stack. It survives a move to the stack, because
+            // the cast is still made under it and a reversed cast (CR 732)
+            // returns the card to exile with it. Issue 3753.
+            if (previousZone != value && value is not (ZoneType.Exile or ZoneType.Stack)
+                && (RuntimeExileCastAllowedCaster is not null || RuntimeExileLandPlayAllowedPlayer is not null))
+            {
+                ClearRuntimeExileCast();
+                ClearRuntimeExileLandPlay();
             }
             // CR 400.7 / 120.3 — a permanent that enters the battlefield is a
             // new object with no damage marked on it. Damage stays on the card
@@ -358,6 +456,35 @@ public class Card : ICard
     }
 
     /// <summary>
+    /// CR 702.62a — the card's printed "Suspend N—[cost]", parsed from its
+    /// oracle text when a deck card is built. Null for a card without suspend.
+    /// Lets suspending it from hand be offered without per-card wiring.
+    /// </summary>
+    public Majik.Core.Costs.SuspendAlternativeCost? PrintedSuspend { get; private set; }
+
+    /// <summary>Record the card's printed suspend cost (deck build time).</summary>
+    public void SetPrintedSuspend(Majik.Core.Costs.SuspendAlternativeCost? suspend)
+    {
+        PrintedSuspend = suspend;
+    }
+
+    /// <summary>
+    /// CR 702.62b — the time counters on this card while it is suspended (in
+    /// exile, with time counters, and with suspend), or null when it is not
+    /// suspended. Kept on the card so a game copy carries it.
+    /// </summary>
+    public int? SuspendTimeCounters { get; private set; }
+
+    /// <summary>True while the card is suspended (CR 702.62b).</summary>
+    public bool IsSuspended => SuspendTimeCounters is not null && Zone == Majik.Core.Zones.ZoneType.Exile;
+
+    /// <summary>Set (or clear, with null) the time counters of a suspended card.</summary>
+    public void SetSuspendTimeCounters(int? counters)
+    {
+        SuspendTimeCounters = counters;
+    }
+
+    /// <summary>
     /// CR 702.33a — the card's printed kicker mana cost, read from its oracle
     /// text when a deck card is built. Null for a card without (a plain mana)
     /// kicker. Lets a kicked cast be offered without per-card wiring.
@@ -371,8 +498,16 @@ public class Card : ICard
     public Majik.Core.CardData.EvokeDescriptor? PrintedEvoke { get; private set; }
 
     /// <summary>Record the card's printed kicker and evoke costs (deck build time).</summary>
-    public void SetPrintedCastCosts(ValueObjects.ManaCost? kicker, Majik.Core.CardData.EvokeDescriptor? evoke)
+    /// <summary>
+    /// CR 702.118a — the card's printed spectacle cost, read from its oracle
+    /// text when a deck card is built. Null for a card without spectacle.
+    /// </summary>
+    public ValueObjects.ManaCost? PrintedSpectacleCost { get; private set; }
+
+    public void SetPrintedCastCosts(
+        ValueObjects.ManaCost? kicker, Majik.Core.CardData.EvokeDescriptor? evoke, ValueObjects.ManaCost? spectacle = null)
     {
+        PrintedSpectacleCost = spectacle;
         PrintedKickerCost = kicker;
         PrintedEvoke = evoke;
     }
@@ -1888,9 +2023,9 @@ public class Card : ICard
             throw new ArgumentException("Card name cannot be null or empty", nameof(name));
         }
 
-        Name = name;
-        ManaCost = manaCost;
-        ManaCostValue = ValueObjects.ManaCost.Parse(manaCost);
+        PrintedName = name;
+        _printedManaCost = manaCost;
+        _printedManaCostValue = ValueObjects.ManaCost.Parse(manaCost);
         _zone = ZoneType.Library;
         _controller = null;
 
@@ -1929,9 +2064,13 @@ public class Card : ICard
         InstanceId = src.InstanceId;
 
         // -- definition data: shared by reference (immutable after construction) --
-        Name = src.Name;
-        ManaCost = src.ManaCost;
-        ManaCostValue = src.ManaCostValue;
+        PrintedName = src.PrintedName;
+        _printedManaCost = src._printedManaCost;
+        _printedManaCostValue = src._printedManaCostValue;
+        SplitSpec = src.SplitSpec;
+        _splitCombinedCost = src._splitCombinedCost;
+        // CR 709.3a / 715.3b — a spell on the stack keeps the face it was cast as.
+        _castFace = src._castFace;
         // Share the read-only lists directly — they are definition data and are
         // never mutated after card construction in production code.
         _cardTypes.AddRange(src._cardTypes);
@@ -2013,8 +2152,11 @@ public class Card : ICard
         // runtime grants (immutable value-object refs or scalars)
         RuntimeFlashbackCost = src.RuntimeFlashbackCost;
         PrintedFlashback = src.PrintedFlashback;        // printed flashback (CR 702.34a)
+        PrintedSuspend = src.PrintedSuspend;            // printed suspend (CR 702.62a)
+        SuspendTimeCounters = src.SuspendTimeCounters;  // time counters while suspended (CR 702.62b)
         PrintedKickerCost = src.PrintedKickerCost;      // printed kicker (CR 702.33a)
         PrintedEvoke = src.PrintedEvoke;                // printed evoke (CR 702.74a)
+        PrintedSpectacleCost = src.PrintedSpectacleCost; // printed spectacle (CR 702.118a)
         MiracleCost = src.MiracleCost;                  // printed miracle cost (CR 702.94)
         RuntimeMiracleCost = src.RuntimeMiracleCost;    // open miracle window (CR 702.94b)
         RuntimeGraveyardCastCost = src.RuntimeGraveyardCastCost;
@@ -2271,6 +2413,8 @@ public class Card : ICard
 
     public bool HasType(CardType type)
     {
+        // CR 709.3a / 715.3b — a spell cast as a face has only its types.
+        if (_castFace is { } face) return face.CardTypes.Contains(type);
         if (_cardTypes.Contains(type)) return true;
         // CR 604.3 — a characteristic-defining ability that grants extra types
         // only while the card is NOT on the battlefield (e.g. Grist, the Hunger
@@ -2284,11 +2428,13 @@ public class Card : ICard
 
     public bool HasSupertype(CardSupertype supertype)
     {
+        if (_castFace != null) return false;
         return _supertypes.Contains(supertype);
     }
 
     public bool HasSubtype(CardSubtype subtype)
     {
+        if (_castFace is { } face) return face.Subtypes.Contains(subtype);
         if (_subtypes.Contains(subtype)) return true;
         // CR 604.3 — see HasType. Off-battlefield CDAs may also grant subtypes
         // (Grist is an Insect off the battlefield). Same cheap short-circuit.
