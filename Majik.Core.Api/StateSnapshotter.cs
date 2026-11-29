@@ -607,7 +607,7 @@ public static class StateSnapshotter
         };
     }
 
-    private static StackObjectDto SnapshotStackObjectCore(IStackObject obj, Player? viewer) => obj switch
+    internal static StackObjectDto SnapshotStackObjectCore(IStackObject obj, Player? viewer) => obj switch
     {
         ISpell spell => new StackObjectDto(
             Id: spell.Id,

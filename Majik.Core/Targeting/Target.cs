@@ -88,6 +88,36 @@ public class Target : ITarget
     }
 
     /// <summary>
+    /// Create a target for a triggered ability on the stack (CR 115.1, 113.3:
+    /// "counter target triggered ability").
+    /// </summary>
+    public static Target Ability(Abilities.ITriggeredAbility ability)
+    {
+        if (ability == null)
+        {
+            throw new ArgumentNullException(nameof(ability));
+        }
+
+        return new Target(TargetType.Ability, ability);
+    }
+
+    /// <summary>
+    /// CR 115.1 — wrap a chosen target object of any kind: a permanent, a
+    /// card in another zone, a player, a spell, or an activated or triggered
+    /// ability on the stack. Null only for an object that is none of these.
+    /// </summary>
+    public static Target? Wrap(object obj) => obj switch
+    {
+        Cards.Permanent perm => Permanent(perm),
+        Spells.ISpell spell => Spell(spell),
+        Abilities.IActivatedAbility activated => Ability(activated),
+        Abilities.ITriggeredAbility triggered => Ability(triggered),
+        Cards.ICard card => Card(card),
+        Players.Player player => Player(player),
+        _ => null,
+    };
+
+    /// <summary>
     /// Get the player target, or null if not a player target.
     /// </summary>
     public Player? GetPlayer()

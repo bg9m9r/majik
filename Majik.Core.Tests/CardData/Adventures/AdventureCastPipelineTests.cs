@@ -137,6 +137,7 @@ public class AdventureCastPipelineTests
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.SetOwner(_bob);
         bear.SetController(_bob);
+        _bob.Zones.Library.AddCard(bear); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(bear, ZoneType.Library, ZoneType.Battlefield, _bob);
 
         var aliceStartLife = _alice.LifeTotal;
@@ -211,6 +212,7 @@ public class AdventureCastPipelineTests
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.SetOwner(_bob);
         bear.SetController(_bob);
+        _bob.Zones.Library.AddCard(bear); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(bear, ZoneType.Library, ZoneType.Battlefield, _bob);
 
         var advSpec = mr.AdventureSpec!;

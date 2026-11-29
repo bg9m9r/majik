@@ -131,6 +131,12 @@ public sealed record TargetRequest(
     /// chosen. Defaults to <see cref="MinTargets"/> when not explicitly set,
     /// so the existing non-modal target requests are unaffected.
     /// </summary>
+    /// <summary>True when <see cref="LegalCandidates"/> is the engine's legal
+    /// pool synthesized from the description (the card shipped no pool of its
+    /// own). A bot then applies its label defaults within this pool rather
+    /// than ranking it as a card-supplied list (#3667).</summary>
+    public bool CandidatesSynthesized { get; init; }
+
     public int EffectiveChosenMinTargets => PrintedMinTargets ?? MinTargets;
 
     /// <summary>

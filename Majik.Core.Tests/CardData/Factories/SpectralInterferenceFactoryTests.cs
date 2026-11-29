@@ -155,8 +155,10 @@ public class SpectralInterferenceFactoryTests
         var bobSpell = new Majik.Core.Spells.Spell(bobBolt, _bob);
         _stack.Push(bobSpell);
 
-        await CastAtAsync(card, bobSpell);
-        _resolver.ResolveTop(_stack);
+        // CR 601.2c: the target is already illegal when the spell is cast, so
+        // the cast is reversed and nothing happens to the target (#3667).
+        var cast = () => CastAtAsync(card, bobSpell);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
 
         bobBolt.Zone.Should().NotBe(ZoneType.Graveyard,
             because: "an instant is not an artifact or creature spell — no-op (CR 608.2b)");

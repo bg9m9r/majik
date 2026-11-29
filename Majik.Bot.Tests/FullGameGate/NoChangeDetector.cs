@@ -27,8 +27,9 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// "The game" is a fingerprint: each player's life, loss, counters and the
 /// instance ids in every zone (library order included); for each permanent
 /// its controller, tapped state, counters, power, toughness and damage as the
-/// game computes them (CR 613), keywords and attachment; the objects on the
-/// stack; and the size of the engine's per-game registries (continuous and
+/// game computes them (CR 613), keywords, attachment and regeneration shields;
+/// a granted flashback on a card (CR 702.34); the other objects
+/// on the stack; and the size of the engine's per-game registries (continuous and
 /// replacement effects, registered and pending triggers, and the ambient rule
 /// registries) — so an effect that lasts "until end of turn" or a delayed
 /// trigger counts as a change.
@@ -81,9 +82,10 @@ public sealed class NoChangeDetector
         lock (_gate)
         {
             if (card is not null) _movedToStack.Remove(card);
+            // Registered first, so the fingerprint leaves it off the stack.
+            if (!_pending.TryGetValue(stackObject, out var s)) _pending[stackObject] = s = new Stack<Snapshot>();
             var now = new Snapshot(Fingerprint(card));
             Refresh(now);
-            if (!_pending.TryGetValue(stackObject, out var s)) _pending[stackObject] = s = new Stack<Snapshot>();
             s.Push(now);
         }
     }
@@ -168,15 +170,33 @@ public sealed class NoChangeDetector
                 IReadOnlyList<ICard> cards;
                 try { cards = p.Zones.GetZone(z).GetCards().ToList(); }
                 catch (KeyNotFoundException) { continue; }
-                fp[$"{who} {z}"] = string.Join(",", cards.Where(c => !ReferenceEquals(c, exclude)).Select(c => c.InstanceId.ToString("N")));
+                fp[$"{who} {z}"] = string.Join(",", cards.Where(c => !ReferenceEquals(c, exclude)).Select(CardKey));
                 if (z != ZoneType.Battlefield) continue;
                 foreach (var c in cards.OfType<Permanent>())
                     fp[$"{who} {c.InstanceId:N}"] = Describe(c);
             }
         }
         foreach (var (k, v) in Registries.Counts(f)) fp[k] = v.ToString();
+        // The other objects on the stack: countering a triggered ability
+        // changes nothing else (CR 701.6b). Objects being judged are left out
+        // (the resolving one is gone after it resolves).
+        fp["stack"] = string.Join(",", LiveStack(f).GetAll()
+            .Where(o => !_pending.ContainsKey(o))
+            .Select(o => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(o).ToString()));
         return fp;
     }
+
+    // A card's id, marked when it has been granted flashback (CR 702.34): the
+    // grant is the whole effect of a spell like Flashback.
+    private static string CardKey(ICard c) =>
+        c.InstanceId.ToString("N") + (c is Card k && k.RuntimeFlashbackCost != null ? "+fb" : "");
+
+    // The facade keeps its stack internal; the gate reads it for the fingerprint.
+    private static readonly PropertyInfo LiveStackProperty = typeof(GameFacade)
+        .GetProperty("LiveStack", BindingFlags.NonPublic | BindingFlags.Instance)
+        ?? throw new InvalidOperationException("GameFacade.LiveStack not found");
+
+    private static Majik.Core.Stack.Stack LiveStack(GameFacade f) => (Majik.Core.Stack.Stack)LiveStackProperty.GetValue(f)!;
 
     private string Describe(Permanent c)
     {
@@ -194,6 +214,7 @@ public sealed class NoChangeDetector
             catch (Exception) { parts.Add($"{cr.GetPower()}/{cr.GetToughness()} d{cr.Damage}"); }
         }
         if (c.AttachedTo is { } a) parts.Add("on " + a.InstanceId.ToString("N"));
+        if (c.RegenerationShieldCount > 0) parts.Add("regen=" + c.RegenerationShieldCount);
         parts.Add(string.Join("+", c.CardTypes));
         return string.Join(" ", parts);
     }

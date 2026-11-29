@@ -23,8 +23,8 @@ namespace Majik.Core.Tests.CardData;
 /// Coverage:
 ///   * Card shape + dispatch by name.
 ///   * Target a mv-2 spell → countered (graveyard).
-///   * Target a mv-3 spell → no-op (illegal mv at resolution, CR 608.2b).
-///   * Target a mv-1 spell → no-op (illegal mv at resolution).
+///   * Target a mv-3 spell → an illegal target: the cast is reversed (CR 601.2c).
+///   * Target a mv-1 spell → an illegal target: the cast is reversed.
 ///   * Empty stack → no candidate targets exist (no spell to counter).
 /// </summary>
 public class SpellSnareTests
@@ -95,7 +95,7 @@ public class SpellSnareTests
     }
 
     [Fact]
-    public async Task TargetingManaValue3Spell_IsNoOp_AtResolution()
+    public async Task TargetingManaValue3Spell_IsIllegal_CastReversed()
     {
         var snare = SpellSnareFactory.Create(_alice);
         snare.SetZone(ZoneType.Hand);
@@ -112,21 +112,22 @@ public class SpellSnareTests
         agent.QueueMana(ManaPayment.Empty);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
-        await _flow.CastAsync(
+        // CR 601.2c — a mana value 3 spell is not a legal target for "target spell with mana value 2":
+        // the cast is illegal and is reversed (CR 732.1).
+        var cast = () => _flow.CastAsync(
             _alice, snare,
             SpellSnareFactory.BuildDefinition(o => o, _stack),
             agent, ctx,
             alternativeCost: null);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
+        snare.Zone.Should().Be(ZoneType.Hand, "the illegal cast is reversed");
 
-        _resolver.ResolveTop(_stack);
-
-        // CR 608.2b — illegal-mv target → effect does nothing. The mv-3 spell
-        // was NOT countered into the graveyard by Spell Snare's effect.
+        // The target is untouched.
         bobCancel.Zone.Should().NotBe(ZoneType.Graveyard);
     }
 
     [Fact]
-    public async Task TargetingManaValue1Spell_IsNoOp_AtResolution()
+    public async Task TargetingManaValue1Spell_IsIllegal_CastReversed()
     {
         var snare = SpellSnareFactory.Create(_alice);
         snare.SetZone(ZoneType.Hand);
@@ -142,16 +143,17 @@ public class SpellSnareTests
         agent.QueueMana(ManaPayment.Empty);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
-        await _flow.CastAsync(
+        // CR 601.2c — a mana value 1 spell is not a legal target for "target spell with mana value 2":
+        // the cast is illegal and is reversed (CR 732.1).
+        var cast = () => _flow.CastAsync(
             _alice, snare,
             SpellSnareFactory.BuildDefinition(o => o, _stack),
             agent, ctx,
             alternativeCost: null);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
+        snare.Zone.Should().Be(ZoneType.Hand, "the illegal cast is reversed");
 
-        _resolver.ResolveTop(_stack);
-
-        // CR 608.2b — illegal-mv target → effect does nothing. The mv-1 spell
-        // remains on the stack (not countered into graveyard).
+        // The target is untouched.
         bobBolt.Zone.Should().NotBe(ZoneType.Graveyard);
     }
 

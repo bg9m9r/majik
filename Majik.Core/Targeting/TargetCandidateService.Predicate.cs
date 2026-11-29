@@ -43,6 +43,9 @@ public static partial class TargetCandidateService
             TargetCategory.NoncreatureSpell => o => o is Majik.Core.Spells.ISpell s && !SpellIsCreature(s),
             TargetCategory.CreatureSpell => o => o is Majik.Core.Spells.ISpell s && SpellIsCreature(s),
             TargetCategory.GraveyardCard => o => o is ICard,
+            TargetCategory.StackObject => o => IsStackKind(o, description),
+            TargetCategory.SpellOrPermanent => o => o is Majik.Core.Spells.ISpell
+                || (BuildLegalityPredicate(PermanentHalfOfSpellOrPermanent(description)) is { } half && half(o)),
             _ => null,
         };
     }

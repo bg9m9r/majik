@@ -127,13 +127,23 @@ public class FaebloomTrickFactoryTests
     }
 
     [Fact]
-    public async Task Resolve_OwnCreatureTarget_TapIsNoOp_TokensStillCreated()
+    public async Task Resolve_TargetGainedByCaster_TapIsNoOp_TokensStillCreated()
     {
-        // Alice's own creature is NOT a legal target ("an opponent controls").
+        // Bob's creature is a legal target when Faebloom Trick is cast; Alice
+        // gains control of it before the spell resolves, so it is no longer
+        // "a creature an opponent controls" (CR 608.2b) and the tap does
+        // nothing. (Aiming at Alice's own creature is illegal at cast: the
+        // cast is reversed, CR 601.2c.)
         var ally = new Creature("Ally", "{G}", 1, 1)
-        { Owner = _alice, Controller = _alice };
+        { Owner = _bob, Controller = _bob };
         ally.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(ally);
+        _bob.Zones.Battlefield.AddCard(ally);
+        _bus.Subscribe<Majik.Core.Domain.DomainEvents.SpellCastEvent>(_ =>
+        {
+            _bob.Zones.Battlefield.RemoveCard(ally);
+            ally.SetController(_alice);
+            _alice.Zones.Battlefield.AddCard(ally);
+        });
 
         var card = FaebloomTrickFactory.Create(_alice);
         card.SetZone(ZoneType.Hand);
@@ -149,11 +159,10 @@ public class FaebloomTrickFactoryTests
             FaebloomTrickFactory.BuildDefinition(_alice, _zones),
             agent, ctx,
             alternativeCost: null);
-
         _resolver.ResolveTop(_stack);
 
-        // CR 608.2b — own creature is illegal; the tap does nothing.
-        ally.IsTapped.Should().BeFalse("CR 608.2b — own creature is not a legal target for the tap");
+        // CR 608.2b — the creature is Alice's by resolution; the tap does nothing.
+        ally.IsTapped.Should().BeFalse("CR 608.2b — its own controller's creature is not a legal target for the tap");
 
         // The two Faerie tokens are still created regardless (unconditional).
         _alice.Zones.Battlefield.GetCards()

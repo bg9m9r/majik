@@ -3472,6 +3472,12 @@
           "id": {
             "format": "uuid",
             "type": "string"
+          },
+          "kind": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "required": [

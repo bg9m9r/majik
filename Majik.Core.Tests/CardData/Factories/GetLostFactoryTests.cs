@@ -76,6 +76,7 @@ public class GetLostFactoryTests
         var bear = new Creature("Bear", "{1}{G}", 2, 2);
         bear.SetOwner(_bob);
         bear.SetController(_bob);
+        _bob.Zones.Library.AddCard(bear); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(bear, ZoneType.Library, ZoneType.Battlefield, _bob);
 
         var get = GetLostFactory.Create(_alice);
@@ -97,9 +98,12 @@ public class GetLostFactoryTests
         var bear = new Creature("Bear", "{1}{G}", 2, 2);
         bear.SetOwner(_bob);
         bear.SetController(_bob);
+        _bob.Zones.Library.AddCard(bear); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(bear, ZoneType.Library, ZoneType.Battlefield, _bob);
-        // Leave the battlefield before resolution.
-        _zones.MoveCard(bear, ZoneType.Battlefield, ZoneType.Graveyard, _bob);
+        // It leaves the battlefield after the spell is cast, before it resolves
+        // (a target already gone at cast is illegal: the cast is reversed).
+        _bus.Subscribe<Majik.Core.Domain.DomainEvents.SpellCastEvent>(_ =>
+            _zones.MoveCard(bear, ZoneType.Battlefield, ZoneType.Graveyard, _bob));
 
         var get = GetLostFactory.Create(_alice);
         get.SetZone(ZoneType.Hand);

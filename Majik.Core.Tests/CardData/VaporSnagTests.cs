@@ -142,15 +142,16 @@ public class VaporSnagTests
 
         var bobLifeBefore = _bob.LifeTotal;
 
-        await _flow.CastAsync(
+        // CR 601.2c: the target is already illegal when the spell is cast, so
+        // the cast is reversed and nothing happens to the target (#3667).
+        var cast = () => _flow.CastAsync(
             _alice, vs,
             VaporSnagFactory.BuildDefinition(),
             agent, ctx,
             alternativeCost: null);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
 
-        _resolver.ResolveTop(_stack);
-
-        // CR 608.2b — target is not on battlefield → both effects do nothing.
+        // CR 601.2c — the target is not on the battlefield; the cast is reversed.
         bear.Zone.Should().Be(ZoneType.Graveyard,
             because: "illegal target at resolution: bear is not on the battlefield");
         _bob.Zones.Hand.GetCards().Should().NotContain(bear);
@@ -363,15 +364,16 @@ public class VaporSnagTests
         agent.QueueMana(ManaPayment.Empty);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
-        await _flow.CastAsync(
+        // CR 601.2c: the target is already illegal when the spell is cast, so
+        // the cast is reversed and nothing happens to the target (#3667).
+        var cast = () => _flow.CastAsync(
             _alice, d,
             DismemberFactory.BuildDefinition(),
             agent, ctx,
             alternativeCost: null);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
 
-        _resolver.ResolveTop(_stack);
-
-        // CR 608.2b — target not on battlefield → no-op.
+        // CR 601.2c — the target is not on the battlefield; the cast is reversed.
         bear.GetPower().Should().Be(2,
             because: "Dismember does nothing when target is not on the battlefield");
         bear.GetToughness().Should().Be(2);

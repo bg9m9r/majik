@@ -1,4 +1,4 @@
-﻿namespace Majik.Core.Tests.CardData.SpellTemplates;
+namespace Majik.Core.Tests.CardData.SpellTemplates;
 
 /// <summary>
 /// Known mismatches between a template-bound target filter and its oracle
@@ -347,10 +347,8 @@ internal static class TemplateTargetFilterAllowList
         "Type|Grasp of Phantoms|spell|target creature|target permanent",
         "Type|Griptide|spell|target creature|target permanent",
         "Type|Ignite Disorder|spell|target white and/or blue creatures|any target",
-        "Type|Into the Flood Maw|spell|target nonland permanent|target nonland permanent an opponent controls",
         "Type|Jeskai Charm|mode 0|target creature|target permanent",
         "Type|Nullify|spell|target creature or|target spell",
-        "Type|Out of the Way|spell|target nonland permanent|target nonland permanent an opponent controls",
         "Type|Overwhelming Surge|mode 1|target noncreature artifact|target creature",
         "Type|Ray of Ruin|spell|target creature|target land",
         "Type|Roil Spout|spell|target creature|target permanent",
