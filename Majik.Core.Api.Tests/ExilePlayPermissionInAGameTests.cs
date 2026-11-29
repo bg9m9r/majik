@@ -129,7 +129,8 @@ public sealed partial class FactorySpellsInAGameTests
     // CR 400.7 / 715.3d — Brazen Borrower's permission to be cast from exile
     // after Petty Theft belongs to that exiled object. Cast from exile and
     // countered, it goes to the graveyard; exiled from there by Bojuka Bog, it
-    // is a new object with no permission (issue 3753).
+    // is a new object with no permission (issue 3753). The adventure is cast as
+    // Petty Theft (CR 715.3b), so the creature is named once on the stack.
     [Fact]
     public async Task BrazenBorrower_CastFromExileAndCountered_ThenExiledAgain_IsNotOffered()
     {
@@ -154,7 +155,7 @@ public sealed partial class FactorySpellsInAGameTests
         await Play(t, alice, bob, 3, 0,
             new Step(true, "Brazen Borrower", () => t.Facade.CurrentTurn == 1) { OptionKind = "Adventure", Targets = ["Memnite"] },
             new Step(true, "Brazen Borrower", () => t.Facade.CurrentTurn == 1 && borrower.Zone == ZoneType.Exile) { From = ZoneType.Exile, OptionKind = "FromExile" },
-            new Step(false, "Counterspell", () => borrower.Zone == ZoneType.Stack && t.Cast.Count(n => n == "Brazen Borrower") == 2) { Targets = ["Brazen Borrower"] },
+            new Step(false, "Counterspell", () => borrower.Zone == ZoneType.Stack && t.Cast.Count(n => n == "Brazen Borrower") == 1) { Targets = ["Brazen Borrower"] },
             new Step(false, "Bojuka Bog", () => { if (borrower.Zone == ZoneType.Graveyard) countered = true; return countered && t.Facade.CurrentTurn == 2; }) { PlayLand = true, Targets = ["Alice"] });
 
         countered.Should().BeTrue("the Borrower cast from exile was countered");

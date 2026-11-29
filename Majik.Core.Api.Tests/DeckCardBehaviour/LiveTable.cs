@@ -42,6 +42,10 @@ public sealed class LiveTable
     /// <summary>Names tried first when a choice offers named options.</summary>
     public List<string> PreferNames { get; } = new();
 
+    /// <summary>How many options a choice prompt takes when its range allows
+    /// it (escalate's modes); null = the minimum, at least one.</summary>
+    public int? ChoiceTake { get; set; }
+
     /// <summary>Alice's attackers when she is asked to declare them.</summary>
     public List<Guid> Attack { get; } = new();
 
@@ -211,7 +215,7 @@ public sealed class LiveTable
                 .OrderBy(o => PreferTargets.Contains(o.Item1) ? 0 : 1)
                 .ThenBy(o => PreferNames.FindIndex(n => string.Equals(n, o.Item2, StringComparison.OrdinalIgnoreCase)) is var i and >= 0 ? i : int.MaxValue)
                 .Select(o => o.Item1).ToList();
-            var n = Math.Min(view.Max, Math.Max(view.Min, 1));
+            var n = Math.Min(view.Max, Math.Max(view.Min, ChoiceTake ?? 1));
             return new ChoiceCommand(view.Kind, ordered.Take(n).ToList());
         }
         if (Expects(nameof(ChooseLibraryPickCommand)))

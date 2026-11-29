@@ -77,9 +77,18 @@ public sealed class KickerAdditionalCost : IAdditionalCost
     /// paid with it, then cost increases, less cost reductions (floored at
     /// zero once). With no kicker this is the plain effective cost.
     /// </summary>
-    public static ManaCost TotalCost(ICard card, Player caster, IEnumerable<Player>? allPlayers, IReadOnlyList<IAdditionalCost>? additional) =>
-        CostReduction.GetEffectiveCost(card, caster, allPlayers,
+    public static ManaCost TotalCost(ICard card, Player caster, IEnumerable<Player>? allPlayers, IReadOnlyList<IAdditionalCost>? additional)
+    {
+        // CR 709.3 — a split card cast with no half chosen is its left half: its
+        // printed cost is that half's, not both halves' combined (CR 709.4b).
+        if (card is Card { CastFace: null } concrete && CastFaces.For(card, alternativeCost: null) is { } face)
+        {
+            using (concrete.ReadAsFace(face))
+                return TotalCost(card, caster, allPlayers, additional);
+        }
+        return CostReduction.GetEffectiveCost(card, caster, allPlayers,
             AddManaPaidWithSpell(ManaCost.Parse(card.ManaCost ?? ""), additional));
+    }
 
     public ICard Card => _card;
 

@@ -124,7 +124,7 @@ public static class LotusBloomFactory
                 manaGenerated: ManaCost.Parse(triple),
                 canActivateCheck: () => !bloom.IsTapped
                                         && bloom.Zone == ZoneType.Battlefield,
-                additionalCostPayer: _ => SacrificeBloom(bloom)));
+                additionalCostPayer: _ => SacrificeBloom(bloom)) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
 
         return bloom;
