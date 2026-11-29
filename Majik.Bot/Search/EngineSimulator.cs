@@ -47,7 +47,7 @@ namespace Majik.Bot.Search;
 /// when the searched bot declares attackers the sandbox opponent will declare blockers
 /// so MCTS can see trades and correctly penalise bad attacks.
 /// The opponent's <see cref="Combat.CombatPolicy"/> combat-search budget is capped at
-/// <see cref="OpponentSimCombatBudgetMs"/> (20 ms) so that the blocking decision at
+/// <see cref="OpponentSimCombatWorkBudget"/> block assignments so that the blocking decision at
 /// each MCTS node expansion does not dominate search time.
 /// </para>
 /// </summary>
@@ -61,13 +61,13 @@ public sealed class EngineSimulator : ISearchSimulator
     private const int FixedSeed = 42;
 
     /// <summary>
-    /// Combat-search budget (ms) for the sandbox opponent agent (Task D3 perf guard).
-    /// The opponent's HeuristicStrategy CombatPolicy stopwatch is capped here so that
-    /// blocking at every MCTS node does not blow up search time. 20 ms is enough for
-    /// the greedy pass on small boards (which is all that matters for correctness) and
-    /// keeps a 200-iteration search well under the 1.5 s MCTS budget.
+    /// Combat-search work budget (block assignments) for the sandbox opponent agent
+    /// (Task D3 perf guard), so that blocking at every MCTS node does not blow up
+    /// search time. 600 runs the exact pass up to 3 attackers against 4 blockers
+    /// or 4 against 3 (the greedy pass always runs). Work, not time, so a sandbox
+    /// replays the same under any load.
     /// </summary>
-    private const int OpponentSimCombatBudgetMs = 20;
+    private const int OpponentSimCombatWorkBudget = 600;
 
     private readonly ArchetypeWeights _weights;
     private readonly string _archetypeName;
@@ -566,7 +566,7 @@ public sealed class EngineSimulator : ISearchSimulator
     /// backed by <see cref="Heuristic.HeuristicStrategy"/> — it blocks and attacks
     /// sensibly, making the search adversarial. The opponent's
     /// <see cref="Combat.CombatPolicy"/> budget is capped at
-    /// <see cref="OpponentSimCombatBudgetMs"/> so that its blocking call at each MCTS
+    /// <see cref="OpponentSimCombatWorkBudget"/> so that its blocking call at each MCTS
     /// node does not dominate search time (Task D3 perf guard).
     /// </para>
     /// </summary>
@@ -590,12 +590,12 @@ public sealed class EngineSimulator : ISearchSimulator
         // Adversarial opponent: HeuristicStrategy with a capped combat budget.
         // This makes the sandbox genuinely adversarial — the opponent blocks when
         // profitable, so MCTS can observe bad-trade outcomes and penalise them.
-        // SimCombatBudgetMs caps the CombatPolicy stopwatch to keep each node
-        // expansion fast (see OpponentSimCombatBudgetMs).
+        // SimCombatWorkBudget caps the CombatPolicy search to keep each node
+        // expansion fast (see OpponentSimCombatWorkBudget).
         var opponentConfig = new BotConfig(
             ArchetypeName: _archetypeName,
             Strategy: "heuristic",
-            SimCombatBudgetMs: OpponentSimCombatBudgetMs);
+            SimCombatWorkBudget: OpponentSimCombatWorkBudget);
         return new BotPlayerAgent(clonedPlayer, opponentConfig);
     }
 

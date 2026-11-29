@@ -1004,7 +1004,7 @@ public sealed class TurnDriver
             // No transform machinery — only the chosen face exists.
             ICard castCard = cast.Card;
             var def = (Majik.Core.Game.SpellDefinition?)null;
-            Majik.Core.ValueObjects.ManaCost? faceCostOverride = null;
+            Majik.Core.Cards.SpellFace? castFace = null;
             if (cast.AlternativeCost == null && castCard is Majik.Core.Cards.Card mdfcCard
                 && mdfcCard.MdfcState is { CanCastEitherFace: true })
             {
@@ -1066,7 +1066,9 @@ public sealed class TurnDriver
                     actor.Zones.Hand.AddCard(backCard);
                     castCard = backCard;
                     def = chosenFace.BuildDefinition(actor, raw => raw, _stack, _zoneService);
-                    faceCostOverride = Majik.Core.ValueObjects.ManaCost.Parse(chosenFace.ManaCost);
+                    // CR 712.8 — the cost is computed for the back face cast,
+                    // the same face the cast option was priced as.
+                    castFace = chosenFace.SpellFace(actor);
                 }
             }
 
@@ -1135,12 +1137,12 @@ public sealed class TurnDriver
             // Trinisphere, Thalia, Damping Sphere).
             // CR 601.2f — a kicker's mana is part of the total cost before
             // increases and reductions apply (KickerAdditionalCost.TotalCost).
-            var cost = faceCostOverride
-                ?? (cast.AlternativeCost is { } alternative
-                    // CR 601.2f — a face cast (split half, adventure) is priced as that spell.
-                    ? Majik.Core.Costs.CastFaces.CastCost(castCard, actor, _players, alternative)
-                    : Majik.Core.Costs.KickerAdditionalCost.TotalCost(castCard, actor, _players, cast.AdditionalCosts));
-            var kickerFolded = faceCostOverride is null && cast.AlternativeCost is null;
+            // CR 601.2f — one calculation for every way of casting: the
+            // alternative cost (or the back face's cost) is the base like the
+            // mana cost, so increases, reductions and minimums apply to it
+            // too (issue 3779). The offer (CastOptions) uses the same call.
+            var cost = Majik.Core.Costs.CostReduction.TotalCost(
+                castCard, actor, _players, cast.AlternativeCost, cast.AdditionalCosts, castFace);
 
             // CR 601.2f — fold the announced X into the effective cost as
             // generic mana, mirroring SpellCastFlow.ComputeAndApplyTotalCost
@@ -1152,9 +1154,6 @@ public sealed class TurnDriver
                 cost = cost.AddGenericCost(xv);
             }
 
-            // CR 601.2f / 702.33a — a kicker announced with the cast adds its
-            // mana to the total cost, paid in the same payment.
-            if (!kickerFolded) cost = Majik.Core.Costs.KickerAdditionalCost.AddManaPaidWithSpell(cost, cast.AdditionalCosts);
             // CR 609.4b — "you may spend mana as though it were mana of any
             // color to cast that spell" (Robber of the Rich). When the cast is
             // happening under a runtime exile-cast grant that carries the

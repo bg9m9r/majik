@@ -49,7 +49,7 @@ namespace Majik.Core.Costs;
 /// <para>CR rule references: 702.51 (Convoke definition), 117.7
 /// (cost-reduction floor), 601.2f (additional-cost timing).</para>
 /// </summary>
-public sealed class ConvokeAlternativeCost : IAlternativeCost
+public sealed class ConvokeAlternativeCost : IPaysPartOfTotalCost
 {
     /// <summary>
     /// The underlying <see cref="ConvokeAdditionalCost"/> when the
@@ -76,6 +76,9 @@ public sealed class ConvokeAlternativeCost : IAlternativeCost
     /// post-convoke reduction; on the legacy shim this is the printed
     /// cost unchanged.</summary>
     public ManaCost AlternativeManaCost { get; }
+
+    /// <summary>CR 702.51a — each tapped creature pays for {1} or one mana of its colour of the total.</summary>
+    public ManaCost PayPartOf(ManaCost total) => AdditionalCost?.ApplyTo(total) ?? total;
 
     public string Description =>
         AdditionalCost == null

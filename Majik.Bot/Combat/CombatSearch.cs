@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Majik.Bot.Diagnostics;
 using Majik.Bot.Evaluation;
 using Majik.Core.Cards;
@@ -10,7 +9,9 @@ using Majik.Core.Zones;
 namespace Majik.Bot.Combat;
 
 /// <summary>
-/// Depth-limited minimax over attacker subsets. Stopwatch-bounded.
+/// Depth-limited minimax over attacker subsets, bounded by work, not time:
+/// the same game state gives the same plan on any machine and under any load
+/// (the same seed plays the same game at any gate shard count; #3849).
 ///
 /// Two passes (iterative deepening):
 ///   Pass 1 — for each attacker subset, project opponent blocks greedily
@@ -18,13 +19,13 @@ namespace Majik.Bot.Combat;
 ///   bounded by 2^TopKAttackers subsets, and cutting it short on the clock
 ///   made the answer depend on machine load (a busy runner could stop
 ///   before scoring any attack and so never attack; issue 3602).
-///   Pass 2 — if time remains AND the board is small enough that exhaustive
-///   opponent block assignment is tractable, redo the search with true
-///   minimax over opponent block assignments (pessimistic for bot). This
-///   catches cases where the greedy block projection is over-optimistic for
-///   the attacker, leading to a false-positive attack. Its result is used
-///   only when it scored every subset; a pass cut short by the budget is
-///   discarded and the pass-1 plan stands.
+///   Pass 2 — if the board is small enough that exhaustive opponent block
+///   assignment is tractable AND its exact work (the block assignments it
+///   scores, counted before it starts) fits the work budget, redo the search
+///   with true minimax over opponent block assignments (pessimistic for bot).
+///   This catches cases where the greedy block projection is over-optimistic
+///   for the attacker, leading to a false-positive attack. Otherwise the
+///   pass-1 plan stands.
 /// </summary>
 internal static class CombatSearch
 {
@@ -35,13 +36,17 @@ internal static class CombatSearch
     private const int DeepAttackerCap = 4;
     private const int DeepBlockerCap = 4;
 
+    /// <summary>Block assignments pass 2 may score. The largest pass 2 the
+    /// caps allow (4 attackers, 4 blockers) scores 2,200, so by default it
+    /// always runs.</summary>
+    public const int DefaultWorkBudget = 10_000;
+
     public static (CombatPlan plan, double score) FindBestAttackPlan(
         GameContext ctx, Player self, IReadOnlyList<Creature> eligible,
-        ArchetypeWeights weights, int budgetMs,
+        ArchetypeWeights weights, int workBudget,
         IBotDecisionSink? sink = null)
     {
         sink ??= NullBotDecisionSink.Instance;
-        var sw = Stopwatch.StartNew();
         var usable = eligible.Where(c => c.Power > 0).ToList();
         if (usable.Count > TopKAttackers)
             usable = usable.OrderByDescending(c => c.Power).Take(TopKAttackers).ToList();
@@ -61,48 +66,56 @@ internal static class CombatSearch
         var scored = new List<(IReadOnlyList<Creature> subset, double score, bool deep)>();
 
         // Pass 1: greedy block projection over all attacker subsets.
-        var (best, bestScore, _) = SearchSubsets(
-            usable, oppBlockers, opp, weights, sw, budgetMs: null,
+        var (best, bestScore) = SearchSubsets(
+            usable, oppBlockers, opp, weights,
             (subset, blockers) => ScoreSubsetGreedy(subset, blockers, weights, oppLifeBefore, memo),
             scored, deep: false);
 
         bool usedDeep = false;
-        // Pass 2 (iterative deepening): if board is small and we still have
-        // time, redo with true opponent-block enumeration. This is strictly
-        // more accurate; replace best plan only when the deeper score
-        // disagrees.
+        // Pass 2 (iterative deepening): if the board is small and its work
+        // fits the budget, redo with true opponent-block enumeration. This is
+        // strictly more accurate; replace best plan only when the deeper
+        // score disagrees.
         if (usable.Count <= DeepAttackerCap
             && oppBlockers.Count <= DeepBlockerCap
-            && sw.ElapsedMilliseconds < budgetMs)
+            && DeepPassWork(usable.Count, oppBlockers.Count) <= workBudget)
         {
             var deepScored = new List<(IReadOnlyList<Creature> subset, double score, bool deep)>();
-            var (deepBest, deepScore, completed) = SearchSubsets(
-                usable, oppBlockers, opp, weights, sw, budgetMs,
+            (best, bestScore) = SearchSubsets(
+                usable, oppBlockers, opp, weights,
                 (subset, blockers) => ScoreSubsetMinimax(subset, blockers, weights, oppLifeBefore, memo),
                 deepScored, deep: true);
-            if (completed)
-            {
-                scored.Clear();
-                scored.AddRange(deepScored);
-                best = deepBest;
-                bestScore = deepScore;
-                usedDeep = true;
-            }
+            scored.Clear();
+            scored.AddRange(deepScored);
+            usedDeep = true;
         }
 
         EmitDecision(self, opp, best, bestScore, scored, oppBlockers, usedDeep, sink);
         return (best, bestScore);
     }
 
-    /// <summary>Scores every attacker subset. With a <paramref name="budgetMs"/>
-    /// it stops when the stopwatch passes it, and reports whether every subset
-    /// was scored; null means no time limit.</summary>
-    private static (CombatPlan plan, double score, bool completed) SearchSubsets(
+    /// <summary>The block assignments pass 2 scores: for each attacker subset
+    /// of size k, every blocker chooses no block or one of the k attackers.</summary>
+    internal static long DeepPassWork(int attackers, int blockers)
+    {
+        long total = 0;
+        long subsets = 1; // C(attackers, k)
+        for (var k = 0; k <= attackers; k++)
+        {
+            long perSubset = 1;
+            for (var i = 0; i < blockers; i++) perSubset *= k + 1;
+            total += subsets * perSubset;
+            subsets = subsets * (attackers - k) / (k + 1);
+        }
+        return total;
+    }
+
+    /// <summary>Scores every attacker subset.</summary>
+    private static (CombatPlan plan, double score) SearchSubsets(
         IReadOnlyList<Creature> usable,
         IReadOnlyList<Creature> oppBlockers,
         Player opp,
         ArchetypeWeights weights,
-        Stopwatch sw, int? budgetMs,
         Func<IReadOnlyList<Creature>, IReadOnlyList<Creature>, double> scorer,
         List<(IReadOnlyList<Creature> subset, double score, bool deep)> scored,
         bool deep)
@@ -115,7 +128,6 @@ internal static class CombatSearch
         var n = usable.Count;
         for (long mask = 1; mask < (1L << n); mask++)
         {
-            if (budgetMs is { } limit && sw.ElapsedMilliseconds > limit) return (best, bestScore, false);
             var subset = new List<Creature>();
             for (int i = 0; i < n; i++)
                 if ((mask & (1L << i)) != 0) subset.Add(usable[i]);
@@ -129,7 +141,7 @@ internal static class CombatSearch
                     subset.Select(c => new AttackerDeclaration(c, opp)).ToList());
             }
         }
-        return (best, bestScore, true);
+        return (best, bestScore);
     }
 
     private static void EmitDecision(
