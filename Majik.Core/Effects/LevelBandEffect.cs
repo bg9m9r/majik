@@ -34,7 +34,7 @@ namespace Majik.Core.Effects;
 /// it pushes the creature into does — and any real +1/+1 counters stack on
 /// top of the band's base.</para>
 /// </summary>
-public sealed class LevelBandEffect : ContinuousEffect
+public sealed class LevelBandEffect : StaticAbilityEffect
 {
     /// <summary>
     /// One <c>{LEVEL N1-N2}</c> / <c>{LEVEL N3+}</c> band: the inclusive

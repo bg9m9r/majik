@@ -29,7 +29,7 @@ namespace Majik.Core.Effects;
 /// (the type stays sealed so the layer system's effect-bag handling
 /// stays uniform).
 /// </summary>
-public sealed class CombatRestrictionEffect : ContinuousEffect
+public sealed class CombatRestrictionEffect : StaticAbilityEffect
 {
     public CombatRestriction Restriction { get; }
     public Creature? Target { get; }
@@ -74,11 +74,16 @@ public sealed class CombatRestrictionEffect : ContinuousEffect
     /// battlefield); when null the effect is always active until
     /// unregistered.
     /// </summary>
+    /// <param name="staticSource">The permanent whose static ability this
+    /// restriction is (Ensnaring Bridge, Lovestruck Beast), so a gate that is
+    /// false for now does not end it (CR 611.3a, #3805). Null for a
+    /// restriction created by a resolved spell or ability.</param>
     public CombatRestrictionEffect(
         CombatRestriction restriction,
         Func<Creature, bool> predicate,
         Func<bool>? isActiveGate = null,
-        bool expiresAtEndOfTurn = false)
+        bool expiresAtEndOfTurn = false,
+        Permanent? staticSource = null)
     {
         ArgumentNullException.ThrowIfNull(predicate);
         Restriction = restriction;
@@ -86,7 +91,13 @@ public sealed class CombatRestrictionEffect : ContinuousEffect
         Predicate = predicate;
         IsActiveGate = isActiveGate;
         _expiresEot = expiresAtEndOfTurn;
+        _staticSource = staticSource;
     }
+
+    private readonly Permanent? _staticSource;
+
+    /// <inheritdoc />
+    protected internal override Permanent? StaticSource => _staticSource;
 
     // Restrictions don't change P/T or keywords — they're consulted by the
     // combat validator directly. Layer is irrelevant; Abilities (6) is
