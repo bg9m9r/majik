@@ -42,6 +42,9 @@ public class AdditionalCost : ICost, IBusAwareCost
     /// </summary>
     public int CounterAmount => _counterAmount;
 
+    /// <summary>The life a <see cref="AdditionalCostType.PayLife"/> cost pays; 0 for any other cost.</summary>
+    public int LifeAmount => CostType == AdditionalCostType.PayLife && _costParameter is int amount ? amount : 0;
+
     /// <summary>
     /// The permanent this cost taps or sacrifices, when the parameter is a
     /// permanent (CR 602.2 cost analysis). Null for non-permanent costs (life,

@@ -12,16 +12,16 @@ namespace Majik.Core.Rules;
 /// </summary>
 public static class LifePayment
 {
-    /// <summary>True when <paramref name="player"/> can pay <paramref name="amount"/> life
-    /// (and, for a seat that refuses lethal payments, survives it).</summary>
+    /// <summary>True when <paramref name="player"/> can pay <paramref name="amount"/> life.
+    /// The rule only: who is seated never changes the answer (a bot's refusal
+    /// of a lethal payment is policy, <see cref="Players.Agents.BotLifePolicy"/>).</summary>
     public static bool CanPay(Player? player, int amount) =>
-        player is not null && (amount <= 0 || player.LifeTotal >= amount)
-        && !(player.RefusesLethalLifePayment && IsLethal(player, amount));
+        player is not null && (amount <= 0 || player.LifeTotal >= amount);
 
     /// <summary>
     /// True when paying <paramref name="amount"/> life leaves
     /// <paramref name="player"/> at 0 or less, so the payment loses the game
-    /// (CR 704.5a) unless it wins first. A bot does not make such a payment.
+    /// (CR 704.5a) unless it wins first.
     /// </summary>
     public static bool IsLethal(Player? player, int amount) =>
         player is not null && amount > 0 && player.LifeTotal - amount <= 0;

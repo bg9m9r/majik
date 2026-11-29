@@ -49,7 +49,6 @@ public static class AgentRegistry
         ArgumentNullException.ThrowIfNull(agent);
         var store = Current;
         lock (store.Lock) { store.Agents[player.Id] = agent; }
-        player.RefusesLethalLifePayment = agent.RefusesLethalLifePayment;
     }
 
     /// <summary>Return the agent registered for <paramref name="player"/>, or

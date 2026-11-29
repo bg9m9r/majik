@@ -67,15 +67,6 @@ public class Player
     /// Idempotent.</summary>
     public void MarkLost() => _hasLost = true;
 
-    /// <summary>
-    /// A seat policy, not a rule: a bot seat does not pay life that takes it
-    /// to 0 or less (CR 119.4 allows it; CR 704.5a then loses the game).
-    /// Copied from <see cref="Agents.IPlayerAgent.RefusesLethalLifePayment"/>
-    /// when the seat's agent is registered; <see cref="Rules.LifePayment.CanPay"/>
-    /// reads it, so such a payment is never among the bot's choices. Human
-    /// seats are unaffected.
-    /// </summary>
-    public bool RefusesLethalLifePayment { get; set; }
 
     /// <summary>
     /// CR 704.5b — sticky flag: true whenever the player attempted to draw
@@ -1068,7 +1059,6 @@ public class Player
 
         // ── Boolean / flag bits ──────────────────────────────────────────────
         clone._hasLost = _hasLost;
-        clone.RefusesLethalLifePayment = RefusesLethalLifePayment;
         clone.TriedToDrawFromEmptyLibrary = TriedToDrawFromEmptyLibrary;
         clone.LifeLostThisTurn = LifeLostThisTurn;
         clone.WasDealtDamageThisTurn = WasDealtDamageThisTurn;

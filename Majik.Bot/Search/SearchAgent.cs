@@ -53,9 +53,6 @@ namespace Majik.Bot.Search;
 /// </summary>
 public sealed class SearchAgent : IPlayerAgent
 {
-    /// <inheritdoc/>
-    public bool RefusesLethalLifePayment => true;
-
     private readonly Player _seat;
 
     /// <summary>

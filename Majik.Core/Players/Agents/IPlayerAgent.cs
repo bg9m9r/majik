@@ -14,17 +14,6 @@ namespace Majik.Core.Players.Agents;
 public interface IPlayerAgent
 {
     /// <summary>
-    /// #3925 — a seat policy, not a rule: true when this agent never pays
-    /// life that takes it to 0 or less (CR 119.4 allows it; CR 704.5a then
-    /// loses the game). <see cref="AgentRegistry.Set"/> copies it onto the
-    /// seat's <see cref="Player.RefusesLethalLifePayment"/>, which
-    /// <see cref="Rules.LifePayment.CanPay"/> reads, so a lethal payment is
-    /// never among the agent's choices. Bots say true; a human seat keeps the
-    /// default (false) and may pay their last life.
-    /// </summary>
-    bool RefusesLethalLifePayment => false;
-
-    /// <summary>
     /// Player has priority. Pass, cast, activate, or play a land.
     /// </summary>
     Task<PriorityAction> ChoosePriorityActionAsync(
