@@ -58,9 +58,25 @@ public static class DeckCoverage
         return entries;
     }
 
+    /// <summary>
+    /// Cards that end the test process when played (a stack overflow cannot be
+    /// caught). They are recorded as
+    /// engine faults without being played; set
+    /// <c>MAJIK_DECK_COVERAGE_PLAY_CRASHERS=1</c> to play them and see whether
+    /// they still crash. Card name → issue.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, int> CrashesTheProcess = new Dictionary<string, int>(StringComparer.Ordinal)
+    {
+        ["Sundering Eruption"] = 3665,
+    };
+
     public static async Task<CardResult> JudgeAsync(string name)
     {
         var entity = Repo.GetByName(name) ?? throw new InvalidOperationException("not in the card data: " + name);
+        if (CrashesTheProcess.TryGetValue(name, out var crashIssue)
+            && Environment.GetEnvironmentVariable("MAJIK_DECK_COVERAGE_PLAY_CRASHERS") != "1")
+            return new CardResult(name, EngineFault,
+                $"not played: playing it overflows the stack and ends the test process (#{crashIssue})", Array.Empty<LineVerdict>());
         var front = entity.TypeLine.Split(" // ")[0];
         var frontTypes = TypesOf(front);
         var isLand = frontTypes.Contains("Land");

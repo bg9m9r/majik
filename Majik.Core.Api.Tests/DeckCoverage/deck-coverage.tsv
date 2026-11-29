@@ -14,7 +14,7 @@ Affinity	main	Mox Opal	4	works
 Affinity	main	Pinnacle Emissary	4	missing ability	line 2 Warp
 Affinity	main	Pithing Needle	1	cannot tell	line 1 As this artifact enters, choose a card name.; line 2 Activated abilities of sources with the chosen name can't...
 Affinity	main	Shadowspear	1	cannot tell	line 1 Equipped creature gets +1/+1 and has trample and lifelink.
-Affinity	main	Sink into Stupor	2	cannot be cast	the cast was accepted but the spell never reached the stack
+Affinity	main	Sink into Stupor	2	cannot tell	line 1 (no oracle text in the card data)
 Affinity	main	Skateboard	1	cannot tell	line 2 Equipped creature gets +1/+0 and has haste.
 Affinity	main	Spirebluff Canal	4	works	
 Affinity	main	Steam Vents	1	works	
@@ -103,15 +103,15 @@ AzoriusLotusBelcher	main	Jwari Disruption	4	cannot be cast	the cast was accepted
 AzoriusLotusBelcher	main	Lotus Bloom	4	cannot be cast	it has no mana cost (CR 118.6) and no other way to cast it is offered
 AzoriusLotusBelcher	main	Orim's Chant	3	missing ability	line 1 Kicker
 AzoriusLotusBelcher	main	Preordain	4	works	
-AzoriusLotusBelcher	main	Razorgrass Ambush	2	cannot be cast	the cast was accepted but the spell never reached the stack
-AzoriusLotusBelcher	main	Sea Gate Restoration	4	cannot be cast	the cast was accepted but the spell never reached the stack
-AzoriusLotusBelcher	main	Sink into Stupor	4	cannot be cast	the cast was accepted but the spell never reached the stack
+AzoriusLotusBelcher	main	Razorgrass Ambush	2	cast changes nothing	resolved with no change to the game
+AzoriusLotusBelcher	main	Sea Gate Restoration	4	cannot tell	line 1 (no oracle text in the card data)
+AzoriusLotusBelcher	main	Sink into Stupor	4	cannot tell	line 1 (no oracle text in the card data)
 AzoriusLotusBelcher	main	Stern Scolding	3	works	
-AzoriusLotusBelcher	main	Suppression Ray	4	cannot be cast	the cast was accepted but the spell never reached the stack
+AzoriusLotusBelcher	main	Suppression Ray	4	cannot tell	line 1 (no oracle text in the card data)
 AzoriusLotusBelcher	main	Tameshi, Reality Architect	4	works	
 AzoriusLotusBelcher	main	Tamiyo, Inquisitive Student	1	cannot tell	line 1 (no oracle text in the card data)
 AzoriusLotusBelcher	main	Thundertrap Trainer	3	missing ability	line 1 Offspring
-AzoriusLotusBelcher	main	Waterlogged Teachings	2	cannot be cast	the cast was accepted but the spell never reached the stack
+AzoriusLotusBelcher	main	Waterlogged Teachings	2	cannot tell	line 1 (no oracle text in the card data)
 AzoriusLotusBelcher	main	Whir of Invention	4	works	
 AzoriusLotusBelcher	sideboard	Boseiju, Who Endures	2	missing ability	line 2 Channel
 AzoriusLotusBelcher	sideboard	Dovin's Veto	2	works	
@@ -124,17 +124,17 @@ AzoriusLotusBelcher	sideboard	Supreme Verdict	2	works
 Belcher	main	Desperate Ritual	4	cannot be cast	not offered as a cast with mana and targets available
 Belcher	main	Goblin Charbelcher	4	works	
 Belcher	main	Irencrag Feat	4	cannot be cast	not offered as a cast with mana and targets available
-Belcher	main	Legion Leadership	4	cannot be cast	it has no mana cost (CR 118.6) and no other way to cast it is offered
+Belcher	main	Legion Leadership	4	cannot tell	line 1 (no oracle text in the card data)
 Belcher	main	Manamorphose	4	works	
 Belcher	main	March of Reckless Joy	3	cannot tell	line 1 As an additional cost to cast this spell, you may exile a...
 Belcher	main	Orim's Chant	4	missing ability	line 1 Kicker
 Belcher	main	Pinnacle Monk	4	cannot tell	line 1 (no oracle text in the card data)
 Belcher	main	Pyretic Ritual	4	works	
-Belcher	main	Razorgrass Ambush	1	cannot be cast	the cast was accepted but the spell never reached the stack
-Belcher	main	Shatterskull Smashing	4	cannot be cast	the cast was accepted but the spell never reached the stack
+Belcher	main	Razorgrass Ambush	1	cast changes nothing	resolved with no change to the game
+Belcher	main	Shatterskull Smashing	4	cannot tell	line 1 (no oracle text in the card data)
 Belcher	main	Stormscale Scion	4	cannot tell	line 3 Storm
 Belcher	main	Strike It Rich	4	works	
-Belcher	main	Sundering Eruption	4	cannot be cast	the cast was accepted but the spell never reached the stack
+Belcher	main	Sundering Eruption	4	engine fault	not played: playing it overflows the stack and ends the test process (#3665)
 Belcher	main	Talisman of Conviction	4	works	
 Belcher	main	Witch Enchanter	4	cannot tell	line 1 (no oracle text in the card data)
 Belcher	sideboard	Abrade	2	works	
@@ -256,7 +256,7 @@ DimirMidrange	main	Orcish Bowmasters	3	works
 DimirMidrange	main	Polluted Delta	4	works	
 DimirMidrange	main	Psychic Frog	4	works	
 DimirMidrange	main	Quantum Riddler	3	missing ability	line 4 Warp
-DimirMidrange	main	Sink into Stupor	2	cannot be cast	the cast was accepted but the spell never reached the stack
+DimirMidrange	main	Sink into Stupor	2	cannot tell	line 1 (no oracle text in the card data)
 DimirMidrange	main	Spell Snare	2	works	
 DimirMidrange	main	Subtlety	2	missing ability	line 2 Flying; line 4 Evoke
 DimirMidrange	main	Swamp	1	works	
@@ -541,7 +541,7 @@ LivingEnd	main	Oliphaunt	1	missing ability	line 3 Cycling
 LivingEnd	main	Otawara, Soaring City	1	missing ability	line 2 Channel
 LivingEnd	main	Scalding Tarn	1	works	
 LivingEnd	main	Shardless Agent	4	works	
-LivingEnd	main	Sink into Stupor	2	cannot be cast	the cast was accepted but the spell never reached the stack
+LivingEnd	main	Sink into Stupor	2	cannot tell	line 1 (no oracle text in the card data)
 LivingEnd	main	Steam Vents	1	works	
 LivingEnd	main	Stomping Ground	1	works	
 LivingEnd	main	Street Wraith	4	missing ability	line 2 Cycling
@@ -562,7 +562,7 @@ MonoBlackMidrange	main	Boggart Trawler	4	cannot tell	line 1 (no oracle text in t
 MonoBlackMidrange	main	Castle Locthwain	3	works	
 MonoBlackMidrange	main	Dauthi Voidwalker	2	cannot tell	line 1 Shadow; line 2 If a card would be put into an opponent's graveyard from ...
 MonoBlackMidrange	main	Fatal Push	4	works	
-MonoBlackMidrange	main	Fell the Profane	4	cannot be cast	it has no mana cost (CR 118.6) and no other way to cast it is offered
+MonoBlackMidrange	main	Fell the Profane	4	cannot tell	line 1 (no oracle text in the card data)
 MonoBlackMidrange	main	Force of Despair	3	works	
 MonoBlackMidrange	main	Graveyard Trespasser	2	cannot tell	line 1 (no oracle text in the card data)
 MonoBlackMidrange	main	Inquisition of Kozilek	2	works	
@@ -656,7 +656,7 @@ Rhinos	main	Otawara, Soaring City	1	missing ability	line 2 Channel
 Rhinos	main	Quantum Riddler	3	missing ability	line 4 Warp
 Rhinos	main	Scalding Tarn	4	works	
 Rhinos	main	Shardless Agent	4	works	
-Rhinos	main	Sink into Stupor // Soporific Springs	2	cannot be cast	the cast was accepted but the spell never reached the stack
+Rhinos	main	Sink into Stupor // Soporific Springs	2	cannot tell	line 1 (no oracle text in the card data)
 Rhinos	main	Steam Vents	1	works	
 Rhinos	main	Stomping Ground	1	works	
 Rhinos	main	Subtlety	4	missing ability	line 2 Flying; line 4 Evoke
@@ -692,7 +692,7 @@ RubyStorm	main	Ruby Medallion	4	cannot tell	line 1 Red spells you cast cost {1} 
 RubyStorm	main	Sacred Foundry	1	works	
 RubyStorm	main	Scalding Tarn	2	works	
 RubyStorm	main	Sunbaked Canyon	1	works	
-RubyStorm	main	Valakut Awakening	2	cannot be cast	the cast was accepted but the spell never reached the stack
+RubyStorm	main	Valakut Awakening	2	cannot tell	line 1 (no oracle text in the card data)
 RubyStorm	main	Wish	2	works	
 RubyStorm	main	Wooded Foothills	2	works	
 RubyStorm	main	Wrenn's Resolve	4	cannot be cast	not offered as a cast with mana and targets available
@@ -722,7 +722,7 @@ SultaiMidrange	main	Misty Rainforest	4	works
 SultaiMidrange	main	Otawara, Soaring City	1	missing ability	line 2 Channel
 SultaiMidrange	main	Overgrown Tomb	1	works	
 SultaiMidrange	main	Shardless Agent	4	works	
-SultaiMidrange	main	Sink into Stupor	3	cannot be cast	the cast was accepted but the spell never reached the stack
+SultaiMidrange	main	Sink into Stupor	3	cannot tell	line 1 (no oracle text in the card data)
 SultaiMidrange	main	Snow-Covered Forest	2	works	
 SultaiMidrange	main	Snow-Covered Island	2	works	
 SultaiMidrange	main	Subtlety	4	missing ability	line 2 Flying; line 4 Evoke

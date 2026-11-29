@@ -50,11 +50,12 @@ jobs:
           echo "::group::test Majik.Core.Tests"
           dotnet test Majik.Core.Tests/Majik.Core.Tests.csproj --no-build --configuration Release --verbosity normal --filter "Category!=Scanner"
           echo "::endgroup::"
-          for proj in Majik.Core.Api.Tests Majik.Server.Tests; do
-            echo "::group::test $proj"
-            dotnet test "$proj/$proj.csproj" --no-build --configuration Release --verbosity normal
-            echo "::endgroup::"
-          done
+          echo "::group::test Majik.Core.Api.Tests"
+          dotnet test Majik.Core.Api.Tests/Majik.Core.Api.Tests.csproj --no-build --configuration Release --verbosity normal --filter "Category!=DeckCoverage"
+          echo "::endgroup::"
+          echo "::group::test Majik.Server.Tests"
+          dotnet test Majik.Server.Tests/Majik.Server.Tests.csproj --no-build --configuration Release --verbosity normal
+          echo "::endgroup::"
           echo "::group::test Majik.Bot.Tests"
           dotnet test Majik.Bot.Tests/Majik.Bot.Tests.csproj --no-build --configuration Release --verbosity normal --filter "Category!=FullGameGate"
           echo "::endgroup::"

@@ -29,6 +29,9 @@ public class BuiltInDeckCoverageTests(ITestOutputHelper output)
     {
         var entries = DeckCoverage.Entries();
         var names = entries.Select(e => e.Card).Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList();
+        DeckCoverage.CrashesTheProcess.Keys.Except(names).Should().BeEmpty("every card listed as crashing the process is in a built-in deck");
+        if (Environment.GetEnvironmentVariable("MAJIK_DECK_COVERAGE_ONLY") is { } only)
+            names = names.Where(n => only.Split('|').Contains(n)).ToList();
         var results = new ConcurrentDictionary<string, CardResult>();
         var wall = Stopwatch.StartNew();
         using (RealGameProbe.CaptureHandlerFaults())

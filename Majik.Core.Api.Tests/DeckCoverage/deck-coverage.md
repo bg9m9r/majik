@@ -18,15 +18,15 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 
 | Deck | Cards | Works | Defects | Cannot tell | Fully working |
 |---|---|---|---|---|---|
-| Affinity | 28 | 19 | 3 | 6 | no |
+| Affinity | 28 | 19 | 2 | 7 | no |
 | Azorius Blink | 29 | 26 | 0 | 3 | no |
 | Azorius Control | 31 | 20 | 7 | 4 | no |
-| Azorius Lotus Belcher | 26 | 9 | 12 | 5 | no |
-| Belcher | 24 | 11 | 8 | 5 | no |
+| Azorius Lotus Belcher | 26 | 9 | 8 | 9 | no |
+| Belcher | 24 | 11 | 6 | 7 | no |
 | Boros Energy | 35 | 19 | 7 | 9 | no |
 | Boros Land Destruction | 28 | 20 | 3 | 5 | no |
 | Burn | 28 | 25 | 2 | 1 | no |
-| Dimir Midrange | 32 | 25 | 5 | 2 | no |
+| Dimir Midrange | 32 | 25 | 4 | 3 | no |
 | Domain Zoo | 32 | 19 | 10 | 3 | no |
 | Eldrazi Broodscale | 26 | 18 | 3 | 5 | no |
 | Eldrazi Ramp | 33 | 20 | 8 | 5 | no |
@@ -35,13 +35,13 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 | Goryo's Vengeance | 31 | 27 | 4 | 0 | no |
 | Grixis Reanimator | 28 | 22 | 4 | 2 | no |
 | Gruul Broodscale | 28 | 18 | 5 | 5 | no |
-| Living End | 31 | 16 | 13 | 2 | no |
-| Mono-Black Midrange | 21 | 9 | 4 | 8 | no |
+| Living End | 31 | 16 | 12 | 3 | no |
+| Mono-Black Midrange | 21 | 9 | 3 | 9 | no |
 | Neobrand | 28 | 15 | 9 | 4 | no |
 | Prowess | 28 | 22 | 2 | 4 | no |
-| Rhinos | 31 | 18 | 12 | 1 | no |
-| Ruby Storm | 33 | 21 | 5 | 7 | no |
-| Sultai Midrange | 27 | 17 | 7 | 3 | no |
+| Rhinos | 31 | 18 | 11 | 2 | no |
+| Ruby Storm | 33 | 21 | 4 | 8 | no |
+| Sultai Midrange | 27 | 17 | 6 | 4 | no |
 | Yawgmoth | 30 | 20 | 6 | 4 | no |
 
 Counts are distinct cards (main deck and sideboard together), not copies.
