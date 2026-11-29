@@ -21,7 +21,7 @@ public class Zone : IZone
         Name = name;
     }
 
-    public void AddCard(ICard card)
+    public virtual void AddCard(ICard card)
     {
         if (card == null)
         {
@@ -59,7 +59,7 @@ public class Zone : IZone
         _cards.Clear();
     }
 
-    public void InsertCardAt(int index, ICard card)
+    public virtual void InsertCardAt(int index, ICard card)
     {
         if (card == null) throw new ArgumentNullException(nameof(card));
         if (_cards.Contains(card)) return;
