@@ -89,6 +89,7 @@ public class CelestialPurgeFactoryTests
         var darkRitual = new Creature("Dross Rat", "{B}", 1, 1);
         darkRitual.SetOwner(_bob);
         darkRitual.SetController(_bob);
+        _bob.Zones.Library.AddCard(darkRitual); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(darkRitual, ZoneType.Library, ZoneType.Battlefield, _bob);
 
         var cp = CelestialPurgeFactory.Create(_alice);
@@ -113,6 +114,7 @@ public class CelestialPurgeFactoryTests
         var goblin = new Creature("Goblin Guide", "{R}", 2, 2);
         goblin.SetOwner(_bob);
         goblin.SetController(_bob);
+        _bob.Zones.Library.AddCard(goblin); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(goblin, ZoneType.Library, ZoneType.Battlefield, _bob);
 
         var cp = CelestialPurgeFactory.Create(_alice);
@@ -136,6 +138,7 @@ public class CelestialPurgeFactoryTests
         var kolaghan = new Creature("Kolaghan Dragon", "{B}{R}", 3, 3);
         kolaghan.SetOwner(_bob);
         kolaghan.SetController(_bob);
+        _bob.Zones.Library.AddCard(kolaghan); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(kolaghan, ZoneType.Library, ZoneType.Battlefield, _bob);
 
         var cp = CelestialPurgeFactory.Create(_alice);
@@ -158,6 +161,7 @@ public class CelestialPurgeFactoryTests
         var elf = new Creature("Llanowar Elves", "{G}", 1, 1);
         elf.SetOwner(_bob);
         elf.SetController(_bob);
+        _bob.Zones.Library.AddCard(elf); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(elf, ZoneType.Library, ZoneType.Battlefield, _bob);
 
         var cp = CelestialPurgeFactory.Create(_alice);
@@ -176,6 +180,7 @@ public class CelestialPurgeFactoryTests
         var soldier = new Creature("Elite Vanguard", "{W}", 2, 1);
         soldier.SetOwner(_bob);
         soldier.SetController(_bob);
+        _bob.Zones.Library.AddCard(soldier); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(soldier, ZoneType.Library, ZoneType.Battlefield, _bob);
 
         var cp = CelestialPurgeFactory.Create(_alice);
@@ -192,9 +197,10 @@ public class CelestialPurgeFactoryTests
     public async Task TargetingColourlessPermanent_IsNoOp()
     {
         // A colourless artifact (mana cost {2}).
-        var sphere = new Card("Mox Opal", "{0}", new[] { CardType.Artifact });
+        var sphere = new Artifact("Mox Opal", "{0}");
         sphere.SetOwner(_bob);
         sphere.SetController(_bob);
+        _bob.Zones.Library.AddCard(sphere); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(sphere, ZoneType.Library, ZoneType.Battlefield, _bob);
 
         var cp = CelestialPurgeFactory.Create(_alice);
@@ -218,10 +224,13 @@ public class CelestialPurgeFactoryTests
         var shade = new Creature("Highborn Ghoul", "{B}", 2, 1);
         shade.SetOwner(_bob);
         shade.SetController(_bob);
+        _bob.Zones.Library.AddCard(shade); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(shade, ZoneType.Library, ZoneType.Battlefield, _bob);
 
-        // Move it off the battlefield before casting/resolving the purge.
-        _zones.MoveCard(shade, ZoneType.Battlefield, ZoneType.Graveyard, _bob);
+        // It leaves the battlefield after the spell is cast, before it resolves
+        // (a target already gone at cast is illegal: the cast is reversed).
+        _bus.Subscribe<Majik.Core.Domain.DomainEvents.SpellCastEvent>(_ =>
+            _zones.MoveCard(shade, ZoneType.Battlefield, ZoneType.Graveyard, _bob));
 
         var cp = CelestialPurgeFactory.Create(_alice);
         cp.SetZone(ZoneType.Hand);

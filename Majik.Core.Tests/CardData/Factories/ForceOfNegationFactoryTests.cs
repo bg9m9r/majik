@@ -94,10 +94,9 @@ public class ForceOfNegationFactoryTests
     [Fact]
     public async Task CastViaPitch_TargetingCreatureSpell_IsNoOp_AtResolution()
     {
-        // Force of Negation's effect should refuse to counter a creature spell.
-        // The cast itself succeeds (target selection isn't gated by template
-        // text in this v1 stub); resolution sees the creature spell and bails
-        // per CR 608.2b (illegal target → effect does nothing for that target).
+        // Force of Negation can't target a creature spell ("target noncreature
+        // spell"). Targets are chosen before costs are paid (CR 601.2c, 601.2h),
+        // so the illegal choice reverses the cast with nothing paid.
         var fon = ForceOfNegationFactory.Create(_alice);
         fon.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(fon);
@@ -116,19 +115,19 @@ public class ForceOfNegationFactoryTests
         agent.QueueMana(ManaPayment.Empty);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _bob, 2, StepStateType.PreCombatMain, _stack);
 
-        await _flow.CastAsync(
+        // CR 601.2c: the target is already illegal when the spell is cast, so
+        // the cast is reversed and nothing happens to the target (#3667).
+        var cast = () => _flow.CastAsync(
             _alice, fon,
             ForceOfNegationFactory.BuildDefinition(o => o, _stack),
             agent, ctx,
             alternativeCost: pitchCost);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
 
-        _resolver.ResolveTop(_stack);
-
-        // Creature spell was NOT countered (still on the stack OR moved by other
-        // logic — but specifically not in graveyard by our counter effect).
+        // The creature spell is untouched and the pitch cost was not paid.
         bobBear.Zone.Should().NotBe(ZoneType.Graveyard);
-        // Pitch cost still resolved — Counterspell is exiled.
-        pitchCard.Zone.Should().Be(ZoneType.Exile);
+        pitchCard.Zone.Should().Be(ZoneType.Hand);
+        fon.Zone.Should().Be(ZoneType.Hand);
     }
 
     [Fact]

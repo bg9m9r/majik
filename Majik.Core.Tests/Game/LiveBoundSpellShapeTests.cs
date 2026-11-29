@@ -182,10 +182,13 @@ public class LiveBoundSpellShapeTests
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { rune });
         agent.QueueMana(ManaPayment.Empty);
-        await _flow.CastAsync(_alice, card, def, agent, Ctx());
-        await _resolver.ResolveTopAsync(_stack);
+        // CR 601.2c: the target is already illegal when the spell is cast, so
+        // the cast is reversed and nothing happens to the target (#3667).
+        var cast = () => _flow.CastAsync(_alice, card, def, agent, Ctx());
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
 
-        rune.Zone.Should().Be(ZoneType.Battlefield, "Shatter destroys target artifact");
+        _stack.GetAll().Should().BeEmpty("the reversed cast leaves nothing on the stack");
+        rune.Zone.Should().Be(ZoneType.Battlefield, "an enchantment is not a legal target for 'target artifact'");
     }
 
     [Fact]

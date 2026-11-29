@@ -84,6 +84,9 @@ public class FullGameGateTests
                        $"p50={P(0.50):F1}ms p95={P(0.95):F1}ms p99={P(0.99):F1}ms max={times[^1]:F0}ms");
         var slowest = results.OrderByDescending(r => r.Elapsed).First();
         _out.WriteLine($"GATE slowest: {slowest.Game} {slowest.Elapsed.TotalMilliseconds:F0}ms turns={slowest.Turns}");
+        // Games that ran to the turn cap: a rise means the bots
+        // stall more (holding a spell with nothing to aim it at, for example).
+        _out.WriteLine($"GATE turn-cap games={results.Count(r => r.Turns >= MaxTurns)} of {results.Count} (cap {MaxTurns} turns)");
 
         var bySignature = results
             .SelectMany(r => r.Signatures.Select(s => (Signature: s.Key, Detail: s.Value, r.Game)))
@@ -112,6 +115,7 @@ public class FullGameGateTests
         }
         var newNoChange = noChange.Select(g => g.Key).Where(k => !NoChangeAllowList.Entries.ContainsKey(k)).ToList();
         var goneNoChange = NoChangeAllowList.Entries.Keys.Except(noChange.Select(g => g.Key)).OrderBy(k => k, StringComparer.Ordinal).ToList();
+        foreach (var k in goneNoChange) _out.WriteLine($"GATE nochange [GONE] {k}");
 
         unlisted.Should().BeEmpty("a failure signature that is not on the allow-list is a new engine bug");
         newNoChange.Should().BeEmpty("a card whose cast or activation changed nothing, not on NoChangeAllowList, is a new engine bug");

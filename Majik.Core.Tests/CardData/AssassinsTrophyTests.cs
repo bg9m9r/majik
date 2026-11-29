@@ -118,7 +118,10 @@ public class AssassinsTrophyTests
         // check at resolution should cause the whole spell to fizzle.
         var bears = MakeCreature("Grizzly Bears", "{1}{G}", 2, 2, _alice);
 
-        await CastAndResolve_AssassinsTrophy(bears);
+        // CR 601.2c: the target is already illegal when the spell is cast, so
+        // the cast is reversed and nothing happens to the target (#3667).
+        var cast = () => CastAndResolve_AssassinsTrophy(bears);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
 
         // Creature should remain on the battlefield — spell was a no-op.
         bears.Zone.Should().Be(ZoneType.Battlefield);

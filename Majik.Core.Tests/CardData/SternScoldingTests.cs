@@ -173,12 +173,13 @@ public class SternScoldingTests
         agent.QueueMana(ManaPayment.Empty);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
-        await _flow.CastAsync(
+        // CR 601.2c: the target is already illegal when the spell is cast, so
+        // the cast is reversed and nothing happens to the target (#3667).
+        var cast = () => _flow.CastAsync(
             _alice, card,
             SternScoldingFactory.BuildSpellDefinition(o => o, _stack),
             agent, ctx, alternativeCost: null);
-
-        _resolver.ResolveTop(_stack);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
 
         bobBolt.Zone.Should().NotBe(ZoneType.Graveyard,
             because: "Stern Scolding does not counter noncreature spells");

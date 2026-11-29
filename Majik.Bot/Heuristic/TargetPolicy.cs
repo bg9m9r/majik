@@ -17,7 +17,7 @@ public static class TargetPolicy
         GameContext ctx, Player self, TargetRequest request,
         IBotDecisionSink? sink = null)
     {
-        if (request.LegalCandidates.Count == 0)
+        if (request.LegalCandidates.Count == 0 || request.CandidatesSynthesized)
         {
             // Empty candidate pool + a REQUIRED target: card binders that lack a
             // candidate-gathering pass (e.g. the damage-any spell templates build
@@ -128,6 +128,8 @@ public static class TargetPolicy
                     => ctx.Stack.Top,
                 _ => opponent,
             };
+            // #3667 — only a legal target (see TargetPoolDefaults).
+            choice = Majik.Core.Players.Agents.TargetPoolDefaults.WithinPool(choice, request, picked, self);
             if (choice != null) picked.Add(choice);
         }
         return picked;
