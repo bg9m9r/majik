@@ -27,7 +27,7 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 | Boros Energy | 35 | 21 | 4 | 10 | no |
 | Boros Land Destruction | 28 | 21 | 1 | 6 | no |
 | Burn | 28 | 26 | 0 | 2 | no |
-| Dimir Midrange | 32 | 25 | 4 | 3 | no |
+| Dimir Midrange | 32 | 25 | 3 | 4 | no |
 | Domain Zoo | 32 | 26 | 3 | 3 | no |
 | Eldrazi Broodscale | 26 | 18 | 2 | 6 | no |
 | Eldrazi Ramp | 33 | 23 | 5 | 5 | no |
