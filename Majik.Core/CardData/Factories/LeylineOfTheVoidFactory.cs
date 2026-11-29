@@ -53,7 +53,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// The replacement is registered up-front in <see cref="Create"/> and
 /// gates internally on Leyline being on the battlefield via
-/// <see cref="LeylineOfTheVoidRewrite.Applies"/>. Blink / bounce /
+/// <see cref="GraveyardExileReplacement"/>. Blink / bounce /
 /// destroy stop the rewrite immediately. The static is NOT
 /// EOT-expirable (CR 614.6).
 ///
@@ -67,6 +67,11 @@ namespace Majik.Core.CardData.Factories;
 [CardName("Leyline of the Void")]
 public static class LeylineOfTheVoidFactory
 {
+    /// <summary>CR 614.1a — the printed graveyard replacement, bound by
+    /// <see cref="GraveyardExileBinder"/> (the same binding every card with this
+    /// wording gets at deck build).</summary>
+    public const string GraveyardExileLine = "If a card would be put into an opponent's graveyard from anywhere, exile it instead.";
+
     public const string CardName = "Leyline of the Void";
     public const string PrintedManaCost = "{2}{B}{B}";
 
@@ -78,12 +83,7 @@ public static class LeylineOfTheVoidFactory
         var s = ctx.Services;
         var card = Create(ctx.Owner, replacements: null);
         // CR 614.1a — the graveyard rewrite applies while Leyline is in play.
-        ctx.WhileOnBattlefield(card, () =>
-        {
-            var rewrite = new LeylineOfTheVoidRewrite(card);
-            s.Replacements.Register<ZoneMoveIntent>(rewrite);
-            return () => s.Replacements.Unregister<ZoneMoveIntent>(rewrite);
-        });
+        GraveyardExileBinder.Bind(card, GraveyardExileLine, s.Replacements);
         return card;
     }
 
@@ -120,48 +120,9 @@ public static class LeylineOfTheVoidFactory
 
         if (replacements != null)
         {
-            replacements.Register<ZoneMoveIntent>(new LeylineOfTheVoidRewrite(card));
+            GraveyardExileBinder.Bind(card, GraveyardExileLine, replacements);
         }
 
         return card;
     }
-}
-
-/// <summary>
-/// CR 614 replacement effect: while Leyline of the Void is on the
-/// battlefield, every <see cref="ZoneMoveIntent"/> whose moving card
-/// is owned by a non-controller (i.e. an opponent of Leyline's
-/// controller) and whose destination is
-/// <see cref="ZoneType.Graveyard"/> is rewritten to
-/// <see cref="ZoneType.Exile"/>. Not EOT-expirable.
-/// </summary>
-public sealed class LeylineOfTheVoidRewrite : IReplacementEffect<ZoneMoveIntent>
-{
-    private readonly Enchantment _source;
-
-    public LeylineOfTheVoidRewrite(Enchantment source)
-    {
-        _source = source ?? throw new ArgumentNullException(nameof(source));
-    }
-
-    public bool OneShot => false;
-    public object? Tag => this;
-
-    public bool Applies(ZoneMoveIntent intent, IReadOnlyList<object> history)
-    {
-        if (_source.Zone != ZoneType.Battlefield) return false;
-        if (intent.ToZone != ZoneType.Graveyard) return false;
-
-        // CR 109.5 — the card's owner determines whose graveyard it
-        // would land in. Leyline scopes to "opponent's graveyard",
-        // i.e. any owner that is not Leyline's controller. When the
-        // owner is null (raw test-only card without an owner stamp)
-        // the replacement no-ops conservatively.
-        var owner = intent.Card.Owner;
-        if (owner == null) return false;
-        return !ReferenceEquals(owner, _source.Controller);
-    }
-
-    public ZoneMoveIntent? Replace(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
-        intent with { ToZone = ZoneType.Exile };
 }
