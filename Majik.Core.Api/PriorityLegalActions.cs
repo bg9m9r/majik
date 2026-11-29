@@ -290,7 +290,7 @@ public static class PriorityLegalActions
         var spend = ManaSpendContext.ForAbilityCost(source);
         var payment = new CostPayment();
         if (payment.CanPayCosts(self, ability.Costs, spend)) return true;
-        if (ActivationMana.ManaPart(ability.Costs) is not { } mana) return false;
+        if (ActivationMana.ManaPart(ability.Costs, self) is not { } mana) return false;
         if (!payment.CanPayCosts(self, ActivationMana.NonMana(ability.Costs), spend)) return false;
         var spent = ActivationMana.SourceSpentByCost(ability.Costs, source);
         var usable = spent is null ? sources : sources.Where(s => !ReferenceEquals(s.Permanent, spent)).ToList();

@@ -20,12 +20,16 @@ namespace Majik.Core.Costs;
 /// </summary>
 public static class ActivationMana
 {
-    /// <summary>The ability's mana cost, or null when it has none or more than
-    /// one mana cost component (left to the pool-only path).</summary>
-    public static ManaCost? ManaPart(IEnumerable<ICost> costs)
+    /// <summary>The ability's mana cost as <paramref name="payer"/> pays it
+    /// (<see cref="ManaCostCost.CostFor"/>: a channel land's reduction for
+    /// legendary creatures, #3717), or null when it has none or more than one
+    /// mana cost component (left to the pool-only path).</summary>
+    public static ManaCost? ManaPart(IEnumerable<ICost> costs, Player? payer)
     {
         var mana = costs.OfType<ManaCostCost>().ToList();
-        return mana.Count == 1 && mana[0].Cost.TotalValue > 0 ? mana[0].Cost : null;
+        if (mana.Count != 1) return null;
+        var cost = mana[0].CostFor(payer);
+        return cost.TotalValue > 0 ? cost : null;
     }
 
     /// <summary>The costs other than the mana cost.</summary>
@@ -66,7 +70,7 @@ public static class ActivationMana
         var spend = ManaSpendContext.ForAbilityCost(source);
         var payment = new CostPayment();
         if (payment.CanPayCosts(actor, costs, spend)) return true;
-        if (ManaPart(costs) is not { } mana) return true;
+        if (ManaPart(costs, actor) is not { } mana) return true;
         if (!payment.CanPayCosts(actor, NonMana(costs), spend)) return true;
 
         var exclude = SourceSpentByCost(costs, source);
