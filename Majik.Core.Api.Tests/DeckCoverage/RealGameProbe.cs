@@ -651,7 +651,11 @@ public static class RealGameProbe
                 precast = Fingerprint.Take(f, subject);
                 // CR 107.3 — the caster announces X; the client sends it with the cast.
                 int? x = (subject.ManaCost ?? "").Contains("{X}") ? 2 : null;
-                return new CastSpellCommand(subject.InstanceId, Array.Empty<Guid>(), x, null);
+                // A card whose normal cast is not offered (no mana cost, CR
+                // 118.6) uses the first way that is (suspend, CR 702.62a).
+                var mine = legal.CastOptions?.Where(c => c.CardInstanceId == subject.InstanceId).ToList();
+                var optionId = mine is { Count: > 0 } && mine.All(c => c.Kind != "Normal") ? mine[0].Id : null;
+                return new CastSpellCommand(subject.InstanceId, Array.Empty<Guid>(), x, null, optionId);
             }
         }
 
@@ -866,6 +870,8 @@ public static class Fingerprint
         // Alice's lands pay for her spells; Bob's only tap when he pays for something.
         if (!c.HasType(CardType.Land) || ReferenceEquals(c.Controller, f.Bob)) parts.Add(c.IsTapped ? "tapped" : "untapped");
         parts.Add("ctl " + (c.Controller?.Name ?? "-"));
+        // CR 400.7: a permanent that left and came back (a flicker) is a new object.
+        parts.Add("zc " + c.ZoneChangeCount);
         foreach (var (t, n) in c.Counters.All.OrderBy(x => x.Key.Name, StringComparer.Ordinal))
             if (n != 0) parts.Add($"{t.Name}={n}");
         if (c is Creature cr)

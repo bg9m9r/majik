@@ -27,7 +27,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///   - Resolving against a black permanent → exiles it (CR 701.21).
 ///   - Resolving against a red permanent → exiles it.
 ///   - Resolving against a black-AND-red permanent → exiles it.
-///   - Resolving against a green/white/colourless permanent → no-op (CR 608.2b).
+///   - A green/white/colourless permanent is not a legal target: the cast is illegal (CR 601.2c).
 ///   - Target no longer on battlefield at resolution → no-op (CR 608.2b).
 /// </summary>
 [Trait("Color", "W")]
@@ -151,11 +151,11 @@ public class CelestialPurgeFactoryTests
     }
 
     // ------------------------------------------------------------------
-    // Resolve — no-op on non-black, non-red permanent (CR 608.2b)
+    // Cast — a non-black, non-red permanent is not a legal target (CR 601.2c)
     // ------------------------------------------------------------------
 
     [Fact]
-    public async Task TargetingGreenPermanent_IsNoOp()
+    public async Task TargetingGreenPermanent_IsIllegal()
     {
         // A green creature (mana cost {G}).
         var elf = new Creature("Llanowar Elves", "{G}", 1, 1);
@@ -168,14 +168,14 @@ public class CelestialPurgeFactoryTests
         cp.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(cp);
 
-        await CastAndResolveAsync(cp, elf);
+        await CastIsIllegalAsync(cp, elf);
 
         elf.Zone.Should().Be(ZoneType.Battlefield,
             because: "Green is not black or red — Celestial Purge has no effect");
     }
 
     [Fact]
-    public async Task TargetingWhitePermanent_IsNoOp()
+    public async Task TargetingWhitePermanent_IsIllegal()
     {
         var soldier = new Creature("Elite Vanguard", "{W}", 2, 1);
         soldier.SetOwner(_bob);
@@ -187,14 +187,14 @@ public class CelestialPurgeFactoryTests
         cp.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(cp);
 
-        await CastAndResolveAsync(cp, soldier);
+        await CastIsIllegalAsync(cp, soldier);
 
         soldier.Zone.Should().Be(ZoneType.Battlefield,
             because: "White is not black or red — Celestial Purge has no effect");
     }
 
     [Fact]
-    public async Task TargetingColourlessPermanent_IsNoOp()
+    public async Task TargetingColourlessPermanent_IsIllegal()
     {
         // A colourless artifact (mana cost {2}).
         var sphere = new Artifact("Mox Opal", "{0}");
@@ -207,7 +207,7 @@ public class CelestialPurgeFactoryTests
         cp.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(cp);
 
-        await CastAndResolveAsync(cp, sphere);
+        await CastIsIllegalAsync(cp, sphere);
 
         sphere.Zone.Should().Be(ZoneType.Battlefield,
             because: "Colourless is not black or red — Celestial Purge has no effect");
@@ -246,6 +246,15 @@ public class CelestialPurgeFactoryTests
     // ------------------------------------------------------------------
     // Helper
     // ------------------------------------------------------------------
+
+    /// <summary>CR 601.2c / 115.1 — the target is not a black or red
+    /// permanent: the cast is illegal and reversed (CR 732.1).</summary>
+    private async Task CastIsIllegalAsync(Instant cp, object target)
+    {
+        var cast = () => CastAndResolveAsync(cp, target);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*is not a legal target*");
+        cp.Zone.Should().Be(ZoneType.Hand);
+    }
 
     private async Task CastAndResolveAsync(Instant cp, object target)
     {

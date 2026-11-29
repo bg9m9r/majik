@@ -224,6 +224,8 @@ public class MishrasResearchDeskFactoryTests
             "the first cleanup is the current turn — 'until end of your NEXT turn'");
 
         // Second controller-owned Cleanup (the controller's next turn): clears.
+        // CR 514.2 — Alice's next turn begins.
+        bus.Publish(new Majik.Core.Events.TurnStartedEvent(_alice, 3));
         bus.Publish(new StepStartedEvent(StepStateType.Cleanup, _alice));
         top.RuntimeExileCastAllowedCaster.Should().BeNull(
             "the grant clears at the end of the controller's next turn (CR 514.2)");
