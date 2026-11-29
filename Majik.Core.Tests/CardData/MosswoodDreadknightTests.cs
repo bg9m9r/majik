@@ -22,7 +22,7 @@ namespace Majik.Core.Tests.CardData;
 /// - Trample keyword marker present.
 /// - Dies trigger gates on Battlefield → Graveyard for this card only.
 /// - Dies-resolution returns the card to its owner's hand (raw zone path).
-/// - Adventure spec: Dread Whispers, Sorcery, {B/G}.
+/// - Adventure spec: Dread Whispers, Sorcery, {1}{B}.
 /// - Adventure resolve: top → hand, second → graveyard (deterministic).
 /// </summary>
 public class MosswoodDreadknightTests
@@ -77,10 +77,9 @@ public class MosswoodDreadknightTests
         c.AdventureSpec!.Name.Should().Be("Dread Whispers");
         c.AdventureSpec.AdventureType.Should().Be(CardType.Sorcery);
         c.AdventureSpec.IsSorcery.Should().BeTrue();
-        c.AdventureSpec.ManaCost.HybridPips.Should().HaveCount(1,
-            "{B/G} is a single hybrid pip");
-        c.AdventureSpec.ManaCost.TotalValue.Should().Be(1,
-            "Dread Whispers costs 1 mana to cast");
+        c.AdventureSpec.ManaCost.Generic.Should().Be(1, "Dread Whispers costs {1}{B}");
+        c.AdventureSpec.ManaCost.Black.Should().Be(1, "Dread Whispers costs {1}{B}");
+        c.AdventureSpec.ManaCost.HybridPips.Should().BeEmpty();
     }
 
     [Fact]

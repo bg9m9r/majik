@@ -128,16 +128,17 @@ public class GenerousEntFactoryTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void GenerousEnt_HasCyclingActivatedAbility_WithGreenAndDiscardSelf()
+    public void GenerousEnt_HasCyclingActivatedAbility_WithOneGenericAndDiscardSelf()
     {
         var card = GenerousEntFactory.Create(_alice);
         var cycling = card.Abilities.OfType<ActivatedAbility>().Single();
 
-        cycling.Costs.Should().HaveCount(2, "cycling = {G} + DiscardSelfCost");
+        cycling.Costs.Should().HaveCount(2, "cycling = {1} + DiscardSelfCost");
         cycling.Costs.OfType<DiscardSelfCost>().Should().ContainSingle();
 
         var mana = cycling.Costs.OfType<ManaCostCost>().Single().Cost;
-        mana.Green.Should().Be(1, "cycling {G} charges one green");
+        mana.Generic.Should().Be(1, "printed Forestcycling {1}");
+        mana.Green.Should().Be(0);
     }
 
     [Fact]

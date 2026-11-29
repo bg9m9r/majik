@@ -67,6 +67,14 @@ public class DiscardedEvent : GameEvent
     /// the cleanup trim — CR 702.35).</summary>
     public bool WasCost { get; }
 
+    /// <summary>
+    /// CR 702.29d — the card was discarded to pay a cycling cost (the player
+    /// cycled it). A <see cref="CardCycledEvent"/> is published for the same
+    /// act, so a "whenever you cycle or discard a card" ability that listens to
+    /// both counts it once by skipping this flag on its discard leg.
+    /// </summary>
+    public bool ForCycling { get; init; }
+
     public DiscardedEvent(Player player, ICard card, bool wasCost)
         : base()
     {

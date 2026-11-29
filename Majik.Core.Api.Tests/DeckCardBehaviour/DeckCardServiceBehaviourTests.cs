@@ -31,7 +31,6 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
         ["Cori-Steel Cutter"] = "the second spell of the turn made no Monk token (flurry)",
         ["Cursed Totem"] = "Walking Ballista can still be activated with Cursed Totem in play",
         ["Harbinger of the Seas"] = "not migrated to the build context, so the deck-built card wires no effect: Steam Vents keeps Mountain, taps for {R} and Mutavault keeps its ability (CR 305.7; the shared LandTypeSetting applies once migrated, #3654)",
-        ["Indatha Triome"] = "land, built by binders not its factory: has no cycling ability in the hand; cycling from the hand is also not offered by any prompt (#3652)",
         ["Karn, the Great Creator"] = "Bob can still activate Mishra's Bauble",
         ["Kataki, War's Wage"] = "Bob kept Mishra's Bauble through his upkeep without paying {1}",
         ["Krang, Master Mind"] = "is 1/4, should be 3/4",
@@ -54,7 +53,6 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
         ["Territorial Kavu"] = "is 2/2, should be 3/3",
         ["Ugin's Labyrinth"] = "land, built by binders not its factory: imprint did not exile Ulamog's Crusher from the hand (Hand)",
         ["Voice of Victory"] = "Bob can still cast Lightning Bolt on Alice's turn",
-        ["Xander's Lounge"] = "land, built by binders not its factory: has no cycling ability in the hand; cycling from the hand is also not offered by any prompt (#3652)",
     };
 
     [Fact]
@@ -200,21 +198,24 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
     private static Task<string?> FastLand(string land) =>
         Both(EntersTapped(land, W(3), true), EntersTapped(land, W(2), false));
 
-    /// <summary>CR 702.29a: cycling is an activated ability the card has in
-    /// the hand. Checked on the card itself: the prompt does not yet offer
-    /// abilities from the hand for any card (#3652).</summary>
+    /// <summary>CR 702.29a: cycling is an activated ability of the card in
+    /// the hand; Alice's priority prompt lists it for that card once she has
+    /// floated the mana for it (#3652).</summary>
     private static async Task<string?> CyclingOffered(string land)
     {
         var t = LiveTable.Create(new Seat(Hand: new[] { land }, Battlefield: W(3)), new Seat());
-        var card = (Permanent)t.In(t.Alice, ZoneType.Hand, land);
-        var has = false;
+        var card = t.In(t.Alice, ZoneType.Hand, land);
+        var offered = false;
+        var tapped = new HashSet<Guid>();
         await t.RunAsync(p =>
         {
-            if (t.AliceTurn && t.IsMain && card.Zone == ZoneType.Hand)
-                has |= card.EffectiveAbilities.OfType<IActivatedAbility>().Any(a => a is not IManaAbility);
-            return null;
+            if (!t.AliceTurn || !t.IsMain || card.Zone != ZoneType.Hand) return null;
+            offered |= p.LegalActions?.ActivatableAbilities.Any(a => a.PermanentInstanceId == card.InstanceId && a.Kind == "Activated") == true;
+            if (offered) return null;
+            var w = t.Alice.Zones.Battlefield.GetCards().FirstOrDefault(c => c is Permanent { IsTapped: false } && tapped.Add(c.InstanceId));
+            return w is null ? null : new ActivateManaAbilityCommand(w.InstanceId, "");
         });
-        return has ? null : "has no cycling ability in the hand";
+        return offered ? null : "cycling is not offered for it in the hand";
     }
 
     /// <summary>Cast <paramref name="name"/> from hand with <paramref name="lands"/>

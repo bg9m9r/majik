@@ -22,6 +22,10 @@ public sealed record GateGameResult(GateGame Game, IReadOnlyDictionary<string, s
 {
     /// <summary><see cref="NoChangeDetector"/> signature → how many times it happened in this game.</summary>
     public IReadOnlyDictionary<string, int> NoChange { get; init; } = new Dictionary<string, int>();
+
+    /// <summary>"A" (the first deck's seat), "B", "draw" (no winner, e.g. the
+    /// turn cap), or "none" when the game did not finish.</summary>
+    public string Winner { get; init; } = "none";
 }
 
 /// <summary>
@@ -143,6 +147,7 @@ public static class FullGameGateRunner
         CurrentGame.Value = sigs;
         var sw = Stopwatch.StartNew();
         int turns = 0;
+        var winner = "none";
         NoChangeDetector? noChange = null;
         try
         {
@@ -185,6 +190,7 @@ public static class FullGameGateRunner
                     ct: cts.Token, rng: new GameRandom(game.Seed)).ConfigureAwait(false);
                 var result = await facade.FullGameTask!.ConfigureAwait(false);
                 turns = result.TurnsPlayed;
+                winner = result.Winner is null ? "draw" : ReferenceEquals(result.Winner, facade.Alice) ? "A" : "B";
                 // The engine can absorb the cancellation and end the game with
                 // a normal result; a game that needed the timeout is still a hang.
                 if (cts.IsCancellationRequested) sigs.TryAdd($"Timeout|{lastEvent}", $"{game} exceeded {timeout.TotalSeconds:F0}s on turn {lastTurn} after {eventCount} events; last: {lastDetail}");
@@ -214,6 +220,7 @@ public static class FullGameGateRunner
         return new GateGameResult(game, new Dictionary<string, string>(sigs), sw.Elapsed, turns)
         {
             NoChange = noChange?.Counts ?? new Dictionary<string, int>(),
+            Winner = winner,
         };
     }
 

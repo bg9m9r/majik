@@ -66,11 +66,12 @@ public class StateBasedActions
 
     /// <summary>
     /// Run the SBA loop until quiescent (CR 704.4), then evaluate
-    /// state-change triggers (CR 603.2c).
+    /// state-change triggers (CR 603.2c). Returns true when at least one
+    /// state-based action was performed (CR 514.3a reads this at cleanup).
     /// </summary>
-    public void CheckStateBasedActions(IEnumerable<Player> players, IEnumerable<ICard> allCards)
+    public bool CheckStateBasedActions(IEnumerable<Player> players, IEnumerable<ICard> allCards)
     {
-        if (players == null || allCards == null) return;
+        if (players == null || allCards == null) return false;
 
         var playerList = players.ToList();
         var ctx = new SbaContext(
@@ -82,6 +83,7 @@ public class StateBasedActions
             _replacements);
 
         bool anyExecuted;
+        var performed = false;
         do
         {
             anyExecuted = false;
@@ -89,6 +91,7 @@ public class StateBasedActions
             {
                 if (check.Execute(ctx)) anyExecuted = true;
             }
+            performed |= anyExecuted;
             // Only re-materialize the world (and invalidate the shared
             // Permanents/Creatures projections) when a check actually moved a
             // card this pass — i.e. when the fixed-point loop is still making
@@ -101,5 +104,6 @@ public class StateBasedActions
         } while (anyExecuted);
 
         _triggerManager?.EvaluateStateChangeTriggers();
+        return performed;
     }
 }
