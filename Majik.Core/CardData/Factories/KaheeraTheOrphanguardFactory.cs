@@ -194,7 +194,7 @@ public static class KaheeraTheOrphanguardFactory
 ///   - Target is not Kaheera itself ("Each OTHER").
 ///   - Target has at least one of the five matching subtypes.
 /// </summary>
-public sealed class KaheeraAnthemEffect : ContinuousEffect
+public sealed class KaheeraAnthemEffect : StaticAbilityEffect
 {
     private readonly Permanent _source;
 

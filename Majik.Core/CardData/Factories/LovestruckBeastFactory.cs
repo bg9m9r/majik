@@ -171,7 +171,8 @@ public static class LovestruckBeastFactory
                 restriction: CombatRestriction.CannotAttack,
                 predicate: CannotAttackNow,
                 isActiveGate: OnBattlefield,
-                expiresAtEndOfTurn: false));
+                expiresAtEndOfTurn: false,
+                staticSource: card));
         }
 
         // ----------------------------------------------------------------

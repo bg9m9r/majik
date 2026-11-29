@@ -28,9 +28,8 @@ namespace Majik.Core.Tests.CardData;
 ///   * Tapped Trinisphere → no floor (rider inert).
 ///   * LTB → rider inert.
 ///   * X spells skipped (documented deferred — see factory XML).
-///   * Two Trinispheres do not double-floor (idempotent on per-rider basis;
-///     they each add the same delta which sums, so we assert the additive
-///     behaviour matches the SpellCostIncreaseAbility model).
+///   * The minimum applies after reductions (CR 601.2f), and two
+///     Trinispheres do not stack.
 /// </summary>
 public class TrinisphereTests
 {
@@ -55,11 +54,11 @@ public class TrinisphereTests
     }
 
     [Fact]
-    public void Create_HasSpellCostIncreaseAbility()
+    public void Create_HasSpellCostMinimumAbility()
     {
         var trini = TrinisphereFactory.Create(_alice);
 
-        trini.Abilities.OfType<SpellCostIncreaseAbility>()
+        trini.Abilities.OfType<SpellCostMinimumAbility>()
             .Should().HaveCount(1,
                 "the cost-floor rider must be attached");
     }
@@ -71,7 +70,7 @@ public class TrinisphereTests
 
         card.Should().BeOfType<Artifact>();
         card.Name.Should().Be("Trinisphere");
-        card.Abilities.OfType<SpellCostIncreaseAbility>().Should().HaveCount(1);
+        card.Abilities.OfType<SpellCostMinimumAbility>().Should().HaveCount(1);
     }
 
     [Fact]
@@ -293,5 +292,54 @@ public class TrinisphereTests
             fireball, bob, new[] { alice, bob });
 
         effective.Generic.Should().Be(0, "X spells are skipped — see factory XML for the deferred gap");
+    }
+
+    [Fact]
+    public void Minimum_AppliesAfterAReduction()
+    {
+        var (alice, bob, _) = SetupWithTrinisphereOnBattlefield();
+        var medallion = new Artifact("Ruby Medallion", "{2}");
+        medallion.SetOwner(alice);
+        medallion.SetController(alice);
+        medallion.AddAbility(new SpellCostReductionAbility(_ => true, (_, _) => 1, "red spells cost {1} less"));
+        alice.Zones.Battlefield.AddCard(medallion);
+        medallion.SetZone(ZoneType.Battlefield);
+
+        var bolt = new Instant("Lightning Bolt", "{R}");
+        bolt.SetOwner(alice);
+        bolt.SetController(alice);
+
+        var effective = CostReduction.GetEffectiveCost(bolt, alice, new[] { alice, bob });
+
+        effective.ToString().Should().Be("2R", "CR 601.2f: the minimum applies to the total after the reduction");
+    }
+
+    [Fact]
+    public void TwoTrinispheres_DoNotStack()
+    {
+        var (alice, bob, _) = SetupWithTrinisphereOnBattlefield();
+        var second = TrinisphereFactory.Create(bob);
+        bob.Zones.Battlefield.AddCard(second);
+        second.SetZone(ZoneType.Battlefield);
+
+        var bolt = new Instant("Lightning Bolt", "{R}");
+        bolt.SetOwner(alice);
+        bolt.SetController(alice);
+
+        CostReduction.GetEffectiveCost(bolt, alice, new[] { alice, bob }).TotalValue.Should().Be(3);
+    }
+
+    [Fact]
+    public void KickedTotal_AtLeastThree_IsUnchanged()
+    {
+        var (alice, bob, _) = SetupWithTrinisphereOnBattlefield();
+        var burst = new Instant("Burst Lightning", "{R}");
+        burst.SetOwner(alice);
+        burst.SetController(alice);
+
+        var effective = CostReduction.GetEffectiveCost(burst, alice, new[] { alice, bob },
+            Majik.Core.ValueObjects.ManaCost.Parse("{R}").Combine(Majik.Core.ValueObjects.ManaCost.Parse("{4}")));
+
+        effective.ToString().Should().Be("4R", "the kicked total is already five");
     }
 }

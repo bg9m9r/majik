@@ -4,6 +4,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData;
 
@@ -90,9 +91,7 @@ public static class HorizonLandBinder
             {
                 var top = controller.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null) return; // empty library — SBAs handle loss
-                controller.Zones.Library.RemoveCard(top);
-                controller.Zones.Hand.AddCard(top);
-                top.SetZone(ZoneType.Hand);
+                Fx.CompleteDraw(controller, top);
             });
 
         land.AddAbility(new ActivatedAbility(

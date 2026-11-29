@@ -5,6 +5,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -187,9 +188,7 @@ public static class SenseisDiviningTopFactory
         }
         else
         {
-            controller.Zones.Library.RemoveCard(drawn);
-            controller.Zones.Hand.AddCard(drawn);
-            drawn.SetZone(ZoneType.Hand);
+            Fx.CompleteDraw(controller, drawn);
         }
 
         // ----- Then put Top on top of its owner's library -----

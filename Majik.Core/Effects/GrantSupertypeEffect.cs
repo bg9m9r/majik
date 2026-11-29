@@ -23,7 +23,7 @@ namespace Majik.Core.Effects;
 /// colour-grant family ships ADD + SET but the supertype family only needs
 /// ADD today).
 /// </summary>
-public sealed class GrantSupertypeEffect : ContinuousEffect
+public sealed class GrantSupertypeEffect : StaticAbilityEffect
 {
     private readonly Permanent _source;
     private readonly Func<Permanent, bool> _scope;

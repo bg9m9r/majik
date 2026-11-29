@@ -16,11 +16,11 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 ///   "Target opponent reveals their hand. You choose [filter] card from that
 ///    player's graveyard or hand and exile it."
 ///
-/// Cards: Covetous Urge, Never Happened, Psychic Intrusion.
+/// Cards: Covetous Urge, Memory Leak, Never Happened, Psychic Intrusion.
 ///
-/// v1 stub: deterministic pick from hand only (graveyard alt source is
-/// ignored). Trailing "You may cast that card…" rider (Covetous Urge, Psychic
-/// Intrusion) is dropped at resolution — the load-bearing exile still happens.
+/// The caster chooses among the matching cards in that player's hand and
+/// graveyard while the hand is revealed (CR 701.20). The trailing "You may
+/// cast that card…" rider (Covetous Urge, Psychic Intrusion) is dropped.
 /// </summary>
 public sealed class RevealHandGraveOrHandExileTemplate : ISpellTemplate
 {
@@ -40,6 +40,7 @@ public sealed class RevealHandGraveOrHandExileTemplate : ISpellTemplate
         var m = Pattern.Match(oracleText);
         if (!m.Success) return null;
         var filter = m.Groups["filter"].Success ? m.Groups["filter"].Value.Trim() : "";
+        if (!HandCardFilter.IsSupported(filter)) return null;
         return new Dictionary<string, string> { ["filter"] = filter };
     }
 
@@ -47,24 +48,24 @@ public sealed class RevealHandGraveOrHandExileTemplate : ISpellTemplate
     {
         var resolver = ctx.Resolver;
         var eventBus = ctx.EventBus;
+        var eligible = HandCardFilter.Parse(@params.GetValueOrDefault("filter", "")) ?? (_ => true);
         return new SpellDefinition(
             Modes: Array.Empty<string>(), HasVariableX: false,
             TargetRequests: new[] { new TargetRequest("target opponent", 1, 1, Array.Empty<object>()) },
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
-                return new IEffect[] { new Effect("reveal-hand-grave-or-hand-exile", () =>
+                return new IEffect[] { new Effect("reveal-hand-grave-or-hand-exile", async ctx =>
                 {
                     if (target is not Player tp) return;
-                    // CR 701.16 — opponent reveals their hand even though the
-                    // alt source (graveyard) is already public.
+                    // CR 701.20 — the hand is revealed while the caster
+                    // chooses from it and the (public) graveyard.
                     using var revealedHand = RevealHelper.RevealHand(eventBus, tp, "RevealHandGraveOrHandExile");
-                    var pick = tp.Zones.Hand.GetCards()
-                        .FirstOrDefault(c => !c.HasType(Majik.Core.Cards.Types.CardType.Land));
+                    var cards = tp.Zones.Hand.GetCards().Concat(tp.Zones.Graveyard.GetCards())
+                        .Where(eligible).ToList();
+                    var pick = await HandChoice.ChooseAmongAsync(ctx, tp, cards, optional: false).ConfigureAwait(false);
                     if (pick is null) return;
-                    tp.Zones.Hand.RemoveCard(pick);
-                    tp.Zones.Exile.AddCard(pick);
-                    pick.SetZone(ZoneType.Exile);
+                    Majik.Core.Primitives.Fx.MoveToExile(pick);
                 }) };
             });
     }

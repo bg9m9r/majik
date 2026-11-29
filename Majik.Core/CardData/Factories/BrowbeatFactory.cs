@@ -174,9 +174,7 @@ public static class BrowbeatFactory
                                     target.MarkTriedToDrawFromEmptyLibrary();
                                     break;
                                 }
-                                target.Zones.Library.RemoveCard(top);
-                                target.Zones.Hand.AddCard(top);
-                                top.SetZone(ZoneType.Hand);
+                                Fx.CompleteDraw(target, top);
                             }
                         }),
                 };

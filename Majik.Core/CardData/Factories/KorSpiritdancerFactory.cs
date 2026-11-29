@@ -201,7 +201,7 @@ public static class KorSpiritdancerFactory
     /// stands, the bonus is a modifier). Active only while Kor Spiritdancer
     /// is on the battlefield.
     /// </summary>
-    public sealed class AuraCountPumpEffect : ContinuousEffect
+    public sealed class AuraCountPumpEffect : StaticAbilityEffect
     {
         private const int PerAura = 2;
         private readonly Creature _source;

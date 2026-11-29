@@ -143,7 +143,7 @@ public static class GoblinTombRaiderFactory
     /// when the predicate is false). Active only while the source is on the
     /// battlefield.
     /// </summary>
-    public sealed class ArtifactSelfPumpStaticEffect : ContinuousEffect
+    public sealed class ArtifactSelfPumpStaticEffect : StaticAbilityEffect
     {
         private readonly Creature _source;
 
@@ -211,7 +211,7 @@ public static class GoblinTombRaiderFactory
     /// computed keyword set, so the grant suppresses summoning sickness while
     /// the predicate holds.
     /// </summary>
-    public sealed class ArtifactHasteStaticEffect : ContinuousEffect
+    public sealed class ArtifactHasteStaticEffect : StaticAbilityEffect
     {
         private readonly Creature _source;
 

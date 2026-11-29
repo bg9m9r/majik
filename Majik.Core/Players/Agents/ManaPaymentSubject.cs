@@ -13,4 +13,13 @@ namespace Majik.Core.Players.Agents;
 /// <param name="AutoPayAvailable">Whether answering with no sources ("auto-pay")
 /// would pay the cost: the floating pool covers it, or untapped sources can be
 /// auto-selected (ManaPaymentResolver.TryAutoSelectSources).</param>
-public sealed record ManaPaymentSubject(ICard Source, Guid? StackEntryId, bool AutoPayAvailable);
+public sealed record ManaPaymentSubject(ICard Source, Guid? StackEntryId, bool AutoPayAvailable)
+{
+    /// <summary>
+    /// Why an answer cannot pay, or null when it can (an empty answer is
+    /// auto-pay). A seat that validates its own answers (a remote player)
+    /// refuses such an answer with this reason and keeps the prompt open.
+    /// Null: the engine checks the payment itself.
+    /// </summary>
+    public Func<ManaPayment, string?>? Refusal { get; init; }
+}

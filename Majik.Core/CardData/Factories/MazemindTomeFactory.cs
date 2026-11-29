@@ -7,6 +7,7 @@ using Majik.Core.Counters;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -131,9 +132,7 @@ public static class MazemindTomeFactory
                     controller.MarkTriedToDrawFromEmptyLibrary();
                     return;
                 }
-                controller.Zones.Library.RemoveCard(top);
-                controller.Zones.Hand.AddCard(top);
-                top.SetZone(ZoneType.Hand);
+                Fx.CompleteDraw(controller, top);
             });
 
         var drawAbility = new ActivatedAbility(

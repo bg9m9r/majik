@@ -30,7 +30,7 @@ namespace Majik.Core.Effects;
 /// (<see cref="IsActive"/>); when the source leaves, the service stops
 /// applying it and affected creatures revert to their printed base toughness.</para>
 /// </summary>
-public sealed class BaseToughnessSetEffect : ContinuousEffect
+public sealed class BaseToughnessSetEffect : StaticAbilityEffect
 {
     private readonly Permanent _source;
     private readonly int _baseToughness;

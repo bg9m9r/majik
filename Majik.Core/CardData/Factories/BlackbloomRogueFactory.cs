@@ -232,7 +232,7 @@ public static class BlackbloomRogueFactory
     /// swapping the predicate (opponent-graveyard count, via the resolver) and
     /// the bonus (+3/+0).
     /// </summary>
-    public sealed class OpponentGraveyardSelfPumpStaticEffect : ContinuousEffect
+    public sealed class OpponentGraveyardSelfPumpStaticEffect : StaticAbilityEffect
     {
         private readonly Creature _source;
         private readonly Func<IReadOnlyList<Player>>? _allPlayersResolver;

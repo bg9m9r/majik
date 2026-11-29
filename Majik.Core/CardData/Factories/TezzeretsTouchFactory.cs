@@ -236,7 +236,7 @@ public sealed class TezzeretsTouchFactory
 /// Creature grant drives <see cref="ContinuousEffectsService"/>'s creature-row
 /// upgrade so <see cref="AuraSetBasePTEffect"/> has a P/T row to land on.
 /// </summary>
-public sealed class AuraAnimateArtifactEffect : ContinuousEffect
+public sealed class AuraAnimateArtifactEffect : StaticAbilityEffect
 {
     private readonly Permanent _aura;
 
@@ -280,7 +280,7 @@ public sealed class AuraAnimateArtifactEffect : ContinuousEffect
 /// (the artifact is not yet a creature row at that point), mirroring
 /// <see cref="ManlandCycleBecomesPTEffect"/>.
 /// </summary>
-public sealed class AuraSetBasePTEffect : ContinuousEffect
+public sealed class AuraSetBasePTEffect : StaticAbilityEffect
 {
     private readonly Permanent _aura;
 

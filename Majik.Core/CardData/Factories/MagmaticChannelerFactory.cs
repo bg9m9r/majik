@@ -269,7 +269,7 @@ public static class MagmaticChannelerFactory
     /// is sampled live (no subscriptions) so the bonus tracks the graveyard
     /// state at compute time.
     /// </summary>
-    private sealed class GraveyardThresholdPumpEffect : ContinuousEffect
+    private sealed class GraveyardThresholdPumpEffect : StaticAbilityEffect
     {
         private readonly Creature _source;
         private readonly Player _controller;
