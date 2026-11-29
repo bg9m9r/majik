@@ -60,7 +60,7 @@ namespace Majik.Core.Effects;
 /// wiring (same posture as <see cref="HexproofWhileUntappedEffect"/>'s
 /// untapped check).</para>
 /// </summary>
-public sealed class LordStaticEffect : ContinuousEffect
+public sealed class LordStaticEffect : StaticAbilityEffect
 {
     private readonly Permanent _source;
     private readonly CardSubtype? _subtype;

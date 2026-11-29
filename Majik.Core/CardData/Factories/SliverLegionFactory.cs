@@ -201,7 +201,7 @@ public static class SliverLegionFactory
 /// recipient (so the per-recipient subtraction is constant and can be
 /// applied without knowing which creature is being computed).
 /// </summary>
-public sealed class SliverLegionAnthemEffect : ContinuousEffect
+public sealed class SliverLegionAnthemEffect : StaticAbilityEffect
 {
     private readonly Permanent _source;
     private readonly Func<IReadOnlyList<Player>>? _allPlayersResolver;

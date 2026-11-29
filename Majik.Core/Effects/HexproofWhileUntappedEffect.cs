@@ -28,7 +28,7 @@ namespace Majik.Core.Effects;
 /// Paradise Druid can't be targeted by opponents' spells/abilities while a
 /// tapped one can.
 /// </summary>
-public sealed class HexproofWhileUntappedEffect : ContinuousEffect
+public sealed class HexproofWhileUntappedEffect : StaticAbilityEffect
 {
     private readonly Creature _source;
 

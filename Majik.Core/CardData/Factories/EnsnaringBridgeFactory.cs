@@ -134,7 +134,8 @@ public static class EnsnaringBridgeFactory
                     return c.Power > ctrl.Zones.Hand.Count;
                 },
                 isActiveGate: () => card.Zone == ZoneType.Battlefield,
-                expiresAtEndOfTurn: false));
+                expiresAtEndOfTurn: false,
+                staticSource: card));
         }
 
         return card;

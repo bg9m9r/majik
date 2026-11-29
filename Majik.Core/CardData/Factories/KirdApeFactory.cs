@@ -150,7 +150,7 @@ public static class KirdApeFactory
     /// (<see cref="IsActive"/> gate — belt-and-braces alongside the ETB/LTB
     /// lifecycle wiring in <see cref="ForestPumpLifecycle"/>).
     /// </summary>
-    public sealed class ForestSelfPumpStaticEffect : ContinuousEffect
+    public sealed class ForestSelfPumpStaticEffect : StaticAbilityEffect
     {
         private readonly Creature _source;
 

@@ -185,13 +185,15 @@ public static class HazoretTheFerventFactory
                 restriction: CombatRestriction.CannotAttack,
                 predicate: LockedForCombat,
                 isActiveGate: OnBattlefield,
-                expiresAtEndOfTurn: false));
+                expiresAtEndOfTurn: false,
+                staticSource: card));
 
             continuousEffects.Register(new CombatRestrictionEffect(
                 restriction: CombatRestriction.CannotBlock,
                 predicate: LockedForCombat,
                 isActiveGate: OnBattlefield,
-                expiresAtEndOfTurn: false));
+                expiresAtEndOfTurn: false,
+                staticSource: card));
         }
 
         // ----------------------------------------------------------------

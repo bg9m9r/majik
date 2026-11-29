@@ -379,7 +379,7 @@ public static class KaitoBaneOfNightmaresFactory
 /// <see cref="IsActive"/> / <see cref="AppliesTo(Permanent)"/> runs, matching
 /// a static ability's continuous re-evaluation (CR 613.6).
 /// </summary>
-public sealed class KaitoAnimateEffect : ContinuousEffect
+public sealed class KaitoAnimateEffect : StaticAbilityEffect
 {
     private readonly Planeswalker _kaito;
     private readonly Func<bool> _gate;
@@ -426,7 +426,7 @@ public sealed class KaitoAnimateEffect : ContinuousEffect
 /// </summary>
 /// <summary>Layer 6 (CR 613.1f) — "and has hexproof" while Kaito's static
 /// ability applies.</summary>
-public sealed class KaitoHexproofEffect : ContinuousEffect
+public sealed class KaitoHexproofEffect : StaticAbilityEffect
 {
     private readonly Planeswalker _kaito;
     private readonly Func<bool> _gate;
@@ -456,7 +456,7 @@ public sealed class KaitoHexproofEffect : ContinuousEffect
     public override void Apply(PermanentCharacteristics chars) => chars.Keywords.Add("Hexproof");
 }
 
-public sealed class KaitoBecomesPTEffect : ContinuousEffect
+public sealed class KaitoBecomesPTEffect : StaticAbilityEffect
 {
     private readonly Planeswalker _kaito;
     private readonly Func<bool> _gate;

@@ -27,7 +27,7 @@ namespace Majik.Core.Effects;
 /// pre-pass, because removing a single keyword (e.g. Flying) does not
 /// eliminate the creature's capacity to generate other continuous effects.
 /// </summary>
-public sealed class LoseKeywordEffect : ContinuousEffect
+public sealed class LoseKeywordEffect : StaticAbilityEffect
 {
     private readonly Permanent _source;
     private readonly string _keyword;
