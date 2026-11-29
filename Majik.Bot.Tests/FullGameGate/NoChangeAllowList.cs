@@ -45,6 +45,7 @@ public static class NoChangeAllowList
         ["NoChange|Cast|Kozilek's Command"] = Defect(3656, "modal spell bound with no effects"),
         ["NoChange|Cast|Kozilek's Return"] = Undiagnosed(),
         ["NoChange|Cast|March of Wretched Sorrow"] = Undiagnosed(),
+        ["NoChange|Cast|Metallic Rebuke"] = LegitimateNoOp("aimed at a creature spell paid with Cavern of Souls mana, which can't be countered (CR 101.2, 106.4)"),
         ["NoChange|Cast|Nourishing Shoal"] = Undiagnosed(),
         ["NoChange|Cast|Prismatic Ending"] = Undiagnosed(),
         ["NoChange|Cast|Pyroclasm"] = Undiagnosed(),
@@ -69,6 +70,9 @@ public static class NoChangeAllowList
         ["NoChange|Reversed|Malevolent Rumble"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),
         ["NoChange|Reversed|Metallic Rebuke"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),
         ["NoChange|Reversed|Ral, Monsoon Mage"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),
+        ["NoChange|Reversed|Springleaf Drum"] = Defect(3726, "cast offered on Cavern of Souls mana, which it may spend only on creature spells; payment refuses it (CR 106.4)"),
+        ["NoChange|Reversed|Talisman of Impulse"] = Defect(3726, "cast offered on Cavern of Souls mana, which it may spend only on creature spells; payment refuses it (CR 106.4)"),
+        ["NoChange|Reversed|Vexing Bauble"] = Defect(3726, "cast offered on Cavern of Souls mana, which it may spend only on creature spells; payment refuses it (CR 106.4)"),
         ["NoChange|Reversed|Yawgmoth, Thran Physician"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),
         ["NoChange|Reversed|Young Wolf"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),
     };

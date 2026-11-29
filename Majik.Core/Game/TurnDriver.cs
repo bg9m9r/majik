@@ -1388,16 +1388,18 @@ public sealed class TurnDriver
 
             // CR 601.2g / 602.2b — pay the mana from the pool and untapped
             // sources, as for a spell (#3692). Mirrors GameFacade.DispatchActivate.
-            if (!await Majik.Core.Costs.ActivationMana.EnsureInPoolAsync(
-                    actor, activate.Ability, costsToPay, _agents[actor], ctx, manaResolver))
-            {
-                throw new Majik.Core.Players.Agents.CastCancelledException();
-            }
+            var produced = await Majik.Core.Costs.ActivationMana.EnsureInPoolAsync(
+                    actor, activate.Ability, costsToPay, _agents[actor], ctx, manaResolver)
+                ?? throw new Majik.Core.Players.Agents.CastCancelledException();
+            // CR 732.1 — an activation that turns out illegal is reversed with
+            // the mana abilities its mana step activated: nothing stays tapped.
+            var activated = false;
 
             var activator = new Majik.Core.Services.AbilityActivator(_stack, _eventBus);
             try
             {
                 activator.ActivateAbility(activate.Ability, actor, targets, costsToPay, ctx);
+                activated = true;
             }
             catch (InvalidOperationException)
             {
@@ -1415,6 +1417,16 @@ public sealed class TurnDriver
                 // DispatchManaAbility: CostPayment validates every cost
                 // BEFORE paying any (atomic), so nothing was mutated when
                 // this throw fires.
+            }
+            finally
+            {
+                if (!activated)
+                {
+                    produced.Reverse();
+                    _agents[actor].NotifyActionReversed(
+                        $"Cannot activate {(activate.Ability.Source as Majik.Core.Cards.ICard)?.Name ?? "that ability"}: its costs could not be paid" +
+                        (produced.IsEmpty ? " (CR 602.2h)." : "; the mana abilities activated for it were reversed (CR 732.1)."));
+                }
             }
         }
 

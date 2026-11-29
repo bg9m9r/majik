@@ -50,6 +50,22 @@ public sealed class LiveTable
     public HashSet<StepStateType> StepsSeen { get; } = new();
     public bool BobHadATurn { get; private set; }
 
+    /// <summary>A seat's answer to a mana prompt; null uses auto-pay (no sources).
+    /// After a refused mana answer the table answers auto-pay.</summary>
+    public Func<PromptDto, ChooseManaCommand?>? ManaAnswer { get; set; }
+
+    /// <summary>
+    /// Put a card built outside the deck path (a factory-built card) on
+    /// <paramref name="p"/>'s battlefield, as a permanent the position starts with.
+    /// </summary>
+    public void PlaceBuilt(Player p, ICard card)
+    {
+        card.SetController(p);
+        if (card is Creature creature) creature.ClearSummoningSickness();
+        else if (card is Permanent perm) perm.HasSummoningSickness = false;
+        Move(p, card, ZoneType.Battlefield);
+    }
+
     private readonly HashSet<Guid> _placedHand = new();
     private readonly HashSet<Guid> _tidied = new();
 
@@ -151,6 +167,9 @@ public sealed class LiveTable
                 // A refused command leaves the prompt open: pass it.
                 if (sent is not PassPriorityCommand && p.ExpectedKinds.Contains(nameof(PassPriorityCommand)))
                     _ = Facade.SubmitAsync(new PassPriorityCommand { PlayerId = p.PlayerId }).ContinueWith(_ => { });
+                // A refused mana answer leaves the mana prompt open: auto-pay it.
+                else if (sent is ChooseManaCommand { SourceInstanceIds.Count: > 0 })
+                    _ = Facade.SubmitAsync(new ChooseManaCommand(Array.Empty<Guid>()) { PlayerId = p.PlayerId }).ContinueWith(_ => { });
             }, TaskContinuationOptions.OnlyOnFaulted);
         });
         await Facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: maxTurns, rng: new GameRandom(1));
@@ -189,7 +208,7 @@ public sealed class LiveTable
                 ?? ids.Cast<Guid?>().FirstOrDefault();
             return new ChooseTargetsCommand(pick is { } id ? new[] { id } : Array.Empty<Guid>());
         }
-        if (Expects(nameof(ChooseManaCommand))) return new ChooseManaCommand(Array.Empty<Guid>());
+        if (Expects(nameof(ChooseManaCommand))) return ManaAnswer?.Invoke(p) ?? new ChooseManaCommand(Array.Empty<Guid>());
         if (Expects(nameof(ChooseXCommand))) return new ChooseXCommand(Math.Clamp(1, p.MinX ?? 0, p.MaxX ?? 1));
         if (Expects(nameof(ChooseModeCommand)))
             return new ChooseModeCommand(p.ModeOptions?.FirstOrDefault(m => m.IsChoosable)?.Index ?? 0);

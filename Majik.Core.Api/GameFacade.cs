@@ -711,20 +711,32 @@ public sealed class GameFacade : IDisposable
             // player is asked for sources (empty means auto-pay) and their
             // mana is added to the pool before the costs are paid. A cancel
             // is a no-op for PriorityLoop, as for a cast.
-            if (!await Majik.Core.Costs.ActivationMana.EnsureInPoolAsync(
-                    actor, activate.Ability, costsToPay, agents[actor], ctx, manaResolver))
-            {
-                throw new Majik.Core.Players.Agents.CastCancelledException();
-            }
+            var produced = await Majik.Core.Costs.ActivationMana.EnsureInPoolAsync(
+                    actor, activate.Ability, costsToPay, agents[actor], ctx, manaResolver)
+                ?? throw new Majik.Core.Players.Agents.CastCancelledException();
+            // CR 732.1 — an activation that turns out illegal is reversed with
+            // the mana abilities its mana step activated: nothing stays tapped.
+            var activated = false;
 
             var activator = new Majik.Core.Services.AbilityActivator(_stack, _bus);
             try
             {
                 activator.ActivateAbility(activate.Ability, actor, targets, costsToPay);
+                activated = true;
             }
             catch (InvalidOperationException)
             {
                 // Cost-payment or zone-gate failed — let the priority loop move on.
+            }
+            finally
+            {
+                if (!activated)
+                {
+                    produced.Reverse();
+                    agents[actor].NotifyActionReversed(
+                        $"Cannot activate {(activate.Ability.Source as Majik.Core.Cards.ICard)?.Name ?? "that ability"}: its costs could not be paid" +
+                        (produced.IsEmpty ? " (CR 602.2h)." : "; the mana abilities activated for it were reversed (CR 732.1)."));
+                }
             }
         }
 
