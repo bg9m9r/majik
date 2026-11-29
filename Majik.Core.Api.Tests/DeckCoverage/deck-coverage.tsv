@@ -580,7 +580,7 @@ MonoBlackMidrange	sideboard	Go for the Throat	2	works
 MonoBlackMidrange	sideboard	Leyline of the Void	2	cannot tell	line 1 If this card is in your opening hand, you may begin the g...; line 2 If a card would be put into an opponent's graveyard from ...
 MonoBlackMidrange	sideboard	Sheoldred's Edict	2	cast changes nothing	resolved with no change to the game
 MonoBlackMidrange	sideboard	Thoughtseize	2	works	
-MonoBlackMidrange	sideboard	Toxic Deluge	2	cannot be cast	not offered as a cast with mana and targets available
+MonoBlackMidrange	sideboard	Toxic Deluge	2	works	
 Neobrand	main	Allosaurus Rider	4	enters wrong	did not stay on the battlefield (it is in Graveyard)
 Neobrand	main	Autochthon Wurm	1	works	
 Neobrand	main	Burning-Tree Emissary	4	works	
@@ -735,7 +735,7 @@ SultaiMidrange	sideboard	Fatal Push	2	works
 SultaiMidrange	sideboard	Force of Negation	2	works	
 SultaiMidrange	sideboard	Go for the Throat	2	works	
 SultaiMidrange	sideboard	Subtlety	2	works	
-SultaiMidrange	sideboard	Toxic Deluge	2	cannot be cast	not offered as a cast with mana and targets available
+SultaiMidrange	sideboard	Toxic Deluge	2	works	
 SultaiMidrange	sideboard	Veil of Summer	2	works	
 Yawg	main	Agatha's Soul Cauldron	4	works	
 Yawg	main	Assaultron Invader	3	enters wrong	did not stay on the battlefield (it is in Graveyard)
@@ -767,4 +767,4 @@ Yawg	sideboard	Pick Your Poison	1	cast changes nothing	resolved with no change t
 Yawg	sideboard	Plague Engineer	2	cannot tell	line 2 As this creature enters, choose a creature type.; line 3 Creatures of the chosen type your opponents control get -...
 Yawg	sideboard	Sheoldred's Edict	2	cast changes nothing	resolved with no change to the game
 Yawg	sideboard	Thoughtseize	2	works	
-Yawg	sideboard	Toxic Deluge	2	cannot be cast	not offered as a cast with mana and targets available
+Yawg	sideboard	Toxic Deluge	2	works	

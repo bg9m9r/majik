@@ -37,12 +37,12 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 | Grixis Reanimator | 28 | 23 | 3 | 2 | no |
 | Gruul Broodscale | 28 | 21 | 3 | 4 | no |
 | Living End | 31 | 27 | 2 | 2 | no |
-| Mono-Black Midrange | 21 | 9 | 3 | 9 | no |
+| Mono-Black Midrange | 21 | 10 | 2 | 9 | no |
 | Neobrand | 28 | 19 | 5 | 4 | no |
 | Prowess | 28 | 23 | 2 | 3 | no |
 | Rhinos | 31 | 26 | 2 | 3 | no |
 | Ruby Storm | 33 | 22 | 5 | 6 | no |
-| Sultai Midrange | 27 | 21 | 2 | 4 | no |
-| Yawgmoth | 30 | 22 | 4 | 4 | no |
+| Sultai Midrange | 27 | 22 | 1 | 4 | no |
+| Yawgmoth | 30 | 23 | 3 | 4 | no |
 
 Counts are distinct cards (main deck and sideboard together), not copies.
