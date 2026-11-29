@@ -892,7 +892,8 @@ public sealed class GameFacade : IDisposable
             effects: ContinuousEffects,
             triggers: _triggers,
             eventBus: _bus,
-            zones: _zones);
+            zones: _zones,
+            players: () => new[] { _alice, _bob });
 
     /// <summary>Replaces the Alice-seat agent (typically with a
     /// <see cref="Majik.Bot.BotPlayerAgent"/>). Must be called before

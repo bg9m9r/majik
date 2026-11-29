@@ -73,6 +73,13 @@ public static class ArchiveTrapFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildDefinition(ctx.Caster, ctx.Resolver);
+
+    /// <summary>
     /// Build the "target opponent mills thirteen cards" SpellDefinition.
     /// </summary>
     /// <param name="caster">The spell's controller — used to validate

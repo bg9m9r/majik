@@ -69,6 +69,13 @@ public static class NoxiousRevivalFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildDefinition(ctx.Resolver);
+
+    /// <summary>
     /// Build the "put target card from a graveyard on top of its owner's
     /// library" <see cref="SpellDefinition"/>.
     ///

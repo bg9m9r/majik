@@ -68,6 +68,28 @@ public static class SurgicalExtractionFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>).
+    /// CR 115.1 — the target pool is every graveyard in the game, gathered when
+    /// targets are checked or chosen (not frozen when the definition is built).
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx)
+    {
+        static IReadOnlyList<ICard> Graveyards(IEnumerable<Player> players) =>
+            players.SelectMany(p => p.Zones.Graveyard.GetCards()).ToList();
+        var players = ctx.Players ?? new[] { ctx.Caster };
+        var def = BuildDefinition(Graveyards(players));
+        return def with
+        {
+            TargetRequests = def.TargetRequests
+                .Select(r => r with
+                {
+                    CandidateGatherer = g => BuildDefinition(Graveyards(g.AllPlayers)).TargetRequests[0].LegalCandidates,
+                })
+                .ToList(),
+        };
+    }
+
+    /// <summary>
     /// Build the SpellDefinition. The target is a card in a graveyard
     /// other than a basic land card. <paramref name="allGraveyardCards"/>
     /// supplies the legal-candidate set (every card in every graveyard,

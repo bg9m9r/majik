@@ -77,7 +77,7 @@ public static class FactOrFictionFactory
     public const string CardName = "Fact or Fiction";
     public const int RevealCount = 5;
 
-    private static readonly CardDefinition Definition =
+    private static readonly CardDefinition CardShape =
         CardDefinitionLoader.FromEmbeddedResource("fact-or-fiction");
 
     /// <summary>
@@ -89,11 +89,18 @@ public static class FactOrFictionFactory
     {
         ArgumentNullException.ThrowIfNull(owner);
 
-        var card = (Instant)CardDefinitionFactory.Build(Definition, owner);
+        var card = (Instant)CardDefinitionFactory.Build(CardShape, owner);
         card.SetOwner(owner);
         card.SetController(owner);
         return card;
     }
+
+    /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildDefinition(ctx.Caster, ctx.Resolver);
 
     /// <summary>
     /// Build the Fact or Fiction SpellDefinition (1..1 opponent slot + reveal

@@ -21,13 +21,15 @@ public sealed class ScryfallCardFactory
     private readonly Majik.Core.Abilities.TriggerManager? _triggers;
     private readonly Majik.Core.Events.IEventBus? _eventBus;
     private readonly Majik.Core.Services.ZoneService? _zones;
+    private readonly Func<IReadOnlyList<Player>>? _players;
 
     public ScryfallCardFactory(ICardRepository repo,
         Majik.Core.Effects.ReplacementBus? replacements = null,
         Majik.Core.Effects.ContinuousEffectsService? effects = null,
         Majik.Core.Abilities.TriggerManager? triggers = null,
         Majik.Core.Events.IEventBus? eventBus = null,
-        Majik.Core.Services.ZoneService? zones = null)
+        Majik.Core.Services.ZoneService? zones = null,
+        Func<IReadOnlyList<Player>>? players = null)
     {
         _repo = repo ?? throw new ArgumentNullException(nameof(repo));
         _replacements = replacements;
@@ -35,6 +37,7 @@ public sealed class ScryfallCardFactory
         _triggers = triggers;
         _eventBus = eventBus;
         _zones = zones;
+        _players = players;
     }
 
     public ICard Create(string name, Player owner)
@@ -178,7 +181,8 @@ public sealed class ScryfallCardFactory
         string name,
         Player caster,
         Func<object, object> targetResolver,
-        Majik.Core.Stack.Stack? stack = null)
+        Majik.Core.Stack.Stack? stack = null,
+        ICard? card = null)
     {
         var entity = _repo.GetByName(name);
         if (entity == null) return null;
@@ -217,10 +221,20 @@ public sealed class ScryfallCardFactory
         // walks the live SpellTemplateRegistry — measured cost is sub-ms
         // per cast on the bounded template set, and the cache hit-rate was
         // already low after the registry grew beyond the cached snapshot.
-        return OracleSpellBinder.Bind(
+        var bound = OracleSpellBinder.Bind(
             entity, caster, targetResolver,
             effects: _effects, stack, replacements: _replacements,
             triggers: _triggers, eventBus: _eventBus, zones: _zones);
+        if (bound != null) return bound;
+
+        // Issue 3617, stage 2 — no template binds: the card's factory
+        // definition, when it declares one (NamedSpellDefinitions). Template
+        // first keeps every card that works today unchanged; a factory wins
+        // over a binding template only once it is proven (stage 3).
+        if (!NamedSpellDefinitions.TryGet(entity.Name, out var definition)) return null;
+        return definition(new SpellTemplates.SpellBindContext(
+            entity, caster, targetResolver, _effects, stack, _replacements,
+            _triggers, _eventBus, _zones, card, _players?.Invoke()));
     }
 
     private static CardType PickPrimaryType(IReadOnlyList<CardType> types)

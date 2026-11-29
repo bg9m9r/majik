@@ -108,6 +108,13 @@ public static class FlashbackFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Caster, ctx.Resolver, ctx.EventBus);
+
+    /// <summary>
     /// Build the resolve-time <see cref="SpellDefinition"/> for Flashback.
     /// Single 1..1 "target instant or sorcery card in your graveyard"
     /// request; on resolution stamps a runtime flashback grant

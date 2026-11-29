@@ -81,6 +81,13 @@ public static class TalesEndFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Resolver, ctx.Stack);
+
+    /// <summary>
     /// Build the "counter target activated ability, triggered ability, or
     /// legendary spell" <see cref="SpellDefinition"/>. Mirrors
     /// <see cref="ConsignToMemoryFactory.BuildSpellDefinition"/>; the

@@ -99,6 +99,13 @@ public static class NamelessInversionFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildDefinition();
+
+    /// <summary>
     /// Build the "target creature gets +3/-3 and loses all creature types
     /// until end of turn" <see cref="SpellDefinition"/>.
     ///

@@ -107,6 +107,13 @@ public static class PiecesOfThePuzzleFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Caster);
+
+    /// <summary>
     /// Build the <see cref="SpellDefinition"/> for Pieces of the Puzzle: no
     /// modes, no X, no targets, no additional costs — the resolve body reveals
     /// the top five, takes up to two instants/sorceries to hand, and bins the

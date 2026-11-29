@@ -208,7 +208,8 @@ public sealed class SandboxGame
                 effects: continuousEffects,
                 triggers: triggers,
                 eventBus: bus,
-                zones: zones),
+                zones: zones,
+                players: () => cloned.Players.ToList()),
             continuousEffects: continuousEffects,
             landDropTracker: landDropTracker);
 

@@ -101,6 +101,13 @@ public static class VinesOfVastwoodFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildDefinition(ctx.Card!);
+
+    /// <summary>
     /// Build the resolve <see cref="SpellDefinition"/>. Single 1..1
     /// "target creature an opponent doesn't control" request. On
     /// resolution:

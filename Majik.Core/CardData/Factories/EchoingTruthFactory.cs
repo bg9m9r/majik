@@ -95,6 +95,13 @@ public static class EchoingTruthFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildDefinition(ctx.Players ?? new[] { ctx.Caster }, ctx.Resolver, ctx.Zones);
+
+    /// <summary>
     /// Build the "return target nonland permanent and all other permanents
     /// with the same name as that permanent to their owners' hands"
     /// <see cref="SpellDefinition"/>. On resolve:

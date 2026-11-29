@@ -123,6 +123,13 @@ public static class MarchOfRecklessJoyFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Caster, ctx.EventBus);
+
+    /// <summary>
     /// Build the <see cref="SpellDefinition"/> used when March of Reckless
     /// Joy is cast. <see cref="SpellDefinition.HasVariableX"/> is true so
     /// the cast flow prompts for X at cast time. Resolution exiles the top

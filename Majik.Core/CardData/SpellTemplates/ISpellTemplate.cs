@@ -123,7 +123,9 @@ public sealed record SpellBindContext(
     Majik.Core.Effects.ReplacementBus? Replacements = null,
     Majik.Core.Abilities.TriggerManager? Triggers = null,
     Majik.Core.Events.IEventBus? EventBus = null,
-    Majik.Core.Services.ZoneService? Zones = null)
+    Majik.Core.Services.ZoneService? Zones = null,
+    Majik.Core.Cards.ICard? Card = null,
+    IReadOnlyList<Player>? Players = null)
 {
     public string Text => OracleTextNormalizer.NormalizeForCard(Entity.OracleText ?? string.Empty, Entity.Name);
 

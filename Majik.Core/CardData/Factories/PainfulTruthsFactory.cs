@@ -76,6 +76,13 @@ public static class PainfulTruthsFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Caster);
+
+    /// <summary>
     /// Build the <see cref="SpellDefinition"/> for Painful Truths. No
     /// target requests — the converge body resolves entirely on the
     /// caster (draw + life-loss).

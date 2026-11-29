@@ -81,6 +81,13 @@ public static class GhostlyFlickerFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildDefinition(ctx.Caster);
+
+    /// <summary>
     /// Build the "Exile two target artifacts, creatures, and/or lands you
     /// control, then return those cards to the battlefield under your control"
     /// SpellDefinition. Single 2..2 request scoped to the caster's own

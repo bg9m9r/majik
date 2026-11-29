@@ -95,6 +95,13 @@ public static class AbundantHarvestFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Caster);
+
+    /// <summary>
     /// Build the <see cref="SpellDefinition"/> for Abundant Harvest. No
     /// targets, no X; the land/nonland kind choice is made inside the resolve
     /// body (CR 608.2g) rather than declared as a stack-time mode, because the
