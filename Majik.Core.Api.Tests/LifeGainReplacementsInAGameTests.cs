@@ -23,7 +23,6 @@ public partial class FactorySpellsInAGameTests
     // ---------------------------------------------------------------- Skullcrack
 
     [Fact]
-    [Validates("Skullcrack", 1)]
     public async Task Skullcrack_StopsASpellsLifeGain_ThisTurnOnly()
     {
         var alice = new Seat { Hand = ["Skullcrack", "Sacred Nectar", "Sacred Nectar"], Lands = [CardSubtype.Mountain, CardSubtype.Mountain, .. Nectar] };
@@ -39,7 +38,6 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
-    [Validates("Skullcrack", 1)]
     public async Task Skullcrack_StopsLifelink_AndATriggersLifeGain()
     {
         // Kor Firewalker: "Whenever a player casts a red spell, you may gain 1 life."
