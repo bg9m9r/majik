@@ -209,75 +209,54 @@ public static class GristFactory
 
         // -- −2: You may sacrifice a creature. When you do, destroy target
         //    creature or planeswalker. ------------------------------------------
-        // CR 606 (loyalty) + CR 701.17 (sacrifice) + CR 603.3 (reflexive "when
-        // you do" trigger, flattened here) + CR 701.7 (destroy). The DESTROY
-        // half is a real target chosen by the activating player's agent: a
-        // TargetRequest is declared so the dispatch path prompts for it and the
-        // effect reads the chosen permanent off the ResolutionContext (CR 602.2b
-        // / 608.2g) — not a deterministic resolver. The sacrifice ("you MAY")
-        // remains a choice supplied by sacrificeResolver; no sacrifice chosen
-        // skips the whole clause (the destroy is gated on the sacrifice).
-        //
-        // Candidates are gathered live at activation (every battlefield creature
-        // or planeswalker) so the target reflects the board state when the
-        // ability is put on the stack.
-        var destroyRequest = new TargetRequest(
-            Description: "Destroy target creature or planeswalker",
-            MinTargets: 0, // "When you do" — the destroy only happens if a sacrifice was made.
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Removal,
-            CandidateGatherer: gameCtx => gameCtx.AllPlayers
-                .SelectMany(p => p.Zones.Battlefield.GetCards())
-                .Where(c => c.HasType(CardType.Creature) || c.HasType(CardType.Planeswalker))
-                .Cast<object>()
-                .ToList());
-
+        // CR 606 (loyalty) + CR 701.17 (sacrifice) + CR 603.12 (a reflexive
+        // trigger) + CR 701.7 (destroy). The −2 itself targets nothing: as it
+        // resolves, its controller may sacrifice a creature (a choice, not a
+        // target, CR 115.1). Only if they do does "destroy target creature or
+        // planeswalker" trigger, as its own ability with Grist as its source:
+        // its target is chosen when it is put on the stack, after the
+        // sacrifice, so the sacrificed creature is not offered, and the
+        // opponent may respond to it.
         grist.AddAbility(new LoyaltyAbility(
             grist,
             Minus2Loyalty,
             new[]
             {
-                Fx.Inline("You may sacrifice a creature; if you do, destroy target creature or planeswalker", async rc =>
+                Fx.Inline("You may sacrifice a creature. When you do, destroy target creature or planeswalker.", async rc =>
                 {
                     var controller = grist.Controller ?? owner;
-
-                    // CR 701.17 — "You may sacrifice a creature": the CONTROLLER
-                    // chooses which of THEIR creatures to sacrifice (it is not a
-                    // target — CR 115.1). Prompt the live agent via the unified
-                    // ChooseAsync sink (the same prompt the portal renders) so the
-                    // player picks; the resolver fallback only fires on the legacy
-                    // direct-resolution path (rc.Agent == null). Previously this
-                    // half relied solely on the null prod sacrificeResolver, so no
-                    // creature was ever sacrificed → the "if you do" destroy was
-                    // skipped (live-play bug).
-                    var toSacrifice = await ChooseSacrificeAsync(rc, controller, sacrificeResolver)
-                        .ConfigureAwait(false);
-                    if (toSacrifice == null) return;
-                    if (toSacrifice.Zone != ZoneType.Battlefield) return;
-
-                    // CR 701.17 — sacrifice the chosen creature.
-                    Fx.Sacrifice(toSacrifice);
-
-                    // CR 603.3 — "When you do, destroy target creature or
-                    // planeswalker." Prefer the agent-chosen target off the
-                    // ResolutionContext (slot 0); fall back to the resolver on
-                    // the legacy direct-activation path (no chosen targets).
-                    // Fizzles if neither yields a target or it left the
-                    // battlefield (CR 608.2b).
-                    var toDestroy = (rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
-                        ? rc.ChosenTargets[0][0] as Permanent
-                        : null)
-                        ?? destroyTargetResolver?.Invoke()?.FirstOrDefault();
-                    if (toDestroy == null) return;
-                    if (toDestroy.Zone != ZoneType.Battlefield) return;
-                    // CR 701.7 — "destroy" routes through the indestructible /
-                    // regeneration gate via the Destroy zone-move reason.
-                    Fx.MoveToGraveyard(toDestroy, ZoneMoveReason.Destroy);
+                    if (!controller.Zones.Battlefield.GetCards().OfType<Creature>().Any()) return;
+                    await ReflexiveTrigger.WhenYouDoAsync(rc, controller, may: true,
+                        question: "Sacrifice a creature? When you do, destroy target creature or planeswalker (Grist, the Hunger Tide)",
+                        intent: BotIntent.Removal,
+                        action: async () =>
+                        {
+                            var toSacrifice = await ChooseSacrificeAsync(rc, controller, sacrificeResolver)
+                                .ConfigureAwait(false);
+                            if (toSacrifice is null || toSacrifice.Zone != ZoneType.Battlefield) return false;
+                            Fx.Sacrifice(toSacrifice); // CR 701.17
+                            return true;
+                        },
+                        trigger: () => ReflexiveTrigger.Create(grist, controller,
+                            "Destroy target creature or planeswalker",
+                            new[]
+                            {
+                                Fx.Inline("Destroy target creature or planeswalker", destroyRc =>
+                                {
+                                    // The chosen target; the resolver only on the
+                                    // direct-resolution path (no game, no targets).
+                                    var toDestroy = (destroyRc.ChosenTargets.Count > 0 && destroyRc.ChosenTargets[0].Count > 0
+                                        ? destroyRc.ChosenTargets[0][0] as Permanent
+                                        : null)
+                                        ?? (destroyRc.Game is null ? destroyTargetResolver?.Invoke()?.FirstOrDefault() : null);
+                                    if (toDestroy is not null && toDestroy.Zone == ZoneType.Battlefield)
+                                        Fx.MoveToGraveyard(toDestroy, ZoneMoveReason.Destroy); // CR 701.7
+                                    return ValueTask.CompletedTask;
+                                }),
+                            },
+                            new[] { DestroyRequest() })).ConfigureAwait(false);
                 }),
-            },
-            targetRequests: new[] { destroyRequest }));
-
+            }));
         // -- −5: Each opponent loses life equal to the number of creature cards
         //    in your graveyard. -------------------------------------------------
         // CR 606 (loyalty) + CR 119 (life loss). Counts the creature CARDS in
@@ -323,12 +302,27 @@ public static class GristFactory
         return grist;
     }
 
+    /// <summary>"Target creature or planeswalker" of the −2's reflexive
+    /// trigger: every creature or planeswalker on the battlefield when the
+    /// trigger is put on the stack (and, CR 608.2b, still one at resolution).</summary>
+    private static TargetRequest DestroyRequest() => new(
+        Description: "Destroy target creature or planeswalker",
+        MinTargets: 1,
+        MaxTargets: 1,
+        LegalCandidates: Array.Empty<object>(),
+        Intent: BotIntent.Removal,
+        CandidateGatherer: gameCtx => gameCtx.AllPlayers
+            .SelectMany(p => p.Zones.Battlefield.GetCards())
+            .Where(c => c.HasType(CardType.Creature) || c.HasType(CardType.Planeswalker))
+            .Cast<object>()
+            .ToList());
+
     /// <summary>
     /// CR 701.17 / 115.1 — "You may sacrifice a creature": prompt the controller
     /// to choose one of THEIR creatures to sacrifice (sacrificing is a choice,
     /// not targeting). Uses the live agent's unified <c>ChooseAsync</c> sink
     /// (rendered by the portal as a <c>ChoiceCommand</c> — no new wire contract);
-    /// the optional Min=0 models "you MAY". Falls back to
+    /// the yes/no before it models "you MAY" (<see cref="ReflexiveTrigger"/>). Falls back to
     /// <paramref name="sacrificeResolver"/> only on the legacy direct-resolution
     /// path where no live agent is threaded (<c>rc.Agent == null</c>). Returns
     /// null when the controller declines or has no creature to sacrifice.
@@ -354,13 +348,9 @@ public static class GristFactory
         // to choose with → decline.
         if (rc.Agent == null) return null;
 
-        // CR 701.17 / 115.1 — prompt the live controller. "You may sacrifice" is
-        // optional, but Grist's −2 is a removal ability whose whole value is the
-        // sacrifice→destroy: model the choice as a mandatory PickOne over the
-        // controller's creatures (declining wastes the loyalty), matching the
-        // bot/heuristic posture that an activated removal ability should pay its
-        // own creature cost. The portal still renders a ChoiceCommand the player
-        // resolves.
+        // CR 701.17 / 115.1 — the controller already said yes to "you may
+        // sacrifice a creature" (ReflexiveTrigger.WhenYouDoAsync), so this is
+        // which creature: one, chosen through the ChoiceCommand prompt.
         var req = new ChoiceRequest(
             Kind: ChoiceKind.PickOne,
             Description: "Choose a creature to sacrifice (Grist, the Hunger Tide)",

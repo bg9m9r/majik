@@ -118,6 +118,14 @@ public class TriggeredAbility : ITriggeredAbility
     public OptionalTriggerPrompt? OptionalPrompt { get; }
 
     /// <summary>
+    /// CR 603.12 — a reflexive trigger, fired by an action taken while another
+    /// ability resolved (<see cref="ReflexiveTrigger"/>). It is removed rather
+    /// than put on the stack when it needs a target and none can be chosen
+    /// (CR 603.3d).
+    /// </summary>
+    public bool IsReflexive { get; init; }
+
+    /// <summary>
     /// The mode index(es) chosen by the controller's agent for this modal
     /// trigger (CR 700.2d). Populated by <see cref="SetChosenModes"/> before
     /// the ability is pushed onto the stack; threaded into
@@ -262,7 +270,7 @@ public class TriggeredAbility : ITriggeredAbility
             activeWhen: ActiveWhen,
             modeRequest: ModeRequest,
             damageDivision: DamageDivision,
-            optionalPrompt: OptionalPrompt);
+            optionalPrompt: OptionalPrompt) { IsReflexive = IsReflexive };
 
     /// <summary>
     /// Store the targets chosen by the controller's agent. Called by
