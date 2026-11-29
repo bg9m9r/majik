@@ -74,9 +74,15 @@ internal static class CounterSpellFactory
         Majik.Core.Stack.Stack? stack,
         bool requireCreature = false,
         bool requireNonCreature = false,
-        ZoneType destination = ZoneType.Graveyard) => new(
+        ZoneType destination = ZoneType.Graveyard,
+        string targetDescription = "target spell")
+    {
+        // #3752 — the same mana value rider as CounterTargetSpell (Horribly
+        // Awry's "target creature spell with mana value 4 or less").
+        var rider = Majik.Core.Targeting.TargetCandidateService.SpellRider(targetDescription);
+        return new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("target spell", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { new TargetRequest(targetDescription, 1, 1, Array.Empty<object>()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
@@ -85,6 +91,7 @@ internal static class CounterSpellFactory
                 // CR 608.2b — a target that is no longer a spell on the stack
                 // (or no longer of the required type) is illegal: do nothing.
                 if (target is not ISpell spell) return ValueTask.CompletedTask;
+                if (rider != null && !rider(spell)) return ValueTask.CompletedTask;
                 var isCreature = spell.Card.HasType(Majik.Core.Cards.Types.CardType.Creature);
                 if (requireCreature && !isCreature) return ValueTask.CompletedTask;
                 if (requireNonCreature && isCreature) return ValueTask.CompletedTask;
@@ -96,6 +103,7 @@ internal static class CounterSpellFactory
                 return ValueTask.CompletedTask;
             }) };
         });
+    }
 
     internal static SpellDefinition CounterTargetSpell(
         Func<object, object> resolver,

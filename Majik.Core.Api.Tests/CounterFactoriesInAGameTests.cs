@@ -227,6 +227,61 @@ public class CounterFactoriesInAGameTests
         t.Facade.Alice.LifeTotal.Should().Be(17, $"{spell} resolved");
     }
 
+    // ── #3752 the class: "counter target [type] spell with mana value N
+    // [or less / or greater]" (CR 202.3, 601.2c, 608.2b) ─────────────────
+
+    [Theory]
+    [InlineData("Disdainful Stroke", 2, "Thundermaw Hellkite", "Lightning Bolt")]
+    [InlineData("Thoughtbind", 3, "Lightning Bolt", "Thundermaw Hellkite")]
+    [InlineData("Horribly Awry", 2, "Goblin Guide", "Thundermaw Hellkite")]
+    [InlineData("Minor Misstep", 1, "Lightning Bolt", "Searing Spear")]
+    public async Task ManaValueCounter_CountersAQualifyingSpell(string counter, int islands, string qualifying, string _)
+    {
+        var t = Build(new[] { counter }, Enumerable.Repeat(CardSubtype.Island, islands).ToArray(),
+            new[] { qualifying }, Enumerable.Repeat(CardSubtype.Mountain, 5).ToArray());
+        var theirs = t.Get(qualifying);
+        var mine = t.Get(counter);
+
+        // Bob's turn first, so he can cast a creature.
+        await Play(t, 1, 1,
+            new Step(false, qualifying, () => true),
+            new Step(true, counter, () => theirs.Zone == ZoneType.Stack));
+
+        ShouldBeOnlyIn(t.Facade.Alice, mine, ZoneType.Graveyard);
+        // Horribly Awry: "If that spell is countered this way, exile it instead."
+        ShouldBeOnlyIn(t.Facade.Bob, theirs, counter == "Horribly Awry" ? ZoneType.Exile : ZoneType.Graveyard);
+        t.Facade.Alice.LifeTotal.Should().Be(20, $"{qualifying} was countered");
+    }
+
+    [Theory]
+    [InlineData("Disdainful Stroke", 2, "Thundermaw Hellkite", "Lightning Bolt")]
+    [InlineData("Thoughtbind", 3, "Lightning Bolt", "Thundermaw Hellkite")]
+    [InlineData("Horribly Awry", 2, "Goblin Guide", "Thundermaw Hellkite")]
+    [InlineData("Horribly Awry", 2, "Goblin Guide", "Lightning Bolt")]
+    [InlineData("Minor Misstep", 1, "Lightning Bolt", "Searing Spear")]
+    public async Task ManaValueCounter_IsNotOfferedAgainstOtherSpells(string counter, int islands, string _, string other)
+    {
+        var t = Build(new[] { counter }, Enumerable.Repeat(CardSubtype.Island, islands).ToArray(),
+            new[] { other }, Enumerable.Repeat(CardSubtype.Mountain, 5).ToArray());
+        var theirs = t.Get(other);
+        var mine = t.Get(counter);
+        var sawItOnTheStack = false;
+        var offered = false;
+
+        await Play(t, 1, 1, p =>
+        {
+            if (p.PlayerId != t.Facade.Alice.Id || theirs.Zone != ZoneType.Stack) return null;
+            sawItOnTheStack = true;
+            offered |= p.LegalActions?.CastableCardIds.Contains(mine.InstanceId) == true;
+            return null;
+        }, new Step(false, other, () => true));
+
+        sawItOnTheStack.Should().BeTrue();
+        offered.Should().BeFalse($"{counter} cannot target {other} (CR 601.2c)");
+        mine.Zone.Should().Be(ZoneType.Hand);
+        theirs.Zone.Should().NotBe(ZoneType.Stack, $"{other} resolved");
+    }
+
     [Fact]
     public async Task FrilledMystic_CountersTheTargetSpell()
     {
