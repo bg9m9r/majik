@@ -90,6 +90,39 @@ public static class DeckCardBuilder
         ZoneService? zones = null,
         IEventBus? eventBus = null)
     {
+        var built = BuildFromShellCore(shell, owner, cardRepo, replacements, effects,
+            routeThroughNamedFactories, triggers, zones, eventBus);
+        AddNoMaximumHandSize(built, cardRepo);
+        return built;
+    }
+
+    /// <summary>CR 402.2 — a permanent printed with "You have no maximum hand
+    /// size." (Reliquary Tower, Thought Vessel, …) gets the
+    /// <see cref="Majik.Core.Rules.NoMaximumHandSizeAbility"/>, whichever
+    /// path built it (lands do not go through the named factories). The
+    /// "for the rest of the game" form is a one-shot effect, not this.</summary>
+    private static void AddNoMaximumHandSize(ICard built, ICardRepository? cardRepo)
+    {
+        if (built is not Permanent permanent) return;
+        if (permanent.Abilities.OfType<Majik.Core.Rules.NoMaximumHandSizeAbility>().Any()) return;
+        var oracle = cardRepo?.GetByName(built.Name)?.OracleText;
+        if (oracle is null) return;
+        var printed = oracle.Split('\n').Any(line =>
+            string.Equals(line.Trim(), "You have no maximum hand size.", StringComparison.Ordinal));
+        if (printed) permanent.AddAbility(new Majik.Core.Rules.NoMaximumHandSizeAbility(permanent));
+    }
+
+    private static ICard BuildFromShellCore(
+        ICard shell,
+        Player owner,
+        ICardRepository? cardRepo,
+        ReplacementBus replacements,
+        ContinuousEffectsService effects,
+        bool routeThroughNamedFactories,
+        TriggerManager? triggers,
+        ZoneService? zones,
+        IEventBus? eventBus)
+    {
         // CR 712.3 / 712.4 — Modal Double-Faced Card: real cast-either-face
         // (deferral #3). The seed stores MDFCs under the composite name
         // "Front // Back"; the per-face factories register only their face

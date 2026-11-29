@@ -49,6 +49,7 @@ public class LegalActionsTargetFeasibilityFacadeTests
                 if (p.PlayerId == alice.Id && p.LegalActions != null) legal ??= p.LegalActions;
                 answer = new PassPriorityCommand();
             }
+            else if (CleanupDiscardAnswer.For(p) is { } discard) answer = discard;
             else return;
             _ = facade.SubmitAsync(answer with { PlayerId = p.PlayerId });
         });

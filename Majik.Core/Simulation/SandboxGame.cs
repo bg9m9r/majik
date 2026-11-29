@@ -151,7 +151,7 @@ public sealed class SandboxGame
         var triggers = new TriggerManager(stack, bus);
         var zones = new ZoneService(bus, replacements);
         stack.ZoneService = zones;
-        var sba = new StateBasedActions(bus, zones, triggers);
+        var sba = new StateBasedActions(bus, zones, triggers, replacements);
         var resolver = new StackResolver(bus, zones, sba);
         var priority = new PriorityManager(cloned.Players.ToList(), stack, bus, triggers);
         var combatFlow = new CombatFlow(bus, sba, replacements);

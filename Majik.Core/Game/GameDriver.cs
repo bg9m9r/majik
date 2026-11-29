@@ -165,6 +165,10 @@ public sealed class GameDriver
             eventBus: eventBus,
             spellDefinitionResolver: spellDefinitionResolver,
             continuousEffects: continuousEffects,
+            // CR 514.2 / CR 615 — the game's replacement bus (the one every
+            // zone move consults), so "this turn" replacement and prevention
+            // effects expire at cleanup.
+            replacements: zoneService.Replacements,
             landDropTracker: tracker,
             // Slice 5a — forward server-side auto-pass plumbing down to
             // each per-round PriorityLoop. Null = pre-Slice-5a behaviour.

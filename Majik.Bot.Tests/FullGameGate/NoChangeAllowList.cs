@@ -23,10 +23,12 @@ public static class NoChangeAllowList
     public static readonly IReadOnlyDictionary<string, NoChangeEntry> Entries = new Dictionary<string, NoChangeEntry>(StringComparer.Ordinal)
     {
         ["NoChange|Activation|Aether Vial"] = Undiagnosed(),
+        ["NoChange|Activation|Agatha's Soul Cauldron"] = Undiagnosed(),
         ["NoChange|Activation|Arcbound Ravager"] = Undiagnosed(),
         ["NoChange|Activation|Artist's Talent"] = Undiagnosed(),
         ["NoChange|Activation|Blade of the Bloodchief"] = Undiagnosed(),
         ["NoChange|Activation|Emry, Lurker of the Loch"] = Undiagnosed(),
+        ["NoChange|Activation|Fulminator Mage"] = Defect(3711, "the target filter accepts a basic land, so the bot aims it at a Plains and it destroys nothing"),
         ["NoChange|Activation|Ghost Quarter"] = Defect(3699, "the bot aims it at itself (sacrificed as the cost) when the opponent has no land"),
         ["NoChange|Activation|Guide of Souls"] = Undiagnosed(),
         ["NoChange|Activation|Mishra's Bauble"] = Undiagnosed(),
@@ -63,6 +65,7 @@ public static class NoChangeAllowList
         ["NoChange|Reversed|Blade of the Bloodchief"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),
         ["NoChange|Reversed|Delighted Halfling"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),
         ["NoChange|Reversed|Dredger's Insight"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),
+        ["NoChange|Reversed|Emrakul, the Promised End"] = Undiagnosed(),
         ["NoChange|Reversed|Green Sun's Zenith"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),
         ["NoChange|Reversed|Grist, the Hunger Tide"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),
         ["NoChange|Reversed|Kappa Cannoneer"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),

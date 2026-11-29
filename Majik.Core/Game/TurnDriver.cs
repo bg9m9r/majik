@@ -135,7 +135,11 @@ public sealed class TurnDriver
         _isPassOnlyDeadWindow = isPassOnlyDeadWindow;
         _clock = clock;
         _continuousEffects = continuousEffects;
-        _replacements = replacements;
+        // CR 514.2 / CR 615 — the game's replacement bus: the one supplied, or
+        // else the one every zone move consults. A live game passes it
+        // (GameDriver); a unit harness without one falls back to the zone
+        // service's, so the driver never holds a second, disconnected bus.
+        _replacements = replacements ?? zoneService?.Replacements;
         // CR 305.2 — PriorityLoop requires a non-null LandDropTracker. Callers
         // that don't supply one get a fresh per-driver instance; the rule is
         // enforced uniformly regardless.
@@ -647,8 +651,7 @@ public sealed class TurnDriver
         SetPhase(StepStateType.End);
         await PriorityRound(activePlayer, ct);
 
-        SetPhase(StepStateType.Cleanup);
-        Cleanup(activePlayer);
+        await RunCleanupStepsAsync(activePlayer, ct);
 
         // CR 502.2 / 730.2 — remember this turn's active player so the NEXT
         // turn's untap-step day/night check can read how many spells they
@@ -909,9 +912,7 @@ public sealed class TurnDriver
                             backFace: chosenFace,
                             caster: actor,
                             zones: _zoneService,
-                            // The live bus the zone moves consult (the driver
-                            // is not always handed one of its own).
-                            replacements: _replacements ?? _zoneService.Replacements,
+                            replacements: _replacements,
                             landDropTracker: _landDropTracker,
                             activePlayer: ctx.ActivePlayer,
                             phase: _currentPhase,
@@ -922,7 +923,7 @@ public sealed class TurnDriver
 
                     // CR 712.3 — back spell face: swap the cast object to a
                     // freshly-built back-face spell, with its own cost / def.
-                    var backCard = chosenFace.BuildCard(actor, _replacements ?? _zoneService.Replacements);
+                    var backCard = chosenFace.BuildCard(actor, _replacements);
                     backCard.SetOwner(actor);
                     if (backCard is Majik.Core.Cards.Card backConcrete)
                     {
@@ -1699,19 +1700,85 @@ public sealed class TurnDriver
     /// not offered as a blocker.</summary>
     private bool CannotBlock(Permanent permanent) =>
         _continuousEffects?.HasRestriction(permanent, Majik.Core.Effects.CombatRestriction.CannotBlock) == true;
+
+    /// <summary>
+    /// CR 514 — the cleanup step. Its turn-based actions (CR 514.1 discard to
+    /// maximum hand size, CR 514.2 damage removal and "until end of turn"
+    /// expiry) happen first; normally no player then receives priority
+    /// (CR 514.3). CR 514.3a — if state-based actions are performed or
+    /// triggered abilities are waiting (a discard trigger from the cleanup
+    /// discard, for example), they are performed / put on the stack, the
+    /// active player gets priority, and once the round ends another cleanup
+    /// step follows. The bound guards against an endless loop of cleanup
+    /// triggers; real games never get close to it.
+    /// </summary>
+    private async Task RunCleanupStepsAsync(Player activePlayer, CancellationToken ct)
+    {
+        const int maxCleanupSteps = 32;
+        for (var step = 0; step < maxCleanupSteps; step++)
+        {
+            SetPhase(StepStateType.Cleanup);
+            await DiscardToMaximumHandSizeAsync(activePlayer, ct);
+            Cleanup(activePlayer);
+            if (GameIsOver()) return;
+
+            var performed = _sba.CheckStateBasedActions(
+                _players,
+                _players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList());
+            if (GameIsOver()) return;
+            if (!performed && _triggerManager.PendingCount == 0) return;
+
+            // CR 514.3a — players receive priority in this cleanup step (the
+            // round puts the waiting triggers on the stack first, CR 603.3).
+            await PriorityRound(activePlayer, ct);
+            if (GameIsOver()) return;
+        }
+    }
+
+    /// <summary>
+    /// CR 514.1 — the first cleanup action: if the active player's hand holds
+    /// more cards than their maximum hand size (CR 402.2: seven, unless an
+    /// effect says otherwise), they choose and discard the excess. The choice
+    /// is the player's: one prompt for exactly the excess. Each card goes
+    /// through <see cref="Majik.Core.Primitives.Fx.DiscardCard"/>, so discard events fire and
+    /// madness applies.
+    /// </summary>
+    private async Task DiscardToMaximumHandSizeAsync(Player active, CancellationToken ct)
+    {
+        if (Majik.Core.Rules.MaximumHandSize.For(active, _players) is not int max) return;
+        var hand = active.Zones.Hand.GetCards().ToList();
+        var excess = hand.Count - max;
+        if (excess <= 0) return;
+
+        var chosen = new List<ICard>();
+        if (_agents.TryGetValue(active, out var agent))
+        {
+            var ctx = new GameContext(active, _players, active, _currentTurnNumber, _currentPhase, _stack);
+            var request = new ChoiceRequest(
+                ChoiceKind.PickN,
+                $"Discard {excess} card{(excess == 1 ? "" : "s")} (maximum hand size {max})",
+                Min: excess,
+                Max: excess,
+                Candidates: hand.Cast<object>().ToList(),
+                Intent: BotIntent.Discard);
+            var picked = await agent.ChooseAsync(ctx, request, ct).ConfigureAwait(false);
+            chosen.AddRange(picked.OfType<ICard>().Where(c => hand.Contains(c)).Distinct().Take(excess));
+        }
+        // An agent that answers short (or none at all): the rest come from the
+        // start of the hand, so the hand always ends at the maximum.
+        chosen.AddRange(hand.Where(c => !chosen.Contains(c)).Take(excess - chosen.Count));
+
+        foreach (var card in chosen)
+        {
+            if (card.Zone != ZoneType.Hand) continue;
+            Majik.Core.Primitives.Fx.DiscardCard(active, card, wasCost: false, _eventBus);
+        }
+    }
+
     private void Cleanup(Player active)
     {
-        // 1. Discard down to hand size (default 7).
-        const int maxHandSize = 7;
-        var hand = active.Zones.Hand.GetCards().ToList();
-        while (hand.Count > maxHandSize)
-        {
-            var discard = hand[0]; // simplification: first card
-            active.Zones.Hand.RemoveCard(discard);
-            active.Zones.Graveyard.AddCard(discard);
-            discard.SetZone(ZoneType.Graveyard);
-            hand.RemoveAt(0);
-        }
+        // 1. Discarding to the maximum hand size (CR 514.1) is done first, by
+        // DiscardToMaximumHandSizeAsync, because the active player chooses.
 
         // 2. Remove damage from creatures.
         //    Also drop any remaining regeneration shields (CR 701.15a /

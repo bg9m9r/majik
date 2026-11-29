@@ -97,6 +97,7 @@ public class CounterFactoriesInAGameTests
                 answer = new ChooseManaCommand(me.Zones.Battlefield.GetCards().OfType<Land>()
                     .Where(l => !l.IsTapped).Select(l => l.InstanceId).ToList());
             else if (p.ExpectedKinds.Contains(nameof(ChooseXCommand))) answer = new ChooseXCommand(0);
+            else if (CleanupDiscardAnswer.For(p) is { } discard) answer = discard;
             else if (p.ExpectedKinds.Contains(nameof(ChooseYesNoCommand))) answer = new ChooseYesNoCommand(true);
             else if (p.ExpectedKinds.Contains(nameof(PassPriorityCommand)))
             {
