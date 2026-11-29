@@ -1,4 +1,6 @@
+using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Game;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Random;
@@ -42,7 +44,103 @@ public static class CascadeAction
     public sealed record CascadeResult(
         IReadOnlyList<ICard> Exiled,
         ICard? Eligible,
-        IReadOnlyList<ICard> Bottomed);
+        IReadOnlyList<ICard> Bottomed)
+    {
+        /// <summary>True when the eligible card was cast without paying its
+        /// mana cost (CR 702.85a) by <see cref="CascadeAsync"/>; it is then on
+        /// the stack rather than in exile.</summary>
+        public bool WasCast { get; init; }
+    }
+
+    /// <summary>
+    /// The cascade trigger's effect, shared by every card with cascade. On
+    /// resolution it runs <see cref="CascadeAsync"/> and hands the result to
+    /// <paramref name="onCascadeResolved"/>.
+    /// </summary>
+    public static IEffect BuildTriggerEffect(
+        string cardName,
+        Player controller,
+        int sourceManaValue,
+        Func<ICard, bool>? willCast = null,
+        Action<CascadeResult>? onCascadeResolved = null)
+    {
+        ArgumentNullException.ThrowIfNull(controller);
+        return new Effect(
+            $"{cardName} — Cascade (CR 702.85)",
+            async rc =>
+            {
+                var result = await CascadeAsync(rc, controller, sourceManaValue, willCast)
+                    .ConfigureAwait(false);
+                onCascadeResolved?.Invoke(result);
+            });
+    }
+
+    /// <summary>
+    /// CR 702.85a — cascade in a live game: exile from the top until a
+    /// nonland card with lesser mana value, ask the controller whether to
+    /// cast it without paying its mana cost, cast it through the game's
+    /// cast path (<see cref="GameContext.CastWithoutPayingManaCost"/>), then
+    /// put every exiled card that was not cast on the bottom in a random
+    /// order.
+    ///
+    /// <para>The decision is <paramref name="willCast"/> when given (tests),
+    /// otherwise the controller's agent is asked. When the context has no
+    /// cast path (a harness without a game), the card is left in exile for
+    /// the caller to cast, as <see cref="Cascade"/> does.</para>
+    /// </summary>
+    public static async ValueTask<CascadeResult> CascadeAsync(
+        ResolutionContext rc,
+        Player controller,
+        int sourceManaValue,
+        Func<ICard, bool>? willCast = null,
+        GameRandom? random = null)
+    {
+        ArgumentNullException.ThrowIfNull(rc);
+        ArgumentNullException.ThrowIfNull(controller);
+
+        var exiled = ExileUntilEligible(controller, sourceManaValue, out var eligible);
+        var castPath = rc.Game?.CastWithoutPayingManaCost;
+
+        var keepInExile = false;
+        var wasCast = false;
+        if (eligible != null && castPath == null)
+        {
+            keepInExile = (willCast ?? (static _ => true))(eligible);
+        }
+        else if (eligible != null)
+        {
+            // CR 702.85a — "you may cast that card without paying its mana
+            // cost if the resulting spell's mana value is less than this
+            // spell's mana value". The card was chosen for its lesser mana
+            // value; the cast path casts its front face, whose mana value
+            // that is.
+            var wants = willCast != null
+                ? willCast(eligible)
+                : rc.Agent == null
+                    || await rc.Agent.ChooseYesNoAsync(
+                        rc.Game,
+                        $"Cascade: cast {eligible.Name} without paying its mana cost?",
+                        eligible.Name,
+                        rc.Ct).ConfigureAwait(false);
+            if (wants && ManaValueOf(eligible) < sourceManaValue)
+            {
+                wasCast = await castPath!(controller, eligible, rc.Ct).ConfigureAwait(false);
+            }
+        }
+
+        // CR 702.85a — "Then put all cards exiled this way that weren't cast
+        // on the bottom of your library in a random order."
+        var bottomed = BottomInRandomOrder(
+            controller, exiled, keep: keepInExile || wasCast ? eligible : null, random);
+
+        return new CascadeResult(
+            Exiled: exiled,
+            Eligible: keepInExile || wasCast ? eligible : null,
+            Bottomed: bottomed)
+        {
+            WasCast = wasCast,
+        };
+    }
 
     /// <summary>
     /// Run a cascade trigger.
@@ -70,15 +168,33 @@ public static class CascadeAction
         if (controller == null) throw new ArgumentNullException(nameof(controller));
 
         willCast ??= static _ => true;
-        // The game's seeded RNG (issue 3546): an unseeded one made same-seed
-        // games diverge.
-        random ??= GameRandomRegistry.Get(controller);
 
+        var exiled = ExileUntilEligible(controller, sourceManaValue, out var eligible);
+
+        // CR 702.85a — "You may cast that spell without paying its mana cost".
+        // The cast itself is driven by the caller (via
+        // CastFromExileAlternativeCost + SpellCastFlow); here we only honour
+        // the "may" decision by deciding whether to keep the eligible card in
+        // exile (caller will cast it) or bottom it alongside the rest.
+        var keepInExile = eligible != null && willCast(eligible);
+
+        var toBottom = BottomInRandomOrder(
+            controller, exiled, keep: keepInExile ? eligible : null, random);
+
+        return new CascadeResult(
+            Exiled: exiled,
+            Eligible: keepInExile ? eligible : null,
+            Bottomed: toBottom);
+    }
+
+    private static List<ICard> ExileUntilEligible(
+        Player controller, int sourceManaValue, out ICard? eligible)
+    {
         var library = controller.Zones.Library;
         var exile = controller.Zones.Exile;
 
         var exiled = new List<ICard>();
-        ICard? eligible = null;
+        eligible = null;
 
         // CR 702.85a — exile from the top until we find a nonland card with
         // mana value < sourceManaValue (or the library runs out).
@@ -98,17 +214,22 @@ public static class CascadeAction
                 break;
             }
         }
+        return exiled;
+    }
 
-        // CR 702.85a — "You may cast that spell without paying its mana cost".
-        // The cast itself is driven by the caller (via
-        // CastFromExileAlternativeCost + SpellCastFlow); here we only honour
-        // the "may" decision by deciding whether to keep the eligible card in
-        // exile (caller will cast it) or bottom it alongside the rest.
-        var keepInExile = eligible != null && willCast(eligible);
+    private static List<ICard> BottomInRandomOrder(
+        Player controller, IReadOnlyList<ICard> exiled, ICard? keep, GameRandom? random)
+    {
+        // The game's seeded RNG (issue 3546): an unseeded one made same-seed
+        // games diverge.
+        random ??= GameRandomRegistry.Get(controller);
+        var library = controller.Zones.Library;
+        var exile = controller.Zones.Exile;
 
-        // CR 702.85b — bottom the non-cast exiled cards in random order.
+        // CR 702.85a — bottom the exiled cards that were not kept or cast,
+        // in a random order. Only cards still in exile are moved.
         var toBottom = exiled
-            .Where(c => !(keepInExile && ReferenceEquals(c, eligible)))
+            .Where(c => !ReferenceEquals(c, keep) && c.Zone == ZoneType.Exile)
             .ToList();
 
         // CR 702.85b — random order. GameRandom.Shuffle is Fisher–Yates.
@@ -121,10 +242,7 @@ public static class CascadeAction
             card.SetZone(ZoneType.Library);
         }
 
-        return new CascadeResult(
-            Exiled: exiled,
-            Eligible: keepInExile ? eligible : null,
-            Bottomed: toBottom);
+        return toBottom;
     }
 
     /// <summary>
@@ -138,11 +256,11 @@ public static class CascadeAction
     private static bool IsEligible(ICard card, int sourceManaValue)
     {
         if (card.HasType(CardType.Land)) return false;
+        return ManaValueOf(card) < sourceManaValue;
+    }
 
-        int manaValue = card is Card concrete
+    private static int ManaValueOf(ICard card) =>
+        card is Card concrete
             ? concrete.ManaCostValue.TotalValue
             : Majik.Core.ValueObjects.ManaCost.Parse(card.ManaCost ?? string.Empty).TotalValue;
-
-        return manaValue < sourceManaValue;
-    }
 }

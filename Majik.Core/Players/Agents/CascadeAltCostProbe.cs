@@ -61,19 +61,17 @@ public sealed class CascadeAltCostProbe : IAlternativeCostProbe
     public bool HasCascade(ICard card) => _isCascadeCard(card);
 
     /// <summary>
-    /// Built-in name-based lookup for shipped cascade cards. Crashing
-    /// Footfalls, Living End, Shardless Agent, Bloodbraid Elf, Violent
-    /// Outburst, Ardent Plea, and Bituminous Blast are the current ship list;
-    /// when further cascade cards land (Demonic Dread, Etali, Maelstrom
-    /// Wanderer, etc.) add them here.
+    /// Built-in name-based lookup for shipped cascade cards. Living End and
+    /// Crashing Footfalls are not on it: they have no cascade (they are the
+    /// cards cascade usually finds). Add further cascade cards here as they
+    /// land.
     /// </summary>
     public static bool DefaultIsCascadeCard(ICard card)
     {
         if (card == null) return false;
         return card.Name switch
         {
-            "Crashing Footfalls" => true,
-            "Living End" => true,
+
             "Shardless Agent" => true,
             "Bloodbraid Elf" => true,
             "Bloodbraid Marauder" => true,

@@ -1182,6 +1182,58 @@ public sealed class TurnDriver
             return true; // committed: spell put on the stack
         }
 
+        // CR 702.85a — cast a card while an effect resolves, without paying
+        // its mana cost (cascade). The same cast flow as a cast from priority
+        // (CR 601.2), from exile: the player chooses modes and targets, {X} is
+        // 0 (CR 107.3b), and only a cost increase on top of the free cost is
+        // paid. False = not cast; the card stays in exile.
+        async Task<bool> CastWithoutPayingManaCost(
+            Player actor, ICard card, GameContext ctx, CancellationToken ct)
+        {
+            var resolved = _spellDefResolver?.Invoke(card, actor, _stack);
+            var isPermanent = card.HasType(Majik.Core.Cards.Types.CardType.Creature)
+                || card.HasType(Majik.Core.Cards.Types.CardType.Artifact)
+                || card.HasType(Majik.Core.Cards.Types.CardType.Enchantment)
+                || card.HasType(Majik.Core.Cards.Types.CardType.Planeswalker);
+            if (resolved == null && !isPermanent)
+            {
+                // CR 608.2 — no definition: the spell would do nothing.
+                if (_spellDefResolver != null) ReportUnsupportedSpellOnce(card);
+                return false;
+            }
+            var definition = resolved
+                ?? Majik.Core.Game.SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>());
+
+            bool PayCostIncrease(Majik.Core.ValueObjects.ManaCost total)
+            {
+                if (total.TotalValue == 0) return true;
+                return manaResolver.TryAutoSelectSources(actor, total, out var auto)
+                    && manaResolver.Pay(actor, total, auto, spentOn: card, false, out _, out _);
+            }
+
+            try
+            {
+                await castFlow.CastAsync(
+                    actor, card, definition, _agents[actor], ctx, ct,
+                    alternativeCost: new Majik.Core.Costs.CastFromExileAlternativeCost(
+                        "Cast without paying its mana cost",
+                        Majik.Core.ValueObjects.ManaCost.Parse(string.Empty)),
+                    preChosenMana: Majik.Core.Players.Agents.ManaPayment.Empty,
+                    payManaCost: PayCostIncrease,
+                    preChosenX: definition.HasVariableX ? 0 : null);
+                return true;
+            }
+            catch (Majik.Core.Players.Agents.CastCancelledException)
+            {
+                return false; // CR 732.1 — the player backed out; nothing moved.
+            }
+            catch (InvalidOperationException ex)
+            {
+                _agents[actor].NotifyActionReversed(ex.Message);
+                return false;
+            }
+        }
+
         // CR 602.2b / 601.2c — an ability is activated only with its required
         // targets. Checked before the prompt for an agent that can pick only
         // from the offered pool (a remote player: a prompt with no legal
@@ -1552,7 +1604,8 @@ public sealed class TurnDriver
                 _players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList()),
             spellDefinitions: _spellDefResolver == null ? null : SpellDefinitionFor,
             // LoopSafetyNet trips are published here; GameFacade reports them.
-            eventBus: _eventBus);
+            eventBus: _eventBus,
+            castWithoutPayingManaCost: CastWithoutPayingManaCost);
 
         await loop.RunUntilRoundEndsAsync(activePlayer, ct);
     }
