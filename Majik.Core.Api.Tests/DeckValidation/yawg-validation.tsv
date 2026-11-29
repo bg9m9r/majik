@@ -31,7 +31,7 @@ Green Sun's Zenith	1	-	Search your library for a green creature card with mana v
 Grist, the Hunger Tide	0	-	{1}{B}{G} Legendary Planeswalker — Grist loyalty 3
 Grist, the Hunger Tide	1	-	As long as Grist isn't on the battlefield, it's a 1/1 Insect creature in addition to its other types.
 Grist, the Hunger Tide	2	-	+1: Create a 1/1 black and green Insect creature token, then mill a card. If an Insect card was milled this way, put a loyalty counter on Grist and repeat this process.
-Grist, the Hunger Tide	3	SacrificeAnotherCreatureLivePlayTests.GristMinus2_PromptsForSacrifice_ThenDestroysTarget	−2: You may sacrifice a creature. When you do, destroy target creature or planeswalker.
+Grist, the Hunger Tide	3	-	−2: You may sacrifice a creature. When you do, destroy target creature or planeswalker.
 Grist, the Hunger Tide	4	-	−5: Each opponent loses life equal to the number of creature cards in your graveyard.
 Malevolent Rumble	0	-	{1}{G} Sorcery
 Malevolent Rumble	1	-	Reveal the top four cards of your library. You may put a permanent card from among them into your hand. Put the rest into your graveyard. Create a 0/1 colorless Eldrazi Spawn creature token with "Sacrifice this token: Add {C}."
