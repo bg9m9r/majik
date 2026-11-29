@@ -48,7 +48,7 @@ public class Card : ICard
     // back to Guid.NewGuid() for scope-less direct construction (unit tests).
     public Guid InstanceId { get; } = Majik.Core.Game.DeterministicIdScope.NewId();
     public string Name { get; }
-    public string ManaCost { get; }
+    public string ManaCost { get; private set; }
 
     /// <summary>
     /// See <see cref="ICard.IsVanillaShell"/>. Stamped by
@@ -75,7 +75,7 @@ public class Card : ICard
     /// <summary>
     /// The mana cost as a value object.
     /// </summary>
-    public ValueObjects.ManaCost ManaCostValue { get; }
+    public ValueObjects.ManaCost ManaCostValue { get; private set; }
 
     // Cached AsReadOnly wrappers — ReadOnlyCollection is a LIVE view over the
     // backing list (later mutations remain visible through it), but each
@@ -2223,8 +2223,45 @@ public class Card : ICard
     }
 
     /// <summary>
-    /// Add an extra card type after construction. Used by named-card factories
-    /// that build multi-type permanents (e.g. Artifact Creature) where the
+    /// #3840 — set the printed mana cost (CR 202.1) from the card data after a
+    /// factory built the card with its own. Everything that reads the cost
+    /// (<see cref="ManaCost"/>, <see cref="ManaCostValue"/>, and through them
+    /// cost reductions and colour, CR 105.2) sees the printed one.
+    /// </summary>
+    internal void SetPrintedManaCost(string manaCost)
+    {
+        ManaCost = manaCost ?? "";
+        ManaCostValue = ValueObjects.ManaCost.Parse(ManaCost);
+        if (this is Permanent p) p.ActiveEffects?.BumpGeneration();
+    }
+
+    /// <summary>#3840 — remove a card type a factory gave the card that it
+    /// does not print (CR 205.2a).</summary>
+    internal void RemoveCardType(CardType type)
+    {
+        if (_cardTypes.Remove(type) && this is Permanent p) p.ActiveEffects?.BumpGeneration();
+    }
+
+    /// <summary>#3840 — replace the printed supertypes (CR 205.4) with the
+    /// card data's.</summary>
+    internal void SetPrintedSupertypes(IEnumerable<CardSupertype> supertypes)
+    {
+        _supertypes.Clear();
+        _supertypes.AddRange(supertypes.Distinct());
+        if (this is Permanent p) p.ActiveEffects?.BumpGeneration();
+    }
+
+    /// <summary>#3840 — replace the printed subtypes (CR 205.3) with the
+    /// card data's.</summary>
+    internal void SetPrintedSubtypes(IEnumerable<CardSubtype> subtypes)
+    {
+        _subtypes.Clear();
+        _subtypes.AddRange(subtypes.Distinct());
+        if (this is Permanent p) p.ActiveEffects?.BumpGeneration();
+    }
+
+    /// <summary>
+    /// Add an extra card type after construction. Used by named-card factories    /// that build multi-type permanents (e.g. Artifact Creature) where the
     /// primary concrete subclass only registers its own type.
     /// </summary>
     internal void AddCardType(CardType type)
