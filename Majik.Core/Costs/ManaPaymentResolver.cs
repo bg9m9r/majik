@@ -65,11 +65,12 @@ public sealed class ManaPaymentResolver
     /// via <see cref="Pay(Player, ManaCost, ManaPayment)"/>, which simulates
     /// before committing).
     ///
-    /// <para>Hybrid / Phyrexian pips need an explicit player choice and are
-    /// out of scope: those costs return <c>false</c> with
-    /// <see cref="ManaPayment.Empty"/> (leaving the existing prompt-driven
-    /// behaviour intact). Returns <c>false</c> when the floating pool plus
-    /// the available untapped sources still can't cover the cost.</para>
+    /// <para>A hybrid pip (CR 107.4e) is paid by one of its halves: every
+    /// plain resolution of the cost is tried and the fewest sources win.
+    /// Phyrexian pips need the player's choice of mana or life (#3885): those
+    /// costs return <c>false</c> with <see cref="ManaPayment.Empty"/>. Returns
+    /// <c>false</c> when the floating pool plus the available untapped
+    /// sources still can't cover the cost.</para>
     ///
     /// <para>Mana abilities are derived via
     /// <see cref="EffectiveManaAbilities.For"/> (the same path
@@ -117,6 +118,17 @@ public sealed class ManaPaymentResolver
     /// so offering, producing and paying pick the same abilities.
     /// </summary>
     private List<IManaAbility>? PickAbilities(Player payer, ManaCost matchCost, ManaPayment payment, ManaSpendContext? spend = null)
+    {
+        // CR 107.4e — a hybrid pip is paid by one of its halves: the sources
+        // pay the cost when they pay one of its plain resolutions.
+        foreach (var plain in matchCost.HybridResolutions())
+        {
+            if (PickAbilitiesPlain(payer, plain, payment, spend) is { } picked) return picked;
+        }
+        return null;
+    }
+
+    private List<IManaAbility>? PickAbilitiesPlain(Player payer, ManaCost matchCost, ManaPayment payment, ManaSpendContext? spend)
     {
         // Pick the best ability per source given the cost. Dual / any-colour
         // lands (Sacred Foundry, Mox Opal) bind multiple ManaAbility options;
@@ -291,39 +303,15 @@ public sealed class ManaPaymentResolver
 
         payment = ManaPayment.Empty;
 
-        // Hybrid / Phyrexian pips require explicit player input — leave the
-        // current prompt-driven behaviour. Out of scope for auto-tap.
-        if (cost.HybridPips.Count > 0 || cost.PhyrexianPips.Count > 0)
+        // CR 107.4f — a Phyrexian pip is paid with its colour or 2 life, the
+        // player's choice (#3885): not auto-paid. A hybrid pip (CR 107.4e) is:
+        // each plain resolution is tried and the fewest sources win.
+        if (cost.PhyrexianPips.Count > 0)
         {
             return false;
         }
 
         var pool = spend is { } sc ? payer.SpendablePool(sc) : payer.ManaPool;
-
-        // Colored shortfall after the floating pool absorbs what it can.
-        int needW = Math.Max(0, cost.White - pool.White);
-        int needU = Math.Max(0, cost.Blue  - pool.Blue);
-        int needB = Math.Max(0, cost.Black - pool.Black);
-        int needR = Math.Max(0, cost.Red   - pool.Red);
-        int needG = Math.Max(0, cost.Green - pool.Green);
-
-        // Generic still needed after the pool's leftover (the floating mana
-        // not consumed by colored pips) is applied. CanPay already short-
-        // circuits the all-from-pool case at the call site, but compute the
-        // generic shortfall precisely so we don't over-select sources.
-        int poolUsedForColored =
-            Math.Min(pool.White, cost.White) + Math.Min(pool.Blue, cost.Blue) +
-            Math.Min(pool.Black, cost.Black) + Math.Min(pool.Red, cost.Red) +
-            Math.Min(pool.Green, cost.Green);
-        // CR 107.4c / 106.1b — a {C} pip (a tagged subset of Generic) is paid
-        // only with colorless mana: floating colorless first, then a source
-        // that makes it. Without this step the generic pick could take
-        // coloured sources for it, and the final check then failed for a
-        // payable cost (Kozilek's Command, Glaring Fleshraker).
-        int poolUsedForColorless = Math.Min(pool.Colorless, cost.Colorless);
-        int needC = cost.Colorless - poolUsedForColorless;
-        int poolLeftoverForGeneric = pool.Total - poolUsedForColored - poolUsedForColorless;
-        int needGeneric = Math.Max(0, cost.Generic - cost.Colorless - poolLeftoverForGeneric);
 
         // Candidate untapped mana sources the player controls.
         var candidates = new List<(ICard Card, IReadOnlyList<IManaAbility> Abilities)>();
@@ -356,106 +344,140 @@ public sealed class ManaPaymentResolver
         }
         candidates.AddRange(keepForLast);
 
-        var selected = Greedy();
-        if (selected != null)
+        List<ICard>? best = null;
+        foreach (var plain in cost.HybridResolutions())
         {
-            var greedyOptions = selected
-                .Select(card => candidates.First(c => ReferenceEquals(c.Card, card)).Abilities)
-                .ToList();
-            if (AssignAbilities(greedyOptions, pool, cost) == null) selected = null;
+            if (SelectFor(plain) is { } chosen && (best is null || chosen.Count < best.Count)) best = chosen;
         }
-
-        // The greedy pick is first-fit: it can take a dual land for the
-        // wrong colour and then find nothing for the other (issue 3597).
-        // When it fails, search for the fewest sources that can pay.
-        selected ??= FewestSourcesThatPay(candidates.Select(c => c.Abilities).ToList(), pool, cost)
-            ?.Select(i => candidates[i].Card).ToList();
-        if (selected == null) return false;
-
-        payment = new ManaPayment(selected);
+        if (best == null) return false;
+        payment = new ManaPayment(best);
         return true;
 
-        // The tuned first pick: each coloured pip, then generic, first fit.
-        List<ICard>? Greedy()
+        List<ICard>? SelectFor(ManaCost cost)
         {
-            var selected = new List<ICard>();
-            var used = new HashSet<ICard>();
+            // Colored shortfall after the floating pool absorbs what it can.
+            int needW = Math.Max(0, cost.White - pool.White);
+            int needU = Math.Max(0, cost.Blue  - pool.Blue);
+            int needB = Math.Max(0, cost.Black - pool.Black);
+            int needR = Math.Max(0, cost.Red   - pool.Red);
+            int needG = Math.Max(0, cost.Green - pool.Green);
 
-            // Colored mana a selected source produced BEYOND the colored pip it was
-            // chosen for. Generic accepts any mana (CR 106.1c), so this over-yield
-            // is banked and applied against the remaining generic before any extra
-            // source is tapped.
-            int surplusForGeneric = 0;
+            // Generic still needed after the pool's leftover (the floating mana
+            // not consumed by colored pips) is applied. CanPay already short-
+            // circuits the all-from-pool case at the call site, but compute the
+            // generic shortfall precisely so we don't over-select sources.
+            int poolUsedForColored =
+                Math.Min(pool.White, cost.White) + Math.Min(pool.Blue, cost.Blue) +
+                Math.Min(pool.Black, cost.Black) + Math.Min(pool.Red, cost.Red) +
+                Math.Min(pool.Green, cost.Green);
+            // CR 107.4c / 106.1b — a {C} pip (a tagged subset of Generic) is paid
+            // only with colorless mana: floating colorless first, then a source
+            // that makes it. Without this step the generic pick could take
+            // coloured sources for it, and the final check then failed for a
+            // payable cost (Kozilek's Command, Glaring Fleshraker).
+            int poolUsedForColorless = Math.Min(pool.Colorless, cost.Colorless);
+            int needC = cost.Colorless - poolUsedForColorless;
+            int poolLeftoverForGeneric = pool.Total - poolUsedForColored - poolUsedForColorless;
+            int needGeneric = Math.Max(0, cost.Generic - cost.Colorless - poolLeftoverForGeneric);
 
-            // 1) Satisfy each needed colored pip with a source that can produce it,
-            // using PER-SOURCE per-color accounting (CR 605 / 106.1c): a source
-            // whose ability adds N of the needed color covers N pips with ONE tap.
-            // The earlier per-UNIT loop tapped one source per colored pip, so a
-            // {G}{G} source neither covered {G}{G} alone (under-select → auto-pay
-            // failed for a payable cost) NOR avoided a second tap when a spare
-            // source existed (over-select → surplus floated). This mirrors the
-            // generic greedy-pack fix (residual (c)) on the colored axis. Any
-            // over-yield (a {G}{G} source used for a single {G} pip) spills into
-            // surplusForGeneric so the leftover pays a generic unit instead of
-            // floating.
-            bool TrySelectFor(Func<ManaCost, int> colorOf, int count)
+            var selected = Greedy();
+            if (selected != null)
             {
-                int remaining = count;
-                while (remaining > 0)
+                var greedyOptions = selected
+                    .Select(card => candidates.First(c => ReferenceEquals(c.Card, card)).Abilities)
+                    .ToList();
+                if (AssignAbilities(greedyOptions, pool, cost) == null) selected = null;
+            }
+
+            // The greedy pick is first-fit: it can take a dual land for the
+            // wrong colour and then find nothing for the other (issue 3597).
+            // When it fails, search for the fewest sources that can pay.
+            selected ??= FewestSourcesThatPay(candidates.Select(c => c.Abilities).ToList(), pool, cost)
+                ?.Select(i => candidates[i].Card).ToList();
+            return selected;
+
+            // The tuned first pick: each coloured pip, then generic, first fit.
+            List<ICard>? Greedy()
+            {
+                var selected = new List<ICard>();
+                var used = new HashSet<ICard>();
+
+                // Colored mana a selected source produced BEYOND the colored pip it was
+                // chosen for. Generic accepts any mana (CR 106.1c), so this over-yield
+                // is banked and applied against the remaining generic before any extra
+                // source is tapped.
+                int surplusForGeneric = 0;
+
+                // 1) Satisfy each needed colored pip with a source that can produce it,
+                // using PER-SOURCE per-color accounting (CR 605 / 106.1c): a source
+                // whose ability adds N of the needed color covers N pips with ONE tap.
+                // The earlier per-UNIT loop tapped one source per colored pip, so a
+                // {G}{G} source neither covered {G}{G} alone (under-select → auto-pay
+                // failed for a payable cost) NOR avoided a second tap when a spare
+                // source existed (over-select → surplus floated). This mirrors the
+                // generic greedy-pack fix (residual (c)) on the colored axis. Any
+                // over-yield (a {G}{G} source used for a single {G} pip) spills into
+                // surplusForGeneric so the leftover pays a generic unit instead of
+                // floating.
+                bool TrySelectFor(Func<ManaCost, int> colorOf, int count)
                 {
-                    var pick = candidates.FirstOrDefault(c =>
-                        !used.Contains(c.Card) &&
-                        c.Abilities.Any(a => colorOf(a.ManaGenerated) > 0));
-                    if (pick.Card == null) return false;
+                    int remaining = count;
+                    while (remaining > 0)
+                    {
+                        var pick = candidates.FirstOrDefault(c =>
+                            !used.Contains(c.Card) &&
+                            c.Abilities.Any(a => colorOf(a.ManaGenerated) > 0));
+                        if (pick.Card == null) return false;
+                        used.Add(pick.Card);
+                        selected.Add(pick.Card);
+                        // The source's contribution to THIS color is the largest single-
+                        // ability yield of that color (pick the most-paying option).
+                        int yield = pick.Abilities.Max(a => colorOf(a.ManaGenerated));
+                        // Cap the color credit at what's still needed; bank the rest of
+                        // the source's TOTAL output (colored over-yield + any colorless
+                        // riders) as generic-payable surplus.
+                        int applied = Math.Min(yield, remaining);
+                        remaining -= applied;
+                        int total = pick.Abilities.Max(a => a.ManaGenerated.TotalValue);
+                        surplusForGeneric += Math.Max(0, total - applied);
+                    }
+                    return true;
+                }
+
+                if (!TrySelectFor(m => m.White, needW)) return null;
+                if (!TrySelectFor(m => m.Blue,  needU)) return null;
+                if (!TrySelectFor(m => m.Black, needB)) return null;
+                if (!TrySelectFor(m => m.Red,   needR)) return null;
+                if (!TrySelectFor(m => m.Green, needG)) return null;
+                if (!TrySelectFor(m => m.Colorless, needC)) return null;
+
+                // 2) Cover the remaining generic with any unused untapped source.
+                // CR 106.1c — generic can be paid with mana of ANY type, so a single
+                // multi-mana source (Sol Ring's {C}{C}, Mind Stone-class rocks, the
+                // ritual lands) covers as many generic units as its total output. Use
+                // PER-SOURCE accounting: subtract each selected source's full output
+                // from the remaining generic before selecting the next. The earlier
+                // per-UNIT loop tapped one source per generic point, so a 2-output
+                // source still pulled a second land and floated the surplus (cosmetic
+                // tap-waste; deferral mana-payment-over-select residual (c)). The
+                // colored-pick over-yield banked above is consumed FIRST, so a single
+                // {G}{G} source pays both the {G} pip AND a generic unit of {1}{G}.
+                int remainingGeneric = Math.Max(0, needGeneric - surplusForGeneric);
+                while (remainingGeneric > 0)
+                {
+                    var pick = candidates.FirstOrDefault(c => !used.Contains(c.Card));
+                    if (pick.Card == null) return null;
                     used.Add(pick.Card);
                     selected.Add(pick.Card);
-                    // The source's contribution to THIS color is the largest single-
-                    // ability yield of that color (pick the most-paying option).
-                    int yield = pick.Abilities.Max(a => colorOf(a.ManaGenerated));
-                    // Cap the color credit at what's still needed; bank the rest of
-                    // the source's TOTAL output (colored over-yield + any colorless
-                    // riders) as generic-payable surplus.
-                    int applied = Math.Min(yield, remaining);
-                    remaining -= applied;
-                    int total = pick.Abilities.Max(a => a.ManaGenerated.TotalValue);
-                    surplusForGeneric += Math.Max(0, total - applied);
+                    // A source's generic contribution is its largest single-ability
+                    // total output (every option pays generic; pick the most-paying
+                    // one). At least 1, so a zero-total guard can't loop forever.
+                    int output = pick.Abilities.Max(a => a.ManaGenerated.TotalValue);
+                    remainingGeneric -= Math.Max(1, output);
                 }
-                return true;
+
+                return selected;
             }
-
-            if (!TrySelectFor(m => m.White, needW)) return null;
-            if (!TrySelectFor(m => m.Blue,  needU)) return null;
-            if (!TrySelectFor(m => m.Black, needB)) return null;
-            if (!TrySelectFor(m => m.Red,   needR)) return null;
-            if (!TrySelectFor(m => m.Green, needG)) return null;
-            if (!TrySelectFor(m => m.Colorless, needC)) return null;
-
-            // 2) Cover the remaining generic with any unused untapped source.
-            // CR 106.1c — generic can be paid with mana of ANY type, so a single
-            // multi-mana source (Sol Ring's {C}{C}, Mind Stone-class rocks, the
-            // ritual lands) covers as many generic units as its total output. Use
-            // PER-SOURCE accounting: subtract each selected source's full output
-            // from the remaining generic before selecting the next. The earlier
-            // per-UNIT loop tapped one source per generic point, so a 2-output
-            // source still pulled a second land and floated the surplus (cosmetic
-            // tap-waste; deferral mana-payment-over-select residual (c)). The
-            // colored-pick over-yield banked above is consumed FIRST, so a single
-            // {G}{G} source pays both the {G} pip AND a generic unit of {1}{G}.
-            int remainingGeneric = Math.Max(0, needGeneric - surplusForGeneric);
-            while (remainingGeneric > 0)
-            {
-                var pick = candidates.FirstOrDefault(c => !used.Contains(c.Card));
-                if (pick.Card == null) return null;
-                used.Add(pick.Card);
-                selected.Add(pick.Card);
-                // A source's generic contribution is its largest single-ability
-                // total output (every option pays generic; pick the most-paying
-                // one). At least 1, so a zero-total guard can't loop forever.
-                int output = pick.Abilities.Max(a => a.ManaGenerated.TotalValue);
-                remainingGeneric -= Math.Max(1, output);
-            }
-
-            return selected;
         }
     }
 
@@ -504,7 +526,13 @@ public sealed class ManaPaymentResolver
     internal static IManaAbility[]? AssignAbilities(
         IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaPool pool, ManaCost cost)
     {
-        var picks = SearchPayment(Outputs(options), pool, cost, everySource: true, out _);
+        int[]? picks = null;
+        var outputs = Outputs(options);
+        foreach (var plain in cost.HybridResolutions())
+        {
+            picks = SearchPayment(outputs, pool, plain, everySource: true, out _);
+            if (picks != null) break;
+        }
         if (picks == null) return null;
         var abilities = new IManaAbility[options.Count];
         for (var i = 0; i < options.Count; i++) abilities[i] = options[i][picks[i]];
@@ -523,14 +551,21 @@ public sealed class ManaPaymentResolver
         IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaPool pool, ManaCost cost)
     {
         if (pool.CanPay(cost)) return Array.Empty<int>();
-        var picks = SearchPayment(Outputs(options), pool, cost, everySource: false, out _);
-        if (picks == null) return null;
-        var chosen = new List<int>();
-        for (var i = 0; i < picks.Length; i++)
+        // CR 107.4e — the fewest sources over every way to pay the hybrid pips.
+        List<int>? best = null;
+        var outputs = Outputs(options);
+        foreach (var plain in cost.HybridResolutions())
         {
-            if (picks[i] >= 0) chosen.Add(i);
+            var picks = SearchPayment(outputs, pool, plain, everySource: false, out _);
+            if (picks == null) continue;
+            var chosen = new List<int>();
+            for (var i = 0; i < picks.Length; i++)
+            {
+                if (picks[i] >= 0) chosen.Add(i);
+            }
+            if (best is null || chosen.Count < best.Count) best = chosen;
         }
-        return chosen;
+        return best;
     }
 
     /// <summary>
@@ -562,8 +597,14 @@ public sealed class ManaPaymentResolver
     internal static PaymentCheck CheckPayFrom(ManaPool pool, IReadOnlyList<IReadOnlyList<ManaCost>> outputs, ManaCost cost)
     {
         if (pool.CanPay(cost)) return PaymentCheck.Pays;
-        if (SearchPayment(outputs, pool, cost, everySource: true, out var overBudget) != null) return PaymentCheck.Pays;
-        return overBudget ? PaymentCheck.Unknown : PaymentCheck.CannotPay;
+        // CR 107.4e — payable when one way to pay the hybrid pips is.
+        var unknown = false;
+        foreach (var plain in cost.HybridResolutions())
+        {
+            if (SearchPayment(outputs, pool, plain, everySource: true, out var overBudget) != null) return PaymentCheck.Pays;
+            unknown |= overBudget;
+        }
+        return unknown ? PaymentCheck.Unknown : PaymentCheck.CannotPay;
     }
 
     private static IReadOnlyList<IReadOnlyList<ManaCost>> Outputs(IReadOnlyList<IReadOnlyList<IManaAbility>> options) =>
