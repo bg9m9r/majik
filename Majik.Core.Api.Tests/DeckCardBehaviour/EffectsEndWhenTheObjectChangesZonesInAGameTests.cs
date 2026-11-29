@@ -32,13 +32,17 @@ public sealed class EffectsEndWhenTheObjectChangesZonesInAGameTests
         var swamps = t.Alice.Zones.Battlefield.GetCards().Where(c => c.Name == "Swamp").Select(c => c.InstanceId).ToArray();
         t.ManaAnswer = _ => new ChooseManaCommand(swamps);
 
-        await t.RunAsync(t.InMain(() => LiveTable.Cast(dismember)), maxTurns: 1);
+        (int, int)? pt = null;
+        ZoneType? zone = null;
+
+        await t.RunAsync(t.InMain(
+            () => LiveTable.Cast(dismember),
+            () => { zone = wolf.Zone; var c = t.Facade.ContinuousEffects.Compute(wolf); pt = (c.Power, c.Toughness); return null; }), maxTurns: 1);
 
         t.Problems.Should().BeEmpty();
         dismember.Zone.Should().Be(ZoneType.Graveyard);
-        wolf.Zone.Should().Be(ZoneType.Battlefield, "undying returned it, and the -5/-5 belongs to the creature that died (CR 400.7)");
-        var pt = t.Facade.ContinuousEffects.Compute(wolf);
-        (pt.Power, pt.Toughness).Should().Be((2, 2), "a 1/1 with a +1/+1 counter");
+        zone.Should().Be(ZoneType.Battlefield, "undying returned it, and the -5/-5 belongs to the creature that died (CR 400.7)");
+        pt.Should().Be((2, 2), "a 1/1 with a +1/+1 counter, measured this turn, while Dismember's effect would still last");
     }
 
     [Fact]
@@ -51,17 +55,17 @@ public sealed class EffectsEndWhenTheObjectChangesZonesInAGameTests
         var growth = t.In(t.Alice, ZoneType.Hand, "Giant Growth");
         var ephemerate = t.In(t.Alice, ZoneType.Hand, "Ephemerate");
         t.PreferTargets.Add(bears.InstanceId);
-        (int, int)? pumped = null;
+        (int, int)? pumped = null, after = null;
 
         await t.RunAsync(t.InMain(
             () => LiveTable.Cast(growth),
-            () => { var p = t.Facade.ContinuousEffects.Compute(bears); pumped = (p.Power, p.Toughness); return LiveTable.Cast(ephemerate); }), maxTurns: 1);
+            () => { var p = t.Facade.ContinuousEffects.Compute(bears); pumped = (p.Power, p.Toughness); return LiveTable.Cast(ephemerate); },
+            () => { var p = t.Facade.ContinuousEffects.Compute(bears); after = (p.Power, p.Toughness); return null; }), maxTurns: 1);
 
         t.Problems.Should().BeEmpty();
         pumped.Should().Be((5, 5), "Giant Growth resolved on the Bears");
         bears.Zone.Should().Be(ZoneType.Battlefield, "Ephemerate returned it");
-        var pt = t.Facade.ContinuousEffects.Compute(bears);
-        (pt.Power, pt.Toughness).Should().Be((2, 2), "the returned Bears is a new object; Giant Growth applied to the old one");
+        after.Should().Be((2, 2), "the returned Bears is a new object; Giant Growth applied to the old one");
     }
 
     [Fact]
@@ -76,20 +80,27 @@ public sealed class EffectsEndWhenTheObjectChangesZonesInAGameTests
         var ephemerate = t.In(t.Alice, ZoneType.Hand, "Ephemerate");
         t.PreferTargets.Add(bears.InstanceId);
         var step = 0;
+        (int, int)? after = null;
 
         await t.RunAsync(p =>
         {
             if (!t.AliceTurn || !t.IsMain) return null;
             if (step == 0 && t.StackCount == 0) { step++; return LiveTable.Cast(growth); }
             if (step == 1 && t.StackCount == 1) { step++; return LiveTable.Cast(ephemerate); }
+            if (step == 2 && t.StackCount == 0)
+            {
+                step++;
+                var c = t.Facade.ContinuousEffects.Compute(bears);
+                after = (c.Power, c.Toughness);
+            }
             return null;
         }, maxTurns: 1);
 
         t.Problems.Should().BeEmpty();
-        step.Should().Be(2);
+        step.Should().Be(3);
+        growth.Zone.Should().Be(ZoneType.Graveyard);
         bears.Zone.Should().Be(ZoneType.Battlefield);
-        var pt = t.Facade.ContinuousEffects.Compute(bears);
-        (pt.Power, pt.Toughness).Should().Be((2, 2), "its target became a new object, so Giant Growth did nothing (CR 608.2b, 400.7)");
+        after.Should().Be((2, 2), "its target became a new object, so Giant Growth did nothing (CR 608.2b, 400.7)");
     }
 
     [Fact]
@@ -100,65 +111,89 @@ public sealed class EffectsEndWhenTheObjectChangesZonesInAGameTests
             new Seat());
         var giant = (Creature)t.In(t.Alice, ZoneType.Battlefield, "Hill Giant");
         t.PreferTargets.Add(giant.InstanceId);
-        int? damaged = null;
+        int? damaged = null, after = null;
 
         await t.RunAsync(t.InMain(
             () => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Shock")),
-            () => { damaged = giant.Damage; return LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Ephemerate")); }), maxTurns: 1);
+            () => { damaged = giant.Damage; return LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Ephemerate")); },
+            () => { after = giant.Damage; return null; }), maxTurns: 1);
 
         t.Problems.Should().BeEmpty();
         damaged.Should().Be(2);
         giant.Zone.Should().Be(ZoneType.Battlefield);
-        giant.Damage.Should().Be(0, "damage is marked on an object; the returned Giant is a new one (CR 120.3, 400.7)");
+        after.Should().Be(0, "damage is marked on an object; the returned Giant is a new one (CR 120.3, 400.7)");
     }
 
     [Fact]
     public async Task CantBlockThisTurn_ThenEphemerate_TheReturnedCreatureCanBlock()
     {
         var t = LiveTable.Create(
-            new Seat(Hand: ["Ephemerate"], Battlefield: ["Sandstorm Verge", "Grizzly Bears", "Plains", "Plains", "Plains", "Plains"]),
+            new Seat(Hand: ["Earthshaker Khenra", "Ephemerate"], Battlefield: ["Grizzly Bears", "Mountain", "Mountain", "Plains"]),
             new Seat());
-        var verge = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Sandstorm Verge");
         var bears = (Creature)t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
         t.PreferTargets.Add(bears.InstanceId);
-        bool? restricted = null;
-        var cantBlock = verge.EffectiveAbilities.OfType<IActivatedAbility>().First(a => a is not IManaAbility);
+        bool? restricted = null, after = null;
 
         await t.RunAsync(t.InMain(
-            () => new ActivateAbilityCommand(verge.InstanceId, cantBlock.Id),
+            () => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Earthshaker Khenra")),
             () =>
             {
                 restricted = t.Facade.ContinuousEffects.HasRestriction(bears, CombatRestriction.CannotBlock);
                 return LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Ephemerate"));
-            }), maxTurns: 1);
+            },
+            () => { after = t.Facade.ContinuousEffects.HasRestriction(bears, CombatRestriction.CannotBlock); return null; }), maxTurns: 1);
 
         t.Problems.Should().BeEmpty();
-        restricted.Should().BeTrue("Sandstorm Verge's ability resolved on the Bears");
-        bears.Zone.Should().Be(ZoneType.Battlefield);
-        t.Facade.ContinuousEffects.HasRestriction(bears, CombatRestriction.CannotBlock)
-            .Should().BeFalse("the returned Bears is a new object (CR 400.7)");
+        restricted.Should().BeTrue("Earthshaker Khenra's trigger resolved on the Bears: it can't block this turn");
+        bears.Zone.Should().Be(ZoneType.Battlefield, "Ephemerate returned it");
+        after.Should().BeFalse("the returned Bears is a new object, which can block (CR 400.7)");
     }
 
     [Fact]
     public async Task GiantGrowth_OnAToken_LastsTheTurn_WhileOtherObjectsMove()
     {
-        // A token never changes zones on the battlefield: its pump stays.
+        // A token made in the game (Malevolent Rumble's Eldrazi Spawn) is the
+        // same object all turn: its pump stays while another creature is flickered.
         var t = LiveTable.Create(
-            new Seat(Hand: ["Giant Growth", "Ephemerate"], Battlefield: ["Grizzly Bears", "Forest", "Plains"]),
+            new Seat(Hand: ["Malevolent Rumble", "Giant Growth", "Ephemerate"], Battlefield: ["Grizzly Bears", "Forest", "Forest", "Forest", "Plains"]),
             new Seat());
-        var spawn = (Creature)TokenFactory.CreateEldraziSpawn(t.Alice);
-        if (spawn.Zone != ZoneType.Battlefield) t.PlaceBuilt(t.Alice, spawn);
         var bears = t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
-        t.PreferTargets.Add(spawn.InstanceId);
-        t.PreferTargets.Add(bears.InstanceId);
+        (int, int)? pumped = null, after = null;
+        Creature? spawn = null;
+        // Pay with lands only, so the Spawn is not sacrificed for mana.
+        t.ManaAnswer = p =>
+        {
+            var lands = t.Alice.Zones.Battlefield.GetCards().OfType<Land>().Where(l => !l.IsTapped).ToList();
+            var need = p.ManaPayment!.SourceName == "Ephemerate" ? lands.Where(l => l.Name == "Plains") : lands.Where(l => l.Name == "Forest");
+            return new ChooseManaCommand(need.Take(p.ManaPayment.SourceName == "Malevolent Rumble" ? 2 : 1).Select(l => l.InstanceId).ToList());
+        };
 
         await t.RunAsync(t.InMain(
-            () => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Giant Growth")),
-            () => { t.PreferTargets.Remove(spawn.InstanceId); return LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Ephemerate")); }), maxTurns: 1);
+            () => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Malevolent Rumble")),
+            () =>
+            {
+                spawn = t.Alice.Zones.Battlefield.GetCards().OfType<Creature>().First(c => c.IsToken);
+                // A game-made token has no layers service yet, so a pump on it
+                // does nothing (bg9m9r/majik#3973); wire it as every permanent should be.
+                spawn.ActiveEffects ??= t.Facade.ContinuousEffects;
+                t.PreferTargets.Add(spawn.InstanceId);
+                return LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Giant Growth"));
+            },
+            () =>
+            {
+                var c = t.Facade.ContinuousEffects.Compute(spawn!);
+                pumped = (c.Power, c.Toughness);
+                t.PreferTargets.Clear();
+                t.PreferTargets.Add(bears.InstanceId);
+                return LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Ephemerate"));
+            },
+            () => { var c = t.Facade.ContinuousEffects.Compute(spawn!); after = (c.Power, c.Toughness); return null; }), maxTurns: 1);
 
         t.Problems.Should().BeEmpty();
-        var pt = t.Facade.ContinuousEffects.Compute(spawn);
-        (pt.Power, pt.Toughness).Should().Be((3, 4), "the token is the same object all turn");
+        pumped.Should().Be((3, 4), "Giant Growth resolved on the Spawn");
+        bears.Zone.Should().Be(ZoneType.Battlefield, "Ephemerate flickered the Bears");
+        spawn!.Zone.Should().Be(ZoneType.Battlefield);
+        after.Should().Be((3, 4), "the token is the same object all turn");
     }
 
     [Fact]
@@ -189,15 +224,19 @@ public sealed class EffectsEndWhenTheObjectChangesZonesInAGameTests
             new Seat());
         var delver = (Creature)t.In(t.Alice, ZoneType.Battlefield, "Delver of Secrets");
         t.PreferTargets.Add(delver.InstanceId);
-        var transformed = false;
+        (int, int)? after = null;
 
         await t.RunAsync(t.InMain(
             () => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Giant Growth")),
-            () => { ((Card)delver).MdfcState!.Transform(); transformed = true; return null; }), maxTurns: 1);
+            () =>
+            {
+                ((Card)delver).MdfcState!.Transform();
+                var c = t.Facade.ContinuousEffects.Compute(delver);
+                after = (c.Power, c.Toughness);
+                return null;
+            }), maxTurns: 1);
 
         t.Problems.Should().BeEmpty();
-        transformed.Should().BeTrue();
-        var pt = t.Facade.ContinuousEffects.Compute(delver);
-        (pt.Power, pt.Toughness).Should().Be((6, 5), "Insectile Aberration 3/2 with Giant Growth's +3/+3");
+        after.Should().Be((6, 5), "Insectile Aberration 3/2 with Giant Growth's +3/+3");
     }
 }
