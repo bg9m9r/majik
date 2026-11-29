@@ -1,0 +1,70 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using FluentAssertions;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Majik.Core.Api.Tests.DeckCoverage;
+
+/// <summary>
+/// Every card of every built-in deck, judged in a real game
+/// (<see cref="DeckCoverage"/>), against the checked-in tables next to this
+/// file: <c>deck-coverage.tsv</c> (deck, card, status), <c>card-lines.tsv</c>
+/// (each printed ability line: present, absent or cannot tell) and the
+/// generated <c>deck-coverage.md</c> summary. The test fails when reality
+/// differs from the tables in either direction: a card that breaks fails, and
+/// a card that starts working fails until the tables are regenerated, so the
+/// list of defects can only shrink deliberately. Regenerate with
+/// <c>MAJIK_UPDATE_DECK_COVERAGE=1</c>.
+/// </summary>
+[Trait("Category", "DeckCoverage")]
+public class BuiltInDeckCoverageTests(ITestOutputHelper output)
+{
+    private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
+
+    [Fact]
+    [ExpectsContainedFault] // a fault is a card status, recorded in the table
+    public async Task EveryBuiltInDeckCard_InARealGame_MatchesTheCheckedInTable()
+    {
+        var entries = DeckCoverage.Entries();
+        var names = entries.Select(e => e.Card).Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList();
+        var results = new ConcurrentDictionary<string, CardResult>();
+        var wall = Stopwatch.StartNew();
+        using (RealGameProbe.CaptureHandlerFaults())
+        {
+            await Parallel.ForEachAsync(names, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount },
+                async (name, _) => results[name] = await DeckCoverage.JudgeAsync(name));
+        }
+        wall.Stop();
+        var sorted = new SortedDictionary<string, CardResult>(results, StringComparer.Ordinal);
+        output.WriteLine($"DECK COVERAGE cards={names.Count} wall={wall.Elapsed.TotalSeconds:F1}s cores={Environment.ProcessorCount}");
+        foreach (var g in sorted.Values.GroupBy(r => r.Status).OrderBy(g => g.Key, StringComparer.Ordinal))
+            output.WriteLine($"DECK COVERAGE {g.Key}: {g.Count()}");
+
+        var actual = new Dictionary<string, string>
+        {
+            ["deck-coverage.tsv"] = DeckCoverage.DeckTable(entries, sorted),
+            ["card-lines.tsv"] = DeckCoverage.LineTable(sorted),
+            ["deck-coverage.md"] = DeckCoverage.Summary(entries, sorted),
+        };
+        if (Environment.GetEnvironmentVariable("MAJIK_UPDATE_DECK_COVERAGE") == "1")
+        {
+            foreach (var (file, text) in actual) File.WriteAllText(Path.Combine(Here(), file), text);
+            return;
+        }
+        foreach (var (file, text) in actual)
+        {
+            var path = Path.Combine(Here(), file);
+            var expected = File.Exists(path) ? File.ReadAllText(path).ReplaceLineEndings("\n") : "";
+            var gone = expected.Split('\n').Except(text.Split('\n')).ToList();
+            var added = text.Split('\n').Except(expected.Split('\n')).ToList();
+            foreach (var l in gone.Take(40)) output.WriteLine($"{file} expected: {l}");
+            foreach (var l in added.Take(40)) output.WriteLine($"{file} actual:   {l}");
+            (gone.Count + added.Count).Should().Be(0,
+                $"{file} must match the real game exactly ({gone.Count} checked-in rows differ, {added.Count} new): " +
+                "a card that got worse is a regression; one that got better must be recorded by regenerating the tables " +
+                "with MAJIK_UPDATE_DECK_COVERAGE=1");
+        }
+    }
+}
