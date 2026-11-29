@@ -20,12 +20,16 @@ public sealed class SpellTemplateRegistry
             .ToList();
     }
 
-    public SpellDefinition? TryBind(SpellBindContext ctx) =>
-        TryBind(ctx, PartialTemplateBinds.Contains(ctx.Entity.Name));
+    /// <summary>The first template that matches, whether or not it accounts
+    /// for the whole text: the template-level entry point. The card build
+    /// asks for full binds only (<see cref="TryBind(SpellBindContext, bool)"/>
+    /// with allowPartial false, #3538).</summary>
+    public SpellDefinition? TryBind(SpellBindContext ctx) => TryBind(ctx, allowPartial: true);
 
-    /// <summary><see cref="TryBind(SpellBindContext)"/>; with
-    /// <paramref name="allowPartial"/>, a template that leaves text over may
-    /// bind (the spells on <see cref="PartialTemplateBinds"/>).</summary>
+    /// <summary>With <paramref name="allowPartial"/> false, the first
+    /// template that accounts for the whole text (#3538); with it true, the
+    /// first template that matches at all. The card build falls back to a
+    /// partial bind only for the spells on <see cref="PartialTemplateBinds"/>.</summary>
     public SpellDefinition? TryBind(SpellBindContext ctx, bool allowPartial)
     {
         var computedX = DefinesXInText(ctx.Entity);

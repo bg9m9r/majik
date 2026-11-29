@@ -132,9 +132,11 @@ public static class SpellTemplateCoverage
 
     private static readonly Regex WordSpan = new(@"\S+", RegexOptions.Compiled);
 
-    /// <summary>Words a pattern may make optional without changing meaning.</summary>
+    /// <summary>Words a pattern may make optional without changing meaning:
+    /// articles, punctuation, and the connectives "and" and "then" (CR 608.2c:
+    /// a sequence is followed in order either way).</summary>
     private static readonly Regex Filler = new(
-        @"^(?:a|an|the|~|—|-|•|,|\.|;|:|""|')$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        @"^(?:a|an|the|and|then|~|—|-|•|,|\.|;|:|""|')[,.]?$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     /// <summary>
     /// CR 207.2c — an ability word ("Converge —", "Revolt —") is a label with

@@ -62,6 +62,9 @@ public sealed class LiveTable
     /// After a refused mana answer the table answers auto-pay.</summary>
     public Func<PromptDto, ChooseManaCommand?>? ManaAnswer { get; set; }
 
+    /// <summary>A seat's answer to a yes/no question; null answers yes.</summary>
+    public Func<PromptDto, bool>? YesNoAnswer { get; set; }
+
     /// <summary>
     /// Put a card built outside the deck path (a factory-built card) on
     /// <paramref name="p"/>'s battlefield, as a permanent the position starts with.
@@ -204,11 +207,11 @@ public sealed class LiveTable
         if (Expects(nameof(ChooseXCommand))) return new ChooseXCommand(Math.Clamp(1, p.MinX ?? 0, p.MaxX ?? 1));
         if (Expects(nameof(ChooseModeCommand)))
             return new ChooseModeCommand(p.ModeOptions?.FirstOrDefault(m => m.IsChoosable)?.Index ?? 0);
-        if (Expects(nameof(ChooseYesNoCommand))) return new ChooseYesNoCommand(true);
+        if (Expects(nameof(ChooseYesNoCommand))) return new ChooseYesNoCommand(YesNoAnswer?.Invoke(p) ?? true);
         if (Expects(nameof(ChoiceCommand)))
         {
             var view = p.ChoiceView!;
-            if (view.Kind == "YesNo") return new ChoiceCommand(view.Kind, Array.Empty<Guid>(), YesNo: true);
+            if (view.Kind == "YesNo") return new ChoiceCommand(view.Kind, Array.Empty<Guid>(), YesNo: YesNoAnswer?.Invoke(p) ?? true);
             var options = p.ChoiceOptions?.Select(o => (o.Id, o.Label)).ToList()
                 ?? (p.Candidates ?? Array.Empty<CardSnapshotDto>()).Select(c => (c.InstanceId, c.Name)).ToList();
             var ordered = options

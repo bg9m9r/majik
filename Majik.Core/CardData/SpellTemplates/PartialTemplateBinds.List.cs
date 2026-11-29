@@ -3,7 +3,8 @@ namespace Majik.Core.CardData.SpellTemplates;
 
 public static partial class PartialTemplateBinds
 {
-    private static readonly string[] List =
+    /// <summary>(a) Template-only spells (no factory), in no built-in deck.</summary>
+    private static readonly string[] Unimplemented =
     [
         @"Aang's Journey",
         @"Abandon Attachments",
@@ -653,7 +654,6 @@ public static partial class PartialTemplateBinds
         @"Enthusiastic Study",
         @"Entish Restoration",
         @"Entreat the Angels",
-        @"Environmental Sciences",
         @"Ephara's Dispersal",
         @"Epic Confrontation",
         @"Epic Downfall",
@@ -1237,7 +1237,6 @@ public static partial class PartialTemplateBinds
         @"Malicious Malfunction",
         @"Mana Sculpt",
         @"Manhole Missile",
-        @"Many Partings",
         @"Map the Frontier",
         @"Map the Wastes",
         @"March of Burgeoning Life",
@@ -1354,7 +1353,6 @@ public static partial class PartialTemplateBinds
         @"Nightsnare",
         @"Nissa's Defeat",
         @"Nissa's Judgment",
-        @"Nissa's Renewal",
         @"Nissa's Revelation",
         @"Niveous Wisps",
         @"Nix",
@@ -2138,7 +2136,6 @@ public static partial class PartialTemplateBinds
         @"The Spot's Portal",
         @"The Torment of Gollum",
         @"Thermal Flux",
-        @"They Went This Way",
         @"Thieves' Fortune",
         @"Thirst for Identity",
         @"Thirst for Meaning",
@@ -2426,4 +2423,69 @@ public static partial class PartialTemplateBinds
         @"Zuko's Conviction",
         @"Zuko's Exile",
     ];
+
+    /// <summary>(b) Implemented cards whose factory declares no spell definition, so only
+    /// a template that drops part of their text binds them: the item and the dropped text.</summary>
+    private static readonly Dictionary<string, PartialBind> Implemented = new(StringComparer.Ordinal)
+    {
+        [@"Alms of the Vein"] = new(3538, @"and you gain 3 life."),
+        [@"Anticipate"] = new(3941, @"in any order."),
+        [@"Baleful Mastery"] = new(3538, @"You may pay {1}{B} rather than pay this spell's mana cost. If the {1}{B} cost was paid, an opponent draws a card. … or planeswalker."),
+        [@"Behold the Multiverse"] = new(3936, @"then draw two cards."),
+        [@"Big Score"] = new(3937, @"As an additional cost to cast this spell, discard a card. … Draw two cards and"),
+        [@"Bloodchief's Thirst"] = new(3538, @"If this spell was kicked, instead destroy target creature or planeswalker."),
+        [@"Bontu's Last Reckoning"] = new(3538, @"Lands you control don't untap during your next untap step."),
+        [@"Burning Inquiry"] = new(3936, @"then discards three cards at random."),
+        [@"Cache Grab"] = new(3538, @"Mill four cards. You may put a permanent card from among the cards milled this way into your hand. If you control a Squirrel or returned a Squirrel card to your hand this way,"),
+        [@"Cathartic Reunion"] = new(3937, @"As an additional cost to cast this spell, discard two cards."),
+        [@"Coiling Rebirth"] = new(3538, @"Gift a card … Then if the gift was promised and that creature isn't legendary, create a token that's a copy of that creature, except it's 1/1."),
+        [@"Creeping Chill"] = new(3538, @"and you gain 3 life. When ~ is put into your graveyard from your library, you may exile it. If you do, ~ deals 3 damage to each opponent and you gain 3 life."),
+        [@"Deliberate"] = new(3936, @"then draw a card."),
+        [@"Earthquake"] = new(3538, @"without flying and each player."),
+        [@"Explore"] = new(3538, @"You may play an additional land this turn."),
+        [@"Faithless Salvaging"] = new(3936, @"Discard a card, then"),
+        [@"Fiery Cannonade"] = new(3538, @"non-Pirate"),
+        [@"Flame Sweep"] = new(3538, @"except for creatures you control with flying."),
+        [@"Goblin Lore"] = new(3936, @"then discard three cards at random."),
+        [@"Grisly Salvage"] = new(3538, @"creature or land"),
+        [@"Growth Spiral"] = new(3538, @"You may put a land card from your hand onto the battlefield."),
+        [@"Hallowed Moonlight"] = new(3538, @"Until end of turn, if a creature would enter and it wasn't cast, exile it instead."),
+        [@"Highway Robbery"] = new(3538, @"You may discard a card or sacrifice a land. If you do,"),
+        [@"Might of Old Krosa"] = new(3538, @"If you cast this spell during your main phase, that creature gets +4/+4 until end of turn instead."),
+        [@"Night's Whisper"] = new(3538, @"You … and lose 2 life."),
+        [@"Of One Mind"] = new(3538, @"This spell costs {2} less to cast if you control a Human creature and a non-Human creature."),
+        [@"Open the Armory"] = new(3538, @"Aura or Equipment"),
+        [@"Path of Peril"] = new(3538, @"Cleave {4}{W}{B} … [with mana value 2 or less]."),
+        [@"Pearl of Wisdom"] = new(3538, @"This spell costs {1} less to cast if you control an Otter."),
+        [@"Peer Through Depths"] = new(3941, @"instant or sorcery … in any order."),
+        [@"Rabbit Response"] = new(3538, @"If you control a Rabbit, scry 2."),
+        [@"Recommission"] = new(3538, @"If a creature enters this way, it enters with an additional +1/+1 counter on it."),
+        [@"Thirst for Discovery"] = new(3936, @"Then discard two cards unless you discard a basic land card."),
+        [@"Thirst for Knowledge"] = new(3936, @"Then discard two cards unless you discard an artifact card."),
+        [@"Thrill of Possibility"] = new(3937, @"As an additional cost to cast this spell, discard a card."),
+        [@"Tormenting Voice"] = new(3937, @"As an additional cost to cast this spell, discard a card."),
+        [@"Tune the Narrative"] = new(3538, @"You get {E}{E} ."),
+        [@"Unexpected Windfall"] = new(3937, @"As an additional cost to cast this spell, discard a card. … Draw two cards and"),
+        [@"Visions of Beyond"] = new(3538, @"If a graveyard has twenty or more cards in it, draw three cards instead."),
+    };
+
+    /// <summary>(c) Cards in a built-in deck bound with part of their text dropped: the
+    /// item that fixes each and the dropped text.</summary>
+    private static readonly Dictionary<string, PartialBind> BuiltInDeck = new(StringComparer.Ordinal)
+    {
+        [@"Ancient Stirrings"] = new(3941, @"colorless … Then … in any order."),
+        [@"Anger of the Gods"] = new(3940, @"If a creature dealt damage this way would die this turn, exile it instead."),
+        [@"Damnation"] = new(3939, @"They can't be regenerated."),
+        [@"Expressive Iteration"] = new(3942, @"You may play the exiled card this turn."),
+        [@"Faithful Mending"] = new(3936, @"You gain 2 life, … then discard two cards."),
+        [@"Faithless Looting"] = new(3936, @"then discard two cards."),
+        [@"Glimpse the Impossible"] = new(3943, @"Exile the top three cards of your library. You may play those cards this turn. At the beginning of the next end step, if any of those cards remain exiled, put them into your graveyard, then … for each card put into your graveyard this way. Those tokens have ""Sacrifice this token: Add {C}."""),
+        [@"Kozilek's Return"] = new(3944, @"Whenever you cast an Eldrazi creature spell with mana value 7 or greater, you may exile this card from your graveyard. If you do, this card deals 5 damage to each creature."),
+        [@"Manamorphose"] = new(3945, @"Add two mana in any combination of colors."),
+        [@"Stock Up"] = new(3941, @"in any order."),
+        [@"Supreme Verdict"] = new(3938, @"This spell can't be countered."),
+        [@"Tear Asunder"] = new(3946, @"artifact or … If this spell was kicked, exile target nonland permanent instead."),
+        [@"Veil of Summer"] = new(3947, @"if an opponent has cast a blue or black spell this turn. Spells you control can't be countered this turn. You and permanents you control gain hexproof from blue and from black until end of turn."),
+        [@"Wrath of God"] = new(3939, @"They can't be regenerated."),
+    };
 }

@@ -2,21 +2,45 @@ namespace Majik.Core.CardData.SpellTemplates;
 
 /// <summary>
 /// #3538 — the spells still bound by a template that does not account for
-/// all of their text. A spell is bound fully or not castable; these are the
-/// exception, kept castable as before until the owner decides whether
-/// template-only spells with text left over are switched off. None is an
-/// implemented card or a card in a built-in deck (guards:
-/// <c>PartialTemplateBindsTests</c> in Core and Api). Each is reported as a
-/// partial implementation. Shrink-only: a spell leaves when it is bound
-/// fully, by a template or its own definition.
+/// all of their text. A spell binds, in order, by its factory's declared
+/// definition, then a template that accounts for its whole text, then its
+/// factory's adapted builder. Only a spell listed here may then fall back to
+/// a template that drops part of its text, as it did before; every other
+/// spell with no full binding is not castable. Whether listed spells are
+/// switched off is an owner decision.
+/// <para>Three groups: (a) template-only spells in no built-in deck,
+/// (b) implemented cards with no spell definition of their own, and
+/// (c) cards in a built-in deck, each with the item that fixes it. Each
+/// listed spell is reported as a partial implementation
+/// (<see cref="Reason"/>). Shrink-only, guarded in Core and Api tests: a
+/// spell leaves when it is bound fully.</para>
 /// </summary>
 public static partial class PartialTemplateBinds
 {
+    /// <summary>A listed spell's item and the text its template drops.</summary>
+    public sealed record PartialBind(int Issue, string DroppedText);
+
     /// <summary>Whether <paramref name="name"/> may be bound with text left over.</summary>
-    public static bool Contains(string? name) => name is not null && Names.Contains(name);
+    public static bool Contains(string? name) =>
+        name is not null && (UnimplementedNames.Contains(name) || Implemented.ContainsKey(name) || BuiltInDeck.ContainsKey(name));
 
-    /// <summary>The listed spells.</summary>
-    public static IReadOnlySet<string> Names => _names ??= new HashSet<string>(List, StringComparer.Ordinal);
+    /// <summary>(a) Template-only spells in no built-in deck.</summary>
+    public static IReadOnlySet<string> UnimplementedNames => _unimplemented ??= new HashSet<string>(Unimplemented, StringComparer.Ordinal);
 
-    private static HashSet<string>? _names;
+    private static HashSet<string>? _unimplemented;
+
+    /// <summary>(b) Implemented cards in no built-in deck.</summary>
+    public static IReadOnlyDictionary<string, PartialBind> ImplementedCards => Implemented;
+
+    /// <summary>(c) Cards in a built-in deck.</summary>
+    public static IReadOnlyDictionary<string, PartialBind> BuiltInDeckCards => BuiltInDeck;
+
+    /// <summary>Why a listed spell is a partial implementation; null when it is not listed.</summary>
+    public static string? Reason(string? name)
+    {
+        if (name is null) return null;
+        if (Implemented.TryGetValue(name, out var b) || BuiltInDeck.TryGetValue(name, out b))
+            return $"bound by a template that drops \"{b.DroppedText}\" (#{b.Issue})";
+        return UnimplementedNames.Contains(name) ? "bound by a template that drops part of its text (#3538)" : null;
+    }
 }

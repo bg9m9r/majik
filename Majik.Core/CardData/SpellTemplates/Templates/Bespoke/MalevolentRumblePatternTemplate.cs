@@ -23,7 +23,7 @@ public sealed class MalevolentRumblePatternTemplate : ISpellTemplate
     // a permanent card from among them into your hand. Put the rest into your
     // graveyard. Create a 0/1 colorless Eldrazi Spawn creature token…"
     private static readonly Regex Pattern = new(
-        @"reveal\s+the\s+top\s+four\s+cards.*permanent\s+card.*into\s+your\s+hand.*create\s+a\s+0/1\s+colorless\s+eldrazi\s+spawn\s+creature\s+token\s+with\s+""sacrifice\s+this\s+token:\s+add\s+\{c\}\.""",
+        @"reveal\s+the\s+top\s+four\s+cards.*permanent\s+card.*into\s+your\s+hand.*create\s+a\s+0/1\s+colorless\s+eldrazi\s+spawn\s+creature\s+token\s+with\s+""sacrifice\s+this\s+(?:token|creature):\s+add\s+\{c\}\.""",
         RegexOptions.IgnoreCase | RegexOptions.Singleline);
 
     public int Priority => 100;
