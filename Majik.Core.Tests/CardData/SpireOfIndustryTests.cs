@@ -203,9 +203,9 @@ public class SpireOfIndustryTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void AnyColorAbility_Blocked_AtOneLife_EvenWithArtifact()
+    public void AnyColorAbility_Blocked_AtZeroLife_EvenWithArtifact()
     {
-        var lowLife = new Player("Carol", 1);
+        var lowLife = new Player("Carol", 0);
         var land = SpireOfIndustryFactory.Create(lowLife);
         lowLife.Zones.Battlefield.AddCard(land);
         land.SetZone(ZoneType.Battlefield);
@@ -215,9 +215,9 @@ public class SpireOfIndustryTests
             .Single(m => m.ManaGenerated.White == 1);
 
         white.CanActivate().Should().BeFalse(
-            "Pay 1 life requires life total > 1 (CR 119.4)");
+            "CR 119.4 — life equal to the cost can be paid (#3925); with less life it cannot");
 
-        // The colourless ability has no life cost — still usable at 1 life.
+        // The colourless ability has no life cost — still usable at 0 life.
         var colorless = land.Abilities.OfType<ManaAbility>()
             .Single(m => m.ManaGenerated.Generic == 1);
         colorless.CanActivate().Should().BeTrue(

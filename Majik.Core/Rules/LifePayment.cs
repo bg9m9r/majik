@@ -12,9 +12,11 @@ namespace Majik.Core.Rules;
 /// </summary>
 public static class LifePayment
 {
-    /// <summary>True when <paramref name="player"/> can pay <paramref name="amount"/> life.</summary>
+    /// <summary>True when <paramref name="player"/> can pay <paramref name="amount"/> life
+    /// (and, for a seat that refuses lethal payments, survives it).</summary>
     public static bool CanPay(Player? player, int amount) =>
-        player is not null && (amount <= 0 || player.LifeTotal >= amount);
+        player is not null && (amount <= 0 || player.LifeTotal >= amount)
+        && !(player.RefusesLethalLifePayment && IsLethal(player, amount));
 
     /// <summary>
     /// True when paying <paramref name="amount"/> life leaves

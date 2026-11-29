@@ -68,6 +68,15 @@ public class Player
     public void MarkLost() => _hasLost = true;
 
     /// <summary>
+    /// A seat policy, not a rule: a bot seat does not pay life that takes it
+    /// to 0 or less (CR 119.4 allows it; CR 704.5a then loses the game). Set
+    /// by the bot agent; <see cref="Rules.LifePayment.CanPay"/> reads it, so
+    /// such a payment is never among the bot's choices. Human seats are
+    /// unaffected.
+    /// </summary>
+    public bool RefusesLethalLifePayment { get; set; }
+
+    /// <summary>
     /// CR 704.5b — sticky flag: true whenever the player attempted to draw
     /// a card from an empty library. Set via
     /// <see cref="MarkTriedToDrawFromEmptyLibrary"/>; SBA picks this up.
@@ -1058,6 +1067,7 @@ public class Player
 
         // ── Boolean / flag bits ──────────────────────────────────────────────
         clone._hasLost = _hasLost;
+        clone.RefusesLethalLifePayment = RefusesLethalLifePayment;
         clone.TriedToDrawFromEmptyLibrary = TriedToDrawFromEmptyLibrary;
         clone.LifeLostThisTurn = LifeLostThisTurn;
         clone.WasDealtDamageThisTurn = WasDealtDamageThisTurn;

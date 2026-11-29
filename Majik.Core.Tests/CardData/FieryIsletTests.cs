@@ -118,15 +118,15 @@ public class FieryIsletTests
     }
 
     [Fact]
-    public void FieryIslet_CannotActivateManaAt1Life()
+    public void FieryIslet_CannotActivateManaAt0Life()
     {
         // CR 119.4 — players can't pay more life than they have.
-        var alice = new Player("Alice", 1);
+        var alice = new Player("Alice", 0);
         var land = HorizonLandCycleFactory.Create(alice, new[] { "Fiery Islet", "U", "R" });
         var blue = land.Abilities.OfType<ManaAbility>().Single(m => m.ManaGenerated.Blue == 1);
 
         blue.CanActivate().Should().BeFalse(
-            "at 1 life, paying 1 life would drop life to 0 as part of the cost — illegal");
+            "CR 119.4 — life equal to the cost can be paid (#3925); with less life it cannot");
     }
 
     [Fact]

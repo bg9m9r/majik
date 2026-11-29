@@ -172,6 +172,7 @@ public sealed class MutableFieldTripwireTests
             "_emblems",                 // COPIED (_emblems.AddRange(src._emblems) — immutable emblem refs)
             "_hasCitysBlessing",        // COPIED (clone._hasCitysBlessing = _hasCitysBlessing)
             "_hasLost",                 // COPIED (clone._hasLost = _hasLost)
+            "RefusesLethalLifePayment", // COPIED (clone.RefusesLethalLifePayment = RefusesLethalLifePayment) — #3925 bot seat policy
             "_lifeTotal",               // COPIED (via startingLife ctor arg → _lifeTotal)
             "_manaPool",                // COPIED (clone._manaPool = _manaPool)
             "_manaProvenance",          // COPIED (clone._manaProvenance.AddRange(_manaProvenance))

@@ -65,7 +65,9 @@ public partial class FactorySpellsInAGameTests
         t.Cast.Should().Contain("Toxic Deluge", "20 life can be paid from 20");
         t.Alice.LifeTotal.Should().Be(0);
         t.Alice.HasLost.Should().BeTrue("a player at 0 life loses the game (CR 704.5a)");
-        bears.Zone.Should().Be(ZoneType.Graveyard, "-20/-20");
+        // Alice is at 0 as the cost is paid, so the state-based check before
+        // anyone gets priority ends the game before Toxic Deluge resolves.
+        bears.Zone.Should().Be(ZoneType.Battlefield, "the game ended before the spell resolved (CR 704.3)");
     }
 
     [Fact]
