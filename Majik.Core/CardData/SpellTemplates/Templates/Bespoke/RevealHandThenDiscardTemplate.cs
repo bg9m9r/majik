@@ -71,7 +71,7 @@ public sealed class RevealHandThenDiscardTemplate : ISpellTemplate
                 if (target is not Player tp) return;
                 // CR 701.16 — "Target opponent reveals their hand": emit one
                 // CardRevealedEvent per card before the discard fires.
-                RevealHelper.RevealHand(eventBus, tp, "RevealHandThenDiscard");
+                using var revealedHand = RevealHelper.RevealHand(eventBus, tp, "RevealHandThenDiscard");
                 var pick = tp.Zones.Hand.GetCards()
                     .FirstOrDefault(c => !c.HasType(Majik.Core.Cards.Types.CardType.Land));
                 if (pick is null) return;

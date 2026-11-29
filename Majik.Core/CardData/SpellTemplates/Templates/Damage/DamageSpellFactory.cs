@@ -99,7 +99,7 @@ internal static class DamageSpellFactory
             {
                 var amount = Filter(replacements, stack, (object?)caster ?? target, target, n);
                 if (amount <= 0) return;
-                OracleSpellBinder.DealDamage(target, amount);
+                Majik.Core.Primitives.Fx.DealDamageAny(target, amount);
                 EmitDamageDealt(bus, caster, stack, target, amount);
             }) };
         });
@@ -243,7 +243,7 @@ internal static class DamageSpellFactory
             {
                 var amount = Filter(replacements, stack, (object?)caster ?? target, target, x);
                 if (amount <= 0) return;
-                OracleSpellBinder.DealDamage(target, amount);
+                Majik.Core.Primitives.Fx.DealDamageAny(target, amount);
                 EmitDamageDealt(bus, caster, stack, target, amount);
             }) };
         });
@@ -344,7 +344,7 @@ internal static class DamageSpellFactory
                     if (target is null) continue; // illegal at resolution (CR 608.2b)
                     var amount = Filter(replacements, stack, (object?)caster ?? target, target, share);
                     if (amount <= 0) continue;
-                    OracleSpellBinder.DealDamage(target, amount);
+                    Majik.Core.Primitives.Fx.DealDamageAny(target, amount);
                     EmitDamageDealt(bus, caster, stack, target, amount);
                 }
             }) };

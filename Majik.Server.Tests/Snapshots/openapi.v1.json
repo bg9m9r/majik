@@ -553,12 +553,28 @@
           "from": {
             "type": "string"
           },
+          "hidden": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
           "playerId": {
             "format": "uuid",
             "type": "string"
           },
           "reason": {
             "type": "string"
+          },
+          "viewerIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
           }
         },
         "required": [
@@ -616,6 +632,10 @@
             "type": "string"
           },
           "isFaceDown": {
+            "default": false,
+            "type": "boolean"
+          },
+          "isRevealed": {
             "default": false,
             "type": "boolean"
           },

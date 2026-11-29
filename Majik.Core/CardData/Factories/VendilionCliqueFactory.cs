@@ -4,6 +4,8 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Events;
+using Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -61,20 +63,11 @@ namespace Majik.Core.CardData.Factories;
 /// player; no controller-side scoping is applied.
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>Caster's choice prompt</b>: CR 701.16 — "you choose a nonland
-///   card". v1 picks the first nonland card deterministically; an
-///   agent-driven prompt for the caster to pick any nonland (or decline)
-///   from the revealed hand is deferred. Same posture as Brain Maggot /
-///   Grief.
 /// - <b>"You may"</b>: when the target's hand has at least one nonland
 ///   card, v1 auto-accepts (mirrors Brain Maggot's auto-pick). The
 ///   printed text allows decline — a future agent prompt would gate this
 ///   on a <see cref="IPlayerAgent.ChooseYesNoAsync"/> probe with intent
 ///   <see cref="BotIntent.HandHate"/>.
-/// - <b>Public reveal event</b>: a dedicated <c>CardRevealedEvent</c> for
-///   UI fan-out is not synthesised; the target's hand state is already
-///   publicly inspectable when a live event bus is wired at the game
-///   level. Same posture as Brain Maggot.
 /// </summary>
 [CardName("Vendilion Clique")]
 public static class VendilionCliqueFactory
@@ -131,7 +124,7 @@ public static class VendilionCliqueFactory
 
         var etbEffect = new Effect(
             $"{CardName}: look at target player's hand, may bottom nonland; if you do, they draw",
-            () =>
+            async ctx =>
             {
                 if (etb == null) return;
                 var chosen = etb.ChosenTargets;
@@ -139,16 +132,26 @@ public static class VendilionCliqueFactory
 
                 if (chosen[0][0] is not Player target) return;
 
-                // CR 701.16 — "look at target player's hand" is a public
-                // information transition for the casting controller; the
-                // engine already exposes hands to every agent, so the look
-                // is observationally a no-op. Predicate-driven flow below.
+                // "Look at target player's hand": the Clique's controller
+                // sees the hand while the ability resolves; no other player
+                // does (a look is not a reveal, CR 701.20).
+                var looker = card.Controller ?? owner;
+                var bus = EventBusRegistry.Get(target);
+                using var looked = RevealHelper.LookAtHand(bus, looker, target, CardName);
 
-                // v1 deterministic pick — first nonland card in the
-                // target's hand (caster-choice prompt deferred; same
-                // posture as BrainMaggotFactory / GriefFactory).
-                var pick = target.Zones.Hand.GetCards()
-                    .FirstOrDefault(c => !c.HasType(CardType.Land));
+                // "You may choose a nonland card from it." The controller's
+                // agent picks while looking; a missing agent or an illegal
+                // pick falls back to the first nonland card (declining is
+                // not offered yet).
+                var nonland = target.Zones.Hand.GetCards()
+                    .Where(c => !c.HasType(CardType.Land))
+                    .ToList();
+                ICard? pick = nonland.FirstOrDefault();
+                if (pick != null && ctx.Agent is { } agent)
+                {
+                    var choice = await agent.ChooseFromHandAsync(target, nonland, BotIntent.HandHate).ConfigureAwait(false);
+                    if (choice != null && nonland.Contains(choice)) pick = choice;
+                }
 
                 if (pick == null)
                 {
@@ -158,9 +161,9 @@ public static class VendilionCliqueFactory
                     return;
                 }
 
-                // Hand → bottom of library. CR 701.16 — "reveals the
-                // chosen card" is implicit in the public-information
-                // posture; the move itself is what matters.
+                // CR 701.20 — "that player reveals the chosen card", then
+                // hand → bottom of library.
+                bus?.Publish(new CardRevealedEvent(pick, target, ZoneType.Hand, CardName));
                 target.Zones.Hand.RemoveCard(pick);
                 target.Zones.Library.AddCard(pick); // AddCard appends — that's the bottom.
                 pick.SetZone(ZoneType.Library);

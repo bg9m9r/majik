@@ -36,12 +36,17 @@ public class CardRevealedEvent : GameEvent
     /// </summary>
     public string Reason { get; }
 
-    public CardRevealedEvent(ICard card, Player player, ZoneType from, string reason)
+    /// <summary>The players who see the card: null for a reveal (every
+    /// player, CR 701.20); the looking player for a "look at".</summary>
+    public IReadOnlyList<Player>? Viewers { get; }
+
+    public CardRevealedEvent(ICard card, Player player, ZoneType from, string reason, IReadOnlyList<Player>? viewers = null)
         : base()
     {
         Card = card;
         Player = player;
         From = from;
         Reason = reason;
+        Viewers = viewers;
     }
 }

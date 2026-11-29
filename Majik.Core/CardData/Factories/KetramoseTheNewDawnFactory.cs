@@ -243,7 +243,13 @@ public static class KetramoseTheNewDawnFactory
         // the class doc) — same posture as the rest of the "one or more"
         // trigger pool.
         // ----------------------------------------------------------------
-        bool ControllersTurn() => isControllersTurn?.Invoke() ?? true;
+        // "During your turn": without a supplied check, the live service's
+        // active player (set at each turn's start) is read; a shape build with
+        // neither keeps the old always-true posture.
+        bool ControllersTurn() => isControllersTurn?.Invoke()
+            ?? (continuousEffects?.ActivePlayer is { } active
+                ? ReferenceEquals(active, card.Controller ?? owner)
+                : continuousEffects is null);
 
         var drawAndLose = new Effect(
             $"{CardName}: draw a card and lose {LifeLossAmount} life",

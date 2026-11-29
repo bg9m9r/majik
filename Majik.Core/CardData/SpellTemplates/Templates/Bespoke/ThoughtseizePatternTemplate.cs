@@ -50,22 +50,18 @@ public sealed class ThoughtseizePatternTemplate : ISpellTemplate
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect("thoughtseize", () =>
+            return new IEffect[] { new Effect("thoughtseize", async ctx =>
             {
                 if (target is not Player tp) return;
-                // CR 701.16 — "Target player reveals their hand": the entire
-                // hand becomes public. Emit one CardRevealedEvent per card so
-                // clients (portal) can flash them briefly.
-                RevealHelper.RevealHand(eventBus, tp, "Thoughtseize");
-                // v1: deterministic pick — first non-land card in target's hand.
-                var pick = tp.Zones.Hand.GetCards()
-                    .FirstOrDefault(c => !c.HasType(Majik.Core.Cards.Types.CardType.Land));
-                if (pick != null)
-                {
-                    tp.Zones.Hand.RemoveCard(pick);
-                    tp.Zones.Graveyard.AddCard(pick);
-                    pick.SetZone(ZoneType.Graveyard);
-                }
+                // CR 701.20 — "Target player reveals their hand": the whole
+                // hand is shown to every player while the spell resolves,
+                // including while the caster chooses.
+                using var revealedHand = RevealHelper.RevealHand(eventBus, tp, "Thoughtseize");
+                // "You choose a nonland card from it. That player discards
+                // that card."
+                var pick = await HandChoice.ChooseAsync(ctx, tp,
+                    c => !c.HasType(Majik.Core.Cards.Types.CardType.Land)).ConfigureAwait(false);
+                if (pick != null) Majik.Core.Primitives.Fx.DiscardCard(tp, pick, wasCost: false, eventBus);
                 caster.LoseLife(lifeLoss);
             }) };
         });

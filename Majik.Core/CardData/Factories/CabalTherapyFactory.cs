@@ -143,7 +143,7 @@ public static class CabalTherapyFactory
                         // CR 701.16 — "Target player reveals their hand."
                         // RevealHelper publishes one CardRevealedEvent per
                         // card so portal clients can flash the hand.
-                        Majik.Core.CardData.SpellTemplates.Templates.Bespoke
+                        using var revealedHand = Majik.Core.CardData.SpellTemplates.Templates.Bespoke
                             .RevealHelper.RevealHand(eventBus, victim, "Cabal Therapy");
 
                         // CR 701.16a — discard all cards with the chosen

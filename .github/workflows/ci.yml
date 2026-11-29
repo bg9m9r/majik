@@ -83,6 +83,10 @@ jobs:
         # heuristic bot on both seats, turn cap 30, in parallel shards (~7s on
         # 16 cores). Fails on a fault / zone-desync signature not on the
         # allow-list in Majik.Bot.Tests/FullGameGate/FullGameGateTests.cs, or on
-        # a listed one that no longer occurs. Its own step so the signature
-        # table (detailed logger) is readable in the log.
+        # a listed one that no longer occurs. Also fails on a card name whose
+        # cast or activation changed nothing (NoChangeDetector) that is not on
+        # Majik.Bot.Tests/FullGameGate/NoChangeAllowList.cs, or on a listed one
+        # that no longer occurs (the detector adds about 3 s: ~10 s on 16
+        # cores, ~12 s with 4 shards). Its own step so the signature table
+        # (detailed logger) is readable in the log.
         run: dotnet test Majik.Bot.Tests/Majik.Bot.Tests.csproj --no-build --configuration Release --filter "Category=FullGameGate" --logger "console;verbosity=detailed"

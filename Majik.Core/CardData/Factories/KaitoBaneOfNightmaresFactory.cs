@@ -346,11 +346,20 @@ public static class KaitoBaneOfNightmaresFactory
             // moment the Layer-4 grant below applies.
             kaito.ActiveEffects = effects;
 
+            // "During your turn": the controller is the active player. Without
+            // a supplied check, the live service's active player is read (it
+            // is set at each turn's start); with neither, the gate is closed.
+            bool ControllersTurn() => isControllersTurn?.Invoke()
+                ?? (effects.ActivePlayer is { } active && ReferenceEquals(active, kaito.Controller ?? owner));
+
             bool Gate() => kaito.Zone == ZoneType.Battlefield
                            && kaito.Loyalty > 0
-                           && (isControllersTurn?.Invoke() ?? true);
+                           && ControllersTurn();
 
+            // CR 613.1d (layer 4: creature type and Ninja subtype),
+            // CR 613.1f (layer 6: hexproof), CR 613.4b (layer 7b: 3/4).
             effects.Register(new KaitoAnimateEffect(kaito, Gate));
+            effects.Register(new KaitoHexproofEffect(kaito, Gate));
             effects.Register(new KaitoBecomesPTEffect(kaito, AnimatedPower, AnimatedToughness, Gate));
         }
 
@@ -415,6 +424,38 @@ public sealed class KaitoAnimateEffect : ContinuousEffect
 /// effect still records <see cref="NewPower"/> / <see cref="NewToughness"/> for
 /// inspection until Compute can upgrade the row when Layer 4 grants Creature.
 /// </summary>
+/// <summary>Layer 6 (CR 613.1f) — "and has hexproof" while Kaito's static
+/// ability applies.</summary>
+public sealed class KaitoHexproofEffect : ContinuousEffect
+{
+    private readonly Planeswalker _kaito;
+    private readonly Func<bool> _gate;
+
+    public KaitoHexproofEffect(Planeswalker kaito, Func<bool> gate)
+    {
+        _kaito = kaito ?? throw new ArgumentNullException(nameof(kaito));
+        _gate = gate ?? throw new ArgumentNullException(nameof(gate));
+    }
+
+    public override Layer Layer => Layer.Abilities;
+
+    public override Permanent? Source => _kaito;
+
+    public override bool IsActive() => _gate();
+
+    public override bool ExpiresAtEndOfTurn => false;
+
+    public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+    public override bool AppliesTo(Permanent permanent) =>
+        ReferenceEquals(permanent, _kaito) && _gate();
+
+    public override void Apply(CreatureCharacteristics chars) =>
+        Apply((PermanentCharacteristics)chars);
+
+    public override void Apply(PermanentCharacteristics chars) => chars.Keywords.Add("Hexproof");
+}
+
 public sealed class KaitoBecomesPTEffect : ContinuousEffect
 {
     private readonly Planeswalker _kaito;

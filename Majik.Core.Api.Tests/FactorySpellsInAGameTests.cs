@@ -42,6 +42,10 @@ public partial class FactorySpellsInAGameTests
         public Func<ICard>? Filler { get; init; }
         /// <summary>Creatures this seat attacks with when asked.</summary>
         public string[] Attackers { get; init; } = [];
+        /// <summary>When set, attackers attack this planeswalker (by name) instead of the player.</summary>
+        public string? AttackPlaneswalker { get; init; }
+        /// <summary>Blocks by name: (this seat's blocker, the opponent's attacker).</summary>
+        public (string Blocker, string Attacker)[] Blocks { get; init; } = [];
         /// <summary>Cards this seat picks on a library search or a choice.</summary>
         public string[] Picks { get; init; } = [];
         /// <summary>Answer no to the cascade "cast it?" question.</summary>
@@ -63,6 +67,8 @@ public partial class FactorySpellsInAGameTests
         public int[] Xs { get; init; } = [];
         /// <summary>False when the script checks the cast never becomes possible.</summary>
         public bool Expected { get; init; } = true;
+        /// <summary>Play the card as the turn's land instead of casting it.</summary>
+        public bool PlayLand { get; init; }
     }
 
     private sealed class Table
@@ -278,6 +284,14 @@ public partial class FactorySpellsInAGameTests
                     {
                         if (!s.When()) continue;
                         if (t.Find(me, s.Card, s.From) is not { } card) continue;
+                        if (s.PlayLand)
+                        {
+                            if (p.LegalActions?.PlayableLandIds.Contains(card.InstanceId) != true) continue;
+                            step = s;
+                            done.Add(s);
+                            answer = new PlayLandCommand(card.InstanceId);
+                            break;
+                        }
                         if (s.OptionKind is null)
                         {
                             if (p.LegalActions?.CastableCardIds.Contains(card.InstanceId) != true) continue;
@@ -299,10 +313,21 @@ public partial class FactorySpellsInAGameTests
                 answer ??= new PassPriorityCommand();
             }
             else if (Expects(nameof(DeclareAttackersCommand)))
+            {
+                var defender = seat.AttackPlaneswalker is { } pw
+                    ? them.Zones.Battlefield.GetCards().First(c => c.Name == pw).InstanceId
+                    : them.Id;
                 answer = new DeclareAttackersCommand(me.Zones.Battlefield.GetCards()
                     .Where(c => seat.Attackers.Contains(c.Name) && p.EligibleAttackerIds?.Contains(c.InstanceId) == true)
-                    .Select(c => new AttackerDeclarationDto(c.InstanceId, them.Id)).ToList());
-            else if (Expects(nameof(DeclareBlockersCommand))) answer = new DeclareBlockersCommand(Array.Empty<BlockerDeclarationDto>());
+                    .Select(c => new AttackerDeclarationDto(c.InstanceId, defender)).ToList());
+            }
+            else if (Expects(nameof(DeclareBlockersCommand)))
+                answer = new DeclareBlockersCommand(seat.Blocks
+                    .Select(b => (blocker: me.Zones.Battlefield.GetCards().FirstOrDefault(c => c.Name == b.Blocker),
+                                  attacker: them.Zones.Battlefield.GetCards().FirstOrDefault(c => c.Name == b.Attacker)))
+                    .Where(b => b.blocker is not null && b.attacker is not null
+                        && p.EligibleBlockerIds?.Contains(b.blocker.InstanceId) == true)
+                    .Select(b => new BlockerDeclarationDto(b.blocker!.InstanceId, b.attacker!.InstanceId)).ToList());
             else lock (problems) problems.Add("unanswered " + string.Join("/", p.ExpectedKinds));
             if (answer != null)
             {
@@ -322,7 +347,7 @@ public partial class FactorySpellsInAGameTests
         foreach (var s in steps.Where(s => s.Expected))
         {
             done.Should().Contain(s, $"the script cast {s.Card} (prompts: {string.Join(" | ", seen.TakeLast(10))})");
-            t.Cast.Should().Contain(s.Card, $"{s.Card} was cast (SpellCastEvent)");
+            if (!s.PlayLand) t.Cast.Should().Contain(s.Card, $"{s.Card} was cast (SpellCastEvent)");
         }
         return done;
     }

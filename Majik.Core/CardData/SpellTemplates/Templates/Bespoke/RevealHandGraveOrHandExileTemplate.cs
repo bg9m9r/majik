@@ -58,7 +58,7 @@ public sealed class RevealHandGraveOrHandExileTemplate : ISpellTemplate
                     if (target is not Player tp) return;
                     // CR 701.16 — opponent reveals their hand even though the
                     // alt source (graveyard) is already public.
-                    RevealHelper.RevealHand(eventBus, tp, "RevealHandGraveOrHandExile");
+                    using var revealedHand = RevealHelper.RevealHand(eventBus, tp, "RevealHandGraveOrHandExile");
                     var pick = tp.Zones.Hand.GetCards()
                         .FirstOrDefault(c => !c.HasType(Majik.Core.Cards.Types.CardType.Land));
                     if (pick is null) return;

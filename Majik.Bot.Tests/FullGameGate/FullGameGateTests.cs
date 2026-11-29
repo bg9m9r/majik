@@ -101,7 +101,21 @@ public class FullGameGateTests
             AllowList.Keys.ToList());
         var vanished = vanishedKeys.Select(k => $"{k} (#{AllowList[k].Issue})").ToList();
 
+        // Casts and activations that changed nothing (NoChangeDetector), per card name.
+        var noChange = results.SelectMany(r => r.NoChange.Select(kv => (kv.Key, kv.Value, r.Game)))
+            .GroupBy(x => x.Key).OrderBy(g => g.Key, StringComparer.Ordinal).ToList();
+        foreach (var g in noChange)
+        {
+            var tag = NoChangeAllowList.Entries.ContainsKey(g.Key) ? "known" : "NEW";
+            var eg = g.Select(x => x.Game.ToString()).OrderBy(s => s, StringComparer.Ordinal).First();
+            _out.WriteLine($"GATE nochange [{tag}] {g.Sum(x => x.Value)}x in {g.Count()} games {g.Key}  e.g. {eg}");
+        }
+        var newNoChange = noChange.Select(g => g.Key).Where(k => !NoChangeAllowList.Entries.ContainsKey(k)).ToList();
+        var goneNoChange = NoChangeAllowList.Entries.Keys.Except(noChange.Select(g => g.Key)).OrderBy(k => k, StringComparer.Ordinal).ToList();
+
         unlisted.Should().BeEmpty("a failure signature that is not on the allow-list is a new engine bug");
+        newNoChange.Should().BeEmpty("a card whose cast or activation changed nothing, not on NoChangeAllowList, is a new engine bug");
+        goneNoChange.Should().BeEmpty("a NoChangeAllowList entry no longer occurs: it was fixed, remove its entry");
         vanished.Should().BeEmpty("an allow-listed signature no longer occurs: it was fixed, remove its entry");
     }
 }

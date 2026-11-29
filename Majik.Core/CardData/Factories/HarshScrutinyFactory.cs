@@ -126,7 +126,7 @@ public static class HarshScrutinyFactory
                         if (raw is not Player victim) return;
 
                         // CR 701.16 — "Target opponent reveals their hand."
-                        RevealHelper.RevealHand(eventBus, victim, CardName);
+                        using var revealedHand = RevealHelper.RevealHand(eventBus, victim, CardName);
 
                         // CR 700.2 — "You choose a creature card from it."
                         // Pre-filter to creature cards; ask the agent (intent
