@@ -186,9 +186,7 @@ public static class YawgmothFactory
                     drawer.MarkTriedToDrawFromEmptyLibrary();
                     return ValueTask.CompletedTask;
                 }
-                drawer.Zones.Library.RemoveCard(top);
-                drawer.Zones.Hand.AddCard(top);
-                top.SetZone(ZoneType.Hand);
+                Fx.CompleteDraw(drawer, top);
                 return ValueTask.CompletedTask;
             });
 

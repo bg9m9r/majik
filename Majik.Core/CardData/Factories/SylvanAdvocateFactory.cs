@@ -194,7 +194,7 @@ public static class SylvanAdvocateFactory
 ///
 /// Pump: +2/+2 to each recipient.
 /// </summary>
-public sealed class SylvanAdvocateAnthemEffect : ContinuousEffect
+public sealed class SylvanAdvocateAnthemEffect : StaticAbilityEffect
 {
     private readonly Permanent _source;
 

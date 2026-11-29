@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -247,8 +248,6 @@ public static class SoulGuideLanternFactory
         // mirrors Pyrite Spellbomb's cantrip mode).
         var top = owner.Zones.Library.GetCards().FirstOrDefault();
         if (top == null) return;
-        owner.Zones.Library.RemoveCard(top);
-        owner.Zones.Hand.AddCard(top);
-        top.SetZone(ZoneType.Hand);
+        Fx.CompleteDraw(owner, top);
     }
 }

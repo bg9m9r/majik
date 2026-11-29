@@ -673,8 +673,10 @@ public sealed record LegalActionsDto(
 /// hand, CR 118.9), <c>"FromExile"</c> (a permission to cast it from exile),
 /// <c>"BackFace"</c> (a modal double-faced card's back face), <c>"Kicked"</c>
 /// (the kicker paid with the mana cost, CR 702.33; <paramref name="ManaCost"/>
-/// includes the kicker) or <c>"Evoke"</c> (the evoke cost, CR 702.74: mana, or
-/// a card exiled from hand that the label names).
+/// includes the kicker), <c>"Evoke"</c> (the evoke cost, CR 702.74: mana, or
+/// a card exiled from hand that the label names) or <c>"Spectacle"</c> (the
+/// spectacle cost, CR 702.118: offered only while an opponent of the caster
+/// has lost life this turn).
 /// More kinds may be added; show <paramref name="Label"/> for any kind.</param>
 /// <param name="ManaCost">The mana to pay, e.g. <c>"{2}{R}"</c>; <c>"{0}"</c>
 /// when the option costs no mana.</param>

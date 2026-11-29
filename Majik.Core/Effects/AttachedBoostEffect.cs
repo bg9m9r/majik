@@ -13,7 +13,7 @@ namespace Majik.Core.Effects;
 /// <see cref="Layer"/> values, or by using a sentinel as below — MVP
 /// keeps it in 7c only).
 /// </summary>
-public sealed class AttachedBoostEffect : ContinuousEffect
+public sealed class AttachedBoostEffect : StaticAbilityEffect
 {
     private readonly Permanent _source;
     private readonly Func<int> _powerFn;
@@ -60,6 +60,9 @@ public sealed class AttachedBoostEffect : ContinuousEffect
         _grantedKeywords = grantedKeywords ?? Array.Empty<string>();
         _layer = layer;
     }
+
+    /// <summary>The Equipment or Aura whose static ability this is (CR 611.3).</summary>
+    protected internal override Permanent? StaticSource => _source;
 
     public override bool IsActive() =>
         _source.Zone == Majik.Core.Zones.ZoneType.Battlefield

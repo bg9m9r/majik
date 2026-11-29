@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -169,8 +170,7 @@ public static class TerritorialKavuFactory
                     owner.MarkTriedToDrawFromEmptyLibrary();
                     return;
                 }
-                owner.Zones.Library.RemoveCard(top);
-                owner.Zones.Hand.AddCard(top);
+                Fx.CompleteDraw(owner, top);
             });
 
         var attackTrigger = new TriggeredAbility(
@@ -206,7 +206,7 @@ public static class TerritorialKavuFactory
     /// (<see cref="IsActive"/> gate — belt-and-braces alongside the
     /// ETB/LTB lifecycle wiring in <see cref="DomainPumpLifecycle"/>).</para>
     /// </summary>
-    public sealed class DomainPumpStaticEffect : ContinuousEffect
+    public sealed class DomainPumpStaticEffect : StaticAbilityEffect
     {
         private readonly Creature _source;
         private readonly Player _controller;

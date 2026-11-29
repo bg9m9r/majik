@@ -11,6 +11,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -453,9 +454,7 @@ public static class NikoLightOfHopeFactory
                     controller.MarkTriedToDrawFromEmptyLibrary();
                     return;
                 }
-                controller.Zones.Library.RemoveCard(top);
-                controller.Zones.Hand.AddCard(top);
-                top.SetZone(ZoneType.Hand);
+                Fx.CompleteDraw(controller, top);
             });
 
         return new ActivatedAbility(shard, controller, costs: costs, effects: new IEffect[] { effect });
