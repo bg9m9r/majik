@@ -52,7 +52,56 @@ public static class GalvanicDischargeFactory
     /// the game's own subsystems and players from the cast context.
     /// </summary>
     public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
-        BuildSpellDefinition(ctx.Caster, ctx.Resolver);
+        BuildOracleSpellDefinition(ctx.Caster, ctx.Card!, ctx.Resolver);
+
+    /// <summary>
+    /// The printed oracle text: "Choose target creature or planeswalker. You
+    /// get {E}{E}{E}, then you may pay any amount of {E}. Galvanic Discharge
+    /// deals that much damage to that permanent." The energy is gained even
+    /// if the target is gone at resolution (CR 608.2b: only the parts that
+    /// need the illegal target are skipped). The amount is asked through
+    /// the controller's agent (as Harnessed Lightning does) and clamped to
+    /// the energy they have (CR 107.16).
+    /// </summary>
+    public static SpellDefinition BuildOracleSpellDefinition(
+        Player controller,
+        ICard source,
+        Func<object, object> resolver)
+    {
+        ArgumentNullException.ThrowIfNull(controller);
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(resolver);
+        return new SpellDefinition(
+            Modes: Array.Empty<string>(),
+            HasVariableX: false,
+            TargetRequests: new[]
+            {
+                new TargetRequest(
+                    "target creature or planeswalker", 1, 1, Array.Empty<object>(),
+                    Intent: BotIntent.Burn),
+            },
+            EffectFactory: chosen =>
+            {
+                var targetRaw = resolver(chosen.Targets[0][0]);
+                return new IEffect[]
+                {
+                    Fx.Inline($"{CardName}: get {{E}}{{E}}{{E}}, pay any amount of {{E}}, deal that much damage", async ctx =>
+                    {
+                        controller.GainEnergy(3);
+                        if (targetRaw is not Permanent target) return;
+                        if (target.Zone != Majik.Core.Zones.ZoneType.Battlefield) return;
+                        if (!target.HasType(CardType.Creature) && !target.HasType(CardType.Planeswalker)) return;
+                        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                        var paid = agent != null
+                            ? await agent.ChooseXAsync(ctx.Game!, source: source).ConfigureAwait(false)
+                            : controller.EnergyCounters;
+                        paid = Math.Clamp(paid, 0, controller.EnergyCounters);
+                        if (paid == 0 || !controller.PayEnergy(paid)) return;
+                        Fx.DealDamage(target, paid);
+                    }),
+                };
+            });
+    }
 
     /// <summary>
     /// Build the <see cref="SpellDefinition"/> used when Galvanic
