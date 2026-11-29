@@ -11,6 +11,7 @@ using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
+using Majik.Core.Primitives;
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
@@ -260,9 +261,7 @@ public static class StormchasersTalentFactory
                 }
                 else
                 {
-                    controller.Zones.Library.RemoveCard(top);
-                    controller.Zones.Hand.AddCard(top);
-                    top.SetZone(ZoneType.Hand);
+                    Fx.CompleteDraw(controller, top);
                 }
 
                 // CR 701.16 — discard one card. Deterministic v1: last in

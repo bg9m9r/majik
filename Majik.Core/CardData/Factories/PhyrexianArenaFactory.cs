@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -96,10 +97,7 @@ public static class PhyrexianArenaFactory
                 }
                 else
                 {
-                    owner.Zones.Library.RemoveCard(top);
-                    owner.Zones.Hand.AddCard(top);
-                    top.SetZone(ZoneType.Hand);
-                    eventBus?.Publish(new CardDrawnEvent(top, owner));
+                    Fx.CompleteDraw(owner, top, eventBus);
                 }
 
                 // "you lose 1 life" is its own clause (CR 120.3), independent

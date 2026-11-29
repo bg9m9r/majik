@@ -19,7 +19,7 @@ internal static class DamageSpellFactory
     /// resolution, CR 608.2). <paramref name="caster"/> is the source only
     /// when no resolving spell is known (a direct effect call with no stack).
     /// </summary>
-    private static void EmitDamageDealt(
+    internal static void EmitDamageDealt(
         IEventBus? bus, Player? caster, Majik.Core.Stack.Stack? stack, object target, int amount)
     {
         if (bus == null || caster == null || amount <= 0) return;
@@ -61,7 +61,7 @@ internal static class DamageSpellFactory
     /// <paramref name="fallbackSource"/> (the caster) is used only when no
     /// spell is resolving (a direct effect call with no stack).
     /// </summary>
-    private static int Filter(
+    internal static int Filter(
         ReplacementBus? bus, Majik.Core.Stack.Stack? stack, object fallbackSource, object target, int n)
     {
         if (bus == null) return n;
@@ -343,6 +343,36 @@ internal static class DamageSpellFactory
                     var target = resolver(slots[i]);
                     if (target is null) continue; // illegal at resolution (CR 608.2b)
                     var amount = Filter(replacements, stack, (object?)caster ?? target, target, share);
+                    if (amount <= 0) continue;
+                    Majik.Core.Primitives.Fx.DealDamageAny(target, amount);
+                    EmitDamageDealt(bus, caster, stack, target, amount);
+                }
+            }) };
+        });
+
+    /// <summary>
+    /// "~ deals N damage to each of one or two targets" (Prismari Charm):
+    /// one request for <paramref name="min"/> to <paramref name="max"/>
+    /// different targets (CR 115.4 — "targets" with no noun is any target;
+    /// CR 601.2c), and each target still legal as it resolves takes N
+    /// (CR 608.2b). Nothing is divided.
+    /// </summary>
+    internal static SpellDefinition DamageEachTargetSpell(
+        int n, int min, int max, string description, Func<object, object> resolver,
+        ReplacementBus? replacements, Player? caster, IEventBus? bus,
+        Majik.Core.Stack.Stack? stack = null) => new(
+        Modes: Array.Empty<string>(), HasVariableX: false,
+        TargetRequests: new[] { new TargetRequest(description, min, max, Array.Empty<object>(), BotIntent.Burn) },
+        EffectFactory: p =>
+        {
+            var slots = p.Targets.Count > 0 ? p.Targets[0] : Array.Empty<object>();
+            return new IEffect[] { new Effect($"deal {n} to each of {slots.Count} targets", () =>
+            {
+                foreach (var slot in slots)
+                {
+                    var target = resolver(slot);
+                    if (target is null) continue; // illegal at resolution (CR 608.2b)
+                    var amount = Filter(replacements, stack, (object?)caster ?? target, target, n);
                     if (amount <= 0) continue;
                     Majik.Core.Primitives.Fx.DealDamageAny(target, amount);
                     EmitDamageDealt(bus, caster, stack, target, amount);

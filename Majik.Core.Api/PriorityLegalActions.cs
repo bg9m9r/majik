@@ -142,6 +142,7 @@ public static class PriorityLegalActions
                         && IsCastable(option.Card, self, ctx, sorceryWindow, sources)),
                 CastOptions.NormalKind => Guard(option.Card, "cast", () => IsCastable(option.Card, self, ctx, sorceryWindow, sources)),
                 CastOptions.BackFaceKind => Guard(option.Card, "back face", () => IsBackFaceLegal(option, self, ctx, sorceryWindow, sources)),
+                CastOptions.SuspendKind => Guard(option.Card, "suspend", () => IsSuspendable(option, self, ctx, sorceryWindow, sources)),
                 _ when option.Alternative is IFaceCastCost face =>
                     Guard(option.Card, "cast " + face.FaceName, () => IsFaceCastLegal(option, face, self, ctx, sorceryWindow, sources)),
                 CastOptions.SplitHalfKind => Guard(option.Card, "cast " + option.Label, () => IsCastable(option.Card, self, ctx, sorceryWindow, sources)),
@@ -293,11 +294,18 @@ public static class PriorityLegalActions
         var spend = ManaSpendContext.ForAbilityCost(source);
         var payment = new CostPayment();
         if (payment.CanPayCosts(self, ability.Costs, spend)) return true;
-        if (ActivationMana.ManaPart(ability.Costs) is not { } mana) return false;
+        if (ActivationMana.ManaPart(ability.Costs, self) is not { } mana) return false;
         if (!payment.CanPayCosts(self, ActivationMana.NonMana(ability.Costs), spend)) return false;
+        // CR 106.4 — only mana this ability's cost may spend: a source's
+        // restricted ability (Ancient Ziggurat: creature spells only) and
+        // restricted floating mana do not count. Payment uses the same context.
         var spent = ActivationMana.SourceSpentByCost(ability.Costs, source);
-        var usable = spent is null ? sources : sources.Where(s => !ReferenceEquals(s.Permanent, spent)).ToList();
-        return CanAfford(source, self, mana, usable);
+        var usable = sources
+            .Where(s => !ReferenceEquals(s.Permanent, spent))
+            .Select(s => s.For(spend))
+            .OfType<ManaSource>()
+            .ToList();
+        return CanAfford(source, self.SpendablePool(spend), self, mana, usable);
     }
 
     private static bool IsCastable(
@@ -370,6 +378,34 @@ public static class PriorityLegalActions
     }
 
     /// <summary>
+    /// CR 702.62a — a card in hand may be suspended "any time you could cast
+    /// that card": the timing and casting restrictions of a cast from hand
+    /// apply, and the suspend cost must be payable. Targets are not chosen now
+    /// (they are chosen when the card is cast as the last time counter is
+    /// removed, CR 702.62a), so they are not checked. An instant or sorcery the
+    /// engine has no definition for would do nothing when cast; it is not offered.
+    /// </summary>
+    private static bool IsSuspendable(
+        CastOption option, Player self, GameContext ctx, bool sorceryWindow, IReadOnlyList<ManaSource> sources)
+    {
+        var card = option.Card;
+        if (option.Alternative is not { } suspend || !suspend.CanCastFor(card, self)) return false;
+        // Suspending is not casting (CR 116.2f), so a "can't be cast from your
+        // hand" gate (a card with no mana cost, CR 118.6) does not apply; only
+        // the timing does. No source zone is named, so the zone gates are skipped.
+        var action = new CastSpellAction(
+            card, self, sorceryWindow, fromZone: null, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase);
+        if (!Validator.ValidateAction(action).IsValid) return false;
+        // CR 116.2f / 106.4 — the suspend cost is paid as a special action,
+        // not for a spell: mana restricted to spells (Cavern of Souls) does
+        // not pay it. The same spend context as the payment (TurnDriver).
+        var spend = ManaSpendContext.None;
+        var usable = sources.Select(s => s.For(spend)).OfType<ManaSource>().ToList();
+        if (!CanAfford(card, self.SpendablePool(spend), self, option.ManaCost, usable)) return false;
+        return !SpellSupport.IsUnsupported(card, self, ctx.SpellDefinitions);
+    }
+
+    /// <summary>
     /// CR 709.3 / 702.102 / 715.3 — a split card's right half, a fused split
     /// card, or an adventure: the cost allows this card and caster; the
     /// spell's own timing (an adventurer creature without flash may still
@@ -408,9 +444,18 @@ public static class PriorityLegalActions
     }
 
     /// <summary>One untapped permanent's mana capability (each source taps once).</summary>
-    private sealed record ManaSource(Permanent Permanent, IReadOnlyList<ManaCost> Outputs)
+    private sealed record ManaSource(Permanent Permanent, IReadOnlyList<IManaAbility> Abilities)
     {
+        public IReadOnlyList<ManaCost> Outputs { get; } = Abilities.Select(a => a.ManaGenerated).ToList();
         public int MaxTotal => Outputs.Count == 0 ? 0 : Outputs.Max(o => o.TotalValue);
+
+        /// <summary>CR 106.4 — this source with only the abilities whose mana
+        /// <paramref name="spend"/> may spend; null when none is left.</summary>
+        public ManaSource? For(ManaSpendContext spend)
+        {
+            var permitted = Abilities.Where(a => spend.Permits((a as ManaAbility)?.SpendRestriction)).ToList();
+            return permitted.Count == Abilities.Count ? this : permitted.Count == 0 ? null : new ManaSource(Permanent, permitted);
+        }
     }
 
     private static IReadOnlyList<ManaSource> ManaSources(Player self, ContinuousEffectsService? layers)
@@ -421,11 +466,10 @@ public static class PriorityLegalActions
         foreach (var card in self.Zones.Battlefield.GetCards())
         {
             if (card is not Permanent perm || perm.IsTapped) continue;
-            var outputs = Guard<IReadOnlyList<ManaCost>>(perm, "mana source", () => EffectiveManaAbilities.For(perm, layers)
+            var abilities = Guard<IReadOnlyList<IManaAbility>>(perm, "mana source", () => EffectiveManaAbilities.For(perm, layers)
                 .Where(SafeCanActivate)
-                .Select(a => a.ManaGenerated)
-                .ToList(), fallback: Array.Empty<ManaCost>());
-            if (outputs.Count > 0) list.Add(new ManaSource(perm, outputs));
+                .ToList(), fallback: Array.Empty<IManaAbility>());
+            if (abilities.Count > 0) list.Add(new ManaSource(perm, abilities));
         }
         return list;
     }
@@ -452,9 +496,19 @@ public static class PriorityLegalActions
     /// colour" permission are ignored; sources whose abilities have extra
     /// costs (filter lands, painlands' life) count as their printed output.
     /// </summary>
+    // CR 106.4 — casting reads the sources and the floating pool under the
+    // spell's spend, as the payment does: Ancient Ziggurat's coloured mana
+    // pays only a creature spell, Cavern of Souls' only through its {C}
+    // otherwise (#3726).
     private static bool CanAfford(ICard card, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources)
     {
-        var pool = self.ManaPool;
+        var spend = ManaSpendContext.ForProspectiveCast(card, self);
+        var usable = sources.Select(s => s.For(spend)).OfType<ManaSource>().ToList();
+        return CanAfford(card, self.SpendablePool(spend), self, cost, usable);
+    }
+
+    private static bool CanAfford(ICard card, ManaPool pool, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources)
+    {
         if (pool.CanPay(cost)) return true;
         if (pool.Total + sources.Sum(s => s.MaxTotal) < cost.TotalValue - cost.PhyrexianPips.Count) return false;
 

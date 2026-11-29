@@ -330,7 +330,7 @@ public static class KnightOfTheReliquaryFactory
     /// (<see cref="IsActive"/> gate — belt-and-braces alongside the
     /// ETB/LTB lifecycle wiring in <see cref="ReliquaryPumpLifecycle"/>).</para>
     /// </summary>
-    public sealed class LandsInGraveyardPumpEffect : ContinuousEffect
+    public sealed class LandsInGraveyardPumpEffect : StaticAbilityEffect
     {
         private readonly Creature _source;
 

@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -116,9 +117,7 @@ public static class WheelOfFortuneFactory
                             pl.MarkTriedToDrawFromEmptyLibrary();
                             break;
                         }
-                        pl.Zones.Library.RemoveCard(top);
-                        pl.Zones.Hand.AddCard(top);
-                        top.SetZone(ZoneType.Hand);
+                        Fx.CompleteDraw(pl, top);
                     }
                 }
             }),

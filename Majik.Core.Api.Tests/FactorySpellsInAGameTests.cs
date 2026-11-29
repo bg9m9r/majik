@@ -52,9 +52,17 @@ public partial class FactorySpellsInAGameTests
         public bool DeclineCascade { get; init; }
         /// <summary>Yes/no questions containing any of these are answered no.</summary>
         public string[] No { get; init; } = [];
+        /// <summary>Answer card choices with no card (a "you may choose" decline).</summary>
+        public bool DeclineChoices { get; init; }
         /// <summary>Cards this seat discards at cleanup (CR 514.1); the rest of
         /// the excess is filler first, so the script's own cards stay in hand.</summary>
         public string[] Discard { get; init; } = [];
+        /// <summary>Answer the first mana prompt with one source only (an
+        /// underpayment: the cast is reversed, CR 732.1).</summary>
+        public bool UnderpayFirstMana { get; init; }
+        /// <summary>Answer mana prompts with auto-pay (no sources) when it is
+        /// available, so only the lands the cost needs are tapped.</summary>
+        public bool AutoPay { get; init; }
     }
 
     /// <summary>A cast the script makes when its seat has priority, the
@@ -64,14 +72,21 @@ public partial class FactorySpellsInAGameTests
         public ZoneType From { get; init; } = ZoneType.Hand;
         /// <summary>The cast option kind to use (CR 601.2b), e.g. "Flashback"; null = normal cast.</summary>
         public string? OptionKind { get; init; }
-        /// <summary>Targets by name, in prompt order: "Alice"/"Bob" for a player, else a card name.</summary>
+        /// <summary>Targets by name, in prompt order: "Alice"/"Bob" for a player, else a card name;
+        /// "A+B" answers one prompt with both.</summary>
         public string[] Targets { get; init; } = [];
         /// <summary>Answers to the choose-X prompts that follow the cast (cast X, then resolution amounts).</summary>
         public int[] Xs { get; init; } = [];
         /// <summary>False when the script checks the cast never becomes possible.</summary>
         public bool Expected { get; init; } = true;
+        /// <summary>The mode chosen for a modal spell (CR 700.2).</summary>
+        public int Mode { get; init; }
         /// <summary>Play the card as the turn's land instead of casting it.</summary>
         public bool PlayLand { get; init; }
+        /// <summary>Activate the permanent's first activated ability (not a
+        /// mana ability) instead of casting it; set <see cref="From"/> to the
+        /// battlefield.</summary>
+        public bool Activate { get; init; }
     }
 
     private sealed class Table
@@ -190,7 +205,9 @@ public partial class FactorySpellsInAGameTests
         var seen = new List<string>();
         var targets = new Dictionary<Guid, Queue<string>> { [f.Alice.Id] = new(), [f.Bob.Id] = new() };
         var xs = new Dictionary<Guid, Queue<int>> { [f.Alice.Id] = new(), [f.Bob.Id] = new() };
+        var modes = new Dictionary<Guid, Queue<int>> { [f.Alice.Id] = new(), [f.Bob.Id] = new() };
         var stacked = false;
+        var underpaid = new HashSet<Guid>();
         using var sub = f.SubscribePrompts(p =>
         {
             try { Answer(p); }
@@ -219,23 +236,37 @@ public partial class FactorySpellsInAGameTests
             if (Expects(nameof(MulliganCommand))) answer = new MulliganCommand(Keep: true);
             else if (Expects(nameof(ChooseTargetsCommand)))
             {
-                Guid? pick = null;
-                lock (targets) if (targets[me.Id].Count > 0) pick = Named(targets[me.Id].Dequeue());
-                pick ??= p.StackCandidates is { Count: > 0 } s ? s[0].Id
-                    : p.PlayerCandidates is { Count: > 0 } pl ? pl.First(c => c.Id == them.Id).Id
-                    : p.Candidates![0].InstanceId;
-                answer = new ChooseTargetsCommand(new[] { pick.Value });
+                var picks = new List<Guid>();
+                lock (targets) if (targets[me.Id].Count > 0)
+                    foreach (var n in targets[me.Id].Dequeue().Split('+'))
+                        if (Named(n) is { } id) picks.Add(id);
+                if (picks.Count == 0)
+                    picks.Add(p.StackCandidates is { Count: > 0 } s ? s[0].Id
+                        : p.PlayerCandidates is { Count: > 0 } pl ? pl.First(c => c.Id == them.Id).Id
+                        : p.Candidates![0].InstanceId);
+                answer = new ChooseTargetsCommand(picks);
             }
             else if (Expects(nameof(ChooseManaCommand)))
-                answer = new ChooseManaCommand(me.Zones.Battlefield.GetCards().OfType<Land>()
-                    .Where(l => !l.IsTapped).Select(l => l.InstanceId).ToList());
+            {
+                var untapped = me.Zones.Battlefield.GetCards().OfType<Land>().Where(l => !l.IsTapped).Select(l => l.InstanceId).ToList();
+                bool underpay;
+                lock (underpaid) underpay = seat.UnderpayFirstMana && underpaid.Add(me.Id);
+                if (underpay) untapped = untapped.Take(1).ToList();
+                else if (seat.AutoPay && p.ManaPayment is { AutoPayAvailable: true }) untapped = [];
+                answer = new ChooseManaCommand(untapped);
+            }
             else if (Expects(nameof(ChooseXCommand)))
             {
                 var x = 0;
                 lock (xs) if (xs[me.Id].Count > 0) x = xs[me.Id].Dequeue();
                 answer = new ChooseXCommand(x);
             }
-            else if (Expects(nameof(ChooseModeCommand))) answer = new ChooseModeCommand(0);
+            else if (Expects(nameof(ChooseModeCommand)))
+            {
+                var mode = 0;
+                lock (modes) if (modes[me.Id].Count > 0) mode = modes[me.Id].Dequeue();
+                answer = new ChooseModeCommand(mode);
+            }
             else if (Expects(nameof(ChooseYesNoCommand)))
                 answer = new ChooseYesNoCommand(!(seat.DeclineCascade && p.YesNoView?.Question.StartsWith("Cascade") == true)
                     && !seat.No.Any(n => (p.YesNoView?.Question ?? p.Label ?? "").Contains(n)));
@@ -257,6 +288,8 @@ public partial class FactorySpellsInAGameTests
                     var ordered = hand.OrderBy(c => seat.Discard.Contains(c.Name) ? 0 : c.Name == "Wastes" ? 1 : 2).ToList();
                     answer = new ChoiceCommand(view.Kind, ordered.Take(view.Min).Select(c => c.InstanceId).ToList());
                 }
+                else if (seat.DeclineChoices)
+                    answer = new ChoiceCommand(view.Kind, Array.Empty<Guid>());
                 else
                 {
                     var pool = p.Candidates ?? Array.Empty<CardSnapshotDto>();
@@ -301,6 +334,15 @@ public partial class FactorySpellsInAGameTests
                             answer = new PlayLandCommand(card.InstanceId);
                             break;
                         }
+                        if (s.Activate)
+                        {
+                            var ability = p.LegalActions?.ActivatableAbilities?.FirstOrDefault(a => a.PermanentInstanceId == card.InstanceId && a.Kind == "Activated");
+                            if (ability is null) continue;
+                            step = s;
+                            done.Add(s);
+                            answer = new ActivateAbilityCommand(card.InstanceId, ability.AbilityId);
+                            break;
+                        }
                         if (s.OptionKind is null)
                         {
                             if (p.LegalActions?.CastableCardIds.Contains(card.InstanceId) != true) continue;
@@ -315,6 +357,7 @@ public partial class FactorySpellsInAGameTests
                         done.Add(s);
                         lock (targets) foreach (var n in s.Targets) targets[me.Id].Enqueue(n);
                         lock (xs) foreach (var x in s.Xs) xs[me.Id].Enqueue(x);
+                        if (s.Mode != 0) lock (modes) modes[me.Id].Enqueue(s.Mode);
                         answer = new CastSpellCommand(card.InstanceId, Array.Empty<Guid>(), null, null, optionId);
                         break;
                     }
@@ -343,7 +386,16 @@ public partial class FactorySpellsInAGameTests
                 var sent = answer with { PlayerId = p.PlayerId };
                 _ = f.SubmitAsync(sent).ContinueWith(r =>
                 {
-                    lock (problems) problems.Add($"{sent.GetType().Name} rejected: {r.Exception!.InnerException!.Message}");
+                    var why = r.Exception!.InnerException!.Message;
+                    if (sent is ChooseManaCommand)
+                    {
+                        // A refused mana answer keeps the prompt open (CR 601.2g):
+                        // log it with the prompts and cancel the cast.
+                        lock (t.Prompts) t.Prompts.Add($"{(sent.PlayerId == t.Alice.Id ? "A" : "B")}:refused: {why}");
+                        _ = f.SubmitAsync(new CancelCastCommand { PlayerId = sent.PlayerId });
+                        return;
+                    }
+                    lock (problems) problems.Add($"{sent.GetType().Name} rejected: {why}");
                 }, TaskContinuationOptions.OnlyOnFaulted);
             }
         }
@@ -356,7 +408,7 @@ public partial class FactorySpellsInAGameTests
         foreach (var s in steps.Where(s => s.Expected))
         {
             done.Should().Contain(s, $"the script cast {s.Card} (prompts: {string.Join(" | ", seen.TakeLast(10))})");
-            if (!s.PlayLand) t.Cast.Should().Contain(s.Card, $"{s.Card} was cast (SpellCastEvent)");
+            if (!s.PlayLand && !s.Activate) t.Cast.Should().Contain(s.Card, $"{s.Card} was cast (SpellCastEvent)");
         }
         return done;
     }
@@ -668,9 +720,9 @@ public partial class FactorySpellsInAGameTests
     /// <summary>
     /// Issue 3611 follow-up. With the payment search budget lowered so the
     /// check cannot finish, a card is offered although the lands cannot pay
-    /// it ({W}{W}{U}{U} from three W/U lands and a G land). Casting it with
-    /// the chosen sources fails at payment: the cast is reversed with no mana
-    /// spent, the player is told why, and keeps priority (CR 732.1).
+    /// it ({W}{W}{U}{U} from three W/U lands and a G land). The answer naming
+    /// those lands is refused with the reason (CR 601.2g, #3708); the player
+    /// cancels, no mana is spent, and they keep priority (CR 732.1).
     /// </summary>
     [Fact]
     [ExpectsContainedFault]
@@ -706,9 +758,10 @@ public partial class FactorySpellsInAGameTests
         lands.Should().OnlyContain(l => !l.IsTapped, "no mana is spent on a reversed cast");
         t.Alice.ManaPool.IsEmpty.Should().BeTrue();
         t.Cast.Should().NotContain("Quad Pip Sphinx");
-        var noticed = t.Prompts.FindIndex(p => p.StartsWith("A:") && p.Contains("notice:") && p.Contains("Quad Pip Sphinx") && p.Contains("mana payment failed"));
-        noticed.Should().BeGreaterThan(-1, $"the player is told the cast was reversed (prompts: {string.Join(" | ", t.Prompts.Take(20))})");
-        t.Prompts[noticed].Should().StartWith("A:" + nameof(PassPriorityCommand), "the caster keeps priority (CR 732.1)");
+        var refused = t.Prompts.FindIndex(p => p.StartsWith("A:refused:") && p.Contains("for Quad Pip Sphinx"));
+        refused.Should().BeGreaterThan(-1, $"the player is told why the answer cannot pay (prompts: {string.Join(" | ", t.Prompts.Take(20))})");
+        t.Prompts.Skip(refused + 1).First(p => p.StartsWith("A:") && !p.StartsWith("A:refused:"))
+            .Should().StartWith("A:" + nameof(PassPriorityCommand), "the caster keeps priority (CR 732.1)");
     }
 
     // -----------------------------------------------------------------------
@@ -892,7 +945,7 @@ public partial class FactorySpellsInAGameTests
         t.Find(t.Alice, "Lightning Bolt", ZoneType.Library).Should().NotBeNull();
     }
 
-    [Fact(Skip = "#3629: suspend is not wired in a live game (no Suspend cast option, no SuspendedCardRegistry), and with no mana cost Glimpse of Tomorrow can't be cast from hand")]
+    [Fact]
     public async Task GlimpseOfTomorrow_IsSuspended_AndResolvesWhenTheLastTimeCounterIsRemoved()
     {
         var alice = new Seat { Hand = ["Glimpse of Tomorrow"], Battlefield = ["Grizzly Bears"], Lands = Lands(CardSubtype.Mountain, 2) };
@@ -900,8 +953,10 @@ public partial class FactorySpellsInAGameTests
         var t = Build(alice, bob);
         var glimpse = t.Find(t.Alice, "Glimpse of Tomorrow", ZoneType.Hand)!;
 
-        // Suspend 3 — {R}{R}: exiled on turn 1, cast on Alice's third upkeep (turn 5).
-        await Play(t, alice, bob, 5, 0,
+        // Suspend 3—{R}{R}: exiled on turn 1 with 3 time counters; one is removed
+        // at each of Alice's upkeeps (turns 3, 5, 7) and the last removal casts it
+        // (CR 702.62a).
+        await Play(t, alice, bob, 7, 0,
             new Step(true, "Glimpse of Tomorrow", () => true) { OptionKind = "Suspend" });
 
         t.Cast.Should().Contain("Glimpse of Tomorrow");

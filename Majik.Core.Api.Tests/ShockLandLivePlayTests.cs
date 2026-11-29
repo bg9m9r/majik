@@ -53,6 +53,7 @@ public sealed class ShockLandLivePlayTests
     [Theory]
     [InlineData(false)] // decline → enter tapped, life unchanged
     [InlineData(true)]  // accept  → enter untapped, pay 2 life
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Overgrown Tomb", 1)]
     public async Task PlayingTomb_DeliversPay2LifePrompt_AndHonoursTheAnswer(bool payTwoLife)
     {
         // ── Alice's deck: many tombs so she draws one fast, plus basics.

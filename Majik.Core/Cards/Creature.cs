@@ -114,7 +114,7 @@ public class Creature : Permanent
     public int GetPower()
     {
         if (IsFaceDown) return 2;
-        if (ActiveEffects == null) return BasePower;
+        if (ActiveEffects == null) return BasePower + CounterPowerShift();
         // Hot path — the scalar P/T cache returns an int with ZERO heap
         // allocation on a cache hit (no layered clone, no HashSets). See
         // ContinuousEffectsService.ComputePowerToughness.
@@ -126,10 +126,21 @@ public class Creature : Permanent
     public int GetToughness()
     {
         if (IsFaceDown) return 2;
-        if (ActiveEffects == null) return BaseToughness;
+        if (ActiveEffects == null) return BaseToughness + CounterToughnessShift();
         // Hot path — see GetPower / ComputePowerToughness (zero-alloc on hit).
         return ActiveEffects.ComputePowerToughness(this).Toughness;
     }
+
+    // CR 613.4c — counters that change power and toughness apply with no
+    // layer system wired too (a token created by an effect, such as an
+    // amassed Army, CR 701.49). Mirrors ContinuousEffectsService's counter
+    // postlude.
+    private int CounterPowerShift() =>
+        Counters.Count(Majik.Core.Counters.CounterType.PlusOnePlusOne)
+        - Counters.Count(Majik.Core.Counters.CounterType.MinusOneMinusOne);
+
+    private int CounterToughnessShift() =>
+        CounterPowerShift() - Counters.Count(Majik.Core.Counters.CounterType.MinusZeroMinusOne);
 
     /// <summary>
     /// CR 613.1f / 613.8 — true iff this creature currently has

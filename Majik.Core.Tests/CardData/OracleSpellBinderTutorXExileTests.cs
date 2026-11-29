@@ -171,7 +171,7 @@ public class OracleSpellBinderTutorXExileTests
               OracleText = "Exile target card from a graveyard." },
             _alice, raw => raw, null);
         def.Should().NotBeNull();
-        def!.TargetRequests.Should().ContainSingle(r => r.Description == "target card in graveyard");
+        def!.TargetRequests.Should().ContainSingle(r => r.Description == "target card from a graveyard");
 
         var chosen = new ChosenSpellParams(null, null,
             new[] { new object[] { corpse } }, ManaPayment.Empty);
@@ -193,7 +193,7 @@ public class OracleSpellBinderTutorXExileTests
               OracleText = "Exile target creature card from a graveyard." },
             _alice, raw => raw, null);
         def.Should().NotBeNull();
-        def!.TargetRequests.Should().ContainSingle(r => r.Description == "target creature card in graveyard");
+        def!.TargetRequests.Should().ContainSingle(r => r.Description == "target creature card from a graveyard");
 
         var chosen = new ChosenSpellParams(null, null,
             new[] { new object[] { corpse } }, ManaPayment.Empty);

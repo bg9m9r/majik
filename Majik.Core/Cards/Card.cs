@@ -220,11 +220,32 @@ public class Card : ICard
             {
                 leaving.ResetOnLeaveBattlefield();
             }
+            // CR 400.7 / 702.33 — "kicked" describes the spell. A card that
+            // leaves the stack any way (resolved, countered, Remanded,
+            // reversed) is a new object that was not kicked.
+            if (previousZone == ZoneType.Stack && value != ZoneType.Stack && (WasKicked || TimesKicked > 0))
+            {
+                ClearWasKicked();
+            }
             // CR 400.7 / 406.3 — a card leaving exile is a new object, face up.
             if (previousZone == ZoneType.Exile && value != ZoneType.Exile)
             {
+                // CR 400.7 / 702.62 — its time counters stay behind: it is no
+                // longer suspended, and is not if it returns to exile.
+                SuspendTimeCounters = null;
                 _exiledFaceDown = false;
                 _faceDownLookers = System.Array.Empty<Player>();
+            }
+            // CR 400.7 — a permission to play this card from exile belongs to
+            // that exiled object. It ends when the card goes to any zone other
+            // than exile or the stack. It survives a move to the stack, because
+            // the cast is still made under it and a reversed cast (CR 732)
+            // returns the card to exile with it. Issue 3753.
+            if (previousZone != value && value is not (ZoneType.Exile or ZoneType.Stack)
+                && (RuntimeExileCastAllowedCaster is not null || RuntimeExileLandPlayAllowedPlayer is not null))
+            {
+                ClearRuntimeExileCast();
+                ClearRuntimeExileLandPlay();
             }
             // CR 400.7 / 120.3 — a permanent that enters the battlefield is a
             // new object with no damage marked on it. Damage stays on the card
@@ -348,6 +369,63 @@ public class Card : ICard
     public void SetPrintedFlashback(Majik.Core.CardData.FlashbackDescriptor? flashback)
     {
         PrintedFlashback = flashback;
+    }
+
+    /// <summary>
+    /// CR 702.62a — the card's printed "Suspend N—[cost]", parsed from its
+    /// oracle text when a deck card is built. Null for a card without suspend.
+    /// Lets suspending it from hand be offered without per-card wiring.
+    /// </summary>
+    public Majik.Core.Costs.SuspendAlternativeCost? PrintedSuspend { get; private set; }
+
+    /// <summary>Record the card's printed suspend cost (deck build time).</summary>
+    public void SetPrintedSuspend(Majik.Core.Costs.SuspendAlternativeCost? suspend)
+    {
+        PrintedSuspend = suspend;
+    }
+
+    /// <summary>
+    /// CR 702.62b — the time counters on this card while it is suspended (in
+    /// exile, with time counters, and with suspend), or null when it is not
+    /// suspended. Kept on the card so a game copy carries it.
+    /// </summary>
+    public int? SuspendTimeCounters { get; private set; }
+
+    /// <summary>True while the card is suspended (CR 702.62b).</summary>
+    public bool IsSuspended => SuspendTimeCounters is not null && Zone == Majik.Core.Zones.ZoneType.Exile;
+
+    /// <summary>Set (or clear, with null) the time counters of a suspended card.</summary>
+    public void SetSuspendTimeCounters(int? counters)
+    {
+        SuspendTimeCounters = counters;
+    }
+
+    /// <summary>
+    /// CR 702.33a — the card's printed kicker mana cost, read from its oracle
+    /// text when a deck card is built. Null for a card without (a plain mana)
+    /// kicker. Lets a kicked cast be offered without per-card wiring.
+    /// </summary>
+    public ValueObjects.ManaCost? PrintedKickerCost { get; private set; }
+
+    /// <summary>
+    /// CR 702.74a — the card's printed evoke cost, read from its oracle text
+    /// when a deck card is built. Null for a card without evoke.
+    /// </summary>
+    public Majik.Core.CardData.EvokeDescriptor? PrintedEvoke { get; private set; }
+
+    /// <summary>Record the card's printed kicker and evoke costs (deck build time).</summary>
+    /// <summary>
+    /// CR 702.118a — the card's printed spectacle cost, read from its oracle
+    /// text when a deck card is built. Null for a card without spectacle.
+    /// </summary>
+    public ValueObjects.ManaCost? PrintedSpectacleCost { get; private set; }
+
+    public void SetPrintedCastCosts(
+        ValueObjects.ManaCost? kicker, Majik.Core.CardData.EvokeDescriptor? evoke, ValueObjects.ManaCost? spectacle = null)
+    {
+        PrintedSpectacleCost = spectacle;
+        PrintedKickerCost = kicker;
+        PrintedEvoke = evoke;
     }
 
     /// <summary>
@@ -1986,6 +2064,11 @@ public class Card : ICard
         // runtime grants (immutable value-object refs or scalars)
         RuntimeFlashbackCost = src.RuntimeFlashbackCost;
         PrintedFlashback = src.PrintedFlashback;        // printed flashback (CR 702.34a)
+        PrintedSuspend = src.PrintedSuspend;            // printed suspend (CR 702.62a)
+        SuspendTimeCounters = src.SuspendTimeCounters;  // time counters while suspended (CR 702.62b)
+        PrintedKickerCost = src.PrintedKickerCost;      // printed kicker (CR 702.33a)
+        PrintedEvoke = src.PrintedEvoke;                // printed evoke (CR 702.74a)
+        PrintedSpectacleCost = src.PrintedSpectacleCost; // printed spectacle (CR 702.118a)
         MiracleCost = src.MiracleCost;                  // printed miracle cost (CR 702.94)
         RuntimeMiracleCost = src.RuntimeMiracleCost;    // open miracle window (CR 702.94b)
         RuntimeGraveyardCastCost = src.RuntimeGraveyardCastCost;
