@@ -19,7 +19,7 @@ namespace Majik.Core.Effects;
 /// and <see cref="ManaColor.Colorless"/> are filtered out. An empty
 /// colour set means the permanent becomes colourless.
 /// </summary>
-public sealed class SetColorsEffect : ContinuousEffect
+public sealed class SetColorsEffect : StaticAbilityEffect
 {
     private static readonly IReadOnlyList<ManaColor> AllFiveColors = new[]
     {
@@ -94,7 +94,7 @@ public sealed class SetColorsEffect : ContinuousEffect
 /// from <see cref="SetColorsEffect"/> only in that it preserves existing
 /// colours instead of clearing them first.</para>
 /// </summary>
-public sealed class AddColorsEffect : ContinuousEffect
+public sealed class AddColorsEffect : StaticAbilityEffect
 {
     private readonly Permanent _source;
     private readonly Func<Permanent, bool> _scope;

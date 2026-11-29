@@ -66,6 +66,7 @@ public sealed class SacrificeAnotherCreatureLivePlayTests
     // ── Yawgmoth: "Sacrifice another creature" as a COST ────────────────────
 
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Yawgmoth, Thran Physician", 2)]
     public async Task Yawgmoth_Activate_PromptsForSacrifice_PaysCost_AndDraws()
     {
         var facade = GameFacade.Create("Alice", "Bob",
@@ -178,6 +179,7 @@ public sealed class SacrificeAnotherCreatureLivePlayTests
     // ── Grist −2: "Sacrifice another creature" inside the EFFECT ────────────
 
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Grist, the Hunger Tide", 3)]
     public async Task GristMinus2_PromptsForSacrifice_ThenDestroysTarget()
     {
         var facade = GameFacade.Create("Alice", "Bob",

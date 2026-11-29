@@ -182,7 +182,7 @@ public static class AbzanFalconerFactory
 /// appears the moment a creature gains a +1/+1 counter and lifts when its last
 /// +1/+1 counter is removed. Active only while the source is on the battlefield.
 /// </summary>
-public sealed class AbzanFalconerFlyingEffect : ContinuousEffect
+public sealed class AbzanFalconerFlyingEffect : StaticAbilityEffect
 {
     private readonly Creature _source;
 

@@ -125,7 +125,8 @@ public static class SteelOfTheGodheadFactory
                 isActiveGate: () =>
                     card.Zone == Majik.Core.Zones.ZoneType.Battlefield
                     && card.AttachedTo is { Zone: Majik.Core.Zones.ZoneType.Battlefield },
-                expiresAtEndOfTurn: false));
+                expiresAtEndOfTurn: false,
+                staticSource: card));
         }
 
         return card;

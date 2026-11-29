@@ -814,7 +814,7 @@ internal sealed class SearchStrategy : IBotStrategy
         {
             // preserves: liveCard (remapped by InstanceId), HoldPriority, AlternativeCost, AdditionalCosts
             // (kicker / evoke costs rebound to the live cards they name).
-            return (PriorityAction?)CastCostRemap.Rebind(sandboxAction, liveCard, self, Array.Empty<object>())
+            return (PriorityAction?)CastCostRemap.Rebind(sandboxAction, liveCard, self, Array.Empty<object>(), ctx.AllPlayers)
                 ?? _heuristic.PickPriorityAction(ctx, self);
         }
 
@@ -856,7 +856,7 @@ internal sealed class SearchStrategy : IBotStrategy
 
         // preserves: liveCard, remappedTargets, HoldPriority, AlternativeCost, AdditionalCosts
         // (kicker / evoke costs rebound to the live cards they name).
-        return (PriorityAction?)CastCostRemap.Rebind(sandboxAction, liveCard, self, remappedTargets)
+        return (PriorityAction?)CastCostRemap.Rebind(sandboxAction, liveCard, self, remappedTargets, ctx.AllPlayers)
             ?? _heuristic.PickPriorityAction(ctx, self);
     }
 

@@ -136,7 +136,8 @@ public static class VoidWinnowerFactory
                     return c.ManaCostValue.TotalValue % 2 == 0;
                 },
                 isActiveGate: () => card.Zone == ZoneType.Battlefield,
-                expiresAtEndOfTurn: false));
+                expiresAtEndOfTurn: false,
+                staticSource: card));
         }
 
         return card;

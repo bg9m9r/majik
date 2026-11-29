@@ -92,6 +92,7 @@ public sealed class MutableFieldTripwireTests
             "PrintedFlashback",                     // COPIED (immutable record — printed flashback, CR 702.34a)
             "PrintedKickerCost",                    // COPIED (immutable value — printed kicker, CR 702.33a)
             "PrintedEvoke",                         // COPIED (immutable record — printed evoke, CR 702.74a)
+            "PrintedSpectacleCost",                 // COPIED (immutable value — printed spectacle, CR 702.118a)
             "RuntimeMiracleCost",                   // COPIED (immutable value-object ref — open miracle window, CR 702.94b)
             "RuntimeGraveyardCastCost",             // COPIED (immutable value-object ref)
             "RuntimeGraveyardNonOwnerCastAllowedCaster", // COPIED + relinked via RelinkReferences (GrantRuntimeGraveyardNonOwnerCast → cloned player)
