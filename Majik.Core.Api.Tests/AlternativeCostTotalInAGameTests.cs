@@ -162,4 +162,17 @@ public partial class FactorySpellsInAGameTests
         t.Bob.LifeTotal.Should().Be(17);
         LandsTapped(t.Alice).Should().Be(tapped, $"Bloodbraid Elf's cost and the cascaded Bolt's cost under {modifier} were paid");
     }
+
+    // Issue 3804 — the Normal option's cost is the total, as the prompt asks.
+    [Fact]
+    public async Task LightningBolt_WithThaliaOpposite_NormalOptionCostsOneAndR()
+    {
+        var alice = new Seat { Hand = ["Lightning Bolt"], Lands = Lands(CardSubtype.Mountain, 3), AutoPay = true };
+        var bob = new Seat { Battlefield = ["Thalia, Guardian of Thraben"] };
+
+        var t = await CastAndCheckCost(alice, bob, 0,
+            new Step(true, "Lightning Bolt", () => true) { Targets = ["Bob"] }, "{1}{R}", 2);
+
+        t.Bob.LifeTotal.Should().Be(17);
+    }
 }

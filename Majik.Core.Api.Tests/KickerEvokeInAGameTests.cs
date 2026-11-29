@@ -117,10 +117,10 @@ public partial class FactorySpellsInAGameTests
         var alice = new Seat { Hand = ["Lightning Bolt"], Battlefield = ["Ruby Medallion"], Lands = Lands(CardSubtype.Mountain, 3), AutoPay = true };
         var bob = new Seat { Battlefield = ["Thalia, Guardian of Thraben"] };
 
-        // The Normal option shows the printed cost (#3804); the prompt and
-        // the lands paid show the total.
+        // The Normal option, the prompt and the lands paid all show the
+        // total (#3804).
         var t = await CastAndCheckCost(alice, bob, 0,
-            new Step(true, "Lightning Bolt", () => true) { Targets = ["Bob"] }, "{R}", 1, checkOption: false);
+            new Step(true, "Lightning Bolt", () => true) { Targets = ["Bob"] }, "{R}", 1);
 
         t.Bob.LifeTotal.Should().Be(17);
     }
@@ -149,7 +149,7 @@ public partial class FactorySpellsInAGameTests
         var bob = new Seat { Battlefield = ["Trinisphere"] };
 
         var t = await CastAndCheckCost(alice, bob, 0,
-            new Step(true, "Lightning Bolt", () => true) { Targets = ["Bob"] }, "{2}{R}", 3, checkOption: false);
+            new Step(true, "Lightning Bolt", () => true) { Targets = ["Bob"] }, "{2}{R}", 3);
 
         t.Bob.LifeTotal.Should().Be(17);
     }
@@ -161,7 +161,7 @@ public partial class FactorySpellsInAGameTests
         var bob = new Seat { Battlefield = ["Trinisphere"] };
 
         var t = await CastAndCheckCost(alice, bob, 0,
-            new Step(true, "Incinerate", () => true) { Targets = ["Bob"] }, "{2}{R}", 3, checkOption: false);
+            new Step(true, "Incinerate", () => true) { Targets = ["Bob"] }, "{2}{R}", 3);
 
         t.Bob.LifeTotal.Should().Be(17);
     }
@@ -193,7 +193,7 @@ public partial class FactorySpellsInAGameTests
         var bob = new Seat { Battlefield = ["Trinisphere"] };
 
         var t = await CastAndCheckCost(alice, bob, 0,
-            new Step(true, "Frogmite", () => true), "{3}", 3, checkOption: false);
+            new Step(true, "Frogmite", () => true), "{3}", 3);
 
         t.Find(t.Alice, "Frogmite", ZoneType.Battlefield).Should().NotBeNull();
     }
