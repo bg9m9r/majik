@@ -73,6 +73,13 @@ public static class ConsignToMemoryFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Resolver, ctx.Stack);
+
+    /// <summary>
     /// Build the "counter target triggered ability or colorless spell"
     /// SpellDefinition.
     /// </summary>

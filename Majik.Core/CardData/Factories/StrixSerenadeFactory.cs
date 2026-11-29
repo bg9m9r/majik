@@ -71,6 +71,13 @@ public static class StrixSerenadeFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Resolver, ctx.Stack, ctx.Zones);
+
+    /// <summary>
     /// Build the "counter target artifact/creature/planeswalker spell; its
     /// controller creates a 2/2 blue Bird with flying" SpellDefinition.
     /// CR 608.2b: if the chosen target is not an artifact, creature, or

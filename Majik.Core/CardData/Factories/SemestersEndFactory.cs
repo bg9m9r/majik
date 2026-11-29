@@ -74,6 +74,13 @@ public static class SemestersEndFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildDefinition();
+
+    /// <summary>
     /// Build the "exile any number of target creatures and/or planeswalkers you
     /// control; return them at the next end step, each with a +1/+1 (creature)
     /// or loyalty (planeswalker) counter" <see cref="SpellDefinition"/>

@@ -98,6 +98,13 @@ public static class NahirisWrathFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Resolver);
+
+    /// <summary>
     /// Build the <see cref="SpellDefinition"/> Nahiri's Wrath uses at
     /// cast time. The <see cref="DiscardXCardsAdditionalCost"/> instance
     /// is created here and embedded into

@@ -87,6 +87,13 @@ public static class IndomitableCreativityFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Players ?? new[] { ctx.Caster });
+
+    /// <summary>
     /// Build the <see cref="SpellDefinition"/> Indomitable Creativity
     /// uses on resolution. <see cref="SpellDefinition.HasVariableX"/> is
     /// true so the engine prompts for X at cast time; the

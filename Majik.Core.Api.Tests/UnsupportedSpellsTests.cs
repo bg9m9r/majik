@@ -54,9 +54,9 @@ public class UnsupportedSpellsTests
             if (def is null) unresolved.Add(name);
         }
 
-        unresolved.Except(UnsupportedSpells.Names).Should().BeEmpty(
+        string.Join(", ", unresolved.Except(UnsupportedSpells.Names)).Should().BeEmpty(
             "these instants and sorceries have no live definition: implement them, or (only if that cannot be done now) list them in UnsupportedSpells");
-        UnsupportedSpells.Names.Except(unresolved).Should().BeEmpty(
+        string.Join(", ", UnsupportedSpells.Names.Except(unresolved).Order(StringComparer.Ordinal)).Should().BeEmpty(
             "these listed cards now resolve in a real game: remove them from UnsupportedSpells");
     }
 

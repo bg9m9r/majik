@@ -75,6 +75,13 @@ public static class OrimSChantFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildDefinition(ctx.Card!, ctx.Resolver, ctx.Effects);
+
+    /// <summary>
     /// Build the resolve-time <see cref="SpellDefinition"/> for Orim's Chant.
     ///
     /// <para>CR 608.2b — the target player restriction is applied only when

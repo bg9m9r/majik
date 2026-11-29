@@ -142,6 +142,13 @@ public static class ApostlesBlessingFactory
         => PhyrexianManaAlternativeCost.ForPrintedCost(ManaCost.Parse("{1}{W/P}"));
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Caster);
+
+    /// <summary>
     /// Build the <see cref="SpellDefinition"/> Apostle's Blessing uses
     /// on resolution. Single 1..1 "target artifact or creature you
     /// control" request; the resolve closure grants the chosen target

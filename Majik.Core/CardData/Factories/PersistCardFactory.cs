@@ -91,6 +91,65 @@ public static class PersistCardFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildOracleSpellDefinition(ctx.Caster, ctx.Zones, ctx.Replacements, ctx.EventBus);
+
+    /// <summary>
+    /// The printed oracle text: "Return target nonlegendary creature card from
+    /// your graveyard to the battlefield with a -1/-1 counter on it." Any mana
+    /// value; no haste, no end-step exile. The candidates are gathered when
+    /// the target is chosen (CR 601.2c), and the target is rechecked as the
+    /// spell resolves (CR 608.2b).
+    /// </summary>
+    public static SpellDefinition BuildOracleSpellDefinition(
+        Player caster,
+        ZoneService? zoneService = null,
+        ReplacementBus? replacements = null,
+        IEventBus? eventBus = null)
+    {
+        ArgumentNullException.ThrowIfNull(caster);
+        static bool Eligible(ICard c, Player caster) =>
+            c.Zone == ZoneType.Graveyard
+            && c.HasType(CardType.Creature)
+            && !c.HasSupertype(CardSupertype.Legendary)
+            && caster.Zones.Graveyard.GetCards().Contains(c);
+        return new SpellDefinition(
+            Modes: Array.Empty<string>(),
+            HasVariableX: false,
+            TargetRequests: new[]
+            {
+                new TargetRequest(
+                    Description: "target nonlegendary creature card from your graveyard",
+                    MinTargets: 1,
+                    MaxTargets: 1,
+                    LegalCandidates: Array.Empty<object>(),
+                    Intent: BotIntent.Reanimate,
+                    CandidateGatherer: _ => caster.Zones.Graveyard.GetCards()
+                        .Where(c => Eligible(c, caster))
+                        .Cast<object>()
+                        .ToList()),
+            },
+            EffectFactory: chosen =>
+            {
+                if (chosen.Targets.Count == 0 || chosen.Targets[0].Count == 0) return Array.Empty<IEffect>();
+                if (chosen.Targets[0][0] is not Permanent picked) return Array.Empty<IEffect>();
+                return new IEffect[]
+                {
+                    new Effect($"{CardName}: return {picked.Name} with a -1/-1 counter", () =>
+                    {
+                        if (!Eligible(picked, caster)) return;
+                        Fx.ReturnFromGraveyardToBattlefield(picked, caster, zoneService);
+                        if (picked.Zone != ZoneType.Battlefield) return;
+                        CountersService.Add(picked, Majik.Core.Counters.CounterType.MinusOneMinusOne, 1, replacements, eventBus);
+                    }),
+                };
+            });
+    }
+
+    /// <summary>
     /// Build the cast-time <see cref="SpellDefinition"/> for Persist.
     /// Single target — a creature card in the caster's graveyard with
     /// printed mana value ≤ <see cref="ManaValueCeiling"/>. On resolution

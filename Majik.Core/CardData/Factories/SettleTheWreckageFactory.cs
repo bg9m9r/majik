@@ -86,6 +86,21 @@ public static class SettleTheWreckageFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>).
+    /// CR 506.2 — the attacking creatures are read from the live combat
+    /// membership at resolution.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Resolver, player =>
+        {
+            var combat = Majik.Core.Combat.CombatMembershipRegistryProvider.Current;
+            return combat.AttackingOrBlocking()
+                .OfType<Creature>()
+                .Where(c => combat.IsAttacking(c) && ReferenceEquals(c.Controller, player))
+                .ToList();
+        });
+
+    /// <summary>
     /// Build the <see cref="SpellDefinition"/> used when Settle the
     /// Wreckage is cast. Single 1..1 "target player" request; on
     /// resolution every attacking creature that player controls is

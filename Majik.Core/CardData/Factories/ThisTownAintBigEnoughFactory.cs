@@ -125,6 +125,13 @@ public static class ThisTownAintBigEnoughFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildDefinition(ctx.Zones);
+
+    /// <summary>
     /// Build the "Return up to two target nonland permanents to their owners'
     /// hands" SpellDefinition. Single 0..2 request (CR 115.1b — "up to two"
     /// allows zero). Mirrors <see cref="DisperseFactory.BuildDefinition"/>

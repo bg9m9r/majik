@@ -95,6 +95,13 @@ public static class BlasphemousEdictFactory
         => new(AlternativeManaCost, SacrificeCount, players);
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition();
+
+    /// <summary>
     /// Build the <see cref="SpellDefinition"/> used when Blasphemous Edict
     /// resolves. No modes, no X, no target requests (CR 115.1a — "each player"
     /// is not a chosen target). The resolve body iterates every player from the

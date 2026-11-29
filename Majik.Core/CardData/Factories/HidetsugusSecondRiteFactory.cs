@@ -54,6 +54,13 @@ public static class HidetsugusSecondRiteFactory
         (Instant)CardDefRuntime.Build(Define(), owner);
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Resolver);
+
+    /// <summary>
     /// Build the <see cref="SpellDefinition"/> Hidetsugu's Second Rite
     /// uses when cast. Single 1..1 "target opponent" request; on
     /// resolution, if the chosen player's life total equals

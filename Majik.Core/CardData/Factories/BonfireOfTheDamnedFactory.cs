@@ -102,6 +102,13 @@ public static class BonfireOfTheDamnedFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Caster, ctx.Resolver);
+
+    /// <summary>
     /// Build the <see cref="SpellDefinition"/> Bonfire of the Damned
     /// uses on resolution. <see cref="SpellDefinition.HasVariableX"/> is
     /// true so the cast flow prompts for X at cast time; resolution

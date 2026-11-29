@@ -68,6 +68,13 @@ public static class EerieInterludeFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildDefinition();
+
+    /// <summary>
     /// Build the "exile any number of target creatures you control; return
     /// them at the next end step" <see cref="SpellDefinition"/> declaratively
     /// (the <c>exile_with_return</c> verb). The single multi-target slot is

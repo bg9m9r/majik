@@ -88,6 +88,13 @@ public static class BeastieBeatdownFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems and players from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildDefinition(ctx.Resolver);
+
+    /// <summary>
     /// Build the resolve-time "delirium then one-sided power-damage"
     /// <see cref="SpellDefinition"/>.
     ///
