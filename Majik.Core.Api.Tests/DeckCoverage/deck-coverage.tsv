@@ -1,7 +1,7 @@
 deck	list	card	copies	status	detail
 Affinity	main	Arcbound Ravager	2	works	
 Affinity	main	Claws of Gix	3	works	
-Affinity	main	Emry, Lurker of the Loch	1	cannot tell	line 1 Affinity
+Affinity	main	Emry, Lurker of the Loch	1	works	
 Affinity	main	Engineered Explosives	4	cannot tell	line 1 Sunburst
 Affinity	main	Fiery Islet	4	works	
 Affinity	main	Galvanic Blast	1	works	
@@ -115,7 +115,7 @@ AzoriusLotusBelcher	main	Waterlogged Teachings	2	cannot tell	line 1 (no oracle t
 AzoriusLotusBelcher	main	Whir of Invention	4	works	
 AzoriusLotusBelcher	sideboard	Boseiju, Who Endures	2	works	
 AzoriusLotusBelcher	sideboard	Dovin's Veto	2	works	
-AzoriusLotusBelcher	sideboard	Flusterstorm	1	cannot tell	line 2 Storm
+AzoriusLotusBelcher	sideboard	Flusterstorm	1	works	
 AzoriusLotusBelcher	sideboard	Hurkyl's Recall	2	works	
 AzoriusLotusBelcher	sideboard	Mystical Dispute	2	cannot tell	line 1 This spell costs {2} less to cast if it targets a blue sp...
 AzoriusLotusBelcher	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be put into a graveyard from any...
@@ -170,7 +170,7 @@ BorosEnergy	main	Solitude	1	works
 BorosEnergy	main	Static Prison	1	works	
 BorosEnergy	main	The Legend of Roku	1	cannot tell	line 1 (no oracle text in the card data)
 BorosEnergy	main	Thraben Charm	2	cast changes nothing	resolved with no change to the game
-BorosEnergy	main	Voice of Victory	2	cannot tell	line 1 Mobilize; line 2 Your opponents can't cast spells during your turn.
+BorosEnergy	main	Voice of Victory	2	cannot tell	line 2 Your opponents can't cast spells during your turn.
 BorosEnergy	main	Windswept Heath	2	works	
 BorosEnergy	sideboard	Brotherhood's End	2	works	
 BorosEnergy	sideboard	Deflecting Palm	2	works	
@@ -681,7 +681,7 @@ RubyStorm	main	Elegant Parlor	1	works
 RubyStorm	main	Flashback	2	works	
 RubyStorm	main	Gemstone Caverns	1	cannot tell	line 1 If this card is in your opening hand and you're not the s...
 RubyStorm	main	Glimpse the Impossible	2	works	
-RubyStorm	main	Grapeshot	1	cannot tell	line 2 Storm
+RubyStorm	main	Grapeshot	1	works	
 RubyStorm	main	Manamorphose	4	works	
 RubyStorm	main	Mountain	4	works	
 RubyStorm	main	Past in Flames	3	cannot be cast	not offered as a cast with mana and targets available
@@ -700,9 +700,9 @@ RubyStorm	sideboard	Abrade	2	works
 RubyStorm	sideboard	Blood Moon	2	works	
 RubyStorm	sideboard	Brotherhood's End	1	works	
 RubyStorm	sideboard	Echoing Truth	2	works	
-RubyStorm	sideboard	Empty the Warrens	1	cannot tell	line 2 Storm
+RubyStorm	sideboard	Empty the Warrens	1	works	
 RubyStorm	sideboard	Goblin Bombardment	1	works	
-RubyStorm	sideboard	Grapeshot	1	cannot tell	line 2 Storm
+RubyStorm	sideboard	Grapeshot	1	works	
 RubyStorm	sideboard	Pyroclasm	2	works	
 RubyStorm	sideboard	Pyromancer Ascension	1	works	
 RubyStorm	sideboard	Roiling Vortex	2	works	
@@ -758,7 +758,7 @@ Yawg	main	Underground Mortuary	1	works
 Yawg	main	Verdant Catacombs	4	works	
 Yawg	main	Wastewood Verge	1	works	
 Yawg	main	Windswept Heath	2	works	
-Yawg	main	Yawgmoth, Thran Physician	4	cannot tell	line 1 Protection; line 3 {B}{B}, Discard a card: Proliferate.
+Yawg	main	Yawgmoth, Thran Physician	4	missing ability	line 1 Protection
 Yawg	main	Young Wolf	4	works	
 Yawg	sideboard	Endurance	2	works	
 Yawg	sideboard	Fatal Push	2	works	

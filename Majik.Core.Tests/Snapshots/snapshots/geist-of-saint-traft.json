@@ -17,8 +17,10 @@
   "loyalty": null,
   "abilities": {
     "keyword": {
-      "count": 0,
-      "list": []
+      "count": 1,
+      "list": [
+        "Hexproof"
+      ]
     },
     "mana": {
       "count": 0,

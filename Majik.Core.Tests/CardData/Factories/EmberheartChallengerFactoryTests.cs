@@ -100,10 +100,15 @@ public class EmberheartChallengerFactoryTests
         keywords.Should().Contain("Haste");
     }
     [Fact]
-    public void Emberheart_HasTwoTriggeredAbilities_ProwessAndValiant()
+    public void Emberheart_BuildsProwessOnlyOnALiveService()
     {
+        // #3871 — without a live layers service the factory builds no prowess
+        // (a throwaway one would pump nothing); the keyword binder builds it
+        // on the game's service.
         var card = EmberheartChallengerFactory.Create(_alice);
-        card.Abilities.OfType<TriggeredAbility>().Should().HaveCount(2);
+        card.Abilities.OfType<TriggeredAbility>().Should().ContainSingle("only the valiant trigger");
+        var live = EmberheartChallengerFactory.Create(_alice, null, null, new ContinuousEffectsService());
+        live.Abilities.OfType<TriggeredAbility>().Should().HaveCount(2, "prowess and the valiant trigger");
     }
 
     // -----------------------------------------------------------------------
