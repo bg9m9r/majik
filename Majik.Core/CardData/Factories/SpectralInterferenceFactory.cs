@@ -95,7 +95,7 @@ public static class SpectralInterferenceFactory
                 var resolved = targetResolver(raw);
                 return new IEffect[]
                 {
-                    new Effect("Spectral Interference — counter target artifact or creature spell unless its controller pays {4}", () =>
+                    new Effect("Spectral Interference — counter target artifact or creature spell unless its controller pays {4}", async rc =>
                     {
                         if (stack == null || resolved is not ISpell spell) return;
 
@@ -109,8 +109,7 @@ public static class SpectralInterferenceFactory
                         // CR 118.4 — the target's controller may pay {4} to prevent
                         // the counter. v1 auto-pays when able (same posture as
                         // Miscalculation / Mana Leak / Quench).
-                        if (spell.Controller is not null
-                            && spell.Controller.PayMana(unlessCost))
+                        if (await Majik.Core.Primitives.PayUnlessCounterRider.TryPayUnlessAsync(spell, unlessCost, rc))
                         {
                             return;
                         }

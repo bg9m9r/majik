@@ -138,7 +138,7 @@ public static class StubbornDenialFactory
                 var resolved = resolver(raw);
                 return new IEffect[]
                 {
-                    new Effect("Stubborn Denial: ferocious-conditional counter", () =>
+                    new Effect("Stubborn Denial: ferocious-conditional counter", async rc =>
                     {
                         if (stack == null || resolved is not ISpell spell) return;
 
@@ -149,8 +149,13 @@ public static class StubbornDenialFactory
                         var ferocious = IsFerociousActive(controller, effects);
                         if (!ferocious)
                         {
-                            // Unless-pay rider. Default: opponent doesn't pay.
-                            var paid = willOpponentPay?.Invoke() ?? false;
+                            // Unless-pay rider: the target's controller is asked
+                            // through the one resolution payment (#3952); a test
+                            // may supply the answer instead.
+                            var paid = willOpponentPay is { } answer
+                                ? answer()
+                                : await Majik.Core.Primitives.PayUnlessCounterRider
+                                    .TryPayUnlessAsync(spell, 1, rc).ConfigureAwait(false);
                             if (paid) return;
                         }
 

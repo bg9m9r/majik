@@ -127,7 +127,7 @@ public static class CursecatcherFactory
 
         var counterEffect = new Effect(
             "Cursecatcher — sacrifice self, then counter target spell unless its controller pays {1}",
-            () =>
+            async rc =>
             {
                 // ---- Sacrifice Cursecatcher (self-zone-move) ----
                 // CR 701.16a — the resolve closure performs the sacrifice.
@@ -152,8 +152,7 @@ public static class CursecatcherFactory
 
                 // CR 118.4 — target's controller may pay {1} to prevent
                 // the counter. v1: auto-pay if mana is available in pool.
-                if (spell.Controller is not null
-                    && spell.Controller.PayMana(Majik.Core.ValueObjects.ManaCost.Zero.AddGenericCost(1)))
+                if (await Majik.Core.Primitives.PayUnlessCounterRider.TryPayUnlessAsync(spell, Majik.Core.ValueObjects.ManaCost.Zero.AddGenericCost(1), rc))
                 {
                     // Controller paid — spell is NOT countered.
                     return;

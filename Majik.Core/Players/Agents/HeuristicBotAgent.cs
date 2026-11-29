@@ -1560,6 +1560,11 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         return Task.FromResult(picked);
     }
 
+    /// <summary>CR 118.3, 605.3a — a cost asked while a spell or ability
+    /// resolves, answered on its merits (<see cref="PaymentOfferPolicy"/>).</summary>
+    public Task<bool> ChooseToPayAsync(GameContext? ctx, PaymentOffer offer, CancellationToken ct = default)
+        => Task.FromResult(PaymentOfferPolicy.ShouldPay(offer));
+
     public Task<bool> ChooseYesNoAsync(
         string question,
         BotIntent intent,

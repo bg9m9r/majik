@@ -157,7 +157,7 @@ public static class MysticalDisputeFactory
                 {
                     new Effect(
                         "Mystical Dispute — counter target spell unless its controller pays {3}",
-                        () =>
+                        async rc =>
                         {
                             if (stack == null || resolved is not ISpell spell) return;
 
@@ -165,8 +165,7 @@ public static class MysticalDisputeFactory
                             // prevent the counter. v1 auto-pays when able
                             // (same posture as Mana Leak / Cursecatcher /
                             // Daze).
-                            if (spell.Controller is not null
-                                && spell.Controller.PayMana(unlessCost))
+                            if (await Majik.Core.Primitives.PayUnlessCounterRider.TryPayUnlessAsync(spell, unlessCost, rc))
                             {
                                 return;
                             }

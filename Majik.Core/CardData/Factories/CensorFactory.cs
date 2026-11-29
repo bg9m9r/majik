@@ -119,15 +119,14 @@ public static class CensorFactory
                 var resolved = targetResolver(raw);
                 return new IEffect[]
                 {
-                    new Effect("Censor — counter target spell unless its controller pays {1}", () =>
+                    new Effect("Censor — counter target spell unless its controller pays {1}", async rc =>
                     {
                         if (stack == null || resolved is not ISpell spell) return;
 
                         // CR 118.4 — target's controller may pay {1} to prevent
                         // the counter. v1 auto-pays when able (same posture as
                         // Mana Leak / Quench / Daze).
-                        if (spell.Controller is not null
-                            && spell.Controller.PayMana(unlessCost))
+                        if (await Majik.Core.Primitives.PayUnlessCounterRider.TryPayUnlessAsync(spell, unlessCost, rc))
                         {
                             return;
                         }

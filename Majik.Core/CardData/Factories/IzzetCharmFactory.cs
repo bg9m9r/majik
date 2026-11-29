@@ -151,7 +151,7 @@ public static class IzzetCharmFactory
         ChosenSpellParams p,
         Func<object, object> resolver,
         Majik.Core.Stack.Stack? stack) =>
-        new Effect("Izzet Charm — counter noncreature spell unless its controller pays {2}", () =>
+        new Effect("Izzet Charm — counter noncreature spell unless its controller pays {2}", async rc =>
         {
             if (stack == null) return;
             if (p.Targets.Count <= ModeCounter) return;
@@ -167,8 +167,7 @@ public static class IzzetCharmFactory
             // CR 118.4 — "unless its controller pays {2}": v1 auto-resolves.
             // If the target's controller has {2} in pool they pay and
             // the counter no-ops (same posture as DazeFactory / Mana Leak).
-            if (spell.Controller is not null
-                && spell.Controller.PayMana(ManaCost.Zero.AddGenericCost(2)))
+            if (await Majik.Core.Primitives.PayUnlessCounterRider.TryPayUnlessAsync(spell, ManaCost.Zero.AddGenericCost(2), rc))
             {
                 return;
             }

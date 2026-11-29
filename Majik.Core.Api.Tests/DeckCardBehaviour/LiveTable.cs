@@ -68,9 +68,10 @@ public sealed class LiveTable
     public HashSet<StepStateType> StepsSeen { get; } = new();
     public bool BobHadATurn { get; private set; }
 
-    /// <summary>A seat's answer to a mana prompt; null uses auto-pay (no sources).
-    /// After a refused mana answer the table answers auto-pay.</summary>
-    public Func<PromptDto, ChooseManaCommand?>? ManaAnswer { get; set; }
+    /// <summary>A seat's answer to a mana prompt (a <see cref="ChooseManaCommand"/>,
+    /// or a <see cref="CancelCastCommand"/> to cancel); null uses auto-pay (no
+    /// sources). After a refused mana answer the table answers auto-pay.</summary>
+    public Func<PromptDto, GameCommand?>? ManaAnswer { get; set; }
 
     /// <summary>
     /// Put a card built outside the deck path (a factory-built card) on

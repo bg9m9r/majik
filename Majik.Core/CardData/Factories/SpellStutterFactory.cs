@@ -111,7 +111,7 @@ public static class SpellStutterFactory
                 {
                     new Effect(
                         "Spell Stutter — counter target spell unless its controller pays {2} plus {1} per Faerie you control",
-                        () =>
+                        async rc =>
                         {
                             if (stack == null || resolved is not ISpell spell) return;
 
@@ -125,9 +125,7 @@ public static class SpellStutterFactory
                             // generic total they may do so to save their spell.
                             // v1 auto-pays when able (mirrors MetallicRebuke /
                             // Daze's unless-pay pattern).
-                            if (spell.Controller is not null
-                                && spell.Controller.PayMana(
-                                    ManaCost.Zero.AddGenericCost(unlessAmount)))
+                            if (await Majik.Core.Primitives.PayUnlessCounterRider.TryPayUnlessAsync(spell, ManaCost.Zero.AddGenericCost(unlessAmount), rc))
                             {
                                 return; // paid — counter no-ops, spell survives
                             }

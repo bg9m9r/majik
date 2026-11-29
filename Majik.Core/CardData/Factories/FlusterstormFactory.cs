@@ -119,7 +119,7 @@ public static class FlusterstormFactory
                 {
                     new Effect(
                         $"{CardName} — counter target instant or sorcery spell unless its controller pays {{{UnlessPayN}}}",
-                        () =>
+                        async rc =>
                         {
                             if (stack == null || resolved is not ISpell spell) return;
 
@@ -136,8 +136,7 @@ public static class FlusterstormFactory
                             // CR 118.4 — if the target's controller has {1}
                             // in their mana pool, they auto-pay (v1 auto-pay
                             // posture). Flusterstorm no-ops.
-                            if (spell.Controller is not null
-                                && spell.Controller.PayMana(unlessCost))
+                            if (await Majik.Core.Primitives.PayUnlessCounterRider.TryPayUnlessAsync(spell, unlessCost, rc))
                             {
                                 return;
                             }

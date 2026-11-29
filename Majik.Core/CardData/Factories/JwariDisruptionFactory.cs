@@ -139,15 +139,14 @@ public static class JwariDisruptionFactory
                 var resolved = targetResolver(raw);
                 return new IEffect[]
                 {
-                    new Effect("Jwari Disruption — counter target spell unless its controller pays {1}", () =>
+                    new Effect("Jwari Disruption — counter target spell unless its controller pays {1}", async rc =>
                     {
                         if (stack == null || resolved is not ISpell spell) return;
 
                         // CR 118.4 — target's controller may pay {1} to prevent
                         // the counter. v1 auto-pays when able (same posture as
                         // Quench / Mana Leak / Daze / Mystical Dispute).
-                        if (spell.Controller is not null
-                            && spell.Controller.PayMana(unlessCost))
+                        if (await Majik.Core.Primitives.PayUnlessCounterRider.TryPayUnlessAsync(spell, unlessCost, rc))
                         {
                             return;
                         }

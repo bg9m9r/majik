@@ -58,17 +58,12 @@ internal static class OptionalManaRider
                 // "yes" attempt the {cost} payment via the shared Player.PayMana
                 // primitive. A decline OR an unpayable cost skips the ENTIRE "if
                 // you do" effect block.
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
-                var wantsToPay = agent != null
-                    && await agent.ChooseYesNoAsync(
-                            ctx.Game,
-                            $"Pay {cost}?",
-                            cardName,
-                            ctx.Ct)
-                        .ConfigureAwait(false);
-                if (!wantsToPay) return;
-                if (!controller.ManaPool.CanPay(cost)) return;
-                if (!controller.PayMana(cost)) return;
+                // Through the one resolution payment (#3952, CR 605.3a): asked
+                // only when payable from the pool and untapped sources.
+                if (Majik.Core.Primitives.ResolutionPayment.AgentFor(controller, ctx) == null) return; // no seat: not paid (as before)
+                var offer = PaymentOffer.MayPay(controller, cost, card,
+                    $"run {cardName}'s \"if you do\" effect", BotIntent.Buff);
+                if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(offer, ctx).ConfigureAwait(false)) return;
 
                 // Payment made — run the gated effects in printed order with the
                 // live resolution context (so a wrapped targeted effect reads its

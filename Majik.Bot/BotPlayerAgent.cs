@@ -387,6 +387,15 @@ public sealed class BotPlayerAgent : IPlayerAgent
         => WrapAsync(() => true, ct);
 
     /// <summary>
+    /// CR 118.3, 605.3a — a cost asked while a spell or ability resolves
+    /// (Mana Leak's tax, a Pact, echo): answered on its merits by
+    /// <see cref="PaymentOfferPolicy"/>; the mana is then named through
+    /// <see cref="ChooseManaSourcesAsync"/> as for any payment.
+    /// </summary>
+    public Task<bool> ChooseToPayAsync(GameContext? ctx, PaymentOffer offer, CancellationToken ct = default)
+        => WrapAsync(() => PaymentOfferPolicy.ShouldPay(offer), ct);
+
+    /// <summary>
     /// PLAN 01 (Slice C) — declarative choice sink. Yes/No routes through this
     /// bot's wire Yes/No posture (always accept); PickOne/PickN return the
     /// first candidate(s) (or decline when optional with no candidates),

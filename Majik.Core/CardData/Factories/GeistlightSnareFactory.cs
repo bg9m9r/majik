@@ -180,15 +180,14 @@ public static class GeistlightSnareFactory
                 {
                     new Effect(
                         "Geistlight Snare — counter target spell unless its controller pays {3}",
-                        () =>
+                        async rc =>
                         {
                             if (stack == null || resolved is not ISpell spell) return;
 
                             // CR 118.4 — target's controller may pay {3} to
                             // prevent the counter. v1 auto-pays when able (same
                             // posture as Mystical Dispute / Mana Leak / Daze).
-                            if (spell.Controller is not null
-                                && spell.Controller.PayMana(unlessCost))
+                            if (await Majik.Core.Primitives.PayUnlessCounterRider.TryPayUnlessAsync(spell, unlessCost, rc))
                             {
                                 return;
                             }

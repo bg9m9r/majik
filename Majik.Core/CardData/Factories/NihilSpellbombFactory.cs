@@ -184,14 +184,15 @@ public static class NihilSpellbombFactory
         // ----------------------------------------------------------------
         var diesEffect = new Effect(
             "Nihil Spellbomb: may pay {B} to draw a card",
-            () =>
+            async ctx =>
             {
                 // "You may pay {B}. If you do, draw a card."
                 // v1 auto-accepts when the pool has the mana.
                 var cost = ManaCost.Parse("{B}");
-                if (!owner.ManaPool.CanPay(cost)) return;
-
-                owner.PayMana(cost);
+                // "You may pay": through the one resolution payment (#3952, CR 605.3a).
+                if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
+                        Majik.Core.Players.Agents.PaymentOffer.MayPay(owner, cost, spellbomb, "draw a card", Majik.Core.Cards.BotIntent.Draw), ctx)
+                    .ConfigureAwait(false)) return;
 
                 var top = owner.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null)

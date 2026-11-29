@@ -96,7 +96,7 @@ public static class SpellPierceFactory
                 {
                     new Effect(
                         $"{CardName} — counter target noncreature spell unless its controller pays {{{UnlessPayN}}}",
-                        () =>
+                        async rc =>
                         {
                             if (stack == null || resolved is not ISpell spell) return;
 
@@ -108,8 +108,7 @@ public static class SpellPierceFactory
                             // CR 118.4 — if the target's controller has
                             // {2} in their mana pool, they auto-pay (v1
                             // auto-pay posture). Spell Pierce no-ops.
-                            if (spell.Controller is not null
-                                && spell.Controller.PayMana(unlessCost))
+                            if (await Majik.Core.Primitives.PayUnlessCounterRider.TryPayUnlessAsync(spell, unlessCost, rc))
                             {
                                 return;
                             }

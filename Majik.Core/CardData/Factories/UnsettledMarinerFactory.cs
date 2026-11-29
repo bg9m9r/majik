@@ -194,7 +194,7 @@ public static class UnsettledMarinerFactory
 
         var counterEffect = new Effect(
             $"{CardName} — counter that spell or ability unless its controller pays {{1}}",
-            () =>
+            async rc =>
             {
                 var source = capturedSource;
                 capturedSource = null;
@@ -207,7 +207,8 @@ public static class UnsettledMarinerFactory
                 // CR 113.3 / 702.21f — "unless its controller pays {1}". The
                 // cost is paid only when the controller both CAN and (in v1)
                 // auto-chooses to. Pay when able is the rational play.
-                if (ControllerPaidTax(source))
+                if (await Majik.Core.Primitives.PayUnlessCounterRider
+                        .TryPayUnlessAsync(source, ManaCost.Zero.AddGenericCost(1), rc).ConfigureAwait(false))
                 {
                     return; // paid → not countered.
                 }
@@ -260,18 +261,5 @@ public static class UnsettledMarinerFactory
             default:
                 return false;
         }
-    }
-
-    /// <summary>
-    /// CR 113.3 — may the targeting object's controller pay the {1} tax? v1
-    /// auto-pays from their floating mana pool when able (same posture as
-    /// Ward / Mausoleum Wanderer / Mana Leak). Returns true when paid (so the
-    /// spell/ability is NOT countered).
-    /// </summary>
-    private static bool ControllerPaidTax(IStackObject source)
-    {
-        var payer = source.Controller;
-        if (payer == null) return false;
-        return payer.PayMana(ManaCost.Zero.AddGenericCost(1));
     }
 }

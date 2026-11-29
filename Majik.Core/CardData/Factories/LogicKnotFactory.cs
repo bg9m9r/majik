@@ -98,7 +98,7 @@ public static class LogicKnotFactory
                 var xChoice = p.X ?? 0;
                 return new IEffect[]
                 {
-                    new Effect("Logic Knot — counter target spell unless its controller pays {X}", () =>
+                    new Effect("Logic Knot — counter target spell unless its controller pays {X}", async rc =>
                     {
                         if (stack == null || resolved is not ISpell spell) return;
 
@@ -116,8 +116,7 @@ public static class LogicKnotFactory
                         // controller can satisfy trivially — PayMana
                         // succeeds with an empty cost, so the spell is
                         // not countered. That matches the printed text.
-                        if (spell.Controller is not null
-                            && spell.Controller.PayMana(unlessCost))
+                        if (await Majik.Core.Primitives.PayUnlessCounterRider.TryPayUnlessAsync(spell, unlessCost, rc))
                         {
                             return;
                         }

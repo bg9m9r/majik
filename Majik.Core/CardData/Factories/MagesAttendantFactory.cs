@@ -225,7 +225,7 @@ public static class MagesAttendantFactory
 
         var counterEffect = new Effect(
             $"{WizardTokenName} token — counter target noncreature spell unless its controller pays {{{UnlessPayN}}}",
-            () => ResolveCounterActivation(ability, stack));
+            ctx => ResolveCounterActivationAsync(ability, stack, ctx));
 
         ability = new ActivatedAbility(
             source: token,
@@ -258,16 +258,18 @@ public static class MagesAttendantFactory
 
     // --- Counter-unless-pay-{1} (CR 701.5 / CR 608.2b / CR 118.4) ----------
 
-    private static void ResolveCounterActivation(
+    private static async ValueTask ResolveCounterActivationAsync(
         ActivatedAbility? ability,
-        Majik.Core.Stack.Stack? stack)
+        Majik.Core.Stack.Stack? stack,
+        ResolutionContext ctx)
     {
         if (ability == null || stack == null) return;
 
         var spell = ResolveTargetSpell(ability);
         if (spell == null) return;
 
-        if (ControllerPaidUnless(spell))
+        if (await Majik.Core.Primitives.PayUnlessCounterRider
+                .TryPayUnlessAsync(spell, ManaCost.Zero.AddGenericCost(UnlessPayN), ctx).ConfigureAwait(false))
         {
             // Controller paid {1} — spell is NOT countered (CR 118.4).
             return;
@@ -293,14 +295,5 @@ public static class MagesAttendantFactory
         if (targetCard.HasType(CardType.Creature)) return null;
 
         return spell;
-    }
-
-    private static bool ControllerPaidUnless(ISpell spell)
-    {
-        // CR 118.4 — the target's controller may pay {1}. v1 auto-pays when
-        // mana is available (same posture as Spell Pierce / Daze / Mana Leak /
-        // Mausoleum Wanderer).
-        if (spell.Controller is null) return false;
-        return spell.Controller.PayMana(ManaCost.Zero.AddGenericCost(UnlessPayN));
     }
 }

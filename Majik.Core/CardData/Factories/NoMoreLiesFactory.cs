@@ -119,15 +119,14 @@ public static class NoMoreLiesFactory
                 {
                     new Effect(
                         "No More Lies — counter target spell unless its controller pays {3}; exile it if countered",
-                        () =>
+                        async rc =>
                         {
                             if (stack == null || resolved is not ISpell spell) return;
 
                             // CR 118.4 — target's controller may pay {3} to
                             // prevent the counter. v1 auto-pays when able (same
                             // posture as Geistlight Snare / Mystical Dispute).
-                            if (spell.Controller is not null
-                                && spell.Controller.PayMana(unlessCost))
+                            if (await Majik.Core.Primitives.PayUnlessCounterRider.TryPayUnlessAsync(spell, unlessCost, rc))
                             {
                                 return;
                             }

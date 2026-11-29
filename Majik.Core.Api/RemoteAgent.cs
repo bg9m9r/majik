@@ -2088,6 +2088,15 @@ public sealed class RemoteAgent : IPlayerAgent
     /// <see cref="YesNoViewDto"/> on the prompt payload and awaits a
     /// <see cref="ChooseYesNoCommand"/> back from the client.
     /// </summary>
+    /// <summary>
+    /// CR 118.3, 605.3a — a cost asked while a spell or ability resolves
+    /// (Mana Leak's tax, a Pact, echo): the person sees the same Yes/No prompt
+    /// (<see cref="YesNoViewDto"/>, answered with <see cref="ChooseYesNoCommand"/>)
+    /// as for an attack tax; on yes the engine follows with the mana prompt.
+    /// </summary>
+    public Task<bool> ChooseToPayAsync(GameContext? ctx, PaymentOffer offer, CancellationToken ct = default)
+        => ChooseYesNoAsync(ctx, offer.Question, offer.SourceName, ct);
+
     public Task<bool> ChooseYesNoAsync(
         GameContext? ctx,
         string question,

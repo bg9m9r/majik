@@ -252,27 +252,17 @@ public static class ZoralineCosmosCallerFactory
         // payable BEFORE prompting is not required, but pay only on yes.
         var manaCost = ManaCost.Parse(ReflexiveManaCost);
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
         // A null agent (raw shape path) means no decision surface — treat as
         // "did not pay" so the reflexive block is skipped (clean no-op).
-        if (agent == null) return;
+        if (Majik.Core.Primitives.ResolutionPayment.AgentFor(controller, ctx) == null) return;
 
-        var wantsToPay = await agent
-            .ChooseYesNoAsync(
-                ctx.Game,
-                $"Pay {ReflexiveManaCost} and {ReflexiveLifeCost} life?",
-                CardName,
-                ctx.Ct)
-            .ConfigureAwait(false);
-        if (!wantsToPay) return;
-
-        // CR 601.2b — an optional cost that can't be paid isn't paid. Both
-        // halves must be payable; the life requirement is the controller
-        // having at least 2 life to lose as a cost (CR 118.4 / 119.4).
-        if (!controller.ManaPool.CanPay(manaCost)) return;
-        if (controller.LifeTotal < ReflexiveLifeCost) return;
-        if (!controller.PayMana(manaCost)) return;
-        controller.LoseLife(ReflexiveLifeCost);
+        // CR 601.2b — both halves, through the one resolution payment (#3952):
+        // asked only when the mana (pool and untapped sources, CR 605.3a) and
+        // the life (CR 119.4) can both be paid.
+        var offer = PaymentOffer.MayPay(controller, manaCost, zoraline,
+            "return a nonland permanent card with mana value 3 or less from your graveyard",
+            BotIntent.Reanimate, new Majik.Core.Costs.ICost[] { new Majik.Core.Costs.PayLifeCost(ReflexiveLifeCost) });
+        if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(offer, ctx).ConfigureAwait(false)) return;
 
         // "When you do, return target nonland permanent card with mana value
         // 3 or less from your graveyard …" — the reflexive sub-effect.
