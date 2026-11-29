@@ -293,7 +293,7 @@ public static class PriorityLegalActions
         var spend = ManaSpendContext.ForAbilityCost(source);
         var payment = new CostPayment();
         if (payment.CanPayCosts(self, ability.Costs, spend)) return true;
-        if (ActivationMana.ManaPart(ability.Costs) is not { } mana) return false;
+        if (ActivationMana.ManaPart(ability.Costs, self) is not { } mana) return false;
         if (!payment.CanPayCosts(self, ActivationMana.NonMana(ability.Costs), spend)) return false;
         // CR 106.4 — only mana this ability's cost may spend: a source's
         // restricted ability (Ancient Ziggurat: creature spells only) and
