@@ -206,8 +206,6 @@ public static class GoryosVengeanceFactory
             };
         });
 
-    private static Player caster(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) => ctx.Caster;
-
     private static void ResolveBody(
         Player caster,
         ZoneService? zoneService,
@@ -268,11 +266,15 @@ public static class GoryosVengeanceFactory
         if (triggers == null) return;
 
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
+        // CR 400.7 — "it" is the object that entered: one that left and came
+        // back since is a new object, and the delayed exile does not follow it.
+        var enteredAs = (pick as Majik.Core.Cards.Card)?.ZoneChangeCount;
         var exileEffect = new Effect(
             $"{CardName}: exile {pick.Name} at next end step",
             () =>
             {
                 if (pick.Zone != ZoneType.Battlefield) return;
+                if ((pick as Majik.Core.Cards.Card)?.ZoneChangeCount != enteredAs) return;
                 var battlefield = pick.Controller?.Zones.Battlefield;
                 if (battlefield == null) return;
                 if (!battlefield.GetCards().Contains(pick)) return;

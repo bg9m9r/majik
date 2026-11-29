@@ -139,12 +139,29 @@ public static partial class TargetCandidateService
     /// description has no such rider.</summary>
     internal static Func<ICard, bool>? KeywordAbilityRider(string? description)
     {
-        var m = KeywordRider.Match((description ?? string.Empty).ToLowerInvariant());
+        var d = (description ?? string.Empty).ToLowerInvariant();
+        var m = KeywordRider.Match(d);
         if (!m.Success) return null;
         var with = m.Groups[1].Value == "with";
         var keyword = Regex.Replace(m.Groups[2].Value, @"\s+", " ");
-        return c => HasKeyword(c, keyword) == with;
+        // In a list of types the rider belongs to the word it follows:
+        // "artifact, enchantment, or creature with flying" (Airship Crash)
+        // is an artifact, an enchantment, or a creature with flying
+        // (CR 115.1). A permanent of another listed type needs no keyword.
+        var riderWord = Regex.Match(m.Value, @"^\w+").Value;
+        var others = ListedTypes.Matches(d[..m.Index])
+            .Select(x => x.Groups[1].Value)
+            .Where(w => w != riderWord.TrimEnd('s'))
+            .Select(w => Enum.Parse<CardType>(w, ignoreCase: true))
+            .Distinct()
+            .ToList();
+        if (others.Count == 0) return c => HasKeyword(c, keyword) == with;
+        return c => others.Any(c.HasType) || HasKeyword(c, keyword) == with;
     }
+
+    private static readonly Regex ListedTypes = new(
+        @"\b(artifact|creature|enchantment|land|planeswalker)s?\s*(?:,|\bor\b)",
+        RegexOptions.CultureInvariant);
 
     private static bool HasKeyword(ICard c, string keyword)
     {

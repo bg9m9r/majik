@@ -144,4 +144,42 @@ public partial class FactorySpellsInAGameTests
         hasty.Should().BeTrue("CR 702.10 — it gains haste");
         griselbrand.Zone.Should().Be(ZoneType.Exile, "CR 603.7 — it is exiled at the beginning of the next end step");
     }
+
+    [Fact]
+    public async Task AirshipCrash_IsOfferedArtifactsEnchantmentsAndFlyingCreatures_AndDestroysAnArtifact()
+    {
+        var alice = new Seat { Hand = ["Airship Crash"], Lands = Lands(CardSubtype.Forest, 3) };
+        var bob = new Seat { Battlefield = ["Mind Stone", "Spreading Seas", "Birds of Paradise", "Grizzly Bears"] };
+        var t = Build(alice, bob);
+        var offered = OfferedToAlice(t);
+        var stone = t.Find(t.Bob, "Mind Stone", ZoneType.Battlefield)!;
+
+        await Play(t, alice, bob, 1, 0,
+            new Step(true, "Airship Crash", () => true) { Targets = ["Mind Stone"] });
+
+        offered.Should().Contain(new[] { "Mind Stone", "Spreading Seas", "Birds of Paradise" },
+            "an artifact, an enchantment, or a creature with flying (CR 115.1)");
+        offered.Should().NotContain("Grizzly Bears", "a creature without flying is not a legal target");
+        stone.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
+    [Fact]
+    public async Task GoryosVengeance_DoesNotExileTheCreature_IfItLeftAndCameBack()
+    {
+        var alice = new Seat
+        {
+            Hand = ["Goryo's Vengeance", "Ephemerate"], Graveyard = ["Griselbrand"],
+            Lands = [CardSubtype.Swamp, CardSubtype.Swamp, CardSubtype.Plains],
+        };
+        var t = Build(alice, new Seat());
+        var griselbrand = t.Find(t.Alice, "Griselbrand", ZoneType.Graveyard)!;
+
+        await Play(t, alice, new Seat(), 1, 0,
+            new Step(true, "Goryo's Vengeance", () => true) { Targets = ["Griselbrand"] },
+            new Step(true, "Ephemerate", () => griselbrand.Zone == ZoneType.Battlefield) { Targets = ["Griselbrand"] });
+
+        t.Alice.Zones.Exile.GetCards().Should().Contain(c => c.Name == "Ephemerate", "control: Ephemerate resolved");
+        griselbrand.Zone.Should().Be(ZoneType.Battlefield,
+            "CR 400.7 — after Ephemerate it is a new object, and Goryo's delayed exile does not follow it");
+    }
 }
