@@ -21,7 +21,7 @@ public class DeckValidationTableTests(ITestOutputHelper output)
     /// <summary>Unproved lines per deck. Must equal the table's gap; shrink-only.</summary>
     private static readonly Dictionary<string, int> GapAllowance = new(StringComparer.Ordinal)
     {
-        ["Burn"] = 74,
+        ["Burn"] = 72,
         ["Yawg"] = 75,
     };
 
