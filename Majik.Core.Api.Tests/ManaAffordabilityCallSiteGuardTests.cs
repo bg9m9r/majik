@@ -27,11 +27,11 @@ public sealed class ManaAffordabilityCallSiteGuardTests
         [("Majik.Core/Costs/ActivationMana.cs", "TrySelectSourcesAllowing")] = (2, AnySource),     // prompt or no prompt; CanProduce
         [("Majik.Core/Game/SpellCastFlow.cs", "CanPayWithAnySource")] = (1, AnySource),            // escalate pre-check
         [("Majik.Core/Game/TurnDriver.cs", "CanAfford")] = (1, AutoPay),
-        [("Majik.Core/Game/TurnDriver.cs", "TryAutoSelectSources")] = (1, AutoPay),
+        [("Majik.Core/Game/TurnDriver.cs", "TryAutoSelectSources")] = (3, AutoPay),          // cast; suspend's prompt flag and empty answer
         [("Majik.Core/Game/TurnDriver.cs", "TrySelectSourcesAllowing")] = (1, AnySource),          // activation stale-proposal check
         [("Majik.Core.Api/GameFacade.cs", "CanAfford")] = (1, AutoPay),
         // The legal-action offer's own source model: every untapped mana ability counts, a Treasure's too.
-        [("Majik.Core.Api/PriorityLegalActions.cs", "CanAfford")] = (6, AnySource),
+        [("Majik.Core.Api/PriorityLegalActions.cs", "CanAfford")] = (7, AnySource),
         [("Majik.Core.Api/GameFacade.cs", "TryAutoSelectSources")] = (1, AutoPay),
         [("Majik.Bot/BotPlayerAgent.cs", "TryAutoSelectSources")] = (1, AutoPay),
         [("Majik.Bot/BotPlayerAgent.cs", "TrySelectSourcesAllowing")] = (1, BotNames),
