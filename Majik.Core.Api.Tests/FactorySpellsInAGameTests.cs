@@ -52,6 +52,8 @@ public partial class FactorySpellsInAGameTests
         public bool DeclineCascade { get; init; }
         /// <summary>Yes/no questions containing any of these are answered no.</summary>
         public string[] No { get; init; } = [];
+        /// <summary>Answer card choices with no card (a "you may choose" decline).</summary>
+        public bool DeclineChoices { get; init; }
         /// <summary>Cards this seat discards at cleanup (CR 514.1); the rest of
         /// the excess is filler first, so the script's own cards stay in hand.</summary>
         public string[] Discard { get; init; } = [];
@@ -257,6 +259,8 @@ public partial class FactorySpellsInAGameTests
                     var ordered = hand.OrderBy(c => seat.Discard.Contains(c.Name) ? 0 : c.Name == "Wastes" ? 1 : 2).ToList();
                     answer = new ChoiceCommand(view.Kind, ordered.Take(view.Min).Select(c => c.InstanceId).ToList());
                 }
+                else if (seat.DeclineChoices)
+                    answer = new ChoiceCommand(view.Kind, Array.Empty<Guid>());
                 else
                 {
                     var pool = p.Candidates ?? Array.Empty<CardSnapshotDto>();
@@ -343,7 +347,16 @@ public partial class FactorySpellsInAGameTests
                 var sent = answer with { PlayerId = p.PlayerId };
                 _ = f.SubmitAsync(sent).ContinueWith(r =>
                 {
-                    lock (problems) problems.Add($"{sent.GetType().Name} rejected: {r.Exception!.InnerException!.Message}");
+                    var why = r.Exception!.InnerException!.Message;
+                    if (sent is ChooseManaCommand)
+                    {
+                        // A refused mana answer keeps the prompt open (CR 601.2g):
+                        // log it with the prompts and cancel the cast.
+                        lock (t.Prompts) t.Prompts.Add($"{(sent.PlayerId == t.Alice.Id ? "A" : "B")}:refused: {why}");
+                        _ = f.SubmitAsync(new CancelCastCommand { PlayerId = sent.PlayerId });
+                        return;
+                    }
+                    lock (problems) problems.Add($"{sent.GetType().Name} rejected: {why}");
                 }, TaskContinuationOptions.OnlyOnFaulted);
             }
         }
@@ -668,9 +681,9 @@ public partial class FactorySpellsInAGameTests
     /// <summary>
     /// Issue 3611 follow-up. With the payment search budget lowered so the
     /// check cannot finish, a card is offered although the lands cannot pay
-    /// it ({W}{W}{U}{U} from three W/U lands and a G land). Casting it with
-    /// the chosen sources fails at payment: the cast is reversed with no mana
-    /// spent, the player is told why, and keeps priority (CR 732.1).
+    /// it ({W}{W}{U}{U} from three W/U lands and a G land). The answer naming
+    /// those lands is refused with the reason (CR 601.2g, #3708); the player
+    /// cancels, no mana is spent, and they keep priority (CR 732.1).
     /// </summary>
     [Fact]
     [ExpectsContainedFault]
@@ -706,9 +719,10 @@ public partial class FactorySpellsInAGameTests
         lands.Should().OnlyContain(l => !l.IsTapped, "no mana is spent on a reversed cast");
         t.Alice.ManaPool.IsEmpty.Should().BeTrue();
         t.Cast.Should().NotContain("Quad Pip Sphinx");
-        var noticed = t.Prompts.FindIndex(p => p.StartsWith("A:") && p.Contains("notice:") && p.Contains("Quad Pip Sphinx") && p.Contains("mana payment failed"));
-        noticed.Should().BeGreaterThan(-1, $"the player is told the cast was reversed (prompts: {string.Join(" | ", t.Prompts.Take(20))})");
-        t.Prompts[noticed].Should().StartWith("A:" + nameof(PassPriorityCommand), "the caster keeps priority (CR 732.1)");
+        var refused = t.Prompts.FindIndex(p => p.StartsWith("A:refused:") && p.Contains("for Quad Pip Sphinx"));
+        refused.Should().BeGreaterThan(-1, $"the player is told why the answer cannot pay (prompts: {string.Join(" | ", t.Prompts.Take(20))})");
+        t.Prompts.Skip(refused + 1).First(p => p.StartsWith("A:") && !p.StartsWith("A:refused:"))
+            .Should().StartWith("A:" + nameof(PassPriorityCommand), "the caster keeps priority (CR 732.1)");
     }
 
     // -----------------------------------------------------------------------
