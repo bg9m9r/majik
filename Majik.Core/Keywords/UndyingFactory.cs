@@ -63,11 +63,17 @@ public static class UndyingFactory
             var owner = source.Owner;
             if (owner == null) return;
 
-            // Move from graveyard to battlefield (CR 702.93b).
+            // Move from graveyard to battlefield under its owner's control
+            // (CR 702.93b). In a live game the add is a move the game sees
+            // (#3929, Zones.Zone): replacements apply and the move is
+            // announced once, so enters triggers and "entered from your
+            // graveyard" see it.
             owner.Zones.Graveyard.RemoveCard(source);
             owner.Zones.Battlefield.AddCard(source);
             source.SetZone(ZoneType.Battlefield);
             source.SetController(owner);
+            // A replacement sent it elsewhere (Containment Priest exiles it).
+            if (source.Zone != ZoneType.Battlefield) return;
 
             // CR 121.2 — counters left the battlefield when the creature died.
             // Clear the bag so the second death accurately shows no counters.
@@ -79,7 +85,10 @@ public static class UndyingFactory
             // Undying grant: one +1/+1 counter (CR 702.93b). Routed via
             // CountersService so Hardened Scales / Doubling Season can
             // rewrite the count on the return (CR 614).
-            CountersService.Add(source, CounterType.PlusOnePlusOne, 1, replacements);
+            // The live game's bus when the card was built without one (the
+            // deck build), so Hardened Scales applies in a real game (#3929).
+            CountersService.Add(source, CounterType.PlusOnePlusOne, 1,
+                replacements ?? ZoneServiceRegistry.Get(owner)?.Replacements);
 
             // Permanent ETB bookkeeping (summoning sickness is already true
             // from construction; re-mark the entry timestamp).

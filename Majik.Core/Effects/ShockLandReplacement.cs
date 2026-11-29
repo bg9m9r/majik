@@ -38,6 +38,9 @@ public sealed class ShockLandReplacement : IReplacementEffect<ZoneMoveIntent>
     public bool OneShot => false;
     public object? Tag => this;
 
+    /// <summary>#3929 — "you may pay 2 life": a player's choice.</summary>
+    public bool RequiresChoice => true;
+
     public bool Applies(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
         ReferenceEquals(intent.Card, _land)
         && intent.ToZone == ZoneType.Battlefield

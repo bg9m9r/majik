@@ -127,6 +127,9 @@ public sealed class EntersAsCopyReplacement : IReplacementEffect<ZoneMoveIntent>
     public bool OneShot => false;
     public object? Tag => this;
 
+    /// <summary>#3929 — "you may have it enter as a copy": a player's choice.</summary>
+    public bool RequiresChoice => true;
+
     public bool Applies(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
         ReferenceEquals(intent.Card, _card)
         && intent.ToZone == ZoneType.Battlefield

@@ -46,6 +46,9 @@ public sealed class LiveTable
     /// it (escalate's modes); null = the minimum, at least one.</summary>
     public int? ChoiceTake { get; set; }
 
+    /// <summary>The answer to every yes/no question ("may", "pay 2 life?").</summary>
+    public bool YesNoAnswer { get; set; } = true;
+
     /// <summary>A surveil puts every card it looks at into the graveyard
     /// (default: back on top).</summary>
     public bool SurveilToGraveyard { get; set; }
@@ -95,7 +98,39 @@ public sealed class LiveTable
                     Problems.Add($"{moved.Name}'s move {e.FromZone} -> {e.ToZone} was announced twice");
             }
         });
+        facade.Zones.ZoneChangedOutsideCommit += (card, from, to) =>
+        {
+            lock (Problems)
+            {
+                if (UnfunnelledDestinations.Contains(to)) UnannouncedChanges.Add($"{card.Name}: {from} -> {to}");
+                else if (FunnelledDestinations.Contains(to))
+                    Problems.Add($"{card.Name}'s move {from} -> {to} was made outside the zone service: not replaced, not announced (#3929)");
+            }
+        };
+        facade.Zones.ChoiceReplacementSkipped += (card, replacement) =>
+        {
+            lock (Problems) ChoiceSkips.Add($"{card.Name}: {replacement.GetType().Name}");
+        };
     }
+
+    /// <summary>#3929 — destinations every move into which goes through the
+    /// zone service in a live game.</summary>
+    public static readonly IReadOnlySet<ZoneType> FunnelledDestinations =
+        new HashSet<ZoneType> { ZoneType.Graveyard, ZoneType.Exile, ZoneType.Battlefield };
+
+    /// <summary>Destinations not yet funnelled (hand #3932, library #3933):
+    /// their unannounced moves are recorded in <see cref="UnannouncedChanges"/>,
+    /// not failed. Shrink-only. Stack and command moves are not zone-service
+    /// moves (a cast is announced as a cast).</summary>
+    public static readonly IReadOnlySet<ZoneType> UnfunnelledDestinations =
+        new HashSet<ZoneType> { ZoneType.Hand, ZoneType.Library };
+
+    /// <summary>Replacements that needed a choice and met a direct add, so
+    /// were not applied (#3929; see <c>ZoneService.CommitDirectMove</c>).</summary>
+    public List<string> ChoiceSkips { get; } = new();
+
+    /// <summary>Unannounced moves into a destination not yet funnelled.</summary>
+    public List<string> UnannouncedChanges { get; } = new();
 
     /// <summary>
     /// The opening hand is drawn on top of the placed hand. At a seat's first
@@ -225,11 +260,11 @@ public sealed class LiveTable
         if (Expects(nameof(ChooseXCommand))) return new ChooseXCommand(Math.Clamp(1, p.MinX ?? 0, p.MaxX ?? 1));
         if (Expects(nameof(ChooseModeCommand)))
             return new ChooseModeCommand(p.ModeOptions?.FirstOrDefault(m => m.IsChoosable)?.Index ?? 0);
-        if (Expects(nameof(ChooseYesNoCommand))) return new ChooseYesNoCommand(true);
+        if (Expects(nameof(ChooseYesNoCommand))) return new ChooseYesNoCommand(YesNoAnswer);
         if (Expects(nameof(ChoiceCommand)))
         {
             var view = p.ChoiceView!;
-            if (view.Kind == "YesNo") return new ChoiceCommand(view.Kind, Array.Empty<Guid>(), YesNo: true);
+            if (view.Kind == "YesNo") return new ChoiceCommand(view.Kind, Array.Empty<Guid>(), YesNo: YesNoAnswer);
             var options = p.ChoiceOptions?.Select(o => (o.Id, o.Label)).ToList()
                 ?? (p.Candidates ?? Array.Empty<CardSnapshotDto>()).Select(c => (c.InstanceId, c.Name)).ToList();
             var ordered = options
