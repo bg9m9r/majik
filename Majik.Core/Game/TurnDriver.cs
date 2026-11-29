@@ -1073,7 +1073,8 @@ public sealed class TurnDriver
                 // hand, same as before.
                 if (payment.Sources.Count == 0
                     && !actor.ManaPool.CanPay(cost)
-                    && manaResolver.TryAutoSelectSources(actor, cost, out var autoPayment))
+                    && manaResolver.TryAutoSelectSources(actor, cost, out var autoPayment, exclude: null,
+                        spend: Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor)))
                 {
                     payment = autoPayment;
                 }

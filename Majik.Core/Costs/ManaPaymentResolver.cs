@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Effects;
+using Majik.Core.Mana;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
@@ -93,7 +94,7 @@ public sealed class ManaPaymentResolver
     /// <see cref="Pay(Player, ManaCost, ManaPayment)"/> and <see cref="ProduceFor"/>
     /// so offering, producing and paying pick the same abilities.
     /// </summary>
-    private List<IManaAbility>? PickAbilities(Player payer, ManaCost matchCost, ManaPayment payment)
+    private List<IManaAbility>? PickAbilities(Player payer, ManaCost matchCost, ManaPayment payment, ManaSpendContext? spend = null)
     {
         // Pick the best ability per source given the cost. Dual / any-colour
         // lands (Sacred Foundry, Mox Opal) bind multiple ManaAbility options;
@@ -124,7 +125,7 @@ public sealed class ManaPaymentResolver
             // CR 605.3a — only an ability that can be activated now is a
             // payment option (it threw "Cannot activate mana ability" when the
             // pick landed on one that could not, which rewound the cast).
-            var activatable = options.Where(o => { try { return o.CanActivate(); } catch (InvalidOperationException) { return false; } }).ToList();
+            var activatable = options.Where(o => Permitted(o, spend) && SafeCanActivate(o)).ToList();
             if (activatable.Count == 0) return null;
             options = activatable;
             optionsPerSource.Add(options);
@@ -159,8 +160,9 @@ public sealed class ManaPaymentResolver
         }
 
         // Simulate adding mana into a copy of the pool to verify the cost
-        // is payable BEFORE we tap anything.
-        var simulated = payer.ManaPool;
+        // is payable BEFORE we tap anything. Under a spend context only the
+        // floating mana it may spend counts (CR 106.4).
+        var simulated = spend is { } sc ? payer.SpendablePool(sc) : payer.ManaPool;
         var produced = new List<ManaCost>(abilities.Count);
         foreach (var ab in abilities)
         {
@@ -185,18 +187,62 @@ public sealed class ManaPaymentResolver
     /// spend context (CR 106.4), which a spell-oriented <c>Pay</c> cannot apply.
     /// Returns false, tapping nothing, when the sources cannot pay the cost.
     /// </summary>
-    public bool ProduceFor(Player payer, ManaCost cost, ManaPayment payment)
+    public bool ProduceFor(Player payer, ManaCost cost, ManaPayment payment, ManaSpendContext? spend = null) =>
+        ProduceFor(payer, cost, payment, spend, out _);
+
+    /// <summary><see cref="ProduceFor(Player, ManaCost, ManaPayment, ManaSpendContext?)"/>,
+    /// reporting each activated ability and the mana it added, so an
+    /// activation that then fails can reverse them (CR 732.1).</summary>
+    public bool ProduceFor(Player payer, ManaCost cost, ManaPayment payment, ManaSpendContext? spend,
+        out IReadOnlyList<(IManaAbility Ability, ManaCost Produced)> produced)
     {
         ArgumentNullException.ThrowIfNull(payer);
         ArgumentNullException.ThrowIfNull(cost);
         ArgumentNullException.ThrowIfNull(payment);
-        var abilities = PickAbilities(payer, cost, payment);
+        produced = Array.Empty<(IManaAbility, ManaCost)>();
+        var abilities = PickAbilities(payer, cost, payment, spend);
         if (abilities is null) return false;
-        foreach (var ability in abilities) Services.ManaAbilityActivator.Produce(ability, payer, _eventBus);
+        var list = new List<(IManaAbility, ManaCost)>(abilities.Count);
+        foreach (var ability in abilities) list.Add((ability, Services.ManaAbilityActivator.Produce(ability, payer, _eventBus)));
+        produced = list;
         return true;
     }
 
-    public bool TryAutoSelectSources(Player payer, ManaCost cost, out ManaPayment payment, ICard? exclude = null)
+    /// <summary>
+    /// Whether the sources in <paramref name="payment"/>, with the floating
+    /// pool, can pay <paramref name="cost"/> under <paramref name="spend"/>.
+    /// Probes only: nothing is tapped.
+    /// </summary>
+    public bool CanProduceFor(Player payer, ManaCost cost, ManaPayment payment, ManaSpendContext? spend = null)
+    {
+        ArgumentNullException.ThrowIfNull(payer);
+        ArgumentNullException.ThrowIfNull(cost);
+        ArgumentNullException.ThrowIfNull(payment);
+        try { return PickAbilities(payer, cost, payment, spend) is not null; }
+        catch (InvalidOperationException) { return false; } // a chosen source has no mana ability
+    }
+
+    /// <summary>CR 106.4 — a mana ability whose mana <paramref name="spend"/> may
+    /// spend. No spend context: every ability (the spell path checks its
+    /// restrictions at payment).</summary>
+    private static bool Permitted(IManaAbility ability, ManaSpendContext? spend) =>
+        spend is not { } s || s.Permits((ability as ManaAbility)?.SpendRestriction);
+
+    private static bool SafeCanActivate(IManaAbility ability)
+    {
+        try { return ability.CanActivate(); }
+        catch (InvalidOperationException) { return false; }
+    }
+
+    public bool TryAutoSelectSources(Player payer, ManaCost cost, out ManaPayment payment, ICard? exclude = null) =>
+        TryAutoSelectSources(payer, cost, out payment, exclude, spend: null);
+
+    /// <summary>
+    /// <see cref="TryAutoSelectSources(Player, ManaCost, out ManaPayment, ICard?)"/>
+    /// for a spend context (an activated ability's cost, CR 106.4): mana the
+    /// context may not spend, floating or from a source, does not count.
+    /// </summary>
+    public bool TryAutoSelectSources(Player payer, ManaCost cost, out ManaPayment payment, ICard? exclude, ManaSpendContext? spend)
     {
         if (payer == null) throw new ArgumentNullException(nameof(payer));
         if (cost == null) throw new ArgumentNullException(nameof(cost));
@@ -210,7 +256,7 @@ public sealed class ManaPaymentResolver
             return false;
         }
 
-        var pool = payer.ManaPool;
+        var pool = spend is { } sc ? payer.SpendablePool(sc) : payer.ManaPool;
 
         // Colored shortfall after the floating pool absorbs what it can.
         int needW = Math.Max(0, cost.White - pool.White);
@@ -248,7 +294,7 @@ public sealed class ManaPaymentResolver
             if (ReferenceEquals(card, exclude)) continue;
 
             var abilities = EffectiveManaAbilities.For(perm, _layers)
-                .Where(a => a.CanActivate())
+                .Where(a => Permitted(a, spend) && a.CanActivate())
                 .ToList();
             if (abilities.Count == 0) continue;
 
@@ -762,7 +808,13 @@ public sealed class ManaPaymentResolver
         // the player's pool buckets, so the reported colors-spent stay accurate.
         var matchCost = spendAsAnyColor ? cost.WithColoredFoldedToGeneric() : cost;
 
-        var abilities = PickAbilities(payer, matchCost, payment);
+        // CR 106.4 — pick each source's ability under the spell's spend: a
+        // source with restricted and unrestricted abilities (Delighted
+        // Halfling's {C} beside its legendary-only colours) pays a generic pip
+        // with the unrestricted one (#3673). The spell is probed, not cast.
+        var spellContext = spentOn != null ? new Mana.ProspectiveSpell(spentOn, payer) : null;
+        var spend = spellContext != null ? ManaSpendContext.ForSpell(spellContext) : ManaSpendContext.None;
+        var abilities = PickAbilities(payer, matchCost, payment, spend);
         if (abilities is null) return false;
         var simulated = payer.ManaPool;
         var produced = new List<ManaCost>(abilities.Count);
@@ -782,9 +834,6 @@ public sealed class ManaPaymentResolver
         // any restricted ability in THIS payment. Recompute payability with the
         // blocked colored units removed; if it no longer covers the cost,
         // reject atomically (nothing has been tapped yet).
-        var spellContext = spentOn != null
-            ? new Spells.Spell(spentOn, payer)
-            : null;
         var blockedW = CountBlocked(payer, abilities, ValueObjects.ManaColor.White, spellContext);
         var blockedU = CountBlocked(payer, abilities, ValueObjects.ManaColor.Blue, spellContext);
         var blockedB = CountBlocked(payer, abilities, ValueObjects.ManaColor.Black, spellContext);
