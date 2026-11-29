@@ -44,6 +44,30 @@ public sealed class PrintedCharacteristicsBehaviourTests
     }
 
     [Fact]
+    public async Task DeckBuiltUrzasLands_InPlay_AssembleTron()
+    {
+        // CR 205.3g — Mine, Power-Plant and Tower are land subtypes; the Tron
+        // condition ("if you control an Urza's Mine and an Urza's Power-Plant")
+        // reads them. Deck-built Urza's lands had none before the type-line
+        // parser stripped the apostrophe and hyphen from subtype tokens. The
+        // amount the deck-built Tower taps for is #3690: lands are bound from
+        // their oracle text, which binds only "{T}: Add {C}".
+        var names = new[] { "Urza's Tower", "Urza's Mine", "Urza's Power Plant" };
+        var facade = GameFacade.Create("Alice", "Bob", names.Select(Shell).ToList(), Array.Empty<ICard>(), cardRepo: Repo);
+        var alice = facade.Alice;
+        foreach (var land in alice.Zones.Library.GetCards().Concat(alice.Zones.Hand.GetCards()).ToList())
+            Move(alice, land, ZoneType.Battlefield);
+
+        await facade.StartAsync();
+
+        var battlefield = alice.Zones.Battlefield.GetCards().ToList();
+        battlefield.Single(c => c.Name == "Urza's Mine").HasSubtype(Majik.Core.Cards.Types.CardSubtype.Mine).Should().BeTrue();
+        battlefield.Single(c => c.Name == "Urza's Power Plant").HasSubtype(Majik.Core.Cards.Types.CardSubtype.PowerPlant).Should().BeTrue();
+        battlefield.Single(c => c.Name == "Urza's Tower").HasSubtype(Majik.Core.Cards.Types.CardSubtype.Tower).Should().BeTrue();
+        Majik.Core.CardData.Factories.TronLandHelper.ComputeManaAddition(alice).ToString().Should().NotBe(Majik.Core.ValueObjects.ManaCost.Parse("C").ToString(),
+            "with all three in play the Tron condition holds");
+    }
+    [Fact]
     public async Task Subtlety_CostsTwoBlueBlue_SoFourLandsWithOneBlueSourceCannotCastIt()
     {
         // CR 202.1 / 601.2f — the printed cost is {2}{U}{U}.
