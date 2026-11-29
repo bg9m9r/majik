@@ -68,7 +68,6 @@ public static class NoChangeAllowList
         ["NoChange|Reversed|Malevolent Rumble"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),
         ["NoChange|Reversed|Metallic Rebuke"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),
         ["NoChange|Reversed|Ral, Monsoon Mage"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),
-        ["NoChange|Reversed|Witherbloom Charm"] = Defect(3721, "the bot chooses the destroy mode with no permanent of mana value 2 or less to target, so the cast is reversed"),
         ["NoChange|Reversed|Yawgmoth, Thran Physician"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),
         ["NoChange|Reversed|Young Wolf"] = Defect(3673, "cast reversed: mana payment failed after the cast was offered"),
     };

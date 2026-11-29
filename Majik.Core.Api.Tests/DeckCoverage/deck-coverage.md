@@ -25,7 +25,7 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 | Azorius Lotus Belcher | 26 | 12 | 3 | 11 | no |
 | Belcher | 24 | 12 | 2 | 10 | no |
 | Boros Energy | 35 | 21 | 4 | 10 | no |
-| Boros Land Destruction | 28 | 22 | 1 | 5 | no |
+| Boros Land Destruction | 28 | 21 | 1 | 6 | no |
 | Burn | 28 | 25 | 1 | 2 | no |
 | Dimir Midrange | 32 | 25 | 4 | 3 | no |
 | Domain Zoo | 32 | 26 | 3 | 3 | no |
@@ -34,7 +34,7 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 | Eldrazi Tron | 29 | 19 | 2 | 8 | no |
 | Esper Blink | 30 | 23 | 2 | 5 | no |
 | Goryo's Vengeance | 31 | 29 | 2 | 0 | no |
-| Grixis Reanimator | 28 | 23 | 3 | 2 | no |
+| Grixis Reanimator | 28 | 24 | 2 | 2 | no |
 | Gruul Broodscale | 28 | 21 | 3 | 4 | no |
 | Living End | 31 | 27 | 2 | 2 | no |
 | Mono-Black Midrange | 21 | 9 | 3 | 9 | no |
