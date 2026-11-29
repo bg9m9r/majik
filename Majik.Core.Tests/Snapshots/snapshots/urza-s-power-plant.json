@@ -6,7 +6,10 @@
     "Land"
   ],
   "supertypes": [],
-  "subtypes": [],
+  "subtypes": [
+    "Urzas",
+    "PowerPlant"
+  ],
   "power": null,
   "toughness": null,
   "loyalty": null,

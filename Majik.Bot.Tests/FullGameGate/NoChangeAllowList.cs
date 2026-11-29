@@ -38,7 +38,6 @@ public static class NoChangeAllowList
         ["NoChange|Cast|Consign to Memory"] = Undiagnosed,
         ["NoChange|Cast|Counterspell"] = Undiagnosed,
         ["NoChange|Cast|Drown in the Loch"] = Undiagnosed,
-        ["NoChange|Cast|Flare of Denial"] = Undiagnosed,
         ["NoChange|Cast|Flashback"] = Undiagnosed,
         ["NoChange|Cast|Force of Despair"] = Undiagnosed,
         ["NoChange|Cast|Force of Negation"] = Undiagnosed,
@@ -87,6 +86,7 @@ public static class NoChangeAllowList
         ["NoChange|Reversed|Metallic Rebuke"] = Undiagnosed,
         ["NoChange|Reversed|Path to Exile"] = Undiagnosed,
         ["NoChange|Reversed|Persist"] = Undiagnosed,
+        ["NoChange|Reversed|Pithing Needle"] = Undiagnosed, // mana payment failed after the cast was offered (#3673)
         ["NoChange|Reversed|Prismatic Ending"] = Undiagnosed,
         ["NoChange|Reversed|Ral, Monsoon Mage"] = Undiagnosed,
         ["NoChange|Reversed|Sink into Stupor"] = Undiagnosed,
