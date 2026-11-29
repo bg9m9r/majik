@@ -42,7 +42,6 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
         ["Ocelot Pride"] = "no Cat token at the end step after gaining life (life 23)",
         ["Orcish Bowmasters"] = "no Orc Army was amassed: the token dies as a 0/0; and the opponent-draw trigger never fires, because no CardDrawnEvent is published for a draw (#3695)",
         ["Pinnacle Monk"] = "after a noncreature spell it is 2/2, should be 3/3 (printed 2/2, prowess, CR 702.108)",
-        ["Pithing Needle"] = "Bob can still activate Mishra's Bauble",
         ["Quantum Riddler"] = "its enters-draw with an empty hand left 1 cards in hand, should be 2 (one card, plus one more)",
         ["Rest in Peace"] = "graveyards hold [Lightning Bolt,Grizzly Bears]; its enters-trigger and replacement should leave none",
         ["Roiling Vortex"] = "Bob is at 20 after his upkeep, should be 19",
