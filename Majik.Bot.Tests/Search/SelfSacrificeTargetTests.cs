@@ -106,6 +106,54 @@ public class SelfSacrificeTargetTests
         Activations(s, jar).Should().BeEmpty("its only target would be the Jar itself, which its cost sacrifices");
     }
 
+    // ── The full-game gate's seat: Majik.Core's HeuristicBotAgent ──────────
+
+    [Fact]
+    public async Task HeuristicBotAgent_GhostQuarterAlone_IsNotActivated()
+    {
+        var s = new BotTestScenario();
+        Put(s, s.Self, "Ghost Quarter");
+
+        var action = await new HeuristicBotAgent(cardRepository: Repo).ChoosePriorityActionAsync(s.Context);
+
+        action.Should().NotBeOfType<PriorityAction.ActivateAbility>();
+    }
+
+    [Fact]
+    public async Task HeuristicBotAgent_GhostQuarter_IsAimedAtTheOpposingLand_NotItself()
+    {
+        var s = new BotTestScenario();
+        var quarter = Put(s, s.Self, "Ghost Quarter");
+        var theirs = Put(s, s.Opponent, "Ghost Quarter");
+        var agent = new HeuristicBotAgent(cardRepository: Repo);
+
+        var action = await agent.ChoosePriorityActionAsync(s.Context);
+        var activate = action.Should().BeOfType<PriorityAction.ActivateAbility>().Subject;
+        activate.Ability.Source.Should().BeSameAs(quarter);
+        var request = ((ActivatedAbility)activate.Ability).TargetRequests[0];
+        var picked = await agent.ChooseTargetsAsync(s.Context,
+            request.WithCandidates(new object[] { quarter, theirs }) with { CandidatesSynthesized = true });
+
+        picked.Should().ContainSingle().Which.Should().BeSameAs(theirs);
+    }
+
+    [Fact]
+    public async Task HeuristicBotAgent_WeldingJar_TargetsAnotherArtifact_NotItself()
+    {
+        var s = new BotTestScenario();
+        var jar = Put(s, s.Self, "Welding Jar");
+        var other = Put(s, s.Self, "Welding Jar");
+        var agent = new HeuristicBotAgent(cardRepository: Repo);
+
+        var action = await agent.ChoosePriorityActionAsync(s.Context);
+        var activate = action.Should().BeOfType<PriorityAction.ActivateAbility>().Subject;
+        var source = activate.Ability.Source;
+        var request = ((ActivatedAbility)activate.Ability).TargetRequests[0];
+        var picked = await agent.ChooseTargetsAsync(s.Context, request.WithCandidates(new object[] { jar, other }));
+
+        picked.Should().ContainSingle().Which.Should().NotBeSameAs(source);
+    }
+
     /// <summary>A bot whose strategy activates <paramref name="ability"/>,
     /// after that choice was made (so it knows the ability's costs).</summary>
     private static async Task<BotPlayerAgent> Agent(BotTestScenario s, IActivatedAbility ability)
