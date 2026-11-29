@@ -71,10 +71,7 @@ public sealed class LiveTable
     /// </summary>
     public void PlaceBuilt(Player p, ICard card)
     {
-        card.SetController(p);
-        if (card is Creature creature) creature.ClearSummoningSickness();
-        else if (card is Permanent perm) perm.HasSummoningSickness = false;
-        Move(p, card, ZoneType.Battlefield);
+        StartingPosition.Put(Facade, p, card, ZoneType.Battlefield);
     }
 
     private readonly HashSet<Guid> _placedHand = new();
@@ -126,24 +123,11 @@ public sealed class LiveTable
         {
             var c = Take(name);
             _placedHand.Add(c.InstanceId);
-            Move(p, c, ZoneType.Hand);
+            StartingPosition.Put(Facade, p, c, ZoneType.Hand);
         }
-        foreach (var name in s.Graveyard ?? []) Move(p, Take(name), ZoneType.Graveyard);
-        foreach (var name in s.Battlefield ?? [])
-        {
-            // Placed, not entered: the permanents a position starts with.
-            var c = Take(name);
-            c.SetController(p);
-            if (c is Creature creature) creature.ClearSummoningSickness();
-            else if (c is Permanent perm) perm.HasSummoningSickness = false;
-            Move(p, c, ZoneType.Battlefield);
-        }
-    }
-
-    private static void Move(Player p, ICard c, ZoneType to)
-    {
-        p.Zones.GetZone(to).AddCard(c);
-        c.SetZone(to);
+        foreach (var name in s.Graveyard ?? []) StartingPosition.Put(Facade, p, Take(name), ZoneType.Graveyard);
+        // Placed, not entered: the permanents a position starts with.
+        foreach (var name in s.Battlefield ?? []) StartingPosition.Put(Facade, p, Take(name), ZoneType.Battlefield);
     }
 
     public ICard In(Player p, ZoneType zone, string name) =>

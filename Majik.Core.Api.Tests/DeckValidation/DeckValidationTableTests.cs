@@ -22,7 +22,8 @@ public class DeckValidationTableTests(ITestOutputHelper output)
     private static readonly Dictionary<string, int> GapAllowance = new(StringComparer.Ordinal)
     {
         ["Burn"] = 72,
-        ["Yawg"] = 85,
+        // #3907: Grist line 3's proof is withdrawn (+1).
+        ["Yawg"] = 83,
     };
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;

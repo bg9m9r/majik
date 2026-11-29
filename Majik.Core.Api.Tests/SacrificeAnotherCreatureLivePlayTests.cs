@@ -178,7 +178,8 @@ public sealed class SacrificeAnotherCreatureLivePlayTests
     // ── Grist −2: "Sacrifice another creature" inside the EFFECT ────────────
 
     [Fact]
-    [Majik.Core.Api.Tests.DeckValidation.Validates("Grist, the Hunger Tide", 3)]
+    // Not a proof of Grist line 3 (#3907): the real game forces the sacrifice
+    // and chooses the target first (CR 603.12).
     public async Task GristMinus2_PromptsForSacrifice_ThenDestroysTarget()
     {
         var facade = GameFacade.Create("Alice", "Bob",
