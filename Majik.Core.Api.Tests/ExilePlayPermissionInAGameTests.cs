@@ -152,9 +152,9 @@ public sealed partial class FactorySpellsInAGameTests
         };
 
         await Play(t, alice, bob, 3, 0,
-            new Step(true, "Brazen Borrower", () => t.Facade.CurrentTurn == 1) { OptionKind = "Adventure", Targets = ["Memnite"] },
+            new Step(true, "Brazen Borrower", () => t.Facade.CurrentTurn == 1) { OptionKind = "Adventure", Targets = ["Memnite"], CastName = "Petty Theft" },
             new Step(true, "Brazen Borrower", () => t.Facade.CurrentTurn == 1 && borrower.Zone == ZoneType.Exile) { From = ZoneType.Exile, OptionKind = "FromExile" },
-            new Step(false, "Counterspell", () => borrower.Zone == ZoneType.Stack && t.Cast.Count(n => n == "Brazen Borrower") == 2) { Targets = ["Brazen Borrower"] },
+            new Step(false, "Counterspell", () => borrower.Zone == ZoneType.Stack && t.Cast.Count(n => n == "Brazen Borrower") == 1) { Targets = ["Brazen Borrower"] },
             new Step(false, "Bojuka Bog", () => { if (borrower.Zone == ZoneType.Graveyard) countered = true; return countered && t.Facade.CurrentTurn == 2; }) { PlayLand = true, Targets = ["Alice"] });
 
         countered.Should().BeTrue("the Borrower cast from exile was countered");
