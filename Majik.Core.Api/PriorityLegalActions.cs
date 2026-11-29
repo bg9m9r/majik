@@ -522,7 +522,10 @@ public static class PriorityLegalActions
         if (pool.CanPay(cost)) return true;
         if (pool.Total + sources.Sum(s => s.MaxTotal) < cost.TotalValue - cost.PhyrexianPips.Count) return false;
 
-        if (cost.HybridPips.Count > 0 || cost.PhyrexianPips.Count > 0)
+        // CR 107.4f — a Phyrexian pip may be paid with 2 life (#3885): counted
+        // here. A hybrid pip (CR 107.4e) goes through the payment search,
+        // which pays each with one of its halves.
+        if (cost.PhyrexianPips.Count > 0)
         {
             var units = cost.Generic + cost.White + cost.Blue + cost.Black + cost.Red + cost.Green
                 + cost.HybridPips.Count + cost.PhyrexianPips.Count;
