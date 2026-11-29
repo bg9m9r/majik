@@ -51,6 +51,7 @@ public static class OracleSpellBinder
             new SpellTemplates.Templates.Counter.CounterNoncreatureTemplate(),
             new SpellTemplates.Templates.Counter.CounterCreatureTemplate(),
             new SpellTemplates.Templates.Counter.CounterTargetSpellTemplate(),
+            new SpellTemplates.Templates.Counter.CounterAndDrawTemplate(),
             new SpellTemplates.Templates.Copy.CopyTargetSpellTemplate(),
             new SpellTemplates.Templates.Damage.DealsXDamageAnyTemplate(),
             new SpellTemplates.Templates.Damage.DealsXDamageCreatureTemplate(),
@@ -491,31 +492,6 @@ public static class OracleSpellBinder
     }
 
     /// <summary>
-    /// CR 701.5 — pop <paramref name="spell"/> off <paramref name="stack"/>
-    /// (the canonical "counter target spell" mechanic). Returns
-    /// <c>true</c> when the spell was actually removed; <c>false</c> when
-    /// the counter-attempt was vetoed by CR 701.5b — i.e. the target
-    /// carries the cast-time <see cref="ISpell.CannotBeCountered"/>
-    /// sentinel (stamped by <see cref="Majik.Core.Game.SpellCastFlow"/>
-    /// off a <see cref="Majik.Core.Abilities.KeywordAbility"/>("Uncounterable")
-    /// marker — Emrakul, the Aeons Torn cycle).
-    ///
-    /// Callers that pair the pop with a "card → graveyard" zone tail
-    /// (<see cref="Majik.Core.Primitives.Fx.Counter"/> + every counter
-    /// template) MUST gate that tail on this return so an uncounterable
-    /// spell stays on the stack and resolves normally instead of being
-    /// silently sent to the graveyard while the stack still references it.
-    /// </summary>
-    /// <summary>
-    /// CR 701.6a — counter <paramref name="spell"/>: remove it from the stack
-    /// and put its card in <paramref name="destination"/> (its owner's
-    /// graveyard, or a counter's own "exile it instead" / "on top of its
-    /// owner's library" / "to its owner's hand"), subject to the spell's
-    /// own exit rules (<see cref="Majik.Core.Spells.SpellStackExit"/>: flashback exiles, a copy
-    /// ceases to exist). False when the counter was vetoed (CR 701.5b).
-    /// An ability just ceases to exist.
-    /// </summary>
-    /// <summary>
     /// The stack an effect acts on: the one captured when the card was built,
     /// else the live game's, read off the resolution context. The card-name
     /// dispatcher builds cards without a stack, so a captured stack alone is
@@ -534,6 +510,15 @@ public static class OracleSpellBinder
         return live;
     }
 
+    /// <summary>
+    /// CR 701.6a — counter <paramref name="spell"/>: remove it from the stack
+    /// and put its card in <paramref name="destination"/> (its owner's
+    /// graveyard, or a counter's own "exile it instead" / "on top of its
+    /// owner's library" / "to its owner's hand"), subject to the spell's
+    /// own exit rules (<see cref="Majik.Core.Spells.SpellStackExit"/>: flashback exiles, a copy
+    /// ceases to exist). False when the counter was vetoed (CR 701.5b).
+    /// An ability just ceases to exist.
+    /// </summary>
     internal static bool CounterSpell(Majik.Core.Stack.Stack stack, IStackObject spell, ZoneType destination = ZoneType.Graveyard)
     {
         if (!RemoveFromStack(stack, spell)) return false;
@@ -542,6 +527,23 @@ public static class OracleSpellBinder
         return true;
     }
 
+    /// <summary>
+    /// CR 701.5 — pop <paramref name="spell"/> off <paramref name="stack"/>
+    /// (the canonical "counter target spell" mechanic). Returns
+    /// <c>true</c> when the spell was actually removed; <c>false</c> when
+    /// it is no longer on the stack, or when
+    /// the counter-attempt was vetoed by CR 701.5b — i.e. the target
+    /// carries the cast-time <see cref="ISpell.CannotBeCountered"/>
+    /// sentinel (stamped by <see cref="Majik.Core.Game.SpellCastFlow"/>
+    /// off a <see cref="Majik.Core.Abilities.KeywordAbility"/>("Uncounterable")
+    /// marker — Emrakul, the Aeons Torn cycle).
+    ///
+    /// Callers that pair the pop with a "card → graveyard" zone tail
+    /// (<see cref="Majik.Core.Primitives.Fx.Counter"/> + every counter
+    /// template) MUST gate that tail on this return so an uncounterable
+    /// spell stays on the stack and resolves normally instead of being
+    /// silently sent to the graveyard while the stack still references it.
+    /// </summary>
     internal static bool RemoveFromStack(Majik.Core.Stack.Stack stack, IStackObject spell)
     {
         // CR 701.5b — "An uncounterable spell can't be countered."
@@ -574,6 +576,9 @@ public static class OracleSpellBinder
             stack.PublishSpellCountered(counteredSpell);
         }
 
-        return true;
+        // CR 608.2b — a target that is no longer on the stack (it resolved,
+        // or was already countered or exiled) is illegal: nothing is removed,
+        // and the caller must not move its card.
+        return removed;
     }
 }
