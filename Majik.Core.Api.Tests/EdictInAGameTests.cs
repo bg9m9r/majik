@@ -19,7 +19,6 @@ public partial class FactorySpellsInAGameTests
         t.Bob.Zones.Battlefield.GetCards().Select(c => c.Name).ToList();
 
     [Fact]
-    [Validates("Sheoldred's Edict", 0)]
     [Validates("Sheoldred's Edict", 1)]
     [Validates("Sheoldred's Edict", 2)]
     public async Task SheoldredsEdict_NontokenCreatureMode_BobSacrificesTheOneHeChooses()
@@ -70,7 +69,6 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
-    [Validates("Pick Your Poison", 0)]
     [Validates("Pick Your Poison", 1)]
     [Validates("Pick Your Poison", 2)]
     public async Task PickYourPoison_ArtifactMode_BobSacrificesTheArtifactHeChooses()
@@ -115,6 +113,16 @@ public partial class FactorySpellsInAGameTests
 
         BobsBattlefield(t).Should().NotContain("Birds of Paradise").And.Contain("Grizzly Bears", "a creature without flying is spared");
     }
+
+    [Fact]
+    [Validates("Sheoldred's Edict", 0)]
+    public Task SheoldredsEdict_Characteristics_TwoManaOneBlack_AnInstant() =>
+        ProveSpellCharacteristics("Sheoldred's Edict", CardSubtype.Swamp, CardSubtype.Forest, 2, instant: true, ["Grizzly Bears"]);
+
+    [Fact]
+    [Validates("Pick Your Poison", 0)]
+    public Task PickYourPoison_Characteristics_OneGreen_ASorcery() =>
+        ProveSpellCharacteristics("Pick Your Poison", CardSubtype.Forest, CardSubtype.Swamp, 1, instant: false, ["Mind Stone"]);
 
     [Fact]
     public async Task CruelEdict_TargetOpponentSacrificesTheCreatureTheyChoose()

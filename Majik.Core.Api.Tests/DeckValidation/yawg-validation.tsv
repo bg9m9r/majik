@@ -68,7 +68,7 @@ Fatal Push	1	-	Destroy target creature if it has mana value 2 or less.
 Fatal Push	2	-	Revolt — Destroy that creature if it has mana value 4 or less instead if a permanent left the battlefield under your control this turn.
 Nature's Claim	0	-	{G} Instant
 Nature's Claim	1	-	Destroy target artifact or enchantment. Its controller gains 4 life.
-Pick Your Poison	0	FactorySpellsInAGameTests.PickYourPoison_ArtifactMode_BobSacrificesTheArtifactHeChooses	{G} Sorcery
+Pick Your Poison	0	FactorySpellsInAGameTests.PickYourPoison_Characteristics_OneGreen_ASorcery	{G} Sorcery
 Pick Your Poison	1	FactorySpellsInAGameTests.PickYourPoison_ArtifactMode_BobSacrificesTheArtifactHeChooses, FactorySpellsInAGameTests.PickYourPoison_EnchantmentMode_SacrificesTheEnchantment, FactorySpellsInAGameTests.PickYourPoison_FlyingMode_SacrificesACreatureWithFlyingOnly	Choose one —
 Pick Your Poison	2	FactorySpellsInAGameTests.PickYourPoison_ArtifactMode_BobSacrificesTheArtifactHeChooses	• Each opponent sacrifices an artifact of their choice.
 Pick Your Poison	3	FactorySpellsInAGameTests.PickYourPoison_EnchantmentMode_SacrificesTheEnchantment	• Each opponent sacrifices an enchantment of their choice.
@@ -77,7 +77,7 @@ Plague Engineer	0	-	{2}{B} Creature — Phyrexian Carrier 2/2
 Plague Engineer	1	-	Deathtouch
 Plague Engineer	2	-	As this creature enters, choose a creature type.
 Plague Engineer	3	-	Creatures of the chosen type your opponents control get -1/-1.
-Sheoldred's Edict	0	FactorySpellsInAGameTests.SheoldredsEdict_NontokenCreatureMode_BobSacrificesTheOneHeChooses	{1}{B} Instant
+Sheoldred's Edict	0	FactorySpellsInAGameTests.SheoldredsEdict_Characteristics_TwoManaOneBlack_AnInstant	{1}{B} Instant
 Sheoldred's Edict	1	FactorySpellsInAGameTests.SheoldredsEdict_CreatureTokenMode_SacrificesATokenAndSparesTheCard, FactorySpellsInAGameTests.SheoldredsEdict_NontokenCreatureMode_BobSacrificesTheOneHeChooses, FactorySpellsInAGameTests.SheoldredsEdict_PlaneswalkerMode_SacrificesThePlaneswalker	Choose one —
 Sheoldred's Edict	2	FactorySpellsInAGameTests.SheoldredsEdict_NontokenCreatureMode_BobSacrificesTheOneHeChooses	• Each opponent sacrifices a nontoken creature of their choice.
 Sheoldred's Edict	3	FactorySpellsInAGameTests.SheoldredsEdict_CreatureTokenMode_SacrificesATokenAndSparesTheCard	• Each opponent sacrifices a creature token of their choice.

@@ -522,7 +522,7 @@ GruulBroodscale	sideboard	Boseiju, Who Endures	2	works
 GruulBroodscale	sideboard	Endurance	2	works	
 GruulBroodscale	sideboard	Force of Vigor	2	works	
 GruulBroodscale	sideboard	Nature's Claim	2	works	
-GruulBroodscale	sideboard	Pick Your Poison	2	cast changes nothing	resolved with no change to the game
+GruulBroodscale	sideboard	Pick Your Poison	2	works	
 GruulBroodscale	sideboard	Veil of Summer	2	works	
 LivingEnd	main	Breeding Pool	1	works	
 LivingEnd	main	Colossal Skyturtle	2	works	
@@ -578,7 +578,7 @@ MonoBlackMidrange	sideboard	Duress	2	works
 MonoBlackMidrange	sideboard	Fatal Push	2	works	
 MonoBlackMidrange	sideboard	Go for the Throat	2	works	
 MonoBlackMidrange	sideboard	Leyline of the Void	2	cannot tell	line 1 If this card is in your opening hand, you may begin the g...; line 2 If a card would be put into an opponent's graveyard from ...
-MonoBlackMidrange	sideboard	Sheoldred's Edict	2	cast changes nothing	resolved with no change to the game
+MonoBlackMidrange	sideboard	Sheoldred's Edict	2	works	
 MonoBlackMidrange	sideboard	Thoughtseize	2	works	
 MonoBlackMidrange	sideboard	Toxic Deluge	2	cannot be cast	not offered as a cast with mana and targets available
 Neobrand	main	Allosaurus Rider	4	enters wrong	did not stay on the battlefield (it is in Graveyard)
@@ -763,8 +763,8 @@ Yawg	main	Young Wolf	4	works
 Yawg	sideboard	Endurance	2	works	
 Yawg	sideboard	Fatal Push	2	works	
 Yawg	sideboard	Nature's Claim	2	works	
-Yawg	sideboard	Pick Your Poison	1	cast changes nothing	resolved with no change to the game
+Yawg	sideboard	Pick Your Poison	1	works	
 Yawg	sideboard	Plague Engineer	2	cannot tell	line 2 As this creature enters, choose a creature type.; line 3 Creatures of the chosen type your opponents control get -...
-Yawg	sideboard	Sheoldred's Edict	2	cast changes nothing	resolved with no change to the game
+Yawg	sideboard	Sheoldred's Edict	2	works	
 Yawg	sideboard	Thoughtseize	2	works	
 Yawg	sideboard	Toxic Deluge	2	cannot be cast	not offered as a cast with mana and targets available
