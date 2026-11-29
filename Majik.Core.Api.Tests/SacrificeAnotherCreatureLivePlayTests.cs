@@ -66,7 +66,6 @@ public sealed class SacrificeAnotherCreatureLivePlayTests
     // ── Yawgmoth: "Sacrifice another creature" as a COST ────────────────────
 
     [Fact]
-    [Majik.Core.Api.Tests.DeckValidation.Validates("Yawgmoth, Thran Physician", 2)]
     public async Task Yawgmoth_Activate_PromptsForSacrifice_PaysCost_AndDraws()
     {
         var facade = GameFacade.Create("Alice", "Bob",
