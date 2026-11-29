@@ -1,0 +1,103 @@
+using System.Reflection;
+using FluentAssertions;
+using Majik.Core.Api;
+using Majik.Core.CardData;
+using Majik.Core.Cards;
+using Majik.Core.Domain.DomainEvents;
+using Majik.Core.Players.Agents;
+using Majik.Core.Random;
+using Xunit;
+
+namespace Majik.Bot.Tests.Search;
+
+/// <summary>
+/// #3673 — the built-in bot (<see cref="BotPlayerAgent"/>) proposes only the
+/// casts the engine offers (the list a person's client receives), so it never
+/// proposes a cast its mana cannot pay. Before the fix it counted untapped
+/// sources colour-blind: Fatal Push with only Islands, Faithless Looting with
+/// only an Island, a {2}{C} creature off a single Eldrazi Temple; each was
+/// reversed at payment (CR 601.2h). Real games, deck-built cards, both seats
+/// the client's bot.
+/// </summary>
+public sealed class BotCastsWhatTheEngineOffersTests
+{
+    private static readonly EmbeddedCardRepository Repo = new();
+
+    private static List<ICard> Deck(params (string Name, int Count)[] cards) =>
+        cards.SelectMany(c => Enumerable.Range(0, c.Count)
+                .Select(_ => DeckCardShellBuilder.Build(Repo.GetByName(c.Name)
+                    ?? throw new InvalidOperationException($"no card named {c.Name}"))))
+            .ToList();
+
+    /// <summary>Forwards every call to the bot and records each reversed action.</summary>
+    public class Recorder : DispatchProxy
+    {
+        public IPlayerAgent Inner = null!;
+        public List<string> Reversed = new();
+        protected override object? Invoke(MethodInfo? m, object?[]? args)
+        {
+            if (m!.Name == nameof(IPlayerAgent.NotifyActionReversed))
+                lock (Reversed) Reversed.Add((string)args![0]!);
+            try { return m.Invoke(Inner, args); }
+            catch (TargetInvocationException e) when (e.InnerException != null)
+            {
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerException).Throw();
+                throw;
+            }
+        }
+    }
+
+    private static async Task<(List<string> Reversed, List<string> Cast)> Play(List<ICard> alice, List<ICard> bob, int seed)
+    {
+        var facade = GameFacade.Create("Alice", "Bob", alice, bob, cardRepo: Repo);
+        var proxy = DispatchProxy.Create<IPlayerAgent, Recorder>();
+        var recorder = (Recorder)(object)proxy;
+        recorder.Inner = new BotPlayerAgent(facade.Alice, new BotConfig("Default", Strategy: "heuristic", RandomSeed: seed));
+        facade.ReplaceAliceAgent(proxy);
+        facade.ReplaceBobAgent(new BotPlayerAgent(facade.Bob, new BotConfig("Default", Strategy: "heuristic", RandomSeed: seed + 1)));
+        var cast = new List<string>();
+        facade.EventBus.Subscribe<SpellCastEvent>(e =>
+        {
+            if (ReferenceEquals(e.Spell.Controller, facade.Alice)) lock (cast) cast.Add(e.Spell.Card.Name);
+        });
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        await facade.StartFullGameAsync(maxTurns: 8, ct: cts.Token, rng: new GameRandom(seed));
+        await facade.FullGameTask!;
+        return (recorder.Reversed, cast);
+    }
+
+    [Theory]
+    [InlineData(11)]
+    [InlineData(13)]
+    [InlineData(7)]
+    public async Task OffColourSpells_AreNotProposed_AndOnColourOnesAreCast(int seed)
+    {
+        // Only Islands: Fatal Push {B}, Faithless Looting {R} and Ancient
+        // Stirrings {G} can never be paid; Snapcaster Mage {1}{U} can.
+        var (reversed, cast) = await Play(
+            Deck(("Island", 20), ("Fatal Push", 5), ("Faithless Looting", 5), ("Ancient Stirrings", 5), ("Snapcaster Mage", 15)),
+            Deck(("Forest", 20), ("Grizzly Bears", 20)),
+            seed);
+
+        reversed.Should().NotContain(r => r.Contains("mana payment failed"),
+            "the bot proposes only casts the engine offers, which it can pay (CR 601.2g-h)");
+        cast.Should().NotContain(new[] { "Fatal Push", "Faithless Looting", "Ancient Stirrings" });
+        cast.Should().Contain("Snapcaster Mage", "an on-colour spell the engine offers is still cast");
+    }
+
+    [Fact]
+    public async Task ColourlessCost_IsProposedOnlyWhenColourlessManaCanPayIt()
+    {
+        // Glaring Fleshraker {2}{C}: needs a colourless source for {C}; with
+        // only Forests and Eldrazi Temple it is castable only with the Temple
+        // untapped. Ancient Stirrings {G} needs a Forest.
+        var (reversed, cast) = await Play(
+            Deck(("Forest", 12), ("Eldrazi Temple", 8), ("Glaring Fleshraker", 10), ("Ancient Stirrings", 10)),
+            Deck(("Forest", 20), ("Grizzly Bears", 20)),
+            seed: 5);
+
+        reversed.Should().NotContain(r => r.Contains("mana payment failed"));
+        cast.Should().NotBeEmpty("the bot casts what it can pay");
+    }
+}

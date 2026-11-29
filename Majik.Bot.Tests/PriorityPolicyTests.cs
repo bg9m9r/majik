@@ -150,7 +150,7 @@ public class PriorityPolicyTests
     {
         var s = new BotTestScenario();
         // Plenty of mana for either.
-        for (int i = 0; i < 5; i++) s.AddLandToBattlefield(s.Self, $"L{i}");
+        for (int i = 0; i < 5; i++) s.AddLandToBattlefield(s.Self, $"Mountain{i}");
         var weak = new Creature("Mountain Goat", manaCost: "{R}", power: 1, toughness: 1);
         var strong = new Creature("Slugbeast", manaCost: "{2}{R}", power: 4, toughness: 4);
         s.AddCardToHand(s.Self, weak);
