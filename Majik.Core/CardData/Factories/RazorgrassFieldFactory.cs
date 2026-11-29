@@ -105,9 +105,10 @@ public static class RazorgrassFieldFactory
         // ----------------------------------------------------------------
         if (replacements != null)
         {
-            replacements.Register(new ConditionalEntersTappedReplacement(
+            replacements.Register(new PayLifeOrEntersTappedReplacement(
                 land,
-                entersUntappedIf: (controller, self) =>
+                life: 3,
+                syncEntersUntappedIf: (controller, self) =>
                     TryPayThreeLifeOrEnterTapped(controller, self)));
         }
 

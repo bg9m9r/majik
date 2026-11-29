@@ -265,4 +265,11 @@ public static class TurntimberSymbiosisFactory
             }
         }
     }
+
+    /// <summary>
+    /// The live cast path's definition for the front face (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Caster, ctx.Zones);
 }

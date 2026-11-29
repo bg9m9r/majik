@@ -1,3 +1,4 @@
+using Majik.Core.Abilities;
 using Majik.Core.CardData.MDFCs;
 using Majik.Core.Cards;
 using Majik.Core.Effects;
@@ -130,6 +131,58 @@ public static class MdfcCastFlow
         bool stackEmpty,
         ContinuousEffectsService? effects = null)
     {
+        var land = PrepareBackLand(frontCard, backFace, caster, zones, replacements,
+            landDropTracker, activePlayer, phase, stackEmpty, effects);
+        if (land is null) return false;
+        zones.MoveCardTo(land, ZoneType.Battlefield, controller: caster);
+        landDropTracker?.RecordLandPlayed(caster);
+        return true;
+    }
+
+    /// <summary>
+    /// <see cref="PlayBackLandFace"/> on the async zone-move path, as an
+    /// ordinary land play is: a prompting entry replacement on the land
+    /// ("As this land enters, you may pay 3 life. If you don't, it enters
+    /// tapped.", CR 614.1c) asks the caster's agent off
+    /// <paramref name="resolution"/> instead of declining.
+    /// </summary>
+    public static async ValueTask<bool> PlayBackLandFaceAsync(
+        ICard frontCard,
+        MdfcFace backFace,
+        Player caster,
+        ZoneService zones,
+        ReplacementBus? replacements,
+        LandDropTracker? landDropTracker,
+        Player activePlayer,
+        Majik.Core.StateMachine.StepStateType phase,
+        bool stackEmpty,
+        ResolutionContext resolution,
+        ContinuousEffectsService? effects = null)
+    {
+        ArgumentNullException.ThrowIfNull(resolution);
+        var land = PrepareBackLand(frontCard, backFace, caster, zones, replacements,
+            landDropTracker, activePlayer, phase, stackEmpty, effects);
+        if (land is null) return false;
+        await zones.MoveCardToAsync(land, ZoneType.Battlefield, resolution, controller: caster)
+            .ConfigureAwait(false);
+        landDropTracker?.RecordLandPlayed(caster);
+        return true;
+    }
+
+    /// <summary>Checks the land drop, builds the back-face land and puts it in
+    /// hand in place of the front card; null when the land drop is illegal.</summary>
+    private static ICard? PrepareBackLand(
+        ICard frontCard,
+        MdfcFace backFace,
+        Player caster,
+        ZoneService zones,
+        ReplacementBus? replacements,
+        LandDropTracker? landDropTracker,
+        Player activePlayer,
+        Majik.Core.StateMachine.StepStateType phase,
+        bool stackEmpty,
+        ContinuousEffectsService? effects)
+    {
         ArgumentNullException.ThrowIfNull(frontCard);
         ArgumentNullException.ThrowIfNull(backFace);
         ArgumentNullException.ThrowIfNull(caster);
@@ -146,7 +199,7 @@ public static class MdfcCastFlow
         if (landDropTracker != null
             && !landDropTracker.CanPlayLand(caster, activePlayer, phase, stackEmpty, out _))
         {
-            return false;
+            return null;
         }
 
         // Build the live back-face land instance, wiring its ETB replacement.
@@ -168,10 +221,7 @@ public static class MdfcCastFlow
 
         land.SetZone(ZoneType.Hand);
         caster.Zones.Hand.AddCard(land);
-        zones.MoveCardTo(land, ZoneType.Battlefield, controller: caster);
-
-        landDropTracker?.RecordLandPlayed(caster);
-        return true;
+        return land;
     }
 }
 

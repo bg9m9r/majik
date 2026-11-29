@@ -890,30 +890,39 @@ public sealed class TurnDriver
             if (cast.AlternativeCost == null && castCard is Majik.Core.Cards.Card mdfcCard
                 && mdfcCard.MdfcState is { CanCastEitherFace: true })
             {
-                var chosenFace = await MdfcCastFlow.ResolveFaceAsync(
-                    castCard, actor, _agents[actor], ctx, ct);
+                // The face named by the chosen cast option, else asked.
+                var chosenFace = cast.MdfcBackFace switch
+                {
+                    true => mdfcCard.MdfcState.CastableBackFace,
+                    false => null,
+                    null => await MdfcCastFlow.ResolveFaceAsync(castCard, actor, _agents[actor], ctx, ct),
+                };
                 if (chosenFace != null)
                 {
                     if (chosenFace.IsLand)
                     {
                         // CR 305 / 712.3 — back land face: play, no stack.
-                        MdfcCastFlow.PlayBackLandFace(
+                        // The async move lets a prompting entry replacement
+                        // (pay 3 life or it enters tapped) ask the caster.
+                        return await MdfcCastFlow.PlayBackLandFaceAsync(
                             frontCard: castCard,
                             backFace: chosenFace,
                             caster: actor,
                             zones: _zoneService,
-                            replacements: _replacements,
+                            // The live bus the zone moves consult (the driver
+                            // is not always handed one of its own).
+                            replacements: _replacements ?? _zoneService.Replacements,
                             landDropTracker: _landDropTracker,
                             activePlayer: ctx.ActivePlayer,
                             phase: _currentPhase,
                             stackEmpty: _stack.IsEmpty,
+                            resolution: ResolutionContext.For(actor, _agents[actor], ctx, chosenTargets: null, ct),
                             effects: _continuousEffects);
-                        return true; // committed: land played
                     }
 
                     // CR 712.3 — back spell face: swap the cast object to a
                     // freshly-built back-face spell, with its own cost / def.
-                    var backCard = chosenFace.BuildCard(actor, _replacements);
+                    var backCard = chosenFace.BuildCard(actor, _replacements ?? _zoneService.Replacements);
                     backCard.SetOwner(actor);
                     if (backCard is Majik.Core.Cards.Card backConcrete)
                     {

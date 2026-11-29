@@ -2,7 +2,9 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.CardData.MDFCs;
 using Majik.Core.Cards;
+using Majik.Core.Game;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
@@ -147,4 +149,17 @@ public static class ZofConsumptionFactory
                 }),
         };
     }
-}
+
+    /// <summary>
+    /// The live cast path's definition for the front face (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// no targets; the opponents are read from the cast when it resolves.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        new(
+            Modes: Array.Empty<string>(),
+            HasVariableX: false,
+            TargetRequests: Array.Empty<TargetRequest>(),
+            EffectFactory: chosen => BuildResolveEffect(
+                ctx.Caster,
+                (chosen.AllPlayers ?? ctx.Players ?? Array.Empty<Player>())
+                    .Where(p => !ReferenceEquals(p, ctx.Caster)).ToList()));}

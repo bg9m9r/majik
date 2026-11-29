@@ -188,12 +188,20 @@ public static class ValakutAwakeningFactory
 
         try
         {
-            var chosen = await agent.ChooseCardsToBottomAsync(
+            // "Any number": zero up to the whole hand. Not the London-mulligan
+            // bottom prompt, which demands exactly its count (a remote seat
+            // would have had to bottom its whole hand).
+            var chosen = await agent.ChooseAsync(
                     ctx.Game!,
-                    hand: hand,
-                    countToBottom: hand.Count)
+                    new ChoiceRequest(
+                        ChoiceKind.PickN,
+                        $"{CardName}: put any number of cards from your hand on the bottom of your library",
+                        Min: 0,
+                        Max: hand.Count,
+                        Candidates: hand.Cast<object>().ToList()),
+                    ctx.Ct)
                 .ConfigureAwait(false);
-            return chosen ?? (IReadOnlyList<ICard>)Array.Empty<ICard>();
+            return chosen?.OfType<ICard>().ToList() ?? (IReadOnlyList<ICard>)Array.Empty<ICard>();
         }
         catch
         {
@@ -201,4 +209,11 @@ public static class ValakutAwakeningFactory
             return Array.Empty<ICard>();
         }
     }
+
+    /// <summary>
+    /// The live cast path's definition for the front face (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Caster);
 }

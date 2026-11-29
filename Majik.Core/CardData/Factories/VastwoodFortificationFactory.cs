@@ -171,4 +171,11 @@ public static class VastwoodFortificationFactory
             Fx.PlaceCounter(creature, CounterType.PlusOnePlusOne, 1);
         }
     }
+
+    /// <summary>
+    /// The live cast path's definition for the front face (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// the game's own subsystems from the cast context.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildDefinition(ctx.Resolver);
 }
