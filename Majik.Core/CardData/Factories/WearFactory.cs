@@ -72,6 +72,16 @@ namespace Majik.Core.CardData.Factories;
 [CardName("Wear")]
 public static class WearFactory
 {
+    /// <summary>
+    /// Issue 3640, stage 2 — the Wear half's spell, cast from its split card
+    /// (CR 709.3): the cast dispatcher finds it by the half's name.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return WearFactory.BuildDefinition(ctx.Resolver);
+    }
+
     public const string CardName = "Wear";
     public const string SisterName = "Tear";
     public const string Slug = "wear";
