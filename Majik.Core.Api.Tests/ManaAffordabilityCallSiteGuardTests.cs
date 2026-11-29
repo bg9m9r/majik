@@ -33,8 +33,8 @@ public sealed class ManaAffordabilityCallSiteGuardTests
         // The legal-action offer's own source model: every untapped mana ability counts, a Treasure's too.
         [("Majik.Core.Api/PriorityLegalActions.cs", "CanAfford")] = (7, AnySource),
         [("Majik.Core.Api/GameFacade.cs", "TryAutoSelectSources")] = (1, AutoPay),
-        [("Majik.Bot/BotPlayerAgent.cs", "TryAutoSelectSources")] = (1, AutoPay),
-        [("Majik.Bot/BotPlayerAgent.cs", "TrySelectSourcesAllowing")] = (1, BotNames),
+        [("Majik.Bot/BotPlayerAgent.cs", "TryAutoSelectSources")] = (2, AutoPay),            // token pick; the X it can pay
+        [("Majik.Bot/BotPlayerAgent.cs", "TrySelectSourcesAllowing")] = (2, BotNames),       // token pick; the X it can pay
     };
 
     private static readonly Regex Call = new(
