@@ -545,8 +545,7 @@ public class Permanent : Card
         if (_enteredBattlefieldTimestamp == null)
         {
             // Determinism (PLAN 08 prerequisite): the ETB timestamp that
-            // decides WHICH legendary survives (LegendRuleCheck) / which
-            // planeswalker survives (PlaneswalkerUniquenessCheck) — a true
+            // breaks the legend rule's default-keep tie (LegendRuleCheck) — a
             // game-decision divergence on replay — comes from the per-game
             // logical clock, not wall-clock. Assigned in ETB order.
             _enteredBattlefieldTimestamp = LogicalClockScope.Current.NextTimestamp();
