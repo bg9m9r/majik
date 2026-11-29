@@ -303,7 +303,7 @@ public class TriggeredAbility : ITriggeredAbility
             return false;
         }
 
-        if (Source is ICard card && !ActiveZones.Contains(card.Zone))
+        if (Source is ICard card && !ActiveZones.Contains(card.Zone) && !LooksBackAtItsOwnLeave(e, card))
         {
             return false;
         }
@@ -319,6 +319,18 @@ public class TriggeredAbility : ITriggeredAbility
     }
 
     public bool CanBePutOnStack() => InterveningIf?.Invoke() ?? true;
+
+    /// <summary>
+    /// CR 603.10a — a leaves-the-battlefield ability "looks back in time": it
+    /// triggers on its own source leaving the battlefield, though the source
+    /// is no longer there when the move is announced ("When this creature
+    /// leaves the battlefield", "When this creature dies"). #3929.
+    /// </summary>
+    private bool LooksBackAtItsOwnLeave(GameEvent e, ICard card) =>
+        e is CardMovedEvent { FromZone: ZoneType.Battlefield } left
+        && left.ToZone != ZoneType.Battlefield
+        && ReferenceEquals(left.Card, card)
+        && ActiveZones.Contains(ZoneType.Battlefield);
 
     public void Resolve() => ResolveAsync(null, null).GetAwaiter().GetResult();
 
