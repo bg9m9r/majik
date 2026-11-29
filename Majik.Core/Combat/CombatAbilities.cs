@@ -22,6 +22,14 @@ public static class CombatAbilities
     public static bool HasIndestructible(Permanent c) => Has(c, "Indestructible");
     public static bool HasMenace(Permanent c) => Has(c, "Menace");
     public static bool HasDefender(Permanent c) => Has(c, "Defender");
+    public static bool HasShadow(Permanent c) => Has(c, "Shadow");
+    public static bool HasHorsemanship(Permanent c) => Has(c, "Horsemanship");
+    public static bool HasFear(Permanent c) => Has(c, "Fear");
+    public static bool HasIntimidate(Permanent c) => Has(c, "Intimidate");
+    public static bool HasSkulk(Permanent c) => Has(c, "Skulk");
+    /// <summary>Whether the creature has the keyword (read through the layer
+    /// system when wired), compared case-insensitively.</summary>
+    public static bool HasKeyword(Permanent c, string keyword) => Has(c, keyword);
 
     /// <summary>
     /// CR 509.1a — true when <paramref name="c"/> has an intrinsic "can't block"
@@ -116,7 +124,10 @@ public static class CombatAbilities
                 k.Keyword,
                 "CantBeBlockedExceptByMinBlockers",
                 StringComparison.OrdinalIgnoreCase));
-        return marker?.Arg;
+        if (marker?.Arg is not { } n) return null;
+        // CR 613.1f — read through the layers: a creature that lost its
+        // abilities (Humility, Dress Down) has no minimum.
+        return Has(c, "CantBeBlockedExceptByMinBlockers") ? n : null;
     }
 
     public static bool CanBlockFlying(Permanent c) => HasFlying(c) || HasReach(c);
