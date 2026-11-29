@@ -3,6 +3,8 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
+using Majik.Core.Rules;
+using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -87,7 +89,51 @@ public static class PithingNeedleFactory
     /// opponents' visible "known threats" (most-threatening first). May be null
     /// (no live game → empty suggestion pool, agent falls back).
     /// </summary>
-    public static Artifact Create(Player owner, GameContext? game, IEventBus? eventBus)
+    /// <summary>
+    /// The live game's build (#3654). "As this artifact enters, choose a card
+    /// name" (CR 614.12): the choice is made on the entering move (the async
+    /// replacement path, so a person's choice is awaited, never bridged), by
+    /// the controller's agent. While the Needle is on the battlefield,
+    /// activated abilities of sources with the chosen name can't be activated
+    /// unless they're mana abilities (CR 602.5c, 605.1a). Back on the
+    /// battlefield it is a new object and names again (CR 400.7).
+    /// </summary>
+    public static Artifact Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var needle = Create(ctx.Owner, nameSelector: null, eventBus: null);
+        string? chosen = null;
+
+        bool Entering(ZoneMoveIntent intent) =>
+            ReferenceEquals(intent.Card, needle)
+            && intent.ToZone == ZoneType.Battlefield
+            && intent.FromZone != ZoneType.Battlefield;
+
+        ctx.Services.Replacements.Register(new LambdaReplacement<ZoneMoveIntent>(
+            applies: (intent, _) => Entering(intent),
+            // No resolution context (a move outside a resolving spell): no
+            // agent to await, so no name is chosen and nothing is stopped.
+            replace: (intent, _) => { chosen = null; return intent; },
+            replaceAsync: async (intent, _, rc) =>
+            {
+                var chooser = intent.Controller ?? needle.Controller ?? ctx.Owner;
+                chosen = await CardNameChoice.ChooseAsync(rc.Game, chooser, CardNameChoice.AnyCardNameLabel, ct: rc.Ct)
+                    .ConfigureAwait(false);
+                return intent;
+            },
+            tag: needle));
+
+        ctx.WhileOnBattlefield(needle, () =>
+        {
+            if (string.IsNullOrEmpty(chosen)) return () => { };
+            var token = new object();
+            ActivatedAbilityRestrictions.AddNameRestriction(token, chosen);
+            return () => ActivatedAbilityRestrictions.RemoveNameRestriction(token);
+        });
+        return needle;
+    }
+
+    internal static Artifact Create(Player owner, GameContext? game, IEventBus? eventBus)
     {
         ArgumentNullException.ThrowIfNull(owner);
         Func<Player, string> selector = chooser =>
@@ -106,7 +152,7 @@ public static class PithingNeedleFactory
     /// controller. May be null — the suppression simply won't activate.</param>
     /// <param name="eventBus">Event bus for ETB/LTB tracking. May be
     /// null — the lifecycle will still sync once on Attach.</param>
-    public static Artifact Create(
+    internal static Artifact Create(
         Player owner,
         Func<Player, string>? nameSelector,
         IEventBus? eventBus)

@@ -142,6 +142,9 @@ public static class PriorityLegalActions
                         && IsCastable(option.Card, self, ctx, sorceryWindow, sources)),
                 CastOptions.NormalKind => Guard(option.Card, "cast", () => IsCastable(option.Card, self, ctx, sorceryWindow, sources)),
                 CastOptions.BackFaceKind => Guard(option.Card, "back face", () => IsBackFaceLegal(option, self, ctx, sorceryWindow, sources)),
+                _ when option.Alternative is IFaceCastCost face =>
+                    Guard(option.Card, "cast " + face.FaceName, () => IsFaceCastLegal(option, face, self, ctx, sorceryWindow, sources)),
+                CastOptions.SplitHalfKind => Guard(option.Card, "cast " + option.Label, () => IsCastable(option.Card, self, ctx, sorceryWindow, sources)),
                 _ => Guard(option.Card, "cast " + option.Kind, () => IsCastableAs(option, self, ctx, sorceryWindow, sources)),
             };
             if (!legal) continue;
@@ -292,9 +295,16 @@ public static class PriorityLegalActions
         if (payment.CanPayCosts(self, ability.Costs, spend)) return true;
         if (ActivationMana.ManaPart(ability.Costs, self) is not { } mana) return false;
         if (!payment.CanPayCosts(self, ActivationMana.NonMana(ability.Costs), spend)) return false;
+        // CR 106.4 — only mana this ability's cost may spend: a source's
+        // restricted ability (Ancient Ziggurat: creature spells only) and
+        // restricted floating mana do not count. Payment uses the same context.
         var spent = ActivationMana.SourceSpentByCost(ability.Costs, source);
-        var usable = spent is null ? sources : sources.Where(s => !ReferenceEquals(s.Permanent, spent)).ToList();
-        return CanAfford(source, self, mana, usable);
+        var usable = sources
+            .Where(s => !ReferenceEquals(s.Permanent, spent))
+            .Select(s => s.For(spend))
+            .OfType<ManaSource>()
+            .ToList();
+        return CanAfford(source, self.SpendablePool(spend), self, mana, usable);
     }
 
     private static bool IsCastable(
@@ -367,6 +377,31 @@ public static class PriorityLegalActions
     }
 
     /// <summary>
+    /// CR 709.3 / 702.102 / 715.3 — a split card's right half, a fused split
+    /// card, or an adventure: the cost allows this card and caster; the
+    /// spell's own timing (an adventurer creature without flash may still
+    /// cast an instant adventure at instant speed); its mana is payable; the
+    /// engine has a definition for the spell (else it is not offered,
+    /// issue 3617); and the spell has legal targets (CR 601.2c).
+    /// </summary>
+    private static bool IsFaceCastLegal(
+        CastOption option, IFaceCastCost face, Player self, GameContext ctx, bool sorceryWindow, IReadOnlyList<ManaSource> sources)
+    {
+        var card = option.Card;
+        if (!face.CanCastFor(card, self)) return false;
+        if (!face.IsLegalInContext(ctx.ActivePlayer, ctx.CurrentPhase, ctx.Stack.Count == 0, self)) return false;
+        // Casting restrictions other than timing (CR 601.3); the spell's own
+        // timing was checked above.
+        var action = new CastSpellAction(
+            card, self, face.IsSorcerySpeed ? sorceryWindow : sorceryWindow || !card.HasType(CardType.Instant),
+            option.Zone, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase);
+        if (!Validator.ValidateAction(action).IsValid) return false;
+        if (!CanAfford(card, self, option.ManaCost, sources)) return false;
+        if (face.Definition(card, self, ctx) is not { } definition) return false;
+        return Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
+    }
+
+    /// <summary>
     /// The back face of a modal double-faced card. A land face is played only
     /// when a land play is available (CR 305.2); a spell face is cast at
     /// sorcery speed for its own cost.
@@ -380,9 +415,18 @@ public static class PriorityLegalActions
     }
 
     /// <summary>One untapped permanent's mana capability (each source taps once).</summary>
-    private sealed record ManaSource(Permanent Permanent, IReadOnlyList<ManaCost> Outputs)
+    private sealed record ManaSource(Permanent Permanent, IReadOnlyList<IManaAbility> Abilities)
     {
+        public IReadOnlyList<ManaCost> Outputs { get; } = Abilities.Select(a => a.ManaGenerated).ToList();
         public int MaxTotal => Outputs.Count == 0 ? 0 : Outputs.Max(o => o.TotalValue);
+
+        /// <summary>CR 106.4 — this source with only the abilities whose mana
+        /// <paramref name="spend"/> may spend; null when none is left.</summary>
+        public ManaSource? For(ManaSpendContext spend)
+        {
+            var permitted = Abilities.Where(a => spend.Permits((a as ManaAbility)?.SpendRestriction)).ToList();
+            return permitted.Count == Abilities.Count ? this : permitted.Count == 0 ? null : new ManaSource(Permanent, permitted);
+        }
     }
 
     private static IReadOnlyList<ManaSource> ManaSources(Player self, ContinuousEffectsService? layers)
@@ -393,11 +437,10 @@ public static class PriorityLegalActions
         foreach (var card in self.Zones.Battlefield.GetCards())
         {
             if (card is not Permanent perm || perm.IsTapped) continue;
-            var outputs = Guard<IReadOnlyList<ManaCost>>(perm, "mana source", () => EffectiveManaAbilities.For(perm, layers)
+            var abilities = Guard<IReadOnlyList<IManaAbility>>(perm, "mana source", () => EffectiveManaAbilities.For(perm, layers)
                 .Where(SafeCanActivate)
-                .Select(a => a.ManaGenerated)
-                .ToList(), fallback: Array.Empty<ManaCost>());
-            if (outputs.Count > 0) list.Add(new ManaSource(perm, outputs));
+                .ToList(), fallback: Array.Empty<IManaAbility>());
+            if (abilities.Count > 0) list.Add(new ManaSource(perm, abilities));
         }
         return list;
     }
@@ -424,9 +467,19 @@ public static class PriorityLegalActions
     /// colour" permission are ignored; sources whose abilities have extra
     /// costs (filter lands, painlands' life) count as their printed output.
     /// </summary>
+    // CR 106.4 — casting reads the sources and the floating pool under the
+    // spell's spend, as the payment does: Ancient Ziggurat's coloured mana
+    // pays only a creature spell, Cavern of Souls' only through its {C}
+    // otherwise (#3726).
     private static bool CanAfford(ICard card, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources)
     {
-        var pool = self.ManaPool;
+        var spend = ManaSpendContext.ForProspectiveCast(card, self);
+        var usable = sources.Select(s => s.For(spend)).OfType<ManaSource>().ToList();
+        return CanAfford(card, self.SpendablePool(spend), self, cost, usable);
+    }
+
+    private static bool CanAfford(ICard card, ManaPool pool, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources)
+    {
         if (pool.CanPay(cost)) return true;
         if (pool.Total + sources.Sum(s => s.MaxTotal) < cost.TotalValue - cost.PhyrexianPips.Count) return false;
 

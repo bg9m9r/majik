@@ -54,10 +54,21 @@ public static class ActivationMana
     /// be paid, nothing happens (the activation then succeeds or fails as
     /// before). Otherwise the player is asked for mana sources, exactly as for
     /// a spell; an empty answer means "auto-pay", and the chosen sources' mana
-    /// abilities are activated into the pool. Returns false only when the
-    /// player cancelled.
+    /// abilities are activated into the pool.
+    ///
+    /// <para>Everything is read under the ability's spend context (CR 106.4):
+    /// mana a source may spend only on creature spells (Ancient Ziggurat) does
+    /// not count and is not tapped. An answer that cannot pay (too few
+    /// sources, or the source the cost itself taps or sacrifices) is refused
+    /// with a reason by a seat that validates its answers, keeping the prompt
+    /// open; from any other seat nothing is tapped and the activation fails at
+    /// payment.</para>
+    ///
+    /// <para>Returns null when the player cancelled; otherwise the mana made
+    /// here, which the caller reverses if the activation then fails
+    /// (CR 732.1).</para>
     /// </summary>
-    public static async Task<bool> EnsureInPoolAsync(
+    public static async Task<ProducedMana?> EnsureInPoolAsync(
         Player actor,
         IActivatedAbility ability,
         IReadOnlyList<ICost> costs,
@@ -69,23 +80,164 @@ public static class ActivationMana
         var source = ability.Source as ICard;
         var spend = ManaSpendContext.ForAbilityCost(source);
         var payment = new CostPayment();
-        if (payment.CanPayCosts(actor, costs, spend)) return true;
-        if (ManaPart(costs, actor) is not { } mana) return true;
-        if (!payment.CanPayCosts(actor, NonMana(costs), spend)) return true;
+        if (payment.CanPayCosts(actor, costs, spend)) return ProducedMana.None;
+        if (ManaPart(costs, actor) is not { } mana) return ProducedMana.None;
+        if (!payment.CanPayCosts(actor, NonMana(costs), spend)) return ProducedMana.None;
 
         var exclude = SourceSpentByCost(costs, source);
-        if (source is null) return true;
-        var subject = new ManaPaymentSubject(source, null,
-            resolver.TryAutoSelectSources(actor, mana, out _, exclude));
+        if (source is null) return ProducedMana.None;
+        var autoAvailable = resolver.TryAutoSelectSources(actor, mana, out _, exclude, spend);
+        // Nothing the player has can pay (no choice of pips is left to make):
+        // no prompt with no answer; the activation fails at payment, unpaid.
+        if (!autoAvailable && mana.HybridPips.Count == 0 && mana.PhyrexianPips.Count == 0) return ProducedMana.None;
+        var subject = new ManaPaymentSubject(source, null, autoAvailable)
+        {
+            Refusal = answer => RefusalFor(actor, mana, answer, exclude, spend, resolver, autoAvailable, "this ability"),
+        };
         var chosen = await agent.ChooseManaSourcesForAsync(ctx, mana, subject, ct).ConfigureAwait(false);
-        if (chosen.IsCancelled) return false;
+        if (chosen.IsCancelled) return null;
         if (chosen.Sources.Count == 0
-            && resolver.TryAutoSelectSources(actor, mana, out var auto, exclude))
+            && resolver.TryAutoSelectSources(actor, mana, out var auto, exclude, spend))
         {
             chosen = auto;
         }
-        if (exclude is not null && chosen.Sources.Any(s => ReferenceEquals(s, exclude))) return true;
-        resolver.ProduceFor(actor, mana, chosen);
-        return true;
+        if (exclude is not null && chosen.Sources.Any(s => ReferenceEquals(s, exclude))) return ProducedMana.None;
+        // Every permanent untapped now: a mana ability's own cost can tap one
+        // that is not a source (Springleaf Drum taps a creature).
+        var before = actor.Zones.Battlefield.GetCards().OfType<Permanent>().Where(p => !p.IsTapped).ToList();
+        return resolver.ProduceFor(actor, mana, chosen, spend, out var produced)
+            ? new ProducedMana(actor, produced, before)
+            : ProducedMana.None;
+    }
+
+    /// <summary>
+    /// Why <paramref name="answer"/> cannot pay <paramref name="mana"/> for
+    /// <paramref name="what"/> (an ability, or a spell by name), or null when it
+    /// can (CR 601.2g, 106.4). Casts and activations share this rule: the named
+    /// sources, each through an ability whose mana the spend may use, must pay
+    /// the cost together with the floating mana.
+    /// </summary>
+    public static string? RefusalFor(Player actor, ManaCost mana, ManaPayment answer, ICard? exclude,
+        ManaSpendContext spend, ManaPaymentResolver resolver, bool autoAvailable, string what)
+    {
+        if (answer.IsCancelled) return null;
+        if (answer.Sources.Count == 0)
+            return autoAvailable ? null
+                : $"Your untapped sources cannot pay {mana.ToBraceString()} for {what}; choose sources or cancel (CR 601.2g).";
+        if (exclude is not null && answer.Sources.Any(s => ReferenceEquals(s, exclude)))
+            return $"{exclude.Name} is tapped or sacrificed by {what}'s own cost, so it cannot also pay its mana (CR 602.2b).";
+        return resolver.CanProduceFor(actor, mana, answer, spend) ? null
+            : $"Those sources cannot pay {mana.ToBraceString()} for {what}; mana they may not spend on it does not count (CR 601.2g, 106.4).";
+    }
+
+    /// <summary>
+    /// CR 601.2g / 605.3a — whether <paramref name="actor"/> could pay
+    /// <paramref name="mana"/> from the floating pool and their untapped mana
+    /// sources.
+    /// </summary>
+    public static bool CanProduce(Player actor, ManaCost mana, ManaPaymentResolver resolver)
+        => new ManaCostCost(mana).CanPay(actor)
+            || resolver.TryAutoSelectSources(actor, mana, out _, exclude: null, ManaSpendContext.None);
+
+    /// <summary>
+    /// CR 601.2g / 605.3a — make sure the floating pool holds
+    /// <paramref name="mana"/>, a cost that is not an ability's (an attack tax,
+    /// CR 508.1g): the player is asked for mana sources as for a spell, an empty
+    /// answer means "auto-pay", and the chosen sources' mana abilities are
+    /// activated into the pool. <paramref name="subject"/> is the card the
+    /// payment is for. Returns false when the player cancelled or the mana
+    /// can't be produced.
+    /// </summary>
+    public static async Task<bool> EnsureInPoolAsync(
+        Player actor,
+        ManaCost mana,
+        ICard subject,
+        IPlayerAgent agent,
+        GameContext ctx,
+        ManaPaymentResolver resolver,
+        CancellationToken ct = default)
+    {
+        if (new ManaCostCost(mana).CanPay(actor)) return true;
+        // CR 106.4 — the same rule as a spell's or an ability's mana: this cost
+        // is neither, so mana with a spend restriction does not pay it.
+        var spend = ManaSpendContext.None;
+        var autoOk = resolver.TryAutoSelectSources(actor, mana, out var auto, exclude: null, spend);
+        var paymentSubject = new ManaPaymentSubject(subject, null, autoOk)
+        {
+            Refusal = answer => RefusalFor(actor, mana, answer, exclude: null, spend, resolver, autoAvailable: true, "this cost"),
+        };
+        var chosen = await agent.ChooseManaSourcesForAsync(ctx, mana, paymentSubject, ct).ConfigureAwait(false);
+        if (chosen.IsCancelled) return false;
+        if (chosen.Sources.Count == 0)
+        {
+            if (!autoOk) return false;
+            chosen = auto;
+        }
+        resolver.ProduceFor(actor, mana, chosen, spend);
+        return new ManaCostCost(mana).CanPay(actor);
+    }
+}
+
+/// <summary>
+/// The mana abilities an activation's mana step activated (CR 605.3a). When
+/// the activation then turns out illegal, <see cref="Reverse"/> undoes them
+/// (CR 732.1): every permanent the step tapped (the sources, and a creature
+/// Springleaf Drum's cost tapped) is untapped, and the mana the sources added
+/// leaves the pool with its provenance. Not reversed: a source sacrificed for
+/// its mana stays in the graveyard with its mana floating, and life paid for
+/// mana is not given back (#3759).
+/// </summary>
+public sealed class ProducedMana
+{
+    /// <summary>Nothing was produced (the pool already paid, or nothing could).</summary>
+    public static ProducedMana None { get; } = new(null, Array.Empty<(IManaAbility, ManaCost)>(), Array.Empty<Permanent>());
+
+    private readonly Player? _payer;
+    private readonly IReadOnlyList<(IManaAbility Ability, ManaCost Produced)> _produced;
+    private readonly IReadOnlyList<Permanent> _untappedBefore;
+    private bool _reversed;
+
+    internal ProducedMana(Player? payer, IReadOnlyList<(IManaAbility Ability, ManaCost Produced)> produced,
+        IReadOnlyList<Permanent> untappedBefore)
+    {
+        _payer = payer;
+        _produced = produced;
+        _untappedBefore = untappedBefore;
+    }
+
+    public bool IsEmpty => _produced.Count == 0;
+
+    public void Reverse()
+    {
+        if (_reversed || _payer is null) return;
+        _reversed = true;
+        foreach (var (ability, m) in _produced)
+        {
+            // Only a source that is still there is reversed; a source
+            // sacrificed for mana (Wild Cantor, a Treasure) cannot be, and its
+            // mana stays. Life paid for mana (a pain land, Fiery Islet) is not
+            // given back either (#3759).
+            if (ability.Source is not Permanent perm || perm.Zone != Zones.ZoneType.Battlefield) continue;
+            if (!_untappedBefore.Contains(perm)) continue;
+            _payer.WithholdColoredMana(m.White, m.Blue, m.Black, m.Red, m.Green, colorless: m.Colorless);
+            Remove(ManaColor.White, m.White);
+            Remove(ManaColor.Blue, m.Blue);
+            Remove(ManaColor.Black, m.Black);
+            Remove(ManaColor.Red, m.Red);
+            Remove(ManaColor.Green, m.Green);
+            Remove(ManaColor.Colorless, m.Colorless);
+
+            void Remove(ManaColor color, int n)
+            {
+                if (n > 0) _payer.RemoveProvenanceSlots(ability, color, n); // slots are keyed by the ability (ManaAbilityActivator.Produce)
+            }
+        }
+
+        // Untap everything the mana step tapped: the sources, and a permanent a
+        // mana ability's own cost tapped (the creature Springleaf Drum taps).
+        foreach (var perm in _untappedBefore)
+        {
+            if (perm.Zone == Zones.ZoneType.Battlefield && perm.IsTapped) perm.Untap();
+        }
     }
 }

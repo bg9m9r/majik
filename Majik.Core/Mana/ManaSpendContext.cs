@@ -66,6 +66,11 @@ public readonly struct ManaSpendContext
     public static ManaSpendContext ForSpell(ISpell spell) =>
         new(spell ?? throw new ArgumentNullException(nameof(spell)), null, isAbilitySpend: false);
 
+    /// <summary>The spend for casting <paramref name="card"/>, asked before it is
+    /// cast (an offer, a bot's plan): the restriction's spell predicate sees the
+    /// card as a <see cref="ProspectiveSpell"/>.</summary>
+    public static ManaSpendContext ForProspectiveCast(ICard card, Players.Player caster) =>
+        ForSpell(new ProspectiveSpell(card, caster));
     /// <summary>An ability-activation cost spend, carrying the ability's source
     /// object so a restriction's ability predicate can inspect it. The
     /// <paramref name="abilitySource"/> may be null when the activator can't
