@@ -719,6 +719,17 @@ public sealed class GameFacade : IDisposable
                     activate.Ability.Costs, x);
             }
 
+            // CR 601.2g / 602.2b — the mana cost is paid from the pool and the
+            // player's untapped mana sources, as for a spell (#3692): the
+            // player is asked for sources (empty means auto-pay) and their
+            // mana is added to the pool before the costs are paid. A cancel
+            // is a no-op for PriorityLoop, as for a cast.
+            if (!await Majik.Core.Costs.ActivationMana.EnsureInPoolAsync(
+                    actor, activate.Ability, costsToPay, agents[actor], ctx, manaResolver))
+            {
+                throw new Majik.Core.Players.Agents.CastCancelledException();
+            }
+
             var activator = new Majik.Core.Services.AbilityActivator(_stack, _bus);
             try
             {

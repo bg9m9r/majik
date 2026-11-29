@@ -1282,8 +1282,18 @@ public sealed class TurnDriver
             // same context). Matches the spell-cast gate's posture.
             var activateSpendContext = Majik.Core.Mana.ManaSpendContext.ForAbilityCost(
                 activate.Ability.Source as Majik.Core.Cards.ICard);
+            // #3692 — the mana part may also come from untapped sources (paid
+            // below, before the costs, exactly as a spell's mana is), so a
+            // proposal is stale only when the pool and those sources cannot
+            // cover it or a non-mana cost cannot be paid.
             if (!new Majik.Core.Costs.CostPayment().CanPayCosts(
-                    actor, activate.Ability.Costs, activateSpendContext))
+                    actor, activate.Ability.Costs, activateSpendContext)
+                && !(Majik.Core.Costs.ActivationMana.ManaPart(activate.Ability.Costs) is { } activateMana
+                    && new Majik.Core.Costs.CostPayment().CanPayCosts(
+                        actor, Majik.Core.Costs.ActivationMana.NonMana(activate.Ability.Costs), activateSpendContext)
+                    && manaResolver.TryAutoSelectSources(actor, activateMana, out _,
+                        Majik.Core.Costs.ActivationMana.SourceSpentByCost(
+                            activate.Ability.Costs, activate.Ability.Source as Majik.Core.Cards.ICard))))
             {
                 return;
             }
@@ -1406,6 +1416,14 @@ public sealed class TurnDriver
                 aaForX.SetChosenX(x);
                 costsToPay = Majik.Core.Costs.VariableXCostExpansion.Expand(
                     activate.Ability.Costs, x);
+            }
+
+            // CR 601.2g / 602.2b — pay the mana from the pool and untapped
+            // sources, as for a spell (#3692). Mirrors GameFacade.DispatchActivate.
+            if (!await Majik.Core.Costs.ActivationMana.EnsureInPoolAsync(
+                    actor, activate.Ability, costsToPay, _agents[actor], ctx, manaResolver))
+            {
+                throw new Majik.Core.Players.Agents.CastCancelledException();
             }
 
             var activator = new Majik.Core.Services.AbilityActivator(_stack, _eventBus);
