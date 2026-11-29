@@ -535,8 +535,10 @@ public sealed class GameFacade : IDisposable
             // three-arg overload folds in SpellCostIncreaseAbility riders
             // (Sphere of Resistance, Trinisphere, Thalia, Damping Sphere)
             // at cast-time, matching TurnDriver.PriorityRound.
-            var cost = cast.AlternativeCost?.AlternativeManaCost
-                ?? Majik.Core.Costs.KickerAdditionalCost.TotalCost(cast.Card, actor, ctx.AllPlayers, cast.AdditionalCosts);
+            var cost = cast.AlternativeCost is { } alternative
+                // CR 601.2f — a face cast (split half, adventure) is priced as that spell.
+                ? Majik.Core.Costs.CastFaces.CastCost(cast.Card, actor, ctx.AllPlayers, alternative)
+                : Majik.Core.Costs.KickerAdditionalCost.TotalCost(cast.Card, actor, ctx.AllPlayers, cast.AdditionalCosts);
 
             // CR 601.2b / 601.2e / 601.2f — variable-X permanent spell (Walking
             // Ballista, Hangarback Walker, Endless One): announce X NOW, BEFORE
