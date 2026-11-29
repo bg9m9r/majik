@@ -35,6 +35,24 @@ public static partial class NamedCardFactory
         => Create(name, owner, effects: null);
 
     /// <summary>
+    /// #3654 stage 1 — build <paramref name="name"/> through its factory's
+    /// <c>Create(CardBuildContext)</c> entry point, against the game's live
+    /// services. Returns null when the name's factory does not declare the
+    /// entry point (the caller then takes its existing path).
+    /// </summary>
+    public static ICard? TryCreate(string name, CardBuildContext ctx)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Name required", nameof(name));
+        ArgumentNullException.ThrowIfNull(ctx);
+        var card = CreateGeneratedWithContext(name, ctx);
+        card?.SetOwner(ctx.Owner);
+        return card;
+    }
+
+    /// <summary>Names whose factory declares <c>Create(CardBuildContext)</c>.</summary>
+    public static IReadOnlyList<string> ContextEntryPointNames => GeneratedContextCardNames;
+
+    /// <summary>
     /// Effects-aware dispatch. When <paramref name="effects"/> is supplied and
     /// the named factory exposes a <c>Create(Player, ContinuousEffectsService)</c>
     /// overload (lord / anthem / equipment / aura cards), the card is built

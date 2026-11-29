@@ -1,3 +1,4 @@
+using Majik.Core.CardData;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -78,6 +79,15 @@ public static class ArenaOfGloryFactory
 {
     public const string CardName = "Arena of Glory";
 
+    /// <summary>#3654 stage 1 — the deck-build entry point: wired against
+    /// the game's live services.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, s.EventBus, s.Replacements);
+    }
+
     /// <summary>
     /// Construct Arena of Glory with no <see cref="ReplacementBus"/> /
     /// <see cref="IEventBus"/> wiring. The ETB-tapped replacement is omitted
@@ -93,7 +103,7 @@ public static class ArenaOfGloryFactory
     /// for full ETB-tapped wiring (no event bus). Convenience overload for
     /// the ETB-tapped tests.
     /// </summary>
-    public static Land Create(Player owner, ReplacementBus? replacements) =>
+    internal static Land Create(Player owner, ReplacementBus? replacements) =>
         Create(owner, eventBus: null, replacements: replacements);
 
     /// <summary>
@@ -107,7 +117,7 @@ public static class ArenaOfGloryFactory
     /// <param name="replacements">When supplied, the
     /// "enters tapped unless you control a Mountain" replacement is
     /// registered (CR 614.1c).</param>
-    public static Land Create(Player owner, IEventBus? eventBus, ReplacementBus? replacements)
+    internal static Land Create(Player owner, IEventBus? eventBus, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 

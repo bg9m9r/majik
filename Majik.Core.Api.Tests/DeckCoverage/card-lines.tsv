@@ -27,7 +27,7 @@ Archon of Cruelty	1	Keyword:Flying	present	on the creature in play	Flying
 Archon of Cruelty	2	Triggered	present	triggered ability	Whenever this creature enters or attacks, target opponent sacrifices a creature or planeswalker of their choice, discards a card, and loses 3 life. You draw a card and gain 3 life.
 Arena of Glory	1	Static	present	entered untapped (the condition holds)	This land enters tapped unless you control a Mountain.
 Arena of Glory	2	Mana	present	mana ability	{T}: Add {R}.
-Arena of Glory	3	Mana	cannot tell	no object of its shape; left over: 3 event handlers	{R}, {T}, Exert this land: Add {R}{R}. If that mana is spent on a creature spell, it gains haste until end of turn.
+Arena of Glory	3	Mana	present	mana ability	{R}, {T}, Exert this land: Add {R}{R}. If that mana is spent on a creature spell, it gains haste until end of turn.
 Arid Mesa	1	Activated	present	activated: resolved and changed the game	{T}, Pay 1 life, Sacrifice this land: Search your library for a Mountain or Plains card, put it onto the battlefield, then shuffle.
 Artist's Talent	1	Triggered	present	triggered ability	Whenever you cast a noncreature spell, you may discard a card. If you do, draw a card.
 Artist's Talent	2	Activated	absent	activated: resolved with no change	{2}{R}: Level 2
@@ -57,7 +57,7 @@ Bitter Triumph	2	SpellText	judged by the cast	spell text: judged by the cast	Des
 Blade of the Bloodchief	1	Triggered	present	triggered ability	Whenever a creature dies, put a +1/+1 counter on equipped creature. If equipped creature is a Vampire, put two +1/+1 counters on it instead.
 Blade of the Bloodchief	2	Keyword:Equip	present	activated: resolved and changed the game	Equip {1}
 Blood Crypt	1	Static	present	2 life paid, entered untapped	As this land enters, you may pay 2 life. If you don't, it enters tapped.
-Blood Moon	1	Static	cannot tell	no object of its shape; left over: 2 event handlers	Nonbasic lands are Mountains.
+Blood Moon	1	Static	present	static ability or continuous effect	Nonbasic lands are Mountains.
 Bloodstained Mire	1	Activated	present	activated: resolved and changed the game	{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle.
 Boggart Trawler	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
 Bojuka Bog	1	Static	present	entered tapped	This land enters tapped.
@@ -152,7 +152,7 @@ Disrupting Shoal	2	SpellText	judged by the cast	spell text: judged by the cast	C
 Dovin's Veto	1	SpellText	judged by the cast	spell text: judged by the cast	This spell can't be countered.
 Dovin's Veto	2	SpellText	judged by the cast	spell text: judged by the cast	Counter target noncreature spell.
 Dragon's Rage Channeler	1	Triggered	present	triggered ability	Whenever you cast a noncreature spell, surveil 1.
-Dragon's Rage Channeler	2	Static	absent	its condition holds but it is 1/1, its printed size	Delirium — As long as there are four or more card types among cards in your graveyard, this creature gets +2/+2, has flying, and attacks each combat if able.
+Dragon's Rage Channeler	2	Static	present	applied (3/3)	Delirium — As long as there are four or more card types among cards in your graveyard, this creature gets +2/+2, has flying, and attacks each combat if able.
 Dredger's Insight	1	Triggered	present	triggered ability	Whenever one or more artifact and/or creature cards leave your graveyard, you gain 1 life.
 Dredger's Insight	2	Triggered	present	triggered ability	When this enchantment enters, mill four cards. You may put an artifact, creature, or land card from among the milled cards into your hand.
 Drown in the Loch	1	SpellText	judged by the cast	spell text: judged by the cast	Choose one —
@@ -330,8 +330,8 @@ Leyline Binding	3	Triggered	present	triggered ability	When this enchantment ente
 Leyline of the Guildpact	1	Static	cannot tell	no object of its shape; left over: 2 event handlers	If this card is in your opening hand, you may begin the game with it on the battlefield.
 Leyline of the Guildpact	2	Static	cannot tell	no object of its shape; left over: 2 event handlers	Each nonland permanent you control is all colors.
 Leyline of the Guildpact	3	Static	cannot tell	no object of its shape; left over: 2 event handlers	Lands you control are every basic land type in addition to their other types.
-Leyline of the Void	1	Static	cannot tell	no object of its shape; left over: 2 event handlers	If this card is in your opening hand, you may begin the game with it on the battlefield.
-Leyline of the Void	2	Static	cannot tell	no object of its shape; left over: 2 event handlers	If a card would be put into an opponent's graveyard from anywhere, exile it instead.
+Leyline of the Void	1	Static	cannot tell	no object of its shape; left over: 3 event handlers	If this card is in your opening hand, you may begin the game with it on the battlefield.
+Leyline of the Void	2	Static	cannot tell	no object of its shape; left over: 3 event handlers	If a card would be put into an opponent's graveyard from anywhere, exile it instead.
 Lightning Bolt	1	SpellText	judged by the cast	spell text: judged by the cast	Lightning Bolt deals 3 damage to any target.
 Liquimetal Coating	1	Activated	present	activated: resolved and changed the game	{T}: Target permanent becomes an artifact in addition to its other types until end of turn.
 Living End	1	Keyword:Suspend	absent	Suspend: a player seat is never offered this way to cast	Suspend 3—{2}{B}{B}
@@ -362,7 +362,7 @@ Meticulous Archive	2	Triggered	present	triggered ability	When this land enters, 
 Mishra's Bauble	1	Activated	absent	activated: resolved with no change	{T}, Sacrifice this artifact: Look at the top card of target player's library. Draw a card at the beginning of the next turn's upkeep.
 Mistrise Village	1	Static	present	entered untapped (the condition holds)	This land enters tapped unless you control a Mountain or a Forest.
 Mistrise Village	2	Mana	present	mana ability	{T}: Add {U}.
-Mistrise Village	3	Activated	cannot tell	no object of its shape; left over: 3 event handlers	{U}, {T}: The next spell you cast this turn can't be countered.
+Mistrise Village	3	Activated	absent	activated: resolved with no change	{U}, {T}: The next spell you cast this turn can't be countered.
 Misty Rainforest	1	Activated	present	activated: resolved and changed the game	{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle.
 Molten Rain	1	SpellText	judged by the cast	spell text: judged by the cast	Destroy target land. If that land was nonbasic, Molten Rain deals 2 damage to the land's controller.
 Monastery Swiftspear	1	Keyword:Haste	present	on the creature in play	Haste
@@ -591,7 +591,7 @@ Talisman of Impulse	2	Mana	present	mana ability	{T}: Add {R} or {G}. This artifa
 Talisman of Resilience	1	Mana	present	mana ability	{T}: Add {C}.
 Talisman of Resilience	2	Mana	present	mana ability	{T}: Add {B} or {G}. This artifact deals 1 damage to you.
 Tameshi, Reality Architect	1	Triggered	present	triggered ability	Whenever one or more noncreature permanents are returned to hand, draw a card. This ability triggers only once each turn.
-Tameshi, Reality Architect	2	Activated	cannot tell	activated: accepted, but it never went on the stack and nothing changed (not even its cost)	{X}{W}, Return a land you control to its owner's hand: Return target artifact or enchantment card with mana value X or less from your graveyard to the battlefield. Activate only as a sorcery.
+Tameshi, Reality Architect	2	Activated	present	activated: resolved and changed the game	{X}{W}, Return a land you control to its owner's hand: Return target artifact or enchantment card with mana value X or less from your graveyard to the battlefield. Activate only as a sorcery.
 Tamiyo, Inquisitive Student	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
 Tasigur, the Golden Fang	1	Keyword:Delve	present	keyword marker	Delve
 Tasigur, the Golden Fang	2	Activated	absent	activated: resolved with no change	{2}{G/U}{G/U}: Mill two cards, then return a nonland card of an opponent's choice from your graveyard to your hand.
@@ -700,8 +700,8 @@ Wear // Tear	1	Static	cannot tell	multi-faced card: the card data has no oracle 
 Welding Jar	1	Activated	absent	activated: resolved with no change	Sacrifice this artifact: Regenerate target artifact.
 Whir of Invention	1	Keyword:Improvise	present	keyword marker	Improvise
 Whir of Invention	2	SpellText	judged by the cast	spell text: judged by the cast	Search your library for an artifact card with mana value X or less, put it onto the battlefield, then shuffle.
-Wild Nacatl	1	Static	absent	its condition holds but it is 1/1, its printed size	This creature gets +1/+1 as long as you control a Mountain.
-Wild Nacatl	2	Static	absent	its condition holds but it is 1/1, its printed size	This creature gets +1/+1 as long as you control a Plains.
+Wild Nacatl	1	Static	present	applied (3/3)	This creature gets +1/+1 as long as you control a Mountain.
+Wild Nacatl	2	Static	present	applied (3/3)	This creature gets +1/+1 as long as you control a Plains.
 Windswept Heath	1	Activated	present	activated: resolved and changed the game	{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle.
 Wish	1	SpellText	judged by the cast	spell text: judged by the cast	You may play a card you own from outside the game this turn.
 Wistfulness	1	Triggered	present	triggered ability	When this creature enters, if {G}{G} was spent to cast it, exile target artifact or enchantment an opponent controls.

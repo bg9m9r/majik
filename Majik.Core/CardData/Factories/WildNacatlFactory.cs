@@ -1,3 +1,4 @@
+using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
@@ -80,6 +81,23 @@ public static class WildNacatlFactory
     public const int Toughness = 1;
     public const int ClauseBonus = 1;
 
+    /// <summary>#3654 stage 1 — the deck-build entry point: wired against
+    /// the game's live services.</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        var card = Create(ctx.Owner, effects: null, eventBus: null);
+        // CR 611.3a — the land-subtype pumps apply while Nacatl is in play.
+        ctx.WhileOnBattlefield(card, () =>
+        {
+            var pump = new LandSubtypeSelfPumpStaticEffect(card, s.Effects);
+            s.Effects.Register(pump);
+            return () => s.Effects.Unregister(pump);
+        });
+        return card;
+    }
+
     /// <summary>
     /// Construct Wild Nacatl with no live wiring. The conditional pumps
     /// are NOT attached (no continuous-effects service). Card shape
@@ -100,7 +118,7 @@ public static class WildNacatlFactory
     /// on ETB and unregisters on LTB (mirrors
     /// <see cref="ArdentRecruitFactory"/>'s lifecycle wiring).
     /// </summary>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         ContinuousEffectsService? effects,
         IEventBus? eventBus)
@@ -138,13 +156,18 @@ public static class WildNacatlFactory
     public static bool ControlsLandSubtype(
         Player controller,
         CardSubtype subtype,
-        ContinuousEffectsService? effects)
+        ContinuousEffectsService? effects,
+        Permanent? except = null)
     {
         ArgumentNullException.ThrowIfNull(controller);
 
         foreach (var card in controller.Zones.Battlefield.GetCards())
         {
             if (card is not Permanent permanent) continue;
+            // The pump's own source is not one of the lands it counts, and
+            // reading its characteristics here would re-enter the layer pass
+            // computing them (CR 613).
+            if (ReferenceEquals(permanent, except)) continue;
 
             IEnumerable<CardSubtype> subtypes = effects is not null
                 ? effects.Compute(permanent).Subtypes
@@ -209,13 +232,13 @@ public static class WildNacatlFactory
             var controller = _source.Controller;
             if (controller == null) return;
 
-            if (ControlsLandSubtype(controller, CardSubtype.Mountain, _effects))
+            if (ControlsLandSubtype(controller, CardSubtype.Mountain, _effects, except: _source))
             {
                 chars.Power += ClauseBonus;
                 chars.Toughness += ClauseBonus;
             }
 
-            if (ControlsLandSubtype(controller, CardSubtype.Plains, _effects))
+            if (ControlsLandSubtype(controller, CardSubtype.Plains, _effects, except: _source))
             {
                 chars.Power += ClauseBonus;
                 chars.Toughness += ClauseBonus;

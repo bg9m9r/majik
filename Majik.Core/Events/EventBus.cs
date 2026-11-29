@@ -44,6 +44,12 @@ public class EventBus : IEventBus
     // events in publication order. See IEventBus.SubscribeObserver.
     private IReadOnlyList<Action<GameEvent>> _observers = Array.Empty<Action<GameEvent>>();
 
+    /// <summary>Subscribed handlers of every kind (the card-build double-registration
+    /// guard compares counts, #3654 stage 1).</summary>
+    public int HandlerCount =>
+        _syncHandlers.Values.Sum(l => l.Count) + _asyncHandlers.Values.Sum(l => l.Count)
+        + _globalSyncHandlers.Count + _observers.Count;
+
     public void SubscribeObserver(Action<GameEvent> handler)
     {
         ArgumentNullException.ThrowIfNull(handler);

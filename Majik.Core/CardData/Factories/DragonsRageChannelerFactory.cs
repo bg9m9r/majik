@@ -1,3 +1,4 @@
+using Majik.Core.CardData;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
@@ -74,6 +75,28 @@ public static class DragonsRageChannelerFactory
     private static readonly Majik.Core.CardData.Definitions.CardDefinition Definition =
         Majik.Core.CardData.Definitions.CardDefinitionLoader.FromEmbeddedResource(Slug);
 
+    /// <summary>#3654 stage 1 — the deck-build entry point: wired against
+    /// the game's live services.</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        var card = Create(ctx.Owner, s.EventBus, s.Triggers, effects: null);
+        card.ActiveEffects = s.Effects;
+        // CR 702.105 / 611.3a — the delirium static (+2/+2, flying) applies
+        // only while DRC is on the battlefield, for its current controller.
+        ctx.WhileOnBattlefield(card, () =>
+        {
+            var controller = CardBuildContext.ControllerOf(card);
+            var pump = new DeliriumPumpEffect(card, controller, Layer.PT_Modify);
+            var flying = new DeliriumPumpEffect(card, controller, Layer.Abilities);
+            s.Effects.Register(pump);
+            s.Effects.Register(flying);
+            return () => { s.Effects.Unregister(pump); s.Effects.Unregister(flying); };
+        });
+        return card;
+    }
+
     /// <summary>
     /// Construct Dragon's Rage Channeler with no live wiring. The
     /// surveil trigger is attached to the card for shape observability;
@@ -86,7 +109,7 @@ public static class DragonsRageChannelerFactory
     /// <summary>
     /// Construct Dragon's Rage Channeler with optional runtime services.
     /// </summary>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers,
