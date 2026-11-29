@@ -15,7 +15,7 @@ namespace Majik.Core.Api.Tests;
 /// nothing changes, and the prompt stays open for a legal one. The prompts
 /// tell the client which pairs are legal.
 /// </summary>
-public class CombatDeclarationInAGameTests
+public partial class CombatDeclarationInAGameTests
 {
     /// <summary>One game, Alice attacking on her first turn. The first
     /// declaration each seat sends is <paramref name="aliceAttack"/> /
