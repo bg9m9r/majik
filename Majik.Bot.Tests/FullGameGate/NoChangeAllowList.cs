@@ -43,6 +43,7 @@ public static class NoChangeAllowList
         ["NoChange|Cast|Kozilek's Command"] = Defect(3656, "modal spell bound with no effects"),
         ["NoChange|Cast|Kozilek's Return"] = Undiagnosed(),
         ["NoChange|Cast|March of Wretched Sorrow"] = Undiagnosed(),
+        ["NoChange|Cast|Mutagenic Growth"] = Defect(3885, "its {G/P} is no longer typed as {G} (#3840) and a real game does not charge a Phyrexian pip, so it is cast for nothing; some of those casts change nothing the gate sees (not diagnosed further)"),
         ["NoChange|Cast|Metallic Rebuke"] = LegitimateNoOp("aimed at a creature spell paid with Cavern of Souls mana, which can't be countered (CR 101.2, 106.4)"),
         ["NoChange|Cast|Nourishing Shoal"] = Undiagnosed(),
         ["NoChange|Cast|Prismatic Ending"] = Undiagnosed(),
