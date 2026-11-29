@@ -1486,6 +1486,17 @@ public sealed class HeuristicBotAgent : IPlayerAgent
                 : Array.Empty<object>();
             return Task.FromResult(r);
         }
+        // CR 514.1 — a discard of exactly N cards (the cleanup discard): the
+        // same highest-mana-value posture as ChooseFromHandAsync's discard.
+        if (req.Kind == ChoiceKind.PickN && req.Intent.HasAny(BotIntent.Discard)
+            && candidates.Count > 0 && candidates.All(c => c is ICard))
+        {
+            IReadOnlyList<object> pitched = candidates.Cast<ICard>()
+                .OrderByDescending(c => Majik.Core.ValueObjects.ManaCost.Parse(c.ManaCost ?? "").TotalValue)
+                .Take(Math.Min(req.Min, candidates.Count))
+                .Cast<object>().ToList();
+            return Task.FromResult(pitched);
+        }
         if (req.Optional && candidates.Count == 0)
             return Task.FromResult<IReadOnlyList<object>>(Array.Empty<object>());
         var take = Math.Max(req.Min, candidates.Count > 0 ? 1 : 0);

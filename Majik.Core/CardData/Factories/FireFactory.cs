@@ -72,6 +72,16 @@ namespace Majik.Core.CardData.Factories;
 [CardName("Fire")]
 public static class FireFactory
 {
+    /// <summary>
+    /// Issue 3640, stage 2 — the Fire half's spell, cast from its split card
+    /// (CR 709.3): the cast dispatcher finds it by the half's name.
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return FireFactory.BuildSpellDefinition(ctx.Resolver);
+    }
+
     public const string CardName = "Fire";
     public const string SisterName = "Ice";
     public const string Slug = "fire";

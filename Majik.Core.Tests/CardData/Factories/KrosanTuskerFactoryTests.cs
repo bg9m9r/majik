@@ -193,7 +193,7 @@ public class KrosanTuskerFactoryTests
         var tusker = KrosanTuskerFactory.Create(_alice, triggers: null, eventBus: bus);
         _alice.Zones.Hand.AddCard(tusker);
         tusker.SetZone(ZoneType.Hand);
-        _alice.AddManaToPool(ManaCost.Parse("2"));
+        _alice.AddManaToPool(ManaCost.Parse("{2}{G}"));
 
         var cycling = tusker.Abilities.OfType<ActivatedAbility>().Single();
         foreach (var cost in cycling.Costs)
@@ -207,7 +207,7 @@ public class KrosanTuskerFactoryTests
         foreach (var effect in cycling.Effects) effect.Execute();
 
         _alice.Zones.Hand.GetCards().Should().Contain(topCard,
-            "Cycling {2} draws a card (CR 702.32a) — separate from the on-cycle tutor rider");
+            "Cycling {2}{G} draws a card (CR 702.29a) — separate from the on-cycle tutor rider");
         captured.Should().NotBeNull("CR 702.32d publication");
         captured!.Card.Should().BeSameAs(tusker);
         captured.Player.Should().BeSameAs(_alice);

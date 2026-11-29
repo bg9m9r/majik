@@ -400,14 +400,21 @@ public sealed class GameFacade : IDisposable
         _triggers = new TriggerManager(_stack, _bus);
         _zones = new ZoneService(_bus, Replacements);
         _stack.ZoneService = _zones;
-        _sba = new StateBasedActions(_bus, _zones, _triggers);
+        _sba = new StateBasedActions(_bus, _zones, _triggers, Replacements);
         _resolver = new StackResolver(_bus, _zones, _sba);
         _priority = new PriorityManager(new List<Player> { alice, bob }, _stack, _bus, _triggers);
-        _combatFlow = new CombatFlow(_bus, _sba, Replacements, effects: ContinuousEffects);
+        // #3728 — one attack-restriction registry per game: the cards built
+        // for it register their attack taxes on it, combat reads it, and the
+        // run installs it as the ambient registry.
+        var attackRestrictions = new Majik.Core.Combat.AttackRestrictionRegistry();
+        _combatFlow = new CombatFlow(_bus, _sba, Replacements, attackRestrictions: attackRestrictions, effects: ContinuousEffects);
 
         // #3654 stage 1 — the one bundle of live services both the deck-card
         // build and the cast-time spell resolver use.
-        _services = new Majik.Core.CardData.GameServices(ContinuousEffects, Replacements, _triggers, _bus, _zones, _stack, () => new[] { _alice, _bob });
+        _services = new Majik.Core.CardData.GameServices(ContinuousEffects, Replacements, _triggers, _bus, _zones, _stack, () => new[] { _alice, _bob })
+        {
+            AttackRestrictions = attackRestrictions,
+        };
 
         _aliceAgent = new RemoteAgent(alice, LookupCard, LookupPlayer) { Layers = ContinuousEffects };
         _bobAgent = new RemoteAgent(bob, LookupCard, LookupPlayer) { Layers = ContinuousEffects };
@@ -854,6 +861,7 @@ public sealed class GameFacade : IDisposable
         }
 
         return new PriorityLoop(
+            eventBus: _bus,
             players: new[] { _alice, _bob },
             priority: _priority,
             stack: _stack,
@@ -1118,7 +1126,7 @@ public sealed class GameFacade : IDisposable
     /// </summary>
     private async Task RunSingleRoundWithScopeAsync(CancellationToken ct)
     {
-        using var registryScope = Majik.Core.Game.GameRegistryScope.PushForGame();
+        using var registryScope = Majik.Core.Game.GameRegistryScope.PushForGame(_combatFlow.AttackRestrictions);
         AgentRegistry.Set(_alice, _aliceAgentEffective);
         AgentRegistry.Set(_bob, _bobAgentEffective);
         // CR 102.4 — register the live seats so mana-ability "each opponent"
@@ -1238,6 +1246,7 @@ public sealed class GameFacade : IDisposable
             // GameSnapshot.Seed) mints the SAME id sequence → id-identical replay.
             idSource: idSource);
 
+        Driver = driver;
         var settled = _nextPromptSignal.Task;
         // CR 103.2 / 103.4 / 103.7 — the starting player is decided UPSTREAM
         // by the pre-game die roll + the winner's play/draw choice (see
@@ -1250,6 +1259,11 @@ public sealed class GameFacade : IDisposable
             RunDriverAsync(driver.RunGameAsync(maxTurns, startingPlayerIndex: 0, ct: ct), orderedPlayers[0]));
         return WaitForPromptOrLoopAsync(settled, _fullGameTask, ct);
     }
+
+    /// <summary>The driver of the full game started by
+    /// <see cref="StartFullGameAsync"/>; null before then. Lets the
+    /// composition test walk the live object graph.</summary>
+    internal GameDriver? Driver { get; private set; }
 
     /// <summary>
     /// Await the driver run. On a concession (CR 104.3a) the run ends through

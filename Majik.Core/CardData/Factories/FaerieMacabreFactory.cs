@@ -146,7 +146,14 @@ public static class FaerieMacabreFactory
                     Description: "up to two target cards in graveyards",
                     MinTargets: 0,
                     MaxTargets: 2,
-                    LegalCandidates: Array.Empty<object>()),
+                    LegalCandidates: Array.Empty<object>(),
+                    // CR 115.1 — any card in any graveyard. Without a
+                    // gatherer the request had no candidates, so the
+                    // ability was activated with no targets and did nothing.
+                    CandidateGatherer: ctx => ctx.AllPlayers
+                        .SelectMany(p => p.Zones.Graveyard.GetCards())
+                        .Cast<object>()
+                        .ToList()),
             });
 
         card.AddAbility(exileAbility);

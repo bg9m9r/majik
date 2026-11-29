@@ -12,7 +12,7 @@ namespace Majik.Core.Costs;
 /// Adventure mana cost INSTEAD of the printed creature cost (CR 715.3,
 /// 715.3a). On resolution the card is exiled instead of going to the
 /// graveyard or the battlefield (CR 715.3d); while it remains in exile
-/// its owner may cast the main (creature) face from exile for its
+/// the player who cast the adventure may cast the creature from exile for its
 /// printed mana cost — modelled via the existing
 /// <see cref="Card.RuntimeExileCastAllowedCaster"/> probe surface +
 /// <see cref="ExileCastAlternativeCost"/>, same shape Ragavan / Cascade /
@@ -37,7 +37,7 @@ namespace Majik.Core.Costs;
 /// <see cref="IsLegalInContext"/> — same pattern Pitch alt-cost uses for
 /// its own contextual ("if it's not your turn") gate.
 /// </summary>
-public sealed class AdventureAlternativeCost : IAlternativeCost
+public sealed class AdventureAlternativeCost : IFaceCastCost
 {
     public string Description => $"Adventure {AlternativeManaCost}";
     public ManaCost AlternativeManaCost { get; }
@@ -61,6 +61,27 @@ public sealed class AdventureAlternativeCost : IAlternativeCost
         AlternativeManaCost = adventureCost ?? throw new ArgumentNullException(nameof(adventureCost));
         IsSorcerySpeed = isSorcerySpeed;
     }
+
+    /// <summary>The adventure <paramref name="spec"/> describes, for its
+    /// card: its mana cost and timing, and the spell cast.</summary>
+    public AdventureAlternativeCost(Majik.Core.CardData.Adventures.AdventureSpec spec)
+        : this((spec ?? throw new ArgumentNullException(nameof(spec))).ManaCost, spec.IsSorcery)
+    {
+        Spec = spec;
+    }
+
+    /// <summary>The adventure, when the cost was built from one.</summary>
+    public Majik.Core.CardData.Adventures.AdventureSpec? Spec { get; }
+
+    /// <inheritdoc/>
+    public string FaceName => Spec?.Name ?? "Adventure";
+
+    /// <summary>
+    /// CR 715.3 — the adventure spell: the card's <see cref="Card.AdventureSpec"/>
+    /// definition, with targets resolved as chosen.
+    /// </summary>
+    public Majik.Core.Game.SpellDefinition? Definition(ICard card, Player caster, Majik.Core.Game.GameContext ctx) =>
+        (Spec ?? (card as Card)?.AdventureSpec)?.BuildDefinition(caster, raw => raw);
 
     public bool CanCastFor(ICard card, Player caster)
     {
@@ -99,8 +120,8 @@ public sealed class AdventureAlternativeCost : IAlternativeCost
         // play it." The card is on the stack at this point (the Spell
         // wrapper's destination handover happens AFTER OnResolved runs,
         // via Spell.PostResolutionZoneOverride). We stamp the runtime
-        // exile-cast permission for the printed mana cost so the owner
-        // may cast the creature face from exile via the existing
+        // exile-cast permission for the printed mana cost so the player
+        // who cast the adventure (CR 715.3d) may cast the creature face from exile via the existing
         // ExileCastAlternativeCost probe surface; the actual zone move
         // (Stack → Exile) is performed by StackResolver consulting
         // PostResolutionZoneOverride.

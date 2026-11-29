@@ -170,6 +170,13 @@ public static class LandActivatedAbilityBinder
         @"^Channel\s+[—-]\s+(?<cost>(?:\{[^}]+\})+)\s*,\s*Discard\s+this\s+card\s*:\s*(?<effect>.+)$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.Multiline);
 
+    // Cycling (CR 702.29a): "Cycling {cost}" on its own line, optionally
+    // followed by reminder text. Triomes, Onslaught / Amonkhet cycling lands,
+    // deserts. The cost is mana only; a cycling land's cost has no {T}.
+    private static readonly Regex CyclingLine = new(
+        @"^Cycling\s+(?<cost>(?:\{[^}]+\})+)\s*(?:\(.*\))?\s*$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.Multiline);
+
     // --- Effect-clause dispatch regexes -----------------------------------
 
     private static readonly Regex ScryEffect = new(
@@ -421,6 +428,16 @@ public static class LandActivatedAbilityBinder
             {
                 boundAny = true;
             }
+        }
+
+        // --- Cycling (CR 702.29a) — "[Cost], Discard this card: Draw a card",
+        //     activated from the hand (CR 113.6). Lands are never built by
+        //     their [CardName] factory, so a land's cycling is bound here. ---
+        foreach (Match cyclingMatch in CyclingLine.Matches(text))
+        {
+            Majik.Core.Keywords.CyclingFactory.Build(
+                land, new ManaCostCost(cyclingMatch.Groups["cost"].Value), eventBus);
+            boundAny = true;
         }
 
         // --- Crawling Barrens — "{cost}: Put two +1/+1 counters on this land.

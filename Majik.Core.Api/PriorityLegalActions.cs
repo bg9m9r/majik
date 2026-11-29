@@ -43,6 +43,12 @@ namespace Majik.Core.Api;
 /// its cost taps or sacrifices it — the dispatchers pay it the same way
 /// (<see cref="ActivationMana"/>, #3692). {T} costs honour CR 302.6 summoning
 /// sickness.</item>
+/// <item><b>Activated from the hand or a graveyard</b> — CR 113.6 / 602.1: the
+/// same checks for a non-mana activated ability of a card Self owns in its hand
+/// or graveyard, when the ability's cost names that zone
+/// (<see cref="ActivationZone"/>: "Discard this card" for cycling and channel,
+/// "Exile this card from your graveyard"). <see cref="AbilityRefDto.PermanentInstanceId"/>
+/// is then the card's instance id in that zone.</item>
 /// <item><b>Loyalty</b> — CR 606.3: sorcery window, once per turn, loyalty cost
 /// payable (<see cref="LoyaltyAbility.CanActivate"/>).</item>
 /// <item><b>Mana</b> — CR 605.3a: one entry per permanent Self controls with at
@@ -136,6 +142,9 @@ public static class PriorityLegalActions
                         && IsCastable(option.Card, self, ctx, sorceryWindow, sources)),
                 CastOptions.NormalKind => Guard(option.Card, "cast", () => IsCastable(option.Card, self, ctx, sorceryWindow, sources)),
                 CastOptions.BackFaceKind => Guard(option.Card, "back face", () => IsBackFaceLegal(option, self, ctx, sorceryWindow, sources)),
+                _ when option.Alternative is IFaceCastCost face =>
+                    Guard(option.Card, "cast " + face.FaceName, () => IsFaceCastLegal(option, face, self, ctx, sorceryWindow, sources)),
+                CastOptions.SplitHalfKind => Guard(option.Card, "cast " + option.Label, () => IsCastable(option.Card, self, ctx, sorceryWindow, sources)),
                 _ => Guard(option.Card, "cast " + option.Kind, () => IsCastableAs(option, self, ctx, sorceryWindow, sources)),
             };
             if (!legal) continue;
@@ -154,6 +163,23 @@ public static class PriorityLegalActions
                 if (!ReferenceEquals(controller, self)) continue;
                 var list = Guard<IReadOnlyList<IAbility>>(permanent, "abilities", () => permanent.Abilities.ToList(), fallback: Array.Empty<IAbility>());
                 CollectAbilities(permanent, list, self, ctx, sorceryWindow, sources, abilities);
+            }
+        }
+
+        // CR 113.6 / 602.1 — activated abilities that work from the hand or
+        // the graveyard (cycling, typecycling, channel, "Discard this card:",
+        // "Exile this card from your graveyard:"), of cards Self owns there.
+        foreach (var card in self.Zones.Hand.GetCards().Concat(self.Zones.Graveyard.GetCards()))
+        {
+            var list = Guard<IReadOnlyList<IAbility>>(card, "abilities", () => card.Abilities.ToList(), fallback: Array.Empty<IAbility>());
+            foreach (var activated in list.OfType<IActivatedAbility>())
+            {
+                if (activated is IManaAbility) continue;
+                if (Guard(card, "ability", () => ActivationZone.Of(activated) == card.Zone
+                        && IsActivatable(activated, card, self, ctx, sorceryWindow, sources)))
+                {
+                    abilities.Add(new AbilityRefDto(card.InstanceId, activated.Id, ActivatedKind));
+                }
             }
         }
 
@@ -218,7 +244,10 @@ public static class PriorityLegalActions
                     }
                     break;
                 case IActivatedAbility activated:
-                    if (IsActivatable(activated, permanent, self, ctx, sorceryWindow, sources))
+                    // CR 113.6 — an ability that works from the hand or a
+                    // graveyard is not activated from the battlefield.
+                    if (!ActivationZone.IsOffBattlefield(activated)
+                        && IsActivatable(activated, permanent, self, ctx, sorceryWindow, sources))
                     {
                         into.Add(new AbilityRefDto(permanent.InstanceId, activated.Id, ActivatedKind));
                     }
@@ -234,7 +263,7 @@ public static class PriorityLegalActions
     }
 
     private static bool IsActivatable(
-        IActivatedAbility ability, Permanent source, Player self, GameContext ctx, bool sorceryWindow,
+        IActivatedAbility ability, ICard source, Player self, GameContext ctx, bool sorceryWindow,
         IReadOnlyList<ManaSource> sources)
     {
         // CR 602.5c / 307.5 — suppression, activate-only-if, sorcery-speed rider.
@@ -259,7 +288,7 @@ public static class PriorityLegalActions
     }
 
     private static bool CanPayActivationCosts(
-        IActivatedAbility ability, Permanent source, Player self, IReadOnlyList<ManaSource> sources)
+        IActivatedAbility ability, ICard source, Player self, IReadOnlyList<ManaSource> sources)
     {
         var spend = ManaSpendContext.ForAbilityCost(source);
         var payment = new CostPayment();
@@ -338,6 +367,31 @@ public static class PriorityLegalActions
         if (SpellSupport.IsUnsupported(card, self, ctx.SpellDefinitions)) return false;
         var definition = ctx.SpellDefinitions?.Invoke(card, self);
         return definition is null || Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
+    }
+
+    /// <summary>
+    /// CR 709.3 / 702.102 / 715.3 — a split card's right half, a fused split
+    /// card, or an adventure: the cost allows this card and caster; the
+    /// spell's own timing (an adventurer creature without flash may still
+    /// cast an instant adventure at instant speed); its mana is payable; the
+    /// engine has a definition for the spell (else it is not offered,
+    /// issue 3617); and the spell has legal targets (CR 601.2c).
+    /// </summary>
+    private static bool IsFaceCastLegal(
+        CastOption option, IFaceCastCost face, Player self, GameContext ctx, bool sorceryWindow, IReadOnlyList<ManaSource> sources)
+    {
+        var card = option.Card;
+        if (!face.CanCastFor(card, self)) return false;
+        if (!face.IsLegalInContext(ctx.ActivePlayer, ctx.CurrentPhase, ctx.Stack.Count == 0, self)) return false;
+        // Casting restrictions other than timing (CR 601.3); the spell's own
+        // timing was checked above.
+        var action = new CastSpellAction(
+            card, self, face.IsSorcerySpeed ? sorceryWindow : sorceryWindow || !card.HasType(CardType.Instant),
+            option.Zone, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase);
+        if (!Validator.ValidateAction(action).IsValid) return false;
+        if (!CanAfford(card, self, option.ManaCost, sources)) return false;
+        if (face.Definition(card, self, ctx) is not { } definition) return false;
+        return Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
     }
 
     /// <summary>
