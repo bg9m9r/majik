@@ -10,6 +10,10 @@ namespace Majik.Core.CardData;
 ///   - a mana cost: "Flashback {4}{R}" (Firebolt)
 ///   - a non-mana sacrifice: "Flashback—Sacrifice a Mountain." (Lava Dart)
 ///   - a combination: "Flashback {1}{R}, Sacrifice a Mountain." (hypothetical)
+///   - tapping creatures: "Flashback—Tap three untapped white creatures you
+///     control." (Battle Screech)
+/// Any other part ("Pay 3 life", "Discard X cards") is returned in
+/// <see cref="FlashbackDescriptor.UnsupportedCost"/>.
 ///
 /// Returns <see cref="FlashbackDescriptor"/> with the parsed parts so
 /// callers (e.g. <c>FlashbackAlternativeCost</c> + an
@@ -36,6 +40,15 @@ public static class FlashbackOracleParser
         @"sacrifice\s+a\s+(plains|island|swamp|mountain|forest|wastes?)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    // One comma-separated part of the cost.
+    private static readonly Regex ManaPart = new(@"^(?:\{[^}]+\})+$", RegexOptions.Compiled);
+    private static readonly Regex SacrificePart = new(
+        @"^sacrifice\s+a\s+(?:plains|island|swamp|mountain|forest|wastes?)$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex TapCreaturesPart = new(
+        @"^tap\s+(?<n>one|two|three|four|five|\d+)\s+untapped\s+white\s+creatures\s+you\s+control$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     public static FlashbackDescriptor? TryParse(string? oracleText)
     {
         if (string.IsNullOrWhiteSpace(oracleText)) return null;
@@ -59,8 +72,40 @@ public static class FlashbackOracleParser
             sacrificeBasicLand = ParseBasicLandSubtype(sacMatch.Groups[1].Value);
         }
 
-        return new FlashbackDescriptor(manaCost, sacrificeBasicLand, costText);
+        // Every part of the cost must be one this parser understands; the
+        // rest ("Pay 3 life", "Discard X cards", ...) is reported, so a
+        // caller does not offer a flashback with a cost it would not charge.
+        var tapWhiteCreatures = 0;
+        var unsupported = new List<string>();
+        foreach (var raw in costText.Split(','))
+        {
+            var part = raw.Trim();
+            if (part.Length == 0 || ManaPart.IsMatch(part) || SacrificePart.IsMatch(part)) continue;
+            var tap = TapCreaturesPart.Match(part);
+            if (tap.Success)
+            {
+                tapWhiteCreatures = ParseCount(tap.Groups["n"].Value);
+                continue;
+            }
+            unsupported.Add(part);
+        }
+
+        return new FlashbackDescriptor(manaCost, sacrificeBasicLand, costText)
+        {
+            TapUntappedWhiteCreatures = tapWhiteCreatures,
+            UnsupportedCost = unsupported.Count == 0 ? null : string.Join(", ", unsupported),
+        };
     }
+
+    private static int ParseCount(string s) => s.ToLowerInvariant() switch
+    {
+        "one" => 1,
+        "two" => 2,
+        "three" => 3,
+        "four" => 4,
+        "five" => 5,
+        _ => int.Parse(s, System.Globalization.CultureInfo.InvariantCulture),
+    };
 
     private static CardSubtype ParseBasicLandSubtype(string s) =>
         s.Trim().ToLowerInvariant() switch
@@ -94,4 +139,14 @@ public static class FlashbackOracleParser
 public sealed record FlashbackDescriptor(
     ManaCost ManaCost,
     CardSubtype? SacrificeBasicLandSubtype,
-    string RawCostText);
+    string RawCostText)
+{
+    /// <summary>"Tap N untapped white creatures you control" (Battle
+    /// Screech): N, or 0 when the cost has no such part.</summary>
+    public int TapUntappedWhiteCreatures { get; init; }
+
+    /// <summary>Parts of the cost this parser does not understand ("Pay 3
+    /// life", "Discard X cards"), or null. A caller must not offer the
+    /// flashback when this is set: it could not charge the whole cost.</summary>
+    public string? UnsupportedCost { get; init; }
+}

@@ -1,6 +1,7 @@
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -38,7 +39,7 @@ namespace Majik.Core.Costs;
 ///   creatures in battlefield order (same posture as the rest of the
 ///   additional-cost / tap-as-cost family).
 /// </summary>
-public sealed class TapWhiteCreaturesAdditionalCost : IAdditionalCost
+public sealed class TapWhiteCreaturesAdditionalCost : IAdditionalCost, IChooseAdditionalCostPayment
 {
     /// <summary>Number of untapped white creatures that must be tapped.</summary>
     public int Count { get; }
@@ -63,6 +64,29 @@ public sealed class TapWhiteCreaturesAdditionalCost : IAdditionalCost
             .OfType<Creature>()
             .Where(c => IsEligible(c, caster));
 
+    private IReadOnlyList<Creature>? _chosen;
+
+    /// <summary>CR 601.2h — the player chooses which creatures to tap; no
+    /// prompt when exactly <see cref="Count"/> qualify.</summary>
+    public ChoiceRequest? BuildChoiceRequest(Player caster)
+    {
+        if (caster == null) return null;
+        var eligible = Eligible(caster).ToList();
+        if (eligible.Count <= Count) return null;
+        return new ChoiceRequest(
+            Kind: ChoiceKind.PickN,
+            Description: $"Choose {Count} untapped white creatures to tap",
+            Min: Count,
+            Max: Count,
+            Candidates: eligible.Cast<object>().ToList(),
+            Intent: BotIntent.None,
+            Optional: false);
+    }
+
+    /// <summary>Tap the chosen creatures instead of the first eligible ones.</summary>
+    public void ApplyChoice(IReadOnlyList<object> chosen) =>
+        _chosen = chosen?.OfType<Creature>().ToList();
+
     public bool CanPay(Player caster)
     {
         if (caster == null) return false;
@@ -73,7 +97,11 @@ public sealed class TapWhiteCreaturesAdditionalCost : IAdditionalCost
     {
         if (caster == null) return false;
 
-        var chosen = Eligible(caster).Take(Count).ToList();
+        // The player's choice when one was made and is still eligible;
+        // otherwise the first eligible creatures.
+        var chosen = _chosen is { } picked && picked.Count == Count && picked.All(c => IsEligible(c, caster))
+            ? picked
+            : Eligible(caster).Take(Count).ToList();
         if (chosen.Count < Count) return false;
 
         foreach (var creature in chosen)

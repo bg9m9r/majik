@@ -1059,6 +1059,14 @@ public sealed class GameFacade : IDisposable
                 ReminderText.Replace(line.Value, "")) is { } flashback)
         {
             concrete.SetPrintedFlashback(flashback);
+            if (flashback.UnsupportedCost is { } unsupported)
+            {
+                // Never silent: the card keeps its flashback text, but no
+                // cast option is offered for a cost the engine cannot charge.
+                ReportContainedFaultOnce(concrete, "flashback-cost",
+                    new NotSupportedException($"Flashback cost part not supported: {unsupported}"),
+                    $"{concrete.Name}: flashback is not offered; its cost \"{flashback.RawCostText}\" has a part the engine cannot pay ({unsupported})");
+            }
         }
         return built;
     }

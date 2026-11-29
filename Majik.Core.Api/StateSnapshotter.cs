@@ -45,7 +45,7 @@ public static class StateSnapshotter
             TurnNumber: turnNumber,
             Phase: PhaseLabelResolver.Resolve(phase, turnState),
             ActivePlayerId: activePlayer.Id,
-            Players: players.Select(p => SnapshotPlayer(p, viewer)).ToList(),
+            Players: players.Select(p => SnapshotPlayer(p, viewer, stack.BeingCast)).ToList(),
             // CR 603.3 — one entry per stack object, keyed by its entry id (a
             // repeat firing of one triggered ability gets its own id).
             Stack: stack.GetAll().Zip(stack.GetEntryIds(),
@@ -60,8 +60,12 @@ public static class StateSnapshotter
             PriorityPlayerId: priorityPlayer?.Id);
     }
 
-    private static PlayerDto SnapshotPlayer(Player p, Player? viewer)
+    private static PlayerDto SnapshotPlayer(
+        Player p, Player? viewer, IReadOnlyList<Majik.Core.Stack.CastInProgress> beingCast)
     {
+        // CR 601.2a — a card being cast from the graveyard or exile is shown
+        // on the stack (BeingCast), not also in the zone it is leaving.
+        bool NotBeingCast(ICard card) => !beingCast.Any(c => ReferenceEquals(c.Card, card));
         // CR 706 — opponent hand + library are hidden information.
         // Viewer == p (or null = spectator-all-revealed) sees everything.
         var hideHidden = viewer != null && !ReferenceEquals(p, viewer);
@@ -73,9 +77,9 @@ public static class StateSnapshotter
             Mana: SnapshotMana(p.ManaPool),
             Hand: hideHidden ? HiddenZone(p.Zones.Hand) : SnapshotZone(p.Zones.Hand, viewer),
             Battlefield: SnapshotZone(p.Zones.Battlefield, viewer),
-            Graveyard: SnapshotZone(p.Zones.Graveyard, viewer),
+            Graveyard: SnapshotZone(p.Zones.Graveyard, viewer, NotBeingCast),
             Library: HiddenZone(p.Zones.Library),       // always hidden, even to owner
-            Exile: SnapshotZone(p.Zones.Exile, viewer));
+            Exile: SnapshotZone(p.Zones.Exile, viewer, NotBeingCast));
     }
 
     /// <summary>Zone whose contents are hidden — DTO carries only the count.</summary>
@@ -104,8 +108,8 @@ public static class StateSnapshotter
         Green: pool.Green,
         Colorless: 0);
 
-    private static ZoneDto SnapshotZone(IZone zone, Player? viewer) =>
-        new(zone.GetCards().Select(c => SnapshotCard(c, viewer)).ToList());
+    private static ZoneDto SnapshotZone(IZone zone, Player? viewer, Func<ICard, bool>? include = null) =>
+        new(zone.GetCards().Where(c => include?.Invoke(c) ?? true).Select(c => SnapshotCard(c, viewer)).ToList());
 
     // ── CR 708 face-down permanents ──────────────────────────────────────
 
