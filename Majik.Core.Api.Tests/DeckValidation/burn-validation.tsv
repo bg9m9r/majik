@@ -39,9 +39,9 @@ Scalding Tarn	1	-	{T}, Pay 1 life, Sacrifice this land: Search your library for 
 Searing Blaze	0	-	{R}{R} Instant
 Searing Blaze	1	-	Searing Blaze deals 1 damage to target player or planeswalker and 1 damage to target creature that player or that planeswalker's controller controls.
 Searing Blaze	2	-	Landfall — If you had a land enter the battlefield under your control this turn, Searing Blaze deals 3 damage to that player or planeswalker and 3 damage to that creature instead.
-Skewer the Critics	0	-	{2}{R} Sorcery
-Skewer the Critics	1	-	Spectacle {R}
-Skewer the Critics	2	-	Skewer the Critics deals 3 damage to any target.
+Skewer the Critics	0	SkewerTheCriticsValidationTests.ForItsManaCost_PlainsPlainsMountain_CastIt_AndThreeDamageKillsAThreeToughnessCreature, SkewerTheCriticsValidationTests.ForItsManaCost_ThreeMountains_CastItInAliceMainPhase_AndItDealsThree, SkewerTheCriticsValidationTests.ForItsManaCost_ThreePlains_CannotCastIt_ItNeedsRed, SkewerTheCriticsValidationTests.ForItsManaCost_TwoMountains_CannotCastIt	{2}{R} Sorcery
+Skewer the Critics	1	FactorySpellsInAGameTests.SkewerTheCritics_AfterBobLostLife_IsCastForItsSpectacleCost, FactorySpellsInAGameTests.SkewerTheCritics_SpectacleIsNotOffered_BeforeAnOpponentLosesLife, FactorySpellsInAGameTests.SkewerTheCritics_SpectacleIsNotOffered_OnTheNextTurn, FactorySpellsInAGameTests.SkewerTheCritics_SpectacleIsNotOffered_WhenOnlyTheCasterLostLife	Spectacle {R}
+Skewer the Critics	2	FactorySpellsInAGameTests.SkewerTheCritics_AfterBobLostLife_IsCastForItsSpectacleCost, SkewerTheCriticsValidationTests.ForItsManaCost_PlainsPlainsMountain_CastIt_AndThreeDamageKillsAThreeToughnessCreature, SkewerTheCriticsValidationTests.ForItsManaCost_ThreeMountains_CastItInAliceMainPhase_AndItDealsThree	Skewer the Critics deals 3 damage to any target.
 Skullcrack	0	-	{1}{R} Instant
 Skullcrack	1	-	Players can't gain life this turn. Damage can't be prevented this turn. Skullcrack deals 3 damage to target player or planeswalker.
 Sunbaked Canyon	0	-	(no mana cost) Land
@@ -60,8 +60,8 @@ Kor Firewalker	1	-	Protection from red
 Kor Firewalker	2	-	Whenever a player casts a red spell, you may gain 1 life.
 Path to Exile	0	-	{W} Instant
 Path to Exile	1	-	Exile target creature. Its controller may search their library for a basic land card, put that card onto the battlefield tapped, then shuffle.
-Rest in Peace	0	-	{1}{W} Enchantment
-Rest in Peace	1	-	When this enchantment enters, exile all graveyards.
+Rest in Peace	0	GraveyardExileInAGameTests.RestInPeace_TwoMountains_CannotPayItsWhite, GraveyardExileInAGameTests.RestInPeace_WhenItEnters_EveryGraveyardIsExiled	{1}{W} Enchantment
+Rest in Peace	1	GraveyardExileInAGameTests.RestInPeace_WhenItEnters_EveryGraveyardIsExiled	When this enchantment enters, exile all graveyards.
 Rest in Peace	2	-	If a card or token would be put into a graveyard from anywhere, exile it instead.
 Roiling Vortex	0	-	{1}{R} Enchantment
 Roiling Vortex	1	-	At the beginning of each player's upkeep, this enchantment deals 1 damage to them.
@@ -69,7 +69,7 @@ Roiling Vortex	2	-	Whenever a player casts a spell, if no mana was spent to cast
 Roiling Vortex	3	-	{R}: Your opponents can't gain life this turn.
 Smash to Smithereens	0	-	{1}{R} Instant
 Smash to Smithereens	1	-	Destroy target artifact. Smash to Smithereens deals 3 damage to that artifact's controller.
-Wear // Tear	0	-	{1}{R} // {W} Instant // Instant
-Wear // Tear	1	-	Wear: Destroy target artifact.
-Wear // Tear	2	-	Tear: Destroy target enchantment.
-Wear // Tear	3	-	Fuse
+Wear // Tear	0	WearTearValidationTests.Characteristics_AnInstant_IsCastOnTheOpponentsTurn, WearTearValidationTests.Characteristics_EachHalfIsOfferedAtItsOwnCost_NeverAsOneSpell, WearTearValidationTests.Characteristics_TwoPlains_OfferTearOnly	{1}{R} // {W} Instant // Instant
+Wear // Tear	1	WearTearValidationTests.EachHalf_NeedsALegalTarget_ToBeOffered, WearTearValidationTests.Wear_DestroysTheTargetArtifact_AndNotTheEnchantment	Wear: Destroy target artifact.
+Wear // Tear	2	WearTearValidationTests.EachHalf_NeedsALegalTarget_ToBeOffered, WearTearValidationTests.Tear_DestroysTheTargetEnchantment_AndNotTheArtifact	Tear: Destroy target enchantment.
+Wear // Tear	3	WearTearValidationTests.Fuse_CastsBothHalvesForTheTotalCost, WearTearValidationTests.Fuse_IsNotOffered_WithoutTheTotalCost	Fuse

@@ -79,7 +79,6 @@ public static class UnsupportedSpells
             "Terminus",
             "Terror Tide",
             "Through the Breach",
-            "Toxic Deluge",
             "Wrenn's Resolve",
             "Zealous Persecution"
         });

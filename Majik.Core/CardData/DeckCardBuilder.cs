@@ -407,6 +407,10 @@ public static class DeckCardBuilder
         // trigger reads that pick (the land members use ChooseColorLandBinder from
         // the binder chain). No-op when no holder was stashed.
         ChooseColorPermanentBinder.Bind(card, replacements);
+
+        // CR 614.1a — "If a(n) ... would be put into a graveyard ..., exile it
+        // instead." for every permanent with the wording (bound once).
+        GraveyardExileBinder.Bind(card, entity.OracleText, replacements);
     }
 
     /// <summary>
@@ -507,6 +511,7 @@ public static class DeckCardBuilder
                 }
                 EntersWithCountersBinder.Bind(card, entity, replacements);
                 EntersAsCopyBinder.Bind(card, entity, replacements, effects);
+                GraveyardExileBinder.Bind(card, entity.OracleText, replacements);
                 OracleLandActivatedAbilityBinder.Bind(card, entity, controller, eventBus);
                 // Generic utility-land activated abilities (scry / draw / +1/+1
                 // counter / token / damage / gain-life / return-from-graveyard /

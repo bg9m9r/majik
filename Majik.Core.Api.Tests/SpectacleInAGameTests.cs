@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Majik.Core.Api.Tests.DeckValidation;
 using Majik.Core.Cards.Types;
 using Majik.Core.Zones;
 using Xunit;
@@ -16,6 +17,8 @@ public partial class FactorySpellsInAGameTests
     // Skewer the Critics, printed lines: "Spectacle {R}" and
     // "Skewer the Critics deals 3 damage to any target."
     [Fact]
+    [Validates("Skewer the Critics", 1)]
+    [Validates("Skewer the Critics", 2)]
     public async Task SkewerTheCritics_AfterBobLostLife_IsCastForItsSpectacleCost()
     {
         var alice = new Seat { Hand = ["Lightning Bolt", "Skewer the Critics"], Lands = Lands(CardSubtype.Mountain, 2), AutoPay = true };
@@ -36,6 +39,7 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
+    [Validates("Skewer the Critics", 1)]
     public async Task SkewerTheCritics_SpectacleIsNotOffered_BeforeAnOpponentLosesLife()
     {
         var alice = new Seat { Hand = ["Skewer the Critics"], Lands = Lands(CardSubtype.Mountain, 3) };
@@ -53,6 +57,7 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
+    [Validates("Skewer the Critics", 1)]
     public async Task SkewerTheCritics_SpectacleIsNotOffered_WhenOnlyTheCasterLostLife()
     {
         var alice = new Seat { Hand = ["Skewer the Critics"], Lands = Lands(CardSubtype.Mountain, 3) };
@@ -70,6 +75,7 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
+    [Validates("Skewer the Critics", 1)]
     public async Task SkewerTheCritics_SpectacleIsNotOffered_OnTheNextTurn()
     {
         var alice = new Seat { Hand = ["Lightning Bolt", "Skewer the Critics"], Lands = Lands(CardSubtype.Mountain, 1) };

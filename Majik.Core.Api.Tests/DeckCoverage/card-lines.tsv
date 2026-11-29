@@ -389,7 +389,7 @@ Nature's Claim	1	SpellText	judged by the cast	spell text: judged by the cast	Des
 Necrodominance	1	Static	present	static ability or continuous effect	Skip your draw step.
 Necrodominance	2	Triggered	present	triggered ability	At the beginning of your end step, you may pay any amount of life. If you do, draw that many cards.
 Necrodominance	3	Static	present	static ability or continuous effect	Your maximum hand size is five.
-Necrodominance	4	Static	cannot tell	no object of its shape; left over: 1 unmatched activated, 2 event handlers	If a card or token would be put into your graveyard from anywhere, exile it instead.
+Necrodominance	4	Static	cannot tell	no object of its shape; left over: 1 unmatched activated, 3 event handlers	If a card or token would be put into your graveyard from anywhere, exile it instead.
 Neoform	1	CastCost	absent	cast without paying it	As an additional cost to cast this spell, sacrifice a creature.
 Neoform	2	SpellText	judged by the cast	spell text: judged by the cast	Search your library for a creature card with mana value equal to 1 plus the sacrificed creature's mana value, put that card onto the battlefield with an additional +1/+1 counter on it, then shuffle.
 Nishoba Brawler	1	Keyword:Trample	present	on the creature in play	Trample
@@ -470,7 +470,7 @@ Reflector Mage	1	Triggered	present	triggered ability	When this creature enters, 
 Relic of Progenitus	1	Activated	present	activated: resolved and changed the game	{T}: Target player exiles a card from their graveyard.
 Relic of Progenitus	2	Activated	present	activated: resolved and changed the game	{1}, Exile this artifact: Exile all graveyards. Draw a card.
 Rest in Peace	1	Triggered	present	triggered ability	When this enchantment enters, exile all graveyards.
-Rest in Peace	2	Static	cannot tell	no object of its shape; left over: 2 event handlers	If a card or token would be put into a graveyard from anywhere, exile it instead.
+Rest in Peace	2	Static	cannot tell	no object of its shape; left over: 3 event handlers	If a card or token would be put into a graveyard from anywhere, exile it instead.
 Roiling Vortex	1	Triggered	present	triggered ability	At the beginning of each player's upkeep, this enchantment deals 1 damage to them.
 Roiling Vortex	2	Triggered	present	triggered ability	Whenever a player casts a spell, if no mana was spent to cast that spell, this enchantment deals 5 damage to that player.
 Roiling Vortex	3	Activated	present	activated: resolved and changed the game	{R}: Your opponents can't gain life this turn.
@@ -478,7 +478,7 @@ Ruby Medallion	1	Static	cannot tell	no object of its shape; left over: 1 other, 
 Sacred Foundry	1	Static	present	2 life paid, entered untapped	As this land enters, you may pay 2 life. If you don't, it enters tapped.
 Sanctifier en-Vec	1	Keyword:Protection	present	protection ability	Protection from black and from red
 Sanctifier en-Vec	2	Triggered	present	triggered ability	When this creature enters, exile all cards that are black or red from all graveyards.
-Sanctifier en-Vec	3	Static	cannot tell	no object of its shape; left over: 2 event handlers	If a black or red permanent, spell, or card not on the battlefield would be put into a graveyard, exile it instead.
+Sanctifier en-Vec	3	Static	cannot tell	no object of its shape; left over: 3 event handlers	If a black or red permanent, spell, or card not on the battlefield would be put into a graveyard, exile it instead.
 Sanctum of Ugin	1	Mana	present	mana ability	{T}: Add {C}.
 Sanctum of Ugin	2	Triggered	present	triggered ability	Whenever you cast a colorless spell with mana value 7 or greater, you may sacrifice this land. If you do, search your library for a colorless creature card, reveal it, put it into your hand, then shuffle.
 Scalding Tarn	1	Activated	present	activated: resolved and changed the game	{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle.
@@ -626,7 +626,7 @@ Thundering Falls	2	Triggered	present	triggered ability	When this land enters, su
 Thundertrap Trainer	1	Keyword:Offspring	absent	Offspring: a player seat is never offered this way to cast	Offspring {4}
 Thundertrap Trainer	2	Triggered	present	triggered ability	When this creature enters, look at the top four cards of your library. You may reveal a noncreature, nonland card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.
 Tormod's Crypt	1	Activated	present	activated: resolved and changed the game	{T}, Sacrifice this artifact: Exile target player's graveyard.
-Toxic Deluge	1	CastCost	cannot tell	a cost written in text: not visible as an object	As an additional cost to cast this spell, pay X life.
+Toxic Deluge	1	CastCost	present	paid as it was cast	As an additional cost to cast this spell, pay X life.
 Toxic Deluge	2	SpellText	judged by the cast	spell text: judged by the cast	All creatures get -X/-X until end of turn.
 Tribal Flames	1	SpellText	judged by the cast	spell text: judged by the cast	Domain — Tribal Flames deals X damage to any target, where X is the number of basic land types among lands you control.
 Troll of Khazad-dûm	1	Static	cannot tell	no object of its shape; left over: 2 event handlers	This creature can't be blocked except by three or more creatures.
