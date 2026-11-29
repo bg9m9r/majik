@@ -751,8 +751,8 @@ public sealed class GameFacade : IDisposable
                 {
                     produced.Reverse();
                     agents[actor].NotifyActionReversed(
-                        $"Cannot activate {(activate.Ability.Source as Majik.Core.Cards.ICard)?.Name ?? "that ability"}: its costs could not be paid" +
-                        (produced.IsEmpty ? " (CR 602.2h)." : "; the mana abilities activated for it were reversed (CR 732.1)."));
+                        $"Cannot activate {(activate.Ability.Source as Majik.Core.Cards.ICard)?.Name ?? "that ability"}: the activation was illegal" +
+                        (produced.IsEmpty ? " (CR 732.1)." : "; the mana abilities activated for it were reversed (CR 732.1)."));
                 }
             }
         }
