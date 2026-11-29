@@ -108,4 +108,7 @@ public sealed class CombatRestrictionEffect : ContinuousEffect
     public override bool IsActive() => IsActiveGate?.Invoke() ?? true;
 
     public override void Apply(CreatureCharacteristics chars) { /* no-op — queried instead */ }
+
+    /// <summary>Queried directly, never applied in the layer pass.</summary>
+    public override bool ChangesCharacteristics => false;
 }

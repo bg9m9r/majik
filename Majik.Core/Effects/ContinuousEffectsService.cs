@@ -350,7 +350,57 @@ public sealed class ContinuousEffectsService
     public PermanentCharacteristics Compute(Permanent permanent)
     {
         if (permanent == null) throw new ArgumentNullException(nameof(permanent));
+        // A fresh cached result needs no pass, so a nested read served from
+        // the cache is not a re-entry.
+        if (_cache.TryGetValue(permanent, out var cached) && cached.gen == _generation)
+        {
+            var clone = CloneLayered(cached.chars, permanent);
+            ApplyCounterPostlude(clone, permanent);
+            return clone;
+        }
+        if (!EnterPass(permanent, PassKind.Full))
+        {
+            // Re-entered for the same permanent: an effect's applicability
+            // depends on the pass it is part of. Answer with the printed
+            // characteristics rather than recurse until the stack overflows.
+            var printed = SeedPrintedCharacteristics(permanent);
+            ApplyCounterPostlude(printed, permanent);
+            return printed;
+        }
+        try { return ComputeCore(permanent); }
+        finally { ExitPass(permanent, PassKind.Full); }
+    }
 
+    private enum PassKind { Full, Keywords, Colors }
+
+    /// <summary>The layer passes running on this thread, by service and
+    /// permanent. A pass is synchronous, so a thread-local set sees exactly
+    /// the nesting of the current computation.</summary>
+    [ThreadStatic] private static HashSet<(ContinuousEffectsService, Permanent, PassKind)>? t_passes;
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Permanent, object> ReportedReentry = new();
+
+    /// <summary>CR 613 — an effect whose applicability reads the very pass it
+    /// is part of would recurse without end (a stack overflow cannot be
+    /// caught and would end the process). Detect the re-entry, report it once
+    /// per permanent as a contained fault, and let the caller fall back.</summary>
+    private bool EnterPass(Permanent permanent, PassKind kind)
+    {
+        t_passes ??= new HashSet<(ContinuousEffectsService, Permanent, PassKind)>();
+        if (t_passes.Add((this, permanent, kind))) return true;
+        if (ReportedReentry.TryAdd(permanent, new object()))
+        {
+            Majik.Core.Game.EngineDiagnostics.Report(
+                new InvalidOperationException($"Layer pass re-entered for {permanent.Name} ({kind})."),
+                $"{permanent.Name}: a continuous effect's applicability depends on the layer pass it is part of (CR 613); its printed characteristics were used for the inner read");
+        }
+        return false;
+    }
+
+    private void ExitPass(Permanent permanent, PassKind kind) => t_passes?.Remove((this, permanent, kind));
+
+    private PermanentCharacteristics ComputeCore(Permanent permanent)
+    {
         // Snapshot the generation at entry. The full pipeline below has SIDE
         // EFFECTS (SyncAbilityGrants attaches/removes KeywordAbility markers on
         // bearers via AddAbility/RemoveAbility), and those mutators bump the
@@ -417,6 +467,7 @@ public sealed class ContinuousEffectsService
         SyncAbilityGrants(stripped);
 
         var applicable = _effects
+            .Where(e => e.ChangesCharacteristics)
             .Where(e => e.IsActive() && e.AppliesTo(permanent))
             .Where(e => e is LoseAllAbilitiesEffect
                         || e.Source is not Creature src
@@ -1158,7 +1209,13 @@ public sealed class ContinuousEffectsService
     public IReadOnlySet<string> EffectiveKeywords(Creature creature)
     {
         if (creature == null) throw new ArgumentNullException(nameof(creature));
+        if (!EnterPass(creature, PassKind.Keywords)) return SeedPrintedCharacteristics(creature).Keywords;
+        try { return EffectiveKeywordsCore(creature); }
+        finally { ExitPass(creature, PassKind.Keywords); }
+    }
 
+    private IReadOnlySet<string> EffectiveKeywordsCore(Creature creature)
+    {
         var chars = SeedPrintedCharacteristics(creature);
 
         if (_effects.Count == 0) return chars.Keywords;
@@ -1167,7 +1224,7 @@ public sealed class ContinuousEffectsService
         SyncAbilityGrants(stripped);
 
         var applicable = _effects
-            .Where(e => (int)e.Layer <= (int)Layer.Abilities)
+            .Where(e => e.ChangesCharacteristics && (int)e.Layer <= (int)Layer.Abilities)
             .Where(e => e.IsActive() && e.AppliesTo(creature))
             .Where(e => e is LoseAllAbilitiesEffect
                         || e.Source is not Creature src
@@ -1213,7 +1270,13 @@ public sealed class ContinuousEffectsService
     public IReadOnlySet<Majik.Core.ValueObjects.ManaColor> EffectiveColors(Permanent perm)
     {
         if (perm == null) throw new ArgumentNullException(nameof(perm));
+        if (!EnterPass(perm, PassKind.Colors)) return SeedPrintedCharacteristics(perm).Colors;
+        try { return EffectiveColorsCore(perm); }
+        finally { ExitPass(perm, PassKind.Colors); }
+    }
 
+    private IReadOnlySet<Majik.Core.ValueObjects.ManaColor> EffectiveColorsCore(Permanent perm)
+    {
         var chars = SeedPrintedCharacteristics(perm);
 
         if (_effects.Count == 0) return chars.Colors;
@@ -1222,7 +1285,7 @@ public sealed class ContinuousEffectsService
         SyncAbilityGrants(stripped);
 
         var applicable = _effects
-            .Where(e => (int)e.Layer <= (int)Layer.Color)
+            .Where(e => e.ChangesCharacteristics && (int)e.Layer <= (int)Layer.Color)
             .Where(e => e.IsActive() && e.AppliesTo(perm))
             .Where(e => e is LoseAllAbilitiesEffect
                         || e.Source is not Creature src
