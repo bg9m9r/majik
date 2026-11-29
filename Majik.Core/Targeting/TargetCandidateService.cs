@@ -52,9 +52,14 @@ public static partial class TargetCandidateService
         if (d.Contains("creature spell")) return TargetCategory.CreatureSpell;
         if (d.Contains("spell")) return TargetCategory.Spell;
 
-        if (d.Contains("any target")) return TargetCategory.AnyTarget;
+        if (NamesAnyTarget(d)) return TargetCategory.AnyTarget;
 
-        var hasCreature = d.Contains("creature");
+        // "target artifact, creature, or planeswalker" (Bedevil): every
+        // listed type, not only the first combination the checks below see.
+        if (PermanentTypes(d) != null) return TargetCategory.PermanentTypes;
+
+        // "noncreature artifact" names no creature.
+        var hasCreature = System.Text.RegularExpressions.Regex.IsMatch(d, @"(?<!non)(?<!non-)creature");
         // "target opponent or planeswalker" / "creature or opponent": an
         // opponent is a player for the combined categories.
         var hasPlayer = d.Contains("player")
@@ -115,4 +120,7 @@ public enum TargetCategory
     /// "target spell or ability" (CR 115.1, 113.3). Which kinds qualify is
     /// read from the description.</summary>
     StackObject,
+    /// <summary>"target artifact, creature, or planeswalker", "target
+    /// artifact or creature": a permanent of any listed type (CR 115.1).</summary>
+    PermanentTypes,
 }

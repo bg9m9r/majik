@@ -355,9 +355,14 @@ public static class StateSnapshotter
             // CR 122.2 / 400.7 — counters are on permanents. A card that left
             // the battlefield is a new object with none; the engine keeps the
             // old values on it only for last-known information. No other zone
-            // carries engine-placed counters in a live game (suspend's time
-            // counters live in SuspendedCardRegistry, which no live game wires).
+            // carries engine-placed counters in a live game, except a suspended
+            // card's time counters (below).
             if ((zone ?? perm.Zone) == ZoneType.Battlefield) counters = SnapshotCounters(perm);
+        }
+        // CR 702.62b — a suspended card in exile shows its time counters.
+        if (card is Card { IsSuspended: true, SuspendTimeCounters: { } time } && (zone ?? card.Zone) == ZoneType.Exile)
+        {
+            counters = new Dictionary<string, int> { [Majik.Core.Counters.CounterType.Time.Name] = time };
         }
 
         return new PermanentFields(

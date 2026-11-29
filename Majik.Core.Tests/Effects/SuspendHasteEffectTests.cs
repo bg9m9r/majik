@@ -1,0 +1,57 @@
+using FluentAssertions;
+using Majik.Core.Effects;
+using Majik.Core.Players;
+using Majik.Core.Zones;
+using Xunit;
+using Creature = Majik.Core.Cards.Creature;
+
+namespace Majik.Core.Tests.Effects;
+
+/// <summary>
+/// CR 702.62a — "If you cast a creature spell this way, it gains haste until
+/// you lose control of the spell or the permanent it becomes."
+/// </summary>
+public class SuspendHasteEffectTests
+{
+    private readonly Player _alice = new("Alice", 20);
+    private readonly Player _bob = new("Bob", 20);
+
+    private Creature OnBattlefield() => new("Keldon Halberdier", "4R", 4, 1)
+    {
+        Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield,
+    };
+
+    [Fact]
+    public void Haste_AppliesWhileTheCasterControlsIt()
+    {
+        var creature = OnBattlefield();
+        var haste = new SuspendHasteEffect(creature, _alice);
+
+        haste.IsActive().Should().BeTrue();
+        haste.AppliesTo(creature).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Haste_Ends_WhenAnotherPlayerGainsControl_AndDoesNotReturn()
+    {
+        var creature = OnBattlefield();
+        var haste = new SuspendHasteEffect(creature, _alice);
+
+        creature.ChangeController(_bob);
+        haste.IsActive().Should().BeFalse("Alice lost control of it");
+        haste.AppliesTo(creature).Should().BeFalse();
+
+        creature.ChangeController(_alice);
+        haste.IsActive().Should().BeFalse("\"until you lose control\": the haste ended for good");
+    }
+
+    [Fact]
+    public void Haste_Ends_WhenItLeavesTheBattlefield()
+    {
+        var creature = OnBattlefield();
+        var haste = new SuspendHasteEffect(creature, _alice);
+
+        creature.Zone = ZoneType.Graveyard;
+        haste.IsActive().Should().BeFalse();
+    }
+}

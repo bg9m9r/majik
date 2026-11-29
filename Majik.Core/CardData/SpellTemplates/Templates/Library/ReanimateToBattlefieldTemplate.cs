@@ -36,25 +36,35 @@ public sealed class ReanimateToBattlefieldTemplate : ISpellTemplate
     //   "Put target [kind] card from a graveyard onto the battlefield…"
     // (Necromantic Summons, Rise from the Grave, Vat Emergence use "put…onto".)
     private static readonly Regex Pattern = new(
-        @"(?:return|put)\s+(?:(?:up\s+to\s+|any\s+number\s+of\s+)?(?:one|two|three|four|five|six|seven|eight|nine|ten|x)\s+)?target\s+(?<kind>(?:[\w-]+(?:\s+(?:or|and)\s+[\w-]+)*)?)\s*cards?\s+(?:[\w\s,-]*?\s+)?from\s+(?:your|a|an\s+opponent'?s?)\s+graveyard\s+(?:to|onto)\s+the\s+battlefield",
+        @"(?:return|put)\s+(?:(?:up\s+to\s+|any\s+number\s+of\s+)?(?:one|two|three|four|five|six|seven|eight|nine|ten|x)\s+)?(?<t>target\s+(?<kind>(?:[\w-]+(?:\s+(?:or|and)\s+[\w-]+)*)?)\s*cards?\s+(?:[\w\s,-]*?\s+)?from\s+(?:your|a|an\s+opponent'?s?)\s+graveyard)\s+(?:to|onto)\s+the\s+battlefield",
         RegexOptions.IgnoreCase);
 
     public int Priority => 50;
     public string Name => "ReanimateToBattlefield";
     public BotIntent Intent => BotIntent.Reanimate;
 
+    private static readonly Regex DelayedClause = new(
+        @"\bat\s+(?:the\s+beginning\s+of\s+(?:the\s+)?next\b|end\s+of\s+turn\b)",
+        RegexOptions.IgnoreCase);
+
     public SpellDefinition? TryBind(SpellBindContext ctx) =>
         SpellTemplateBindHelper.DefaultTryBind(this, ctx);
 
     public IReadOnlyDictionary<string, string>? TryExtractParams(string oracleText)
     {
+        // A delayed clause ("Sacrifice that creature at the beginning of the
+        // next end step", Footsteps of the Goryo) is not something this
+        // template does: leave the card unbound rather than castable without
+        // it (#3822 binds the family).
+        if (DelayedClause.IsMatch(oracleText)) return null;
         var m = Pattern.Match(oracleText);
         return m.Success
-            ? new Dictionary<string, string> { ["kind"] = m.Groups["kind"].Value }
+            ? new Dictionary<string, string> { ["kind"] = m.Groups["kind"].Value, ["target"] = LibrarySpellFactory.TargetPhrase(m) ?? "" }
             : null;
     }
 
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
         LibrarySpellFactory.ReanimateToBattlefieldSpell(
-            ctx.Caster, ctx.Resolver, @params.TryGetValue("kind", out var k) ? k : "", ctx.Zones);
+            ctx.Caster, ctx.Resolver, @params.TryGetValue("kind", out var k) ? k : "", ctx.Zones,
+            @params.TryGetValue("target", out var t) ? t : null);
 }

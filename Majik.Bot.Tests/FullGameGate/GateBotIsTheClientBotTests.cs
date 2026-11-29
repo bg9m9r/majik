@@ -78,6 +78,7 @@ public sealed class GateBotIsTheClientBotTests
             "Emeria's Call // Emeria, Shattered Skyclave", "Fire // Ice", "Wear // Tear",
             "Force of Negation", "Faithless Looting", "Opt",
             "Solitude", "Bonecrusher Giant", "Force of Vigor", "Llanowar Elves", "Skewer the Critics",
+            "Rift Bolt",
         };
         var lands = new[] { "Mountain", "Mountain", "Mountain", "Island", "Island", "Plains" };
         var deck = names.Concat(lands)
@@ -129,6 +130,7 @@ public sealed class GateBotIsTheClientBotTests
                 { AlternativeCost: PitchAlternativeCost } => "Pitch",
                 { AlternativeCost: AdventureAlternativeCost } => "Adventure",
                 { AlternativeCost: SpectacleAlternativeCost } => "Spectacle",
+                { AlternativeCost: SuspendAlternativeCost } => "Suspend",
                 { AlternativeCost: SplitCardCastCost { Fused: true } } => "Fuse",
                 { AlternativeCost: SplitCardCastCost } => "SplitHalf",
                 { AlternativeCost: not null } => "Other:" + action.AlternativeCost.GetType().Name,

@@ -330,6 +330,9 @@ public class PriorityPolicy
                 // card converts into a long-term battlefield asset.
                 current + _weights.ManaSources * 1,
 
+            PriorityAction.CastSpell { AlternativeCost: Majik.Core.Costs.SuspendAlternativeCost suspend } cs =>
+                current + ProjectSuspendDelta(cs.Card, suspend),
+
             PriorityAction.CastSpell { AlternativeCost: Majik.Core.Costs.EvokeAlternativeCost evoke } cs =>
                 current + ProjectEvokeDelta(cs.Card, evoke, ctx, self),
 
@@ -365,6 +368,28 @@ public class PriorityPolicy
         if (card.IsVanillaShell)
             _vanillaTracker?.Notice(card, self, "castable-spell enumeration");
         return current + ProjectCastDelta(card);
+    }
+
+    /// <summary>
+    /// CR 702.62a — suspending a card: it is cast for free when its last time
+    /// counter is removed, so the delta is what that cast is worth, halved for
+    /// the wait. A card with no mana cost (Living End, Lotus Bloom) can be
+    /// played only this way: keeping it in hand is worth nothing, so leaving
+    /// hand costs nothing, and its size is read from the suspend cost plus the
+    /// turns it waits (the printed mana value, 0, says nothing). A card that
+    /// can also be cast normally keeps the normal cast ahead whenever that is
+    /// affordable, as the normal cast is scored in full.
+    /// </summary>
+    protected double ProjectSuspendDelta(ICard card, Majik.Core.Costs.SuspendAlternativeCost suspend)
+    {
+        var noManaCost = card is Card concrete && string.IsNullOrWhiteSpace(concrete.ManaCost);
+        // The cast's own delta, without its hand loss (counted below).
+        var later = ProjectCastDelta(card) + _weights.HandSize;
+        if (noManaCost && card is not Permanent)
+        {
+            later += _weights.Tempo * Math.Max(0, suspend.AlternativeManaCost.TotalValue + suspend.TimeCounters - 1);
+        }
+        return 0.5 * later - (noManaCost ? 0 : _weights.HandSize);
     }
 
     /// <summary>

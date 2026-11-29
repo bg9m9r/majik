@@ -237,7 +237,7 @@ public sealed class BotPlayerAgent : IPlayerAgent
         => WrapAsync(() => _strategy.OrderTriggers(ctx, mine), ct);
 
     public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
-        => WrapAsync(() => NameSourcesWhenAutoPayCannot(_strategy.PickMana(ctx, _self, cost), cost), ct);
+        => WrapAsync(() => NameSourcesWhenAutoPayCannot(SpendManaTokensIfNeeded(_strategy.PickMana(ctx, _self, cost), cost), cost), ct);
 
     /// <summary>
     /// #3673 — auto-pay (an empty answer) never pays a hybrid or Phyrexian
@@ -264,7 +264,9 @@ public sealed class BotPlayerAgent : IPlayerAgent
         var sources = _self.Zones.Battlefield.GetCards().OfType<Permanent>()
             .Where(p => ReferenceEquals(p.Controller ?? p.Owner, _self) && !p.IsTapped)
             .Select(p => (Card: (ICard)p, Abilities: Majik.Core.Effects.EffectiveManaAbilities.For(p, layers)))
-            .Where(s => s.Abilities.Any(a => a.CanActivate()))
+            // Never a source whose mana sacrifices or discards something other
+            // than a source made to be spent (Phyrexian Tower, Wild Cantor).
+            .Where(s => s.Abilities.Any(a => a.CanActivate() && (!a.CostSacrificesOrDiscards || MadeToBeSpent(a))))
             // Lands first, then other permanents; tokens (a Treasure, a Spawn)
             // last, so a token is spent only when nothing else pays.
             .OrderBy(s => s.Card is Land ? 0 : s.Card is Permanent { IsToken: true } ? 2 : 1)
@@ -301,6 +303,7 @@ public sealed class BotPlayerAgent : IPlayerAgent
     private bool CanPay(ManaCost cost) =>
         _self.ManaPool.CanPay(cost)
         || Resolver().TryAutoSelectSources(_self, cost, out _)
+        || Resolver().TrySelectSourcesAllowing(_self, cost, MadeToBeSpent, out _)
         || ((cost.HybridPips.Count > 0 || cost.PhyrexianPips.Count > 0) && SourcesThatPay(cost) is not null);
 
     /// <summary>CR 107.3a / 601.2f — the largest X, at most
@@ -321,6 +324,30 @@ public sealed class BotPlayerAgent : IPlayerAgent
             .Select(p => p.ActiveEffects).FirstOrDefault(e => e != null);
 
     private Majik.Core.Costs.ManaPaymentResolver Resolver() => new(Layers());
+
+    /// <summary>
+    /// CR 601.2g — auto-pay never sacrifices a source (#3683), so when the
+    /// strategy answers auto-pay and only a source made to be spent for mana
+    /// can complete the cost (a Treasure, an Eldrazi Spawn or Scion, Lotus
+    /// Bloom, Chromatic Sphere: its cost sacrifices only itself, and it is a
+    /// token or not a creature), the bot names the sources itself. A creature
+    /// card that sacrifices itself (Wild Cantor) or a cost that sacrifices
+    /// another permanent (Phyrexian Tower) is never chosen here.
+    /// </summary>
+    private ManaPayment SpendManaTokensIfNeeded(ManaPayment picked, ManaCost cost)
+    {
+        if (picked.IsCancelled || picked.Sources.Count > 0 || _self.ManaPool.CanPay(cost)) return picked;
+        var layers = _self.Zones.Battlefield.GetCards().OfType<Permanent>()
+            .Select(p => p.ActiveEffects).FirstOrDefault(e => e != null);
+        var resolver = new Majik.Core.Costs.ManaPaymentResolver(layers);
+        if (resolver.TryAutoSelectSources(_self, cost, out _)) return picked;
+        return resolver.TrySelectSourcesAllowing(_self, cost, MadeToBeSpent, out var named) ? named : picked;
+    }
+
+    private static bool MadeToBeSpent(Majik.Core.Abilities.IManaAbility ability) =>
+        ability.CostSacrificesOnlyItsSource
+        && ability.Source is Permanent source
+        && (source.IsToken || source is not Creature);
 
     // Deferral animated-noncreature-as-combatant (4B) — the eligible lists are
     // now Permanent-typed; IBotStrategy still keys off Creature, so project to
