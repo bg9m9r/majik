@@ -176,7 +176,7 @@ public sealed class SpellCastFlow
         try
         {
             return await CastAsFaceAsync(caster, card, definition, agent, ctx, ct,
-                additionalCosts, alternativeCost, preChosenMana, delveCost, payManaCost, preChosenX);
+                additionalCosts, alternativeCost, preChosenMana, delveCost, payManaCost, preChosenX, payManaCostAsync);
         }
         finally
         {
@@ -196,7 +196,8 @@ public sealed class SpellCastFlow
         Majik.Core.Players.Agents.ManaPayment? preChosenMana,
         DelveCost? delveCost,
         Func<ManaCost, bool>? payManaCost,
-        int? preChosenX)
+        int? preChosenX,
+        Func<ManaCost, CancellationToken, Task<bool>>? payManaCostAsync)
     {
 
         // CR 601.2a — verify casting permission + alt-cost legality BEFORE any
