@@ -15,14 +15,14 @@ namespace Majik.Core.CardData.Factories;
 /// Named-card factory for Expedition Map (Worldwake, {1}).
 ///
 /// Artifact. Oracle text:
-///   "{1}, {T}, Sacrifice Expedition Map: Search your library for a land
+///   "{2}, {T}, Sacrifice this artifact: Search your library for a land
 ///    card, reveal it, put it into your hand, then shuffle."
 ///
 /// ## Implemented (v1)
 /// - Card identity (Artifact, mana cost {1}, owner / controller wiring).
-/// - <b>{1}, {T}, Sacrifice ~: Tutor a land to hand</b> — single
+/// - <b>{2}, {T}, Sacrifice ~: Tutor a land to hand</b> — single
 ///   <see cref="ActivatedAbility"/> with three costs:
-///   <see cref="ManaCostCost"/>("{1}") + <see cref="AdditionalCost.Tap"/>
+///   <see cref="ManaCostCost"/>("{2}") + <see cref="AdditionalCost.Tap"/>
 ///   on the map + <see cref="AdditionalCost.Sacrifice"/> on the map itself.
 ///   Resolution sacrifices the map (battlefield → owner's graveyard),
 ///   consults the controller's agent via
@@ -91,7 +91,7 @@ public static class ExpeditionMapFactory
         map.SetController(owner);
 
         // ----------------------------------------------------------------
-        // {1}, {T}, Sacrifice Expedition Map: Search your library for a
+        // {2}, {T}, Sacrifice this artifact: Search your library for a
         // land card, reveal it, put it into your hand, then shuffle.
         // CR 602 — activated ability with three costs. CR 701.19a —
         // search consults the agent (null = decline; legal).
@@ -129,7 +129,7 @@ public static class ExpeditionMapFactory
             controller: owner,
             costs: new ICost[]
             {
-                new ManaCostCost("{1}"),
+                new ManaCostCost("{2}"),
                 AdditionalCost.Tap(map),
                 // CR 701.16a — bus on the SAC COST so the live activation path
                 // (CostPayment → cost.Pay) publishes PermanentSacrificedEvent;
