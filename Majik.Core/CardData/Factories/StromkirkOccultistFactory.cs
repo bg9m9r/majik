@@ -8,6 +8,8 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 
+using Majik.Core.Keywords;
+
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
@@ -128,20 +130,12 @@ public static class StromkirkOccultistFactory
                     // mana cost; allowed caster = the controller.
                     stampable.GrantRuntimeExileCast(controller, stampable.ManaCostValue);
 
-                    // CR 514.2 — "until end of turn". Schedule a one-shot
-                    // handler that clears the grant on the first Cleanup step
-                    // and unsubscribes. Skipped when no bus is wired (tests
-                    // manage EOT manually).
-                    if (eventBus != null)
+                    // CR 514.2 — "until end of turn": the grant ends at this
+                    // turn's cleanup, on the live game's bus when none was
+                    // captured (#3613).
                     {
-                        Action<StepStartedEvent>? handler = null;
-                        handler = (e) =>
-                        {
-                            if (e.StepType != StepStateType.Cleanup) return;
-                            stampable.ClearRuntimeExileCast();
-                            if (handler != null) eventBus.Unsubscribe(handler);
-                        };
-                        eventBus.Subscribe(handler);
+                        ExilePlayPermission.ScheduleRevocation(
+                            controller, ExilePlayExpiry.EndOfTurn, eventBus, stampable.ClearRuntimeExileCast);
                     }
                 }
             });

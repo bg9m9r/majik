@@ -178,9 +178,7 @@ public static class HugsGrislyGuardianFactory
             // CR 118.9 / 305.2 / 601.1 — the reusable permission authorises both
             // the spell-cast half and the exiled-land land-play half. Stamp only
             // (bus null) so one shared subscription expires the whole batch.
-            ExilePlayPermission.GrantUntil(
-                concrete, controller, concrete.ManaCostValue,
-                ExilePlayExpiry.EndOfYourNextTurn, eventBus: null);
+            ExilePlayPermission.Grant(concrete, controller, concrete.ManaCostValue);
             stamped.Add(concrete);
         }
 

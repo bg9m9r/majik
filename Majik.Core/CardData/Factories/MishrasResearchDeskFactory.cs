@@ -10,6 +10,8 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 
+using Majik.Core.Keywords;
+
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
@@ -239,26 +241,12 @@ public static class MishrasResearchDeskFactory
         // Impulse. Stamp ONLY the chosen card.
         chosen.GrantRuntimeExileCast(controller, chosen.ManaCostValue);
 
-        if (eventBus == null) return;
-
-        // CR 514.2 — "until the end of your next turn": clear the grant on the
-        // SECOND Cleanup step belonging to the controller after the stamp. The
-        // first such Cleanup is the controller's current turn's cleanup (grant
-        // survives); the second is the controller's next turn's cleanup
-        // (clear). Same two-Cleanup model as Reckless Impulse.
-        var cleanupsSeen = 0;
-        Action<StepStartedEvent>? handler = null;
-        handler = (e) =>
-        {
-            if (e.StepType != StepStateType.Cleanup) return;
-            if (!ReferenceEquals(e.Player, controller)) return;
-            cleanupsSeen++;
-            if (cleanupsSeen < 2) return;
-
-            chosen.ClearRuntimeExileCast();
-            if (handler != null) eventBus.Unsubscribe(handler);
-        };
-        eventBus.Subscribe(handler);
+        // CR 514.2 — "until the end of your next turn" (the ability can be
+        // activated on an opponent's turn; ScheduleRevocation then ends it at
+        // the controller's very next turn). The bus is the live game's when
+        // none was captured (#3613).
+        ExilePlayPermission.ScheduleRevocation(
+            controller, ExilePlayExpiry.EndOfYourNextTurn, eventBus, chosen.ClearRuntimeExileCast);
     }
 
     /// <summary>

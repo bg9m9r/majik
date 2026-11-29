@@ -12,6 +12,8 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
+using Majik.Core.Keywords;
+
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
@@ -251,19 +253,15 @@ public static class UginEyeOfTheStormsFactory
                 controller.Zones.Library.Shuffle(random);
             }
 
-            // EOT cleanup — CR 514.2 / CR 514.3. Schedule a one-shot
-            // Cleanup-step handler that clears each grant and unsubscribes.
-            // Skipped when no bus is wired (tests manage EOT manually).
-            if (eventBus != null && picks.Count > 0)
+            // EOT cleanup — CR 514.2: one revocation clears each grant at
+            // this turn's cleanup, on the live game's bus when none was
+            // captured (#3613).
+            if (picks.Count > 0)
             {
-                Action<StepStartedEvent>? handler = null;
-                handler = (e) =>
+                ExilePlayPermission.ScheduleRevocation(controller, ExilePlayExpiry.EndOfTurn, eventBus, () =>
                 {
-                    if (e.StepType != StepStateType.Cleanup) return;
                     foreach (var card in picks) card.ClearRuntimeExileCast();
-                    if (handler != null) eventBus.Unsubscribe(handler);
-                };
-                eventBus.Subscribe(handler);
+                });
             }
         }));
 
