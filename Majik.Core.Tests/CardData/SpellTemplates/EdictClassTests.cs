@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.CardData;
+using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.CardData.SpellTemplates.Templates.Misc;
 using Xunit;
 using Xunit.Abstractions;
@@ -64,6 +65,27 @@ public class EdictClassTests(ITestOutputHelper output)
     /// at all. No other spell is bound with text left over.</summary>
     private static readonly string[] BoundWithTextLeftOver =
     [
+        // #3538: the edict is bound and the rest of the text is dropped.
+        "Consuming Vapors",
+        "Cornered by Black Mages",
+        "Cruel Ultimatum",
+        "Dark Intimations",
+        "Devour Flesh",
+        "Exile into Darkness",
+        "Extract a Confession",
+        "Foul-Tongue Invocation",
+        "Geth's Verdict",
+        "Grave Exchange",
+        "Invoke Despair",
+        "Liliana's Triumph",
+        "Sudden Edict",
+        "To the Slaughter",
+        "Tribute to Hunger",
+        "Twisted Justice",
+        "Undercity's Embrace",
+        "Vona's Hunger",
+        "Vraska's Fall",
+        "Warren Weirding",
     ];
 
     [Fact]
@@ -75,6 +97,8 @@ public class EdictClassTests(ITestOutputHelper output)
             .OrderBy(c => c.Name, StringComparer.Ordinal).ToList();
 
         var partial = spells
+            // A spell with its own definition is not bound by the edict templates.
+            .Where(c => !NamedSpellDefinitions.TryGet(c.Name, out _))
             .Where(c => (Edict.ToBind(c.OracleText, targeted: true) ?? Edict.ToBind(c.OracleText, targeted: false)) is not null
                 && !Edict.IsWhole(c.OracleText))
             .Select(c => c.Name).ToList();
