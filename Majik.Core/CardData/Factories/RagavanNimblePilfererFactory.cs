@@ -9,6 +9,8 @@ using Majik.Core.StateMachine;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
 
+using Majik.Core.Keywords;
+
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
@@ -154,22 +156,11 @@ public static class RagavanNimblePilfererFactory
                 {
                     stampable.GrantRuntimeExileCast(owner, stampable.ManaCostValue);
 
-                    // 4) EOT cleanup — CR 514.2 / CR 514.3. Schedule a
-                    //    one-shot handler that clears the grant on the
-                    //    first Cleanup step and unsubscribes. Skipped
-                    //    when no bus is wired (callers manage EOT
-                    //    manually in tests).
-                    if (eventBus != null)
-                    {
-                        Action<StepStartedEvent>? handler = null;
-                        handler = (e) =>
-                        {
-                            if (e.StepType != StepStateType.Cleanup) return;
-                            stampable.ClearRuntimeExileCast();
-                            if (handler != null) eventBus.Unsubscribe(handler);
-                        };
-                        eventBus.Subscribe(handler);
-                    }
+                    // 4) EOT cleanup — CR 514.2: the grant ends at this
+                    //    turn's cleanup, on the live game's bus when none
+                    //    was captured (#3613).
+                    ExilePlayPermission.ScheduleRevocation(
+                        owner, ExilePlayExpiry.EndOfTurn, eventBus, stampable.ClearRuntimeExileCast);
                 }
             });
 

@@ -23,7 +23,6 @@ public static class NoChangeAllowList
     public static readonly IReadOnlyDictionary<string, NoChangeEntry> Entries = new Dictionary<string, NoChangeEntry>(StringComparer.Ordinal)
     {
         ["NoChange|Activation|Aether Vial"] = Undiagnosed(),
-        ["NoChange|Activation|Agatha's Soul Cauldron"] = Undiagnosed(),
         ["NoChange|Activation|Arcbound Ravager"] = Undiagnosed(),
         ["NoChange|Activation|Artist's Talent"] = Undiagnosed(),
         ["NoChange|Activation|Blade of the Bloodchief"] = Undiagnosed(),

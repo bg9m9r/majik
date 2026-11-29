@@ -472,8 +472,14 @@ public static class SagaBinder
     private static void RokuImpulseExile(Player controller, int n, IEventBus? eventBus)
     {
         var stamped = ExileTopAndGrantRuntimeCast(controller, n);
-        if (stamped.Count == 0 || eventBus == null) return;
-        ScheduleRokuGrantCleanup(controller, stamped, eventBus);
+        if (stamped.Count == 0) return;
+        // CR 514.2 — "until the end of your next turn", on the live game's
+        // bus when none was captured (#3613).
+        Majik.Core.Keywords.ExilePlayPermission.ScheduleRevocation(
+            controller, Majik.Core.Keywords.ExilePlayExpiry.EndOfYourNextTurn, eventBus, () =>
+            {
+                foreach (var s in stamped) s.ClearRuntimeExileCast();
+            });
     }
 
     /// <summary>CR 701.20 / 118.9 — exile the top <paramref name="n"/> cards
@@ -499,29 +505,6 @@ public static class SagaBinder
             }
         }
         return stamped;
-    }
-
-    /// <summary>CR 514.2 — schedule the "until end of your next turn"
-    /// cleanup on the controller's NEXT turn Cleanup step. The first
-    /// Cleanup owned by the controller is THIS turn's (Saga ticks on the
-    /// controller's main phase); the second is next turn's, when we clear
-    /// the grant + unsubscribe.</summary>
-    private static void ScheduleRokuGrantCleanup(
-        Player controller, IReadOnlyList<Card> stamped, IEventBus eventBus)
-    {
-        var cleanupsSeen = 0;
-        Action<StepStartedEvent>? handler = null;
-        handler = e =>
-        {
-            if (e.StepType != Majik.Core.StateMachine.StepStateType.Cleanup) return;
-            if (!ReferenceEquals(e.Player, controller)) return;
-            cleanupsSeen++;
-            if (cleanupsSeen < 2) return;
-
-            foreach (var s in stamped) s.ClearRuntimeExileCast();
-            if (handler != null) eventBus.Unsubscribe(handler);
-        };
-        eventBus.Subscribe(handler);
     }
 
     /// <summary>Roku chapter III — CR 714.4 / 712.4. "Exile this Saga, then

@@ -133,6 +133,8 @@ public class TheLegendOfRokuTests
             "the grant survives until end of the controller's NEXT turn");
 
         // Second Cleanup = the controller's next turn → grant clears.
+        // CR 514.2 — Alice's next turn begins.
+        _bus.Publish(new Majik.Core.Events.TurnStartedEvent(_alice, 3));
         _bus.Publish(new StepStartedEvent(StepStateType.Cleanup, _alice));
         exiled.Should().OnlyContain(c => c.RuntimeExileCastAllowedCaster == null,
             "the may-play window ends at end of the controller's next turn");
