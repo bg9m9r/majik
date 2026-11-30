@@ -819,7 +819,7 @@ public static class LandActivatedAbilityBinder
                     // A null agent pick (an agent that declines) is therefore
                     // forced to the first eligible card rather than skipping the
                     // return.
-                    var agent = ctx.Agent ?? AgentRegistry.Get(ctrl);
+                    var agent = ctx.AgentFor(ctrl);
                     var pick = agent != null
                         ? await agent.ChooseLibraryPickAsync(ctx.Game, eligible, "creature or planeswalker card").ConfigureAwait(false)
                         : eligible[0];
@@ -1069,7 +1069,7 @@ public static class LandActivatedAbilityBinder
                 var peeked = ScryAction.Peek(ctrl, n);
                 if (peeked.Count == 0) return;
 
-                var agent = ctx.Agent ?? AgentRegistry.Get(ctrl);
+                var agent = ctx.AgentFor(ctrl);
                 ScryAction.ScryDecision decision;
                 if (agent != null)
                 {
@@ -1406,11 +1406,11 @@ public static class LandActivatedAbilityBinder
                 // Step 2 (optional, CR 613.1c "you may") — the controller chooses
                 // whether to animate.
                 var ctrl = land.Controller ?? controller;
-                var agent = ctx.Agent ?? AgentRegistry.Get(ctrl);
+                var agent = ctx.AgentFor(ctrl);
                 var animate = agent == null
-                    || await agent.ChooseYesNoAsync(
+                    || await agent.ChooseOptionalAsync(
                         $"Have {land.Name} become a {basePower}/{baseToughness} {subtype} creature until end of turn?",
-                        BotIntent.Buff).ConfigureAwait(false);
+                        BotIntent.Buff, land.Name).ConfigureAwait(false);
                 if (!animate) return;
 
                 // CR 613.1c — additive Creature + Elemental on top of the printed

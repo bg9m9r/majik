@@ -849,6 +849,29 @@ public interface IPlayerAgent
     }
 
     /// <summary>
+    /// CR 117.x / 605.1 / 603.5 — a player's own optional ("you may") choice,
+    /// with everything any seat needs to answer it: a person sees
+    /// <paramref name="question"/> named after <paramref name="sourceCardName"/>
+    /// and answers it; a bot answers by <paramref name="intent"/>. This is the
+    /// method engine code calls for a "you may" (#4134); the intent-only
+    /// <see cref="ChooseYesNoAsync(string,BotIntent,CancellationToken)"/> is
+    /// only a bot's answer and is never called outside the agents
+    /// (<c>OptionalChoiceReachesThePersonGuardTests</c>).
+    /// <para>
+    /// Default: the bot answer,
+    /// <see cref="ChooseYesNoAsync(string,BotIntent,CancellationToken)"/>, so
+    /// every bot answers exactly as it did before this overload existed. An
+    /// agent that seats a person overrides it to ask them (RemoteAgent).
+    /// </para>
+    /// </summary>
+    Task<bool> ChooseOptionalAsync(
+        string question,
+        BotIntent intent,
+        string? sourceCardName,
+        CancellationToken ct = default)
+        => ChooseYesNoAsync(question, intent, ct);
+
+    /// <summary>
     /// CR 118.3, 605.3a — "will you pay this cost?", asked while a spell or
     /// ability resolves (Mana Leak's target's controller, a Pact's caster at
     /// their upkeep, echo). Asked only when the payer can pay; on "yes" the

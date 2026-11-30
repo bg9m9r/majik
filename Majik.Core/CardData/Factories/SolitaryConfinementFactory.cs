@@ -157,9 +157,9 @@ public static class SolitaryConfinementFactory
         if (agent != null)
         {
             willDiscard = agent
-                .ChooseYesNoAsync(
+                .ChooseOptionalAsync(
                     $"{CardName}: discard a card to keep it? (otherwise it is sacrificed)",
-                    BotIntent.Discard)
+                    BotIntent.Discard, CardName)
                 .GetAwaiter().GetResult();
 
             if (willDiscard)
