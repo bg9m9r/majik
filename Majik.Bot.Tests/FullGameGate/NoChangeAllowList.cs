@@ -36,7 +36,6 @@ public static class NoChangeAllowList
         ["NoChange|Activation|Ghost Quarter"] = Defect(3899, "two Ghost Quarters target the same land; the second finds it gone at resolution (CR 608.2b)"),
         ["NoChange|Activation|Karn, the Great Creator"] = Defect(3898, "a loyalty or costless activation resolves with no change; to diagnose"),
         ["NoChange|Activation|Mistrise Village"] = Defect(3897, "a permission or 'this turn' trigger the gate does not see, or the engine does not register"),
-        ["NoChange|Activation|Mutavault"] = Undiagnosed(),
         ["NoChange|Activation|Nahiri, the Harbinger"] = Defect(3898, "a loyalty or costless activation resolves with no change; to diagnose"),
         ["NoChange|Activation|Psychic Frog"] = Undiagnosed(),
         ["NoChange|Activation|Relic of Progenitus"] = Undiagnosed(),
