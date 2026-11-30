@@ -93,12 +93,12 @@ public static class MurmuringMysticFactory
             && (e.Spell.Card.HasType(CardType.Instant)
                 || e.Spell.Card.HasType(CardType.Sorcery)));
 
-        var tokenEffect = new Effect(
+        var tokenEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 blue Bird Illusion token with flying (whenever you cast an instant or sorcery spell)",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
-                CreateBirdIllusionToken(controller, zoneService);
+                CreateBirdIllusionToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
         var tokenTrigger = new TriggeredAbility(

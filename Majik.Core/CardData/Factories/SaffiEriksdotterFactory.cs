@@ -134,10 +134,11 @@ public static class SaffiEriksdotterFactory
         // of the chosen card triggers the reanimation.
         // ----------------------------------------------------------------
         ActivatedAbility? sacAbility = null;
-        var sacEffect = new Effect(
+        var sacEffect = Effect.WithContext(
             $"{CardName}: sacrifice → arm reanimate-on-death delayed trigger",
-            () =>
+            rc =>
             {
+                var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
                 if (sacAbility == null) return;
 
                 // Self-sacrifice happens as part of the activated
@@ -161,12 +162,12 @@ public static class SaffiEriksdotterFactory
                 // happened (cost was paid + resolution body executed),
                 // matching the shape-only posture every other
                 // delayed-trigger card uses.
-                if (triggers == null) return;
+                if (triggersInPlay == null) return;
 
                 var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-                var reanimateEffect = new Effect(
+                var reanimateEffect = Effect.WithContext(
                     $"{CardName}: return {target.Name} to battlefield under owner's control",
-                    () =>
+                    ctx =>
                     {
                         // CR 701.20 — reanimate from graveyard to
                         // battlefield. Routes through ZoneService so
@@ -182,7 +183,7 @@ public static class SaffiEriksdotterFactory
                         Fx.ReturnFromGraveyardToBattlefield(
                             target,
                             newController: graveyardOwner,
-                            zones: zoneService);
+                            zones: ResolvingGame.Zones(ctx, zoneService));
                     });
 
                 var delayed = new DelayedTriggeredAbility(
@@ -195,7 +196,7 @@ public static class SaffiEriksdotterFactory
                                   && e.Timestamp > resolvedAt),
                     effects: new IEffect[] { reanimateEffect });
 
-                triggers.RegisterDelayed(delayed);
+                triggersInPlay.RegisterDelayed(delayed);
             });
 
         sacAbility = new ActivatedAbility(

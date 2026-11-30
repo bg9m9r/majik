@@ -136,7 +136,7 @@ public static class ReflectionOfKikiJikiFactory
         ActivatedAbility? tapAbility = null;
         var tapEffect = new Effect(
             $"{CardName}: create a haste token copy of another target nonlegendary creature you control, sacrifice EOT",
-            ctx => ResolveCopyTokenActivation(ctx, tapAbility, card, owner, zoneService, triggers));
+            ctx => ResolveCopyTokenActivation(ctx, tapAbility, card, owner, ResolvingGame.Zones(ctx, zoneService), ResolvingGame.Triggers(ctx, triggers)));
 
         tapAbility = new ActivatedAbility(
             source: card,
@@ -260,9 +260,9 @@ public static class ReflectionOfKikiJikiFactory
         TriggerManager triggers)
     {
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var sacEffect = new Effect(
+        var sacEffect = Effect.WithContext(
             $"{CardName}: sacrifice token at next end step",
-            () => SacrificeToken(token, controller, zoneService));
+            rc => SacrificeToken(token, controller, ResolvingGame.Zones(rc, zoneService)));
 
         var delayed = new DelayedTriggeredAbility(
             // Anchor the delayed sacrifice to the LIVE source (= the bearer

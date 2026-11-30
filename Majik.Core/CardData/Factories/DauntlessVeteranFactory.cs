@@ -105,11 +105,12 @@ public static class DauntlessVeteranFactory
         // per CR 514.2) on each. Snapshot to a list first (same posture as
         // Restless Prairie).
         // ----------------------------------------------------------------
-        var anthemEffect = new Effect(
+        var anthemEffect = Effect.WithContext(
             $"{CardName}: creatures you control get +{PumpPower}/+{PumpToughness} until end of turn (CR 508.1f / 613.7c)",
-            () =>
+            rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 var controller = card.Controller ?? owner;
                 var creatures = controller.Zones.Battlefield.GetCards()
@@ -119,7 +120,7 @@ public static class DauntlessVeteranFactory
                 foreach (var creature in creatures)
                 {
                     // CR 613.7c — +1/+1 with CR 514.2 end-of-turn expiry.
-                    effects.Register(new PumpUntilEndOfTurnEffect(
+                    effectsInPlay.Register(new PumpUntilEndOfTurnEffect(
                         creature, PumpPower, PumpToughness));
                 }
             });

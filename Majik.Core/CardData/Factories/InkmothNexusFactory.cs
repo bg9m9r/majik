@@ -108,15 +108,16 @@ public static class InkmothNexusFactory
         // {1}: Until EOT, becomes 1/1 Phyrexian Insect artifact creature
         // with flying and infect. It's still a land.
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: become a 1/1 Phyrexian Insect artifact creature " +
             "with flying and infect until end of turn",
-            () =>
+            rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
-                effects.Register(new InkmothAnimateLandEffect(land));
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
+                effectsInPlay.Register(new InkmothAnimateLandEffect(land));
                 // CR 613.4b — "becomes a 1/1" sets base P/T in layer 7b.
-                effects.Register(new AnimateLandSetPTEffect(land, 1, 1, expiresAtEndOfTurn: true));
+                effectsInPlay.Register(new AnimateLandSetPTEffect(land, 1, 1, expiresAtEndOfTurn: true));
             });
 
         land.AddAbility(new ActivatedAbility(

@@ -141,20 +141,22 @@ public static class PrizedAmalgamFactory
             && !ReferenceEquals(e.Card, card)
             && Triggers.EnteredFromYourGraveyardOrCastFromIt(e, owner));
 
-        var registerDelayedEffect = new Effect(
+        var registerDelayedEffect = Effect.WithContext(
             $"{CardName}: register delayed end-step return (tapped)",
-            () =>
+            rc =>
             {
-                if (triggers == null) return;
+                var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
+                if (triggersInPlay == null) return;
                 // CR 603.7 — capture the registration moment so the
                 // delayed trigger fires on the NEXT End step, not one
                 // that has already fired in the same priority window.
                 var registeredAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
 
-                var returnTappedEffect = new Effect(
+                var returnTappedEffect = Effect.WithContext(
                     $"{CardName}: return from graveyard to battlefield tapped (delayed)",
-                    () =>
+                    ctx =>
                     {
+                        var zoneServiceInPlay = ResolvingGame.Zones(ctx, zoneService);
                         // CR 608.2b — re-check at resolve time. If
                         // Amalgam has left the graveyard between
                         // registration and end step, no-op (matches the
@@ -165,9 +167,9 @@ public static class PrizedAmalgamFactory
                         if (card.Zone != ZoneType.Graveyard) return;
                         if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
 
-                        if (zoneService != null)
+                        if (zoneServiceInPlay != null)
                         {
-                            zoneService.MoveCard(
+                            zoneServiceInPlay.MoveCard(
                                 card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
                         }
                         else
@@ -198,7 +200,7 @@ public static class PrizedAmalgamFactory
                                   && e.Timestamp > registeredAt),
                     effects: new IEffect[] { returnTappedEffect });
 
-                triggers.RegisterDelayed(delayed);
+                triggersInPlay.RegisterDelayed(delayed);
             });
 
         var etbTrigger = new TriggeredAbility(

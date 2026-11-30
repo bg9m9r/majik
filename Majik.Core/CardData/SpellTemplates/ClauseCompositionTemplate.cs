@@ -457,30 +457,32 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
         public static ComposedSub OfDefinition(SpellDefinition d) => new(d, null);
 
         public static ComposedSub AnaphoricPump(int p, int t, Majik.Core.Effects.ContinuousEffectsService? effects) =>
-            new(null, _params => new Abilities.Effect(
+            new(null, _params => Abilities.Effect.WithContext(
                 $"anaphoric pump {p:+#;-#;0}/{t:+#;-#;0} EOT",
-                () =>
+                rc =>
                 {
+                    var effectsInPlay = Majik.Core.Abilities.ResolvingGame.Effects(rc, effects);
                     // No effects service → silently skip (lossy v1 fallback).
-                    if (effects == null) return;
+                    if (effectsInPlay == null) return;
                     foreach (var slot in _params.Targets)
                     {
                         foreach (var obj in slot)
                         {
                             if (obj is Cards.Creature c)
                             {
-                                effects.Register(new Majik.Core.Effects.PumpUntilEndOfTurnEffect(c, p, t));
+                                effectsInPlay.Register(new Majik.Core.Effects.PumpUntilEndOfTurnEffect(c, p, t));
                             }
                         }
                     }
                 }));
 
         public static ComposedSub AnaphoricKeyword(string kwPhrase, Majik.Core.Effects.ContinuousEffectsService? effects) =>
-            new(null, _params => new Abilities.Effect(
+            new(null, _params => Abilities.Effect.WithContext(
                 $"anaphoric grant {kwPhrase} EOT",
-                () =>
+                rc =>
                 {
-                    if (effects == null) return;
+                    var effectsInPlay = Majik.Core.Abilities.ResolvingGame.Effects(rc, effects);
+                    if (effectsInPlay == null) return;
                     var kw = ExtractFirstKeyword(kwPhrase);
                     if (string.IsNullOrEmpty(kw)) return;
                     foreach (var slot in _params.Targets)
@@ -489,7 +491,7 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
                         {
                             if (obj is Cards.Creature c)
                             {
-                                effects.Register(new Majik.Core.Effects.GrantKeywordUntilEndOfTurnEffect(c, kw));
+                                effectsInPlay.Register(new Majik.Core.Effects.GrantKeywordUntilEndOfTurnEffect(c, kw));
                             }
                         }
                     }

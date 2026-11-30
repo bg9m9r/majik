@@ -125,9 +125,9 @@ public static class DesolationTwinFactory
                 return true;
             });
 
-        var castEffect = new Effect(
+        var castEffect = Effect.WithContext(
             $"{CardName}: create a {TokenPower}/{TokenToughness} colorless Eldrazi creature token",
-            () =>
+            rc =>
             {
                 var controller = capturedCaster ?? card.Controller ?? owner;
 
@@ -143,7 +143,7 @@ public static class DesolationTwinFactory
                     Subtypes: new[] { CardSubtype.Eldrazi },
                     Colors: Array.Empty<ManaColor>());
 
-                TokenFactory.CreateOnBattlefield(spec, controller, zones);
+                TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(rc, zones));
             });
 
         var castTrigger = new TriggeredAbility(

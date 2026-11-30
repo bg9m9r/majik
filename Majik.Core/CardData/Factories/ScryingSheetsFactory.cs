@@ -111,9 +111,9 @@ public static class ScryingSheetsFactory
         // tracking (land.Controller) picks up control-change effects at
         // resolution time.
         // ----------------------------------------------------------------
-        var lookAndRevealEffect = new Effect(
+        var lookAndRevealEffect = Effect.WithContext(
             $"{CardName}: look at top card; if snow, may reveal + put into hand",
-            () => LookAndReveal(land.Controller ?? owner, eventBus));
+            rc => LookAndReveal(land.Controller ?? owner, ResolvingGame.EventBus(rc, eventBus)));
 
         land.AddAbility(new ActivatedAbility(
             source: land,

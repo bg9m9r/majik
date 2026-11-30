@@ -147,23 +147,24 @@ public static class RestlessVentsFactory
         // {1}{B}{R}, no tap rider. Resolution registers Layer 4 + Layer 7b
         // continuous effects flagged ExpiresAtEndOfTurn.
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes {AnimatedPower}/{AnimatedToughness} black and red Insect creature with menace until EOT (still a land)",
-            () =>
+            rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature type + Insect subtype + Menace
                 // (CR 702.111). Printed Land type stays ("it's still a
                 // land", CR 613.1c).
-                effects.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land,
                     keywords: new[] { "Menace" },
                     subtypes: new[] { CardSubtype.Insect },
                     extraTypes: null));
 
                 // Layer 7b — set base P/T 2/3.
-                effects.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
                     land, AnimatedPower, AnimatedToughness));
             });
 

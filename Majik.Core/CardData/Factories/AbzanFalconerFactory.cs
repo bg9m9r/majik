@@ -136,10 +136,10 @@ public static class AbzanFalconerFactory
         // Resolution places one +1/+1 counter on the Falconer via
         // CountersService.Add (CR 702.85a / 614).
         // ----------------------------------------------------------------
-        var outlastEffect = new Effect(
+        var outlastEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on self (Outlast)",
-            () => CountersService.Add(
-                card, CounterType.PlusOnePlusOne, 1, replacements, eventBus));
+            rc => CountersService.Add(
+                card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus)));
 
         var outlast = new ActivatedAbility(
             source: card,

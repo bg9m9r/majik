@@ -151,9 +151,9 @@ public static class BladeOfTheBloodchiefFactory
             return e.Card.HasType(CardType.Creature);
         });
 
-        var counterEffect = new Effect(
+        var counterEffect = Effect.WithContext(
             $"{CardName}: put +1/+1 counter(s) on equipped creature",
-            () =>
+            rc =>
             {
                 // CR 608.2 — read the equipped creature and its
                 // characteristics as the ability resolves. No equipped
@@ -169,7 +169,7 @@ public static class BladeOfTheBloodchiefFactory
                 // so Hardened Scales / Doubling Season can rewrite the
                 // placement; falls through to a direct add otherwise.
                 CountersService.Add(
-                    equipped, CounterType.PlusOnePlusOne, amount, replacements);
+                    equipped, CounterType.PlusOnePlusOne, amount, ResolvingGame.Replacements(rc, replacements));
             });
 
         var diesTrigger = new TriggeredAbility(

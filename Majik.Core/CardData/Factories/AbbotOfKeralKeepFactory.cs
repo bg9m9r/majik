@@ -133,9 +133,9 @@ public static class AbbotOfKeralKeepFactory
     /// </summary>
     private static TriggeredAbility BuildEtbImpulse(Creature card, Player owner, IEventBus? eventBus)
     {
-        var exileEffect = new Effect(
+        var exileEffect = Effect.WithContext(
             "Abbot of Keral Keep — exile the top card of your library; until end of turn you may play that card",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
 
@@ -157,7 +157,7 @@ public static class AbbotOfKeralKeepFactory
                 // turn's cleanup. Scheduled now, on the live game's bus when
                 // the card was built without one (#3613).
                 ExilePlayPermission.ScheduleRevocation(
-                    controller, ExilePlayExpiry.EndOfTurn, eventBus, concrete.ClearRuntimeExileCast);
+                    controller, ExilePlayExpiry.EndOfTurn, ResolvingGame.EventBus(rc, eventBus), concrete.ClearRuntimeExileCast);
             });
 
         return new TriggeredAbility(

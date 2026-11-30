@@ -108,14 +108,14 @@ public static class CrimeNovelistFactory
     private static TriggeredAbility BuildSacrificeArtifactTrigger(
         Creature card, Player owner, ReplacementBus? replacements)
     {
-        var payoff = new Effect(
+        var payoff = Effect.WithContext(
             $"{CardName}: whenever you sacrifice an artifact, put a +1/+1 counter on it and add {{R}}",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
                 // CR 122.1 / CR 614 — one +1/+1 counter; the replacement bus
                 // (if supplied) can rewrite the placed count.
-                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, replacements);
+                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements));
                 // CR 606.3 — the triggered ability produces {R} on resolution.
                 controller.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("{R}"));
             });

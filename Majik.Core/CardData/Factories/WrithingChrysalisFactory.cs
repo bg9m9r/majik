@@ -123,14 +123,14 @@ public static class WrithingChrysalisFactory
         var castCondition = new EventTriggerCondition<SpellCastEvent>(
             (e, _) => ReferenceEquals(e.Spell.Card, card));
 
-        var castEffect = new Effect(
+        var castEffect = Effect.WithContext(
             $"{CardName}: create two 0/1 colourless Eldrazi Spawn creature tokens with \"Sacrifice this token: Add {{C}}.\"",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
                 for (var i = 0; i < SpawnCount; i++)
                 {
-                    TokenFactory.CreateEldraziSpawn(controller, zones);
+                    TokenFactory.CreateEldraziSpawn(controller, ResolvingGame.Zones(rc, zones));
                 }
             });
 

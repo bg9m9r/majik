@@ -114,14 +114,15 @@ public static class BlinkmothNexusFactory
         // flying. It's still a land. (CR 613.1d Layer 4 type-add; CR 514.2
         // cleanup expiry.)
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: become a 1/1 Blinkmoth artifact creature with flying until end of turn",
-            () =>
+            rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
-                effects.Register(new BlinkmothAnimateLandEffect(land));
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
+                effectsInPlay.Register(new BlinkmothAnimateLandEffect(land));
                 // CR 613.4b — "becomes a 1/1" sets base P/T in layer 7b.
-                effects.Register(new AnimateLandSetPTEffect(land, 1, 1, expiresAtEndOfTurn: true));
+                effectsInPlay.Register(new AnimateLandSetPTEffect(land, 1, 1, expiresAtEndOfTurn: true));
             });
 
         land.AddAbility(new ActivatedAbility(
@@ -137,9 +138,9 @@ public static class BlinkmothNexusFactory
         // the PumpUntilEndOfTurnEffect primitive (Berserk).
         // ----------------------------------------------------------------
         ActivatedAbility? pumpAbility = null;
-        var pumpEffect = new Effect(
+        var pumpEffect = Effect.WithContext(
             $"{CardName}: target Blinkmoth creature gets +1/+1 until end of turn",
-            () =>
+            rc =>
             {
                 if (pumpAbility == null) return;
                 if (pumpAbility.ChosenTargets.Count == 0) return;
@@ -150,8 +151,8 @@ public static class BlinkmothNexusFactory
                 if (pumpAbility.ChosenTargets[0][0] is not Permanent target) return;
                 if (target.Zone != Majik.Core.Zones.ZoneType.Battlefield) return;
                 if (!IsBlinkmothCreature(target)) return;
-                var service = target.ActiveEffects ?? effects;
-                service?.Register(new ManlandCyclePumpEffect(target, 1, 1));
+                ResolvingGame.Effects(rc, target.ActiveEffects ?? effects)?
+                    .Register(new ManlandCyclePumpEffect(target, 1, 1));
             });
 
         pumpAbility = new ActivatedAbility(

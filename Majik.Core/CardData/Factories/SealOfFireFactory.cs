@@ -111,9 +111,9 @@ public static class SealOfFireFactory
         // the 2 damage through Fx.DealDamageAny (CR 306.7 loyalty route).
         // ----------------------------------------------------------------
         ActivatedAbility? pingAbility = null;
-        var pingEffect = new Effect(
+        var pingEffect = Effect.WithContext(
             $"{CardName}: 2 damage to any target + sac self",
-            () =>
+            rc =>
             {
                 if (pingAbility != null
                     && pingAbility.ChosenTargets.Count > 0
@@ -123,7 +123,7 @@ public static class SealOfFireFactory
                     Fx.DealDamageAny(target, PingDamage);
                 }
 
-                SacrificeSelf(card, owner, eventBus);
+                SacrificeSelf(card, owner, ResolvingGame.EventBus(rc, eventBus));
             });
 
         pingAbility = new ActivatedAbility(

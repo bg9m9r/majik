@@ -188,8 +188,9 @@ public static class ChandraTorchOfDefianceFactory
         // CR 119 (damage). When the trigger service is wired the emblem carries
         // a SpellCastEvent trigger gated to spells the emblem controller casts.
         // Structural-only on the no-triggers path (matches Teferi −8).
-        chandra.AddAbility(new LoyaltyAbility(chandra, UltimateLoyaltyCost, () =>
+        chandra.AddAbility(new LoyaltyAbility(chandra, UltimateLoyaltyCost, ctx =>
         {
+            var triggersInPlay = ResolvingGame.Triggers(ctx, triggers);
             var controller = chandra.Controller ?? owner;
 
             // Build the emblem's abilities up-front — Emblem snapshots its
@@ -197,7 +198,7 @@ public static class ChandraTorchOfDefianceFactory
             // before the emblem is minted.
             var emblemAbilities = new List<IAbility>();
 
-            if (triggers != null)
+            if (triggersInPlay != null)
             {
                 var burnEffect = new Effect(
                     $"{CardName} emblem: deal {EmblemDamage} damage to any target",
@@ -219,7 +220,7 @@ public static class ChandraTorchOfDefianceFactory
                     effects: new IEffect[] { burnEffect });
 
                 emblemAbilities.Add(castAbility);
-                triggers.RegisterTriggeredAbility(castAbility);
+                triggersInPlay.RegisterTriggeredAbility(castAbility);
             }
 
             var emblem = new Emblem(

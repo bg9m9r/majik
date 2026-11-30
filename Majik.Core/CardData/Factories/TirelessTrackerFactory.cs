@@ -119,9 +119,9 @@ public static class TirelessTrackerFactory
             return ReferenceEquals(e.Card.Controller, owner);
         });
 
-        var clueEffect = new Effect(
+        var clueEffect = Effect.WithContext(
             "Tireless Tracker — create a Clue token",
-            () => TokenFactory.CreateClue(owner, zoneService));
+            rc => TokenFactory.CreateClue(owner, ResolvingGame.Zones(rc, zoneService)));
 
         var trigger = new TriggeredAbility(
             source: card,
@@ -141,9 +141,9 @@ public static class TirelessTrackerFactory
     {
         var sacCost = new SacrificeAClueCost();
 
-        var counterEffect = new Effect(
+        var counterEffect = Effect.WithContext(
             "Tireless Tracker — put a +1/+1 counter on itself",
-            () => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, replacements));
+            rc => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements)));
 
         var ability = new TirelessTrackerActivatedAbility(
             source: card,
