@@ -74,11 +74,11 @@ public class CryptOfAgadeemFactoryTests
     // is Zero (the basic {T}: Add {B} ability from JSON seeds one black).
     private static ManaAbility DynamicAbility(Land crypt) =>
         crypt.Abilities.OfType<ManaAbility>()
-            .Single(a => a.ManaGenerated.TotalValue == 0);
+            .Single(a => a.IsDynamic);
 
     private static ManaAbility BasicTapAbility(Land crypt) =>
         crypt.Abilities.OfType<ManaAbility>()
-            .Single(a => a.ManaGenerated.TotalValue == 1);
+            .Single(a => !a.IsDynamic);
 
     // -----------------------------------------------------------------------
     // Enters-tapped (CR 614.1c)
