@@ -150,6 +150,11 @@ public sealed record CardSnapshotDto(
     IReadOnlyList<string>? Subtypes = null,
     int? ManaValue = null,
     int? Loyalty = null,
+    // #4142 — CR 614.12: the creature type chosen as this permanent entered
+    // ("Elf", "Assembly-Worker"), for a permanent that chooses one (Plague
+    // Engineer). Public: the choice is announced. Null when the permanent
+    // chooses none, or off the battlefield.
+    string? ChosenCreatureType = null,
     // #4156 — false when the engine does not implement the card, so it can't
     // be cast or played (a client greys it out). True for every other card.
     bool IsPlayable = true,
