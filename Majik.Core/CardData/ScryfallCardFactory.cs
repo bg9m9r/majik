@@ -262,7 +262,7 @@ public sealed class ScryfallCardFactory
         var bound = OracleSpellBinder.Bind(
             entity, caster, targetResolver,
             effects: _effects, stack, replacements: _replacements,
-            triggers: _triggers, eventBus: _eventBus, zones: _zones, allowPartial: false);
+            triggers: _triggers, eventBus: _eventBus, zones: _zones, allowPartial: false, card: card);
         if (bound is not null) return (bound, SpellDefinitionSource.Template);
 
         // #3538 / #3847 — no template accounts for the whole text: the
@@ -287,7 +287,7 @@ public sealed class ScryfallCardFactory
             var partial = OracleSpellBinder.Bind(
                 entity, caster, targetResolver,
                 effects: _effects, stack, replacements: _replacements,
-                triggers: _triggers, eventBus: _eventBus, zones: _zones, allowPartial: true);
+                triggers: _triggers, eventBus: _eventBus, zones: _zones, allowPartial: true, card: card);
             if (partial is not null) return (partial, SpellDefinitionSource.PartialTemplate);
         }
         return (null, SpellDefinitionSource.None);

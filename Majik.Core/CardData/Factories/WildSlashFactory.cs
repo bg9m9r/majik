@@ -1,4 +1,5 @@
 using Majik.Core.Abilities;
+using Majik.Core.Effects;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -68,6 +69,12 @@ public static class WildSlashFactory
     public static Instant Create(Player owner) =>
         (Instant)CardDefRuntime.Build(Define(), owner);
 
+    /// <summary>The live game's cast: Wild Slash's own definition, so the
+    /// ferocious "damage can't be prevented this turn" is checked at
+    /// resolution and registered on the game's replacement bus (CR 615.12).</summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Resolver, BuildFerociousChecker(ctx.Caster), ctx.Replacements);
+
     /// <summary>
     /// Default ferocious check: scan the caster's battlefield for any
     /// creature with base power ≥ <see cref="FerociousPowerThreshold"/>.
@@ -106,7 +113,8 @@ public static class WildSlashFactory
     /// <see cref="BuildFerociousChecker"/> for live behavior.</param>
     public static SpellDefinition BuildSpellDefinition(
         Func<object, object> resolver,
-        Func<bool>? ferociousChecker = null)
+        Func<bool>? ferociousChecker = null,
+        ReplacementBus? replacements = null)
     {
         ArgumentNullException.ThrowIfNull(resolver);
 
@@ -122,7 +130,7 @@ public static class WildSlashFactory
                 var target = resolver(chosen.Targets[0][0]);
                 return new IEffect[]
                 {
-                    Fx.Inline("Wild Slash: ferocious (no-op v1) + 2 damage to any target", () =>
+                    Fx.Inline("Wild Slash: ferocious (damage can't be prevented this turn) + 2 damage to any target", () =>
                     {
                         // Ferocious (CR 702.105b analog): sample at resolution
                         // time. When the caster controls a power-4+ creature
@@ -131,7 +139,10 @@ public static class WildSlashFactory
                         // infrastructure exists; see SkullcrackFactory). The
                         // condition is still evaluated so the rider is wired the
                         // moment the flag lands; today it has no effect.
-                        _ = ferociousChecker?.Invoke() == true;
+                        // CR 615.12 — with ferocious, damage can't be prevented
+                        // this turn, this spell's damage included.
+                        if (ferociousChecker?.Invoke() == true)
+                            Majik.Core.Effects.DamageFunnel.DamageCantBePreventedThisTurn(replacements);
 
                         // Base effect: 2 damage to any target (CR 115.3 /
                         // 306.7 via Fx.DealDamageAny).

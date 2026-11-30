@@ -129,7 +129,7 @@ public static class ElectrickeryFactory
                                 if (ReferenceEquals(pl, controller)) continue;
                                 foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
                                 {
-                                    if (seen.Add(c)) c.TakeDamage(Damage);
+                                    if (seen.Add(c)) Majik.Core.Primitives.Fx.DealDamage(c, Damage);
                                 }
                             }
                         }),

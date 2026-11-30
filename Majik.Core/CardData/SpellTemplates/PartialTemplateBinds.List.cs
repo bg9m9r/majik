@@ -2580,7 +2580,6 @@ public static partial class PartialTemplateBinds
         [@"Unholy Heat"] = new(3991, @"or planeswalker. … ~ deals 6 damage instead if there are four or more card types among cards in your graveyard."),
         [@"Visions of Beyond"] = new(3538, @"If a graveyard has twenty or more cards in it, draw three cards instead."),
         [@"Voltage Surge"] = new(3991, @"As an additional cost to cast this spell, you may sacrifice an artifact. … or planeswalker. If this spell's additional cost was paid, ~ deals 4 damage instead."),
-        [@"Wild Slash"] = new(3991, @"If you control a creature with power 4 or greater, damage can't be prevented this turn. ~"),
         [@"Wildfire Howl"] = new(3991, @"Gift a card ~ deals 2 damage to each creature. … If the gift was promised, instead ~ deals 1 damage to any target and 2 damage to each creature."),
         [@"Witchstalker Frenzy"] = new(3991, @"This spell costs {1} less to cast for each creature that attacked this turn. ~"),
     };
