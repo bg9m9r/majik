@@ -261,7 +261,7 @@ DimirMidrange	main	Spell Snare	2	works
 DimirMidrange	main	Subtlety	2	works	
 DimirMidrange	main	Swamp	1	works	
 DimirMidrange	main	Tamiyo, Inquisitive Student	2	cannot tell	line 1 (no oracle text in the card data)
-DimirMidrange	main	Tasigur, the Golden Fang	2	cannot tell	line 2 {2}{G/U}{G/U}: Mill two cards, then return a nonland card...
+DimirMidrange	main	Tasigur, the Golden Fang	2	works	
 DimirMidrange	main	Thoughtseize	4	works	
 DimirMidrange	main	Undercity Sewers	2	works	
 DimirMidrange	main	Watery Grave	2	works	

@@ -594,7 +594,7 @@ Tameshi, Reality Architect	1	Triggered	present	triggered ability	Whenever one or
 Tameshi, Reality Architect	2	Activated	present	activated: resolved and changed the game	{X}{W}, Return a land you control to its owner's hand: Return target artifact or enchantment card with mana value X or less from your graveyard to the battlefield. Activate only as a sorcery.
 Tamiyo, Inquisitive Student	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
 Tasigur, the Golden Fang	1	Keyword:Delve	present	keyword marker	Delve
-Tasigur, the Golden Fang	2	Activated	cannot tell	activated: accepted, but it never went on the stack and nothing changed (not even its cost)	{2}{G/U}{G/U}: Mill two cards, then return a nonland card of an opponent's choice from your graveyard to your hand.
+Tasigur, the Golden Fang	2	Activated	present	activated: resolved and changed the game	{2}{G/U}{G/U}: Mill two cards, then return a nonland card of an opponent's choice from your graveyard to your hand.
 Tear Asunder	1	Keyword:Kicker	present	kicked cast option	Kicker {1}{B}
 Tear Asunder	2	SpellText	judged by the cast	spell text: judged by the cast	Exile target artifact or enchantment. If this spell was kicked, exile target nonland permanent instead.
 Teferi, Hero of Dominaria	1	Loyalty	present	loyalty ability	+1: Draw a card. At the beginning of the next end step, untap up to two lands.
