@@ -39,7 +39,7 @@ public static class KeywordEnforcement
         [ProtectionRule] = "a ProtectionAbility with every printed quality, read by Rules/Protection for damage, blocking, targeting and attaching (CR 702.16)",
         [CyclingAbility] = "an activated ability whose cost discards the card for cycling, offered from the hand (CR 702.29)",
         [EquipAbility] = "an equip activated ability that attaches the Equipment (CR 702.6)",
-        [CastOption] = "the printed flashback, suspend or spectacle cost the cast options are built from (CR 702.34, 702.62, 702.118)",
+        [CastOption] = "the printed flashback, suspend or spectacle cost the cast options are built from, on a spell the game can cast (CR 702.34, 702.62, 702.118)",
     };
 
     /// <summary>
@@ -102,7 +102,9 @@ public static class KeywordEnforcement
             ProtectionRule => HasEveryQuality(card, keyword),
             CyclingAbility => card.Abilities.OfType<ActivatedAbility>().Any(a => a.Costs.OfType<DiscardSelfCost>().Any(c => c.Cycling)),
             EquipAbility => card.Abilities.OfType<EquipActivatedAbility>().Any(),
-            CastOption => family.ToLowerInvariant() switch
+            // #3963 ruling — a cast option on a spell the game cannot cast
+            // (no spell definition, #3836 / #4076) is never offered: not proven.
+            CastOption => Majik.Core.Game.SpellSupport.HasADefinitionInAGame(card) && family.ToLowerInvariant() switch
             {
                 "flashback" => PrintedCastCosts.Flashback(card) is not null,
                 "suspend" => PrintedCastCosts.Suspend(card) is not null,

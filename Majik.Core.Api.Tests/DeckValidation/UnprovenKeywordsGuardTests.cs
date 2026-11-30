@@ -107,10 +107,10 @@ public class UnprovenKeywordsGuardTests(ITestOutputHelper output)
         KeywordEnforcement.Rows.Values.SelectMany(k => k).Should().NotContain(new[] { "Exalted", "Shroud", "Toxic", "Horsemanship" });
     }
 
-    /// <summary>Instants and sorceries with a cast-option keyword the snapshot
-    /// lists as proven, but no spell definition: the game never offers any
-    /// cast of them, so the option is never seen. Shrink-only; each names the
-    /// open item.</summary>
+    /// <summary>Instants and sorceries that print a cast-option keyword but
+    /// have no spell definition: the game never offers any cast of them, so
+    /// the keyword is listed as unproven (the #4020 ruling). Shrink-only; each
+    /// names the open item.</summary>
     private static readonly Dictionary<string, string> CastOptionOnASpellWithNoDefinition = new(StringComparer.Ordinal)
     {
         ["Galvanic Iteration"] = "#4076",
@@ -134,6 +134,7 @@ public class UnprovenKeywordsGuardTests(ITestOutputHelper output)
         var services = GameServices.Scratch(() => new[] { owner, new Player("Bob") });
         var resolver = SpellDefinitionResolverFactory.Create(Repo, services)!;
         var found = new List<string>();
+        var wronglyProven = new List<string>();
         using var scope = CastingRestrictions.PushScope();
         using var activation = ActivatedAbilityRestrictions.PushScope();
         foreach (var name in ImplementedCardNames.All.Order(StringComparer.Ordinal))
@@ -142,18 +143,42 @@ public class UnprovenKeywordsGuardTests(ITestOutputHelper output)
             if (!entity.TypeLine.Contains("Instant", StringComparison.Ordinal) && !entity.TypeLine.Contains("Sorcery", StringComparison.Ordinal)) continue;
             var card = BuildLive(name);
             var castOption = card.Abilities.OfType<KeywordAbility>()
-                .Any(k => KeywordEnforcement.EnforcedBy(card, k.Keyword) == KeywordEnforcement.CastOption);
-            if (!castOption) continue;
+                .Where(k => KeywordEnforcement.Rows[KeywordEnforcement.CastOption].Contains(KeywordEnforcement.Family(k.Keyword), StringComparer.OrdinalIgnoreCase))
+                .ToList();
+            if (castOption.Count == 0) continue;
             SpellDefinition? definition;
             try { definition = resolver(card, owner, null); }
             catch (InvalidOperationException) { definition = null; }
-            if (definition is null) found.Add(name);
+            if (definition is not null) continue;
+            found.Add(name);
+            foreach (var k in castOption)
+                if (KeywordEnforcement.EnforcedBy(card, k.Keyword) is { } mechanism)
+                    wronglyProven.Add($"{name}: {k.Keyword} is classified {mechanism}");
         }
+        wronglyProven.Should().BeEmpty("a cast option on a spell the game cannot cast is not proven");
         foreach (var name in found) output.WriteLine($"NO DEFINITION: {name}");
 
         found.Except(CastOptionOnASpellWithNoDefinition.Keys).Should().BeEmpty(
-            "a spell whose cast option is listed as proven can be cast in a game");
+            "a spell with a cast option and no definition is listed with its open item");
         CastOptionOnASpellWithNoDefinition.Keys.Except(found).Should().BeEmpty("a spell that can now be cast leaves the shrink-only list");
+    }
+
+    /// <summary>#4020 ruling — each spell on the list shows its cast-option
+    /// keyword as unproven in the snapshot, not as a keyword.</summary>
+    [Theory]
+    [InlineData("Light Up the Stage", "Spectacle")]
+    [InlineData("Past in Flames", "Flashback")]
+    [InlineData("Galvanic Iteration", "Flashback")]
+    [InlineData("Memory Deluge", "Flashback")]
+    public void ACastOptionOnASpellTheGameCannotCast_IsListedUnproven(string name, string keyword)
+    {
+        CastOptionOnASpellWithNoDefinition.Should().ContainKey(name);
+        using var scope = CastingRestrictions.PushScope();
+        using var activation = ActivatedAbilityRestrictions.PushScope();
+        var (enforced, unproven) = StateSnapshotter.SplitKeywords(BuildLive(name));
+
+        unproven.Should().Contain(keyword, "the game offers no cast of the spell, so its cast option is not proven");
+        enforced.Should().NotContain(keyword);
     }
 
     private static List<(string Test, ProvesKeywordMechanismAttribute Proof)> Proofs() =>
