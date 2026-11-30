@@ -22,7 +22,7 @@ namespace Majik.Core.Effects;
 /// soak passes through a reduced-amount copy.
 /// </summary>
 public sealed class PreventNextNDamageToCreatureShield
-    : IReplacementEffect<DamageIntent>, IEndOfTurnExpirable
+    : IDamagePrevention, IEndOfTurnExpirable
 {
     private readonly Creature _protected;
 

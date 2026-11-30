@@ -31,66 +31,20 @@ public class SorcerySpeedActivationTests
     private readonly Player _bob = new("Bob", 20);
 
     // -------- Walking Ballista {4}: put +1/+1 counter --------
-    // Walking Ballista is JSON-driven; its first ability flags
-    // sorcerySpeed: true via the JSON definition + CardDefinitionFactory
-    // path. These four tests sweep the canonical "own main phase, empty
-    // stack" timing window.
+    // The printed ability has no timing restriction (#3961: an earlier JSON
+    // marked it sorcery-speed). It is legal whenever its controller has
+    // priority (CR 602.2), including outside a sorcery-speed window.
 
     [Fact]
-    public void WalkingBallista_ShootAbility_LegalInOwnMainPhaseWithEmptyStack()
+    public void WalkingBallista_PutCounterAbility_HasNoTimingRestriction()
     {
         var ballista = WalkingBallistaFactory.Create(_alice);
-        var sorceryAbility = GetSorceryActivated(ballista);
+        var putCounter = ballista.Abilities.OfType<IActivatedAbility>()
+            .First(a => a.Costs.OfType<Majik.Core.Costs.ManaCostCost>().Any());
 
-        var action = new ActivateAbilityAction(sorceryAbility, _alice, sorcerySpeedAvailable: true);
-        var result = new ActionValidator().ValidateAction(action);
-
-        result.IsValid.Should().BeTrue(
-            "the {4}: put-counter ability is sorcery-speed and the timing window matches");
-    }
-
-    [Fact]
-    public void WalkingBallista_ShootAbility_RejectedDuringCombat()
-    {
-        var ballista = WalkingBallistaFactory.Create(_alice);
-        var sorceryAbility = GetSorceryActivated(ballista);
-
-        // Combat is not a main phase — sorcery-speed unavailable.
-        var action = new ActivateAbilityAction(sorceryAbility, _alice, sorcerySpeedAvailable: false);
-        var result = new ActionValidator().ValidateAction(action);
-
-        result.IsValid.Should().BeFalse();
-        result.Violation!.RuleNumber.Should().Be("307.5");
-    }
-
-    [Fact]
-    public void WalkingBallista_ShootAbility_RejectedOnOpponentsTurn()
-    {
-        var ballista = WalkingBallistaFactory.Create(_alice);
-        var sorceryAbility = GetSorceryActivated(ballista);
-
-        // On Bob's turn Alice is never the active player → sorcery-speed
-        // window is unavailable for an Alice-controlled activation.
-        var action = new ActivateAbilityAction(sorceryAbility, _alice, sorcerySpeedAvailable: false);
-        var result = new ActionValidator().ValidateAction(action);
-
-        result.IsValid.Should().BeFalse();
-        result.Violation!.RuleNumber.Should().Be("307.5");
-    }
-
-    [Fact]
-    public void WalkingBallista_ShootAbility_RejectedWithNonEmptyStack()
-    {
-        var ballista = WalkingBallistaFactory.Create(_alice);
-        var sorceryAbility = GetSorceryActivated(ballista);
-
-        // Even in Alice's main phase, a non-empty stack closes the
-        // sorcery-speed window (CR 307.5).
-        var action = new ActivateAbilityAction(sorceryAbility, _alice, sorcerySpeedAvailable: false);
-        var result = new ActionValidator().ValidateAction(action);
-
-        result.IsValid.Should().BeFalse();
-        result.Violation!.RuleNumber.Should().Be("307.5");
+        putCounter.IsSorcerySpeed.Should().BeFalse("{4}: Put a +1/+1 counter on Walking Ballista. — no 'Activate only as a sorcery'");
+        new ActionValidator().ValidateAction(new ActivateAbilityAction(putCounter, _alice, sorcerySpeedAvailable: false))
+            .IsValid.Should().BeTrue("it is activated at instant speed");
     }
 
     // -------- Wishclaw Talisman {T}, Pay 3 life: tutor + give away ------
@@ -199,20 +153,6 @@ public class SorcerySpeedActivationTests
         var ability = card.Abilities.OfType<IActivatedAbility>().FirstOrDefault();
         ability.Should().NotBeNull(
             $"{card.Name} should have at least one activated ability");
-        return ability!;
-    }
-
-    /// <summary>
-    /// Walking Ballista carries two activated abilities; the first
-    /// ({4}: counter) is sorcery-speed, the second (remove counter:
-    /// damage) is instant. Pick the sorcery-speed one explicitly.
-    /// </summary>
-    private static IActivatedAbility GetSorceryActivated(ICard card)
-    {
-        var ability = card.Abilities.OfType<IActivatedAbility>()
-            .FirstOrDefault(a => a.IsSorcerySpeed);
-        ability.Should().NotBeNull(
-            $"{card.Name} should expose at least one sorcery-speed activated ability");
         return ability!;
     }
 }

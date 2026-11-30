@@ -26,7 +26,7 @@ namespace Majik.Core.Effects;
 /// Auto-drops at cleanup via <see cref="IEndOfTurnExpirable"/>.
 /// </summary>
 public sealed class PreventAllDamageFromColoredSourcesToControlledCreaturesShield
-    : IReplacementEffect<DamageIntent>, IEndOfTurnExpirable
+    : IDamagePrevention, IEndOfTurnExpirable
 {
     private readonly Player _beneficiary;
     private readonly IReadOnlySet<ManaColor> _colors;

@@ -12,7 +12,7 @@ namespace Majik.Core.CardData.Factories;
 /// Walking Ballista is an Artifact Creature — Construct 0/0.
 /// Oracle text:
 ///   "Walking Ballista enters the battlefield with X +1/+1 counters on it.
-///    {4}: Put a +1/+1 counter on Walking Ballista. Activate only as a sorcery.
+///    {4}: Put a +1/+1 counter on Walking Ballista.
 ///    Remove a +1/+1 counter from Walking Ballista: It deals 1 damage to any target."
 ///
 /// Now a thin wrapper that loads
@@ -65,11 +65,10 @@ namespace Majik.Core.CardData.Factories;
 ///   the binder, and the prod Approach-B route never registers a self-managed
 ///   ETB trigger with a live TriggerManager, so self-managing yields ZERO
 ///   counters in real play (the bug this card's factory previously had).
-/// - <b>Sorcery-speed restriction on {4}</b>: JSON
-///   <c>"sorcerySpeed": true</c> threads through
-///   <c>CardDefinitionFactory</c> onto the runtime ActivatedAbility's
-///   <c>IsSorcerySpeed</c> flag; ActionValidator gates the activation
-///   on the controller's main phase + empty stack (CR 117.1a / 307.5).
+/// - <b>{4}: put a +1/+1 counter</b>: no timing restriction (the printed
+///   ability can be activated any time its controller has priority,
+///   CR 602.2); an earlier JSON marked it sorcery-speed, which the printed
+///   card does not say.
 ///
 /// ## Implemented (PLAN 01 Slice F)
 /// - <b>Ping damage to any target</b>: the remove-counter ability emits a

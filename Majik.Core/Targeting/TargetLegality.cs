@@ -88,10 +88,9 @@ public static class TargetLegality
                 && !ReferenceEquals(creature.Controller, caster))
                 return false;
 
-            // Protection from COLOR (basic case).
-            if (sourceColor != null
-                && HasKeyword(creature, $"Protection from {sourceColor}"))
-                return false;
+            // Protection is not read here: CR 702.16b targeting asks
+            // Rules.Protection.IsProtectedFrom (#3892), through
+            // TargetCandidateService.IsTargetableBy.
         }
 
         return true;

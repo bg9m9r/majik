@@ -36,7 +36,7 @@ public class BurrentonForgeTenderFactoryTests
     [Fact]
     public void Burrenton_Identity()
     {
-        var c = BurrentonForgeTenderFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(BurrentonForgeTenderFactory.Create(_alice));
 
         c.Name.Should().Be("Burrenton Forge-Tender");
         c.ManaCost.Should().Be("{W}");
@@ -51,7 +51,7 @@ public class BurrentonForgeTenderFactoryTests
     [Fact]
     public void Burrenton_HasProtectionFromRed()
     {
-        var c = BurrentonForgeTenderFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(BurrentonForgeTenderFactory.Create(_alice));
 
         var protection = c.Abilities.OfType<ProtectionAbility>().Single();
         protection.Quality.Should().Be("red");
@@ -61,7 +61,7 @@ public class BurrentonForgeTenderFactoryTests
     public void Burrenton_Activate_NullTarget_NoOpResolution()
     {
         var bus = new ReplacementBus();
-        var burrenton = BurrentonForgeTenderFactory.Create(_alice, bus);
+        var burrenton = Majik.Core.Tests.Helpers.PrintedKeywords.With(BurrentonForgeTenderFactory.Create(_alice, bus));
         burrenton.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(burrenton);
 
@@ -79,7 +79,7 @@ public class BurrentonForgeTenderFactoryTests
     public void Burrenton_Activate_RegistersShieldOnBusForTarget()
     {
         var bus = new ReplacementBus();
-        var burrenton = BurrentonForgeTenderFactory.Create(_alice, bus);
+        var burrenton = Majik.Core.Tests.Helpers.PrintedKeywords.With(BurrentonForgeTenderFactory.Create(_alice, bus));
         burrenton.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(burrenton);
 
@@ -112,7 +112,7 @@ public class BurrentonForgeTenderFactoryTests
     public void Burrenton_SacrificeCost_SendsBurrentonToOwnerGraveyard()
     {
         var bus = new ReplacementBus();
-        var burrenton = BurrentonForgeTenderFactory.Create(_alice, bus);
+        var burrenton = Majik.Core.Tests.Helpers.PrintedKeywords.With(BurrentonForgeTenderFactory.Create(_alice, bus));
         burrenton.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(burrenton);
 
@@ -130,7 +130,7 @@ public class BurrentonForgeTenderFactoryTests
     [Fact]
     public void Burrenton_SacrificeCost_FailsWhenNotOnBattlefield()
     {
-        var burrenton = BurrentonForgeTenderFactory.Create(_alice);
+        var burrenton = Majik.Core.Tests.Helpers.PrintedKeywords.With(BurrentonForgeTenderFactory.Create(_alice));
         // Burrenton in hand — sacrifice cost cannot be paid.
         burrenton.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(burrenton);
@@ -144,7 +144,7 @@ public class BurrentonForgeTenderFactoryTests
     public void Burrenton_DoesNotBlockNonRedDamage()
     {
         var bus = new ReplacementBus();
-        var burrenton = BurrentonForgeTenderFactory.Create(_alice, bus);
+        var burrenton = Majik.Core.Tests.Helpers.PrintedKeywords.With(BurrentonForgeTenderFactory.Create(_alice, bus));
         burrenton.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(burrenton);
 

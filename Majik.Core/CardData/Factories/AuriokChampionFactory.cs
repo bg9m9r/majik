@@ -20,23 +20,18 @@ namespace Majik.Core.CardData.Factories;
 /// Card identity (name, {W}, 1/1, Creature — Human Cleric) is materialised
 /// from the embedded JSON definition (<c>auriok-champion.json</c>) via
 /// <see cref="CardDefinitionLoader.FromEmbeddedResource"/> +
-/// <see cref="CardDefinitionFactory.Build"/>. The two protection riders and
-/// the ETB-other-creature lifegain trigger are layered on here — the JSON
-/// <c>AbilityDefinition</c> schema doesn't yet express protection qualities
-/// or this trigger shape, so they live in the factory (same posture as
-/// <see cref="MirranCrusaderFactory"/>'s protection riders and
-/// <see cref="SoulWardenFactory"/>'s lifegain trigger).
+/// <see cref="CardDefinitionFactory.Build"/>. The printed protection is bound
+/// from the card data by <see cref="Majik.Core.CardData.KeywordBinder"/> (#3892).
+/// The ETB-other-creature lifegain trigger is layered on here — the JSON
+/// <c>AbilityDefinition</c> schema doesn't yet express this trigger shape (same
+/// posture as <see cref="SoulWardenFactory"/>'s lifegain trigger).
 ///
 /// ## Implemented (v1)
 /// - 1/1 Human Cleric (CR 205.3m) at {W}. Owner / controller wired.
-/// - <b>Protection from black and from red (CR 702.16)</b> — two
-///   <see cref="ProtectionAbility"/> markers attached directly to the
-///   creature. Auriok Champion's protection is intrinsic and always-on, so
-///   the markers live on the creature itself — the canonical shape that
-///   <see cref="Majik.Core.Rules.Protection.HasProtectionFromColor"/> reads
-///   (DEBT-A: can't be Damaged / Enchanted-Equipped / Blocked / Targeted by
-///   anything black or red). Identical wiring shape to
-///   <see cref="MirranCrusaderFactory"/>'s protection-from-black-and-green.
+/// - <b>Protection from black and from red (CR 702.16)</b> — bound from the
+///   card data by <see cref="Majik.Core.CardData.KeywordBinder"/> (#3892) and
+///   read by <see cref="Majik.Core.Rules.Protection.IsProtectedFrom"/>. This
+///   factory adds nothing.
 /// - <b>ETB-other-creature trigger (CR 603.6a / CR 119.3)</b>: any creature
 ///   other than Auriok Champion entering the battlefield (under any
 ///   controller — the printed trigger has no controller restriction)
@@ -66,8 +61,7 @@ public static class AuriokChampionFactory
 
     /// <summary>
     /// Construct Auriok Champion with no live <see cref="TriggerManager"/>
-    /// wiring. The protection riders are static markers (always active); the
-    /// lifegain trigger is attached to the card shape for structural /
+    /// wiring. The lifegain trigger is attached to the card shape for structural /
     /// dispatch tests but not bus-registered.
     /// </summary>
     public static Creature Create(Player owner) => Create(owner, triggers: null);
@@ -88,12 +82,8 @@ public static class AuriokChampionFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        // CR 702.16 — Protection from black and from red. Qualities stored
-        // normalised; the Rules.Protection / TargetLegality / CombatAbilities
-        // helpers interpret them (DEBT-A). Same intrinsic-marker shape as
-        // Mirran Crusader's protection-from-black-and-green.
-        card.AddAbility(new ProtectionAbility("black"));
-        card.AddAbility(new ProtectionAbility("red"));
+        // CR 702.16 — Protection from black and from red is bound from the
+        // card data by KeywordBinder (#3892); nothing to add here.
 
         // ----------------------------------------------------------------
         // ETB-other-creature trigger — CR 603.6a / CR 119.3.
