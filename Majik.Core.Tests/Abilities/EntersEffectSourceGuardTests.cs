@@ -12,8 +12,9 @@ namespace Majik.Core.Tests.Abilities;
 /// legend rule made no Thopter, and Gibbering Descent destroyed in response to
 /// its upkeep trigger did nothing.
 /// <para>Every check, in any form (<c>.Zone != ZoneType.Battlefield</c>,
-/// <c>.Zone is not ZoneType.Battlefield</c>, <c>!x.IsOnBattlefield</c>,
-/// <c>!…Battlefield.Contains(x)</c>), of a factory's own permanent (a variable
+/// <c>.Zone is not ZoneType.Battlefield</c>,
+/// <c>!…Battlefield.Contains(x)</c>, <c>!…Battlefield.ContainsCard(x)</c>; the
+/// stop on the same line or the next), of a factory's own permanent (a variable
 /// it builds, or one named as an ability's <c>source:</c>) that stops the code
 /// that follows is counted per file. Each file with such checks is listed in
 /// <c>source-zone-checks.tsv</c> with the reason (the effect acts only on the
@@ -33,8 +34,7 @@ public class EntersEffectSourceGuardTests
 
     private static Regex CheckOf(string v) => new(
         @"(?:\b" + v + @"\.Zone\s*(?:!=|is\s+not)\s*ZoneType\.Battlefield"
-        + @"|!\s*" + v + @"\.IsOnBattlefield\b|\b" + v + @"\.IsOnBattlefield\s*==\s*false"
-        + @"|!\s*\w+\.Zones\.Battlefield\.(?:GetCards\(\)\.)?Contains\(" + v + @"\))");
+        + @"|!\s*[\w.?]+\.Battlefield\.(?:GetCards\(\)\.)?(?:Contains|ContainsCard)\(" + v + @"\))");
 
     [Fact]
     public void AnEffect_ChecksItsOwnPermanent_OnlyWhenItActsOnThatPermanent()
@@ -56,7 +56,11 @@ public class EntersEffectSourceGuardTests
                 if (code.StartsWith("//", StringComparison.Ordinal) || !checks.Any(c => c.IsMatch(code))) continue;
                 var above = string.Join("\n", lines.Skip(Math.Max(0, i - 4)).Take(Math.Min(4, i)).Where(l => l.TrimStart().StartsWith("//", StringComparison.Ordinal)));
                 if (code.Contains("603.6c", StringComparison.Ordinal) || above.Contains("603.6c", StringComparison.Ordinal)) cited.Add($"{name}:{i + 1}");
-                if (!Stops.IsMatch(code)) continue;
+                // The stop may sit on the next line ("if (...)", then "{" and "return;").
+                var next = string.Join(" ", lines.Skip(i + 1).Select(l => l.Trim())
+                    .Where(l => l.Length > 0 && !l.StartsWith("//", StringComparison.Ordinal)).Take(2));
+                var stopsNext = !code.Contains('{') && !code.Contains(';') && Regex.IsMatch(next, @"^(?:\{\s*)?" + Stops);
+                if (!Stops.IsMatch(code) && !stopsNext) continue;
                 counted[name] = counted.GetValueOrDefault(name) + 1;
             }
         }

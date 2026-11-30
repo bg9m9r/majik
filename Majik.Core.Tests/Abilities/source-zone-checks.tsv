@@ -112,7 +112,7 @@ ShrineOfBurningRageFactory.cs	1	acts only on itself (counters, transform, tap, s
 SigilOfDistinctionFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 SleepCursedFaerieFactory.cs	2	acts only on itself (counters, transform, tap, sacrifice, exile)
 SojournersCompanionFactory.cs	1	sacrifices, exiles or moves itself
-SolitaryConfinementFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
+SolitaryConfinementFactory.cs	1	sacrifices itself unless paid
 SoulGuideLanternFactory.cs	1	sacrifices, exiles or moves itself
 SparkElementalFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 SphereOfTheSunsFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
@@ -141,6 +141,7 @@ VividMeadowFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice
 WayfarersBaubleFactory.cs	1	sacrifices, exiles or moves itself
 WeddingAnnouncementFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 WeddingInvitationFactory.cs	1	sacrifices, exiles or moves itself
+WickedWolfFactory.cs	1	fights (CR 701.14b: no fight once it has left)
 WildCantorFactory.cs	1	sacrifices, exiles or moves itself
 WildwoodMentorFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 WishclawTalismanFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
