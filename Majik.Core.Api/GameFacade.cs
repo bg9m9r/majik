@@ -354,6 +354,9 @@ public sealed class GameFacade : IDisposable
     /// <summary>Read-only access to the trigger manager (used by fuzz/diagnostic observers).</summary>
     public TriggerManager Triggers => _triggers;
 
+    /// <summary>The game's zone service (diagnostics for real-game tests).</summary>
+    internal ZoneService Zones => _zones;
+
     /// <summary>Read-only access to the event bus (used by fuzz/diagnostic observers).
     /// <para>This is the engine's own bus: its handlers run synchronously ON
     /// THE ENGINE FLOW, as engine callees (unlike <see cref="Subscribe"/> /

@@ -194,7 +194,7 @@ public static class WayfarersBaubleFactory
             pick.SetZone(ZoneType.Battlefield);
             pick.SetController(player);
             if (pick is Permanent perm)
-                perm.Tap();
+                if (!perm.IsTapped) perm.Tap();
         }
 
         LibraryShuffle.ShuffleLibrary(player, "wayfarers-bauble");

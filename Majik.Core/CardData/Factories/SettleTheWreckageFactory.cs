@@ -216,7 +216,7 @@ public static class SettleTheWreckageFactory
             pick.SetController(player);
             if (pick is Permanent perm)
             {
-                perm.Tap();
+                if (!perm.IsTapped) perm.Tap();
             }
             picked++;
         }

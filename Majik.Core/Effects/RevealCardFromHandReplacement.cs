@@ -61,6 +61,9 @@ public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveI
     public bool OneShot => false;
     public object? Tag => this;
 
+    /// <summary>#3929 — "you may reveal a card": a player's choice.</summary>
+    public bool RequiresChoice => true;
+
     public bool Applies(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
         ReferenceEquals(intent.Card, _card)
         && intent.ToZone == ZoneType.Battlefield

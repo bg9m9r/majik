@@ -13,9 +13,10 @@ namespace Majik.Core.CardData.Factories;
 /// Named-card factory for Prized Amalgam (Shadows over Innistrad, {3}{U/B}).
 ///
 /// Creature — Zombie 3/3. Oracle text:
-///   "Whenever another creature you control enters under your control,
-///    if Prized Amalgam is in your graveyard, return Prized Amalgam to
-///    the battlefield tapped at the beginning of the next end step."
+///   "Whenever a creature enters, if it entered from your graveyard or
+///    you cast it from your graveyard, return this card from your
+///    graveyard to the battlefield tapped at the beginning of the next end
+///    step."
 ///
 /// ## Implemented (v1)
 /// - 3/3 Zombie. Printed mana cost <c>{3}{U/B}</c> rendered as a
@@ -25,8 +26,9 @@ namespace Majik.Core.CardData.Factories;
 ///   string round-trips through dispatch / shape tests.
 /// - <b>Graveyard-resident trigger (CR 603.6d)</b>: a
 ///   <see cref="TriggeredAbility"/> watches <see cref="CardMovedEvent"/>
-///   filtered to <c>ToZone == Battlefield</c>, Creature, !self, controller
-///   matches Amalgam's owner. <c>activeZones = {Graveyard}</c> so the
+///   filtered to a creature other than itself that entered from its
+///   owner's graveyard or was cast from it
+///   (<see cref="Triggers.EnteredFromYourGraveyardOrCastFromIt"/>, #3929). <c>activeZones = {Graveyard}</c> so the
 ///   ability only fires while Amalgam is in its owner's graveyard.
 /// - <b>Intervening-if (CR 603.4)</b>: the printed "if Prized Amalgam is
 ///   in your graveyard" is encoded as both the activeZones filter (the
@@ -76,6 +78,20 @@ public static class PrizedAmalgamFactory
         Create(owner, zoneService: null, triggers: null);
 
     /// <summary>
+    /// The real game's build (#3929): the game's zone service and trigger
+    /// manager, so the delayed end-step return is registered. Before this the
+    /// deck build called <see cref="Create(Player)"/>, whose trigger had no
+    /// manager to register the return with, so it never came back.
+    /// </summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        // The graveyard-resident trigger is bound by the trigger manager as
+        // the card moves (CR 603.6d); nothing is registered at build.
+        return Create(ctx.Owner, ctx.Services.Zones, ctx.Services.Triggers, registerAtBuild: false);
+    }
+
+    /// <summary>
     /// Construct Prized Amalgam with full runtime wiring.
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
@@ -85,10 +101,11 @@ public static class PrizedAmalgamFactory
     /// <param name="triggers">Trigger manager for graveyard-resident
     /// + delayed trigger registration (CR 603.6d / CR 603.7). May be null —
     /// trigger is attached structurally but not registered.</param>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         ZoneService? zoneService,
-        TriggerManager? triggers)
+        TriggerManager? triggers,
+        bool registerAtBuild = true)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -115,16 +132,14 @@ public static class PrizedAmalgamFactory
         //   Stage 2 — delayed trigger fires at end step, return Amalgam
         //             to the battlefield tapped.
         // ----------------------------------------------------------------
+        // #3929 — the printed text: "Whenever a creature enters, if it
+        // entered from your graveyard or you cast it from your graveyard".
+        // Any creature, either player's control; the origin is the shared
+        // class check. (The old shape fired on any creature you control.)
         var anotherCreatureEtbCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
-        {
-            if (e.ToZone != ZoneType.Battlefield) return false;
-            if (!e.Card.HasType(CardType.Creature)) return false;
-            if (ReferenceEquals(e.Card, card)) return false; // "another"
-            // "under your control" — the entering card's controller is
-            // assessed on the live battlefield state after the move
-            // completes (CR 614.6).
-            return ReferenceEquals(e.Card.Controller, owner);
-        });
+            e.Card.HasType(CardType.Creature)
+            && !ReferenceEquals(e.Card, card)
+            && Triggers.EnteredFromYourGraveyardOrCastFromIt(e, owner));
 
         var registerDelayedEffect = new Effect(
             $"{CardName}: register delayed end-step return (tapped)",
@@ -201,7 +216,7 @@ public static class PrizedAmalgamFactory
             activeZones: new[] { ZoneType.Graveyard });
 
         card.AddAbility(etbTrigger);
-        triggers?.RegisterTriggeredAbility(etbTrigger);
+        if (registerAtBuild) triggers?.RegisterTriggeredAbility(etbTrigger);
 
         return card;
     }

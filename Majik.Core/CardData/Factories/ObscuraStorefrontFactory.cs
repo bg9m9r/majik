@@ -174,7 +174,7 @@ public static class ObscuraStorefrontFactory
                 pick.SetController(player);
                 if (pick is Permanent perm)
                 {
-                    perm.Tap();
+                    if (!perm.IsTapped) perm.Tap();
                 }
             }
         }

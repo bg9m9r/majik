@@ -213,8 +213,8 @@ public sealed class GraveyardFunnelInAGameTests
 
         t.Problems.Should().BeEmpty();
         spirit.Should().NotBeNull();
-        moves.Where(m => ReferenceEquals(m.Card, spirit)).Select(m => m.ToZone).Should().Equal(new[] { ZoneType.Exile },
-            "the token would be put into a graveyard: exiled instead (CR 111.7 then ends it)");
+        moves.Where(m => ReferenceEquals(m.Card, spirit)).Select(m => m.ToZone).Should().Equal(new[] { ZoneType.Battlefield, ZoneType.Exile },
+            "the token entered once as it was created (#3929), then would be put into a graveyard: exiled instead (CR 111.7 then ends it)");
     }
 
     private static ICard BuiltRestInPeace(LiveTable t)
