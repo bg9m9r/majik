@@ -122,7 +122,9 @@ public static class ConversionFactory
                 card.SetZone(ZoneType.Graveyard);
             },
             promptText: "Pay {W}{W} to keep Conversion?",
-            guard: () => card.Zone == ZoneType.Battlefield);
+            guard: () => card.Zone == ZoneType.Battlefield,
+            ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.SacrificePermanent,
+            atStake: card);
 
         var upkeepTrigger = new TriggeredAbility(
             source: card,

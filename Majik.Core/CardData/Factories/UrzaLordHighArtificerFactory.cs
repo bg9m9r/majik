@@ -172,7 +172,7 @@ public static class UrzaLordHighArtificerFactory
             controller: owner,
             manaGenerated: ManaCost.Parse("U"),
             canActivateCheck: () => tapArtifact.CanPay(card.Controller ?? owner),
-            additionalCostPayer: p => tapArtifact.Pay(p),
+            additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Taps an untapped artifact you control"), p => tapArtifact.Pay(p)),
             tapsAsCost: false);
         card.AddAbility(manaAbility);
 

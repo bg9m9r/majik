@@ -78,35 +78,21 @@ public class SorcerySpeedActivationTests
         result.ErrorMessage.Should().Contain("Wishclaw Talisman");
     }
 
-    // -------- Tasigur, the Golden Fang {B}{G}{U}: opponent picks ------
+    // -------- Tasigur, the Golden Fang: no timing restriction (#3686) ------
 
     [Fact]
-    public void Tasigur_GraveyardActivation_LegalAtSorcerySpeed()
+    public void Tasigur_Activation_IsLegalAtInstantSpeed()
     {
         var tasigur = TasigurTheGoldenFangFactory.Create(_alice);
         var ability = GetActivated(tasigur);
 
-        ability.IsSorcerySpeed.Should().BeTrue(
-            "Tasigur's {B}{G}{U} activation is 'Activate only as a sorcery'");
-
-        var result = new ActionValidator().ValidateAction(
-            new ActivateAbilityAction(ability, _alice, sorcerySpeedAvailable: true));
-
-        result.IsValid.Should().BeTrue();
-    }
-
-    [Fact]
-    public void Tasigur_GraveyardActivation_RejectedAtInstantSpeed()
-    {
-        var tasigur = TasigurTheGoldenFangFactory.Create(_alice);
-        var ability = GetActivated(tasigur);
+        ability.IsSorcerySpeed.Should().BeFalse(
+            "Tasigur's current Oracle text has no \"Activate only as a sorcery\"");
 
         var result = new ActionValidator().ValidateAction(
             new ActivateAbilityAction(ability, _alice, sorcerySpeedAvailable: false));
 
-        result.IsValid.Should().BeFalse();
-        result.Violation!.RuleNumber.Should().Be("307.5");
-        result.ErrorMessage.Should().Contain("Tasigur");
+        result.IsValid.Should().BeTrue();
     }
 
     // -------- Backward-compat: instant-speed abilities never gate -------

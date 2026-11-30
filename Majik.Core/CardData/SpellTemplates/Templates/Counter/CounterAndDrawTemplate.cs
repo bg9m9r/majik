@@ -33,6 +33,7 @@ public sealed class CounterAndDrawTemplate : ISpellTemplate
 
     public IReadOnlyDictionary<string, string>? TryExtractParams(string oracleText)
     {
+        if (CounterSpellFactory.CountersUnlessPaid(oracleText)) return null; // #3952
         var m = Pattern.Match((oracleText ?? string.Empty).Trim());
         if (!m.Success) return null;
         var result = new Dictionary<string, string> { ["n"] = m.Groups["n"].Value.ToLowerInvariant() };

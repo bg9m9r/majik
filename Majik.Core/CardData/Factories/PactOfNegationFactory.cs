@@ -148,7 +148,8 @@ public static class PactOfNegationFactory
                             pactCost,
                             consequence: caster.MarkLost,
                             promptText: "Pay {3}{U}{U} or lose the game?",
-                            guard: () => !caster.HasLost);
+                            guard: () => !caster.HasLost,
+            ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.LoseGame);
 
                         var delayed = new DelayedTriggeredAbility(
                             source: caster,
