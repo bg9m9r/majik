@@ -151,48 +151,42 @@ public static class TeferiTimeRavelerFactory
 
         // -- -3: Return target artifact/creature/enchantment to its
         //    owner's hand; draw a card.
-        teferi.AddAbility(new LoyaltyAbility(teferi, -3, () =>
-        {
-            // Auto-pick: first matching permanent from the resolver.
-            // Without a resolver the bounce no-ops (loyalty change still
-            // applies; controller still draws).
-            if (targetResolver != null)
+        teferi.AddAbility(TargetedLoyalty.Create(teferi, -3,
+            LoyaltyTarget.Permanent("Return up to one target artifact, creature, or enchantment to its owner's hand", BotIntent.Bounce,
+                (p, _) => IsBounceTarget(p), upToOne: true),
+            (rc, targets) =>
             {
-                var candidates = targetResolver();
-                if (candidates != null)
+                // #3919 — the target is chosen as the ability is activated
+                // (CR 602.2b); the resolver is the legacy direct-activation
+                // fallback.
+                foreach (var p in targets.OfType<Permanent>())
                 {
-                    foreach (var p in candidates)
+                    var pOwner = p.Owner ?? owner;
+                    // Move from current zone (battlefield) to owner's
+                    // hand. Mirror the WrennAndSix +1 zone-mechanic
+                    // pattern: explicit Remove + Add + SetZone.
+                    if (p.Controller != null)
                     {
-                        if (p == null) continue;
-                        if (!IsBounceTarget(p)) continue;
-                        var pOwner = p.Owner ?? owner;
-                        // Move from current zone (battlefield) to owner's
-                        // hand. Mirror the WrennAndSix +1 zone-mechanic
-                        // pattern: explicit Remove + Add + SetZone.
-                        if (p.Controller != null)
-                        {
-                            p.Controller.Zones.Battlefield.RemoveCard(p);
-                        }
-                        else
-                        {
-                            pOwner.Zones.Battlefield.RemoveCard(p);
-                        }
-                        pOwner.Zones.Hand.AddCard(p);
-                        p.SetZone(ZoneType.Hand);
-                        break; // "target" — one permanent
+                        p.Controller.Zones.Battlefield.RemoveCard(p);
                     }
+                    else
+                    {
+                        pOwner.Zones.Battlefield.RemoveCard(p);
+                    }
+                    pOwner.Zones.Hand.AddCard(p);
+                    p.SetZone(ZoneType.Hand);
                 }
-            }
 
-            // Draw a card (no shuffle/loss-by-empty-library handling here;
-            // the engine's draw pipeline picks that up elsewhere).
-            var top = owner.Zones.Library.GetCards().FirstOrDefault();
-            if (top != null)
-            {
-                Fx.CompleteDraw(owner, top);
-            }
-        }));
-
+                // Draw a card (no shuffle/loss-by-empty-library handling here;
+                // the engine's draw pipeline picks that up elsewhere).
+                var drawer = teferi.Controller ?? owner;
+                var top = drawer.Zones.Library.GetCards().FirstOrDefault();
+                if (top != null)
+                {
+                    Fx.CompleteDraw(drawer, top);
+                }
+            },
+            () => targetResolver?.Invoke()));
         return teferi;
     }
 

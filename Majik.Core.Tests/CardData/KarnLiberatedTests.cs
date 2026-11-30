@@ -62,13 +62,13 @@ public class KarnLiberatedTests
     }
 
     [Fact]
-    public async Task Karn_Plus4_AgentChoosesTargetPlayer_WhoExilesACardFromHand()
+    public async Task Karn_Plus4_AgentChoosesTargetPlayerAtActivation_WhoExilesACardFromHand()
     {
         // PROD-PATH verification: the activating player's agent CHOOSES the
-        // target player via ChoosePlayerAsync (read off the resolution
-        // context), rather than the old captured-resolver first-opponent
-        // shortcut. Three players so the choice is meaningful — the agent
-        // picks Carol (NOT Bob, the first opponent).
+        // target player as the ability is activated (CR 602.2b, #3919),
+        // through the ability's declared target request. Three players so
+        // the choice is meaningful — the agent picks Carol (NOT Bob, the
+        // first opponent).
         var carol = new Player("Carol", 20);
 
         var bobCard = new Card("Bob spell", "U") { Owner = _bob };
@@ -86,11 +86,7 @@ public class KarnLiberatedTests
         // The agent picks the SECOND opponent (Carol), proving the pick is
         // agent-driven, not first-eligible.
         var agent = new ScriptedAgent();
-        agent.QueueChoice(candidates =>
-        {
-            var pick = candidates.OfType<Player>().FirstOrDefault(p => ReferenceEquals(p, carol));
-            return pick is null ? System.Array.Empty<object>() : new object[] { pick };
-        });
+        agent.QueueTargets(new object[] { carol });
 
         var plus4 = karn.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == +4);
@@ -185,8 +181,11 @@ public class KarnLiberatedTests
     private static async Task ResolveLoyaltyAsync(
         LoyaltyAbility ability, IPlayerAgent agent, GameContext game)
     {
+        // As the live dispatch does: targets first (CR 602.2b), then the cost.
+        var chosen = await Majik.Core.Targeting.TargetCollection.CollectAsync(
+            ability.TargetRequests, card: null, game, agent, chooser: game.Self);
         ability.PayLoyaltyCost();
-        var ctx = ResolutionContext.For(game.Self, agent, game, chosenTargets: null);
+        var ctx = ResolutionContext.For(game.Self, agent, game, chosenTargets: chosen);
         foreach (var e in ability.Effects)
         {
             await e.ExecuteAsync(ctx);

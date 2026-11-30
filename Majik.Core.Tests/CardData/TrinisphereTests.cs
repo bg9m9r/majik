@@ -278,12 +278,12 @@ public class TrinisphereTests
     }
 
     [Fact]
-    public void XSpell_NotFloored_DocumentedGap()
+    public void XSpell_WithXUnchosen_IsReadWithXZero_AndFloored()
     {
         var (alice, bob, _) = SetupWithTrinisphereOnBattlefield();
 
-        // {X}{R} — printed TotalValue 1 (X is not included), HasX true.
-        // Documented deferred behaviour: skip floor when HasX.
+        // {X}{R} with X not yet chosen (the offer, the castability check):
+        // read with X = 0, the minimum applies (CR 601.2f; review of #3931).
         var fireball = new Sorcery("Fireball", "{X}{R}");
         fireball.SetOwner(bob);
         fireball.SetController(bob);
@@ -291,7 +291,9 @@ public class TrinisphereTests
         var effective = CostReduction.GetEffectiveCost(
             fireball, bob, new[] { alice, bob });
 
-        effective.Generic.Should().Be(0, "X spells are skipped — see factory XML for the deferred gap");
+        effective.Generic.Should().Be(2, "X = 0 gives {R}, raised to three mana by Trinisphere");
+        effective.Red.Should().Be(1);
+        effective.HasX.Should().BeTrue("X is still to be chosen");
     }
 
     [Fact]

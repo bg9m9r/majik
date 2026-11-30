@@ -146,7 +146,7 @@ public static class PathToExileFactory
             pick.SetController(player);
             if (pick is Permanent perm)
             {
-                perm.Tap();
+                if (!perm.IsTapped) perm.Tap();
             }
         }
         // CR 701.20a — shuffle after the search resolves, regardless

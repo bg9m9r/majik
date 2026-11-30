@@ -192,7 +192,7 @@ public static class SojournersCompanionFactory
                         owner.Zones.Library.RemoveCard(pick);
                         owner.Zones.Battlefield.AddCard(pick);
                         pick.SetZone(ZoneType.Battlefield);
-                        if (pick is Permanent perm) perm.Tap();
+                        if (pick is Permanent { IsTapped: false } perm) perm.Tap();
                     }
                 }
 

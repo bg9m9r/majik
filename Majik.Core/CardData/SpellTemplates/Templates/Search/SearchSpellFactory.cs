@@ -164,7 +164,7 @@ internal static class SearchSpellFactory
                     caster.Zones.Battlefield.AddCard(pick);
                     pick.SetZone(ZoneType.Battlefield);
                     if (tapped && pick is Permanent perm)
-                        perm.Tap();
+                        if (!perm.IsTapped) perm.Tap();
                 }
             }
             // CR 701.20a — shuffle after a search effect (see SearchLibrarySpell).
@@ -253,7 +253,7 @@ internal static class SearchSpellFactory
                     caster.Zones.Library.RemoveCard(bfPick);
                     caster.Zones.Battlefield.AddCard(bfPick);
                     bfPick.SetZone(ZoneType.Battlefield);
-                    if (bfPick is Permanent perm) perm.Tap();
+                    if (bfPick is Permanent { IsTapped: false } perm) perm.Tap();
                 }
             }
             if (picks.Count >= 2)

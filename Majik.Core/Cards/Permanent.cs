@@ -634,6 +634,34 @@ public class Permanent : Card
     ///   that paid them, CR 702.74a / 702.152a).</item>
     /// </list>
     /// </summary>
+    /// <summary>
+    /// CR 708.8 — a face-down permanent turned face up is the same permanent:
+    /// the card it represented takes over its status (tapped, counters,
+    /// summoning sickness, timestamp, regeneration shields, the deathtouch
+    /// mark; a creature's marked damage). Called by
+    /// <see cref="Services.ZoneService.TurnFaceUpInPlace"/> only.
+    /// </summary>
+    internal virtual void TakeOverStatusFrom(Permanent faceDown)
+    {
+        _isTapped = faceDown._isTapped;
+        Counters.Clear();
+        foreach (var (type, n) in faceDown.Counters.All)
+            if (n > 0) Counters.Add(type, n);
+        _hasSummoningSickness = faceDown._hasSummoningSickness;
+        _enteredBattlefieldTimestamp = faceDown._enteredBattlefieldTimestamp;
+        _regenerationShields = faceDown._regenerationShields;
+        MarkedForDestructionByDeathtouch = faceDown.MarkedForDestructionByDeathtouch;
+        // Still the same permanent: what was attached to it stays attached
+        // (Cryptic Coat on the creature it cloaked), and so does it.
+        foreach (var attached in faceDown._attachments.ToList()) attached.AttachTo(this);
+        if (faceDown.AttachedTo is { } host)
+        {
+            faceDown.Unattach();
+            AttachTo(host);
+        }
+        ActiveEffects?.BumpGeneration();
+    }
+
     internal virtual void ResetOnEnterBattlefield(ZoneType from)
     {
         if (from == ZoneType.Battlefield) return;

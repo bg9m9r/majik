@@ -309,16 +309,15 @@ public sealed class BotPlayerAgent : IPlayerAgent
         || (cost.PhyrexianPips.Count > 0 && SourcesThatPay(cost) is not null);
 
     /// <summary>CR 107.3a / 601.2f — the largest X, at most
-    /// <paramref name="upTo"/>, for which the spell's cost with X added can be
-    /// paid now; 0 when none can.</summary>
+    /// <paramref name="upTo"/>, for which the spell's total cost with that X
+    /// can be paid now (<see cref="Majik.Core.Costs.CostReduction.LargestAffordableX"/>);
+    /// 0 when none can.</summary>
     private int LargestPayableX(GameContext ctx, ICard spell, int upTo)
     {
-        ManaCost printed;
-        try { printed = Majik.Core.Costs.CostReduction.GetEffectiveCost(spell, _self, ctx.AllPlayers); }
+        // CR 601.2f — the total with X, every tax, reduction and minimum
+        // (Trinisphere) applied: the one calculation the payment uses.
+        try { return Majik.Core.Costs.CostReduction.LargestAffordableX(spell, _self, ctx.AllPlayers, CanPay, upTo) ?? 0; }
         catch (InvalidOperationException) { return 0; }
-        for (var x = Math.Max(0, upTo); x > 0; x--)
-            if (CanPay(printed.AddGenericCost(x))) return x;
-        return 0;
     }
 
     private Majik.Core.Effects.ContinuousEffectsService? Layers() =>
@@ -401,6 +400,13 @@ public sealed class BotPlayerAgent : IPlayerAgent
         => WrapAsync<IReadOnlyList<object>>(() =>
         {
             var candidates = req.Candidates ?? Array.Empty<object>();
+
+            // CR 603.12 / 701.21 — a reflexive "you may" trade and a choice of
+            // which permanent to sacrifice: the shared policy both bot agents
+            // use (decline a trade that buys nothing; give up the least
+            // valuable permanent).
+            if (SacrificeTradePolicy.TryChoose(ctx, req, out var policyAnswer))
+                return policyAnswer;
 
             // CR 712.3 — MDFC face prompt: route the face choice through
             // MdfcFacePolicy (deliberate land-vs-spell pick) instead of the

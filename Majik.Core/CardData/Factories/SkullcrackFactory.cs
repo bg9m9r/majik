@@ -62,6 +62,14 @@ public static class SkullcrackFactory
         (Instant)CardDefRuntime.Build(Define(), owner);
 
     /// <summary>
+    /// The live game's cast (#3887): Skullcrack's own definition, so its
+    /// "players can't gain life this turn" is registered on the game's
+    /// replacement bus, which every player's life gain consults (CR 119.6).
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Resolver, ctx.Replacements, ctx.Caster, ctx.Stack, ctx.EventBus);
+
+    /// <summary>
     /// Build the <see cref="SpellDefinition"/> used when Skullcrack is
     /// cast. Single 1..1 "target player or planeswalker" request; on
     /// resolution:

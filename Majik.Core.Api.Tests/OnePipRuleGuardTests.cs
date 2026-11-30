@@ -16,7 +16,7 @@ public sealed class OnePipRuleGuardTests
 {
     private static readonly Dictionary<string, (int Count, string Reason)> Allowed = new()
     {
-        ["Majik.Core/ValueObjects/ManaCost.cs"] = (20, "the cost itself: parsing, mana value, combining, reducing, display and the resolutions"),
+        ["Majik.Core/ValueObjects/ManaCost.cs"] = (21, "the cost itself: parsing, mana value, combining, reducing, paying X, display and the resolutions"),
         ["Majik.Core/Cards/CardColors.cs"] = (1, "a card's colours include its hybrid pips' colours (CR 202.2d)"),
         ["Majik.Core/Costs/PhyrexianManaAlternativeCost.cs"] = (1, "rebuilds the printed cost without its Phyrexian pips"),
         ["Majik.Core.Api/PriorityLegalActions.cs"] = (1, "counts pips for the Phyrexian life estimate (#3885)"),
@@ -64,11 +64,12 @@ public sealed class OnePipRuleGuardTests
         ["Majik.Core/Costs/CostReductionAbility.cs"] = (2, "the Trinisphere minimum on the unresolved cost: a known gap with hybrid, bg9m9r/majik#3951"),
         ["Majik.Core/Costs/ExileGreenMVXAlternativeCost.cs"] = (1, "a card's mana value (CR 202.3)"),
         ["Majik.Core/Costs/ManaPaymentResolver.cs"] = (3, "a mana ability's output, not a cost"),
+        ["Majik.Core/Costs/ManaPaymentOptions.cs"] = (3, "a mana ability's output, not a cost: zero means known only when activated (#3916)"),
         ["Majik.Core/Costs/PayLifeEqualToManaValueAlternativeCost.cs"] = (1, "a card's mana value (CR 202.3)"),
-        ["Majik.Core/Game/SacrificeCostPrompt.cs"] = (1, "orders candidates by mana value"),
         ["Majik.Core/Game/SpellCastFlow.cs"] = (1, "mana spent on the resolved total cost (CR 118.10)"),
         ["Majik.Core/Game/TurnDriver.cs"] = (1, "'is there any mana to pay' (> 0) for suspend"),
-        ["Majik.Core/Players/Agents/HeuristicBotAgent.cs"] = (19, "mana value for ordering, bids and evaluation; its bounds read CheapestTotal"),
+        ["Majik.Core/Players/Agents/SacrificeTradePolicy.cs"] = (3, "mana value to order what a bot gives up and to weigh a trade, not a payment bound"),
+        ["Majik.Core/Players/Agents/HeuristicBotAgent.cs"] = (19,"mana value for ordering, bids and evaluation; its bounds read CheapestTotal"),
         ["Majik.Core/Rules/ActionValidator.cs"] = (2, "a spell's mana value for 'even / N or less' checks (CR 202.3)"),
         ["Majik.Core/Combat/CombatFlow.cs"] = (1, "an attack tax total, generic mana only"),
         ["Majik.Core/Effects/DampingSphereCappedManaAbility.cs"] = (1, "a mana ability's output, not a cost"),

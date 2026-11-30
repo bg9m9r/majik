@@ -81,6 +81,11 @@ public static class TargetCollection
             // is marked so a bot applies its label defaults within it.
             var live = ResolveLivePool(req, ctx, synthesizeWhenEmpty: true);
             var ownPoolEmpty = req.ResolveCandidates(ctx).Count == 0;
+            // #3982 — CR 115.4 / 702.11b / 702.18a / 702.16b: the prompt offers
+            // only objects this spell or ability can target (hexproof, shroud,
+            // protection from the source's colours), whatever pool the request
+            // brought. One filter for every target prompt.
+            live = TargetableOnly(live, chooser ?? ctx.Self, card ?? labelSource as ICard);
 
             // CR 115.5 — a spell can't target itself (the cast path: a
             // trigger's source card may legitimately be a spell it targets).
@@ -129,9 +134,10 @@ public static class TargetCollection
                     $"needs {req.MinTargets} legal target(s); there are {live.Count} ({Rule(verb)}).");
             }
 
-            var promptReq = ReferenceEquals(live, req.LegalCandidates)
+            // #3982 — the prompt offers exactly the filtered pool.
+            var promptReq = ReferenceEquals(live, req.LegalCandidates) && req.CandidateGatherer is null
                 ? req
-                : req.WithCandidates(live) with { CandidatesSynthesized = ownPoolEmpty && live.Count > 0 };
+                : req.OfferOnly(live) with { CandidatesSynthesized = ownPoolEmpty && live.Count > 0 };
             if (labelSource != null) promptReq = promptReq.WithSourceLabel(labelSource);
 
             // A remote seat's prompt with 0 candidates deadlocks its client
@@ -234,6 +240,23 @@ public static class TargetCollection
     }
 
     private static string Rule(string verb) => verb == "activate" ? "CR 602.2b" : "CR 601.2c";
+
+    /// <summary>
+    /// #3982 — the objects of <paramref name="pool"/> that a spell or ability
+    /// controlled by <paramref name="controller"/>, from
+    /// <paramref name="source"/>, can target right now (CR 115.4: hexproof,
+    /// shroud and protection; <see cref="TargetCandidateService.IsTargetableBy"/>).
+    /// The one filter every target prompt's pool passes through; returns
+    /// <paramref name="pool"/> itself when nothing is removed.
+    /// </summary>
+    public static IReadOnlyList<object> TargetableOnly(IReadOnlyList<object> pool, Majik.Core.Players.Player controller, ICard? source)
+    {
+        ArgumentNullException.ThrowIfNull(pool);
+        ArgumentNullException.ThrowIfNull(controller);
+        return pool.All(o => TargetCandidateService.IsTargetableBy(o, controller, source))
+            ? pool
+            : pool.Where(o => TargetCandidateService.IsTargetableBy(o, controller, source)).ToList();
+    }
 
     private static readonly System.Text.RegularExpressions.Regex AnotherRx = new(
         @"\banother\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);

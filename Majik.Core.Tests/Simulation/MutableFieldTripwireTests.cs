@@ -39,7 +39,9 @@ public sealed class MutableFieldTripwireTests
             "_cardTypesView",                       // DERIVED-CACHE: lazy AsReadOnly wrapper over _cardTypes; not copied — clone re-creates lazily
             "_supertypesView",                      // DERIVED-CACHE: lazy AsReadOnly wrapper over _supertypes; not copied — clone re-creates lazily
             "_subtypesView",                        // DERIVED-CACHE: lazy AsReadOnly wrapper over _subtypes; not copied — clone re-creates lazily
-            "_ignoreGraveyardSetAt",                // NOT COPIED: a one-shot latch that lives only inside one direct graveyard add (#3882, GraveyardZone); a clone is taken between actions, never inside one
+            "_commitDepth",                         // NOT COPIED: nonzero only inside one ZoneService commit of this card (#3929); a clone is taken between actions, never inside one
+            "HeldBy",                               // NOT COPIED: the live zone list holding the card (#3929); GameStateCloner adds each clone to its cloned zone, which sets it
+            "_keepsIdentity",                       // NOT COPIED: true only inside one ZoneService face-up swap of this card (CR 708.8, #3929); never between actions
             "_exiledFaceDown",                      // COPIED (CR 406.3 face-down exile flag; FaceDownExileTests.ASimulationClone_KeepsTheFlag_WithItsLookersRemapped).
             "_faceDownLookers",                     // COPIED + RELINKED (players remapped in Card.RelinkReferences).
             "_backFaceLoyaltyAbilities",            // COPIED (AddRange — back-face loyalty DETACH LEDGER; sub-refs of _abilities, shared refs so a flip-back in sim detaches exactly these). Pairs with _mdfcState SKIPPED-DEFER.
@@ -117,6 +119,7 @@ public sealed class MutableFieldTripwireTests
             "WasCastForSurge",                      // COPIED (cast sentinel)
             "WasCastFromHand",                      // COPIED (cast sentinel)
             "WasCastFromLibrary",                   // COPIED (cast sentinel)
+            "WasCastFromGraveyard",                 // COPIED (cast sentinel, #3929)
             "WasCastFromSuspend",                   // COPIED (cast sentinel)
             "WasKicked",                            // COPIED (cast sentinel)
             "WasOffspringPaid",                     // COPIED (cast sentinel)
@@ -187,7 +190,8 @@ public sealed class MutableFieldTripwireTests
             "LifeLostThisTurn",         // COPIED (clone.LifeLostThisTurn = LifeLostThisTurn)
             "Name",                     // SHARED-IMMUT (passed as ctor arg)
             "PoisonCounters",           // COPIED (clone.PoisonCounters = PoisonCounters)
-            "Replacements",             // SKIPPED-DEFER: ReplacementBus ref — not needed in sim (no live effects)
+            "SpellsCastThisTurn",       // COPIED (clone.SpellsCastThisTurn = SpellsCastThisTurn)
+            "Replacements",             // SET BY THE SANDBOX: SandboxGame attaches its own bus to each cloned player
             "Ring",                     // SKIPPED-DEFER: RingState ref-bearing — deferred per CloneEmpty comment
             "TriedToDrawFromEmptyLibrary", // COPIED (clone.TriedToDrawFromEmptyLibrary = TriedToDrawFromEmptyLibrary)
             "WasDealtDamageThisTurn",   // COPIED (clone.WasDealtDamageThisTurn = WasDealtDamageThisTurn)
