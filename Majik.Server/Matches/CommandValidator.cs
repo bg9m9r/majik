@@ -62,6 +62,8 @@ public static class CommandValidator
             TooLong("targets"),
         ChooseManaCommand mp when ListTooLong(mp.SourceInstanceIds?.Count) =>
             TooLong("mana sources"),
+        ChooseManaCommand mp when ListTooLong(mp.PhyrexianLifePips?.Count) =>
+            TooLong("Phyrexian pips paid with life"),
         OrderTriggersCommand ot when ListTooLong(ot.StackObjectIdsInOrder?.Count) =>
             TooLong("trigger order"),
         DeclareAttackersCommand da when ListTooLong(da.Attackers?.Count) =>

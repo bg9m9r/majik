@@ -45,10 +45,12 @@ public static class GutShotFactory
     public const string CardName = "Gut Shot";
 
     /// <summary>
-    /// Printed mana cost (the {R} pip of the phyrexian {R/P} symbol).
-    /// The 2-life alternative is exposed via <see cref="PhyrexianAlternativeCost"/>.
+    /// The printed mana cost, Phyrexian pips kept (CR 107.4f): each is paid with
+    /// mana of its colour or 2 life when the spell is cast (ManaPaymentResolver,
+    /// #3885). <see cref="PhyrexianAlternativeCost"/> is the all-life payment
+    /// as a separate cost, used only by unit tests.
     /// </summary>
-    public const string PrintedManaCost = "{R}";
+    public const string PrintedManaCost = "{R/P}";
 
     /// <summary>CardDef DSL — card shape only. CR 107.4f Phyrexian marker
     /// is wired via <see cref="CardDefBuilder.WithKeyword"/>; the damage
