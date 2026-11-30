@@ -5,9 +5,9 @@ using Majik.Core.Zones;
 
 namespace Majik.Core.Rules.Sba.Checks;
 
-/// <summary>CR 704.5h/n — Auras illegally attached go to graveyard;
+/// <summary>CR 704.5m/n — Auras illegally attached go to graveyard;
 /// Equipment / Fortifications attached to an illegal permanent become
-/// unattached.</summary>
+/// unattached. Protection makes the attachment illegal (CR 702.16c-d).</summary>
 public sealed class AttachmentLegalityCheck : IStateBasedActionCheck
 {
     public string Name => "AttachmentLegality";
@@ -40,18 +40,23 @@ public sealed class AttachmentLegalityCheck : IStateBasedActionCheck
                 anyExecuted = true;
                 continue;
             }
-            if (perm.AttachedTo.Zone == ZoneType.Battlefield) continue;
+            // CR 702.16c-d / 704.5m-n — a permanent with protection from a
+            // quality of the Aura, Equipment or Fortification attached to it
+            // is an illegal object to attach to (#3892, the one predicate).
+            var protectedFrom = perm.AttachedTo.Zone == ZoneType.Battlefield
+                && Protection.IsProtectedFrom(perm.AttachedTo, perm);
+            if (perm.AttachedTo.Zone == ZoneType.Battlefield && !protectedFrom) continue;
 
             if (isAura)
             {
                 perm.Unattach();
-                MoveAuraToGraveyard(ctx, perm, "no legal attachment");
+                MoveAuraToGraveyard(ctx, perm, protectedFrom ? "enchanted permanent has protection from it" : "no legal attachment");
             }
             else
             {
                 perm.Unattach();
                 ctx.EventBus?.Publish(new StateBasedActionExecutedEvent(
-                    $"{perm.Name} unattached — bearer gone"));
+                    protectedFrom ? $"{perm.Name} unattached — bearer has protection from it" : $"{perm.Name} unattached — bearer gone"));
             }
             anyExecuted = true;
         }

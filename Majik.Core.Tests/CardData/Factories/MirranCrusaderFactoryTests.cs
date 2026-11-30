@@ -39,7 +39,7 @@ public class MirranCrusaderFactoryTests
     [Fact]
     public void MirranCrusader_Identity()
     {
-        var c = MirranCrusaderFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(MirranCrusaderFactory.Create(_alice));
 
         c.Name.Should().Be("Mirran Crusader");
         c.HasType(CardType.Creature).Should().BeTrue();
@@ -58,7 +58,7 @@ public class MirranCrusaderFactoryTests
     [Fact]
     public void MirranCrusader_HasDoubleStrike()
     {
-        var c = MirranCrusaderFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(MirranCrusaderFactory.Create(_alice));
 
         CombatAbilities.HasDoubleStrike(c).Should().BeTrue(
             "Mirran Crusader prints Double strike (CR 702.4).");
@@ -69,7 +69,7 @@ public class MirranCrusaderFactoryTests
     [Fact]
     public void MirranCrusader_HasProtectionFromBlackAndGreen()
     {
-        var c = MirranCrusaderFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(MirranCrusaderFactory.Create(_alice));
 
         var qualities = c.Abilities.OfType<ProtectionAbility>()
             .Select(p => p.Quality)
@@ -81,7 +81,7 @@ public class MirranCrusaderFactoryTests
     [Fact]
     public void MirranCrusader_ProtectionFromColor_SurfacesViaRulesProtection()
     {
-        var c = MirranCrusaderFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(MirranCrusaderFactory.Create(_alice));
 
         Protection.HasProtectionFromColor(c, ManaColor.Black).Should().BeTrue(
             "Mirran Crusader has protection from black (CR 702.16).");
@@ -92,7 +92,7 @@ public class MirranCrusaderFactoryTests
     [Fact]
     public void MirranCrusader_NoProtectionFromOtherColors()
     {
-        var c = MirranCrusaderFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(MirranCrusaderFactory.Create(_alice));
 
         Protection.HasProtectionFromColor(c, ManaColor.White).Should().BeFalse();
         Protection.HasProtectionFromColor(c, ManaColor.Blue).Should().BeFalse();

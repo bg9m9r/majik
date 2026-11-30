@@ -261,7 +261,7 @@ DimirMidrange	main	Spell Snare	2	works
 DimirMidrange	main	Subtlety	2	works	
 DimirMidrange	main	Swamp	1	works	
 DimirMidrange	main	Tamiyo, Inquisitive Student	2	cannot tell	line 1 (no oracle text in the card data)
-DimirMidrange	main	Tasigur, the Golden Fang	2	missing ability	line 2 {2}{G/U}{G/U}: Mill two cards, then return a nonland card...
+DimirMidrange	main	Tasigur, the Golden Fang	2	works	
 DimirMidrange	main	Thoughtseize	4	works	
 DimirMidrange	main	Undercity Sewers	2	works	
 DimirMidrange	main	Watery Grave	2	works	
@@ -324,7 +324,7 @@ EldraziBroodscale	main	Springleaf Drum	1	works
 EldraziBroodscale	main	Stomping Ground	1	works	
 EldraziBroodscale	main	Urza's Saga	4	cannot tell	line 1 I — This Saga gains "{T}: Add {C}."; line 2 II — This Saga gains "{2}, {T}: Create a 0/0 colorless Co...; line 3 III — Search your library for an artifact card with mana ...
 EldraziBroodscale	main	Vexing Bauble	1	works	
-EldraziBroodscale	main	Walking Ballista	4	enters wrong	did not stay on the battlefield (it is in Graveyard)
+EldraziBroodscale	main	Walking Ballista	4	cannot tell	line 1 This creature enters with X +1/+1 counters on it.
 EldraziBroodscale	main	Wooded Foothills	4	works	
 EldraziBroodscale	main	Writhing Chrysalis	4	works	
 EldraziBroodscale	sideboard	Ceremonious Rejection	2	works	
@@ -333,7 +333,7 @@ EldraziBroodscale	sideboard	Dismember	2	works
 EldraziBroodscale	sideboard	Haywire Mite	2	works	
 EldraziBroodscale	sideboard	Pithing Needle	2	cannot tell	line 1 As this artifact enters, choose a card name.; line 2 Activated abilities of sources with the chosen name can't...
 EldraziBroodscale	sideboard	Soul-Guide Lantern	2	cannot tell	line 3 {1}, {T}, Sacrifice this artifact: Draw a card.
-EldraziBroodscale	sideboard	Walking Ballista	1	enters wrong	did not stay on the battlefield (it is in Graveyard)
+EldraziBroodscale	sideboard	Walking Ballista	1	cannot tell	line 1 This creature enters with X +1/+1 counters on it.
 EldraziBroodscale	sideboard	Warping Wail	2	works	
 EldraziRamp	main	Bojuka Bog	1	works	
 EldraziRamp	main	Cavern of Souls	1	cannot tell	line 1 As this land enters, choose a creature type.
@@ -366,7 +366,7 @@ EldraziRamp	sideboard	Dismember	2	works
 EldraziRamp	sideboard	Endurance	2	works	
 EldraziRamp	sideboard	Force of Vigor	2	works	
 EldraziRamp	sideboard	Veil of Summer	2	works	
-EldraziRamp	sideboard	Walking Ballista	1	enters wrong	did not stay on the battlefield (it is in Graveyard)
+EldraziRamp	sideboard	Walking Ballista	1	cannot tell	line 1 This creature enters with X +1/+1 counters on it.
 EldraziRamp	sideboard	Warping Wail	2	works	
 EldraziTron	main	Cavern of Souls	2	cannot tell	line 1 As this land enters, choose a creature type.
 EldraziTron	main	Chalice of the Void	4	cannot tell	line 1 This artifact enters with X charge counters on it.
@@ -384,7 +384,7 @@ EldraziTron	main	Thought-Knot Seer	4	works
 EldraziTron	main	Urza's Mine	4	works	
 EldraziTron	main	Urza's Power Plant	4	works	
 EldraziTron	main	Urza's Tower	4	works	
-EldraziTron	main	Walking Ballista	2	enters wrong	did not stay on the battlefield (it is in Graveyard)
+EldraziTron	main	Walking Ballista	2	cannot tell	line 1 This creature enters with X +1/+1 counters on it.
 EldraziTron	main	Wastes	4	works	
 EldraziTron	sideboard	All Is Dust	1	cannot be cast	not offered as a cast with mana and targets available
 EldraziTron	sideboard	Ceremonious Rejection	2	works	
@@ -395,7 +395,7 @@ EldraziTron	sideboard	Pithing Needle	1	cannot tell	line 1 As this artifact enter
 EldraziTron	sideboard	Ratchet Bomb	1	cannot tell	line 2 {T}, Sacrifice this artifact: Destroy each nonland perman...
 EldraziTron	sideboard	Soul-Guide Lantern	1	cannot tell	line 3 {1}, {T}, Sacrifice this artifact: Draw a card.
 EldraziTron	sideboard	The Stone Brain	1	works	
-EldraziTron	sideboard	Walking Ballista	1	enters wrong	did not stay on the battlefield (it is in Graveyard)
+EldraziTron	sideboard	Walking Ballista	1	cannot tell	line 1 This creature enters with X +1/+1 counters on it.
 EldraziTron	sideboard	Warping Wail	2	works	
 EldraziTron	sideboard	Wurmcoil Engine	1	works	
 EsperBlink	main	Boggart Trawler	1	cannot tell	line 1 (no oracle text in the card data)
@@ -514,7 +514,7 @@ GruulBroodscale	main	Mountain	1	works
 GruulBroodscale	main	Prismatic Vista	4	works	
 GruulBroodscale	main	Stomping Ground	3	works	
 GruulBroodscale	main	Urza's Saga	4	cannot tell	line 1 I — This Saga gains "{T}: Add {C}."; line 2 II — This Saga gains "{2}, {T}: Create a 0/0 colorless Co...; line 3 III — Search your library for an artifact card with mana ...
-GruulBroodscale	main	Walking Ballista	4	enters wrong	did not stay on the battlefield (it is in Graveyard)
+GruulBroodscale	main	Walking Ballista	4	cannot tell	line 1 This creature enters with X +1/+1 counters on it.
 GruulBroodscale	main	Writhing Chrysalis	4	works	
 GruulBroodscale	sideboard	Abrade	2	works	
 GruulBroodscale	sideboard	Blood Moon	1	works	
@@ -738,7 +738,7 @@ SultaiMidrange	sideboard	Subtlety	2	works
 SultaiMidrange	sideboard	Toxic Deluge	2	works	
 SultaiMidrange	sideboard	Veil of Summer	2	works	
 Yawg	main	Agatha's Soul Cauldron	4	works	
-Yawg	main	Assaultron Invader	3	enters wrong	did not stay on the battlefield (it is in Graveyard)
+Yawg	main	Assaultron Invader	3	cannot tell	line 1 This creature enters with X +1/+1 counters on it.
 Yawg	main	Badgermole Cub	4	works	
 Yawg	main	Boseiju, Who Endures	2	works	
 Yawg	main	Delighted Halfling	4	works	
@@ -758,7 +758,7 @@ Yawg	main	Underground Mortuary	1	works
 Yawg	main	Verdant Catacombs	4	works	
 Yawg	main	Wastewood Verge	1	works	
 Yawg	main	Windswept Heath	2	works	
-Yawg	main	Yawgmoth, Thran Physician	4	missing ability	line 1 Protection
+Yawg	main	Yawgmoth, Thran Physician	4	cannot tell	line 3 {B}{B}, Discard a card: Proliferate.
 Yawg	main	Young Wolf	4	works	
 Yawg	sideboard	Endurance	2	works	
 Yawg	sideboard	Fatal Push	2	works	

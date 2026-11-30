@@ -112,14 +112,17 @@ public static class GatewayPlazaFactory
         // ----------------------------------------------------------------
         var etbTaxEffect = new Effect(
             $"{CardName}: when this enters, sacrifice it unless you pay {{1}}",
-            () =>
+            async ctx =>
             {
                 if (land.Zone != ZoneType.Battlefield) return;
 
                 var controller = land.Controller ?? owner;
                 var cost = ManaCost.Parse(SacrificeTax);
 
-                if (!controller.PayMana(cost))
+                // Asked through the one resolution payment (#3952, CR 605.3a).
+                if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
+                        Majik.Core.Players.Agents.PaymentOffer.SacrificeUnless(controller, cost, land), ctx)
+                        .ConfigureAwait(false))
                 {
                     // Sacrifice — Battlefield → Graveyard (CR 701.17). Raw zone
                     // move, same shape as Rupture Spire's sacrifice tail.

@@ -21,8 +21,11 @@ public class DeckValidationTableTests(ITestOutputHelper output)
     /// <summary>Unproved lines per deck. Must equal the table's gap; shrink-only.</summary>
     private static readonly Dictionary<string, int> GapAllowance = new(StringComparer.Ordinal)
     {
+        // #4006: Elegant Parlor, Inspiring Vantage, Sacred Foundry (Burn, -3);
+        // Underground Mortuary, Spymaster's Vault (Yawg, -2).
         ["Burn"] = 60,
-        ["Yawg"] = 69,
+        // #3961: Assaultron Invader lines 0-3 proved (main 71, -4).
+        ["Yawg"] = 65,
     };
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;

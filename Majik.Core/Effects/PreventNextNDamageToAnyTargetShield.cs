@@ -18,7 +18,7 @@ namespace Majik.Core.Effects;
 /// order; that's the behavior here.
 /// </summary>
 public sealed class PreventNextNDamageToAnyTargetShield
-    : IReplacementEffect<DamageIntent>, IEndOfTurnExpirable
+    : IDamagePrevention, IEndOfTurnExpirable
 {
     /// <summary>Damage points still available to prevent.</summary>
     public int RemainingPool { get; private set; }

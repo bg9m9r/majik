@@ -44,7 +44,7 @@ public class AuriokChampionFactoryTests
     [Fact]
     public void AuriokChampion_Identity()
     {
-        var c = AuriokChampionFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(AuriokChampionFactory.Create(_alice));
 
         c.Name.Should().Be("Auriok Champion");
         c.HasType(CardType.Creature).Should().BeTrue();
@@ -63,7 +63,7 @@ public class AuriokChampionFactoryTests
     [Fact]
     public void AuriokChampion_HasProtectionFromBlackAndRed()
     {
-        var c = AuriokChampionFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(AuriokChampionFactory.Create(_alice));
 
         var qualities = c.Abilities.OfType<ProtectionAbility>()
             .Select(p => p.Quality)
@@ -75,7 +75,7 @@ public class AuriokChampionFactoryTests
     [Fact]
     public void AuriokChampion_ProtectionFromColor_SurfacesViaRulesProtection()
     {
-        var c = AuriokChampionFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(AuriokChampionFactory.Create(_alice));
 
         Protection.HasProtectionFromColor(c, ManaColor.Black).Should().BeTrue(
             "Auriok Champion has protection from black (CR 702.16).");
@@ -86,7 +86,7 @@ public class AuriokChampionFactoryTests
     [Fact]
     public void AuriokChampion_NoProtectionFromOtherColors()
     {
-        var c = AuriokChampionFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(AuriokChampionFactory.Create(_alice));
 
         Protection.HasProtectionFromColor(c, ManaColor.White).Should().BeFalse();
         Protection.HasProtectionFromColor(c, ManaColor.Blue).Should().BeFalse();
@@ -98,7 +98,7 @@ public class AuriokChampionFactoryTests
     [Fact]
     public void AuriokChampion_AnotherCreatureEnters_TriggerMatches()
     {
-        var champ = AuriokChampionFactory.Create(_alice);
+        var champ = Majik.Core.Tests.Helpers.PrintedKeywords.With(AuriokChampionFactory.Create(_alice));
         champ.SetZone(ZoneType.Battlefield);
 
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
@@ -116,7 +116,7 @@ public class AuriokChampionFactoryTests
     public void AuriokChampion_OpponentCreatureEnters_StillTriggers()
     {
         // Printed trigger cares about ANY creature entering, not just yours.
-        var champ = AuriokChampionFactory.Create(_alice);
+        var champ = Majik.Core.Tests.Helpers.PrintedKeywords.With(AuriokChampionFactory.Create(_alice));
         champ.SetZone(ZoneType.Battlefield);
 
         var oppCreature = new Creature("Bob's Bear", "{1}{G}", 2, 2);
@@ -133,7 +133,7 @@ public class AuriokChampionFactoryTests
     [Fact]
     public void AuriokChampion_NonCreatureEnters_DoesNotMatch()
     {
-        var champ = AuriokChampionFactory.Create(_alice);
+        var champ = Majik.Core.Tests.Helpers.PrintedKeywords.With(AuriokChampionFactory.Create(_alice));
         champ.SetZone(ZoneType.Battlefield);
 
         var artifact = new Artifact("Mox Pearl", "{0}");
@@ -150,7 +150,7 @@ public class AuriokChampionFactoryTests
     [Fact]
     public void AuriokChampion_SelfEnters_DoesNotTrigger()
     {
-        var champ = AuriokChampionFactory.Create(_alice);
+        var champ = Majik.Core.Tests.Helpers.PrintedKeywords.With(AuriokChampionFactory.Create(_alice));
         champ.SetZone(ZoneType.Hand);
 
         var trigger = champ.Abilities.OfType<TriggeredAbility>().Single();
@@ -163,7 +163,7 @@ public class AuriokChampionFactoryTests
     [Fact]
     public void AuriokChampion_OnResolve_ControllerGainsOneLife()
     {
-        var champ = AuriokChampionFactory.Create(_alice);
+        var champ = Majik.Core.Tests.Helpers.PrintedKeywords.With(AuriokChampionFactory.Create(_alice));
         champ.SetZone(ZoneType.Battlefield);
 
         var trigger = champ.Abilities.OfType<TriggeredAbility>().Single();
