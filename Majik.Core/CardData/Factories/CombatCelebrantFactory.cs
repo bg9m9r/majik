@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 
@@ -27,8 +28,12 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="GlorybringerFactory"/>'s "you may exert as it attacks" shape:
 /// an <see cref="AttackersDeclaredEvent"/> trigger gated to "this card's
 /// controller is the attacking player AND this card is among the declared
-/// attackers" (CR 508.1f / 702.139a). On resolution, when the controller
-/// chooses to exert:
+/// attackers" (CR 508.1f / 702.139a). On resolution the controller may
+/// exert it; "when you do" is a separate reflexive trigger (CR 603.12,
+/// <see cref="ReflexiveTrigger"/>) that triggers only if Combat Celebrant was
+/// actually exerted and goes on the stack the next time a player would
+/// receive priority. Steps 1–2 happen as the attack trigger resolves; steps
+/// 3–4 are the reflexive trigger:
 ///
 ///   1. <b>"hasn't been exerted this turn"</b> (CR 702.139b) — a boxed
 ///      once-per-turn cell, reset on each <see cref="TurnStartedEvent"/>.
@@ -49,18 +54,19 @@ namespace Majik.Core.CardData.Factories;
 ///      War), so this enqueues with <c>followedByMainPhase: false</c>.
 ///
 /// ## Wiring overloads
-/// - <see cref="Create(Player)"/> — shape only (the
-///   <see cref="NamedCardFactory"/> dispatch target). The exert trigger is
-///   attached for observability but declines (no chooser).
+/// - <see cref="Create(Player)"/> — the <see cref="NamedCardFactory"/>
+///   dispatch target. With no chooser the controller's agent is asked
+///   whether to exert; with no agent either, it declines.
 /// - <see cref="Create(Player, TriggerManager?, IEventBus?, Func{bool}?)"/>
 ///   — fully wired: the once-per-turn gate resets on <see cref="TurnStartedEvent"/>
 ///   and the untap-skip rider lifts on the next untap step.
 ///
-/// ## Deferred (v1 gaps, isolated)
-/// - <b>Agent-driven exert choice</b>: the exert decision is a
-///   <see cref="bool"/> chooser, not a full agent prompt (same posture as
-///   Glorybringer / Inti). The trigger itself is production-wired through the
-///   live <see cref="TriggerManager"/>.
+/// ## Exert choice
+/// A supplied <see cref="bool"/> chooser is a pre-made decision (tests, bot
+/// policy) and wins; otherwise the controller's agent is asked the "you may
+/// exert" yes/no; with neither, it declines. The exert choice is modelled as
+/// the attack trigger's resolution rather than as part of declaring attackers
+/// (CR 702.139a), same posture as Glorybringer / Inti.
 /// </summary>
 [CardName("Combat Celebrant")]
 public static class CombatCelebrantFactory
@@ -71,7 +77,8 @@ public static class CombatCelebrantFactory
     public const int Toughness = 1;
 
     /// <summary>Construct Combat Celebrant with no live wiring (the dispatch
-    /// target). The exert trigger is attached but declines (no chooser).</summary>
+    /// target). With no chooser the exert choice goes to the controller's
+    /// agent; with no agent it declines.</summary>
     public static Creature Create(Player owner) =>
         Create(owner, triggers: null, eventBus: null, mayExert: null);
 
@@ -84,8 +91,8 @@ public static class CombatCelebrantFactory
     /// rider lifts on the controller's next <see cref="StepStateType.Untap"/>
     /// step.</param>
     /// <param name="mayExert">"You may exert it as it attacks" chooser.
-    /// Returns true to exert. Null defaults to declining (the safe shape-only
-    /// posture).</param>
+    /// Returns true to exert. Null asks the controller's agent, and declines
+    /// when there is none.</param>
     public static Creature Create(
         Player owner,
         TriggerManager? triggers,
@@ -123,7 +130,7 @@ public static class CombatCelebrantFactory
 
         var exertEffect = new Effect(
             $"{CardName}: may exert as it attacks; when you do, untap all OTHER creatures you control + an additional combat phase",
-            () =>
+            async rc =>
             {
                 var combat = capturedCombat;
                 capturedCombat = null;
@@ -135,32 +142,51 @@ public static class CombatCelebrantFactory
                 // turn. (A creature can be exerted only once per turn.)
                 if (exertedThisTurn[0]) return;
 
-                // "You may exert it as it attacks." CR 702.139a. Default:
-                // decline (shape-only posture).
-                var wantsExert = mayExert?.Invoke() ?? false;
-                if (!wantsExert) return;
+                // "You may exert it as it attacks." CR 702.139a. A supplied
+                // chooser is the decision; otherwise the agent is asked; with
+                // neither, decline.
+                if (mayExert is null && (rc.Agent ?? AgentRegistry.Get(controller)) is null) return;
 
-                exertedThisTurn[0] = true;
+                await ReflexiveTrigger.WhenYouDoAsync(rc, controller, may: mayExert is null,
+                    question: "Exert Combat Celebrant? When you do, untap all other creatures you control and after this phase, there is an additional combat phase",
+                    intent: BotIntent.None,
+                    action: () =>
+                    {
+                        if (mayExert is not null && !mayExert()) return ValueTask.FromResult(false);
+                        exertedThisTurn[0] = true;
 
-                // CR 702.139c — "won't untap during your next untap step."
-                UntapStepRestrictions.MarkPermanentDoesNotUntap(card, card);
-                ScheduleNextUntapClear(card, controller, eventBus);
+                        // CR 702.139c — "won't untap during your next untap step."
+                        UntapStepRestrictions.MarkPermanentDoesNotUntap(card, card);
+                        ScheduleNextUntapClear(card, controller, eventBus);
+                        return ValueTask.FromResult(true);
+                    },
+                    // CR 603.12 — "When you do": a reflexive trigger with
+                    // Combat Celebrant as its source.
+                    trigger: () => ReflexiveTrigger.Create(card, controller,
+                        "Untap all other creatures you control and after this phase, there is an additional combat phase",
+                        new IEffect[]
+                        {
+                            new Effect($"{CardName}: untap all other creatures you control + an additional combat phase", () =>
+                            {
+                                // "Untap all OTHER creatures you control."
+                                // Combat Celebrant itself is excluded (it stays
+                                // exerted/tapped), so the extra combat needs
+                                // fresh attackers.
+                                foreach (var c in controller.Zones.Battlefield.GetCards()
+                                             .OfType<Creature>().ToList())
+                                {
+                                    if (ReferenceEquals(c, card)) continue;
+                                    if (c.IsTapped) c.Untap();
+                                }
 
-                // "When you do, untap all OTHER creatures you control."
-                // CR 701.20a. Combat Celebrant itself is excluded (it stays
-                // exerted/tapped), so the extra combat needs fresh attackers.
-                foreach (var c in controller.Zones.Battlefield.GetCards()
-                             .OfType<Creature>().ToList())
-                {
-                    if (ReferenceEquals(c, card)) continue;
-                    if (c.IsTapped) c.Untap();
-                }
-
-                // "and after this phase, there is an additional combat phase."
-                // CR 506.4 — enqueue a combat-ONLY grant (no following main
-                // phase) on the per-game queue TurnDriver drains.
-                AdditionalCombatRegistryProvider.Current.EnqueueAdditional(
-                    followedByMainPhase: false);
+                                // "and after this phase, there is an additional
+                                // combat phase." CR 506.4 — enqueue a combat-ONLY
+                                // grant (no following main phase) on the per-game
+                                // queue TurnDriver drains.
+                                AdditionalCombatRegistryProvider.Current.EnqueueAdditional(
+                                    followedByMainPhase: false);
+                            }),
+                        })).ConfigureAwait(false);
             });
 
         var trigger = new TriggeredAbility(

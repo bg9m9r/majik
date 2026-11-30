@@ -23,7 +23,7 @@ namespace Majik.Core.Tests.CardData;
 ///   - Identity (Zombie Horror 3/3 at {3}{U/B}, owner/controller).
 ///   - NamedCardFactory dispatch.
 ///   - Graveyard-resident ETB trigger registers a delayed end-step
-///     return when another creature you control enters (CR 603.6d).
+///     return when a creature enters from your graveyard (CR 603.6d, #3929).
 ///   - The delayed trigger fires on the next End step and returns
 ///     Amalgam to the battlefield tapped (CR 603.7).
 ///   - The ETB trigger does NOT fire when an OPPONENT's creature enters.
@@ -83,7 +83,7 @@ public class PrizedAmalgamTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void EtbTrigger_AnotherCreatureYouControl_QueuesDelayedReturn()
+    public void EtbTrigger_ACreatureEntersFromYourGraveyard_QueuesDelayedReturn()
     {
         var (zones, stack, triggers, _) = BuildEngine();
 
@@ -92,17 +92,17 @@ public class PrizedAmalgamTests
         _alice.Zones.Graveyard.AddCard(amalgam);
         amalgam.SetZone(ZoneType.Graveyard);
 
-        // Another creature Alice controls enters the battlefield.
+        // Another creature enters the battlefield from Alice's graveyard.
         var goblin = new Creature("Goblin Bushwhacker", "{R}", 1, 1);
         goblin.SetOwner(_alice);
         goblin.SetController(_alice);
-        _alice.Zones.Hand.AddCard(goblin);
-        goblin.SetZone(ZoneType.Hand);
+        _alice.Zones.Graveyard.AddCard(goblin);
+        goblin.SetZone(ZoneType.Graveyard);
 
         zones.MoveCardTo(goblin, ZoneType.Battlefield, controller: _alice);
 
         triggers.PendingCount.Should().Be(1,
-            "Amalgam's ETB trigger queued — another creature entered under controller's control");
+            "Amalgam's trigger queued: a creature entered from your graveyard");
 
         // Resolve the ETB trigger — it should register a delayed end-step
         // ability on the trigger manager.
@@ -129,6 +129,27 @@ public class PrizedAmalgamTests
     }
 
     [Fact]
+    public void EtbTrigger_DoesNotFire_WhenACreatureEntersFromYourHand()
+    {
+        var (zones, _, triggers, _) = BuildEngine();
+
+        var amalgam = PrizedAmalgamFactory.Create(_alice, zones, triggers);
+        _alice.Zones.Graveyard.AddCard(amalgam);
+        amalgam.SetZone(ZoneType.Graveyard);
+
+        var goblin = new Creature("Goblin Bushwhacker", "{R}", 1, 1);
+        goblin.SetOwner(_alice);
+        goblin.SetController(_alice);
+        _alice.Zones.Hand.AddCard(goblin);
+        goblin.SetZone(ZoneType.Hand);
+
+        zones.MoveCardTo(goblin, ZoneType.Battlefield, controller: _alice);
+
+        triggers.PendingCount.Should().Be(0,
+            "it did not enter from your graveyard and was not cast from it (printed text, #3929)");
+    }
+
+    [Fact]
     public void EtbTrigger_DoesNotFire_WhenOpponentCreatureEnters()
     {
         var (zones, _, triggers, _) = BuildEngine();
@@ -141,13 +162,13 @@ public class PrizedAmalgamTests
         var bobCreature = new Creature("Wall of Doubt", "{2}{U}", 0, 5);
         bobCreature.SetOwner(_bob);
         bobCreature.SetController(_bob);
-        _bob.Zones.Hand.AddCard(bobCreature);
-        bobCreature.SetZone(ZoneType.Hand);
+        _bob.Zones.Graveyard.AddCard(bobCreature);
+        bobCreature.SetZone(ZoneType.Graveyard);
 
         zones.MoveCardTo(bobCreature, ZoneType.Battlefield, controller: _bob);
 
         triggers.PendingCount.Should().Be(0,
-            "Amalgam fires only on YOUR creatures entering");
+            "it entered from Bob's graveyard, not yours");
     }
 
     [Fact]
@@ -182,8 +203,8 @@ public class PrizedAmalgamTests
         var goblin = new Creature("Goblin Guide", "{R}", 2, 2);
         goblin.SetOwner(_alice);
         goblin.SetController(_alice);
-        _alice.Zones.Hand.AddCard(goblin);
-        goblin.SetZone(ZoneType.Hand);
+        _alice.Zones.Graveyard.AddCard(goblin);
+        goblin.SetZone(ZoneType.Graveyard);
 
         zones.MoveCardTo(goblin, ZoneType.Battlefield, controller: _alice);
 

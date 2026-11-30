@@ -139,10 +139,5 @@ public static class SacrificeCostPrompt
     /// is eligible.
     /// </summary>
     private static List<T> LeastValuableFirst<T>(IReadOnlyList<T> eligible, object source) where T : Permanent =>
-        eligible
-            .OrderBy(p => ReferenceEquals(p, source))
-            .ThenBy(p => p.HasType(Majik.Core.Cards.Types.CardType.Creature))
-            .ThenBy(p => !p.IsToken)
-            .ThenBy(p => Majik.Core.ValueObjects.ManaCost.Parse(p.ManaCost ?? "").TotalValue)
-            .ToList();
+        SacrificeTradePolicy.LeastValuableFirst(eligible, source);
 }

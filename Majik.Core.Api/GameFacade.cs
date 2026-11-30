@@ -354,6 +354,9 @@ public sealed class GameFacade : IDisposable
     /// <summary>Read-only access to the trigger manager (used by fuzz/diagnostic observers).</summary>
     public TriggerManager Triggers => _triggers;
 
+    /// <summary>The game's zone service (diagnostics for real-game tests).</summary>
+    internal ZoneService Zones => _zones;
+
     /// <summary>Read-only access to the event bus (used by fuzz/diagnostic observers).
     /// <para>This is the engine's own bus: its handlers run synchronously ON
     /// THE ENGINE FLOW, as engine callees (unlike <see cref="Subscribe"/> /
@@ -560,10 +563,10 @@ public sealed class GameFacade : IDisposable
                 // A CastCancelledException here propagates to PriorityLoop,
                 // which treats the cancel as a no-op (nothing moved or paid).
                 chosenX = await agent.ChooseXAsync(ctx, cast.Card, CancellationToken.None);
-                if (chosenX is { } xv && xv > 0)
-                {
-                    cost = cost.AddGenericCost(xv);
-                }
+                // CR 601.2f — X is part of the one calculation (issue 3803).
+                cost = Majik.Core.Costs.CostReduction.TotalCost(
+                    cast.Card, actor, ctx.AllPlayers, cast.AlternativeCost, cast.AdditionalCosts,
+                    xValue: chosenX);
             }
 
 
@@ -592,19 +595,23 @@ public sealed class GameFacade : IDisposable
             }
             else
             {
+                var auto = manaResolver.CanAfford(actor, payableCost, cast.Card);
+                var castSpend = Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor);
                 var subject = new ManaPaymentSubject(
-                    cast.Card, castFlow.PeekNextCastId(cast.Card),
-                    manaResolver.CanAfford(actor, payableCost, cast.Card))
+                    cast.Card, castFlow.PeekNextCastId(cast.Card), auto)
                 {
+                    Options = Majik.Core.Costs.ActivationMana.OptionsFor(actor, payableCost, exclude: null, castSpend, manaResolver, auto),
                     // CR 601.2g / 106.4 — the same rule as an ability's mana: an
                     // answer naming sources that cannot pay is refused and the
                     // prompt stays open.
                     Refusal = answer => Majik.Core.Costs.ActivationMana.RefusalFor(
                         actor, payableCost, answer, exclude: null,
                         Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor), manaResolver,
-                        // An empty answer goes on to payment, which fails and
-                        // reverses the cast when nothing can pay (CR 732.1).
-                        autoAvailable: true, cast.Card.Name),
+                        // An empty answer goes on to payment when auto-pay
+                        // works or nothing can pay (the cast then fails and is
+                        // reversed, CR 732.1); otherwise it is refused with why.
+                        Majik.Core.Costs.ActivationMana.EmptyAnswerGoesToPayment(actor, payableCost, castSpend, manaResolver, auto),
+                        cast.Card.Name),
                 };
                 payment = await agent.ChooseManaSourcesForAsync(ctx, cost, subject, CancellationToken.None);
                 // CR 601.2 / CR 727 — CancelCastCommand surfaces as the

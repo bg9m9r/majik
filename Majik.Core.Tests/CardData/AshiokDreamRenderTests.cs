@@ -85,7 +85,7 @@ public class AshiokDreamRenderTests
     // -------------------------------------------------------------------
 
     [Fact]
-    public async Task Minus1_DecrementsLoyaltyByOne_AndAgentChosenOpponentMillsFour()
+    public async Task Minus1_DecrementsLoyaltyByOne_AndTheTargetPlayerChosenAtActivationMillsFour()
     {
         // PROD-PATH verification: the activating player's agent CHOOSES the
         // target opponent via ChoosePlayerAsync. Three players so the choice
@@ -120,7 +120,7 @@ public class AshiokDreamRenderTests
 
         var minus1 = ashiok.Abilities.OfType<LoyaltyAbility>().Single();
         minus1.LoyaltyChange.Should().Be(-1);
-        await ResolveLoyaltyAsync(minus1, agent, GameFor(_alice, _alice, _bob, carol));
+        await ResolveLoyaltyAsync(minus1, agent, GameFor(_alice, _alice, _bob, carol), carol);
 
         ashiok.Loyalty.Should().Be(4, "5 - 1 = 4");
 
@@ -166,15 +166,24 @@ public class AshiokDreamRenderTests
     // ResolutionContext carrying the activating player's agent + game).
     // -------------------------------------------------------------------
 
+    private void ActivateAt(LoyaltyAbility ability, Player target)
+    {
+        ability.PayLoyaltyCost();
+        var ctx = ResolutionContext.For(_alice, null, null, chosenTargets: new[] { new object[] { target } });
+        foreach (var e in ability.Effects) e.ExecuteAsync(ctx).GetAwaiter().GetResult();
+    }
     private static GameContext GameFor(Player self, params Player[] all) =>
         new(self, all, self, 1, StepStateType.PreCombatMain,
             new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
 
+    // #3919 — the target player is chosen as the ability is activated
+    // (CR 602.2b); these helpers pass it as the chosen target.
     private static async Task ResolveLoyaltyAsync(
-        LoyaltyAbility ability, IPlayerAgent agent, GameContext game)
+        LoyaltyAbility ability, IPlayerAgent agent, GameContext game, Player target)
     {
+        ability.TargetRequests.Should().ContainSingle().Which.Description.Should().Be("Target player mills four cards");
         ability.PayLoyaltyCost();
-        var ctx = ResolutionContext.For(game.Self, agent, game, chosenTargets: null);
+        var ctx = ResolutionContext.For(game.Self, agent, game, chosenTargets: new[] { new object[] { target } });
         foreach (var e in ability.Effects)
         {
             await e.ExecuteAsync(ctx);
@@ -198,7 +207,7 @@ public class AshiokDreamRenderTests
         _alice.Zones.Battlefield.AddCard(ashiok);
         ashiok.SetZone(ZoneType.Battlefield);
 
-        ashiok.Abilities.OfType<LoyaltyAbility>().Single().Activate();
+        ActivateAt(ashiok.Abilities.OfType<LoyaltyAbility>().Single(), _bob);
 
         // (1) Battlefield → Graveyard (creature death) — rewritten.
         var dyingCreature = new Creature("Bear", "{1}{G}", 2, 2);
@@ -234,7 +243,7 @@ public class AshiokDreamRenderTests
         _alice.Zones.Battlefield.AddCard(ashiok);
         ashiok.SetZone(ZoneType.Battlefield);
 
-        ashiok.Abilities.OfType<LoyaltyAbility>().Single().Activate();
+        ActivateAt(ashiok.Abilities.OfType<LoyaltyAbility>().Single(), _bob);
 
         // Battlefield → Hand (bounce): unaffected.
         var bear = new Creature("Bear", "{1}{G}", 2, 2);
@@ -266,7 +275,7 @@ public class AshiokDreamRenderTests
 
         // Two-player game: the single opponent (Bob) is the forced mill target.
         var minus1 = ashiok.Abilities.OfType<LoyaltyAbility>().Single();
-        await ResolveLoyaltyAsync(minus1, new ScriptedAgent(), GameFor(_alice, _alice, _bob));
+        await ResolveLoyaltyAsync(minus1, new ScriptedAgent(), GameFor(_alice, _alice, _bob), _bob);
 
         _bob.Zones.Graveyard.GetCards().Should().Contain(bobLibCard,
             "mill body runs even without a ReplacementBus");
@@ -286,7 +295,7 @@ public class AshiokDreamRenderTests
         _alice.Zones.Battlefield.AddCard(ashiok);
         ashiok.SetZone(ZoneType.Battlefield);
 
-        ashiok.Abilities.OfType<LoyaltyAbility>().Single().Activate();
+        ActivateAt(ashiok.Abilities.OfType<LoyaltyAbility>().Single(), _bob);
 
         var dyingBear = new Creature("Bear", "{1}{G}", 2, 2);
         dyingBear.SetOwner(_alice);

@@ -52,9 +52,8 @@ public sealed class LiveTable
     /// <summary>The answer to a yes/no ("you may") prompt; yes by default.</summary>
     public bool YesNoAnswer { get; set; } = true;
 
-    /// <summary>The value announced for X (CR 601.2b), clamped to what the
-    /// prompt allows; 1 by default.</summary>
-    public int XAnswer { get; set; } = 1;
+    /// <summary>The answer to an X prompt; null answers 1 (within the prompt's range).</summary>
+    public int? XAnswer { get; set; }
 
     /// <summary>A surveil puts every card it looks at into the graveyard
     /// (default: back on top).</summary>
@@ -105,7 +104,39 @@ public sealed class LiveTable
                     Problems.Add($"{moved.Name}'s move {e.FromZone} -> {e.ToZone} was announced twice");
             }
         });
+        facade.Zones.ZoneChangedOutsideCommit += (card, from, to) =>
+        {
+            lock (Problems)
+            {
+                if (UnfunnelledDestinations.Contains(to)) UnannouncedChanges.Add($"{card.Name}: {from} -> {to}");
+                else if (FunnelledDestinations.Contains(to))
+                    Problems.Add($"{card.Name}'s move {from} -> {to} was made outside the zone service: not replaced, not announced (#3929)");
+            }
+        };
+        facade.Zones.ChoiceReplacementSkipped += (card, replacement) =>
+        {
+            lock (Problems) ChoiceSkips.Add($"{card.Name}: {replacement.GetType().Name}");
+        };
     }
+
+    /// <summary>#3929 — destinations every move into which goes through the
+    /// zone service in a live game.</summary>
+    public static readonly IReadOnlySet<ZoneType> FunnelledDestinations =
+        new HashSet<ZoneType> { ZoneType.Graveyard, ZoneType.Exile, ZoneType.Battlefield };
+
+    /// <summary>Destinations not yet funnelled (hand #3932, library #3933):
+    /// their unannounced moves are recorded in <see cref="UnannouncedChanges"/>,
+    /// not failed. Shrink-only. Stack and command moves are not zone-service
+    /// moves (a cast is announced as a cast).</summary>
+    public static readonly IReadOnlySet<ZoneType> UnfunnelledDestinations =
+        new HashSet<ZoneType> { ZoneType.Hand, ZoneType.Library };
+
+    /// <summary>Replacements that needed a choice and met a direct add, so
+    /// were not applied (#3929; see <c>ZoneService.CommitDirectMove</c>).</summary>
+    public List<string> ChoiceSkips { get; } = new();
+
+    /// <summary>Unannounced moves into a destination not yet funnelled.</summary>
+    public List<string> UnannouncedChanges { get; } = new();
 
     /// <summary>
     /// The opening hand is drawn on top of the placed hand. At a seat's first
@@ -192,7 +223,14 @@ public sealed class LiveTable
                     _ = Facade.SubmitAsync(new PassPriorityCommand { PlayerId = p.PlayerId }).ContinueWith(_ => { });
                 // A refused mana answer leaves the mana prompt open: auto-pay it.
                 else if (sent is ChooseManaCommand { SourceInstanceIds.Count: > 0 })
-                    _ = Facade.SubmitAsync(new ChooseManaCommand(Array.Empty<Guid>()) { PlayerId = p.PlayerId }).ContinueWith(_ => { });
+                    _ = Facade.SubmitAsync(new ChooseManaCommand(Array.Empty<Guid>()) { PlayerId = p.PlayerId }).ContinueWith(r2 =>
+                    {
+                        // Auto-pay refused too (#3916: only a source it does not use can pay): back out.
+                        if (r2.IsFaulted) _ = Facade.SubmitAsync(new CancelCastCommand { PlayerId = p.PlayerId }).ContinueWith(_ => { });
+                    });
+                // A refused auto-pay answer (#3916): back out of the payment.
+                else if (sent is ChooseManaCommand)
+                    _ = Facade.SubmitAsync(new CancelCastCommand { PlayerId = p.PlayerId }).ContinueWith(_ => { });
             }, TaskContinuationOptions.OnlyOnFaulted);
         });
         await Facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: maxTurns, rng: new GameRandom(1), logicalClock: StartingPosition.ClockFor(Facade));
@@ -233,7 +271,7 @@ public sealed class LiveTable
             return new ChooseTargetsCommand(pick is { } id ? new[] { id } : Array.Empty<Guid>());
         }
         if (Expects(nameof(ChooseManaCommand))) return ManaAnswer?.Invoke(p) ?? new ChooseManaCommand(Array.Empty<Guid>());
-        if (Expects(nameof(ChooseXCommand))) return new ChooseXCommand(Math.Clamp(XAnswer, p.MinX ?? 0, Math.Max(p.MinX ?? 0, p.MaxX ?? XAnswer)));
+        if (Expects(nameof(ChooseXCommand))) return new ChooseXCommand(XAnswer ?? Math.Clamp(1, p.MinX ?? 0, p.MaxX ?? 1));
         if (Expects(nameof(ChooseModeCommand)))
             return new ChooseModeCommand(p.ModeOptions?.FirstOrDefault(m => m.IsChoosable)?.Index ?? 0);
         if (Expects(nameof(ChooseYesNoCommand))) return new ChooseYesNoCommand(YesNoAnswer);
