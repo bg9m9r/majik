@@ -16,6 +16,41 @@ public interface IAdditionalCost
     string Description { get; }
     bool CanPay(Player caster);
     bool Pay(Player caster);
+
+    /// <summary>
+    /// CR 601.2a, 601.2g — whether the cost can be paid when
+    /// <paramref name="spell"/> is cast. The spell is on the stack by the time
+    /// costs are paid, so a cost that reads the hand does not count it (a
+    /// discard cost with only the spell in hand cannot be paid). Defaults to
+    /// <see cref="CanPay"/>.
+    /// </summary>
+    bool CanPayToCast(Player caster, Majik.Core.Cards.ICard? spell) => CanPay(caster);
+}
+
+/// <summary>
+/// CR 601.2f — the costs a cast's total is computed with before the cast
+/// begins (the offer, the mana prompt): the cast's own (kicker, options) and
+/// the definition's printed "or pay {N}" costs, whose mana joins the total
+/// (<see cref="IAddsManaToTotalCost"/>). The cast itself merges the printed
+/// costs on its own (SpellCastFlow).
+/// </summary>
+public static class PrintedCostMana
+{
+    public static IReadOnlyList<IAdditionalCost>? With(
+        IReadOnlyList<IAdditionalCost>? cast, IReadOnlyList<IAdditionalCost>? printed)
+    {
+        var adds = printed?.OfType<IAddsManaToTotalCost>().Cast<IAdditionalCost>().ToList();
+        if (adds is null || adds.Count == 0) return cast;
+        return (cast ?? Array.Empty<IAdditionalCost>()).Concat(adds).ToList();
+    }
+}
+
+/// <summary>The caster's hand as an additional cost sees it while
+/// <c>spell</c> is being cast: without the spell itself (CR 601.2a).</summary>
+public static class AdditionalCostHand
+{
+    public static IEnumerable<Majik.Core.Cards.ICard> Without(Player caster, Majik.Core.Cards.ICard? spell) =>
+        caster.Zones.Hand.GetCards().Where(c => !ReferenceEquals(c, spell));
 }
 
 /// <summary>
