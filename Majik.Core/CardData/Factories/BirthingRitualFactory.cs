@@ -145,7 +145,7 @@ public static class BirthingRitualFactory
             $"{CardName}: end-step look at top 7, may-sac → may-put creature card with mv ≤ X+1, bottom rest randomly",
             async ctx =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                 // CR 603.4 second-pass: re-check the intervening-if at
                 // resolution. If the controller no longer controls a
