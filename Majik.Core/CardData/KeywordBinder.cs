@@ -23,6 +23,20 @@ namespace Majik.Core.CardData;
 /// </summary>
 public static class KeywordBinder
 {
+    /// <summary>#3892 — adds the printed protection unless the card already
+    /// has a protection from each of its qualities.</summary>
+    internal static void BindPrintedProtection(ICard card, string from)
+    {
+        var have = card.Abilities.OfType<ProtectionAbility>().SelectMany(p => p.Qualities).ToHashSet();
+        // One ProtectionAbility per quality (CR 702.16g: "protection from X
+        // and from Y" is two protection abilities).
+        foreach (var token in Majik.Core.Rules.ProtectionQuality.Tokens(from))
+        {
+            if (have.Contains(Majik.Core.Rules.ProtectionQuality.ParseOne(token))) continue;
+            card.AddAbility(new ProtectionAbility(token) { FromCardData = true });
+        }
+    }
+
     /// <summary>The keywords <paramref name="entity"/> prints.</summary>
     public static IReadOnlyList<PrintedKeyword> PrintedKeywords(CardEntity entity)
     {
@@ -65,6 +79,12 @@ public static class KeywordBinder
                     FromCardData = existing.Count == 0,
                 });
             }
+
+            // #3892 — CR 702.16: the printed "Protection from X" is bound from
+            // the card data, one mechanism for every card; a factory does not
+            // hand-wire it.
+            if (kw.Printed.StartsWith("Protection from ", StringComparison.OrdinalIgnoreCase))
+                BindPrintedProtection(card, kw.Printed["Protection ".Length..]);
 
             if (card is not Creature creature) continue;
             RemoveDeadKeywordTriggers(card, kw.Name, effects);

@@ -54,8 +54,8 @@ public class MasterOfWavesFactoryTests
     /// </summary>
     private Creature PlaceMaster(ContinuousEffectsService? svc, ZoneService? zones = null)
     {
-        var master = MasterOfWavesFactory.Create(
-            _alice, continuousEffects: svc, triggers: null, zoneService: zones);
+        var master = Majik.Core.Tests.Helpers.PrintedKeywords.With(MasterOfWavesFactory.Create(
+            _alice, continuousEffects: svc, triggers: null, zoneService: zones));
         master.SetZone(ZoneType.Battlefield);
         master.ActiveEffects = svc;
         _alice.Zones.Battlefield.AddCard(master);
@@ -75,7 +75,7 @@ public class MasterOfWavesFactoryTests
     [Fact]
     public void MasterOfWaves_IsMerfolkWizard_2_1_AtCost3U()
     {
-        var c = MasterOfWavesFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(MasterOfWavesFactory.Create(_alice));
 
         c.Name.Should().Be("Master of Waves");
         c.ManaCost.Should().Be("{3}{U}");
@@ -103,7 +103,7 @@ public class MasterOfWavesFactoryTests
     [Fact]
     public void ShapeOnly_HasSingleEtbTrigger_ActiveOnBattlefield()
     {
-        var c = MasterOfWavesFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(MasterOfWavesFactory.Create(_alice));
 
         var triggers = c.Abilities.OfType<TriggeredAbility>().ToList();
         triggers.Should().HaveCount(1, "the single ETB token-mint trigger");
@@ -115,7 +115,7 @@ public class MasterOfWavesFactoryTests
     [Fact]
     public void MasterOfWaves_HasProtectionFromRed_NotOtherColors()
     {
-        var c = MasterOfWavesFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(MasterOfWavesFactory.Create(_alice));
 
         Protection.HasProtectionFromColor(c, ManaColor.Red).Should().BeTrue(
             "Master of Waves has protection from red");
@@ -179,7 +179,7 @@ public class MasterOfWavesFactoryTests
     [Fact]
     public void Etb_FiresForSelfEntering_NotOtherCard()
     {
-        var c = MasterOfWavesFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(MasterOfWavesFactory.Create(_alice));
         var etb = EtbOf(c);
 
         var selfEvt = new CardMovedEvent(c, ZoneType.Hand, ZoneType.Battlefield);
@@ -242,8 +242,8 @@ public class MasterOfWavesFactoryTests
         // Master of Waves NOT on the battlefield and no blue permanents → the
         // controller's devotion to blue is 0, so no tokens are created.
         var svc = new ContinuousEffectsService();
-        var master = MasterOfWavesFactory.Create(
-            _alice, continuousEffects: svc, triggers: null);
+        var master = Majik.Core.Tests.Helpers.PrintedKeywords.With(MasterOfWavesFactory.Create(
+            _alice, continuousEffects: svc, triggers: null));
 
         foreach (var e in EtbOf(master).Effects) e.Execute();
 
