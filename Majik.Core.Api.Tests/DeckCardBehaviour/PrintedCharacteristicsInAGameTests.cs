@@ -11,7 +11,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// #3840 / #3829 — a card's mana cost, types and power/toughness are the
 /// printed ones from the card data (CR 202.1, 205, 208), not the ones its
 /// factory typed. On main Vindicate cost {W}{B}{B}, Bloodghast {1}{B}, Anger
-/// of the Gods {2}{R} and Dismember {1}{B}{B} (no Phyrexian pips).
+/// of the Gods {2}{R}.
 /// </summary>
 public class PrintedCharacteristicsInAGameTests
 {
@@ -97,8 +97,8 @@ public class PrintedCharacteristicsInAGameTests
     }
 
     /// <summary>CR 107.4f, 202.1 — Dismember costs {1}{B/P}{B/P}: each
-    /// Phyrexian pip is paid with {B} or 2 life. The cost keeps its Phyrexian
-    /// pips; that a real game does not charge them is #3885.</summary>
+    /// Phyrexian pip is paid with {B} or 2 life. A Mountain and 4 life
+    /// cast it.</summary>
     [Fact]
     public async Task Dismember_KeepsItsPhyrexianPips()
     {
@@ -109,12 +109,13 @@ public class PrintedCharacteristicsInAGameTests
         var bears = t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears");
         t.PreferTargets.Add(bears.InstanceId);
         var mountain = t.In(t.Alice, ZoneType.Battlefield, "Mountain");
-        t.ManaAnswer = _ => new Majik.Core.Api.Commands.ChooseManaCommand(new[] { mountain.InstanceId });
+        t.ManaAnswer = _ => new Majik.Core.Api.Commands.ChooseManaCommand(new[] { mountain.InstanceId }, new[] { 0, 1 });
 
         await t.RunAsync(t.InMain(() => LiveTable.Cast(dismember)));
 
         t.Problems.Should().BeEmpty();
         dismember.ManaCost.Should().Be("{1}{B/P}{B/P}");
+        t.Alice.LifeTotal.Should().Be(16, "both Phyrexian pips were paid with 2 life each");
         dismember.Zone.Should().Be(ZoneType.Graveyard, "it was cast and resolved");
         bears.Zone.Should().Be(ZoneType.Graveyard);
     }
