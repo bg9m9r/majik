@@ -23,7 +23,7 @@ public sealed class ManaAffordabilityCallSiteGuardTests
     private static readonly Dictionary<(string File, string Call), (int Count, string Role)> Expected = new()
     {
         [("Majik.Core/Combat/CombatFlow.cs", "CanProduce")] = (1, AnySource),                       // attack tax: ask the question
-        [("Majik.Core/Costs/ActivationMana.cs", "TryAutoSelectSources")] = (4, AutoPay),
+        [("Majik.Core/Costs/ActivationMana.cs", "TryAutoSelectSources")] = (6, AutoPay),  // incl. an empty answer that names Phyrexian pips to pay with life (#3885)
         [("Majik.Core/Costs/ActivationMana.cs", "TrySelectSourcesAllowing")] = (2, AnySource),     // prompt or no prompt; CanProduce
         [("Majik.Core/Game/SpellCastFlow.cs", "CanPayWithAnySource")] = (1, AnySource),            // escalate pre-check
         [("Majik.Core/Game/TurnDriver.cs", "CanAfford")] = (1, AutoPay),
@@ -31,9 +31,9 @@ public sealed class ManaAffordabilityCallSiteGuardTests
         [("Majik.Core/Game/TurnDriver.cs", "TrySelectSourcesAllowing")] = (1, AnySource),          // activation stale-proposal check
         [("Majik.Core.Api/GameFacade.cs", "CanAfford")] = (1, AutoPay),
         // The legal-action offer's own source model: every untapped mana ability counts, a Treasure's too.
-        [("Majik.Core.Api/PriorityLegalActions.cs", "CanAfford")] = (7, AnySource),
+        [("Majik.Core.Api/PriorityLegalActions.cs", "CanAfford")] = (8, AnySource),  // incl. each Phyrexian split's plain cost (#3885)
         [("Majik.Core.Api/GameFacade.cs", "TryAutoSelectSources")] = (1, AutoPay),
-        [("Majik.Bot/BotPlayerAgent.cs", "TryAutoSelectSources")] = (2, AutoPay),            // token pick; the X it can pay
+        [("Majik.Bot/BotPlayerAgent.cs", "TryAutoSelectSources")] = (3, AutoPay),            // token pick; the X it can pay; a Phyrexian cost its sources cannot pay (#3885)
         [("Majik.Bot/BotPlayerAgent.cs", "TrySelectSourcesAllowing")] = (2, BotNames),       // token pick; the X it can pay
     };
 

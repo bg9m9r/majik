@@ -240,18 +240,21 @@ public sealed class BotPlayerAgent : IPlayerAgent
         => WrapAsync(() => NameSourcesWhenAutoPayCannot(SpendManaTokensIfNeeded(_strategy.PickMana(ctx, _self, cost), cost), cost), ct);
 
     /// <summary>
-    /// #3673 — auto-pay (an empty answer) does not pay a Phyrexian pip: the
-    /// player chooses mana or life (CR 107.4f, 601.2h; #3885). A hybrid pip
-    /// auto-pay pays with one of its halves (#3718). When the strategy
-    /// answers auto-pay for a Phyrexian cost, name the fewest untapped
-    /// sources the engine's resolver accepts for it; the empty answer stands
-    /// when none do (the engine then reverses the cast, as for a person).
+    /// #3885 — a Phyrexian pip is paid with mana of its colour or 2 life
+    /// (CR 107.4f, 601.2h), and the engine's payment picks mana first, then
+    /// life it can pay without losing. The strategy picks sources for a cost
+    /// without counting that choice, so for a Phyrexian cost its sources are
+    /// checked by the engine's resolver. When they cannot pay, auto-pay
+    /// answers if it can, else the fewest untapped sources that can; the
+    /// strategy's answer stands when none can (the engine then reverses the
+    /// cast, as for a person).
     /// </summary>
     private ManaPayment NameSourcesWhenAutoPayCannot(ManaPayment picked, ManaCost cost)
     {
-        if (picked.Sources.Count > 0 || picked.IsCancelled) return picked;
-        if (cost.PhyrexianPips.Count == 0) return picked;
-        if (_self.ManaPool.CanPay(cost)) return picked;
+        if (picked.IsCancelled || cost.PhyrexianPips.Count == 0) return picked;
+        var resolver = Resolver();
+        if (picked.Sources.Count > 0 && resolver.CanProduceFor(_self, cost, picked)) return picked;
+        if (resolver.TryAutoSelectSources(_self, cost, out _)) return ManaPayment.Empty;
         return SourcesThatPay(cost) is { } named ? named : picked;
     }
 
