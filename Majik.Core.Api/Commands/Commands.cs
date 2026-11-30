@@ -62,7 +62,17 @@ public sealed record ChooseXCommand(int X) : GameCommand;
 
 public sealed record ChooseModeCommand(int ModeIndex) : GameCommand;
 
-public sealed record ChooseManaCommand(IReadOnlyList<Guid> SourceInstanceIds) : GameCommand;
+/// <summary>
+/// CR 601.2g-h — the answer to a mana payment prompt: the sources whose mana
+/// abilities pay the cost (none means auto-pay).
+/// </summary>
+/// <param name="SourceInstanceIds">The permanents to tap (or otherwise activate) for mana.</param>
+/// <param name="PhyrexianLifePips">CR 107.4f — zero-based indexes into the
+/// prompt's <c>ManaPaymentViewDto.PhyrexianPips</c> of the Phyrexian pips to pay
+/// with 2 life each; the others are paid with mana of their colour. Null leaves
+/// the choice to the payment: mana when the sources can pay it, else life
+/// (never life that would lose the game). An empty list pays every pip with mana.</param>
+public sealed record ChooseManaCommand(IReadOnlyList<Guid> SourceInstanceIds, IReadOnlyList<int>? PhyrexianLifePips = null) : GameCommand;
 
 /// <summary>
 /// CR 601.2 / CR 727 — bail out of an in-flight cast while the engine is

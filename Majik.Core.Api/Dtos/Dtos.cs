@@ -598,13 +598,22 @@ public sealed record AttackerBlockRuleDto(
 /// form; <c>{0}</c> when it covers everything.</param>
 /// <param name="AutoPayAvailable">Whether a <c>ChooseManaCommand</c> with no
 /// sources (auto-pay) pays the cost.</param>
+/// <param name="PhyrexianPips">CR 107.4f — the cost's Phyrexian pips in brace
+/// form (<c>{B/P}</c>), each payable with one mana of its colour or 2 life. A
+/// <c>ChooseManaCommand</c> names the ones paid with life by index in
+/// <c>PhyrexianLifePips</c>. Null when the cost has none.</param>
+/// <param name="LifeTotal">The paying player's life total, for the life choice
+/// (CR 119.4: N life can be paid only with N or more). Null when the cost has
+/// no Phyrexian pip.</param>
 public sealed record ManaPaymentViewDto(
     Guid? StackEntryId,
     Guid SourceCardId,
     string SourceName,
     string TotalCost,
     string RemainingCost,
-    bool AutoPayAvailable);
+    bool AutoPayAvailable,
+    IReadOnlyList<string>? PhyrexianPips = null,
+    int? LifeTotal = null);
 
 /// <summary>One mode on <see cref="PromptDto.ModeOptions"/>.</summary>
 /// <param name="Index">Zero-based printed index; the value <c>ChooseModeCommand.ModeIndex</c> accepts.</param>

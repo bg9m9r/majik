@@ -100,7 +100,7 @@ public static class ActivationMana
         var chosen = await agent.ChooseManaSourcesForAsync(ctx, mana, subject, ct).ConfigureAwait(false);
         if (chosen.IsCancelled) return null;
         if (chosen.Sources.Count == 0
-            && resolver.TryAutoSelectSources(actor, mana, out var auto, exclude, spend))
+            && resolver.TryAutoSelectSources(actor, mana, chosen, out var auto, exclude, spend))
         {
             chosen = auto;
         }
@@ -124,9 +124,24 @@ public static class ActivationMana
         ManaSpendContext spend, ManaPaymentResolver resolver, bool autoAvailable, string what)
     {
         if (answer.IsCancelled) return null;
+        // CR 107.4f / 119.4 — Phyrexian pips the player pays with life must be
+        // pips of this cost, and the player must be able to pay that life.
+        if (answer.PhyrexianLife is { Count: > 0 } life)
+        {
+            if (mana.PhyrexianPips.Count == 0 || !mana.HasPhyrexianPips(life))
+                return $"{mana.ToBraceString()} for {what} does not have those Phyrexian pips to pay with life (CR 107.4f).";
+            if (!Majik.Core.Rules.LifePayment.CanPay(actor, 2 * life.Count))
+                return $"You cannot pay {2 * life.Count} life with {actor.LifeTotal} life (CR 119.4).";
+        }
         if (answer.Sources.Count == 0)
-            return autoAvailable ? null
-                : $"Your untapped sources cannot pay {mana.ToBraceString()} for {what}; choose sources or cancel (CR 601.2g).";
+        {
+            if (answer.PhyrexianLife is null)
+                return autoAvailable ? null
+                    : $"Your untapped sources cannot pay {mana.ToBraceString()} for {what}; choose sources or cancel (CR 601.2g).";
+            var poolPays = (spend is { } sp ? actor.SpendablePool(sp) : actor.ManaPool).CanPay(mana.PayPhyrexian(answer.PhyrexianLife));
+            return poolPays || resolver.TryAutoSelectSources(actor, mana, answer, out _, exclude, spend) ? null
+                : $"Your untapped sources cannot pay the rest of {mana.ToBraceString()} for {what} after the life; choose sources, pay more with life, or cancel (CR 601.2g).";
+        }
         if (exclude is not null && answer.Sources.Any(s => ReferenceEquals(s, exclude)))
             return $"{exclude.Name} is tapped or sacrificed by {what}'s own cost, so it cannot also pay its mana (CR 602.2b).";
         return resolver.CanProduceFor(actor, mana, answer, spend) ? null
@@ -192,7 +207,11 @@ public static class ActivationMana
         if (chosen.IsCancelled) return false;
         if (chosen.Sources.Count == 0)
         {
-            if (!autoOk) return false;
+            if (chosen.PhyrexianLife is not null)
+            {
+                if (!resolver.TryAutoSelectSources(actor, mana, chosen, out auto, exclude: null, spend)) return false;
+            }
+            else if (!autoOk) return false;
             chosen = auto;
         }
         resolver.ProduceFor(actor, mana, chosen, spend);

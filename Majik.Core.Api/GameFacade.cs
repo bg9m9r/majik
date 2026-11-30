@@ -623,7 +623,7 @@ public sealed class GameFacade : IDisposable
                 // Mirrors TurnDriver.DispatchCast.
                 if (payment.Sources.Count == 0
                     && !actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor)).CanPay(payableCost)
-                    && manaResolver.TryAutoSelectSources(actor, payableCost, out var autoPayment, exclude: null,
+                    && manaResolver.TryAutoSelectSources(actor, payableCost, payment, out var autoPayment, exclude: null,
                         spend: Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor)))
                 {
                     payment = autoPayment;

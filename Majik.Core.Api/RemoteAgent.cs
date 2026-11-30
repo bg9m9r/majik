@@ -122,6 +122,9 @@ public sealed class RemoteAgent : IPlayerAgent
     // Why a ChooseMana answer cannot pay, for the open mana prompt (an activated
     // ability's, #3708); null when the engine checks the payment itself.
     private Func<ManaPayment, string?>? _pendingManaRefusal;
+    // CR 107.4f — the Phyrexian pips of the open mana prompt's cost, which a
+    // ChooseManaCommand names by index to pay with life.
+    private IReadOnlyList<Majik.Core.ValueObjects.ManaColor> _pendingPhyrexianPips = Array.Empty<Majik.Core.ValueObjects.ManaColor>();
 
     public RemoteAgent(
         Player player,
@@ -359,7 +362,10 @@ public sealed class RemoteAgent : IPlayerAgent
                 break;
             case ChooseManaCommand mp:
             {
-                var answer = new ManaPayment(mp.SourceInstanceIds.Select(ResolveCard).ToList());
+                var answer = new ManaPayment(mp.SourceInstanceIds.Select(ResolveCard).ToList())
+                {
+                    PhyrexianLife = PhyrexianLifeColors(mp.PhyrexianLifePips),
+                };
                 // CR 601.2g — an answer that cannot pay is refused with the
                 // reason and the mana prompt stays open (nothing is tapped).
                 if (_pendingManaRefusal?.Invoke(answer) is { } why)
@@ -1636,10 +1642,21 @@ public sealed class RemoteAgent : IPlayerAgent
         ArgumentNullException.ThrowIfNull(subject);
         if (_pending != null) throw new InvalidOperationException("A prompt is already pending.");
         _pendingManaRefusal = subject.Refusal;
+        _pendingPhyrexianPips = cost.PhyrexianPips;
+        var phyrexian = cost.PhyrexianPips.Count == 0 ? null
+            : cost.PhyrexianPips.Select(c => "{" + c switch
+            {
+                Majik.Core.ValueObjects.ManaColor.White => "W",
+                Majik.Core.ValueObjects.ManaColor.Blue => "U",
+                Majik.Core.ValueObjects.ManaColor.Black => "B",
+                Majik.Core.ValueObjects.ManaColor.Red => "R",
+                _ => "G",
+            } + "/P}").ToList();
         _pendingPayload = new PromptPayload(ManaPayment: new ManaPaymentViewDto(
             subject.StackEntryId, subject.Source.InstanceId,
             StateSnapshotter.DisplayName(subject.Source, _player),
-            cost.ToBraceString(), cost.RemainingAfter(_player.ManaPool), subject.AutoPayAvailable));
+            cost.ToBraceString(), cost.RemainingAfter(_player.ManaPool), subject.AutoPayAvailable,
+            phyrexian, phyrexian is null ? null : _player.LifeTotal));
         try
         {
             return ChooseManaSourcesAsync(ctx, cost, ct);
@@ -1649,6 +1666,20 @@ public sealed class RemoteAgent : IPlayerAgent
             _pendingPayload = null;
             throw;
         }
+    }
+
+    /// <summary>CR 107.4f — the colours of the open prompt's Phyrexian pips that
+    /// <paramref name="indexes"/> names; null when it names none (the payment
+    /// chooses). An index out of range, or named twice, is refused.</summary>
+    private IReadOnlyList<Majik.Core.ValueObjects.ManaColor>? PhyrexianLifeColors(IReadOnlyList<int>? indexes)
+    {
+        if (indexes is null) return null;
+        if (indexes.Distinct().Count() != indexes.Count)
+            throw new InvalidOperationException("A Phyrexian pip can be paid with life only once (CR 107.4f).");
+        if (indexes.Any(i => i < 0 || i >= _pendingPhyrexianPips.Count))
+            throw new InvalidOperationException(
+                $"This cost has {_pendingPhyrexianPips.Count} Phyrexian pip(s); PhyrexianLifePips names one it does not have (CR 107.4f).");
+        return indexes.Select(i => _pendingPhyrexianPips[i]).ToList();
     }
 
     public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)

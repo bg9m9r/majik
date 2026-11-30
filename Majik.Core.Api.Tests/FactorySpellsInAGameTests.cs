@@ -68,6 +68,9 @@ public partial class FactorySpellsInAGameTests
         /// <summary>Cancel the cast at the first mana prompt (CR 732.1: the
         /// cast is reversed and nothing is paid).</summary>
         public bool CancelFirstMana { get; init; }
+        /// <summary>CR 107.4f — answer mana prompts with auto-pay naming these
+        /// Phyrexian pips (indexes into the prompt's pips) to pay with life.</summary>
+        public int[]? PhyrexianLifePips { get; init; }
     }
 
     /// <summary>A cast the script makes when its seat has priority, the
@@ -277,7 +280,9 @@ public partial class FactorySpellsInAGameTests
                 else if (seat.AutoPay && p.ManaPayment is { AutoPayAvailable: true }) untapped = [];
                 bool cancel;
                 lock (underpaid) cancel = seat.CancelFirstMana && underpaid.Add(me.Id);
-                answer = cancel ? new CancelCastCommand { PlayerId = me.Id } : new ChooseManaCommand(untapped);
+                answer = cancel ? new CancelCastCommand { PlayerId = me.Id }
+                    : seat.PhyrexianLifePips is { } lifePips ? new ChooseManaCommand([], lifePips)
+                    : new ChooseManaCommand(untapped);
             }
             else if (Expects(nameof(ChooseXCommand)))
             {
