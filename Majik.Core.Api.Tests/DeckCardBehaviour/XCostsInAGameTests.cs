@@ -59,7 +59,6 @@ public sealed class XCostsInAGameTests
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
-    [Validates(Ballista, 0)]
     [Validates(Ballista, 1)]
     public async Task XX_Creature_AsksX_PaysTwoManaPerX_AndEntersWithXCounters(int x)
     {
@@ -89,7 +88,6 @@ public sealed class XCostsInAGameTests
     }
 
     [Fact]
-    [Validates(Ballista, 0)]
     public async Task XX_Creature_GenericCost_IsPaidWithAnyMana()
     {
         var (t, card, _) = await CastWithX(Ballista, 2, ["Swamp", "Swamp", "Wastes", "Wastes"]);
@@ -100,7 +98,6 @@ public sealed class XCostsInAGameTests
     }
 
     [Fact]
-    [Validates(Ballista, 0)]
     public async Task XX_Creature_OneManaShort_IsNotCast()
     {
         var (t, card, _) = await CastWithX(Ballista, 2, Lands("Wastes", 3));
@@ -111,7 +108,6 @@ public sealed class XCostsInAGameTests
     }
 
     [Fact]
-    [Validates(Ballista, 0)]
     public async Task XX_Creature_IsCastOnlyAtSorceryTiming()
     {
         var t = LiveTable.Create(new Seat(Hand: [Ballista], Battlefield: Lands("Wastes", 4)), new Seat());
@@ -321,7 +317,6 @@ public sealed class XCostsInAGameTests
     [InlineData(0, 3)]
     [InlineData(1, 3)]
     [InlineData(2, 4)]
-    [Validates(Ballista, 0)]
     public async Task XX_Creature_UnderTrinisphere_PaysAtLeastThree(int x, int lands)
     {
         var (t, card, _) = await CastWithX(Ballista, x, Lands("Wastes", 4), new Seat(Battlefield: ["Trinisphere"]));

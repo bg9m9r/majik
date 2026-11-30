@@ -146,7 +146,5 @@ public static partial class TargetCandidateService
 
     /// <summary>CR 202.3 — a spell's mana value: its mana cost, with X as
     /// announced (CR 202.3e).</summary>
-    private static int SpellManaValue(ISpell spell) => spell.Card is Card c
-        ? c.ManaCostValue.TotalValue + (c.PendingCastX ?? 0)
-        : Majik.Core.ValueObjects.ManaCost.Parse(spell.Card.ManaCost).TotalValue;
+    private static int SpellManaValue(ISpell spell) => Majik.Core.Rules.SpellManaValue.Of(spell.Card);
 }

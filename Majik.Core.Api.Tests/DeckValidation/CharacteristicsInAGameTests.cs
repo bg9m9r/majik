@@ -1,0 +1,444 @@
+using System.Text.Json;
+using FluentAssertions;
+using Majik.Core.Api.Commands;
+using Majik.Core.Api.Dtos;
+using Majik.Core.Api.Tests.DeckCardBehaviour;
+using Majik.Core.CardData;
+using Majik.Core.Cards;
+using Majik.Core.Zones;
+using Xunit;
+
+namespace Majik.Core.Api.Tests.DeckValidation;
+
+/// <summary>
+/// #4118 — line 0 of every card in the validated decks: its printed
+/// characteristics (CR 109.3) and its cost (CR 601.2f-h), proven in real games
+/// with deck-built cards. One proof, driven from the card data: the expected
+/// values come from the embedded printed card, the observed ones from a real
+/// game (<see cref="GameFacade"/>) and the client's snapshot DTO.
+/// <list type="bullet">
+/// <item>A spell or nonland permanent card: cast from lands that make exactly
+/// its printed cost, it is accepted. On the stack and where it ends up, the
+/// snapshot shows the printed name, mana cost, mana value, colours,
+/// supertypes, types, subtypes, P/T and loyalty. A permanent enters the
+/// battlefield; an instant or sorcery goes to the graveyard. One mana short,
+/// and the right amount in the wrong colour, it is not offered and a cast is
+/// refused.</item>
+/// <item>A land: it is played as a land, never cast; a second land in the same
+/// turn is not offered (CR 305.2). On the battlefield the snapshot shows its
+/// characteristics, and each basic land type gives its mana (CR 305.6).</item>
+/// <item>A legendary permanent: with a second one on the battlefield, the
+/// legend rule leaves one (CR 704.5j).</item>
+/// <item>A split card: in hand it has both halves' characteristics combined
+/// (CR 709.4). Each half is cast on its own for exactly its cost, and on the
+/// stack it has only that half's characteristics (CR 709.3b). One mana short,
+/// or the wrong colour, the half is not offered.</item>
+/// </list>
+/// The line-0 claims of the validation tables are generated from the same
+/// card list (<see cref="Claims"/>): a card claims line 0 only when it is in
+/// this proof and not in <see cref="NotYet"/>.
+/// </summary>
+[Trait("Category", "DeckCardBehaviour")]
+public sealed class CharacteristicsInAGameTests
+{
+    /// <summary>The name the validation tables show for this proof.</summary>
+    public const string ProofName = "CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost";
+
+    /// <summary>Shrink-only: cards whose line 0 does not hold yet, each with
+    /// its item. They are not claimed.</summary>
+    public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["Badgermole Cub"] = "#4128 printed subtypes with no CardSubtype value are dropped (Mole)",
+    };
+
+    private static readonly EmbeddedCardRepository Repo = new();
+
+    /// <summary>Every card of the validated decks.</summary>
+    public static IReadOnlyList<string> AllCards() =>
+        Majik.Core.Api.Tests.DeckValidation.DeckValidation.Decks
+            .SelectMany(Majik.Core.Api.Tests.DeckValidation.DeckValidation.Cards)
+            .Distinct().OrderBy(c => c, StringComparer.Ordinal).ToList();
+
+    /// <summary>The line-0 claims this proof makes.</summary>
+    public static IEnumerable<string> Claims() => AllCards().Where(c => !NotYet.ContainsKey(c));
+
+    public static TheoryData<string> Cards()
+    {
+        var data = new TheoryData<string>();
+        foreach (var c in Claims()) data.Add(c);
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(Cards))]
+    public async Task EveryCard_HasItsPrintedCharacteristics_AndCost(string name)
+    {
+        var printed = Printed.Of(Repo.GetByName(name) ?? throw new InvalidOperationException(name));
+        if (printed.Faces is { } faces)
+        {
+            SplitCardInHand(printed);
+            foreach (var half in faces)
+            {
+                await CastHalfForExactlyItsCost(printed, half);
+                await HalfNotCastable(printed, half, OneShort(half), "one mana short");
+                if (WrongColour(half) is { } wrongHalf)
+                    await HalfNotCastable(printed, half, wrongHalf, "the right amount in the wrong colour");
+            }
+        }
+        else if (printed.Types.Contains("Land"))
+        {
+            await LandIsPlayedAsALand(printed);
+        }
+        else
+        {
+            await CastForExactlyItsCost(printed);
+            await NotCastable(printed, OneShort(printed), "one mana short");
+            if (WrongColour(printed) is { } wrong)
+                await NotCastable(printed, wrong, "the right amount in the wrong colour");
+        }
+        if (printed.Supertypes.Contains("Legendary"))
+            await LegendRuleLeavesOne(printed);
+    }
+
+    // ── spells and nonland permanents ───────────────────────────────────
+
+    private static async Task CastForExactlyItsCost(Printed printed)
+    {
+        var t = Table(printed, PayingLands(printed));
+        var card = t.In(t.Alice, ZoneType.Hand, printed.Name);
+        var x = printed.XSymbols > 0 ? 1 : (int?)null;
+        t.XAnswer = x;
+        bool? offered = null;
+        CardSnapshotDto? onStack = null;
+        var sent = false;
+
+        GameCommand? Alice(PromptDto p)
+        {
+            if (!t.AliceTurn || !t.IsMain) return null;
+            if (!sent && t.StackCount == 0)
+            {
+                offered = p.LegalActions?.CastableCardIds?.Contains(card.InstanceId) == true;
+                sent = true;
+                return LiveTable.Cast(card, x);
+            }
+            if (onStack is null && t.StackCount > 0)
+                onStack = t.Facade.GetStateFor(t.Alice.Id)!.Stack.FirstOrDefault(s => s.Card?.InstanceId == card.InstanceId)?.Card;
+            return null;
+        }
+
+        await t.RunAsync(Alice, maxTurns: 1);
+
+        t.Problems.Should().BeEmpty($"{printed.Name} is cast for exactly its printed cost");
+        offered.Should().BeTrue($"{printed.Name} is offered with lands that make {printed.ManaCost}");
+        onStack.Should().NotBeNull($"{printed.Name} was on the stack");
+        Matches(onStack!, printed, stackX: x, where: "on the stack");
+
+        if (printed.IsPermanent)
+        {
+            card.Zone.Should().Be(ZoneType.Battlefield, $"{printed.Name} is a permanent spell and enters the battlefield (CR 608.3)");
+            Matches(Snapshot(t, card), printed, stackX: null, where: "on the battlefield");
+        }
+        else
+        {
+            card.Zone.Should().Be(ZoneType.Graveyard, $"{printed.Name} is an instant or sorcery and goes to the graveyard (CR 608.2n)");
+        }
+    }
+
+    private static async Task NotCastable(Printed printed, IReadOnlyList<string> lands, string why)
+    {
+        var t = Table(printed, lands);
+        var card = t.In(t.Alice, ZoneType.Hand, printed.Name);
+        var x = printed.XSymbols > 0 ? 1 : (int?)null;
+        t.XAnswer = x;
+        bool? offered = null;
+        var sent = false;
+
+        await t.RunAsync(p =>
+        {
+            if (sent || !t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            sent = true;
+            offered = p.LegalActions?.CastableCardIds?.Contains(card.InstanceId) == true;
+            return LiveTable.Cast(card, x);
+        }, maxTurns: 1);
+
+        offered.Should().BeFalse($"{printed.Name} is not offered: {why} ({string.Join(", ", lands)} for {printed.ManaCost})");
+        card.Zone.Should().Be(ZoneType.Hand, $"a cast of {printed.Name} is refused: {why}");
+        t.Problems.Where(p => !p.Contains("rejected", StringComparison.Ordinal)).Should().BeEmpty();
+    }
+
+    // ── split cards (CR 709) ────────────────────────────────────────────
+
+    private static void SplitCardInHand(Printed whole)
+    {
+        var t = Table(whole, Array.Empty<string>());
+        var card = t.In(t.Alice, ZoneType.Hand, whole.Name);
+        var me = t.Facade.GetStateFor(t.Alice.Id)!.Players.Single(p => p.Id == t.Alice.Id);
+        var snap = me.Hand.Cards.Single(c => c.InstanceId == card.InstanceId);
+        Matches(snap, whole, stackX: null, where: "in hand (both halves combined, CR 709.4)");
+    }
+
+    private static async Task CastHalfForExactlyItsCost(Printed whole, Printed half)
+    {
+        var t = Table(whole, PayingLands(half), "Glorious Anthem");
+        var card = t.In(t.Alice, ZoneType.Hand, whole.Name);
+        bool? offered = null;
+        CardSnapshotDto? onStack = null;
+        var sent = false;
+
+        GameCommand? Alice(PromptDto p)
+        {
+            if (!t.AliceTurn || !t.IsMain) return null;
+            if (!sent && t.StackCount == 0)
+            {
+                sent = true;
+                var option = HalfOption(p, card, half);
+                offered = option is not null;
+                return option is null ? null : new CastSpellCommand(card.InstanceId, Array.Empty<Guid>(), null, null, option.Id);
+            }
+            if (onStack is null && t.StackCount > 0)
+                onStack = t.Facade.GetStateFor(t.Alice.Id)!.Stack.FirstOrDefault(s => s.Card?.InstanceId == card.InstanceId)?.Card;
+            return null;
+        }
+
+        await t.RunAsync(Alice, maxTurns: 1);
+
+        t.Problems.Should().BeEmpty($"{half.Name} is cast for exactly its printed cost");
+        offered.Should().BeTrue($"{half.Name} is offered with lands that make {half.ManaCost}");
+        onStack.Should().NotBeNull($"{half.Name} was on the stack");
+        Matches(onStack!, half, stackX: null, where: "on the stack (only the cast half, CR 709.3b)");
+        card.Zone.Should().Be(ZoneType.Graveyard, $"{whole.Name} is an instant or sorcery and goes to the graveyard (CR 608.2n)");
+    }
+
+    private static async Task HalfNotCastable(Printed whole, Printed half, IReadOnlyList<string> lands, string why)
+    {
+        var t = Table(whole, lands, "Glorious Anthem");
+        var card = t.In(t.Alice, ZoneType.Hand, whole.Name);
+        bool? offered = null;
+
+        await t.RunAsync(p =>
+        {
+            if (offered is not null || !t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            offered = HalfOption(p, card, half) is not null;
+            return null;
+        }, maxTurns: 1);
+
+        offered.Should().BeFalse($"{half.Name} is not offered: {why} ({string.Join(", ", lands)} for {half.ManaCost})");
+        card.Zone.Should().Be(ZoneType.Hand);
+        t.Problems.Should().BeEmpty();
+    }
+
+    private static CastOptionDto? HalfOption(PromptDto p, ICard card, Printed half) =>
+        p.LegalActions?.CastOptions?.FirstOrDefault(o => o.CardInstanceId == card.InstanceId && o.Label == $"Cast {half.Name}");
+
+    // ── lands ───────────────────────────────────────────────────────────
+
+    private static async Task LandIsPlayedAsALand(Printed printed)
+    {
+        var t = LiveTable.Create(new Seat(Hand: new[] { printed.Name, "Wastes" }), new Seat());
+        var land = t.In(t.Alice, ZoneType.Hand, printed.Name);
+        var second = t.Alice.Zones.Hand.GetCards().First(c => c.Name == "Wastes");
+        bool? playable = null, castable = null, secondPlayable = null;
+        var step = 0;
+
+        await t.RunAsync(p =>
+        {
+            if (!t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            switch (step++)
+            {
+                case 0:
+                    playable = p.LegalActions?.PlayableLandIds?.Contains(land.InstanceId) == true;
+                    castable = p.LegalActions?.CastableCardIds?.Contains(land.InstanceId) == true;
+                    return new PlayLandCommand(land.InstanceId);
+                case 1:
+                    secondPlayable = p.LegalActions?.PlayableLandIds?.Contains(second.InstanceId) == true;
+                    return new PlayLandCommand(second.InstanceId);
+                default:
+                    return null;
+            }
+        }, maxTurns: 1);
+
+        playable.Should().BeTrue($"{printed.Name} is played as a land (CR 305.1)");
+        castable.Should().BeFalse($"{printed.Name} is a land: it is never cast (CR 305.9)");
+        secondPlayable.Should().BeFalse("only one land is played each turn (CR 305.2)");
+        second.Zone.Should().Be(ZoneType.Hand, "the second land play is refused");
+        t.Problems.Where(p => !p.Contains("PlayLandCommand rejected", StringComparison.Ordinal)).Should().BeEmpty();
+
+        var onBattlefield = t.Alice.Zones.Battlefield.GetCards().FirstOrDefault(c => c.InstanceId == land.InstanceId);
+        if (onBattlefield is null)
+        {
+            // A land that leaves at once (a fetchland is still there until its
+            // ability is used, so this is only a land that sacrifices itself).
+            land.Zone.Should().Be(ZoneType.Battlefield, $"{printed.Name} entered the battlefield");
+            return;
+        }
+        var snap = Snapshot(t, land);
+        Matches(snap, printed, stackX: null, where: "on the battlefield");
+        foreach (var (type, colour) in BasicLandMana)
+            if (printed.Subtypes.Contains(type))
+                snap.ProducedManaColors.Should().Contain(colour, $"{printed.Name} is a {type}: it has \"{{T}}: Add {{{colour}}}\" (CR 305.6)");
+    }
+
+    private static readonly (string Type, string Colour)[] BasicLandMana =
+    {
+        ("Plains", "W"), ("Island", "U"), ("Swamp", "B"), ("Mountain", "R"), ("Forest", "G"),
+    };
+
+    // ── legendary ───────────────────────────────────────────────────────
+
+    private static async Task LegendRuleLeavesOne(Printed printed)
+    {
+        var t = LiveTable.Create(new Seat(Battlefield: new[] { printed.Name, printed.Name }), new Seat());
+
+        await t.RunAsync(_ => null, maxTurns: 1);
+
+        t.Problems.Should().BeEmpty();
+        t.Alice.Zones.Battlefield.GetCards().Count(c => c.Name == printed.Name).Should().Be(1,
+            $"two legendary {printed.Name} on one side: the legend rule puts one into the graveyard (CR 704.5j)");
+        t.Alice.Zones.Graveyard.GetCards().Count(c => c.Name == printed.Name).Should().Be(1);
+    }
+
+    // ── the game ────────────────────────────────────────────────────────
+
+    /// <summary>Alice has the card in hand and <paramref name="lands"/>; Bob
+    /// has a creature and an artifact, so a spell with a target has one.</summary>
+    private static LiveTable Table(Printed printed, IReadOnlyList<string> lands, params string[] bobAlso)
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: new[] { printed.Name }, Battlefield: lands.ToArray()),
+            new Seat(Battlefield: new[] { "Grizzly Bears", "Memnite" }.Concat(bobAlso).ToArray()));
+        t.PreferTargets.Add(t.Bob.Id);
+        return t;
+    }
+
+    private static CardSnapshotDto Snapshot(LiveTable t, ICard card)
+    {
+        var me = t.Facade.GetStateFor(t.Alice.Id)!.Players.Single(p => p.Id == t.Alice.Id);
+        return me.Battlefield.Cards.Single(c => c.InstanceId == card.InstanceId);
+    }
+
+    private static readonly Dictionary<char, string> BasicFor = new()
+    {
+        ['W'] = "Plains", ['U'] = "Island", ['B'] = "Swamp", ['R'] = "Mountain", ['G'] = "Forest", ['C'] = "Wastes",
+    };
+
+    /// <summary>Basic lands that make exactly the printed cost: one per
+    /// coloured pip, a Wastes per generic mana, the first colour of a hybrid
+    /// pip, the colour of a Phyrexian pip, and X = 1.</summary>
+    private static List<string> PayingLands(Printed printed)
+    {
+        var lands = new List<string>();
+        foreach (var pip in printed.Pips)
+        {
+            if (pip == "X") { lands.Add("Wastes"); continue; }
+            if (int.TryParse(pip, out var n)) { lands.AddRange(Enumerable.Repeat("Wastes", n)); continue; }
+            lands.Add(BasicFor[pip[0]]);
+        }
+        return lands;
+    }
+
+    private static List<string> OneShort(Printed printed)
+    {
+        var lands = PayingLands(printed);
+        var generic = lands.LastIndexOf("Wastes");
+        lands.RemoveAt(generic >= 0 ? generic : lands.Count - 1);
+        return lands;
+    }
+
+    /// <summary>The same number of lands with one coloured pip paid by a
+    /// Wastes; null for a cost with no coloured pip.</summary>
+    private static List<string>? WrongColour(Printed printed)
+    {
+        var lands = PayingLands(printed);
+        var coloured = lands.FindIndex(l => l != "Wastes");
+        if (coloured < 0) return null;
+        lands[coloured] = "Wastes";
+        return lands;
+    }
+
+    // ── printed vs observed ─────────────────────────────────────────────
+
+    private static void Matches(CardSnapshotDto snap, Printed printed, int? stackX, string where)
+    {
+        var because = $"{printed.Name} {where} shows its printed characteristics (CR 109.3)";
+        snap.Name.Should().Be(printed.Name, because);
+        Normalise(snap.ManaCost).Should().Be(Normalise(printed.ManaCost), because);
+        snap.ManaValue.Should().Be(printed.ManaValue + (stackX ?? 0) * printed.XSymbols,
+            $"{because}; on the stack X counts as its value (CR 202.3e)");
+        (snap.Colors ?? Array.Empty<string>()).Should().BeEquivalentTo(printed.Colors, because);
+        (snap.Supertypes ?? Array.Empty<string>()).Should().BeEquivalentTo(printed.Supertypes, because);
+        snap.Types.Should().BeEquivalentTo(printed.Types, because);
+        (snap.Subtypes ?? Array.Empty<string>()).Should().BeEquivalentTo(printed.Subtypes, because);
+        if (where != "on the stack" || !printed.Types.Contains("Creature"))
+        {
+            snap.Power.Should().Be(printed.Power, because);
+            snap.Toughness.Should().Be(printed.Toughness, because);
+        }
+        snap.Loyalty.Should().Be(printed.Loyalty, because);
+    }
+
+    private static string Normalise(string? cost) => (cost ?? "").Replace(" ", "");
+
+    /// <summary>A card's printed characteristics, from the card data.</summary>
+    private sealed record Printed(
+        string Name, string ManaCost, int ManaValue, IReadOnlyList<string> Pips, int XSymbols,
+        IReadOnlyList<string> Colors, IReadOnlyList<string> Supertypes, IReadOnlyList<string> Types,
+        IReadOnlyList<string> Subtypes, int? Power, int? Toughness, int? Loyalty)
+    {
+        /// <summary>A split card's halves (CR 709.1); null for any other card.</summary>
+        public IReadOnlyList<Printed>? Faces { get; init; }
+
+        private static readonly HashSet<string> SupertypeWords = new(StringComparer.Ordinal) { "Legendary", "Basic", "Snow", "World", "Ongoing" };
+        private static readonly Dictionary<string, string> ColourName = new()
+        {
+            ["W"] = "White", ["U"] = "Blue", ["B"] = "Black", ["R"] = "Red", ["G"] = "Green",
+        };
+
+        public bool IsPermanent => !Types.Contains("Instant") && !Types.Contains("Sorcery");
+
+        public static Printed Of(CardEntity e)
+        {
+            if (!e.Name.Contains(" // ", StringComparison.Ordinal))
+                return Face(e.Name, e.ManaCost ?? "", e.TypeLine, e);
+
+            var names = e.Name.Split(" // ");
+            var costs = (e.ManaCost ?? "").Split(" // ");
+            var typeLines = e.TypeLine.Split(" // ");
+            var faces = names.Select((n, i) =>
+            {
+                var face = Face(n, costs[i], typeLines[i], e);
+                // A half's colours and mana value are its own cost's (CR 105.2, 202.3, 709.3b).
+                var colours = face.Pips.SelectMany(pip => pip.Split('/')).Where(ColourName.ContainsKey)
+                    .Distinct().Select(c => ColourName[c]).ToList();
+                return face with { Colors = colours, ManaValue = face.Pips.Sum(PipValue) };
+            }).ToList();
+            // In every zone but the stack, both halves combined (CR 709.4).
+            return Face(e.Name, e.ManaCost ?? "", typeLines[0], e) with
+            {
+                Types = faces.SelectMany(f => f.Types).Distinct().ToList(),
+                Subtypes = faces.SelectMany(f => f.Subtypes).Distinct().ToList(),
+                Faces = faces,
+            };
+        }
+
+        private static int PipValue(string pip) =>
+            int.TryParse(pip, out var n) ? n : pip == "X" ? 0 : 1;
+
+        private static Printed Face(string name, string manaCost, string typeLine, CardEntity e)
+        {
+            var halves = typeLine.Split('—', 2, StringSplitOptions.TrimEntries);
+            var words = halves[0].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var subtypes = halves.Length > 1 ? halves[1].Split(' ', StringSplitOptions.RemoveEmptyEntries) : Array.Empty<string>();
+            var pips = System.Text.RegularExpressions.Regex.Matches(manaCost, @"\{([^}]+)\}").Select(m => m.Groups[1].Value).ToList();
+            var colours = JsonSerializer.Deserialize<string[]>(e.Colors) ?? Array.Empty<string>();
+            return new Printed(
+                name, manaCost, e.Cmc ?? 0, pips, pips.Count(p => p == "X"),
+                colours.Select(c => ColourName[c]).ToList(),
+                words.Where(SupertypeWords.Contains).ToList(),
+                words.Where(w => !SupertypeWords.Contains(w)).ToList(),
+                subtypes,
+                int.TryParse(e.Power, out var p) ? p : null,
+                int.TryParse(e.Toughness, out var tough) ? tough : null,
+                e.Loyalty);
+        }
+    }
+}

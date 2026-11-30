@@ -157,8 +157,9 @@ public static class EldraziMimicFactory
             var printedMv = e.Card is Card cc
                 ? cc.ManaCostValue.TotalValue
                 : ManaCost.Parse(e.Card.ManaCost ?? string.Empty).TotalValue;
-            var x = (e.Card as Card)?.PendingCastX ?? 0;
-            if (printedMv + x < 4) return false;
+            // #4118 — CR 202.3e: X is 0 for a permanent on the battlefield;
+            // only a spell on the stack counts its announced X.
+            if (printedMv < 4) return false;
 
             // Predicate passed — capture the entering creature for the
             // resolve closure. Down-cast safe because HasType(Creature)
