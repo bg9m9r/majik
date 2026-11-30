@@ -39,7 +39,9 @@ public sealed class BuildTimeServiceCaptureGuardTests(ITestOutputHelper output)
         ["ArchmagesCharmFactory.cs"] = 1,
         ["AshiokDreamRenderFactory.cs"] = 1,
         ["BeckFactory.cs"] = 1,
-        ["BlinkmothNexusFactory.cs"] = 1,
+        // #3981: the animation body also registers its layer-7b 1/1 (CR 613.4b), the same
+        // capture as the type effect beside it; both move with that body under #4001.
+        ["BlinkmothNexusFactory.cs"] = 2,
         ["BoromirWardenOfTheTowerFactory.cs"] = 1,
         ["BorosCharmFactory.cs"] = 1,
         ["BurrentonForgeTenderFactory.cs"] = 1,
@@ -79,7 +81,9 @@ public sealed class BuildTimeServiceCaptureGuardTests(ITestOutputHelper output)
         ["HissingQuagmireFactory.cs"] = 2,
         ["HiveOfTheEyeTyrantFactory.cs"] = 2,
         ["HostileDesertFactory.cs"] = 2,
-        ["InkmothNexusFactory.cs"] = 1,
+        // #3981: the animation body also registers its layer-7b 1/1 (CR 613.4b), the same
+        // capture as the type effect beside it; both move with that body under #4001.
+        ["InkmothNexusFactory.cs"] = 2,
         ["JeskaiCharmFactory.cs"] = 2,
         ["KaitoBaneOfNightmaresFactory.cs"] = 1,
         ["KappaCannoneerFactory.cs"] = 1,
