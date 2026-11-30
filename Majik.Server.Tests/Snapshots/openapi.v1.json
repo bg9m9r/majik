@@ -671,6 +671,12 @@
             },
             "type": "array"
           },
+          "chosenCreatureType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "colors": {
             "items": {
               "type": "string"
