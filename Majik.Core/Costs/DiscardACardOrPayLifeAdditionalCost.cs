@@ -28,27 +28,24 @@ namespace Majik.Core.Costs;
 ///   pay 3 life?") shares a queue with
 ///   <see cref="DiscardACardCost"/>'s deferred discard-target prompt.
 /// </summary>
-public sealed class DiscardACardOrPayLifeAdditionalCost : IAdditionalCost
+public sealed class DiscardACardOrPayLifeAdditionalCost : IAdditionalCost, IChooseCardToDiscardCost
 {
-    /// <summary>The amount of life required by the pay-life mode.</summary>
     public const int LifeAmount = 3;
 
-    /// <summary>The card discarded by <see cref="Pay"/>, if discard mode
-    /// was chosen. Null when pay-life mode was used or before
-    /// payment.</summary>
+    /// <summary>The card the player chose to discard (CR 601.2h).</summary>
+    public ICard? Target { get; set; }
+
     public ICard? Discarded { get; private set; }
 
-    /// <summary>True when pay-life mode was chosen by <see cref="Pay"/>.</summary>
     public bool PaidLife { get; private set; }
 
-    /// <inheritdoc/>
     public string Description => $"discard a card or pay {LifeAmount} life";
 
-    /// <inheritdoc/>
-    /// <remarks>
-    /// CR 117.1 — payable if EITHER mode can be paid: at least one card in
-    /// the caster's hand (discard mode) OR life total ≥ 3 (pay-life mode).
-    /// </remarks>
+    /// <summary>The cards the discard may use: the hand. (Which half is paid
+    /// is not yet the player's choice: #4015.)</summary>
+    public IReadOnlyList<ICard> EligibleDiscards(Player player) =>
+        player == null ? Array.Empty<ICard>() : player.Zones.Hand.GetCards().ToList();
+
     public bool CanPay(Player caster) => CanPayToCast(caster, null);
 
     public bool CanPayToCast(Player caster, ICard? spell)
@@ -59,44 +56,29 @@ public sealed class DiscardACardOrPayLifeAdditionalCost : IAdditionalCost
         return hasHandCard || hasEnoughLife;
     }
 
-    /// <inheritdoc/>
-    /// <remarks>
-    /// v1 deterministic preference: discard a card when one is available.
-    /// Falls through to pay-life mode when the caster's hand is empty
-    /// (CR 601.2f — the caster chooses the mode at announcement; v1
-    /// simplifies to a fixed preference).
-    /// </remarks>
     public bool Pay(Player caster)
     {
         if (caster == null) return false;
-
-        // Mode 1: discard a card. Same picker as DiscardACardCost — first
-        // card in hand.
-        var discardPick = caster.Zones.Hand.GetCards().FirstOrDefault();
-        if (discardPick != null)
+        if (ChosenDiscard.DiscardChosen(this, caster) is { } discarded)
         {
-            // CR 701.8 — route through the central discard chokepoint so a
-            // DiscardedEvent fires (wasCost: true).
-            Majik.Core.Primitives.Fx.DiscardCard(caster, discardPick, wasCost: true);
-            Discarded = discardPick;
+            Discarded = discarded;
             return true;
         }
 
-        // Mode 2: pay 3 life.
         if (!Majik.Core.Rules.LifePayment.CanPay(caster, LifeAmount)) return false;
-
         caster.LoseLife(LifeAmount);
         PaidLife = true;
-
-        // CR 118.8 — the life is paid as the additional cost. Publish a
-        // LifePaidEvent (life-payment provenance), mirroring the DiscardedEvent
-        // the discard mode publishes above. Best-effort bus lookup — no
-        // IEventBus in scope here.
         if (LifeAmount > 0)
         {
             Events.EventBusRegistry.Get(caster)?.Publish(
                 new Events.LifePaidEvent(caster, LifeAmount, wasCost: true));
         }
         return true;
+    }
+
+    void ICost.Pay(Player player)
+    {
+        if (!Pay(player))
+            throw new Majik.Core.Domain.Exceptions.InvalidPlayerActionException($"Cannot pay {Description}.");
     }
 }

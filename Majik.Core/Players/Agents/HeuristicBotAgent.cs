@@ -1564,6 +1564,9 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // A card discarded as a cost: the policy shared by both bots.
         if (DiscardCostPolicy.TryChoose(req, out var discardAnswer))
             return Task.FromResult(discardAnswer);
+        // Graveyard cards exiled as a cost: the policy shared by both bots.
+        if (GraveyardExileCostPolicy.TryChoose(req, out var exileAnswer))
+            return Task.FromResult(exileAnswer);
         // #3880 — a pick made for another player goes against them.
         if (PickForAnotherPlayer.TryChoose(req, out var againstThem))
             return Task.FromResult(againstThem);

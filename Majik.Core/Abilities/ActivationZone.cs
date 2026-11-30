@@ -19,6 +19,7 @@ public static class ActivationZone
     public static ZoneType Of(IActivatedAbility ability)
     {
         ArgumentNullException.ThrowIfNull(ability);
+        if (ability is ActivatedAbility { ActivatedFrom: { } printed }) return printed;
         foreach (var cost in ability.Costs)
         {
             if (cost is DiscardSelfCost) return ZoneType.Hand;
