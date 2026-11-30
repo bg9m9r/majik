@@ -31,11 +31,14 @@ public sealed class DealsDamageEachCreatureTemplate : ISpellTemplate
         if (!m.Success) return null;
         // #4005 — the creatures the text names; a description the selector
         // cannot read is not bound (it would choose the wrong creatures).
+        // "... and each player" / "... and each planeswalker" is read too.
         var who = SweepDescription.DescriptionAt(oracleText, m.Index);
-        if (who is null || SweepDescription.Parse(who) is null) return null;
+        var also = SweepDescription.AlsoAt(oracleText, m.Index);
+        if (who is null || SweepDescription.Parse(who)?.WithAlso(also) is null) return null;
         return new Dictionary<string, string>
         {
             ["who"] = who,
+            ["also"] = also ?? string.Empty,
             ["n"] = m.Groups["n"].Value,
         };
     }
@@ -43,5 +46,16 @@ public sealed class DealsDamageEachCreatureTemplate : ISpellTemplate
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
         DamageSpellFactory.DealsDamageEachCreatureSpell(
             SpellTemplateHelpers.WordToInt(@params["n"]), ctx.Caster,
-            SweepDescription.Parse(@params["who"]));
+            Selection(@params));
+
+    /// <summary>#4005 — the shape with a description the selector cannot
+    /// read: no lower template may bind part of the card.</summary>
+    public bool Refuses(string oracleText) =>
+        Pattern.Matches(oracleText).Any(m =>
+            SweepDescription.DescriptionAt(oracleText, m.Index) is not { } who
+            || SweepDescription.Parse(who)?.WithAlso(SweepDescription.AlsoAt(oracleText, m.Index)) is null);
+
+    private static SweepDescription Selection(IReadOnlyDictionary<string, string> @params) =>
+        SweepDescription.Parse(@params["who"])?.WithAlso(@params.GetValueOrDefault("also"))
+        ?? throw new NotSupportedException($"each {@params["who"]}: not a description this template reads");
 }

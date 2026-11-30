@@ -351,18 +351,14 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
         // cards and across every in-sim cast of the same card. Pre-memo this
         // scan was the single largest allocation site in MCTS sandbox runs.
         var clauseText = clause + ".";
-        foreach (var t in _registry!.OrderedTemplates)
+        // A template that refuses the clause leaves it unbound (#4005).
+        if (_registry!.FirstExtraction(clauseText, cardName: "", t => ReferenceEquals(t, this)) is not { } hit)
+            return null;
+        return new EncodedClause
         {
-            if (ReferenceEquals(t, this)) continue;
-            var p = SpellTemplateBindHelper.CachedTryExtractParams(t, clauseText);
-            if (p is null) continue;
-            return new EncodedClause
-            {
-                t = t.Name,
-                p = p.ToDictionary(kv => kv.Key, kv => kv.Value),
-            };
-        }
-        return null;
+            t = hit.Template.Name,
+            p = hit.Params.ToDictionary(kv => kv.Key, kv => kv.Value),
+        };
     }
 
     private static List<string> SplitClauses(string text) =>

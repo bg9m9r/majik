@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Majik.Core.Api.Tests.DeckValidation;
 using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Zones;
@@ -192,5 +193,95 @@ public sealed class BoardWipesInAGameTests
         after!.Value.Bears.Should().Be(ZoneType.Graveyard, "the Bears entered the battlefield this turn");
         after.Value.Giants.Should().OnlyContain(z => z == ZoneType.Battlefield,
             "creatures already on the battlefield, on either side, did not enter this turn");
+    }
+
+    [Fact]
+    public async Task DamageEach_Earthquake_DealsXToEachPlayerToo()
+    {
+        var (t, _, _) = await CastWithBoth("Earthquake", ["Ornithopter"], x: 2);
+
+        t.Alice.LifeTotal.Should().Be(18, "Earthquake deals X damage to each player, its caster too");
+        t.Bob.LifeTotal.Should().Be(18, "Earthquake deals X damage to each player");
+    }
+
+    [Fact]
+    [Validates("Brotherhood's End", 1)]
+    public async Task Burn_BrotherhoodsEnd_FirstMode_DealsThreeToEachPlaneswalker_AndDestroysNoArtifact()
+    {
+        var board = new[] { "Karn, the Great Creator", "Jace, the Mind Sculptor", "Mind Stone" };
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Brotherhood's End"], Battlefield: [.. Lands, .. board]),
+            new Seat(Battlefield: [.. Lands, .. board]));
+        var spell = t.In(t.Alice, ZoneType.Hand, "Brotherhood's End");
+        var watched = new[] { t.Alice, t.Bob }.SelectMany(p => board.Select(n => t.In(p, ZoneType.Battlefield, n))).ToList();
+        t.ModeAnswer = 0;
+        Dictionary<ICard, (ZoneType Zone, int Loyalty)>? after = null;
+
+        await t.RunAsync(t.InMain(
+            () => LiveTable.Cast(spell),
+            () => { after = watched.ToDictionary(c => c, c => (c.Zone, (c as Planeswalker)?.Loyalty ?? -1)); return null; }));
+
+        t.Problems.Should().BeEmpty();
+        after.Should().NotBeNull("Brotherhood's End resolved and the main phase went on");
+        var karns = after!.Where(kv => kv.Key.Name == "Karn, the Great Creator").Select(kv => kv.Value).ToList();
+        karns.Should().HaveCount(2).And.OnlyContain(v => v.Zone == ZoneType.Battlefield && v.Loyalty == 2,
+            "3 damage to a planeswalker removes 3 loyalty counters (CR 120.3c): Karn 5 -> 2, on both sides");
+        after.Where(kv => kv.Key.Name == "Jace, the Mind Sculptor").Select(kv => kv.Value.Zone)
+            .Should().HaveCount(2).And.OnlyContain(z => z == ZoneType.Graveyard, "Jace 3 -> 0 loyalty is put into the graveyard (CR 704.5i)");
+        after.Where(kv => kv.Key.Name == "Mind Stone").Select(kv => kv.Value.Zone)
+            .Should().HaveCount(2).And.OnlyContain(z => z == ZoneType.Battlefield, "only the chosen mode happens: no artifact is destroyed");
+    }
+
+    [Fact]
+    [Validates("Brotherhood's End", 1)]
+    [Validates("Brotherhood's End", 3)]
+    public async Task Burn_BrotherhoodsEnd_SecondMode_DestroysOnlyArtifactsWithManaValueThreeOrLess_OnBothSides()
+    {
+        var board = new[] { "Wurmcoil Engine", "Mind Stone", "Ornithopter", "Spellskite", "Grizzly Bears" };
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Brotherhood's End"], Battlefield: [.. Lands, .. board]),
+            new Seat(Battlefield: [.. Lands, .. board]));
+        var spell = t.In(t.Alice, ZoneType.Hand, "Brotherhood's End");
+        var watched = new[] { t.Alice, t.Bob }.SelectMany(p => board.Select(n => t.In(p, ZoneType.Battlefield, n))).ToList();
+        t.ModeAnswer = 1;
+        Dictionary<ICard, (ZoneType Zone, int Damage)>? after = null;
+
+        await t.RunAsync(t.InMain(
+            () => LiveTable.Cast(spell),
+            () => { after = watched.ToDictionary(c => c, c => (c.Zone, (c as Creature)?.Damage ?? 0)); return null; }));
+
+        t.Problems.Should().BeEmpty();
+        after.Should().NotBeNull("Brotherhood's End resolved and the main phase went on");
+        IEnumerable<(ZoneType Zone, int Damage)> Of(string name) => after!.Where(kv => kv.Key.Name == name).Select(kv => kv.Value);
+        Of("Wurmcoil Engine").Should().HaveCount(2).And.OnlyContain(v => v.Zone == ZoneType.Battlefield && v.Damage == 0,
+            "mana value 6 is not 3 or less, on either side; and the damage mode was not chosen");
+        foreach (var small in new[] { "Mind Stone", "Ornithopter", "Spellskite" })
+            Of(small).Should().HaveCount(2).And.OnlyContain(v => v.Zone == ZoneType.Graveyard, $"{small} is an artifact with mana value 3 or less");
+        Of("Grizzly Bears").Should().HaveCount(2).And.OnlyContain(v => v.Zone == ZoneType.Battlefield && v.Damage == 0,
+            "not an artifact; and the damage mode was not chosen");
+    }
+
+    [Fact]
+    public async Task DestroyAll_SplitUp_TappedMode_DestroysOnlyTappedCreatures_OnBothSides()
+    {
+        var board = new[] { "Grizzly Bears", "Hill Giant" };
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Split Up"], Battlefield: [.. Lands, .. board]),
+            new Seat(Battlefield: [.. Lands, .. board]));
+        var spell = t.In(t.Alice, ZoneType.Hand, "Split Up");
+        var giants = new[] { t.In(t.Alice, ZoneType.Battlefield, "Hill Giant"), t.In(t.Bob, ZoneType.Battlefield, "Hill Giant") };
+        var bears = new[] { t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears"), t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears") };
+        t.ModeAnswer = 0;
+        (ZoneType[] Giants, ZoneType[] Bears)? after = null;
+
+        await t.RunAsync(t.InMain(
+            () => { foreach (var g in giants) ((Permanent)g).Tap(); return null; },
+            () => LiveTable.Cast(spell),
+            () => { after = (giants.Select(c => c.Zone).ToArray(), bears.Select(c => c.Zone).ToArray()); return null; }));
+
+        t.Problems.Should().BeEmpty();
+        after.Should().NotBeNull("Split Up resolved and the main phase went on");
+        after!.Value.Giants.Should().OnlyContain(z => z == ZoneType.Graveyard, "destroy all tapped creatures, on both sides");
+        after.Value.Bears.Should().OnlyContain(z => z == ZoneType.Battlefield, "an untapped creature is not named");
     }
 }

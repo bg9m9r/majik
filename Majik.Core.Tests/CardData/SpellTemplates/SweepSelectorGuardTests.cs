@@ -71,6 +71,8 @@ public class SweepSelectorGuardTests
     [InlineData("creatures [with mana value 2 or less]")]
     [InlineData("creature your opponents control")]
     [InlineData("attacking creatures")]
+    [InlineData("tapped creatures")]
+    [InlineData("untapped creatures")]
     [InlineData("creature except for creatures you control with flying")]
     public void SweepDescription_ReadsEveryDescriptionAnImplementedSweeperPrints(string text) =>
         SweepDescription.Parse(text).Should().NotBeNull();
@@ -79,9 +81,58 @@ public class SweepSelectorGuardTests
     [InlineData("other creatures")]
     [InlineData("creature with power 4 or greater")]
     [InlineData("white and/or blue creature")]
-    [InlineData("tapped creatures")]
     public void SweepDescription_DoesNotGuessAtWordsItCannotRead(string text) =>
         SweepDescription.Parse(text).Should().BeNull("a sweep it cannot read is not bound rather than choosing other creatures");
+
+    [Theory]
+    [InlineData("artifacts")]
+    [InlineData("artifacts with mana value 3 or less")]
+    [InlineData("nonland permanents")]
+    [InlineData("nonland permanents your opponents control")]
+    [InlineData("artifacts and enchantments")]
+    [InlineData("artifacts, creatures, and lands")]
+    [InlineData("enchantments you don't control")]
+    [InlineData("permanents except for artifacts and lands")]
+    [InlineData("creatures and planeswalkers")]
+    public void SweepDescription_ReadsThePermanentDescriptionsSweepersPrint(string text) =>
+        SweepDescription.ParsePermanents(text).Should().NotBeNull();
+
+    [Theory]
+    [InlineData("artifacts named Wirefly")]
+    [InlineData("permanents of the chosen type")]
+    [InlineData("lands target player controls")]
+    [InlineData("permanents other than this Equipment")]
+    [InlineData("nonland permanents with mana value X or less")]
+    [InlineData("artifacts, then ~ deals damage to each creature")]
+    [InlineData("permanents at the beginning of the next end step")]
+    public void SweepDescription_DoesNotDropWordsAfterAPermanentKind(string text) =>
+        SweepDescription.ParsePermanents(text).Should().BeNull("a word after the kind it cannot read is not dropped");
+
+    [Theory]
+    [InlineData("artifacts")]
+    [InlineData("artifacts and creatures")]
+    [InlineData("creatures and planeswalkers")]
+    public void SweepDescription_ACreatureSweepDoesNotReadOtherKinds(string text) =>
+        SweepDescription.Parse(text).Should().BeNull("a creature sweep reads creatures only; the permanent sweep reads the rest");
+
+    [Theory]
+    [InlineData("player", false, SweepDescription.DamagedPlayers.Each)]
+    [InlineData("opponent", false, SweepDescription.DamagedPlayers.Opponents)]
+    [InlineData("planeswalker", true, SweepDescription.DamagedPlayers.None)]
+    public void SweepDescription_ReadsTheSecondHalfOfADamageSweep(string also, bool planeswalkers, SweepDescription.DamagedPlayers players)
+    {
+        var read = SweepDescription.Every.WithAlso(also);
+        read.Should().NotBeNull();
+        read!.AlsoPlaneswalkers.Should().Be(planeswalkers);
+        read.AlsoPlayers.Should().Be(players);
+    }
+
+    [Theory]
+    [InlineData("creature you control")]
+    [InlineData("non-Bolas planeswalker")]
+    [InlineData("player instead")]
+    public void SweepDescription_DoesNotDropASecondHalfItCannotRead(string also) =>
+        SweepDescription.Every.WithAlso(also).Should().BeNull();
 
     private static string RepoRoot()
     {

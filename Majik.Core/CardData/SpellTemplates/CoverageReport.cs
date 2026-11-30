@@ -40,8 +40,7 @@ public sealed record CoverageReport(
         {
             total++;
             var ctx = new SpellBindContext(entity, synthCaster, _ => _, null, null);
-            var hitTemplate = registry.OrderedTemplates
-                .FirstOrDefault(t => t.TryBind(ctx) is not null);
+            var hitTemplate = registry.FirstBinding(ctx)?.Template;
 
             if (hitTemplate is null)
             {

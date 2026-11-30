@@ -177,10 +177,30 @@ internal static class DestroySpellFactory
             }) });
     }
 
-    // Generic wrath sweep — destroys every permanent matching the supplied
-    // predicate on the battlefield (every player's part, #4005). Used by
-    // DestroyAllPermanentsTemplate to handle "destroy all artifacts /
-    // enchantments / lands / nonland permanents / permanents / [combinations]".
+    // Generic wrath sweep (CR 701.7) — destroys every permanent on the
+    // battlefield that the text names ("artifacts with mana value 3 or
+    // less", "nonland permanents your opponents control", "artifacts,
+    // creatures, and lands"), whoever controls it (#4005). Used by
+    // DestroyAllPermanentsTemplate.
+    internal static SpellDefinition DestroyAllPermanentsSpell(
+        Majik.Core.Players.Player caster,
+        SweepDescription who,
+        bool cantBeRegenerated = false) => new(
+        Modes: Array.Empty<string>(), HasVariableX: false,
+        TargetRequests: Array.Empty<TargetRequest>(),
+        EffectFactory: p => new IEffect[] { Effect.WithContext($"destroy all {who.Text}", ctx =>
+        {
+            var reason = cantBeRegenerated
+                ? Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration
+                : Majik.Core.Zones.ZoneMoveReason.Destroy;
+            foreach (var c in who.SelectPermanents(caster, p, ctx.Game?.TurnState))
+            {
+                OracleSpellBinder.MoveToGraveyard(c, reason);
+            }
+        }) });
+
+    // The same sweep over a predicate: "destroy all Plains" and the other
+    // basic land types (DestroyAllBasicLandTypeTemplate).
     internal static SpellDefinition DestroyAllPermanentsSpell(
         Majik.Core.Players.Player caster,
         Func<ICard, bool> predicate,
@@ -189,7 +209,6 @@ internal static class DestroySpellFactory
         TargetRequests: Array.Empty<TargetRequest>(),
         EffectFactory: p => new IEffect[] { new Effect($"destroy all {label}", () =>
         {
-            // #4005 — every matching permanent, whoever controls it.
             var snap = EveryBattlefield.Permanents(caster, p).Where(predicate).ToList();
             foreach (var c in snap)
             {

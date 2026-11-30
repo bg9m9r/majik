@@ -147,9 +147,10 @@ internal static class DamageSpellFactory
                 var x = p.X ?? 0;
                 return new IEffect[] { Effect.WithContext($"deal X={x} to each {named.Text}", ctx =>
                 {
-                    foreach (var c in named.Select(caster, p, ctx.Game?.TurnState))
+                    // "... and each player" / "and each planeswalker" too.
+                    foreach (var damaged in named.SelectDamaged(caster, p, ctx.Game?.TurnState))
                     {
-                        c.TakeDamage(x);
+                        Majik.Core.Primitives.Fx.DealDamageAny(damaged, x);
                     }
                 }) };
             });
@@ -166,9 +167,10 @@ internal static class DamageSpellFactory
                 // #4005 — each creature on the battlefield that the text names,
                 // whoever controls it (the cast flow stamps every player on
                 // ChosenSpellParams).
-                foreach (var c in named.Select(caster, p, ctx.Game?.TurnState))
+                // "... and each player" / "and each planeswalker" too.
+                foreach (var damaged in named.SelectDamaged(caster, p, ctx.Game?.TurnState))
                 {
-                    c.TakeDamage(n);
+                    Majik.Core.Primitives.Fx.DealDamageAny(damaged, n);
                 }
             }) });
     }

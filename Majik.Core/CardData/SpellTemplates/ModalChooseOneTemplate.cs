@@ -135,25 +135,20 @@ public sealed class ModalChooseOneTemplate : ISpellTemplate
                 ctx.Effects, ctx.Stack, ctx.Replacements);
             SpellDefinition? def = null;
             var clauseIntent = Majik.Core.Cards.BotIntent.None;
-            foreach (var t in _registry.OrderedTemplates)
+            // A template that refuses the mode leaves it unbound (#4005).
+            if (_registry.FirstBinding(subCtx, t => t is ModalChooseOneTemplate) is { } hit)
             {
-                if (t is ModalChooseOneTemplate) continue; // avoid recursion
-                def = t.TryBind(subCtx);
-                if (def != null)
+                def = hit.Definition.WithIntentStamp(hit.Template.Intent);
+                clauseIntent = hit.Template.Intent;
+                // Composer matched: its own Intent is None by design, but
+                // each composed sub-template stamped its Intent onto the
+                // sub-clause's TargetRequests. Mode intent = union of
+                // those, so the modal's per-mode signal reflects the
+                // full clause's effect set.
+                if (clauseIntent == Majik.Core.Cards.BotIntent.None)
                 {
-                    def = def.WithIntentStamp(t.Intent);
-                    clauseIntent = t.Intent;
-                    // Composer matched: its own Intent is None by design, but
-                    // each composed sub-template stamped its Intent onto the
-                    // sub-clause's TargetRequests. Mode intent = union of
-                    // those, so the modal's per-mode signal reflects the
-                    // full clause's effect set.
-                    if (clauseIntent == Majik.Core.Cards.BotIntent.None)
-                    {
-                        foreach (var req in def.TargetRequests)
-                            clauseIntent |= req.Intent;
-                    }
-                    break;
+                    foreach (var req in def.TargetRequests)
+                        clauseIntent |= req.Intent;
                 }
             }
             modeDefs.Add(def);

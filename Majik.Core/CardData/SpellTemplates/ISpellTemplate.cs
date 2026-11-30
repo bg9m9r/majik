@@ -57,6 +57,17 @@ public interface ISpellTemplate
     /// </summary>
     bool CanBind(SpellBindContext ctx) => true;
 
+    /// <summary>
+    /// #4005 — whether this template recognises its effect in
+    /// <paramref name="oracleText"/> but cannot read all of it (a sweep whose
+    /// description has a word the selector does not read). The search for a
+    /// template then ends with nothing bound, whatever the priorities: any
+    /// other template would bind only part of the text (Martial Coup's
+    /// tokens without its wrath).
+    /// Default: <c>false</c>.
+    /// </summary>
+    bool Refuses(string oracleText) => false;
+
     // --------------------------------------------------------------------
     // Phase 2 seam: split parsing (oracle text → params) from construction
     // (params + ctx → SpellDefinition). Pre-compile pipeline runs
