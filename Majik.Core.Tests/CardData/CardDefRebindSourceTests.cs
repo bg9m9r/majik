@@ -28,9 +28,11 @@ namespace Majik.Core.Tests.CardData;
 ///     <see cref="ResolutionContext.Source"/> which is now the bearer.</item>
 /// </list>
 ///
-/// These three verbs were the only CardDef activated-ability verbs that captured
-/// the source card as their SUBJECT; every other verb is scoped to the
-/// controller or to chosen targets and already re-homes. That is what lets
+/// #4017 found more verbs that captured the card: "put a counter on this
+/// creature" (Walking Ballista's {4}), fight with itself, and the controller or
+/// damage source of the each-opponent and search verbs. They read the source
+/// at resolution too, and <see cref="CardDefRuntime_ReadsTheSourceAtResolution"/>
+/// guards the class. That is what lets
 /// <see cref="CardDefActivatedAbility"/> mark its output
 /// <see cref="ActivatedAbility.RebindSafe"/>.
 /// </summary>
@@ -163,5 +165,71 @@ public class CardDefRebindSourceTests
         {
             ZoneServiceRegistry.Remove(_alice);
         }
+    }
+
+    // -----------------------------------------------------------------------
+    // put_counter self (#4017) — Walking Ballista's "{4}: Put a +1/+1 counter
+    // on this creature", granted by Agatha's Soul Cauldron.
+    // -----------------------------------------------------------------------
+
+    [Fact]
+    public async Task PutCounterSelf_RebindToBearer_PutsTheCounterOnTheBearer()
+    {
+        var ballista = (Creature)Majik.Core.CardData.Factories.WalkingBallistaFactory.Create(_alice);
+        ballista.SetZone(ZoneType.Exile);
+        var putCounter = ballista.Abilities.OfType<ActivatedAbility>()
+            .Single(a => a.Costs.All(c => c is not Majik.Core.Costs.RemovePlusOnePlusOneCounterCost));
+
+        var bearer = new Creature("Bearer", "1G", 2, 2);
+        bearer.SetOwner(_alice);
+        bearer.ChangeController(_alice);
+        bearer.SetZone(ZoneType.Battlefield);
+
+        await putCounter.RebindTo(bearer, _alice).ResolveAsync(agent: null, game: null);
+
+        bearer.Counters.Count(Majik.Core.Counters.CounterType.PlusOnePlusOne).Should().Be(1,
+            "\"this creature\" is the bearer of the granted ability (CR 113.7, 707.2)");
+        ballista.Counters.Count(Majik.Core.Counters.CounterType.PlusOnePlusOne).Should().Be(0,
+            "the exiled card the ability came from gets nothing");
+    }
+
+    [Fact]
+    public async Task PutCounterSelf_NormalPlay_PutsTheCounterOnTheCardItself()
+    {
+        var ballista = (Creature)Majik.Core.CardData.Factories.WalkingBallistaFactory.Create(_alice);
+        ballista.SetZone(ZoneType.Battlefield);
+        var putCounter = ballista.Abilities.OfType<ActivatedAbility>()
+            .Single(a => a.Costs.All(c => c is not Majik.Core.Costs.RemovePlusOnePlusOneCounterCost));
+
+        await putCounter.ResolveAsync(agent: null, game: null);
+
+        ballista.Counters.Count(Majik.Core.Counters.CounterType.PlusOnePlusOne).Should().Be(1);
+    }
+
+    /// <summary>
+    /// The class guard: a data-driven ability is marked rebind-safe, so no
+    /// verb may read "this permanent" from the card captured at build time.
+    /// Every read of the card as a permanent or creature in CardDefRuntime
+    /// goes through <c>ctx.Source</c> first; the one exception is a
+    /// trigger condition (no resolution context), listed here.
+    /// </summary>
+    [Fact]
+    public void CardDefRuntime_ReadsTheSourceAtResolution()
+    {
+        var path = Path.Combine(RepoRoot(), "Majik.Core", "CardData", "Definitions", "CardDefRuntime.cs");
+        var captured = File.ReadAllLines(path)
+            .Select((l, i) => (Line: l.Trim(), No: i + 1))
+            .Where(l => System.Text.RegularExpressions.Regex.IsMatch(l.Line, @"\bcard (is|as) (Permanent|Creature)\b|\((Permanent|Creature)\)card\b"))
+            .Where(l => !l.Line.Contains("ctx.Source", StringComparison.Ordinal))
+            .Select(l => l.Line).ToList();
+        captured.Should().BeEquivalentTo(new[] { "card is Permanent permanent" },
+            "a rebind-safe verb reads the permanent it acts on from ResolutionContext.Source (#4017); only a trigger condition reads the card");
+    }
+
+    private static string RepoRoot([System.Runtime.CompilerServices.CallerFilePath] string here = "")
+    {
+        var dir = Path.GetDirectoryName(here)!;
+        while (!File.Exists(Path.Combine(dir, "Majik.sln"))) dir = Path.GetDirectoryName(dir)!;
+        return dir;
     }
 }

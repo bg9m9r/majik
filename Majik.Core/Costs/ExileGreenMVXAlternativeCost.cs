@@ -36,8 +36,12 @@ namespace Majik.Core.Costs;
 /// green variant. Future Shoal siblings (Disrupting Shoal = blue, etc.)
 /// can reuse this class with the appropriate <see cref="ManaColor"/>.
 /// </summary>
-public sealed class ExileGreenMVXAlternativeCost : IAlternativeCost
+public sealed class ExileGreenMVXAlternativeCost : IAlternativeCostWithX
 {
+    /// <summary>CR 107.3b — this alternative cost includes X: X is the
+    /// exiled card's mana value, declared with the cost.</summary>
+    public int X => RequiredManaValue;
+
     /// <summary>The required color of the exiled card (green for Nourishing
     /// Shoal; other colors for cycle siblings).</summary>
     public ManaColor RequiredColor { get; }
