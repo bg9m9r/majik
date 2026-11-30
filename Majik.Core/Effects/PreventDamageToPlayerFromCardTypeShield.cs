@@ -26,7 +26,7 @@ namespace Majik.Core.Effects;
 /// <see cref="IEndOfTurnExpirable"/> — Serra's Emissary's protection is a
 /// static, not a "this turn" effect.
 /// </summary>
-public sealed class PreventDamageToPlayerFromCardTypeShield : IReplacementEffect<DamageIntent>
+public sealed class PreventDamageToPlayerFromCardTypeShield : IDamagePrevention
 {
     private readonly Permanent _source;
     private readonly CardType _type;

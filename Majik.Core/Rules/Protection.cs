@@ -16,7 +16,49 @@ namespace Majik.Core.Rules;
 /// </summary>
 public static class Protection
 {
-    public static bool HasProtectionFromColor(ICard card, ManaColor color)
+    /// <summary>
+    /// A source with no characteristics: what targeting asks about when it
+    /// does not know the spell or ability's source. Only "protection from
+    /// everything" (CR 702.16j) matches it.
+    /// </summary>
+    public static readonly object UnknownSource = new();
+
+    /// <summary>
+    /// #3892 — THE protection predicate (CR 702.16). True when
+    /// <paramref name="protectedObject"/> (a card or permanent, or a player)
+    /// has protection from <paramref name="source"/> (a card, a spell, an
+    /// ability, or the object an ability or damage comes from). Damage
+    /// (702.16e, via <see cref="Effects.ProtectionDamagePrevention"/>),
+    /// enchant/equip/fortify and the state-based unattach (702.16c-d,
+    /// 704.5m-n), blocking (702.16f) and targeting (702.16b) all ask this.
+    /// </summary>
+    public static bool IsProtectedFrom(object? protectedObject, object? source)
+    {
+        if (protectedObject is null || source is null) return false;
+        if (ReferenceEquals(protectedObject, source)) return false;
+        switch (protectedObject)
+        {
+            case ICard card:
+                foreach (var p in card.Abilities.OfType<ProtectionAbility>())
+                {
+                    if (!p.IsCurrentlyActive) continue;
+                    foreach (var q in p.Qualities)
+                        if (q.Matches(source)) return true;
+                }
+                return false;
+            case Players.Player player:
+                // CR 702.16 — a player's protection from a card type (Serra's Emissary).
+                if (ProtectionQuality.Characteristics.Card(source) is not { } sourceCard) return false;
+                foreach (CardType type in Enum.GetValues<CardType>())
+                    if (sourceCard.HasType(type) && PlayerStaticAbilities.HasProtectionFromCardType(player, type))
+                        return true;
+                return false;
+            default:
+                return false;
+        }
+    }
+
+    internal static bool HasProtectionFromColor(ICard card, ManaColor color)
     {
         if (card == null) throw new ArgumentNullException(nameof(card));
         var name = color switch
@@ -32,7 +74,7 @@ public static class Protection
             q == name || q == "all colors" || q == "everything");
     }
 
-    public static bool HasProtectionFromCardType(ICard card, CardType type)
+    internal static bool HasProtectionFromCardType(ICard card, CardType type)
     {
         if (card == null) throw new ArgumentNullException(nameof(card));
         var plural = type switch
@@ -51,7 +93,7 @@ public static class Protection
 
     /// <summary>CR 702.16j — protection from everything: protection from each
     /// object, whatever its characteristics.</summary>
-    public static bool HasProtectionFromEverything(ICard card)
+    internal static bool HasProtectionFromEverything(ICard card)
     {
         if (card == null) throw new ArgumentNullException(nameof(card));
         return Qualities(card).Any(q => q == "everything");
@@ -77,7 +119,7 @@ public static class Protection
     /// participate — colour / card-type / name qualities are skipped here and
     /// handled by their dedicated helpers.
     /// </summary>
-    public static bool HasProtectionFromSubtype(ICard card, ICard source)
+    internal static bool HasProtectionFromSubtype(ICard card, ICard source)
     {
         if (card == null) throw new ArgumentNullException(nameof(card));
         if (source == null) throw new ArgumentNullException(nameof(source));
@@ -134,31 +176,6 @@ public static class Protection
             && Enum.IsDefined(subtype);
     }
 
-    /// <summary>
-    /// CR 702.16 — true if any <see cref="ProtectionAbility"/> on
-    /// <paramref name="card"/> matches the resolving
-    /// <paramref name="source"/> spell via its
-    /// <see cref="ProtectionAbility.SpellPredicate"/> (used by
-    /// "protection from coloured spells" / "from multicoloured spells"
-    /// shapes where the colour / type / name string surface doesn't
-    /// reduce the clause to a single token). Plain colour / type / name
-    /// protections without a predicate are skipped here — callers fall
-    /// back to <see cref="HasProtectionFromColor"/> /
-    /// <see cref="HasProtectionFromCardType"/> for those.
-    /// </summary>
-    public static bool HasProtectionFromSpell(ICard card, Majik.Core.Spells.ISpell source)
-    {
-        if (card == null) throw new ArgumentNullException(nameof(card));
-        if (source == null) throw new ArgumentNullException(nameof(source));
-        foreach (var p in card.Abilities.OfType<ProtectionAbility>())
-        {
-            // Skip conditional clauses whose gate is currently false
-            // (Etched Champion outside Metalcraft).
-            if (!p.IsCurrentlyActive) continue;
-            if (p.SpellPredicate is { } pred && pred(source)) return true;
-        }
-        return false;
-    }
 
     /// <summary>
     /// Active-only qualities scan — conditional protection clauses

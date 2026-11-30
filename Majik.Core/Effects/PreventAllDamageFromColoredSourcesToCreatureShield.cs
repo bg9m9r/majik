@@ -30,7 +30,7 @@ namespace Majik.Core.Effects;
 ///   - Anything else: colourless, shield does not apply.
 /// </summary>
 public sealed class PreventAllDamageFromColoredSourcesToCreatureShield
-    : IReplacementEffect<DamageIntent>, IEndOfTurnExpirable
+    : IDamagePrevention, IEndOfTurnExpirable
 {
     private readonly Creature _target;
     private readonly ManaColor _color;

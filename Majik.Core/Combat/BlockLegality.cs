@@ -138,23 +138,10 @@ public static class BlockLegality
         return true;
     }
 
-    /// <summary>CR 702.16b / 702.16f — protection from a quality the blocker
-    /// has means the attacker can't be blocked by it: a colour (read from its
-    /// effective colours), a card type it has ("protection from creatures",
-    /// "from artifacts"), a creature type, or everything.</summary>
-    private static bool AttackerProtectedFrom(Permanent attacker, Permanent blocker, ContinuousEffectsService? fx)
-    {
-        foreach (var c in blocker.GetEffectiveColors())
-        {
-            if (Majik.Core.Rules.Protection.HasProtectionFromColor(attacker, c)) return true;
-        }
-        foreach (var type in EffectiveTypes(blocker, fx))
-        {
-            if (Majik.Core.Rules.Protection.HasProtectionFromCardType(attacker, type)) return true;
-        }
-        return Majik.Core.Rules.Protection.HasProtectionFromEverything(attacker)
-            || Majik.Core.Rules.Protection.HasProtectionFromSubtype(attacker, blocker);
-    }
+    /// <summary>CR 702.16f — an attacker with protection from a quality the
+    /// blocker has can't be blocked by it. The one predicate (#3892).</summary>
+    private static bool AttackerProtectedFrom(Permanent attacker, Permanent blocker, ContinuousEffectsService? fx) =>
+        Majik.Core.Rules.Protection.IsProtectedFrom(attacker, blocker);
 
     private static readonly (string Keyword, CardSubtype Land)[] Landwalks =
     {

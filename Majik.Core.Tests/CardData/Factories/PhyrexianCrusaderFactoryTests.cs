@@ -47,7 +47,7 @@ public class PhyrexianCrusaderFactoryTests
     [Fact]
     public void PhyrexianCrusader_Identity()
     {
-        var c = PhyrexianCrusaderFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(PhyrexianCrusaderFactory.Create(_alice));
 
         c.Name.Should().Be("Phyrexian Crusader");
         c.ManaCost.Should().Be("{1}{B}{B}");
@@ -68,7 +68,7 @@ public class PhyrexianCrusaderFactoryTests
     [Fact]
     public void PhyrexianCrusader_HasFirstStrike()
     {
-        var c = PhyrexianCrusaderFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(PhyrexianCrusaderFactory.Create(_alice));
 
         CombatAbilities.HasFirstStrike(c).Should().BeTrue(
             "CR 702.7 — First strike keyword marker is wired");
@@ -83,7 +83,7 @@ public class PhyrexianCrusaderFactoryTests
     [Fact]
     public void PhyrexianCrusader_HasIndependentProtectionFromRedAndWhite()
     {
-        var c = PhyrexianCrusaderFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(PhyrexianCrusaderFactory.Create(_alice));
 
         var protections = c.Abilities.OfType<ProtectionAbility>()
             .Select(p => p.Quality)
@@ -107,7 +107,7 @@ public class PhyrexianCrusaderFactoryTests
     [Fact]
     public void PhyrexianCrusader_HasProtectionFromColor_RedAndWhite_True()
     {
-        var c = PhyrexianCrusaderFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(PhyrexianCrusaderFactory.Create(_alice));
 
         Protection.HasProtectionFromColor(c, ManaColor.Red).Should().BeTrue(
             "Protection from red — CR 702.16");
@@ -118,7 +118,7 @@ public class PhyrexianCrusaderFactoryTests
     [Fact]
     public void PhyrexianCrusader_HasProtectionFromColor_OtherColors_False()
     {
-        var c = PhyrexianCrusaderFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(PhyrexianCrusaderFactory.Create(_alice));
 
         Protection.HasProtectionFromColor(c, ManaColor.Blue).Should().BeFalse();
         Protection.HasProtectionFromColor(c, ManaColor.Black).Should().BeFalse();
@@ -132,7 +132,7 @@ public class PhyrexianCrusaderFactoryTests
     [Fact]
     public void PhyrexianCrusader_HasInfectKeywordMarker()
     {
-        var c = PhyrexianCrusaderFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(PhyrexianCrusaderFactory.Create(_alice));
 
         c.Abilities.OfType<KeywordAbility>().Should().Contain(k =>
             string.Equals(k.Keyword, "Infect", System.StringComparison.OrdinalIgnoreCase),

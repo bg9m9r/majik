@@ -165,16 +165,6 @@ public class Player
     public bool HasShroud =>
         Majik.Core.Rules.PlayerStaticAbilities.HasShroud(this);
 
-    /// <summary>
-    /// CR 702.16 — player-level protection from a card type. True iff at least
-    /// one active grant gives this player protection from
-    /// <paramref name="type"/> (Serra's Emissary's "You ... have protection
-    /// from the chosen card type"). A spell or ability whose source is of that
-    /// card type can't target this player, and combat/spell damage from such a
-    /// source to this player is prevented (CR 702.16e).
-    /// </summary>
-    public bool HasProtectionFromCardType(Cards.Types.CardType type) =>
-        Majik.Core.Rules.PlayerStaticAbilities.HasProtectionFromCardType(this, type);
 
     // ── CR 122 — counters on PLAYERS (poison / energy / experience / …) ──────
     //
