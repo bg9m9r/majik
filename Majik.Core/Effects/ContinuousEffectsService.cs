@@ -407,9 +407,14 @@ public sealed class ContinuousEffectsService
         if (t_passes.Add((this, permanent, kind))) return true;
         if (ReportedReentry.TryAdd(permanent, new object()))
         {
-            Majik.Core.Game.EngineDiagnostics.Report(
-                new InvalidOperationException($"Layer pass re-entered for {permanent.Name} ({kind})."),
-                $"{permanent.Name}: a continuous effect's applicability depends on the layer pass it is part of (CR 613); its printed characteristics were used for the inner read");
+            // Thrown and caught so the report carries this frame: a fault
+            // signature then names the re-entry (#3890), not "no engine frame".
+            try { throw new InvalidOperationException($"Layer pass re-entered for {permanent.Name} ({kind})."); }
+            catch (InvalidOperationException reentry)
+            {
+                Majik.Core.Game.EngineDiagnostics.Report(reentry,
+                    $"{permanent.Name}: a continuous effect's applicability depends on the layer pass it is part of (CR 613); its printed characteristics were used for the inner read");
+            }
         }
         return false;
     }

@@ -465,9 +465,9 @@ GoryoVengeance	sideboard	Force of Negation	2	works
 GoryoVengeance	sideboard	Prismatic Ending	2	works	
 GoryoVengeance	sideboard	Surgical Extraction	2	works	
 GoryoVengeance	sideboard	Thoughtseize	2	works	
-GrixisReanimator	main	Abhorrent Oculus	3	missing ability	line 1 As an additional cost to cast this spell, exile six cards...
+GrixisReanimator	main	Abhorrent Oculus	3	cannot be cast	not offered as a cast with mana and targets available
 GrixisReanimator	main	Archon of Cruelty	4	works	
-GrixisReanimator	main	Bitter Triumph	1	missing ability	line 1 As an additional cost to cast this spell, discard a card ...
+GrixisReanimator	main	Bitter Triumph	1	works	
 GrixisReanimator	main	Blood Crypt	1	works	
 GrixisReanimator	main	Bloodstained Mire	4	works	
 GrixisReanimator	main	Emperor of Bones	4	works	
@@ -586,7 +586,7 @@ Neobrand	main	Autochthon Wurm	1	works
 Neobrand	main	Burning-Tree Emissary	4	works	
 Neobrand	main	Chancellor of the Tangle	4	cannot tell	line 1 You may reveal this card from your opening hand. If you d...
 Neobrand	main	Eladamri's Call	4	works	
-Neobrand	main	Eldritch Evolution	4	missing ability	line 1 As an additional cost to cast this spell, sacrifice a cre...
+Neobrand	main	Eldritch Evolution	4	works	
 Neobrand	main	Forest	4	works	
 Neobrand	main	Generous Ent	4	works	
 Neobrand	main	Glimpse of Tomorrow	2	cannot tell	suspended with 3 time counters (CR 702.62a); it is cast at a later upkeep, after this one-turn position (SuspendInAGameTests plays it out)
@@ -594,7 +594,7 @@ Neobrand	main	Griselbrand	4	works
 Neobrand	main	Laboratory Maniac	1	cannot tell	line 1 If you would draw a card while your library has no cards ...
 Neobrand	main	Manamorphose	4	works	
 Neobrand	main	Misty Rainforest	2	works	
-Neobrand	main	Neoform	4	missing ability	line 1 As an additional cost to cast this spell, sacrifice a cre...
+Neobrand	main	Neoform	4	works	
 Neobrand	main	Nourishing Shoal	2	missing ability	line 1 You may exile a green card with mana value X from your ha...
 Neobrand	main	Pact of Negation	2	cannot tell	line 2 At the beginning of your next upkeep, pay {3}{U}{U}. If y...
 Neobrand	main	Stomping Ground	2	works	
@@ -706,7 +706,7 @@ RubyStorm	sideboard	Grapeshot	1	works
 RubyStorm	sideboard	Pyroclasm	2	works	
 RubyStorm	sideboard	Pyromancer Ascension	1	works	
 RubyStorm	sideboard	Roiling Vortex	2	works	
-SultaiMidrange	main	Abhorrent Oculus	4	missing ability	line 1 As an additional cost to cast this spell, exile six cards...
+SultaiMidrange	main	Abhorrent Oculus	4	cannot be cast	not offered as a cast with mana and targets available
 SultaiMidrange	main	Birthing Ritual	4	works	
 SultaiMidrange	main	Boseiju, Who Endures	1	works	
 SultaiMidrange	main	Breeding Pool	1	works	

@@ -1,6 +1,7 @@
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Costs;
@@ -19,8 +20,11 @@ namespace Majik.Core.Costs;
 /// payment, <see cref="Discarded"/> exposes the chosen card for downstream
 /// effects that reference "the discarded creature".
 /// </summary>
-public sealed class DiscardACreatureCardAdditionalCost : IAdditionalCost
+public sealed class DiscardACreatureCardAdditionalCost : IChooseAdditionalCostPayment
 {
+    /// <summary>The creature card chosen to discard.</summary>
+    public ICard? Target { get; set; }
+
     /// <summary>
     /// The creature card actually discarded once <see cref="Pay"/> has
     /// succeeded. Null before payment.
@@ -37,10 +41,12 @@ public sealed class DiscardACreatureCardAdditionalCost : IAdditionalCost
     /// <see cref="CardType.Creature"/> (so Artifact Creatures and tribal
     /// instants with the Creature type both qualify — CR 301.1 / CR 302.1).
     /// </remarks>
-    public bool CanPay(Player caster)
+    public bool CanPay(Player caster) => CanPayToCast(caster, null);
+
+    public bool CanPayToCast(Player caster, ICard? spell)
     {
         if (caster == null) return false;
-        return caster.Zones.Hand.GetCards()
+        return AdditionalCostHand.Without(caster, spell)
             .Any(c => c.HasType(CardType.Creature));
     }
 
@@ -55,8 +61,10 @@ public sealed class DiscardACreatureCardAdditionalCost : IAdditionalCost
     public bool Pay(Player caster)
     {
         if (caster == null) return false;
-        var pick = caster.Zones.Hand.GetCards()
-            .FirstOrDefault(c => c.HasType(CardType.Creature));
+        // CR 400.7 — a chosen card counts only while it is still in hand.
+        var pick = Target is { } nominee && caster.Zones.Hand.ContainsCard(nominee) && nominee.HasType(CardType.Creature)
+            ? nominee
+            : caster.Zones.Hand.GetCards().FirstOrDefault(c => c.HasType(CardType.Creature));
         if (pick == null) return false;
 
         // CR 701.8 — route through the central discard chokepoint so a
@@ -66,4 +74,24 @@ public sealed class DiscardACreatureCardAdditionalCost : IAdditionalCost
         Discarded = pick;
         return true;
     }
+
+    /// <summary>CR 601.2f — the caster chooses which creature card when there
+    /// is more than one.</summary>
+    public ChoiceRequest? BuildChoiceRequest(Player caster)
+    {
+        if (caster == null || Target != null) return null;
+        var creatures = caster.Zones.Hand.GetCards().Where(c => c.HasType(CardType.Creature)).ToList();
+        if (creatures.Count <= 1) return null;
+        return new ChoiceRequest(
+            Kind: ChoiceKind.PickOne,
+            Description: $"Choose a creature card to discard ({Description})",
+            Min: 1,
+            Max: 1,
+            Candidates: creatures.Cast<object>().ToList(),
+            Intent: BotIntent.DiscardCost,
+            Optional: false);
+    }
+
+    public void ApplyChoice(IReadOnlyList<object> chosen) =>
+        Target = chosen?.OfType<ICard>().FirstOrDefault();
 }

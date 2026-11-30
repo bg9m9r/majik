@@ -56,10 +56,12 @@ public sealed class DiscardACardOrPayManaAdditionalCost : IAdditionalCost
     /// after mana abilities are activated; the cast flow gives the caster
     /// the chance to float mana before this check).
     /// </remarks>
-    public bool CanPay(Player caster)
+    public bool CanPay(Player caster) => CanPayToCast(caster, null);
+
+    public bool CanPayToCast(Player caster, ICard? spell)
     {
         if (caster == null) return false;
-        var hasHandCard = caster.Zones.Hand.GetCards().Any();
+        var hasHandCard = AdditionalCostHand.Without(caster, spell).Any();
         var hasEnoughMana = caster.ManaPool.Pay(ManaAmount).Success;
         return hasHandCard || hasEnoughMana;
     }

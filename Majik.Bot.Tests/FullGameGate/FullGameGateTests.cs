@@ -46,6 +46,8 @@ public class FullGameGateTests
         // fixed by clearing marked damage on battlefield entry (CR 704.5g);
         // a future runaway ends as a Draw|LoopSafetyNet signature, which fails
         // the gate as new.
+        ["ContainedFault|InvalidOperationException|Majik.Core.Effects.ContinuousEffectsService.EnterPass"] =
+            new("two Wild Nacatls each run a full layer pass on the other to read its land subtypes (CR 613); DomainZoo vs SultaiMidrange, seed 1", 3890),
     };
 
     /// <summary>Parallel shards: one per core, or MAJIK_GATE_SHARDS to try

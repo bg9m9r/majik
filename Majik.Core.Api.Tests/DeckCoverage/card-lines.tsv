@@ -1,7 +1,7 @@
 card	line	kind	verdict	why	text
-Abhorrent Oculus	1	CastCost	absent	cast without paying it	As an additional cost to cast this spell, exile six cards from your graveyard.
-Abhorrent Oculus	2	Keyword:Flying	present	on the creature in play	Flying
-Abhorrent Oculus	3	Triggered	present	triggered ability	At the beginning of each opponent's upkeep, manifest dread.
+Abhorrent Oculus	1	CastCost	cannot tell	a cost written in text: not visible as an object	As an additional cost to cast this spell, exile six cards from your graveyard.
+Abhorrent Oculus	2	Keyword:Flying	present	keyword marker	Flying
+Abhorrent Oculus	3	Triggered	cannot tell	the permanent never reached the battlefield	At the beginning of each opponent's upkeep, manifest dread.
 Abrade	1	SpellText	judged by the cast	spell text: judged by the cast	Choose one —
 Abrade	2	SpellText	judged by the cast	spell text: judged by the cast	• Abrade deals 3 damage to target creature.
 Abrade	3	SpellText	judged by the cast	spell text: judged by the cast	• Destroy target artifact.
@@ -52,7 +52,7 @@ Basking Broodscale	1	Keyword:Devoid	present	colourless	Devoid
 Basking Broodscale	2	Activated	present	activated: resolved and changed the game	{1}{G}: Adapt 1.
 Basking Broodscale	3	Triggered	present	triggered ability	Whenever one or more +1/+1 counters are put on this creature, you may create a 0/1 colorless Eldrazi Spawn creature token with "Sacrifice this token: Add {C}."
 Birthing Ritual	1	Triggered	present	triggered ability	At the beginning of your end step, if you control a creature, look at the top seven cards of your library. Then you may sacrifice a creature. If you do, you may put a creature card with mana value X or less from among those cards onto the battlefield, where X is 1 plus the sacrificed creature's mana value. Put the rest on the bottom of your library in a random order.
-Bitter Triumph	1	CastCost	absent	cast without paying it	As an additional cost to cast this spell, discard a card or pay 3 life.
+Bitter Triumph	1	CastCost	present	paid as it was cast	As an additional cost to cast this spell, discard a card or pay 3 life.
 Bitter Triumph	2	SpellText	judged by the cast	spell text: judged by the cast	Destroy target creature or planeswalker.
 Blade of the Bloodchief	1	Triggered	present	triggered ability	Whenever a creature dies, put a +1/+1 counter on equipped creature. If equipped creature is a Vampire, put two +1/+1 counters on it instead.
 Blade of the Bloodchief	2	Keyword:Equip	present	activated: resolved and changed the game	Equip {1}
@@ -166,7 +166,7 @@ Eldrazi Displacer	1	Keyword:Devoid	present	colourless	Devoid
 Eldrazi Displacer	2	Activated	present	activated: resolved and changed the game	{2}{C}: Exile another target creature, then return it to the battlefield tapped under its owner's control.
 Eldrazi Temple	1	Mana	present	mana ability	{T}: Add {C}.
 Eldrazi Temple	2	Mana	present	mana ability	{T}: Add {C}{C}. Spend this mana only to cast colorless Eldrazi spells or activate abilities of colorless Eldrazi.
-Eldritch Evolution	1	CastCost	absent	cast without paying it	As an additional cost to cast this spell, sacrifice a creature.
+Eldritch Evolution	1	CastCost	present	paid as it was cast	As an additional cost to cast this spell, sacrifice a creature.
 Eldritch Evolution	2	SpellText	judged by the cast	spell text: judged by the cast	Search your library for a creature card with mana value X or less, where X is 2 plus the sacrificed creature's mana value. Put that card onto the battlefield, then shuffle. Exile Eldritch Evolution.
 Elegant Parlor	1	Static	present	entered tapped	This land enters tapped.
 Elegant Parlor	2	Triggered	present	triggered ability	When this land enters, surveil 1.
@@ -390,7 +390,7 @@ Necrodominance	1	Static	present	static ability or continuous effect	Skip your dr
 Necrodominance	2	Triggered	present	triggered ability	At the beginning of your end step, you may pay any amount of life. If you do, draw that many cards.
 Necrodominance	3	Static	present	static ability or continuous effect	Your maximum hand size is five.
 Necrodominance	4	Static	cannot tell	no object of its shape; left over: 1 unmatched activated, 3 event handlers	If a card or token would be put into your graveyard from anywhere, exile it instead.
-Neoform	1	CastCost	absent	cast without paying it	As an additional cost to cast this spell, sacrifice a creature.
+Neoform	1	CastCost	present	paid as it was cast	As an additional cost to cast this spell, sacrifice a creature.
 Neoform	2	SpellText	judged by the cast	spell text: judged by the cast	Search your library for a creature card with mana value equal to 1 plus the sacrificed creature's mana value, put that card onto the battlefield with an additional +1/+1 counter on it, then shuffle.
 Nishoba Brawler	1	Keyword:Trample	present	on the creature in play	Trample
 Nishoba Brawler	2	Static	absent	its condition holds but it is 0/3, its printed size	Domain — Nishoba Brawler's power is equal to the number of basic land types among lands you control.

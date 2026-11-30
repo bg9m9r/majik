@@ -16,6 +16,23 @@ public interface IAdditionalCost
     string Description { get; }
     bool CanPay(Player caster);
     bool Pay(Player caster);
+
+    /// <summary>
+    /// CR 601.2a, 601.2g — whether the cost can be paid when
+    /// <paramref name="spell"/> is cast. The spell is on the stack by the time
+    /// costs are paid, so a cost that reads the hand does not count it (a
+    /// discard cost with only the spell in hand cannot be paid). Defaults to
+    /// <see cref="CanPay"/>.
+    /// </summary>
+    bool CanPayToCast(Player caster, Majik.Core.Cards.ICard? spell) => CanPay(caster);
+}
+
+/// <summary>The caster's hand as an additional cost sees it while
+/// <c>spell</c> is being cast: without the spell itself (CR 601.2a).</summary>
+public static class AdditionalCostHand
+{
+    public static IEnumerable<Majik.Core.Cards.ICard> Without(Player caster, Majik.Core.Cards.ICard? spell) =>
+        caster.Zones.Hand.GetCards().Where(c => !ReferenceEquals(c, spell));
 }
 
 /// <summary>

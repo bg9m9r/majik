@@ -48,6 +48,22 @@ public static class SpellSupport
         return definitions(card, caster) is null;
     }
 
+    /// <summary>
+    /// The spell cannot be cast now: it is unsupported
+    /// (<see cref="IsUnsupported"/>), or an additional cost its definition
+    /// carries (the printed "As an additional cost to cast this spell, …",
+    /// #4014) cannot be paid (CR 601.2g). Every site that offers or proposes a
+    /// cast asks this.
+    /// </summary>
+    public static bool CannotBeCast(
+        ICard card, Player caster, Func<ICard, Player, SpellDefinition?>? definitions)
+    {
+        if (IsUnsupported(card, caster, definitions)) return true;
+        if (definitions is null) return false;
+        return definitions(card, caster) is { } definition
+            && definition.AdditionalCostsOrEmpty.Any(c => !c.CanPayToCast(caster, card));
+    }
+
     /// <summary>The reason shown to a player whose cast of an unsupported spell is rejected.</summary>
     public static string NotSupportedMessage(ICard card) =>
         $"{card.Name} is not supported yet: the engine has no rules for this spell, so it can't be cast.";

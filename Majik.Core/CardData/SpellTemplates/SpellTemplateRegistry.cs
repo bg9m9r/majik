@@ -28,7 +28,9 @@ public sealed class SpellTemplateRegistry
             if (t.TryBind(ctx) is not { } def) continue;
             // A lower-priority template would bind only part of the text.
             if (computedX && def.HasVariableX) return null;
-            return def.WithIntentStamp(t.Intent);
+            // #4014 — the printed additional cost goes with the definition, or
+            // the card is not bound (a lower template would drop it too).
+            return PrintedAdditionalCost.Attach(def, ctx.Entity, ctx.EventBus)?.WithIntentStamp(t.Intent);
         }
         return null;
     }

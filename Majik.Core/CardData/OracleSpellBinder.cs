@@ -317,7 +317,8 @@ public static class OracleSpellBinder
             : JsonSerializer.Deserialize<Dictionary<string, string>>(paramsJson)
               ?? new Dictionary<string, string>();
 
-        return template.Rehydrate(@params, ctx).WithIntentStamp(template.Intent);
+        // #4014 — the printed additional cost goes with the definition.
+        return PrintedAdditionalCost.Attach(template.Rehydrate(@params, ctx), entity, eventBus)?.WithIntentStamp(template.Intent);
     }
 
     internal static void MoveToExile(ICard card)

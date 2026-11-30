@@ -91,6 +91,7 @@ public sealed class ResolutionPaymentClassGuardTests
         ["Majik.Core/Costs/ManaPaymentResolver.cs"] = (4, "the payment rule itself"),
         ["Majik.Core/Costs/MultikickerAdditionalCost.cs"] = (1, CastCost),
         ["Majik.Core/Costs/OffspringAdditionalCost.cs"] = (2, CastCost),
+        ["Majik.Core/Costs/RevealCardOrPayManaAdditionalCost.cs"] = (2, CastCost),
         ["Majik.Core/Costs/SacrificeCreatureOrPayManaAdditionalCost.cs"] = (2, CastCost),
         ["Majik.Core/Costs/SpliceOntoArcaneCost.cs"] = (2, CastCost),
         ["Majik.Core/Game/AbilityActivationFlow.cs"] = (1, ItsOwnCost),

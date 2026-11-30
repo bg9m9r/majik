@@ -186,7 +186,7 @@ public sealed class ScryfallCardFactory
         LookupSpellDefinitionWithSource(name, caster, targetResolver, stack, card).Definition;
 
     /// <summary>Where a cast spell's definition came from.</summary>
-    internal enum SpellDefinitionSource { None, SplitHalf, Factory, Template }
+    internal enum SpellDefinitionSource { None, SplitHalf, Factory, Template, PermanentAdditionalCost }
 
     /// <summary><see cref="LookupSpellDefinition"/>, saying which source supplied
     /// the definition (the guard test reads it).</summary>
@@ -241,7 +241,14 @@ public sealed class ScryfallCardFactory
         var isInstantOrSorcery =
             parsed.Types.Contains(CardType.Instant)
             || parsed.Types.Contains(CardType.Sorcery);
-        if (!isInstantOrSorcery) return (null, SpellDefinitionSource.None);
+        if (!isInstantOrSorcery)
+        {
+            // #4014 — CR 601.2f: a permanent spell's printed additional cost
+            // (Silvergill Adept, Abhorrent Oculus) is its whole definition.
+            return SpellTemplates.PrintedAdditionalCost.ForPermanentSpell(entity, _eventBus) is { } costOnly
+                ? (costOnly, SpellDefinitionSource.PermanentAdditionalCost)
+                : (null, SpellDefinitionSource.None);
+        }
 
         // #3741 — a card's own definition always wins over a generic text
         // template. A template matches wording, and a card's text can match one

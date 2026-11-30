@@ -528,7 +528,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     /// </summary>
     private static bool TargetsExist(ICard card, GameContext ctx)
     {
-        if (SpellSupport.IsUnsupported(card, ctx.Self, ctx.SpellDefinitions)) return false;
+        if (SpellSupport.CannotBeCast(card, ctx.Self, ctx.SpellDefinitions)) return false;
         return ctx.SpellDefinitions?.Invoke(card, ctx.Self) is not { } definition
             || (Targeting.TargetFeasibility.HasLegalTargets(definition, ctx)
                 && TargetPoolDefaults.HasOpposingStackTarget(definition, ctx));

@@ -62,6 +62,7 @@ public sealed class OnePipRuleGuardTests
         ["Majik.Core.Api/PriorityLegalActions.cs"] = (1, "a source's most output (MaxTotal), not a cost"),
         ["Majik.Core/Costs/ActivationMana.cs"] = (2, "'is there any mana to pay' (> 0 / == 0), the same for both counts"),
         ["Majik.Core/Costs/CostReductionAbility.cs"] = (2, "the Trinisphere minimum on the unresolved cost: a known gap with hybrid, bg9m9r/majik#3951"),
+        ["Majik.Core/Costs/ReturnAPermanentAdditionalCost.cs"] = (1, "mana value to order which permanent a bot returns, not a payment bound"),
         ["Majik.Core/Costs/ExileGreenMVXAlternativeCost.cs"] = (1, "a card's mana value (CR 202.3)"),
         ["Majik.Core/Costs/ManaPaymentResolver.cs"] = (3, "a mana ability's output, not a cost"),
         ["Majik.Core/Costs/ManaPaymentOptions.cs"] = (3, "a mana ability's output, not a cost: zero means known only when activated (#3916)"),
