@@ -83,6 +83,7 @@ public sealed class OnePipRuleGuardTests
         ["Majik.Bot/Search/DeterminizedSearch.cs"] = (7, "the search's own score sum, not a cost"),
         ["Majik.Bot/Search/Mcts.cs"] = (1, "the search's own score sum, not a cost"),
         ["Majik.Bot/Search/LegalActionEnumerator.cs"] = (2, "a card's mana value, and a mana ability's output"),
+        ["Majik.Bot/Search/ManaValueLockX.cs"] = (1, "a card's mana value, matched against Chalice's X (#4009)"),
     };
 
     private static readonly string[] PaymentCode =

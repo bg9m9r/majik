@@ -69,7 +69,6 @@ public static class NoChangeAllowList
         ["NoChange|Cast|Thraben Charm"] = Defect(3656, "modal spell bound with no effects"),
         ["NoChange|Cast|Violent Outburst"] = Undiagnosed(),
         ["NoChange|Cast|Wrath of the Skies"] = Undiagnosed(),
-        ["NoChange|Reversed|Drown in the Loch"] = Defect(3900, "the bot chooses a mode or target the engine did not offer"),
         ["NoChange|Reversed|Kappa Cannoneer"] = Defect(3902, "improvise taps a source that also pays the mana; reversed with 'Cannot activate mana ability'"),
         ["NoChange|Reversed|Kozilek's Command"] = Defect(3900, "the bot chooses a mode or target the engine did not offer"),
         ["NoChange|Reversed|Witherbloom Charm"] = Defect(3900, "the bot chooses a mode or target the engine did not offer"),
