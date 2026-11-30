@@ -30,28 +30,26 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="EffectDefinition"/> union does not model "sacrifice this
 /// permanent" as an EFFECT (it only models <c>sacrifice_self</c> as an
 /// activation COST). The printed text is two linked abilities — the ETB
-/// "sacrifice it" and the reflexive "When you do, search …" (CR 603.6e) — but
-/// because the sacrifice is mandatory and unconditional, the reflexive trigger
-/// always follows, so the engine collapses them into one resolve closure: the
-/// land sacrifices itself, then the tutor + lifegain follow in sequence (the
-/// same observable result; the intermediate "When you do" stack object carries
-/// no independent decision point). This mirrors the
-/// <see cref="FabledPassageFactory"/> idiom (sacrifice self inside the resolve
-/// closure, then tutor a basic land onto the battlefield tapped, then shuffle).
+/// "sacrifice it" and the reflexive "When you do, search …" (CR 603.12) — and
+/// they are modelled as two: the ETB trigger sacrifices the land (inside the
+/// resolve closure, the <see cref="FabledPassageFactory"/> idiom) and, only if
+/// it was sacrificed, fires the reflexive tutor + lifegain trigger.
 ///
 /// ## Implemented (v1)
 /// - Land identity (no supertype, no subtypes — produces no mana on its own;
 ///   CR 305.6).
-/// - ETB triggered ability (CR 603.6a): sacrifice this land (CR 701.16), then
-///   search the controller's library for a basic Plains, Island, or Swamp card
-///   (CR 205.4a — Basic supertype + the P/I/S land subtypes), put it onto the
-///   battlefield tapped (CR 614), then shuffle (CR 701.20a) and gain 1 life
-///   (CR 119.3).
+/// - ETB triggered ability (CR 603.6a): sacrifice this land (CR 701.21;
+///   mandatory). "When you do" is a separate reflexive trigger (CR 603.12,
+///   <see cref="ReflexiveTrigger"/>) that triggers only if the land was
+///   actually sacrificed and goes on the stack the next time a player would
+///   receive priority: search the controller's library for a basic Plains,
+///   Island, or Swamp card (CR 205.4a — Basic supertype + the P/I/S land
+///   subtypes), put it onto the battlefield tapped (CR 614), then shuffle
+///   (CR 701.20a) and gain 1 life (CR 119.3).
 /// - Self-sacrifice inlined in the resolve closure (same trick as
 ///   <see cref="FabledPassageFactory"/> / Terramorphic Expanse) because
 ///   <see cref="Primitives.Fx"/>'s sacrifice helpers move the land to its
-///   owner's graveyard directly. The sacrifice happens before the search so the
-///   land is no longer in the library/battlefield during the tutor.
+///   owner's graveyard directly.
 /// - Library → Battlefield routed through <see cref="ZoneServiceRegistry"/> so
 ///   ETB-tapped replacements (snow basics) and CardMovedEvent subscribers
 ///   (Amulet of Vigor untap, bounce-land ETB triggers) fire on the tutored
@@ -60,10 +58,6 @@ namespace Majik.Core.CardData.Factories;
 /// ## Deferred (v1 gaps — shared by every tutor factory)
 /// - <b>Reveal event</b>: the tutored basic moves Library → Battlefield without
 ///   publishing a reveal event. Same gap as every tutor factory.
-/// - <b>Two-stack-object linkage</b>: the printed "When you do" reflexive
-///   trigger (CR 603.6e) is collapsed into the ETB resolve rather than placed on
-///   the stack as a separate object. Because both halves are mandatory and carry
-///   no separate decision, the observable result is identical.
 /// </summary>
 [CardName("Obscura Storefront")]
 public static class ObscuraStorefrontFactory
@@ -89,19 +83,29 @@ public static class ObscuraStorefrontFactory
 
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
 
+        // CR 603.6a (ETB trigger) + CR 603.12 (reflexive "when you do"). The
+        // sacrifice is mandatory (no "you may"); the search is a separate
+        // reflexive trigger that triggers only if the land was actually
+        // sacrificed (it is not, if it already left the battlefield).
         var etbEffect = new Effect(
-            "Obscura Storefront: sac self -> tutor basic Plains/Island/Swamp to battlefield tapped, shuffle, gain 1 life",
+            "Obscura Storefront: sac self; when you do, tutor basic Plains/Island/Swamp to battlefield tapped, shuffle, gain 1 life",
             async ctx =>
             {
                 var controller = land.Controller ?? land.Owner;
                 if (controller == null) return;
 
-                // "Sacrifice it" (CR 701.16) — move this land to its owner's
-                // graveyard before the search so it is no longer in the
-                // library/battlefield during the tutor.
-                SacrificeToOwnersGraveyard(land);
-
-                await TutorBasicThenGainLifeAsync(controller, ctx).ConfigureAwait(false);
+                await ReflexiveTrigger.WhenYouDoAsync(ctx, controller, may: false,
+                    question: string.Empty,
+                    intent: BotIntent.None,
+                    // CR 701.21 — "sacrifice it": this land to its owner's graveyard.
+                    action: () => ValueTask.FromResult(SacrificeToOwnersGraveyard(land)),
+                    trigger: () => ReflexiveTrigger.Create(land, controller,
+                        "Search your library for a basic Plains, Island, or Swamp card, put it onto the battlefield tapped, then shuffle and you gain 1 life",
+                        new IEffect[]
+                        {
+                            new Effect("Obscura Storefront: tutor basic, gain 1 life",
+                                rc => TutorBasicThenGainLifeAsync(controller, rc)),
+                        })).ConfigureAwait(false);
             });
 
         var etb = new TriggeredAbility(
@@ -114,16 +118,20 @@ public static class ObscuraStorefrontFactory
         return land;
     }
 
-    private static void SacrificeToOwnersGraveyard(Land self)
+    /// <summary>CR 701.21 — sacrifice this land. Returns whether it was
+    /// sacrificed (false when it already left the battlefield), which gates
+    /// the reflexive trigger (CR 603.12).</summary>
+    private static bool SacrificeToOwnersGraveyard(Land self)
     {
         var ownerOfSelf = self.Owner;
-        if (ownerOfSelf == null) return;
-        if (self.Zone != ZoneType.Battlefield) return;
+        if (ownerOfSelf == null) return false;
+        if (self.Zone != ZoneType.Battlefield) return false;
 
         var holder = self.Controller ?? ownerOfSelf;
         holder.Zones.Battlefield.RemoveCard(self);
         ownerOfSelf.Zones.Graveyard.AddCard(self);
         self.SetZone(ZoneType.Graveyard);
+        return true;
     }
 
     /// <summary>

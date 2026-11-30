@@ -7,6 +7,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 
@@ -40,9 +41,10 @@ namespace Majik.Core.CardData.Factories;
 ///   damage to target non-Dragon creature an opponent controls." Fires on
 ///   <see cref="AttackersDeclaredEvent"/> when Glorybringer's controller is
 ///   the attacking player AND Glorybringer is among the declared attackers
-///   ("as it attacks", CR 508.1f / 702.139a). On resolve it asks the
-///   optional "you may exert" chooser (<paramref name="mayExert"/>); when
-///   the controller exerts:
+///   ("as it attacks", CR 508.1f / 702.139a). On resolve the controller may
+///   exert it (a supplied <paramref name="mayExert"/> chooser decides;
+///   otherwise the controller's agent is asked; with neither, it declines);
+///   when the controller exerts:
 ///   <list type="number">
 ///     <item><description>CR 702.139c — the creature is registered with
 ///       <see cref="UntapStepRestrictions.MarkPermanentDoesNotUntap"/> so it
@@ -50,31 +52,31 @@ namespace Majik.Core.CardData.Factories;
 ///       controller's next <see cref="StepStateType.Untap"/> step when an
 ///       event bus is wired (mirrors <see cref="ArenaOfGloryFactory"/>'s exert
 ///       cleanup).</description></item>
-///     <item><description>CR 603.1 reflexive "when you do" — Glorybringer
-///       deals 4 damage (<see cref="Creature.TakeDamage"/>, CR 119.3) to a
-///       target non-Dragon creature an opponent controls. The candidate pool
-///       is supplied by <paramref name="opponentCreaturesResolver"/>; the
-///       factory itself enforces the "non-Dragon" + "opponent controls"
-///       legality gate (CR 115.4) before picking the first eligible target —
-///       so a Dragon-only or own-creature pool yields no damage.</description></item>
+///     <item><description>CR 603.12 reflexive "when you do" — a separate
+///       triggered ability (<see cref="ReflexiveTrigger"/>) with Glorybringer
+///       as its source, triggered only if Glorybringer was actually exerted.
+///       Its "target non-Dragon creature an opponent controls" is chosen when
+///       it is put on the stack; with no legal target it is removed
+///       (CR 603.3d). On resolution Glorybringer deals 4 damage
+///       (<see cref="Creature.TakeDamage"/>, CR 120.3) to it. Only on the
+///       no-game direct-resolution path is the target taken from
+///       <paramref name="opponentCreaturesResolver"/>'s pool (first non-Dragon
+///       creature an opponent controls, CR 115.4).</description></item>
 ///   </list>
 ///
 /// ## Wiring overloads
 ///
-/// - <see cref="Create(Player)"/> — card shape only (dispatcher / structural
-///   tests). The trigger is attached for shape observability but never exerts
-///   (the default <paramref name="mayExert"/> declines without a resolver).
+/// - <see cref="Create(Player)"/> — the dispatcher path. With no chooser the
+///   exert choice goes to the controller's agent; with no agent it declines.
 /// - <see cref="Create(Player, IEventBus?, TriggerManager?, Func{bool}?, Func{Combat, IReadOnlyList{Creature}}?)"/>
 ///   — supplies runtime services (untap-skip cleanup bus, trigger manager,
 ///   the exert chooser, and the opponent-creature target pool resolver).
 ///
 /// ## Deferred (v1 gaps)
 ///
-/// - <b>Agent-driven exert choice + target pick</b>: the exert decision is a
-///   <see cref="bool"/> chooser and the target is the first eligible creature
-///   from the resolver pool, rather than a full agent-driven
-///   <see cref="Majik.Core.Targeting"/> selection. Same closure-injection
-///   posture as Inti, Seneschal of the Sun's "target attacking creature".
+/// - <b>Exert timing</b>: the exert choice is modelled as the attack
+///   trigger's resolution rather than as part of declaring attackers
+///   (CR 702.139a).
 /// - <b>Exert as a first-class combat keyword</b>: the "may exert as it
 ///   attacks" choice + the untap-skip rider live inside this factory. No
 ///   shared Exert primitive is published on <see cref="Creature"/> for other
@@ -89,13 +91,13 @@ public static class GlorybringerFactory
     public const int Power = 4;
     public const int Toughness = 4;
 
-    /// <summary>CR 119.3 — damage dealt by the exert reflexive trigger.</summary>
+    /// <summary>CR 120.3 — damage dealt by the exert reflexive trigger.</summary>
     public const int ExertDamage = 4;
 
     /// <summary>
-    /// Construct Glorybringer with no live wiring (the shape / dispatcher
-    /// path). The exert trigger is attached for shape observability but never
-    /// exerts (no chooser, no target resolver). This is the overload
+    /// Construct Glorybringer with no live wiring (the dispatcher path). With
+    /// no chooser the exert choice goes to the controller's agent; with no
+    /// agent it declines. This is the overload
     /// <see cref="NamedCardFactory"/> dispatches to.
     /// </summary>
     public static Creature Create(Player owner) =>
@@ -112,14 +114,14 @@ public static class GlorybringerFactory
     /// <param name="triggers">TriggerManager the exert attack trigger is
     /// registered with so it surfaces as pending. May be null.</param>
     /// <param name="mayExert">"You may exert this creature as it attacks"
-    /// chooser. Returns true to exert. May be null — defaults to declining
-    /// (the safe shape-only posture; without a target resolver there is no
-    /// upside to exerting).</param>
-    /// <param name="opponentCreaturesResolver">Closure returning the candidate
-    /// pool of opponent creatures for the reflexive damage, given the live
-    /// <see cref="Combat"/>. The factory filters this pool to non-Dragon
-    /// creatures an opponent controls (CR 115.4) before picking the first.
-    /// May be null — no resolver means no legal target, so no damage.</param>
+    /// chooser. Returns true to exert. May be null — the controller's agent
+    /// is asked, and with no agent it declines.</param>
+    /// <param name="opponentCreaturesResolver">No-game direct-resolution path
+    /// only: closure returning the candidate pool of opponent creatures for the
+    /// reflexive damage, given the <see cref="Combat"/>. The factory filters
+    /// this pool to non-Dragon creatures an opponent controls (CR 115.4) before
+    /// picking the first. In a live game the target is chosen when the
+    /// reflexive trigger is put on the stack.</param>
     public static Creature Create(
         Player owner,
         IEventBus? eventBus,
@@ -147,7 +149,7 @@ public static class GlorybringerFactory
     // -----------------------------------------------------------------------
     // Exert attack trigger — "You may exert this creature as it attacks. When
     // you do, it deals 4 damage to target non-Dragon creature an opponent
-    // controls." (CR 702.139 + CR 508.1f + CR 603.1.)
+    // controls." (CR 702.139 + CR 508.1f + CR 603.12.)
     // -----------------------------------------------------------------------
     private static void AddExertAttackTrigger(
         Creature card,
@@ -176,11 +178,12 @@ public static class GlorybringerFactory
 
         var exertEffect = new Effect(
             $"{CardName}: you may exert as it attacks; when you do, 4 damage to target non-Dragon opponent creature",
-            () =>
+            async rc =>
             {
                 var combat = capturedCombat;
                 capturedCombat = null;
-                ResolveExert(combat, card, owner, eventBus, mayExert, opponentCreaturesResolver);
+                await ResolveExertAsync(rc, combat, card, owner, eventBus, mayExert, opponentCreaturesResolver)
+                    .ConfigureAwait(false);
             });
 
         var trigger = new TriggeredAbility(
@@ -195,7 +198,8 @@ public static class GlorybringerFactory
         triggers?.RegisterTriggeredAbility(trigger);
     }
 
-    private static void ResolveExert(
+    private static async ValueTask ResolveExertAsync(
+        ResolutionContext rc,
         Majik.Core.Combat.Combat? combat,
         Creature card,
         Player owner,
@@ -206,28 +210,63 @@ public static class GlorybringerFactory
         if (combat == null) return;
         var controller = card.Controller ?? owner;
 
-        // "You may exert this creature as it attacks." CR 702.139a. Default:
-        // decline (shape-only posture — no upside without a target resolver).
-        var wantsExert = mayExert?.Invoke() ?? false;
-        if (!wantsExert) return;
+        // "You may exert this creature as it attacks." CR 702.139a. A supplied
+        // chooser is the decision; otherwise the agent is asked; with neither,
+        // decline.
+        if (mayExert is null && (rc.Agent ?? AgentRegistry.Get(controller)) is null) return;
 
-        // CR 702.139c — the exert rider: "this creature won't untap during
-        // your next untap step." One-shot per-permanent skip keyed by the card
-        // itself so a repeat exert is idempotent; lifts on the controller's
-        // next Untap step when a bus is available (mirrors Arena of Glory).
-        UntapStepRestrictions.MarkPermanentDoesNotUntap(card, card);
-        ScheduleNextUntapClear(card, controller, eventBus);
+        await ReflexiveTrigger.WhenYouDoAsync(rc, controller, may: mayExert is null,
+            question: "Exert Glorybringer? When you do, it deals 4 damage to target non-Dragon creature an opponent controls",
+            intent: BotIntent.Removal,
+            action: () =>
+            {
+                if (mayExert is not null && !mayExert()) return ValueTask.FromResult(false);
 
-        // CR 603.1 reflexive "when you do": deal 4 damage to target non-Dragon
-        // creature an opponent controls. The resolver supplies the candidate
-        // pool; enforce the legality gate (CR 115.4) here.
-        var pool = opponentCreaturesResolver?.Invoke(combat);
-        var target = PickTarget(pool, controller);
-        if (target == null) return; // no legal target — reflexive trigger does nothing.
+                // CR 702.139c — the exert rider: "this creature won't untap
+                // during your next untap step." One-shot per-permanent skip
+                // keyed by the card itself so a repeat exert is idempotent;
+                // lifts on the controller's next Untap step when a bus is
+                // available (mirrors Arena of Glory).
+                UntapStepRestrictions.MarkPermanentDoesNotUntap(card, card);
+                ScheduleNextUntapClear(card, controller, eventBus);
+                return ValueTask.FromResult(true);
+            },
+            // CR 603.12 reflexive "when you do": deal 4 damage to target
+            // non-Dragon creature an opponent controls.
+            trigger: () => ReflexiveTrigger.Create(card, controller,
+                "Glorybringer deals 4 damage to target non-Dragon creature an opponent controls",
+                new IEffect[]
+                {
+                    Effect.WithContext("Glorybringer deals 4 damage to target non-Dragon creature an opponent controls", damageRc =>
+                    {
+                        // The chosen target; the resolver pool only on the
+                        // no-game direct-resolution path (no targets chosen).
+                        var target = (damageRc.ChosenTargets.Count > 0 && damageRc.ChosenTargets[0].Count > 0
+                                ? damageRc.ChosenTargets[0][0] as Creature
+                                : null)
+                            ?? (damageRc.Game is null ? PickTarget(opponentCreaturesResolver?.Invoke(combat), controller) : null);
+                        if (target == null) return; // a chosen target was re-checked for legality (CR 608.2b)
 
-        // CR 119.3 — Glorybringer deals 4 damage to the chosen creature.
-        target.TakeDamage(ExertDamage);
+                        // CR 120.3 — Glorybringer deals 4 damage to the chosen creature.
+                        target.TakeDamage(ExertDamage);
+                    }),
+                },
+                new[] { NonDragonOpponentCreatureRequest(controller) })).ConfigureAwait(false);
     }
+
+    /// <summary>CR 115.1 — "target non-Dragon creature an opponent controls".</summary>
+    private static TargetRequest NonDragonOpponentCreatureRequest(Player controller) => new(
+        Description: "Glorybringer deals 4 damage to target non-Dragon creature an opponent controls",
+        MinTargets: 1,
+        MaxTargets: 1,
+        LegalCandidates: Array.Empty<object>(),
+        Intent: BotIntent.Removal,
+        CandidateGatherer: gameCtx => gameCtx.AllPlayers
+            .SelectMany(p => p.Zones.Battlefield.GetCards())
+            .OfType<Creature>()
+            .Where(c => !c.HasSubtype(CardSubtype.Dragon) && !ReferenceEquals(c.Controller, controller))
+            .Cast<object>()
+            .ToList());
 
     private static Creature? PickTarget(IReadOnlyList<Creature>? pool, Player controller)
     {
