@@ -80,7 +80,7 @@ public partial class FactorySpellsInAGameTests
         var asked = SacrificePrompts(t);
 
         await Play(t, alice, bob, 1, 0,
-            new Step(true, "Abhorrent Oculus", () => true));
+            new Step(true, "Abhorrent Oculus", () => true) { Expected = false });
 
         asked.Should().Contain(a => a.StartsWith("A:" + string.Join(",", SevenCards) + " ("), string.Join(" | ", asked));
         t.Find(t.Alice, "Abhorrent Oculus", ZoneType.Battlefield).Should().BeNull("the cast was cancelled");

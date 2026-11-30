@@ -188,7 +188,7 @@ library-add	CardData/Factories/CondemnFactory.cs	1
 library-add	CardData/Factories/ConduitOfRuinFactory.cs	1
 library-add	CardData/Factories/ConjurersBaubleFactory.cs	1
 library-add	CardData/Factories/ConsultTheStarChartsFactory.cs	1
-library-add	CardData/Factories/EnduranceFactory.cs	2
+library-add	CardData/Factories/EnduranceFactory.cs	1
 library-add	CardData/Factories/ExpressiveIterationFactory.cs	1
 library-add	CardData/Factories/FblthpTheLostFactory.cs	1
 library-add	CardData/Factories/FireProphecyFactory.cs	1
@@ -654,7 +654,6 @@ set-after-add	CardData/SpellTemplates/Templates/Bespoke/SacrificeCostTemplates.c
 set-after-add	CardData/SpellTemplates/Templates/Library/LibrarySpellFactory.cs	3
 set-after-add	CardData/SpellTemplates/Templates/Search/SearchSpellFactory.cs	3
 set-after-add	Costs/AdditionalCost.cs	1
-set-after-add	Costs/BargainAdditionalCost.cs	1
 set-after-add	Costs/DelveAlternativeCost.cs	1
 set-after-add	Costs/DelveCost.cs	1
 set-after-add	Costs/EscapeAlternativeCost.cs	1

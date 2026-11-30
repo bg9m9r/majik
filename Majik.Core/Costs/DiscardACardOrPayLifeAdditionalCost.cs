@@ -46,10 +46,12 @@ public sealed class DiscardACardOrPayLifeAdditionalCost : IAdditionalCost, IChoo
     public IReadOnlyList<ICard> EligibleDiscards(Player player) =>
         player == null ? Array.Empty<ICard>() : player.Zones.Hand.GetCards().ToList();
 
-    public bool CanPay(Player caster)
+    public bool CanPay(Player caster) => CanPayToCast(caster, null);
+
+    public bool CanPayToCast(Player caster, ICard? spell)
     {
         if (caster == null) return false;
-        var hasHandCard = caster.Zones.Hand.GetCards().Any();
+        var hasHandCard = AdditionalCostHand.Without(caster, spell).Any();
         var hasEnoughLife = Majik.Core.Rules.LifePayment.CanPay(caster, LifeAmount);
         return hasHandCard || hasEnoughLife;
     }

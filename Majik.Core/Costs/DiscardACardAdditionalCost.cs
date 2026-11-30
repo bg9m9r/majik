@@ -47,10 +47,12 @@ public sealed class DiscardACardAdditionalCost : IAdditionalCost, IChooseCardToD
     public IReadOnlyList<ICard> EligibleDiscards(Player player) =>
         player == null ? Array.Empty<ICard>() : player.Zones.Hand.GetCards().ToList();
 
-    public bool CanPay(Player caster)
+    public bool CanPay(Player caster) => CanPayToCast(caster, null);
+
+    public bool CanPayToCast(Player caster, ICard? spell)
     {
         if (caster == null) return false;
-        return caster.Zones.Hand.GetCards().Any();
+        return AdditionalCostHand.Without(caster, spell).Any();
     }
 
     public bool Pay(Player caster)

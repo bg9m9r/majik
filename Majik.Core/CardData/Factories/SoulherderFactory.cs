@@ -166,7 +166,7 @@ public static class SoulherderFactory
             $"{CardName}: end-step exile-and-return target creature you control",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 if (flickerTrigger == null) return;
 
                 var slots = flickerTrigger.ChosenTargets;

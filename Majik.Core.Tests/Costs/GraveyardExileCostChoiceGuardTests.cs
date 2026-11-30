@@ -70,9 +70,10 @@ public sealed class GraveyardExileCostChoiceGuardTests(ITestOutputHelper output)
             "a cost that exiles graveyard cards the player chooses implements IChooseCardsCost, so the cast or activation asks (CR 601.2h, 602.2b)");
         NotAsked.Keys.Where(n => !exiling.Contains(n)).Should().BeEmpty("the list names only classes that exist and exile from a graveyard");
         NotAsked.Keys.Where(asking.Contains).Should().BeEmpty("a class that asks is not on the list");
-        asking.Should().BeEquivalentTo(new[]
+        asking.Where(exiling.Contains).Should().BeEquivalentTo(new[]
         {
             "ExileCardsFromGraveyardAdditionalCost", "ExileCreaturesFromGraveyardAdditionalCost", "ExileLandCardFromGraveyardCost",
+            "ExileGraveyardCardsAdditionalCost",
         });
     }
 

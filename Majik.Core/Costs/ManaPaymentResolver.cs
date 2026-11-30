@@ -211,7 +211,8 @@ public sealed partial class ManaPaymentResolver
             // #3949 — an ability that costs mana is judged before the other
             // sources have made the mana for it.
             var activatable = options.Where(o => Permitted(o, spend) && CouldActivate(o))
-                .OrderBy(o => o.CostSacrificesOrDiscards).ThenBy(o => CostsLastLife(o, payer)).ToList();
+                .OrderBy(o => o.CostSacrificesOrDiscards).ThenBy(o => CostsLastLife(o, payer))
+                .ThenBy(CostRank).ToList(); // #4075 — a free ability before one with a cost, the cheapest cost first
             if (activatable.Count == 0) return null;
             options = activatable;
             optionsPerSource.Add(options);
@@ -240,7 +241,10 @@ public sealed partial class ManaPaymentResolver
         // #3949 — an ability that costs mana (a filter land, a Signet) is
         // activated after the others, its cost paid from their mana.
         if (AnyCostsMana(optionsPerSource))
-            return PickWithCostedAbilities(optionsPerSource, spend is { } costedSpend ? payer.SpendablePool(costedSpend) : payer.ManaPool, matchCost);
+            // #4094 — their cost is paid only from mana with no restriction
+            // (CR 106.4, 106.6).
+            return PickWithCostedAbilities(optionsPerSource, spend is { } costedSpend ? payer.SpendablePool(costedSpend) : payer.ManaPool,
+                payer.SpendablePool(ManaSpendContext.None), matchCost);
 
         // The first-fit pick above can make a dual land produce the wrong
         // colour when it is listed before a basic (issue 3597); use an
@@ -324,6 +328,31 @@ public sealed partial class ManaPaymentResolver
     /// restrictions at payment).</summary>
     private static bool Permitted(IManaAbility ability, ManaSpendContext? spend) =>
         spend is not { } s || s.Permits((ability as ManaAbility)?.SpendRestriction);
+
+    /// <summary>#4075 — a mana ability whose only cost is tapping its source
+    /// (no life, damage, mana, sacrifice or other cost).</summary>
+    internal static bool IsFree(IManaAbility ability) =>
+        ability.ExtraCost is null && !ability.HasAdditionalCost && !ability.CostSacrificesOrDiscards;
+
+    /// <summary>
+    /// #4075 — the order in which auto-pay spends costs, cheapest first; the
+    /// one place it is stated. 0: free (tapping only). 1: mana from the pool
+    /// (a Signet's {1}). Then life (Sunbaked Canyon, Mana Confluence, a
+    /// Talisman's coloured mana), less before more; then damage to you (a
+    /// painland, City of Brass), less before more; then any other declared
+    /// cost. An undeclared additional cost ranks last. Sacrifices and discards
+    /// are never auto-paid (the player names them).
+    /// </summary>
+    internal static int CostRank(IManaAbility ability) =>
+        IsFree(ability) ? 0
+        : ability.ExtraCost switch
+        {
+            { Mana: not null, Life: 0, Other: null } => 1,
+            { Mana: null, Life: > 0 and var life, Other: null } => 100 + life,
+            { Mana: null, Life: > 0 and var damage } => 200 + damage,
+            not null => 300,
+            null => 400,
+        };
 
     private static bool SafeCanActivate(IManaAbility ability)
     {
@@ -440,11 +469,35 @@ public sealed partial class ManaPaymentResolver
         }
         candidates.AddRange(keepForLast);
 
+        // #4075 — auto-pay never pays a declared cost (life, damage, mana,
+        // anything beyond tapping) when free abilities pay, and when they
+        // cannot it uses as few sources with a cost as it can, the cheapest
+        // first (CostRank). Pass 0 selects from the free abilities alone; pass
+        // k adds every ability of the k cheapest sources that have a cost.
+        // (It used to take the sources in battlefield order: Sunbaked Canyon's
+        // life before a Mountain; and then any costed set: Ash Zealot's {R}{R}
+        // with Canyon, Mana Confluence and a Mountain paid 2 life, not 1.)
+        var everyCandidate = candidates;
+        var costed = everyCandidate.Where(c => c.Abilities.Any(a => !IsFree(a)))
+            // Ranked by its cheapest COSTED ability: a source's free ability ({C}
+            // from a painland or Talisman) is already in every pass, so it says
+            // nothing about what adding the source costs.
+            .OrderBy(c => c.Abilities.Where(a => !IsFree(a)).Min(CostRank)).ToList();
         List<ICard>? best = null;
-        foreach (var plain in cost.HybridResolutions())
+        for (var k = 0; k <= costed.Count && best is null; k++)
         {
-            if (SelectFor(plain) is { } chosen && (best is null || chosen.Count < best.Count)) best = chosen;
+            var added = costed.Take(k).Select(c => c.Card).ToHashSet(ReferenceEqualityComparer.Instance);
+            candidates = everyCandidate
+                .Select(c => (c.Card, Abilities: added.Contains(c.Card) ? c.Abilities
+                    : (IReadOnlyList<IManaAbility>)c.Abilities.Where(IsFree).ToList()))
+                .Where(c => c.Abilities.Count > 0)
+                .OrderBy(c => added.Contains(c.Card) ? 1 : 0).ToList();
+            foreach (var plain in cost.HybridResolutions())
+            {
+                if (SelectFor(plain) is { } chosen && (best is null || chosen.Count < best.Count)) best = chosen;
+            }
         }
+        candidates = everyCandidate;
         best ??= SelectWithManaCosts();
         if (best == null) return false;
         payment = new ManaPayment(best);
@@ -464,14 +517,19 @@ public sealed partial class ManaPaymentResolver
                 return (IReadOnlyList<IManaAbility>)free.Concat(costs).ToList();
             }).ToList();
             List<ICard>? fewest = null;
-            foreach (var plan in CostedPlans(options, cost, everySource: false))
+            // #4094 — the abilities' costs are paid only from mana with no
+            // restriction; mana restricted to the spell pays the spell.
+            var unrestricted = payer.SpendablePool(ManaSpendContext.None);
+            var spellOnly = ManaCost.FromPool(RestrictedPart(pool, unrestricted));
+            foreach (var plan in CostedPlans(options, cost, everySource: false, spellOnly))
             {
                 if (plan.Costed.Count == 0) continue;
-                if (fewest is not null && plan.Costed.Count >= fewest.Count) continue;
+                if (fewest is not null && plan.Costed.Count + plan.SpellOnly.Count >= fewest.Count) continue;
                 foreach (var target in plan.Targets)
                 {
-                    if (FewestSourcesThatPay(plan.RestOptions, pool, target) is not { } picks) continue;
-                    var chosen = picks.Select(i => cards[plan.Rest[i]]).Concat(plan.Costed.Select(c => cards[c.Source])).ToList();
+                    if (FewestSourcesThatPay(plan.RestOptions, unrestricted, target) is not { } picks) continue;
+                    var chosen = picks.Select(i => cards[plan.Rest[i]]).Concat(plan.SpellOnly.Select(f => cards[f.Source]))
+                        .Concat(plan.Costed.Select(c => cards[c.Source])).ToList();
                     if (fewest is null || chosen.Count < fewest.Count) fewest = chosen;
                 }
             }
@@ -1056,7 +1114,7 @@ public sealed partial class ManaPaymentResolver
         if (abilities is null) return false;
         var produced = abilities.Select(ab => ab.ManaGenerated).ToList();
         // #3949 — an ability that costs mana pays it from the pool as it is activated.
-        if (PoolAfter(payer.ManaPool, abilities) is not { } simulated) return false;
+        if (PoolAfter(payer.ManaPool, payer.SpendablePool(ManaSpendContext.None), abilities) is not { } simulated) return false;
 
         // CR 106.4 — spend-restriction gate. Some mana carries a "spend this
         // mana only to cast a creature spell" (Ancient Ziggurat), "…of the

@@ -6,9 +6,10 @@ namespace Majik.Core.Costs;
 
 /// <summary>
 /// CR 601.2h / 602.2b — a cost that uses a fixed number of cards the player
-/// chooses, other than a discard: "exile six cards from your graveyard"
-/// (Abhorrent Oculus), "exile a land card from your graveyard" (Hostile
-/// Desert). The cast or activation asks among <see cref="EligibleCards"/>
+/// chooses: "exile six cards from your graveyard" (Abhorrent Oculus), "exile a
+/// land card from your graveyard" (Hostile Desert), "discard two cards",
+/// "reveal a Dragon card from your hand". (A discard of one card is an
+/// <see cref="IChooseCardToDiscardCost"/>.) The cast or activation asks among <see cref="EligibleCards"/>
 /// through the one card-choice path
 /// (<see cref="Majik.Core.Primitives.CardChoice.ChooseForCostAsync"/>, which
 /// the discard costs, <see cref="IChooseCardToDiscardCost"/>, also use) and

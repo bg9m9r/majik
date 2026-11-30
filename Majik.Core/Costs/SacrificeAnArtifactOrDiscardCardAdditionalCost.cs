@@ -71,10 +71,12 @@ public sealed class SacrificeAnArtifactOrDiscardCardAdditionalCost : IAdditional
             ? Array.Empty<ICard>()
             : player.Zones.Hand.GetCards().ToList();
 
-    public bool CanPay(Player caster)
+    public bool CanPay(Player caster) => CanPayToCast(caster, null);
+
+    public bool CanPayToCast(Player caster, ICard? spell)
     {
         if (caster == null) return false;
-        return EligiblePermanents(caster).Count > 0 || caster.Zones.Hand.GetCards().Any();
+        return EligiblePermanents(caster).Count > 0 || AdditionalCostHand.Without(caster, spell).Any();
     }
 
     public bool Pay(Player caster)

@@ -69,8 +69,11 @@ public sealed record ManaPaymentProblem(ManaPaymentProblemKind Kind, IReadOnlyLi
 public sealed record ManaSourceOption(ICard Source, IReadOnlyList<string> Produces, bool SpendsPermanent, string? CostNote);
 
 /// <summary>The sources that can pay a mana prompt and, when auto-pay is
-/// unavailable, why (#3916).</summary>
-public sealed record ManaPaymentOptions(IReadOnlyList<ManaSourceOption> Sources, ManaPaymentProblem? AutoPayUnavailable);
+/// unavailable, why (#3916); when it is available and must use a source with
+/// a cost beyond tapping, what it will pay (#4075: "Auto-pay will pay 1 life
+/// for Sunbaked Canyon"), said before anything is paid.</summary>
+public sealed record ManaPaymentOptions(IReadOnlyList<ManaSourceOption> Sources, ManaPaymentProblem? AutoPayUnavailable,
+    IReadOnlyList<string>? AutoPayCosts = null);
 
 public sealed partial class ManaPaymentResolver
 {
@@ -82,7 +85,9 @@ public sealed partial class ManaPaymentResolver
     /// with the other listed sources, is accepted by
     /// <see cref="ProblemWith"/>, the same rule the payment uses. Probes only.
     /// <para>Cost: one pass over the untapped permanents, one payment check
-    /// with all of them, and up to four auto-pay searches for the reason. It is
+    /// per subset of the sources whose abilities cost mana (one when there are
+    /// none; <see cref="ListedCostedSourceLimit"/>), and up to four auto-pay
+    /// searches for the reason. It is
     /// built only for a seat that shows the prompt (a remote player), never in
     /// a bot's search.</para>
     /// </summary>
@@ -114,15 +119,85 @@ public sealed partial class ManaPaymentResolver
                     : onlyItself ? $"Sacrifices {card.Name}"
                     : $"{card.Name}'s mana ability sacrifices or discards something"));
         }
-        // Naming sources is accepted only when they pay together; when all of
-        // them cannot, no answer can, and none is offered.
-        if (listed.Count > 0 && !CanProduceFor(payer, cost, new ManaPayment(candidates), spend)) listed.Clear();
+        // A source is listed only when naming it, with some of the others, is
+        // accepted (#3916, #4095).
+        if (listed.Count > 0)
+        {
+            var accepted = AcceptedSources(payer, cost, candidates, pool, spend, exclude);
+            listed.RemoveAll(o => !accepted.Contains(o.Source));
+        }
         // #3885 — CR 601.2b: the player announces which Phyrexian pips to pay
         // with life. Auto-pay for a person pays them only with mana; when it
-        // would need life, the player must name the pips.
+        // would need life, the player must name the pips. Auto-pay is then
+        // unavailable, so it announces no cost (#4075: the two agree).
         if (autoAvailable && !AutoPaysWithoutLife(payer, cost, exclude, spend))
             return new ManaPaymentOptions(listed, PhyrexianChoiceNeeded(cost, Array.Empty<ManaColor>()));
-        return new ManaPaymentOptions(listed, autoAvailable ? null : WhyNoAutoPay(payer, cost, spend, exclude));
+        return new ManaPaymentOptions(listed, autoAvailable ? null : WhyNoAutoPay(payer, cost, spend, exclude),
+            autoAvailable ? AutoPayCosts(payer, cost, spend, exclude) : null);
+    }
+
+    /// <summary>#4075 — what auto-pay will pay beyond tapping, one line per
+    /// source that has such a cost; empty when it pays with free sources.</summary>
+    public IReadOnlyList<string> AutoPayCosts(Player payer, ManaCost cost, ManaSpendContext? spend, ICard? exclude)
+    {
+        ArgumentNullException.ThrowIfNull(payer);
+        ArgumentNullException.ThrowIfNull(cost);
+        if (!TryAutoSelectSources(payer, cost, out var auto, exclude, spend)) return Array.Empty<string>();
+        if (PickAbilities(payer, cost, auto, spend) is not { } abilities) return Array.Empty<string>();
+        var notes = new List<string>();
+        foreach (var ability in abilities.Where(a => !IsFree(a)))
+        {
+            var name = (ability.Source as ICard)?.Name ?? "a source";
+            var extra = ability.ExtraCost;
+            notes.Add(extra is { Life: > 0, Other: null, Mana: null } ? $"Auto-pay will pay {extra.Life} life for {name}"
+                : extra is { Note.Length: > 0 } ? $"Auto-pay will use {name}: {extra.Note}"
+                : $"Auto-pay will use {name}, which has a cost beyond tapping it");
+        }
+        return notes;
+    }
+
+    /// <summary>Sources with an ability that costs mana that are tried in and
+    /// out of a named set; past this many, the sets with all of them and with
+    /// none are tried.</summary>
+    internal const int ListedCostedSourceLimit = 8;
+
+    /// <summary>
+    /// #4095 — the <paramref name="candidates"/> that are in some set of
+    /// sources <see cref="ProblemWith"/> accepts. Naming more sources whose
+    /// abilities cost no mana never stops a payment (each is tapped for mana
+    /// the payment may spend), but naming a source whose ability costs mana
+    /// does (a named source must pay, and its cost needs a feeder: CR 605.3a,
+    /// 601.2g). So each subset of those is tried, with every other candidate
+    /// that makes mana the set still needs.
+    /// </summary>
+    private HashSet<ICard> AcceptedSources(Player payer, ManaCost cost, IReadOnlyList<ICard> candidates, ManaPool pool,
+        ManaSpendContext? spend, ICard? exclude)
+    {
+        var accepted = new HashSet<ICard>(ReferenceEqualityComparer.Instance);
+        var costed = candidates.OfType<Permanent>()
+            .Where(p => EffectiveManaAbilities.For(p, _layers).Any(a => a.ExtraCost?.Mana is not null && Permitted(a, spend)))
+            .ToList();
+        // Without them, naming more sources never stops a payment: all the
+        // candidates together are accepted exactly when any set is (one check).
+        if (costed.Count == 0)
+        {
+            if (CanProduceFor(payer, cost, new ManaPayment(candidates), spend)) accepted.UnionWith(candidates);
+            return accepted;
+        }
+        var others = candidates.OfType<Permanent>().Where(p => !costed.Contains(p)).ToList();
+        var masks = costed.Count <= ListedCostedSourceLimit
+            ? Enumerable.Range(0, 1 << costed.Count)
+            : new[] { 0, -1 };
+        foreach (var mask in masks)
+        {
+            var chosen = costed.Where((_, i) => mask == -1 || (mask & (1 << i)) != 0).ToList();
+            var need = NeedWithFeeding(cost, chosen.Concat(others).ToList(), pool, spend);
+            var named = chosen.Concat(others.Where(o => HelpingAbilities(o, need, pool, spend).Count > 0)).Cast<ICard>().ToList();
+            if (named.Count == 0 || named.All(accepted.Contains)) continue;
+            if (ProblemWith(payer, cost, named, spend, exclude, "this") is null)
+                foreach (var source in named) accepted.Add(source);
+        }
+        return accepted;
     }
 
     /// <summary>

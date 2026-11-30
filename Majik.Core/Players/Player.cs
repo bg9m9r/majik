@@ -99,6 +99,20 @@ public class Player
     public bool AutoPayKeepsLastLife { get; set; }
 
     /// <summary>
+    /// #4115 — this player never pays its last life (or takes lethal damage)
+    /// from a mana source: such a source is not counted when the casts and
+    /// activations it can afford are offered, and it is never named. Set for
+    /// an engine bot (its policy, CR 119.4 allows the payment); a person is
+    /// offered the cast and may name the source.
+    /// </summary>
+    public bool NeverPaysLastLifeForMana { get; set; }
+
+    /// <summary>Whether <paramref name="ability"/>'s life or damage cost is
+    /// one this player declines (<see cref="NeverPaysLastLifeForMana"/>).</summary>
+    public bool DeclinesLastLifeFor(Abilities.IManaAbility ability) =>
+        NeverPaysLastLifeForMana && Abilities.ManaAbilityCosts.LifeCost(ability) is var life && life > 0 && life >= LifeTotal;
+
+    /// <summary>
     /// CR 120.3 — true once this player has been dealt damage at least once
     /// during the current turn. Distinct from <see cref="LifeLostThisTurn"/>:
     /// damage and life loss overlap heavily (most damage is applied as life
@@ -787,8 +801,35 @@ public class Player
         return consumed;
     }
 
+    /// <summary>The spend a mana ability's cost is paid under while it is
+    /// being paid (<see cref="PayingManaAbilityCost"/>); null otherwise.</summary>
+    private Mana.ManaSpendContext? _manaAbilityCostSpend;
+
     /// <summary>
-    /// Pay mana from the player's mana pool.
+    /// #4094 — CR 106.4, 106.6, 605.3a: while a mana ability's cost is paid,
+    /// <see cref="PayMana"/> spends only mana that may be spent on an ability
+    /// of <paramref name="source"/>: mana restricted to a spell (Cavern of
+    /// Souls' coloured mana for a creature spell) stays in the pool. Every
+    /// mana ability's cost payer runs inside this scope
+    /// (<see cref="Abilities.ManaAbility.Activate"/>), so no card's payer has
+    /// to know about restrictions.
+    /// </summary>
+    internal IDisposable PayingManaAbilityCost(Cards.ICard? source)
+    {
+        var previous = _manaAbilityCostSpend;
+        _manaAbilityCostSpend = Mana.ManaSpendContext.ForAbilityCost(source);
+        return new RestoreManaAbilityCostSpend(this, previous);
+    }
+
+    private sealed class RestoreManaAbilityCostSpend(Player player, Mana.ManaSpendContext? previous) : IDisposable
+    {
+        public void Dispose() => player._manaAbilityCostSpend = previous;
+    }
+
+    /// <summary>
+    /// Pay mana from the player's mana pool. While a mana ability's cost is
+    /// paid (<see cref="PayingManaAbilityCost"/>), only mana that may be spent
+    /// on that ability pays (CR 106.4).
     /// </summary>
     public bool PayMana(ValueObjects.ManaCost cost)
     {
@@ -800,6 +841,11 @@ public class Player
         if (_hasLost)
         {
             return false;
+        }
+
+        if (_manaAbilityCostSpend is { } abilitySpend)
+        {
+            return PayManaUnderSpendContext(cost, abilitySpend);
         }
 
         var (newPool, success) = _manaPool.Pay(cost);
@@ -1084,6 +1130,7 @@ public class Player
         clone.WasDealtDamageThisTurn = WasDealtDamageThisTurn;
         clone.CompanionUsedThisGame = CompanionUsedThisGame;
         clone.AutoPayKeepsLastLife = AutoPayKeepsLastLife;
+        clone.NeverPaysLastLifeForMana = NeverPaysLastLifeForMana;
         clone.HasNoMaximumHandSizeForRestOfGame = HasNoMaximumHandSizeForRestOfGame;
         clone._hasCitysBlessing = _hasCitysBlessing;
 

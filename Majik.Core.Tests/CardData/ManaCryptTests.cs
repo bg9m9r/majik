@@ -115,12 +115,10 @@ public class ManaCryptTests
     }
 
     [Fact]
-    public void ManaCrypt_Upkeep_NotOnBattlefield_DoesNothing()
+    public void ManaCrypt_Upkeep_NotOnBattlefield_StillDealsDamage()
     {
-        // Trigger body re-checks Zone == Battlefield (defensive — matches
-        // Mana Vault's ZoneType.Battlefield gate). If the card was moved
-        // off the battlefield between trigger registration and resolution,
-        // the damage clause is skipped.
+        // #4089 — the upkeep trigger resolves even if Mana Crypt left the
+        // battlefield after it triggered (CR 113.7a, 603.6a).
         var crypt = ManaCryptFactory.Create(_alice, triggers: null, coinLoses: () => true);
         // Intentionally not added to battlefield zone.
 
@@ -129,8 +127,8 @@ public class ManaCryptTests
         var trigger = crypt.Abilities.OfType<TriggeredAbility>().Single();
         foreach (var e in trigger.Effects) e.Execute();
 
-        _alice.LifeTotal.Should().Be(lifeBefore,
-            "Mana Crypt off the battlefield — no upkeep damage");
+        _alice.LifeTotal.Should().Be(lifeBefore - 3,
+            "the trigger resolves without its source: 3 damage on a lost flip");
     }
 
     [Fact]

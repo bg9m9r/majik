@@ -33,10 +33,12 @@ public sealed class DiscardACreatureCardAdditionalCost : IAdditionalCost, IChoos
             ? Array.Empty<ICard>()
             : player.Zones.Hand.GetCards().Where(c => c.HasType(CardType.Creature)).ToList();
 
-    public bool CanPay(Player caster)
+    public bool CanPay(Player caster) => CanPayToCast(caster, null);
+
+    public bool CanPayToCast(Player caster, ICard? spell)
     {
         if (caster == null) return false;
-        return caster.Zones.Hand.GetCards()
+        return AdditionalCostHand.Without(caster, spell)
             .Any(c => c.HasType(CardType.Creature));
     }
 

@@ -149,11 +149,7 @@ public static class ChaliceOfTheVoidFactory
             // set on the card at SpellCastEvent time (the card is on the
             // stack, hasn't resolved → no ETB has consumed it yet).
             var castCard = e.Spell.Card;
-            var printed = castCard is Card concrete
-                ? concrete.ManaCostValue.TotalValue
-                : Majik.Core.ValueObjects.ManaCost.Parse(castCard.ManaCost).TotalValue;
-            var x = (castCard as Card)?.PendingCastX ?? 0;
-            var manaValue = printed + x;
+            var manaValue = Majik.Core.Rules.SpellManaValue.Of(castCard);
 
             if (manaValue != card.Counters.Count(CounterType.Charge))
             {
