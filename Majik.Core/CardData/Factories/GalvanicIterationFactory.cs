@@ -72,7 +72,7 @@ namespace Majik.Core.CardData.Factories;
 public static class GalvanicIterationFactory
 {
     public const string CardName = "Galvanic Iteration";
-    public const string PrintedManaCost = "{1}{R}";
+    public const string PrintedManaCost = "{U}{R}";
     public const string FlashbackManaCost = "{U}{R}";
 
     /// <summary>
