@@ -46,6 +46,20 @@ public static class GameStateCloner
         IReadOnlyList<Player> players,
         Majik.Core.Stack.Stack? liveStack = null,
         TurnState? liveTurnState = null)
+        => Clone(players, liveStack, liveTurnState, services: null);
+
+    /// <summary>
+    /// <see cref="Clone(IReadOnlyList{Player}, Majik.Core.Stack.Stack?, TurnState?)"/>
+    /// for a copy that will run: every service the copied behaviour reaches
+    /// becomes the copy's own (<paramref name="services"/>, #4148). Null
+    /// leaves services as they are (a frozen snapshot, copied again before
+    /// it runs).
+    /// </summary>
+    internal static ClonedGame Clone(
+        IReadOnlyList<Player> players,
+        Majik.Core.Stack.Stack? liveStack,
+        TurnState? liveTurnState,
+        SimServices? services)
     {
         // Pre-size the remap tables to the exact card count — this method runs
         // up to 3× per MCTS iteration, and growing the dictionaries from the
@@ -106,7 +120,8 @@ public static class GameStateCloner
         // behaviour — abilities, costs, effects and the closures inside them —
         // bound to the copy's cards and players. One rebinder for the whole
         // copy so objects shared between cards stay shared within the copy.
-        var rebinder = new SimRebinder(cardMap, playerMap);
+        // Services reached become the copy's own when the copy will run.
+        var rebinder = new SimRebinder(cardMap, playerMap, services);
         foreach (var clonedCard in cardMap.Values)
             ((Card)clonedCard).RebindBehaviour(rebinder);
         foreach (var p in players)
@@ -168,7 +183,10 @@ public static class GameStateCloner
         var liveCes = FindLiveCes();
         if (liveCes != null)
         {
-            freshCes = new ContinuousEffectsService();
+            // A copy that runs has one continuous-effects service: its own
+            // (#4148), where its cards' layered effects and its resolving
+            // effects both register.
+            freshCes = services?.Services.Effects ?? new ContinuousEffectsService();
 
             // clonedPlayersProvider lazy lambda — available to CloneForSim overrides
             // that need a whole-roster resolver (e.g. future allPlayers-variant lords).

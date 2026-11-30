@@ -60,12 +60,16 @@ public sealed class SimulatedGamesShareNothingWithTheLiveGameTests(ITestOutputHe
         // The copy's own cards are the cards in its zones; any other card or
         // player reached (a live one, or one in no zone) is not the copy's.
         var copyCards = copyWalk.Cards; var copyPlayers = copy.ToHashSet();
+        var copyServices = sandbox.Services.All().ToHashSet(ReferenceEqualityComparer.Instance);
         var leaks = new List<string>();
         foreach (var (obj, path) in copyWalk.Paths)
         {
+            var kind = SimRebinder.Classify(obj.GetType());
             if (obj is Card c && !copyCards.Contains(c)) leaks.Add($"{(liveWalk.Cards.Contains(c) ? "live" : "outside")} card {c.Name}: {path}");
             else if (obj is Player p && !copyPlayers.Contains(p)) leaks.Add($"live player {p.Name}: {path}");
-            else if (obj is not Card && obj is not Player && liveWalk.Objects.Contains(obj))
+            else if (kind == SimRebinder.Kind.Service && !copyServices.Contains(obj)) leaks.Add($"live service {obj.GetType().Name}: {path}");
+            else if (kind == SimRebinder.Kind.Unknown) leaks.Add($"unclassified type {obj.GetType().FullName}: {path}");
+            else if (kind is SimRebinder.Kind.Copy or SimRebinder.Kind.Array or SimRebinder.Kind.Hashed && liveWalk.Objects.Contains(obj))
                 leaks.Add($"shared {obj.GetType().Name}: {path}");
         }
         var distinct = leaks.Select(l => l.Split(':')[0] + ": " + Shape(l)).Distinct().OrderBy(l => l, StringComparer.Ordinal).ToList();
@@ -126,10 +130,13 @@ public sealed class SimulatedGamesShareNothingWithTheLiveGameTests(ITestOutputHe
             var t = o.GetType();
             switch (SimRebinder.Classify(t))
             {
-                case SimRebinder.Kind.Shared:
+                case SimRebinder.Kind.Leaf:
                     continue;
                 case SimRebinder.Kind.Card:
                 case SimRebinder.Kind.Player:
+                case SimRebinder.Kind.Service:
+                case SimRebinder.Kind.Unknown:
+                    // Checked by the caller; never walked into (a service holds the whole game).
                     w.Paths.Add((o, path));
                     continue;
             }

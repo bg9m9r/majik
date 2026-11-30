@@ -37,6 +37,11 @@ public sealed class SimulatedGamesLeaveTheLiveGameAloneTests(ITestOutputHelper o
 
     [Theory]
     [MemberData(nameof(Decks))]
+    // The copy's heuristic opponent can declare an illegal block against
+    // menace (Sire of Seven Deaths in EldraziRamp); the copy's engine
+    // corrects it as a contained fault (#4003). That fault is the copy's;
+    // this test is about the live game.
+    [ExpectsContainedFault]
     public async Task ABotPlayingASimulatedCopy_ChangesNothingInTheLiveGame(string deck)
     {
         var f = GameFacade.Create("Alice", "Bob", Cards(deck), Cards(deck), cardRepo: Repo);

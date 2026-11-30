@@ -39,113 +39,114 @@ internal sealed class SimRebinder
 {
     private readonly IReadOnlyDictionary<Guid, ICard> _cards;
     private readonly IReadOnlyDictionary<Player, Player> _players;
+    private readonly SimServices? _services;
     private readonly Dictionary<object, object> _memo = new(ReferenceEqualityComparer.Instance);
 
-    internal SimRebinder(IReadOnlyDictionary<Guid, ICard> cards, IReadOnlyDictionary<Player, Player> players)
+    /// <param name="services">The copy's own services, which every service the
+    /// copy's behaviour reaches becomes. Null (a frozen snapshot that is never
+    /// run, only copied again): services are left as they are, and the copy
+    /// that runs maps them.</param>
+    internal SimRebinder(IReadOnlyDictionary<Guid, ICard> cards, IReadOnlyDictionary<Player, Player> players,
+        SimServices? services = null)
     {
         _cards = cards;
         _players = players;
+        _services = services;
     }
 
-    /// <summary>How the copy treats an object of a type.</summary>
+    /// <summary>How the copy treats an object of a type. Every type falls in
+    /// exactly one kind; <see cref="Unknown"/> is shared but fails the guard
+    /// (SimulatedGamesShareNothingWithTheLiveGameTests), so a new kind of
+    /// object is never shared silently.</summary>
     internal enum Kind
     {
-        /// <summary>Immutable or a game service: the copy shares it.</summary>
-        Shared,
+        /// <summary>An immutable value (<see cref="IsLeaf"/>): shared.</summary>
+        Leaf,
         /// <summary>A card: replaced by the copy's card with the same id.</summary>
         Card,
         /// <summary>A player: replaced by the copy's player.</summary>
         Player,
+        /// <summary>A game service (<see cref="SimServices"/>): replaced by the copy's own.</summary>
+        Service,
         /// <summary>A delegate: re-created over a copy of its target.</summary>
         Delegate,
         /// <summary>An array: copied element by element.</summary>
         Array,
         /// <summary>A hashed collection (Dictionary, HashSet): rebuilt, since keys change identity.</summary>
         Hashed,
-        /// <summary>Anything else: copied field by field.</summary>
+        /// <summary>Behaviour state (any other Majik type, plain collections, tuples, boxes): copied field by field.</summary>
         Copy,
+        /// <summary>Not classified: shared, and the guard fails until it is classified.</summary>
+        Unknown,
     }
 
     private static readonly ConcurrentDictionary<Type, Kind> KindCache = new();
     private static readonly ConcurrentDictionary<Type, FieldInfo[]> FieldCache = new();
 
     /// <summary>
-    /// Types the copy shares. Services hold the whole game they belong to;
-    /// effects reach them through the game they resolve in, never through a
-    /// copy. Value objects listed here are immutable.
+    /// Immutable types shared by every copy: value objects, card data, the
+    /// card repository, reflection and text-matching objects, comparers.
     /// </summary>
-    private static readonly Type[] SharedBases =
+    private static readonly Type[] LeafBases =
     [
-        typeof(Majik.Core.Events.IEventBus),
-        typeof(Majik.Core.Events.EventBus),
-        typeof(Majik.Core.Effects.ReplacementBus),
-        typeof(Majik.Core.Effects.ContinuousEffectsService),
-        typeof(Majik.Core.Abilities.TriggerManager),
-        typeof(Majik.Core.Services.ZoneService),
-        typeof(Majik.Core.Stack.Stack),
-        typeof(Majik.Core.Rules.StateBasedActions),
-        typeof(Majik.Core.CardData.GameServices),
         typeof(Majik.Core.CardData.ICardRepository),
-        typeof(Majik.Core.Players.Agents.IPlayerAgent),
-        typeof(Majik.Core.Random.GameRandom),
         typeof(Majik.Core.ValueObjects.ManaCost),
         typeof(Majik.Core.ValueObjects.ManaPool),
+        typeof(MemberInfo),
+        typeof(Module),
+        typeof(Assembly),
+        typeof(System.Text.RegularExpressions.Regex),
+        typeof(StringComparer),
+        typeof(System.Globalization.CultureInfo),
     ];
 
     /// <summary>The treatment of <paramref name="t"/> (cached).</summary>
     internal static Kind Classify(Type t) => KindCache.GetOrAdd(t, ClassifyUncached);
 
+    /// <summary>Immutable: shared by every copy.</summary>
+    internal static bool IsLeaf(Type t) => Classify(t) == Kind.Leaf;
+
     private static Kind ClassifyUncached(Type t)
     {
         if (t.IsPrimitive || t.IsEnum || t.IsPointer || t == typeof(string) || t == typeof(decimal)
             || t == typeof(DateTime) || t == typeof(DateTimeOffset) || t == typeof(TimeSpan) || t == typeof(Guid))
-            return Kind.Shared;
+            return Kind.Leaf;
         if (typeof(Card).IsAssignableFrom(t)) return Kind.Card;
         if (typeof(Player).IsAssignableFrom(t)) return Kind.Player;
         if (typeof(Delegate).IsAssignableFrom(t)) return Kind.Delegate;
         if (t.IsArray) return Kind.Array;
-        if (typeof(MemberInfo).IsAssignableFrom(t) || typeof(Module).IsAssignableFrom(t) || typeof(Assembly).IsAssignableFrom(t))
-            return Kind.Shared;
-        foreach (var b in SharedBases)
-            if (b.IsAssignableFrom(t)) return Kind.Shared;
+        if (SimServices.Maps(t)) return Kind.Service;
+        foreach (var b in LeafBases)
+            if (b.IsAssignableFrom(t)) return Kind.Leaf;
         if (t.IsGenericType)
         {
             var def = t.GetGenericTypeDefinition();
             if (def == typeof(Dictionary<,>) || def == typeof(HashSet<>)) return Kind.Hashed;
-        }
-        var ns = t.Namespace ?? "";
-        if (ns.StartsWith("System", StringComparison.Ordinal))
-        {
-            // Plain collections, tuples, boxes and lock objects are copied; the
-            // rest of the runtime (tasks, threading, weak tables, comparers,
-            // regexes, lazies) is shared.
-            if (t == typeof(object)) return Kind.Copy;
-            if (ns == "System.Collections.Generic" && t.IsGenericType)
-            {
-                var def = t.GetGenericTypeDefinition();
-                if (def == typeof(List<>) || def == typeof(KeyValuePair<,>) || def == typeof(Queue<>)
-                    || def == typeof(Stack<>) || def == typeof(LinkedList<>) || def == typeof(LinkedListNode<>)
-                    || def == typeof(SortedList<,>) || def == typeof(SortedSet<>) || def == typeof(SortedDictionary<,>))
-                    return Kind.Copy;
-                return Kind.Shared;
-            }
-            if (ns == "System" && t.IsGenericType)
-            {
-                var name = t.Name;
-                if (name.StartsWith("Tuple`", StringComparison.Ordinal) || name.StartsWith("ValueTuple`", StringComparison.Ordinal)
-                    || name.StartsWith("Nullable`", StringComparison.Ordinal) || name.StartsWith("StrongBox", StringComparison.Ordinal))
-                    return Kind.Copy;
-            }
-            if (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(StrongBox<>)) return Kind.Copy;
-            if (ns == "System.Collections.ObjectModel" && t.IsGenericType) return Kind.Copy;
-            return Kind.Shared;
+            if (def == typeof(EqualityComparer<>) || def == typeof(Comparer<>)) return Kind.Leaf;
         }
         // A struct with no field that can hold a reference needs no work; a
         // class with no instance field at all (a stateless strategy, the
         // compiler's cache of capture-free lambdas) has nothing to copy.
-        if (t.IsValueType && Fields(t).Length == 0) return Kind.Shared;
-        if (!t.IsValueType && !HasInstanceFields(t)) return Kind.Shared;
-        return Kind.Copy;
+        if (t.IsValueType && Fields(t).Length == 0) return Kind.Leaf;
+        if (!t.IsValueType && t != typeof(object) && !HasInstanceFields(t)) return Kind.Leaf;
+
+        var ns = t.Namespace ?? "";
+        if (ns.StartsWith("Majik.", StringComparison.Ordinal) || t.Assembly == typeof(SimRebinder).Assembly)
+            return Kind.Copy;
+        if (t == typeof(object)) return Kind.Copy; // a lock object
+        if (t.IsGenericType)
+        {
+            var def = t.GetGenericTypeDefinition();
+            if (def == typeof(List<>) || def == typeof(KeyValuePair<,>) || def == typeof(Queue<>)
+                || def == typeof(Stack<>) || def == typeof(LinkedList<>) || def == typeof(LinkedListNode<>)
+                || def == typeof(SortedSet<>) || def == typeof(Nullable<>) || def == typeof(StrongBox<>)
+                || def == typeof(System.Collections.ObjectModel.ReadOnlyCollection<>))
+                return Kind.Copy;
+            var name = t.Name;
+            if (ns == "System" && (name.StartsWith("Tuple`", StringComparison.Ordinal) || name.StartsWith("ValueTuple`", StringComparison.Ordinal)))
+                return Kind.Copy;
+        }
+        return Kind.Unknown;
     }
 
     /// <summary>The instance fields of <paramref name="t"/> (all base classes) that can hold something to rebind.</summary>
@@ -190,8 +191,11 @@ internal sealed class SimRebinder
         var kind = Classify(t);
         switch (kind)
         {
-            case Kind.Shared:
+            case Kind.Leaf:
+            case Kind.Unknown:
                 return o;
+            case Kind.Service:
+                return _services?.Map(o) ?? o;
             case Kind.Card:
                 return _cards.TryGetValue(((Card)o).InstanceId, out var cc) ? cc : o;
             case Kind.Player:
@@ -210,18 +214,9 @@ internal sealed class SimRebinder
                 return RebindHashed(o, t);
         }
 
-        if (t.IsValueType)
-        {
-            // A boxed struct: copy the box, rebind its fields in place.
-            var box = RuntimeHelpers.GetUninitializedObject(t);
-            foreach (var f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
-                f.SetValue(box, f.GetValue(o));
-            foreach (var f in Fields(t)) f.SetValue(box, Rebind(f.GetValue(box)));
-            return box;
-        }
-
+        // A boxed struct is copied the same way; a box has no identity to keep.
         var copy = MemberwiseCloneOf(o);
-        _memo[o] = copy;
+        if (!t.IsValueType) _memo[o] = copy;
         foreach (var f in Fields(t))
         {
             var v = f.GetValue(o);
