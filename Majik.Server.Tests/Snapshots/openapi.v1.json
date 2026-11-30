@@ -2061,6 +2061,20 @@
             ],
             "type": "string"
           },
+          "phyrexianLifePips": {
+            "items": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
           "playerId": {
             "format": "uuid",
             "type": "string"
@@ -2640,6 +2654,24 @@
         "properties": {
           "autoPayAvailable": {
             "type": "boolean"
+          },
+          "lifeTotal": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "phyrexianPips": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
           },
           "remainingCost": {
             "type": "string"
