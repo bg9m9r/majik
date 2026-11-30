@@ -263,7 +263,9 @@ public static class MagesAttendantFactory
         Majik.Core.Stack.Stack? stack,
         ResolutionContext ctx)
     {
-        if (ability == null || stack == null) return;
+        if (ability == null) return;
+        // #3952 — a token built without a stack acts on the game's.
+        if (OracleSpellBinder.LiveStack(stack, ctx, CardName) is not { } live) return;
 
         var spell = ResolveTargetSpell(ability);
         if (spell == null) return;
@@ -277,7 +279,7 @@ public static class MagesAttendantFactory
 
         // CR 701.5 — counter: remove from stack + send to graveyard.
         // CR 701.5b — uncounterable spells survive (RemoveFromStack returns false).
-        if (!OracleSpellBinder.CounterSpell(stack, spell)) return;
+        if (!OracleSpellBinder.CounterSpell(live, spell)) return;
     }
 
     private static ISpell? ResolveTargetSpell(ActivatedAbility ability)

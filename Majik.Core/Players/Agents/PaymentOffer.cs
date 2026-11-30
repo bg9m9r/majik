@@ -93,13 +93,20 @@ public sealed record PaymentOffer(
         string tail, UnpaidConsequence ifUnpaid, object? atStake, BotIntent intent)
     {
         var others = otherCosts ?? Array.Empty<ICost>();
+        // Each part is a verb phrase: "pay {2}", "pay 3 life", "discard a card".
         var parts = new List<string>();
-        if (mana.TotalValue > 0) parts.Add(mana.ToBraceString());
-        parts.AddRange(others.Select(c => c.Description.StartsWith("pay ", StringComparison.OrdinalIgnoreCase)
-            ? c.Description[4..] : c.Description));
-        var what = parts.Count == 0 ? "{0}" : string.Join(" and ", parts);
+        if (mana.TotalValue > 0) parts.Add($"pay {mana.ToBraceString()}");
+        parts.AddRange(others.Select(c => Phrase(c.Description)));
+        var what = parts.Count == 0 ? "pay {0}" : string.Join(" and ", parts);
         var prefix = source is null ? "" : $"{source.Name}: ";
-        return new PaymentOffer(payer, mana, others, source, $"{prefix}pay {what} {tail}?", ifUnpaid, atStake, intent);
+        return new PaymentOffer(payer, mana, others, source, $"{prefix}{what} {tail}?", ifUnpaid, atStake, intent);
+    }
+
+    // A cost's description as a lower-case verb phrase ("Pay 3 life" -> "pay 3 life").
+    private static string Phrase(string description)
+    {
+        var d = description.Trim().TrimEnd('.');
+        return d.Length == 0 ? d : char.ToLowerInvariant(d[0]) + d[1..];
     }
 
     private static string NameOf(object o) => o switch

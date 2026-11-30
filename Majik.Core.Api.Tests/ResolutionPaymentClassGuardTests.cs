@@ -18,9 +18,9 @@ namespace Majik.Core.Api.Tests;
 /// the primitives built on it), so the payer may pay from untapped sources and
 /// is asked only when they can pay.
 /// <list type="number">
-/// <item>The inventory is read from the card data: every implemented card with
-/// the wording is wired to the helper, or is in <see cref="NotThroughTheHelper"/>
-/// (shrink-only, with the reason).</item>
+/// <item>The inventory is read from the card data (<see cref="Inventory"/>);
+/// <see cref="ResolutionPaymentReachGuardTests"/> casts every implemented card in
+/// it in a real game and observes the offer, or lists it.</item>
 /// <item>No engine code checks the floating pool alone except the classified
 /// sites below (a mana ability's or an activated ability's own cost, a cast
 /// cost, the resolver itself); a new site fails until it is classified.</item>
@@ -47,35 +47,6 @@ public sealed class ResolutionPaymentClassGuardTests
     /// 2 life" is a replacement effect's choice (CR 614.12): neither is a
     /// payment during resolution.</summary>
     private static readonly Regex CastCostSentence = new(@"additional|rather than|as you cast|as an additional cost|without paying|\bas [^.]*enters\b");
-
-    /// <summary>The helper and the primitives built on it.</summary>
-    private static readonly string[] Routes =
-    {
-        "ResolutionPayment", "PayUnlessCounterRider", "UpkeepPayUnlessConsequence", "RepeatableManaPayment",
-        "WardTriggerWiring", "EchoFactory",
-        "AttackTaxPaywallBuilder", // attack taxes: CombatFlow asks, then ActivationMana pays (#3757)
-    };
-
-    /// <summary>Shrink-only: implemented cards with the wording whose payment
-    /// is not made through the helper, and why.</summary>
-    private static readonly Dictionary<string, string> NotThroughTheHelper = new(StringComparer.Ordinal)
-    {
-        ["Amalia Benavides Aguirre"] = "ward is printed but no ward trigger is built (#3967)",
-        ["Cackling Prowler"] = "ward is printed but no ward trigger is built (#3967)",
-        ["Spinewoods Armadillo"] = "ward is printed but no ward trigger is built (#3967)",
-        ["Conspiracy Theorist"] = "its attack trigger (pay {1} and discard, draw) is not built (#3968)",
-        ["Phoenix Chick"] = "its graveyard trigger (pay {R}{R}, return attacking) is not built (#3968)",
-        ["Asmoranomardicadaistinaculdacar"] = "the wording is an alternative cost of casting it, not a payment during resolution",
-        ["Leonin Arbiter"] = "a special action any player may take (CR 116.2), not a payment during resolution",
-        ["Necrodominance"] = "pays any amount of life (the player chooses the amount), not a fixed cost (#3992)",
-        ["Galvanic Discharge"] = "pays energy, a counter on the player, not a cost the mana rule pays (#3992)",
-        ["Glint-Sleeve Siphoner"] = "pays energy, a counter on the player, not a cost the mana rule pays (#3992)",
-        ["Guide of Souls"] = "pays energy, a counter on the player, not a cost the mana rule pays (#3992)",
-        ["Harnessed Lightning"] = "pays energy, a counter on the player, not a cost the mana rule pays (#3992)",
-        ["Static Prison"] = "pays energy, a counter on the player, not a cost the mana rule pays (#3992)",
-        ["Voltaic Brawler"] = "pays energy, a counter on the player, not a cost the mana rule pays (#3992)",
-        ["Wrath of the Skies"] = "pays energy, a counter on the player, not a cost the mana rule pays (#3992)",
-    };
 
     private const string ItsOwnCost = "a mana ability's or an activated ability's own cost, paid as it is activated";
     private const string CastCost = "a cost paid while casting a spell (CR 601.2g-h)";
@@ -111,56 +82,43 @@ public sealed class ResolutionPaymentClassGuardTests
         ["Majik.Core/CardData/Factories/ThreeTreeCityFactory.cs"] = (2, ItsOwnCost),
         ["Majik.Core/CardData/Factories/ThreeTreeMascotFactory.cs"] = (2, ItsOwnCost),
         ["Majik.Core/CardData/Factories/UnknownShoresFactory.cs"] = (2, ItsOwnCost),
-        ["Majik.Core/Costs/ActivationMana.cs"] = (1, "the activation's own mana step (CR 602.2b)"),
+        ["Majik.Core/Costs/ActivationMana.cs"] = (4, "the activation's own mana step (CR 602.2b), and the pool check of the shared mana step the resolution payment uses"),
         ["Majik.Core/Costs/BuybackAdditionalCost.cs"] = (1, CastCost),
         ["Majik.Core/Costs/DiscardACardOrPayManaAdditionalCost.cs"] = (2, CastCost),
         ["Majik.Core/Costs/EscalateManaAdditionalCost.cs"] = (2, CastCost),
         ["Majik.Core/Costs/KickerAdditionalCost.cs"] = (2, CastCost),
         ["Majik.Core/Costs/ManaColorSubstitutableManaCost.cs"] = (3, CastCost),
-        ["Majik.Core/Costs/ManaPaymentResolver.cs"] = (2, "the payment rule itself"),
+        ["Majik.Core/Costs/ManaPaymentResolver.cs"] = (4, "the payment rule itself"),
         ["Majik.Core/Costs/MultikickerAdditionalCost.cs"] = (1, CastCost),
         ["Majik.Core/Costs/OffspringAdditionalCost.cs"] = (2, CastCost),
         ["Majik.Core/Costs/SacrificeCreatureOrPayManaAdditionalCost.cs"] = (2, CastCost),
         ["Majik.Core/Costs/SpliceOntoArcaneCost.cs"] = (2, CastCost),
         ["Majik.Core/Game/AbilityActivationFlow.cs"] = (1, ItsOwnCost),
         ["Majik.Core/Game/SpellCastFlow.cs"] = (1, CastCost),
+        ["Majik.Core/Game/TurnDriver.cs"] = (3, CastCost),
+        ["Majik.Core/Primitives/ResolutionPayment.cs"] = (2, "the helper itself: the pool check with no seat to ask, and before auto-pay"),
         ["Majik.Core/Keywords/CyclingAbility.cs"] = (1, ItsOwnCost),
         ["Majik.Core/Rules/RulesEngine.cs"] = (1, ItsOwnCost),
     };
 
-    private static readonly Regex PoolOnly = new(@"\.PayMana\(|ManaPool\.CanPay\(|ManaPool\.Pay\(");
+    private static readonly Regex PoolOnly = new(
+        @"\.PayMana\(|ManaPool\.CanPay\(|ManaPool\.Pay\(|new\s+ManaCostCost\([^;]*?\)\.(?:CanPay|Pay)\(|SpendablePool\([^;]*?\)\.(?:CanPay|Pay)\(");
 
-    [Fact]
-    public void EveryImplementedCardInTheClass_PaysThroughTheHelper()
+    /// <summary>
+    /// The class inventory, read from the card data: every implemented card
+    /// whose text asks for a payment during resolution, with the wordings it
+    /// has. <see cref="ResolutionPaymentReachGuardTests"/> proves each one
+    /// reaches the helper in a real game, or lists it.
+    /// </summary>
+    public static SortedDictionary<string, List<string>> Inventory()
     {
-        var root = RepoRoot();
-        var factoryFiles = FactoryFilesByCardName(root);
-        var jsonOptional = JsonCardsWithOptionalMana(root);
-        var repo = new EmbeddedCardRepository();
-
-        var inClass = new SortedDictionary<string, string>(StringComparer.Ordinal);
-        var unrouted = new List<string>();
-        foreach (var card in repo.Search(null, implementedOnly: true, int.MaxValue))
+        var inClass = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (var card in new EmbeddedCardRepository().Search(null, implementedOnly: true, int.MaxValue))
         {
             var kinds = KindsOf(card.OracleText ?? "");
-            if (kinds.Count == 0) continue;
-            var route = RouteOf(card.Name, factoryFiles, jsonOptional);
-            inClass[card.Name] = $"{string.Join(",", kinds)} -> {route ?? "none"}";
-            if (route is null && !NotThroughTheHelper.ContainsKey(card.Name))
-                unrouted.Add($"{card.Name} ({string.Join(",", kinds)})");
+            if (kinds.Count > 0) inClass[card.Name] = kinds;
         }
-
-        unrouted.Should().BeEmpty(
-            "every implemented card asking for a payment during resolution pays through ResolutionPayment (CR 605.3a); "
-            + "wire it, or list it in NotThroughTheHelper with the reason");
-
-        var stale = NotThroughTheHelper.Keys
-            .Where(n => !inClass.TryGetValue(n, out var r) || !r.EndsWith("-> none"))
-            .ToList();
-        stale.Should().BeEmpty("NotThroughTheHelper is shrink-only: remove a card that is now wired or no longer in the class");
-
-        // The inventory as of #3952 (lower bounds: implementing cards grows it).
-        inClass.Count.Should().BeGreaterThanOrEqualTo(70);
+        return inClass;
     }
 
     [Fact]
@@ -230,53 +188,6 @@ public sealed class ResolutionPaymentClassGuardTests
             }
         }
         return kinds;
-    }
-
-    private static string? RouteOf(string name, Dictionary<string, List<string>> factoryFiles, HashSet<string> jsonOptional)
-    {
-        if (jsonOptional.Contains(name)) return "card definition (optional mana)";
-        if (!factoryFiles.TryGetValue(name, out var files)) return null;
-        // A spell whose body is bound at cast time from its oracle text by a
-        // bespoke template (Dazzling Denial): the template is part of the card.
-        var pascal = Regex.Replace(name, @"[^A-Za-z0-9]", "");
-        var template = Directory.EnumerateFiles(Path.Combine(RepoRoot(), "Majik.Core", "CardData", "SpellTemplates"),
-            pascal + "Template.cs", SearchOption.AllDirectories);
-        foreach (var f in files.Concat(template))
-        {
-            var text = File.ReadAllText(f);
-            var hit = Routes.FirstOrDefault(r => text.Contains(r, StringComparison.Ordinal));
-            if (hit is not null) return hit;
-        }
-        return null;
-    }
-
-    private static Dictionary<string, List<string>> FactoryFilesByCardName(string root)
-    {
-        var map = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        var attr = new Regex(@"\[CardName\(""((?:[^""\\]|\\.)*)""\)\]");
-        foreach (var path in Directory.EnumerateFiles(Path.Combine(root, "Majik.Core"), "*.cs", SearchOption.AllDirectories))
-        {
-            if (path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")) continue;
-            foreach (Match m in attr.Matches(File.ReadAllText(path)))
-            {
-                if (!map.TryGetValue(m.Groups[1].Value, out var list)) map[m.Groups[1].Value] = list = new List<string>();
-                list.Add(path);
-            }
-        }
-        return map;
-    }
-
-    private static HashSet<string> JsonCardsWithOptionalMana(string root)
-    {
-        var set = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var path in Directory.EnumerateFiles(Path.Combine(root, "Majik.Core", "CardData", "Cards"), "*.json"))
-        {
-            var text = File.ReadAllText(path);
-            if (!text.Contains("\"optionalManaCost\"", StringComparison.Ordinal)) continue;
-            var name = Regex.Match(text, @"""name""\s*:\s*""((?:[^""\\]|\\.)*)""").Groups[1].Value;
-            if (name.Length > 0) set.Add(name);
-        }
-        return set;
     }
 
     private static IEnumerable<Type> SafeTypes(Assembly a)

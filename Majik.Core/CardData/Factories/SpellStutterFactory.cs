@@ -149,4 +149,13 @@ public static class SpellStutterFactory
             : caster.Zones.Battlefield.GetCards()
                 .OfType<Creature>()
                 .Count(c => c.HasSubtype(CardSubtype.Faerie));
+
+    /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// definition-first, so no counter template binds this card in part (#3952).
+    /// The target's controller is asked to pay through the shared resolution
+    /// payment (CR 118.3, 605.3a).
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Caster, ctx.Resolver, ctx.Stack);
 }

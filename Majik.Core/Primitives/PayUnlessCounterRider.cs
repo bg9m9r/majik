@@ -116,7 +116,7 @@ public static class PayUnlessCounterRider
             _ => null,
         };
         if (controller is null) return false;
-        var offer = PaymentOffer.CounterUnless(controller, cost, target, source ?? ctx.SourceCard, others);
+        var offer = PaymentOffer.CounterUnless(controller, cost, target, source ?? ctx.SourceCard ?? ctx.Source, others);
         return await ResolutionPayment.TryPayAsync(offer, ctx).ConfigureAwait(false);
     }
 }

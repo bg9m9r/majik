@@ -73,6 +73,10 @@ public sealed class LiveTable
     /// sources). After a refused mana answer the table answers auto-pay.</summary>
     public Func<PromptDto, GameCommand?>? ManaAnswer { get; set; }
 
+    /// <summary>The answer to a mana prompt whose first answer was refused
+    /// (the prompt stays open); null falls back to auto-pay.</summary>
+    public Func<PromptDto, GameCommand?>? ManaAnswerAfterRefusal { get; set; }
+
     /// <summary>
     /// Put a card built outside the deck path (a factory-built card) on
     /// <paramref name="p"/>'s battlefield, as a permanent the position starts with.
@@ -187,7 +191,10 @@ public sealed class LiveTable
                 // A refused command leaves the prompt open: pass it.
                 if (sent is not PassPriorityCommand && p.ExpectedKinds.Contains(nameof(PassPriorityCommand)))
                     _ = Facade.SubmitAsync(new PassPriorityCommand { PlayerId = p.PlayerId }).ContinueWith(_ => { });
-                // A refused mana answer leaves the mana prompt open: auto-pay it.
+                // A refused mana answer leaves the mana prompt open: answer it
+                // with ManaAnswerAfterRefusal when set, else auto-pay it.
+                else if (sent is ChooseManaCommand && ManaAnswerAfterRefusal?.Invoke(p) is { } again)
+                    _ = Facade.SubmitAsync(again with { PlayerId = p.PlayerId }).ContinueWith(_ => { });
                 else if (sent is ChooseManaCommand { SourceInstanceIds.Count: > 0 })
                     _ = Facade.SubmitAsync(new ChooseManaCommand(Array.Empty<Guid>()) { PlayerId = p.PlayerId }).ContinueWith(_ => { });
             }, TaskContinuationOptions.OnlyOnFaulted);

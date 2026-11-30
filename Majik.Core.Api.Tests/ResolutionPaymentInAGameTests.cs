@@ -290,4 +290,80 @@ public sealed class ResolutionPaymentInAGameTests
             "the bot paid {3} from its lands (a creature card is worth the mana), so Mana Leak countered nothing");
         t.Alice.Zones.Battlefield.GetCards().Should().Contain(c => c.Name == "Grizzly Bears");
     }
+
+    /// <summary>Only a Treasure can complete Mana Leak's {3}: the cost is
+    /// offered, an empty ("auto-pay") answer is refused with the reason
+    /// instead of silently meaning "not paid", and naming the Treasure pays.</summary>
+    [Fact]
+    public async Task APaymentOnlyATreasureCanComplete_RefusesAutoPayWithTheReason_AndIsPaidWhenNamed()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Grizzly Bears"], Battlefield: ["Forest", "Forest", "Wastes", "Wastes"]),
+            new Seat(Hand: ["Mana Leak"], Battlefield: ["Island", "Island"]));
+        var treasure = Majik.Core.Tokens.TokenFactory.CreateTreasure(t.Alice);
+        var wastes = t.Alice.Zones.Battlefield.GetCards().Where(c => c.Name == "Wastes").Select(c => c.InstanceId).ToList();
+        t.YesNoAnswer = true;
+        t.ManaAnswer = p => p.PlayerId == t.Alice.Id && p.ManaPayment?.SourceName == "Mana Leak"
+            ? new ChooseManaCommand(Array.Empty<Guid>())
+            : null;
+        t.ManaAnswerAfterRefusal = p => new ChooseManaCommand(wastes.Append(treasure.InstanceId).ToList());
+        var cast = false;
+        var leaked = false;
+        await t.RunAsync(
+            alice: _ =>
+            {
+                if (cast || !t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+                cast = true;
+                return LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Grizzly Bears"));
+            },
+            bob: _ =>
+            {
+                if (leaked || !t.AliceTurn || t.StackCount != 1) return null;
+                leaked = true;
+                if (t.Facade.LiveStack.TopEntryId is { } top) t.PreferTargets.Add(top);
+                return LiveTable.Cast(t.In(t.Bob, ZoneType.Hand, "Mana Leak"));
+            });
+
+        t.Problems.Should().ContainSingle("the empty answer is refused, once")
+            .Which.Should().Contain("cannot pay {3} for Mana Leak");
+        t.Alice.Zones.Battlefield.GetCards().Should().Contain(c => c.Name == "Grizzly Bears", "she paid with the Treasure");
+        treasure.Zone.Should().NotBe(ZoneType.Battlefield);
+    }
+
+    /// <summary>Logic Knot binds to its own definition (not the plain counter
+    /// template): Bob is asked for X, and Alice is asked to pay {X}.</summary>
+    [Fact]
+    public async Task LogicKnot_AsksForX_AndTheTargetsControllerPaysX()
+    {
+        var o = await Countered("Grizzly Bears", ["Forest", "Forest", "Wastes", "Wastes"],
+            "Logic Knot", ["Island", "Island", "Island"], pay: true);
+
+        lock (o.T.Prompts)
+            o.T.Prompts.Should().Contain(p => p.PlayerId == o.T.Bob.Id && p.ExpectedKinds.Contains(nameof(ChooseXCommand)),
+                "Logic Knot's {X} is chosen as it is cast (CR 107.3, 601.2b)");
+        o.YesNo.Should().ContainSingle().Which.YesNoView!.Question.Should().Contain("Logic Knot: pay {1}");
+        o.T.Alice.Zones.Battlefield.GetCards().Should().Contain(c => c.Name == "Grizzly Bears", "X = 1 was paid from a Wastes");
+    }
+
+    [Fact]
+    public async Task Flusterstorm_AsksTheInstantsController_AndIsPaidFromALand()
+    {
+        var o = await Countered("Shock", ["Mountain", "Wastes"], "Flusterstorm", ["Island"], pay: true, spellTarget: t => t.Bob.Id);
+
+        o.YesNo.Should().NotBeEmpty().And.OnlyContain(q => q.YesNoView!.Question.StartsWith("Flusterstorm: pay {1}"));
+        o.T.Bob.LifeTotal.Should().Be(18, "Shock resolved");
+    }
+
+    /// <summary>Spell Stutter counts Bob's Faeries as it resolves: with
+    /// Spellstutter Sprite on his side the tax is {3}.</summary>
+    [Fact]
+    public async Task SpellStutter_WithAFaerie_AsksForThree()
+    {
+        var o = await Countered("Grizzly Bears", ["Forest", "Forest", "Wastes", "Wastes", "Wastes"],
+            "Spell Stutter", ["Island", "Island", "Spellstutter Sprite"], pay: true);
+
+        o.YesNo.Should().ContainSingle().Which.YesNoView!.Question.Should().Contain("Spell Stutter: pay {3}");
+        o.T.Alice.Zones.Battlefield.GetCards().Should().Contain(c => c.Name == "Grizzly Bears");
+        Tapped(o.T.Alice).Should().Be(5);
+    }
 }
