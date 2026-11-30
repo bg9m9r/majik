@@ -84,7 +84,7 @@ public sealed class PhyrexianManaAlternativeCost : IAlternativeCost
         // below zero before SBAs run; this is the spell-cast-time check.
         // (CR 118.4 allows paying life that would make total ≤0 only via
         // replacement effects; we keep the conservative gate.)
-        if (LifeCost > 0 && caster.LifeTotal < LifeCost) return false;
+        if (!Majik.Core.Rules.LifePayment.CanPay(caster, LifeCost)) return false;
         return true;
     }
 
