@@ -134,6 +134,6 @@ public static class StormHelper
             effects: new IEffect[] { copyEffect },
             // Storm "functions on the stack" (CR 702.40a) — the spell-cast
             // event publishes after the card moves to the Stack zone.
-            activeZones: new[] { ZoneType.Stack });
+            activeZones: new[] { ZoneType.Stack }) { KeywordName = "Storm" };
     }
 }

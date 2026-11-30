@@ -36,6 +36,9 @@ public sealed class PayLifeOrEntersTappedReplacement : IReplacementEffect<ZoneMo
     public bool OneShot => false;
     public object? Tag => this;
 
+    /// <summary>#3929 — "you may pay life": a player's choice.</summary>
+    public bool RequiresChoice => true;
+
     public bool Applies(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
         ReferenceEquals(intent.Card, _land)
         && intent.ToZone == ZoneType.Battlefield
@@ -53,7 +56,7 @@ public sealed class PayLifeOrEntersTappedReplacement : IReplacementEffect<ZoneMo
     {
         var controller = intent.Controller ?? _land.Owner;
         // CR 119.4 — a player can pay life only up to their life total.
-        if (controller is null || controller.LifeTotal < _life) return intent with { EntersTapped = true };
+        if (controller is null || !Majik.Core.Rules.LifePayment.CanPay(controller, _life)) return intent with { EntersTapped = true };
 
         var agent = ctx.Agent ?? AgentRegistry.Get(controller);
         if (agent is null) return intent with { EntersTapped = true };

@@ -295,6 +295,104 @@ public sealed class SpellCostReductionAbility : IAbility
 /// </summary>
 public static class CostReduction
 {
+    /// <summary>
+    /// CR 107.3a / 601.2f — the largest X, from <paramref name="upTo"/> down
+    /// to 0, whose TOTAL cost (<see cref="TotalCost"/> with that X: every tax,
+    /// reduction and minimum applied) <paramref name="canPay"/> accepts; null
+    /// when not even X = 0 can be paid. The one way a player who chooses X by
+    /// rule (the bot) sizes it, so the X chosen is never reversed at payment.
+    /// </summary>
+    public static int? LargestAffordableX(
+        ICard card,
+        Player caster,
+        IEnumerable<Player>? allPlayers,
+        Func<ManaCost, bool> canPay,
+        int upTo,
+        IAlternativeCost? alternative = null,
+        IReadOnlyList<IAdditionalCost>? additional = null)
+    {
+        ArgumentNullException.ThrowIfNull(canPay);
+        for (var x = Math.Max(0, upTo); x >= 0; x--)
+            if (canPay(TotalCost(card, caster, allPlayers, alternative, additional, xValue: x))) return x;
+        return null;
+    }
+
+    /// <summary>
+    /// CR 601.2f — the total cost of one way of casting <paramref name="card"/>,
+    /// the single calculation every cast path uses (the offer, the mana
+    /// prompt, the refusal of a named answer and the payment):
+    ///   0. the spell is read as cast (CR 601.2f applies cost changes to the
+    ///      spell being cast): a modal double-faced card's back face
+    ///      (<paramref name="face"/>, CR 712.3 / 712.8), a split card's half or
+    ///      both halves fused (CR 709.3a / 709.4d) or an adventure (CR 715.3b)
+    ///      (<see cref="CastFaces.For"/>). Its name, mana cost, colours and
+    ///      types are that face's, so a modifier that asks "noncreature" or
+    ///      "red" or "instant" reads the spell that goes on the stack;
+    ///   1. the base: the face's mana cost, else the alternative cost's mana
+    ///      (evoke, flashback, a pitch's {0}, a cast "without paying its mana
+    ///      cost"'s {0}), else the printed mana cost;
+    ///   2. plus the chosen value of X (<paramref name="xValue"/>; CR 601.2f:
+    ///      the total includes it, so reductions and a minimum apply to it),
+    ///      and the mana of additional costs paid with it (a kicker);
+    ///   3. plus cost increases (Thalia, Sphere of Resistance), less cost
+    ///      reductions (a static, or an additional cost that reduces, such as
+    ///      a March's exiled cards: <see cref="IReducesTotalCost"/>), the
+    ///      generic part floored at zero once;
+    ///   4. then minimums (Trinisphere), last.
+    /// An alternative cost is no exception: a tax applies to an evoked or
+    /// pitched spell and to a free cast, and so does a minimum (issue 3779).
+    /// Delve, convoke and improvise are not cost reductions: they pay part of
+    /// the total once it is locked in (CR 702.66a, 702.51a, 702.127a), so they
+    /// are applied after the calculation (<see cref="IPaysPartOfTotalCost"/>).
+    /// </summary>
+    public static ManaCost TotalCost(
+        ICard card,
+        Player caster,
+        IEnumerable<Player>? allPlayers,
+        IAlternativeCost? alternative = null,
+        IReadOnlyList<IAdditionalCost>? additional = null,
+        SpellFace? face = null,
+        int? xValue = null)
+    {
+        if (card == null) throw new ArgumentNullException(nameof(card));
+        // CR 601.2f / 712.8 / 715.3b / 709.3 — one mechanism for every face:
+        // read the card as the spell cast while the cost is computed.
+        face ??= CastFaces.For(card, alternative);
+        if (face != null && card is Card concrete && !ReferenceEquals(concrete.CastFace, face))
+        {
+            using (concrete.ReadAsFace(face))
+                return TotalCost(card, caster, allPlayers, alternative, additional, face, xValue);
+        }
+        if (alternative is IPaysPartOfTotalCost partPayment)
+        {
+            var locked = TotalCost(card, caster, allPlayers, alternative: null, additional, face, xValue);
+            return partPayment.PayPartOf(locked);
+        }
+        // A face cast (a half, an adventure, a back face) starts from the
+        // face's own mana cost, which the card now reads as.
+        var start = alternative is null or IFaceCastCost
+            ? ManaCost.Parse(card.ManaCost ?? "")
+            : alternative.AlternativeManaCost;
+        // CR 107.3 / 601.2f — once X is chosen the total includes it. An
+        // alternative cost with no {X} ignores it; the spell's own cost adds it
+        // even where the engine's cost string omits the {X} (as it always did).
+        // Each {X} symbol of the card's own cost is paid with X (CR 107.3):
+        // {X}{X} with X = 2 adds four.
+        if (xValue is { } x && (start.HasX || alternative is null or IFaceCastCost))
+        {
+            var xSymbols = alternative is null or IFaceCastCost
+                ? Math.Max(1, (card.ManaCost ?? "").Count(ch => ch is 'X' or 'x'))
+                : 1;
+            start = start.WithXPaid(Math.Max(0, x) * xSymbols);
+        }
+        start = KickerAdditionalCost.AddManaPaidWithSpell(start, additional);
+        var paidReduction = 0;
+        if (additional != null)
+            foreach (var reduces in additional.OfType<IReducesTotalCost>())
+                paidReduction += Math.Max(0, reduces.ReductionAmount);
+        return GetEffectiveCost(card, caster, allPlayers, start, paidReduction);
+    }
+
     public static ManaCost GetEffectiveCost(ICard card, Player caster) =>
         GetEffectiveCost(card, caster, allPlayers: null);
 
@@ -342,7 +440,8 @@ public static class CostReduction
         ICard card,
         Player caster,
         IEnumerable<Player>? allPlayers,
-        ManaCost? baseCost)
+        ManaCost? baseCost,
+        int paidReduction = 0)
     {
         if (card == null) throw new ArgumentNullException(nameof(card));
         if (caster == null) throw new ArgumentNullException(nameof(caster));
@@ -355,13 +454,15 @@ public static class CostReduction
         if (card is Card { CastFace: null, SplitSpec: { } split } splitCard)
         {
             using (splitCard.ReadAsFace(split.Left.Face))
-                return GetEffectiveCost(card, caster, allPlayers, baseCost ?? ManaCost.Parse(card.ManaCost ?? ""));
+                return GetEffectiveCost(card, caster, allPlayers, baseCost ?? ManaCost.Parse(card.ManaCost ?? ""), paidReduction);
         }
 
         var cost = baseCost ?? ManaCost.Parse(card.ManaCost ?? "");
         var reducers = card.Abilities.OfType<CostReductionAbility>().ToList();
 
-        var totalReduction = 0;
+        // CR 601.2f — a reduction paid for with an additional cost (a March's
+        // exiled cards) joins the other reductions.
+        var totalReduction = Math.Max(0, paidReduction);
         if (reducers.Count > 0)
         {
             var battlefield = caster.Zones.Battlefield.GetCards().ToList();
@@ -444,9 +545,12 @@ public static class CostReduction
         var result = cost.WithGeneric(newGeneric);
 
         // CR 601.2f — a minimum (Trinisphere) applies to the total last, after
-        // every increase and reduction. An X spell is skipped: its total
-        // includes the X chosen, which is added after this calculation.
-        if (minimumTotal > 0 && !cost.HasX && result.TotalValue < minimumTotal)
+        // every increase and reduction. Once X is chosen it has been folded in
+        // by TotalCost (issue 3803). While X is not yet chosen (the offer, the
+        // castability check, the bot's probe) the cost is read with X = 0, the
+        // cheapest X, and the minimum applies to it too: Wrath of the Skies
+        // under Trinisphere is {X}{1}{W}{W}, not castable with two Plains.
+        if (minimumTotal > 0 && result.TotalValue < minimumTotal)
             result = result.WithGeneric(newGeneric + minimumTotal - result.TotalValue);
         return result;
     }

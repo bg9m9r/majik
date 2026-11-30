@@ -49,7 +49,7 @@ namespace Majik.Core.Costs;
 /// <para>CR rule references: 702.51 (Convoke definition), 117.7
 /// (cost-reduction floor), 601.2f (additional-cost timing).</para>
 /// </summary>
-public sealed class ConvokeAlternativeCost : IAlternativeCost
+public sealed class ConvokeAlternativeCost : IPaysPartOfTotalCost
 {
     /// <summary>
     /// The underlying <see cref="ConvokeAdditionalCost"/> when the
@@ -76,6 +76,9 @@ public sealed class ConvokeAlternativeCost : IAlternativeCost
     /// post-convoke reduction; on the legacy shim this is the printed
     /// cost unchanged.</summary>
     public ManaCost AlternativeManaCost { get; }
+
+    /// <summary>CR 702.51a — each tapped creature pays for {1} or one mana of its colour of the total.</summary>
+    public ManaCost PayPartOf(ManaCost total) => AdditionalCost?.ApplyTo(total) ?? total;
 
     public string Description =>
         AdditionalCost == null
@@ -174,16 +177,11 @@ public sealed class ConvokeAlternativeCost : IAlternativeCost
             break;
         }
 
-        return BuildCost(generic, w, u, b, r, g, printedCost.HasX);
+        // #3718 — hybrid, Phyrexian and {C} pips are kept: convoke here
+        // reduces only generic and coloured pips.
+        return printedCost.WithPlainPips(generic, w, u, b, r, g);
     }
 
-    private static ManaCost BuildCost(int gen, int w, int u, int bl, int r, int g, bool hasX)
-    {
-        var s = (hasX ? "X" : "") + (gen > 0 ? gen.ToString() : "")
-              + new string('W', w) + new string('U', u) + new string('B', bl)
-              + new string('R', r) + new string('G', g);
-        return ManaCost.Parse(s);
-    }
 
     public bool CanCastFor(ICard card, Player caster) =>
         card != null

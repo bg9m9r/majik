@@ -81,6 +81,7 @@ public sealed class ManlandCycleAnimateEffect : ContinuousEffect
         bool expiresAtEndOfTurn = true)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
         _keywords = (keywords ?? throw new ArgumentNullException(nameof(keywords))).ToArray();
         _subtypes = subtypes != null
             ? subtypes.ToArray()
@@ -166,6 +167,7 @@ public sealed class ManlandCycleBecomesPTEffect : ContinuousEffect
         Permanent target, int power, int toughness, bool expiresAtEndOfTurn = true)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
         NewPower = power;
         NewToughness = toughness;
         _expiresAtEndOfTurn = expiresAtEndOfTurn;
@@ -237,6 +239,7 @@ public sealed class ManlandCyclePumpEffect : ContinuousEffect
     public ManlandCyclePumpEffect(Permanent target, int power, int toughness)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
         _power = power;
         _toughness = toughness;
     }
@@ -294,6 +297,7 @@ public sealed class ManlandCycleSwitchPTEffect : ContinuousEffect
     public ManlandCycleSwitchPTEffect(Permanent target)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
     }
 
     public override Layer Layer => Layer.PT_Switch;

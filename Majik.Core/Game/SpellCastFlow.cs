@@ -433,8 +433,9 @@ public sealed class SpellCastFlow
             var baseManaCost = ManaCost.Zero;
             if (payManaCost != null || payManaCostAsync != null)
             {
-                baseManaCost = CastFaces.CastCost(card, caster, ctx.AllPlayers, alternativeCost);
-                if (preChosenX is { } px && px > 0 && definition.XInManaCost) baseManaCost = baseManaCost.AddGenericCost(px);
+                baseManaCost = Majik.Core.Costs.CostReduction.TotalCost(
+                    card, caster, ctx.AllPlayers, alternativeCost, mergedAdditional,
+                    xValue: definition.XInManaCost ? preChosenX : null);
             }
             BuildAndPrecheckEscalateCosts(escalate, card, caster, modeChoice.Count - 1, mergedAdditional, baseManaCost);
         }
@@ -1491,13 +1492,13 @@ public sealed class SpellCastFlow
         DelveCost? delveCost,
         IReadOnlyList<IAdditionalCost> mergedAdditional)
     {
-        // CR 601.2f — cost increases and reductions apply to the spell cast,
-        // a split half or an adventure included (CastFaces.CastCost).
-        var totalCost = CastFaces.CastCost(card, caster, ctx.AllPlayers, alternativeCost);
-        if (xValue is { } xv && xv > 0)
-        {
-            totalCost = totalCost.AddGenericCost(xv);
-        }
+        // CR 601.2f — the single calculation (issue 3779): an alternative cost,
+        // including a cast without paying the mana cost ({0}), is taxed,
+        // reduced and held to a minimum like the mana cost.
+        // The chosen X is part of the total (issue 3803), and so is a March's
+        // reduction (IReducesTotalCost), before the minimum.
+        var totalCost = Majik.Core.Costs.CostReduction.TotalCost(
+            card, caster, ctx.AllPlayers, alternativeCost, mergedAdditional, xValue: xValue);
 
         if (delveCost != null)
         {
@@ -1539,17 +1540,6 @@ public sealed class SpellCastFlow
             }
         }
 
-        // CR 601.2f + CR 117.7c — March cycle generic reduction (cards
-        // exiled from hand in the additional-cost loop above). {2} per
-        // exiled card, floored at zero. Applied AFTER X is folded into
-        // Generic so the reduction can eat the X portion uniformly.
-        foreach (var addCost in mergedAdditional)
-        {
-            if (addCost is MarchAdditionalCost march && march.ReductionAmount > 0)
-            {
-                totalCost = march.ApplyTo(totalCost);
-            }
-        }
 
         return totalCost;
     }
@@ -1855,6 +1845,12 @@ public sealed class SpellCastFlow
         if (sourceZoneAtCast == ZoneType.Graveyard)
         {
             spell.WasCastFromGraveyard = true;
+        }
+        // #3929 — and on the card, for "if you cast it from your graveyard"
+        // enters triggers (Prized Amalgam): every cast restamps it.
+        if (card is Card concreteForGraveyardCast)
+        {
+            concreteForGraveyardCast.SetWasCastFromGraveyard(sourceZoneAtCast == ZoneType.Graveyard);
         }
     }
 

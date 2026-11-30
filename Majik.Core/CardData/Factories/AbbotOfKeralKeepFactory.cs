@@ -36,10 +36,9 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ProwessFactory.Build"/>: an on-cast trigger over
 ///   <see cref="SpellCastEvent"/> filtered to (controller + non-Creature
 ///   spell) that registers a +1/+1-until-end-of-turn pump on the
-///   <see cref="ContinuousEffectsService"/> (Layer 7c, CR 514.2). Only wired
-///   live when a layers service is supplied; otherwise the trigger shape
-///   still attaches but the pump no-ops (same posture as
-///   <see cref="EmberheartChallengerFactory"/>).
+///   <see cref="ContinuousEffectsService"/> (Layer 7c, CR 514.2). Built here
+///   only when a layers service is supplied; otherwise the keyword binder
+///   builds it on the game's service (#3871).
 /// - <b>ETB impulse (CR 603.6a / 701.20 / 118.9 / 514.2)</b> — an
 ///   <see cref="Triggers.OnEnterBattlefieldSelf"/> trigger. On resolve:
 ///   exile the top card of the controller's library (CR 701.20) and stamp a
@@ -71,9 +70,10 @@ public static class AbbotOfKeralKeepFactory
 
     /// <summary>
     /// Construct Abbot of Keral Keep with no live wiring. The ETB trigger is
-    /// attached for shape observability; Prowess is attached too but its pump
-    /// no-ops without a <see cref="ContinuousEffectsService"/>. Neither
-    /// trigger is registered with a <see cref="TriggerManager"/>. Suitable
+    /// attached for shape observability; Prowess is not (without a
+    /// <see cref="ContinuousEffectsService"/> its pump would land nowhere; the
+    /// keyword binder builds it live in a game, #3871). The trigger is not
+    /// registered with a <see cref="TriggerManager"/>. Suitable
     /// for dispatcher / structural tests. This is the overload
     /// <see cref="NamedCardFactory"/> dispatches to.
     /// </summary>
@@ -105,27 +105,15 @@ public static class AbbotOfKeralKeepFactory
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
 
-        // CR 702.108 — Prowess. The trigger is ALWAYS attached for shape
-        // observability. ProwessFactory.Build needs a non-null layers
-        // service to register its +1/+1 pump (Layer 7c); when the caller
-        // supplies one we bind it onto the card and register the pump live,
-        // otherwise we hand the builder a throwaway service so the trigger
-        // shape still attaches but the pump silently no-ops on execute.
-        // The busless fallback here is a THROWAWAY: it is handed to
-        // ProwessFactory.Build only to satisfy its non-null layers requirement
-        // and is NEVER bound onto card.ActiveEffects (only the bus-wired live
-        // `effects` is, line below). So no CDA ever reads through this instance
-        // — no stale-cache exposure, no bus wiring needed. The pump simply
-        // no-ops in the no-service path.
-        var prowessEffects = effects ?? new ContinuousEffectsService();
+        // CR 702.108 — Prowess. Built only on the game's live layers service:
+        // a prowess trigger on a throwaway service pumps nothing the game
+        // reads (#3871). Without one, the keyword binder builds it live
+        // from the card data's Prowess.
         if (effects != null)
         {
             card.ActiveEffects = effects;
-        }
-        var prowess = ProwessFactory.Build(card, prowessEffects);
-        card.AddAbility(prowess);
-        if (effects != null)
-        {
+            var prowess = ProwessFactory.Build(card, effects);
+            card.AddAbility(prowess);
             triggers?.RegisterTriggeredAbility(prowess);
         }
 

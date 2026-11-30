@@ -148,7 +148,7 @@ public static class EarthbendAction
             land.SetZone(ZoneType.Battlefield);
             land.SetController(owner);
             land.MarkEnteredBattlefield();
-            land.Tap(); // returns tapped.
+            if (!land.IsTapped) land.Tap(); // returns tapped.
         });
 
         returnTrigger = new DelayedTriggeredAbility(

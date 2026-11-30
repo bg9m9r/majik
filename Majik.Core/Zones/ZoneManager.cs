@@ -24,14 +24,14 @@ public class ZoneManager
 
     private void InitializeZones()
     {
-        _zones[ZoneType.Library] = new Zone(ZoneType.Library, $"{_player.Name}'s Library");
-        _zones[ZoneType.Hand] = new Zone(ZoneType.Hand, $"{_player.Name}'s Hand");
-        _zones[ZoneType.Battlefield] = new Zone(ZoneType.Battlefield, $"{_player.Name}'s Battlefield");
-        _zones[ZoneType.Graveyard] = new Zone(ZoneType.Graveyard, $"{_player.Name}'s Graveyard");
-        _zones[ZoneType.Exile] = new Zone(ZoneType.Exile, $"{_player.Name}'s Exile");
-        _zones[ZoneType.Stack] = new Zone(ZoneType.Stack, $"{_player.Name}'s Stack");
-        _zones[ZoneType.Command] = new Zone(ZoneType.Command, $"{_player.Name}'s Command");
-        _zones[ZoneType.Sideboard] = new Zone(ZoneType.Sideboard, $"{_player.Name}'s Sideboard");
+        _zones[ZoneType.Library] = new Zone(ZoneType.Library, $"{_player.Name}'s Library", _player);
+        _zones[ZoneType.Hand] = new Zone(ZoneType.Hand, $"{_player.Name}'s Hand", _player);
+        _zones[ZoneType.Battlefield] = new Zone(ZoneType.Battlefield, $"{_player.Name}'s Battlefield", _player);
+        _zones[ZoneType.Graveyard] = new Zone(ZoneType.Graveyard, $"{_player.Name}'s Graveyard", _player);
+        _zones[ZoneType.Exile] = new Zone(ZoneType.Exile, $"{_player.Name}'s Exile", _player);
+        _zones[ZoneType.Stack] = new Zone(ZoneType.Stack, $"{_player.Name}'s Stack", _player);
+        _zones[ZoneType.Command] = new Zone(ZoneType.Command, $"{_player.Name}'s Command", _player);
+        _zones[ZoneType.Sideboard] = new Zone(ZoneType.Sideboard, $"{_player.Name}'s Sideboard", _player);
     }
 
     /// <summary>
@@ -52,6 +52,8 @@ public class ZoneManager
 
         if (sourceZone.RemoveCard(card))
         {
+            // The zone service's own move (it is committing the card):
+            // already replaced and announced, so the add is a plain one.
             targetZone.AddCard(card);
             _eventBus?.Publish(new CardMovedEvent(card, fromZone, toZone));
         }

@@ -173,7 +173,7 @@ public sealed class BotPlayerAgent : IPlayerAgent
         var fixedPips = xAbility.Costs
             .OfType<Majik.Core.Costs.ManaCostCost>()
             .Where(m => m.Cost.HasX)
-            .Sum(m => m.Cost.TotalValue); // {X} contributes 0; counts the {W}/{G}/… base.
+            .Sum(m => m.Cost.CheapestTotal); // {X} contributes 0; the least mana the rest needs ({2/W} as one).
         var available = Majik.Bot.Search.LegalActionEnumerator.UntappedManaSources(_self);
         var affordableX = Math.Max(0, available - fixedPips);
 
@@ -240,16 +240,17 @@ public sealed class BotPlayerAgent : IPlayerAgent
         => WrapAsync(() => NameSourcesWhenAutoPayCannot(SpendManaTokensIfNeeded(_strategy.PickMana(ctx, _self, cost), cost), cost), ct);
 
     /// <summary>
-    /// #3673 — auto-pay (an empty answer) never pays a hybrid or Phyrexian
-    /// pip: the player chooses how each is paid (CR 107.4e, 601.2h). When the
-    /// strategy answers auto-pay for such a cost, name the fewest untapped
+    /// #3673 — auto-pay (an empty answer) does not pay a Phyrexian pip: the
+    /// player chooses mana or life (CR 107.4f, 601.2h; #3885). A hybrid pip
+    /// auto-pay pays with one of its halves (#3718). When the strategy
+    /// answers auto-pay for a Phyrexian cost, name the fewest untapped
     /// sources the engine's resolver accepts for it; the empty answer stands
     /// when none do (the engine then reverses the cast, as for a person).
     /// </summary>
     private ManaPayment NameSourcesWhenAutoPayCannot(ManaPayment picked, ManaCost cost)
     {
         if (picked.Sources.Count > 0 || picked.IsCancelled) return picked;
-        if (cost.HybridPips.Count == 0 && cost.PhyrexianPips.Count == 0) return picked;
+        if (cost.PhyrexianPips.Count == 0) return picked;
         if (_self.ManaPool.CanPay(cost)) return picked;
         return SourcesThatPay(cost) is { } named ? named : picked;
     }
@@ -299,24 +300,24 @@ public sealed class BotPlayerAgent : IPlayerAgent
     }
 
     /// <summary>Whether <paramref name="cost"/> can be paid now: the floating
-    /// pool, auto-pay, or (for a hybrid or Phyrexian cost) named sources.</summary>
+    /// pool, auto-pay (which pays hybrid pips, #3718), or (for a Phyrexian
+    /// cost) named sources.</summary>
     private bool CanPay(ManaCost cost) =>
         _self.ManaPool.CanPay(cost)
         || Resolver().TryAutoSelectSources(_self, cost, out _)
         || Resolver().TrySelectSourcesAllowing(_self, cost, MadeToBeSpent, out _)
-        || ((cost.HybridPips.Count > 0 || cost.PhyrexianPips.Count > 0) && SourcesThatPay(cost) is not null);
+        || (cost.PhyrexianPips.Count > 0 && SourcesThatPay(cost) is not null);
 
     /// <summary>CR 107.3a / 601.2f — the largest X, at most
-    /// <paramref name="upTo"/>, for which the spell's cost with X added can be
-    /// paid now; 0 when none can.</summary>
+    /// <paramref name="upTo"/>, for which the spell's total cost with that X
+    /// can be paid now (<see cref="Majik.Core.Costs.CostReduction.LargestAffordableX"/>);
+    /// 0 when none can.</summary>
     private int LargestPayableX(GameContext ctx, ICard spell, int upTo)
     {
-        ManaCost printed;
-        try { printed = Majik.Core.Costs.CostReduction.GetEffectiveCost(spell, _self, ctx.AllPlayers); }
+        // CR 601.2f — the total with X, every tax, reduction and minimum
+        // (Trinisphere) applied: the one calculation the payment uses.
+        try { return Majik.Core.Costs.CostReduction.LargestAffordableX(spell, _self, ctx.AllPlayers, CanPay, upTo) ?? 0; }
         catch (InvalidOperationException) { return 0; }
-        for (var x = Math.Max(0, upTo); x > 0; x--)
-            if (CanPay(printed.AddGenericCost(x))) return x;
-        return 0;
     }
 
     private Majik.Core.Effects.ContinuousEffectsService? Layers() =>
@@ -384,7 +385,9 @@ public sealed class BotPlayerAgent : IPlayerAgent
         string question,
         string? sourceCardName,
         CancellationToken ct = default)
-        => WrapAsync(() => true, ct);
+        // CR 119.4 / 704.5a — a "pay N life" offer that would take the bot to
+        // 0 or less loses the game, so the bot declines it.
+        => WrapAsync(() => !Majik.Core.Players.Agents.BotLifePolicy.RefusesOffer(_self, question), ct);
 
     /// <summary>
     /// PLAN 01 (Slice C) — declarative choice sink. Yes/No routes through this
@@ -397,6 +400,13 @@ public sealed class BotPlayerAgent : IPlayerAgent
         => WrapAsync<IReadOnlyList<object>>(() =>
         {
             var candidates = req.Candidates ?? Array.Empty<object>();
+
+            // CR 603.12 / 701.21 — a reflexive "you may" trade and a choice of
+            // which permanent to sacrifice: the shared policy both bot agents
+            // use (decline a trade that buys nothing; give up the least
+            // valuable permanent).
+            if (SacrificeTradePolicy.TryChoose(ctx, req, out var policyAnswer))
+                return policyAnswer;
 
             // CR 712.3 — MDFC face prompt: route the face choice through
             // MdfcFacePolicy (deliberate land-vs-spell pick) instead of the

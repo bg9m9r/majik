@@ -47,7 +47,8 @@ public sealed class BotCastsWhatTheEngineOffersTests
         }
     }
 
-    private static async Task<(List<string> Reversed, List<string> Cast)> Play(List<ICard> alice, List<ICard> bob, int seed)
+    private static async Task<(List<string> Reversed, List<string> Cast)> Play(List<ICard> alice, List<ICard> bob, int seed,
+        List<(string Name, int Paid)>? paid = null, List<string>? sacrificed = null)
     {
         var facade = GameFacade.Create("Alice", "Bob", alice, bob, cardRepo: Repo);
         var proxy = DispatchProxy.Create<IPlayerAgent, Recorder>();
@@ -56,9 +57,28 @@ public sealed class BotCastsWhatTheEngineOffersTests
         facade.ReplaceAliceAgent(proxy);
         facade.ReplaceBobAgent(new BotPlayerAgent(facade.Bob, new BotConfig("Default", Strategy: "heuristic", RandomSeed: seed + 1)));
         var cast = new List<string>();
+        // The mana each of Alice's casts used: lands tapped since the last
+        // mark, plus floating mana spent (the pool since the last mark).
+        var taps = 0;
+        var poolMark = 0;
+        int Pool() => facade.Alice.ManaPool.Total + facade.Alice.ManaPool.Colorless;
+        facade.EventBus.Subscribe<PermanentTappedEvent>(e =>
+        {
+            if (e.Permanent is Land && ReferenceEquals(e.Permanent.Controller, facade.Alice)) taps++;
+        });
+        facade.EventBus.Subscribe<StackObjectResolvedEvent>(_ => poolMark = Pool());
+        facade.EventBus.Subscribe<Majik.Core.Events.PermanentSacrificedEvent>(e =>
+        {
+            if (ReferenceEquals(e.SacrificingPlayer, facade.Alice)) sacrificed?.Add(e.SacrificedCard.Name);
+        });
+        facade.EventBus.Subscribe<Majik.Core.Events.StepStartedEvent>(_ => { poolMark = Pool(); taps = 0; });
         facade.EventBus.Subscribe<SpellCastEvent>(e =>
         {
-            if (ReferenceEquals(e.Spell.Controller, facade.Alice)) lock (cast) cast.Add(e.Spell.Card.Name);
+            if (!ReferenceEquals(e.Spell.Controller, facade.Alice)) return;
+            lock (cast) cast.Add(e.Spell.Card.Name);
+            paid?.Add((e.Spell.Card.Name, taps + poolMark - Pool()));
+            taps = 0;
+            poolMark = Pool();
         });
 
         using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
@@ -102,10 +122,11 @@ public sealed class BotCastsWhatTheEngineOffersTests
     }
 
     /// <summary>
-    /// Hybrid costs: auto-pay never pays a hybrid pip (the player chooses,
-    /// CR 107.4e), so the bot names the sources. Kitchen Finks
-    /// {1}{G/W}{G/W}, Fulminator Mage {1}{B/R}{B/R} and Manamorphose
-    /// {1}{R/G} were offered and then reversed at payment.
+    /// Hybrid costs: each hybrid pip is paid by one of its halves (CR
+    /// 107.4e). Kitchen Finks {1}{G/W}{G/W}, Fulminator Mage {1}{B/R}{B/R}
+    /// and Manamorphose {1}{R/G} were offered and then reversed at payment
+    /// (#3673); then they were cast for one land (#3718). Each cast spends
+    /// exactly its mana value.
     /// </summary>
     [Theory]
     [InlineData("Kitchen Finks", "Plains", "Forest")]
@@ -113,13 +134,43 @@ public sealed class BotCastsWhatTheEngineOffersTests
     [InlineData("Manamorphose", "Mountain", "Forest")]
     public async Task HybridCosts_AreCastWithTheSourcesTheBotNames(string spell, string land1, string land2)
     {
+        var paid = new List<(string Name, int Paid)>();
         var (reversed, cast) = await Play(
             Deck((land1, 10), (land2, 10), (spell, 20)),
             Deck(("Forest", 20), ("Grizzly Bears", 20)),
-            seed: 3);
+            seed: 3, paid);
 
         reversed.Should().NotContain(r => r.Contains("mana payment failed"));
-        cast.Should().Contain(spell, "the bot names sources for the hybrid pips and the cast is paid (CR 601.2h)");
+        cast.Should().Contain(spell, "the hybrid cost is paid (CR 601.2h)");
+        var manaValue = Repo.GetByName(spell)!.Cmc;
+        paid.Where(p => p.Name == spell).Should().OnlyContain(p => p.Paid == manaValue,
+            $"every cast of {spell} spends its mana value, {manaValue} (CR 107.4e, 202.3)");
+    }
+
+    /// <summary>
+    /// Review of #3905: the bot's own source search filtered by source, so a
+    /// Phyrexian Tower (which also taps for {C}) could be named and its
+    /// sacrifice ability chosen, giving up a creature. Hybrid costs are now
+    /// auto-paid, and auto-pay never picks an ability whose cost sacrifices
+    /// (#3683, CR 601.2g). Kitchen Finks and Ornithopter, with a Tower.
+    /// </summary>
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(9)]
+    public async Task HybridCosts_WithAPhyrexianTower_NeverSacrificeACreature(int seed)
+    {
+        var sacrificed = new List<string>();
+        var paid = new List<(string Name, int Paid)>();
+        var (reversed, cast) = await Play(
+            Deck(("Forest", 7), ("Plains", 7), ("Phyrexian Tower", 6), ("Ornithopter", 10), ("Kitchen Finks", 10)),
+            Deck(("Forest", 20), ("Grizzly Bears", 20)),
+            seed, paid, sacrificed);
+
+        reversed.Should().NotContain(r => r.Contains("mana payment failed"));
+        cast.Should().Contain("Kitchen Finks");
+        sacrificed.Should().BeEmpty("no cost here sacrifices, and the bot does not choose the Tower's sacrifice ability");
+        paid.Where(p => p.Name == "Kitchen Finks").Should().OnlyContain(p => p.Paid == 3);
     }
 
     /// <summary>

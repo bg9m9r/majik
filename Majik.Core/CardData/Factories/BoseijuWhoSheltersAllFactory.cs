@@ -97,7 +97,7 @@ public static class BoseijuWhoSheltersAllFactory
             source: land,
             controller: owner,
             manaGenerated: ManaCost.Parse("C"),
-            canActivateCheck: () => !land.IsTapped && owner.LifeTotal > LifeCost,
+            canActivateCheck: () => !land.IsTapped && Majik.Core.Rules.LifePayment.CanPay(owner, LifeCost),
             additionalCostPayer: p => p.LoseLife(LifeCost));
 
         // ----------------------------------------------------------------

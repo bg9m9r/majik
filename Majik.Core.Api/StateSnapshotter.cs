@@ -482,6 +482,10 @@ public static class StateSnapshotter
         }
         foreach (var p in card.Abilities.OfType<ProtectionAbility>().Where(p => p.IsCurrentlyActive))
         {
+            // A printed "Protection from black and from red" (#3839) already
+            // names the qualities its protection abilities carry.
+            if (result.Any(r => r.StartsWith("Protection from ", StringComparison.OrdinalIgnoreCase)
+                    && r.Contains(p.Quality, StringComparison.OrdinalIgnoreCase))) continue;
             if (KeywordNames.TryCanonical("Protection from " + p.Quality, out var shown)) Add(shown);
         }
         return result;

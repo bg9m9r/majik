@@ -949,13 +949,14 @@ public sealed class TurnDriver
                 var payment = Majik.Core.Players.Agents.ManaPayment.Empty;
                 if (!actor.SpendablePool(spend).CanPay(cost))
                 {
+                    var auto = manaResolver.TryAutoSelectSources(actor, cost, out _, exclude: null, spend);
                     var subject = new Majik.Core.Players.Agents.ManaPaymentSubject(
-                        card, castFlow.PeekNextCastId(card),
-                        manaResolver.TryAutoSelectSources(actor, cost, out _, exclude: null, spend))
+                        card, castFlow.PeekNextCastId(card), auto)
                     {
                         Refusal = answer => Majik.Core.Costs.ActivationMana.RefusalFor(
                             actor, cost, answer, exclude: null, spend, manaResolver,
-                            autoAvailable: true, card.Name),
+                            Majik.Core.Costs.ActivationMana.EmptyAnswerGoesToPayment(actor, cost, spend, manaResolver, auto), card.Name),
+                        Options = Majik.Core.Costs.ActivationMana.OptionsFor(actor, cost, exclude: null, spend, manaResolver, auto),
                     };
                     payment = await _agents[actor].ChooseManaSourcesForAsync(ctx, cost, subject, ct);
                     if (payment.IsCancelled) throw new Majik.Core.Players.Agents.CastCancelledException();
@@ -1004,7 +1005,7 @@ public sealed class TurnDriver
             // No transform machinery — only the chosen face exists.
             ICard castCard = cast.Card;
             var def = (Majik.Core.Game.SpellDefinition?)null;
-            Majik.Core.ValueObjects.ManaCost? faceCostOverride = null;
+            Majik.Core.Cards.SpellFace? castFace = null;
             if (cast.AlternativeCost == null && castCard is Majik.Core.Cards.Card mdfcCard
                 && mdfcCard.MdfcState is { CanCastEitherFace: true })
             {
@@ -1066,7 +1067,9 @@ public sealed class TurnDriver
                     actor.Zones.Hand.AddCard(backCard);
                     castCard = backCard;
                     def = chosenFace.BuildDefinition(actor, raw => raw, _stack, _zoneService);
-                    faceCostOverride = Majik.Core.ValueObjects.ManaCost.Parse(chosenFace.ManaCost);
+                    // CR 712.8 — the cost is computed for the back face cast,
+                    // the same face the cast option was priced as.
+                    castFace = chosenFace.SpellFace(actor);
                 }
             }
 
@@ -1135,26 +1138,17 @@ public sealed class TurnDriver
             // Trinisphere, Thalia, Damping Sphere).
             // CR 601.2f — a kicker's mana is part of the total cost before
             // increases and reductions apply (KickerAdditionalCost.TotalCost).
-            var cost = faceCostOverride
-                ?? (cast.AlternativeCost is { } alternative
-                    // CR 601.2f — a face cast (split half, adventure) is priced as that spell.
-                    ? Majik.Core.Costs.CastFaces.CastCost(castCard, actor, _players, alternative)
-                    : Majik.Core.Costs.KickerAdditionalCost.TotalCost(castCard, actor, _players, cast.AdditionalCosts));
-            var kickerFolded = faceCostOverride is null && cast.AlternativeCost is null;
-
-            // CR 601.2f — fold the announced X into the effective cost as
-            // generic mana, mirroring SpellCastFlow.ComputeAndApplyTotalCost
-            // (totalCost.AddGenericCost(xv)). This is what makes the mana
-            // prompt + payManaCost callback below see — and pay — the
-            // X-inclusive cost. An X=0 spell adds nothing (X is legally 0).
-            if (chosenX is { } xv && xv > 0 && def.XInManaCost)
-            {
-                cost = cost.AddGenericCost(xv);
-            }
-
-            // CR 601.2f / 702.33a — a kicker announced with the cast adds its
-            // mana to the total cost, paid in the same payment.
-            if (!kickerFolded) cost = Majik.Core.Costs.KickerAdditionalCost.AddManaPaidWithSpell(cost, cast.AdditionalCosts);
+            // CR 601.2f — one calculation for every way of casting: the
+            // alternative cost (or the back face's cost) is the base like the
+            // mana cost, so increases, reductions and minimums apply to it
+            // too (issue 3779). The offer (CastOptions) uses the same call.
+            var cost = Majik.Core.Costs.CostReduction.TotalCost(
+                castCard, actor, _players, cast.AlternativeCost, cast.AdditionalCosts, castFace,
+                xValue: def.XInManaCost ? chosenX : null);
+            // CR 601.2f — the announced X is part of that one calculation, so
+            // reductions and a minimum apply to it and the mana prompt shows the
+            // amount to pay, not {X} (issue 3803). X paid as life (Toxic Deluge,
+            // SpellDefinition.XInManaCost false) is not mana and stays out.
             // CR 609.4b — "you may spend mana as though it were mana of any
             // color to cast that spell" (Robber of the Rich). When the cast is
             // happening under a runtime exile-cast grant that carries the
@@ -1176,14 +1170,13 @@ public sealed class TurnDriver
             // mana pool first. When the pool fully covers the cost we don't
             // need to prompt the agent for sources at all (drag-to-cast UX
             // in the portal: float mana via ActivateManaAbilityCommand,
-            // then cast and have the cost paid silently). Hybrid/Phyrexian
-            // pips need agent input even when raw colour counts add up, so
-            // we restrict the auto-pay short-circuit to plain WUBRG+generic
-            // costs. ManaPaymentResolver.Pay with an empty source list
-            // still consumes from the actual pool — same code path the
-            // existing prompt route hits when the agent picks no sources.
-            var canAutoPayFromPool = cost.HybridPips.Count == 0
-                && cost.PhyrexianPips.Count == 0
+            // then cast and have the cost paid silently). The pool pays a
+            // hybrid pip with a matching half (CR 107.4e); Phyrexian pips need
+            // the player's choice of mana or life (CR 107.4f, #3885), so a
+            // cost with one is not paid silently. ManaPaymentResolver.Pay
+            // with an empty source list still consumes from the actual pool —
+            // same code path the prompt route hits when the agent picks no sources.
+            var canAutoPayFromPool = cost.PhyrexianPips.Count == 0
                 && actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor)).CanPay(payableCost);
 
             ManaPayment payment;
@@ -1195,19 +1188,23 @@ public sealed class TurnDriver
             {
                 // CR 601.2g-h — name the spell, its stack entry and whether
                 // auto-pay works on the prompt (display only).
+                var auto = manaResolver.CanAfford(actor, payableCost, castCard);
+                var castSpend = Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor);
                 var subject = new Majik.Core.Players.Agents.ManaPaymentSubject(
-                    castCard, castFlow.PeekNextCastId(castCard),
-                    manaResolver.CanAfford(actor, payableCost, castCard))
+                    castCard, castFlow.PeekNextCastId(castCard), auto)
                 {
+                    Options = Majik.Core.Costs.ActivationMana.OptionsFor(actor, payableCost, exclude: null, castSpend, manaResolver, auto),
                     // CR 601.2g / 106.4 — the same rule as an ability's mana: an
                     // answer naming sources that cannot pay is refused and the
                     // prompt stays open.
                     Refusal = answer => Majik.Core.Costs.ActivationMana.RefusalFor(
                         actor, payableCost, answer, exclude: null,
                         Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor), manaResolver,
-                        // An empty answer goes on to payment, which fails and
-                        // reverses the cast when nothing can pay (CR 732.1).
-                        autoAvailable: true, castCard.Name),
+                        // An empty answer goes on to payment when auto-pay
+                        // works or nothing can pay (the cast then fails and is
+                        // reversed, CR 732.1); otherwise it is refused with why.
+                        Majik.Core.Costs.ActivationMana.EmptyAnswerGoesToPayment(actor, payableCost, castSpend, manaResolver, auto),
+                        castCard.Name),
                 };
                 payment = await _agents[actor].ChooseManaSourcesForAsync(ctx, cost, subject, ct);
                 // CR 601.2 / CR 727 — remote player aborted the cast at
@@ -1437,6 +1434,15 @@ public sealed class TurnDriver
                         Majik.Core.Costs.ActivationMana.SourceSpentByCost(
                             activate.Ability.Costs, activate.Ability.Source as Majik.Core.Cards.ICard))))
             {
+                // #3718 — say why: a stale proposal or a cost the player's
+                // mana cannot pay (a hybrid pip needs one of its halves,
+                // CR 107.4e) is refused before anything is paid (CR 602.2b).
+                var costText = Majik.Core.Costs.ActivationMana.ManaPart(activate.Ability.Costs, actor)?.ToBraceString();
+                _agents[actor].NotifyActionReversed(
+                    $"Cannot activate {(activate.Ability.Source as Majik.Core.Cards.ICard)?.Name ?? "that ability"}: " +
+                    (costText is null
+                        ? "its cost cannot be paid now (CR 602.2b)."
+                        : $"its cost {costText} cannot be paid with the mana available (CR 602.2b, 107.4e)."));
                 return;
             }
 

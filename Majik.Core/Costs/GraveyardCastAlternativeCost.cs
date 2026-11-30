@@ -61,7 +61,7 @@ public sealed class GraveyardCastAlternativeCost : IAlternativeCost
         // cost here is the card's printed cost (Festival adds the life rider
         // "in addition to their other costs"), so the life rider gate is the
         // only extra affordability check this alt cost owns.
-        if (LifeCost > 0 && caster.LifeTotal < LifeCost) return false;
+        if (!Majik.Core.Rules.LifePayment.CanPay(caster, LifeCost)) return false;
         if (_gate != null && !_gate.CanCast(card, caster)) return false;
         return true;
     }

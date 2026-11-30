@@ -47,6 +47,12 @@ public class TriggeredAbility : ITriggeredAbility
     private IReadOnlyList<Game.DamageAllocation>? _chosenDamageDivision;
 
     public Guid Id { get; }
+
+    /// <summary>The keyword ability whose trigger this is (CR 702.108 Prowess,
+    /// 702.93 Undying, 702.74 Evoke), set by the keyword's builder, so the
+    /// keyword binder never wires it twice (#3839). Null for other triggers.</summary>
+    public string? KeywordName { get; set; }
+
     public Player Controller { get; }
     public DateTime Timestamp { get; }
     public object Source { get; }
@@ -116,6 +122,14 @@ public class TriggeredAbility : ITriggeredAbility
     /// yes/no prompt (#2720) but for bespoke-factory triggers.
     /// </summary>
     public OptionalTriggerPrompt? OptionalPrompt { get; }
+
+    /// <summary>
+    /// CR 603.12 — a reflexive trigger, fired by an action taken while another
+    /// ability resolved (<see cref="ReflexiveTrigger"/>). It is removed rather
+    /// than put on the stack when it needs a target and none can be chosen
+    /// (CR 603.3d).
+    /// </summary>
+    public bool IsReflexive { get; init; }
 
     /// <summary>
     /// The mode index(es) chosen by the controller's agent for this modal
@@ -262,7 +276,7 @@ public class TriggeredAbility : ITriggeredAbility
             activeWhen: ActiveWhen,
             modeRequest: ModeRequest,
             damageDivision: DamageDivision,
-            optionalPrompt: OptionalPrompt);
+            optionalPrompt: OptionalPrompt) { IsReflexive = IsReflexive };
 
     /// <summary>
     /// Store the targets chosen by the controller's agent. Called by
@@ -303,7 +317,7 @@ public class TriggeredAbility : ITriggeredAbility
             return false;
         }
 
-        if (Source is ICard card && !ActiveZones.Contains(card.Zone))
+        if (Source is ICard card && !ActiveZones.Contains(card.Zone) && !LooksBackAtItsOwnLeave(e, card))
         {
             return false;
         }
@@ -319,6 +333,18 @@ public class TriggeredAbility : ITriggeredAbility
     }
 
     public bool CanBePutOnStack() => InterveningIf?.Invoke() ?? true;
+
+    /// <summary>
+    /// CR 603.10a — a leaves-the-battlefield ability "looks back in time": it
+    /// triggers on its own source leaving the battlefield, though the source
+    /// is no longer there when the move is announced ("When this creature
+    /// leaves the battlefield", "When this creature dies"). #3929.
+    /// </summary>
+    private bool LooksBackAtItsOwnLeave(GameEvent e, ICard card) =>
+        e is CardMovedEvent { FromZone: ZoneType.Battlefield } left
+        && left.ToZone != ZoneType.Battlefield
+        && ReferenceEquals(left.Card, card)
+        && ActiveZones.Contains(ZoneType.Battlefield);
 
     public void Resolve() => ResolveAsync(null, null).GetAwaiter().GetResult();
 

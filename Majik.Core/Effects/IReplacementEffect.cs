@@ -41,6 +41,16 @@ public interface IReplacementEffect<TIntent>
 
     bool OneShot { get; }
     object? Tag { get; }
+
+    /// <summary>
+    /// #3929 — true when applying this replacement involves a player's
+    /// choice (CR 614.12, "you may": a shock land's 2 life, a reveal land, "as
+    /// it enters, choose", "you may have it enter as a copy"). A move that
+    /// cannot ask (a card definition's synchronous direct add, see
+    /// <see cref="ReplacementBus.ApplyWithoutChoices{TIntent}"/>) does not
+    /// apply it rather than silently choosing for the player.
+    /// </summary>
+    bool RequiresChoice => false;
 }
 
 /// <summary>Convenience implementation backed by delegates.</summary>
@@ -53,6 +63,9 @@ public sealed class LambdaReplacement<TIntent> : IReplacementEffect<TIntent>
 
     public bool OneShot { get; }
     public object? Tag { get; }
+
+    /// <summary>A replacement with an async body asks a player.</summary>
+    public bool RequiresChoice => _replaceAsync is not null;
 
     public LambdaReplacement(
         Func<TIntent, IReadOnlyList<object>, bool> applies,

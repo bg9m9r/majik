@@ -149,16 +149,21 @@ public static class KarnTheGreatCreatorFactory
         }
 
         // -- +1 ability: animate target noncreature artifact ------------
-        karn.AddAbility(new LoyaltyAbility(karn, +1, () =>
+        // #3919 — the target is chosen as the ability is activated (CR
+        // 602.2b); the resolver is the legacy direct-activation fallback.
+        karn.AddAbility(TargetedLoyalty.Create(karn, +1,
+            LoyaltyTarget.Permanent("Up to one target noncreature artifact becomes an artifact creature", BotIntent.Buff,
+                (p, _) => p.HasType(CardType.Artifact) && !p.HasType(CardType.Creature), upToOne: true),
+            (_, targets) =>
         {
-            var target = PickAnimateTarget(battlefieldResolver);
-            if (target == null) return; // "up to one" — empty is legal
-            if (effects == null) return; // no service wired — shape-only path
+            if (targets.Count == 0 || targets[0] is not Permanent target) return; // "up to one" — empty is legal
+            var layers = effects ?? target.ActiveEffects;
+            if (layers == null) return; // no service wired — shape-only path
 
             var mv = target.ManaCostValue.TotalValue;
 
             // Layer 4 type-add — chars.Types gains Creature for the duration.
-            effects.Register(new KarnAnimateArtifactEffect(target));
+            layers.Register(new KarnAnimateArtifactEffect(target));
 
             // Layer 7b base-P/T set — applies fully when target is a
             // Creature C# instance; otherwise the effect is registered
@@ -166,13 +171,14 @@ public static class KarnTheGreatCreatorFactory
             // KarnAnimateArtifactEffect xmldoc.
             if (target is Creature targetCreature)
             {
-                effects.Register(new BecomesPTEffect(targetCreature, mv, mv));
+                layers.Register(new BecomesPTEffect(targetCreature, mv, mv));
             }
             else
             {
-                effects.Register(new KarnAnimatedShimPTEffect(target, mv, mv));
+                layers.Register(new KarnAnimatedShimPTEffect(target, mv, mv));
             }
-        }));
+        },
+            () => PickAnimateTarget(battlefieldResolver) is { } p ? new object[] { p } : null));
 
         // -- -2 ability: wishboard fetch --------------------------------
         // CR 606.3 — loyalty cost is paid regardless of whether the body
@@ -259,6 +265,7 @@ internal sealed class KarnAnimatedShimPTEffect : ContinuousEffect
     public KarnAnimatedShimPTEffect(Permanent target, int power, int toughness)
     {
         _target = target;
+        Tracks(_target);
         NewPower = power;
         NewToughness = toughness;
     }

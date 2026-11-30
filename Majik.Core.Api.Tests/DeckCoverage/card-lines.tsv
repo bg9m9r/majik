@@ -174,20 +174,20 @@ Emperor of Bones	1	Triggered	present	triggered ability	At the beginning of comba
 Emperor of Bones	2	Activated	present	activated: resolved and changed the game	{1}{B}: Adapt 2.
 Emperor of Bones	3	Triggered	present	triggered ability	Whenever one or more +1/+1 counters are put on this creature, put a creature card exiled with this creature onto the battlefield under your control with a finality counter on it. It gains haste. Sacrifice it at the beginning of the next end step.
 Empty the Warrens	1	SpellText	judged by the cast	spell text: judged by the cast	Create two 1/1 red Goblin creature tokens.
-Empty the Warrens	2	Keyword:Storm	cannot tell	no object of its shape; left over: 1 unmatched triggered, 2 event handlers	Storm
+Empty the Warrens	2	Keyword:Storm	present	keyword marker	Storm
 Emrakul, the Promised End	1	CastCost	cannot tell	a cost written in text: not visible as an object	This spell costs {1} less to cast for each card type among cards in your graveyard.
 Emrakul, the Promised End	2	Triggered	present	triggered ability	When you cast this spell, you gain control of target opponent during that player's next turn. After that turn, that player takes an extra turn.
 Emrakul, the Promised End	3	Keyword:Flying	present	on the creature in play	Flying, trample, protection from instants
 Emrakul, the Promised End	3	Keyword:Trample	present	on the creature in play	Flying, trample, protection from instants
 Emrakul, the Promised End	3	Keyword:Protection	present	protection ability	Flying, trample, protection from instants
-Emry, Lurker of the Loch	1	Keyword:Affinity	cannot tell	no object of its shape; left over: 1 other, 2 event handlers	Affinity for artifacts
+Emry, Lurker of the Loch	1	Keyword:Affinity	present	keyword marker	Affinity for artifacts
 Emry, Lurker of the Loch	2	Triggered	present	triggered ability	When Emry enters, mill four cards.
 Emry, Lurker of the Loch	3	Activated	present	activated: resolved and changed the game	{T}: Choose target artifact card in your graveyard. You may cast that card this turn.
 Endurance	1	Keyword:Flash	present	offered as a response	Flash
 Endurance	2	Keyword:Reach	present	on the creature in play	Reach
 Endurance	3	Triggered	present	triggered ability	When this creature enters, up to one target player puts all the cards from their graveyard on the bottom of their library in a random order.
 Endurance	4	Keyword:Evoke	present	evoke cast option	Evoke—Exile a green card from your hand.
-Engineered Explosives	1	Keyword:Sunburst	cannot tell	no object of its shape; left over: 1 unmatched triggered, 2 event handlers	Sunburst
+Engineered Explosives	1	Keyword:Sunburst	cannot tell	marker from the card data only; the factory's wiring is not judged here	Sunburst
 Engineered Explosives	2	Activated	present	activated: resolved and changed the game	{2}, Sacrifice this artifact: Destroy each nonland permanent with mana value equal to the number of charge counters on this artifact.
 Ephemerate	1	SpellText	judged by the cast	spell text: judged by the cast	Exile target creature you control, then return it to the battlefield under its owner's control.
 Ephemerate	2	Keyword:Rebound	present	keyword marker	Rebound
@@ -215,7 +215,7 @@ Flickerwisp	1	Keyword:Flying	present	on the creature in play	Flying
 Flickerwisp	2	Triggered	present	triggered ability	When this creature enters, exile another target permanent. Return that card to the battlefield under its owner's control at the beginning of the next end step.
 Flooded Strand	1	Activated	present	activated: resolved and changed the game	{T}, Pay 1 life, Sacrifice this land: Search your library for a Plains or Island card, put it onto the battlefield, then shuffle.
 Flusterstorm	1	SpellText	judged by the cast	spell text: judged by the cast	Counter target instant or sorcery spell unless its controller pays {1}.
-Flusterstorm	2	Keyword:Storm	cannot tell	no object of its shape; left over: 1 unmatched triggered, 2 event handlers	Storm
+Flusterstorm	2	Keyword:Storm	present	keyword marker	Storm
 Force of Despair	1	CastCost	present	pitch cost known to the cast options	If it's not your turn, you may exile a black card from your hand rather than pay this spell's mana cost.
 Force of Despair	2	SpellText	judged by the cast	spell text: judged by the cast	Destroy all creatures that entered this turn.
 Force of Negation	1	CastCost	present	offered as a pitch cast	If it's not your turn, you may exile a blue card from your hand rather than pay this spell's mana cost.
@@ -252,7 +252,7 @@ Godless Shrine	1	Static	present	2 life paid, entered untapped	As this land enter
 Goryo's Vengeance	1	SpellText	judged by the cast	spell text: judged by the cast	Return target legendary creature card from your graveyard to the battlefield. That creature gains haste. Exile it at the beginning of the next end step.
 Goryo's Vengeance	2	Keyword:Splice	absent	Splice: a player seat is never offered this way to cast	Splice onto Arcane {2}{B}
 Grapeshot	1	SpellText	judged by the cast	spell text: judged by the cast	Grapeshot deals 1 damage to any target.
-Grapeshot	2	Keyword:Storm	cannot tell	no object of its shape; left over: 1 unmatched triggered, 2 event handlers	Storm
+Grapeshot	2	Keyword:Storm	present	keyword marker	Storm
 Graveyard Trespasser	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
 Green Sun's Zenith	1	SpellText	judged by the cast	spell text: judged by the cast	Search your library for a green creature card with mana value X or less, put it onto the battlefield, then shuffle. Shuffle Green Sun's Zenith into its owner's library.
 Griselbrand	1	Keyword:Flying	present	on the creature in play	Flying, lifelink
@@ -563,7 +563,7 @@ Stomping Ground	1	Static	present	2 life paid, entered untapped	As this land ente
 Stone Rain	1	SpellText	judged by the cast	spell text: judged by the cast	Destroy target land.
 Stormscale Scion	1	Keyword:Flying	present	on the creature in play	Flying
 Stormscale Scion	2	Static	present	static ability or continuous effect	Other Dragons you control get +1/+1.
-Stormscale Scion	3	Keyword:Storm	cannot tell	no object of its shape; left over: 1 unmatched triggered, 2 event handlers	Storm
+Stormscale Scion	3	Keyword:Storm	cannot tell	marker from the card data only; the factory's wiring is not judged here	Storm
 Street Wraith	1	Keyword:Swampwalk	present	keyword marker	Swampwalk
 Street Wraith	2	Keyword:Cycling	present	activated: resolved and changed the game	Cycling—Pay 2 life.
 Strike It Rich	1	SpellText	judged by the cast	spell text: judged by the cast	Create a Treasure token.
@@ -657,7 +657,7 @@ Urza's Saga	1	Chapter	cannot tell	no object of its shape; left over: 1 unmatched
 Urza's Saga	2	Chapter	cannot tell	no object of its shape; left over: 1 unmatched mana, 2 event handlers	II — This Saga gains "{2}, {T}: Create a 0/0 colorless Construct artifact creature token with 'This token gets +1/+1 for each artifact you control.'"
 Urza's Saga	3	Chapter	cannot tell	no object of its shape; left over: 1 unmatched mana, 2 event handlers	III — Search your library for an artifact card with mana cost {0} or {1}, put it onto the battlefield, then shuffle.
 Urza's Tower	1	Mana	present	mana ability	{T}: Add {C}. If you control an Urza's Mine and an Urza's Power-Plant, add {C}{C}{C} instead.
-Utopia Sprawl	1	Keyword:Enchant	cannot tell	no object of its shape; left over: 1 unmatched triggered, 3 event handlers	Enchant Forest
+Utopia Sprawl	1	Keyword:Enchant	cannot tell	marker from the card data only; the factory's wiring is not judged here	Enchant Forest
 Utopia Sprawl	2	Static	cannot tell	the permanent never reached the battlefield	As this Aura enters, choose a color.
 Utopia Sprawl	3	Triggered	cannot tell	the permanent never reached the battlefield	Whenever enchanted Forest is tapped for mana, its controller adds an additional one mana of the chosen color.
 Valakut Awakening	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
@@ -677,7 +677,7 @@ Violent Outburst	1	Keyword:Cascade	present	cascade asked to cast the card it fou
 Violent Outburst	2	SpellText	judged by the cast	spell text: judged by the cast	Creatures you control get +1/+0 until end of turn.
 Violent Urge	1	SpellText	judged by the cast	spell text: judged by the cast	Target creature gets +1/+0 and gains first strike until end of turn.
 Violent Urge	2	SpellText	judged by the cast	spell text: judged by the cast	Delirium — If there are four or more card types among cards in your graveyard, that creature gains double strike until end of turn.
-Voice of Victory	1	Keyword:Mobilize	cannot tell	no object of its shape; left over: 1 unmatched triggered, 2 event handlers	Mobilize 2
+Voice of Victory	1	Keyword:Mobilize	present	keyword marker	Mobilize 2
 Voice of Victory	2	Static	cannot tell	no object of its shape; left over: 1 unmatched triggered, 2 event handlers	Your opponents can't cast spells during your turn.
 Waker of Waves	1	Static	present	static ability or continuous effect	Creatures your opponents control get -1/-0.
 Waker of Waves	2	Activated	present	activated: resolved and changed the game	{1}{U}, Discard this card: Look at the top two cards of your library. Put one of them into your hand and the other into your graveyard.
@@ -732,7 +732,7 @@ Wurmcoil Engine	1	Keyword:Lifelink	present	on the creature in play	Deathtouch, l
 Wurmcoil Engine	2	Triggered	present	triggered ability	When this creature dies, create a 3/3 colorless Phyrexian Wurm artifact creature token with deathtouch and a 3/3 colorless Phyrexian Wurm artifact creature token with lifelink.
 Xander's Lounge	1	Static	present	entered tapped	This land enters tapped.
 Xander's Lounge	2	Keyword:Cycling	present	activated: resolved and changed the game	Cycling {3}
-Yawgmoth, Thran Physician	1	Keyword:Protection	cannot tell	no object of its shape; left over: 2 event handlers	Protection from Humans
+Yawgmoth, Thran Physician	1	Keyword:Protection	absent	label only: nothing reads or builds this keyword	Protection from Humans
 Yawgmoth, Thran Physician	2	Activated	present	activated: resolved and changed the game	Pay 1 life, Sacrifice another creature: Put a -1/-1 counter on up to one target creature and draw a card.
 Yawgmoth, Thran Physician	3	Activated	cannot tell	no object of its shape; left over: 2 event handlers	{B}{B}, Discard a card: Proliferate.
 Young Wolf	1	Keyword:Undying	present	keyword marker	Undying

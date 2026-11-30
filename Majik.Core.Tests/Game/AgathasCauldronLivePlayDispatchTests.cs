@@ -43,6 +43,9 @@ public class AgathasCauldronLivePlayDispatchTests
         stack = new Majik.Core.Stack.Stack(bus);
         var zones = new ZoneService(bus);
         var triggers = new TriggerManager(stack, bus);
+        // CR 603.12 — reflexive triggers queue on the game's trigger manager
+        // (GameDriver registers it; a bare TurnDriver does not).
+        TriggerManagerRegistry.Set(triggers);
         var resolver = new StackResolver(bus, zones);
         var sba = new StateBasedActions(bus, zones, triggers);
         var players = new List<Player> { alice, bob };
@@ -99,7 +102,8 @@ public class AgathasCauldronLivePlayDispatchTests
         var aliceAgent = new ScriptedAgent();
         // Propose activating the Cauldron's {T} ability.
         aliceAgent.QueuePriority(new PriorityAction.ActivateAbility(tapAbility, System.Array.Empty<object>()));
-        // Request 0 = the graveyard card to exile; request 1 = the counter recipient.
+        // The {T} ability's target: the graveyard card to exile. Then the
+        // reflexive trigger's (CR 603.12): the counter recipient.
         aliceAgent.QueueTargets(new object[] { deadCreature });
         aliceAgent.QueueTargets(new object[] { recipient });
 
@@ -115,6 +119,7 @@ public class AgathasCauldronLivePlayDispatchTests
             bobAgent.QueuePriority(PriorityAction.Pass);
         }
 
+        using var registry = TriggerManagerRegistry.PushScope();
         var driver = BuildDriver(alice, bob, aliceAgent, bobAgent, bus, out _);
 
         await driver.RunTurnAsync(alice, turnNumber: 2);
@@ -124,7 +129,6 @@ public class AgathasCauldronLivePlayDispatchTests
         cauldron.ImprintedCards.Should().Contain(deadCreature,
             "an exiled creature card is imprinted on the Cauldron (CR 702.49)");
         recipient.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
-            "the chosen recipient gains the +1/+1 counter — the per-request " +
-            "ChosenTargets grouping must survive the live dispatch path");
+            "the reflexive trigger's chosen target gains the +1/+1 counter");
     }
 }

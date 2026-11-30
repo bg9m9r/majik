@@ -324,7 +324,7 @@ public static class PriorityLegalActions
         ManaCost cost;
         try
         {
-            cost = CostReduction.GetEffectiveCost(card, self, ctx.AllPlayers);
+            cost = CostReduction.TotalCost(card, self, ctx.AllPlayers);
         }
         catch (InvalidOperationException)
         {
@@ -429,7 +429,7 @@ public static class PriorityLegalActions
         ManaCost cost;
         try
         {
-            cost = CastFaces.CastCost(card, self, ctx.AllPlayers, face);
+            cost = CostReduction.TotalCost(card, self, ctx.AllPlayers, face, option.Additional);
         }
         catch (InvalidOperationException)
         {
@@ -520,9 +520,13 @@ public static class PriorityLegalActions
     private static bool CanAfford(ICard card, ManaPool pool, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources)
     {
         if (pool.CanPay(cost)) return true;
-        if (pool.Total + sources.Sum(s => s.MaxTotal) < cost.TotalValue - cost.PhyrexianPips.Count) return false;
+        // The least mana that can pay it (a {2/W} pip as one {W}); a Phyrexian pip may be life.
+        if (pool.Total + sources.Sum(s => s.MaxTotal) < cost.CheapestTotal - cost.PhyrexianPips.Count) return false;
 
-        if (cost.HybridPips.Count > 0 || cost.PhyrexianPips.Count > 0)
+        // CR 107.4f — a Phyrexian pip may be paid with 2 life (#3885): counted
+        // here. A hybrid pip (CR 107.4e) goes through the payment search,
+        // which pays each with one of its halves.
+        if (cost.PhyrexianPips.Count > 0)
         {
             var units = cost.Generic + cost.White + cost.Blue + cost.Black + cost.Red + cost.Green
                 + cost.HybridPips.Count + cost.PhyrexianPips.Count;

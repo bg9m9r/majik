@@ -223,7 +223,7 @@ public sealed class SandboxLivelockFixTests
         var sandbox = SandboxGame.From(
             new[] { alice, bob },
             new GameRandom(1),
-            p => new BotPlayerAgent(p, new BotConfig("Burn", Strategy: "heuristic", SimCombatBudgetMs: 20)));
+            p => new BotPlayerAgent(p, new BotConfig("Burn", Strategy: "heuristic", SimCombatWorkBudget: 600)));
 
         var sw = Stopwatch.StartNew();
         await sandbox.ResumeAsync(

@@ -262,6 +262,9 @@ public sealed class ContinuousEffectsService
         // source was on the battlefield as it was registered (see
         // StaticAbilityEffect.HasEnded).
         if (effect is StaticAbilityEffect staticEffect) staticEffect.NoteRegistered();
+        // CR 400.7 / 611.2c — a created effect applies to the objects it
+        // tracks as they are now; a zone change makes them new objects.
+        effect.StampTrackedObjects();
         _effects.Add(effect);
         // CR 613 — an effect's existence/applicability frequently gates on its
         // SOURCE permanent's state (IsActive() ⇒ source on battlefield; "you
@@ -313,12 +316,12 @@ public sealed class ContinuousEffectsService
         // Abilities list stays consistent.
         foreach (var grant in _effects.OfType<GrantAbilityEffect>())
         {
-            if (!grant.IsActive()) grant.Revoke();
+            if (!grant.IsLive()) grant.Revoke();
         }
         // CR 613.6e — same for group ability-grants going inactive.
         foreach (var groupGrant in _effects.OfType<GrantAbilityToGroupStaticEffect>())
         {
-            if (!groupGrant.IsActive()) groupGrant.RevokeAll();
+            if (!groupGrant.IsLive()) groupGrant.RevokeAll();
         }
         // CR 613 — an effect that mutated real game state on registration must
         // restore it when it is dropped for going inactive (e.g. a temporary
@@ -326,7 +329,7 @@ public sealed class ContinuousEffectsService
         // each inactive effect as it is removed.
         _effects.RemoveAll(e =>
         {
-            if (!e.HasEnded()) return false;
+            if (!e.HasEnded() && !e.TrackedObjectGone()) return false;
             e.OnExpired();
             // Log-only removal surface — published here (this is its own
             // funnel; Prune does NOT route through Unregister, so no
@@ -482,7 +485,7 @@ public sealed class ContinuousEffectsService
 
         var applicable = _effects
             .Where(e => e.ChangesCharacteristics)
-            .Where(e => e.IsActive() && e.AppliesTo(permanent))
+            .Where(e => e.IsLive() && e.AppliesTo(permanent))
             .Where(e => e is LoseAllAbilitiesEffect
                         || e.Source is not Creature src
                         || !stripped.Contains(src))
@@ -798,7 +801,7 @@ public sealed class ContinuousEffectsService
         foreach (var e in _effects)
         {
             if (e is not LoseAllAbilitiesEffect strip) continue;
-            if (!strip.IsActive()) continue;
+            if (!strip.IsLive()) continue;
             foreach (var c in strip.AffectedCreatures())
             {
                 stripped.Add(c);
@@ -1033,7 +1036,7 @@ public sealed class ContinuousEffectsService
         foreach (var e in _effects)
         {
             if (e is not CantBeBlockedExceptByEffect r) continue;
-            if (!r.IsActive()) continue;
+            if (!r.IsLive()) continue;
             if (!ReferenceEquals(r.SourceCard, attacker)) continue;
             if (!r.AllowedBlockerPredicate(blocker)) return false;
         }
@@ -1075,7 +1078,7 @@ public sealed class ContinuousEffectsService
         foreach (var e in _effects)
         {
             if (e is not CombatRestrictionEffect r) continue;
-            if (!r.IsActive()) continue;
+            if (!r.IsLive()) continue;
             if (r.Restriction != restriction) continue;
             if (r.Predicate != null) continue; // Creature-typed; N/A to a non-creature
             if (r.Target == null || ReferenceEquals(r.Target, permanent)) return true;
@@ -1093,7 +1096,7 @@ public sealed class ContinuousEffectsService
         ContinuousEffect effect, Creature creature, CombatRestriction restriction)
     {
         if (effect is not CombatRestrictionEffect r) return false;
-        if (!r.IsActive()) return false;
+        if (!r.IsLive()) return false;
         if (r.Restriction != restriction) return false;
         // Predicate mode (Ensnaring Bridge): evaluate against the queried
         // creature directly so dynamic conditions (power > controller's
@@ -1123,7 +1126,7 @@ public sealed class ContinuousEffectsService
         {
             if (e is not SetSubtypesEffect set) continue;
             if (!set.Category.SetEquals(Majik.Core.Cards.Types.LandSubtypes.All)) continue;
-            if (!set.IsActive() || !set.AppliesTo(permanent)) continue;
+            if (!set.IsLive() || !set.AppliesTo(permanent)) continue;
             return true;
         }
         return false;
@@ -1145,7 +1148,7 @@ public sealed class ContinuousEffectsService
         foreach (var e in _effects)
         {
             if (e is not ActivationRestrictionEffect r) continue;
-            if (!r.IsActive()) continue;
+            if (!r.IsLive()) continue;
             if (isManaAbility && r.ExcludesManaAbilities) continue;
             if (r.Target == null || ReferenceEquals(r.Target, permanent)) return true;
         }
@@ -1262,7 +1265,7 @@ public sealed class ContinuousEffectsService
 
         var applicable = _effects
             .Where(e => e.ChangesCharacteristics && (int)e.Layer <= (int)Layer.Abilities)
-            .Where(e => e.IsActive() && e.AppliesTo(creature))
+            .Where(e => e.IsLive() && e.AppliesTo(creature))
             .Where(e => e is LoseAllAbilitiesEffect
                         || e.Source is not Creature src
                         || !stripped.Contains(src))
@@ -1323,7 +1326,7 @@ public sealed class ContinuousEffectsService
 
         var applicable = _effects
             .Where(e => e.ChangesCharacteristics && (int)e.Layer <= (int)Layer.Color)
-            .Where(e => e.IsActive() && e.AppliesTo(perm))
+            .Where(e => e.IsLive() && e.AppliesTo(perm))
             .Where(e => e is LoseAllAbilitiesEffect
                         || e.Source is not Creature src
                         || !stripped.Contains(src))
@@ -1353,7 +1356,7 @@ public sealed class ContinuousEffectsService
     {
         if (perm == null) throw new ArgumentNullException(nameof(perm));
         var swap = _effects.OfType<ControlChangeEffect>()
-            .Where(e => e.IsActive() && ReferenceEquals(e.Target, perm))
+            .Where(e => e.IsLive() && ReferenceEquals(e.Target, perm))
             .OrderByDescending(e => e.Timestamp)
             .FirstOrDefault();
         return swap?.NewController ?? perm.Controller!;
