@@ -22,9 +22,11 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
 
     // Shrink-only: lower these as spells leave the list; never raise them.
     private const int UnimplementedCount = 2368;
-    private const int ImplementedCount = 82;
+    // #4195: Browbeat and Risk Factor move to their adapted builders, which
+    // ask the "may" the template dropped (-2).
+    private const int ImplementedCount = 80;
     private const int BuiltInDeckCount = 19;
-    private const int KeptForTheBusCount = 47;
+    private const int KeptForTheBusCount = 45;
 
     [Fact]
     public void EverySpellBoundWithTextLeftOver_IsListed_AndEveryListedSpellStillIs()

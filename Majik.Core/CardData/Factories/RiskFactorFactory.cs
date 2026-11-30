@@ -75,10 +75,10 @@ namespace Majik.Core.CardData.Factories;
 /// caster draws three. The target request is tagged
 /// <see cref="BotIntent.Draw"/> so the heuristic bot still values it.
 ///
-/// ## Deferred (v1 gaps)
-/// - <b>Damage-source tracking</b>: <see cref="Fx.DealDamage"/> does not
-///   thread Risk Factor through as the damage source, matching the rest of
-///   the "deal N damage to a player" family.
+/// The damage goes through the damage funnel (<see cref="Fx.DealDamage"/>)
+/// with the resolving spell as its source (CR 609.7). The cast binds this
+/// builder through the generator's adapted path (#4195); the template it had
+/// before dropped the "may" clause and asked no one.
 /// </summary>
 [CardName("Risk Factor")]
 public static class RiskFactorFactory
@@ -122,9 +122,7 @@ public static class RiskFactorFactory
     /// direct references).</param>
     public static SpellDefinition BuildSpellDefinition(
         Player caster,
-        Func<object, object> targetResolver,
-        Majik.Core.Effects.ReplacementBus? replacements = null,
-        Majik.Core.Stack.Stack? stack = null, Majik.Core.Events.IEventBus? eventBus = null)
+        Func<object, object> targetResolver)
     {
         ArgumentNullException.ThrowIfNull(caster);
         ArgumentNullException.ThrowIfNull(targetResolver);
@@ -166,8 +164,7 @@ public static class RiskFactorFactory
                                 // accepting opponent. The caster draws nothing.
                                 // Through the damage funnel with Risk Factor
                                 // as its source (CR 609.7, 615).
-                                Majik.Core.CardData.SpellTemplates.Templates.Damage.DamageSpellFactory.Deal(
-                                    replacements, stack, eventBus, caster, opponent, DamageAmount);
+                                Fx.DealDamage(opponent, DamageAmount);
                                 return;
                             }
 

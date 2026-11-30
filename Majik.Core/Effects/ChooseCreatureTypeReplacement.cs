@@ -222,7 +222,9 @@ public sealed class ChooseCreatureTypeReplacement : IReplacementEffect<ZoneMoveI
     {
         _choice.Clear();
         var chooser = intent.Controller ?? _card.Owner;
-        var agent = ctx.Agent ?? (chooser is null ? null : AgentRegistry.Get(chooser));
+        // The entering permanent's controller chooses (CR 614.12), even when
+        // the move resolves in another player's context (#4195).
+        var agent = chooser is null ? null : ctx.AgentFor(chooser);
         if (chooser is null || agent is null)
         {
             _zones?.ReportChoiceSkipped(_card, this);

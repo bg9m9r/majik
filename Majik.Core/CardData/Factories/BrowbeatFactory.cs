@@ -63,11 +63,10 @@ namespace Majik.Core.CardData.Factories;
 /// caster draws three. The target request is tagged <see cref="BotIntent.Draw"/>
 /// so the heuristic bot targets the most card-hungry friendly player.
 ///
-/// ## Deferred (v1 gaps)
-/// - <b>Damage-source tracking</b>: <see cref="Fx.DealDamage"/> does not thread
-///   Browbeat through as the damage source, matching the rest of the
-///   "deal N damage to a player" family. No source-watching trigger observes
-///   the 5 damage yet.
+/// The damage goes through the damage funnel (<see cref="Fx.DealDamage"/>)
+/// with the resolving spell as its source (CR 609.7). The cast binds this
+/// builder through the generator's adapted path (#4195); the template it had
+/// before dropped the "may" clause and asked no one.
 /// </summary>
 [CardName("Browbeat")]
 public static class BrowbeatFactory
@@ -110,8 +109,6 @@ public static class BrowbeatFactory
     /// direct references).</param>
     public static SpellDefinition BuildSpellDefinition(
         Func<object, object> targetResolver,
-        Player? caster = null, Majik.Core.Effects.ReplacementBus? replacements = null,
-        Majik.Core.Stack.Stack? stack = null, Majik.Core.Events.IEventBus? eventBus = null,
         IReadOnlyList<Player>? players = null)
     {
         ArgumentNullException.ThrowIfNull(targetResolver);
@@ -164,8 +161,7 @@ public static class BrowbeatFactory
                                 // accepting player (player → life loss).
                                 // through the damage funnel with Browbeat as
                                 // its source (CR 609.7, 615).
-                                Majik.Core.CardData.SpellTemplates.Templates.Damage.DamageSpellFactory.Deal(
-                                    replacements, stack, eventBus, caster ?? ctx.Controller, p, DamageAmount);
+                                Fx.DealDamage(p, DamageAmount);
                             }
 
                             // "If no one does, target player draws three
