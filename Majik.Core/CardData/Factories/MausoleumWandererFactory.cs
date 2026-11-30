@@ -229,7 +229,7 @@ public static class MausoleumWandererFactory
         // ----------------------------------------------------------------
         var counterEffect = new Effect(
             "Mausoleum Wanderer — sac self, then counter target instant or sorcery unless its controller pays {X}",
-            ctx => ResolveCounterActivationAsync(ctx, card, owner, stack, eventBus));
+            ctx => ResolveCounterActivationAsync(ctx, card, owner, ResolvingGame.Stack(ctx, stack), ResolvingGame.EventBus(ctx, eventBus)));
 
         var ability = new ActivatedAbility(
             source: card,

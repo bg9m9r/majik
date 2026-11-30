@@ -158,7 +158,7 @@ public static class CausticCaterpillarFactory
                 // The re-homed bearer under Agatha (ctx.Source), else this card
                 // on the context-less legacy sync path.
                 var self = (ctx.Source as Creature) ?? card;
-                SacrificeSelf(self, owner, eventBus);
+                SacrificeSelf(self, owner, ResolvingGame.EventBus(ctx, eventBus));
 
                 if (ctx.ChosenTargets.Count == 0 || ctx.ChosenTargets[0].Count == 0)
                 {

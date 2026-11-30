@@ -108,7 +108,7 @@ public static class GrowthSpiralFactory
                     // CR 113.6c — "You may put a land card from your hand
                     // onto the battlefield." The draw above runs first, so a
                     // land just drawn is a legal candidate here.
-                    await PutLandFromHandAsync(caster, zoneService, ctx).ConfigureAwait(false);
+                    await PutLandFromHandAsync(caster, ResolvingGame.Zones(ctx, zoneService), ctx).ConfigureAwait(false);
                 }),
         };
     }

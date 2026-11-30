@@ -100,7 +100,7 @@ public static class WayfarersBaubleFactory
             async ctx =>
             {
                 var controller = bauble.Controller ?? owner;
-                SacrificeSelf(bauble, owner, eventBus);
+                SacrificeSelf(bauble, owner, ResolvingGame.EventBus(ctx, eventBus));
                 await TutorBasicLandToBattlefieldTappedAsync(controller, ctx).ConfigureAwait(false);
             });
 

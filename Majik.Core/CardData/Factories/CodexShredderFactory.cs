@@ -191,16 +191,16 @@ public static class CodexShredderFactory
     {
         ActivatedAbility? ability = null;
 
-        var returnEffect = new Effect(
+        var returnEffect = Effect.WithContext(
             $"{CardName}: sacrifice ~ and return target card from your graveyard to your hand",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
                 // CR 701.16 — pay the sacrifice as part of the effect body so
                 // behaviour is observable even when the generic
                 // AdditionalCost.Sacrifice payment is a no-op stub (same
                 // posture as RenegadeMapFactory / TheUnderworldCookbookFactory).
-                SacrificeSelf(card, owner, controller, eventBus);
+                SacrificeSelf(card, owner, controller, ResolvingGame.EventBus(rc, eventBus));
                 ResolveGraveyardReturn(controller, ability);
             });
 

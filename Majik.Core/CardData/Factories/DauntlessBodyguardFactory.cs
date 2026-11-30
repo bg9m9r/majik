@@ -159,16 +159,17 @@ public static class DauntlessBodyguardFactory
         // "Indestructible" to the stored chosen creature via a Layer-6
         // GrantKeywordUntilEndOfTurnEffect that expires at cleanup (CR 514.2).
         // ----------------------------------------------------------------
-        var sacEffect = new Effect(
+        var sacEffect = Effect.WithContext(
             $"{CardName}: sacrifice self + grant chosen creature indestructible EOT",
-            () =>
+            rc =>
             {
-                SacrificeSelf(card, owner, continuousEffects?.EventBus);
+                var continuousEffectsInPlay = ResolvingGame.Effects(rc, continuousEffects);
+                SacrificeSelf(card, owner, continuousEffectsInPlay?.EventBus);
 
-                if (continuousEffects == null) return;
+                if (continuousEffectsInPlay == null) return;
                 if (!_chosen.TryGetValue(card, out var box) || box.Value == null) return;
 
-                continuousEffects.Register(
+                continuousEffectsInPlay.Register(
                     new GrantKeywordUntilEndOfTurnEffect(box.Value, "Indestructible"));
             });
 

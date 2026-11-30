@@ -118,10 +118,11 @@ public static class FearOfFallingFactory
             return true;
         });
 
-        var debuffEffect = new Effect(
+        var debuffEffect = Effect.WithContext(
             $"{CardName}: target creature defending player controls gets -2/-0 and loses flying until your next turn",
-            () =>
+            rc =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 var chosen = attackTrigger?.ChosenTargets;
                 if (chosen is not { Count: > 0 } || chosen[0].Count == 0) return;
                 if (chosen[0][0] is not Creature target) return;
@@ -153,7 +154,7 @@ public static class FearOfFallingFactory
                 // resolves during the controller's CURRENT turn, after that
                 // turn's TurnStartedEvent has already fired, so the first event
                 // this handler receives is the controller's next turn.
-                if (eventBus != null)
+                if (eventBusInPlay != null)
                 {
                     var benController = card.Controller ?? owner;
                     Action<TurnStartedEvent>? handler = null;
@@ -163,9 +164,9 @@ public static class FearOfFallingFactory
                         active[0] = false;
                         // Drop the now-inactive effects from the registry.
                         target.ActiveEffects?.Prune();
-                        if (handler != null) eventBus.Unsubscribe<TurnStartedEvent>(handler);
+                        if (handler != null) eventBusInPlay.Unsubscribe<TurnStartedEvent>(handler);
                     };
-                    eventBus.Subscribe<TurnStartedEvent>(handler);
+                    eventBusInPlay.Subscribe<TurnStartedEvent>(handler);
                 }
             });
 

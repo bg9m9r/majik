@@ -141,7 +141,7 @@ public static class CultivatorColossusFactory
             ctx =>
             {
                 var controller = card.Controller ?? owner;
-                return PutLandLoopAsync(controller, zoneService, ctx);
+                return PutLandLoopAsync(controller, ResolvingGame.Zones(ctx, zoneService), ctx);
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -182,7 +182,7 @@ public static class CultivatorColossusFactory
         {
             new Effect(
                 $"{CardName}: ETB — loop (put a land from hand tapped; if you do, draw and repeat)",
-                ctx => PutLandLoopAsync(controller, zoneService, ctx)),
+                ctx => PutLandLoopAsync(controller, ResolvingGame.Zones(ctx, zoneService), ctx)),
         };
     }
 

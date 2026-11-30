@@ -112,9 +112,9 @@ public static class ArchitectOfRestorationFactory
         ZoneService? zoneService,
         TriggerManager? triggers)
     {
-        var makeSpirit = new Effect(
+        var makeSpirit = Effect.WithContext(
             $"{CardName}: create a 1/1 colorless Spirit token",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
                 TokenFactory.CreateOnBattlefield(
@@ -126,7 +126,7 @@ public static class ArchitectOfRestorationFactory
                         Keywords: null,
                         Colors: Array.Empty<ManaColor>()),
                     controller,
-                    zoneService);
+                    ResolvingGame.Zones(rc, zoneService));
             });
 
         var trigger = new TriggeredAbility(

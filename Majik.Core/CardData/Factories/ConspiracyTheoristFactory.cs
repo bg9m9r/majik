@@ -154,9 +154,9 @@ public static class ConspiracyTheoristFactory
         Func<bool>? payAndDiscard,
         TriggerManager? triggers)
     {
-        var lootEffect = new Effect(
+        var lootEffect = Effect.WithContext(
             $"{CardName}: on attack, you may pay {{1}} and discard a card; if you do, draw a card",
-            () => ResolveAttackLoot(card, owner, eventBus, payAndDiscard));
+            rc => ResolveAttackLoot(card, owner, ResolvingGame.EventBus(rc, eventBus), payAndDiscard));
 
         var attackTrigger = new TriggeredAbility(
             source: card,
@@ -238,7 +238,7 @@ public static class ConspiracyTheoristFactory
             {
                 var discarded = capturedDiscard;
                 capturedDiscard = null;
-                await ResolveDiscardPayoffAsync(discarded, card, owner, eventBus, ctx)
+                await ResolveDiscardPayoffAsync(discarded, card, owner, ResolvingGame.EventBus(ctx, eventBus), ctx)
                     .ConfigureAwait(false);
             });
 

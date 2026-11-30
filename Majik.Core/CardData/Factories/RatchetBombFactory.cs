@@ -145,6 +145,7 @@ public static class RatchetBombFactory
             $"{CardName}: destroy each nonland permanent with mv = charge counters",
             ctx =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                 // Snapshot before the sacrifice — once Ratchet Bomb is in
                 // the graveyard its Counters bag is gone (CR 121.2).
                 var target = bomb.Counters.Count(CounterType.Charge);
@@ -159,9 +160,9 @@ public static class RatchetBombFactory
                 // no-ops there (single publish either way).
                 if (bomb.Zone == ZoneType.Battlefield)
                 {
-                    if (eventBus != null)
+                    if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(bomb, bomb.Controller ?? owner, eventBus);
+                        Fx.Sacrifice(bomb, bomb.Controller ?? owner, eventBusInPlay);
                     }
                     else
                     {

@@ -99,7 +99,7 @@ public static class ArborealGrazerFactory
             async ctx =>
             {
                 var controller = card.Controller ?? owner;
-                await PutLandFromHandTappedAsync(controller, ctx, zoneService).ConfigureAwait(false);
+                await PutLandFromHandTappedAsync(controller, ctx, ResolvingGame.Zones(ctx, zoneService)).ConfigureAwait(false);
             });
 
         var etbTrigger = new TriggeredAbility(

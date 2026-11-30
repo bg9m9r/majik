@@ -154,7 +154,7 @@ public static class TheWanderingEmperorFactory
             () => targetResolver?.Invoke()));
         // -- −1: Create a 2/2 white Samurai creature token with vigilance. ---
         // CR 606 + CR 111 (token creation) + CR 702.20 (vigilance).
-        emperor.AddAbility(new LoyaltyAbility(emperor, Minus1Loyalty, () =>
+        emperor.AddAbility(new LoyaltyAbility(emperor, Minus1Loyalty, rc =>
         {
             var controller = emperor.Controller ?? owner;
             var spec = new TokenFactory.TokenSpec(
@@ -165,7 +165,7 @@ public static class TheWanderingEmperorFactory
                 Keywords: new[] { "Vigilance" },
                 // CR 105.2a / CR 111.4 — "2/2 white Samurai creature token".
                 Colors: new[] { ManaColor.White });
-            TokenFactory.CreateOnBattlefield(spec, controller, zoneService);
+            TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(rc, zoneService));
         }));
 
         // -- −2: Exile target tapped creature. You gain 2 life. --------------

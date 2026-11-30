@@ -124,8 +124,9 @@ public static class AshiokDreamRenderFactory
         // (CR 602.2b, 606.3), not at resolution.
         ashiok.AddAbility(TargetedLoyalty.Create(ashiok, -1,
             LoyaltyTarget.Player("Target player mills four cards", BotIntent.Mill),
-                (_, targets) =>
+                (rc, targets) =>
                 {
+                    var replacementsInPlay = ResolvingGame.Replacements(rc, replacements);
                     // ------------- Mill half (CR 701.13b) ---------------------
                     if (targets[0] is Player target)
                     {
@@ -136,9 +137,9 @@ public static class AshiokDreamRenderFactory
                     // Unconditional graveyard-bound rewrite for the rest of the
                     // turn; EOT-expirable so ReplacementBus.ExpireEndOfTurn drops
                     // it during cleanup (CR 514.2).
-                    if (replacements != null)
+                    if (replacementsInPlay != null)
                     {
-                        replacements.Register<ZoneMoveIntent>(
+                        replacementsInPlay.Register<ZoneMoveIntent>(
                             new GraveyardToExileReplacement());
                     }
                 }));

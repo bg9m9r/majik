@@ -85,15 +85,16 @@ public static class SoulstoneSanctuaryFactory
 
         // {4}: This land becomes a 3/3 creature with vigilance and all creature
         // types. It's still a land. (No "until end of turn" → permanent.)
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes a 3/3 every-creature-type creature with vigilance (permanent; still a land)",
-            () =>
+            rc =>
             {
-                if (effects == null) return; // shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // shape-only path
 
                 // Layer 4 — Creature type + every creature subtype + Vigilance,
                 // permanent (no EOT expiry). Printed Land stays.
-                effects.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land,
                     keywords: new[] { "Vigilance" },
                     subtypes: MutavaultAnimateEffect.EveryCreatureType,
@@ -101,7 +102,7 @@ public static class SoulstoneSanctuaryFactory
                     expiresAtEndOfTurn: false));
 
                 // Layer 7b — set base P/T 3/3, permanent.
-                effects.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
                     land, Power, Toughness, expiresAtEndOfTurn: false));
             });
 

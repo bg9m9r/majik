@@ -186,13 +186,13 @@ public static class SimulacrumSynthesizerFactory
             return ManaValueOf(e.Card) >= ManaValueGate;
         });
 
-        var tokenEffect = new Effect(
+        var tokenEffect = Effect.WithContext(
             $"{CardName}: create 0/0 Construct artifact-creature token (+1/+1 per artifact)",
-            () =>
+            rc =>
             {
                 // CR 113.7a — the ability resolves even if the Synthesizer has left (#3998).
                 var controller = card.Controller ?? owner;
-                KarnScionOfUrzaFactory.CreateConstructToken(controller, zoneService, effects);
+                KarnScionOfUrzaFactory.CreateConstructToken(controller, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Effects(rc, effects));
             });
 
         var tokenTrigger = new TriggeredAbility(

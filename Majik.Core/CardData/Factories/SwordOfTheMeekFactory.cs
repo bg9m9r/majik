@@ -181,8 +181,9 @@ public static class SwordOfTheMeekFactory
 
         var returnAndAttachEffect = new Effect(
             $"{CardName}: return from graveyard to battlefield and attach (1/1-enters trigger)",
-            async _ =>
+            async rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 var enteringCreature = pendingTrigger;
                 pendingTrigger = null;
                 if (enteringCreature == null) return;
@@ -200,11 +201,11 @@ public static class SwordOfTheMeekFactory
                     if (!yes) return;
                 }
 
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
                     // ZoneService.MoveCard fires the Sword's own ETB triggers
                     // + replacements (CR 603.6a).
-                    zoneService.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
+                    zoneServiceInPlay.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
                 }
                 else
                 {

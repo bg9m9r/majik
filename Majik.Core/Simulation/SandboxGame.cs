@@ -146,9 +146,6 @@ public sealed class SandboxGame
         // A brand-new EventBus: no BridgeEvent subscription, no SignalR wiring.
         var bus = new EventBus();
         var replacements = new ReplacementBus();
-        // The sandbox's players carry the sandbox's bus, so an effect resolving
-        // here registers on it (ResolvingGame), never on the live game's.
-        foreach (var clonePlayer in cloned.Players) clonePlayer.AttachReplacementBus(replacements);
         // The live game's life-gain replacements ("players can't gain life"
         // from a permanent, "your opponents can't gain life this turn") hold in
         // the copy too: the copy's permanents don't make their own (their
@@ -169,6 +166,13 @@ public sealed class SandboxGame
         var continuousEffects = new ContinuousEffectsService(bus);
         continuousEffects.PlayersProvider = () => cloned.Players;
         var combatFlow = new CombatFlow(bus, sba, replacements, effects: continuousEffects);
+
+        // #4001 — the sandbox's players are seated in the sandbox's services,
+        // so an effect resolving here registers on them (ResolvingGame), never
+        // on the live game's, whose services the card captured when it was built.
+        var services = new Majik.Core.CardData.GameServices(continuousEffects, replacements, triggers, bus, zones, stack,
+            () => cloned.Players.ToList());
+        foreach (var clonePlayer in cloned.Players) clonePlayer.AttachGame(services);
 
         // Build agent map keyed on the CLONED players.
         var agents = new Dictionary<Player, IPlayerAgent>(cloned.Players.Count);
@@ -212,10 +216,7 @@ public sealed class SandboxGame
             // their effects against this sandbox, never the live game.
             // Null cardRepo → null resolver → pre-existing rotate-in-hand
             // behaviour for instants/sorceries.
-            spellDefinitionResolver: Majik.Core.CardData.SpellDefinitionResolverFactory.Create(
-                cardRepo,
-                new Majik.Core.CardData.GameServices(continuousEffects, replacements, triggers, bus, zones, stack,
-                    () => cloned.Players.ToList())),
+            spellDefinitionResolver: Majik.Core.CardData.SpellDefinitionResolverFactory.Create(cardRepo, services),
             continuousEffects: continuousEffects,
             landDropTracker: landDropTracker);
 

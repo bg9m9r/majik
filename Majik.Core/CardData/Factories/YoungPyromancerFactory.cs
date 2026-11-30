@@ -85,12 +85,12 @@ public static class YoungPyromancerFactory
             && (e.Spell.Card.HasType(CardType.Instant)
                 || e.Spell.Card.HasType(CardType.Sorcery)));
 
-        var tokenEffect = new Effect(
+        var tokenEffect = Effect.WithContext(
             $"{CardName}: create 1/1 Elemental token (whenever you cast an instant or sorcery spell)",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
-                CreateElementalToken(controller, zoneService);
+                CreateElementalToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
         var tokenTrigger = new TriggeredAbility(

@@ -150,9 +150,9 @@ public static class ScrapworkMuttFactory
         // grants Haste, and registers a delayed end-step EXILE (CR 702.84c).
         // Same shape as Hellspark Elemental.
         // ----------------------------------------------------------------
-        var unearthEffect = new Effect(
+        var unearthEffect = Effect.WithContext(
             $"{CardName}: unearth — return from graveyard, gain haste, exile next end step",
-            () => ResolveUnearth(card, owner, zoneService, triggers));
+            rc => ResolveUnearth(card, owner, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Triggers(rc, triggers)));
 
         var unearthAbility = new ActivatedAbility(
             source: card,
@@ -275,18 +275,19 @@ public static class ScrapworkMuttFactory
         if (triggers == null) return;
 
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var exileEffect = new Effect(
+        var exileEffect = Effect.WithContext(
             $"{CardName}: unearth — exile at next end step",
-            () =>
+            rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 if (card.Zone != ZoneType.Battlefield) return;
                 var bfPlayer = card.Controller ?? owner;
                 if (!bfPlayer.Zones.Battlefield.GetCards().Contains(card)) return;
                 var exileOwner = card.Owner ?? owner;
 
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
-                    zoneService.MoveCard(card, ZoneType.Battlefield, ZoneType.Exile, bfPlayer);
+                    zoneServiceInPlay.MoveCard(card, ZoneType.Battlefield, ZoneType.Exile, bfPlayer);
                 }
                 else
                 {

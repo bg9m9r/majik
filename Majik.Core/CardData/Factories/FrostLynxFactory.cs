@@ -109,9 +109,9 @@ public static class FrostLynxFactory
 
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Frost Lynx — tap target opponent creature; it skips its controller's next untap step",
-            () => ResolveEtbTrigger(etbTrigger, eventBus));
+            rc => ResolveEtbTrigger(etbTrigger, ResolvingGame.EventBus(rc, eventBus)));
 
         etbTrigger = new TriggeredAbility(
             source: card,

@@ -105,7 +105,7 @@ public static class ArmillarySphereFactory
             async ctx =>
             {
                 var controller = sphere.Controller ?? owner;
-                SacrificeSelf(sphere, owner, eventBus);
+                SacrificeSelf(sphere, owner, ResolvingGame.EventBus(ctx, eventBus));
                 await TutorUpToTwoBasicsToHandAsync(controller, ctx).ConfigureAwait(false);
             });
 
