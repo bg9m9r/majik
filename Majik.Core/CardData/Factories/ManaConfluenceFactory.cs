@@ -88,7 +88,7 @@ public static class ManaConfluenceFactory
                     var controller = land.Controller ?? owner;
                     return Majik.Core.Rules.LifePayment.CanPay(controller, 1);
                 },
-                additionalCostPayer: controller => controller.LoseLife(1)));
+                additionalCostPayer: ManaAbilityCosts.PayLife(1)));
         }
 
         return land;

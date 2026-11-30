@@ -126,40 +126,36 @@ public static class WardTriggerWiring
 
         var counterEffect = new Effect(
             $"{permanent.Name} — ward: counter unless its controller pays the ward cost",
-            ctx =>
+            async ctx =>
             {
                 var source = capturedSource;
                 capturedSource = null;
 
                 var liveStack = ctx.Game?.Stack ?? stackFallback;
-                if (source == null || liveStack == null)
-                    return System.Threading.Tasks.ValueTask.CompletedTask;
+                if (source == null || liveStack == null) return;
 
                 // CR 608.2b — recheck the targeting object is still on the stack
                 // at resolution. If it already left, nothing to counter.
-                if (!liveStack.GetAll().Contains(source))
-                    return System.Threading.Tasks.ValueTask.CompletedTask;
+                if (!liveStack.GetAll().Contains(source)) return;
+                if (source.Controller == null || !ward.Applies(source.Controller)) return;
 
-                var caster = source.Controller;
-                if (caster == null)
-                    return System.Threading.Tasks.ValueTask.CompletedTask;
+                // CR 702.21a — "counter it unless that player pays [cost]",
+                // through the one resolution payment (#3952): asked only when
+                // they can pay, mana from the pool and untapped sources
+                // (CR 605.3a); a non-mana ward cost (pay life, discard) is paid
+                // the same way.
+                var (mana, others) = ward.PaymentCost is Majik.Core.Costs.ManaCostCost m
+                    ? (m.Cost, (IReadOnlyList<Majik.Core.Costs.ICost>)Array.Empty<Majik.Core.Costs.ICost>())
+                    : (Majik.Core.ValueObjects.ManaCost.Zero, new[] { ward.PaymentCost });
+                if (await Majik.Core.Primitives.PayUnlessCounterRider
+                        .TryPayUnlessAsync(source, mana, ctx, others, permanent).ConfigureAwait(false))
+                {
+                    return; // paid → not countered.
+                }
 
-                // CR 702.21f — "unless its controller pays {cost}". The bound
-                // WardEffect charges its PaymentCost when the caster can (and,
-                // in v1, auto-chooses to) pay. Resolve returns true when the
-                // spell/ability should be COUNTERED (cost not paid).
-                if (!ward.Resolve(caster))
-                    return System.Threading.Tasks.ValueTask.CompletedTask; // paid → not countered.
-
-                // CR 701.5b — counter the spell/ability. RemoveFromStack returns
-                // false for an uncounterable spell (it stays put).
-                if (!OracleSpellBinder.CounterSpell(liveStack, source))
-                    return System.Threading.Tasks.ValueTask.CompletedTask;
-
-                // CR 701.5b — a countered SPELL goes to its owner's graveyard;
-                // a countered ability simply ceases to exist (no zone move).
-
-                return System.Threading.Tasks.ValueTask.CompletedTask;
+                // CR 701.5b — counter the spell/ability. An uncounterable spell
+                // stays; a countered ability simply ceases to exist.
+                OracleSpellBinder.CounterSpell(liveStack, source);
             });
 
         return new TriggeredAbility(

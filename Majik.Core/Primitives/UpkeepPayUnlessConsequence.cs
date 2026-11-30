@@ -39,13 +39,9 @@ namespace Majik.Core.Primitives;
 /// </para>
 ///
 /// <para>
-/// The {2}{U}-style coloured costs the pact cycle uses are paid from whatever
-/// is already in the controller's pool (the affordability probe + commit both
-/// run against the live <see cref="Player.ManaPool"/>) — there is still no
-/// in-trigger tap-lands step, so a controller who wants to pay must have floated
-/// the mana before the trigger resolves. What this primitive closes is the
-/// "may / unless" <i>decision</i>: a controller who CAN afford the cost is no
-/// longer force-paid; their agent is asked and may decline into the consequence.
+/// The payment itself is <see cref="ResolutionPayment"/>: the controller may
+/// pay from the pool and by activating mana abilities then (CR 605.3a, #3952),
+/// and is asked only when they can pay.
 /// </para>
 /// </summary>
 public static class UpkeepPayUnlessConsequence
@@ -73,6 +69,11 @@ public static class UpkeepPayUnlessConsequence
     /// (CR 603.4) — e.g. Mana Vault's "if this is tapped". When it returns false
     /// the whole effect no-ops (neither pays nor runs the consequence). Null ⇒
     /// always proceed.</param>
+    /// <param name="source">The card whose ability asks (names the prompts).</param>
+    /// <param name="ifUnpaid">What not paying costs the controller (the bots
+    /// answer on it): a Pact <see cref="UnpaidConsequence.LoseGame"/>, echo
+    /// <see cref="UnpaidConsequence.SacrificePermanent"/>.</param>
+    /// <param name="atStake">The permanent sacrificed when unpaid, if any.</param>
     public static IEffect Build(
         string description,
         Player controller,
@@ -80,7 +81,10 @@ public static class UpkeepPayUnlessConsequence
         Action consequence,
         string? promptText = null,
         BotIntent intent = BotIntent.CostToDecline,
-        Func<bool>? guard = null)
+        Func<bool>? guard = null,
+        ICard? source = null,
+        UnpaidConsequence ifUnpaid = UnpaidConsequence.ForgoBenefit,
+        object? atStake = null)
     {
         ArgumentNullException.ThrowIfNull(description);
         ArgumentNullException.ThrowIfNull(controller);
@@ -94,7 +98,16 @@ public static class UpkeepPayUnlessConsequence
             // CR 603.4 — re-check the printed intervening "if" at resolution.
             if (guard != null && !guard()) return;
 
-            if (await TryPayAsync(controller, cost, intent, prompt, ctx).ConfigureAwait(false))
+            // #3948 — the question says what happens otherwise.
+            var offer = ifUnpaid switch
+            {
+                UnpaidConsequence.LoseGame => PaymentOffer.LoseUnless(controller, cost, source),
+                UnpaidConsequence.SacrificePermanent when atStake is ICard permanent
+                    => PaymentOffer.SacrificeUnless(controller, cost, permanent, source),
+                _ => new PaymentOffer(controller, cost, Array.Empty<Majik.Core.Costs.ICost>(),
+                    source ?? atStake as ICard, prompt, ifUnpaid, atStake, intent),
+            };
+            if (await ResolutionPayment.TryPayAsync(offer, ctx).ConfigureAwait(false))
             {
                 // Paid — the consequence is skipped.
                 return;
@@ -104,57 +117,5 @@ public static class UpkeepPayUnlessConsequence
             // run the "if you don't" tail (lose / sacrifice / damage).
             consequence();
         });
-    }
-
-    /// <summary>
-    /// Returns true when <paramref name="controller"/> pays <paramref name="cost"/>
-    /// (so the caller must NOT run the consequence). Returns false when the
-    /// controller is gone, can't afford it, or declines — the caller then runs
-    /// the consequence.
-    ///
-    /// <para>On the live path (agent + game on <paramref name="ctx"/>) the
-    /// controller's agent is prompted; on the legacy / shape-only path (no agent
-    /// or no game) the historical "pay if able" posture is preserved.</para>
-    /// </summary>
-    public static async System.Threading.Tasks.ValueTask<bool> TryPayAsync(
-        Player? controller,
-        ManaCost cost,
-        BotIntent intent,
-        string prompt,
-        ResolutionContext ctx)
-    {
-        ArgumentNullException.ThrowIfNull(cost);
-        ArgumentNullException.ThrowIfNull(ctx);
-
-        if (controller is null) return false;
-
-        // CR 601.2g — non-destructive affordability probe (same probe the
-        // counter rider / repeatable payment use). Can't afford ⇒ no choice to
-        // make, the consequence fires.
-        var (_, affordable) = controller.ManaPool.Pay(cost);
-        if (!affordable) return false;
-
-        // No live decision surface (direct Execute() / shape-only resolve) ⇒
-        // preserve the deterministic "pay if able" posture so factory-direct
-        // sync tests stay green.
-        var agent = AgentRegistry.Get(controller);
-        if (agent == null || ctx.Game == null)
-        {
-            return controller.PayMana(cost);
-        }
-
-        // CR 117.1 — ask the paying player. BotIntent.CostToDecline keeps the
-        // heuristic bot at "pay if affordable + small"; a remote / human agent
-        // receives the real "Pay {cost}?" question and decides for itself. The
-        // affordability probe above guarantees a "yes" can be honoured.
-        var pay = await agent
-            .ChooseYesNoAsync(prompt, intent, ctx.Ct)
-            .ConfigureAwait(false);
-
-        if (!pay) return false;
-
-        // Commit. PayMana re-checks affordability; the probe above means it
-        // succeeds here.
-        return controller.PayMana(cost);
     }
 }

@@ -247,11 +247,14 @@ public sealed class BotPlayerAgent : IPlayerAgent
     /// answers auto-pay for a Phyrexian cost, name the fewest untapped
     /// sources the engine's resolver accepts for it; the empty answer stands
     /// when none do (the engine then reverses the cast, as for a person).
+    /// #4023 — likewise when auto-pay declines only because the sources that
+    /// pay would cost the seat its last life: naming them is the player's
+    /// choice, and the bot makes it (its play is unchanged).
     /// </summary>
     private ManaPayment NameSourcesWhenAutoPayCannot(ManaPayment picked, ManaCost cost)
     {
         if (picked.Sources.Count > 0 || picked.IsCancelled) return picked;
-        if (cost.PhyrexianPips.Count == 0) return picked;
+        if (cost.PhyrexianPips.Count == 0 && !Resolver(_self).AutoPayDeclinesOnlyForLastLife(_self, cost)) return picked;
         if (_self.ManaPool.CanPay(cost)) return picked;
         return SourcesThatPay(_self, cost) is { } named ? named : picked;
     }
@@ -377,6 +380,15 @@ public sealed class BotPlayerAgent : IPlayerAgent
         // CR 119.4 / 704.5a — a "pay N life" offer that would take the bot to
         // 0 or less loses the game, so the bot declines it.
         => WrapAsync(() => !Majik.Core.Players.Agents.BotLifePolicy.RefusesOffer(_self, question), ct);
+
+    /// <summary>
+    /// CR 118.3, 605.3a — a cost asked while a spell or ability resolves
+    /// (Mana Leak's tax, a Pact, echo): answered on its merits by
+    /// <see cref="PaymentOfferPolicy"/>; the mana is then named through
+    /// <see cref="ChooseManaSourcesAsync"/> as for any payment.
+    /// </summary>
+    public Task<bool> ChooseToPayAsync(GameContext? ctx, PaymentOffer offer, CancellationToken ct = default)
+        => WrapAsync(() => PaymentOfferPolicy.ShouldPay(offer), ct);
 
     /// <summary>
     /// PLAN 01 (Slice C) — declarative choice sink. Yes/No routes through this
