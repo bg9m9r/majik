@@ -25,9 +25,10 @@ public class DeckValidationTableTests(ITestOutputHelper output)
         // #3981: every land line in both lists proved in a real game (43 -> 20, -23).
         ["Burn"] = 20,
         // #3961: Assaultron Invader lines 0-3 proved (71, -4); #3538: seven
-        // spell lines proved (67, -7); #3991: Yawgmoth line 1, protection from Humans (60, -1).
-        // #3981: every land line proved (59 -> 36, -23).
-        ["Yawg"] = 36,
+        // spell lines proved (67, -7); #3991: Yawgmoth line 1, protection from Humans (60, -1);
+        // #3962: Yawgmoth line 3, proliferate (59, -1).
+        // #3981: every land line proved (58 -> 35, -23).
+        ["Yawg"] = 35,
     };
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;

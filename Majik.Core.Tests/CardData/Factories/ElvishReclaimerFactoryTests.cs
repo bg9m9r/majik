@@ -190,6 +190,8 @@ public class ElvishReclaimerFactoryTests
         fetched.SetZone(ZoneType.Library);
 
         var fetch = card.Abilities.OfType<ActivatedAbility>().Single();
+        // CR 602.2b — the sacrifice is a cost, paid as the ability is activated.
+        foreach (var cost in fetch.Costs.OfType<Majik.Core.Costs.SacrificeFilteredCost>()) cost.Pay(_alice);
         foreach (var e in fetch.Effects) e.Execute();
 
         // Sacrificed land is in the graveyard.
@@ -215,7 +217,8 @@ public class ElvishReclaimerFactoryTests
         inLibrary.SetZone(ZoneType.Library);
 
         var fetch = card.Abilities.OfType<ActivatedAbility>().Single();
-        foreach (var e in fetch.Effects) e.Execute();
+        // CR 602.2b — with nothing to sacrifice the ability cannot be activated.
+        fetch.Costs.OfType<Majik.Core.Costs.SacrificeFilteredCost>().Should().ContainSingle().Which.CanPay(_alice).Should().BeFalse();
 
         _alice.Zones.Library.GetCards().Should().Contain(inLibrary,
             "no sacrifice → no tutor");

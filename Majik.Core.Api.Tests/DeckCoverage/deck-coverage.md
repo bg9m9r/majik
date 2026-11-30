@@ -21,7 +21,7 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 |---|---|---|---|---|---|
 | Affinity | 28 | 14 | 5 | 9 | no |
 | Azorius Blink | 29 | 25 | 1 | 3 | no |
-| Azorius Control | 31 | 23 | 5 | 3 | no |
+| Azorius Control | 31 | 22 | 5 | 4 | no |
 | Azorius Lotus Belcher | 26 | 10 | 3 | 13 | no |
 | Belcher | 24 | 11 | 3 | 10 | no |
 | Boros Energy | 35 | 21 | 4 | 10 | no |
@@ -34,15 +34,15 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 | Eldrazi Tron | 29 | 19 | 1 | 9 | no |
 | Esper Blink | 30 | 21 | 3 | 6 | no |
 | Goryo's Vengeance | 31 | 27 | 3 | 1 | no |
-| Grixis Reanimator | 28 | 23 | 3 | 2 | no |
+| Grixis Reanimator | 28 | 24 | 2 | 2 | no |
 | Gruul Broodscale | 28 | 21 | 2 | 5 | no |
-| Living End | 31 | 25 | 2 | 4 | no |
+| Living End | 31 | 26 | 1 | 4 | no |
 | Mono-Black Midrange | 21 | 10 | 2 | 9 | no |
 | Neobrand | 28 | 18 | 4 | 6 | no |
-| Prowess | 28 | 19 | 6 | 3 | no |
+| Prowess | 28 | 20 | 5 | 3 | no |
 | Rhinos | 31 | 25 | 2 | 4 | no |
 | Ruby Storm | 33 | 20 | 7 | 6 | no |
-| Sultai Midrange | 27 | 20 | 3 | 4 | no |
-| Yawgmoth | 30 | 25 | 1 | 4 | no |
+| Sultai Midrange | 27 | 21 | 2 | 4 | no |
+| Yawgmoth | 30 | 26 | 1 | 3 | no |
 
 Counts are distinct cards (main deck and sideboard together), not copies.

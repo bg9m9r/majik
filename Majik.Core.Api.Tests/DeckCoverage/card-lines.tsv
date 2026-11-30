@@ -139,7 +139,7 @@ Deflecting Palm	1	SpellText	judged by the cast	spell text: judged by the cast	Th
 Delighted Halfling	1	Mana	present	mana ability	{T}: Add {C}.
 Delighted Halfling	2	Mana	present	mana ability	{T}: Add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered.
 Demolition Field	1	Mana	present	mana ability	{T}: Add {C}.
-Demolition Field	2	Activated	present	activated: resolved and changed the game	{2}, {T}, Sacrifice this land: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
+Demolition Field	2	Activated	cannot tell	activated: not offered, even with mana for its cost in Alice's pool	{2}, {T}, Sacrifice this land: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Desperate Ritual	1	SpellText	judged by the cast	spell text: judged by the cast	Add {R}{R}{R}.
 Desperate Ritual	2	Keyword:Splice	absent	Splice: a player seat is never offered this way to cast	Splice onto Arcane {1}{R}
 Devourer of Destiny	1	Static	cannot tell	no object of its shape; left over: 2 event handlers	You may reveal this card from your opening hand. If you do, at the beginning of your first upkeep, look at the top four cards of your library. You may put one of those cards back on top of your library. Exile the rest.
@@ -734,5 +734,5 @@ Xander's Lounge	1	Static	present	entered tapped	This land enters tapped.
 Xander's Lounge	2	Keyword:Cycling	present	activated: resolved and changed the game	Cycling {3}
 Yawgmoth, Thran Physician	1	Keyword:Protection	present	protection ability	Protection from Humans
 Yawgmoth, Thran Physician	2	Activated	present	activated: resolved and changed the game	Pay 1 life, Sacrifice another creature: Put a -1/-1 counter on up to one target creature and draw a card.
-Yawgmoth, Thran Physician	3	Activated	cannot tell	no object of its shape; left over: 2 event handlers	{B}{B}, Discard a card: Proliferate.
+Yawgmoth, Thran Physician	3	Activated	present	activated: resolved and changed the game	{B}{B}, Discard a card: Proliferate.
 Young Wolf	1	Keyword:Undying	present	keyword enforced by keyword trigger	Undying

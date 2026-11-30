@@ -194,7 +194,6 @@ public static class KnightOfTheReliquaryFactory
                 // to be retyped as a Forest / Plains (Sylvan Awakening,
                 // not in scope here — but the first-match scan is
                 // type-safe regardless).
-                if (!PaySacrificeCost(controller)) return;
 
                 // CR 701.19a — search for a land card in the library.
                 var candidates = controller.Zones.Library.GetCards()
@@ -252,6 +251,12 @@ public static class KnightOfTheReliquaryFactory
             costs: new ICost[]
             {
                 AdditionalCost.Tap(card),
+                // CR 602.2b / 701.21a — the Forest or Plains is chosen and
+                // sacrificed as the ability is activated.
+                new SacrificeFilteredCost(
+                    p => p.HasType(CardType.Land)
+                         && (p.HasSubtype(CardSubtype.Forest) || p.HasSubtype(CardSubtype.Plains)),
+                    "sacrifice a Forest or Plains", eventBus),
             },
             effects: new IEffect[] { tutorEffect },
             // RE-SOURCE-SAFE: the tutor effect reads its source + controller off
@@ -274,30 +279,6 @@ public static class KnightOfTheReliquaryFactory
         card.AddAbility(tutorAbility);
 
         return card;
-    }
-
-    /// <summary>
-    /// Pay the printed sacrifice cost: sacrifice a Forest or Plains the
-    /// controller controls. v1 deterministic — first matching permanent
-    /// on the battlefield. Returns false when no eligible permanent
-    /// exists (the activation should already have been gated by the
-    /// engine's cost-payability check, but the closure double-guards).
-    /// </summary>
-    private static bool PaySacrificeCost(Player controller)
-    {
-        var pick = controller.Zones.Battlefield.GetCards()
-            .OfType<Land>()
-            .FirstOrDefault(l => ReferenceEquals(l.Controller, controller)
-                && (l.HasSubtype(CardSubtype.Forest)
-                    || l.HasSubtype(CardSubtype.Plains)));
-        if (pick == null) return false;
-
-        // CR 701.16 — sacrifice = move battlefield → owner's graveyard.
-        var sacOwner = pick.Owner ?? controller;
-        controller.Zones.Battlefield.RemoveCard(pick);
-        sacOwner.Zones.Graveyard.AddCard(pick);
-        pick.SetZone(ZoneType.Graveyard);
-        return true;
     }
 
     /// <summary>

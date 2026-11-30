@@ -71,6 +71,15 @@ public class ManaAbility : IManaAbility
     /// <inheritdoc/>
     public bool CostSacrificesOrDiscards { get; init; }
 
+    /// <summary>
+    /// CR 605.3a / 701.21a — the cost that sacrifices a permanent the player
+    /// chooses ("Sacrifice a creature: Add {B}"), when there is one. The
+    /// priority loop asks which permanent before the ability is activated
+    /// (<c>SacrificeCostPrompt</c>); null for a mana ability without such a
+    /// cost or one that sacrifices only its source.
+    /// </summary>
+    public Majik.Core.Costs.ISacrificeChoiceCost? SacrificeChoiceCost { get; init; }
+
     /// <inheritdoc/>
     public bool CostSacrificesOnlyItsSource { get; init; }
 

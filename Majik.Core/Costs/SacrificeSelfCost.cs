@@ -2,6 +2,7 @@ using Majik.Core.Cards;
 using Majik.Core.Domain.Exceptions;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Costs;
@@ -63,9 +64,9 @@ public sealed class SacrificeSelfCost : ICost, IBusAwareCost, IRebindableCost
     public bool CanPay(Player player)
     {
         if (player == null) return false;
-        return ReferenceEquals(_self.Controller, player)
-               && _self.Zone == ZoneType.Battlefield
-               && player.Zones.Battlefield.ContainsCard(_self);
+        // Controlled, on the battlefield — in any player's battlefield
+        // collection (a stolen permanent stays in its owner's).
+        return SacrificeChoice.Controlled(player).Contains(_self);
     }
 
     /// <inheritdoc/>
@@ -118,7 +119,8 @@ public sealed class SacrificeSelfCost : ICost, IBusAwareCost, IRebindableCost
         // permanent (its Controller is the caster, but Owner stays put).
         var owner = _self.Owner ?? player;
 
-        player.Zones.Battlefield.RemoveCard(_self);
+        // A stolen permanent is held in its owner's battlefield collection.
+        (owner.Zones.Battlefield.ContainsCard(_self) ? owner : player).Zones.Battlefield.RemoveCard(_self);
         owner.Zones.Graveyard.AddCard(_self);
         // Zone.AddCard internally calls card.SetZone — no manual SetZone
         // needed.
