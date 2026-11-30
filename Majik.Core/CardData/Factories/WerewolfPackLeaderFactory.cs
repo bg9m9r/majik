@@ -258,6 +258,7 @@ public sealed class RemoveSubtypeUntilEndOfTurnEffect : ContinuousEffect
     public RemoveSubtypeUntilEndOfTurnEffect(Permanent target, CardSubtype subtype)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
         _subtype = subtype;
     }
 

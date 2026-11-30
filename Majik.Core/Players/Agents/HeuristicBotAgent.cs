@@ -110,14 +110,16 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         }
 
         // 2. Highest-priority affordable spell across hand+graveyard.
-        if (PickHighestPriorityCast(ctx, sorceryWindow) is { } castAction)
+        if (PickHighestPriorityCast(ctx, sorceryWindow) is { } castAction
+            && !BotLifePolicy.Refuses(castAction, ctx.Self))
         {
             return Task.FromResult<PriorityAction>(castAction);
         }
 
         // 3. CR 602 activated-ability hook.
         var fired = PickActivatedAbility(ctx);
-        if (fired != null)
+        if (fired != null
+            && !BotLifePolicy.Refuses(new PriorityAction.ActivateAbility(fired, Array.Empty<object>()), ctx.Self))
         {
             _lastAbilityProposed = fired.Id;
             _sacrificedByActivation = TargetPoolDefaults.SacrificedByCosts(fired);

@@ -128,7 +128,7 @@ public static class ShefetDunesFactory
             source: land,
             controller: owner,
             manaGenerated: ManaCost.Parse("W"),
-            canActivateCheck: () => !land.IsTapped && (land.Controller ?? owner).LifeTotal > 1,
+            canActivateCheck: () => !land.IsTapped && Majik.Core.Rules.LifePayment.CanPay(land.Controller ?? owner, 1),
             additionalCostPayer: p => p.LoseLife(1)));
 
         // ----------------------------------------------------------------

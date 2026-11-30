@@ -53,7 +53,7 @@ public sealed class DiscardACardOrPayLifeAdditionalCost : IAdditionalCost
     {
         if (caster == null) return false;
         var hasHandCard = caster.Zones.Hand.GetCards().Any();
-        var hasEnoughLife = caster.LifeTotal >= LifeAmount;
+        var hasEnoughLife = Majik.Core.Rules.LifePayment.CanPay(caster, LifeAmount);
         return hasHandCard || hasEnoughLife;
     }
 
@@ -81,7 +81,7 @@ public sealed class DiscardACardOrPayLifeAdditionalCost : IAdditionalCost
         }
 
         // Mode 2: pay 3 life.
-        if (caster.LifeTotal < LifeAmount) return false;
+        if (!Majik.Core.Rules.LifePayment.CanPay(caster, LifeAmount)) return false;
 
         caster.LoseLife(LifeAmount);
         PaidLife = true;

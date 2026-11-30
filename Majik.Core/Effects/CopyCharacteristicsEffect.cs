@@ -114,9 +114,11 @@ public sealed class CopyCharacteristicsEffect : ContinuousEffect
     /// <param name="expiresAtEndOfTurn">When true, the effect is dropped at
     /// the cleanup step (CR 514.2). Defaults to false (lasts while the
     /// target is on the battlefield, Clone-style).</param>
-    public CopyCharacteristicsEffect(Permanent target, Permanent source, bool expiresAtEndOfTurn = false)
+    public CopyCharacteristicsEffect(Permanent target, Permanent source, bool expiresAtEndOfTurn = false,
+        ObjectTracking tracking = ObjectTracking.ThisObject)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target, tracking);
         _source = source ?? throw new ArgumentNullException(nameof(source));
         _expiresAtEndOfTurn = expiresAtEndOfTurn;
 
@@ -306,13 +308,14 @@ public sealed class CopyCharacteristicsEffect : ContinuousEffect
         Permanent target,
         Permanent source,
         Func<Permanent, Permanent, IEnumerable<IAbility>>? abilityRebind = null,
-        bool expiresAtEndOfTurn = false)
+        bool expiresAtEndOfTurn = false,
+        ObjectTracking tracking = ObjectTracking.ThisObject)
     {
         ArgumentNullException.ThrowIfNull(effects);
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(source);
 
-        var copy = new CopyCharacteristicsEffect(target, source, expiresAtEndOfTurn);
+        var copy = new CopyCharacteristicsEffect(target, source, expiresAtEndOfTurn, tracking);
         effects.Register(copy);
 
         // CR 712.4 / 711 / 306.5b — copy-of-effective-planeswalker. When the

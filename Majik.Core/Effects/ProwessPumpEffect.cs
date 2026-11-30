@@ -15,6 +15,7 @@ public sealed class ProwessPumpEffect : ContinuousEffect
     public ProwessPumpEffect(Creature target)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
     }
 
     public override Layer Layer => Layer.PT_Modify;

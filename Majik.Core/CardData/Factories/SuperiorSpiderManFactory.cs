@@ -163,18 +163,18 @@ public static class SuperiorSpiderManFactory
             // CR 707.2 — Layer 1 copy of the source creature's printed P/T +
             // keywords. Name is NOT mirrored by CopyEffect, so "his name is
             // Superior Spider-Man" (CR 706.3) holds with no extra rider.
-            _effects.Register(new CopyEffect(_card, source));
+            _effects.Register(new CopyEffect(_card, source, ObjectTracking.NextBattlefieldObject));
 
             // CR 706.3 / 613.7b — "he's a 4/4". Layer 7b re-asserts 4/4 ON TOP
             // of the Layer-1 copied P/T, so the copied creature's size is
             // overridden.
-            _effects.Register(new BecomesPTEffect(_card, 4, 4));
+            _effects.Register(new BecomesPTEffect(_card, 4, 4, ObjectTracking.NextBattlefieldObject));
 
             // CR 706.3 / 613.1d Layer 4 — "Spider Human Hero in addition to its
             // other types".
-            _effects.Register(new AddSubtypeEffect(_card, CardSubtype.Spider));
-            _effects.Register(new AddSubtypeEffect(_card, CardSubtype.Human));
-            _effects.Register(new AddSubtypeEffect(_card, CardSubtype.Hero));
+            _effects.Register(new AddSubtypeEffect(_card, CardSubtype.Spider, ObjectTracking.NextBattlefieldObject));
+            _effects.Register(new AddSubtypeEffect(_card, CardSubtype.Human, ObjectTracking.NextBattlefieldObject));
+            _effects.Register(new AddSubtypeEffect(_card, CardSubtype.Hero, ObjectTracking.NextBattlefieldObject));
 
             // "When you do, exile that card." — CR 614 rider: the source card is
             // exiled from its graveyard as a consequence of the copy.

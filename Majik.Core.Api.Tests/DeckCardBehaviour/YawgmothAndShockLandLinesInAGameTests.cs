@@ -37,7 +37,7 @@ public sealed class YawgmothAndShockLandLinesInAGameTests
     /// alone on Alice's side (Bob has a creature); its ability is never offered.
     /// </summary>
     [Fact]
-    // Not [Validates] yet: the line fails at the life boundary (#3925, CR 119.4).
+    [DeckValidation.Validates(Yawgmoth, 2)]
     public async Task Yawgmoth_WithNoOtherCreatureOfYours_IsNotActivatable()
     {
         var t = LiveTable.Create(
@@ -84,7 +84,7 @@ public sealed class YawgmothAndShockLandLinesInAGameTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    // Not [Validates] yet: the line fails at the life boundary (#3925, CR 119.4).
+    [DeckValidation.Validates(Yawgmoth, 2)]
     public async Task Yawgmoth_PaysLife_SacrificesAnother_PutsTheCounter_AndDraws(bool onOwnCreature)
     {
         var t = LiveTable.Create(
@@ -163,7 +163,7 @@ public sealed class YawgmothAndShockLandLinesInAGameTests
     /// is still paid, no -1/-1 counter is put anywhere, and Alice draws.
     /// </summary>
     [Fact]
-    // Not [Validates] yet: the line fails at the life boundary (#3925, CR 119.4).
+    [DeckValidation.Validates(Yawgmoth, 2)]
     public async Task Yawgmoth_WithNoTargetChosen_StillPaysSacrificesAndDraws()
     {
         var t = LiveTable.Create(
@@ -214,7 +214,7 @@ public sealed class YawgmothAndShockLandLinesInAGameTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    // Not [Validates] yet: the line fails at the life boundary (#3925, CR 119.4).
+    [DeckValidation.Validates("Overgrown Tomb", 1)]
     public async Task OvergrownTomb_Played_AsksToPay2Life_OrEntersTapped(bool pay)
     {
         var t = LiveTable.Create(new Seat(Hand: new[] { "Overgrown Tomb", "Llanowar Elves" }), new Seat());

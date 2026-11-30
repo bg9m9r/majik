@@ -386,7 +386,9 @@ public sealed class BotPlayerAgent : IPlayerAgent
         string question,
         string? sourceCardName,
         CancellationToken ct = default)
-        => WrapAsync(() => true, ct);
+        // CR 119.4 / 704.5a — a "pay N life" offer that would take the bot to
+        // 0 or less loses the game, so the bot declines it.
+        => WrapAsync(() => !Majik.Core.Players.Agents.BotLifePolicy.RefusesOffer(_self, question), ct);
 
     /// <summary>
     /// CR 118.3, 605.3a — a cost asked while a spell or ability resolves

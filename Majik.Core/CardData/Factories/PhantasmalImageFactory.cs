@@ -125,7 +125,7 @@ public static class PhantasmalImageFactory
             // on the card, but registering an AddSubtypeEffect here keeps
             // the rider correct under a future CopyEffect that mirrors
             // subtypes (today CopyEffect handles P/T + keywords only).
-            effects.Register(new AddSubtypeEffect(card, CardSubtype.Illusion));
+            effects.Register(new AddSubtypeEffect(card, CardSubtype.Illusion, ObjectTracking.None)); // built with the card: its own static rider (CR 611.3)
 
             // Plumb ContinuousEffects into the card so P/T lookups consult
             // the layer system (CR 613). The CopyEffect registered by the
