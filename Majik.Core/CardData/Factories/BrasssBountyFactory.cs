@@ -97,7 +97,7 @@ public static class BrasssBountyFactory
 
         return new IEffect[]
         {
-            new Effect($"{CardName}: create a Treasure for each land you control.", () =>
+            Effect.WithContext($"{CardName}: create a Treasure for each land you control.", rc =>
             {
                 var controller = caster;
 
@@ -114,7 +114,7 @@ public static class BrasssBountyFactory
                 // "{T}, Sacrifice this token: Add one mana of any color." spec.
                 for (var i = 0; i < landCount; i++)
                 {
-                    TokenFactory.CreateTreasure(controller, zones);
+                    TokenFactory.CreateTreasure(controller, ResolvingGame.Zones(rc, zones));
                 }
             }),
         };

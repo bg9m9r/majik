@@ -132,22 +132,23 @@ public static class GuardianIdolFactory
         // Layer 7b (base 2/2) continuous effects flagged ExpiresAtEndOfTurn
         // (CR 514.2 cleanup).
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes a {AnimatedPower}/{AnimatedToughness} Golem artifact creature until end of turn",
-            () =>
+            rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature type + Golem subtype. No extra type:
                 // the permanent is already an Artifact.
-                effects.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     idol,
                     keywords: Array.Empty<string>(),
                     subtypes: new[] { CardSubtype.Golem },
                     extraTypes: null));
 
                 // Layer 7b — set base P/T 2/2.
-                effects.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
                     idol, AnimatedPower, AnimatedToughness));
             });
 

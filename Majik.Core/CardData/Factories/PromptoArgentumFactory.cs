@@ -115,12 +115,12 @@ public static class PromptoArgentumFactory
                 && s.TotalManaSpentThisCast >= ManaSpentThreshold;
         });
 
-        var treasureEffect = new Effect(
+        var treasureEffect = Effect.WithContext(
             $"{CardName}: create a Treasure token (≥{ManaSpentThreshold} mana spent on a noncreature spell)",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
-                TokenFactory.CreateTreasure(controller, zoneService);
+                TokenFactory.CreateTreasure(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
         var trigger = new TriggeredAbility(

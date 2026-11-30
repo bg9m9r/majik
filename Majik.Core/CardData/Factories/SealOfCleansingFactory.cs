@@ -116,9 +116,9 @@ public static class SealOfCleansingFactory
         // illegal-target re-check (CR 608.2b). The Seal then sacrifices itself.
         // ----------------------------------------------------------------
         ActivatedAbility? destroyAbility = null;
-        var destroyEffect = new Effect(
+        var destroyEffect = Effect.WithContext(
             $"{CardName}: destroy target artifact or enchantment + sac self",
-            () =>
+            rc =>
             {
                 if (destroyAbility != null
                     && destroyAbility.ChosenTargets.Count > 0
@@ -143,7 +143,7 @@ public static class SealOfCleansingFactory
 
                 // Self-sacrifice (cost paid — happens regardless of whether a
                 // legal target remained at resolution).
-                SacrificeSelf(seal, owner, eventBus);
+                SacrificeSelf(seal, owner, ResolvingGame.EventBus(rc, eventBus));
             });
 
         destroyAbility = new ActivatedAbility(

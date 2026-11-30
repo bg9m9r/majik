@@ -157,9 +157,9 @@ public static class YorionSkyNomadFactory
         // ----------------------------------------------------------------
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName} — exile any number of other nonland permanents you own & control; return at next end step (CR 603.7)",
-            () => ResolveEtb(card, owner, eventBus, triggers, zoneService, pickPermanents));
+            rc => ResolveEtb(card, owner, ResolvingGame.EventBus(rc, eventBus), ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService), pickPermanents));
 
         var etb = new TriggeredAbility(
             source: card,
@@ -225,10 +225,11 @@ public static class YorionSkyNomadFactory
         if (exiled.Count > 0 && triggers != null && eventBus != null)
         {
             var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-            var returnEffect = new Effect(
+            var returnEffect = Effect.WithContext(
                 $"{CardName} — return {exiled.Count} exiled card(s) to the battlefield",
-                () =>
+                rc =>
                 {
+                    var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                     foreach (var card in exiled)
                     {
                         // CR 111.8 — tokens that left the battlefield
@@ -236,9 +237,9 @@ public static class YorionSkyNomadFactory
                         // pile it has since been removed by SBAs.
                         if (card.Zone != ZoneType.Exile) continue;
 
-                        if (zoneService != null)
+                        if (zoneServiceInPlay != null)
                         {
-                            zoneService.MoveCard(card, ZoneType.Exile, ZoneType.Battlefield, owner);
+                            zoneServiceInPlay.MoveCard(card, ZoneType.Exile, ZoneType.Battlefield, owner);
                         }
                         else
                         {

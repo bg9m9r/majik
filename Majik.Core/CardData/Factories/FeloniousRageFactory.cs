@@ -179,11 +179,11 @@ public static class FeloniousRageFactory
         // fence — a creature that already died earlier this turn isn't
         // retroactively counted). CR 700.4 — Battlefield→Graveyard = dies.
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var tokenEffect = new Effect(
+        var tokenEffect = Effect.WithContext(
             $"{CardName}: create a 2/2 W/U Detective token ({target.Name} died this turn)",
             // CR 111 — mint one 2/2 white-and-blue Detective creature token
             // under the spell's controller.
-            () => TokenFactory.CreateOnBattlefield(
+            rc => TokenFactory.CreateOnBattlefield(
                 new TokenFactory.TokenSpec(
                     Name: "Detective",
                     Power: 2,
@@ -191,7 +191,7 @@ public static class FeloniousRageFactory
                     Subtypes: new[] { CardSubtype.Detective },
                     Colors: new[] { ManaColor.White, ManaColor.Blue }),
                 caster,
-                zones));
+                ResolvingGame.Zones(rc, zones)));
 
         var delayed = new DelayedTriggeredAbility(
             source: target,

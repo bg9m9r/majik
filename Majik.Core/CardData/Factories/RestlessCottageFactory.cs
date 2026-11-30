@@ -148,23 +148,24 @@ public static class RestlessCottageFactory
         // ExpiresAtEndOfTurn (CR 514.2). See class doc for the black/green
         // colour v1 posture.
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes {AnimatedPower}/{AnimatedToughness} black and green Horror creature until EOT (still a land)",
-            () =>
+            rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature type + Horror subtype. No granted
                 // keywords (the body is a vanilla 4/4). Printed Land type
                 // stays ("It's still a land", CR 613.1c).
-                effects.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land,
                     keywords: Array.Empty<string>(),
                     subtypes: new[] { CardSubtype.Horror },
                     extraTypes: null));
 
                 // Layer 7b — set base P/T 4/4.
-                effects.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
                     land, AnimatedPower, AnimatedToughness));
             });
 
@@ -192,16 +193,16 @@ public static class RestlessCottageFactory
         // ----------------------------------------------------------------
         TriggeredAbility? attackTrigger = null;
 
-        var attackEffect = new Effect(
+        var attackEffect = Effect.WithContext(
             $"{CardName}: create a Food token and exile up to one target card from a graveyard",
-            () =>
+            ctx =>
             {
                 var controller = land.Controller ?? owner;
 
                 // Always create a Food token (CR 701 token creation). This
                 // half of the trigger is not targeted, so it resolves
                 // regardless of whether an exile target was chosen.
-                TokenFactory.CreateFood(controller, zoneService);
+                TokenFactory.CreateFood(controller, ResolvingGame.Zones(ctx, zoneService));
 
                 // Exile the chosen graveyard card, if any ("up to one").
                 if (attackTrigger == null

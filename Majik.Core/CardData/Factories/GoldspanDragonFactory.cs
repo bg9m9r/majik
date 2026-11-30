@@ -120,12 +120,12 @@ public static class GoldspanDragonFactory
         // "Whenever this creature attacks or becomes the target of a spell,
         //  create a Treasure token." (CR 508.1f / 603.6c / 115.6.)
         // ----------------------------------------------------------------
-        var createTreasure = new Effect(
+        var createTreasure = Effect.WithContext(
             $"{CardName}: create a Treasure token (attack / becomes-target trigger)",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
-                TokenFactory.CreateTreasure(controller, zoneService);
+                TokenFactory.CreateTreasure(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
         // Attack half — OnAttackSelf (CR 508.1f).

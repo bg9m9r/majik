@@ -208,9 +208,9 @@ public static class OtherworldlyJourneyFactory
         ReplacementBus? replacements)
     {
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var returnEffect = new Effect(
+        var returnEffect = Effect.WithContext(
             $"{CardName} — return exiled creature at next end step with +1/+1 counter (CR 603.7 / CR 614 / CR 122.1c)",
-            () => ResolveDelayedReturn(target, caster, zones, replacements));
+            rc => ResolveDelayedReturn(target, caster, ResolvingGame.Zones(rc, zones), ResolvingGame.Replacements(rc, replacements)));
 
         var delayed = new DelayedTriggeredAbility(
             source: target,

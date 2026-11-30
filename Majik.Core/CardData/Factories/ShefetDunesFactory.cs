@@ -152,10 +152,11 @@ public static class ShefetDunesFactory
         // +1/+1 PumpUntilEndOfTurnEffect (CR 613.7c, expires EOT per CR 514.2)
         // on each.
         // ----------------------------------------------------------------
-        var anthemEffect = new Effect(
+        var anthemEffect = Effect.WithContext(
             $"{CardName}: sacrifice a Desert + creatures you control get +{PumpPower}/+{PumpToughness} until end of turn",
-            () =>
+            rc =>
             {
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 var controller = land.Controller ?? owner;
 
                 // Snapshot the creatures BEFORE the sacrifice so ordering is
@@ -169,12 +170,12 @@ public static class ShefetDunesFactory
                 // CR 701.16 — battlefield → owner's graveyard.
                 SacrificeSelf(land, owner);
 
-                if (effects == null) return; // shape-only path — no pump recorded
+                if (effectsInPlay == null) return; // shape-only path — no pump recorded
 
                 foreach (var creature in creatures)
                 {
                     // CR 613.7c — +1/+1 with CR 514.2 end-of-turn expiry.
-                    effects.Register(new PumpUntilEndOfTurnEffect(
+                    effectsInPlay.Register(new PumpUntilEndOfTurnEffect(
                         creature, PumpPower, PumpToughness));
                 }
             });

@@ -122,9 +122,9 @@ public static class ThopterFoundryFactory
         // CR 111.8 (nontoken rider); CR 111.1 (artifact-creature token);
         // CR 702.9 (Flying); CR 119.3 (lifegain is a discrete event).
         // ----------------------------------------------------------------
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{CardName}: create a 1/1 blue flying Thopter + gain 1 life",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
 
@@ -141,7 +141,7 @@ public static class ThopterFoundryFactory
                     Keywords: new[] { "Flying" },
                     Colors: new[] { ManaColor.Blue });
 
-                var token = TokenFactory.CreateOnBattlefield(spec, controller, zones);
+                var token = TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(rc, zones));
                 token.AddCardType(CardType.Artifact);
 
                 // CR 119.3 — lifegain is a discrete event, fired

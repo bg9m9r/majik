@@ -267,9 +267,9 @@ public static class MalakirRebirthFactory
             ?? throw new InvalidOperationException("Malakir Rebirth target must have an owner.");
         var controller = creature.Controller ?? owner;
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             "Malakir Rebirth — return creature to battlefield tapped under owner's control",
-            () =>
+            rc =>
             {
                 // Guard: creature must still be in the graveyard at resolution
                 // (a later effect could have moved it elsewhere — CR 608.2).
@@ -281,7 +281,7 @@ public static class MalakirRebirthFactory
                 // CR 701.20 — graveyard → battlefield under its owner's
                 // control. ZoneService-routed when supplied so ETB triggers
                 // fire (CR 603.6a); raw-zone fallback otherwise.
-                Fx.ReturnFromGraveyardToBattlefield(creature, cardOwner, zoneService);
+                Fx.ReturnFromGraveyardToBattlefield(creature, cardOwner, ResolvingGame.Zones(rc, zoneService));
 
                 // "tapped" (CR 701.20). Tap after the move so the permanent is
                 // on the battlefield.

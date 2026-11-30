@@ -1,7 +1,7 @@
 card	line	kind	verdict	why	text
-Abhorrent Oculus	1	CastCost	absent	cast without paying it	As an additional cost to cast this spell, exile six cards from your graveyard.
-Abhorrent Oculus	2	Keyword:Flying	present	on the creature in play	Flying
-Abhorrent Oculus	3	Triggered	present	triggered ability	At the beginning of each opponent's upkeep, manifest dread.
+Abhorrent Oculus	1	CastCost	cannot tell	a cost written in text: not visible as an object	As an additional cost to cast this spell, exile six cards from your graveyard.
+Abhorrent Oculus	2	Keyword:Flying	present	keyword enforced by combat	Flying
+Abhorrent Oculus	3	Triggered	cannot tell	the permanent never reached the battlefield	At the beginning of each opponent's upkeep, manifest dread.
 Abrade	1	SpellText	judged by the cast	spell text: judged by the cast	Choose one —
 Abrade	2	SpellText	judged by the cast	spell text: judged by the cast	• Abrade deals 3 damage to target creature.
 Abrade	3	SpellText	judged by the cast	spell text: judged by the cast	• Destroy target artifact.
@@ -431,8 +431,8 @@ Pinnacle Monk	1	Static	cannot tell	multi-faced card: the card data has no oracle
 Pithing Needle	1	Static	cannot tell	no object of its shape; left over: 3 event handlers	As this artifact enters, choose a card name.
 Pithing Needle	2	Static	cannot tell	no object of its shape; left over: 3 event handlers	Activated abilities of sources with the chosen name can't be activated unless they're mana abilities.
 Plague Engineer	1	Keyword:Deathtouch	present	on the creature in play	Deathtouch
-Plague Engineer	2	Static	cannot tell	no object of its shape; left over: 2 event handlers	As this creature enters, choose a creature type.
-Plague Engineer	3	Static	cannot tell	no object of its shape; left over: 2 event handlers	Creatures of the chosen type your opponents control get -1/-1.
+Plague Engineer	2	Static	present	static ability or continuous effect	As this creature enters, choose a creature type.
+Plague Engineer	3	Static	cannot tell	no object of its shape; left over: 3 event handlers	Creatures of the chosen type your opponents control get -1/-1.
 Polluted Delta	1	Activated	present	activated: resolved and changed the game	{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle.
 Preordain	1	SpellText	judged by the cast	spell text: judged by the cast	Scry 2, then draw a card.
 Prismari Charm	1	SpellText	judged by the cast	spell text: judged by the cast	Choose one —

@@ -145,13 +145,13 @@ public static class SamwiseGamgeeFactory
                 return true;
             });
 
-        var foodEffect = new Effect(
+        var foodEffect = Effect.WithContext(
             $"{CardName}: create a Food token",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
                 // CR 111.10 — Food token.
-                TokenFactory.CreateFood(controller, zoneService);
+                TokenFactory.CreateFood(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
         var foodTrigger = new TriggeredAbility(
@@ -171,9 +171,9 @@ public static class SamwiseGamgeeFactory
         // ----------------------------------------------------------------
         ActivatedAbility? returnAbility = null;
 
-        var returnEffect = new Effect(
+        var returnEffect = Effect.WithContext(
             $"{CardName}: return target historic card from your graveyard to your hand",
-            () => ResolveHistoricReturn(card, owner, returnAbility, zoneService));
+            ctx => ResolveHistoricReturn(card, owner, returnAbility, ResolvingGame.Zones(ctx, zoneService)));
 
         var costs = new ICost[FoodSacrificeCount];
         for (var i = 0; i < FoodSacrificeCount; i++)

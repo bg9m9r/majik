@@ -153,9 +153,9 @@ public static class OrcishBowmastersFactory
         TriggeredAbility? etbTrigger = null;
         TriggeredAbility? drawTrigger = null;
 
-        IEffect BuildResolveEffect() => new Effect(
+        IEffect BuildResolveEffect() => Effect.WithContext(
             $"{CardName}: 1 damage to any target, then Amass Orcs 1",
-            () =>
+            rc =>
             {
                 // Agent-set target wins. Probe both triggers so the
                 // resolve body is generic (whichever trigger surfaced
@@ -184,7 +184,7 @@ public static class OrcishBowmastersFactory
                 // CURRENT controller (read at resolve so a control
                 // change between trigger + resolve is honoured).
                 var controller = card.Controller ?? owner;
-                AmassAction.Apply(controller, count: 1, tribe: CardSubtype.Orc, zones);
+                AmassAction.Apply(controller, count: 1, tribe: CardSubtype.Orc, ResolvingGame.Zones(rc, zones));
             });
 
         // ----------------------------------------------------------------

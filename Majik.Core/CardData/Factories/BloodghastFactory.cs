@@ -177,6 +177,7 @@ public static class BloodghastFactory
             $"{CardName}: return from graveyard to battlefield (landfall trigger)",
             async ctx =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(ctx, zoneService);
                 // CR 603.6d — re-check zone at resolution.
                 // "You may" — when an agent is wired, consult
                 // ChooseYesNoAsync(Reanimate); else legacy auto-accept.
@@ -190,11 +191,11 @@ public static class BloodghastFactory
                     if (!yes) return;
                 }
 
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
                     // ZoneService.MoveCard fires ETB triggers + replacements
                     // (CR 603.6a).
-                    zoneService.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
+                    zoneServiceInPlay.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
                 }
                 else
                 {
