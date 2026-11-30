@@ -20,8 +20,10 @@ namespace Majik.Core.CardData;
 /// re-exposes it as <c>RouteThroughNamedFactories</c> for the server
 /// composition root.</para>
 ///
-/// <para>Lands are NEVER routed regardless of this flag — their factories
-/// deliberately omit enters-tapped/shock and rely on the binder chain.</para>
+/// <para>A land is routed only when it is in <see cref="LandsBuiltByDefinition"/>
+/// (#3981): its text alone would leave a printed line dead or partial. Every
+/// other land is built from its text by the binder chain, which also supplies
+/// enters-tapped / shock for routed lands through the additive overlay.</para>
 /// </summary>
 public static class FactoryRouting
 {

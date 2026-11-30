@@ -48,7 +48,7 @@ public class HeliodSunCrownedTests
         var heliod = HeliodSunCrownedFactory.Create(_alice);
 
         heliod.Name.Should().Be("Heliod, Sun-Crowned");
-        heliod.ManaCost.Should().Be("{1}{W}{W}");
+        heliod.ManaCost.Should().Be("{2}{W}");
         heliod.Power.Should().Be(5);
         heliod.Toughness.Should().Be(5);
         heliod.HasType(CardType.Creature).Should().BeTrue();
@@ -229,25 +229,25 @@ public class HeliodSunCrownedTests
     }
 
     [Fact]
-    public void Devotion_HeliodAlone_TwoWhitePips()
+    public void Devotion_HeliodAlone_OneWhitePip()
     {
-        // Heliod's printed cost is {1}{W}{W} — two pure {W} pips.
+        // Heliod's printed cost is {2}{W} — one pure {W} pip.
         var heliod = HeliodSunCrownedFactory.Create(_alice);
         _alice.Zones.Battlefield.AddCard(heliod);
         heliod.SetZone(ZoneType.Battlefield);
 
-        HeliodSunCrownedFactory.ComputeDevotionToWhite(_alice).Should().Be(2);
+        HeliodSunCrownedFactory.ComputeDevotionToWhite(_alice).Should().Be(1);
     }
 
     [Fact]
-    public void Devotion_HeliodPlusThreeWhitePips_HitsThreshold()
+    public void Devotion_HeliodPlusFourWhitePips_HitsThreshold()
     {
         var heliod = HeliodSunCrownedFactory.Create(_alice);
         _alice.Zones.Battlefield.AddCard(heliod);
         heliod.SetZone(ZoneType.Battlefield);
 
-        // Add a 3-pip white creature (e.g. {W}{W}{W}).
-        var triplePip = new Creature("White Knight 3W", "{W}{W}{W}", 2, 2);
+        // Add a 4-pip white creature (e.g. {W}{W}{W}{W}).
+        var triplePip = new Creature("White Knight 4W", "{W}{W}{W}{W}", 2, 2);
         triplePip.SetOwner(_alice);
         triplePip.SetController(_alice);
         _alice.Zones.Battlefield.AddCard(triplePip);
@@ -276,7 +276,7 @@ public class HeliodSunCrownedTests
     [Fact]
     public void Heliod_WithDevotionFour_LosesCreatureType()
     {
-        // Heliod alone on battlefield → devotion = 2 ({W}{W}). Add a 2-pip
+        // Heliod alone on battlefield → devotion = 1 ({W}). Add a 3-pip
         // white permanent so devotion = 4 (just below the threshold).
         // Layer 4 type-strip should fire; Heliod's layered characteristics
         // should NOT include Creature.
@@ -285,7 +285,7 @@ public class HeliodSunCrownedTests
         _alice.Zones.Battlefield.AddCard(heliod);
         heliod.SetZone(ZoneType.Battlefield);
 
-        var twoPipWhite = new Creature("Soldier-2W", "{W}{W}", 2, 2);
+        var twoPipWhite = new Creature("Soldier-3W", "{W}{W}{W}", 2, 2);
         twoPipWhite.SetOwner(_alice);
         twoPipWhite.SetController(_alice);
         _alice.Zones.Battlefield.AddCard(twoPipWhite);
@@ -309,7 +309,7 @@ public class HeliodSunCrownedTests
         var heliod = HeliodSunCrownedFactory.Create(_alice, triggers: null, effects: service);
         _alice.Zones.Battlefield.AddCard(heliod);
         heliod.SetZone(ZoneType.Battlefield);
-        // Devotion = 2 (Heliod alone) → strip active.
+        // Devotion = 1 (Heliod alone) → strip active.
 
         bool IsLegalDoomBladeTarget(Permanent p)
         {
@@ -325,7 +325,7 @@ public class HeliodSunCrownedTests
     [Fact]
     public void Heliod_DevotionBumpsToFive_BecomesCreatureAgain()
     {
-        // Heliod alone → devotion = 2 → not a creature. Cast a 3-pip white
+        // Heliod alone → devotion = 1 → not a creature. Cast a 4-pip white
         // permanent → devotion = 5 → predicate flips false → Creature
         // type is restored on the next Compute pass without re-registering
         // the effect.
@@ -339,7 +339,7 @@ public class HeliodSunCrownedTests
         // Wire the bystander's ActiveEffects so its zone entry (devotion input)
         // invalidates the layer-system cache, as production's CardMovedEvent
         // would.
-        var triplePip = new Creature("White Knight 3W", "{W}{W}{W}", 2, 2);
+        var triplePip = new Creature("White Knight 4W", "{W}{W}{W}{W}", 2, 2);
         triplePip.SetOwner(_alice);
         triplePip.SetController(_alice);
         triplePip.ActiveEffects = service;
@@ -355,8 +355,8 @@ public class HeliodSunCrownedTests
     [Fact]
     public void Heliod_DevotionDropsBelowFive_LosesCreatureTypeAgain()
     {
-        // Devotion hits 5 (Heliod + 3-pip white) → Creature.
-        // White permanent LTB → devotion drops to 2 → not a Creature.
+        // Devotion hits 5 (Heliod + 4-pip white) → Creature.
+        // White permanent LTB → devotion drops to 1 → not a Creature.
         var service = new ContinuousEffectsService();
         var heliod = HeliodSunCrownedFactory.Create(_alice, triggers: null, effects: service);
         _alice.Zones.Battlefield.AddCard(heliod);
@@ -364,7 +364,7 @@ public class HeliodSunCrownedTests
 
         // Wire ActiveEffects so the bystander's zone entry/exit (devotion
         // input) invalidates the layer-system cache.
-        var triplePip = new Creature("White Knight 3W", "{W}{W}{W}", 2, 2);
+        var triplePip = new Creature("White Knight 4W", "{W}{W}{W}{W}", 2, 2);
         triplePip.SetOwner(_alice);
         triplePip.SetController(_alice);
         triplePip.ActiveEffects = service;
@@ -377,7 +377,7 @@ public class HeliodSunCrownedTests
         _alice.Zones.Battlefield.RemoveCard(triplePip);
         triplePip.SetZone(ZoneType.Graveyard);
 
-        HeliodSunCrownedFactory.ComputeDevotionToWhite(_alice).Should().Be(2);
+        HeliodSunCrownedFactory.ComputeDevotionToWhite(_alice).Should().Be(1);
         service.Compute((Permanent)heliod).Types.Should().NotContain(CardType.Creature);
     }
 

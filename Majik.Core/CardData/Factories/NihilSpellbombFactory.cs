@@ -102,7 +102,7 @@ public static class NihilSpellbombFactory
     {
         ArgumentNullException.ThrowIfNull(owner);
 
-        var spellbomb = new Artifact(CardName, "{B}");
+        var spellbomb = new Artifact(CardName, "{1}");
         spellbomb.SetOwner(owner);
         spellbomb.SetController(owner);
 

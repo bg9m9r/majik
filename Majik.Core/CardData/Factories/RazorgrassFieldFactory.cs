@@ -148,9 +148,9 @@ public static class RazorgrassFieldFactory
         bool wantsToPay;
         try
         {
-            wantsToPay = agent.ChooseYesNoAsync(
+            wantsToPay = agent.ChooseOptionalAsync(
                 question: "Pay 3 life so Razorgrass Field enters untapped?",
-                intent: BotIntent.LoseLife | BotIntent.CostToDecline,
+                intent: BotIntent.LoseLife | BotIntent.CostToDecline, CardName,
                 ct: default)
                 .GetAwaiter().GetResult();
         }

@@ -224,9 +224,9 @@ public static class NecropedeFactory
         // BotIntent.Removal; null-agent path auto-accepts (legacy).
         if (agent != null)
         {
-            var yes = agent.ChooseYesNoAsync(
+            var yes = agent.ChooseOptionalAsync(
                 "Put a -1/-1 counter on target creature?",
-                BotIntent.Removal).GetAwaiter().GetResult();
+                BotIntent.Removal, CardName).GetAwaiter().GetResult();
             if (!yes) return;
         }
 
