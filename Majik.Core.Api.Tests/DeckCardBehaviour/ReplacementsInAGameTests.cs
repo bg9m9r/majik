@@ -405,8 +405,10 @@ public sealed class ReplacementsInAGameTests
         await t.RunAsync(_ => null, maxTurns: 3);
         t.Problems.Should().BeEmpty();
         lock (t.Prompts)
-            t.Prompts.Should().Contain(p => p.ChoiceView != null && p.ChoiceView.Kind == "YesNo"
-                && p.Label != null && p.Label.StartsWith("Dredge 3?"), "the person is offered the dredge");
+            t.Prompts.Should().Contain(p => p.PlayerId == t.Alice.Id && p.YesNoView != null
+                && p.YesNoView.SourceCardName == "Life from the Loam"
+                && p.YesNoView.Question != null && p.YesNoView.Question.StartsWith("Dredge 3?"),
+                "the person is offered the dredge, named after the card (#4190's ChooseOptionalAsync)");
         if (dredge)
         {
             loam.Zone.Should().Be(ZoneType.Hand, "she dredged 3 instead of drawing");
