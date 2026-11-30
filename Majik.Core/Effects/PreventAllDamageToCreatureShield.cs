@@ -23,7 +23,7 @@ namespace Majik.Core.Effects;
 /// CR 615.6).
 /// </summary>
 public sealed class PreventAllDamageToCreatureShield
-    : IReplacementEffect<DamageIntent>, IEndOfTurnExpirable
+    : IDamagePrevention, IEndOfTurnExpirable
 {
     private readonly Creature _protected;
 

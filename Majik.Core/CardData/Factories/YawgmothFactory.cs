@@ -82,8 +82,12 @@ namespace Majik.Core.CardData.Factories;
 /// counter-bearing creature (CR 707.2 / 613.1f).
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>Protection from Humans (CR 702.16)</b>: no protection-from-subtype
-///   infrastructure exists yet. The keyword does not affect gameplay.
+/// - <b>Protection from Humans (CR 702.16)</b>: bound from the card data by
+///   <see cref="Majik.Core.CardData.KeywordBinder"/> (#3892) and read by
+///   <see cref="Majik.Core.Rules.Protection.IsProtectedFrom"/>. Blocking,
+///   targeting, attachment and combat damage work. Noncombat ability damage is
+///   prevented only once bg9m9r/majik#3991 routes it through the replacement
+///   bus.
 /// - <b>"{B}{B}, Discard a card: Proliferate."</b>: the second activated
 ///   ability is not modelled — no Proliferate primitive exists in the engine
 ///   today (CR 701.27). Deferred alongside the other counter-manipulation gaps.

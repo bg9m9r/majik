@@ -23,12 +23,12 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="CardDefinitionLoader.FromEmbeddedResource"/> +
 /// <see cref="CardDefinitionFactory.Build"/>. The static keyword riders and
 /// the ETB X-counters trigger are layered on top here — the JSON
-/// <c>AbilityDefinition</c> schema doesn't express keyword markers,
-/// protection qualities, or variable-X ETB counters, so they live in the
-/// factory (same posture as
-/// <see cref="SphinxOfTheSteelWindFactory"/> for the keyword/protection
-/// riders and <see cref="HangarbackWalkerFactory"/> for the ETB-X-counters
-/// trigger).
+/// <c>AbilityDefinition</c> schema doesn't express keyword markers or
+/// variable-X ETB counters, so they live in the factory (same posture as
+/// <see cref="SphinxOfTheSteelWindFactory"/> for the keyword riders and
+/// <see cref="HangarbackWalkerFactory"/> for the ETB-X-counters trigger).
+/// Protection from multicolored is bound from the card data by
+/// <see cref="Majik.Core.CardData.KeywordBinder"/> (#3892).
 ///
 /// ## Implemented (v1)
 /// - 0/0 Snake (CR 205.3) at {X}, Artifact Creature, colourless.
@@ -39,18 +39,11 @@ namespace Majik.Core.CardData.Factories;
 ///   behaviour (canonical casing matching the <c>CombatAbilities.Has*</c>
 ///   lookups). Same marker shape as Sphinx of the Steel Wind's keyword
 ///   riders.
-/// - <b>Protection from multicolored (CR 702.16)</b> — a
-///   <see cref="ProtectionAbility"/> carrying a
-///   <see cref="ProtectionAbility.SpellPredicate"/> closure
-///   <c>spell => CardColors.GetColors(spell.Card).Count >= 2</c>. The
-///   quality string surface ("white"/"red"/…) can't reduce
-///   "multicolored" to a single colour token, so the predicate is the
-///   canonical surface (same posture as Emrakul, the Aeons Torn's
-///   "protection from coloured spells" — see
-///   <see cref="EmrakulTheAeonsTornFactory"/>). The predicate reads the
-///   spell's live colour identity off its card at gate time
-///   (CR 105 / CR 105.2 — a card/spell is multicolored if it has two or
-///   more colours).
+/// - <b>Protection from multicolored (CR 702.16)</b> — bound from the card
+///   data by <see cref="Majik.Core.CardData.KeywordBinder"/> (#3892) and read
+///   by <see cref="Majik.Core.Rules.Protection.IsProtectedFrom"/>, which
+///   covers targeting, blocking, attachment and damage prevention. This
+///   factory adds nothing.
 /// - <b>ETB +1/+1 counters trigger (CR 603.6a / CR 122.1g)</b>: on
 ///   entering the battlefield, places X +1/+1 counters. X is read from
 ///   <see cref="Card.PendingCastX"/> (stamped by
@@ -64,15 +57,9 @@ namespace Majik.Core.CardData.Factories;
 ///   Doubling Season rewrite the count (CR 614). Identical pattern to
 ///   <see cref="HangarbackWalkerFactory"/>'s ETB-counter trigger.
 ///
-/// ## Deferred (v1 gaps — shared with the predicate-protection cohort)
-/// - <b>Combat / damage / equip side of protection from multicolored</b>:
-///   <see cref="ProtectionAbility.SpellPredicate"/> only gates the
-///   spell-targeting case. The colour-string combat / damage gates
-///   (<see cref="Majik.Core.Combat.CombatValidator"/>,
-///   <see cref="Majik.Core.Rules.Protection.HasProtectionFromColor"/>)
-///   match single colours, not "multicolored", so a multicolored blocker /
-///   damage source / Aura is not yet stopped by this rider — the same
-///   documented v1 posture as Emrakul's "protection from coloured spells".
+/// ## Deferred (v1 gaps)
+/// - None for protection: it is read by
+///   <see cref="Majik.Core.Rules.Protection.IsProtectedFrom"/> for every gate.
 /// </summary>
 [CardName("Stonecoil Serpent")]
 public static class StonecoilSerpentFactory
@@ -138,8 +125,7 @@ public static class StonecoilSerpentFactory
         // so a self-managed ETB trigger is never registered and never fires, AND
         // the self-manage flag suppresses the binder — the one mechanism that
         // route DOES run — yielding ZERO counters in real play. The keyword
-        // riders (reach / trample / protection from multicolored) below are
-        // unaffected.
+        // riders (reach / trample) below are unaffected.
         //
         // triggers / eventBus remain on the signature for overload-API
         // compatibility with shape/dispatcher tests; the X-counter mechanism no
@@ -155,17 +141,8 @@ public static class StonecoilSerpentFactory
         card.AddAbility(new KeywordAbility("Reach", card, owner));    // CR 702.17
         card.AddAbility(new KeywordAbility("Trample", card, owner));  // CR 702.19
 
-        // CR 702.16 — Protection from multicolored. The colour-string
-        // surface can't reduce "multicolored" to a single colour token, so
-        // the SpellPredicate is the canonical surface (same posture as
-        // Emrakul, the Aeons Torn's "protection from coloured spells").
-        // CR 105.2 — a spell is multicolored when it has two or more
-        // colours; colour is read off the spell's card at gate time so a
-        // colour-changing continuous effect is honoured (CR 105 /
-        // CR 202.2).
-        card.AddAbility(new ProtectionAbility(
-            "multicolored",
-            spellPredicate: spell => CardColors.GetColors(spell.Card).Count >= 2));
+        // CR 702.16 — Protection from multicolored is bound from the card
+        // data by KeywordBinder (#3892); nothing to add here.
 
         return card;
     }

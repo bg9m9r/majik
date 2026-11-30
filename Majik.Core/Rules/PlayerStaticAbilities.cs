@@ -227,7 +227,7 @@ public static class PlayerStaticAbilities
     /// <paramref name="type"/> (CR 702.16). A spell/ability whose source is of
     /// that card type can't target the player; combat/spell damage from such a
     /// source is prevented.</summary>
-    public static bool HasProtectionFromCardType(Player player, Cards.Types.CardType type)
+    internal static bool HasProtectionFromCardType(Player player, Cards.Types.CardType type)
     {
         if (player == null) return false;
         var store = Current;

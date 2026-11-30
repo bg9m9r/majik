@@ -47,7 +47,7 @@ public class StormbreathDragonFactoryTests
     [Fact]
     public void Create_ShipsCreatureShape_RedHybrid()
     {
-        var dragon = StormbreathDragonFactory.Create(_alice);
+        var dragon = Majik.Core.Tests.Helpers.PrintedKeywords.With(StormbreathDragonFactory.Create(_alice));
 
         dragon.Should().BeOfType<Creature>();
         dragon.Name.Should().Be("Stormbreath Dragon");
@@ -66,7 +66,7 @@ public class StormbreathDragonFactoryTests
     [Fact]
     public void Create_AttachesFlying_Haste_ProtectionFromWhite()
     {
-        var dragon = StormbreathDragonFactory.Create(_alice);
+        var dragon = Majik.Core.Tests.Helpers.PrintedKeywords.With(StormbreathDragonFactory.Create(_alice));
 
         var keywords = dragon.Abilities.OfType<KeywordAbility>()
             .Select(k => k.Keyword)
@@ -82,7 +82,7 @@ public class StormbreathDragonFactoryTests
     [Fact]
     public void ProtectionFromWhite_HasProtectionFromColor_ReadsWhite()
     {
-        var dragon = StormbreathDragonFactory.Create(_alice);
+        var dragon = Majik.Core.Tests.Helpers.PrintedKeywords.With(StormbreathDragonFactory.Create(_alice));
 
         Protection.HasProtectionFromColor(dragon, ManaColor.White).Should().BeTrue();
         Protection.HasProtectionFromColor(dragon, ManaColor.Blue).Should().BeFalse();
@@ -96,7 +96,7 @@ public class StormbreathDragonFactoryTests
     [Fact]
     public void Monstrosity_AddsThreePlusOnePlusOneCounters_AndMarksMonstrous()
     {
-        var dragon = StormbreathDragonFactory.Create(_alice);
+        var dragon = Majik.Core.Tests.Helpers.PrintedKeywords.With(StormbreathDragonFactory.Create(_alice));
         var monstrosity = dragon.Abilities.OfType<StormbreathDragonAbility>().Single();
 
         monstrosity.IsMonstrous.Should().BeFalse("starts not-monstrous");
@@ -112,7 +112,7 @@ public class StormbreathDragonFactoryTests
     [Fact]
     public void Monstrosity_SecondActivation_NoOps()
     {
-        var dragon = StormbreathDragonFactory.Create(_alice);
+        var dragon = Majik.Core.Tests.Helpers.PrintedKeywords.With(StormbreathDragonFactory.Create(_alice));
         var monstrosity = dragon.Abilities.OfType<StormbreathDragonAbility>().Single();
 
         ResolveMonstrosity(dragon);
@@ -126,7 +126,7 @@ public class StormbreathDragonFactoryTests
     [Fact]
     public void Monstrosity_Cost_IsFiveRR()
     {
-        var dragon = StormbreathDragonFactory.Create(_alice);
+        var dragon = Majik.Core.Tests.Helpers.PrintedKeywords.With(StormbreathDragonFactory.Create(_alice));
         var monstrosity = dragon.Abilities.OfType<StormbreathDragonAbility>().Single();
 
         var manaCost = monstrosity.Costs.OfType<ManaCostCost>().SingleOrDefault();
@@ -182,7 +182,7 @@ public class StormbreathDragonFactoryTests
     {
         // The pool-wide audit reads card.Abilities.OfType<ITriggeredAbility>();
         // the becomes-monstrous trigger must be a real bound ability.
-        var dragon = StormbreathDragonFactory.Create(_alice);
+        var dragon = Majik.Core.Tests.Helpers.PrintedKeywords.With(StormbreathDragonFactory.Create(_alice));
         dragon.Abilities.OfType<ITriggeredAbility>().Should().ContainSingle(
             "the becomes-monstrous trigger is a real TriggeredAbility in card.Abilities");
     }
@@ -191,7 +191,7 @@ public class StormbreathDragonFactoryTests
     public void BecomesMonstrous_DealsEachOpponentDamageEqualToTheirOwnHandSize()
     {
         var carol = new Player("Carol", 20);
-        var dragon = StormbreathDragonFactory.Create(_alice);
+        var dragon = Majik.Core.Tests.Helpers.PrintedKeywords.With(StormbreathDragonFactory.Create(_alice));
 
         // Bob holds 4 cards, Carol holds 2 — each opponent takes damage
         // equal to THAT player's hand size (per-opponent variable).
@@ -210,7 +210,7 @@ public class StormbreathDragonFactoryTests
     [Fact]
     public void BecomesMonstrous_OpponentWithEmptyHand_TakesNoDamage()
     {
-        var dragon = StormbreathDragonFactory.Create(_alice);
+        var dragon = Majik.Core.Tests.Helpers.PrintedKeywords.With(StormbreathDragonFactory.Create(_alice));
 
         // Bob's hand is empty — zero cards means zero damage (CR 701.31
         // damage = the number of cards in that player's hand). No
@@ -227,7 +227,7 @@ public class StormbreathDragonFactoryTests
     {
         // The damage keys off each OPPONENT's hand, never the controller's.
         // Stuff Alice's (controller) hand; Bob's empty — Bob still takes 0.
-        var dragon = StormbreathDragonFactory.Create(_alice);
+        var dragon = Majik.Core.Tests.Helpers.PrintedKeywords.With(StormbreathDragonFactory.Create(_alice));
 
         FillHand(_alice, 7);
 
@@ -244,7 +244,7 @@ public class StormbreathDragonFactoryTests
     {
         // CR 701.31 — monstrosity does nothing if the creature is already
         // monstrous, so the becomes-monstrous trigger does not re-fire.
-        var dragon = StormbreathDragonFactory.Create(_alice);
+        var dragon = Majik.Core.Tests.Helpers.PrintedKeywords.With(StormbreathDragonFactory.Create(_alice));
 
         FillHand(_bob, 3);
 
@@ -264,7 +264,7 @@ public class StormbreathDragonFactoryTests
     {
         // Shape-only resolution with no live game context — the damage
         // effect finds no opponents to read and is a safe no-op.
-        var dragon = StormbreathDragonFactory.Create(_alice);
+        var dragon = Majik.Core.Tests.Helpers.PrintedKeywords.With(StormbreathDragonFactory.Create(_alice));
 
         FillHand(_bob, 5);
 

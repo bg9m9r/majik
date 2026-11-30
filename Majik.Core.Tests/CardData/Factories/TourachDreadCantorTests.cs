@@ -50,7 +50,7 @@ public class TourachDreadCantorTests
     [Fact]
     public void Tourach_IsLegendaryHumanClericCreature_AtCost1B_2_1()
     {
-        var tourach = TourachDreadCantorFactory.Create(_alice);
+        var tourach = Majik.Core.Tests.Helpers.PrintedKeywords.With(TourachDreadCantorFactory.Create(_alice));
 
         tourach.Name.Should().Be("Tourach, Dread Cantor");
         tourach.HasType(CardType.Creature).Should().BeTrue();
@@ -71,7 +71,7 @@ public class TourachDreadCantorTests
     [Fact]
     public void Tourach_HasProtectionFromWhite()
     {
-        var tourach = TourachDreadCantorFactory.Create(_alice);
+        var tourach = Majik.Core.Tests.Helpers.PrintedKeywords.With(TourachDreadCantorFactory.Create(_alice));
 
         tourach.Abilities
             .OfType<ProtectionAbility>()
@@ -85,7 +85,7 @@ public class TourachDreadCantorTests
     [Fact]
     public void BuildAdditionalCost_ReturnsKickerCostAtBB()
     {
-        var tourach = TourachDreadCantorFactory.Create(_alice);
+        var tourach = Majik.Core.Tests.Helpers.PrintedKeywords.With(TourachDreadCantorFactory.Create(_alice));
         var cost = TourachDreadCantorFactory.BuildAdditionalCost(tourach);
 
         cost.Should().BeOfType<KickerAdditionalCost>();
@@ -95,7 +95,7 @@ public class TourachDreadCantorTests
     [Fact]
     public void KickerAltCostProbe_Recognises_Tourach()
     {
-        var tourach = TourachDreadCantorFactory.Create(_alice);
+        var tourach = Majik.Core.Tests.Helpers.PrintedKeywords.With(TourachDreadCantorFactory.Create(_alice));
         tourach.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(tourach);
 
@@ -111,7 +111,7 @@ public class TourachDreadCantorTests
     [Fact]
     public void DiscardTrigger_IsBattlefieldActive()
     {
-        var tourach = TourachDreadCantorFactory.Create(_alice);
+        var tourach = Majik.Core.Tests.Helpers.PrintedKeywords.With(TourachDreadCantorFactory.Create(_alice));
 
         var discardTrigger = tourach.Abilities
             .OfType<TriggeredAbility>()
@@ -128,7 +128,7 @@ public class TourachDreadCantorTests
         var stack = new Majik.Core.Stack.Stack(bus);
         var triggers = new TriggerManager(stack, bus);
 
-        var tourach = TourachDreadCantorFactory.Create(_alice, triggers);
+        var tourach = Majik.Core.Tests.Helpers.PrintedKeywords.With(TourachDreadCantorFactory.Create(_alice, triggers));
         tourach.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(tourach);
 
@@ -153,7 +153,7 @@ public class TourachDreadCantorTests
         var stack = new Majik.Core.Stack.Stack(bus);
         var triggers = new TriggerManager(stack, bus);
 
-        var tourach = TourachDreadCantorFactory.Create(_alice, triggers);
+        var tourach = Majik.Core.Tests.Helpers.PrintedKeywords.With(TourachDreadCantorFactory.Create(_alice, triggers));
         tourach.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(tourach);
 
@@ -174,7 +174,7 @@ public class TourachDreadCantorTests
     [Fact]
     public void EtbTrigger_HasInterveningIf_AndTargetRequest()
     {
-        var tourach = TourachDreadCantorFactory.Create(_alice);
+        var tourach = Majik.Core.Tests.Helpers.PrintedKeywords.With(TourachDreadCantorFactory.Create(_alice));
 
         var etbTrigger = tourach.Abilities
             .OfType<TriggeredAbility>()
@@ -191,7 +191,7 @@ public class TourachDreadCantorTests
         var stack = new Majik.Core.Stack.Stack(bus);
         var triggers = new TriggerManager(stack, bus);
 
-        var tourach = TourachDreadCantorFactory.Create(_alice, triggers);
+        var tourach = Majik.Core.Tests.Helpers.PrintedKeywords.With(TourachDreadCantorFactory.Create(_alice, triggers));
         // WasKicked stays false.
         tourach.SetZone(ZoneType.Battlefield);
         bus.Publish(new CardMovedEvent(tourach, ZoneType.Hand, ZoneType.Battlefield));
@@ -210,7 +210,7 @@ public class TourachDreadCantorTests
             var stack = new Majik.Core.Stack.Stack(bus);
             var triggers = new TriggerManager(stack, bus);
 
-            var tourach = TourachDreadCantorFactory.Create(_alice, triggers);
+            var tourach = Majik.Core.Tests.Helpers.PrintedKeywords.With(TourachDreadCantorFactory.Create(_alice, triggers));
             tourach.SetWasKicked(true);
             tourach.SetZone(ZoneType.Battlefield);
 
@@ -258,7 +258,7 @@ public class TourachDreadCantorTests
             var stack = new Majik.Core.Stack.Stack(bus);
             var triggers = new TriggerManager(stack, bus);
 
-            var tourach = TourachDreadCantorFactory.Create(_alice, triggers);
+            var tourach = Majik.Core.Tests.Helpers.PrintedKeywords.With(TourachDreadCantorFactory.Create(_alice, triggers));
             tourach.SetWasKicked(true);
             tourach.SetZone(ZoneType.Battlefield);
 

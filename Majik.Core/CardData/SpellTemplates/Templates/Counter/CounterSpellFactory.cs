@@ -192,4 +192,27 @@ internal static class CounterSpellFactory
                     destination: destination),
             };
         });
+
+    /// <summary>
+    /// "Counter target spell unless its controller pays {X}" (Logic Knot,
+    /// Spectral Denial): the spell reads X (CR 107.3), so the caster is asked
+    /// for it, and the amount to pay is that X. With X = 0 the controller pays
+    /// {0} (CR 118.5) and the spell is not countered.
+    /// </summary>
+    internal static SpellDefinition CounterTargetSpellUnlessPayX(
+        Func<object, object> resolver,
+        Majik.Core.Stack.Stack? stack,
+        bool requireCreature = false,
+        bool requireNonCreature = false,
+        ZoneType destination = ZoneType.Graveyard) => new(
+        Modes: Array.Empty<string>(), HasVariableX: true,
+        TargetRequests: new[] { new TargetRequest(TypedSpellTarget(requireCreature, requireNonCreature), 1, 1, Array.Empty<object>()) },
+        EffectFactory: p =>
+        {
+            var x = Math.Max(0, p.X ?? 0);
+            if (x == 0)
+                return new IEffect[] { new Effect("counter target spell unless its controller pays {0}: {0} is paid (CR 118.5)", () => { }) };
+            var inner = CounterTargetSpellUnlessPay(resolver, stack, x, requireCreature, requireNonCreature, destination);
+            return inner.EffectFactory(p);
+        });
 }
