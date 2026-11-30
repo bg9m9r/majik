@@ -69,4 +69,53 @@ public sealed class ChooseCreatureTypeGuardTests
         CreatureTypes.All.Count(n => CreatureTypes.ToSubtype(n) is null).Should().BeGreaterThan(0,
             "types the enum lacks (#4128) are still offered; they match nothing until #4128 adds them");
     }
+
+    private static Majik.Core.Cards.ICard Put(Player p, string name, ZoneType zone)
+    {
+        var services = GameServices.Scratch(() => new[] { p });
+        var card = DeckCardBuilder.Build(name, p, Repo, services.Replacements, services.Effects,
+            services.Triggers, services.Zones, services.EventBus, routeThroughNamedFactories: true, services: services);
+        (zone == ZoneType.Battlefield ? p.Zones.Battlefield : p.Zones.Hand).AddCard(card);
+        card.SetZone(zone);
+        return card;
+    }
+
+    // The bot's pick (the first ranked type): for a choice that hurts, the
+    // opponents' most common creature type on the battlefield; otherwise the
+    // chooser's own most common, on the battlefield and in hand.
+    [Fact]
+    public void Ranked_Hostile_PutsTheOpponentsMostCommonTypeFirst_Friendly_TheChoosersOwn()
+    {
+        var alice = new Player("Alice");
+        var bob = new Player("Bob");
+        Put(alice, "Grizzly Bears", ZoneType.Battlefield);
+        Put(alice, "Grizzly Bears", ZoneType.Battlefield);
+        Put(alice, "Grizzly Bears", ZoneType.Hand);
+        Put(bob, "Llanowar Elves", ZoneType.Battlefield);
+        Put(bob, "Elvish Mystic", ZoneType.Battlefield);
+        Put(bob, "Grizzly Bears", ZoneType.Battlefield);
+        var players = new[] { alice, bob };
+
+        CreatureTypes.Ranked(alice, players, againstOpponents: true).Take(3).Should().Equal(["Druid", "Elf", "Bear"],
+            "Bob has two Elf Druids and one Bear (ties alphabetical)");
+        CreatureTypes.Ranked(alice, players, againstOpponents: false)[0].Should().Be("Bear", "Alice's own creatures are Bears");
+        CreatureTypes.Ranked(bob, players, againstOpponents: true)[0].Should().Be("Bear", "Alice's creatures, for Bob");
+        CreatureTypes.Ranked(alice, players, againstOpponents: true).Should().BeEquivalentTo(CreatureTypes.All,
+            "every type is still offered, only the order changes");
+    }
+
+    [Fact]
+    public void ATwoWordCreatureType_IsOneType()
+    {
+        CreatureTypes.Subtypes(" Time Lord Rogue").Should().BeEquivalentTo(["Time Lord", "Rogue"]);
+        CreatureTypes.Subtypes(" Elf Druid").Should().BeEquivalentTo(["Elf", "Druid"]);
+    }
+
+    [Fact]
+    public void ATypeNoCardCarriesYet_IsMarkedOnItsLabel()
+    {
+        new CreatureTypeOption("Elf").ToString().Should().Be("Elf");
+        var missing = CreatureTypes.All.First(n => CreatureTypes.ToSubtype(n) is null);
+        new CreatureTypeOption(missing).ToString().Should().Be(missing + CreatureTypeOption.NoCardMarker);
+    }
 }

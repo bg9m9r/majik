@@ -98,9 +98,9 @@ public static class PlagueEngineerFactory
         ArgumentNullException.ThrowIfNull(ctx);
         var s = ctx.Services;
         var card = Create(ctx.Owner, continuousEffects: null, typeChooser: null);
-        var choice = new CreatureTypeChoice();
+        var choice = new CreatureTypeChoice(card);
         _liveChoice.Add(card, choice);
-        s.Replacements.Register(new ChooseCreatureTypeReplacement(card, choice, s.Players, againstOpponents: true));
+        s.Replacements.Register(new ChooseCreatureTypeReplacement(card, choice, s.Players, againstOpponents: true, s.Zones));
         ctx.WhileOnBattlefield(card, () =>
         {
             if (choice.Subtype is not { } chosen) return () => { };

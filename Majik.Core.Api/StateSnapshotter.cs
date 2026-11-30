@@ -239,7 +239,8 @@ public static class StateSnapshotter
             Counters: f.Counters,
             ImprintedCards: imprinted,
             Keywords: keywords.Enforced,
-            UnprovenKeywords: keywords.Unproven);
+            UnprovenKeywords: keywords.Unproven,
+            ChosenCreatureType: card.Zone == ZoneType.Battlefield ? Majik.Core.Effects.CreatureTypes.ChosenFor(card) : null);
     }
 
     /// <summary>

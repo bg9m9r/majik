@@ -283,6 +283,12 @@ public class ZoneService
     /// direct add and was not applied (see <see cref="CommitDirectMove"/>).</summary>
     internal event Action<ICard, object>? ChoiceReplacementSkipped;
 
+    /// <summary>#4142 — a choice replacement applied on a path that cannot ask
+    /// (the synchronous MoveCard) reports that it chose nothing, the same
+    /// diagnostic as a direct add that skipped it.</summary>
+    internal void ReportChoiceSkipped(ICard card, object replacement) =>
+        ChoiceReplacementSkipped?.Invoke(card, replacement);
+
     /// <summary>Diagnostics (#3929): a card's zone changed in a live game
     /// without a commit here, so the move was not replaced or announced.
     /// Raised with (card, from, to); <c>LiveTable</c> fails a game on it.</summary>

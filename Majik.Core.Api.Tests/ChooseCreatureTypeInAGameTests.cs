@@ -40,9 +40,13 @@ public partial class FactorySpellsInAGameTests
         await Play(t, alice, bob, 1, 0, new Step(true, "Plague Engineer", () => true));
 
         offered.Should().Contain(["Elf", "Human", "Bear"], "every creature type is offered (CR 205.3m)");
-        offered.Should().Contain(CreatureTypes.All.Where(n => CreatureTypes.ToSubtype(n) is null).Take(3),
-            "a type with no enum value yet (#4128) is offered too");
-        t.Find(t.Alice, "Plague Engineer", ZoneType.Battlefield).Should().NotBeNull();
+        offered.Should().Contain(CreatureTypes.All.Where(n => CreatureTypes.ToSubtype(n) is null).Take(3).Select(n => n + CreatureTypeOption.NoCardMarker),
+            "a type with no enum value yet (#4128) is offered too, marked as carried by no card yet");
+        var engineer = t.Find(t.Alice, "Plague Engineer", ZoneType.Battlefield)!;
+        engineer.Should().NotBeNull();
+        t.Facade.GetStateFor(t.Bob.Id)!.Players.SelectMany(p => p.Battlefield.Cards)
+            .Single(c => c.InstanceId == engineer.InstanceId).ChosenCreatureType
+            .Should().Be("Elf", "the chosen type is public, on the permanent's snapshot");
         t.Find(t.Bob, "Llanowar Elves", ZoneType.Graveyard).Should().NotBeNull("Bob's 1/1 Elf got -1/-1");
         t.Find(t.Bob, "Elvish Mystic", ZoneType.Graveyard).Should().NotBeNull("and his other Elf");
         var bears = (Creature)t.Find(t.Bob, "Grizzly Bears", ZoneType.Battlefield)!;
@@ -99,3 +103,74 @@ public partial class FactorySpellsInAGameTests
         (bears.GetPower(), bears.GetToughness()).Should().Be((2, 2), "the effect lasts only while Plague Engineer is on the battlefield");
     }
 }
+
+public partial class FactorySpellsInAGameTests
+{
+    // Unearth's return cannot ask the controller. A person's choice is never
+    // made for them: Plague Engineer has no type, nothing shrinks, and the
+    // skipped choice is reported (#3929 diagnostic).
+    [Fact]
+    public async Task PlagueEngineer_ReturnedByUnearth_IsNotChosenForTheController_AndTheSkipIsReported()
+    {
+        var alice = new Seat { Hand = ["Unearth"], Graveyard = ["Plague Engineer"], Lands = [CardSubtype.Swamp], Picks = ["Elf"] };
+        var bob = new Seat { Battlefield = ["Llanowar Elves", "Grizzly Bears"] };
+        var t = Build(alice, bob);
+        var skipped = new List<string>();
+        t.Facade.Zones.ChoiceReplacementSkipped += (card, r) => { lock (skipped) skipped.Add($"{card.Name}: {r.GetType().Name}"); };
+
+        await Play(t, alice, bob, 1, 0, new Step(true, "Unearth", () => true) { Targets = ["Plague Engineer"] });
+
+        var engineer = t.Find(t.Alice, "Plague Engineer", ZoneType.Battlefield)!;
+        engineer.Should().NotBeNull("Unearth returned it");
+        CreatureTypes.ChosenFor(engineer).Should().BeNull("no type is chosen for Alice without asking her");
+        t.Find(t.Bob, "Llanowar Elves", ZoneType.Battlefield).Should().NotBeNull();
+        var bears = (Creature)t.Find(t.Bob, "Grizzly Bears", ZoneType.Battlefield)!;
+        (bears.GetPower(), bears.GetToughness()).Should().Be((2, 2));
+        skipped.Should().Contain("Plague Engineer: ChooseCreatureTypeReplacement");
+    }
+}
+
+/// <summary>#4142 — CR 400.7: a flickered Plague Engineer is a new object and
+/// never keeps the old object's type. The return from Ephemerate cannot ask
+/// yet (#3860), so it has none: the Bears is 1/1 before the flicker and 2/2
+/// after.</summary>
+public sealed class PlagueEngineerFlickerInAGameTests
+{
+    [Fact]
+    [Validates("Plague Engineer", 2)]
+    public async Task PlagueEngineer_Flickered_TheNewObjectHasNotTheOldType()
+    {
+        var t = Majik.Core.Api.Tests.DeckCardBehaviour.LiveTable.Create(
+            new Majik.Core.Api.Tests.DeckCardBehaviour.Seat(Hand: ["Plague Engineer", "Ephemerate"],
+                Battlefield: ["Swamp", "Swamp", "Swamp", "Plains"]),
+            new Majik.Core.Api.Tests.DeckCardBehaviour.Seat(Battlefield: ["Grizzly Bears"]));
+        t.PreferNames.Add("Bear");
+        var bears = (Creature)t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears");
+        (int, int)? beforeFlicker = null;
+        string? chosenBefore = null;
+        var step = 0;
+        await t.RunAsync(p =>
+        {
+            if (!t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            if (step == 0) { step++; return Majik.Core.Api.Tests.DeckCardBehaviour.LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Plague Engineer")); }
+            if (step == 1)
+            {
+                step++;
+                var pe = t.In(t.Alice, ZoneType.Battlefield, "Plague Engineer");
+                beforeFlicker = (bears.GetPower(), bears.GetToughness());
+                chosenBefore = CreatureTypes.ChosenFor(pe);
+                t.PreferTargets.Add(pe.InstanceId);
+                return Majik.Core.Api.Tests.DeckCardBehaviour.LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Ephemerate"));
+            }
+            return null;
+        });
+
+        chosenBefore.Should().Be("Bear");
+        beforeFlicker.Should().Be((1, 1), "Bear was chosen for the first object");
+        var engineer = t.In(t.Alice, ZoneType.Battlefield, "Plague Engineer");
+        CreatureTypes.ChosenFor(engineer).Should().BeNull("the returned object is new (CR 400.7) and was not asked (#3860)");
+        (bears.GetPower(), bears.GetToughness()).Should().Be((2, 2), "the old object's type does not carry over");
+        t.ChoiceSkips.Should().Contain("Plague Engineer: ChooseCreatureTypeReplacement", "the skipped choice is reported");
+    }
+}
+
