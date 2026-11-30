@@ -33,5 +33,7 @@ public sealed class OptionalTriggersInAGameTests
         t.Problems.Should().BeEmpty();
         sent.Should().BeTrue("evoke is offered");
         breaker.Zone.Should().Be(ZoneType.Graveyard, "evoke's sacrifice is not a \"you may\" (CR 702.74a)");
+        t.In(t.Bob, ZoneType.Battlefield, "Memnite").Should().NotBeNull(
+            "Alice declined the printed \"you may destroy\" (CR 603.5)");
     }
 }

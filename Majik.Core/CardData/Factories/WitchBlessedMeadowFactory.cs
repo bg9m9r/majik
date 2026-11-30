@@ -145,9 +145,9 @@ public static class WitchBlessedMeadowFactory
         bool wantsToPay;
         try
         {
-            wantsToPay = agent.ChooseYesNoAsync(
+            wantsToPay = agent.ChooseOptionalAsync(
                 question: "Pay 3 life so Witch-Blessed Meadow enters untapped?",
-                intent: BotIntent.LoseLife | BotIntent.CostToDecline,
+                intent: BotIntent.LoseLife | BotIntent.CostToDecline, CardName,
                 ct: default)
                 .GetAwaiter().GetResult();
         }

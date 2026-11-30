@@ -134,7 +134,7 @@ public static class SpringbloomDruidFactory
     /// </summary>
     private static async ValueTask MaybeSacLandThenTutorAsync(Player player, ResolutionContext ctx)
     {
-        var agent = ctx.Agent ?? AgentRegistry.Get(player);
+        var agent = ctx.AgentFor(player);
 
         // CR 701.21a — every land the controller controls, whoever owns it.
         // No land => the "may" can't be paid, so the search never happens.
@@ -144,9 +144,9 @@ public static class SpringbloomDruidFactory
         // the default bot accepts (BotIntent.Ramp). A remote agent overrides
         // ChooseYesNoAsync to prompt the UI.
         bool wantsToSac = agent != null
-            ? await agent.ChooseYesNoAsync(
+            ? await agent.ChooseOptionalAsync(
                     "Sacrifice a land to search for up to two basic lands?",
-                    BotIntent.Ramp)
+                    BotIntent.Ramp, CardName)
                 .ConfigureAwait(false)
             : true;
         if (!wantsToSac) return;
@@ -179,7 +179,7 @@ public static class SpringbloomDruidFactory
         bool IsBasicLand(ICard c) =>
             c.HasType(CardType.Land) && c.HasSupertype(CardSupertype.Basic);
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(player);
+        var agent = ctx.AgentFor(player);
         var picks = new List<ICard>(capacity: 2);
 
         // First pick.

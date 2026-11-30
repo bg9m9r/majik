@@ -25,7 +25,8 @@ public class DeckValidationTableTests(ITestOutputHelper output)
         // #4118: line 0 of every deck card by the characteristics proof,
         // 18 newly; Wear // Tear's line 0 listed under #4137 (43, -18, +1).
         // #4132: Goblin Guide 1-2, Monastery Swiftspear 1-2, Roiling Vortex 1-2, Kor Firewalker 1 proved (26, -7).
-        ["Burn"] = 19,
+        // #4141: Kor Firewalker line 2 proved (19, -1).
+        ["Burn"] = 18,
         // #3961: Assaultron Invader lines 0-3 proved (71, -4); #3538: seven
         // spell lines proved (67, -7); #3991: Yawgmoth line 1, protection from Humans (60, -1);
         // #3962: Yawgmoth line 3, proliferate (59, -1).
