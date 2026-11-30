@@ -89,7 +89,7 @@ public static class CityOfBrassFactory
                 controller: owner,
                 manaGenerated: mana,
                 canActivateCheck: () => !land.IsTapped,
-                additionalCostPayer: controller => controller.LoseLife(1)));
+                additionalCostPayer: ManaAbilityCosts.DealsDamage(1)));
         }
 
         return land;

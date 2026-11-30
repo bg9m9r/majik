@@ -218,7 +218,7 @@ public sealed class CaveOfTemptationManaAbility : ManaAbility
                 && !source.IsTapped
                 && controller.ManaPool.CanPay(ManaCost.Parse("1")),
             // CR 605.1 — pay {1} atomically with the self-tap.
-            additionalCostPayer: p => p.PayMana(ManaCost.Parse("1")))
+            additionalCostPayer: ManaAbilityCosts.PayMana(ManaCost.Parse("1")))
     {
         ColorPip = colorPip;
     }
