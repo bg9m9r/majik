@@ -26,13 +26,13 @@ public sealed class DiscardCostChoiceGuardTests(ITestOutputHelper output)
         ["DiscardXCardsAdditionalCost"] = "asks for its X cards itself (Nahiri's Wrath)",
         ["PitchAndDiscardAlternativeCost"] = "a spell alternative cost built with the card to discard already chosen (Foil)",
         // Spell additional costs: wired and made to ask by #4014.
-        ["DiscardACardAdditionalCost"] = "spell additional cost, pending #4014",
-        ["DiscardACardOrPayLifeAdditionalCost"] = "spell additional cost, pending #4014",
-        ["DiscardACardOrPayManaAdditionalCost"] = "spell additional cost, pending #4014",
-        ["DiscardACreatureCardAdditionalCost"] = "spell additional cost, pending #4014",
-        ["EscalateDiscardAdditionalCost"] = "spell additional cost, pending #4014",
-        ["SacrificeAnArtifactOrDiscardCardAdditionalCost"] = "spell additional cost, pending #4014",
-        ["SacrificeCreatureOrDiscardCardAdditionalCost"] = "spell additional cost, pending #4014",
+        ["DiscardACardAdditionalCost"] = "spell additional cost, pending #4133",
+        ["DiscardACardOrPayLifeAdditionalCost"] = "spell additional cost, pending #4133",
+        ["DiscardACardOrPayManaAdditionalCost"] = "spell additional cost, pending #4133",
+        ["DiscardACreatureCardAdditionalCost"] = "spell additional cost, pending #4133",
+        ["EscalateDiscardAdditionalCost"] = "spell additional cost, pending #4133",
+        ["SacrificeAnArtifactOrDiscardCardAdditionalCost"] = "spell additional cost, pending #4133",
+        ["SacrificeCreatureOrDiscardCardAdditionalCost"] = "spell additional cost, pending #4133",
     };
 
     private static readonly Regex CostClass = new(
@@ -72,6 +72,7 @@ public sealed class DiscardCostChoiceGuardTests(ITestOutputHelper output)
 
         discarding.Where(n => !asking.Contains(n) && !NotAsked.ContainsKey(n)).Should().BeEmpty(
             "a cost that discards a card the player chooses implements IChooseCardToDiscardCost, so the activation asks (CR 602.2b)");
+        NotAsked.Where(e => string.IsNullOrWhiteSpace(e.Value)).Select(e => e.Key).Should().BeEmpty("every list entry carries its reason");
         NotAsked.Keys.Where(n => !discarding.Contains(n)).Should().BeEmpty("the list names only classes that exist and discard");
         NotAsked.Keys.Where(asking.Contains).Should().BeEmpty("a class that asks is not on the list");
         asking.Should().BeEquivalentTo(new[] { "DiscardACardCost", "DiscardACreatureCardCost", "DiscardALandCardCost" });
