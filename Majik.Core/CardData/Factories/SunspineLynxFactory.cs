@@ -85,6 +85,19 @@ public static class SunspineLynxFactory
     /// is attached for shape observability; nothing is registered on a trigger
     /// manager or replacement bus.
     /// </summary>
+    /// <summary>
+    /// The live game's build (#3887): "Players can't gain life" (CR 119.6)
+    /// is on the game's replacement bus while this is on the battlefield
+    /// (CR 611.3a), and off it as it leaves.
+    /// </summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var card = Create(ctx.Owner, triggers: null, replacements: null);
+        ctx.WhileOnBattlefield(card, () => CantGainLife.WhileOnBattlefield(ctx.Services.Replacements, card));
+        return card;
+    }
+
     public static Creature Create(Player owner) =>
         Create(owner, triggers: null, replacements: null);
 
@@ -100,7 +113,7 @@ public static class SunspineLynxFactory
     /// <see cref="LifeGainIntent"/> replacement (CR 119.6 / 614.1) that
     /// rewrites every gain to zero. Without a bus the static silently
     /// no-ops.</param>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         TriggerManager? triggers,
         ReplacementBus? replacements)
@@ -172,11 +185,8 @@ public static class SunspineLynxFactory
         // ----------------------------------------------------------------
         if (replacements != null)
         {
-            replacements.Register(new LambdaReplacement<LifeGainIntent>(
-                applies: (_, _) => true,
-                replace: (intent, _) => intent with { Amount = 0 },
-                oneShot: false,
-                tag: card));
+            // CR 611.3a — only while it is on the battlefield.
+            CantGainLife.WhileOnBattlefield(replacements, card);
         }
 
         // CR 615 — "Damage can't be prevented" is a documented no-op: the
