@@ -44,7 +44,6 @@ public static class NoChangeAllowList
         ["NoChange|Activation|Umezawa's Jitte"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b)"),
         ["NoChange|Cast|Disrupting Shoal"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
         ["NoChange|Cast|Fatal Push"] = Defect(3899, "the bot aims it at a creature with mana value above the limit (its own Archon of Cruelty), so it does nothing on resolution (CR 608.2b)"),
-        ["NoChange|Cast|Flare of Denial"] = Defect(4107, "the bot counters a spell that can't be countered (Cavern of Souls, CR 701.5b)"),
         ["NoChange|Cast|Flashback"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
         ["NoChange|Cast|Force of Despair"] = Undiagnosed(),
         ["NoChange|Cast|Force of Negation"] = Defect(3553, "the spell template binds 'target spell' for 'target noncreature spell', so the bot aims it at a creature spell and the effect does nothing (the factory definition is unused, #3617)"),
