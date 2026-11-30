@@ -152,7 +152,7 @@ public class GiltLeafPalaceFactoryTests
     [Fact]
     public void GiltLeafPalace_Create_ThrowsOnNullOwner()
     {
-        var act = () => GiltLeafPalaceFactory.Create(null!);
+        var act = () => GiltLeafPalaceFactory.Create((Player)null!);
         act.Should().Throw<ArgumentNullException>();
     }
 

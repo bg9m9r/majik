@@ -166,7 +166,7 @@ public class PortTownFactoryTests
     [Fact]
     public void PortTown_Create_ThrowsOnNullOwner()
     {
-        var act = () => PortTownFactory.Create(null!);
+        var act = () => PortTownFactory.Create((Player)null!);
         act.Should().Throw<ArgumentNullException>();
     }
 

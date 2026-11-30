@@ -21,8 +21,8 @@ public class DeckValidationTableTests(ITestOutputHelper output)
     /// <summary>Unproved lines per deck. Must equal the table's gap; shrink-only.</summary>
     private static readonly Dictionary<string, int> GapAllowance = new(StringComparer.Ordinal)
     {
-        ["Burn"] = 63,
-        ["Yawg"] = 71,
+        ["Burn"] = 60,
+        ["Yawg"] = 69,
     };
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;

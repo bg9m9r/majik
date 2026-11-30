@@ -154,7 +154,7 @@ public class AuntiesHovelFactoryTests
     [Fact]
     public void AuntiesHovel_Create_ThrowsOnNullOwner()
     {
-        var act = () => AuntiesHovelFactory.Create(null!);
+        var act = () => AuntiesHovelFactory.Create((Player)null!);
         act.Should().Throw<ArgumentNullException>();
     }
 

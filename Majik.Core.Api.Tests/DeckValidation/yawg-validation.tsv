@@ -43,12 +43,12 @@ Orcish Bowmasters	2	-	When this creature enters and whenever an opponent draws a
 Overgrown Tomb	0	-	(no mana cost) Land — Swamp Forest
 Overgrown Tomb	1	LifePaymentBoundaryInAGameTests.OvergrownTomb_AtOneLife_IsNotAsked_AndEntersTapped, LifePaymentBoundaryInAGameTests.OvergrownTomb_AtTwoLife_Paid_EntersUntapped_AndLoses, YawgmothAndShockLandLinesInAGameTests.OvergrownTomb_Played_AsksToPay2Life_OrEntersTapped	As this land enters, you may pay 2 life. If you don't, it enters tapped.
 Spymaster's Vault	0	-	(no mana cost) Land
-Spymaster's Vault	1	-	This land enters tapped unless you control a Swamp.
+Spymaster's Vault	1	ReplacementsInAGameTests.SpymastersVault_ControllingASwamp_EntersUntapped, ReplacementsInAGameTests.SpymastersVault_WithoutASwamp_EntersTapped	This land enters tapped unless you control a Swamp.
 Spymaster's Vault	2	-	{T}: Add {B}.
 Spymaster's Vault	3	-	{B}, {T}: Target creature you control connives X, where X is the number of creatures that died this turn.
 Swamp	0	-	(no mana cost) Basic Land — Swamp
 Underground Mortuary	0	-	(no mana cost) Land — Swamp Forest
-Underground Mortuary	1	-	This land enters tapped.
+Underground Mortuary	1	ReplacementsInAGameTests.UndergroundMortuary_EntersTapped	This land enters tapped.
 Underground Mortuary	2	-	When this land enters, surveil 1.
 Verdant Catacombs	0	-	(no mana cost) Land
 Verdant Catacombs	1	-	{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle.

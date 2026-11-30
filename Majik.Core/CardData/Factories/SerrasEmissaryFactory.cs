@@ -73,6 +73,13 @@ public static class SerrasEmissaryFactory
     public static Creature Create(Player owner) =>
         Create(owner, continuousEffects: null, replacements: null, triggers: null, eventBus: null);
 
+    /// <summary>The real game's build (#4006): its enters ability puts the player's damage shield (CR 615) on the bus of the game it resolves in; before this the deck build passed nothing and the shield was never made. The creatures' protection, a continuous effect, is not wired here (follow-up item).</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return Create(ctx.Owner, continuousEffects: null, replacements: null, triggers: null, eventBus: ctx.Services.EventBus);
+    }
+
     /// <summary>
     /// Fully wired build. <paramref name="continuousEffects"/> backs the
     /// creatures-you-control group grant; <paramref name="replacements"/> the
@@ -80,7 +87,7 @@ public static class SerrasEmissaryFactory
     /// type trigger; <paramref name="eventBus"/> the group-grant + player-static
     /// LTB teardown. Any may be null (the clause is skipped).
     /// </summary>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         ContinuousEffectsService? continuousEffects,
         ReplacementBus? replacements,
@@ -144,7 +151,9 @@ public static class SerrasEmissaryFactory
         if (controller == null) return;
 
         var chosen = await ChooseTypeAsync(controller, ctx).ConfigureAwait(false);
-        Grant(card, token, chosen, continuousEffects, replacements, eventBus);
+        // #4006 — the player's damage shield goes on the bus of the game the
+        // ability resolves in (a simulated copy's, not the live game's).
+        Grant(card, token, chosen, continuousEffects, ResolvingGame.Replacements(ctx) ?? replacements, eventBus);
     }
 
     /// <summary>CR 702.16 — apply both halves of Serra's Emissary's protection

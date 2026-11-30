@@ -67,10 +67,17 @@ public static class AncientAmphitheaterFactory
     /// replacement wired).</summary>
     public static Land Create(Player owner) => Create(owner, replacements: null);
 
+    /// <summary>The real game's build (#4006): how this land enters (CR 614.1c, 614.12) is registered on the game's bus when the card is built; the binders do not read this wording, so before this it entered untapped in a game.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsForTheGame(bus => Create(ctx.Owner, bus));
+    }
+
     /// <summary>Construct Ancient Amphitheater with an optional
     /// <see cref="ReplacementBus"/> for full "you may reveal a Giant card from
     /// your hand; if you don't, it enters tapped" wiring (CR 614.1c).</summary>
-    public static Land Create(Player owner, ReplacementBus? replacements)
+    internal static Land Create(Player owner, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 

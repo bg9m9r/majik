@@ -166,7 +166,7 @@ public class ForebodingRuinsFactoryTests
     [Fact]
     public void ForebodingRuins_Create_ThrowsOnNullOwner()
     {
-        var act = () => ForebodingRuinsFactory.Create(null!);
+        var act = () => ForebodingRuinsFactory.Create((Player)null!);
         act.Should().Throw<ArgumentNullException>();
     }
 

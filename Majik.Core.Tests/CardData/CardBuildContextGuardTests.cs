@@ -138,9 +138,10 @@ public static TheoryData<string, ZoneType> ContextNamesByDestination()
         Replacements = s.Replacements.Count,
         // The card's own triggered abilities that work in the zone it is in
         // are registered there by design (CR 603.6d: Prized Amalgam's
-        // graveyard trigger); everything else must be undone.
+        // graveyard trigger, a dies trigger that looks back from the
+        // graveyard, CR 603.10a); everything else must be undone.
         Triggers = s.Triggers.RegisteredCount
-            - card.Abilities.OfType<ITriggeredAbility>().Count(a => a.ActiveZones.Contains(card.Zone) && !a.ActiveZones.Contains(ZoneType.Battlefield)),
+            - card.Abilities.OfType<ITriggeredAbility>().Count(a => card.Zone != ZoneType.Battlefield && a.ActiveZones.Contains(card.Zone)),
         Effects = s.Effects.EffectCount,
         AttackRestrictions = s.AttackRestrictions.Active.Count,
         Handlers = ((EventBus)s.EventBus).HandlerCount,

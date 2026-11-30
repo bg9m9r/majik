@@ -150,7 +150,7 @@ public class SecludedGlenFactoryTests
     [Fact]
     public void SecludedGlen_Create_ThrowsOnNullOwner()
     {
-        var act = () => SecludedGlenFactory.Create(null!);
+        var act = () => SecludedGlenFactory.Create((Player)null!);
         act.Should().Throw<ArgumentNullException>();
     }
 

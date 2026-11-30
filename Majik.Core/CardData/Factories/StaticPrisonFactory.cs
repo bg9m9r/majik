@@ -121,6 +121,13 @@ public static class StaticPrisonFactory
     public static Enchantment Create(Player owner) =>
         Create(owner, replacements: null, eventBus: null, triggers: null);
 
+    /// <summary>The real game's build (#4006): the replacement effects of this permanent's static abilities are held on the game's bus while it is on the battlefield (CR 611.3a, 614).</summary>
+    public static Enchantment Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsWhileOnBattlefield(bus => Create(ctx.Owner, bus, eventBus: null, triggers: null));
+    }
+
     /// <summary>
     /// Construct Static Prison with optional replacement bus + event bus
     /// + trigger manager. When <paramref name="replacements"/> is
@@ -129,7 +136,7 @@ public static class StaticPrisonFactory
     /// <paramref name="triggers"/> is supplied, the ETB + upkeep triggers
     /// are registered for bus-driven firing.
     /// </summary>
-    public static Enchantment Create(
+    internal static Enchantment Create(
         Player owner,
         ReplacementBus? replacements,
         IEventBus? eventBus,

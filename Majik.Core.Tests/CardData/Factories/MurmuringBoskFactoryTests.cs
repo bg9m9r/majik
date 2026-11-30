@@ -222,7 +222,7 @@ public class MurmuringBoskFactoryTests : IDisposable
     [Fact]
     public void MurmuringBosk_Create_ThrowsOnNullOwner()
     {
-        var act = () => MurmuringBoskFactory.Create(null!);
+        var act = () => MurmuringBoskFactory.Create((Player)null!);
         act.Should().Throw<ArgumentNullException>();
     }
 

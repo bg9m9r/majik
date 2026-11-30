@@ -50,7 +50,13 @@ public static class TokenFactory
     /// identity (CR 105 / CR 111.4) is stamped from
     /// <see cref="TokenSpec.Colors"/>; callers should pass the printed
     /// colour explicitly, including an empty list for colourless tokens
-    /// (Wurmcoil's Wurms, Karn Scion's Constructs).</summary>
+    /// (Wurmcoil's Wurms, Karn Scion's Constructs).
+    /// <para>#4006 — the creation is a <see cref="TokenCreationIntent"/> on the
+    /// controller's replacement bus, as every token creation is (CR 111.1,
+    /// 614.1a): Parallel Lives or Doubling Season on the battlefield makes
+    /// more. The first token made is returned; the others enter beside it. A
+    /// replacement that would make none is not honoured by this overload (its
+    /// callers need the token); use the counted overload for that.</para></summary>
     public static Creature CreateOnBattlefield(
         TokenSpec spec,
         Player controller,
@@ -58,7 +64,17 @@ public static class TokenFactory
     {
         if (spec == null) throw new ArgumentNullException(nameof(spec));
         if (controller == null) throw new ArgumentNullException(nameof(controller));
+        if (controller.Replacements is { } bus && bus.Apply(new TokenCreationIntent(controller, spec, 1)) is { Count: > 1 } more)
+        {
+            var first = Mint(more.Spec, more.Controller, zones);
+            for (var i = 1; i < more.Count; i++) Mint(more.Spec, more.Controller, zones);
+            return first;
+        }
+        return Mint(spec, controller, zones);
+    }
 
+    private static Creature Mint(TokenSpec spec, Player controller, ZoneService? zones)
+    {
         var token = new Creature(
             spec.Name, manaCost: "",
             power: spec.Power, toughness: spec.Toughness,
@@ -131,6 +147,8 @@ public static class TokenFactory
 
         var intent = new TokenCreationIntent(controller, spec, count);
 
+        // #3979 — the game's bus when the caller has none (CR 614.1a).
+        replacements ??= controller.Replacements;
         if (replacements != null)
         {
             var replaced = replacements.Apply(intent);
@@ -143,7 +161,7 @@ public static class TokenFactory
         var minted = new List<Creature>(intent.Count);
         for (int i = 0; i < intent.Count; i++)
         {
-            minted.Add(CreateOnBattlefield(intent.Spec, intent.Controller, zones));
+            minted.Add(Mint(intent.Spec, intent.Controller, zones));
         }
         return minted;
     }

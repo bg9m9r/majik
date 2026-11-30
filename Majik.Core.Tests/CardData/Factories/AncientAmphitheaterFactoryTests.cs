@@ -150,7 +150,7 @@ public class AncientAmphitheaterFactoryTests
     [Fact]
     public void AncientAmphitheater_Create_ThrowsOnNullOwner()
     {
-        var act = () => AncientAmphitheaterFactory.Create(null!);
+        var act = () => AncientAmphitheaterFactory.Create((Player)null!);
         act.Should().Throw<ArgumentNullException>();
     }
 

@@ -16,13 +16,13 @@ Boros Charm	4	-	• Target creature gains double strike until end of turn.
 Eidolon of the Great Revel	0	-	{R}{R} Enchantment Creature — Spirit 2/2
 Eidolon of the Great Revel	1	-	Whenever a player casts a spell with mana value 3 or less, this creature deals 2 damage to that player.
 Elegant Parlor	0	-	(no mana cost) Land — Mountain Plains
-Elegant Parlor	1	-	This land enters tapped.
+Elegant Parlor	1	ReplacementsInAGameTests.ElegantParlor_EntersTapped	This land enters tapped.
 Elegant Parlor	2	-	When this land enters, surveil 1.
 Goblin Guide	0	-	{R} Creature — Goblin Scout 2/2
 Goblin Guide	1	-	Haste
 Goblin Guide	2	-	Whenever this creature attacks, defending player reveals the top card of their library. If it's a land card, that player puts it into their hand.
 Inspiring Vantage	0	-	(no mana cost) Land
-Inspiring Vantage	1	-	This land enters tapped unless you control two or fewer other lands.
+Inspiring Vantage	1	ReplacementsInAGameTests.InspiringVantage_WithThreeOtherLands_EntersTapped, ReplacementsInAGameTests.InspiringVantage_WithTwoOtherLands_EntersUntapped	This land enters tapped unless you control two or fewer other lands.
 Inspiring Vantage	2	-	{T}: Add {R} or {W}.
 Lava Spike	0	-	{R} Sorcery — Arcane
 Lava Spike	1	-	Lava Spike deals 3 damage to target player or planeswalker.
@@ -33,7 +33,7 @@ Monastery Swiftspear	1	-	Haste
 Monastery Swiftspear	2	-	Prowess
 Mountain	0	-	(no mana cost) Basic Land — Mountain
 Sacred Foundry	0	-	(no mana cost) Land — Mountain Plains
-Sacred Foundry	1	-	As this land enters, you may pay 2 life. If you don't, it enters tapped.
+Sacred Foundry	1	ReplacementsInAGameTests.SacredFoundry_NotPaying_EntersTapped, ReplacementsInAGameTests.SacredFoundry_PayingTwoLife_EntersUntapped	As this land enters, you may pay 2 life. If you don't, it enters tapped.
 Scalding Tarn	0	-	(no mana cost) Land
 Scalding Tarn	1	-	{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle.
 Searing Blaze	0	-	{R}{R} Instant
