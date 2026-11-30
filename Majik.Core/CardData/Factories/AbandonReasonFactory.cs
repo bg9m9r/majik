@@ -51,7 +51,7 @@ public static class AbandonReasonFactory
 {
     public const string CardName = "Abandon Reason";
     public const string Slug = "abandon-reason";
-    public const string PrintedManaCost = "{1}{R}";
+    public const string PrintedManaCost = "{2}{R}";
 
     /// <summary>Granted keyword — CR 702.7 First strike.</summary>
     public const string GrantedKeyword = "First strike";
