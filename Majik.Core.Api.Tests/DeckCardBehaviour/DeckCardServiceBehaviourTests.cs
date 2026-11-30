@@ -44,7 +44,6 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
         ["Quantum Riddler"] = "its enters-draw with an empty hand left 1 cards in hand, should be 2 (one card, plus one more)",
         ["Shifting Woodland"] = "land, built by binders not its factory: has 0 activated abilities in play, prints 1",
         ["Spymaster's Vault"] = "land, built by binders not its factory: has 0 activated abilities in play, prints 1",
-        ["Static Prison"] = "Bob's Grizzly Bears is in Battlefield; its enters-trigger exiles it",
         ["Tameshi, Reality Architect"] = "its ability did not return Mishra's Bauble to the battlefield (Graveyard); Alice has 0 cards in hand after returning a land, should be 2 (the land and a draw); the activation is offered but does nothing",
         ["Territorial Kavu"] = "is 2/2, should be 3/3",
         ["Ugin's Labyrinth"] = "land, built by binders not its factory: imprint did not exile Ulamog's Crusher from the hand (Hand)",

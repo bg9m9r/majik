@@ -1,0 +1,84 @@
+using FluentAssertions;
+using Majik.Core.Cards;
+using Majik.Core.Zones;
+using Xunit;
+
+namespace Majik.Core.Api.Tests.DeckCardBehaviour;
+
+/// <summary>
+/// #4122 — Static Prison (Boros Energy) does what its text says: "When this
+/// enchantment enters, exile target nonland permanent an opponent controls
+/// until this enchantment leaves the battlefield. You get {E}{E}. At the
+/// beginning of your first main phase, sacrifice this enchantment unless you
+/// pay {E}." Its factory used to build a different text (stasis counters,
+/// "permanents enter tapped"), and its enters ability exiled nothing.
+/// </summary>
+[Trait("Category", "DeckCardBehaviour")]
+public sealed class StaticPrisonInAGameTests
+{
+    private static async Task<LiveTable> CastPrison(string target, bool payEnergy = true, int turns = 1)
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Static Prison"], Battlefield: ["Plains"]),
+            new Seat(Battlefield: ["Grizzly Bears", "Mind Stone", "Ghostly Prison"]));
+        t.PreferTargets.Add(t.In(t.Bob, ZoneType.Battlefield, target).InstanceId);
+        t.YesNoAnswer = payEnergy;
+        var prison = t.In(t.Alice, ZoneType.Hand, "Static Prison");
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(prison)), maxTurns: turns);
+        t.Problems.Should().BeEmpty();
+        return t;
+    }
+
+    private static ZoneType? ZoneOf(LiveTable t, string name) =>
+        t.Bob.Zones.Battlefield.GetCards().Concat(t.Bob.Zones.Exile.GetCards()).Concat(t.Bob.Zones.Graveyard.GetCards())
+            .FirstOrDefault(c => c.Name == name)?.Zone;
+
+    private static ZoneType? PrisonZone(LiveTable t) =>
+        t.Alice.Zones.Battlefield.GetCards().Concat(t.Alice.Zones.Graveyard.GetCards()).Concat(t.Alice.Zones.Exile.GetCards())
+            .FirstOrDefault(c => c.Name == "Static Prison")?.Zone;
+
+    [Theory]
+    [InlineData("Grizzly Bears")]
+    [InlineData("Mind Stone")]
+    [InlineData("Ghostly Prison")]
+    public async Task Enters_ExilesTheTargetNonlandPermanent_AndAliceGetsTwoEnergy(string target)
+    {
+        var t = await CastPrison(target);
+
+        ZoneOf(t, target).Should().Be(ZoneType.Exile);
+        PrisonZone(t).Should().Be(ZoneType.Battlefield);
+        t.Alice.EnergyCounters.Should().Be(2, "you get {E}{E}");
+        t.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Should().NotContain(p => p.Counters.Count(Majik.Core.Counters.CounterType.Stasis) > 0,
+            "the stasis-counter text is not the card's");
+    }
+
+    [Fact]
+    public async Task FirstMainPhase_PayingEnergy_KeepsIt_AndTheCardStaysExiled()
+    {
+        var t = await CastPrison("Grizzly Bears", payEnergy: true, turns: 3);
+
+        PrisonZone(t).Should().Be(ZoneType.Battlefield);
+        t.Alice.EnergyCounters.Should().Be(1, "{E} was paid at the beginning of Alice's next first main phase");
+        ZoneOf(t, "Grizzly Bears").Should().Be(ZoneType.Exile);
+    }
+
+    [Fact]
+    public async Task FirstMainPhase_NotPaying_SacrificesIt_AndTheCardReturns()
+    {
+        var t = await CastPrison("Grizzly Bears", payEnergy: false, turns: 3);
+
+        PrisonZone(t).Should().Be(ZoneType.Graveyard, "it is sacrificed unless {E} is paid");
+        t.Alice.EnergyCounters.Should().Be(2);
+        ZoneOf(t, "Grizzly Bears").Should().Be(ZoneType.Battlefield, "the exile lasts until Static Prison leaves the battlefield (CR 610.3)");
+        t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears").Controller.Should().BeSameAs(t.Bob);
+    }
+
+    [Fact]
+    public async Task OnBobsTurn_NothingIsAsked_AndItStays()
+    {
+        var t = await CastPrison("Grizzly Bears", payEnergy: false, turns: 2);
+
+        PrisonZone(t).Should().Be(ZoneType.Battlefield, "the trigger is at the beginning of ITS CONTROLLER's first main phase");
+        t.Alice.EnergyCounters.Should().Be(2);
+    }
+}
