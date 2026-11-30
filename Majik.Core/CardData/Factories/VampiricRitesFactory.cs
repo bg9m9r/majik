@@ -44,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 ///       controller controls is eligible (same posture as
 ///       <see cref="GoblinBombardmentFactory"/>). The cost prompts the
 ///       controller for WHICH creature via
-///       <see cref="IChooseCreatureToSacrificeCost"/> on the live activation
+///       <see cref="ISacrificeChoiceCost"/> on the live activation
 ///       path; the factory-direct / dispatcher fallback picks the first
 ///       eligible creature deterministically.</item>
 ///   </list>

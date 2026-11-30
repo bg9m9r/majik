@@ -193,22 +193,25 @@ public static class LilianaOfTheVeilFactory
             -2,
             new[]
             {
-                Fx.Inline("Target player sacrifices a creature", rc =>
+                Fx.Inline("Target player sacrifices a creature", async rc =>
                 {
                     var target = (rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
                         ? rc.ChosenTargets[0][0] as Player
                         : null)
                         ?? ContextOpponents.Of(rc, rc.Controller)
-                            .FirstOrDefault(p => p.Zones.Battlefield.GetCards().OfType<Creature>().Any());
-                    if (target == null) return default;
+                            .FirstOrDefault(p => SacrificeChoice.Eligible(p, c => c is Creature).Count > 0);
+                    if (target == null) return;
 
-                    var victim = target.Zones.Battlefield.GetCards()
-                        .OfType<Creature>().FirstOrDefault();
-                    if (victim == null) return default;
-                    target.Zones.Battlefield.RemoveCard(victim);
-                    target.Zones.Graveyard.AddCard(victim);
-                    victim.SetZone(ZoneType.Graveyard);
-                    return default;
+                    // CR 701.21a — the target player chooses among every
+                    // creature they control, whoever owns it.
+                    var victim = await SacrificeChoice.ChooseAsync(rc, target,
+                        c => c is Creature, "Choose a creature to sacrifice").ConfigureAwait(false);
+                    if (victim == null) return;
+                    // CR 701.16 — sacrifice: to its owner's graveyard, publishing
+                    // the sacrifice event when the player's bus is known.
+                    var bus = Majik.Core.Events.EventBusRegistry.Get(target);
+                    if (bus != null) Fx.Sacrifice(victim, target, bus);
+                    else Fx.Sacrifice(victim);
                 }),
             },
             targetRequests: new[] { sacrificePlayerRequest }));
@@ -266,8 +269,8 @@ public static class LilianaOfTheVeilFactory
                         if (target == null) return default;
 
                         // CR 700.6 — "all permanents target player controls".
-                        var permanents = target.Zones.Battlefield.GetCards()
-                            .OfType<Permanent>()
+                        // CR 701.21a — every permanent they control, whoever owns it.
+                        var permanents = SacrificeChoice.Controlled(target)
                             .Cast<ICard>()
                             .ToList();
                         if (permanents.Count == 0) return default;

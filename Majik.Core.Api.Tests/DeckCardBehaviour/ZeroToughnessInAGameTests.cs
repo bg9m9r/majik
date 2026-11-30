@@ -32,11 +32,12 @@ public sealed class ZeroToughnessInAGameTests
     /// <paramref name="activateFirst"/>, its first non-mana ability is
     /// activated before the spells (River Boa's "{G}: Regenerate").</summary>
     private static async Task<(ZoneType Zone, ICard Card)> Play(
-        string[] spells, string[] board, string watched, bool activateFirst = false)
+        string[] spells, string[] board, string watched, bool activateFirst = false, string[]? bobBoard = null,
+        Action<LiveTable>? afterResolve = null)
     {
         var t = LiveTable.Create(
             new Seat(Hand: spells, Battlefield: [.. Lands, .. board]),
-            new Seat(Battlefield: [.. Lands]));
+            new Seat(Battlefield: [.. Lands, .. bobBoard ?? []]));
         var mine = t.In(t.Alice, ZoneType.Battlefield, watched);
         ZoneType? after = null;
 
@@ -46,7 +47,7 @@ public sealed class ZeroToughnessInAGameTests
             : [];
         var steps = activation
             .Concat(spells.Select(name => (Func<GameCommand?>)(() => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, name)))))
-            .Append(() => { after = mine.Zone; return null; })
+            .Append(() => { after = mine.Zone; afterResolve?.Invoke(t); return null; })
             .ToArray();
         await t.RunAsync(t.InMain(steps));
 
@@ -56,11 +57,15 @@ public sealed class ZeroToughnessInAGameTests
     }
 
     [Fact]
-    public async Task Languish_PutsAnIndestructibleCreatureWithToughnessZero_IntoTheGraveyard()
+    public async Task Languish_PutsAnIndestructibleCreatureWithToughnessZero_IntoTheGraveyard_OnBothSides()
     {
-        var (zone, _) = await Play(["Languish"], ["Hazoret the Fervent"], "Hazoret the Fervent");
+        ZoneType? bobs = null;
+        var (zone, _) = await Play(["Languish"], ["Hazoret the Fervent"], "Hazoret the Fervent", bobBoard: ["Hazoret the Fervent"],
+            afterResolve: t => bobs = new[] { ZoneType.Battlefield, ZoneType.Graveyard, ZoneType.Exile }
+                .First(z => t.Bob.Zones.GetZone(z).GetCards().Any(c => c.Name == "Hazoret the Fervent")));
 
         zone.Should().Be(ZoneType.Graveyard, "a 1/0 creature is put into the graveyard; indestructible does not apply (CR 704.5f)");
+        bobs.Should().Be(ZoneType.Graveyard, "Languish gives each creature -4/-4, the opponent's too (#4052)");
     }
 
     [Fact]

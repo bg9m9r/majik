@@ -21,13 +21,14 @@ public class DeckValidationTableTests(ITestOutputHelper output)
     /// <summary>Unproved lines per deck. Must equal the table's gap; shrink-only.</summary>
     private static readonly Dictionary<string, int> GapAllowance = new(StringComparer.Ordinal)
     {
-        // #3538: binding-path proofs (main 63, -19); #4006: Elegant Parlor,
-        // Inspiring Vantage, Sacred Foundry (44, -3).
-        ["Burn"] = 41,
+        // #3538: binding-path proofs (main 63, -19); #3991: Skullcrack line 1 (44, -1);
+        // #4006: Elegant Parlor, Inspiring Vantage, Sacred Foundry (-3).
+        ["Burn"] = 40,
         // #3961: Assaultron Invader lines 0-3 proved (71, -4); #3538: seven
-        // spell lines proved (67, -7); #4006: Underground Mortuary,
-        // Spymaster's Vault (60, -2).
-        ["Yawg"] = 58,
+        // spell lines proved (67, -7); #3991: Yawgmoth line 1, protection from Humans (60, -1);
+        // #3962: Yawgmoth line 3, proliferate (59, -1); #4006: Underground Mortuary,
+        // Spymaster's Vault (-2).
+        ["Yawg"] = 56,
     };
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
