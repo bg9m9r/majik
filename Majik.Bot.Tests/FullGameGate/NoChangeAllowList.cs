@@ -30,7 +30,7 @@ public static class NoChangeAllowList
         ["NoChange|Activation|Blade of the Bloodchief"] = Undiagnosed(),
         ["NoChange|Activation|Cori-Steel Cutter"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b)"),
         ["NoChange|Activation|Dalkovan Encampment"] = Defect(3897, "a permission or 'this turn' trigger the gate does not see, or the engine does not register"),
-        ["NoChange|Activation|Delighted Halfling"] = Defect(3898, "a loyalty or costless activation resolves with no change; to diagnose"),
+        ["NoChange|Activation|Delighted Halfling"] = Defect(3896, "Basking Broodscale's adapt, granted by Agatha's Soul Cauldron to a creature that already has a +1/+1 counter (CR 701.46a)"),
         ["NoChange|Activation|Dryad Arbor"] = Defect(3898, "a loyalty or costless activation resolves with no change; to diagnose"),
         ["NoChange|Activation|Emperor of Bones"] = Defect(3896, "the bot adapts a creature that already has +1/+1 counters (CR 701.46a)"),
         ["NoChange|Activation|Ghost Quarter"] = Defect(3899, "two Ghost Quarters target the same land; the second finds it gone at resolution (CR 608.2b)"),
