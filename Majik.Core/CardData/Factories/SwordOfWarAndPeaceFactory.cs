@@ -155,7 +155,7 @@ public static class SwordOfWarAndPeaceFactory
                     var damage = victim.Zones.Hand.GetCards().Count();
                     if (damage > 0)
                     {
-                        victim.LoseLife(damage);
+                        Majik.Core.Primitives.Fx.DealDamage(victim, damage); // #3991: the trigger's source
                     }
                 }
 

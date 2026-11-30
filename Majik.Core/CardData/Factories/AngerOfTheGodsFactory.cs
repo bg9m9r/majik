@@ -127,7 +127,7 @@ public static class AngerOfTheGodsFactory
                     {
                         foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
                         {
-                            if (damaged.Add(c)) c.TakeDamage(Damage);
+                            if (damaged.Add(c)) Majik.Core.Primitives.Fx.DealDamage(c, Damage);
                         }
                     }
 
