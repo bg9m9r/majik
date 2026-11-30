@@ -20,12 +20,26 @@ public sealed class SpellTemplateRegistry
             .ToList();
     }
 
-    public SpellDefinition? TryBind(SpellBindContext ctx)
+    /// <summary>The first template that matches, whether or not it accounts
+    /// for the whole text: the template-level entry point. The card build
+    /// asks for full binds only (<see cref="TryBind(SpellBindContext, bool)"/>
+    /// with allowPartial false, #3538).</summary>
+    public SpellDefinition? TryBind(SpellBindContext ctx) => TryBind(ctx, allowPartial: true);
+
+    /// <summary>With <paramref name="allowPartial"/> false, the first
+    /// template that accounts for the whole text (#3538); with it true, the
+    /// first template that matches at all. The card build falls back to a
+    /// partial bind only for the spells on <see cref="PartialTemplateBinds"/>.</summary>
+    public SpellDefinition? TryBind(SpellBindContext ctx, bool allowPartial)
     {
         var computedX = DefinesXInText(ctx.Entity);
         foreach (var t in OrderedTemplates)
         {
             if (t.TryBind(ctx) is not { } def) continue;
+            // #3538 — a template binds only when its match accounts for the
+            // whole text; one that would drop a rider (Lightning Helix's life
+            // gain) does not bind, and a later template may.
+            if (!allowPartial && SpellTemplateCoverage.Unaccounted(t, ctx).Length > 0) continue;
             // A lower-priority template would bind only part of the text.
             if (computedX && def.HasVariableX) return null;
             // #4014 — the printed additional cost goes with the definition, or

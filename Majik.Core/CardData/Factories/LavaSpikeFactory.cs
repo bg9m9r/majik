@@ -59,7 +59,8 @@ public static class LavaSpikeFactory
     /// </summary>
     /// <param name="resolver">Target resolver supplied by the caller's
     /// <see cref="GameContext"/> (chosen target → live game object).</param>
-    public static SpellDefinition BuildSpellDefinition(Func<object, object> resolver)
+    public static SpellDefinition BuildSpellDefinition(Func<object, object> resolver,
+        Player? caster = null, Majik.Core.Effects.ReplacementBus? replacements = null, Majik.Core.Stack.Stack? stack = null, Majik.Core.Events.IEventBus? eventBus = null)
     {
         ArgumentNullException.ThrowIfNull(resolver);
 
@@ -76,7 +77,7 @@ public static class LavaSpikeFactory
                 return new IEffect[]
                 {
                     Fx.Inline("Lava Spike: 3 damage to player or planeswalker", () =>
-                        Fx.DealDamageAny(target, Damage)),
+                        Majik.Core.CardData.SpellTemplates.Templates.Damage.DamageSpellFactory.Deal(replacements, stack, eventBus, caster, target, Damage)),
                 };
             });
     }

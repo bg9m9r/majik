@@ -49,7 +49,38 @@ public static class AdditionalCostSentence
         (Form(@"reveal an? (\w+) card from your hand or pay " + Mana), (m, _) => new RevealCardOrPayManaAdditionalCost(
             Enum.Parse<CardSubtype>(m.Groups[1].Value, ignoreCase: true), ManaCost.Parse(m.Groups[2].Value.ToUpperInvariant()))),
         (Form("return a permanent you control to its owner's hand"), (_, _) => new ReturnAPermanentAdditionalCost()),
+        (Form("sacrifice a permanent"), (_, bus) => Sacrifice(1, "a permanent", _ => true, bus)),
+        (Form("sacrifice a nonland permanent"), (_, bus) => Sacrifice(1, "a nonland permanent", p => !p.HasType(CardType.Land), bus)),
+        (Form("sacrifice a creature or enchantment"), (_, bus) => Sacrifice(1, "a creature or enchantment", p => p.HasType(CardType.Creature) || p.HasType(CardType.Enchantment), bus)),
+        (Form("sacrifice a creature or planeswalker"), (_, bus) => Sacrifice(1, "a creature or planeswalker", p => p.HasType(CardType.Creature) || p.HasType(CardType.Planeswalker), bus)),
+        (Form("sacrifice a creature or land"), (_, bus) => Sacrifice(1, "a creature or land", p => p.HasType(CardType.Creature) || p.HasType(CardType.Land), bus)),
+        (Form("sacrifice a legendary creature"), (_, bus) => Sacrifice(1, "a legendary creature", p => p.HasType(CardType.Creature) && p.HasSupertype(CardSupertype.Legendary), bus)),
+        // A modified creature is a creature, so either choice sacrifices one.
+        (Form("sacrifice a creature or sacrifice a modified creature"), (_, bus) => new SacrificeACreatureAdditionalCost(bus)),
+        (Form("sacrifice " + Number + " creatures"), (m, bus) => Sacrifice(WordToInt(m.Groups[1].Value), m.Groups[1].Value + " creatures", p => p.HasType(CardType.Creature), bus)),
+        (Form("exile a creature card from your graveyard"), (_, _) => new ExileGraveyardCardsAdditionalCost(1, "a creature card", c => c.HasType(CardType.Creature))),
+        (Form("exile " + Number + " creature cards from your graveyard"), (m, _) => new ExileGraveyardCardsAdditionalCost(WordToInt(m.Groups[1].Value), m.Groups[1].Value + " creature cards", c => c.HasType(CardType.Creature))),
+        (Form("exile an instant or sorcery card from your graveyard"), (_, _) => new ExileGraveyardCardsAdditionalCost(1, "an instant or sorcery card", c => c.HasType(CardType.Instant) || c.HasType(CardType.Sorcery))),
+        (Form("return a land you control to its owner's hand"), (_, _) => new ReturnPermanentYouControlAdditionalCost("a land", p => p.HasType(CardType.Land))),
+        (Form("return a creature you control to its owner's hand"), (_, _) => new ReturnPermanentYouControlAdditionalCost("a creature", p => p.HasType(CardType.Creature))),
+        (Form("reveal a creature card from your hand"), (_, _) => new RevealACardAdditionalCost("a creature card", c => c.HasType(CardType.Creature))),
+        (Form("reveal a colorless creature card from your hand"), (_, _) => new RevealACardAdditionalCost("a colorless creature card", c => c.HasType(CardType.Creature) && Majik.Core.Cards.CardColors.GetColors(c).Count == 0)),
+        (Form("discard a land card"), (_, _) => new DiscardTypedCardAdditionalCost(CardType.Land)),
+        (Form("put a -1/-1 counter on a creature you control"), (_, _) => new MinusCounterOnCreatureAdditionalCost()),
+        (Form("tap an untapped creature you control"), (_, _) => new TapUntappedPermanentsAdditionalCost(1, "an untapped creature", p => p.HasType(CardType.Creature))),
+        (Form("tap " + Number + " untapped creatures you control"), (m, _) => new TapUntappedPermanentsAdditionalCost(WordToInt(m.Groups[1].Value), m.Groups[1].Value + " untapped creatures", p => p.HasType(CardType.Creature))),
+        (Form("tap three untapped white creatures you control"), (_, _) => new TapWhiteCreaturesAdditionalCost(3)),
+        (Form("tap " + Number + " untapped creatures and/or lands you control"), (m, _) => new TapUntappedPermanentsAdditionalCost(WordToInt(m.Groups[1].Value), m.Groups[1].Value + " untapped creatures and/or lands", p => p.HasType(CardType.Creature) || p.HasType(CardType.Land))),
+        (Form("tap " + Number + " untapped artifacts, creatures, and/or lands you control"), (m, _) => new TapUntappedPermanentsAdditionalCost(WordToInt(m.Groups[1].Value), m.Groups[1].Value + " untapped artifacts, creatures, and/or lands", p => p.HasType(CardType.Artifact) || p.HasType(CardType.Creature) || p.HasType(CardType.Land))),
+        (Form("tap an untapped artifact you control"), (_, _) => new TapUntappedPermanentsAdditionalCost(1, "an untapped artifact", p => p.HasType(CardType.Artifact))),
+        (Form(@"behold an? (\w+)"), (m, _) => new BeholdAdditionalCost(Enum.Parse<CardSubtype>(m.Groups[1].Value, ignoreCase: true))),
+        (Form(@"pay (\d+) life"), (m, _) => new PayLifeAdditionalCost(int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture))),
     };
+
+    private static IAdditionalCost Sacrifice(int count, string noun, Func<Majik.Core.Cards.Permanent, bool> eligible, IEventBus? bus) =>
+        new SacrificePermanentsAdditionalCost(count, noun, eligible, bus);
+
+    private static readonly Regex ManaOnly = new("^pay " + Mana + "$", RegexOptions.CultureInvariant);
 
     /// <summary>The cost clause of the sentence ("sacrifice a creature"), or
     /// <see langword="null"/> when the text has none.</summary>
@@ -69,13 +100,28 @@ public static class AdditionalCostSentence
     {
         ArgumentNullException.ThrowIfNull(clause);
         var text = clause.Trim().ToLowerInvariant();
+        if (Single(text, eventBus) is { } single) return new[] { single };
+        // "A and B": both are paid (Ruthless Disposal).
+        foreach (var at in Splits(text, " and "))
+        {
+            if (Single(text[..at], eventBus) is { } first && Single(text[(at + 5)..], eventBus) is { } second)
+                return new[] { first, second };
+        }
+        // "A or B", "A, B, or C": one of them (CR 601.2f), a "pay {N}" option
+        // joining the total cost.
+        var options = text.Replace(", or ", " or ", StringComparison.Ordinal).Replace(", ", " or ", StringComparison.Ordinal);
+        return OneOf(options, eventBus) is { } oneOf ? new IAdditionalCost[] { oneOf } : null;
+    }
+
+    private static IAdditionalCost? Single(string text, IEventBus? eventBus)
+    {
         foreach (var (wording, build) in Forms)
         {
             var m = wording.Match(text);
             if (!m.Success) continue;
             try
             {
-                return new[] { build(m, eventBus) };
+                return build(m, eventBus);
             }
             catch (ArgumentException)
             {
@@ -83,6 +129,53 @@ public static class AdditionalCostSentence
             }
         }
         return null;
+    }
+
+    /// <summary>The text as options separated by " or ", each a single
+    /// wording or "pay {N}"; null when any part is not modelled. A split is
+    /// tried at every " or ", so "sacrifice a creature or enchantment or pay
+    /// {2}" reads as two options, not three.</summary>
+    private static OneOfAdditionalCost? OneOf(string text, IEventBus? eventBus)
+    {
+        var options = Options(text, eventBus);
+        if (options is null || options.Count < 2) return null;
+        var mana = options.OfType<ManaCost>().ToList();
+        if (mana.Count > 1) return null;
+        return new OneOfAdditionalCost(options.OfType<IAdditionalCost>().ToList(), mana.FirstOrDefault());
+    }
+
+    private static List<object>? Options(string text, IEventBus? eventBus)
+    {
+        if (OptionOf(text, eventBus) is { } whole) return new List<object> { whole };
+        foreach (var at in Splits(text, " or "))
+        {
+            if (OptionOf(text[..at], eventBus) is not { } first) continue;
+            if (Options(text[(at + 4)..], eventBus) is { } rest)
+            {
+                rest.Insert(0, first);
+                return rest;
+            }
+        }
+        return null;
+    }
+
+    private static object? OptionOf(string text, IEventBus? eventBus)
+    {
+        var mana = ManaOnly.Match(text);
+        if (mana.Success)
+        {
+            try { return ManaCost.Parse(mana.Groups[1].Value.ToUpperInvariant()); }
+            catch (FormatException) { return null; }
+            catch (ArgumentException) { return null; }
+        }
+        return Single(text, eventBus);
+    }
+
+    private static IEnumerable<int> Splits(string text, string separator)
+    {
+        for (var at = text.IndexOf(separator, StringComparison.Ordinal); at > 0;
+             at = text.IndexOf(separator, at + 1, StringComparison.Ordinal))
+            yield return at;
     }
 
     private static Regex Form(string wording) =>

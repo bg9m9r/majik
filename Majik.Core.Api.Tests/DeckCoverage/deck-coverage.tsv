@@ -4,7 +4,7 @@ Affinity	main	Claws of Gix	3	works
 Affinity	main	Emry, Lurker of the Loch	1	works	
 Affinity	main	Engineered Explosives	4	cannot tell	line 1 Sunburst
 Affinity	main	Fiery Islet	4	works	
-Affinity	main	Galvanic Blast	1	works	
+Affinity	main	Galvanic Blast	1	partial	bound by a template that drops "~ deals 4 damage instead if you control three or more artifacts." (#3991)
 Affinity	main	Island	2	works	
 Affinity	main	Kappa Cannoneer	4	cannot tell	line 1 Improvise; line 2 Ward
 Affinity	main	Krang, Master Mind	1	missing ability	line 3 Krang gets +1/+0 for each other artifact you control.
@@ -24,7 +24,7 @@ Affinity	main	Weapons Manufacturing	4	works
 Affinity	main	Welding Jar	2	missing ability	line 1 Sacrifice this artifact: Regenerate target artifact.
 Affinity	sideboard	Ceremonious Rejection	2	works	
 Affinity	sideboard	Dispel	1	works	
-Affinity	sideboard	Galvanic Blast	2	works	
+Affinity	sideboard	Galvanic Blast	2	partial	bound by a template that drops "~ deals 4 damage instead if you control three or more artifacts." (#3991)
 Affinity	sideboard	Hurkyl's Recall	2	works	
 Affinity	sideboard	Metallic Rebuke	2	cannot tell	line 1 Improvise
 Affinity	sideboard	Soul-Guide Lantern	2	cannot tell	line 3 {1}, {T}, Sacrifice this artifact: Draw a card.
@@ -59,7 +59,7 @@ AzoriusBlink	sideboard	Path to Exile	2	works
 AzoriusBlink	sideboard	Prismatic Ending	2	works	
 AzoriusBlink	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be put into a graveyard from any...
 AzoriusBlink	sideboard	Settle the Wreckage	1	cannot tell	resolved with no change, but it acts on attacking or blocking creatures and the position has no combat
-AzoriusBlink	sideboard	Supreme Verdict	2	works	
+AzoriusBlink	sideboard	Supreme Verdict	2	partial	bound by a template that drops "This spell can't be countered." (#3938)
 AzoriusControl	main	Arid Mesa	2	works	
 AzoriusControl	main	Consult the Star Charts	4	cannot be cast	not offered as a cast with mana and targets available
 AzoriusControl	main	Counterspell	4	works	
@@ -79,23 +79,23 @@ AzoriusControl	main	Plains	2	works
 AzoriusControl	main	Prismatic Ending	4	works	
 AzoriusControl	main	Solitude	4	works	
 AzoriusControl	main	Steam Vents	1	works	
-AzoriusControl	main	Stock Up	2	works	
+AzoriusControl	main	Stock Up	2	partial	bound by a template that drops "in any order." (#3941)
 AzoriusControl	main	Subtlety	1	works	
-AzoriusControl	main	Supreme Verdict	2	works	
+AzoriusControl	main	Supreme Verdict	2	partial	bound by a template that drops "This spell can't be countered." (#3938)
 AzoriusControl	main	Teferi, Hero of Dominaria	2	works	
 AzoriusControl	main	Teferi, Time Raveler	4	cannot tell	line 1 Each opponent can cast spells only any time they could ca...
 AzoriusControl	main	Thundering Falls	1	works	
 AzoriusControl	main	Wrath of the Skies	2	works	
-AzoriusControl	sideboard	Celestial Purge	2	works	
+AzoriusControl	sideboard	Celestial Purge	2	cannot be cast	not offered as a cast with mana and targets available
 AzoriusControl	sideboard	Disenchant	1	works	
 AzoriusControl	sideboard	Dovin's Veto	2	works	
 AzoriusControl	sideboard	Mystical Dispute	2	cannot tell	line 1 This spell costs {2} less to cast if it targets a blue sp...
 AzoriusControl	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be put into a graveyard from any...
 AzoriusControl	sideboard	Solitude	2	works	
 AzoriusControl	sideboard	Subtlety	2	works	
-AzoriusControl	sideboard	Supreme Verdict	1	works	
+AzoriusControl	sideboard	Supreme Verdict	1	partial	bound by a template that drops "This spell can't be countered." (#3938)
 AzoriusControl	sideboard	Wrath of the Skies	1	works	
-AzoriusLotusBelcher	main	Disrupting Shoal	4	missing ability	line 1 You may exile a blue card with mana value X from your han...
+AzoriusLotusBelcher	main	Disrupting Shoal	4	cast changes nothing	resolved with no change to the game
 AzoriusLotusBelcher	main	Force of Negation	2	works	
 AzoriusLotusBelcher	main	Goblin Charbelcher	4	works	
 AzoriusLotusBelcher	main	Hydroelectric Specimen	4	cannot tell	line 1 (no oracle text in the card data)
@@ -120,12 +120,12 @@ AzoriusLotusBelcher	sideboard	Hurkyl's Recall	2	works
 AzoriusLotusBelcher	sideboard	Mystical Dispute	2	cannot tell	line 1 This spell costs {2} less to cast if it targets a blue sp...
 AzoriusLotusBelcher	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be put into a graveyard from any...
 AzoriusLotusBelcher	sideboard	Subtlety	2	works	
-AzoriusLotusBelcher	sideboard	Supreme Verdict	2	works	
+AzoriusLotusBelcher	sideboard	Supreme Verdict	2	partial	bound by a template that drops "This spell can't be countered." (#3938)
 Belcher	main	Desperate Ritual	4	cannot be cast	not offered as a cast with mana and targets available
 Belcher	main	Goblin Charbelcher	4	works	
 Belcher	main	Irencrag Feat	4	cannot be cast	not offered as a cast with mana and targets available
 Belcher	main	Legion Leadership	4	cannot tell	line 1 (no oracle text in the card data)
-Belcher	main	Manamorphose	4	works	
+Belcher	main	Manamorphose	4	partial	bound by a template that drops "Add two mana in any combination of colors." (#3945)
 Belcher	main	March of Reckless Joy	3	cannot tell	line 1 As an additional cost to cast this spell, you may exile a...
 Belcher	main	Orim's Chant	4	works	
 Belcher	main	Pinnacle Monk	4	cannot tell	line 1 (no oracle text in the card data)
@@ -189,7 +189,7 @@ BorosLandDestruction	main	Goblin Dark-Dwellers	2	works
 BorosLandDestruction	main	Inspiring Vantage	4	works	
 BorosLandDestruction	main	Lightning Bolt	4	works	
 BorosLandDestruction	main	Magus of the Moon	2	cannot tell	line 1 Nonbasic lands are Mountains.
-BorosLandDestruction	main	Molten Rain	4	works	
+BorosLandDestruction	main	Molten Rain	4	partial	bound by a template that drops "If that land was nonbasic, ~ deals 2 damage to the land's controller." (#3991)
 BorosLandDestruction	main	Mountain	4	works	
 BorosLandDestruction	main	Nahiri, the Harbinger	2	works	
 BorosLandDestruction	main	Pillage	2	works	
@@ -246,7 +246,7 @@ DimirMidrange	main	Darkslick Shores	1	works
 DimirMidrange	main	Drown in the Loch	2	works	
 DimirMidrange	main	Fatal Push	4	works	
 DimirMidrange	main	Flooded Strand	3	works	
-DimirMidrange	main	Force of Despair	2	works	
+DimirMidrange	main	Force of Despair	2	cast changes nothing	resolved with no change to the game
 DimirMidrange	main	Force of Negation	3	works	
 DimirMidrange	main	Gloomlake Verge	1	works	
 DimirMidrange	main	Island	2	works	
@@ -266,7 +266,7 @@ DimirMidrange	main	Thoughtseize	4	works
 DimirMidrange	main	Undercity Sewers	2	works	
 DimirMidrange	main	Watery Grave	2	works	
 DimirMidrange	sideboard	Counterspell	2	works	
-DimirMidrange	sideboard	Damnation	2	works	
+DimirMidrange	sideboard	Damnation	2	partial	bound by a template that drops "They can't be regenerated." (#3939)
 DimirMidrange	sideboard	Dispel	1	works	
 DimirMidrange	sideboard	Fatal Push	2	works	
 DimirMidrange	sideboard	Go for the Throat	2	works	
@@ -304,9 +304,9 @@ DomainZoo	sideboard	Get Lost	2	works
 DomainZoo	sideboard	Leyline Binding	2	cannot tell	line 2 Domain — This spell costs {1} less to cast for each basic...
 DomainZoo	sideboard	Path to Exile	2	works	
 DomainZoo	sideboard	Solitude	2	works	
-DomainZoo	sideboard	Tear Asunder	1	works	
-DomainZoo	sideboard	Veil of Summer	2	works	
-EldraziBroodscale	main	Ancient Stirrings	4	works	
+DomainZoo	sideboard	Tear Asunder	1	partial	bound by a template that drops "artifact or … If this spell was kicked, exile target nonland permanent instead." (#3946)
+DomainZoo	sideboard	Veil of Summer	2	partial	bound by a template that drops "if an opponent has cast a blue or black spell this turn. Spells you control can't be countered this turn. You and permanents you control gain hexproof from blue and from black until end of turn." (#3947)
+EldraziBroodscale	main	Ancient Stirrings	4	partial	bound by a template that drops "colorless … Then … in any order." (#3941)
 EldraziBroodscale	main	Basking Broodscale	4	works	
 EldraziBroodscale	main	Blade of the Bloodchief	4	works	
 EldraziBroodscale	main	Boseiju, Who Endures	2	works	
@@ -317,7 +317,7 @@ EldraziBroodscale	main	Forest	1	works
 EldraziBroodscale	main	Glaring Fleshraker	4	works	
 EldraziBroodscale	main	Grove of the Burnwillows	4	works	
 EldraziBroodscale	main	Haywire Mite	1	works	
-EldraziBroodscale	main	Kozilek's Command	4	cast changes nothing	resolved with no change to the game
+EldraziBroodscale	main	Kozilek's Command	4	works	
 EldraziBroodscale	main	Malevolent Rumble	4	works	
 EldraziBroodscale	main	Soul-Guide Lantern	1	cannot tell	line 3 {1}, {T}, Sacrifice this artifact: Draw a card.
 EldraziBroodscale	main	Springleaf Drum	1	works	
@@ -343,8 +343,8 @@ EldraziRamp	main	Eldrazi Temple	4	works
 EldraziRamp	main	Emrakul, the Promised End	3	cannot tell	line 1 This spell costs {1} less to cast for each card type amon...
 EldraziRamp	main	Forest	3	works	
 EldraziRamp	main	Ghost Quarter	1	works	
-EldraziRamp	main	Kozilek's Command	4	cast changes nothing	resolved with no change to the game
-EldraziRamp	main	Kozilek's Return	2	works	
+EldraziRamp	main	Kozilek's Command	4	works	
+EldraziRamp	main	Kozilek's Return	2	partial	bound by a template that drops "Whenever you cast an Eldrazi creature spell with mana value 7 or greater, you may exile this card from your graveyard. If you do, this card deals 5 damage to each creature." (#3944)
 EldraziRamp	main	Malevolent Rumble	4	works	
 EldraziRamp	main	Mutable Explorer	1	cannot tell	line 1 Changeling
 EldraziRamp	main	Shifting Woodland	1	cannot tell	line 3 Delirium — {2}{G}{G}: This land becomes a copy of target ...
@@ -365,7 +365,7 @@ EldraziRamp	sideboard	Ceremonious Rejection	2	works
 EldraziRamp	sideboard	Dismember	2	works	
 EldraziRamp	sideboard	Endurance	2	works	
 EldraziRamp	sideboard	Force of Vigor	2	works	
-EldraziRamp	sideboard	Veil of Summer	2	works	
+EldraziRamp	sideboard	Veil of Summer	2	partial	bound by a template that drops "if an opponent has cast a blue or black spell this turn. Spells you control can't be countered this turn. You and permanents you control gain hexproof from blue and from black until end of turn." (#3947)
 EldraziRamp	sideboard	Walking Ballista	1	cannot tell	line 1 This creature enters with X +1/+1 counters on it.
 EldraziRamp	sideboard	Warping Wail	2	works	
 EldraziTron	main	Cavern of Souls	2	cannot tell	line 1 As this land enters, choose a creature type.
@@ -430,12 +430,12 @@ EsperBlink	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would
 EsperBlink	sideboard	Solitude	2	works	
 EsperBlink	sideboard	Subtlety	2	works	
 EsperBlink	sideboard	Thoughtseize	2	works	
-EsperBlink	sideboard	Wrath of God	1	works	
+EsperBlink	sideboard	Wrath of God	1	partial	bound by a template that drops "They can't be regenerated." (#3939)
 GoryoVengeance	main	Atraxa, Grand Unifier	4	works	
 GoryoVengeance	main	Breeding Pool	1	works	
 GoryoVengeance	main	Emperor of Bones	1	works	
 GoryoVengeance	main	Ephemerate	4	cannot tell	line 2 Rebound
-GoryoVengeance	main	Faithful Mending	2	works	
+GoryoVengeance	main	Faithful Mending	2	partial	bound by a template that drops "You gain 2 life, … then discard two cards." (#3936)
 GoryoVengeance	main	Flooded Strand	4	works	
 GoryoVengeance	main	Force of Negation	3	works	
 GoryoVengeance	main	Godless Shrine	1	works	
@@ -471,7 +471,7 @@ GrixisReanimator	main	Bitter Triumph	1	works
 GrixisReanimator	main	Blood Crypt	1	works	
 GrixisReanimator	main	Bloodstained Mire	4	works	
 GrixisReanimator	main	Emperor of Bones	4	works	
-GrixisReanimator	main	Faithless Looting	4	works	
+GrixisReanimator	main	Faithless Looting	4	partial	bound by a template that drops "then discard two cards." (#3936)
 GrixisReanimator	main	Fatal Push	4	works	
 GrixisReanimator	main	Island	2	works	
 GrixisReanimator	main	Persist	4	works	
@@ -488,14 +488,14 @@ GrixisReanimator	main	Undercity Sewers	1	works
 GrixisReanimator	main	Unearth	3	works	
 GrixisReanimator	main	Watery Grave	2	works	
 GrixisReanimator	sideboard	Abrade	2	works	
-GrixisReanimator	sideboard	Anger of the Gods	2	works	
+GrixisReanimator	sideboard	Anger of the Gods	2	partial	bound by a template that drops "If a creature dealt damage this way would die this turn, exile it instead." (#3940)
 GrixisReanimator	sideboard	Blood Moon	1	works	
 GrixisReanimator	sideboard	Brazen Borrower	2	cannot tell	line 1 (no oracle text in the card data)
 GrixisReanimator	sideboard	Counterspell	2	works	
 GrixisReanimator	sideboard	Fatal Push	2	works	
 GrixisReanimator	sideboard	Surgical Extraction	2	works	
 GrixisReanimator	sideboard	Thoughtseize	2	works	
-GruulBroodscale	main	Ancient Stirrings	4	works	
+GruulBroodscale	main	Ancient Stirrings	4	partial	bound by a template that drops "colorless … Then … in any order." (#3941)
 GruulBroodscale	main	Basking Broodscale	4	works	
 GruulBroodscale	main	Blade of the Bloodchief	4	works	
 GruulBroodscale	main	Boseiju, Who Endures	1	works	
@@ -508,7 +508,7 @@ GruulBroodscale	main	Forest	3	works
 GruulBroodscale	main	Glaring Fleshraker	4	works	
 GruulBroodscale	main	Grist, the Hunger Tide	1	cannot tell	line 1 As long as Grist isn't on the battlefield, it's a 1/1 Ins...
 GruulBroodscale	main	Grove of the Burnwillows	2	works	
-GruulBroodscale	main	Kozilek's Command	4	cast changes nothing	resolved with no change to the game
+GruulBroodscale	main	Kozilek's Command	4	works	
 GruulBroodscale	main	Malevolent Rumble	4	works	
 GruulBroodscale	main	Mountain	1	works	
 GruulBroodscale	main	Prismatic Vista	4	works	
@@ -523,7 +523,7 @@ GruulBroodscale	sideboard	Endurance	2	works
 GruulBroodscale	sideboard	Force of Vigor	2	works	
 GruulBroodscale	sideboard	Nature's Claim	2	works	
 GruulBroodscale	sideboard	Pick Your Poison	2	works	
-GruulBroodscale	sideboard	Veil of Summer	2	works	
+GruulBroodscale	sideboard	Veil of Summer	2	partial	bound by a template that drops "if an opponent has cast a blue or black spell this turn. Spells you control can't be countered this turn. You and permanents you control gain hexproof from blue and from black until end of turn." (#3947)
 LivingEnd	main	Breeding Pool	1	works	
 LivingEnd	main	Colossal Skyturtle	2	cannot tell	line 1 Ward
 LivingEnd	main	Commercial District	1	works	
@@ -550,7 +550,7 @@ LivingEnd	main	Thundering Falls	1	works
 LivingEnd	main	Violent Outburst	4	works	
 LivingEnd	main	Waker of Waves	1	works	
 LivingEnd	main	Wistfulness	4	works	
-LivingEnd	sideboard	Anger of the Gods	2	works	
+LivingEnd	sideboard	Anger of the Gods	2	partial	bound by a template that drops "If a creature dealt damage this way would die this turn, exile it instead." (#3940)
 LivingEnd	sideboard	Brazen Borrower	2	cannot tell	line 1 (no oracle text in the card data)
 LivingEnd	sideboard	Endurance	2	works	
 LivingEnd	sideboard	Faerie Macabre	2	works	
@@ -563,7 +563,7 @@ MonoBlackMidrange	main	Castle Locthwain	3	works
 MonoBlackMidrange	main	Dauthi Voidwalker	2	cannot tell	line 1 Shadow; line 2 If a card would be put into an opponent's graveyard from ...; line 3 {T}, Sacrifice this creature: Choose an exiled card an op...
 MonoBlackMidrange	main	Fatal Push	4	works	
 MonoBlackMidrange	main	Fell the Profane	4	cannot tell	line 1 (no oracle text in the card data)
-MonoBlackMidrange	main	Force of Despair	3	works	
+MonoBlackMidrange	main	Force of Despair	3	cast changes nothing	resolved with no change to the game
 MonoBlackMidrange	main	Graveyard Trespasser	2	cannot tell	line 1 (no oracle text in the card data)
 MonoBlackMidrange	main	Inquisition of Kozilek	2	works	
 MonoBlackMidrange	main	March of Wretched Sorrow	3	cannot tell	line 1 As an additional cost to cast this spell, you may exile a...
@@ -592,7 +592,7 @@ Neobrand	main	Generous Ent	4	works
 Neobrand	main	Glimpse of Tomorrow	2	cannot tell	suspended with 3 time counters (CR 702.62a); it is cast at a later upkeep, after this one-turn position (SuspendInAGameTests plays it out)
 Neobrand	main	Griselbrand	4	works	
 Neobrand	main	Laboratory Maniac	1	cannot tell	line 1 If you would draw a card while your library has no cards ...
-Neobrand	main	Manamorphose	4	works	
+Neobrand	main	Manamorphose	4	partial	bound by a template that drops "Add two mana in any combination of colors." (#3945)
 Neobrand	main	Misty Rainforest	2	works	
 Neobrand	main	Neoform	4	works	
 Neobrand	main	Nourishing Shoal	2	missing ability	line 1 You may exile a green card with mana value X from your ha...
@@ -608,15 +608,15 @@ Neobrand	sideboard	Force of Vigor	2	works
 Neobrand	sideboard	Mystic Snake	1	works	
 Neobrand	sideboard	Nature's Claim	2	works	
 Neobrand	sideboard	Subtlety	2	works	
-Neobrand	sideboard	Veil of Summer	2	works	
+Neobrand	sideboard	Veil of Summer	2	partial	bound by a template that drops "if an opponent has cast a blue or black spell this turn. Spells you control can't be countered this turn. You and permanents you control gain hexproof from blue and from black until end of turn." (#3947)
 Prowess	main	Arid Mesa	2	works	
 Prowess	main	Bloodstained Mire	3	works	
 Prowess	main	Cori-Steel Cutter	4	cannot tell	line 1 Equipped creature gets +1/+1 and has trample and haste.
 Prowess	main	Dragon's Rage Channeler	4	works	
-Prowess	main	Expressive Iteration	3	works	
-Prowess	main	Faithless Looting	2	works	
+Prowess	main	Expressive Iteration	3	partial	bound by a template that drops "You may play the exiled card this turn." (#3942)
+Prowess	main	Faithless Looting	2	partial	bound by a template that drops "then discard two cards." (#3936)
 Prowess	main	Fiery Islet	2	works	
-Prowess	main	Lava Dart	4	works	
+Prowess	main	Lava Dart	4	partial	bound by a template that drops "Flashback—Sacrifice a Mountain." (#3991)
 Prowess	main	Lightning Bolt	4	works	
 Prowess	main	Mishra's Bauble	4	missing ability	line 1 {T}, Sacrifice this artifact: Look at the top card of tar...
 Prowess	main	Monastery Swiftspear	4	works	
@@ -630,7 +630,7 @@ Prowess	main	Thundering Falls	1	works
 Prowess	main	Violent Urge	1	works	
 Prowess	main	Wooded Foothills	2	works	
 Prowess	sideboard	Abrade	2	works	
-Prowess	sideboard	Anger of the Gods	2	works	
+Prowess	sideboard	Anger of the Gods	2	partial	bound by a template that drops "If a creature dealt damage this way would die this turn, exile it instead." (#3940)
 Prowess	sideboard	Blood Moon	1	works	
 Prowess	sideboard	Echoing Truth	2	works	
 Prowess	sideboard	Engineered Explosives	2	cannot tell	line 1 Sunburst
@@ -671,7 +671,7 @@ Rhinos	sideboard	Force of Negation	2	works
 Rhinos	sideboard	Force of Vigor	2	works	
 Rhinos	sideboard	Mystic Snake	2	works	
 Rhinos	sideboard	Subtlety	2	works	
-Rhinos	sideboard	Veil of Summer	2	works	
+Rhinos	sideboard	Veil of Summer	2	partial	bound by a template that drops "if an opponent has cast a blue or black spell this turn. Spells you control can't be countered this turn. You and permanents you control gain hexproof from blue and from black until end of turn." (#3947)
 RubyStorm	main	Arid Mesa	3	works	
 RubyStorm	main	Artist's Talent	2	missing ability	line 2 {2}{R}: Level 2; line 4 {2}{R}: Level 3
 RubyStorm	main	Bloodstained Mire	2	works	
@@ -680,9 +680,9 @@ RubyStorm	main	Desperate Ritual	4	cannot be cast	not offered as a cast with mana
 RubyStorm	main	Elegant Parlor	1	works	
 RubyStorm	main	Flashback	2	works	
 RubyStorm	main	Gemstone Caverns	1	cannot tell	line 1 If this card is in your opening hand and you're not the s...
-RubyStorm	main	Glimpse the Impossible	2	works	
+RubyStorm	main	Glimpse the Impossible	2	partial	bound by a template that drops "Exile the top three cards of your library. You may play those cards this turn. At the beginning of the next end step, if any of those cards remain exiled, put them into your graveyard, then … for each card put into your graveyard this way. Those tokens have "Sacrifice this token: Add {C}."" (#3943)
 RubyStorm	main	Grapeshot	1	cannot tell	line 2 Storm
-RubyStorm	main	Manamorphose	4	works	
+RubyStorm	main	Manamorphose	4	partial	bound by a template that drops "Add two mana in any combination of colors." (#3945)
 RubyStorm	main	Mountain	4	works	
 RubyStorm	main	Past in Flames	3	cannot be cast	not offered as a cast with mana and targets available
 RubyStorm	main	Pyretic Ritual	4	works	
@@ -728,7 +728,7 @@ SultaiMidrange	main	Snow-Covered Island	2	works
 SultaiMidrange	main	Subtlety	4	works	
 SultaiMidrange	main	Verdant Catacombs	4	works	
 SultaiMidrange	main	Watery Grave	1	works	
-SultaiMidrange	main	Witherbloom Charm	2	works	
+SultaiMidrange	main	Witherbloom Charm	2	cast changes nothing	resolved with no change to the game
 SultaiMidrange	sideboard	Boseiju, Who Endures	1	works	
 SultaiMidrange	sideboard	Endurance	2	works	
 SultaiMidrange	sideboard	Fatal Push	2	works	
@@ -736,7 +736,7 @@ SultaiMidrange	sideboard	Force of Negation	2	works
 SultaiMidrange	sideboard	Go for the Throat	2	works	
 SultaiMidrange	sideboard	Subtlety	2	works	
 SultaiMidrange	sideboard	Toxic Deluge	2	works	
-SultaiMidrange	sideboard	Veil of Summer	2	works	
+SultaiMidrange	sideboard	Veil of Summer	2	partial	bound by a template that drops "if an opponent has cast a blue or black spell this turn. Spells you control can't be countered this turn. You and permanents you control gain hexproof from blue and from black until end of turn." (#3947)
 Yawg	main	Agatha's Soul Cauldron	4	works	
 Yawg	main	Assaultron Invader	3	cannot tell	line 1 This creature enters with X +1/+1 counters on it.
 Yawg	main	Badgermole Cub	4	works	

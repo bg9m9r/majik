@@ -12,7 +12,7 @@ namespace Majik.Core.Costs;
 /// so it is used whenever the hand holds such a card (the spell itself is on
 /// the stack by then, CR 601.2a); otherwise the mana is paid from the pool.
 /// </summary>
-public sealed class RevealCardOrPayManaAdditionalCost : IAdditionalCost
+public sealed class RevealCardOrPayManaAdditionalCost : IAddsManaToTotalCost
 {
     public RevealCardOrPayManaAdditionalCost(CardSubtype subtype, ManaCost mana)
     {
@@ -34,7 +34,8 @@ public sealed class RevealCardOrPayManaAdditionalCost : IAdditionalCost
     public bool CanPay(Player caster) => CanPayToCast(caster, null);
 
     public bool CanPayToCast(Player caster, ICard? spell) =>
-        caster != null && (RevealCandidate(caster, spell) is not null || caster.ManaPool.CanPay(ManaAmount));
+        // CR 601.2f — without a card to reveal, the mana joins the total cost.
+        caster != null;
 
     public bool Pay(Player caster)
     {
@@ -44,11 +45,17 @@ public sealed class RevealCardOrPayManaAdditionalCost : IAdditionalCost
             Revealed = card;
             return true;
         }
-        if (!caster.PayMana(ManaAmount)) return false;
+        // CR 601.2f — the mana joined the total cost (ManaAddedToTotal) and
+        // is paid with it, from lands as well as the pool.
         PaidMana = true;
         return true;
     }
 
     private ICard? RevealCandidate(Player caster, ICard? spell) =>
         AdditionalCostHand.Without(caster, spell).FirstOrDefault(c => c.HasSubtype(Subtype));
+
+    /// <summary>CR 601.2f — the mana, added to the total cost, when the
+    /// other option cannot be paid.</summary>
+    public ManaCost? ManaAddedToTotal(Player caster, ICard? spell) =>
+        caster != null && RevealCandidate(caster, spell) is null ? ManaAmount : null;
 }

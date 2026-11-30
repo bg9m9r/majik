@@ -321,10 +321,12 @@ public static class PriorityLegalActions
         if (!Validator.ValidateAction(action).IsValid) return false;
 
         // CR 601.2f — effective cost after reductions / increases; X chosen as 0.
+        // A printed "or pay {N}" cost paid with mana is in the total (#4014).
         ManaCost cost;
         try
         {
-            cost = CostReduction.TotalCost(card, self, ctx.AllPlayers);
+            cost = CostReduction.TotalCost(card, self, ctx.AllPlayers, alternative: null,
+                PrintedCostMana.With(null, ctx.SpellDefinitions?.Invoke(card, self)?.AdditionalCosts));
         }
         catch (InvalidOperationException)
         {
@@ -430,7 +432,8 @@ public static class PriorityLegalActions
         ManaCost cost;
         try
         {
-            cost = CostReduction.TotalCost(card, self, ctx.AllPlayers, face, option.Additional);
+            cost = CostReduction.TotalCost(card, self, ctx.AllPlayers, face,
+                PrintedCostMana.With(option.Additional, face.Definition(card, self, ctx)?.AdditionalCosts));
         }
         catch (InvalidOperationException)
         {

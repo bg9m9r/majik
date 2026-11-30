@@ -72,7 +72,8 @@ public static class SmashToSmithereensFactory
     /// to the live engine object. Pass <c>o =&gt; o</c> for tests that hand
     /// permanents directly.</param>
     public static SpellDefinition BuildDefinition(
-        Func<object, object> targetResolver)
+        Func<object, object> targetResolver,
+        Player? caster = null, Majik.Core.Effects.ReplacementBus? replacements = null, Majik.Core.Stack.Stack? stack = null, Majik.Core.Events.IEventBus? eventBus = null)
     {
         ArgumentNullException.ThrowIfNull(targetResolver);
 
@@ -129,7 +130,7 @@ public static class SmashToSmithereensFactory
                             // Both clauses key on the same legal-target check (CR 608.2b),
                             // so damage only fires when destroy was attempted.
                             if (controller is not null)
-                                Fx.DealDamage(controller, Damage);
+                                Majik.Core.CardData.SpellTemplates.Templates.Damage.DamageSpellFactory.Deal(replacements, stack, eventBus, caster, controller, Damage);
                         }),
                 };
             });

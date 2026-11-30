@@ -92,9 +92,9 @@ public sealed class SacrificeCreatureOrDiscardCardAdditionalCost : IAdditionalCo
             .FirstOrDefault();
         if (sacPick != null)
         {
-            caster.Zones.Battlefield.RemoveCard(sacPick);
-            caster.Zones.Graveyard.AddCard(sacPick);
-            sacPick.SetZone(ZoneType.Graveyard);
+            // CR 701.21 — through the one sacrifice helper, so the
+            // PermanentSacrificedEvent is published (#4014 review).
+            SacrificeCostHelper.Sacrifice(caster, sacPick, null);
             Sacrificed = sacPick;
             return true;
         }

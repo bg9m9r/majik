@@ -1121,8 +1121,10 @@ public sealed class TurnDriver
             // alternative cost (or the back face's cost) is the base like the
             // mana cost, so increases, reductions and minimums apply to it
             // too (issue 3779). The offer (CastOptions) uses the same call.
+            // CR 601.2f — a printed "or pay {N}" cost paid with mana is in the total (#4014).
+            var costsForTotal = Majik.Core.Costs.PrintedCostMana.With(cast.AdditionalCosts, def.AdditionalCosts);
             var cost = Majik.Core.Costs.CostReduction.TotalCost(
-                castCard, actor, _players, cast.AlternativeCost, cast.AdditionalCosts, castFace);
+                castCard, actor, _players, cast.AlternativeCost, costsForTotal, castFace);
 
             // CR 601.2b / 601.2e / 601.2f — announce X NOW, BEFORE the
             // mana-source prompt and payment below, so the mana prompt and the
@@ -1153,7 +1155,7 @@ public sealed class TurnDriver
             if (chosenX is { } && def.XInManaCost)
             {
                 cost = Majik.Core.Costs.CostReduction.TotalCost(
-                    castCard, actor, _players, cast.AlternativeCost, cast.AdditionalCosts, castFace,
+                    castCard, actor, _players, cast.AlternativeCost, costsForTotal, castFace,
                     xValue: chosenX);
             }
 

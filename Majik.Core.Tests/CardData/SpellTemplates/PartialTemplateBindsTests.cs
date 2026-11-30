@@ -1,0 +1,116 @@
+using FluentAssertions;
+using Majik.Core.CardData;
+using Majik.Core.CardData.Parsing;
+using Majik.Core.CardData.SpellTemplates;
+using Majik.Core.Cards.Types;
+using Majik.Core.Players;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Majik.Core.Tests.CardData.SpellTemplates;
+
+/// <summary>
+/// #3538 guard: a spell is bound fully, by its own definition or a template
+/// that accounts for its whole text, or it is listed in
+/// <see cref="PartialTemplateBinds"/> (kept castable, reported as partial),
+/// or it is not castable. The list is shrink-only: its counts only go down,
+/// and a listed spell that is now bound fully must leave it.
+/// </summary>
+public class PartialTemplateBindsTests(ITestOutputHelper output)
+{
+    private static readonly EmbeddedCardRepository Repo = new();
+
+    // Shrink-only: lower these as spells leave the list; never raise them.
+    private const int UnimplementedCount = 2440;
+    private const int ImplementedCount = 86;
+    private const int BuiltInDeckCount = 20;
+    private const int KeptForTheBusCount = 48;
+
+    [Fact]
+    public void EverySpellBoundWithTextLeftOver_IsListed_AndEveryListedSpellStillIs()
+    {
+        // The services of a game: a template or builder that needs the stack,
+        // the trigger manager or the replacement bus binds as it does in play.
+        var caster = new Player("Alice", 20);
+        var opponent = new Player("Bob", 20);
+        var services = GameServices.Scratch(() => new[] { caster, opponent });
+        var factory = new ScryfallCardFactory(Repo, services.Replacements, services.Effects,
+            services.Triggers, services.EventBus, services.Zones, services.Players);
+        var partial = new List<string>();
+        var notCastable = new List<string>();
+        foreach (var e in Repo.Search(null, false, int.MaxValue))
+        {
+            var types = TypeLineParser.Parse(e.TypeLine).Types;
+            if (!types.Contains(CardType.Instant) && !types.Contains(CardType.Sorcery)) continue;
+            ScryfallCardFactory.SpellDefinitionSource source;
+            try { source = factory.LookupSpellDefinitionWithSource(e.Name, caster, _ => null!, services.Stack, factory.Create(e.Name, caster)).Source; }
+            catch (ArgumentNullException) { continue; } // a factory needing a live game service; covered in a game
+            if (source == ScryfallCardFactory.SpellDefinitionSource.PartialTemplate) partial.Add(e.Name);
+            if (source == ScryfallCardFactory.SpellDefinitionSource.None) notCastable.Add(e.Name);
+        }
+
+        // Nothing becomes uncastable without the owner's decision: the spells
+        // with no definition are the committed list (taken against the commit
+        // before #3889, whose losses PR 1 restored), and it only shrinks.
+        var known = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "CardData", "SpellTemplates", "NotCastableSpells.txt"))
+            .Where(l => l.Length > 0 && !l.StartsWith('#')).ToHashSet(StringComparer.Ordinal);
+        foreach (var n in notCastable.Except(known)) output.WriteLine($"newly not castable: {n}");
+        notCastable.Except(known).Should().BeEmpty("no spell castable before may become uncastable");
+        known.Except(notCastable).Should().BeEmpty("a spell that became castable leaves NotCastableSpells.txt (shrink-only)");
+
+        var listed = PartialTemplateBinds.UnimplementedNames
+            .Concat(PartialTemplateBinds.ImplementedCards.Keys)
+            .Concat(PartialTemplateBinds.BuiltInDeckCards.Keys).ToList();
+        foreach (var n in listed.Except(partial)) output.WriteLine($"now bound fully or not at all: {n}");
+        listed.Except(partial).Should().BeEmpty("a listed spell that is bound fully, or not at all, leaves the list (shrink-only)");
+        partial.Except(listed).Should().BeEmpty("only a listed spell is bound by a template that drops part of its text");
+    }
+
+    [Fact]
+    public void TheListOnlyShrinks_AndEachGroupHoldsWhatItSays()
+    {
+        PartialTemplateBinds.UnimplementedNames.Count.Should().Be(UnimplementedCount, "lower the count when a spell leaves");
+        PartialTemplateBinds.ImplementedCards.Count.Should().Be(ImplementedCount, "lower the count when a card leaves");
+        PartialTemplateBinds.BuiltInDeckCards.Count.Should().Be(BuiltInDeckCount, "lower the count when a card leaves");
+
+        PartialTemplateBinds.UnimplementedNames.Where(Repo.IsImplemented)
+            .Should().BeEmpty("group (a) holds template-only spells");
+        PartialTemplateBinds.ImplementedCards.Keys.Concat(PartialTemplateBinds.BuiltInDeckCards.Keys)
+            .Where(n => !Repo.IsImplemented(n)).Should().BeEmpty("groups (b) and (c) hold implemented cards");
+        PartialTemplateBinds.ImplementedCards.Values.Concat(PartialTemplateBinds.BuiltInDeckCards.Values)
+            .Should().OnlyContain(b => b.Issue > 0 && b.DroppedText.Length > 0, "each names its dropped text and item");
+    }
+
+    /// <summary>An adapted builder bound outside a game (no services: a
+    /// legality check, an inventory) gives no definition rather than
+    /// throwing, so the next binding path is tried; in a game it gives one.</summary>
+    [Fact]
+    public void EveryAdaptedBuilder_WithoutTheServicesItNeeds_GivesNoDefinition_AndDoesNotThrow()
+    {
+        var caster = new Player("Alice", 20);
+        var thrown = new List<string>();
+        foreach (var name in NamedSpellDefinitions.AdaptedNames)
+        {
+            if (Repo.GetByName(name) is not { } entity) continue;
+            NamedSpellDefinitions.TryGetAdapted(name, out var build).Should().BeTrue();
+            try { build(new SpellBindContext(entity, caster, _ => null!, null, null)); }
+            catch (Exception ex) { thrown.Add($"{name}: {ex.GetType().Name}"); }
+        }
+        thrown.Should().BeEmpty();
+    }
+
+    /// <summary>The damage spells that keep their template until #3991 each
+    /// have an adapted builder to move to, and only those keep it.</summary>
+    [Fact]
+    public void EverySpellKeepingItsTemplate_HasABuilderToMoveTo()
+    {
+        var kept = PartialTemplateBinds.ImplementedCards.Concat(PartialTemplateBinds.BuiltInDeckCards)
+            .Where(kv => kv.Value.Issue == PartialTemplateBinds.FactoryDamageBypassesTheBus)
+            .Select(kv => kv.Key).ToList();
+
+        kept.Should().HaveCount(KeptForTheBusCount, "lower the count when a spell moves to its builder");
+        kept.Where(n => !NamedSpellDefinitions.TryGetAdapted(n, out _))
+            .Should().BeEmpty("a spell keeps its template only while its own builder bypasses the bus");
+        kept.Should().OnlyContain(n => PartialTemplateBinds.KeepsItsTemplate(n));
+    }
+}

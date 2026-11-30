@@ -665,7 +665,6 @@ set-after-add	CardData/SpellTemplates/Templates/Bespoke/SacrificeCostTemplates.c
 set-after-add	CardData/SpellTemplates/Templates/Library/LibrarySpellFactory.cs	3
 set-after-add	CardData/SpellTemplates/Templates/Search/SearchSpellFactory.cs	3
 set-after-add	Costs/AdditionalCost.cs	1
-set-after-add	Costs/BargainAdditionalCost.cs	1
 set-after-add	Costs/DelveAlternativeCost.cs	1
 set-after-add	Costs/DelveCost.cs	1
 set-after-add	Costs/EscapeAlternativeCost.cs	1
@@ -678,9 +677,7 @@ set-after-add	Costs/ExileTwoColoredCardsAlternativeCost.cs	1
 set-after-add	Costs/MarchAdditionalCost.cs	1
 set-after-add	Costs/PitchAlternativeCost.cs	1
 set-after-add	Costs/PitchAndDiscardAlternativeCost.cs	1
-set-after-add	Costs/SacrificeAnArtifactOrDiscardCardAdditionalCost.cs	1
 set-after-add	Costs/SacrificeCostHelper.cs	1
-set-after-add	Costs/SacrificeCreatureOrDiscardCardAdditionalCost.cs	1
 set-after-add	Costs/SuspendAlternativeCost.cs	1
 set-after-add	Effects/ManifestDreadEffect.cs	1
 set-after-add	Effects/MoxDiamondEntersReplacementEffect.cs	1

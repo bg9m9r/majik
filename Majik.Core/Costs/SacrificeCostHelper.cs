@@ -55,12 +55,16 @@ internal static class SacrificeCostHelper
             throw new InvalidOperationException(
                 $"Cannot sacrifice {permanent.Name}: it is in the {permanent.Zone}, not on the battlefield (CR 701.16a).");
 
+        // CR 400.3 — a card goes to its owner's graveyard (a stolen
+        // permanent sacrificed as a cost goes to its owner's).
         payer.Zones.Battlefield.RemoveCard(permanent);
-        payer.Zones.Graveyard.AddCard(permanent);
+        (permanent.Owner ?? payer).Zones.Graveyard.AddCard(permanent);
         permanent.SetZone(ZoneType.Graveyard);
 
         // CR 701.16a — publish AFTER the zone move so a payoff that reads the
         // sacrificed card (It That Betrays) finds it in the graveyard.
-        eventBus?.Publish(new PermanentSacrificedEvent(permanent, payer, wasToken));
+        // A cost built without a bus (a factory's `new Sacrifice…Cost()`)
+        // publishes on the paying game's bus (#4014 review).
+        (eventBus ?? Majik.Core.Events.EventBusRegistry.Get(payer))?.Publish(new PermanentSacrificedEvent(permanent, payer, wasToken));
     }
 }
