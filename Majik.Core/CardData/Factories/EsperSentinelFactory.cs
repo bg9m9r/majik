@@ -171,22 +171,11 @@ public static class EsperSentinelFactory
                 // declines by default (the controller draws — Sentinel's
                 // upside). Without an agent, fall back to the v1 auto-pay-
                 // from-pool posture (Daze / Mana Leak / Cursecatcher).
-                var oppAgent = opponentAgentSelector?.Invoke(caster);
-                if (oppAgent != null)
-                {
-                    var pay = (await oppAgent.ChooseYesNoAsync(
-                        $"Pay {{{x}}} to suppress Esper Sentinel's draw?",
-                        BotIntent.CostToDecline).ConfigureAwait(false));
-                    if (pay && caster.PayMana(ManaCost.Zero.AddGenericCost(x)))
-                        return;
-                    Fx.DrawCards(owner, 1);
-                    return;
-                }
-
-                // v1 auto-pay from the opponent's mana pool. Matches the
-                // Cursecatcher / Daze / Mana Leak posture: if the mana is
-                // sitting in the pool, pay it; otherwise decline → draw.
-                if (caster.PayMana(ManaCost.Zero.AddGenericCost(x)))
+                // Asked through the one resolution payment (#3952, CR 605.3a):
+                // only when the caster can pay, from the pool and untapped sources.
+                if (await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
+                        PaymentOffer.OpponentBenefitsUnless(caster, ManaCost.Zero.AddGenericCost(x), card,
+                            $"{owner.Name} draws a card"), ctx).ConfigureAwait(false))
                 {
                     return;
                 }

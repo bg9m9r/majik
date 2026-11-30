@@ -2095,6 +2095,15 @@ public sealed class RemoteAgent : IPlayerAgent
     }
 
     /// <summary>
+    /// CR 118.3, 605.3a — a cost asked while a spell or ability resolves
+    /// (Mana Leak's tax, a Pact, echo): the person sees the same Yes/No prompt
+    /// (<see cref="YesNoViewDto"/>, answered with <see cref="ChooseYesNoCommand"/>)
+    /// as for an attack tax; on yes the engine follows with the mana prompt.
+    /// </summary>
+    public Task<bool> ChooseToPayAsync(GameContext? ctx, PaymentOffer offer, CancellationToken ct = default)
+        => ChooseYesNoAsync(ctx, offer.Question, offer.SourceName, ct);
+
+    /// <summary>
     /// CR 117.x / 605.1 — wire-shaped Yes/No prompt. Default in
     /// <see cref="IPlayerAgent"/> delegates to the legacy intent-driven
     /// overload which is fine for bot agents but auto-decides for remote

@@ -39,7 +39,7 @@ public sealed class EveryZoneChangeMakesOneNewObjectTests(ITestOutputHelper outp
             await FullGameGateRunner.RunAsync(game, 30, TimeSpan.FromSeconds(90), facade =>
                 facade.EventBus.Subscribe<CardMovedEvent>(e =>
                 {
-                    if (e.Card is not Card card || card is Permanent { IsToken: true }) return;
+                    if (e.Card is not Card card) return; // tokens too (#3973)
                     lock (wrong)
                     {
                         moves++;

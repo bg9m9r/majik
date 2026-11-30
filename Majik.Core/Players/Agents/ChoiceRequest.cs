@@ -80,8 +80,12 @@ public sealed record ChoiceRequest(
     bool Optional = false,
     Func<GameContext, IReadOnlyList<object>>? CandidateGatherer = null,
     ReflexiveTrade? Trade = null,
+    PickForAnother? ForAnother = null,
     bool Cancellable = false)
 {
+    // ForAnother: a pick made for another player (#3880, CR 113.3), so a bot
+    // picks against them (PickForAnotherPlayer.TryChoose). Null elsewhere.
+
     // Trade: on a reflexive "you may" (CR 603.12), what saying yes gives up and
     // what the trigger would target, for a bot to weigh
     // (SacrificeTradePolicy). Not shown to a person; null elsewhere.

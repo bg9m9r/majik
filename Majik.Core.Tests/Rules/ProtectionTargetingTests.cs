@@ -22,7 +22,7 @@ public class ProtectionTargetingTests
         { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
         knight.AddAbility(new ProtectionAbility("red"));
 
-        TargetLegality.CanBeTargetedBy(knight, bolt, _bob).Should().BeFalse();
+        Majik.Core.Targeting.TargetCandidateService.IsTargetableBy(knight, _bob, bolt).Should().BeFalse();
     }
 
     [Fact]
@@ -33,7 +33,7 @@ public class ProtectionTargetingTests
         { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
         knight.AddAbility(new ProtectionAbility("red"));
 
-        TargetLegality.CanBeTargetedBy(knight, counter, _bob).Should().BeTrue();
+        Majik.Core.Targeting.TargetCandidateService.IsTargetableBy(knight, _bob, counter).Should().BeTrue();
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public class ProtectionTargetingTests
         { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
         knight.AddAbility(new ProtectionAbility("red"));
 
-        TargetLegality.CanBeTargetedBy(knight, artifact, _bob).Should().BeTrue();
+        Majik.Core.Targeting.TargetCandidateService.IsTargetableBy(knight, _bob, artifact).Should().BeTrue();
     }
 
     // -----------------------------------------------------------------------
@@ -73,7 +73,7 @@ public class ProtectionTargetingTests
             scope: p => ReferenceEquals(p, source),
             colors: new[] { ManaColor.Red }));
 
-        TargetLegality.CanBeTargetedBy(knight, source, _bob).Should().BeFalse(
+        Majik.Core.Targeting.TargetCandidateService.IsTargetableBy(knight, _bob, source).Should().BeFalse(
             "the source's EFFECTIVE colour (Layer-5 red) triggers protection from red");
     }
 
@@ -96,7 +96,7 @@ public class ProtectionTargetingTests
             scope: p => ReferenceEquals(p, source),
             colors: new[] { ManaColor.Blue }));
 
-        TargetLegality.CanBeTargetedBy(knight, source, _bob).Should().BeTrue(
+        Majik.Core.Targeting.TargetCandidateService.IsTargetableBy(knight, _bob, source).Should().BeTrue(
             "the source's effective colour is blue, so protection from red does not apply");
     }
 }

@@ -173,9 +173,6 @@ public sealed class EffectsEndWhenTheObjectChangesZonesInAGameTests
             () =>
             {
                 spawn = t.Alice.Zones.Battlefield.GetCards().OfType<Creature>().First(c => c.IsToken);
-                // A game-made token has no layers service yet, so a pump on it
-                // does nothing (bg9m9r/majik#3973); wire it as every permanent should be.
-                spawn.ActiveEffects ??= t.Facade.ContinuousEffects;
                 t.PreferTargets.Add(spawn.InstanceId);
                 return LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Giant Growth"));
             },

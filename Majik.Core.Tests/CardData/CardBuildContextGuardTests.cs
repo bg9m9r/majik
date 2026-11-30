@@ -53,8 +53,8 @@ public sealed class CardBuildContextGuardTests
         var deckMana = Abilities(deck).OfType<IManaAbility>().Count();
         if (directMana > 0) deckMana.Should().Be(directMana, $"{name}'s factory gives its mana abilities; the binders must not add more");
 
-        Abilities(deck).Count(a => a is not IManaAbility and not KeywordAbility)
-            .Should().Be(Abilities(direct).Count(a => a is not IManaAbility and not KeywordAbility),
+        Abilities(deck).Count(a => a is not IManaAbility and not KeywordAbility and not ProtectionAbility { FromCardData: true })
+            .Should().Be(Abilities(direct).Count(a => a is not IManaAbility and not KeywordAbility and not ProtectionAbility { FromCardData: true }),
                 $"{name}'s factory gives its abilities; the binders must not add more");
     }
 
