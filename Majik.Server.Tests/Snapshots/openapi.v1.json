@@ -2732,6 +2732,15 @@
           "autoPayAvailable": {
             "type": "boolean"
           },
+          "autoPayCosts": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
           "autoPayUnavailableReason": {
             "oneOf": [
               {
