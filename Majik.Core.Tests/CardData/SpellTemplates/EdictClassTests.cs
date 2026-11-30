@@ -30,12 +30,10 @@ public class EdictClassTests(ITestOutputHelper output)
         "Crackling Doom",
         "Din of the Fireherd",
         "Dispense Justice",
-        "Flare of Malice",
         "Gideon's Triumph",
         "Gix's Command",
         "Perilous Predicament",
         "Riveteers Charm",
-        "Soul Shatter",
         "Structural Collapse",
         "Wing Shards",
     ];
@@ -65,16 +63,22 @@ public class EdictClassTests(ITestOutputHelper output)
     /// at all. No other spell is bound with text left over.</summary>
     private static readonly string[] BoundWithTextLeftOver =
     [
-        // #3538: the edict is bound and the rest of the text is dropped.
+        // #3538: the edict is bound and the rest of the text is dropped (Flare of Malice and
+        // Gideon's Triumph restored: castable before #3876).
+        "Consumed by Greed",
         "Consuming Vapors",
         "Cornered by Black Mages",
+        "Crackling Doom",
         "Cruel Ultimatum",
         "Dark Intimations",
         "Devour Flesh",
+        "Din of the Fireherd",
         "Exile into Darkness",
         "Extract a Confession",
+        "Flare of Malice",
         "Foul-Tongue Invocation",
         "Geth's Verdict",
+        "Gideon's Triumph",
         "Grave Exchange",
         "Invoke Despair",
         "Liliana's Triumph",

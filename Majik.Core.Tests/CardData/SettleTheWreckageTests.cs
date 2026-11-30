@@ -211,7 +211,9 @@ public class SettleTheWreckageTests : IDisposable
 
     private static Land SeedLibraryLand(Player owner, string name)
     {
-        var l = new Land(name);
+        // A basic land is one with the basic supertype (CR 205.4c), not one with a basic's name.
+        var basic = name is "Plains" or "Island" or "Swamp" or "Mountain" or "Forest" or "Wastes";
+        var l = new Land(name, basic ? new[] { CardSupertype.Basic } : null);
         l.SetOwner(owner);
         l.SetController(owner);
         owner.Zones.Library.AddCard(l);

@@ -1,0 +1,1344 @@
+# Instants and sorceries with no spell definition (#3538). Shrink-only: a spell leaves when it
+# becomes castable; none may be added without the owner (checked against the commit before #3889).
+Abandon the Post
+Abnormal Endurance
+Abuelo's Awakening
+Abzan Advantage
+Academic Dispute
+Acolyte's Reward
+Acquire
+Act of Aggression
+Act of Treason
+Act on Impulse
+Ad Nauseam
+Advice from the Fae
+Aether Snap
+Aether Spike
+Aether Tradewinds
+Aetherspouts
+Agadeem's Awakening // Agadeem, the Undercrypt
+Agonizing Memories
+Alchemist's Retrieval
+Alesha's Legacy
+Alive // Well
+All Is Dust
+Allied Assault
+Allies at Last
+Allure of the Unknown
+Alpha Brawl
+Ancient Vendetta
+Angel's Grace
+Angelic Intervention
+Angelsong
+Animist's Awakening
+Animist's Might
+Another Chance
+Another Round
+Apex of Power
+Appeal // Authority
+Arcane Omens
+Arcbond
+Archaic's Agony
+Arm the Cathars
+Arm with Aether
+Armed // Dangerous
+Armed Response
+Armed and Armored
+Army of the Damned
+Arrow Volley Trap
+Artful Dodge
+Artillery Blast
+Ashnod's Intervention
+Asinine Antics
+Aspect of Hydra
+Aspirant's Ascent
+Assault // Battery
+Assault on Osgiliath
+Assure // Assemble
+Atlantis Attacks
+Aura Barbs
+Aura Graft
+Aurelia's Fury
+Auron's Inspiration
+Autumn's Veil
+Avatar's Wrath
+Awaken the Erstwhile
+Awaken the Sleeper
+Awaken the Woods
+Awakening of Vitu-Ghazi
+Awe Strike
+Awe for the Guilds
+Azorius Ploy
+Bala Ged Recovery // Bala Ged Sanctuary
+Balance of Power
+Band Together
+Banishing Stroke
+Banishment Decree
+Banners Raised
+Bar the Door
+Baral's Expertise
+Barge In
+Barrel Down Sokenzan
+Barrier Breach
+Barter in Blood
+Bathe in Light
+Battle Hymn
+Batwing Brume
+Beacon Bolt
+Beacon of Immortality
+Beast Hunt
+Become Brutes
+Bedeck // Bedazzle
+Behind the Mask
+Behold the Beyond
+Beseech the Mirror
+Betrayal at the Vault
+Beyeen Veil // Beyeen Coast
+Beyond the Quiet
+Biogenic Upgrade
+Biomass Mutation
+Biorhythm
+Bioshift
+Bitter Ordeal
+Black Sun's Zenith
+Blackmail
+Blacksmith's Skill
+Blessings of Nature
+Blind with Anger
+Blinding Fog
+Blinkmoth Infusion
+Blitz of the Thunder-Raptor
+Blood Tribute
+Bloodscent
+Bloodsoaked Insight // Sanguine Morass
+Bloody Betrayal
+Blot Out
+Blow Your House Down
+Blue Sun's Twilight
+Bold Defense
+Bolt Bend
+Bond of Discipline
+Bond of Passion
+Boneyard Parley
+Boom // Bust
+Boon of Boseiju
+Boros Fury-Shield
+Boulderfall
+Bouncer's Beatdown
+Bound // Determined
+Brace for Impact
+Break Out
+Break of Day
+Breaking // Entering
+Bribery
+Bridgeworks Battle // Tanglespan Bridgeworks
+Brilliant Spectrum
+Brilliant Ultimatum
+Broadcast Takeover
+Brought Back
+Built to Smash
+Bulk Up
+Burn Bright
+Burn at the Stake
+Burning Curiosity
+Burst of Speed
+Bury in Books
+By Invitation Only
+Cached Defenses
+Calamitous Cave-In
+Calamity's Wake
+Call Damage Control
+Call for Blood
+Call to the Netherworld
+Camaraderie
+Candles' Glow
+Cankerous Thirst
+Carnival // Carnage
+Cartographer's Survey
+Catch // Release
+Cathartic Parting
+Caught Red-Handed
+Cauldron Haze
+Cauldron's Gift
+Cease // Desist
+Celestial Flare
+Cerebral Eruption
+Chain Reaction
+Chameleon Blur
+Channel Harm
+Chaotic Backlash
+Chaotic Transformation
+Charge
+Charge Across the Araba
+Charge of the Forever-Beast
+Chef's Kiss
+Chemister's Trick
+Chocobo Kick
+Choice of Damnations
+Choking Fumes
+Chronomantic Escape
+Claim // Fame
+Claim the Firstborn
+Clarion Ultimatum
+Claws Out
+Cleaver Riot
+Clinging Mists
+Clockspinning
+Close Encounter
+Coalition Victory
+Coax from the Blind Eternities
+Collected Conjuring
+Collision // Colossus
+Collision Course
+Combustion Technique
+Comet Storm
+Command the Dreadhorde
+Commandeer
+Commencement of Festivities
+Commit // Memory
+Commune with Lava
+Confiscation Coup
+Conflagrate
+Conflux
+Congregation at Dawn
+Connive // Concoct
+Consecrate // Consume
+Consign // Oblivion
+Consult the Star Charts
+Consume the Meek
+Consuming Corruption
+Coordinated Barrage
+Coordinated Charge
+Corpse Explosion
+Corpse Lunge
+Corrupt
+Cosmic Epiphany
+Cosmium Confluence
+Crack the Earth
+Crackle with Power
+Cranial Extraction
+Crash Landing
+Creeping Renaissance
+Crime // Punishment
+Crippling Fear
+Cruelclaw's Heist
+Crush Underfoot
+Cryoclasm
+Crypsis
+Culling Mark
+Culling Ritual
+Culling Sun
+Curse of the Cabal
+Curse of the Swine
+Curse of the Werefox
+Cut // Ribbons
+Cut Your Losses
+Cut of the Profits
+Cut the Tethers
+Cytoshape
+Dance of Shadows
+Dance of the Manse
+Dance of the Skywise
+Daring Discovery
+Dark Bargain
+Dark Deal
+Darkness
+Darkness Descends
+Dauntless Unity
+Dawnglow Infusion
+Day of Black Sun
+Dazzling Reflection
+Dead // Gone
+Dead Drop
+Dead Reckoning
+Dead of Winter
+Deadly Brew
+Death Cloud
+Deathbellow War Cry
+Debt to the Deathless
+Deem Inferior
+Defend the Celestus
+Defend the Hearth
+Deflecting Palm
+Deflection
+Deglamer
+Delirium Skeins
+Deliver Unto Evil
+Deluge
+Demonic Bargain
+Demonic Gifts
+Deploy the Gatewatch
+Depose // Deploy
+Descent of the Dragons
+Desperate Ritual
+Destined // Lead
+Destined Confrontation
+Desynchronization
+Devastating Onslaught
+Devastation Tide
+Dichotomancy
+Die Young
+Diminish
+Dimir Machinations
+Dinosaur Stampede
+Dire Downdraft
+Disarm
+Disaster Radius
+Discontinuity
+Discover the Impossible
+Discovery // Dispersal
+Dispense Justice
+Displace
+Displacement Wave
+Display of Power
+Dispossess
+Disturbed Slumber
+Disturbing Plot
+Divergent Equation
+Divide by Zero
+Divine Deflection
+Divine Reckoning
+Divine Smite
+Dogpile
+Double Major
+Doublecast
+Dovin's Dismissal
+Down // Dirty
+Downsize
+Draconic Intervention
+Drag to the Bottom
+Dragonclaw Strike
+Dragonrage
+Dragonshift
+Dragonstorm
+Dramatic Entrance
+Dramatic Reversal
+Dread Fugue
+Dreadful as the Storm
+Dreadwaters
+Dream Harvest
+Dream Salvage
+Dreams of Steel and Oil
+Drill Bit
+Driven // Despair
+Dromoka's Gift
+Drown in Filth
+Dual Shot
+Dual Strike
+Dubious Challenge
+Duel for Dominance
+Duneblast
+Dusk // Dawn
+Early Harvest
+Earth's Mightiest Heroes
+Earthbending Lesson
+Earthen Arms
+Echocasting Symposium
+Ecological Appreciation
+Eerie Interference
+Eerie Ultimatum
+Ego Erasure
+Elemental Teachings
+Elemental Uprising
+Eliminate the Competition
+Emergent Ultimatum
+Emeria's Call // Emeria, Shattered Skyclave
+Empty the Catacombs
+Encircling Fissure
+End of the Hunt
+Endless Detour
+Endure
+Enduring Ideal
+Engulf the Shore
+Enshrined Memories
+Enter the Avatar State
+Enter the Infinite
+Enter the Unknown
+Entrancing Melody
+Epic Experiment
+Epiphany at the Drownyard
+Erratic Mutation
+Escape to the Wilds
+Esper Origins // Summon: Esper Maduin
+Essence Harvest
+Eternal Dominion
+Eternal Isolation
+Ethereal Ambush
+Ethereal Guidance
+Ethereal Haze
+Evacuation
+Evangelize
+Even the Score
+Evil's Thrall
+Executioner's Swing
+Exert Influence
+Exhaustion
+Expand the Sphere
+Expansion // Explosion
+Expel the Unworthy
+Explosive Entry
+Explosive Revelation
+Exponential Growth
+Extinction Event
+Eyeblight Massacre
+Failure // Comply
+Faith's Shield
+Fall of the Titans
+Fancy Footwork
+Far // Away
+Farm // Market
+Farsight Ritual
+Fast // Furious
+Fatal Fissure
+Fatal Frenzy
+Fate Transfer
+Fateful Handoff
+Fateful Showdown
+Fathom Trawl
+Feast of Flesh
+Feedback Bolt
+Feign Death
+Fell the Profane // Fell Mire
+Feral Encounter
+Fertilid's Favor
+Festergloom
+Festive Funeral
+Field Trip
+Fierce Invocation
+Fierce Retribution
+Final Judgment
+Final Parting
+Final Punishment
+Finale of Promise
+Finale of Revelation
+Find // Finality
+Fire Giant's Fury
+Fire Magic
+Fireball
+Firemind's Foresight
+First Day of Class
+Flare of Fortitude
+Flesh // Blood
+Flood of Tears
+Floodwaters
+Flotsam // Jetsam
+Flower // Flourish
+Flowstone Slide
+Flunk
+Focus Fire
+Fog
+Foggy Swamp Visions
+Follow the Lumarets
+Foray of Orcs
+Forced Landing
+Forfend
+Forge Armor
+Forging the Anchor
+Fork in the Road
+Formless Nurturing
+Fortifying Draught
+Fortune's Favor
+Fossil Find
+Foul Renewal
+Fractalize
+Frantic Firebolt
+Fraying Omnipotence
+Friendly Fire
+Friendly Rivalry
+From Father to Son
+Frontline Rush
+Fulgent Distraction
+Full Steam Ahead
+Full Throttle
+Furious Resistance
+Fury of the Horde
+Fuss // Bother
+Gaea's Will
+Galuf's Final Act
+Galvanic Bombardment
+Galvanic Iteration
+Galvanic Relay
+Gandalf's Sanction
+Gates Ablaze
+Gather Specimens
+Gaze of Adamaro
+Gaze of Granite
+Genesis Ultimatum
+Geosurge
+Germination Practicum
+Ghastly Conscription
+Ghostform
+Ghostway
+Gideon's Battle Cry
+Gideon's Sacrifice
+Gift of Tusks
+Gift of the Gargantuan
+Gift of the Viper
+Gilded Light
+Give // Take
+Glacial Revelation
+Glamerdye
+Gleam of Resistance
+Glistening Dawn
+Glorious Charge
+Glorious End
+Go Nuts!
+Goatnap
+Goblin Gathering
+Govern the Guildless
+Graceful Reprieve
+Graceful Takedown
+Granulate
+Grasping Current
+Grave Strength
+Great Teacher's Decree
+Great Train Heist
+Green Sun's Twilight
+Grim Captain's Call
+Grim Contest
+Grim Reminder
+Grim Return
+Grind // Dust
+Ground Assault
+Ground Rift
+Gruesome Encore
+Gruesome Menagerie
+Gruesome Slaughter
+Guardians' Pledge
+Guttural Response
+HULK SMASH!
+Hagra Mauling // Hagra Broodpit
+Hail of Arrows
+Hallow
+Hallowed Burial
+Harm's Way
+Harmless Assault
+Harmless Offering
+Harness Infinity
+Harrow
+Harsh Sustenance
+Haunting Echoes
+Haunting Voyage
+Hazardous Conditions
+Haze of Pollen
+Haze of Rage
+Hazoret's Undying Fury
+Head Games
+Heal the Scars
+Heartwarming Redemption
+Heaven // Earth
+Heed the Mists
+Hellion Eruption
+Heroic Charge
+Hew the Entwood
+Hex Magic
+Hide // Seek
+Hide in Plain Sight
+Hide on the Ceiling
+Hideous Visage
+Hijack
+Hindervines
+Hit // Run
+Hit the Mother Lode
+Hobbit's Sting
+Hold at Bay
+Hold the Line
+Holy Day
+Honorable Passage
+Hostile Negotiations
+Hour of Eternity
+Howl of the Horde
+Hubris
+Hunt Down
+Hunt the Hunter
+Hunter's Ambush
+Hunter's Insight
+Hunter's Prowess
+Hunters' Feast
+Hunting Wilds
+Hurkyl's Final Meditation
+Hustle // Bustle
+Hydroform
+Ice Magic
+Ichor Explosion
+Identity Crisis
+Ignite Memories
+Ill-Timed Explosion
+Imaginary Threats
+Immortal Servitude
+Imp's Mischief
+Impractical Joke
+Improvisation Capstone
+In Oketra's Name
+In Thrall to the Pit
+Incite
+Incite Hysteria
+Increasing Confusion
+Increasing Vengeance
+Incriminate
+Incubation // Incongruity
+Index
+Induce Despair
+Inevitable Betrayal
+Inferno Jet
+Infinite Obliteration
+Infuse with the Elements
+Inner Calm, Outer Strength
+Inner Fire
+Inquisitor's Snare
+Inscription of Abundance
+Inscription of Insight
+Inscription of Ruin
+Inspired Charge
+Insult // Injury
+Integrity // Intervention
+Intervention Pact
+Into the Core
+Into the Fray
+Into the Night
+Into the North
+Inundate
+Invade the City
+Invert // Invent
+Invert Polarity
+Invert the Skies
+Invincible Hymn
+Invoke Calamity
+Invoke the Winds
+Ire of Kaminari
+Irencrag Feat
+Jace's Ruse
+Jarad's Orders
+Jaws of Stone
+Jaya's Immolating Inferno
+Jolted Awake
+Joraga Invocation
+Jump Scare
+Jwari Disruption // Jwari Ruins
+Kabira Takedown // Kabira Plateau
+Kaleidoscorch
+Kamahl's Druidic Vow
+Kari Zev's Expertise
+Kayla's Reconstruction
+Kazuul's Fury // Kazuul's Cliffs
+Kefnet's Last Word
+Khalni Ambush // Khalni Territory
+Killing Wave
+Kindle the Carnage
+Kitsune's Technique
+Kjeldoran War Cry
+Klothys's Design
+Knowledge Exploitation
+Kor Dirge
+Kruphix's Insight
+Kytheon's Tactics
+Lair Delve
+Last March of the Ents
+Lavalanche
+Lead the Stampede
+Leave // Chance
+Legion Leadership // Legion Stronghold
+Leonardo's Technique
+Let's Play a Game
+Lethargy Trap
+Lich-Knights' Conquest
+Lifecraft Awakening
+Light Up the Stage
+Lightning Storm
+Liliana's Influence
+Limits of Solidarity
+Lively Dirge
+Living Destiny
+Longstalk Brawl
+Lost Hours
+Lost Legacy
+Lost in Space
+Lost to Legend
+Louisoix's Sacrifice
+Lucid Dreams
+Lullmage's Domination
+Luminesce
+Lyev Decree
+Macabre Mockery
+Machinate
+Magmatic Chasm
+Magnetic Flux
+Magnetic Theft
+Make Your Own Luck
+Make a Stand
+Make a Wish
+Makindi Stampede // Makindi Mesas
+Malakir Rebirth // Malakir Mire
+Mana Geyser
+Mana Seism
+Manifest Dread
+March from the Tomb
+March of Swirling Mist
+Mark for Death
+Mark of Mutiny
+Marsh Casualties
+Marshaling Cry
+Mascot Interception
+Mass Manipulation
+Mass Polymorph
+Massive Raid
+Master Warcraft
+Mathemagics
+Meeting of the Five
+Meltdown
+Memoricide
+Memories Returning
+Memory Deluge
+Memory Plunder
+Mending Hands
+Mercurial Transformation
+Mercy Killing
+Metal Fatigue
+Metallic Mastery
+Meteor Swarm
+Michelangelo's Technique
+Mimeofacture
+Mind Bend
+Mind Funeral
+Mind Grind
+Mind Shatter
+Mind Spring
+Mind into Matter
+Mindblaze
+Mindbreak Trap
+Mine Excavation
+Minions' Murmurs
+Mire's Toll
+Mirrorform
+Mirrorweave
+Misleading Motes
+Mitotic Manipulation
+Mnemonic Betrayal
+Mnemonic Nexus
+Molten Collapse
+Molten Note
+Molten Psyche
+Moment of Reckoning
+Moment of Truth
+Monastery Raid
+Monomania
+Monstrous Emergence
+Monstrous Onslaught
+Moonhold
+Moonlace
+Moonlight Bargain
+Moonlight Hunt
+Moonmist
+Morbid Curiosity
+Mordenkainen's Polymorph
+Morningtide's Light
+Mouth // Feed
+Mulch
+Multiversal Incursion
+Murdock's Crusade
+Murmurs from Beyond
+Mutant Chain Reaction
+Mutant's Prey
+Mutinous Massacre
+Mystic Reflection
+Mystic Repeal
+Mythos of Brokkos
+Mythos of Snapdax
+Mythos of Vadrok
+Nahiri's Sacrifice
+Narset's Reversal
+Natural Affinity
+Natural Obsolescence
+Nature's Way
+Necromentia
+Necrotic Wound
+Neutralize the Guards
+Never // Return
+Neverending Torment
+New Way Forward
+Nightbird's Clutches
+Nightcreep
+Nightmare Incursion
+Nightmare's Thirst
+Nightmarish End
+Nissa's Encouragement
+Nissa's Pilgrimage
+Nissa's Triumph
+Noggin Whack
+Not Dead After All
+Noxious Assault
+Odds // Ends
+Officious Interrogation
+Oketra's Last Mercy
+Oko's Hospitality
+Ondu Inversion // Ondu Skyruins
+Ondu Rising
+One with Nothing
+One with the Machine
+Onward // Victory
+Oona's Grace
+Open the Vaults
+Open the Way
+Orcish Medicine
+Outflank
+Outlaws' Fury
+Outnumber
+Outrageous Robbery
+Over the Top
+Overblaze
+Overcome
+Overpowering Attack
+Overrun
+Overwhelming Stampede
+Ovinize
+Pain 101
+Pain's Reward
+Panic Attack
+Parallectric Feedback
+Part the Veil
+Past in Flames
+Path of Anger's Flame
+Patriarch's Bidding
+Pay No Heed
+Peak Eruption
+Peel from Reality
+Peer Past the Veil
+Peer into the Abyss
+Pelakka Predation // Pelakka Caverns
+Perilous Predicament
+Perish the Thought
+Persecute
+Pestilent Cauldron // Restorative Burst
+Pillage the Bog
+Pitiless Carnage
+Plague of Vermin
+Planar Genesis
+Planewide Celebration
+Plated Onslaught
+Plow Under
+Pollen Lullaby
+Polliwallop
+Polymorphist's Jest
+Portent of Calamity
+Postmortem Lunge
+Power of Persuasion
+Pox Plague
+Practiced Offense
+Practiced Tactics
+Praetor's Counsel
+Praetor's Grasp
+Predator's Rapport
+Predatory Focus
+Predatory Rampage
+Prepare // Fight
+Preposterous Proportions
+Presumed Dead
+Price of Betrayal
+Price of Loyalty
+Pride of Conquerors
+Primal Surge
+Profit // Loss
+Protect // Serve
+Providence
+Psychic Drain
+Psychic Spiral
+Pull from Eternity
+Pull from Tomorrow
+Pulse of the Dross
+Punishing Punch
+Pure // Simple
+Pure Intentions
+Pursue Glory
+Pyrotechnics
+Pyrrhic Revival
+Pyrrhic Strike
+Quag Feast
+Quicksilver Geyser
+Radiant Flames
+Rags // Riches
+Raise the Past
+Rakdos's Return
+Rally of Wings
+Rally the Ancestors
+Rally the Forces
+Rally the Peasants
+Rally to Battle
+Rallying Roar
+Random Encounter
+Ranger's Path
+Ravenous Trap
+Ravnica at War
+Razia's Purification
+Razor Barrier
+Razorgrass Ambush // Razorgrass Field
+Ready // Willing
+Reality Heist
+Realms Uncharted
+Reap Intellect
+Reap the Past
+Reason // Believe
+Rebuild
+Rebuild the City
+Rebuking Ceremony
+Reckless Impulse
+Reclaim
+Reconstruct History
+Recurring Insight
+Red Sun's Twilight
+Redeem
+Redirect
+Redirect Lightning
+Reduce // Rubble
+Reduce to Dreams
+Reenact the Crime
+Reforge the Soul
+Refraction Trap
+Refuse // Cooperate
+Regenerate
+Reiterate
+Relentless Advance
+Relentless Assault
+Relic's Roar
+Relive the Past
+Rend Spirit
+Renounce the Guilds
+Repair and Recharge
+Repay in Kind
+Repeated Reverberation
+Repel the Abominable
+Repudiate // Replicate
+Repulsive Mutation
+Rescue from the Underworld
+Research // Development
+Response // Resurgence
+Restoration Magic
+Restoration Seminar
+Restore Balance
+Restore the Peace
+Retether
+Retract
+Return the Favor
+Return to Action
+Return to the Sewers
+Revealing Wind
+Revenge of the Hunted
+Reverberate
+Reversal of Fortune
+Reverse Damage
+Reverse the Sands
+Revitalizing Repast // Old-Growth Grove
+Revival // Revenge
+Revive the Fallen
+Reweave
+Ricochet Trap
+Righteous Charge
+Righteousness
+Rise // Fall
+Rise and Shine
+Rise from the Wreck
+Rise of the Dark Realms
+Rise of the Witch-king
+Rishkar's Expertise
+Rite of Ruin
+Rite of Undoing
+Rivals' Duel
+River's Grasp
+River's Rebuke
+Road // Ruin
+Road Rage
+Roar of Challenge
+Roar of Jukai
+Roar of Reclamation
+Roar of the Crowd
+Rob the Archives
+Rockalanche
+Roil's Retribution
+Role Reversal
+Rolling Thunder
+Rona's Vortex
+Rookie Mistake
+Root Snare
+Rough // Tumble
+Rumbling Rockslide
+Run Amok
+Run Away Together
+Run Behind
+Run Out of Town
+Run Over
+Runeflare Trap
+Runic Repetition
+Rush of Blood
+Rush of Dread
+Rush of Inspiration // Crackling Falls
+Ruthless Invasion
+Sadistic Sacrament
+Safe Passage
+Said // Done
+Sanctified Charge
+Sanguimancy
+Sanguine Sacrament
+Sanity Grinding
+Sauron's Ransom
+Savage Summoning
+Saving Grasp
+Scale Blessing
+Scale Up
+Scapeshift
+Scarab Feast
+Scheming Symmetry
+Scrambleverse
+Scrapyard Salvo
+Scrounge
+Sea Gate Restoration // Sea Gate, Reborn
+Sea God's Scorn
+Search Warrant
+Season of the Bold
+Seasons Past
+Secret Salvage
+Secret of Bloodbending
+See Double
+Seismic Sense
+Seismic Stomp
+Seismic Strike
+Seize the Storm
+Sejiri Shelter // Sejiri Glacier
+Selective Memory
+Selective Snare
+Self-Destruct
+Self-Inflicted Wound
+Serene Remembrance
+Serpentine Ambush
+Shackles of Treachery
+Shadow Prophecy
+Shadow of the Enemy
+Shadow of the Grave
+Shadows' Verdict
+Shape Anew
+Shard Convergence
+Shattered Perception
+Shatterskull Smashing // Shatterskull, the Hammer Pass
+Shielded Passage
+Shieldmate's Blessing
+Shields of Velis Vel
+Shifting Borders
+Shifting Grift
+Shifting Loyalties
+Shining Shoal
+Shred Memory
+Shrewd Negotiation
+Shrouded Lore
+Shunt
+Sibling Rivalry
+Sideswipe
+Siege of Towers
+Sigil Blessing
+Signal the Clans
+Silence
+Silundi Vision // Silundi Isle
+Silver Scrutiny
+Single Combat
+Sink into Stupor // Soporific Springs
+Sins of the Past
+Siphon Insight
+Skulduggery
+Skyclave Plunder
+Skyreaping
+Slash of Light
+Slaughter Games
+Slaughter the Strong
+Slave of Bolas
+Smell Fear
+Smuggler's Surprise
+Solar Blaze
+Solidarity
+Solstice Revelations
+Song-Mad Treachery // Song-Mad Ruins
+Sorceress's Schemes
+Soul Parry
+Soul Summons
+Soul Transfer
+Soul's Grace
+Soul's Majesty
+Soul's Might
+Soulblast
+Soulquake
+Soulscour
+Sozin's Comet
+Space-Time Anomaly
+Spare from Evil
+Spark of Creativity
+Sparkmage's Gambit
+Spelltwine
+Sphinx's Decree
+Sphinx's Revelation
+Spikefield Hazard // Spikefield Cave
+Spinning Wheel Kick
+Spiraling Embers
+Spire Barrage
+Spitting Earth
+Splendid Agony
+Split the Party
+Spoils of the Vault
+Spreading Flames
+Spreading Insurrection
+Spring // Mind
+Spry and Mighty
+Square Up
+Squirming Emergence
+Start // Finish
+Start Your Engines
+Startled Awake // Persistent Nightmare
+Startling Development
+Status // Statue
+Stave Off
+Steam Augury
+Step Between Worlds
+Step Through
+Stolen Goods
+Stolen Uniform
+Stonefury
+Storm the Festival
+Storm the Seedcore
+Strange Inversion
+Strategic Betrayal
+Stream of Life
+Strength in Numbers
+Strength of Cedars
+Strength of Solidarity
+Strength of Will
+Strength of the Pack
+Strength of the Tajuru
+Strip Bare
+Stronghold Discipline
+Structural Collapse
+Struggle // Survive
+Struggle for Sanity
+Stump Stomp // Burnwillow Clearing
+Sudden Disappearance
+Sudden Impact
+Sudden Setback
+Sudden Spoiling
+Summary Dismissal
+Summoning Trap
+Sunbringer's Touch
+Sundering Eruption // Volcanic Fissure
+Sunfall
+Supernatural Stamina
+Supply // Demand
+Suppression Ray // Orderly Plaza
+Surge of Zeal
+Surreal Memoir
+Surrounded by Orcs
+Swallowed by Leviathan
+Swarm Surge
+Swat Away
+Sway of the Stars
+Swell of Courage
+Swerve
+Swift Justice
+Switcheroo
+Sword-Point Diplomacy
+Sylvan Awakening
+Synchronized Charge
+Systems Override
+Take for a Ride
+Take to the Streets
+Talara's Bane
+Talent of the Telepath
+Tandem Takedown
+Tanglesap
+Tasha's Hideous Laughter
+Tasigur's Cruelty
+Tawnos's Tinkering
+Teach by Example
+Tears of Rage
+Telemin Performance
+Telling Time
+Temporal Eddy
+Temporal Intervention
+Tempted by the Oriq
+Tenacity
+Tendrils of Corruption
+Tentative Connection
+Tergrid's Shadow
+Terminal Velocity
+Terminus
+Terrific Team-Up
+Terrifying Presence
+Terror Tide
+Test of Faith
+The Elderspell
+The Great Aurora
+The Last Ronin's Technique
+The Ring Goes South
+Thieves' Auction
+Thought Distortion
+Thought Hemorrhage
+Thoughts of Ruin
+Thoughtweft Gambit
+Thrash // Threat
+Threats Undetected
+Thrive
+Throes of Chaos
+Through the Breach
+Thunder Magic
+Thunder Salvo
+Thunderous Debut
+Thwart the Enemy
+Tifa's Limit Break
+Time Stop
+Titanic Ultimatum
+Together as One
+Toil // Trouble
+Too Evil to Stay Dead
+Tortoise Formation
+Tourach's Canticle
+Tower Above
+Tower Defense
+Tracker's Instincts
+Trade the Helm
+Tragic Arrogance
+Trait Doctoring
+Traitor's Clutch
+Traitorous Greed
+Traitorous Instinct
+Transgress the Mind
+Trapfinder's Trick
+Traumatize
+Treacherous Urge
+Treason of Isengard
+Trial // Error
+Trial of Agony
+Trickbind
+Trickster's Stratagem
+Trip Up
+Triumph of the Hordes
+Triumphant Chomp
+Tromp the Domains
+True Polymorph
+Truth or Tale
+Tunnel Vision
+Turn // Burn
+Turn Against
+Turn the Tables
+Turn to Dust
+Turn to Frog
+Turntimber Symbiosis // Turntimber, Serpentine Wood
+Turtles Forever
+Turtles in Time
+Twincast
+Twist Allegiance
+Twisted Fealty
+Tyrannize
+Unbreakable Formation
+Uncharted Voyage
+Uncovered Clues
+Under the Skin
+Undercity Upheaval
+Undying Evil
+Undying Flames
+Unearthly Blizzard
+Unexpected Fangs
+Unexpected Request
+Unexpected Results
+Unforge
+United Battlefront
+Unleash Fury
+Unlucky Drop
+Unmarked Grave
+Unmoored Ego
+Unnerving Grasp
+Unravel the Aether
+Unstable Experiment
+Unwilling Recruit
+Upheaval
+Uproot
+Urgent Exorcism
+Urgent Necropsy
+Urza's Ruinous Blast
+Valakut Awakening // Valakut Stoneforge
+Valgavoth's Onslaught
+Valor Made Real
+Vampiric Fury
+Vanish from Sight
+Vastwood Fortification // Vastwood Thicket
+Venarian Glimmer
+Vengeant Earth
+Verdant Mastery
+Victimize
+Viewpoint Synchronization
+Vigean Intuition
+Villainous Wealth
+Vincent's Limit Break
+Vine Snare
+Violent Ultimatum
+Virtue of Courage // Embereth Blaze
+Virtue of Knowledge // Vantress Visions
+Virtue of Loyalty // Ardenvale Fealty
+Virtue of Persistence // Locthwain Scorn
+Virtue of Strength // Garenbrig Growth
+Vision Quest
+Vivien's Invocation
+Volatile Claws
+Volcanic Rush
+Volcanic Salvo
+Wail of the Forgotten
+Wake to Slaughter
+War Flare
+War Report
+Wargate
+Warhorn Blast
+Warp World
+Warped Physique
+Warrant // Warden
+Warrior's Honor
+Water Wings
+Waterlogged Teachings // Inundated Archive
+Waves of Aggression
+Waxing Moon
+Weight of Spires
+Weird Harvest
+Welcome to the Fold
+Welding Sparks
+Wheel of Fate
+Wheel of Potential
+Whelming Wave
+Whims of the Fates
+Whiplash Trap
+Whirlwind Denial
+Whispering Madness
+Widespread Brutality
+Widow's Bite
+Wild Onslaught
+Wild Ricochet
+Wild Shape
+Wild Swing
+Wildcall
+Windborne Charge
+Winding Way
+Winds of Qal Sisma
+Wing Shards
+Wings of Velis Vel
+Wisdom of Ages
+Wisecrack
+Witch's Vengeance
+Witness the End
+Wojek Siren
+World at War
+Worldfire
+Worldly Counsel
+Worldpurge
+Worlds Within Worlds
+Worst Fears
+Wrangle
+Wrap in Flames
+Wrap in Vigor
+Wrenn's Resolve
+Write into Being
+Zealous Display
+Zealous Persecution
+Zenith Flare
+Zimone's Experiment
+Zof Consumption // Zof Bloodbog
+Zombie Apocalypse
+Zoyowa's Justice

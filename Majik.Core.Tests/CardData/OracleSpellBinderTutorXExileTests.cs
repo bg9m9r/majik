@@ -19,7 +19,7 @@ public class OracleSpellBinderTutorXExileTests
     public void SearchYourLibraryForLand_MovesFirstMatchToHand()
     {
         var mtn = new Land("Mountain") { Owner = _alice, Zone = ZoneType.Library };
-        var forest = new Land("Forest") { Owner = _alice, Zone = ZoneType.Library };
+        var forest = new Land("Forest", new[] { Majik.Core.Cards.Types.CardSupertype.Basic }, new[] { Majik.Core.Cards.Types.CardSubtype.Forest }) { Owner = _alice, Zone = ZoneType.Library };
         var bear = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Zone = ZoneType.Library };
         _alice.Zones.Library.AddCard(mtn);
         _alice.Zones.Library.AddCard(forest);
@@ -252,7 +252,7 @@ public class OracleSpellBinderTutorXExileTests
     public void Bind_SearchLandToBattlefieldTapped_FetchesBasicLandTapped()
     {
         var alice = new Player("Alice", 20);
-        var forest = new Land("Forest") { Owner = alice, Zone = ZoneType.Library };
+        var forest = new Land("Forest", new[] { Majik.Core.Cards.Types.CardSupertype.Basic }, new[] { Majik.Core.Cards.Types.CardSubtype.Forest }) { Owner = alice, Zone = ZoneType.Library };
         var bear = new Creature("Bear", "1G", 2, 2) { Owner = alice, Zone = ZoneType.Library };
         alice.Zones.Library.AddCard(bear);
         alice.Zones.Library.AddCard(forest);
@@ -278,7 +278,7 @@ public class OracleSpellBinderTutorXExileTests
     public void Bind_SearchLandToBattlefieldUntapped_FetchesBasicLandUntapped()
     {
         var alice = new Player("Alice", 20);
-        var forest = new Land("Forest") { Owner = alice, Zone = ZoneType.Library };
+        var forest = new Land("Forest", new[] { Majik.Core.Cards.Types.CardSupertype.Basic }, new[] { Majik.Core.Cards.Types.CardSubtype.Forest }) { Owner = alice, Zone = ZoneType.Library };
         alice.Zones.Library.AddCard(forest);
 
         var def = OracleSpellBinder.Bind(

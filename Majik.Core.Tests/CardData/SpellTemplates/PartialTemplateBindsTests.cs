@@ -21,10 +21,10 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
     private static readonly EmbeddedCardRepository Repo = new();
 
     // Shrink-only: lower these as spells leave the list; never raise them.
-    private const int UnimplementedCount = 2416;
-    private const int ImplementedCount = 89;
+    private const int UnimplementedCount = 2405;
+    private const int ImplementedCount = 88;
     private const int BuiltInDeckCount = 20;
-    private const int KeptForTheBusCount = 56;
+    private const int KeptForTheBusCount = 55;
 
     [Fact]
     public void EverySpellBoundWithTextLeftOver_IsListed_AndEveryListedSpellStillIs()
@@ -32,6 +32,7 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
         var factory = new ScryfallCardFactory(Repo);
         var caster = new Player("Alice", 20);
         var partial = new List<string>();
+        var notCastable = new List<string>();
         foreach (var e in Repo.Search(null, false, int.MaxValue))
         {
             var types = TypeLineParser.Parse(e.TypeLine).Types;
@@ -40,7 +41,17 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
             try { source = factory.LookupSpellDefinitionWithSource(e.Name, caster, _ => null!, card: factory.Create(e.Name, caster)).Source; }
             catch (ArgumentNullException) { continue; } // a factory needing a live game service; covered in a game
             if (source == ScryfallCardFactory.SpellDefinitionSource.PartialTemplate) partial.Add(e.Name);
+            if (source == ScryfallCardFactory.SpellDefinitionSource.None) notCastable.Add(e.Name);
         }
+
+        // Nothing becomes uncastable without the owner's decision: the spells
+        // with no definition are the committed list (taken against the commit
+        // before #3889, whose losses PR 1 restored), and it only shrinks.
+        var known = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "CardData", "SpellTemplates", "NotCastableSpells.txt"))
+            .Where(l => l.Length > 0 && !l.StartsWith('#')).ToHashSet(StringComparer.Ordinal);
+        foreach (var n in notCastable.Except(known)) output.WriteLine($"newly not castable: {n}");
+        notCastable.Except(known).Should().BeEmpty("no spell castable before may become uncastable");
+        known.Except(notCastable).Should().BeEmpty("a spell that became castable leaves NotCastableSpells.txt (shrink-only)");
 
         var listed = PartialTemplateBinds.UnimplementedNames
             .Concat(PartialTemplateBinds.ImplementedCards.Keys)
