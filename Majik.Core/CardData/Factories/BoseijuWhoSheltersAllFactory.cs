@@ -98,7 +98,7 @@ public static class BoseijuWhoSheltersAllFactory
             controller: owner,
             manaGenerated: ManaCost.Parse("C"),
             canActivateCheck: () => !land.IsTapped && Majik.Core.Rules.LifePayment.CanPay(owner, LifeCost),
-            additionalCostPayer: p => p.LoseLife(LifeCost));
+            additionalCostPayer: ManaAbilityCosts.PayLife(LifeCost));
 
         // ----------------------------------------------------------------
         // "If that mana is spent on an instant or sorcery spell, that spell

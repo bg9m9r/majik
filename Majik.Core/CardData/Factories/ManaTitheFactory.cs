@@ -36,9 +36,6 @@ public static class ManaTitheFactory
     public const string CardName = "Mana Tithe";
     public const string PrintedManaCost = "{W}";
 
-    /// <summary>Pay-or-counter rider (CR 118.4 — "unless its controller pays {1}").</summary>
-    public const int UnlessPayGeneric = 1;
-
     public static CardDef Define() => CardDef.Instant(CardName, PrintedManaCost);
 
     public static Instant Create(Player owner) =>
@@ -53,8 +50,11 @@ public static class ManaTitheFactory
     /// </summary>
     public static SpellDefinition BuildSpellDefinition(
         Func<object, object> targetResolver,
-        Majik.Core.Stack.Stack? stack)
+        Majik.Core.Stack.Stack? stack,
+        int? unlessPay = null)
     {
+        // The amount is the printed one (CR 118.12), read from the text (#3952).
+        var amount = unlessPay ?? Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterUnlessPayTemplate.PrintedAmountOf(CardName);
         ArgumentNullException.ThrowIfNull(targetResolver);
 
         return new SpellDefinition(
@@ -70,11 +70,20 @@ public static class ManaTitheFactory
                     // pay to keep it on the stack; counter on no / can't afford
                     // (CR 701.5). See PayUnlessCounterRider.
                     Majik.Core.Primitives.PayUnlessCounterRider.Build(
-                        $"Mana Tithe — counter target spell unless its controller pays {{{UnlessPayGeneric}}}",
+                        $"Mana Tithe — counter target spell unless its controller pays {{{amount}}}",
                         stack,
                         () => targetResolver(raw) as ISpell,
-                        unlessPayN: UnlessPayGeneric),
+                        unlessPayN: amount),
                 };
             });
     }
+
+    /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// definition-first, so no counter template binds this card in part (#3952).
+    /// The target's controller is asked to pay through the shared resolution
+    /// payment (CR 118.3, 605.3a).
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Resolver, ctx.Stack, Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterUnlessPayTemplate.PrintedAmount(ctx.Text));
 }

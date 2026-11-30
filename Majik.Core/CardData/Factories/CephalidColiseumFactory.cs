@@ -88,7 +88,7 @@ public static class CephalidColiseumFactory
             controller: owner,
             manaGenerated: ManaCost.Parse("U"),
             canActivateCheck: () => !land.IsTapped,
-            additionalCostPayer: p => p.LoseLife(1)));
+            additionalCostPayer: ManaAbilityCosts.DealsDamage(1)));
 
         // ----------------------------------------------------------------
         // Threshold — {U}, {T}, Sacrifice this land:

@@ -14,8 +14,8 @@ namespace Majik.Core.CardData.Factories;
 /// Legendary Creature — Human Shaman 4/5. Oracle text:
 ///   "Delve (Each card you exile from your graveyard while casting this
 ///    spell pays for {1}.)
-///    {B}{G}{U}: Target opponent chooses a card in your graveyard. Return
-///    that card to your hand. Activate only as a sorcery."
+///    {2}{G/U}{G/U}: Mill two cards, then return a nonland card of an
+///    opponent's choice from your graveyard to your hand."
 ///
 /// ## Implemented (v1)
 /// - Legendary 4/5 Creature with Human + Shaman subtypes, printed mana
@@ -28,22 +28,16 @@ namespace Majik.Core.CardData.Factories;
 ///   callers cast Tasigur via the cast-flow's <c>delveCost</c> parameter
 ///   when they want to substitute graveyard exiles for generic mana —
 ///   same wire-up as Treasure Cruise / Dig Through Time / Murktide Regent.
-/// - Activated ability {B}{G}{U}: an opponent (chosen via
-///   <paramref name="opponentChooser"/>; defaults to the first non-
-///   controller in <paramref name="allPlayersResolver"/>) selects a card
-///   from the controller's graveyard, which is then returned to the
-///   controller's hand. The opponent's <see cref="IPlayerAgent"/> is
-///   consulted via <see cref="IPlayerAgent.ChooseLibraryPickAsync"/>
-///   (CR 113.3 — choices made by a player), labelled "card in opponent's
-///   graveyard". Empty graveyard → clean no-op.
+/// - Activated ability {2}{G/U}{G/U} (#3686): mill two, then an opponent
+///   (<paramref name="opponentChooser"/>, else the first non-controller in
+///   <paramref name="allPlayersResolver"/>, else the live game's opponent)
+///   chooses a nonland card in the controller's graveyard through their own
+///   seat (<see cref="AgentRegistry"/>,
+///   <see cref="IPlayerAgent.ChooseFromRevealedAsync"/> over the public
+///   graveyard, CR 113.3); it returns
+///   to the controller's hand.
 ///
 /// ## Deferred (v1 gaps)
-/// (The activate-as-sorcery timing window for the {B}{G}{U} ability is
-/// now enforced via the ActionValidator gate; see "Implemented" above.)
-/// - <b>Mana cost {B}{G}{U}</b> on the activated ability is modelled as
-///   <see cref="ManaCostCost"/> with the printed cost string; the
-///   payment surface itself is handled by the activation flow and the
-///   controller's mana pool.
 /// - <b>Bot-side delve discovery</b>: now wired via
 ///   <see cref="Majik.Core.Players.Agents.DelveAltCostProbe"/>, which
 ///   surfaces Tasigur's Delve <see cref="KeywordAbility"/> marker to the
@@ -59,9 +53,8 @@ public static class TasigurTheGoldenFangFactory
     /// <summary>
     /// Construct Tasigur with no all-players resolver (test / vanilla
     /// path). The activated ability's "target opponent chooses" effect
-    /// is a no-op in this mode (no opponent is reachable from a single-
-    /// player view) — the card shape + activated ability + Delve marker
-    /// are all present.
+    /// reads the opponent from the live game as it resolves (the deck-build
+    /// path).
     /// </summary>
     public static Creature Create(Player owner) =>
         Create(owner, allPlayersResolver: null, opponentChooser: null);
@@ -77,8 +70,8 @@ public static class TasigurTheGoldenFangFactory
     /// <param name="owner">Owner and initial controller of the card.</param>
     /// <param name="allPlayersResolver">
     /// Called at ability resolution time to obtain the list of all players
-    /// (including the controller). May be null — the opponent-choose
-    /// effect silently no-ops.
+    /// (including the controller). May be null — the live game's opponent
+    /// is used.
     /// </param>
     /// <param name="opponentChooser">
     /// Optional chooser for which opponent is the "target opponent".
@@ -109,81 +102,53 @@ public static class TasigurTheGoldenFangFactory
         card.AddAbility(new KeywordAbility("Delve", card, owner));
 
         // ----------------------------------------------------------------
-        // Activated ability:
-        //   {B}{G}{U}: Target opponent chooses a card in your graveyard.
-        //   Return that card to your hand. Activate only as a sorcery.
+        // Activated ability (current Oracle text):
+        //   {2}{G/U}{G/U}: Mill two cards, then return a nonland card of an
+        //   opponent's choice from your graveyard to your hand.
         //
-        // CR 605 — not a mana ability (effect is zone movement, not mana
-        // production). CR 117.1a / 307.5 — sorcery-speed restriction
-        // enforced via ActionValidator (sorcerySpeed: true on the
-        // activated ability below). CR 113.3 — the opponent makes the
-        // choice via their agent; controller routes through
-        // ChooseLibraryPickAsync (closest existing "agent picks one card
-        // from a list" prompt).
+        // CR 107.4e — hybrid pips. No timing restriction (CR 602.5d applies
+        // only when printed). CR 701.13 — mill. The opponent makes the choice
+        // through their own seat (their agent, never the controller's).
+        // "Your graveyard" / "your hand" are the live source's controller's
+        // (ResolutionContext.Source), so Agatha's Soul Cauldron can re-home
+        // the ability (RebindSafe, CR 707.2 / 613.1f).
         // ----------------------------------------------------------------
-
-        // RE-SOURCE-SAFE (agatha-bespoke-source-migration-creature-tail-batch):
-        // "your graveyard" / "your hand" resolve to the live
-        // ResolutionContext.Source's CONTROLLER (this ability's own source at
-        // resolution) rather than the captured `owner`, falling back to `owner`
-        // only on the context-less legacy sync path (ResolutionContext.Legacy,
-        // Source = null). Marked RebindSafe so Agatha's Soul Cauldron re-homes this
-        // REAL "{B}{G}{U}: target opponent picks a card from your graveyard → your
-        // hand" ability to a counter-bearing bearer via ActivatedAbility.RebindTo
-        // (CR 707.2 / 613.1f): the return reads the BEARER'S controller's
-        // graveyard / hand, never re-reading the exiled Tasigur. The activated
-        // ability's mana cost carries no captured source; the "opponent chooses
-        // from your graveyard → your hand" shape is OUTSIDE the
-        // OracleActivatedAbilityBinder reconstructable set, so RebindTo of the real
-        // ability is the only sound re-home.
         var returnEffect = new Effect(
-            "Tasigur: target opponent chooses a card in your graveyard → hand",
+            "Tasigur: mill two, then return a nonland card of an opponent's choice from your graveyard to your hand",
             async ctx =>
             {
                 var you = ctx.Source?.Controller ?? card.Controller ?? owner;
-                var candidates = you.Zones.Graveyard.GetCards().ToList();
+                Majik.Core.Primitives.Fx.Mill(you, 2);
+
+                var candidates = you.Zones.Graveyard.GetCards()
+                    .Where(c => !c.HasType(CardType.Land))
+                    .ToList();
                 if (candidates.Count == 0) return;
 
-                // Resolve "target opponent". If no resolver is supplied
-                // we can't reach an opponent — clean no-op (single-player
-                // test/vanilla path).
-                Player? opponent = null;
-                if (opponentChooser != null)
+                var opponent = opponentChooser?.Invoke()
+                    ?? allPlayersResolver?.Invoke()?.FirstOrDefault(p => !ReferenceEquals(p, you))
+                    ?? ContextOpponents.Of(ctx, you).FirstOrDefault();
+                if (opponent == null || ReferenceEquals(opponent, you)) return;
+
+                // CR 113.3 — the opponent chooses, through their own seat, a
+                // card for you: the shared step (#3880). A bot opponent picks
+                // the card worth least to you.
+                var pick = (await PickForAnotherPlayer.PickAsync(ctx.Game, opponent, you, candidates, 1,
+                    pickedHelpThem: true,
+                    label: $"Tasigur: choose a nonland card in {you.Name}'s graveyard for them to return to their hand",
+                    ct: ctx.Ct).ConfigureAwait(false))[0];
+
+                var zones = Majik.Core.Services.ZoneServiceRegistry.Get(you);
+                if (zones != null)
                 {
-                    opponent = opponentChooser();
+                    zones.MoveCard(pick, ZoneType.Graveyard, ZoneType.Hand, you);
                 }
-                else if (allPlayersResolver != null)
+                else
                 {
-                    var all = allPlayersResolver();
-                    opponent = all?.FirstOrDefault(p => !ReferenceEquals(p, you));
+                    you.Zones.Graveyard.RemoveCard(pick);
+                    you.Zones.Hand.AddCard(pick);
+                    pick.SetZone(ZoneType.Hand);
                 }
-                if (opponent == null) return;
-                if (ReferenceEquals(opponent, you)) return;
-
-                // CR 113.3 — the opponent picks. Defer to their agent;
-                // fall back to the first card deterministically if no
-                // agent is registered (mirrors Wishclaw Talisman's
-                // tutor fallback).
-                var agent = ctx.Agent ?? AgentRegistry.Get(opponent);
-                ICard? pick = agent != null
-                    ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game,
-                        candidates: candidates,
-                        kindLabel: "card in opponent's graveyard").ConfigureAwait(false))
-                    : candidates[0];
-
-                // CR 113.3 — a player who's required to choose must do
-                // so if possible. Defensive null fallback: if the agent
-                // returns null but candidates exist, pick the first
-                // (matches the heuristic-bot posture used elsewhere).
-                pick ??= candidates[0];
-
-                // Move the chosen card from "your" graveyard to "your"
-                // hand (you = the live source's controller). Direct-zone
-                // mutation mirrors Wrenn-and-Six's +1 lands-from-graveyard
-                // return idiom — no ZoneService wiring at this dispatcher path.
-                you.Zones.Graveyard.RemoveCard(pick);
-                you.Zones.Hand.AddCard(pick);
-                pick.SetZone(ZoneType.Hand);
             });
 
         var activated = new ActivatedAbility(
@@ -191,10 +156,9 @@ public static class TasigurTheGoldenFangFactory
             controller: owner,
             costs: new ICost[]
             {
-                new ManaCostCost("{B}{G}{U}"),
+                new ManaCostCost("{2}{G/U}{G/U}"),
             },
             effects: new IEffect[] { returnEffect },
-            sorcerySpeed: true,
             rebindSafe: true);
 
         card.AddAbility(activated);

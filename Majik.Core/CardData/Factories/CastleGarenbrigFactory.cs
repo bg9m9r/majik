@@ -160,7 +160,7 @@ public static class CastleGarenbrigFactory
             // Pay from the live controller (land.Controller) so a
             // control-change effect is honoured; the `payer` arg is the
             // ctor-time controller and is intentionally ignored.
-            additionalCostPayer: _ => (land.Controller ?? owner).PayMana(BigActivationCost)));
+            additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: BigActivationCost), _ => (land.Controller ?? owner).PayMana(BigActivationCost))));
 
         return land;
     }

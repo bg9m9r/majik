@@ -48,4 +48,14 @@ public interface IManaAbility : IAbility
     /// A bot may choose such a source deliberately when nothing else pays.
     /// </summary>
     bool CostSacrificesOnlyItsSource => false;
+
+    /// <summary>#4023 / #3949 — what activating it costs beyond tapping its
+    /// source (mana, life, other); null when nothing, or when the cost is a
+    /// sacrifice or discard (<see cref="CostSacrificesOrDiscards"/>) or was
+    /// not declared (<see cref="HasAdditionalCost"/>).</summary>
+    ManaAbilityCost? ExtraCost => null;
+
+    /// <summary>Whether activating it pays anything beyond tapping its source
+    /// (declared or not).</summary>
+    bool HasAdditionalCost => false;
 }

@@ -85,7 +85,9 @@ public static class EchoFactory
             promptText: $"Pay the echo cost {echoCost} to keep {source.Name}?",
             // CR 603.4 — re-check the echo gate at resolution: only act while the
             // echo is still unpaid AND the permanent is still on the battlefield.
-            guard: () => echoUnpaid && source.Zone == ZoneType.Battlefield);
+            guard: () => echoUnpaid && source.Zone == ZoneType.Battlefield,
+            ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.SacrificePermanent,
+            atStake: source);
 
         // Wrap the pay-or-sac so the one-shot flag is cleared after the echo
         // resolves once — paid or sacrificed, echo never fires again for this

@@ -162,6 +162,12 @@ public sealed class RecordingPlayerAgent : IPlayerAgent
             await _inner.ChooseYesNoAsync(ctx, question, sourceCardName, ct).ConfigureAwait(false),
             BotDecisionKind.YesNo, BotDecisionCodec.EncodeYesNo).ConfigureAwait(false);
 
+    public async Task<bool> ChooseToPayAsync(
+        GameContext? ctx, PaymentOffer offer, CancellationToken ct = default)
+        => await RecordAsync(
+            await _inner.ChooseToPayAsync(ctx, offer, ct).ConfigureAwait(false),
+            BotDecisionKind.YesNo, BotDecisionCodec.EncodeYesNo).ConfigureAwait(false);
+
     public async Task<IReadOnlyList<object>> ChooseAsync(
         GameContext ctx, ChoiceRequest req, CancellationToken ct = default)
         => await RecordAsync(

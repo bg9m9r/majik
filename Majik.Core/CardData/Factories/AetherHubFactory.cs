@@ -157,7 +157,7 @@ public static class AetherHubFactory
                     var controller = land.Controller ?? owner;
                     return controller.EnergyCounters >= 1;
                 },
-                additionalCostPayer: controller => controller.PayEnergy(1)));
+                additionalCostPayer: ManaAbilityCosts.Other("Pays {E}", controller => controller.PayEnergy(1))));
         }
 
         return land;

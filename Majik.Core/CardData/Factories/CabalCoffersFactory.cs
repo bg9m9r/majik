@@ -114,7 +114,7 @@ public static class CabalCoffersFactory
             canActivateCheck: () =>
                 !land.IsTapped
                 && owner.ManaPool.CanPay(TapAdditionalCost),
-            additionalCostPayer: controller => controller.PayMana(TapAdditionalCost)));
+            additionalCostPayer: ManaAbilityCosts.PayMana(TapAdditionalCost)));
 
         return land;
     }

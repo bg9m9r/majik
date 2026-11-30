@@ -60,7 +60,7 @@ public static class VariableXCostExpansion
         {
             if (c is ManaCostCost mc && mc.Cost.HasX)
             {
-                expanded.Add(new ManaCostCost(mc.Cost.AddGenericCost(x)));
+                expanded.Add(new ManaCostCost(mc.Cost.WithX(x))); // CR 107.3 — X per {X} symbol
             }
             else
             {

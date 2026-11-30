@@ -70,6 +70,7 @@ public sealed class HandAbilitiesInAGameTests
         t.Alice.Zones.GetZone(zone).GetCards().Count(c => c.Name == name);
 
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.ProvesKeywordMechanism("cycling", "Street Wraith", "Cycling")]
     public async Task StreetWraith_CyclesForTwoLife_FromTheHand()
     {
         var (t, _, wraith) = await Play(new Seat(Hand: new[] { "Street Wraith" }), new Seat(), "Street Wraith");

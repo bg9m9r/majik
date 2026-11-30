@@ -979,10 +979,10 @@ public class Permanent : Card
     // <see cref="Majik.Core.CardData.OracleSpellBinder.MoveToGraveyard(Majik.Core.Cards.ICard, Majik.Core.Zones.ZoneMoveReason)"/>
     // can consume shields without needing a Replacements reference (the
     // many destroy-spell factories that route through MoveToGraveyard are
-    // called from effect closures that don't capture the bus). State-based
-    // destroys still go through the bus-driven
-    // <see cref="Majik.Core.Effects.RegenerationShieldEffect"/> so the
-    // existing SBA-side flow is unchanged.
+    // called from effect closures that don't capture the bus). The
+    // lethal-damage state-based destroy (CR 704.5g / 704.5h) consumes them
+    // too, in CreatureDeathCheck; a toughness-0 death (CR 704.5f) is not a
+    // destruction and does not (#4045).
     // -----------------------------------------------------------------------
 
     private int _regenerationShields;

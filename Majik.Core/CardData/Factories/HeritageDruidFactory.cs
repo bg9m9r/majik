@@ -119,7 +119,7 @@ public sealed class HeritageDruidManaAbility : ManaAbility
             // not a {T} symbol — CR 302.6 does not apply).
             canActivateCheck: () => tapCost.CanPay(controller),
             // The entire cost is paying the tap-three-Elves cost.
-            additionalCostPayer: p => tapCost.Pay(p),
+            additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Taps three untapped Elves you control"), p => tapCost.Pay(p)),
             // CR 602.2b — Heritage Druid does NOT tap itself; the only cost
             // is tapping the three chosen Elves.
             tapsAsCost: false)

@@ -564,8 +564,10 @@ public sealed class GameFacade : IDisposable
             // Vanilla def). The chosen X is forwarded to CastAsync (preChosenX) so
             // the flow reuses it (no double-prompt) and threads it into the
             // resolving effect (ChosenSpellParams.X) + ETB-with-X (PendingCastX).
+            // One rule for every cast (SpellX, CR 107.3): asked when the cost
+            // being paid has {X}; each {X} symbol is paid with X.
             int? chosenX = null;
-            if (cast.AlternativeCost == null && cost.HasX)
+            if (Majik.Core.Game.SpellX.IsAnnounced(definition: null, cost))
             {
                 // A CastCancelledException here propagates to PriorityLoop,
                 // which treats the cancel as a no-op (nothing moved or paid).
@@ -1089,7 +1091,7 @@ public sealed class GameFacade : IDisposable
     /// live-deck cards. The logic was extracted verbatim from this class; see
     /// the builder for the full routed-vs-binder-chain documentation.
     /// </summary>
-    private static ICard BuildDeckCard(
+    internal static ICard BuildDeckCard(
         ICard shell,
         Player owner,
         ICardRepository? cardRepo,

@@ -129,7 +129,7 @@ public static class PersistFactory
             condition: Triggers.OnDies(source),
             effects: new IEffect[] { effect },
             interveningIf: () => source.Counters.Count(CounterType.MinusOneMinusOne) == 0,
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard }) { KeywordName = "Persist" };
 
         source.AddAbility(deathTrigger);
         return deathTrigger;

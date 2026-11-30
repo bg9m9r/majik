@@ -272,6 +272,42 @@ public class GiftsUngivenTests
     }
 
     // ---------------------------------------------------------------
+    // #3880 — a bot opponent picks against the caster
+    // ---------------------------------------------------------------
+
+    [Fact]
+    public void Resolve_ABotOpponent_PutsTheTwoMostValuableCardsIntoTheGraveyard()
+    {
+        // The caster reveals the four cheapest-first; a first-candidate pick
+        // would bin the two cheapest.
+        var cards = new ICard[]
+        {
+            new Sorcery("One", "{B}"), new Sorcery("Two", "{1}{B}"),
+            new Sorcery("Five", "{4}{B}"), new Sorcery("Six", "{5}{B}"),
+        };
+        foreach (var c in cards)
+        {
+            c.SetOwner(_alice);
+            _alice.Zones.Library.AddCard(c);
+            c.SetZone(ZoneType.Library);
+        }
+
+        AgentRegistry.Set(_alice, new DeterministicBotAgent());
+        AgentRegistry.Set(_bob, new HeuristicBotAgent());
+
+        var def = GiftsUngivenFactory.BuildDefinition(_alice, raw => raw);
+        var effects = def.EffectFactory(new ChosenSpellParams(
+            ModeIndex: null, X: null,
+            Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
+            Mana: ManaPayment.Empty));
+        foreach (var e in effects) e.Execute();
+
+        _alice.Zones.Graveyard.GetCards().Select(c => c.Name).Should().BeEquivalentTo(new[] { "Five", "Six" },
+            "the opponent's picks are lost to the caster, so a bot bins the cards worth most to them");
+        _alice.Zones.Hand.GetCards().Select(c => c.Name).Should().BeEquivalentTo(new[] { "One", "Two" });
+    }
+
+    // ---------------------------------------------------------------
     // Local test agent — pick a specific card once, then decline.
     // ---------------------------------------------------------------
 
