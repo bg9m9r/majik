@@ -148,73 +148,41 @@ public class LightningAxeFactoryTests
             "the floating {5} was NOT spent — discard mode was used");
     }
 
+    // CR 601.2f — with no card to discard, the {5} joins the total cost the
+    // mana payment pays (lands included), not only mana already floating.
     [Fact]
-    public void Cost_FallsBackToPayManaWhenEmptyHand()
+    public void Cost_WithAnEmptyHand_AddsTheFiveToTheTotalCost()
     {
-        // No card in hand; pay {5} from the pool instead.
-        _alice.AddManaToPool(ManaCost.Parse("{5}"));
-
         var cost = new DiscardACardOrPayManaAdditionalCost();
-        cost.CanPay(_alice).Should().BeTrue();
+        cost.CanPay(_alice).Should().BeTrue("the {5} can be paid with the spell's mana");
+        cost.ManaAddedToTotal(_alice, null).Should().Be(ManaCost.Parse("{5}"));
+
         cost.Pay(_alice).Should().BeTrue();
-
         cost.Discarded.Should().BeNull();
-        cost.PaidMana.Should().BeTrue(
-            "no card to discard — pay-{5} mode is the only payable mode");
-        _alice.ManaPool.Pay(ManaCost.Parse("{1}")).Success.Should().BeFalse(
-            "the floating {5} was consumed paying the additional cost");
+        cost.PaidMana.Should().BeTrue("the {5} was paid with the total cost");
     }
 
     [Fact]
-    public void Cost_CanPay_FalseWhenEmptyHandAndNoMana()
+    public void Cost_WithACardInHand_DiscardsIt_AndAddsNoMana()
     {
-        var cost = new DiscardACardOrPayManaAdditionalCost();
-        cost.CanPay(_alice).Should().BeFalse(
-            "neither mode can be paid: empty hand + empty mana pool (CR 117.1)");
-    }
-
-    // -----------------------------------------------------------------------
-    // Cast-time: neither discard nor pay-{5} payable → cast rejected
-    // -----------------------------------------------------------------------
-
-    [Fact]
-    public async Task SpellCastFlow_RejectsCast_WhenNeitherDiscardNorPayManaPossible()
-    {
-        // CR 601.2g — additional cost can't be paid → cast is illegal.
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var flow = new SpellCastFlow(stack, new ZoneService(bus), bus);
-
-        var card = LightningAxeFactory.Create(_alice);
+        var card = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
+        card.SetOwner(_alice);
         _alice.Zones.Hand.AddCard(card);
         card.SetZone(ZoneType.Hand);
-        // The cast flow drains the spell off the hand before pre-checking
-        // costs; remove it up front so Alice's hand is empty (no card to
-        // discard). Alice also has no mana floating (no pay-{5} mode).
-        _alice.Zones.Hand.RemoveCard(card);
 
-        // Bob has a creature to target — targeting is fine; the cost is the
-        // illegality.
-        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bear.SetOwner(_bob);
-        bear.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        var cost = new DiscardACardOrPayManaAdditionalCost();
+        cost.ManaAddedToTotal(_alice, null).Should().BeNull();
+        cost.Pay(_alice).Should().BeTrue();
+        cost.Discarded.Should().BeSameAs(card);
+    }
 
-        var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
-
-        var ctx = new GameContext(
-            _alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, stack);
-
+    [Fact]
+    public void TheTotalCost_IncludesTheFive_WhenNoCardCanBeDiscarded()
+    {
+        var card = LightningAxeFactory.Create(_alice);
         var def = LightningAxeFactory.BuildSpellDefinition(resolver: t => t);
 
-        var act = async () => await flow.CastAsync(_alice, card, def, agent, ctx);
-
-        await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage("*discard*",
-                "SpellCastFlow pre-checks every additional cost (CR 601.2g)");
-        stack.Count.Should().Be(0);
-        bear.Damage.Should().Be(0);
+        CostReduction.TotalCost(card, _alice, new[] { _alice, _bob }, alternative: null, def.AdditionalCosts)
+            .Should().Be(ManaCost.Parse("{5}{R}"), "Lightning Axe's {R} plus the {5} (CR 601.2f)");
     }
 }

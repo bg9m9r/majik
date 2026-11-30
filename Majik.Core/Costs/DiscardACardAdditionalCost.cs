@@ -1,5 +1,6 @@
 using Majik.Core.Cards;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Costs;
@@ -34,7 +35,7 @@ namespace Majik.Core.Costs;
 /// pre-check rejects the spell (CR 601.2g — an additional cost that can't
 /// be paid makes the cast illegal).
 /// </summary>
-public sealed class DiscardACardAdditionalCost : IAdditionalCost
+public sealed class DiscardACardAdditionalCost : IChooseAdditionalCostPayment
 {
     /// <summary>
     /// Optionally set by the agent to nominate which card to discard. When
@@ -57,11 +58,13 @@ public sealed class DiscardACardAdditionalCost : IAdditionalCost
     /// (and, when a <see cref="Target"/> is nominated, that card is actually
     /// in the caster's hand).
     /// </remarks>
-    public bool CanPay(Player caster)
+    public bool CanPay(Player caster) => CanPayToCast(caster, null);
+
+    public bool CanPayToCast(Player caster, ICard? spell)
     {
         if (caster == null) return false;
         // A nominee no longer in hand is stale and ignored (CR 400.7).
-        return caster.Zones.Hand.GetCards().Any();
+        return AdditionalCostHand.Without(caster, spell).Any();
     }
 
     /// <inheritdoc/>
@@ -88,4 +91,24 @@ public sealed class DiscardACardAdditionalCost : IAdditionalCost
         Discarded = pick;
         return true;
     }
+
+    /// <summary>CR 601.2f — the caster chooses which card when the hand holds
+    /// more than one.</summary>
+    public ChoiceRequest? BuildChoiceRequest(Player caster)
+    {
+        if (caster == null || Target != null) return null;
+        var hand = caster.Zones.Hand.GetCards().ToList();
+        if (hand.Count <= 1) return null;
+        return new ChoiceRequest(
+            Kind: ChoiceKind.PickOne,
+            Description: $"Choose a card to discard ({Description})",
+            Min: 1,
+            Max: 1,
+            Candidates: hand.Cast<object>().ToList(),
+            Intent: BotIntent.DiscardCost,
+            Optional: false);
+    }
+
+    public void ApplyChoice(IReadOnlyList<object> chosen) =>
+        Target = chosen?.OfType<ICard>().FirstOrDefault();
 }
