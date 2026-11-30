@@ -18,9 +18,11 @@ namespace Majik.Core.Game;
 /// stamp the chosen permanent onto the cost so <see cref="ICost.Pay"/>
 /// sacrifices the right one.
 ///
-/// <para>The same holds for "Discard a card" as a cost
-/// (<see cref="DiscardACardCost"/>, CR 602.2b, 601.2h): the player chooses which card
-/// from their hand, and the pick is stamped on <see cref="DiscardACardCost.Target"/>.</para>
+/// <para>The same holds for a cost that discards a card the player chooses
+/// (<see cref="IChooseCardToDiscardCost"/>: "Discard a card", "Discard a
+/// creature card", "Discard a land card"; CR 602.2b, 601.2h): the player
+/// chooses among the eligible cards in hand, with Cancel offered, and the
+/// pick is stamped on <see cref="IChooseCardToDiscardCost.Target"/>.</para>
 ///
 /// <para>This shared helper is called by every activation-dispatch path
 /// (<c>GameFacade.DispatchActivate</c> and <c>TurnDriver.DispatchActivate</c>)
@@ -66,9 +68,11 @@ public static class SacrificeCostPrompt
                     await PromptPermanentSacAsync(actor, permanentSac, ability.Source, agent, ctx, ct)
                         .ConfigureAwait(false);
                     break;
-                // CR 602.2b, 601.2h — "Discard a card" as a cost: the player chooses
-                // which card (Yawgmoth's proliferate, Hazoret, Glint-Horn).
-                case DiscardACardCost discard:
+                // CR 602.2b, 601.2h — a discard of a card the player chooses
+                // ("Discard a card": Yawgmoth, Hazoret; "Discard a creature
+                // card": Fauna Shaman, Lotleth Troll; "Discard a land card":
+                // Seismic Assault), asked among the eligible cards only.
+                case IChooseCardToDiscardCost discard:
                     await PromptDiscardAsync(actor, discard, agent, ctx, ct).ConfigureAwait(false);
                     break;
             }
@@ -141,12 +145,13 @@ public static class SacrificeCostPrompt
 
     private static async Task PromptDiscardAsync(
         Player actor,
-        DiscardACardCost discard,
+        IChooseCardToDiscardCost discard,
         IPlayerAgent agent,
         GameContext ctx,
         CancellationToken ct)
     {
-        var hand = actor.Zones.Hand.GetCards().ToList();
+        var hand = discard.EligibleDiscards(actor).ToList();
+        discard.Target = null; // a choice from an earlier activation is not this one's
         if (hand.Count == 0) return; // unaffordable — handled upstream.
         if (hand.Count == 1)
         {
