@@ -49,33 +49,25 @@ internal static class DamageSpellFactory
     }
 
     /// <summary>
-    /// Push a spell-source damage intent through the ReplacementBus (when
-    /// available) before committing it. Returns the final amount; 0 means
-    /// the intent was cancelled or zeroed and the caller should skip the
-    /// state mutation entirely.
+    /// #3991 — deal spell damage through the one damage funnel
+    /// (<see cref="DamageFunnel"/>): the intent goes through the
+    /// ReplacementBus once and is dealt. Returns the damage dealt; 0 means it
+    /// was prevented and the caller skips its event.
     ///
     /// CR 120.1 / 609.7 — the source of the damage is the spell: the card of
-    /// the spell resolving on <paramref name="stack"/>, so a replacement keyed
-    /// on the source's colour, type or controller (protection, "prevent all
-    /// damage from red sources", Soul-Scar Mage) reads the spell.
-    /// <paramref name="fallbackSource"/> (the caster) is used only when no
-    /// spell is resolving (a direct effect call with no stack).
+    /// the spell resolving on <paramref name="stack"/>, else the source of the
+    /// object resolving now, so a replacement keyed on the source's colour,
+    /// type or controller (protection, "prevent all damage from red sources",
+    /// Soul-Scar Mage) reads the spell. <paramref name="fallbackSource"/> (the
+    /// caster) is used only when nothing is resolving (a direct effect call).
     /// </summary>
-    internal static int Filter(
+    internal static int Deal(
         ReplacementBus? bus, Majik.Core.Stack.Stack? stack, object fallbackSource, object target, int n)
     {
-        if (bus == null) return n;
-        var source = (object?)(stack?.CurrentlyResolving as Majik.Core.Spells.ISpell)?.Card ?? fallbackSource;
-        var intent = target switch
-        {
-            Creature c => new DamageIntent(source, n, TargetCreature: c),
-            Planeswalker pw => new DamageIntent(source, n, TargetPlaneswalker: pw),
-            Player pl => new DamageIntent(source, n, TargetPlayer: pl),
-            _ => null,
-        };
-        if (intent == null) return n;
-        var replaced = bus.Apply(intent);
-        return replaced?.Amount ?? 0;
+        var source = (object?)(stack?.CurrentlyResolving as Majik.Core.Spells.ISpell)?.Card
+            ?? DamageSourceScope.SourceOf(DamageSourceScope.Current)
+            ?? fallbackSource;
+        return DamageFunnel.Deal(target, n, source, bus: bus);
     }
 
     internal static SpellDefinition DamageAnySpell(int n, Func<object, object> resolver) =>
@@ -97,9 +89,8 @@ internal static class DamageSpellFactory
             var target = resolver(p.Targets[0][0]);
             return new IEffect[] { new Effect($"deal {n}", () =>
             {
-                var amount = Filter(replacements, stack, (object?)caster ?? target, target, n);
+                var amount = Deal(replacements, stack, (object?)caster ?? target, target, n);
                 if (amount <= 0) return;
-                Majik.Core.Primitives.Fx.DealDamageAny(target, amount);
                 EmitDamageDealt(bus, caster, stack, target, amount);
             }) };
         });
@@ -127,9 +118,8 @@ internal static class DamageSpellFactory
                 // CR 800.4a / 104.3a — a player who has already left the game
                 // can't be dealt damage; LoseLife would throw on a lost player.
                 if (player.HasLost) return;
-                var amount = Filter(replacements, stack, (object?)caster ?? target, player, n);
+                var amount = Deal(replacements, stack, (object?)caster ?? target, player, n);
                 if (amount <= 0) return;
-                player.LoseLife(amount);
                 EmitDamageDealt(bus, caster, stack, player, amount);
             }) };
         });
@@ -145,7 +135,7 @@ internal static class DamageSpellFactory
                 var seen = new HashSet<Creature>();
                 foreach (var c in caster.Zones.Battlefield.GetCards().OfType<Creature>())
                 {
-                    if (seen.Add(c)) c.TakeDamage(x);
+                    if (seen.Add(c)) Majik.Core.Primitives.Fx.DealDamage(c, x);
                 }
             }) };
         });
@@ -162,7 +152,7 @@ internal static class DamageSpellFactory
             var seen = new HashSet<Creature>();
             foreach (var c in caster.Zones.Battlefield.GetCards().OfType<Creature>())
             {
-                if (seen.Add(c)) c.TakeDamage(n);
+                if (seen.Add(c)) Majik.Core.Primitives.Fx.DealDamage(c, n);
             }
             // To cover opponent creatures, the binder needs a way to
             // enumerate them. MVP: walk Permanent.Controller from caster's
@@ -172,7 +162,7 @@ internal static class DamageSpellFactory
             // AllPlayers reference once SpellCastFlow is updated.
         }) });
 
-    internal static SpellDefinition EachOpponentLosesLifeSpell(int n, Player caster) => new(
+    internal static SpellDefinition EachOpponentLosesLifeSpell(int n, Player caster, bool damage = false) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
         EffectFactory: p => new IEffect[] { new Effect($"each opp loses {n}", () =>
@@ -190,7 +180,10 @@ internal static class DamageSpellFactory
                 if (ReferenceEquals(pl, caster)) continue;
                 // CR 800.4a — a player who has left the game can't lose life.
                 if (pl.HasLost) continue;
-                pl.LoseLife(n);
+                // #3991 — "deals N damage to each opponent" is damage, through
+                // the funnel; "loses N life" is life loss (CR 119.3, 120.3).
+                if (damage) Majik.Core.Primitives.Fx.DealDamage(pl, n);
+                else pl.LoseLife(n);
             }
         }) });
 
@@ -214,9 +207,8 @@ internal static class DamageSpellFactory
             return new IEffect[] { new Effect($"deal {n} to creature", () =>
             {
                 if (target is not Creature creature) return;
-                var amount = Filter(replacements, stack, (object?)caster ?? creature, creature, n);
+                var amount = Deal(replacements, stack, (object?)caster ?? creature, creature, n);
                 if (amount <= 0) return;
-                creature.TakeDamage(amount);
                 EmitDamageDealt(bus, caster, stack, creature, amount);
             }) };
         });
@@ -241,9 +233,8 @@ internal static class DamageSpellFactory
             var x = p.X ?? 0;
             return new IEffect[] { new Effect($"deal X={x}", () =>
             {
-                var amount = Filter(replacements, stack, (object?)caster ?? target, target, x);
+                var amount = Deal(replacements, stack, (object?)caster ?? target, target, x);
                 if (amount <= 0) return;
-                Majik.Core.Primitives.Fx.DealDamageAny(target, amount);
                 EmitDamageDealt(bus, caster, stack, target, amount);
             }) };
         });
@@ -269,9 +260,8 @@ internal static class DamageSpellFactory
             return new IEffect[] { new Effect($"deal X={x} to creature", () =>
             {
                 if (target is not Creature creature) return;
-                var amount = Filter(replacements, stack, (object?)caster ?? creature, creature, x);
+                var amount = Deal(replacements, stack, (object?)caster ?? creature, creature, x);
                 if (amount <= 0) return;
-                creature.TakeDamage(amount);
                 EmitDamageDealt(bus, caster, stack, creature, amount);
             }) };
         });
@@ -342,9 +332,8 @@ internal static class DamageSpellFactory
                     if (share <= 0) continue;
                     var target = resolver(slots[i]);
                     if (target is null) continue; // illegal at resolution (CR 608.2b)
-                    var amount = Filter(replacements, stack, (object?)caster ?? target, target, share);
+                    var amount = Deal(replacements, stack, (object?)caster ?? target, target, share);
                     if (amount <= 0) continue;
-                    Majik.Core.Primitives.Fx.DealDamageAny(target, amount);
                     EmitDamageDealt(bus, caster, stack, target, amount);
                 }
             }) };
@@ -372,9 +361,8 @@ internal static class DamageSpellFactory
                 {
                     var target = resolver(slot);
                     if (target is null) continue; // illegal at resolution (CR 608.2b)
-                    var amount = Filter(replacements, stack, (object?)caster ?? target, target, n);
+                    var amount = Deal(replacements, stack, (object?)caster ?? target, target, n);
                     if (amount <= 0) continue;
-                    Majik.Core.Primitives.Fx.DealDamageAny(target, amount);
                     EmitDamageDealt(bus, caster, stack, target, amount);
                 }
             }) };
@@ -392,7 +380,7 @@ internal static class DamageSpellFactory
             var all = p.AllPlayers;
             // CR 800.4a / 104.3a — skip players who have already left the game;
             // LoseLife throws on a lost player.
-            if (all == null) { if (!caster.HasLost) caster.LoseLife(n); return; }
-            foreach (var pl in all) if (!pl.HasLost) pl.LoseLife(n);
+            if (all == null) { Majik.Core.Primitives.Fx.DealDamage(caster, n); return; }
+            foreach (var pl in all) Majik.Core.Primitives.Fx.DealDamage(pl, n);
         }) });
 }

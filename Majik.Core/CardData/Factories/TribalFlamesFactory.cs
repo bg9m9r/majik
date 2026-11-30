@@ -127,10 +127,9 @@ public static class TribalFlamesFactory
                         // included; Tribal Flames is the damage's source.
                         var domain = DomainRule.CountTypes(controller, effects);
                         if (domain <= 0) return;
-                        var amount = SpellTemplates.Templates.Damage.DamageSpellFactory.Filter(
+                        var amount = SpellTemplates.Templates.Damage.DamageSpellFactory.Deal(
                             replacements, stack, controller, target, domain);
                         if (amount <= 0) return;
-                        Fx.DealDamageAny(target, amount);
                         SpellTemplates.Templates.Damage.DamageSpellFactory.EmitDamageDealt(
                             bus, controller, stack, target, amount);
                     }),

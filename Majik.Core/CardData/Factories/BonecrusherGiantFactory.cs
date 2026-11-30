@@ -149,7 +149,7 @@ public static class BonecrusherGiantFactory
                     amount: 2,
                     damageType: DamageType.Ability));
 
-                target.LoseLife(2);
+                Majik.Core.Primitives.Fx.DealDamage(target, 2); // #3991: the trigger's source
 
                 capturedSpellController = null;
             });

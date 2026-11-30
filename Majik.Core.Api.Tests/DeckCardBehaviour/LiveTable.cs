@@ -101,7 +101,23 @@ public sealed class LiveTable
                     Problems.Add($"{moved.Name}'s move {e.FromZone} -> {e.ToZone} was announced twice");
             }
         });
+        // #3991 — all damage goes through the one damage funnel, with a source.
+        facade.EventBus.Subscribe<Majik.Core.Effects.DamageWithoutSourceEvent>(e =>
+        {
+            lock (Problems) Problems.Add($"{e.Amount} damage to {Describe(e.Target)} had no source");
+        });
+        facade.EventBus.Subscribe<Majik.Core.Effects.DamageOutsideFunnelEvent>(e =>
+        {
+            lock (Problems) Problems.Add($"{e.Amount} damage to {Describe(e.Target)} went around the damage funnel");
+        });
     }
+
+    private static string Describe(object o) => o switch
+    {
+        ICard c => c.Name,
+        Player p => p.Name,
+        _ => o.ToString() ?? "?",
+    };
 
     /// <summary>
     /// The opening hand is drawn on top of the placed hand. At a seat's first

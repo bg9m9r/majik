@@ -226,7 +226,7 @@ public static class GlorybringerFactory
         if (target == null) return; // no legal target — reflexive trigger does nothing.
 
         // CR 119.3 — Glorybringer deals 4 damage to the chosen creature.
-        target.TakeDamage(ExertDamage);
+        Majik.Core.Primitives.Fx.DealDamage(target, ExertDamage);
     }
 
     private static Creature? PickTarget(IReadOnlyList<Creature>? pool, Player controller)

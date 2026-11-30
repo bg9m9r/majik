@@ -123,12 +123,16 @@ public class StackResolver
             stack.CurrentResolutionController = top.Controller;
             stack.CurrentlyResolving = top;
             stack.CurrentlyResolvingEntryId = topEntryId;
+            // #3991 — CR 609.7: damage dealt while this object resolves has
+            // its source; the previous source comes back afterwards.
+            var damageSource = Majik.Core.Effects.DamageSourceScope.Enter(top);
             try
             {
                 await top.ResolveAsync(agent, game, ct).ConfigureAwait(false);
             }
             finally
             {
+                damageSource.Dispose();
                 stack.CurrentResolutionController = previousResolutionController;
                 stack.CurrentlyResolving = previousResolving;
                 stack.CurrentlyResolvingEntryId = previousResolvingEntryId;
