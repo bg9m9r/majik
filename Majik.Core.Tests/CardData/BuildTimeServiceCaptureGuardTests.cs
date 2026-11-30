@@ -14,142 +14,76 @@ namespace Majik.Core.Tests.CardData;
 /// and their abilities are shared with the bot's simulated games (the
 /// cloner shares ability references), so such an effect, resolving in a
 /// simulation, registers on the LIVE game. An effect must register on the
-/// game it resolves in: <c>ResolvingGame.Replacements(ctx)</c>, the
-/// resolving players' bus.
+/// game it resolves in: <c>ResolvingGame.X(ctx, captured)</c>, the services
+/// its players are seated in.
+///
+/// <para>#4001 / #4078 — the same class decides what a LIVE game does: the
+/// dispatcher builds a card whose factory has no <c>Create(CardBuildContext)</c>
+/// through <c>Create(Player)</c>, which hands every service to its effects as
+/// null (692 effect-body sites in 442 factories on main before #4001), and a
+/// card or token built at resolution inherits whatever its maker captured.
+/// An effect that read the captured service did nothing in a real game.</para>
 ///
 /// <para>The scan: in the card factories and binders (not spell
 /// definitions, which are bound per cast with the casting game's services),
-/// an invocation of <c>Register*</c> / <c>Add*</c> on a parameter typed
-/// <c>ReplacementBus</c>, <c>ContinuousEffectsService</c> or
-/// <c>TriggerManager</c>, made inside a lambda (an effect body, which runs
-/// at resolution rather than at build). The sites still doing it are a
-/// shrink-only list, filed under the class item.</para>
+/// inside a lambda (an effect body, which runs at resolution rather than at
+/// build): an invocation of <c>Register*</c> / <c>Add*</c> on a parameter
+/// typed <c>ReplacementBus</c>, <c>ContinuousEffectsService</c> or
+/// <c>TriggerManager</c>; any call on a <c>ZoneService</c>, event bus or
+/// <c>Stack</c>; such a service passed on; or a null check of one. The
+/// rewriter (<c>scripts/resolving-game-rewriter</c>) makes every site it
+/// can read the resolving game's service; the rest are a shrink-only list
+/// with reasons (#4165).</para>
 /// </summary>
 public sealed class BuildTimeServiceCaptureGuardTests(ITestOutputHelper output)
 {
-    private static readonly string[] ServiceTypes = ["ReplacementBus", "ContinuousEffectsService", "TriggerManager"];
+    private static readonly string[] ServiceTypes =
+        ["ReplacementBus", "ContinuousEffectsService", "TriggerManager", "ZoneService", "IEventBus", "EventBus", "Stack"];
 
-    /// <summary>Files whose effect bodies still register through a build-time
-    /// service, with their site counts. Shrink-only: remove a file when it is
-    /// fixed, never add one.</summary>
-    private static readonly Dictionary<string, int> Known = new(StringComparer.Ordinal)
+    /// <summary>Services whose every call in an effect body acts on their
+    /// game (a zone move, an event, the stack), not only registrations.</summary>
+    private static readonly string[] AnyCallTypes = ["ZoneService", "IEventBus", "EventBus", "Stack"];
+
+    /// <summary>
+    /// The sites the rewriter (<c>scripts/resolving-game-rewriter</c>) cannot
+    /// rewrite mechanically: the code reading the service has no resolution
+    /// context. Per file: the site count and why. Shrink-only: lower or remove
+    /// an entry when its file is fixed, never add one. Filed as #4165.
+    /// </summary>
+    private static readonly Dictionary<string, (int Sites, string Reason)> Known = new(StringComparer.Ordinal)
     {
-        ["AdantoVanguardFactory.cs"] = 1,
-        ["AngerOfTheGodsFactory.cs"] = 1,
-        ["ArchmagesCharmFactory.cs"] = 1,
-        ["AshiokDreamRenderFactory.cs"] = 1,
-        ["BeckFactory.cs"] = 1,
-        ["BlinkmothNexusFactory.cs"] = 1,
-        ["BoromirWardenOfTheTowerFactory.cs"] = 1,
-        ["BorosCharmFactory.cs"] = 1,
-        ["BurrentonForgeTenderFactory.cs"] = 1,
-        ["CardDefRuntime.cs"] = 4,
-        ["CaveOfTheFrostDragonFactory.cs"] = 2,
-        ["CelestialColonnadeFactory.cs"] = 2,
-        ["ChandraTorchOfDefianceFactory.cs"] = 1,
-        ["ClauseCompositionTemplate.cs"] = 2,
-        ["CrawlingBarrensFactory.cs"] = 2,
-        ["CreepingTarPitFactory.cs"] = 3,
-        ["DauntlessBodyguardFactory.cs"] = 1,
-        ["DauntlessVeteranFactory.cs"] = 1,
-        ["DeflectingPalmFactory.cs"] = 1,
-        ["DenOfTheBugbearFactory.cs"] = 2,
-        ["DestinySpinnerFactory.cs"] = 2,
-        ["DreadStatuaryFactory.cs"] = 2,
-        ["EldraziMimicFactory.cs"] = 1,
-        ["EnduringCourageFactory.cs"] = 2,
-        ["EscapeTunnelFactory.cs"] = 1,
-        ["FacelessHavenFactory.cs"] = 2,
-        ["FaerieConclaveFactory.cs"] = 2,
-        ["FavoredHopliteFactory.cs"] = 1,
-        ["FearOfTheDarkFactory.cs"] = 2,
-        ["FestivalCrasherFactory.cs"] = 1,
-        ["ForbiddingWatchtowerFactory.cs"] = 2,
-        ["FoundryStreetDenizenFactory.cs"] = 1,
-        ["FrostwalkBastionFactory.cs"] = 2,
-        ["GalvanicIterationFactory.cs"] = 1,
-        ["GhituEncampmentFactory.cs"] = 2,
-        ["GingerbruteFactory.cs"] = 1,
-        ["GlimpseTheImpossibleFactory.cs"] = 1,
-        ["GraveyardExileBinder.cs"] = 1,
-        ["GreatHallOfTheBiblioplexFactory.cs"] = 3,
-        ["GuardianIdolFactory.cs"] = 2,
-        ["HallOfStormGiantsFactory.cs"] = 2,
-        ["HallowedMoonlightFactory.cs"] = 1,
-        ["HissingQuagmireFactory.cs"] = 2,
-        ["HiveOfTheEyeTyrantFactory.cs"] = 2,
-        ["HostileDesertFactory.cs"] = 2,
-        ["InkmothNexusFactory.cs"] = 1,
-        ["JeskaiCharmFactory.cs"] = 2,
-        ["KaitoBaneOfNightmaresFactory.cs"] = 1,
-        ["KappaCannoneerFactory.cs"] = 1,
-        ["KikiJikiMirrorBreakerFactory.cs"] = 1,
-        ["KilnFiendFactory.cs"] = 1,
-        ["KothOfTheHammerFactory.cs"] = 3,
-        ["LairOfTheHydraFactory.cs"] = 2,
-        ["LandActivatedAbilityBinder.cs"] = 5,
-        ["LavaclawReachesFactory.cs"] = 2,
-        ["LilianaTheLastHopeFactory.cs"] = 1,
-        ["LiquimetalCoatingFactory.cs"] = 1,
-        ["LlanowarLoamspeakerFactory.cs"] = 2,
-        ["LumberingFallsFactory.cs"] = 2,
-        ["ManlandBinder.cs"] = 14,
-        ["MimeoplasmReveredOneFactory.cs"] = 2,
-        ["MishrasBaubleFactory.cs"] = 1,
-        ["MishrasFactoryFactory.cs"] = 2,
-        ["MishrasFoundryFactory.cs"] = 2,
-        ["MutavaultFactory.cs"] = 2,
-        ["NecropotenceFactory.cs"] = 1,
-        ["NeedleSpiresFactory.cs"] = 2,
-        ["OkoThiefOfCrownsFactory.cs"] = 4,
-        ["PheliaExuberantShepherdFactory.cs"] = 1,
-        ["PlumecreedEscortFactory.cs"] = 1,
-        ["PrizedAmalgamFactory.cs"] = 1,
-        ["RagingRavineFactory.cs"] = 3,
-        ["RattlechainsFactory.cs"] = 1,
-        ["RestlessAnchorageFactory.cs"] = 2,
-        ["RestlessApparitionFactory.cs"] = 1,
-        ["RestlessBivouacFactory.cs"] = 2,
-        ["RestlessBonesFactory.cs"] = 1,
-        ["RestlessCottageFactory.cs"] = 2,
-        ["RestlessFortressFactory.cs"] = 2,
-        ["RestlessPrairieFactory.cs"] = 3,
-        ["RestlessReefFactory.cs"] = 2,
-        ["RestlessRidgelineFactory.cs"] = 3,
-        ["RestlessSpireFactory.cs"] = 2,
-        ["RestlessVentsFactory.cs"] = 2,
-        ["RestlessVinestalkFactory.cs"] = 3,
-        ["RoguesPassageFactory.cs"] = 1,
-        ["SaffiEriksdotterFactory.cs"] = 1,
-        ["SandstormSalvagerFactory.cs"] = 1,
-        ["SelflessSpiritFactory.cs"] = 1,
-        ["SepticRatsFactory.cs"] = 1,
-        ["ShadowspearFactory.cs"] = 2,
-        ["ShamblingVentFactory.cs"] = 2,
-        ["ShefetDunesFactory.cs"] = 1,
-        ["SimicCharmFactory.cs"] = 1,
-        ["SoulstoneSanctuaryFactory.cs"] = 2,
-        ["SpawningPoolFactory.cs"] = 3,
-        ["SplinterTwinFactory.cs"] = 1,
-        ["StalkingStonesFactory.cs"] = 2,
-        ["StirringWildwoodFactory.cs"] = 2,
-        ["SvogthosTheRestlessTombFactory.cs"] = 3,
-        ["TeferiHeroOfDominariaFactory.cs"] = 2,
-        ["TezzeretAgentOfBolasFactory.cs"] = 2,
-        ["TheMycosynthGardensFactory.cs"] = 1,
-        ["ThespiansStageFactory.cs"] = 1,
-        ["TouchTheSpiritRealmFactory.cs"] = 1,
-        ["TreetopVillageFactory.cs"] = 2,
-        ["UmezawasJitteFactory.cs"] = 1,
-        ["UrzasBaubleFactory.cs"] = 1,
-        ["VivienChampionOfTheWildsFactory.cs"] = 1,
-        ["WanderingFumaroleFactory.cs"] = 4,
-        ["WerewolfPackLeaderFactory.cs"] = 3,
-        ["WhirlerRogueFactory.cs"] = 1,
-        ["WildwoodMentorFactory.cs"] = 1,
-        ["WishclawTalismanFactory.cs"] = 1,
-        ["WrennsResolveFactory.cs"] = 1,
-        ["YawgmothsWillFactory.cs"] = 1,
+        ["ArenaOfGloryFactory.cs"] = (4, "Exert callback subscribes at build on the captured bus: no resolution context (#4165)"),
+        ["ArtistsTalentFactory.cs"] = (1, "Class level-up callback OnLevelUp(from, to) has no resolution context (#4165)"),
+        ["BanditsTalentFactory.cs"] = (1, "Class level-up callback OnLevelUp(from, to) has no resolution context (#4165)"),
+        ["BloodthirstyAdversaryFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
+        ["BontusLastReckoningFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
+        ["BriaRiptideRogueFactory.cs"] = (1, "Granted-ability factory (abilityFactory: bearer => ..) has no resolution context (#4165)"),
+        ["CaretakersTalentFactory.cs"] = (3, "Class level-up callback OnLevelUp(from, to) has no resolution context (#4165)"),
+        ["ChillingGraspFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
+        ["CombatCelebrantFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
+        ["CryptcallerChariotFactory.cs"] = (1, "Event subscription made at build on the captured bus (#4165)"),
+        ["EffectDefinition.cs"] = (1, "JSON effect factory delegate has no resolution context (#4165)"),
+        ["FlashbackFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
+        ["FrostLynxFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
+        ["FrostwalkBastionFactory.cs"] = (2, "One event subscription made at build on the captured bus; one helper handler (correct) (#4165)"),
+        ["GlorybringerFactory.cs"] = (2, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
+        ["GoryosVengeanceFactory.cs"] = (2, "Splice delegate (controller => ..) has no resolution context (#4165)"),
+        ["InnkeepersTalentFactory.cs"] = (1, "Class level-up callback OnLevelUp(from, to) has no resolution context (#4165)"),
+        ["KaldraCompleatFactory.cs"] = (1, "Granted-ability factory (abilityFactory: bearer => ..) has no resolution context (#4165)"),
+        ["KariZevSkyshipRaiderFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
+        ["KeywordBinder.cs"] = (1, "A LINQ predicate run at build in a binder given the live game's services, not an effect body (correct; #4165)"),
+        ["MaraudingMakoFactory.cs"] = (2, "Event subscription made at build on the captured bus (#4165)"),
+        ["SagaBinder.cs"] = (19, "Saga chapter handler (chapter => ..) has no resolution context; the binder receives the live game's services at build, the simulated copy is #4148 (#4165)"),
+        ["SengirVampireFactory.cs"] = (2, "Event subscription made at build on the captured bus (#4165)"),
+        ["SleepFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
+        ["SplinterTwinFactory.cs"] = (3, "Granted-ability factory (abilityFactory: bearer => ..) has no resolution context (#4165)"),
+        ["StormchasersTalentFactory.cs"] = (1, "Class level-up callback OnLevelUp(from, to) has no resolution context (#4165)"),
+        ["TamiyoInquisitiveStudentFactory.cs"] = (1, "Trigger condition (e, _) => .. reads the captured bus (#4165)"),
+        ["ThroughTheBreachFactory.cs"] = (2, "Splice delegate (controller => ..) has no resolution context (#4165)"),
+        ["TidebinderMageFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
+        ["UnderworldBreachFactory.cs"] = (2, "Event subscription made at build on the captured bus (#4165)"),
+        ["VoiceOfResurgenceFactory.cs"] = (2, "Trigger condition (e, _) => .. reads the captured stack (#4165)"),
+        ["WallOfFrostFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
     };
 
     internal sealed record Site(string File, int Line, string Service, string Call);
@@ -167,9 +101,24 @@ public sealed class BuildTimeServiceCaptureGuardTests(ITestOutputHelper output)
                 .Where(p => p.Type is not null && ServiceTypes.Contains(p.Type.ToString().TrimEnd('?').Split('.').Last()))
                 .ToDictionary(p => p.Identifier.ValueText, p => p.Type!.ToString().TrimEnd('?').Split('.').Last());
             if (services.Count == 0) continue;
+            // #4078: an effect body that tests a build-time service for null
+            // does nothing on a card built with none (a token made at
+            // resolution), and acts on the live game in a simulation.
+            foreach (var id in method.DescendantNodes().OfType<IdentifierNameSyntax>())
+            {
+                if (!services.TryGetValue(id.Identifier.ValueText, out var nullType) || !InAnEffectBody(id, method)) continue;
+                var isNullCheck = id.Parent switch
+                {
+                    BinaryExpressionSyntax be => be.Left == id && be.Right.IsKind(SyntaxKind.NullLiteralExpression),
+                    IsPatternExpressionSyntax ip => ip.Expression == id,
+                    _ => false,
+                };
+                if (isNullCheck)
+                    yield return new Site(file, id.GetLocation().GetLineSpan().StartLinePosition.Line + 1, nullType, "null check");
+            }
             foreach (var inv in method.DescendantNodes().OfType<InvocationExpressionSyntax>())
             {
-                if (!inv.Ancestors().TakeWhile(a => a != method).Any(a => a is AnonymousFunctionExpressionSyntax)) continue;
+                if (!InAnEffectBody(inv, method)) continue;
                 var (receiver, name) = inv.Expression switch
                 {
                     MemberAccessExpressionSyntax m => (m.Expression, m.Name.Identifier.ValueText),
@@ -177,11 +126,36 @@ public sealed class BuildTimeServiceCaptureGuardTests(ITestOutputHelper output)
                         => (c.Expression, b.Name.Identifier.ValueText),
                     _ => ((ExpressionSyntax?)null, ""),
                 };
-                if (receiver is not IdentifierNameSyntax id || !services.TryGetValue(id.Identifier.ValueText, out var type)) continue;
-                if (!name.StartsWith("Register", StringComparison.Ordinal) && !name.StartsWith("Add", StringComparison.Ordinal)) continue;
-                yield return new Site(file, inv.GetLocation().GetLineSpan().StartLinePosition.Line + 1, type, name);
+                if (receiver is IdentifierNameSyntax id && services.TryGetValue(id.Identifier.ValueText, out var type)
+                    && (AnyCallTypes.Contains(type) || name.StartsWith("Register", StringComparison.Ordinal) || name.StartsWith("Add", StringComparison.Ordinal)))
+                    yield return new Site(file, inv.GetLocation().GetLineSpan().StartLinePosition.Line + 1, type, name);
+
+                // The service handed on from an effect body to a helper that
+                // registers through it (ManlandBinder's granted abilities).
+                foreach (var arg in inv.ArgumentList.Arguments)
+                {
+                    if (arg.Expression is not IdentifierNameSyntax passed || !services.TryGetValue(passed.Identifier.ValueText, out var passedType)) continue;
+                    if (IsResolvingGame(inv)) continue;
+                    yield return new Site(file, arg.GetLocation().GetLineSpan().StartLinePosition.Line + 1, passedType, "passed to " + inv.Expression);
+                }
             }
         }
+    }
+
+    private static bool IsResolvingGame(InvocationExpressionSyntax inv) =>
+        inv.Expression is MemberAccessExpressionSyntax { Expression: var on } && on.ToString().EndsWith("ResolvingGame", StringComparison.Ordinal);
+
+    /// <summary>Inside a lambda of the method: an effect body, run at
+    /// resolution. A battlefield registration (<c>WhileOnBattlefield</c>) is
+    /// not one: the card makes it from its own zone, and a simulated copy of
+    /// the card has none (it carries the live game's over, #4029).</summary>
+    private static bool InAnEffectBody(SyntaxNode node, SyntaxNode method)
+    {
+        var lambda = node.Ancestors().TakeWhile(a => a != method).OfType<AnonymousFunctionExpressionSyntax>().FirstOrDefault();
+        if (lambda is null) return false;
+        return lambda.Parent is not ArgumentSyntax { Parent: ArgumentListSyntax { Parent: InvocationExpressionSyntax host } }
+            || !(host.Expression.ToString().EndsWith("AddBattlefieldRegistration", StringComparison.Ordinal)
+                 || host.Expression.ToString().EndsWith("WhileOnBattlefield", StringComparison.Ordinal));
     }
 
     private static string RepoRoot()
@@ -210,10 +184,10 @@ public sealed class BuildTimeServiceCaptureGuardTests(ITestOutputHelper output)
             File.WriteAllLines(inventory, sites.Select(s => $"{s.File}\t{s.Line}\t{s.Service}\t{s.Call}"));
         output.WriteLine($"{sites.Count} sites in {byFile.Count} files");
 
-        byFile.Where(kv => !Known.TryGetValue(kv.Key, out var n) || kv.Value > n)
+        byFile.Where(kv => !Known.TryGetValue(kv.Key, out var k) || kv.Value > k.Sites)
             .Select(kv => $"{kv.Key}: {kv.Value}")
             .Should().BeEmpty("an effect registers on the game it resolves in (ResolvingGame), never a bus captured at build");
-        Known.Where(kv => !byFile.TryGetValue(kv.Key, out var n) || n < kv.Value)
+        Known.Where(kv => !byFile.TryGetValue(kv.Key, out var n) || n < kv.Value.Sites)
             .Select(kv => kv.Key)
             .Should().BeEmpty("a fixed file leaves the list (shrink-only): lower or remove its entry");
     }
@@ -231,5 +205,36 @@ public sealed class BuildTimeServiceCaptureGuardTests(ITestOutputHelper output)
             """;
         var sites = Scan(src, "F.cs").ToList();
         sites.Should().ContainSingle().Which.Call.Should().Be("Register");
+    }
+
+    /// <summary>#4078: the effect reads the resolving game's service, so a
+    /// null check of the captured one (Mutavault's animate on a token built
+    /// at resolution) is flagged; the hoisted local is not.</summary>
+    [Fact]
+    public void TheScan_FlagsANullCheckOfACapturedService_InAnEffectBody()
+    {
+        const string flagged = """
+            class F {
+                static void Create(ContinuousEffectsService? effects, ZoneService? zones) {
+                    var e = Effect.WithContext("x", rc => { if (effects == null) return; });
+                    var f = Effect.WithContext("y", rc => { if (zones is not { } z) return; });
+                }
+            }
+            """;
+        Scan(flagged, "F.cs").Select(s => s.Call).Should().Equal("null check", "null check");
+
+        const string hoisted = """
+            class F {
+                static void Create(ContinuousEffectsService? effects) {
+                    if (effects == null) { }
+                    var e = Effect.WithContext("x", rc => {
+                        var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                        if (effectsInPlay == null) return;
+                        effectsInPlay.Register(null);
+                    });
+                }
+            }
+            """;
+        Scan(hoisted, "F.cs").Should().BeEmpty();
     }
 }

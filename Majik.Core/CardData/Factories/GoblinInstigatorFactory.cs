@@ -95,15 +95,15 @@ public static class GoblinInstigatorFactory
         // 1/1 red Goblin creature token." ActiveZones = Battlefield
         // (standard ETB shape — the source is already on the battlefield
         // when ZoneService publishes the CardMovedEvent).
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create 1/1 red Goblin token",
-            () =>
+            rc =>
             {
                 // CR 111 / CR 111.4 — token under the entering card's
                 // controller (defaults to owner for v1 — same posture as
                 // Mogg War Marshal).
                 var controller = card.Controller ?? owner;
-                GoblinRabblemasterFactory.CreateGoblinToken(controller, zoneService);
+                GoblinRabblemasterFactory.CreateGoblinToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
         var etbTrigger = new TriggeredAbility(

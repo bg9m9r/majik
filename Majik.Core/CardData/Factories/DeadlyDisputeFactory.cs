@@ -130,9 +130,9 @@ public static class DeadlyDisputeFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 $"{CardName}: draw two cards and create a Treasure token.",
-                () =>
+                rc =>
                 {
                     // CR 121.1 — draw 2. Replacement bus per-draw; empty
                     // library stamps the SBA loss flag (CR 704.5b).
@@ -142,7 +142,7 @@ public static class DeadlyDisputeFactory
                     // artifact with the five-option any-colour sac mana
                     // ability. TokenFactory.CreateTreasure handles the full
                     // spec + the battlefield ETB move.
-                    TokenFactory.CreateTreasure(caster, zoneService);
+                    TokenFactory.CreateTreasure(caster, ResolvingGame.Zones(rc, zoneService));
                 }),
         };
     }

@@ -137,15 +137,15 @@ public static class MetalworkColossusFactory
         // from your graveyard to your hand." Mana cost is none; the only
         // cost is sacrificing two artifacts.
         // ----------------------------------------------------------------
-        var returnEffect = new Effect(
+        var returnEffect = Effect.WithContext(
             $"{CardName}: return from graveyard to owner's hand",
-            () =>
+            rc =>
             {
                 // CR 608.2 — the ability does nothing if its source has left
                 // the graveyard by resolution (no first-class graveyard-zone
                 // activation gate yet; mirrors Slogurk / Samwise posture).
                 if (card.Zone != ZoneType.Graveyard) return;
-                Fx.ReturnFromGraveyardToHand(card, zoneService);
+                Fx.ReturnFromGraveyardToHand(card, ResolvingGame.Zones(rc, zoneService));
             });
 
         var returnAbility = new ActivatedAbility(

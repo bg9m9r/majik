@@ -126,13 +126,13 @@ public static class EmptyTheWarrensFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 $"{CardName} — create {GoblinTokenCount} 1/1 red Goblin creature tokens",
-                () =>
+                rc =>
                 {
                     for (var i = 0; i < GoblinTokenCount; i++)
                     {
-                        CreateGoblinToken(controller, zoneService);
+                        CreateGoblinToken(controller, ResolvingGame.Zones(rc, zoneService));
                     }
                 }),
         };

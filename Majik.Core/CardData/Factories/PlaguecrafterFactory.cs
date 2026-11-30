@@ -126,7 +126,7 @@ public static class PlaguecrafterFactory
             $"{CardName}: each player sacrifices a creature or planeswalker of their choice; each who can't discards a card",
             ctx =>
             {
-                Resolve(ctx.Game?.AllPlayers, agent, eventBus);
+                Resolve(ctx.Game?.AllPlayers, agent, ResolvingGame.EventBus(ctx, eventBus));
                 return ValueTask.CompletedTask;
             });
 

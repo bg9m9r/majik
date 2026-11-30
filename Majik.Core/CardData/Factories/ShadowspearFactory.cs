@@ -159,12 +159,13 @@ public static class ShadowspearFactory
         // path).
         // --------------------------------------------------------------
         ActivatedAbility? stripAbility = null;
-        var stripEffect = new Effect(
+        var stripEffect = Effect.WithContext(
             $"{CardName}: target creature loses indestructible and hexproof EOT",
-            () =>
+            rc =>
             {
+                var continuousEffectsInPlay = ResolvingGame.Effects(rc, continuousEffects);
                 if (stripAbility == null) return;
-                if (continuousEffects == null) return;
+                if (continuousEffectsInPlay == null) return;
                 if (stripAbility.ChosenTargets.Count == 0) return;
                 if (stripAbility.ChosenTargets[0].Count == 0) return;
                 if (stripAbility.ChosenTargets[0][0] is not Creature creature) return;
@@ -175,9 +176,9 @@ public static class ShadowspearFactory
                 // for defence in depth.
                 if (creature.Zone != Majik.Core.Zones.ZoneType.Battlefield) return;
 
-                continuousEffects.Register(
+                continuousEffectsInPlay.Register(
                     new LoseKeywordUntilEndOfTurnEffect(creature, "Indestructible"));
-                continuousEffects.Register(
+                continuousEffectsInPlay.Register(
                     new LoseKeywordUntilEndOfTurnEffect(creature, "Hexproof"));
             });
 

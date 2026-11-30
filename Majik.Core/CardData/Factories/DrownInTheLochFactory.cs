@@ -168,13 +168,14 @@ public static class DrownInTheLochFactory
         ChosenSpellParams p,
         Func<object, object> resolver,
         Majik.Core.Stack.Stack? stack) =>
-        Fx.Inline("Drown in the Loch — counter target spell", () =>
+        Majik.Core.Abilities.Effect.WithContext("Drown in the Loch — counter target spell", rc =>
         {
-            if (stack == null) return;
+            var stackInPlay = ResolvingGame.Stack(rc, stack);
+            if (stackInPlay == null) return;
             if (Target(p, ModeCounter, resolver) is not ISpell spell) return;
             // CR 608.2b — the limit is checked again on resolution.
             if (!WithinItsControllersGraveyard(spell.Card)) return;
-            Fx.Counter(stack, spell);
+            Fx.Counter(stackInPlay, spell);
         });
 
     private static IEffect BuildDestroyEffect(

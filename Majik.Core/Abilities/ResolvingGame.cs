@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+using Majik.Core.CardData;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 
@@ -7,8 +9,14 @@ namespace Majik.Core.Abilities;
 /// The services of the game an effect is resolving in. A card's abilities
 /// are shared with the bot's simulated copies of the game, so an effect that
 /// registers through a service captured when the card was built would
-/// register on the live game while a simulation resolves it. An effect reads
-/// them here instead: the resolving game's players carry its bus.
+/// register on the live game while a simulation resolves it (#4001). An
+/// effect reads them here instead: the resolving game's players are seated
+/// in its services (<see cref="Player.AttachGame"/>).
+///
+/// <para>The overloads taking the service the card was built with return it
+/// only when the resolving game has none (a bare unit test that resolves an
+/// effect outside a game); in a game, and in a copy of one, they return
+/// that game's own.</para>
 /// </summary>
 public static class ResolvingGame
 {
@@ -21,8 +29,51 @@ public static class ResolvingGame
         return ctx.Game?.AllPlayers.FirstOrDefault(p => p.Id == player.Id) ?? player;
     }
 
+    /// <summary>The services of the game the effect resolves in; null outside
+    /// a game.</summary>
+    public static GameServices? Services(ResolutionContext ctx) =>
+        Seat(ctx)?.Game;
+
     /// <summary>The replacement bus of the game the effect resolves in; null
     /// outside a game (a bare unit test with no bus attached).</summary>
     public static ReplacementBus? Replacements(ResolutionContext ctx) =>
-        PlayerFor(ctx, ctx.Controller).Replacements;
+        Seat(ctx)?.Replacements;
+
+    // The resolving controller's seat; null on the legacy synchronous path
+    // (ResolutionContext.Legacy has no controller).
+    private static Player? Seat(ResolutionContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.Controller is null ? null : PlayerFor(ctx, ctx.Controller);
+    }
+
+    /// <summary>The resolving game's replacement bus, else <paramref name="built"/>.</summary>
+    [return: NotNullIfNotNull(nameof(built))]
+    public static ReplacementBus? Replacements(ResolutionContext ctx, ReplacementBus? built) =>
+        Replacements(ctx) ?? built;
+
+    /// <summary>The resolving game's continuous effects, else <paramref name="built"/>.</summary>
+    [return: NotNullIfNotNull(nameof(built))]
+    public static ContinuousEffectsService? Effects(ResolutionContext ctx, ContinuousEffectsService? built) =>
+        Services(ctx)?.Effects ?? built;
+
+    /// <summary>The resolving game's trigger manager, else <paramref name="built"/>.</summary>
+    [return: NotNullIfNotNull(nameof(built))]
+    public static TriggerManager? Triggers(ResolutionContext ctx, TriggerManager? built) =>
+        Services(ctx)?.Triggers ?? built;
+
+    /// <summary>The resolving game's zone service, else <paramref name="built"/>.</summary>
+    [return: NotNullIfNotNull(nameof(built))]
+    public static Majik.Core.Services.ZoneService? Zones(ResolutionContext ctx, Majik.Core.Services.ZoneService? built) =>
+        Services(ctx)?.Zones ?? built;
+
+    /// <summary>The resolving game's event bus, else <paramref name="built"/>.</summary>
+    [return: NotNullIfNotNull(nameof(built))]
+    public static Majik.Core.Events.IEventBus? EventBus(ResolutionContext ctx, Majik.Core.Events.IEventBus? built) =>
+        Services(ctx)?.EventBus ?? built;
+
+    /// <summary>The resolving game's stack, else <paramref name="built"/>.</summary>
+    [return: NotNullIfNotNull(nameof(built))]
+    public static Majik.Core.Stack.Stack? Stack(ResolutionContext ctx, Majik.Core.Stack.Stack? built) =>
+        Services(ctx)?.Stack ?? built;
 }

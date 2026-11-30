@@ -114,9 +114,9 @@ public static class GoblinCratermakerFactory
         // Mode A — {1}, Sac: ~ deals 2 damage to target creature.
         // ----------------------------------------------------------------
         ActivatedAbility? damageAbility = null;
-        var damageEffect = new Effect(
+        var damageEffect = Effect.WithContext(
             $"{CardName} — Mode A: 2 damage to target creature + sac self",
-            () =>
+            rc =>
             {
                 if (damageAbility != null
                     && damageAbility.ChosenTargets.Count > 0
@@ -127,7 +127,7 @@ public static class GoblinCratermakerFactory
                     Fx.DealDamage(target, DamageAmount);
                 }
 
-                SacrificeSelf(card, owner, eventBus);
+                SacrificeSelf(card, owner, ResolvingGame.EventBus(rc, eventBus));
             });
 
         damageAbility = new ActivatedAbility(
@@ -158,9 +158,9 @@ public static class GoblinCratermakerFactory
         // standard Destroy reason.
         // ----------------------------------------------------------------
         ActivatedAbility? destroyAbility = null;
-        var destroyEffect = new Effect(
+        var destroyEffect = Effect.WithContext(
             $"{CardName} — Mode B: destroy target colorless nonland permanent + sac self",
-            () =>
+            ctx =>
             {
                 if (destroyAbility != null
                     && destroyAbility.ChosenTargets.Count > 0
@@ -171,7 +171,7 @@ public static class GoblinCratermakerFactory
                     Fx.MoveToGraveyard(target, ZoneMoveReason.Destroy);
                 }
 
-                SacrificeSelf(card, owner, eventBus);
+                SacrificeSelf(card, owner, ResolvingGame.EventBus(ctx, eventBus));
             });
 
         destroyAbility = new ActivatedAbility(

@@ -193,9 +193,9 @@ public static class SowingMycospawnFactory
         var exileCondition = new EventTriggerCondition<SpellCastEvent>(
             (e, _) => ReferenceEquals(e.Spell.Card, card));
 
-        var exileEffect = new Effect(
+        var exileEffect = Effect.WithContext(
             $"{CardName}: exile target land (kicked cast trigger)",
-            () => ResolveExileLand(exileTrigger, owner, zones));
+            rc => ResolveExileLand(exileTrigger, owner, ResolvingGame.Zones(rc, zones)));
 
         exileTrigger = new TriggeredAbility(
             source: card,

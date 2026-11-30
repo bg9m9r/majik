@@ -109,13 +109,13 @@ public static class StrikeItRichFactory
         ArgumentNullException.ThrowIfNull(caster);
         return new IEffect[]
         {
-            new Effect("Strike It Rich: create a Treasure token.", () =>
+            Effect.WithContext("Strike It Rich: create a Treasure token.", rc =>
             {
                 // CR 111.10 — Treasure token: colourless artifact with
                 // "{T}, Sacrifice this artifact: Add one mana of any color."
                 // TokenFactory.CreateTreasure handles the full spec including
                 // the five ManaAbility options and the battlefield ETB move.
-                TokenFactory.CreateTreasure(caster, zoneService);
+                TokenFactory.CreateTreasure(caster, ResolvingGame.Zones(rc, zoneService));
             }),
         };
     }
