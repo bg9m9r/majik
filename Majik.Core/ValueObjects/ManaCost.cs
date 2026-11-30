@@ -419,6 +419,30 @@ public class ManaCost : IEquatable<ManaCost>
     }
 
     /// <summary>
+    /// #3949 — what is left of this plain cost (no hybrid pips) once
+    /// <paramref name="produced"/> mana is spent on it: each colour pays its
+    /// own pips, colourless mana pays {C} pips, and what remains of it pays
+    /// generic (CR 106.1c, 107.4c). Spending produced mana on a matching pip
+    /// before generic is never worse, so this is the most the mana can pay.
+    /// Phyrexian pips and X are kept.
+    /// </summary>
+    internal ManaCost RemainingAfterSpending(ManaCost produced)
+    {
+        ArgumentNullException.ThrowIfNull(produced);
+        if (HybridPips.Count > 0) throw new InvalidOperationException("Resolve the hybrid pips first (HybridResolutions).");
+        int w = Math.Max(0, White - produced.White), u = Math.Max(0, Blue - produced.Blue),
+            b = Math.Max(0, Black - produced.Black), r = Math.Max(0, Red - produced.Red),
+            g = Math.Max(0, Green - produced.Green);
+        int c = Math.Max(0, Colorless - produced.Colorless);
+        int spare = Math.Max(0, produced.White - White) + Math.Max(0, produced.Blue - Blue)
+            + Math.Max(0, produced.Black - Black) + Math.Max(0, produced.Red - Red)
+            + Math.Max(0, produced.Green - Green) + Math.Max(0, produced.Colorless - Colorless)
+            + Math.Max(0, produced.Generic - produced.Colorless);
+        int generic = Math.Max(0, Generic - Colorless - spare);
+        return new ManaCost(generic + c, w, u, b, r, g, XSymbols, Array.Empty<HybridPip>(), PhyrexianPips, c);
+    }
+
+    /// <summary>
     /// CR 107.4e — the least mana that can pay this cost: a hybrid pip paid by
     /// the cheaper of its halves (a {2/W} pip by one {W}, not two). The
     /// affordability bound; <see cref="TotalValue"/> is the mana value (CR
