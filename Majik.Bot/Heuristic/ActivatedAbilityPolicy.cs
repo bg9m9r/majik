@@ -67,9 +67,40 @@ public static class ActivatedAbilityPolicy
             return LandFetchDelta(ability, self, fetchText, weights);
         }
 
+        // A card-selection mana sink spends mana the bot's spells would use;
+        // outside an end step it is worth nothing yet (Pass wins the tie).
+        if (IsCardSelectionManaSink(ability) && ctx.CurrentPhase != StepStateType.End)
+            return 0;
+
         var costDelta = CostDelta(ability, self, weights);
         var effectDelta = EffectDelta(ability, ctx, self, weights);
         return costDelta + effectDelta;
+    }
+
+    /// <summary>
+    /// A mana sink that only finds cards: an instant-speed activation with a
+    /// mana cost whose effect draws, looks at, searches for or selects cards
+    /// (Monumental Henge, Castle Vantress-style scry, a draw outlet). Spending
+    /// that mana is not free: in the bot's upkeep or main phase it is the mana
+    /// its spells and held-up answers need, and the mana cost is not in the
+    /// projection (<see cref="CostDelta"/>). Such an activation is taken in an
+    /// end step (CR 513): at the opponent's, the mana it uses untaps next; at
+    /// the bot's own, its spells for the turn are done. A sorcery-speed
+    /// ability has no end-step window and is never a sink here. Before #3981
+    /// Monumental Henge was built without its ability; once built, it was
+    /// activated every upkeep and tapped Azorius Control out of its spells.
+    /// </summary>
+    public static bool IsCardSelectionManaSink(IActivatedAbility ability)
+    {
+        if (ability is not ActivatedAbility concrete || concrete.IsSorcerySpeed) return false;
+        if (!ability.Costs.OfType<ManaCostCost>().Any(m => m.Cost.TotalValue > 0)) return false;
+        var text = string.Join(" | ",
+            concrete.Effects.Select(e => (e.Description ?? string.Empty).ToLowerInvariant()));
+        if (Mentions(text, "destroy", "exile target", "return target", "damage", "counter target",
+                "gets +", "+1/+1", "becomes", "gains ", "create", "token"))
+            return false;
+        return Mentions(text, "draw", "look at", "search your library", "search library",
+            "scry", "surveil", "into your hand", "to hand");
     }
 
     // ----- Land-fetch shape (fetchlands / Evolving Wilds / Prismatic Vista) -----
