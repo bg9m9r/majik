@@ -530,8 +530,10 @@ public static class OracleSpellBinder
             return false;
         }
 
-        // In place: the other entries keep their ids and firing stamps (#4120).
-        var removed = stack.RemoveAll(spell);
+        // One entry, in place (CR 701.5a): an ability on the stack more than once
+        // keeps its other firings, and every other entry keeps its id and firing
+        // stamp (#4120, #4200).
+        var removed = stack.Remove(spell);
 
         // CR 701.5 — the object was actually removed from the stack by this
         // counter. When it's a SPELL (not an activated/triggered ability),

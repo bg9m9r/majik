@@ -182,13 +182,13 @@ public static class NimbleObstructionistFactory
                 // "activated or triggered" predicate is satisfied
                 // structurally.
                 if (raw is not IStackObject obj) return;
-                if (raw is not (ITriggeredAbility or IActivatedAbility)) return;
+                if (Majik.Core.Stack.StackEntry.Unwrap(raw) is not (ITriggeredAbility or IActivatedAbility)) return;
 
                 // "you don't control" — an ability the controller controls
                 // is an illegal target (CR 608.2b → no-op).
                 if (ReferenceEquals(obj.Controller, card.Controller ?? owner)) return;
 
-                if (!stack.GetAll().Contains(obj)) return;
+                if (!stack.Contains(obj)) return;
 
                 // CR 701.5b — countered ability ceases to exist (no
                 // graveyard hop for an ability).
