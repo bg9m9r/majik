@@ -17,16 +17,20 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// source has left the battlefield by then (CR 603.6a, 603.10; the ability
 /// exists independently of its source, CR 113.7a). Every implemented
 /// permanent with a "When this ... enters" ability is cast in a real game
-/// twice: once as is, and once with the permanent put into its owner's
-/// graveyard while its enters ability waits on the stack. What the ability
-/// does beyond the permanent itself must be the same both times.
+/// twice: once as is, and once with the permanent returned to its owner's
+/// hand by Alice's Boomerang, cast while its enters ability waits on the
+/// stack (#4089: a real game action, not a test-only zone move). Both players
+/// hold cards, have real cards in their libraries and in their graveyards, and
+/// have a creature, an artifact and an enchantment, so an ability that
+/// discards, mills, reveals, returns or exiles has something to act on. What
+/// the ability does beyond the permanent itself must be the same both times.
 /// <para>
 /// The measured inventory is checked in as <c>enters-trigger-inventory.tsv</c>
 /// (regenerate with <c>MAJIK_UPDATE_ENTERS_INVENTORY=1</c>). Verdicts: "kept"
 /// (the same both times), "no-effect" (the ability changed nothing beyond the
 /// permanent here), "duration" (an "until ... leaves the battlefield" effect,
-/// which does nothing once its source is gone, CR 610.3c), "not-cast",
-/// "differs" and "lost". "lost" fails unless listed (shrink-only).
+/// which does nothing once its source is gone, CR 610.3c), "unmeasured" (the
+/// card was not cast, or Boomerang could not return it), "differs" and "lost". "lost" fails unless listed (shrink-only).
 /// </para>
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
@@ -57,6 +61,15 @@ public sealed class EntersTriggerLookBackInventoryTests
 
     /// <summary>Something on each side for an enters ability to act on.</summary>
     private static readonly string[] Board = ["Grizzly Bears", "Mind Stone", "Ghostly Prison"];
+
+    /// <summary>Cards in hand (beyond Alice's card and her Boomerang), in each
+    /// graveyard and on top of each library.</summary>
+    private static readonly string[] Hand = ["Grizzly Bears", "Lightning Bolt", "Island"];
+    private static readonly string[] Graveyard = ["Grizzly Bears", "Lightning Bolt", "Mind Stone", "Island"];
+    private static readonly string[] Library =
+        ["Grizzly Bears", "Lightning Bolt", "Mind Stone", "Island", "Ghostly Prison", "Grizzly Bears", "Swamp", "Counterspell"];
+
+    private const string Bounce = "Boomerang";
 
     private static readonly Regex EntersSelf = new(
         @"^When(?:ever)?\s+(?:~|this\s+[a-z]+(?:\s+[a-z]+)?)\s+enters\b", RegexOptions.IgnoreCase | RegexOptions.Multiline);
@@ -95,14 +108,14 @@ public sealed class EntersTriggerLookBackInventoryTests
         string Side(Player p)
         {
             string Names(ZoneType z) => string.Join(",", p.Zones.GetZone(z).GetCards()
-                .Where(c => !ReferenceEquals(c, self))
+                .Where(c => !ReferenceEquals(c, self) && c.Name != Bounce)
                 .Select(c => c is Permanent perm && z == ZoneType.Battlefield
                     ? $"{c.Name}{string.Concat(perm.Counters.All.Where(kv => kv.Value > 0).Select(kv => $"[{kv.Key}{kv.Value}]"))}"
                     : c.Name)
                 .OrderBy(n => n, StringComparer.Ordinal));
-            var hand = p.Zones.Hand.GetCards().Count(c => !ReferenceEquals(c, self));
+            var hand = p.Zones.Hand.GetCards().Count(c => !ReferenceEquals(c, self) && c.Name != Bounce);
             var library = p.Zones.Library.GetCards().Count();
-            return $"life {p.LifeTotal}; hand {hand}; library {library}; battlefield {Names(ZoneType.Battlefield)}; graveyard {Names(ZoneType.Graveyard)}; exile {Names(ZoneType.Exile)}";
+            return $"life {p.LifeTotal}; hand {hand} {Names(ZoneType.Hand)}; library {library}; battlefield {Names(ZoneType.Battlefield)}; graveyard {Names(ZoneType.Graveyard)}; exile {Names(ZoneType.Exile)}";
         }
         return $"{Side(t.Alice)} | {Side(t.Bob)}";
     }
@@ -110,9 +123,10 @@ public sealed class EntersTriggerLookBackInventoryTests
     private static async Task<(bool Cast, string Before, string After, string Problems)> Play(string name, bool leaveAtOnce)
     {
         var t = LiveTable.Create(
-            new Seat(Hand: [name], Battlefield: [.. Lands, .. Board]),
-            new Seat(Battlefield: [.. Lands, .. Board]));
+            new Seat(Hand: [name, Bounce, .. Hand], Battlefield: [.. Lands, .. Board], Graveyard: Graveyard, Library: Library),
+            new Seat(Hand: Hand, Battlefield: [.. Lands, .. Board], Graveyard: Graveyard, Library: Library));
         var card = t.In(t.Alice, ZoneType.Hand, name);
+        var bounce = t.In(t.Alice, ZoneType.Hand, Bounce);
         string? before = null, after = null;
         var moved = false;
 
@@ -125,15 +139,18 @@ public sealed class EntersTriggerLookBackInventoryTests
                 && t.Facade.LiveStack.Top is ITriggeredAbility { Source: var source } && ReferenceEquals(source, card)
                 && card.Zone == ZoneType.Battlefield)
             {
-                // The permanent leaves while its enters ability waits on the stack.
-                t.Facade.Zones.MoveCardTo(card, ZoneType.Graveyard);
+                // The permanent leaves while its enters ability waits on the
+                // stack: Alice returns it to her hand with Boomerang.
+                t.PreferTargets.Insert(0, card.InstanceId);
                 moved = true;
+                return LiveTable.Cast(bounce);
             }
             return steps(p);
         }
 
         await t.RunAsync(Alice);
-        var cast = card.Zone != ZoneType.Hand && after != null && (!leaveAtOnce || moved);
+        var left = !leaveAtOnce || (moved && bounce.Zone == ZoneType.Graveyard && card.Zone != ZoneType.Battlefield);
+        var cast = (leaveAtOnce || card.Zone != ZoneType.Hand) && after != null && left;
         return (cast, before ?? "", after ?? "", string.Join(" / ", t.Problems).Replace('\t', ' ').Replace('\n', ' '));
     }
 
@@ -147,7 +164,7 @@ public sealed class EntersTriggerLookBackInventoryTests
             var stays = await Play(name, leaveAtOnce: false);
             var leaves = await Play(name, leaveAtOnce: true);
             var verdict =
-                !stays.Cast || !leaves.Cast ? "not-cast"
+                !stays.Cast || !leaves.Cast ? "unmeasured"
                 : stays.After == stays.Before ? "no-effect"
                 : leaves.After == stays.After ? "kept"
                 : IsDuration(name) ? "duration"

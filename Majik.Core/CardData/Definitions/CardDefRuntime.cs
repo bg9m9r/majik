@@ -2475,6 +2475,7 @@ public static class CardDefRuntime
         var excludeSelf = def.ExcludeSelf;
         var maxMv = def.MaxManaValue;
         var sameNameGroup = def.SameNameGroup;
+        var untilThisLeaves = def.UntilThisLeaves;
 
         // CR 608.2b — the composed resolution-time legality re-check. Mirrors
         // the hand-rolled factories (BanishingLight / GlassCasket / PortableHole
@@ -2565,6 +2566,9 @@ public static class CardDefRuntime
             def.BuildEffectDescription(card.Name),
             ctx =>
             {
+                // CR 610.3c — "exile … until this leaves the battlefield": if
+                // the source has already left, the object is not exiled at all.
+                if (untilThisLeaves && card.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
                 var live = ChosenTargetAt(ctx, targetRequestIndex);
                 // CR 603.5 — a "you may" trigger whose controller declined (no
                 // target chosen) does nothing, so the LTB later returns nothing.

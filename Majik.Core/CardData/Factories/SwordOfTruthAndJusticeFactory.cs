@@ -160,11 +160,11 @@ public static class SwordOfTruthAndJusticeFactory
             $"{CardName}: +1/+1 counter on equipped creature + may proliferate",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                 // 1) +1/+1 counter on equipped creature (CR 121.2).
                 var equipped = card.AttachedTo;
-                if (equipped != null)
+                if (equipped is { Zone: ZoneType.Battlefield })
                 {
                     equipped.Counters.Add(CounterType.PlusOnePlusOne, 1);
                 }

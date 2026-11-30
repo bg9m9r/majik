@@ -142,7 +142,7 @@ public static class SwordOfWarAndPeaceFactory
             $"{CardName}: deal damage = damaged player's hand size + gain life = your hand size",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                 var controller = card.Controller ?? owner;
 

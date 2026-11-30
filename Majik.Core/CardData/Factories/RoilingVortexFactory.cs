@@ -88,7 +88,7 @@ public static class RoilingVortexFactory
                 {
                     var target = upkeepPlayer;
                     upkeepPlayer = null;
-                    if (target is null || target.HasLost || card.Zone != ZoneType.Battlefield) return;
+                    if (target is null || target.HasLost) return; // CR 113.7a: resolves even if this has left
                     target.LoseLife(1);
                 }),
             },
@@ -114,7 +114,7 @@ public static class RoilingVortexFactory
                 {
                     var target = freeCastPlayer;
                     freeCastPlayer = null;
-                    if (target is null || target.HasLost || card.Zone != ZoneType.Battlefield) return;
+                    if (target is null || target.HasLost) return; // CR 113.7a: resolves even if this has left
                     target.LoseLife(FreeCastDamage);
                 }),
             },

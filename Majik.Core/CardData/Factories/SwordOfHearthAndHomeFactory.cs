@@ -164,7 +164,7 @@ public static class SwordOfHearthAndHomeFactory
             $"{CardName}: exile+return another your creature, then tutor basic land tapped",
             async ctx =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 if (combatTrigger == null) return;
 
                 var controller = card.Controller ?? owner;
