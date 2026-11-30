@@ -165,18 +165,9 @@ public static class UnsubstantiateFactory
         if (!stack.GetAll().Contains(spell)) return;
 
         // Remove the spell from the stack regardless of CannotBeCountered
-        // (bounce is not a counter — CR 701.10). Pop-and-rebuild idiom: pop
-        // everything, drop the chosen spell, push the rest back in order.
-        var keep = new List<IStackObject>();
-        while (!stack.IsEmpty)
-        {
-            var top = stack.Pop()!;
-            if (!ReferenceEquals(top, spell)) keep.Add(top);
-        }
-        for (var i = keep.Count - 1; i >= 0; i--)
-        {
-            stack.Push(keep[i]);
-        }
+        // (bounce is not a counter — CR 701.10), in place: the other entries
+        // keep their ids and firing stamps (#4120).
+        stack.RemoveAll(spell);
 
         // CR 701.10 — move the underlying card to its owner's hand (never the
         // graveyard).
