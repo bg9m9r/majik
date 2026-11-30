@@ -101,10 +101,11 @@ public static class SlickshotLockpickerFactory
         var condition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName} — target instant or sorcery in your graveyard gains flashback until end of turn (cost = its mana cost)",
-            () =>
+            rc =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 if (etb == null) return;
                 var chosen = etb.ChosenTargets;
                 if (chosen.Count == 0 || chosen[0].Count == 0) return;
@@ -122,16 +123,16 @@ public static class SlickshotLockpickerFactory
 
                 // CR 514.2 — clear the grant on the next Cleanup step. No bus ⇒
                 // the grant persists (caller manages EOT manually).
-                if (eventBus == null) return;
+                if (eventBusInPlay == null) return;
 
                 Action<StepStartedEvent>? handler = null;
                 handler = e =>
                 {
                     if (e.StepType != StepStateType.Cleanup) return;
                     target.ClearRuntimeFlashback();
-                    if (handler != null) eventBus.Unsubscribe(handler);
+                    if (handler != null) eventBusInPlay.Unsubscribe(handler);
                 };
-                eventBus.Subscribe(handler);
+                eventBusInPlay.Subscribe(handler);
             });
 
         etb = new TriggeredAbility(

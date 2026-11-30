@@ -130,9 +130,9 @@ public static class FountainportFactory
         // {3}, {T}, Pay 1 life: Create a 1/1 blue Fish creature token.
         // (CR 602 / CR 119.4 — paying life as a cost.)
         // ----------------------------------------------------------------
-        var fishEffect = new Effect(
+        var fishEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 blue Fish creature token",
-            () => CreateFishToken(land.Controller ?? owner, zoneService));
+            rc => CreateFishToken(land.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
 
         land.AddAbility(new ActivatedAbility(
             source: land,
@@ -148,9 +148,9 @@ public static class FountainportFactory
         // ----------------------------------------------------------------
         // {4}, {T}: Create a Treasure token. (CR 602 / CR 111.10.)
         // ----------------------------------------------------------------
-        var treasureEffect = new Effect(
+        var treasureEffect = Effect.WithContext(
             $"{CardName}: create a Treasure token",
-            () => TokenFactory.CreateTreasure(land.Controller ?? owner, zoneService));
+            ctx => TokenFactory.CreateTreasure(land.Controller ?? owner, ResolvingGame.Zones(ctx, zoneService)));
 
         land.AddAbility(new ActivatedAbility(
             source: land,

@@ -138,9 +138,9 @@ public static class DevourerOfDestinyFactory
         var castCondition = new EventTriggerCondition<SpellCastEvent>(
             (e, _) => ReferenceEquals(e.Spell.Card, card));
 
-        var castEffect = new Effect(
+        var castEffect = Effect.WithContext(
             $"{CardName}: exile target colored permanent (cast trigger)",
-            () => ResolveCastExile(castTrigger, owner, zones));
+            rc => ResolveCastExile(castTrigger, owner, ResolvingGame.Zones(rc, zones)));
 
         castTrigger = new TriggeredAbility(
             source: card,

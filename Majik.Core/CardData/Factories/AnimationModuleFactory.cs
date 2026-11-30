@@ -215,7 +215,7 @@ public static class AnimationModuleFactory
                     Keywords: null,
                     Colors: Array.Empty<ManaColor>());
 
-                var token = TokenFactory.CreateOnBattlefield(spec, triggerController, zones);
+                var token = TokenFactory.CreateOnBattlefield(spec, triggerController, ResolvingGame.Zones(ctx, zones));
 
                 // CR 111.1 — Servo tokens are artifact creatures. The
                 // Artifact type is layered on AFTER mint so the token
@@ -247,9 +247,9 @@ public static class AnimationModuleFactory
         // ----------------------------------------------------------------
         ActivatedAbility? activated = null;
 
-        var activatedEffect = new Effect(
+        var activatedEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on target creature",
-            () =>
+            rc =>
             {
                 if (activated is null) return;
                 if (activated.ChosenTargets.Count == 0) return;
@@ -265,8 +265,8 @@ public static class AnimationModuleFactory
                     target,
                     CounterType.PlusOnePlusOne,
                     1,
-                    replacements,
-                    eventBus);
+                    ResolvingGame.Replacements(rc, replacements),
+                    ResolvingGame.EventBus(rc, eventBus));
             });
 
         activated = new ActivatedAbility(

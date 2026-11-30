@@ -162,9 +162,9 @@ public static class HellsparkElementalFactory
         // Elemental wording). CR 500.4 / CR 701.16 — sacrifice =
         // controller's battlefield → owner's graveyard.
         // ----------------------------------------------------------------
-        var sacEffect = new Effect(
+        var sacEffect = Effect.WithContext(
             $"{CardName}: at the beginning of the end step, sacrifice this creature",
-            () => SacrificeSelf(card, owner, zoneService, eventBus));
+            rc => SacrificeSelf(card, owner, ResolvingGame.Zones(rc, zoneService), ResolvingGame.EventBus(rc, eventBus)));
 
         var sacTrigger = new TriggeredAbility(
             source: card,
@@ -186,9 +186,9 @@ public static class HellsparkElementalFactory
         // (engine zone-scoping deferred — same caveat as Priest of Fell
         // Rites / Squee, Dubious Monarch).
         // ----------------------------------------------------------------
-        var unearthEffect = new Effect(
+        var unearthEffect = Effect.WithContext(
             $"{CardName}: unearth — return from graveyard, gain haste, exile next end step",
-            () => ResolveUnearth(card, owner, zoneService, triggers));
+            ctx => ResolveUnearth(card, owner, ResolvingGame.Zones(ctx, zoneService), ResolvingGame.Triggers(ctx, triggers)));
 
         var unearthAbility = new ActivatedAbility(
             source: card,
@@ -288,18 +288,19 @@ public static class HellsparkElementalFactory
         if (triggers == null) return;
 
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var exileEffect = new Effect(
+        var exileEffect = Effect.WithContext(
             $"{CardName}: unearth — exile at next end step",
-            () =>
+            rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 if (card.Zone != ZoneType.Battlefield) return;
                 var bfPlayer = card.Controller ?? owner;
                 if (!bfPlayer.Zones.Battlefield.GetCards().Contains(card)) return;
                 var exileOwner = card.Owner ?? owner;
 
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
-                    zoneService.MoveCard(card, ZoneType.Battlefield, ZoneType.Exile, bfPlayer);
+                    zoneServiceInPlay.MoveCard(card, ZoneType.Battlefield, ZoneType.Exile, bfPlayer);
                 }
                 else
                 {

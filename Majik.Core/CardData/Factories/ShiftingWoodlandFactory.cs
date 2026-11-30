@@ -166,10 +166,11 @@ public static class ShiftingWoodlandFactory
         // (expiresAtEndOfTurn: true, CR 707.2 / 514.2).
         // ----------------------------------------------------------------
         ActivatedAbility? copyAbility = null;
-        var copyEffect = new Effect(
+        var copyEffect = Effect.WithContext(
             $"{CardName}: becomes a copy of target permanent card in your graveyard until EOT (delirium)",
-            () =>
+            rc =>
             {
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (copyAbility == null) return;
 
                 var controller = land.Controller ?? owner;
@@ -185,7 +186,7 @@ public static class ShiftingWoodlandFactory
                 if (!UnholyHeatFactory.IsDeliriumActive(controller)) return;
 
                 // No service wired — shape-only path (NamedCardFactory.Create).
-                if (effects == null) return;
+                if (effectsInPlay == null) return;
 
                 // CR 608.2b — read the chosen target; copy nothing if it's
                 // gone / illegal. Must be a permanent CARD still in the
@@ -206,7 +207,7 @@ public static class ShiftingWoodlandFactory
                 // just its keyword markers (CR 707.2). The grants share the
                 // until-EOT lifetime and drop at the cleanup step.
                 CopyCharacteristicsEffect.RegisterCopy(
-                    effects,
+                    effectsInPlay,
                     land,
                     source,
                     abilityRebind: CopyCharacteristicsEffect.DefaultAbilityRebind,

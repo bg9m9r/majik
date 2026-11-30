@@ -164,10 +164,11 @@ public static class TeferiHeroOfDominariaFactory
                     $"{CardName} +1: draw a card; schedule next-end-step untap of up to two lands",
                     rc =>
                     {
+                        var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
                         var controller = teferi.Controller ?? owner;
                         Fx.DrawCards(controller, Plus1DrawCount);
 
-                        if (triggers == null) return default;
+                        if (triggersInPlay == null) return default;
 
                         // "untap up to two lands" — the activating player chooses
                         // which lands AT THE END STEP, when the delayed trigger is
@@ -227,7 +228,7 @@ public static class TeferiHeroOfDominariaFactory
                             targetRequests: new[] { landRequest });
 
                         teferi.AddAbility(delayed);
-                        triggers.RegisterDelayed(delayed);
+                        triggersInPlay.RegisterDelayed(delayed);
                         return default;
                     }),
             }));
@@ -293,15 +294,16 @@ public static class TeferiHeroOfDominariaFactory
     // resolver. Structural-only on the no-triggers path (matches Liliana −7).
     private static void AddUltimate(Planeswalker teferi, Player owner, TriggerManager? triggers)
     {
-        teferi.AddAbility(new LoyaltyAbility(teferi, UltimateLoyaltyCost, () =>
+        teferi.AddAbility(new LoyaltyAbility(teferi, UltimateLoyaltyCost, ctx =>
         {
+            var triggersInPlay = ResolvingGame.Triggers(ctx, triggers);
             var controller = teferi.Controller ?? owner;
 
             // Emblem snapshots its Abilities at construction (CR 114), so the
             // trigger must exist before the emblem is minted.
             var emblemAbilities = new List<IAbility>();
 
-            if (triggers != null)
+            if (triggersInPlay != null)
             {
                 // "exile target permanent an opponent controls" — a real
                 // TargetRequest gathered from the live context at resolution.
@@ -354,7 +356,7 @@ public static class TeferiHeroOfDominariaFactory
                     targetRequests: new[] { exileRequest });
 
                 emblemAbilities.Add(drawAbility);
-                triggers.RegisterTriggeredAbility(drawAbility);
+                triggersInPlay.RegisterTriggeredAbility(drawAbility);
             }
 
             // Mint the emblem (CR 114) with its abilities now populated.

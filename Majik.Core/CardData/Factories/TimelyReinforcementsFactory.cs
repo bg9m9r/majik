@@ -143,9 +143,9 @@ public static class TimelyReinforcementsFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 $"{CardName}: if you have less life than an opponent gain 6 life; if you control fewer creatures than an opponent create three 1/1 white Soldiers.",
-                () =>
+                rc =>
                 {
                     // CR 119.3 / 109.5 — "If you have less life than an
                     // opponent, you gain 6 life." Strictly-less-than against
@@ -171,7 +171,7 @@ public static class TimelyReinforcementsFactory
 
                         for (var i = 0; i < TokenCount; i++)
                         {
-                            TokenFactory.CreateOnBattlefield(spec, caster, zoneService);
+                            TokenFactory.CreateOnBattlefield(spec, caster, ResolvingGame.Zones(rc, zoneService));
                         }
                     }
                 }),

@@ -179,7 +179,7 @@ public static class LiveOrDieFactory
         ChosenSpellParams p,
         Func<object, object> resolver,
         ZoneService? zoneService) =>
-        Fx.Inline($"{CardName} — return target creature card from your graveyard to the battlefield", () =>
+        Majik.Core.Abilities.Effect.WithContext($"{CardName} — return target creature card from your graveyard to the battlefield", rc =>
         {
             if (p.Targets.Count <= ModeReturn) return;
             var slot = p.Targets[ModeReturn];
@@ -195,7 +195,7 @@ public static class LiveOrDieFactory
             // CR 701.20 — graveyard → battlefield under the caster's control
             // (CR 110.2). ZoneService-routed when supplied so ETB triggers fire
             // (CR 603.6a). No mana-value cap, no "enters tapped" rider.
-            Fx.ReturnFromGraveyardToBattlefield(creature, caster, zoneService);
+            Fx.ReturnFromGraveyardToBattlefield(creature, caster, ResolvingGame.Zones(rc, zoneService));
         });
 
     private static IEffect BuildDestroyEffect(

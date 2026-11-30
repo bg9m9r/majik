@@ -118,9 +118,9 @@ public static class LightUpTheStageFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 "Light Up the Stage: exile top 3 + may-cast-from-exile until end of your next turn",
-                () =>
+                rc =>
                 {
                     var stamped = new List<Card>(CardsExiled);
                     for (var i = 0; i < CardsExiled; i++)
@@ -150,7 +150,7 @@ public static class LightUpTheStageFactory
                     // ExilePlayPermission scheduler: one shared revocation on
                     // the caster's SECOND Cleanup (the first is this turn's).
                     ExilePlayPermission.ScheduleRevocation(
-                        caster, ExilePlayExpiry.EndOfYourNextTurn, eventBus,
+                        caster, ExilePlayExpiry.EndOfYourNextTurn, ResolvingGame.EventBus(rc, eventBus),
                         () => { foreach (var s in stamped) s.ClearRuntimeExileCast(); });
                 }),
         };

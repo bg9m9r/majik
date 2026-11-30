@@ -109,9 +109,9 @@ public static class BragoKingEternalFactory
         // ----------------------------------------------------------------
         TriggeredAbility? trigger = null;
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{CardName}: blink target nonland permanent you control (single-target collapse)",
-            () => ResolveBlinkTrigger(trigger, card, owner, zones));
+            rc => ResolveBlinkTrigger(trigger, card, owner, ResolvingGame.Zones(rc, zones)));
 
         trigger = new TriggeredAbility(
             source: card,

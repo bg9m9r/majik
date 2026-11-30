@@ -132,18 +132,19 @@ public static class FrostwalkBastionFactory
         // {1}{S}, no tap rider. Resolution registers Layer 4 + Layer 7b
         // continuous effects flagged ExpiresAtEndOfTurn.
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes 2/3 Construct artifact creature until EOT (still a land)",
-            () =>
+            rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature + Artifact types, Construct subtype.
                 // Printed Land type stays ("it's still a land").
-                effects.Register(new FrostwalkBastionAnimateEffect(land));
+                effectsInPlay.Register(new FrostwalkBastionAnimateEffect(land));
 
                 // Layer 7b — set base P/T 2/3.
-                effects.Register(new FrostwalkBastionBecomesPTEffect(land, Power, Toughness));
+                effectsInPlay.Register(new FrostwalkBastionBecomesPTEffect(land, Power, Toughness));
             });
 
         land.AddAbility(new ActivatedAbility(

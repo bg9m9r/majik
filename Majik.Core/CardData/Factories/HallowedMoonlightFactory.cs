@@ -106,14 +106,14 @@ public static class HallowedMoonlightFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 $"{CardName}: until EOT exile non-cast creatures that would enter; draw a card.",
-                () =>
+                rc =>
                 {
                     // CR 614 — register the "until end of turn" exile-instead
                     // replacement. The bus's cleanup-step sweep (CR 514.2)
                     // drops it because it is IEndOfTurnExpirable.
-                    replacements?.Register<ZoneMoveIntent>(
+                    ResolvingGame.Replacements(rc, replacements)?.Register<ZoneMoveIntent>(
                         new ExileNonCastCreatureUntilEndOfTurnReplacement());
 
                     // CR 121.1 — "Draw a card." Per-draw replacement bus when

@@ -204,8 +204,8 @@ public static class PashalikMonsFactory
             {
                 var subject = (ctx.Source as Permanent) ?? card;
                 var controller = subject.Controller ?? card.Controller ?? owner;
-                CreateGoblinToken(controller, zoneService);
-                CreateGoblinToken(controller, zoneService);
+                CreateGoblinToken(controller, ResolvingGame.Zones(ctx, zoneService));
+                CreateGoblinToken(controller, ResolvingGame.Zones(ctx, zoneService));
                 return ValueTask.CompletedTask;
             });
 

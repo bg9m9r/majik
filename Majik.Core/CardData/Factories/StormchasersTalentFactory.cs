@@ -170,11 +170,11 @@ public static class StormchasersTalentFactory
         // ----------------------------------------------------------------
         var mercenaryHolder = new Creature?[] { null };
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 Mercenary creature token with prowess",
-            () =>
+            rc =>
             {
-                var token = CreateMercenaryToken(card.Controller ?? owner, zoneService);
+                var token = CreateMercenaryToken(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService));
                 mercenaryHolder[0] = token;
             });
 
