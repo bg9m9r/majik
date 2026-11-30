@@ -46,7 +46,7 @@ public class TriggeredAbility : ITriggeredAbility
     // (or when the trigger deals no divided damage).
     private IReadOnlyList<Game.DamageAllocation>? _chosenDamageDivision;
 
-    public Guid Id { get; }
+    public Guid Id { get; private set; }
 
     /// <summary>The keyword ability whose trigger this is (CR 702.108 Prowess,
     /// 702.93 Undying, 702.74 Evoke), set by the keyword's builder, so the
@@ -94,7 +94,34 @@ public class TriggeredAbility : ITriggeredAbility
     /// stack. Effects should read from here, not from the legacy
     /// <see cref="Targets"/> collection.
     /// </summary>
-    public IReadOnlyList<IReadOnlyList<object>> ChosenTargets => _chosenTargets;
+    public IReadOnlyList<IReadOnlyList<object>> ChosenTargets
+    {
+        get
+        {
+            // #4130 — a resolving trigger reads only its own targets (CR 608.2b).
+            if (Resolving.Value is { } r && !ReferenceEquals(r, this) && !ReferenceEquals(r._firingOf, this))
+                CrossTargetReads.Add($"{NameOf(r.Source)} read {NameOf(Source)}'s targets");
+            return _chosenTargets;
+        }
+    }
+
+    /// <summary>
+    /// #4130 — the triggered ability resolving on this async flow, so a read of
+    /// another ability's <see cref="ChosenTargets"/> during resolution is seen.
+    /// </summary>
+    private static readonly AsyncLocal<TriggeredAbility?> Resolving = new();
+
+    /// <summary>
+    /// #4130 — every read, during a trigger's resolution, of a different
+    /// ability's chosen targets ("&lt;resolving source&gt; read &lt;source&gt;'s
+    /// targets"). A resolve body must use its own targets (its
+    /// <see cref="ResolutionContext.ChosenTargets"/>): another ability's are
+    /// stale or belong to a different object on the stack. The full-game gate
+    /// asserts this stays empty.
+    /// </summary>
+    public static System.Collections.Concurrent.ConcurrentBag<string> CrossTargetReads { get; } = new();
+
+    private static string NameOf(object source) => source is Cards.ICard c ? c.Name : source.GetType().Name;
 
     /// <summary>
     /// CR 700.2d / CR 601.2b — the "choose one (or more)" mode request this
@@ -278,6 +305,32 @@ public class TriggeredAbility : ITriggeredAbility
             damageDivision: DamageDivision,
             optionalPrompt: OptionalPrompt) { IsReflexive = IsReflexive };
 
+    // #4130 — the registered ability this firing was copied from, when the
+    // ability triggered again while an earlier firing was still pending or on
+    // the stack (see NewFiring). Null on the registered ability itself.
+    private TriggeredAbility? _firingOf;
+
+    /// <summary>
+    /// #4130 / CR 603.3 — a second firing of this ability while an earlier one
+    /// is still pending or on the stack. Each firing is its own object on the
+    /// stack (CR 113.7a: an ability on the stack is independent of its source),
+    /// so it keeps its own targets, modes, damage division and triggering
+    /// player. While the copy resolves, those choices are lent to this
+    /// registered ability, so effect closures that read the registered
+    /// ability's <see cref="ChosenTargets"/> see the resolving firing's.
+    /// </summary>
+    internal TriggeredAbility NewFiring()
+    {
+        var copy = (TriggeredAbility)MemberwiseClone();
+        copy._firingOf = this;
+        copy.Id = DeterministicIdScope.NewId();
+        copy._resolutionState = ResolutionState.NotResolving();
+        copy._chosenTargets = Array.Empty<IReadOnlyList<object>>();
+        copy._chosenModes = null;
+        copy._chosenDamageDivision = null;
+        return copy;
+    }
+
     /// <summary>
     /// Store the targets chosen by the controller's agent. Called by
     /// <see cref="TriggerManager.PutPendingTriggersOnStackAsync"/> immediately
@@ -399,6 +452,7 @@ public class TriggeredAbility : ITriggeredAbility
                 if (!perform)
                 {
                     _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
+                    ForgetChoices();
                     return;
                 }
             }
@@ -411,6 +465,12 @@ public class TriggeredAbility : ITriggeredAbility
         var stack = game?.Stack;
         var previousResolutionController = stack?.CurrentResolutionController;
         if (stack is not null) stack.CurrentResolutionController = Controller;
+        // #4130 — a second firing lends its choices to the registered ability
+        // while it resolves (see NewFiring), and takes the registered ability's
+        // own back afterwards.
+        var lent = _firingOf?.Lend(_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer);
+        var outer = Resolving.Value;
+        Resolving.Value = this;
         try
         {
             foreach (var effect in _effects)
@@ -421,8 +481,36 @@ public class TriggeredAbility : ITriggeredAbility
         finally
         {
             if (stack is not null) stack.CurrentResolutionController = previousResolutionController;
+            Resolving.Value = outer;
+            if (lent is { } back) _firingOf!.Lend(back.Targets, back.Modes, back.Division, back.Player);
         }
 
         _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
+        ForgetChoices();
+    }
+
+    /// <summary>
+    /// #4130 / CR 603.3 — the targets, modes and damage division are chosen
+    /// anew each time the ability is put on the stack; once it has resolved
+    /// none of them may be read by a later firing.
+    /// </summary>
+    private void ForgetChoices()
+    {
+        _chosenTargets = Array.Empty<IReadOnlyList<object>>();
+        _chosenModes = null;
+        _chosenDamageDivision = null;
+    }
+
+    private (IReadOnlyList<IReadOnlyList<object>> Targets, IReadOnlyList<int>? Modes,
+        IReadOnlyList<Game.DamageAllocation>? Division, Player? Player) Lend(
+        IReadOnlyList<IReadOnlyList<object>> targets, IReadOnlyList<int>? modes,
+        IReadOnlyList<Game.DamageAllocation>? division, Player? player)
+    {
+        var mine = (_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer);
+        _chosenTargets = targets;
+        _chosenModes = modes;
+        _chosenDamageDivision = division;
+        TriggeringPlayer = player;
+        return mine;
     }
 }

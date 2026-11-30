@@ -143,6 +143,100 @@ public partial class FactorySpellsInAGameTests
         (army.GetPower(), army.GetToughness()).Should().Be((2, 2), "each trigger amassed Orcs 1 onto the same Army");
     }
 
+    // #4130 — each Bowmasters trigger resolves with its own target: after the
+    // enters trigger killed Bob's Elves, the draw trigger hits the target
+    // chosen for it (Bob), not the enters trigger's.
+    [Fact]
+    [Validates("Orcish Bowmasters", 2)]
+    public async Task OrcishBowmasters_AfterTheEntersTriggerHitACreature_ADrawTriggerHitsItsOwnTarget()
+    {
+        var alice = new Seat { Hand = ["Orcish Bowmasters"], Lands = [CardSubtype.Swamp, CardSubtype.Swamp] };
+        var bob = new Seat { Battlefield = ["Llanowar Elves"], Hand = ["Opt"], Lands = [CardSubtype.Island] };
+        var t = Build(alice, bob);
+
+        await Play(t, alice, bob, 2, 0,
+            new Step(true, "Orcish Bowmasters", () => true) { Targets = ["Llanowar Elves", "Bob"] },
+            new Step(false, "Opt", () => t.Facade.CurrentPhase == StepStateType.PreCombatMain));
+
+        t.Find(t.Bob, "Llanowar Elves", ZoneType.Graveyard).Should().NotBeNull("the enters trigger's target");
+        t.Bob.LifeTotal.Should().Be(19, "the draw trigger's own target was Bob");
+        var army = Tokens(t, t.Alice).Single();
+        (army.GetPower(), army.GetToughness()).Should().Be((2, 2), "two triggers, two amasses");
+    }
+
+    // #4130 / CR 603.3 — Bob draws two at once: two draw triggers wait on the
+    // stack together, each with its own target (Bob, then his Elves).
+    [Fact]
+    [Validates("Orcish Bowmasters", 2)]
+    public async Task OrcishBowmasters_TwoDrawTriggersOnTheStackAtOnce_EachHitsItsOwnTarget()
+    {
+        // Memnite (no targets) queues Alice's answers for the two trigger prompts.
+        var alice = new Seat { Battlefield = ["Orcish Bowmasters"], Hand = ["Memnite"] };
+        var bob = new Seat { Battlefield = ["Llanowar Elves"], Hand = ["Divination"], Lands = [CardSubtype.Island, CardSubtype.Island, CardSubtype.Island] };
+        var t = Build(alice, bob);
+        var stackedTriggers = 0;
+        t.Observe = p =>
+        {
+            var n = t.Facade.LiveStack.GetAll().Count(o => o is Majik.Core.Abilities.ITriggeredAbility a && ReferenceEquals(a.Source, t.Find(t.Alice, "Orcish Bowmasters", ZoneType.Battlefield)));
+            lock (t) stackedTriggers = Math.Max(stackedTriggers, n);
+        };
+
+        await Play(t, alice, bob, 2, 0,
+            new Step(true, "Memnite", () => true) { Targets = ["Bob", "Llanowar Elves"] },
+            new Step(false, "Divination", () => t.Facade.CurrentPhase == StepStateType.PreCombatMain));
+
+        stackedTriggers.Should().Be(2, "both draws triggered before either trigger resolved");
+        t.Bob.LifeTotal.Should().Be(19, "one trigger's target was Bob");
+        t.Find(t.Bob, "Llanowar Elves", ZoneType.Graveyard).Should().NotBeNull("the other's was his Elves");
+        (Tokens(t, t.Alice).Single().GetPower()).Should().Be(2);
+    }
+
+    // "Any target" includes a planeswalker (CR 115.4).
+    [Fact]
+    [Validates("Orcish Bowmasters", 2)]
+    public async Task OrcishBowmasters_Enters_CanHitAPlaneswalker()
+    {
+        var alice = new Seat { Hand = ["Orcish Bowmasters"], Lands = [CardSubtype.Swamp, CardSubtype.Swamp] };
+        var bob = new Seat { Battlefield = ["Liliana of the Veil"] };
+        var t = Build(alice, bob);
+        var liliana = (Planeswalker)t.Find(t.Bob, "Liliana of the Veil", ZoneType.Battlefield)!;
+        var before = liliana.Loyalty;
+
+        await Play(t, alice, bob, 1, 0, new Step(true, "Orcish Bowmasters", () => true) { Targets = ["Liliana of the Veil"] });
+
+        liliana.Loyalty.Should().Be(before - 1, "1 damage to a planeswalker removes a loyalty counter (CR 120.3c)");
+        t.Bob.LifeTotal.Should().Be(20);
+    }
+
+    // #4130 — the token placement branch that moves the token through the
+    // game's ZoneService (TokenFactory's zones != null path). The token joins
+    // the game's layers, so Giant Growth pumps it (CR 111.4).
+    [Fact]
+    public async Task ATokenPlacedThroughTheZoneService_HasTheGamesLayers_AndIsPumped()
+    {
+        var alice = new Seat { Hand = ["Giant Growth"], Lands = [CardSubtype.Forest] };
+        var bob = new Seat();
+        var t = Build(alice, bob);
+        Creature? token = null;
+        (int, int)? pumped = null;
+        t.Observe = p =>
+        {
+            if (token is not null && pumped is null && t.Cast.Contains("Giant Growth") && t.Facade.LiveStack.IsEmpty)
+                pumped = (token.GetPower(), token.GetToughness());
+        };
+
+        await Play(t, alice, bob, 1, 0, new Step(true, "Giant Growth", () =>
+        {
+            token ??= Majik.Core.Tokens.TokenFactory.CreateOnBattlefield(
+                new Majik.Core.Tokens.TokenFactory.TokenSpec("Soldier", 1, 1, [CardSubtype.Soldier]), t.Alice,
+                Majik.Core.Services.ZoneServiceRegistry.Get(t.Alice) ?? throw new InvalidOperationException("no zone service"));
+            return true;
+        }) { Targets = ["Soldier"] });
+
+        token!.ActiveEffects.Should().BeSameAs(t.Facade.ContinuousEffects, "it was placed by the game's ZoneService");
+        pumped.Should().Be((4, 4), "Giant Growth's +3/+3 applies through the game's layers");
+    }
+
     // Reveal the top four; the player may put a permanent card from among them
     // into their hand; the rest go to the graveyard; then a Spawn.
     [Fact]
@@ -152,7 +246,8 @@ public partial class FactorySpellsInAGameTests
         var alice = new Seat
         {
             Hand = ["Malevolent Rumble", "Bonesplitter"], Lands = [CardSubtype.Forest, CardSubtype.Forest],
-            LibraryTop = ["Lightning Bolt", "Grizzly Bears", "Shock", "Opt", "Llanowar Elves"], Picks = ["Grizzly Bears"],
+            // Two permanent cards among the four; Alice picks the second one offered.
+            LibraryTop = ["Lightning Bolt", "Grizzly Bears", "Shock", "Llanowar Elves", "Opt"], Picks = ["Llanowar Elves"],
         };
         var bob = new Seat();
         var t = Build(alice, bob);
@@ -163,10 +258,10 @@ public partial class FactorySpellsInAGameTests
             new Step(true, "Malevolent Rumble", () => true),
             new Step(true, "Bonesplitter", () => (spawn = Tokens(t, t.Alice).SingleOrDefault()) is not null));
 
-        t.Find(t.Alice, "Grizzly Bears", ZoneType.Hand).Should().NotBeNull("the permanent card chosen from the four");
-        foreach (var name in new[] { "Lightning Bolt", "Shock", "Opt" })
+        t.Find(t.Alice, "Llanowar Elves", ZoneType.Hand).Should().NotBeNull("the permanent card Alice chose from the four");
+        foreach (var name in new[] { "Lightning Bolt", "Grizzly Bears", "Shock" })
             t.Find(t.Alice, name, ZoneType.Graveyard).Should().NotBeNull($"{name} was revealed and not taken");
-        t.Find(t.Alice, "Llanowar Elves", ZoneType.Library).Should().NotBeNull("only four were revealed");
+        t.Find(t.Alice, "Opt", ZoneType.Library).Should().NotBeNull("only four were revealed");
         spawn.Should().NotBeNull("Rumble made a Spawn");
         spawn!.HasSubtype(CardSubtype.Eldrazi).Should().BeTrue();
         spawn.HasSubtype(CardSubtype.Spawn).Should().BeTrue();
@@ -188,8 +283,6 @@ public partial class FactorySpellsInAGameTests
         };
         var bob = new Seat();
         var t = Build(alice, bob);
-        var hand = 0;
-        t.Observe = p => { if (p.PlayerId == t.Alice.Id && t.Cast.Contains("Malevolent Rumble")) hand = t.Alice.Zones.Hand.Count; };
 
         await Play(t, alice, bob, 1, 0, new Step(true, "Malevolent Rumble", () => true));
 

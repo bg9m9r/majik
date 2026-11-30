@@ -135,7 +135,12 @@ public class FullGameGateTests
         }
         foreach (var k in goneNoChange) _out.WriteLine($"GATE nochange [GONE] {k}");
 
+        // #4130 — no trigger's resolve body read another ability's targets.
+        var crossReads = Majik.Core.Abilities.TriggeredAbility.CrossTargetReads.Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
+        foreach (var x in crossReads) _out.WriteLine($"GATE cross-target read {x}");
+
         unlisted.Should().BeEmpty("a failure signature that is not on the allow-list is a new engine bug");
+        crossReads.Should().BeEmpty("a resolving trigger reads only its own targets (CR 608.2b)");
         newNoChange.Should().BeEmpty("a card whose cast or activation changed nothing, not on NoChangeAllowList, is a new engine bug");
         goneNoChange.Should().BeEmpty("a NoChangeAllowList entry no longer occurs: it was fixed, remove its entry");
         vanished.Should().BeEmpty("an allow-listed signature no longer occurs: it was fixed, remove its entry");

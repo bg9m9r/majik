@@ -336,8 +336,13 @@ public partial class FactorySpellsInAGameTests
                 answer = new ChooseLibraryPickCommand(pick?.InstanceId);
             }
             else if (Expects(nameof(ChooseFromRevealedCommand)))
-                answer = new ChooseFromRevealedCommand(!seat.DeclineChoices
-                    && p.RevealView?.EligibleInstanceIds.FirstOrDefault() is { } id && id != Guid.Empty ? id : null);
+            {
+                // The seat's pick among the eligible revealed cards, else the first eligible one.
+                var view = p.RevealView;
+                Guid? pick = view?.Revealed.FirstOrDefault(c => view.EligibleInstanceIds.Contains(c.InstanceId) && seat.Picks.Contains(c.Name))?.InstanceId
+                    ?? view?.Revealed.FirstOrDefault(c => view.EligibleInstanceIds.Contains(c.InstanceId))?.InstanceId;
+                answer = new ChooseFromRevealedCommand(seat.DeclineChoices ? null : pick);
+            }
             else if (Expects(nameof(ChooseScryCommand)))
                 answer = new ChooseScryCommand(Array.Empty<Guid>(), (p.ScryView ?? Array.Empty<Majik.Core.Api.Dtos.CardSnapshotDto>()).Select(c => c.InstanceId).ToList());
             else if (Expects(nameof(OrderTriggersCommand)))
