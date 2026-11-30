@@ -16,24 +16,26 @@ namespace Majik.Core.Costs;
 /// mana costs (e.g. Psychic Frog's "Discard a card: Put a +1/+1 counter on
 /// Psychic Frog.", or any "{X}, discard a card:" composite cost).
 ///
-/// ## v1 chooser
+/// ## The choice of card
 ///
-/// <see cref="Target"/> may be set by the agent to nominate which card to
-/// discard. When null, <see cref="Pay"/> deterministically picks the first
-/// card in <see cref="Player.Zones.Hand"/> (matches the v1 picker policy
-/// used by <see cref="SacrificeAnotherCreatureCost"/> and the rest of the
-/// cost surface). Full agent-driven discard prompting is deferred behind
-/// the same queue as Liliana of the Veil + Faithless Looting.
+/// The activation dispatch (<c>SacrificeCostPrompt.ChooseSacrificesAsync</c>)
+/// asks the controller which eligible card to discard before the costs are
+/// paid (a cancellable pick of one, CR 602.2b, 601.2h) and sets
+/// <see cref="Target"/>. <see cref="Pay"/> never picks for the player
+/// (<see cref="ChosenDiscard.Resolve"/>): with no valid choice it pays only
+/// when exactly one card is eligible.
 /// </summary>
-public sealed class DiscardACardCost : ICost
+public sealed class DiscardACardCost : IChooseCardToDiscardCost
 {
     /// <summary>
-    /// Optionally set by the agent to nominate which card to discard. When
-    /// null the cost falls back to the first card in the controller's hand
-    /// (deterministic v1 behaviour). Tests / bots may set this before the
-    /// ability resolves to make the discard deterministic.
+    /// The card the controller chose to discard, set by the activation
+    /// dispatch (<see cref="IChooseCardToDiscardCost"/>).
     /// </summary>
     public ICard? Target { get; set; }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ICard> EligibleDiscards(Player player) =>
+        player?.Zones.Hand.GetCards().ToList() ?? new List<ICard>();
 
     /// <inheritdoc/>
     public string Description => "discard a card";
@@ -63,14 +65,9 @@ public sealed class DiscardACardCost : ICost
     {
         if (player == null) throw new ArgumentNullException(nameof(player));
 
-        // CR 400.7 — a nominee counts only while it is in this player's
-        // hand; a stale one (discarded or moved since) is ignored.
-        var pick = Target is { } nominee && player.Zones.Hand.ContainsCard(nominee)
-            ? nominee
-            : player.Zones.Hand.GetCards().FirstOrDefault();
-        if (pick == null)
-            throw new InvalidPlayerActionException(
-                $"Cannot pay {Description}: {player.Name}'s hand is empty.");
+        // CR 602.2b — the player's choice (stamped by SacrificeCostPrompt);
+        // never the first card in hand.
+        var pick = ChosenDiscard.Resolve(this, player);
 
         // CR 701.8 — route through the central discard chokepoint so a
         // DiscardedEvent fires (wasCost: true) and "Whenever you discard a

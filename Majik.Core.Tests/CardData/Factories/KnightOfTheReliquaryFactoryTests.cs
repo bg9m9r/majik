@@ -233,6 +233,8 @@ public class KnightOfTheReliquaryFactoryTests
         // Activate the ability — direct effect-firing (skip the cost
         // machinery; the closure does the sac payment itself).
         var ability = knight.Abilities.OfType<ActivatedAbility>().Single();
+        // CR 602.2b — the sacrifice is a cost, paid as the ability is activated.
+        foreach (var cost in ability.Costs.OfType<Majik.Core.Costs.SacrificeFilteredCost>()) cost.Pay(_alice);
         foreach (var e in ability.Effects)
         {
             e.Execute();
@@ -265,6 +267,8 @@ public class KnightOfTheReliquaryFactoryTests
         anyLand.SetZone(ZoneType.Library);
 
         var ability = knight.Abilities.OfType<ActivatedAbility>().Single();
+        // CR 602.2b — the sacrifice is a cost, paid as the ability is activated.
+        foreach (var cost in ability.Costs.OfType<Majik.Core.Costs.SacrificeFilteredCost>()) cost.Pay(_alice);
         foreach (var e in ability.Effects) e.Execute();
 
         _alice.Zones.Graveyard.GetCards().Should().Contain(plains);
@@ -284,11 +288,8 @@ public class KnightOfTheReliquaryFactoryTests
         land.SetZone(ZoneType.Library);
 
         var ability = knight.Abilities.OfType<ActivatedAbility>().Single();
-        foreach (var e in ability.Effects) e.Execute();
-
-        _alice.Zones.Library.GetCards().Should().Contain(land,
-            "no sacrifice → no tutor");
-        _alice.Zones.Battlefield.GetCards().Should().NotContain(land);
+        // CR 602.2b — with nothing to sacrifice the ability cannot be activated.
+        ability.Costs.OfType<Majik.Core.Costs.SacrificeFilteredCost>().Should().ContainSingle().Which.CanPay(_alice).Should().BeFalse();
     }
 
     // -----------------------------------------------------------------------
@@ -356,6 +357,8 @@ public class KnightOfTheReliquaryFactoryTests
         var ability = knight.Abilities.OfType<ActivatedAbility>().Single();
         var rebound = ability.RebindTo(bearer, _bob);
 
+        // CR 602.2b — the sacrifice is a cost, paid as the ability is activated.
+        foreach (var cost in rebound.Costs.OfType<Majik.Core.Costs.SacrificeFilteredCost>()) cost.Pay(_bob);
         ContextResolve.Resolve(rebound, _bob, _bob, _alice);
 
         // Bob's Forest sacrificed; Bob's land tutored to Bob's battlefield.
