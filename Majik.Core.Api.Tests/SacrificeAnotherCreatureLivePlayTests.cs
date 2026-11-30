@@ -13,6 +13,7 @@ using Majik.Core.Zones;
 using Xunit;
 using Xunit.Abstractions;
 
+using Majik.Core.Api.Tests.DeckCardBehaviour;
 namespace Majik.Core.Api.Tests;
 
 /// <summary>
@@ -39,14 +40,13 @@ public sealed class SacrificeAnotherCreatureLivePlayTests
 
     /// <summary>A plain vanilla creature on a player's battlefield, not
     /// summoning sick.</summary>
-    private static Creature SeedCreature(Player owner, string name)
+    private static Creature SeedCreature(GameFacade facade, Player owner, string name)
     {
         var c = new Creature(name, "{G}", 1, 1);
         c.SetOwner(owner);
         c.SetController(owner);
         c.ClearSummoningSickness();
-        owner.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        StartingPosition.Put(facade, owner, c, ZoneType.Battlefield);
         return c;
     }
 
@@ -66,7 +66,6 @@ public sealed class SacrificeAnotherCreatureLivePlayTests
     // ── Yawgmoth: "Sacrifice another creature" as a COST ────────────────────
 
     [Fact]
-    [Majik.Core.Api.Tests.DeckValidation.Validates("Yawgmoth, Thran Physician", 2)]
     public async Task Yawgmoth_Activate_PromptsForSacrifice_PaysCost_AndDraws()
     {
         var facade = GameFacade.Create("Alice", "Bob",
@@ -79,13 +78,12 @@ public sealed class SacrificeAnotherCreatureLivePlayTests
         // cost, but PriorityKinds narrows on summoning sickness for creatures).
         var yawgmoth = YawgmothFactory.Create(alice);
         yawgmoth.ClearSummoningSickness();
-        alice.Zones.Battlefield.AddCard(yawgmoth);
-        yawgmoth.SetZone(ZoneType.Battlefield);
+        StartingPosition.Put(facade, alice, yawgmoth, ZoneType.Battlefield);
 
-        var fodder = SeedCreature(alice, "Dryad Arbor");
+        var fodder = SeedCreature(facade, alice, "Dryad Arbor");
         // A second sacrificeable creature so a genuine CHOICE exists (with only
         // one eligible creature the engine auto-picks — no prompt needed).
-        SeedCreature(alice, "Memnite");
+        SeedCreature(facade, alice, "Memnite");
 
         // A card in library so the draw is observable.
         var libraryCard = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
@@ -192,13 +190,12 @@ public sealed class SacrificeAnotherCreatureLivePlayTests
         // Grist on Alice's battlefield (a planeswalker), a creature she can
         // sacrifice, and a Bob creature to destroy.
         var grist = GristFactory.Create(alice);
-        alice.Zones.Battlefield.AddCard(grist);
-        grist.SetZone(ZoneType.Battlefield);
+        StartingPosition.Put(facade, alice, grist, ZoneType.Battlefield);
 
-        var fodder = SeedCreature(alice, "Llanowar Elves");
+        var fodder = SeedCreature(facade, alice, "Llanowar Elves");
         // A second of Alice's creatures so a genuine sacrifice CHOICE exists.
-        SeedCreature(alice, "Memnite");
-        var bobCreature = SeedCreature(bob, "Grizzly Bears");
+        SeedCreature(facade, alice, "Memnite");
+        var bobCreature = SeedCreature(facade, bob, "Grizzly Bears");
 
         var minus2 = grist.Abilities.OfType<LoyaltyAbility>()
             .First(a => a.LoyaltyChange == -2);

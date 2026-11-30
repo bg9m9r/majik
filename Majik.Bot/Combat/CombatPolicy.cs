@@ -13,20 +13,23 @@ namespace Majik.Bot.Combat;
 public sealed class CombatPolicy
 {
     private readonly ArchetypeWeights _weights;
-    private readonly int _budgetMs;
+    private readonly int _workBudget;
     private readonly IBotDecisionSink _sink;
 
-    public CombatPolicy(ArchetypeWeights weights, int budgetMs = 800, IBotDecisionSink? sink = null)
+    /// <param name="workBudget">Block assignments the attack search's exact
+    /// pass may score (<see cref="CombatSearch.DefaultWorkBudget"/>). Work,
+    /// not time, so the same state gives the same plan under any load.</param>
+    public CombatPolicy(ArchetypeWeights weights, int workBudget = CombatSearch.DefaultWorkBudget, IBotDecisionSink? sink = null)
     {
         _weights = weights;
-        _budgetMs = budgetMs;
+        _workBudget = workBudget;
         _sink = sink ?? NullBotDecisionSink.Instance;
     }
 
     public CombatPlan PickAttackers(GameContext ctx, Player self, IReadOnlyList<Creature> eligible)
     {
         if (eligible.Count == 0) return CombatPlan.None;
-        var (plan, _) = CombatSearch.FindBestAttackPlan(ctx, self, eligible, _weights, _budgetMs, _sink);
+        var (plan, _) = CombatSearch.FindBestAttackPlan(ctx, self, eligible, _weights, _workBudget, _sink);
         return plan;
     }
 

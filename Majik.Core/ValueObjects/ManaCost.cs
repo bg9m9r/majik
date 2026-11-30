@@ -87,6 +87,59 @@ public class ManaCost : IEquatable<ManaCost>
     /// </summary>
     public bool IsZero => TotalValue == 0 && !HasX;
 
+    private IReadOnlyList<ManaCost>? _hybridResolutions;
+
+    /// <summary>
+    /// CR 107.4e / 601.2g-h — the plain costs this cost can be paid as: every
+    /// hybrid pip becomes one of its halves ({R/G} a {R} or a {G}; {2/W} a {W}
+    /// or {2}; a {C} half a colorless pip). The cost itself when it has no
+    /// hybrid pip. Every mana payment (the floating pool, auto-pay, named
+    /// sources, the legal-action offer) pays one of these, so each hybrid pip
+    /// is paid by one mana of a matching half.
+    /// <para>Distinct and in a fixed order: coloured halves before a generic
+    /// alternative, so a payer who can pay {2/W} with {W} does. X and the
+    /// Phyrexian pips are kept as they are (Phyrexian pips are paid with their
+    /// colour or 2 life, CR 107.4f, by the payment, #3885).</para>
+    /// </summary>
+    public IReadOnlyList<ManaCost> HybridResolutions() =>
+        _hybridResolutions ??= ResolveHybrid();
+
+    private IReadOnlyList<ManaCost> ResolveHybrid()
+    {
+        if (HybridPips.Count == 0) return new[] { this };
+        var results = new List<ManaCost>();
+        var seen = new HashSet<ManaCost>();
+        Walk(0, Generic, White, Blue, Black, Red, Green, Colorless);
+        return results;
+
+        void Walk(int i, int generic, int w, int u, int b, int r, int g, int c)
+        {
+            if (i == HybridPips.Count)
+            {
+                var plain = new ManaCost(generic, w, u, b, r, g, HasX,
+                    Array.Empty<HybridPip>(), PhyrexianPips, c);
+                if (seen.Add(plain)) results.Add(plain);
+                return;
+            }
+            var pip = HybridPips[i];
+            // Coloured halves first, then the generic alternative ({2/W}'s {2}).
+            foreach (var half in new[] { pip.Color1, pip.Color2 }.OrderBy(h => h == ManaColor.Generic ? 1 : 0))
+            {
+                switch (half)
+                {
+                    case ManaColor.White: Walk(i + 1, generic, w + 1, u, b, r, g, c); break;
+                    case ManaColor.Blue: Walk(i + 1, generic, w, u + 1, b, r, g, c); break;
+                    case ManaColor.Black: Walk(i + 1, generic, w, u, b + 1, r, g, c); break;
+                    case ManaColor.Red: Walk(i + 1, generic, w, u, b, r + 1, g, c); break;
+                    case ManaColor.Green: Walk(i + 1, generic, w, u, b, r, g + 1, c); break;
+                    // CR 107.4c — a {C} half is paid only with colorless mana.
+                    case ManaColor.Colorless: Walk(i + 1, generic + 1, w, u, b, r, g, c + 1); break;
+                    default: Walk(i + 1, generic + Math.Max(1, pip.GenericAlternative), w, u, b, r, g, c); break;
+                }
+            }
+        }
+    }
+
     private ManaCost(int generic, int white, int blue, int black, int red, int green, bool hasX,
         int colorless = 0)
     {
@@ -335,6 +388,26 @@ public class ManaCost : IEquatable<ManaCost>
             Colorless + other.Colorless);
     }
 
+    /// <summary>
+    /// CR 107.4e — the least mana that can pay this cost: a hybrid pip paid by
+    /// the cheaper of its halves (a {2/W} pip by one {W}, not two). The
+    /// affordability bound; <see cref="TotalValue"/> is the mana value (CR
+    /// 202.3f counts {2/W} as 2) and over-counts what paying needs.
+    /// </summary>
+    public int CheapestTotal => HybridResolutions().Min(r => r.TotalValue);
+
+    /// <summary>
+    /// This cost with new generic and coloured amounts, keeping its hybrid,
+    /// Phyrexian and {C} pips and its X (#3718). For an effect that reduces
+    /// only the plain pips (convoke, CR 702.51b): rebuilding the cost from
+    /// those amounts alone would drop the other pips, and the spell would be
+    /// cast without paying them. {C} pips are a subset of generic, so they
+    /// are kept only up to the new generic amount.
+    /// </summary>
+    public ManaCost WithPlainPips(int generic, int white, int blue, int black, int red, int green)
+        => new(Math.Max(0, generic), Math.Max(0, white), Math.Max(0, blue), Math.Max(0, black), Math.Max(0, red),
+            Math.Max(0, green), HasX, HybridPips, PhyrexianPips, Math.Min(Colorless, Math.Max(0, generic)));
+
     /// <summary>Construct a new ManaCost with a different generic component
     /// (other components preserved). Used by cost-reduction effects. Generic
     /// reduction never eats {C} colorless pips (they remain part of Generic as a
@@ -361,14 +434,19 @@ public class ManaCost : IEquatable<ManaCost>
     /// demand, only the color the colored alternative accepts (out of scope for
     /// this folded-cost shortcut; the colored pips it folds are the ones the
     /// bucketed <see cref="Majik.Core.ValueObjects.ManaPool"/> color-matches).
+    /// <para>A hybrid pip folds too (CR 107.4e): with any mana able to pay its
+    /// coloured half, it is one generic mana ({2/W} included, paid as its {W}).
+    /// A hybrid pip with a {C} half keeps that half's choice and is not folded.</para>
     /// </summary>
     public ManaCost WithColoredFoldedToGeneric()
     {
-        var coloredPips = White + Blue + Black + Red + Green;
+        var foldable = HybridPips.Where(h => h.Color1 != ManaColor.Colorless && h.Color2 != ManaColor.Colorless).ToList();
+        var coloredPips = White + Blue + Black + Red + Green + foldable.Count;
         if (coloredPips == 0)
         {
             return this;
         }
+        var keptHybrid = foldable.Count == 0 ? HybridPips : HybridPips.Except(foldable).ToList();
 
         // CR 107.4c — colorless ({C}) pips are NOT folded: "spend mana as
         // though it were any color" widens which COLOR satisfies a colored pip;
@@ -377,7 +455,7 @@ public class ManaCost : IEquatable<ManaCost>
         return new ManaCost(
             Generic + coloredPips,
             white: 0, blue: 0, black: 0, red: 0, green: 0,
-            HasX, HybridPips, PhyrexianPips, Colorless);
+            HasX, keptHybrid, PhyrexianPips, Colorless);
     }
 
     /// <summary>

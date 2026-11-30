@@ -1,3 +1,4 @@
+using Majik.Core.Players.Agents;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -119,16 +120,23 @@ public static class FalkenrathNobleFactory
             return e.Card.HasType(CardType.Creature);
         });
 
+        TriggeredAbility? diesTrigger = null;
         var drainEffect = new Effect(
             $"{CardName}: target player loses 1 life + controller gains 1 life",
             () =>
             {
+                // #3883 — the player chosen for the trigger's target (CR
+                // 603.3d); a test's explicit resolver wins. The deck build
+                // supplies no resolver, so before this the drain was lost.
                 var target = targetResolver?.Invoke();
+                if (target == null && diesTrigger is { ChosenTargets: [[Player chosen, ..], ..] })
+                    target = chosen;
                 target?.LoseLife(DrainAmount);
-                owner.GainLife(GainAmount);
+                // CR 109.5 — "you" is the ability's controller.
+                (card.Controller ?? owner).GainLife(GainAmount);
             });
 
-        var diesTrigger = new TriggeredAbility(
+        diesTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: diesCondition,
@@ -136,7 +144,18 @@ public static class FalkenrathNobleFactory
             // CR 603.6c — self-naming dies trigger must remain active in
             // the graveyard so Noble's OWN death still resolves the
             // drain/gain.
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            interveningIf: null,
+            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard },
+            targetRequests: new[]
+            {
+                new TargetRequest(
+                    Description: "target player",
+                    MinTargets: 1,
+                    MaxTargets: 1,
+                    LegalCandidates: Array.Empty<object>(),
+                    Intent: BotIntent.Burn,
+                    CandidateGatherer: ctx => ctx.AllPlayers.Cast<object>().ToList()),
+            });
 
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);
