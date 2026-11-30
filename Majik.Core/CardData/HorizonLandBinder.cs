@@ -55,7 +55,7 @@ public static class HorizonLandBinder
             source: land,
             controller: controller,
             manaGenerated: mana,
-            canActivateCheck: () => !land.IsTapped && controller.LifeTotal > 1,
+            canActivateCheck: () => !land.IsTapped && Majik.Core.Rules.LifePayment.CanPay(controller, 1),
             additionalCostPayer: p => p.LoseLife(1)));
     }
 

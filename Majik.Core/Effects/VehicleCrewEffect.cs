@@ -23,6 +23,7 @@ public sealed class VehicleCrewEffect : ContinuousEffect
     public VehicleCrewEffect(Creature vehicle, int power, int toughness)
     {
         _vehicle = vehicle ?? throw new ArgumentNullException(nameof(vehicle));
+        Tracks(_vehicle);
         _power = power;
         _toughness = toughness;
     }

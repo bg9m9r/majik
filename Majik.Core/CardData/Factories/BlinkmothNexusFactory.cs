@@ -228,6 +228,7 @@ public sealed class BlinkmothAnimateLandEffect : ContinuousEffect
     public BlinkmothAnimateLandEffect(Land target)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
     }
 
     /// <summary>The animated land.</summary>

@@ -89,14 +89,14 @@ public class SunbakedCanyonTests
     }
 
     [Fact]
-    public void SunbakedCanyon_CannotActivateManaAt1Life()
+    public void SunbakedCanyon_CannotActivateManaAt0Life()
     {
-        var alice = new Player("Alice", 1);
+        var alice = new Player("Alice", 0);
         var land = HorizonLandCycleFactory.Create(alice, new[] { "Sunbaked Canyon", "R", "W" });
         var red = land.Abilities.OfType<ManaAbility>().Single(m => m.ManaGenerated.Red == 1);
 
         red.CanActivate().Should().BeFalse(
-            "CR 119.4 — can't pay 1 life from 1 life total");
+            "CR 119.4 — life equal to the cost can be paid (#3925); with less life it cannot");
     }
 
     [Fact]

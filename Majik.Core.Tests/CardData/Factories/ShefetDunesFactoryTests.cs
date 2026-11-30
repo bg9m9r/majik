@@ -142,16 +142,16 @@ public class ShefetDunesFactoryTests
     }
 
     [Fact]
-    public void ShefetDunes_WhiteManaAbility_CannotActivateAtOneLife()
+    public void ShefetDunes_WhiteManaAbility_CannotActivateAtZeroLife()
     {
         // CR 119.4 — a player can't pay a life cost they can't afford.
-        var lowLife = new Player("Lowlife", 1);
+        var lowLife = new Player("Lowlife", 0);
         var land = ShefetDunesFactory.Create(lowLife);
         var white = land.Abilities.OfType<ManaAbility>()
             .Single(m => m.ManaGenerated.White == 1);
 
         white.CanActivate().Should().BeFalse(
-            "you must be able to pay 1 life (life total must exceed the cost)");
+            "CR 119.4 — life equal to the cost can be paid (#3925); with less life it cannot");
     }
 
     // -----------------------------------------------------------------------

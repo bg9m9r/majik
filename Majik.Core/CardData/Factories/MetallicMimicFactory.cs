@@ -141,7 +141,7 @@ public static class MetallicMimicFactory
             // CR 613.1d — "This creature is the chosen type in addition to
             // its other types." Additive Layer 4 type-add; keeps the printed
             // Shapeshifter subtype.
-            continuousEffects?.Register(new AddSubtypeEffect(card, chosen));
+            continuousEffects?.Register(new AddSubtypeEffect(card, chosen, ObjectTracking.None)); // built with the card: its own static rider (CR 611.3)
         }
 
         // CR 614.1d — "Each other creature you control of the chosen type

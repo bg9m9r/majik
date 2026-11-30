@@ -45,6 +45,7 @@ public sealed class ActivationRestrictionEffect : ContinuousEffect
         bool expiresAtEndOfTurn = false)
     {
         Target = target;
+        Tracks(target);
         ExcludesManaAbilities = excludesManaAbilities;
         _expiresEot = expiresAtEndOfTurn;
     }
