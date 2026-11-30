@@ -126,10 +126,12 @@ public static class BallLightningFactory
         // after the creature is on the battlefield, on ANY player's turn.
         // The condition is therefore not filtered by player.
         // ----------------------------------------------------------------
-        var sacrificeEffect = new Effect(
+        var sacrificeEffect = Effect.WithContext(
             $"{CardName}: sacrifice this creature at the beginning of the end step",
-            () =>
+            rc =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 if (card.Zone != ZoneType.Battlefield) return;
 
                 // CR 701.16 — sacrifice (battlefield → owner's graveyard,
@@ -139,13 +141,13 @@ public static class BallLightningFactory
                 // PermanentSacrificedEvent fires (CR 701.16a) crediting the
                 // controller as the sacrificing player — the seam aristocrat
                 // payoffs read.
-                if (eventBus != null)
+                if (eventBusInPlay != null)
                 {
-                    Fx.Sacrifice(card, card.Controller ?? owner, eventBus);
+                    Fx.Sacrifice(card, card.Controller ?? owner, eventBusInPlay);
                 }
-                else if (zoneService != null)
+                else if (zoneServiceInPlay != null)
                 {
-                    zoneService.MoveCard(
+                    zoneServiceInPlay.MoveCard(
                         card, ZoneType.Battlefield, ZoneType.Graveyard, owner);
                 }
                 else

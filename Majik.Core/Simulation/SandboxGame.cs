@@ -164,9 +164,10 @@ public sealed class SandboxGame
         var cloned = GameStateCloner.Clone(livePlayers, liveStack, liveTurnState, new SimServices(services, sba));
         clonedRef = cloned;
 
-        // The sandbox's players carry the sandbox's bus, so an effect resolving
-        // here registers on it (ResolvingGame), never on the live game's.
-        foreach (var clonePlayer in cloned.Players) clonePlayer.AttachReplacementBus(replacements);
+        // #4001 — the sandbox's players are seated in the sandbox's services
+        // (one GameServices per game), so an effect resolving here reads them
+        // (ResolvingGame), never the live game's.
+        foreach (var clonePlayer in cloned.Players) clonePlayer.AttachGame(services);
         // The live game's life-gain replacements ("players can't gain life"
         // from a permanent, "your opponents can't gain life this turn") hold in
         // the copy too: the copy's permanents don't make their own (their
@@ -225,9 +226,7 @@ public sealed class SandboxGame
             // their effects against this sandbox, never the live game.
             // Null cardRepo → null resolver → pre-existing rotate-in-hand
             // behaviour for instants/sorceries.
-            spellDefinitionResolver: Majik.Core.CardData.SpellDefinitionResolverFactory.Create(
-                cardRepo,
-                services),
+            spellDefinitionResolver: Majik.Core.CardData.SpellDefinitionResolverFactory.Create(cardRepo, services),
             continuousEffects: continuousEffects,
             landDropTracker: landDropTracker);
 

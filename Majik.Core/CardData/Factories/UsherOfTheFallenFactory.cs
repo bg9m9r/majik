@@ -91,9 +91,9 @@ public static class UsherOfTheFallenFactory
 
         // CR 702.135 — "Boast — {1}{W}: Create a 1/1 white Human Warrior
         // creature token." The cap honours Birgi's "boast twice" static.
-        var boastEffect = new Effect(
+        var boastEffect = Effect.WithContext(
             $"{CardName}: Boast — create a 1/1 white Human Warrior creature token",
-            () => CreateHumanWarriorToken(card.Controller ?? owner, zones));
+            rc => CreateHumanWarriorToken(card.Controller ?? owner, ResolvingGame.Zones(rc, zones)));
 
         var boast = BoastAbility.Build(
             card,

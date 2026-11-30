@@ -134,10 +134,11 @@ public static class OldGrowthTrollFactory
         // trigger must stay observable in both zones (Rancor / Doomed
         // Traveler / Wurmcoil posture).
         // ----------------------------------------------------------------
-        var diesEffect = new Effect(
+        var diesEffect = Effect.WithContext(
             $"{CardName}: return to the battlefield as an Aura enchanting a Forest you control",
-            () =>
+            rc =>
             {
+                var zonesInPlay = ResolvingGame.Zones(rc, zones);
                 ReturnAsAuraOnDeathEffect.Apply(
                     deadPermanent: card,
                     auraName: CardName,
@@ -148,10 +149,10 @@ public static class OldGrowthTrollFactory
                     grantedAbilityFactories: new Func<Permanent, IAbility>[]
                     {
                         BuildGrantedManaAbility,
-                        host => BuildGrantedTokenAbility(host, zones),
+                        host => BuildGrantedTokenAbility(host, zonesInPlay),
                     },
-                    continuousEffects: continuousEffects,
-                    zones: zones);
+                    continuousEffects: ResolvingGame.Effects(rc, continuousEffects),
+                    zones: zonesInPlay);
             });
 
         var diesTrigger = new TriggeredAbility(
@@ -186,9 +187,9 @@ public static class OldGrowthTrollFactory
     {
         var controller = host.Controller ?? host.Owner!;
 
-        var tokenEffect = new Effect(
+        var tokenEffect = Effect.WithContext(
             $"{CardName} Aura: sacrifice the enchanted Forest, create a tapped 4/4 green Troll Warrior with trample",
-            () =>
+            rc =>
             {
                 // Self-sacrifice the land (CR 701.16) — Tectonic Edge posture.
                 SacrificeHost(host);
@@ -204,7 +205,7 @@ public static class OldGrowthTrollFactory
                         Keywords: new[] { "Trample" },
                         Colors: new[] { ManaColor.Green }),
                     controller,
-                    zones);
+                    ResolvingGame.Zones(rc, zones));
 
                 // CR 110.5 — the token enters tapped.
                 token.Tap();

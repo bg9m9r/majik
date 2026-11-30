@@ -133,6 +133,18 @@ public sealed class LoyaltyAbility : IAbility
     {
     }
 
+    /// <summary>
+    /// A non-targeted <paramref name="effect"/> that reads the resolution
+    /// context: the game it resolves in (#4001, <see cref="ResolvingGame"/>).
+    /// </summary>
+    public LoyaltyAbility(Permanent source, int loyaltyChange, Action<ResolutionContext> effect)
+        : this(
+            source,
+            loyaltyChange,
+            new IEffect[] { Effect.WithContext($"Loyalty {SignedDescription(loyaltyChange)}", effect ?? throw new ArgumentNullException(nameof(effect))) })
+    {
+    }
+
     public string Description => SignedDescription(LoyaltyChange);
 
     private static string SignedDescription(int change) => change switch

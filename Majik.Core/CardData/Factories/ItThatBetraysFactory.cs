@@ -164,9 +164,9 @@ public static class ItThatBetraysFactory
             return true;
         });
 
-        var stealEffect = new Effect(
+        var stealEffect = Effect.WithContext(
             $"{CardName}: put the sacrificed nontoken permanent onto the battlefield under your control",
-            () =>
+            rc =>
             {
                 if (capturedCard is null) return;
                 var controller = card.Controller ?? owner;
@@ -176,7 +176,7 @@ public static class ItThatBetraysFactory
                 // still resident in a graveyard (CR 608.2 — if it has since
                 // moved, the steal does nothing).
                 if (capturedCard.Zone != ZoneType.Graveyard) return;
-                Fx.ReturnFromGraveyardToBattlefield(capturedCard, controller, zones);
+                Fx.ReturnFromGraveyardToBattlefield(capturedCard, controller, ResolvingGame.Zones(rc, zones));
             });
 
         var stealTrigger = new TriggeredAbility(

@@ -138,9 +138,9 @@ public static class MurasaSproutlingFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etb = null;
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: if kicked, return target card with a kicker ability from your graveyard to your hand",
-            () => ResolveReturnKickerCard(card, owner, etb, zoneService));
+            rc => ResolveReturnKickerCard(card, owner, etb, ResolvingGame.Zones(rc, zoneService)));
 
         etb = new TriggeredAbility(
             source: card,

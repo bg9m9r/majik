@@ -131,13 +131,13 @@ public static class StormsplitterFactory
             && (e.Spell.Card.HasType(CardType.Instant)
                 || e.Spell.Card.HasType(CardType.Sorcery)));
 
-        var tokenEffect = new Effect(
+        var tokenEffect = Effect.WithContext(
             $"{CardName}: create a token copy of this creature, exile it at the next end step (whenever you cast an instant or sorcery spell)",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
-                var token = CreateSelfCopyToken(card, controller, zoneService);
-                RegisterEndStepExile(token, controller, triggers, zoneService);
+                var token = CreateSelfCopyToken(card, controller, ResolvingGame.Zones(rc, zoneService));
+                RegisterEndStepExile(token, controller, ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService));
             });
 
         var tokenTrigger = new TriggeredAbility(
@@ -209,16 +209,17 @@ public static class StormsplitterFactory
 
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
 
-        var exileEffect = new Effect(
+        var exileEffect = Effect.WithContext(
             $"{CardName}: exile token at next end step",
-            () =>
+            rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 if (token.Zone != ZoneType.Battlefield) return;
                 if (!controller.Zones.Battlefield.GetCards().Contains(token)) return;
 
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
-                    zoneService.MoveCard(token, ZoneType.Battlefield, ZoneType.Exile, controller);
+                    zoneServiceInPlay.MoveCard(token, ZoneType.Battlefield, ZoneType.Exile, controller);
                 }
                 else
                 {

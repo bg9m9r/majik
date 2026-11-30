@@ -153,14 +153,14 @@ public static class WeddingInvitationFactory
         // CR 613.1c — Layer-6 lifelink keyword grant, Vampire-only rider.
         // ----------------------------------------------------------------
         ActivatedAbility? ability = null;
-        var resolveEffect = new Effect(
+        var resolveEffect = Effect.WithContext(
             $"{CardName}: target creature unblockable (+ Vampire lifelink) + sac self",
-            () =>
+            rc =>
             {
                 // Self-sacrifice stub (Battlefield → owner's graveyard). The
                 // live cost path may have already moved the card; SacrificeSelf
                 // is idempotent (same posture as Nihil Spellbomb / Renegade Map).
-                SacrificeSelf(card, owner, eventBus);
+                SacrificeSelf(card, owner, ResolvingGame.EventBus(rc, eventBus));
 
                 if (ability == null) return;
                 var chosen = ability.ChosenTargets;

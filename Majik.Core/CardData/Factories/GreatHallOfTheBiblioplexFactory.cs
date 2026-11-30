@@ -74,29 +74,30 @@ public static class GreatHallOfTheBiblioplexFactory
 
         // {5}: If this land isn't a creature, it becomes a 2/4 Wizard creature
         // with the quoted cast-pump trigger. It's still a land. (Permanent.)
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes a {Power}/{Toughness} Wizard creature (still a land)",
-            () =>
+            rc =>
             {
-                if (effects == null) return; // shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // shape-only path
 
                 // CR 613.1c — no-op if already a creature.
-                if (effects.Compute(land).Types.Contains(CardType.Creature)) return;
+                if (effectsInPlay.Compute(land).Types.Contains(CardType.Creature)) return;
 
-                effects.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land,
                     keywords: Array.Empty<string>(),
                     subtypes: new[] { CardSubtype.Wizard },
                     extraTypes: null,
                     expiresAtEndOfTurn: false));
-                effects.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
                     land, Power, Toughness, expiresAtEndOfTurn: false));
 
                 // CR 603.1 — granted "Whenever you cast an instant or sorcery
                 // spell, this creature gets +1/+0 until end of turn." trigger.
-                var pump = new Effect(
+                var pump = Effect.WithContext(
                     $"{CardName}: +{PumpAmount}/+0 until end of turn (cast instant or sorcery)",
-                    () => effects.Register(
+                    ctx => effectsInPlay.Register(
                         new ManlandCyclePumpEffect(land, PumpAmount, 0)));
                 var condition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
                 {

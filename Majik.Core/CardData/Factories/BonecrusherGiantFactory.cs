@@ -131,9 +131,9 @@ public static class BonecrusherGiantFactory
             return true;
         });
 
-        var pingEffect = new Effect(
+        var pingEffect = Effect.WithContext(
             "Bonecrusher Giant: deal 2 damage to that spell's controller",
-            () =>
+            rc =>
             {
                 var target = capturedSpellController;
                 if (target == null)
@@ -142,7 +142,7 @@ public static class BonecrusherGiantFactory
                 }
 
 
-                Majik.Core.Effects.DamageFunnel.Deal(target, 2, card, events: eventBus); // #3991: the trigger's source, one damage event
+                Majik.Core.Effects.DamageFunnel.Deal(target, 2, card, events: ResolvingGame.EventBus(rc, eventBus)); // #3991: the trigger's source, one damage event
 
                 capturedSpellController = null;
             });

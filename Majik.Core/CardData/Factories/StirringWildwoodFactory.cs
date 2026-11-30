@@ -47,14 +47,15 @@ public static class StirringWildwoodFactory
         land.AddAbility(new ManaAbility(land, owner, ManaCost.Parse("G")));
         land.AddAbility(new ManaAbility(land, owner, ManaCost.Parse("W")));
 
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes 3/4 green and white Elemental creature with reach until EOT (still a land)",
-            () =>
+            rc =>
             {
-                if (effects == null) return;
-                effects.Register(new ManlandCycleAnimateEffect(
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return;
+                effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land, new[] { "Reach" }));
-                effects.Register(new ManlandCycleBecomesPTEffect(land, 3, 4));
+                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, 3, 4));
             });
 
         land.AddAbility(new ActivatedAbility(

@@ -217,7 +217,7 @@ public static class UginEyeOfTheStormsFactory
         //    cast those cards without paying their mana costs. ------------
         // CR 606 + CR 400.7 (shuffle) + CR 701.21 (exile) + CR 118.9
         // ("without paying its mana cost" = a {0} alternative cost).
-        ugin.AddAbility(new LoyaltyAbility(ugin, UltimateLoyaltyCost, () =>
+        ugin.AddAbility(new LoyaltyAbility(ugin, UltimateLoyaltyCost, rc =>
         {
             var controller = ugin.Controller ?? owner;
 
@@ -258,7 +258,7 @@ public static class UginEyeOfTheStormsFactory
             // captured (#3613).
             if (picks.Count > 0)
             {
-                ExilePlayPermission.ScheduleRevocation(controller, ExilePlayExpiry.EndOfTurn, eventBus, () =>
+                ExilePlayPermission.ScheduleRevocation(controller, ExilePlayExpiry.EndOfTurn, ResolvingGame.EventBus(rc, eventBus), () =>
                 {
                     foreach (var card in picks) card.ClearRuntimeExileCast();
                 });

@@ -62,13 +62,15 @@ public sealed class SacrificeCreatureOrDiscardCardAdditionalCost : IAdditionalCo
     /// creature on the caster's battlefield OR at least one card in
     /// the caster's hand.
     /// </remarks>
-    public bool CanPay(Player caster)
+    public bool CanPay(Player caster) => CanPayToCast(caster, null);
+
+    public bool CanPayToCast(Player caster, ICard? spell)
     {
         if (caster == null) return false;
         var hasCreature = SacrificeChoice.Controlled(caster)
             .OfType<Creature>()
             .Any();
-        var hasHandCard = caster.Zones.Hand.GetCards().Any();
+        var hasHandCard = AdditionalCostHand.Without(caster, spell).Any();
         return hasCreature || hasHandCard;
     }
 

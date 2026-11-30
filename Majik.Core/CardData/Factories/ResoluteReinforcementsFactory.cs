@@ -104,15 +104,15 @@ public static class ResoluteReinforcementsFactory
         // white Soldier creature token." ActiveZones = Battlefield (standard
         // ETB shape — the source is already on the battlefield when
         // ZoneService publishes the CardMovedEvent).
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create 1/1 white Soldier token",
-            () =>
+            rc =>
             {
                 // CR 111 / CR 111.4 — token under the entering card's
                 // controller (defaults to owner for v1 — same posture as
                 // Goblin Instigator).
                 var controller = card.Controller ?? owner;
-                RaiseTheAlarmFactory.CreateSoldierToken(controller, zoneService);
+                RaiseTheAlarmFactory.CreateSoldierToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
         var etbTrigger = new TriggeredAbility(

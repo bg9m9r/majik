@@ -120,7 +120,10 @@ internal static class CastOptions
             return option;
         try
         {
-            var total = CostReduction.TotalCost(option.Card, self, ctx.AllPlayers, option.Alternative, option.Additional,
+            // A printed "or pay {N}" cost paid with mana is in the total (#4014).
+            var printed = ctx.SpellDefinitions?.Invoke(option.Card, self)?.AdditionalCosts;
+            var total = CostReduction.TotalCost(option.Card, self, ctx.AllPlayers, option.Alternative,
+                PrintedCostMana.With(option.Additional, printed),
                 face: option.BackFace == true ? CastFaces.BackFace(option.Card, self) : null);
             return option with { ManaCost = total };
         }

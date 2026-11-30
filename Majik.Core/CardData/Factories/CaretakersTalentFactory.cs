@@ -231,9 +231,9 @@ public static class CaretakersTalentFactory
         var copyCondition = new EventTriggerCondition<ClassLevelUpEvent>((e, _) =>
             ReferenceEquals(e.Source, card) && e.ToLevel == 2);
 
-        var copyEffect = new Effect(
+        var copyEffect = Effect.WithContext(
             $"{CardName}: create a token that's a copy of target token you control",
-            () => CreateCopyOfTargetToken(card.Controller ?? owner, copyTrigger, zoneService));
+            rc => CreateCopyOfTargetToken(card.Controller ?? owner, copyTrigger, ResolvingGame.Zones(rc, zoneService)));
 
         copyTrigger = new TriggeredAbility(
             source: card,

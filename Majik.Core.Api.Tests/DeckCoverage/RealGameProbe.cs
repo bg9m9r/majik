@@ -527,7 +527,7 @@ public static class RealGameProbe
                 var view = p.DamageDivisionView!;
                 var targets = view.Targets;
                 var alloc = targets.Select((t, i) => new DamageDivisionAllocationDto(t.TargetId,
-                    i == 0 ? view.TotalDamage - (targets.Count - 1) : 1)).ToList();
+                    view.Combat ? t.SuggestedAmount ?? 0 : i == 0 ? view.TotalDamage - (targets.Count - 1) : 1)).ToList();
                 answer = new ChooseDamageDivisionCommand(alloc);
             }
             else if (Expects(nameof(OrderTriggersCommand)))

@@ -135,9 +135,9 @@ public static class BitterblossomFactory
         // Triggers.OnStepBegin filters StepStartedEvent on
         // (Upkeep, controller) so only the controller's own upkeeps fire.
         // ----------------------------------------------------------------
-        var upkeepEffect = new Effect(
+        var upkeepEffect = Effect.WithContext(
             $"{CardName}: lose 1 life, create a 1/1 black Faerie Rogue token with flying",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
 
@@ -146,7 +146,7 @@ public static class BitterblossomFactory
                 // game loss on the next pass.
                 controller.LoseLife(LifeLossPerUpkeep);
 
-                CreateFaerieToken(controller, zoneService);
+                CreateFaerieToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
         var trigger = new TriggeredAbility(

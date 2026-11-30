@@ -138,9 +138,9 @@ public static class TaureanMaulerFactory
             return caster != null && !ReferenceEquals(caster, controller);
         });
 
-        var growEffect = new Effect(
+        var growEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on this creature",
-            () => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, replacements));
+            rc => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements)));
 
         var growTrigger = new TriggeredAbility(
             source: card,
