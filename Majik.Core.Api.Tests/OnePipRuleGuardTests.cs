@@ -68,6 +68,8 @@ public sealed class OnePipRuleGuardTests
         ["Majik.Core/Game/SacrificeCostPrompt.cs"] = (1, "orders candidates by mana value"),
         ["Majik.Core/Game/SpellCastFlow.cs"] = (1, "mana spent on the resolved total cost (CR 118.10)"),
         ["Majik.Core/Game/TurnDriver.cs"] = (1, "'is there any mana to pay' (> 0) for suspend"),
+        ["Majik.Core/Players/Agents/PaymentOffer.cs"] = (1, "'is there any mana to pay' (> 0) in the question"),
+        ["Majik.Core/Players/Agents/PaymentOfferPolicy.cs"] = (1, "a card's mana value (what is at stake); the cost reads CheapestTotal"),
         ["Majik.Core/Players/Agents/HeuristicBotAgent.cs"] = (19, "mana value for ordering, bids and evaluation; its bounds read CheapestTotal"),
         ["Majik.Core/Rules/ActionValidator.cs"] = (2, "a spell's mana value for 'even / N or less' checks (CR 202.3)"),
         ["Majik.Core/Combat/CombatFlow.cs"] = (1, "an attack tax total, generic mana only"),

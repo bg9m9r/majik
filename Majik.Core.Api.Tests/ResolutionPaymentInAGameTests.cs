@@ -286,7 +286,8 @@ public sealed class ResolutionPaymentInAGameTests
         t.Problems.Should().BeEmpty();
         leaked.Should().BeTrue("the bot cast Grizzly Bears and Bob answered with Mana Leak");
         t.Bob.Zones.Graveyard.GetCards().Should().Contain(c => c.Name == "Mana Leak");
-        t.Alice.Zones.Battlefield.GetCards().Should().Contain(c => c.Name == "Grizzly Bears",
-            "the bot paid {3} from its lands (a creature card is worth the mana)");
+        t.Alice.Zones.Graveyard.GetCards().Should().NotContain(c => c.Name == "Grizzly Bears",
+            "the bot paid {3} from its lands (a creature card is worth the mana), so Mana Leak countered nothing");
+        t.Alice.Zones.Battlefield.GetCards().Should().Contain(c => c.Name == "Grizzly Bears");
     }
 }

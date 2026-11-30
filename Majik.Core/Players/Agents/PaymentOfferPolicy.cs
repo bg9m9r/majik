@@ -28,7 +28,7 @@ public static class PaymentOfferPolicy
     public static bool ShouldPay(PaymentOffer offer)
     {
         ArgumentNullException.ThrowIfNull(offer);
-        var mana = offer.Mana.TotalValue;
+        var mana = offer.Mana.CheapestTotal; // {2/W} as one (CR 107.4e)
         var life = offer.OtherCosts.OfType<Majik.Core.Costs.PayLifeCost>().Sum(c => c.Amount);
         var nonLife = offer.OtherCosts.Any(c => c is not Majik.Core.Costs.PayLifeCost);
         // Other parts the bot is willing to pay outside a lost game.

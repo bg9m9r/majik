@@ -67,14 +67,14 @@ public sealed class ResolutionPaymentClassGuardTests
         ["Phoenix Chick"] = "its graveyard trigger (pay {R}{R}, return attacking) is not built (#3968)",
         ["Asmoranomardicadaistinaculdacar"] = "the wording is an alternative cost of casting it, not a payment during resolution",
         ["Leonin Arbiter"] = "a special action any player may take (CR 116.2), not a payment during resolution",
-        ["Necrodominance"] = "pays any amount of life (the player chooses the amount), not a fixed cost",
-        ["Galvanic Discharge"] = "pays energy, a counter on the player, not a cost the mana rule pays",
-        ["Glint-Sleeve Siphoner"] = "pays energy, a counter on the player, not a cost the mana rule pays",
-        ["Guide of Souls"] = "pays energy, a counter on the player, not a cost the mana rule pays",
-        ["Harnessed Lightning"] = "pays energy, a counter on the player, not a cost the mana rule pays",
-        ["Static Prison"] = "pays energy, a counter on the player, not a cost the mana rule pays",
-        ["Voltaic Brawler"] = "pays energy, a counter on the player, not a cost the mana rule pays",
-        ["Wrath of the Skies"] = "pays energy, a counter on the player, not a cost the mana rule pays",
+        ["Necrodominance"] = "pays any amount of life (the player chooses the amount), not a fixed cost (#3992)",
+        ["Galvanic Discharge"] = "pays energy, a counter on the player, not a cost the mana rule pays (#3992)",
+        ["Glint-Sleeve Siphoner"] = "pays energy, a counter on the player, not a cost the mana rule pays (#3992)",
+        ["Guide of Souls"] = "pays energy, a counter on the player, not a cost the mana rule pays (#3992)",
+        ["Harnessed Lightning"] = "pays energy, a counter on the player, not a cost the mana rule pays (#3992)",
+        ["Static Prison"] = "pays energy, a counter on the player, not a cost the mana rule pays (#3992)",
+        ["Voltaic Brawler"] = "pays energy, a counter on the player, not a cost the mana rule pays (#3992)",
+        ["Wrath of the Skies"] = "pays energy, a counter on the player, not a cost the mana rule pays (#3992)",
     };
 
     private const string ItsOwnCost = "a mana ability's or an activated ability's own cost, paid as it is activated";
