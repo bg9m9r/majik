@@ -16,6 +16,41 @@ namespace Majik.Core.Rules;
 /// </summary>
 public static class Protection
 {
+    /// <summary>
+    /// #3892 — THE protection predicate (CR 702.16). True when
+    /// <paramref name="protectedObject"/> (a card or permanent, or a player)
+    /// has protection from <paramref name="source"/> (a card, a spell, an
+    /// ability, or the object an ability or damage comes from). Damage
+    /// (702.16e, via <see cref="Effects.ProtectionDamagePrevention"/>),
+    /// enchant/equip/fortify and the state-based unattach (702.16c-d,
+    /// 704.5m-n), blocking (702.16f) and targeting (702.16b) all ask this.
+    /// </summary>
+    public static bool IsProtectedFrom(object? protectedObject, object? source)
+    {
+        if (protectedObject is null || source is null) return false;
+        if (ReferenceEquals(protectedObject, source)) return false;
+        switch (protectedObject)
+        {
+            case ICard card:
+                foreach (var p in card.Abilities.OfType<ProtectionAbility>())
+                {
+                    if (!p.IsCurrentlyActive) continue;
+                    foreach (var q in p.Qualities)
+                        if (q.Matches(source)) return true;
+                }
+                return false;
+            case Players.Player player:
+                // CR 702.16 — a player's protection from a card type (Serra's Emissary).
+                if (ProtectionQuality.Characteristics.Card(source) is not { } sourceCard) return false;
+                foreach (CardType type in Enum.GetValues<CardType>())
+                    if (sourceCard.HasType(type) && PlayerStaticAbilities.HasProtectionFromCardType(player, type))
+                        return true;
+                return false;
+            default:
+                return false;
+        }
+    }
+
     public static bool HasProtectionFromColor(ICard card, ManaColor color)
     {
         if (card == null) throw new ArgumentNullException(nameof(card));
@@ -150,14 +185,7 @@ public static class Protection
     {
         if (card == null) throw new ArgumentNullException(nameof(card));
         if (source == null) throw new ArgumentNullException(nameof(source));
-        foreach (var p in card.Abilities.OfType<ProtectionAbility>())
-        {
-            // Skip conditional clauses whose gate is currently false
-            // (Etched Champion outside Metalcraft).
-            if (!p.IsCurrentlyActive) continue;
-            if (p.SpellPredicate is { } pred && pred(source)) return true;
-        }
-        return false;
+        return IsProtectedFrom(card, source);
     }
 
     /// <summary>

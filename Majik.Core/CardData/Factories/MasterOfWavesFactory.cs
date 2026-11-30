@@ -141,7 +141,6 @@ public static class MasterOfWavesFactory
 
         // CR 702.16 — Protection from red. Marker; Rules.Protection reads the
         // "red" quality for combat / damage / target / attach gates.
-        card.AddAbility(new ProtectionAbility("red"));
 
         // CR 613.7c — "Elemental creatures you control get +1/+1." Scoped to the
         // controller ("you control" ⇒ allPlayers: false, opponentsOnly: false).

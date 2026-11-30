@@ -163,9 +163,6 @@ public static class StonecoilSerpentFactory
         // colours; colour is read off the spell's card at gate time so a
         // colour-changing continuous effect is honoured (CR 105 /
         // CR 202.2).
-        card.AddAbility(new ProtectionAbility(
-            "multicolored",
-            spellPredicate: spell => CardColors.GetColors(spell.Card).Count >= 2));
 
         return card;
     }

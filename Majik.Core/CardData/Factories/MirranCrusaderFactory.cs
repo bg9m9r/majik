@@ -75,8 +75,6 @@ public static class MirranCrusaderFactory
         // normalised; the Rules.Protection / TargetLegality / CombatAbilities
         // helpers interpret them (DEBT-A). Same intrinsic-marker shape as
         // Goblin Piledriver's protection-from-blue.
-        card.AddAbility(new ProtectionAbility("black"));
-        card.AddAbility(new ProtectionAbility("green"));
 
         return card;
     }

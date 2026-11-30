@@ -138,7 +138,6 @@ public static class StormbreathDragonFactory
         // CR 702.16 — Protection from white. Quality string "white" is
         // read by Rules.Protection.HasProtectionFromColor (same wiring
         // shape as Phyrexian Crusader's red/white pair).
-        card.AddAbility(new ProtectionAbility("white"));
 
         // ----------------------------------------------------------------
         // CR 603.1 — becomes-monstrous trigger.

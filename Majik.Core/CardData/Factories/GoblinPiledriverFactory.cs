@@ -112,7 +112,6 @@ public static class GoblinPiledriverFactory
         // Rules.Protection / TargetLegality / CombatAbilities helpers
         // interpret it (DEBT-A). Same wiring shape as Sword of Fire and
         // Ice.
-        card.AddAbility(new ProtectionAbility("blue"));
 
         // CR 508.1f — "Whenever Goblin Piledriver attacks, it gets +2/+0
         // until end of turn for each other attacking Goblin." Triggers

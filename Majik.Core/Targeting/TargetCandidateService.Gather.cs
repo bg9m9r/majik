@@ -241,6 +241,8 @@ public static partial class TargetCandidateService
         if (o is not (Permanent { Zone: Majik.Core.Zones.ZoneType.Battlefield } or Player)) return true;
         if (!TargetLegality.IsLegal(PermissiveSpec, o, controller)) return false;
         if (source is null) return true;
+        // CR 702.16b — the one protection predicate (#3892): every quality.
+        if (Majik.Core.Rules.Protection.IsProtectedFrom(o, source)) return false;
         foreach (var color in Majik.Core.Cards.CardColors.GetColors(source))
         {
             if (!TargetLegality.IsLegal(PermissiveSpec, o, controller, color.ToString())) return false;

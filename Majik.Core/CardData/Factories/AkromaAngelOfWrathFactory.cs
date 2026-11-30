@@ -96,8 +96,6 @@ public static class AkromaAngelOfWrathFactory
         // sums across all attached ProtectionAbility markers to enforce
         // DEBT-A (Damage / Enchant / Block / Target — CR 702.16e).
         // ----------------------------------------------------------------
-        card.AddAbility(new ProtectionAbility("black"));
-        card.AddAbility(new ProtectionAbility("red"));
 
         return card;
     }

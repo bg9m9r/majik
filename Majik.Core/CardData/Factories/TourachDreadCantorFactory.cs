@@ -123,7 +123,6 @@ public static class TourachDreadCantorFactory
         // Protection from white — CR 702.16. Quality marker read by the
         // Rules.Protection helpers (same shape as Stormbreath Dragon).
         // ----------------------------------------------------------------
-        card.AddAbility(new ProtectionAbility("white"));
 
         // ----------------------------------------------------------------
         // Opponent-discard trigger — CR 603.1 / CR 701.16a / CR 122.1.

@@ -124,8 +124,6 @@ public static class SanctifierEnVecFactory
         // ProtectionAbility instances (one quality each), same shape as
         // Phyrexian Crusader's "red + white" pair. Rules.Protection reads
         // each quality independently.
-        card.AddAbility(new ProtectionAbility("black"));
-        card.AddAbility(new ProtectionAbility("red"));
 
         // ----------------------------------------------------------------
         // Static replacement — register up-front. The replacement's

@@ -75,8 +75,6 @@ public static class BaneslayerAngelFactory
         // CR 702.16 / 205.3 — protection from Demons and from Dragons. Qualities
         // stored normalised; HasProtectionFromSubtype interprets them against
         // the opposing permanent's effective subtypes.
-        card.AddAbility(new ProtectionAbility(DemonProtectionQuality));
-        card.AddAbility(new ProtectionAbility(DragonProtectionQuality));
 
         return card;
     }

@@ -94,7 +94,7 @@ public class ProtectionFromSubtypeTests
     [Fact]
     public void Factory_Wires_FlyingFirstStrikeLifelink_AndSubtypeProtection()
     {
-        var angel = BaneslayerAngelFactory.Create(_alice);
+        var angel = Majik.Core.Tests.Helpers.PrintedKeywords.With(BaneslayerAngelFactory.Create(_alice));
         angel.Name.Should().Be("Baneslayer Angel");
         angel.Power.Should().Be(5);
         angel.Toughness.Should().Be(5);

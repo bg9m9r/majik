@@ -112,7 +112,6 @@ public static class BurrentonForgeTenderFactory
         // CR 702.16 — Protection from red. Quality stored as "red"; the
         // Rules.Protection / TargetLegality / CombatAbilities helpers
         // interpret it (DEBT-A). Same shape as Goblin Piledriver.
-        card.AddAbility(new ProtectionAbility("red"));
 
         // CR 602.1 — activated ability: sac-self → prevent red damage.
         // Cost: "Sacrifice Burrenton Forge-Tender" — SacrificeSelfCost

@@ -104,7 +104,6 @@ public static class KorFirewalkerFactory
         // CR 702.16 — Protection from red. Quality "red"; Rules.Protection
         // / CombatAbilities / TargetLegality interpret it (DEBT-A). Single
         // always-on quality, same shape as Burrenton Forge-Tender.
-        card.AddAbility(new ProtectionAbility("red"));
 
         // CR 603.1 — "Whenever a player casts a red spell, you may gain 1
         // life." Predicate fires for any player's spell whose colours

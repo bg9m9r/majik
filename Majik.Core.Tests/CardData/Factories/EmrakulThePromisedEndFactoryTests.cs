@@ -54,7 +54,7 @@ public class EmrakulThePromisedEndFactoryTests
     [Fact]
     public void Emrakul_Identity()
     {
-        var emrakul = EmrakulThePromisedEndFactory.Create(_alice);
+        var emrakul = Majik.Core.Tests.Helpers.PrintedKeywords.With(EmrakulThePromisedEndFactory.Create(_alice));
 
         emrakul.Name.Should().Be("Emrakul, the Promised End");
         emrakul.ManaCost.Should().Be("{13}");
@@ -73,7 +73,7 @@ public class EmrakulThePromisedEndFactoryTests
     [Fact]
     public void Emrakul_HasFlyingAndTrampleMarkers()
     {
-        var emrakul = EmrakulThePromisedEndFactory.Create(_alice);
+        var emrakul = Majik.Core.Tests.Helpers.PrintedKeywords.With(EmrakulThePromisedEndFactory.Create(_alice));
         var keywords = emrakul.Abilities.OfType<KeywordAbility>()
             .Select(k => k.Keyword).ToList();
 
@@ -88,14 +88,13 @@ public class EmrakulThePromisedEndFactoryTests
     [Fact]
     public void Emrakul_ProtectionFromInstants_RejectsInstantSpell()
     {
-        var emrakul = EmrakulThePromisedEndFactory.Create(_alice);
+        var emrakul = Majik.Core.Tests.Helpers.PrintedKeywords.With(EmrakulThePromisedEndFactory.Create(_alice));
         var prot = emrakul.Abilities.OfType<ProtectionAbility>().Single();
-        prot.SpellPredicate.Should().NotBeNull();
 
         var bolt = new Instant("Lightning Bolt", "{R}") { Owner = _bob };
         var boltSpell = new Majik.Core.Spells.Spell(bolt, _bob);
 
-        prot.SpellPredicate!(boltSpell).Should().BeTrue(
+        prot.Qualities.Any(q => q.Matches(boltSpell)).Should().BeTrue(
             "Lightning Bolt is an instant — protection from instants applies");
         Protection.HasProtectionFromSpell(emrakul, boltSpell).Should().BeTrue();
     }
@@ -103,14 +102,13 @@ public class EmrakulThePromisedEndFactoryTests
     [Fact]
     public void Emrakul_ProtectionFromInstants_AllowsNonInstantSpell()
     {
-        var emrakul = EmrakulThePromisedEndFactory.Create(_alice);
+        var emrakul = Majik.Core.Tests.Helpers.PrintedKeywords.With(EmrakulThePromisedEndFactory.Create(_alice));
         var prot = emrakul.Abilities.OfType<ProtectionAbility>().Single();
-        prot.SpellPredicate.Should().NotBeNull();
 
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob };
         var bearSpell = new Majik.Core.Spells.Spell(bear, _bob);
 
-        prot.SpellPredicate!(bearSpell).Should().BeFalse(
+        prot.Qualities.Any(q => q.Matches(bearSpell)).Should().BeFalse(
             "a creature spell is not an instant — protection does not apply");
         Protection.HasProtectionFromSpell(emrakul, bearSpell).Should().BeFalse();
     }
@@ -122,7 +120,7 @@ public class EmrakulThePromisedEndFactoryTests
     [Fact]
     public void Emrakul_EmptyGraveyard_PaysFullThirteen()
     {
-        var emrakul = EmrakulThePromisedEndFactory.Create(_alice);
+        var emrakul = Majik.Core.Tests.Helpers.PrintedKeywords.With(EmrakulThePromisedEndFactory.Create(_alice));
 
         var effective = CostReduction.GetEffectiveCost(emrakul, _alice);
 
@@ -132,7 +130,7 @@ public class EmrakulThePromisedEndFactoryTests
     [Fact]
     public void Emrakul_OneCardTypeInGraveyard_ReducesByOne()
     {
-        var emrakul = EmrakulThePromisedEndFactory.Create(_alice);
+        var emrakul = Majik.Core.Tests.Helpers.PrintedKeywords.With(EmrakulThePromisedEndFactory.Create(_alice));
         // Two creatures = a single distinct card type (Creature).
         AddToGraveyard(_alice, new Creature("Bear A", "{1}{G}", 2, 2));
         AddToGraveyard(_alice, new Creature("Bear B", "{1}{G}", 2, 2));
@@ -146,7 +144,7 @@ public class EmrakulThePromisedEndFactoryTests
     [Fact]
     public void Emrakul_FiveDistinctCardTypesInGraveyard_ReducesByFive()
     {
-        var emrakul = EmrakulThePromisedEndFactory.Create(_alice);
+        var emrakul = Majik.Core.Tests.Helpers.PrintedKeywords.With(EmrakulThePromisedEndFactory.Create(_alice));
         AddToGraveyard(_alice, new Creature("Bear", "{1}{G}", 2, 2));
         AddToGraveyard(_alice, new Instant("Bolt", "{R}"));
         AddToGraveyard(_alice, new Sorcery("Divination", "{2}{U}"));
@@ -162,7 +160,7 @@ public class EmrakulThePromisedEndFactoryTests
     [Fact]
     public void Emrakul_AllEightCardTypesInGraveyard_ReducesByEight()
     {
-        var emrakul = EmrakulThePromisedEndFactory.Create(_alice);
+        var emrakul = Majik.Core.Tests.Helpers.PrintedKeywords.With(EmrakulThePromisedEndFactory.Create(_alice));
         AddToGraveyard(_alice, new Artifact("Sol Ring", "{1}"));
         AddToGraveyard(_alice, new Creature("Bear", "{1}{G}", 2, 2));
         AddToGraveyard(_alice, new Enchantment("Pacifism", "{1}{W}"));
@@ -186,7 +184,7 @@ public class EmrakulThePromisedEndFactoryTests
     [Fact]
     public void CastTrigger_Shape_StackActive_WithTargetOpponentRequest()
     {
-        var emrakul = EmrakulThePromisedEndFactory.Create(_alice);
+        var emrakul = Majik.Core.Tests.Helpers.PrintedKeywords.With(EmrakulThePromisedEndFactory.Create(_alice));
 
         var trigger = emrakul.Abilities.OfType<TriggeredAbility>().Single();
 
@@ -204,7 +202,7 @@ public class EmrakulThePromisedEndFactoryTests
     [Fact]
     public void CastTrigger_Condition_FiresOnEmrakulsOwnCast_NotOthers()
     {
-        var emrakul = EmrakulThePromisedEndFactory.Create(_alice);
+        var emrakul = Majik.Core.Tests.Helpers.PrintedKeywords.With(EmrakulThePromisedEndFactory.Create(_alice));
         var trigger = emrakul.Abilities.OfType<TriggeredAbility>().Single();
 
         // CR 603.6a — "when you cast THIS spell": matches Emrakul's own cast.
@@ -222,7 +220,7 @@ public class EmrakulThePromisedEndFactoryTests
     [Fact]
     public void CastTrigger_TargetGatherer_ReturnsOpponentsOnly()
     {
-        var emrakul = EmrakulThePromisedEndFactory.Create(_alice);
+        var emrakul = Majik.Core.Tests.Helpers.PrintedKeywords.With(EmrakulThePromisedEndFactory.Create(_alice));
         var trigger = emrakul.Abilities.OfType<TriggeredAbility>().Single();
         var req = trigger.TargetRequests[0];
 
@@ -255,7 +253,7 @@ public class EmrakulThePromisedEndFactoryTests
         ControlPlayerRegistryProvider.Set(_alice, registry);
         try
         {
-            var emrakul = EmrakulThePromisedEndFactory.Create(_alice);
+            var emrakul = Majik.Core.Tests.Helpers.PrintedKeywords.With(EmrakulThePromisedEndFactory.Create(_alice));
             var trigger = emrakul.Abilities.OfType<TriggeredAbility>().Single();
             trigger.SetChosenTargets(new IReadOnlyList<object>[]
             {

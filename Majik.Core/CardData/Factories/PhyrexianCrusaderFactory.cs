@@ -82,8 +82,6 @@ public static class PhyrexianCrusaderFactory
         // Sword of Fire and Ice "red + blue" pair. Rules.Protection
         // reads each quality independently; combat / damage / target /
         // attach gates consult HasProtectionFromColor per colour.
-        card.AddAbility(new ProtectionAbility("red"));
-        card.AddAbility(new ProtectionAbility("white"));
 
         // CR 702.90 — Infect. Keyword marker; combat-damage replacement
         // is deferred (see class xmldoc).

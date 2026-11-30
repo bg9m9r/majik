@@ -172,9 +172,6 @@ public static class EmrakulThePromisedEndFactory
         // continuous effects; we read off the card at gate time). The
         // quality string "instants" is the discoverability marker. Same
         // SpellPredicate surface as Emrakul, the Aeons Torn.
-        card.AddAbility(new ProtectionAbility(
-            "instants",
-            spellPredicate: spell => spell.Card.HasType(CardType.Instant)));
 
         // ----------------------------------------------------------------
         // Cast trigger (CR 603.1 / CR 720.1 / CR 500.7):

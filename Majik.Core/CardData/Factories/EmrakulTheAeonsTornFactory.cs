@@ -148,9 +148,6 @@ public static class EmrakulTheAeonsTornFactory
         // legacy colour-string surface is for single-colour predicates;
         // ProtectionAbility.SpellPredicate is the canonical surface for
         // "any coloured spell" / future multi-colour clauses.
-        card.AddAbility(new ProtectionAbility(
-            "coloured spells",
-            spellPredicate: spell => CardColors.GetColors(spell.Card).Count > 0));
 
         // CR 702.86 — Annihilator 6. Marker for discoverability + the
         // wired trigger (AnnihilatorFactory.Build) so attacks fire

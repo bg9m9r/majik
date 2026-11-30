@@ -72,6 +72,14 @@ public sealed class ReplacementBus
     /// if any replacement cancelled it. Each registered effect fires at
     /// most once per Apply call (CR 616.1c — self-replacement).
     /// </summary>
+    /// <summary>#3892 — replacement effects that are rules of the game, not
+    /// registered by a card: protection's damage prevention (CR 702.16e)
+    /// applies on every bus, before the registered effects.</summary>
+    private static IEnumerable<object> RuleEffects<TIntent>() where TIntent : class =>
+        typeof(TIntent) == typeof(DamageIntent)
+            ? new object[] { ProtectionDamagePrevention.Instance }
+            : Array.Empty<object>();
+
     public TIntent? Apply<TIntent>(TIntent intent) where TIntent : class
     {
         if (intent == null) return null;
@@ -83,7 +91,7 @@ public sealed class ReplacementBus
         while (true)
         {
             var fired = false;
-            foreach (var raw in _effects.ToList())
+            foreach (var raw in RuleEffects<TIntent>().Concat(_effects.ToList()))
             {
                 if (raw is not IReplacementEffect<TIntent> eff) continue;
                 // Each effect fires at most once per intent (CR 616.1c).
@@ -138,7 +146,7 @@ public sealed class ReplacementBus
         while (true)
         {
             var fired = false;
-            foreach (var raw in _effects.ToList())
+            foreach (var raw in RuleEffects<TIntent>().Concat(_effects.ToList()))
             {
                 if (raw is not IReplacementEffect<TIntent> eff) continue;
                 // Each effect fires at most once per intent (CR 616.1c).

@@ -83,8 +83,6 @@ public static class SphinxOfTheSteelWindFactory
         // normalised; the Rules.Protection / TargetLegality / CombatAbilities
         // helpers interpret them (DEBT-A). Same intrinsic-marker shape as
         // Mirran Crusader's protection-from-black-and-green.
-        card.AddAbility(new ProtectionAbility("red"));
-        card.AddAbility(new ProtectionAbility("green"));
 
         return card;
     }
