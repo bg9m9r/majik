@@ -96,6 +96,45 @@ public sealed class StaticPrisonInAGameTests
         ZoneOf(t, "Grizzly Bears").Should().Be(ZoneType.Battlefield, "the exile ends when Static Prison leaves (CR 610.3)");
     }
 
+    /// <summary>CR 610.3c: Static Prison leaves the battlefield before its enters
+    /// ability resolves (Bob destroys it in response), so the "until this leaves"
+    /// exile does nothing. The target is never exiled; Alice still gets {E}{E}.</summary>
+    [Fact]
+    public async Task Enters_PrisonDestroyedInResponse_ExilesNothing()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Static Prison"], Battlefield: ["Plains"]),
+            new Seat(Hand: ["Nature's Claim"], Battlefield: ["Grizzly Bears", "Forest"]));
+        var bears = t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears");
+        t.PreferTargets.Add(bears.InstanceId);
+        var prison = t.In(t.Alice, ZoneType.Hand, "Static Prison");
+        var bearsMoves = new List<ZoneType>();
+        t.Facade.EventBus.Subscribe<Majik.Core.Events.CardMovedEvent>(e =>
+        {
+            if (ReferenceEquals(e.Card, bears)) lock (bearsMoves) bearsMoves.Add(e.ToZone);
+        });
+        var responded = false;
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(prison)),
+            bob: _ =>
+            {
+                if (responded || prison.Zone != ZoneType.Battlefield
+                    || t.Facade.LiveStack.Top is not Majik.Core.Abilities.ITriggeredAbility { Source: var src }
+                    || !ReferenceEquals(src, prison)) return null;
+                responded = true;
+                t.PreferTargets.Clear();
+                t.PreferTargets.Add(prison.InstanceId);
+                return LiveTable.Cast(t.In(t.Bob, ZoneType.Hand, "Nature's Claim"));
+            });
+        t.Problems.Should().BeEmpty();
+
+        responded.Should().BeTrue("Bob destroyed Static Prison with its enters ability on the stack");
+        PrisonZone(t).Should().Be(ZoneType.Graveyard);
+        bearsMoves.Should().NotContain(ZoneType.Exile, "the source left before the ability resolved, so the exile does nothing (CR 610.3c)");
+        bears.Zone.Should().Be(ZoneType.Battlefield);
+        t.Alice.EnergyCounters.Should().Be(2, "the rest of the ability still resolves: you get {E}{E}");
+    }
+
     [Fact]
     public async Task OnBobsTurn_NothingIsAsked_AndItStays()
     {
