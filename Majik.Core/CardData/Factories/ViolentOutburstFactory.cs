@@ -138,7 +138,7 @@ public static class ViolentOutburstFactory
             // Cascade trigger fires while the cascading spell is on the
             // stack — same active-zone choice as Crashing Footfalls /
             // Living End / Shardless Agent / Bloodbraid Elf.
-            activeZones: new[] { ZoneType.Stack });
+            activeZones: new[] { ZoneType.Stack }) { KeywordName = "Cascade" };
 
         card.AddAbility(cascadeTrigger);
         triggers?.RegisterTriggeredAbility(cascadeTrigger);
