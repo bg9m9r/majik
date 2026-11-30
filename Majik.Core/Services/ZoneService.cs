@@ -193,6 +193,57 @@ public class ZoneService
     }
 
     /// <summary>
+    /// CR 701.40a / 701.58a / 708.2 — the card a face-down permanent
+    /// represents (manifest, manifest dread, cloak) has left its zone and is
+    /// under that permanent: in no zone list, its zone reading
+    /// <see cref="ZoneType.Exile"/> as the sentinel the face-down leave
+    /// (<see cref="CommitFaceDownLeave"/>, CR 708.9) and <see cref="Revealed"/>
+    /// read. One zone change, not announced: the face-down permanent's own
+    /// entry is the move the game sees (#3929: a caller's bare set of a
+    /// funnelled zone is not a zone change, so this must be a commit).
+    /// </summary>
+    internal static void StashUnderFaceDown(Card card)
+    {
+        card.BeginCommit();
+        try
+        {
+            card.HeldBy?.RemoveCard(card);
+            card.Zone = ZoneType.Exile;
+        }
+        finally
+        {
+            card.EndCommit();
+        }
+    }
+
+    /// <summary>
+    /// CR 708.8 — turning a face-down permanent face up does not make it
+    /// enter the battlefield: it is the same permanent, now with the card's
+    /// characteristics. The card takes the face-down object's place in the
+    /// same battlefield list and its status (tapped, counters, damage,
+    /// summoning sickness, timestamp); no move is made or announced, no
+    /// enters ability triggers, and neither object's zone-change count is
+    /// bumped. The card's battlefield registrations and abilities are made as
+    /// it becomes the permanent (its zone reads battlefield).
+    /// </summary>
+    internal static void TurnFaceUpInPlace(ManifestedCreature faceDown, Permanent card, Player controller)
+    {
+        var battlefield = faceDown.HeldBy as Zone ?? (Zone)controller.Zones.Battlefield;
+        var index = battlefield.GetCards().TakeWhile(c => !ReferenceEquals(c, faceDown)).Count();
+        faceDown.KeepIdentityWhile(() =>
+        {
+            battlefield.RemoveCard(faceDown);
+            faceDown.Zone = ZoneType.Exile; // it exists nowhere now (as CommitFaceDownLeave)
+        });
+        card.KeepIdentityWhile(() =>
+        {
+            card.HeldBy?.RemoveCard(card);
+            battlefield.Place(card, Math.Min(index, battlefield.GetCards().Count()));
+        });
+        card.TakeOverStatusFrom(faceDown);
+    }
+
+    /// <summary>
     /// #3882 / #3888 / #3929 — a card a caller is adding directly to
     /// <paramref name="destination"/> (a player's graveyard, exile or
     /// battlefield; see <see cref="Zone"/>), usually after taking it out of

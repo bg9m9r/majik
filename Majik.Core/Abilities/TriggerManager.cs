@@ -613,7 +613,10 @@ public class TriggerManager
                 var lookBack = moved.FromZone == ZoneType.Battlefield && moved.ToZone != ZoneType.Battlefield;
                 var leaving = SyncCardRegistration(moved.Card, deferRemoval: lookBack);
                 EvaluateTriggers(e);
-                foreach (var ability in leaving) RemoveAbility(ability);
+                // A handler may have put it back already (undying, a flicker):
+                // keep what is active in the zone it is in now.
+                foreach (var ability in leaving)
+                    if (!ability.ActiveZones.Contains(moved.Card.Zone)) RemoveAbility(ability);
                 return;
             }
         }

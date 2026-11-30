@@ -16,6 +16,12 @@ namespace Majik.Core.Tests.Zones;
 ///   makes both harmless (the set is not a zone change), but they are dead
 ///   code that reads as if it moved the card: write the add alone. The
 ///   existing ones go in one mechanical sweep.</item>
+///   <item><c>set-unpaired</c>: a card's zone set to a graveyard, exile or
+///   battlefield with no add of that card next to it. In a live game that set
+///   is not a zone change, so a card in no list keeps its old zone: it must be
+///   a zone-service move or commit (the face-down stash and flip were two,
+///   CR 708.8). Listed are sets through another name for an added card and
+///   branches that run with no zone service, where the set still applies.</item>
 ///   <item><c>hand-add</c> / <c>library-add</c>: a direct add to a hand or a
 ///   library, not yet funnelled (#3932, #3933).</item>
 /// </list>
@@ -29,6 +35,8 @@ public sealed class ZoneFunnelScanTests
 
     private static readonly Regex Add = new(
         @"(?:\.(?<zone>Graveyard|Exile|Battlefield|Hand|Library)|GetZone\(ZoneType\.(?<zone>Graveyard|Exile|Battlefield|Hand|Library)\))\s*\.\s*(?:AddCard\((?<card>[\w.]+)\)|InsertCardAt\([^,]+,\s*(?<card>[\w.]+)\))");
+
+    private static readonly Regex FunnelledSet = new(@"\bSetZone\(ZoneType\.(?:Graveyard|Exile|Battlefield)\)");
 
     [Fact]
     public void NoNewSiteGoesAroundTheZoneFunnel()
@@ -108,6 +116,7 @@ public sealed class ZoneFunnelScanTests
         {
             if (rel is "Zones/Zone.cs" or "Zones/ZoneManager.cs" or "Services/ZoneService.cs") continue;
             var lines = File.ReadAllLines(Path.Combine(root, rel));
+            var paired = new HashSet<int>();
             for (var i = 0; i < lines.Length; i++)
             {
                 foreach (Match m in Add.Matches(lines[i]))
@@ -123,9 +132,15 @@ public sealed class ZoneFunnelScanTests
                     for (var j = Math.Max(0, i - 3); j <= Math.Min(lines.Length - 1, i + 3); j++)
                     {
                         if (j == i || !set.IsMatch(lines[j])) continue;
+                        paired.Add(j);
                         Count(j < i ? "set-before-add" : "set-after-add", rel);
                     }
                 }
+            }
+            for (var i = 0; i < lines.Length; i++)
+            {
+                if (paired.Contains(i) || lines[i].TrimStart().StartsWith("//", StringComparison.Ordinal)) continue;
+                if (FunnelledSet.IsMatch(lines[i])) Count("set-unpaired", rel);
             }
         }
         return found;

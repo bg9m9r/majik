@@ -206,6 +206,96 @@ public sealed class ZoneFunnelInAGameTests
     }
 
     // =====================================================================
+    // turning a face-down permanent face up is not a zone change (CR 708.8)
+    // =====================================================================
+
+    private static GameCommand? TurnFaceUp(LiveTable t)
+    {
+        var faceDown = t.Alice.Zones.Battlefield.GetCards().OfType<ManifestedCreature>().SingleOrDefault();
+        var ability = faceDown?.Abilities.OfType<FaceDownActivatedAbility>().SingleOrDefault();
+        if (faceDown is null || ability is null)
+        {
+            lock (t.Problems) t.Problems.Add("no face-down creature to turn face up; battlefield: "
+                + string.Join(", ", t.Alice.Zones.Battlefield.GetCards().Select(c => c.Name))
+                + "; hand: " + string.Join(", ", t.Alice.Zones.Hand.GetCards().Select(c => c.Name))
+                + "; abilities: " + string.Join(", ", faceDown?.Abilities.Select(a => a.GetType().Name) ?? []));
+            return null;
+        }
+        return new ActivateAbilityCommand(faceDown.InstanceId, ability.Id);
+    }
+
+    /// <summary>What turning it face up must not do, measured from just
+    /// before the activation to after it resolved.</summary>
+    private sealed record FaceUpProbe(int Moves, int Life, int Hand, int ZoneChanges);
+
+    private static async Task<(LiveTable T, ICard Visionary, FaceUpProbe Before, FaceUpProbe After, List<CardMovedEvent> Moves)>
+        PlayFaceDownThenTurnItUp(Seat alice, Func<LiveTable, GameCommand?> makeItFaceDown)
+    {
+        var t = LiveTable.Create(alice, new Seat());
+        var visionary = t.In(t.Alice, ZoneType.Library, "Elvish Visionary");
+        var moves = Moves(t);
+        FaceUpProbe? before = null, after = null;
+        FaceUpProbe Probe() => new(moves.Count, t.Alice.LifeTotal, t.Alice.Zones.Hand.GetCards().Count(), ((Card)visionary).ZoneChangeCount);
+
+        await t.RunAsync(t.InMain(
+            () =>
+            {
+                // The library is shuffled: put Elvish Visionary on top to be
+                // the card that goes face down (a library order, not a move).
+                var library = t.Alice.Zones.Library;
+                library.RemoveCard(visionary);
+                library.InsertCardAt(0, visionary);
+                return makeItFaceDown(t);
+            },
+            () => { before = Probe(); return TurnFaceUp(t); },
+            () => { after = Probe(); return null; }));
+        return (t, visionary, before!, after!, moves);
+    }
+
+    private static void ShouldBeTheSamePermanentFaceUp(LiveTable t, ICard visionary, FaceUpProbe before, FaceUpProbe after)
+    {
+        t.Problems.Should().BeEmpty();
+        visionary.Zone.Should().Be(ZoneType.Battlefield, "turned face up, it is Elvish Visionary");
+        t.Alice.Zones.Battlefield.GetCards().OfType<ManifestedCreature>().Should().BeEmpty();
+        after.Moves.Should().Be(before.Moves, "turning a permanent face up moves nothing (CR 708.8)");
+        after.Hand.Should().Be(before.Hand, "it did not enter: Elvish Visionary's enters ability does not trigger");
+        after.Life.Should().Be(before.Life, "it did not enter: Soul Warden does not trigger");
+        after.ZoneChanges.Should().Be(before.ZoneChanges, "the same permanent: no zone change (CR 708.8, 400.7)");
+    }
+
+    [Fact]
+    public async Task Cloak_CrypticCoat_TurnedFaceUp_IsNotAnEntry_AndKeepsTheCoat()
+    {
+        var (t, visionary, before, after, moves) = await PlayFaceDownThenTurnItUp(
+            new Seat(Hand: ["Cryptic Coat"], Battlefield: ["Island", "Island", "Island", "Forest", "Forest", "Forest", "Soul Warden"],
+                Library: ["Elvish Visionary"]),
+            t => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Cryptic Coat")));
+
+        ShouldBeTheSamePermanentFaceUp(t, visionary, before, after);
+        before.Life.Should().Be(21, "the cloaked 2/2 entered: Soul Warden gained 1 (CR 701.58a)");
+        moves.Count(m => ReferenceEquals(m.Card, visionary)).Should().Be(0,
+            "the card went under the face-down creature and came up with it; neither is a move of the card");
+        var coat = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Cryptic Coat");
+        coat.AttachedTo.Should().BeSameAs(visionary, "still the creature the Coat equips");
+    }
+
+    [Fact]
+    public async Task ManifestDread_InnocuousRat_TurnedFaceUp_IsNotAnEntry()
+    {
+        var (t, visionary, before, after, _) = await PlayFaceDownThenTurnItUp(
+            new Seat(Battlefield: ["Forest", "Forest", "Viscera Seer", "Innocuous Rat", "Soul Warden"],
+                Library: ["Elvish Visionary"]),
+            t =>
+            {
+                t.PreferTargets.Insert(0, t.In(t.Alice, ZoneType.Battlefield, "Innocuous Rat").InstanceId);
+                return Activate(t.In(t.Alice, ZoneType.Battlefield, "Viscera Seer"));
+            });
+
+        ShouldBeTheSamePermanentFaceUp(t, visionary, before, after);
+        before.Life.Should().Be(21, "the manifested 2/2 entered: Soul Warden gained 1 (CR 701.59a)");
+    }
+
+    // =====================================================================
     // a shock land fetched by a fetch land still asks (Burn's mana base)
     // =====================================================================
 

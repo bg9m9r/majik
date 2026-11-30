@@ -72,7 +72,8 @@ public static class UndyingFactory
             owner.Zones.Battlefield.AddCard(source);
             source.SetZone(ZoneType.Battlefield);
             source.SetController(owner);
-            // A replacement sent it elsewhere (Containment Priest exiles it).
+            // A replacement may send it elsewhere (CR 614.1); Containment Priest does
+            // not apply to this return yet; that class is tracked separately.
             if (source.Zone != ZoneType.Battlefield) return;
 
             // CR 121.2 — counters left the battlefield when the creature died.

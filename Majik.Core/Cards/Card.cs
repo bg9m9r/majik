@@ -296,7 +296,7 @@ public class Card : ICard
                 live.NoteZoneChangeOutsideCommit(this, previousZone, value);
             }
             _zone = value;
-            if (previousZone != value) ZoneChangeCount++;
+            if (previousZone != value && !_keepsIdentity) ZoneChangeCount++;
             // CR 709.4 / 715.4 — a spell cast as one of its faces has that
             // face's characteristics only on the stack; anywhere else it is
             // its whole card again.
@@ -312,7 +312,7 @@ public class Card : ICard
             // already untapped) so it is safe on every exit. The simulation
             // copy-constructor assigns the backing field directly, bypassing
             // this setter, so clone tap-state fidelity is preserved.
-            if (this is Permanent leaving
+            if (!_keepsIdentity && this is Permanent leaving
                 && previousZone == ZoneType.Battlefield
                 && value != ZoneType.Battlefield)
             {
@@ -352,7 +352,7 @@ public class Card : ICard
             // bring it back: Young Wolf + Agatha's Soul Cauldron looped forever
             // because each counter removal left a 1/1 with the 1 damage it had
             // died with still marked (CR 704.5g).
-            if (this is Permanent entering
+            if (!_keepsIdentity && this is Permanent entering
                 && previousZone != ZoneType.Battlefield
                 && value == ZoneType.Battlefield)
             {
@@ -390,6 +390,26 @@ public class Card : ICard
     internal bool IsCommitting => _commitDepth > 0;
 
     internal void BeginCommit() => _commitDepth++;
+
+    private bool _keepsIdentity;
+
+    /// <summary>CR 708.8 — runs <paramref name="change"/> as part of a commit
+    /// whose zone change is not a new object: turning a face-down permanent
+    /// face up swaps the object that stood for the card with the card itself,
+    /// and the permanent stays the same one. No zone-change count is bumped
+    /// and no leave or enter reset runs (CR 400.7 does not apply).
+    /// Used by <see cref="Services.ZoneService"/> only.</summary>
+    internal void KeepIdentityWhile(Action change)
+    {
+        BeginCommit();
+        _keepsIdentity = true;
+        try { change(); }
+        finally
+        {
+            _keepsIdentity = false;
+            EndCommit();
+        }
+    }
 
     internal void EndCommit() => _commitDepth--;
 
