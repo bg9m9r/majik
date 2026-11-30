@@ -140,9 +140,9 @@ public static class KrenkoTinStreetKingpinFactory
         // CR 508.1f — "Whenever Krenko attacks, put a +1/+1 counter on it,
         // then create a number of 1/1 red Goblin creature tokens equal to
         // Krenko's power."
-        var attackEffect = new Effect(
+        var attackEffect = Effect.WithContext(
             $"{CardName}: +1/+1 counter, then create 1/1 red Goblins = Krenko's power",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
 
@@ -159,7 +159,7 @@ public static class KrenkoTinStreetKingpinFactory
 
                 for (int i = 0; i < count; i++)
                 {
-                    CreateGoblinToken(controller, zoneService);
+                    CreateGoblinToken(controller, ResolvingGame.Zones(rc, zoneService));
                 }
             });
 

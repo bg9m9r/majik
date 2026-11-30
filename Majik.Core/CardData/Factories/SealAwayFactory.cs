@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 
@@ -53,13 +54,9 @@ namespace Majik.Core.CardData.Factories;
 ///       reference to the exiled card AND its owner is captured in a
 ///       per-Seal-Away closure shared with the LTB ability.</item>
 ///   </list>
-/// - <b>LTB triggered ability</b> (CR 603.6c / CR 603.10c): fires whenever
-///   Seal Away moves OUT of the battlefield (any destination — covers dies +
-///   bounce + flicker, matching "leaves the battlefield" wording, same posture
-///   as Banishing Light / Oblivion Ring). On resolve: if a card was exiled and
-///   is still in exile, it is returned to the battlefield under its owner's
-///   control (CR 110.2 — "under its owner's control" maps Controller := Owner
-///   on the way back).
+/// - <b>The return</b> (CR 610.3): <see cref="Majik.Core.Primitives.ExileUntilSourceLeaves"/>
+///   returns the card at once when Seal Away leaves the battlefield; nothing is
+///   exiled if Seal Away has left before its ability resolves (CR 610.3c).
 ///
 /// ## Deferred (v1 gaps)
 /// - Mirrors <see cref="BanishingLightFactory"/>'s deferrals: a single Seal
@@ -101,9 +98,11 @@ public static class SealAwayFactory
         // SpellQueller / The Wandering Emperor).
         card.AddAbility(new KeywordAbility("Flash", card, owner));
 
-        // Shared closure: ETB writes, LTB reads.
-        ICard? exiled = null;
-        Player? exiledOwner = null;
+        // #4120 — "exile … until this leaves the battlefield": the shared
+        // mechanism exiles only while Seal Away is still the object its ability
+        // triggered for (CR 610.3c, 400.7) and returns the card at once when
+        // it leaves (CR 610.3).
+        var until = ExileUntilSourceLeaves.For(card, owner, triggers);
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a / CR 701.21.
@@ -115,9 +114,6 @@ public static class SealAwayFactory
             $"{CardName}: exile target tapped creature an opponent controls (CR 701.21)",
             () =>
             {
-                // CR 610.3c — "exile … until this leaves the battlefield": if it
-                // has already left, nothing is exiled.
-                if (card.Zone != ZoneType.Battlefield) return;
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
                 if (chosen.Count == 0 || chosen[0].Count == 0) return;
@@ -133,19 +129,8 @@ public static class SealAwayFactory
                 // CR 109.5 — must be an opponent's permanent at resolution.
                 if (ReferenceEquals(target.Controller, card.Controller ?? owner)) return;
 
-                // CR 701.21 — exile (Battlefield → Exile). Routed through the
-                // target's owner's zones — same posture as Banishing Light /
-                // Oblivion Ring.
-                var targetOwner = target.Owner;
-                if (targetOwner != null)
-                {
-                    targetOwner.Zones.Battlefield.RemoveCard(target);
-                    targetOwner.Zones.Exile.AddCard(target);
-                }
-                target.SetZone(ZoneType.Exile);
-
-                exiled = target;
-                exiledOwner = targetOwner;
+                // CR 701.21 — exile until Seal Away leaves.
+                until.Exile(etbTrigger, target);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -167,43 +152,6 @@ public static class SealAwayFactory
 
         card.AddAbility(etbTrigger);
         triggers?.RegisterTriggeredAbility(etbTrigger);
-
-        // ----------------------------------------------------------------
-        // LTB triggered ability — CR 603.6c / CR 603.10c.
-        //   "until this enchantment leaves the battlefield" — when this leaves,
-        //   return the exiled card to the battlefield under its owner's control.
-        // ----------------------------------------------------------------
-        var ltbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card)
-                      && e.FromZone == ZoneType.Battlefield);
-
-        var ltbEffect = new Effect(
-            $"{CardName}: return the exiled card to the battlefield under its owner's control",
-            () =>
-            {
-                if (exiled == null || exiledOwner == null) return;
-                // CR 400.7 — if the exiled card has since left exile, skip.
-                if (exiled.Zone != ZoneType.Exile) return;
-
-                exiledOwner.Zones.Exile.RemoveCard(exiled);
-                exiledOwner.Zones.Battlefield.AddCard(exiled);
-                exiled.SetZone(ZoneType.Battlefield);
-                // CR 110.2 — "under its owner's control" maps Controller :=
-                // Owner on the way back.
-                if (exiled is Card returned) returned.ChangeController(exiledOwner);
-            });
-
-        var ltbTrigger = new TriggeredAbility(
-            source: card,
-            controller: owner,
-            condition: ltbCondition,
-            effects: new IEffect[] { ltbEffect },
-            // CR 603.6d — LTB triggers see the permanent as it last existed on
-            // the battlefield (same "looks back" semantics as Banishing Light).
-            activeZones: new[] { ZoneType.Battlefield });
-
-        card.AddAbility(ltbTrigger);
-        triggers?.RegisterTriggeredAbility(ltbTrigger);
 
         return card;
     }

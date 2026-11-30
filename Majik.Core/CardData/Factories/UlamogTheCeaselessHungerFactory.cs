@@ -125,10 +125,11 @@ public static class UlamogTheCeaselessHungerFactory
         var castCondition = new EventTriggerCondition<SpellCastEvent>(
             (e, _) => ReferenceEquals(e.Spell.Card, card));
 
-        var castEffect = new Effect(
+        var castEffect = Effect.WithContext(
             $"{CardName}: exile two target permanents (cast trigger)",
-            () =>
+            rc =>
             {
+                var zonesInPlay = ResolvingGame.Zones(rc, zones);
                 if (castTrigger == null) return;
                 var chosen = castTrigger.ChosenTargets;
                 if (chosen.Count == 0) return;
@@ -143,9 +144,9 @@ public static class UlamogTheCeaselessHungerFactory
                     // CR 701.21 — exile is NOT a destroy effect (CR 702.12b
                     // — indestructible doesn't gate exile). Route through
                     // ZoneService when supplied so CardMovedEvent fires.
-                    if (zones != null)
+                    if (zonesInPlay != null)
                     {
-                        zones.MoveCard(permCard, ZoneType.Battlefield, ZoneType.Exile);
+                        zonesInPlay.MoveCard(permCard, ZoneType.Battlefield, ZoneType.Exile);
                     }
                     else
                     {
@@ -191,10 +192,11 @@ public static class UlamogTheCeaselessHungerFactory
         // ----------------------------------------------------------------
         Player? capturedDefender = null;
 
-        var attackEffect = new Effect(
+        var attackEffect = Effect.WithContext(
             $"{CardName}: defending player exiles top {AttackTriggerExileCount} cards of their library",
-            () =>
+            ctx =>
             {
+                var zonesInPlay = ResolvingGame.Zones(ctx, zones);
                 var victim = capturedDefender;
                 if (victim == null) return;
 
@@ -205,9 +207,9 @@ public static class UlamogTheCeaselessHungerFactory
                                             // a state-based loss the next
                                             // SBA pass handles.
 
-                    if (zones != null)
+                    if (zonesInPlay != null)
                     {
-                        zones.MoveCard(top, ZoneType.Library, ZoneType.Exile);
+                        zonesInPlay.MoveCard(top, ZoneType.Library, ZoneType.Exile);
                     }
                     else
                     {

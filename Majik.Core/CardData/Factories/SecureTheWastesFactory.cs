@@ -110,14 +110,14 @@ public static class SecureTheWastesFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 $"{CardName}: create {count} 1/1 white Warrior creature tokens.",
-                () =>
+                rc =>
                 {
                     // CR 107.3 — negative/zero X produces no tokens.
                     for (var i = 0; i < count; i++)
                     {
-                        CreateWarriorToken(caster, zones);
+                        CreateWarriorToken(caster, ResolvingGame.Zones(rc, zones));
                     }
                 }),
         };

@@ -88,9 +88,9 @@ public static class GisasBiddingFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 $"{CardName}: create two 2/2 black Zombie creature tokens.",
-                () =>
+                rc =>
                 {
                     var spec = new TokenFactory.TokenSpec(
                         Name: "Zombie",
@@ -102,8 +102,8 @@ public static class GisasBiddingFactory
                         Colors: new[] { ManaColor.Black });
 
                     // Create two tokens (CR 111 — one token per "create").
-                    TokenFactory.CreateOnBattlefield(spec, caster, zones);
-                    TokenFactory.CreateOnBattlefield(spec, caster, zones);
+                    TokenFactory.CreateOnBattlefield(spec, caster, ResolvingGame.Zones(rc, zones));
+                    TokenFactory.CreateOnBattlefield(spec, caster, ResolvingGame.Zones(rc, zones));
                 }),
         };
     }

@@ -245,7 +245,8 @@ public static class StateSnapshotter
             Supertypes: chars.Supertypes,
             Subtypes: chars.Subtypes,
             ManaValue: chars.ManaValue,
-            Loyalty: chars.Loyalty);
+            Loyalty: chars.Loyalty,
+            ChosenCreatureType: card.Zone == ZoneType.Battlefield ? Majik.Core.Effects.CreatureTypes.ChosenFor(card) : null);
     }
 
     /// <summary>#4118 — a card's colours, supertypes, subtypes, mana value and

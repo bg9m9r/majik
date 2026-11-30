@@ -130,21 +130,22 @@ public static class CreepingTarPitFactory
         // Resolution registers Layer 4 + Layer 6 + Layer 7b continuous
         // effects flagged ExpiresAtEndOfTurn.
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes 3/2 Elemental creature until EOT (still a land), gains Shroud until EOT",
-            () =>
+            rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature type and Elemental subtype (CR 613.1c).
                 // Printed Land type stays ("it's still a land").
-                effects.Register(new CreepingTarPitAnimateEffect(land));
+                effectsInPlay.Register(new CreepingTarPitAnimateEffect(land));
 
                 // Layer 7b — set base P/T 3/2 (CR 613.7b).
-                effects.Register(new CreepingTarPitBecomesPTEffect(land, 3, 2));
+                effectsInPlay.Register(new CreepingTarPitBecomesPTEffect(land, 3, 2));
 
                 // Layer 6 — grant Shroud keyword until EOT (CR 702.18 / CR 613.1f).
-                effects.Register(new CreepingTarPitShroudEffect(land));
+                effectsInPlay.Register(new CreepingTarPitShroudEffect(land));
             });
 
         land.AddAbility(new ActivatedAbility(

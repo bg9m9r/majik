@@ -149,7 +149,12 @@ public sealed record CardSnapshotDto(
     IReadOnlyList<string>? Supertypes = null,
     IReadOnlyList<string>? Subtypes = null,
     int? ManaValue = null,
-    int? Loyalty = null);
+    int? Loyalty = null,
+    // #4142 — CR 614.12: the creature type chosen as this permanent entered
+    // ("Elf", "Assembly-Worker"), for a permanent that chooses one (Plague
+    // Engineer). Public: the choice is announced. Null when the permanent
+    // chooses none, or off the battlefield.
+    string? ChosenCreatureType = null);
 
 public sealed record AbilityDto(string Kind, string Description, Guid? Id = null);
 

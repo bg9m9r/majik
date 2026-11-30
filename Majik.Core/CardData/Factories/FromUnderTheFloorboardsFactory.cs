@@ -134,15 +134,15 @@ public static class FromUnderTheFloorboardsFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 $"{CardName}: create {count} tapped 2/2 black Zombie creature tokens and gain {count} life.",
-                () =>
+                rc =>
                 {
                     // CR 107.3 — negative/zero count produces no tokens and no life.
                     var safeCount = Math.Max(0, count);
                     for (var i = 0; i < safeCount; i++)
                     {
-                        CreateTappedZombieToken(caster, zones);
+                        CreateTappedZombieToken(caster, ResolvingGame.Zones(rc, zones));
                     }
 
                     // CR 119.3 — gain `count` life (GainLife(0) is a no-op).

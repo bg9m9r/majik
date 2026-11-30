@@ -117,7 +117,7 @@ public static class TravelersAmuletFactory
             async ctx =>
             {
                 var controller = amulet.Controller ?? owner;
-                SacrificeSelf(amulet, owner, eventBus);
+                SacrificeSelf(amulet, owner, ResolvingGame.EventBus(ctx, eventBus));
 
                 var candidates = controller.Zones.Library.GetCards()
                     .Where(IsBasicLand)

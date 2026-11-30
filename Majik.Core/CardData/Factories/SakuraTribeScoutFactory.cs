@@ -117,6 +117,7 @@ public static class SakuraTribeScoutFactory
             "Sakura-Tribe Scout: put a land card from hand onto the battlefield",
             async ctx =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(ctx, zoneService);
                 var controller = card.Controller ?? owner;
 
                 // Candidate set: every land card in the controller's hand.
@@ -164,12 +165,12 @@ public static class SakuraTribeScoutFactory
                 // triggers / Lotus Cobra all need the
                 // CardMovedEvent publication that ZoneService.MoveCard
                 // emits). Raw zone manipulation fallback for shape tests.
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
                     // CR 614 — async move so a prompting ETB replacement on the
                     // land (shock-land "pay 2 life?") awaits the controller's
                     // agent off the ResolutionContext instead of auto-deciding.
-                    await zoneService.MoveCardAsync(
+                    await zoneServiceInPlay.MoveCardAsync(
                         land, ZoneType.Hand, ZoneType.Battlefield, ctx, controller)
                         .ConfigureAwait(false);
                 }

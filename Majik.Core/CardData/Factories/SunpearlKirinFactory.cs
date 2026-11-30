@@ -119,9 +119,9 @@ public static class SunpearlKirinFactory
                 .Cast<object>()
                 .ToList());
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName} — return up to one other target nonland permanent you control to its owner's hand; if it was a token, draw a card",
-            () => ResolveBounceTrigger(etbTrigger, card, owner, zones));
+            rc => ResolveBounceTrigger(etbTrigger, card, owner, ResolvingGame.Zones(rc, zones)));
 
         etbTrigger = new TriggeredAbility(
             source: card,

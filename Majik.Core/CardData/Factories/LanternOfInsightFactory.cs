@@ -131,12 +131,12 @@ public static class LanternOfInsightFactory
         // (CR 701.20). Falls back to the controller when no target was set.
         // ----------------------------------------------------------------
         ActivatedAbility? shuffleAbility = null;
-        var shuffleEffect = new Effect(
+        var shuffleEffect = Effect.WithContext(
             $"{CardName}: target player shuffles + sac self",
-            () =>
+            rc =>
             {
                 var controller = lantern.Controller ?? owner;
-                SacrificeSelf(lantern, owner, controller, eventBus);
+                SacrificeSelf(lantern, owner, controller, ResolvingGame.EventBus(rc, eventBus));
 
                 Player targetPlayer = controller;
                 if (shuffleAbility != null

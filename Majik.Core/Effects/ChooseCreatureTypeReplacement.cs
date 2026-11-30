@@ -1,0 +1,244 @@
+using Majik.Core.Abilities;
+using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
+using Majik.Core.CardData;
+using Majik.Core.Players;
+using Majik.Core.Players.Agents;
+using Majik.Core.Services;
+using Majik.Core.Zones;
+
+namespace Majik.Core.Effects;
+
+/// <summary>
+/// #4142 — the creature type chosen for one permanent "as it enters" (CR 614.12,
+/// 205.3m). A new object each time the permanent enters (CR 400.7), so the
+/// choice is made again.
+/// </summary>
+public sealed class CreatureTypeChoice
+{
+    private readonly ICard _card;
+    private string? _chosen;
+    private int _entry = -1;
+
+    public CreatureTypeChoice(ICard card) => _card = card ?? throw new ArgumentNullException(nameof(card));
+
+    /// <summary>The chosen type's printed name ("Elf", "Assembly-Worker"), or
+    /// null: none chosen for the object on the battlefield now. A choice made
+    /// for an earlier object of the card (before it left and came back, CR
+    /// 400.7) is never the current one.</summary>
+    public string? Chosen => _chosen is not null && _card.Zone == ZoneType.Battlefield
+        && (ZoneChanges() == _entry || ZoneChanges() == _entry + 1) ? _chosen : null;
+
+    /// <summary>The chosen type as a <see cref="CardSubtype"/>, or null when
+    /// none is chosen or the type has no enum value yet (#4128: those types
+    /// are dropped from the cards that print them, so nothing has them).</summary>
+    public CardSubtype? Subtype => Chosen is { } name ? CreatureTypes.ToSubtype(name) : null;
+
+    /// <summary>Record <paramref name="name"/> for the object now entering
+    /// (asked by the entering replacement, before or as the move commits).</summary>
+    public void Choose(string name)
+    {
+        _chosen = name;
+        _entry = ZoneChanges();
+    }
+
+    /// <summary>The entering object gets no type (it could not be asked).</summary>
+    public void Clear()
+    {
+        _chosen = null;
+        _entry = -1;
+    }
+
+    private int ZoneChanges() => (_card as Card)?.ZoneChangeCount ?? 0;
+}
+
+/// <summary>
+/// #4142 — one creature type offered on the "choose a creature type" prompt.
+/// <see cref="ToString"/> is the option's label: the type's name, marked with
+/// <see cref="NoCardMarker"/> when no card in the engine carries the type yet
+/// (#4128: <see cref="CardSubtype"/> has no value for it), so choosing it is
+/// legal (CR 205.3m) but matches nothing.
+/// </summary>
+public sealed record CreatureTypeOption(string Name)
+{
+    public const string NoCardMarker = " *";
+
+    public bool CarriedByCards => CreatureTypes.ToSubtype(Name) is not null;
+
+    public override string ToString() => CarriedByCards ? Name : Name + NoCardMarker;
+}
+
+/// <summary>
+/// #4142 — every creature type a player may choose (CR 205.3m), and how a
+/// chosen name is matched against a permanent.
+/// </summary>
+public static class CreatureTypes
+{
+    private static readonly Lazy<IReadOnlyList<string>> _all = new(Load);
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ICard, CreatureTypeChoice> _choices = new();
+
+    /// <summary>The type chosen for <paramref name="card"/> as it entered, or
+    /// null when it chooses none or has not chosen yet (what a client shows on
+    /// the permanent).</summary>
+    public static string? ChosenFor(ICard card) =>
+        _choices.TryGetValue(card, out var c) ? c.Chosen : null;
+
+    internal static void Track(ICard card, CreatureTypeChoice choice) => _choices.AddOrUpdate(card, choice);
+
+    /// <summary>
+    /// Every creature type printed in the card pool: the subtypes on the type
+    /// line of each creature or kindred card. Read from the card data, not from
+    /// <see cref="CardSubtype"/>, so a type the enum lacks (#4128) is still
+    /// offered; it matches nothing until #4128 gives it a value.
+    /// </summary>
+    public static IReadOnlyList<string> All => _all.Value;
+
+    private static IReadOnlyList<string> Load()
+    {
+        // A subtype on a creature or kindred type line is a creature type,
+        // unless it also stands on a line that is neither (Dryad Arbor's
+        // Forest, a kindred Equipment or Aura): those are land, artifact or
+        // enchantment types (CR 205.3).
+        var onCreatures = new SortedSet<string>(StringComparer.Ordinal);
+        var elsewhere = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var e in new EmbeddedCardRepository().Search(null, implementedOnly: false, limit: int.MaxValue))
+        {
+            foreach (var face in e.TypeLine.Split(" // "))
+            {
+                var dash = face.IndexOf('—');
+                if (dash < 0) continue;
+                var types = face[..dash];
+                var creatureLine = types.Contains("Creature", StringComparison.Ordinal)
+                    || types.Contains("Kindred", StringComparison.Ordinal)
+                    || types.Contains("Tribal", StringComparison.Ordinal);
+                foreach (var sub in Subtypes(face[(dash + 1)..]))
+                    (creatureLine ? (ISet<string>)onCreatures : elsewhere).Add(sub);
+            }
+        }
+        return onCreatures.Where(n => !elsewhere.Contains(n)).ToList();
+    }
+
+    /// <summary>The creature types written with a space (CR 205.3m: "Time
+    /// Lord"); every other subtype is one word.</summary>
+    private static readonly string[] MultiWord = ["Time Lord"];
+
+    internal static IEnumerable<string> Subtypes(string afterDash)
+    {
+        var rest = afterDash.Trim();
+        foreach (var m in MultiWord)
+        {
+            if (!rest.Contains(m, StringComparison.Ordinal)) continue;
+            yield return m;
+            rest = rest.Replace(m, " ", StringComparison.Ordinal);
+        }
+        foreach (var w in rest.Split(' ', StringSplitOptions.RemoveEmptyEntries)) yield return w;
+    }
+
+    /// <summary>The <see cref="CardSubtype"/> for a creature type's printed name,
+    /// or null when the enum has none (#4128).</summary>
+    public static CardSubtype? ToSubtype(string name)
+    {
+        var key = new string(name.Where(char.IsLetter).ToArray());
+        return Enum.TryParse<CardSubtype>(key, ignoreCase: true, out var st) ? st : null;
+    }
+
+    /// <summary>
+    /// The types to list first for <paramref name="chooser"/>: for a choice that
+    /// hurts (Plague Engineer), the types most common among the opponents'
+    /// creatures on the battlefield; otherwise the types most common among the
+    /// chooser's own creatures on the battlefield and in hand. The bot takes
+    /// the first; a person sees them at the top of the list.
+    /// </summary>
+    public static IReadOnlyList<string> Ranked(Player chooser, IReadOnlyList<Player> players, bool againstOpponents)
+    {
+        IEnumerable<ICard> pool = againstOpponents
+            ? players.Where(p => !ReferenceEquals(p, chooser)).SelectMany(p => p.Zones.Battlefield.GetCards())
+            : chooser.Zones.Battlefield.GetCards().Concat(chooser.Zones.Hand.GetCards());
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var c in pool.Where(c => c.HasType(CardType.Creature)))
+            foreach (var name in All)
+                if (ToSubtype(name) is { } st && c.HasSubtype(st))
+                    counts[name] = counts.GetValueOrDefault(name) + 1;
+        var top = counts.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key).ToList();
+        return top.Concat(All.Where(n => !counts.ContainsKey(n))).ToList();
+    }
+}
+
+/// <summary>
+/// #4142 / CR 614.12 — "As this enters, choose a creature type." Watches the
+/// permanent's own move onto the battlefield and, on the async path, asks its
+/// controller through <see cref="IPlayerAgent.ChooseAsync"/> (a pick-one over
+/// every creature type, <see cref="CreatureTypes.All"/>), then records the
+/// pick on the permanent's <see cref="CreatureTypeChoice"/>. The move itself is
+/// not changed. The factory reads the choice when the permanent's static
+/// abilities register (<see cref="CardBuildContext.WhileOnBattlefield"/>).
+/// </summary>
+public sealed class ChooseCreatureTypeReplacement : IReplacementEffect<ZoneMoveIntent>
+{
+    private readonly ICard _card;
+    private readonly CreatureTypeChoice _choice;
+    private readonly Func<IReadOnlyList<Player>> _players;
+    private readonly bool _againstOpponents;
+    private readonly ZoneService? _zones;
+
+    /// <param name="againstOpponents">True when the chosen type is hurt (Plague
+    /// Engineer): the bot ranks the opponents' types first.</param>
+    /// <param name="zones">Where a move that could not ask is reported
+    /// (ZoneService.ChoiceReplacementSkipped).</param>
+    public ChooseCreatureTypeReplacement(ICard card, CreatureTypeChoice choice, Func<IReadOnlyList<Player>> players,
+        bool againstOpponents, ZoneService? zones = null)
+    {
+        _card = card ?? throw new ArgumentNullException(nameof(card));
+        _choice = choice ?? throw new ArgumentNullException(nameof(choice));
+        _players = players ?? throw new ArgumentNullException(nameof(players));
+        _againstOpponents = againstOpponents;
+        _zones = zones;
+        CreatureTypes.Track(card, choice);
+    }
+
+    public bool OneShot => false;
+    public object? Tag => this;
+    public bool RequiresChoice => true;
+
+    public bool Applies(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
+        ReferenceEquals(intent.Card, _card)
+        && intent.ToZone == ZoneType.Battlefield
+        && intent.FromZone != ZoneType.Battlefield;
+
+    /// <summary>No context to ask on: nothing is chosen for anyone (a person's
+    /// choice is never made for them), so the permanent has no type, and the
+    /// move is reported like a direct add that skipped the choice (#3929).
+    /// A move that skips this replacement altogether also leaves no type:
+    /// <see cref="CreatureTypeChoice.Chosen"/> belongs to one object.</summary>
+    public ZoneMoveIntent? Replace(ZoneMoveIntent intent, IReadOnlyList<object> history)
+    {
+        _choice.Clear();
+        _zones?.ReportChoiceSkipped(_card, this);
+        return intent;
+    }
+
+    public async ValueTask<ZoneMoveIntent?> ReplaceAsync(ZoneMoveIntent intent, IReadOnlyList<object> history, ResolutionContext ctx)
+    {
+        _choice.Clear();
+        var chooser = intent.Controller ?? _card.Owner;
+        var agent = ctx.Agent ?? (chooser is null ? null : AgentRegistry.Get(chooser));
+        if (chooser is null || agent is null)
+        {
+            _zones?.ReportChoiceSkipped(_card, this);
+            return intent;
+        }
+
+        var ranked = CreatureTypes.Ranked(chooser, _players(), _againstOpponents);
+        var req = new ChoiceRequest(
+            ChoiceKind.PickOne,
+            $"{_card.Name}: choose a creature type",
+            Min: 1, Max: 1,
+            Candidates: ranked.Select(n => (object)new CreatureTypeOption(n)).ToList(),
+            Intent: _againstOpponents ? BotIntent.Removal : BotIntent.Buff);
+        var picked = await agent.ChooseAsync(ctx.Game!, req, ctx.Ct).ConfigureAwait(false);
+        if (picked.Count > 0 && picked[0] is CreatureTypeOption o) _choice.Choose(o.Name);
+        else _zones?.ReportChoiceSkipped(_card, this);
+        return intent;
+    }
+}

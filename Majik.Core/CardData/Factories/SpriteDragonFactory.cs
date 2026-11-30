@@ -110,9 +110,9 @@ public static class SpriteDragonFactory
         // +1/+1 counter on Sprite Dragon (CR 122.1c — counters are placed
         // directly, no SBA gating).
         // ----------------------------------------------------------------
-        var counterEffect = new Effect(
+        var counterEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on it (cast noncreature spell)",
-            () => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, replacements));
+            rc => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements)));
 
         var trigger = new TriggeredAbility(
             source: card,

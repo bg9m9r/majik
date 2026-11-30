@@ -151,9 +151,9 @@ public static class DalkovanEncampmentFactory
         // TriggeredAbility for the rest of this turn; unregister at next
         // end step via a DelayedTriggeredAbility (CR 603.7).
         // ----------------------------------------------------------------
-        var activateEffect = new Effect(
+        var activateEffect = Effect.WithContext(
             $"{CardName}: install this-turn attack trigger → 2 red Warrior tokens per attack",
-            () => InstallAttackTrigger(land, owner, triggers));
+            rc => InstallAttackTrigger(land, owner, ResolvingGame.Triggers(rc, triggers)));
 
         land.AddAbility(new ActivatedAbility(
             source: land,
@@ -189,16 +189,16 @@ public static class DalkovanEncampmentFactory
         // "Two 1/1 red Warrior creature tokens" (CR 111 / CR 111.4).
         TriggeredAbility? attackTrigger = null;
 
-        var tokenEffect = new Effect(
+        var tokenEffect = Effect.WithContext(
             $"{CardName}: create {TokenCount} 1/1 red Warrior tokens (attack trigger)",
-            () =>
+            rc =>
             {
                 var ctrl = land.Controller ?? owner;
                 var minted = CreateWarriorTokens(ctrl);
 
                 // CR 603.7 — "Sacrifice them at the beginning of the next end
                 // step." Schedule a delayed sacrifice of exactly THIS batch.
-                ScheduleEndStepSacrifice(land, ctrl, triggers, minted);
+                ScheduleEndStepSacrifice(land, ctrl, ResolvingGame.Triggers(rc, triggers), minted);
             });
 
         // Condition: any CreatureAttacksEvent for a creature controlled

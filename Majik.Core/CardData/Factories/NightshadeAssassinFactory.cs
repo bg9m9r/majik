@@ -125,7 +125,7 @@ public static class NightshadeAssassinFactory
 
         var etbEffect = new Effect(
             $"{CardName}: you may reveal X black cards; target creature gets -X/-X until EOT",
-            async rc => await ResolveEtbAsync(rc, owner, etb, eventBus).ConfigureAwait(false));
+            async rc => await ResolveEtbAsync(rc, owner, etb, ResolvingGame.EventBus(rc, eventBus)).ConfigureAwait(false));
 
         etb = new TriggeredAbility(
             source: card,

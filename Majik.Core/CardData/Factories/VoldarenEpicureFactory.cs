@@ -142,7 +142,7 @@ public static class VoldarenEpicureFactory
                 // CreateBlood handles the sentinel-library → battlefield
                 // pattern so any "whenever a token enters" trigger
                 // (Academy Manufactor, etc.) observes the move.
-                TokenFactory.CreateBlood(controller, zoneService);
+                TokenFactory.CreateBlood(controller, ResolvingGame.Zones(ctx, zoneService));
                 return ValueTask.CompletedTask;
             });
 

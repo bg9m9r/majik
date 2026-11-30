@@ -225,6 +225,7 @@ public static class BlastZoneFactory
             $"{CardName}: destroy each nonland permanent with mv = charge counters",
             ctx =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                 // Snapshot the charge count BEFORE the sacrifice — once
                 // Blast Zone is in the graveyard its Counters bag is
                 // gone-on-paper (counters cease to exist on zone change,
@@ -243,9 +244,9 @@ public static class BlastZoneFactory
                 // no-ops there (single publish either way).
                 if (land.Zone == ZoneType.Battlefield)
                 {
-                    if (eventBus != null)
+                    if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(land, land.Controller ?? owner, eventBus);
+                        Fx.Sacrifice(land, land.Controller ?? owner, eventBusInPlay);
                     }
                     else
                     {

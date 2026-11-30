@@ -134,9 +134,9 @@ public static class GingerbreadCabinFactory
         // trigger has no target — it unconditionally creates one Food token
         // (CR 111.10) on resolution.
         // ----------------------------------------------------------------
-        var foodEffect = new Effect(
+        var foodEffect = Effect.WithContext(
             "Gingerbread Cabin: create a Food token",
-            () => TokenFactory.CreateFood(land.Controller ?? owner, zoneService));
+            rc => TokenFactory.CreateFood(land.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
 
         var etb = new TriggeredAbility(
             source: land,
