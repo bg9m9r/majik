@@ -882,19 +882,23 @@ public sealed class CreaturesYourOpponentsControlDebuffTemplate : ISpellTemplate
         Majik.Core.CardData.SpellTemplates.Templates.Counters.CountersSpellFactory.AllCreaturesPumpSpell(
             int.Parse(@params["p"]),
             int.Parse(@params["t"]),
-            ctx.Caster);
+            ctx.Caster,
+            SweepDescription.Parse("creatures your opponents control"));
 }
 
 /// <summary>
 /// "Attacking creatures get +N/+N until end of turn" — Trumpet Blast,
-/// Carthusian Charge, etc. v1 lossy (applies to every creature the
-/// spell can reach); the bound spell still resolves the pump.
+/// Carthusian Charge, etc. Every attacking creature, whoever controls
+/// it (#4005).
 /// </summary>
 public sealed class AttackingCreaturesPumpTemplate : ISpellTemplate
 {
     private static readonly Regex Pattern = new(
         @"^\s*attacking\s+creatures\s+get\s+\+(?<p>\d+)/\+(?<t>\d+)\s+until\s+end\s+of\s+turn\.?\s*$",
         RegexOptions.IgnoreCase);
+
+    private static readonly SweepDescription Attacking =
+        SweepDescription.Parse("attacking creatures")!;
 
     public int Priority => 70;
     public string Name => "AttackingCreaturesPump";
@@ -915,7 +919,8 @@ public sealed class AttackingCreaturesPumpTemplate : ISpellTemplate
         Majik.Core.CardData.SpellTemplates.Templates.Counters.CountersSpellFactory.AllCreaturesPumpSpell(
             int.Parse(@params["p"]),
             int.Parse(@params["t"]),
-            ctx.Caster);
+            ctx.Caster,
+            Attacking);
 }
 
 /// <summary>
@@ -1023,19 +1028,31 @@ public sealed class ReturnAllPermanentsTemplate : ISpellTemplate
     public SpellDefinition? TryBind(SpellBindContext ctx) =>
         SpellTemplateBindHelper.DefaultTryBind(this, ctx);
 
-    public IReadOnlyDictionary<string, string>? TryExtractParams(string oracleText) =>
-        Pattern.IsMatch(oracleText) ? EmptyParams.Instance : null;
+    public IReadOnlyDictionary<string, string>? TryExtractParams(string oracleText)
+    {
+        var m = Pattern.Match(oracleText);
+        if (!m.Success) return null;
+        var kind = m.Groups["kind"].Value.ToLowerInvariant();
+        // A kind this template cannot read is not bound (it would otherwise
+        // return the wrong permanents).
+        return KindFilter(kind) is null ? null : new Dictionary<string, string> { ["kind"] = kind };
+    }
 
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx)
     {
         var caster = ctx.Caster;
+        var kind = @params["kind"];
+        var matches = KindFilter(kind)
+            ?? throw new NotSupportedException($"return all {kind} permanents: not a kind this template reads");
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
             HasVariableX: false,
             TargetRequests: Array.Empty<TargetRequest>(),
-            EffectFactory: _ => new IEffect[] { new Effect("bounce all", () =>
+            EffectFactory: p => new IEffect[] { new Effect($"return all {kind} permanents", () =>
             {
-                var snap = caster.Zones.Battlefield.GetCards().ToList();
+                // #4005 — every permanent of the named kind, whoever controls
+                // it, to its owner's hand.
+                var snap = EveryBattlefield.Permanents(caster, p).Where(matches).ToList();
                 foreach (var c in snap)
                 {
                     var owner = c.Owner;
@@ -1045,5 +1062,37 @@ public sealed class ReturnAllPermanentsTemplate : ISpellTemplate
                     c.SetZone(Majik.Core.Zones.ZoneType.Hand);
                 }
             }) });
+    }
+
+    /// <summary>#4005 — the permanents "all &lt;kind&gt; permanents" names: each
+    /// word of the kind is a colour or a "non-" type, and a permanent must
+    /// satisfy every word ("green", "nonland", "noncreature, nonland").
+    /// Null when a word is not one it reads.</summary>
+    private static Func<ICard, bool>? KindFilter(string kind)
+    {
+        var tests = new List<Func<ICard, bool>>();
+        var words = kind.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0) return null;
+        foreach (var word in words)
+        {
+            var negate = word.StartsWith("non", StringComparison.Ordinal);
+            var stem = negate ? word[3..].TrimStart('-') : word;
+            Func<ICard, bool>? test = stem switch
+            {
+                "white" => c => Majik.Core.Cards.CardColors.GetColors(c).Contains(Majik.Core.ValueObjects.ManaColor.White),
+                "blue" => c => Majik.Core.Cards.CardColors.GetColors(c).Contains(Majik.Core.ValueObjects.ManaColor.Blue),
+                "black" => c => Majik.Core.Cards.CardColors.GetColors(c).Contains(Majik.Core.ValueObjects.ManaColor.Black),
+                "red" => c => Majik.Core.Cards.CardColors.GetColors(c).Contains(Majik.Core.ValueObjects.ManaColor.Red),
+                "green" => c => Majik.Core.Cards.CardColors.GetColors(c).Contains(Majik.Core.ValueObjects.ManaColor.Green),
+                "land" => c => c.HasType(Majik.Core.Cards.Types.CardType.Land),
+                "creature" => c => c.HasType(Majik.Core.Cards.Types.CardType.Creature),
+                "artifact" => c => c.HasType(Majik.Core.Cards.Types.CardType.Artifact),
+                "enchantment" => c => c.HasType(Majik.Core.Cards.Types.CardType.Enchantment),
+                _ => null,
+            };
+            if (test is null) return null;
+            tests.Add(negate ? c => !test(c) : test);
+        }
+        return c => tests.All(t => t(c));
     }
 }

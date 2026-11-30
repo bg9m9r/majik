@@ -142,10 +142,9 @@ public class PiaAndKiranNalaarFactoryTests
     }
 
     [Fact]
-    public void PiaAndKiranNalaar_EtbEffect_NoOpWhenNotOnBattlefield()
+    public void PiaAndKiranNalaar_EtbEffect_StillResolvesWhenTheSourceHasLeft()
     {
-        // CR 603.6c — the ETB resolution short-circuits when the source isn't
-        // on the battlefield.
+        // CR 113.7a, 603.6a — the ability resolves even if its source has left (#3998).
         var alice = new Player("Alice", 20);
         var card = PiaAndKiranNalaarFactory.Create(alice);
         card.SetZone(ZoneType.Hand);
@@ -156,7 +155,7 @@ public class PiaAndKiranNalaarFactoryTests
         alice.Zones.Battlefield.GetCards()
             .OfType<Creature>()
             .Where(c => c.Name == "Thopter")
-            .Should().BeEmpty("no tokens when the source isn't on the battlefield");
+            .Should().HaveCount(2, "the ability still resolves (CR 113.7a)");
     }
 
     // -----------------------------------------------------------------------

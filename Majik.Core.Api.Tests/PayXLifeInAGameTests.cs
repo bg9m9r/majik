@@ -18,7 +18,6 @@ namespace Majik.Core.Api.Tests;
 public partial class FactorySpellsInAGameTests
 {
     [Fact]
-    [Validates("Toxic Deluge", 0)]
     public Task ToxicDeluge_Characteristics_ThreeManaOneBlack_ASorcery() =>
         ProveSpellCharacteristics("Toxic Deluge", CardSubtype.Swamp, CardSubtype.Forest, 3, instant: false, ["Grizzly Bears"]);
 
