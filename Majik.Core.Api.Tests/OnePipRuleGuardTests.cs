@@ -64,6 +64,7 @@ public sealed class OnePipRuleGuardTests
         ["Majik.Core/Costs/CostReductionAbility.cs"] = (2, "the Trinisphere minimum on the unresolved cost: a known gap with hybrid, bg9m9r/majik#3951"),
         ["Majik.Core/Costs/ExileGreenMVXAlternativeCost.cs"] = (1, "a card's mana value (CR 202.3)"),
         ["Majik.Core/Costs/ManaPaymentResolver.cs"] = (3, "a mana ability's output, not a cost"),
+        ["Majik.Core/Costs/ManaPaymentOptions.cs"] = (3, "a mana ability's output, not a cost: zero means known only when activated (#3916)"),
         ["Majik.Core/Costs/PayLifeEqualToManaValueAlternativeCost.cs"] = (1, "a card's mana value (CR 202.3)"),
         ["Majik.Core/Game/SpellCastFlow.cs"] = (1, "mana spent on the resolved total cost (CR 118.10)"),
         ["Majik.Core/Game/TurnDriver.cs"] = (1, "'is there any mana to pay' (> 0) for suspend"),

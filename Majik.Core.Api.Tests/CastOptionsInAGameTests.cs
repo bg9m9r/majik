@@ -132,8 +132,11 @@ public class CastOptionsInAGameTests
                     : p.Candidates![0].InstanceId,
                 });
             else if (kinds.Contains(nameof(ChooseManaCommand)))
-                answer = new ChooseManaCommand(me.Zones.Battlefield.GetCards().OfType<Land>()
-                    .Where(l => !l.IsTapped).Select(l => l.InstanceId).ToList());
+                // #3916: the sources the prompt lists (a land whose mana pays no
+                // part of the cost is refused).
+                answer = new ChooseManaCommand(p.ManaPayment?.PayableSources is { Count: > 0 } listed
+                    ? listed.Select(s => s.PermanentId).ToList()
+                    : me.Zones.Battlefield.GetCards().OfType<Land>().Where(l => !l.IsTapped).Select(l => l.InstanceId).ToList());
             else if (kinds.Contains(nameof(ChooseXCommand))) answer = new ChooseXCommand(0);
             else if (kinds.Contains(nameof(ChooseYesNoCommand))) answer = new ChooseYesNoCommand(true);
             else if (kinds.Contains(nameof(ChoiceCommand)) && p.ChoiceView is { } view && p.ChoiceOptions is { } options)

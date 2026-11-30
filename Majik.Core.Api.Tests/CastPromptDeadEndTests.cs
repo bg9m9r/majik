@@ -234,7 +234,7 @@ public class CastPromptDeadEndTests
         var after = _order.SkipWhile(o => !o.Kinds.Contains(nameof(ChooseManaCommand))).Skip(1).First();
         after.Alice.Should().BeTrue("a person whose cast the engine reversed is asked again");
         after.Kinds.Should().Contain(nameof(CastSpellCommand));
-        lock (_refusals) _refusals.Should().ContainSingle(r => r.Contains("cannot pay {U} for Opt"));
+        lock (_refusals) _refusals.Should().ContainSingle(r => r.Contains("Mountain makes no mana that {U} still needs"));
     }
 
     [Fact]

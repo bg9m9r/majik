@@ -13,7 +13,7 @@ namespace Majik.Core.Costs;
 /// generated mana into the player's pool, then attempts to pay the cost
 /// from the pool. Atomic: if cost can't be paid, no sources are tapped.
 /// </summary>
-public sealed class ManaPaymentResolver
+public sealed partial class ManaPaymentResolver
 {
     private readonly ContinuousEffectsService? _layers;
     // CR 605 — where a tapped source's ManaAbilityActivatedEvent is published.
