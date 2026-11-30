@@ -60,7 +60,6 @@ public static class NoChangeAllowList
         ["NoChange|Cast|Prismatic Ending"] = Undiagnosed(),
         ["NoChange|Cast|Pyroclasm"] = Undiagnosed(),
         ["NoChange|Cast|Shatterskull Smashing"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
-        ["NoChange|Cast|Spell Snare"] = Defect(3899, "no target left at resolution; to diagnose"),
         ["NoChange|Cast|Stern Scolding"] = Defect(3899, "aimed at a creature spell with power and toughness above 2: the factory does not limit the target as it is cast (#4046)"),
         ["NoChange|Cast|Suppression Ray"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
         ["NoChange|Cast|Supreme Verdict"] = Undiagnosed(),

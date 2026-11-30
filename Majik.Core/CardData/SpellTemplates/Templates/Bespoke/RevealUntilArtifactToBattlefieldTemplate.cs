@@ -76,6 +76,6 @@ public sealed class RevealUntilArtifactToBattlefieldTemplate : ISpellTemplate
             }
 
             // Damage to the caster equals the number of cards revealed.
-            if (revealed.Count > 0) caster.LoseLife(revealed.Count);
+            if (revealed.Count > 0) Majik.Core.Primitives.Fx.DealDamage(caster, revealed.Count); // #3991: damage, from the spell
         }) });
 }

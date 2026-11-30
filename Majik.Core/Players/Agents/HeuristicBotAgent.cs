@@ -111,7 +111,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
 
         // 2. Highest-priority affordable spell across hand+graveyard.
         if (PickHighestPriorityCast(ctx, sorceryWindow) is { } castAction
-            && !BotLifePolicy.Refuses(castAction, ctx.Self))
+            && !BotLifePolicy.Refuses(castAction, ctx.Self, ctx.AllPlayers))
         {
             return Task.FromResult<PriorityAction>(castAction);
         }
@@ -1556,6 +1556,12 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // CR 603.12 / 701.21 — the policy shared with the client's bot.
         if (SacrificeTradePolicy.TryChoose(ctx, req, out var policyAnswer))
             return Task.FromResult(policyAnswer);
+        // CR 701.34 — proliferate: the policy shared with the client's bot.
+        if (ProliferatePolicy.TryChoose(req, out var proliferateAnswer))
+            return Task.FromResult(proliferateAnswer);
+        // A card discarded as a cost: the policy shared by both bots.
+        if (DiscardCostPolicy.TryChoose(req, out var discardAnswer))
+            return Task.FromResult(discardAnswer);
         // #3880 — a pick made for another player goes against them.
         if (PickForAnotherPlayer.TryChoose(req, out var againstThem))
             return Task.FromResult(againstThem);

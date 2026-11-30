@@ -145,7 +145,7 @@ public static class EarthquakeFactory
                         // too).
                         if (CombatAbilities.HasFlying(c)) continue;
 
-                        c.TakeDamage(x);
+                        Majik.Core.Primitives.Fx.DealDamage(c, x);
                     }
                 }
 

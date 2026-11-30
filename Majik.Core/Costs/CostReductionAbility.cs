@@ -555,6 +555,8 @@ public static class CostReduction
         // under Trinisphere is {X}{1}{W}{W}, not castable with two Plains.
         if (minimumTotal > 0 && result.TotalValue < minimumTotal)
             result = result.WithGeneric(newGeneric + minimumTotal - result.TotalValue);
-        return result;
+        // #3885 — a Phyrexian pip paid with life is not mana: the minimum is
+        // kept, so the mana left once the pips are announced is raised to it.
+        return result.WithMinimumTotal(minimumTotal);
     }
 }
