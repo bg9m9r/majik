@@ -107,21 +107,67 @@ public partial class FactorySpellsInAGameTests
     [InlineData(false)]
     public async Task RoilingVortex_R_OpponentsCantGainLifeThisTurn_ItsControllerCan(bool activate)
     {
-        var alice = new Seat { Hand = ["Sacred Nectar"], Battlefield = ["Roiling Vortex"], Lands = [CardSubtype.Mountain, CardSubtype.Mountain, .. Nectar], AutoPay = true };
-        var bob = new Seat { Hand = ["Sacred Nectar"], Lands = Nectar };
+        // Each Soul Warden gains its controller 1 life whenever another creature enters.
+        var alice = new Seat
+        {
+            Hand = ["Grizzly Bears"], Battlefield = ["Roiling Vortex", "Soul Warden"],
+            Lands = [CardSubtype.Mountain, CardSubtype.Forest, CardSubtype.Forest], AutoPay = true,
+        };
+        var bob = new Seat { Hand = ["Grizzly Bears"], Battlefield = ["Soul Warden"], Lands = [CardSubtype.Forest, CardSubtype.Forest] };
         var t = Build(alice, bob);
+        var gains = new List<(string Who, int Turn, int Amount)>();
+        // Life gained, read between prompts (each gain resolves before the next priority).
+        var last = new Dictionary<string, int> { ["Alice"] = 20, ["Bob"] = 20 };
+        t.Observe = _ =>
+        {
+            lock (gains)
+                foreach (var p in new[] { t.Alice, t.Bob })
+                {
+                    if (p.LifeTotal > last[p.Name]) gains.Add((p.Name, t.Facade.CurrentTurn, p.LifeTotal - last[p.Name]));
+                    last[p.Name] = p.LifeTotal;
+                }
+        };
         bool BobsTurn() => t.Facade.ActivePlayerId == t.Bob.Id;
+        bool Activated() => t.Facade.Replacements.Registered<Majik.Core.Effects.LifeGainIntent>().OfType<Majik.Core.Effects.CantGainLife>().Any();
         var steps = new List<Step>
         {
-            new(true, "Sacred Nectar", () => !BobsTurn() && InMain(t)),
-            new(false, "Sacred Nectar", () => t.Facade.CurrentPhase == Majik.Core.StateMachine.StepStateType.PostCombatMain),
+            new(true, "Grizzly Bears", () => !BobsTurn() && InMain(t) && t.Facade.LiveStack.Count == 0 && (!activate || Activated())),
+            new(false, "Grizzly Bears", () => BobsTurn() && InMain(t)),
         };
-        // In Bob's turn, before his second main phase, where he casts Nectar.
-        if (activate) steps.Add(new Step(true, "Roiling Vortex", () => BobsTurn() && t.Facade.CurrentPhase != Majik.Core.StateMachine.StepStateType.PostCombatMain) { From = ZoneType.Battlefield, Activate = true });
+        if (activate) steps.Add(new Step(true, "Roiling Vortex", () => !BobsTurn() && InMain(t)) { From = ZoneType.Battlefield, Activate = true });
         await Play(t, alice, bob, 2, 0, steps.ToArray());
 
-        t.Bob.LifeTotal.Should().Be(20 - 1 + (activate ? 0 : 4), "1 damage in his upkeep; its controller's opponents can't gain life this turn");
-        t.Alice.LifeTotal.Should().Be(20 - 1 + 4, "its controller still gains (after the 1 damage in her upkeep)");
+        int Gained(string who, int turn) => gains.Where(g => g.Who == who && g.Turn == turn).Sum(g => g.Amount);
+        const int first = 1; // Alice's turn; Bob's is the next
+        Gained("Alice", first).Should().Be(1, "its controller still gains this turn");
+        Gained("Bob", first).Should().Be(activate ? 0 : 1, "its controller's opponents can't gain life this turn");
+        Gained("Alice", first + 1).Should().Be(1);
+        Gained("Bob", first + 1).Should().Be(1, "the effect ends with the turn");
+    }
+
+    /// <summary>The bot resolves abilities in simulated copies of the game,
+    /// which share the cards' abilities: {R} resolving in a copy registers on
+    /// the copy's bus, never the live game's.</summary>
+    [Fact]
+    public async Task RoilingVortex_R_ResolvedInASimulatedGame_LeavesTheLiveGameUnchanged()
+    {
+        var t = Build(new Seat { Battlefield = ["Roiling Vortex"] }, new Seat());
+        int Registered(Majik.Core.Effects.ReplacementBus? bus) =>
+            bus?.Registered<Majik.Core.Effects.LifeGainIntent>().Count() ?? 0;
+        var live = Registered(t.Facade.Replacements);
+
+        var sandbox = Majik.Core.Simulation.SandboxGame.From(
+            new[] { t.Alice, t.Bob }, new Majik.Core.Random.GameRandom(1), _ => null!);
+        var players = sandbox.State.Players;
+        var alice = players.Single(p => p.Id == t.Alice.Id);
+        var vortex = alice.Zones.Battlefield.GetCards().Single(c => c.Name == "Roiling Vortex");
+        var ability = vortex.Abilities.OfType<Majik.Core.Abilities.ActivatedAbility>().Single();
+        var game = new Majik.Core.Game.GameContext(alice, players, alice, 1,
+            Majik.Core.StateMachine.StepStateType.PreCombatMain, new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
+        await ability.ResolveAsync(null, game);
+
+        Registered(t.Facade.Replacements).Should().Be(live, "a simulated activation leaves the live game alone");
+        Registered(alice.Replacements).Should().Be(1, "it registered on the simulated game's bus");
     }
 
     // ---------------------------------------------------------------- Boon Reflection

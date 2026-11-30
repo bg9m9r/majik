@@ -146,6 +146,9 @@ public sealed class SandboxGame
         // A brand-new EventBus: no BridgeEvent subscription, no SignalR wiring.
         var bus = new EventBus();
         var replacements = new ReplacementBus();
+        // The sandbox's players carry the sandbox's bus, so an effect resolving
+        // here registers on it (ResolvingGame), never on the live game's.
+        foreach (var clonePlayer in cloned.Players) clonePlayer.AttachReplacementBus(replacements);
 
         var stack = new Majik.Core.Stack.Stack(bus);
         var triggers = new TriggerManager(stack, bus);

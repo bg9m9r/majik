@@ -141,7 +141,7 @@ public class RoilingVortexFactoryTests
     }
 
     [Fact]
-    public void R_OpponentsCantGainLifeThisTurn_ItsControllerCan()
+    public async Task R_OpponentsCantGainLifeThisTurn_ItsControllerCan()
     {
         var replacements = new ReplacementBus();
         _alice.AttachReplacementBus(replacements);
@@ -149,7 +149,7 @@ public class RoilingVortexFactoryTests
         var vortex = RoilingVortexFactory.Create(_alice, triggers: null, replacements);
         var r = vortex.Abilities.OfType<ActivatedAbility>().Single();
 
-        foreach (var e in r.Effects) e.Execute();
+        await r.ResolveAsync(null, null);
         _bob.GainLife(4);
         _alice.GainLife(4);
 

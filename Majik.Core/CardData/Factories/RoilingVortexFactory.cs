@@ -129,10 +129,14 @@ public static class RoilingVortexFactory
             costs: new ICost[] { new ManaCostCost("{R}") },
             effects: new IEffect[]
             {
-                new Effect($"{CardName}: your opponents can't gain life this turn", () =>
+                new Effect($"{CardName}: your opponents can't gain life this turn", ctx =>
                 {
-                    var controller = card.Controller ?? owner;
-                    replacements?.Register(new CantGainLife(p => !ReferenceEquals(p, controller), untilEndOfTurn: true));
+                    // On the bus of the game this resolves in (a simulated
+                    // copy has its own), never one captured at build.
+                    var controllerId = ctx.Controller.Id;
+                    ResolvingGame.Replacements(ctx)?.Register(
+                        new CantGainLife(p => p.Id != controllerId, untilEndOfTurn: true));
+                    return ValueTask.CompletedTask;
                 }),
             });
         card.AddAbility(opponentsCantGain);
