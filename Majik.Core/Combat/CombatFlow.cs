@@ -171,6 +171,15 @@ public sealed class CombatFlow
         // stack resolves, and both players may respond — all BEFORE blockers are
         // declared. Without this, attack triggers (Goblin Guide, etc.) sat
         // pending and only drained after combat damage, far too late.
+        // CR 508.1k — a declared attacker is an attacking creature from the
+        // declaration on, so "target attacking creature" (Quicksand) can be
+        // used in this step's priority round. The registry is a set; the
+        // final record below re-records the narrowed plan.
+        foreach (var decl in attackPlan.Attackers)
+        {
+            CombatMembershipRegistryProvider.Current.RecordAttacker(decl.Attacker);
+        }
+
         if (grantStepPriority != null)
         {
             await grantStepPriority(Majik.Core.StateMachine.StepStateType.DeclareAttackers, ct);

@@ -120,6 +120,8 @@ public static class BlinkmothNexusFactory
             {
                 if (effects == null) return; // no service wired — shape-only path
                 effects.Register(new BlinkmothAnimateLandEffect(land));
+                // CR 613.4b — "becomes a 1/1" sets base P/T in layer 7b.
+                effects.Register(new AnimateLandSetPTEffect(land, 1, 1, expiresAtEndOfTurn: true));
             });
 
         land.AddAbility(new ActivatedAbility(
@@ -142,18 +144,14 @@ public static class BlinkmothNexusFactory
                 if (pumpAbility == null) return;
                 if (pumpAbility.ChosenTargets.Count == 0) return;
                 if (pumpAbility.ChosenTargets[0].Count == 0) return;
-                if (pumpAbility.ChosenTargets[0][0] is not Creature creature) return;
-
-                // CR 608.2b — illegal target on resolution (left the
-                // battlefield) → no-op. Defence-in-depth zone check.
-                if (creature.Zone != Majik.Core.Zones.ZoneType.Battlefield) return;
-
-                // Register against the target creature's own effects service.
-                // Without one (shape-only target) the pump is a documented
-                // no-op — the +1/+1 simply isn't tracked.
-                if (creature.ActiveEffects == null) return;
-                creature.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(creature, p: 1, t: 1));
+                // An animated Blinkmoth Nexus is a Land object that is a
+                // creature (CR 205.1b): the target is any permanent that is a
+                // Blinkmoth creature now (CR 608.2b).
+                if (pumpAbility.ChosenTargets[0][0] is not Permanent target) return;
+                if (target.Zone != Majik.Core.Zones.ZoneType.Battlefield) return;
+                if (!IsBlinkmothCreature(target)) return;
+                var service = target.ActiveEffects ?? effects;
+                service?.Register(new ManlandCyclePumpEffect(target, 1, 1));
             });
 
         pumpAbility = new ActivatedAbility(
@@ -171,7 +169,13 @@ public static class BlinkmothNexusFactory
                     Description: "target Blinkmoth creature",
                     MinTargets: 1,
                     MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                    LegalCandidates: Array.Empty<object>(),
+                    // CR 115.1 — only a Blinkmoth creature can be the target.
+                    CandidateGatherer: ctx => ctx.AllPlayers
+                        .SelectMany(p => p.Zones.Battlefield.GetCards())
+                        .Where(IsBlinkmothCreature)
+                        .Cast<object>()
+                        .ToList()),
             });
 
         land.AddAbility(pumpAbility);
@@ -180,6 +184,18 @@ public static class BlinkmothNexusFactory
     }
 
     /// <summary>The {1} animate ability (the one with no target requests).</summary>
+    /// <summary>A Blinkmoth creature now, read through the layers (CR 613): an
+    /// animated Blinkmoth Nexus gets both from its layer-4 effect.</summary>
+    public static bool IsBlinkmothCreature(ICard card)
+    {
+        if (card is Permanent { ActiveEffects: { } ces } p)
+        {
+            var chars = ces.Compute(p);
+            return chars.Types.Contains(CardType.Creature) && chars.Subtypes.Contains(CardSubtype.Blinkmoth);
+        }
+        return card.HasType(CardType.Creature) && card.HasSubtype(CardSubtype.Blinkmoth);
+    }
+
     public static ActivatedAbility GetAnimateAbility(Land land)
     {
         ArgumentNullException.ThrowIfNull(land);
@@ -250,12 +266,9 @@ public sealed class BlinkmothAnimateLandEffect : ContinuousEffect
 
     public override void Apply(CreatureCharacteristics chars)
     {
+        // P/T is set in layer 7b by the AnimateLandSetPTEffect companion
+        // (CR 613.4b), not here in layer 4.
         Apply((PermanentCharacteristics)chars);
-        // If Compute(Permanent) later upgrades to a CreatureCharacteristics
-        // for type-changed-to-Creature permanents, this sets the layer-7b
-        // base P/T to 1/1 in the same pass (mirrors Inkmoth).
-        chars.Power = NewPower;
-        chars.Toughness = NewToughness;
     }
 
     public override void Apply(PermanentCharacteristics chars)
