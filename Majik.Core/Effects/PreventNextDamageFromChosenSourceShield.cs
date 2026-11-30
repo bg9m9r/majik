@@ -21,7 +21,7 @@ namespace Majik.Core.Effects;
 /// directly by a single damage spell or combat damage step).
 /// </summary>
 public sealed class PreventNextDamageFromChosenSourceShield
-    : IReplacementEffect<DamageIntent>, IEndOfTurnExpirable
+    : IDamagePrevention, IEndOfTurnExpirable
 {
     /// <summary>
     /// The player the damage is being prevented for ("you" in oracle
