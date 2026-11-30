@@ -177,12 +177,17 @@ public static class DredgeFactory
                 var agent = ctx.Agent ?? AgentRegistry.Get(owner);
                 if (agent is null) return intent;
 
-                var yes = await agent.ChooseYesNoAsync(
-                        question: DredgeQuestion(source, n),
-                        intent: Majik.Core.Cards.BotIntent.CardAdvantage,
-                        ct: ctx.Ct)
+                // CR 702.52a — the player chooses: a person is asked (the
+                // remote agent prompts a declarative Yes/No), a bot answers on
+                // the intent. The intent-only overload is never offered to a
+                // person; it answered yes for them (#4006 review).
+                var chosen = await agent.ChooseAsync(ctx.Game!, new Majik.Core.Players.Agents.ChoiceRequest(
+                        Majik.Core.Players.Agents.ChoiceKind.YesNo, DredgeQuestion(source, n), Min: 0, Max: 1,
+                        Candidates: Array.Empty<object>(),
+                        Intent: Majik.Core.Cards.BotIntent.CardAdvantage,
+                        Optional: true), ctx.Ct)
                     .ConfigureAwait(false);
-                return yes ? RunDredge(owner, source, n) : intent;
+                return chosen.Count > 0 ? RunDredge(owner, source, n) : intent;
             },
             oneShot: false,
             tag: marker);

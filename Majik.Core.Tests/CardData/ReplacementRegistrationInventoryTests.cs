@@ -45,22 +45,40 @@ public sealed class ReplacementRegistrationInventoryTests(ITestOutputHelper outp
         ["Call to the Netherworld"] = "madness: MadnessCatalog",
         ["Fiery Temper"] = "madness: MadnessCatalog",
         ["Muck Drubb"] = "madness: MadnessCatalog",
-        // The factory is wrong and the game is right: the printed card does
-        // not enter tapped.
-        ["Sea Gate Wreckage"] = "factory registers an enters-tapped the card does not have",
-        ["Sunscorched Desert"] = "factory registers an enters-tapped the card does not have",
         // Not yet on the context build.
-        ["Metallic Mimic"] = "'as this enters, choose a creature type' is not asked in a game",
-        ["Innkeeper's Talent"] = "level 3 doubling: its own counter effect still reads the factory's bus",
+        ["Metallic Mimic"] = "#4111: 'as this enters, choose a creature type' is not asked in a game",
+        ["Innkeeper's Talent"] = "#4112: level 3 doubling: its own counter effect still reads the factory's bus",
+        ["Glasspool Mimic"] = "#4114: a modal double-faced creature: 'enter as a copy' is not on the game's build",
     };
 
     public static TheoryData<string> InventoryNames()
     {
         var data = new TheoryData<string>();
         foreach (var (name, _, _) in BusOverloads())
-            if (Repo.GetByName(name) is { } e && e.Name == name) data.Add(name);
+            if (DeckName(name) is not null) data.Add(name);
         return data;
     }
+
+    /// <summary>The card a deck holds for <paramref name="name"/>: the name
+    /// itself, or the full name of the double-faced card one of whose faces
+    /// it is (a modal double-faced card's land face, Shatterskull, the Hammer
+    /// Pass, is built by its own factory when it is played, CR 712.3).</summary>
+    internal static string? DeckName(string name)
+    {
+        if (Repo.GetByName(name) is { } e && e.Name == name) return name;
+        return Faces.Value.TryGetValue(name, out var full) ? full : null;
+    }
+
+    private static readonly Lazy<Dictionary<string, string>> Faces = new(() =>
+    {
+        var faces = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var row in Repo.Search(null, implementedOnly: false, limit: int.MaxValue))
+        {
+            if (!row.Name.Contains(" // ", StringComparison.Ordinal)) continue;
+            foreach (var face in row.Name.Split(" // ")) faces.TryAdd(face, row.Name);
+        }
+        return faces;
+    });
 
     [Theory]
     [MemberData(nameof(InventoryNames))]
@@ -109,7 +127,7 @@ public sealed class ReplacementRegistrationInventoryTests(ITestOutputHelper outp
             catch (Exception e) { direct = "ERR " + Inner(e); }
             try { game = Describe(GameRegistrations(name)); }
             catch (Exception e) { game = "ERR " + Inner(e); }
-            var state = Repo.GetByName(name) is not { } entity || entity.Name != name ? "not a deck name"
+            var state = DeckName(name) is null ? "not a deck name"
                 : Known.TryGetValue(name, out var reason) ? "known: " + reason
                 : "registered";
             lines.Add($"{name}\t{method.DeclaringType!.Name}\t{direct}\t{game}\t{state}");
@@ -172,8 +190,17 @@ public sealed class ReplacementRegistrationInventoryTests(ITestOutputHelper outp
         var opp = new Player("Bob");
         var s = GameServices.Scratch(() => new[] { owner, opp });
         var before = s.Replacements.All;
-        var card = DeckCardBuilder.Build(name, owner, Repo, s.Replacements, s.Effects,
+        var full = DeckName(name) ?? name;
+        var card = DeckCardBuilder.Build(full, owner, Repo, s.Replacements, s.Effects,
             s.Triggers, s.Zones, s.EventBus, routeThroughNamedFactories: true, services: s);
+        // A face that is not the front: the game builds it as it is played
+        // (MdfcCastFlow, the back land face with the game's bus).
+        if (full != name && !full.StartsWith(name + " // ", StringComparison.Ordinal))
+        {
+            card = card is Card { MdfcState.CastableBackFace: { } back } && back.Name == name
+                ? back.BuildCard(owner, s.Replacements)
+                : throw new InvalidOperationException($"{name}: the game builds no face of {full} by that name");
+        }
         if (card is Permanent) Enter(card, owner, s);
         return s.Replacements.All.Except(before).ToList();
     }

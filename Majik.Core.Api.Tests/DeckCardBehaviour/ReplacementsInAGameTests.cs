@@ -362,4 +362,109 @@ public sealed class ReplacementsInAGameTests
         tapped.Should().BeTrue();
         t.Alice.LifeTotal.Should().Be(20);
     }
+
+    // R1 (#4006 review): dredge replaces the draw step's draw on the game's
+    // bus, so the person is asked every draw step; the answer is theirs
+    // (CR 702.52a), not the bot heuristic's.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LifeFromTheLoam_InTheGraveyard_ThePersonIsAskedToDredge(bool dredge)
+    {
+        var t = LiveTable.Create(new Seat(Graveyard: ["Life from the Loam"]), new Seat());
+        var loam = t.In(t.Alice, ZoneType.Graveyard, "Life from the Loam");
+        t.YesNoAnswer = dredge;
+        var library = t.Alice.Zones.Library.Count;
+        var hand = t.Alice.Zones.Hand.Count;
+        await t.RunAsync(_ => null, maxTurns: 3);
+        t.Problems.Should().BeEmpty();
+        lock (t.Prompts)
+            t.Prompts.Should().Contain(p => p.ChoiceView != null && p.ChoiceView.Kind == "YesNo"
+                && p.Label != null && p.Label.StartsWith("Dredge 3?"), "the person is offered the dredge");
+        if (dredge)
+        {
+            loam.Zone.Should().Be(ZoneType.Hand, "she dredged 3 instead of drawing");
+            t.Alice.Zones.Library.Count.Should().Be(library - 3);
+        }
+        else
+        {
+            loam.Zone.Should().Be(ZoneType.Graveyard, "she declined: Life from the Loam stays");
+            t.Alice.Zones.Library.Count.Should().Be(library - 1, "she drew normally");
+            t.Alice.Zones.Hand.Count.Should().Be(hand + 1);
+        }
+    }
+
+    // F5: the CountersService fallback. Connive places its counter with no
+    // bus of its own; the game's bus (its controller's) applies Hardened
+    // Scales (CR 614.1a, 701.50a).
+    [Fact]
+    public async Task HardenedScales_MobLookoutConnives_TheCounterIsOneMore()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Mob Lookout"], Battlefield: ["Island", "Swamp", "Hardened Scales"], Library: ["Lightning Bolt", "Lightning Bolt", "Lightning Bolt"]),
+            new Seat());
+        var lookout = t.In(t.Alice, ZoneType.Hand, "Mob Lookout");
+        t.PreferNames.Add("Lightning Bolt");
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(lookout)), maxTurns: 1);
+        t.Problems.Should().BeEmpty();
+        lookout.Zone.Should().Be(ZoneType.Battlefield);
+        t.Alice.Zones.Graveyard.GetCards().Should().Contain(c => c.Name == "Lightning Bolt", "she discarded the drawn Bolt, a nonland card");
+        PlusOnes(lookout).Should().Be(2, "one counter for the nonland discard, plus one from Hardened Scales");
+    }
+
+    // F5: TokenFactory's counted overload, called with no bus (Mirrex's
+    // Mite, bound by the land binder): the game's bus applies Parallel Lives
+    // (CR 614.1a, 111.1).
+    [Fact]
+    public async Task ParallelLives_MirrexMakesAMite_MakesTwo()
+    {
+        var t = LiveTable.Create(
+            new Seat(Battlefield: ["Mirrex", "Wastes", "Wastes", "Wastes", "Parallel Lives"]),
+            new Seat());
+        var mirrex = t.In(t.Alice, ZoneType.Battlefield, "Mirrex");
+        var ability = ((Permanent)mirrex).EffectiveAbilities.OfType<IActivatedAbility>().First(a => a is not IManaAbility);
+        await t.RunAsync(t.InMain(() => new ActivateAbilityCommand(mirrex.InstanceId, ability.Id)), maxTurns: 1);
+        t.Problems.Should().BeEmpty();
+        t.Alice.Zones.Battlefield.GetCards().Count(c => c.Name == "Phyrexian Mite")
+            .Should().Be(2, "Parallel Lives doubles the one Mite");
+    }
+
+    // Damage doubling and redirection to counters, on Alice's side.
+    [Fact]
+    public async Task AngrathsMarauders_LightningBolt_DealsSix()
+    {
+        var t = LiveTable.Create(new Seat(Hand: ["Lightning Bolt"], Battlefield: ["Mountain", "Angrath's Marauders"]), new Seat());
+        var bolt = t.In(t.Alice, ZoneType.Hand, "Lightning Bolt");
+        t.PreferTargets.Add(t.Bob.Id);
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(bolt)), maxTurns: 1);
+        t.Problems.Should().BeEmpty();
+        t.Bob.LifeTotal.Should().Be(14, "Angrath's Marauders doubles the damage (CR 614.1a)");
+    }
+
+    [Fact]
+    public async Task Gisela_OnTheCastersSide_DoublesABoltAtAnOpponent()
+    {
+        var t = LiveTable.Create(new Seat(Hand: ["Lightning Bolt"], Battlefield: ["Mountain", "Gisela, Blade of Goldnight"]), new Seat());
+        var bolt = t.In(t.Alice, ZoneType.Hand, "Lightning Bolt");
+        t.PreferTargets.Add(t.Bob.Id);
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(bolt)), maxTurns: 1);
+        t.Problems.Should().BeEmpty();
+        t.Bob.LifeTotal.Should().Be(14, "Gisela doubles damage her controller's sources deal an opponent (CR 614.1a)");
+    }
+
+    [Fact]
+    public async Task SoulScarMage_ShockAtACreature_PutsCountersInstead()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Shock"], Battlefield: ["Mountain", "Soul-Scar Mage"]),
+            new Seat(Battlefield: ["Kalonian Tusker"]));
+        var shock = t.In(t.Alice, ZoneType.Hand, "Shock");
+        var tusker = t.In(t.Bob, ZoneType.Battlefield, "Kalonian Tusker");
+        t.PreferTargets.Add(tusker.InstanceId);
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(shock)), maxTurns: 1);
+        t.Problems.Should().BeEmpty();
+        tusker.Zone.Should().Be(ZoneType.Battlefield);
+        ((Permanent)tusker).Counters.Count(CounterType.MinusOneMinusOne).Should().Be(2, "Soul-Scar Mage turns the 2 damage into -1/-1 counters");
+        ((Creature)tusker).Damage.Should().Be(0, "no damage is dealt");
+    }
 }
