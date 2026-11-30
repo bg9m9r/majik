@@ -79,8 +79,8 @@ public sealed class AsymmetricFightTemplate : ISpellTemplate
                     if (power <= 0) return;
                     switch (target)
                     {
-                        case Creature tc: tc.TakeDamage(power); break;
-                        case Player tp: tp.LoseLife(power); break;
+                        case Creature tc: Majik.Core.Primitives.Fx.DealDamageFrom(sc, tc, power); break;
+                        case Player tp: Majik.Core.Primitives.Fx.DealDamageFrom(sc, tp, power); break;
                     }
                 }) };
             });

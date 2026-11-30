@@ -104,10 +104,16 @@ public static class WitherbloomCharmFactory
         return card;
     }
 
+    /// <summary>The live cast path's definition
+    /// (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>), so mode 0
+    /// asks which permanent to sacrifice instead of a template drawing two for
+    /// nothing.</summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildDefinition(ctx.Caster, ctx.Resolver);
+
     /// <summary>
-    /// Shape-only dispatcher path — mode 0's sacrifice (and therefore the
-    /// "if you do" draw) no-ops because no sacrifice candidate is supplied.
-    /// The gain-life and destroy modes resolve fully.
+    /// Without sacrifice candidates: in a live game mode 0 asks the caster;
+    /// outside one it sacrifices the caster's first permanent.
     /// </summary>
     public static SpellDefinition BuildDefinition(
         Player caster,
@@ -130,21 +136,27 @@ public static class WitherbloomCharmFactory
         ArgumentNullException.ThrowIfNull(caster);
         ArgumentNullException.ThrowIfNull(targetResolver);
 
-        // CR 601.2c — one target slot per mode so the chosen mode index
-        // lines up with its target slot. MinTargets=0 so unchosen modes
-        // don't gate the cast (mirrors ArchmagesCharmFactory).
+        // CR 601.2c / 700.2 — only mode 2 targets. Its request carries its
+        // mode index and printed minimum, so choosing it with no legal target
+        // makes the cast illegal (the cast rewinds) instead of resolving with
+        // no effect. The slots follow ModalTargetLayout: Targets[ModeDestroy].
         var targetRequests = new[]
         {
-            // Mode 0 — sacrifice a permanent, then draw two (no target).
-            new TargetRequest("no target", 0, 0, Array.Empty<object>(), BotIntent.Draw),
-            // Mode 1 — you gain 5 life (no target).
-            new TargetRequest("no target", 0, 0, Array.Empty<object>(), BotIntent.Heal),
-            // Mode 2 — destroy target nonland permanent with mv ≤ 2.
             new TargetRequest(
                 "target nonland permanent with mana value 2 or less",
                 0, 1,
                 Array.Empty<object>(),
-                BotIntent.Removal),
+                BotIntent.Removal,
+                // CR 115.1 — any nonland permanent on any battlefield with
+                // mana value 2 or less (CR 202.3).
+                CandidateGatherer: ctx => ctx.AllPlayers
+                    .SelectMany(pl => pl.Zones.Battlefield.GetCards())
+                    .OfType<Permanent>()
+                    .Where(IsDestroyable)
+                    .Cast<object>()
+                    .ToList(),
+                PrintedMinTargets: 1,
+                ModeIndex: ModeDestroy),
         };
 
         return new SpellDefinition(
@@ -193,32 +205,32 @@ public static class WitherbloomCharmFactory
     private static IEffect BuildSacrificeDrawEffect(
         Player caster,
         Func<IReadOnlyList<Permanent>>? sacrificeCandidates) =>
-        new Effect($"{CardName} — you may sacrifice a permanent; if you do, draw two", () =>
+        new Effect($"{CardName} — you may sacrifice a permanent; if you do, draw two", async rc =>
         {
-            // CR 701.16 — sacrifice. v1 auto-picks the first candidate; the
-            // optional "may" opt-out + agent target prompt are deferred.
-            var candidate = sacrificeCandidates?.Invoke()
-                .FirstOrDefault(c => c.Zone == ZoneType.Battlefield
+            // CR 701.21a — "you may sacrifice a permanent": the caster chooses
+            // which permanent they control (whoever owns it), or none. Outside
+            // a live game the supplied candidates decide (first one, or none).
+            Func<Permanent?>? offline = rc.Game is not null || sacrificeCandidates is null
+                ? null
+                : () => sacrificeCandidates().FirstOrDefault(c => c.Zone == ZoneType.Battlefield
                     && ReferenceEquals(c.Controller, caster));
-            if (candidate == null) return; // nothing sacrificed → "if you do" fails.
+            var pick = await SacrificeChoice.ChooseAsync(rc, caster, _ => true,
+                    "Choose a permanent to sacrifice (you may sacrifice a permanent; if you do, draw two cards)",
+                    BotIntent.Draw, offline, optional: true)
+                .ConfigureAwait(false);
+            if (pick == null) return; // declined or none → "if you do" fails.
 
-            OracleSpellBinder.MoveToGraveyard(candidate, ZoneMoveReason.Sacrifice);
+            Fx.Sacrifice(pick);
 
-            // CR 121.1 — "If you do, draw two cards." Intervening-if: the
-            // draw only fires because a permanent was actually sacrificed.
-            for (var i = 0; i < CardsDrawn; i++)
-            {
-                var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    // CR 704.5b — drawing from an empty library is tracked
-                    // for the state-based loss check.
-                    caster.MarkTriedToDrawFromEmptyLibrary();
-                    break;
-                }
-                Fx.CompleteDraw(caster, top);
-            }
+            // CR 608.2c — "If you do, draw two cards": only when the permanent
+            // was sacrificed (it left the battlefield).
+            if (pick.Zone == ZoneType.Battlefield) return;
+            Fx.DrawCards(caster, CardsDrawn);
         });
+
+    /// <summary>Mode 2's target: a nonland permanent with mana value 2 or less.</summary>
+    private static bool IsDestroyable(Permanent p) =>
+        !p.HasType(CardType.Land) && p.ManaCostValue.TotalValue <= MaxDestroyManaValue;
 
     private static IEffect BuildGainLifeEffect(Player caster) =>
         new Effect($"{CardName} — you gain {LifeGain} life", () =>
@@ -238,12 +250,9 @@ public static class WitherbloomCharmFactory
             var resolved = resolver(slot[0]);
             if (resolved is not Permanent target) return;
 
-            // CR 608.2b — resolution-time legality check.
-            if (target.Zone != ZoneType.Battlefield) return;
-            if (target.HasType(CardType.Land)) return;
-
-            // CR 202.3 — mana value is checked at resolution.
-            if (target.ManaCostValue.TotalValue > MaxDestroyManaValue) return;
+            // CR 608.2b — resolution-time legality check; CR 202.3 — mana
+            // value is checked at resolution.
+            if (target.Zone != ZoneType.Battlefield || !IsDestroyable(target)) return;
 
             // CR 701.7 — Destroy. Indestructible (CR 702.12) and
             // regeneration (CR 701.15) are honoured via the Destroy reason;

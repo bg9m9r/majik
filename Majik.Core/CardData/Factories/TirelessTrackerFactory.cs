@@ -200,41 +200,7 @@ public sealed class TirelessTrackerActivatedAbility : ActivatedAbility
 /// picks the first eligible Clue deterministically (same v1 pattern as
 /// <see cref="SacrificeAnotherCreatureCost"/>).
 /// </summary>
-public sealed class SacrificeAClueCost : ICost
+public sealed class SacrificeAClueCost : SacrificeFilteredCost
 {
-    /// <summary>
-    /// Optionally set by the agent / caller to indicate which Clue to
-    /// sacrifice. When null the cost falls back to the first Clue on
-    /// the controller's battlefield.
-    /// </summary>
-    public Cards.Permanent? Target { get; set; }
-
-    public string Description => "sacrifice a Clue";
-
-    /// <inheritdoc/>
-    public bool CanPay(Player player)
-    {
-        if (player == null) return false;
-        return player.Zones.Battlefield.GetCards()
-            .OfType<Cards.Permanent>()
-            .Any(p => p.HasSubtype(CardSubtype.Clue));
-    }
-
-    /// <inheritdoc/>
-    public void Pay(Player player)
-    {
-        if (player == null) throw new ArgumentNullException(nameof(player));
-
-        var pick = Target ?? player.Zones.Battlefield.GetCards()
-            .OfType<Cards.Permanent>()
-            .FirstOrDefault(p => p.HasSubtype(CardSubtype.Clue));
-
-        if (pick == null)
-            throw new InvalidOperationException(
-                $"Cannot pay {Description}: no Clue on the controller's battlefield.");
-
-        player.Zones.Battlefield.RemoveCard(pick);
-        player.Zones.Graveyard.AddCard(pick);
-        pick.SetZone(ZoneType.Graveyard);
-    }
+    public SacrificeAClueCost() : base(p => p.HasSubtype(CardSubtype.Clue), "sacrifice a Clue") { }
 }

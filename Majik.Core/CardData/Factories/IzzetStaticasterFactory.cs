@@ -143,7 +143,7 @@ public static class IzzetStaticasterFactory
                 }
 
                 // Deal 1 damage to the primary target.
-                targetCreature.TakeDamage(1);
+                Majik.Core.Primitives.Fx.DealDamage(targetCreature, 1);
 
                 // CR 608.2b — "each other creature with the same name":
                 // iterate every reachable creature; skip the primary target
@@ -159,7 +159,7 @@ public static class IzzetStaticasterFactory
                 {
                     if (ReferenceEquals(other, targetCreature)) continue;
                     if (other.GetEffectiveName() != targetName) continue;
-                    other.TakeDamage(1);
+                    Majik.Core.Primitives.Fx.DealDamage(other, 1);
                 }
 
                 return ValueTask.CompletedTask;

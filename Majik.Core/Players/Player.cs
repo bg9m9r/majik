@@ -476,6 +476,11 @@ public class Player
     private bool _hasCitysBlessing;
     private IEventBus? _citysBlessingBus;
 
+    /// <summary>The game's event bus attached by <see cref="AttachEventBus"/>,
+    /// for an effect that has no other handle on it (proliferate's
+    /// <see cref="CounterAddedEvent"/>, CR 603.6).</summary>
+    internal IEventBus? AttachedEventBus => _citysBlessingBus;
+
     /// <summary>
     /// CR 702.131c — once the player has had 10 or more permanents at the
     /// same time, they have the city's blessing "for the rest of the game".
