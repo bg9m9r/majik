@@ -105,7 +105,7 @@ public static class RecruiterOfTheGuardFactory
                     .ToList();
                 if (candidates.Count == 0) return; // CR 701.19a — empty = no-op.
 
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 ICard? pick = agent != null
                     ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game,
                         candidates,

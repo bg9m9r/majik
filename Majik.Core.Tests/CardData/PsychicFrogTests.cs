@@ -190,23 +190,28 @@ public class PsychicFrogTests
         }
 
         var flyingAbility = frog.Abilities.OfType<ActivatedAbility>()
-            .Single(a => !a.Costs.OfType<DiscardACardCost>().Any());
+            .Single(a => a.Costs.OfType<ExileGraveyardCardsCost>().Any());
         flyingAbility.RebindSafe.Should().BeTrue();
 
         Majik.Core.Combat.CombatAbilities.HasFlying(frog).Should().BeFalse(
             "no flying before activation");
 
-        foreach (var effect in flyingAbility.Effects) effect.Execute();
-
-        // Three graveyard cards exiled (CR 601.2g cost), flying granted.
+        // CR 602.2b — the exile is the ability's cost, paid at activation with
+        // the cards the player chose (three of three here: nothing to choose).
+        var exile = flyingAbility.Costs.OfType<ExileGraveyardCardsCost>().Single();
+        exile.CanPay(_alice).Should().BeTrue();
+        exile.Pay(_alice);
         _alice.Zones.Graveyard.GetCards().Should().BeEmpty("the three cards paid the cost");
         _alice.Zones.Exile.GetCards().Should().HaveCount(3);
+
+        foreach (var effect in flyingAbility.Effects) effect.Execute();
+
         Majik.Core.Combat.CombatAbilities.HasFlying(frog).Should().BeTrue(
             "the ability grants flying until end of turn");
     }
 
     [Fact]
-    public void PsychicFrog_ExileThree_ShortGraveyard_DoesNothing()
+    public void PsychicFrog_ExileThree_ShortGraveyard_CannotBePaid()
     {
         var bus = new EventBus();
         var effects = new ContinuousEffectsService(bus);
@@ -225,10 +230,9 @@ public class PsychicFrogTests
         var flyingAbility = frog.Abilities.OfType<ActivatedAbility>()
             .Single(a => !a.Costs.OfType<DiscardACardCost>().Any());
 
-        foreach (var effect in flyingAbility.Effects) effect.Execute();
-
-        _alice.Zones.Graveyard.GetCards().Should().HaveCount(2, "fewer than three → no exile");
-        Majik.Core.Combat.CombatAbilities.HasFlying(frog).Should().BeFalse(
-            "the cost wasn't paid → no flying");
+        // CR 602.2b / 601.2h — fewer than three cards: the cost can't be paid,
+        // so the ability can't be activated.
+        flyingAbility.Costs.OfType<ExileGraveyardCardsCost>().Single().CanPay(_alice).Should().BeFalse();
+        _alice.Zones.Graveyard.GetCards().Should().HaveCount(2);
     }
 }

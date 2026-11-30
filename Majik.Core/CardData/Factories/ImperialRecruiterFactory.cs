@@ -104,7 +104,7 @@ public static class ImperialRecruiterFactory
                     .ToList();
                 if (candidates.Count == 0) return; // CR 701.19a — failure to find = no-op.
 
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 ICard? pick = agent != null
                     ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game,
                         candidates,

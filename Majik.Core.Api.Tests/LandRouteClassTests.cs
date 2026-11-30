@@ -35,16 +35,11 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
     /// <summary>Shrink-only: lands whose printed lines are not all on the permanent in a game.</summary>
     private static readonly Dictionary<string, string> LinesNotBound = new(StringComparer.Ordinal)
     {
-        // Unbound since main's #4058 (a mana ability with a mana cost); owned by #4074.
-        ["Cabal Coffers"] = "#4074: \"{2}, {T}: Add {B} for each Swamp you control.\" has no ability in a real game",
     };
 
     /// <summary>Shrink-only: lands printing an unconditional "enters tapped" that enter untapped.</summary>
     private static readonly Dictionary<string, string> EntersUntappedDespiteText = new(StringComparer.Ordinal)
     {
-        ["Gateway Plaza"] = "the enters-tapped binder ignores the land because another sentence says \"unless\" (#4031)",
-        ["Rupture Spire"] = "the enters-tapped binder ignores the land because another sentence says \"unless\" (#4031)",
-        ["Transguild Promenade"] = "the enters-tapped binder ignores the land because another sentence says \"unless\" (#4031)",
     };
 
     /// <summary>Lands whose implementation carries a triggered ability for a
@@ -194,6 +189,7 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
     {
         var oracle = Inventory().ToDictionary(x => x.Name, x => x.Oracle, StringComparer.Ordinal);
         var stale = new List<string>();
+        var provenByCount = new List<string>();
         foreach (var name in LandsBuiltByDefinition.Names)
         {
             oracle.Should().ContainKey(name, "a listed land is an implemented land");
@@ -202,39 +198,23 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
             using var _ = LandsBuiltByDefinition.BuildFromTextFor(name);
             var t = LiveTable.Create(new Seat(Battlefield: [name]), new Seat());
             var fromText = t.In(t.Alice, ZoneType.Battlefield, name);
-            if (Missing(fromText, oracle[name]).Count == 0 && !Lines(oracle[name]).Any(l => PainRider.IsMatch(l))
-                && !NeedsItsDefinitionBeyondTheLineCount.ContainsKey(name))
-                stale.Add(name);
+            var textLeavesALine = Missing(fromText, oracle[name]).Count > 0 || Lines(oracle[name]).Any(l => PainRider.IsMatch(l))
+                || DynamicManaMissing(fromText, oracle[name]) is not null;
+            if (textLeavesALine && NeedsItsDefinitionBeyondTheLineCount.ContainsKey(name)) provenByCount.Add(name);
+            if (!textLeavesALine && !NeedsItsDefinitionBeyondTheLineCount.ContainsKey(name)) stale.Add(name);
         }
+        provenByCount.Should().BeEmpty("a land whose text leaves a line unbound is proven by the count: remove it from NeedsItsDefinitionBeyondTheLineCount");
         stale.Should().BeEmpty("a land whose text binds every printed line in a real game is built from its text: remove it from LandsBuiltByDefinition");
         NeedsItsDefinitionBeyondTheLineCount.Keys.Should().BeSubsetOf(LandsBuiltByDefinition.Names, "the list only shrinks");
     }
 
     /// <summary>Listed lands whose text, in a real game, binds an ability for
-    /// every printed line, so the line count cannot show why they are listed.
-    /// Each needs a real-game test of the line that fails when the land is
-    /// built from its text (#4205). Shrink-only.</summary>
-    private static readonly Dictionary<string, string> NeedsItsDefinitionBeyondTheLineCount = new(StringComparer.Ordinal)
-    {
-        ["Blast Zone"] = "#4205",
-        ["Castle Embereth"] = "#4205",
-        ["Cori Mountain Monastery"] = "#4205",
-        ["Dwarven Mine"] = "#4205",
-        ["Emeria, the Sky Ruin"] = "#4205",
-        ["Fields of Strife"] = "#4205",
-        ["Flagstones of Trokair"] = "#4205",
-        ["Fountainport"] = "#4205",
-        ["Gingerbread Cabin"] = "#4205",
-        ["Idyllic Grange"] = "#4205",
-        ["Maestros Theater"] = "#4205",
-        ["Mirrorpool"] = "#4205",
-        ["Monumental Henge"] = "#4205",
-        ["Scrying Sheets"] = "#4205",
-        ["Shifting Woodland"] = "#4205",
-        ["Sinister Hideout"] = "#4205",
-        ["Spectacle Summit"] = "#4205",
-        ["Ugin's Labyrinth"] = "#4205",
-    };
+    /// every printed line, so the line count cannot show why they are listed;
+    /// each needs a real-game test of the line that fails when the land is
+    /// built from its text. Shrink-only, empty: #4205's 18 were built through
+    /// their <c>Create(CardBuildContext)</c> even "from text", and with that
+    /// route bypassed too the count proves each (#4126).</summary>
+    private static readonly Dictionary<string, string> NeedsItsDefinitionBeyondTheLineCount = new(StringComparer.Ordinal);
 
     /// <summary>Factories whose fuller overload takes something no game service
     /// supplies. Each is a known gap with its issue; the list only shrinks.</summary>
@@ -324,6 +304,54 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
         lands.Should().HaveCountGreaterThan(100);
         untapped.Except(EntersUntappedDespiteText.Keys).Should().BeEmpty("a land that prints \"This land enters tapped.\" enters tapped (CR 614.1c)");
         EntersUntappedDespiteText.Keys.Except(untapped).Should().BeEmpty("the list only shrinks");
+    }
+
+    // #4126 — a mana line whose amount is computed when it is activated
+    // (CR 605.1a): "Add {B} for each Swamp you control", "If you control an
+    // Urza's Mine and an Urza's Power-Plant, add {C}{C}{C} instead", "Add an
+    // amount of mana ... equal to".
+    private static readonly Regex DynamicManaLine = new(
+        @"\bAdd\b.*(?:\bfor each\b|\binstead\b|\bequal to\b)", RegexOptions.CultureInvariant);
+
+    /// <summary>The dynamic mana line the permanent has no dynamic mana
+    /// ability for (its amount was bound as a fixed one, or not at all), or
+    /// null.</summary>
+    public static string? DynamicManaMissing(ICard card, string oracle) =>
+        Lines(oracle).FirstOrDefault(l => DynamicManaLine.IsMatch(l)) is { } line
+            && !card.Abilities.OfType<Majik.Core.Abilities.ManaAbility>().Any(a => a.IsDynamic)
+            ? line : null;
+
+    /// <summary>Shrink-only: lands whose dynamic mana line has no dynamic
+    /// mana ability in a real game.</summary>
+    private static readonly Dictionary<string, string> DynamicManaNotBound = new(StringComparer.Ordinal)
+    {
+        ["Gemstone Caverns"] = "#4228: chooses a colour as it is activated",
+        ["Nykthos, Shrine to Nyx"] = "#4228: chooses a colour as it is activated",
+        ["Three Tree City"] = "#4228: chooses a colour as it is activated",
+    };
+
+    /// <summary>#4126 — every implemented land that prints a dynamic mana line
+    /// has a mana ability that computes it, in a real game; before, the Tron
+    /// lands tapped for {C} with Tron assembled and Cabal Coffers had no
+    /// ability.</summary>
+    [Fact]
+    public void EveryDynamicManaLine_IsADynamicManaAbility_InARealGame()
+    {
+        var missing = new List<string>();
+        var count = 0;
+        foreach (var (name, oracle) in Inventory())
+        {
+            if (!Lines(oracle).Any(l => DynamicManaLine.IsMatch(l))) continue;
+            count++;
+            var t = LiveTable.Create(new Seat(Battlefield: [name]), new Seat());
+            if (DynamicManaMissing(t.In(t.Alice, ZoneType.Battlefield, name), oracle) is { } line)
+                missing.Add($"{name}: {line}");
+        }
+        output.WriteLine($"DYNAMIC MANA: {count} lands; missing: " + string.Join(" | ", missing));
+        count.Should().BeGreaterThan(5);
+        missing.Select(m => m[..m.IndexOf(':')]).Except(DynamicManaNotBound.Keys)
+            .Should().BeEmpty("a dynamic mana line is bound as a mana ability that computes its amount (CR 605.1a)");
+        DynamicManaNotBound.Keys.Except(missing.Select(m => m[..m.IndexOf(':')])).Should().BeEmpty("the list only shrinks");
     }
 
     // A mana line with a damage rider: "{T}: Add {R} or {W}. This land deals 1 damage to you."

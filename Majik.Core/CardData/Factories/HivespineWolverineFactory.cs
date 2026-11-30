@@ -251,7 +251,7 @@ public static class HivespineWolverineFactory
             return recorded;
         }
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
         if (agent == null) return defaultMode;
 
         try

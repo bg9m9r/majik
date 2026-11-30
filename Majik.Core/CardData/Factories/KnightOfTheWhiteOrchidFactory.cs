@@ -223,7 +223,7 @@ public static class KnightOfTheWhiteOrchidFactory
         ICard? pick = null;
         if (candidates.Count > 0)
         {
-            var agent = ctx.Agent ?? AgentRegistry.Get(player);
+            var agent = ctx.AgentFor(player);
             pick = agent != null
                 ? await agent.ChooseLibraryPickAsync(ctx.Game, candidates,
                         "Plains card to put onto the battlefield").ConfigureAwait(false)

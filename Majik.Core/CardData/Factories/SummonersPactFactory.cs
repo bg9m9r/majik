@@ -150,7 +150,7 @@ public static class SummonersPactFactory
 
     private static async ValueTask<ICard?> PickGreenCreatureAsync(Player caster, List<ICard> candidates, ResolutionContext ctx)
     {
-        var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+        var agent = ctx.AgentFor(caster);
         if (agent == null) return candidates[0];
         return await agent.ChooseLibraryPickAsync(
             ctx.Game,

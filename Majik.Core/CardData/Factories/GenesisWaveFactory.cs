@@ -186,7 +186,7 @@ public static class GenesisWaveFactory
             IsPermanentType(c) &&
             ManaCost.Parse(c.ManaCost ?? string.Empty).TotalValue <= x;
 
-        agent = ctx.Agent ?? agent ?? AgentRegistry.Get(caster);
+        agent = ctx.AgentFor(caster) ?? agent;
 
         // CR 122.1c — "you may put any number". Unbounded pick loop: each pass
         // offers the remaining eligible permanents; the agent picks one (→

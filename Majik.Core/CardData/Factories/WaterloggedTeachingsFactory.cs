@@ -136,7 +136,7 @@ public static class WaterloggedTeachingsFactory
                         var pick = await LibrarySearch.PromptOnlyAsync(
                             ResolutionContext.For(
                                 caster,
-                                ctx.Agent ?? AgentRegistry.Get(caster),
+                                ctx.AgentFor(caster),
                                 ctx.Game,
                                 chosenTargets: null,
                                 ctx.Ct),

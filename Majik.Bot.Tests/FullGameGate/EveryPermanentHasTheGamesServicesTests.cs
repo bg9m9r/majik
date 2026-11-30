@@ -67,7 +67,8 @@ public sealed class EveryPermanentHasTheGamesServicesTests(ITestOutputHelper out
         {
             var game = new GateGame(pairings[i].Item1, pairings[i].Item2, i);
             // The trigger manager binds a permanent's triggers in its own
-            // handler of the move, so registration is checked at the next event.
+            // handler of the move, so registration is checked at the next
+            // event, and the layers service is checked again there.
             var pending = new List<(Permanent P, int Count, string Kind)>();
             await FullGameGateRunner.RunAsync(game, 30, TimeSpan.FromSeconds(90), facade =>
                 facade.EventBus.SubscribeAll(ev =>
@@ -77,6 +78,11 @@ public sealed class EveryPermanentHasTheGamesServicesTests(ITestOutputHelper out
                         foreach (var (p, count, kind) in pending)
                         {
                             if (p.Zone != Majik.Core.Zones.ZoneType.Battlefield || p.ZoneChangeCount != count) continue;
+                            // Checked again here: a path that clears or swaps the
+                            // service after placing the permanent (in its own
+                            // handler of the move) is caught too.
+                            if (!ReferenceEquals(p.ActiveEffects, facade.ContinuousEffects))
+                                wrong.Add($"{game}: {kind} {p.Name} lost the game's layers service after it entered");
                             foreach (var t in p.Abilities.OfType<ITriggeredAbility>()
                                          .Where(t => t.ActiveZones.Contains(Majik.Core.Zones.ZoneType.Battlefield)))
                             {

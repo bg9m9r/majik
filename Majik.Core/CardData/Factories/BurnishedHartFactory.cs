@@ -179,7 +179,7 @@ public static class BurnishedHartFactory
         bool IsBasicLand(ICard c) =>
             c.HasType(CardType.Land) && c.HasSupertype(CardSupertype.Basic);
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(player);
+        var agent = ctx.AgentFor(player);
         var picks = new List<ICard>(capacity: 2);
 
         // First pick.

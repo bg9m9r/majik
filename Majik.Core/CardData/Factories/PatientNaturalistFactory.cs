@@ -149,7 +149,7 @@ public static class PatientNaturalistFactory
                 {
                     // Mandatory "Put … into your hand" — pick which land when
                     // more than one was milled (agentless → first land).
-                    var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                    var agent = ctx.AgentFor(controller);
                     ICard land;
                     if (agent != null && milledLands.Count > 1)
                     {
