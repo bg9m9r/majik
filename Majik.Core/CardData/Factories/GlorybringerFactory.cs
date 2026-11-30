@@ -182,7 +182,7 @@ public static class GlorybringerFactory
             {
                 var combat = capturedCombat;
                 capturedCombat = null;
-                await ResolveExertAsync(rc, combat, card, owner, eventBus, mayExert, opponentCreaturesResolver)
+                await ResolveExertAsync(rc, combat, card, owner, ResolvingGame.EventBus(rc, eventBus), mayExert, opponentCreaturesResolver)
                     .ConfigureAwait(false);
             });
 

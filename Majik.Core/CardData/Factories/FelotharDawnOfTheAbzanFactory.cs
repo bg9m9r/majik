@@ -179,6 +179,7 @@ public static class FelotharDawnOfTheAbzanFactory
     {
         var effect = new Effect(label, async ctx =>
         {
+            var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
             // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
             var controller = card.Controller ?? owner;
 
@@ -212,7 +213,7 @@ public static class FelotharDawnOfTheAbzanFactory
                     // CR 701.21 — sacrifice the chosen permanent. The
                     // event-publishing overload when a bus is present so the
                     // PermanentSacrificedEvent fires (aristocrat payoffs observe it).
-                    if (eventBus != null) Fx.Sacrifice(sacrificed, controller, eventBus);
+                    if (eventBusInPlay != null) Fx.Sacrifice(sacrificed, controller, eventBusInPlay);
                     else Fx.Sacrifice(sacrificed);
                     return true;
                 },
@@ -226,10 +227,10 @@ public static class FelotharDawnOfTheAbzanFactory
                     "Put a +1/+1 counter on each creature you control",
                     new IEffect[]
                     {
-                        new Effect("Put a +1/+1 counter on each creature you control", _ =>
+                        new Effect("Put a +1/+1 counter on each creature you control", rc =>
                         {
                             foreach (var creature in controller.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
-                                CountersService.Add(creature, CounterType.PlusOnePlusOne, 1, replacements, eventBus);
+                                CountersService.Add(creature, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements), eventBusInPlay);
                             return ValueTask.CompletedTask;
                         }),
                     })).ConfigureAwait(false);

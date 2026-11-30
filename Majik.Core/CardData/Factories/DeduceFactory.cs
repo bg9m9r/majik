@@ -86,9 +86,9 @@ public static class DeduceFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 $"{CardName}: draw a card and investigate (create a Clue token).",
-                () =>
+                rc =>
                 {
                     // CR 121.1 — draw 1. Replacement bus per-draw; empty
                     // library stamps the SBA loss flag (CR 704.5b).
@@ -97,7 +97,7 @@ public static class DeduceFactory
                     // CR 701.39 — Investigate: create one Clue token under the
                     // caster (a colourless artifact with the "{2}, Sacrifice
                     // this token: Draw a card." activated ability).
-                    TokenFactory.CreateClue(caster, zoneService);
+                    TokenFactory.CreateClue(caster, ResolvingGame.Zones(rc, zoneService));
                 }),
         };
     }

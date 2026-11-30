@@ -103,9 +103,9 @@ public static class BaSingSeFactory
 
         // {2}{G}, {T}: Earthbend 2. Activate only as a sorcery.
         ActivatedAbility? ability = null;
-        var earthbend = new Effect(
+        var earthbend = Effect.WithContext(
             $"{CardName}: Earthbend {EarthbendAmount} (animate target land you control)",
-            () =>
+            rc =>
             {
                 var you = land.Controller ?? owner;
                 var chosen = FirstChosen(ability);
@@ -114,7 +114,7 @@ public static class BaSingSeFactory
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (!target.HasType(CardType.Land)) return;
                 if (!ReferenceEquals(target.Controller, you)) return;
-                EarthbendAction.Apply(target, you, EarthbendAmount, effects);
+                EarthbendAction.Apply(target, you, EarthbendAmount, ResolvingGame.Effects(rc, effects));
             });
 
         ability = new ActivatedAbility(

@@ -127,9 +127,9 @@ public static class MischievousMysticFactory
             return drawsThisTurn == 2;
         });
 
-        var createTokenEffect = new Effect(
+        var createTokenEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 blue Faerie creature token with flying (you drew your second card this turn)",
-            () =>
+            rc =>
             {
                 // CR 111.4 — 1/1 blue Faerie with Flying under the controller.
                 var controller = card.Controller ?? owner;
@@ -140,7 +140,7 @@ public static class MischievousMysticFactory
                     Subtypes: new[] { CardSubtype.Faerie },
                     Keywords: new[] { "Flying" },
                     Colors: new[] { ManaColor.Blue });
-                TokenFactory.CreateOnBattlefield(spec, controller, zoneService);
+                TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(rc, zoneService));
             });
 
         var trigger = new TriggeredAbility(

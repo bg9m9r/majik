@@ -108,10 +108,11 @@ public static class UrzasBaubleFactory
         bauble.SetOwner(owner);
         bauble.SetController(owner);
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{CardName}: look at random hand card, register upkeep draw",
-            () =>
+            rc =>
             {
+                var triggerManagerInPlay = ResolvingGame.Triggers(rc, triggerManager);
                 // ----------------------------------------------------------
                 // "Look at a random card in target player's hand."
                 // v1: auto-target the controller (no targeting prompt yet).
@@ -142,7 +143,7 @@ public static class UrzasBaubleFactory
                 // all zones, so the bauble being in the graveyard does
                 // not deactivate them.
                 // ----------------------------------------------------------
-                if (triggerManager == null) return;
+                if (triggerManagerInPlay == null) return;
 
                 var activatedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
                 var drawEffect = new Effect(
@@ -162,7 +163,7 @@ public static class UrzasBaubleFactory
                                   && e.Timestamp > activatedAt),
                     effects: new IEffect[] { drawEffect });
 
-                triggerManager.RegisterDelayed(delayed);
+                triggerManagerInPlay.RegisterDelayed(delayed);
             });
 
         var ability = new ActivatedAbility(

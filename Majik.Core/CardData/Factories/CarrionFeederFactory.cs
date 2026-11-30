@@ -107,9 +107,9 @@ public static class CarrionFeederFactory
             source: card,
             controller: owner,
             sacrificeCost: sacrificeCost,
-            counterEffect: new Effect(
+            counterEffect: Effect.WithContext(
                 "Carrion Feeder: put a +1/+1 counter on it",
-                () => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, replacements)));
+                rc => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements))));
 
         card.AddAbility(ability);
         return card;

@@ -139,9 +139,9 @@ public static class CoriMountainMonasteryFactory
         // reusable "you may play that card until end of your next turn"
         // permission.
         // ----------------------------------------------------------------
-        var impulseEffect = new Effect(
+        var impulseEffect = Effect.WithContext(
             $"{CardName}: exile top card of library; you may play it until end of your next turn",
-            () => ResolveImpulse(land, owner, eventBus));
+            rc => ResolveImpulse(land, owner, ResolvingGame.EventBus(rc, eventBus)));
 
         land.AddAbility(new ActivatedAbility(
             source: land,

@@ -169,10 +169,11 @@ public static class GoblinEngineerFactory
         // The sacrifice is a cost (SacrificeFilteredCost below): the
         // controller chooses the artifact as the ability is activated.
         // ----------------------------------------------------------------
-        var activatedEffect = new Effect(
+        var activatedEffect = Effect.WithContext(
             "Goblin Engineer: sacrifice an artifact, reanimate target artifact card from your graveyard",
-            () =>
+            rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 // Reanimation pick — first artifact card in the
                 // controller's graveyard. Permanent-only is not required
                 // here; CR 110.4 — every artifact card is a permanent
@@ -181,9 +182,9 @@ public static class GoblinEngineerFactory
                     .FirstOrDefault(c => c is Artifact || c.HasType(CardType.Artifact));
                 if (graveyardArtifact == null) return; // CR 117.x — no-op.
 
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
-                    zoneService.MoveCard(
+                    zoneServiceInPlay.MoveCard(
                         graveyardArtifact,
                         ZoneType.Graveyard,
                         ZoneType.Battlefield,

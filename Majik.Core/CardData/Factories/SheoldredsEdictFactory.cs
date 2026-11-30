@@ -187,8 +187,9 @@ public static class SheoldredsEdictFactory
             _ => ("(unknown)", (Func<ICard, bool>)(_ => false)),
         };
 
-        return new Effect($"{CardName}: each opponent sacrifices a {label} of their choice", () =>
+        return Effect.WithContext($"{CardName}: each opponent sacrifices a {label} of their choice", rc =>
         {
+            var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
             // Prefer the resolution-time player list when the runtime supplies
             // it; otherwise use the list captured at cast time.
             var players = p.AllPlayers is { Count: > 0 } fresh ? fresh : allPlayers;
@@ -238,9 +239,9 @@ public static class SheoldredsEdictFactory
                 // its owner's graveyard. Bypasses Indestructible / regen.
                 // With a bus, publish a PermanentSacrificedEvent crediting the
                 // affected opponent (CR 701.16a) so aristocrat payoffs fire.
-                if (eventBus != null)
+                if (eventBusInPlay != null)
                 {
-                    Fx.Sacrifice(pick, pl, eventBus);
+                    Fx.Sacrifice(pick, pl, eventBusInPlay);
                 }
                 else
                 {

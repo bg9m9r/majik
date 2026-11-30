@@ -101,7 +101,7 @@ public static class ExpeditionMapFactory
             "Expedition Map: tutor a land -> hand + sac self",
             async ctx =>
             {
-                SacrificeSelf(map, owner, eventBus);
+                SacrificeSelf(map, owner, ResolvingGame.EventBus(ctx, eventBus));
 
                 var candidates = owner.Zones.Library.GetCards()
                     .Where(c => c.HasType(CardType.Land))

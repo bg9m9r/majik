@@ -105,12 +105,12 @@ public static class RampagingBalothsFactory
         // No target: the token creation names no target. On resolve, mint
         // one 4/4 green Beast token (CR 111 / CR 111.4).
         // ----------------------------------------------------------------
-        var landfallEffect = new Effect(
+        var landfallEffect = Effect.WithContext(
             $"{CardName}: landfall — create a {TokenPower}/{TokenToughness} green Beast creature token",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
-                TokenFactory.CreateOnBattlefield(BeastTokenSpec, controller, zones);
+                TokenFactory.CreateOnBattlefield(BeastTokenSpec, controller, ResolvingGame.Zones(rc, zones));
             });
 
         var landfallTrigger = new TriggeredAbility(

@@ -188,6 +188,7 @@ public sealed class MutableFieldTripwireTests
             "Commander",                // SKIPPED-DEFER: CommanderState ref — commander format deferred for sim
             "CompanionUsedThisGame",    // COPIED (clone.CompanionUsedThisGame = CompanionUsedThisGame)
             "EnergyCounters",           // COPIED (clone.EnergyCounters = EnergyCounters)
+            "Game",                     // SET BY THE SANDBOX: SandboxGame seats each cloned player in its own services (#4001)
             "HasNoMaximumHandSizeForRestOfGame", // COPIED (clone.HasNoMaximumHandSizeForRestOfGame = ...)
             "Id",                       // COPIED (clone.Id = Id — stable identity)
             "LifeLostThisTurn",         // COPIED (clone.LifeLostThisTurn = LifeLostThisTurn)

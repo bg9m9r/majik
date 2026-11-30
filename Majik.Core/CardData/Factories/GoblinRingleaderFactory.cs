@@ -131,9 +131,9 @@ public static class GoblinRingleaderFactory
         // { Battlefield } (CR 603.6a). Controller closure re-resolves at
         // execute time so blink / control-change reveals for the right player.
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: reveal top {RevealCount}, Goblins to hand, rest to bottom",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
                 var library = controller.Zones.Library;
@@ -148,7 +148,7 @@ public static class GoblinRingleaderFactory
                 {
                     // CR 701.16 — public reveal. Publish when a bus is wired so
                     // portal / log subscribers can flash each revealed card.
-                    eventBus?.Publish(new CardRevealedEvent(
+                    ResolvingGame.EventBus(rc, eventBus)?.Publish(new CardRevealedEvent(
                         seen, controller, ZoneType.Library, CardName));
                 }
 

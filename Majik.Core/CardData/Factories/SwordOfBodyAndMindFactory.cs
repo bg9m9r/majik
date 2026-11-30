@@ -149,9 +149,9 @@ public static class SwordOfBodyAndMindFactory
         // --------------------------------------------------------------
         Player? capturedDamaged = null;
 
-        var combatEffect = new Effect(
+        var combatEffect = Effect.WithContext(
             $"{CardName}: create a 2/2 green Wolf and damaged player mills 10",
-            () =>
+            rc =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
@@ -168,7 +168,7 @@ public static class SwordOfBodyAndMindFactory
                         Subtypes: new[] { CardSubtype.Wolf },
                         Colors: new[] { ManaColor.Green }),
                     controller,
-                    zones);
+                    ResolvingGame.Zones(rc, zones));
 
                 // 2) Damaged player mills top 10 (CR 701.13). Empty /
                 //    short library is a clean no-op (CR 701.13b /

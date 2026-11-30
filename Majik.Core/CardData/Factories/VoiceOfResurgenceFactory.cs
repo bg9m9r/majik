@@ -190,16 +190,16 @@ public static class VoiceOfResurgenceFactory
             return duringControllersTurn || inResponseToYourSpell;
         });
 
-        var castEffect = new Effect(
+        var castEffect = Effect.WithContext(
             $"{CardName}: create a 0/1 G/W Elemental creature token",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
                 CreateElementalToken(
                     controller,
                     CastTokenPower,
                     CastTokenToughness,
-                    zoneService);
+                    ResolvingGame.Zones(rc, zoneService));
             });
 
         var castTrigger = new TriggeredAbility(
@@ -227,13 +227,13 @@ public static class VoiceOfResurgenceFactory
         // not a *X printed in the cost, so no "cost is X" plumbing is
         // needed (CR 107.3).
         // ----------------------------------------------------------------
-        var diesEffect = new Effect(
+        var diesEffect = Effect.WithContext(
             $"{CardName}: create an X/X G/W Elemental token (X = creatures you control)",
-            () =>
+            ctx =>
             {
                 var controller = card.Controller ?? owner;
                 var x = CountCreaturesControlled(controller);
-                CreateElementalToken(controller, x, x, zoneService);
+                CreateElementalToken(controller, x, x, ResolvingGame.Zones(ctx, zoneService));
             });
 
         var diesTrigger = new TriggeredAbility(

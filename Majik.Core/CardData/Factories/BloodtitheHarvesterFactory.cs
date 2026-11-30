@@ -111,9 +111,9 @@ public static class BloodtitheHarvesterFactory
         // {Battlefield} per the standard ETB shape (Triggers.OnEnter*
         // family).
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create a Blood token on ETB",
-            () => TokenFactory.CreateBlood(owner, zoneService));
+            rc => TokenFactory.CreateBlood(owner, ResolvingGame.Zones(rc, zoneService)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
