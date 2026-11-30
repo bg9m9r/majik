@@ -2070,6 +2070,20 @@
             ],
             "type": "string"
           },
+          "phyrexianLifePips": {
+            "items": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
           "playerId": {
             "format": "uuid",
             "type": "string"
@@ -2683,9 +2697,27 @@
               }
             ]
           },
+          "lifeTotal": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
           "payableSources": {
             "items": {
               "$ref": "#/components/schemas/ManaSourceOptionDto"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "phyrexianPips": {
+            "items": {
+              "type": "string"
             },
             "type": [
               "null",
