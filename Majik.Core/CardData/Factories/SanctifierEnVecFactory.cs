@@ -145,7 +145,7 @@ public static class SanctifierEnVecFactory
             $"{CardName} — exile all black or red cards from all graveyards (CR 701.21)",
             ctx =>
             {
-                ResolveEtbExile(ctx.Game?.AllPlayers, zoneService);
+                ResolveEtbExile(ctx.Game?.AllPlayers, ResolvingGame.Zones(ctx, zoneService));
                 return ValueTask.CompletedTask;
             });
 

@@ -169,7 +169,7 @@ public static class MishrasResearchDeskFactory
     {
         var impulseEffect = new Effect(
             $"{CardName}: exile top two, choose one, may play it until end of your next turn",
-            ctx => ResolveImpulseAsync(card, owner, eventBus, agent, ctx));
+            ctx => ResolveImpulseAsync(card, owner, ResolvingGame.EventBus(ctx, eventBus), agent, ctx));
 
         var impulseAbility = new ActivatedAbility(
             source: card,
@@ -259,9 +259,9 @@ public static class MishrasResearchDeskFactory
     private static void AddUnearthAbility(
         Artifact card, Player owner, ZoneService? zoneService, TriggerManager? triggers)
     {
-        var unearthEffect = new Effect(
+        var unearthEffect = Effect.WithContext(
             $"{CardName}: unearth — return from graveyard, exile next end step",
-            () => ResolveUnearth(card, owner, zoneService, triggers));
+            rc => ResolveUnearth(card, owner, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Triggers(rc, triggers)));
 
         var unearthAbility = new ActivatedAbility(
             source: card,
@@ -312,18 +312,19 @@ public static class MishrasResearchDeskFactory
         if (triggers == null) return;
 
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var exileEffect = new Effect(
+        var exileEffect = Effect.WithContext(
             $"{CardName}: unearth — exile at next end step",
-            () =>
+            rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 if (card.Zone != ZoneType.Battlefield) return;
                 var bfPlayer = card.Controller ?? owner;
                 if (!bfPlayer.Zones.Battlefield.GetCards().Contains(card)) return;
                 var exileOwner = card.Owner ?? owner;
 
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
-                    zoneService.MoveCard(card, ZoneType.Battlefield, ZoneType.Exile, bfPlayer);
+                    zoneServiceInPlay.MoveCard(card, ZoneType.Battlefield, ZoneType.Exile, bfPlayer);
                 }
                 else
                 {

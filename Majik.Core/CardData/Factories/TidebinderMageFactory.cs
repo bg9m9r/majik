@@ -114,9 +114,9 @@ public static class TidebinderMageFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Tidebinder Mage — tap target red/green opponent creature; it doesn't untap while you control this",
-            () => ResolveEtbTrigger(card, etbTrigger, eventBus));
+            rc => ResolveEtbTrigger(card, etbTrigger, ResolvingGame.EventBus(rc, eventBus)));
 
         etbTrigger = new TriggeredAbility(
             source: card,

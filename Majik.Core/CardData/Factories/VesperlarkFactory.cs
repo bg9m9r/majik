@@ -155,9 +155,9 @@ public static class VesperlarkFactory
         // ----------------------------------------------------------------
         TriggeredAbility? ltb = null;
 
-        var ltbEffect = new Effect(
+        var ltbEffect = Effect.WithContext(
             $"{CardName}: return target creature card with power 1 or less from your graveyard to the battlefield",
-            () => ResolveReanimate(card, owner, ltb, zones));
+            rc => ResolveReanimate(card, owner, ltb, ResolvingGame.Zones(rc, zones)));
 
         ltb = new TriggeredAbility(
             source: card,

@@ -172,7 +172,7 @@ public static class GristFactory
         // CR 606 (loyalty) + CR 111 (token) + CR 701.13 (mill) + CR 122
         // (loyalty counters). The loop terminates when a non-Insect card is
         // milled or the library is empty (the mill returns nothing).
-        grist.AddAbility(new LoyaltyAbility(grist, Plus1Loyalty, () =>
+        grist.AddAbility(new LoyaltyAbility(grist, Plus1Loyalty, ctx =>
         {
             var controller = grist.Controller ?? owner;
 
@@ -186,7 +186,7 @@ public static class GristFactory
                     Subtypes: new[] { CardSubtype.Insect },
                     // CR 105 / CR 111.4 — black AND green token.
                     Colors: new[] { ManaColor.Black, ManaColor.Green });
-                TokenFactory.CreateOnBattlefield(spec, controller, zones);
+                TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(ctx, zones));
 
                 // Mill a card (CR 701.13). Fx.Mill returns the milled cards.
                 var milled = Fx.Mill(controller, 1);

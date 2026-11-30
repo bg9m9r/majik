@@ -117,18 +117,19 @@ public static class MutavaultFactory
         // is {1} only (no tap). Resolution registers Layer 4 + Layer 7b
         // continuous effects flagged ExpiresAtEndOfTurn.
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             "Mutavault: becomes a 2/2 every-creature-type creature until EOT (it's still a land)",
-            () =>
+            rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature type and every creature subtype
                 // (CR 613.1c). Printed Land type stays.
-                effects.Register(new MutavaultAnimateEffect(land));
+                effectsInPlay.Register(new MutavaultAnimateEffect(land));
 
                 // Layer 7b — set base P/T 2/2 (CR 613.7b).
-                effects.Register(new MutavaultBecomesPTEffect(land, 2, 2));
+                effectsInPlay.Register(new MutavaultBecomesPTEffect(land, 2, 2));
             });
 
         land.AddAbility(new ActivatedAbility(

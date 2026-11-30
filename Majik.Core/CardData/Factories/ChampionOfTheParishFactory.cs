@@ -92,9 +92,9 @@ public static class ChampionOfTheParishFactory
         // Effect: add 1 CounterType.PlusOnePlusOne to Champion (CR 122.1c).
         // Active only while Champion is on the Battlefield.
         // ----------------------------------------------------------------
-        var counterEffect = new Effect(
+        var counterEffect = Effect.WithContext(
             "Champion of the Parish: put a +1/+1 counter on it (another Human entered)",
-            () => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, replacements));
+            rc => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements)));
 
         var humanEtbTrigger = new TriggeredAbility(
             source: card,

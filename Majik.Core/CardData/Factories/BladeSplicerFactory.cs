@@ -117,12 +117,12 @@ public static class BladeSplicerFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create a 3/3 colourless Phyrexian Golem artifact creature token",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
-                CreatePhyrexianGolemToken(controller, zones);
+                CreatePhyrexianGolemToken(controller, ResolvingGame.Zones(rc, zones));
             });
 
         var etb = new TriggeredAbility(

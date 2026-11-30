@@ -200,16 +200,17 @@ public static class UmezawasJitteFactory
         // is a no-op (shape-only path).
         // --------------------------------------------------------------
         ActivatedAbility? minusAbility = null;
-        var minusEffect = new Effect(
+        var minusEffect = Effect.WithContext(
             $"{CardName}: target creature gets -1/-1 until end of turn",
-            () =>
+            rc =>
             {
+                var continuousEffectsInPlay = ResolvingGame.Effects(rc, continuousEffects);
                 if (minusAbility == null) return;
                 if (minusAbility.ChosenTargets.Count == 0) return;
                 if (minusAbility.ChosenTargets[0].Count == 0) return;
                 if (minusAbility.ChosenTargets[0][0] is not Creature creature) return;
-                if (continuousEffects == null) return;
-                continuousEffects.Register(new PumpUntilEndOfTurnEffect(creature, -1, -1));
+                if (continuousEffectsInPlay == null) return;
+                continuousEffectsInPlay.Register(new PumpUntilEndOfTurnEffect(creature, -1, -1));
             });
         minusAbility = new ActivatedAbility(
             source: card,

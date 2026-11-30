@@ -137,9 +137,9 @@ public static class ThragtuskFactory
             (e, _) => ReferenceEquals(e.Card, card)
                       && e.FromZone == ZoneType.Battlefield);
 
-        var ltbEffect = new Effect(
+        var ltbEffect = Effect.WithContext(
             $"{CardName} — create a 3/3 green Beast creature token (CR 111.4)",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
                 var spec = new TokenFactory.TokenSpec(
@@ -149,7 +149,7 @@ public static class ThragtuskFactory
                     Subtypes: new[] { CardSubtype.Beast },
                     // CR 105 / CR 111.4 — printed "green" token.
                     Colors: new[] { ManaColor.Green });
-                TokenFactory.CreateOnBattlefield(spec, controller, zones);
+                TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(rc, zones));
             });
 
         var ltb = new TriggeredAbility(

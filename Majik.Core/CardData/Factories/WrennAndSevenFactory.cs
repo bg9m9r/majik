@@ -197,8 +197,9 @@ public static class WrennAndSevenFactory
         // CDA P/T is wired via CdaPowerToughnessEffect when an effects
         // service is supplied (token-with-CDA precedent: Adeline).
         // -----------------------------------------------------------------
-        wrenn.AddAbility(new LoyaltyAbility(wrenn, -3, () =>
+        wrenn.AddAbility(new LoyaltyAbility(wrenn, -3, rc =>
         {
+            var effectsInPlay = ResolvingGame.Effects(rc, effects);
             var controller = wrenn.Controller ?? owner;
 
             // CR 111.4 — green Treefolk with reach. Seed 0/0; Layer 7a sets
@@ -213,10 +214,10 @@ public static class WrennAndSevenFactory
 
             var token = TokenFactory.CreateOnBattlefield(spec, controller);
 
-            if (effects != null && landsYouControlSource != null)
+            if (effectsInPlay != null && landsYouControlSource != null)
             {
                 var lifecycle = new TreefolkTokenCdaLifecycle(
-                    token, effects, eventBus, landsYouControlSource);
+                    token, effectsInPlay, eventBus, landsYouControlSource);
                 lifecycle.Attach();
             }
         }));

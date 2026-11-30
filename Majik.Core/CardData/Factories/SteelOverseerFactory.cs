@@ -118,7 +118,7 @@ public static class SteelOverseerFactory
 
                 foreach (var target in FindArtifactCreaturesControlled(controller))
                 {
-                    CountersService.Add(target, CounterType.PlusOnePlusOne, 1, replacements);
+                    CountersService.Add(target, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(ctx, replacements));
                 }
 
                 return ValueTask.CompletedTask;
