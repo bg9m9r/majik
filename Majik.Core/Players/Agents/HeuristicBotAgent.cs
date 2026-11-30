@@ -1053,9 +1053,10 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     public Task<ManaPayment> ChooseManaSourcesForAsync(
         GameContext ctx, ManaCost cost, ManaPaymentSubject subject, CancellationToken ct = default)
     {
-        var spend = subject.StackEntryId is null
+        // #4249 — the spend the engine pays with; derived when not stated.
+        var spend = subject.Spend ?? (subject.StackEntryId is null
             ? Majik.Core.Mana.ManaSpendContext.ForAbilityCost(subject.Source)
-            : Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(subject.Source, ctx.Self);
+            : Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(subject.Source, ctx.Self));
         var sources = TryPickManaSources(ctx.Self, cost, spend) ?? new List<ICard>();
         return Task.FromResult(new ManaPayment(sources));
     }
