@@ -46,11 +46,6 @@ public static class PathToExileFactory
     public const string CardName = "Path to Exile";
     public const string PrintedManaCost = "{W}";
 
-    /// <summary>Basic land names per CR 305.6.</summary>
-    private static readonly HashSet<string> BasicLandNames =
-        new(StringComparer.OrdinalIgnoreCase)
-        { "Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes" };
-
     /// <summary>CardDef DSL — card shape only. Exile-and-tutor body lives
     /// in <see cref="BuildSpellDefinition"/>.</summary>
     public static CardDef Define() => CardDef.Instant(CardName, PrintedManaCost);
@@ -134,7 +129,7 @@ public static class PathToExileFactory
     private static async ValueTask TutorBasicLandTappedAsync(Player player, ResolutionContext ctx)
     {
         var candidates = player.Zones.Library.GetCards()
-            .Where(c => c.HasType(CardType.Land) && BasicLandNames.Contains(c.Name))
+            .Where(c => Majik.Core.Cards.BasicLand.Is(c))
             .ToList();
 
         // CR 701.19a — prompt agent even on zero candidates so the human

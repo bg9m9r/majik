@@ -67,7 +67,7 @@ public static class SkullcrackFactory
     /// replacement bus, which every player's life gain consults (CR 119.6).
     /// </summary>
     public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
-        BuildSpellDefinition(ctx.Resolver, ctx.Replacements);
+        BuildSpellDefinition(ctx.Resolver, ctx.Replacements, ctx.Caster, ctx.Stack, ctx.EventBus);
 
     /// <summary>
     /// Build the <see cref="SpellDefinition"/> used when Skullcrack is
@@ -92,7 +92,10 @@ public static class SkullcrackFactory
     /// lifegain-prevention clause is a no-op (shape tests).</param>
     public static SpellDefinition BuildSpellDefinition(
         Func<object, object> resolver,
-        ReplacementBus? replacements = null)
+        ReplacementBus? replacements = null,
+        Player? caster = null,
+        Majik.Core.Stack.Stack? stack = null,
+        Majik.Core.Events.IEventBus? eventBus = null)
     {
         ArgumentNullException.ThrowIfNull(resolver);
 
@@ -125,7 +128,7 @@ public static class SkullcrackFactory
                         // no-op for creature targets — only these two types are legal).
                         if (target is Player || target is Planeswalker)
                         {
-                            Fx.DealDamageAny(target, Damage);
+                            Majik.Core.CardData.SpellTemplates.Templates.Damage.DamageSpellFactory.Deal(replacements, stack, eventBus, caster, target, Damage);
                         }
                     }),
                 };

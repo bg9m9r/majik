@@ -502,9 +502,9 @@ public static class PriorityLegalActions
     /// Coloured and {C} pips are matched exactly by the bounded search auto-pay
     /// uses (<see cref="ManaPaymentResolver.CanPayFrom"/>), so a dual land is
     /// not "spent" on the wrong colour; generic takes any leftover output
-    /// (CR 106.1c / 107.4b). Approximations: hybrid / Phyrexian costs get a
-    /// colour-blind total check with Phyrexian pips payable by 2 life
-    /// (CR 107.4f); spend restrictions on
+    /// (CR 106.1c / 107.4b). A Phyrexian pip is paid
+    /// with its colour or 2 life (CR 107.4f): each split is checked.
+    /// Approximations: spend restrictions on
     /// floating mana and the "spend as any
     /// colour" permission are ignored. An ability that costs mana (a filter
     /// land, a Signet) is charged its cost (#3949); one that costs life counts
@@ -527,15 +527,17 @@ public static class PriorityLegalActions
         // The least mana that can pay it (a {2/W} pip as one {W}); a Phyrexian pip may be life.
         if (pool.Total + sources.Sum(s => s.MaxTotal) < cost.CheapestTotal - cost.PhyrexianPips.Count) return false;
 
-        // CR 107.4f — a Phyrexian pip may be paid with 2 life (#3885): counted
-        // here. A hybrid pip (CR 107.4e) goes through the payment search,
-        // which pays each with one of its halves.
+        // CR 107.4f / 119.4 — each Phyrexian pip is paid with mana of its
+        // colour or 2 life (#3885): the cost is payable when some split of its
+        // pips has life the player can pay (losing the game is legal) and the
+        // rest is payable as a plain cost by the same search. A hybrid pip
+        // (CR 107.4e) goes through the payment search, which pays each with
+        // one of its halves.
         if (cost.PhyrexianPips.Count > 0)
         {
-            var units = cost.Generic + cost.White + cost.Blue + cost.Black + cost.Red + cost.Green
-                + cost.HybridPips.Count + cost.PhyrexianPips.Count;
-            var lifePayable = Math.Min(cost.PhyrexianPips.Count, Math.Max(0, self.LifeTotal) / 2);
-            return pool.Total + sources.Sum(s => s.MaxTotal) >= units - lifePayable;
+            return cost.PhyrexianSplits().Any(split =>
+                Majik.Core.Rules.LifePayment.CanPay(self, 2 * split.Count)
+                && CanAfford(card, pool, self, cost.PayPhyrexian(split), sources));
         }
 
         // The same bounded search auto-pay uses (issue 3608): its work is

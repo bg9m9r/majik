@@ -78,6 +78,58 @@ internal static class DamageSpellFactory
         return replaced?.Amount ?? 0;
     }
 
+    /// <summary>
+    /// #3538 — one spell's damage to one target, the way the damage
+    /// templates deal it: through the game's replacement bus as a
+    /// <see cref="DamageIntent"/> whose source is the resolving spell's card
+    /// (CR 120.1, 609.7: prevention, protection and damage modifiers read
+    /// it), then a <see cref="DamageDealtEvent"/>. Returns the damage dealt.
+    /// A player who has left the game is dealt none (CR 800.4a).
+    /// When #3991 makes <c>Fx.DealDamage*</c> apply the bus itself, drop the
+    /// <see cref="Filter"/> call here: the bus applies once per damage event
+    /// (guarded by <c>LavaSpike_ItsDamage_GoesThroughTheBusOnce_WithItsCardAsTheSource</c>).
+    /// </summary>
+    internal static int Deal(
+        ReplacementBus? replacements, Majik.Core.Stack.Stack? stack, IEventBus? bus,
+        Player? caster, object target, int n)
+    {
+        if (n <= 0) return 0;
+        if (target is Player { HasLost: true }) return 0;
+        var amount = Filter(replacements, stack, (object?)caster ?? target, target, n);
+        if (amount <= 0) return 0;
+        Majik.Core.Primitives.Fx.DealDamageAny(target, amount);
+        EmitDamageDealt(bus, caster, stack, target, amount);
+        return amount;
+    }
+
+    /// <summary>
+    /// "... and you gain N life" after a damage clause (Lightning Helix,
+    /// Sacred Fire, Pharika's Cure): <paramref name="definition"/> with its
+    /// caster gaining N (or X) life after the damage, through the player's
+    /// replacement bus (CR 119.3, 119.7: a "can't gain life" effect stops the
+    /// gain, not the damage). The amount is fixed by the text, not by the
+    /// damage dealt. Unchanged when the text has no such clause.
+    /// </summary>
+    internal static SpellDefinition AndYouGainLife(
+        SpellDefinition definition, Player caster, IReadOnlyDictionary<string, string> @params)
+    {
+        if (!@params.TryGetValue("gain", out var raw)) return definition;
+        var fixedAmount = string.Equals(raw, "x", StringComparison.OrdinalIgnoreCase)
+            ? (int?)null : SpellTemplateHelpers.WordToInt(raw);
+        return definition with
+        {
+            EffectFactory = p =>
+            {
+                var gain = fixedAmount ?? p.X ?? 0;
+                var effects = new List<IEffect>(definition.EffectFactory(p))
+                {
+                    new Effect($"you gain {gain} life", () => Majik.Core.Primitives.Fx.GainLife(caster, gain)),
+                };
+                return effects;
+            },
+        };
+    }
+
     internal static SpellDefinition DamageAnySpell(int n, Func<object, object> resolver) =>
         DamageAnySpell(n, resolver, replacements: null, caster: null, bus: null);
 

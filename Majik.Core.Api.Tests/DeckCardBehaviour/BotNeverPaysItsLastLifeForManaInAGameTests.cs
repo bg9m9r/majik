@@ -17,14 +17,16 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 [Trait("Category", "DeckCardBehaviour")]
 public sealed class BotNeverPaysItsLastLifeForManaInAGameTests
 {
-    private static async Task<(LiveTable T, ICard Bolt)> BotTurn(int life, params string[] lands)
+    private static Task<(LiveTable T, ICard Bolt)> BotTurn(int life, params string[] lands) => BotTurn(life, "Lightning Bolt", lands);
+
+    private static async Task<(LiveTable T, ICard Bolt)> BotTurn(int life, string spell, string[] lands)
     {
-        var t = LiveTable.Create(new Seat(Hand: ["Lightning Bolt"], Battlefield: lands), new Seat());
+        var t = LiveTable.Create(new Seat(Hand: [spell], Battlefield: lands), new Seat());
         if (life < t.Alice.LifeTotal) t.Alice.LoseLife(t.Alice.LifeTotal - life);
         var keeper = DispatchProxy.Create<IPlayerAgent, KeepsItsHand>();
         ((KeepsItsHand)(object)keeper).Inner = new BotPlayerAgent(t.Alice, new BotConfig("Burn", Strategy: "heuristic", RandomSeed: 1));
         t.Facade.ReplaceAliceAgent(keeper);
-        var bolt = t.In(t.Alice, ZoneType.Hand, "Lightning Bolt");
+        var bolt = t.In(t.Alice, ZoneType.Hand, spell);
         await t.RunAsync(_ => null);
         t.Problems.Should().BeEmpty();
         return (t, bolt);
@@ -60,6 +62,30 @@ public sealed class BotNeverPaysItsLastLifeForManaInAGameTests
         t.Alice.LifeTotal.Should().Be(1, $"paying 1 life for {costly} at 1 life loses the game");
         t.Alice.HasLost.Should().BeFalse();
         bolt.Zone.Should().Be(ZoneType.Hand, $"only {costly} makes {{R}}");
+        On(t, costly).IsTapped.Should().BeFalse();
+    }
+
+    /// <summary>#4075 review D1, the bot path: the bot's auto-pay uses the
+    /// fewest, cheapest sources with a cost.</summary>
+    [Fact]
+    public async Task TheBotCastsAshZealot_WithTheMountainAndOneCostlySource_PayingOneLife()
+    {
+        var (t, zealot) = await BotTurn(20, "Ash Zealot", ["Sunbaked Canyon", "Mana Confluence", "Mountain"]);
+
+        zealot.Zone.Should().Be(ZoneType.Battlefield);
+        t.Alice.LifeTotal.Should().Be(19);
+        On(t, "Mountain").IsTapped.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("Sunbaked Canyon")]
+    [InlineData("Fiery Islet")]
+    public async Task AtOneLife_WithOnlyTheSourceThatCostsLife_TheBotDoesNotCast(string costly)
+    {
+        var (t, bolt) = await BotTurn(1, costly);
+
+        bolt.Zone.Should().Be(ZoneType.Hand);
+        t.Alice.LifeTotal.Should().Be(1);
         On(t, costly).IsTapped.Should().BeFalse();
     }
 

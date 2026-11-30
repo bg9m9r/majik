@@ -22,7 +22,8 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 [Trait("Category", "DeckCardBehaviour")]
 public sealed class AutoPayPrefersFreeSourcesInAGameTests(ITestOutputHelper output)
 {
-    private static async Task<(LiveTable T, ICard Spell, IReadOnlyList<string>? Notice)> Cast(string spell, string[] lands)
+    private static async Task<(LiveTable T, ICard Spell, IReadOnlyList<string>? Notice)> Cast(string spell, string[] lands,
+        ZoneType resolvesTo = ZoneType.Graveyard)
     {
         var t = LiveTable.Create(new Seat(Hand: [spell], Battlefield: lands), new Seat());
         var card = t.In(t.Alice, ZoneType.Hand, spell);
@@ -31,7 +32,7 @@ public sealed class AutoPayPrefersFreeSourcesInAGameTests(ITestOutputHelper outp
         t.ManaAnswer = p => { notice = p.ManaPayment?.AutoPayCosts; return null; }; // auto-pay
         await t.RunAsync(t.InMain(() => LiveTable.Cast(card), () => null));
         t.Problems.Should().BeEmpty();
-        card.Zone.Should().Be(ZoneType.Graveyard, $"{spell} was cast and resolved");
+        card.Zone.Should().Be(resolvesTo, $"{spell} was cast and resolved");
         return (t, card, notice);
     }
 
@@ -56,6 +57,26 @@ public sealed class AutoPayPrefersFreeSourcesInAGameTests(ITestOutputHelper outp
         Tapped(t, costly).Should().BeFalse($"{costly} costs life or deals damage and a free source paid");
         t.Bob.LifeTotal.Should().Be(17);
         notice.Should().BeEmpty("auto-pay uses only free sources, so the prompt announces no cost");
+    }
+
+    /// <summary>#4075 review D1 — when the free sources cannot pay everything,
+    /// auto-pay uses as few sources with a cost as it can, the cheapest first
+    /// (ManaPaymentResolver.CostRank): Ash Zealot's {R}{R} with Sunbaked
+    /// Canyon, Mana Confluence and a Mountain taps the Mountain and one of the
+    /// two, paying 1 life (it paid 2, tapping both).</summary>
+    [Theory]
+    [InlineData(new[] { "Sunbaked Canyon", "Mana Confluence", "Mountain" })]
+    [InlineData(new[] { "Mountain", "Mana Confluence", "Sunbaked Canyon" })]
+    [InlineData(new[] { "Talisman of Indulgence", "Sunbaked Canyon", "Mana Confluence", "Mountain" })]
+    public async Task AshZealot_RR_FreeSourcesShort_PaysOneLife_NotTwo(string[] lands)
+    {
+        var (t, _, notice) = await Cast("Ash Zealot", lands, ZoneType.Battlefield);
+
+        t.Alice.LifeTotal.Should().Be(19, "the Mountain and one source with a cost pay {R}{R}");
+        Tapped(t, "Mountain").Should().BeTrue();
+        t.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Count(p => p.Name != "Mountain" && p.IsTapped)
+            .Should().Be(1, "only one source with a cost is used");
+        notice.Should().ContainSingle("the prompt announces the one cost it pays");
     }
 
     // Barbarian Ring and the painlands deal no damage in a game yet (#4073:
@@ -132,20 +153,28 @@ public sealed class AutoPayPrefersFreeSourcesInAGameTests(ITestOutputHelper outp
         var checkedSources = 0;
         foreach (var name in names)
         {
-            LiveTable t;
-            try { t = LiveTable.Create(new Seat(Battlefield: [name, .. Free]), new Seat()); }
-            catch (Exception) { continue; } // a card the table cannot place is not this guard's concern
-            if (t.Alice.Zones.Battlefield.GetCards().FirstOrDefault(c => c.Name == name) is not Permanent source) continue;
-            var withCost = EffectiveManaAbilities.For(source, t.Facade.ContinuousEffects).Where(a => !ManaPaymentResolver.IsFree(a)).ToList();
-            if (withCost.Count == 0) continue;
-            checkedSources++;
-            var resolver = new ManaPaymentResolver(t.Facade.ContinuousEffects);
+            var counted = false;
             foreach (var cost in costs)
             {
-                if (!resolver.TryAutoSelectSources(t.Alice, cost, out _)) { wrong.Add($"{name} {cost.ToBraceString()}: auto-pay failed"); continue; }
+                // A fresh table per cost: the payment below taps and pays.
+                LiveTable t;
+                try { t = LiveTable.Create(new Seat(Battlefield: [name, .. Free]), new Seat()); }
+                catch (Exception) { break; } // a card the table cannot place is not this guard's concern
+                if (t.Alice.Zones.Battlefield.GetCards().FirstOrDefault(c => c.Name == name) is not Permanent source) break;
+                var abilities = EffectiveManaAbilities.For(source, t.Facade.ContinuousEffects);
+                if (abilities.All(ManaPaymentResolver.IsFree)) break;
+                if (!counted) { checkedSources++; counted = true; }
+                var resolver = new ManaPaymentResolver(t.Facade.ContinuousEffects);
+                if (!resolver.TryAutoSelectSources(t.Alice, cost, out var auto)) { wrong.Add($"{name} {cost.ToBraceString()}: auto-pay failed"); continue; }
                 // A free ability of the same source (a Talisman's {C}) may pay; one with a cost may not.
                 if (resolver.AutoPayCosts(t.Alice, cost, ManaSpendContext.None, exclude: null) is { Count: > 0 } paid)
-                    wrong.Add($"{name} {cost.ToBraceString()}: {string.Join("; ", paid)}");
+                    wrong.Add($"{name} {cost.ToBraceString()}: announced {string.Join("; ", paid)}");
+                // What paying does: no life is lost, no mana is left owed, and the
+                // source is tapped only when it has a free ability that pays.
+                var life = t.Alice.LifeTotal;
+                if (!resolver.Pay(t.Alice, cost, auto)) { wrong.Add($"{name} {cost.ToBraceString()}: the payment failed"); continue; }
+                if (t.Alice.LifeTotal != life) wrong.Add($"{name} {cost.ToBraceString()}: paid {life - t.Alice.LifeTotal} life");
+                if (source.IsTapped && !abilities.Any(ManaPaymentResolver.IsFree)) wrong.Add($"{name} {cost.ToBraceString()}: tapped for its cost");
             }
         }
         output.WriteLine($"{checkedSources} mana sources with a cost checked");

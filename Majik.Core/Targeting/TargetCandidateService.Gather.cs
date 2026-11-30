@@ -62,7 +62,9 @@ public static partial class TargetCandidateService
                 .Where(p => p.HasType(CardType.Artifact) || p.HasType(CardType.Enchantment)),
             TargetCategory.Spell => SpellTypes(description) is { } types
                 ? Spells().Where(s => types.Any(t => s.Card is Card sc && sc.HasType(t)))
-                : Spells(),
+                : NonSpellType(description) is { } not
+                    ? Spells().Where(s => !(s.Card is Card nc && nc.HasType(not)))
+                    : Spells(),
             TargetCategory.SpellOrPermanent => Spells().Cast<object>()
                 .Concat(GatherCandidates(PermanentHalfOfSpellOrPermanent(description), ctx, caster)),
             TargetCategory.NoncreatureSpell => Spells().Where(s => !SpellIsCreature(s)),
