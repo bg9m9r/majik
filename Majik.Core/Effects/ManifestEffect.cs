@@ -119,8 +119,7 @@ public static class ManifestEffect
         // card; the underlying card object is what we swap onto the
         // battlefield on flip. Setting Zone to Exile keeps a stray SBA
         // pass from finding it lingering in the library.
-        if (card is Card stashed) ZoneService.StashUnderFaceDown(stashed);
-        else card.SetZone(ZoneType.Exile);
+        ZoneService.StashUnderFaceDown((Card)card);
 
         // Put the wrapper onto the controller's battlefield.
         if (zones is not null)
