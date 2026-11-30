@@ -539,6 +539,9 @@ public sealed class SearchAgent : IPlayerAgent
         CancellationToken ct = default)
         => _fallback.ChooseMulliganAsync(ctx, hand, mulligansTaken, ct);
 
+    public Task<bool> ChooseToPayAsync(GameContext? ctx, PaymentOffer offer, CancellationToken ct = default)
+        => _fallback.ChooseToPayAsync(ctx, offer, ct);
+
     public Task<IReadOnlyList<ICard>> ChooseCardsToBottomAsync(
         GameContext ctx, IReadOnlyList<ICard> hand, int countToBottom,
         CancellationToken ct = default)

@@ -207,8 +207,11 @@ public sealed partial class ManaPaymentResolver
             // pick landed on one that could not, which rewound the cast).
             // A named source pays through an ability that sacrifices or
             // discards only when none of its other abilities will do.
-            var activatable = options.Where(o => Permitted(o, spend) && SafeCanActivate(o))
-                .OrderBy(o => o.CostSacrificesOrDiscards).ToList();
+            // #4023 — and through one that costs the last life only then;
+            // #3949 — an ability that costs mana is judged before the other
+            // sources have made the mana for it.
+            var activatable = options.Where(o => Permitted(o, spend) && CouldActivate(o))
+                .OrderBy(o => o.CostSacrificesOrDiscards).ThenBy(o => CostsLastLife(o, payer)).ToList();
             if (activatable.Count == 0) return null;
             options = activatable;
             optionsPerSource.Add(options);
@@ -233,6 +236,11 @@ public sealed partial class ManaPaymentResolver
             }
             abilities.Add(picked);
         }
+
+        // #3949 — an ability that costs mana (a filter land, a Signet) is
+        // activated after the others, its cost paid from their mana.
+        if (AnyCostsMana(optionsPerSource))
+            return PickWithCostedAbilities(optionsPerSource, spend is { } costedSpend ? payer.SpendablePool(costedSpend) : payer.ManaPool, matchCost);
 
         // The first-fit pick above can make a dual land produce the wrong
         // colour when it is listed before a basic (issue 3597); use an
@@ -288,7 +296,11 @@ public sealed partial class ManaPaymentResolver
         var abilities = PickAbilities(payer, cost, payment with { PhyrexianLife = Array.Empty<ManaColor>() }, spend);
         if (abilities is null) return false;
         var list = new List<(IManaAbility, ManaCost)>(abilities.Count);
-        foreach (var ability in abilities) list.Add((ability, Services.ManaAbilityActivator.Produce(ability, payer, _eventBus)));
+        foreach (var ability in abilities)
+        {
+            if (ability.ExtraCost?.Mana is not null && !SafeCanActivate(ability)) { produced = list; return false; }
+            list.Add((ability, Services.ManaAbilityActivator.Produce(ability, payer, _eventBus)));
+        }
         produced = list;
         return true;
     }
@@ -395,6 +407,7 @@ public sealed partial class ManaPaymentResolver
         // Candidate untapped mana sources the player controls.
         var candidates = new List<(ICard Card, IReadOnlyList<IManaAbility> Abilities)>();
         var keepForLast = new List<(ICard Card, IReadOnlyList<IManaAbility> Abilities)>();
+        var withManaCosts = new List<(ICard Card, IReadOnlyList<IManaAbility> Free, IReadOnlyList<IManaAbility> CostsMana)>();
         foreach (var card in payer.Zones.Battlefield.GetCards())
         {
             if (card is not Permanent perm) continue;
@@ -408,12 +421,16 @@ public sealed partial class ManaPaymentResolver
             // creature): which permanent or card to give up is the player's
             // choice, made by naming the source. The cast or activation is
             // still offered when only such a source can pay.
+            // #4023 — nor one that costs the player's last life (CR 119.4):
+            // paying it is theirs to choose, by naming the source.
             var all = EffectiveManaAbilities.For(perm, _layers);
-            var abilities = all
-                .Where(a => Permitted(a, spend)
-                    && (!a.CostSacrificesOrDiscards || alsoAllow?.Invoke(a) == true)
-                    && a.CanActivate())
-                .ToList();
+            bool Allowed(IManaAbility a) => Permitted(a, spend)
+                && ((!a.CostSacrificesOrDiscards && !CostsLastLife(a, payer)) || alsoAllow?.Invoke(a) == true);
+            // #3949 — an ability that costs mana is used only when the others
+            // cannot pay, its cost charged (CostedPlans).
+            var abilities = all.Where(a => Allowed(a) && a.ExtraCost?.Mana is null && a.CanActivate()).ToList();
+            var costsMana = all.Where(a => Allowed(a) && a.ExtraCost?.Mana is not null && CouldActivate(a)).ToList();
+            if (costsMana.Count > 0) withManaCosts.Add((card, abilities, costsMana));
             if (abilities.Count == 0) continue;
 
             // A source that also has such an ability (Phyrexian Tower's
@@ -428,9 +445,38 @@ public sealed partial class ManaPaymentResolver
         {
             if (SelectFor(plain) is { } chosen && (best is null || chosen.Count < best.Count)) best = chosen;
         }
+        best ??= SelectWithManaCosts();
         if (best == null) return false;
         payment = new ManaPayment(best);
         return true;
+
+        // #3949 — the fewest sources when some abilities that cost mana are
+        // used: their cost is paid by the others (CostedPlans).
+        List<ICard>? SelectWithManaCosts()
+        {
+            if (withManaCosts.Count == 0) return null;
+            var cards = candidates.Select(c => c.Card)
+                .Concat(withManaCosts.Where(w => w.Free.Count == 0).Select(w => w.Card)).ToList();
+            var options = cards.Select(card =>
+            {
+                var free = candidates.FirstOrDefault(c => ReferenceEquals(c.Card, card)).Abilities ?? Array.Empty<IManaAbility>();
+                var costs = withManaCosts.FirstOrDefault(w => ReferenceEquals(w.Card, card)).CostsMana ?? Array.Empty<IManaAbility>();
+                return (IReadOnlyList<IManaAbility>)free.Concat(costs).ToList();
+            }).ToList();
+            List<ICard>? fewest = null;
+            foreach (var plan in CostedPlans(options, cost, everySource: false))
+            {
+                if (plan.Costed.Count == 0) continue;
+                if (fewest is not null && plan.Costed.Count >= fewest.Count) continue;
+                foreach (var target in plan.Targets)
+                {
+                    if (FewestSourcesThatPay(plan.RestOptions, pool, target) is not { } picks) continue;
+                    var chosen = picks.Select(i => cards[plan.Rest[i]]).Concat(plan.Costed.Select(c => cards[c.Source])).ToList();
+                    if (fewest is null || chosen.Count < fewest.Count) fewest = chosen;
+                }
+            }
+            return fewest;
+        }
 
         List<ICard>? SelectFor(ManaCost cost)
         {
@@ -1008,13 +1054,9 @@ public sealed partial class ManaPaymentResolver
         var spend = spellContext != null ? ManaSpendContext.ForSpell(spellContext) : ManaSpendContext.None;
         var abilities = PickAbilities(payer, matchCost, payment, spend);
         if (abilities is null) return false;
-        var simulated = payer.ManaPool;
-        var produced = new List<ManaCost>(abilities.Count);
-        foreach (var ab in abilities)
-        {
-            produced.Add(ab.ManaGenerated);
-            simulated = simulated.Add(ab.ManaGenerated);
-        }
+        var produced = abilities.Select(ab => ab.ManaGenerated).ToList();
+        // #3949 — an ability that costs mana pays it from the pool as it is activated.
+        if (PoolAfter(payer.ManaPool, abilities) is not { } simulated) return false;
 
         // CR 106.4 — spend-restriction gate. Some mana carries a "spend this
         // mana only to cast a creature spell" (Ancient Ziggurat), "…of the
@@ -1062,6 +1104,10 @@ public sealed partial class ManaPaymentResolver
         // auto-paid mana too. Then pay.
         for (var i = 0; i < abilities.Count; i++)
         {
+            // #3949 — an ability that costs mana was judged before the mana for
+            // it was made; if it still cannot be activated, the payment fails
+            // here (the mana made so far stays, CR 732.1, as below).
+            if (abilities[i].ExtraCost?.Mana is not null && !SafeCanActivate(abilities[i])) return false;
             produced[i] = Services.ManaAbilityActivator.Produce(abilities[i], payer, _eventBus);
         }
 

@@ -133,6 +133,8 @@ public sealed class RemoteAgent : IPlayerAgent
     {
         ArgumentNullException.ThrowIfNull(player);
         _player = player;
+        // #4023 — a person's auto-pay does not pay their last life.
+        _player.AutoPayKeepsLastLife = true;
         _cardLookup = cardLookup;
         _playerLookup = playerLookup;
     }
@@ -2125,6 +2127,15 @@ public sealed class RemoteAgent : IPlayerAgent
             throw;
         }
     }
+
+    /// <summary>
+    /// CR 118.3, 605.3a — a cost asked while a spell or ability resolves
+    /// (Mana Leak's tax, a Pact, echo): the person sees the same Yes/No prompt
+    /// (<see cref="YesNoViewDto"/>, answered with <see cref="ChooseYesNoCommand"/>)
+    /// as for an attack tax; on yes the engine follows with the mana prompt.
+    /// </summary>
+    public Task<bool> ChooseToPayAsync(GameContext? ctx, PaymentOffer offer, CancellationToken ct = default)
+        => ChooseYesNoAsync(ctx, offer.Question, offer.SourceName, ct);
 
     /// <summary>
     /// CR 117.x / 605.1 — wire-shaped Yes/No prompt. Default in

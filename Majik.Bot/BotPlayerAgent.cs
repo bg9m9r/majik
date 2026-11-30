@@ -241,18 +241,30 @@ public sealed class BotPlayerAgent : IPlayerAgent
         => WrapAsync(() => NameSourcesWhenAutoPayCannot(SpendManaTokensIfNeeded(_strategy.PickMana(ctx, _self, cost), cost), cost), ct);
 
     /// <summary>
-    /// #3885 — a Phyrexian pip is paid with mana of its colour or 2 life
-    /// (CR 107.4f, 601.2h), and the engine's payment picks mana first, then
-    /// life it can pay without losing. The strategy picks sources for a cost
-    /// without counting that choice, so for a Phyrexian cost its sources are
-    /// checked by the engine's resolver. When they cannot pay, auto-pay
-    /// answers if it can, else the fewest untapped sources that can; the
-    /// strategy's answer stands when none can (the engine then reverses the
-    /// cast, as for a person).
+    /// #3673 — auto-pay (an empty answer) declines what the player must
+    /// choose, and the bot makes the choice by naming sources.
+    /// <list type="bullet">
+    /// <item>#3885 — a Phyrexian pip is paid with mana of its colour or 2 life
+    /// (CR 107.4f, 601.2h). The strategy picks sources without counting that
+    /// choice, so for a Phyrexian cost its sources are kept only when the
+    /// engine's resolver says they pay every pip with mana; otherwise auto-pay
+    /// answers if it can (mana first, then life the bot survives), else the
+    /// fewest untapped sources that can. The strategy's answer stands when
+    /// none can (the engine then reverses the cast, as for a person).</item>
+    /// <item>#4023 — when auto-pay declines only because the sources that pay
+    /// would cost the seat its last life: naming them is the player's choice,
+    /// and the bot makes it (its play is unchanged).</item>
+    /// </list>
     /// </summary>
     private ManaPayment NameSourcesWhenAutoPayCannot(ManaPayment picked, ManaCost cost)
     {
-        if (picked.IsCancelled || cost.PhyrexianPips.Count == 0) return picked;
+        if (picked.IsCancelled) return picked;
+        if (cost.PhyrexianPips.Count == 0)
+        {
+            if (picked.Sources.Count > 0 || !Resolver(_self).AutoPayDeclinesOnlyForLastLife(_self, cost)) return picked;
+            if (_self.ManaPool.CanPay(cost)) return picked;
+            return SourcesThatPay(_self, cost) is { } lastLife ? lastLife : picked;
+        }
         var resolver = Resolver(_self);
         // Kept only when they pay every pip with mana: sources that leave a pip
         // to life while auto-pay could pay it with mana (a Forest named for
@@ -385,6 +397,15 @@ public sealed class BotPlayerAgent : IPlayerAgent
         => WrapAsync(() => !Majik.Core.Players.Agents.BotLifePolicy.RefusesOffer(_self, question), ct);
 
     /// <summary>
+    /// CR 118.3, 605.3a — a cost asked while a spell or ability resolves
+    /// (Mana Leak's tax, a Pact, echo): answered on its merits by
+    /// <see cref="PaymentOfferPolicy"/>; the mana is then named through
+    /// <see cref="ChooseManaSourcesAsync"/> as for any payment.
+    /// </summary>
+    public Task<bool> ChooseToPayAsync(GameContext? ctx, PaymentOffer offer, CancellationToken ct = default)
+        => WrapAsync(() => PaymentOfferPolicy.ShouldPay(offer), ct);
+
+    /// <summary>
     /// PLAN 01 (Slice C) — declarative choice sink. Yes/No routes through this
     /// bot's wire Yes/No posture (always accept); PickOne/PickN return the
     /// first candidate(s) (or decline when optional with no candidates),
@@ -402,6 +423,11 @@ public sealed class BotPlayerAgent : IPlayerAgent
             // valuable permanent).
             if (SacrificeTradePolicy.TryChoose(ctx, req, out var policyAnswer))
                 return policyAnswer;
+
+            // #3880 — a pick made for another player (Tasigur's opponent,
+            // Gifts Ungiven's): the shared policy picks against them.
+            if (Majik.Core.Players.Agents.PickForAnotherPlayer.TryChoose(req, out var againstThem))
+                return againstThem;
 
             // CR 712.3 — MDFC face prompt: route the face choice through
             // MdfcFacePolicy (deliberate land-vs-spell pick) instead of the

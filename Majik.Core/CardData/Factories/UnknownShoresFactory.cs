@@ -93,7 +93,7 @@ public static class UnknownShoresFactory
                     var controller = land.Controller ?? owner;
                     return controller.ManaPool.CanPay(GenericOne);
                 },
-                additionalCostPayer: controller => controller.PayMana(GenericOne)));
+                additionalCostPayer: ManaAbilityCosts.PayMana(GenericOne)));
         }
 
         return land;

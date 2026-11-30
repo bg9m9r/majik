@@ -46,11 +46,11 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 /// </summary>
 public sealed class DazzlingDenialTemplate : ISpellTemplate
 {
-    /// <summary>CR 118.4 — base tax when the caster controls no Bird.</summary>
-    public const int BaseUnlessPay = 2;
+    /// <summary>CR 118.4 — base tax when the caster controls no Bird: the first printed amount.</summary>
+    public static int BaseUnlessPay => Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterUnlessPayTemplate.PrintedAmountsOf("Dazzling Denial")[0];
 
-    /// <summary>CR 118.4 — raised tax when the caster controls a Bird.</summary>
-    public const int BirdUnlessPay = 4;
+    /// <summary>CR 118.4 — raised tax when the caster controls a Bird: the second printed amount.</summary>
+    public static int BirdUnlessPay => Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterUnlessPayTemplate.PrintedAmountsOf("Dazzling Denial")[1];
 
     // Anchor on the full oracle: the Bird-conditional "pay {4} instead" rider is
     // distinctive enough that no other card matches; high priority so it beats
