@@ -274,6 +274,7 @@ public sealed class TurnState
         bool isNoncreatureSpell = false)
     {
         if (caster == null) return;
+        caster.RecordSpellCast();
         _spellsCastByPlayer[caster.Id] =
             _spellsCastByPlayer.GetValueOrDefault(caster.Id) + 1;
         if (isNoncreatureSpell)

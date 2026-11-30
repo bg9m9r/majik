@@ -50,7 +50,7 @@ namespace Majik.Core.Costs;
 /// 117.7c (cost-reduction floor at zero), 701.21 (exile zone move),
 /// 605.1 (mana abilities resolve first), 107.3 (X is locked in at cast).</para>
 /// </summary>
-public sealed class MarchAdditionalCost : IAdditionalCost
+public sealed class MarchAdditionalCost : IReducesTotalCost
 {
     /// <summary>The spell being cast with the March cost. The exiled
     /// cards must be in the caster's hand AND distinct from this card —

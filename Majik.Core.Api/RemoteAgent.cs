@@ -1382,12 +1382,14 @@ public sealed class RemoteAgent : IPlayerAgent
 
     /// <summary>
     /// Upper bound on X for a spell being cast with {X} in its mana cost
-    /// (CR 601.2b / 601.2f): (floating mana + one activation of every untapped
-    /// mana source − the rest of the effective cost with X = 0) ÷ number of {X}
-    /// symbols. Null when the source has no {X} mana cost or is already on the
-    /// battlefield (X chosen during resolution or for an activated ability —
-    /// the engine knows no bound there). A hint only: it can under-count
-    /// variable-output mana abilities, so it is never enforced.
+    /// (CR 601.2b / 601.2f): the largest X whose total cost (X for each {X}
+    /// symbol, then every tax, reduction and minimum such as Trinisphere's)
+    /// the floating mana plus one activation of every untapped mana source
+    /// covers, by <see cref="Majik.Core.Costs.CostReduction.LargestAffordableX"/>,
+    /// the rule the bots use. Null when the source has no {X} mana cost or is
+    /// already on the battlefield (X chosen during resolution or for an
+    /// activated ability: the engine knows no bound there). A hint only: it
+    /// can under-count variable-output mana abilities, so it is never enforced.
     /// </summary>
     private int? AffordableMaxX(GameContext? ctx, ICard? source)
     {
@@ -1397,10 +1399,9 @@ public sealed class RemoteAgent : IPlayerAgent
         }
         try
         {
-            var xSymbols = Math.Max(1, card.ManaCost.Count(ch => ch == 'X' || ch == 'x'));
-            var rest = Majik.Core.Costs.CostReduction.TotalCost(card, _player, ctx?.AllPlayers).CheapestTotal;
             var available = PriorityLegalActions.PotentialMana(_player, Layers);
-            return Math.Max(0, (available - rest) / xSymbols);
+            return Majik.Core.Costs.CostReduction.LargestAffordableX(
+                card, _player, ctx?.AllPlayers, total => total.CheapestTotal <= available, upTo: available) ?? 0;
         }
         catch (InvalidOperationException)
         {

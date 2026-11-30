@@ -434,8 +434,8 @@ public sealed class SpellCastFlow
             if (payManaCost != null || payManaCostAsync != null)
             {
                 baseManaCost = Majik.Core.Costs.CostReduction.TotalCost(
-                    card, caster, ctx.AllPlayers, alternativeCost, mergedAdditional);
-                if (preChosenX is { } px && px > 0 && definition.XInManaCost) baseManaCost = baseManaCost.AddGenericCost(px);
+                    card, caster, ctx.AllPlayers, alternativeCost, mergedAdditional,
+                    xValue: definition.XInManaCost ? preChosenX : null);
             }
             BuildAndPrecheckEscalateCosts(escalate, card, caster, modeChoice.Count - 1, mergedAdditional, baseManaCost);
         }
@@ -1495,12 +1495,10 @@ public sealed class SpellCastFlow
         // CR 601.2f — the single calculation (issue 3779): an alternative cost,
         // including a cast without paying the mana cost ({0}), is taxed,
         // reduced and held to a minimum like the mana cost.
+        // The chosen X is part of the total (issue 3803), and so is a March's
+        // reduction (IReducesTotalCost), before the minimum.
         var totalCost = Majik.Core.Costs.CostReduction.TotalCost(
-            card, caster, ctx.AllPlayers, alternativeCost, mergedAdditional);
-        if (xValue is { } xv && xv > 0)
-        {
-            totalCost = totalCost.AddGenericCost(xv);
-        }
+            card, caster, ctx.AllPlayers, alternativeCost, mergedAdditional, xValue: xValue);
 
         if (delveCost != null)
         {
@@ -1542,17 +1540,6 @@ public sealed class SpellCastFlow
             }
         }
 
-        // CR 601.2f + CR 117.7c — March cycle generic reduction (cards
-        // exiled from hand in the additional-cost loop above). {2} per
-        // exiled card, floored at zero. Applied AFTER X is folded into
-        // Generic so the reduction can eat the X portion uniformly.
-        foreach (var addCost in mergedAdditional)
-        {
-            if (addCost is MarchAdditionalCost march && march.ReductionAmount > 0)
-            {
-                totalCost = march.ApplyTo(totalCost);
-            }
-        }
 
         return totalCost;
     }
