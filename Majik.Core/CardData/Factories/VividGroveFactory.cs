@@ -170,7 +170,7 @@ public static class VividGroveFactory
                 canActivateCheck: () => land.Zone == ZoneType.Battlefield
                                         && !land.IsTapped
                                         && land.Counters.Count(CounterType.Charge) > 0,
-                additionalCostPayer: _ => RemoveOneChargeCounter(land)));
+                additionalCostPayer: ManaAbilityCosts.Other("Removes a charge counter", _ => RemoveOneChargeCounter(land))));
         }
 
         return land;

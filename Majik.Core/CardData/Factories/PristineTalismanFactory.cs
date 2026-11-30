@@ -75,7 +75,7 @@ public static class PristineTalismanFactory
             controller: owner,
             manaGenerated: ManaCost.Parse("C"),
             canActivateCheck: () => !talisman.IsTapped,
-            additionalCostPayer: p => p.GainLife(1)));
+            additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "You gain 1 life"), p => p.GainLife(1))));
 
         return talisman;
     }

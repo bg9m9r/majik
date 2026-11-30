@@ -919,7 +919,7 @@ public static class CardDefRuntime
             controller: controller,
             manaGenerated: produced,
             canActivateCheck: () => !permanent.IsTapped && controller.ManaPool.CanPay(extra),
-            additionalCostPayer: p => p.PayMana(extra));
+            additionalCostPayer: ManaAbilityCosts.PayMana(extra));
     }
 
     internal static ITriggerCondition BuildJsonTrigger(TriggerDefinition definition, ICard card) =>

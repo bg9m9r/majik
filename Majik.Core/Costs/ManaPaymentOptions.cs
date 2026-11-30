@@ -29,6 +29,10 @@ public enum ManaPaymentProblemKind
     SourceSpentByCost,
     /// <summary>The untapped sources cannot pay, together.</summary>
     TooFewSources,
+    /// <summary>Only a source whose ability costs the player's last life can
+    /// pay (Mana Confluence, a horizon land or a painland at 1 life): auto-pay
+    /// never pays it (CR 119.4, #4023). Name it to use it.</summary>
+    WouldPayLastLife,
     /// <summary>A named source cannot pay any part of this cost: it is tapped,
     /// has no mana ability that can be activated now, makes only mana this
     /// payment may not spend, or makes nothing the cost still needs.</summary>
@@ -99,7 +103,7 @@ public sealed partial class ManaPaymentResolver
                 card,
                 helping.Select(a => a.ManaGenerated.TotalValue == 0 ? "{?}" : a.ManaGenerated.ToBraceString()).Distinct().ToList(),
                 onlyItself,
-                !spends ? null
+                !spends ? ExtraCostNote(helping)
                     : onlyItself ? $"Sacrifices {card.Name}"
                     : $"{card.Name}'s mana ability sacrifices or discards something"));
         }
@@ -144,7 +148,7 @@ public sealed partial class ManaPaymentResolver
         if (perm.IsTapped) return $"{source.Name} is tapped.";
         var all = EffectiveManaAbilities.For(perm, _layers);
         if (all.Count == 0) return $"{source.Name} has no mana ability.";
-        var activatable = all.Where(SafeCanActivate).ToList();
+        var activatable = all.Where(CouldActivate).ToList();
         if (activatable.Count == 0) return $"{source.Name}'s mana ability cannot be activated now.";
         if (HelpingAbilities(perm, cost, pool, spend).Count > 0) return null;
         // Would one of its restricted abilities have helped? Then that is why.
@@ -160,7 +164,7 @@ public sealed partial class ManaPaymentResolver
     /// a Phyrexian pip can be paid with its colour).</summary>
     private List<IManaAbility> HelpingAbilities(Permanent perm, ManaCost cost, ManaPool pool, ManaSpendContext? spend) =>
         EffectiveManaAbilities.For(perm, _layers)
-            .Where(a => Permitted(a, spend) && SafeCanActivate(a)
+            .Where(a => Permitted(a, spend) && CouldActivate(a)
                 && cost.HybridResolutions().Any(plain => Helps(plain, cost.PhyrexianPips, pool, a.ManaGenerated)))
             .ToList();
 
@@ -209,6 +213,17 @@ public sealed partial class ManaPaymentResolver
                 : new(ManaPaymentProblemKind.WouldSacrificeOrDiscard, givers,
                     $"Auto-pay will not pay the sacrifice or discard cost of {names}'s mana ability; name the source to pay with it.");
         }
+        // #4023 — a source auto-pay does not use: one that costs the last life (CR 119.4).
+        if (TrySelectSourcesAllowing(payer, cost, a => CostsLastLife(a, payer) && !a.CostSacrificesOrDiscards,
+                out var withLastLife, exclude, spend))
+        {
+            var lifers = withLastLife.Sources.OfType<Permanent>()
+                .Where(p => EffectiveManaAbilities.For(p, _layers)
+                    .Where(a => Permitted(a, spend) && SafeCanActivate(a)).All(a => CostsLastLife(a, payer)))
+                .Cast<ICard>().ToList();
+            return new(ManaPaymentProblemKind.WouldPayLastLife, lifers,
+                $"Auto-pay will not pay your last life for {NameList(lifers)}; name {(lifers.Count == 1 ? "it" : "them")} to pay with {(lifers.Count == 1 ? "it" : "them")}.");
+        }
         // Mana this payment may not spend (CR 106.4).
         if (spend is not null
             && TrySelectSourcesAllowing(payer, cost, _ => true, out var unrestricted, exclude, spend: null))
@@ -232,6 +247,20 @@ public sealed partial class ManaPaymentResolver
         }
         return new(ManaPaymentProblemKind.TooFewSources, Array.Empty<ICard>(),
             $"Your untapped sources cannot pay {cost.ToBraceString()}.");
+    }
+
+    /// <summary>#4023 — what using the source costs beyond tapping it, from the
+    /// costs its helping abilities declare (<see cref="ManaAbility.ExtraCost"/>):
+    /// one note when they all cost the same, each ability's own when they
+    /// differ, null when none costs anything more.</summary>
+    private static string? ExtraCostNote(IReadOnlyList<IManaAbility> helping)
+    {
+        var withCost = helping.Where(a => a.ExtraCost is { Note.Length: > 0 }).ToList();
+        if (withCost.Count == 0) return null;
+        var notes = withCost.Select(a => a.ExtraCost!.Note).Distinct().ToList();
+        if (withCost.Count == helping.Count && notes.Count == 1) return notes[0];
+        return string.Join("; ", withCost.GroupBy(a => a.ExtraCost!.Note).Select(g =>
+            $"{string.Join(", ", g.Select(a => a.ManaGenerated.ToBraceString()).Distinct())}: {g.Key}"));
     }
 
     private static string RestrictionText(IEnumerable<IManaAbility> abilities)
