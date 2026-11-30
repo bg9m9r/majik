@@ -1283,7 +1283,7 @@ public sealed class RemoteAgent : IPlayerAgent
     /// </summary>
     public Task<IReadOnlyList<object>> ChooseAsync(
         GameContext ctx, ChoiceRequest req, CancellationToken ct = default)
-        => ChooseCoreAsync(ctx, req, ct, label: null, decorate: null);
+        => ChooseCoreAsync(ctx, req, ct, label: null, decorate: null, cancellable: req?.Cancellable == true);
 
     // The interface's "pick zero or one card" shims (ChooseFromHand /
     // ChooseFromBattlefield / ChooseFromPile) document null as a decline the
@@ -1686,8 +1686,8 @@ public sealed class RemoteAgent : IPlayerAgent
                 o.Source.InstanceId, StateSnapshotter.DisplayName(o.Source, _player),
                 o.Produces, o.SpendsPermanent, o.CostNote)).ToList(),
             options?.AutoPayUnavailable is { } why ? ToDto(why) : null,
-            phyrexian, phyrexian is null ? null : _player.LifeTotal));
-
+            phyrexian, phyrexian is null ? null : _player.LifeTotal,
+            options?.AutoPayCosts));
         try
         {
             return ChooseManaSourcesAsync(ctx, cost, ct);

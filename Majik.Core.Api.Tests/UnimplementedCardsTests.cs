@@ -204,7 +204,7 @@ public class UnimplementedCardsTests
     private static readonly IReadOnlyDictionary<string, int> DeckCardsNotImplemented = new Dictionary<string, int>(StringComparer.Ordinal)
     {
         // PartialTemplateBinds (c): spells bound with part of their text dropped.
-        ["Ancient Stirrings"] = 3941, ["Anger of the Gods"] = 3940, ["Damnation"] = 3939,
+        ["Ancient Stirrings"] = 3941, ["Damnation"] = 3939,
         ["Expressive Iteration"] = 3942, ["Faithful Mending"] = 3936, ["Faithless Looting"] = 3936,
         ["Galvanic Blast"] = 3991, ["Glimpse the Impossible"] = 3943, ["Kozilek's Return"] = 3944,
         ["Manamorphose"] = 3945, ["March of Wretched Sorrow"] = 3991,
@@ -257,7 +257,6 @@ public class UnimplementedCardsTests
         "Mistrise Village",      // "can't be countered" on the next spell: no change visible
         "Ranger-Captain of Eos", // "can't cast noncreature spells this turn": no change visible
         "Welding Jar",           // a regeneration shield: no change visible
-        "Witherbloom Charm",     // the probe's mode changed nothing in the position
     ];
 
     [Fact]

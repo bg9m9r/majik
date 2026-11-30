@@ -211,6 +211,7 @@ public static class StateSnapshotter
     private static CardSnapshotDto SnapshotFaceUp(ICard card, bool includeImprints, Player? viewer)
     {
         var f = BuildPermanentFields(card);
+        var chars = CharacteristicsOf(card);
 
         // CR 702.49 — imprinted cards are exiled face up: visible to all.
         IReadOnlyList<CardSnapshotDto> imprinted = System.Array.Empty<CardSnapshotDto>();
@@ -242,7 +243,39 @@ public static class StateSnapshotter
             Counters: f.Counters,
             ImprintedCards: imprinted,
             Keywords: keywords.Enforced,
-            UnprovenKeywords: keywords.Unproven);
+            UnprovenKeywords: keywords.Unproven,
+            Colors: chars.Colors,
+            Supertypes: chars.Supertypes,
+            Subtypes: chars.Subtypes,
+            ManaValue: chars.ManaValue,
+            Loyalty: chars.Loyalty);
+    }
+
+    /// <summary>#4118 — a card's colours, supertypes, subtypes, mana value and
+    /// loyalty: through the layers on the battlefield (CR 613), as printed
+    /// elsewhere.</summary>
+    internal sealed record Characteristics(
+        IReadOnlyList<string> Colors, IReadOnlyList<string> Supertypes, IReadOnlyList<string> Subtypes,
+        int ManaValue, int? Loyalty);
+
+    private static readonly ManaColor[] ColorOrder = { ManaColor.White, ManaColor.Blue, ManaColor.Black, ManaColor.Red, ManaColor.Green };
+
+    internal static Characteristics CharacteristicsOf(ICard card)
+    {
+        var layered = card is Permanent { ActiveEffects: { } fx, Zone: ZoneType.Battlefield } perm ? fx.Compute(perm) : null;
+        IEnumerable<ManaColor> colors = layered?.Colors ?? (IEnumerable<ManaColor>)Majik.Core.Cards.CardColors.GetColors(card);
+        var colorSet = colors.ToHashSet();
+        var supertypes = layered?.Supertypes.AsEnumerable() ?? card.Supertypes;
+        var subtypes = layered?.Subtypes.AsEnumerable() ?? card.Subtypes;
+        int? loyalty = card is Planeswalker pw
+            ? (card.Zone == ZoneType.Battlefield ? pw.Loyalty : pw.StartingLoyalty)
+            : null;
+        return new Characteristics(
+            ColorOrder.Where(colorSet.Contains).Select(c => c.ToString()).ToList(),
+            supertypes.Select(s => s.ToString()).ToList(),
+            subtypes.Select(s => s.ToString()).ToList(),
+            card.Zone == ZoneType.Stack ? Majik.Core.Rules.SpellManaValue.Of(card) : card is Card c ? c.ManaCostValue.TotalValue : 0,
+            loyalty);
     }
 
     /// <summary>
@@ -682,7 +715,9 @@ public static class StateSnapshotter
             Id: spell.Id,
             Kind: "Spell",
             ControllerId: spell.Controller.Id,
-            Description: spell.Card.Name),
+            Description: spell.Card.Name,
+            // #4118 — the spell's card, with its characteristics on the stack.
+            Card: HidesFaceDownSource(spell.Card, viewer) ? null : SnapshotCard(spell.Card, includeImprints: false, viewer)),
         ITriggeredAbility t => new StackObjectDto(
             Id: t.Id,
             Kind: "TriggeredAbility",

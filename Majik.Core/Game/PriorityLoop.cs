@@ -510,6 +510,15 @@ public sealed class PriorityLoop
                 // pass priority. The activator handles tapping + adding to
                 // pool synchronously; HoldsPriority below keeps the same
                 // player on the prompt so they can chain into a cast.
+                // CR 605.3a / 701.21a — a cost that sacrifices a permanent the
+                // player chooses (Phyrexian Tower, Phyrexian Altar, Gilded
+                // Goose) is chosen first, with Cancel (CR 732.1).
+                if (mana.Ability is Majik.Core.Abilities.ManaAbility { SacrificeChoiceCost: { } sacrifice } concrete
+                    && concrete.CanActivate())
+                {
+                    await SacrificeCostPrompt.ChooseAsync(sacrifice, (sacrifice as Majik.Core.Costs.ICost)?.Description ?? "add mana", actor, mana.Source,
+                        _agents[actor], ctx, ct).ConfigureAwait(false);
+                }
                 _manaAbilityDispatcher(actor, mana);
                 break;
             case PriorityAction.PassAction:
