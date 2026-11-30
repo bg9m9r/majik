@@ -48,9 +48,10 @@ public sealed class SpellManaSpendInAGameTests
             new Seat(Hand: new[] { spell }, Battlefield: lands, Library: new[] { "Island", "Island", "Island" }),
             new Seat());
         var card = t.In(t.Alice, ZoneType.Hand, spell);
-        // Named: every land whose mana this spell may spend (the Ziggurat makes none for a noncreature spell).
-        var landIds = t.Alice.Zones.Battlefield.GetCards().Where(c => c.Name != "Ancient Ziggurat").Select(c => c.InstanceId).ToList();
-        if (nameTheSources) t.ManaAnswer = _ => new ChooseManaCommand(landIds);
+        // Named: the sources the prompt lists (#3916). The Ziggurat makes no mana
+        // for a noncreature spell, and Cavern of Souls' {C} pays no part of a
+        // one-coloured cost, so neither is listed.
+        if (nameTheSources) t.ManaAnswer = p => new ChooseManaCommand(p.ManaPayment!.PayableSources!.Select(s => s.PermanentId).ToList());
         t.PreferTargets.Add(t.Bob.Id);
         bool? offered = null;
         bool? autoPayShown = null;
@@ -127,7 +128,7 @@ public sealed class SpellManaSpendInAGameTests
             return new CastSpellCommand(shock.InstanceId, Array.Empty<Guid>(), null, null);
         });
 
-        t.Problems.Should().ContainSingle(s => s.StartsWith("ChooseManaCommand rejected") && s.Contains("cannot pay {R} for Shock"));
+        t.Problems.Should().ContainSingle(s => s.StartsWith("ChooseManaCommand rejected") && s.Contains("Ancient Ziggurat's mana can be spent only on a creature spell, not on this"));
         ziggurat.IsTapped.Should().BeFalse();
         mountain.IsTapped.Should().BeTrue();
         t.Bob.LifeTotal.Should().Be(18);
@@ -206,7 +207,7 @@ public sealed class SpellManaSpendInAGameTests
         });
 
         silence.Zone.Should().Be(ZoneType.Battlefield);
-        t.Problems.Should().ContainSingle(s => s.StartsWith("ChooseManaCommand rejected") && s.Contains("cannot pay {R} for Lightning Bolt"));
+        t.Problems.Should().ContainSingle(s => s.StartsWith("ChooseManaCommand rejected") && s.Contains("Talisman of Impulse's mana ability cannot be activated now"));
         talisman.IsTapped.Should().BeFalse();
         mountain.IsTapped.Should().BeTrue();
         t.Bob.LifeTotal.Should().Be(17);

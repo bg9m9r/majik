@@ -89,7 +89,7 @@ public sealed class ActivationManaSpendInAGameTests
         });
 
         sent.Should().BeTrue();
-        t.Problems.Should().ContainSingle(s => s.StartsWith("ChooseManaCommand rejected") && s.Contains("cannot pay {R}"));
+        t.Problems.Should().ContainSingle(s => s.StartsWith("ChooseManaCommand rejected") && s.Contains("Ancient Ziggurat's mana can be spent only on a creature spell"));
         ((Permanent)ziggurat).IsTapped.Should().BeFalse("the refused answer tapped nothing");
         mountain.IsTapped.Should().BeTrue("auto-pay paid {R} with the Mountain");
         t.Bob.LifeTotal.Should().Be(18, "Lavamancer deals 2 damage to Bob");
