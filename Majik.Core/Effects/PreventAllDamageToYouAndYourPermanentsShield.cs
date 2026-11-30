@@ -24,7 +24,7 @@ namespace Majik.Core.Effects;
 /// Auto-drops at cleanup via <see cref="IEndOfTurnExpirable"/>.
 /// </summary>
 public sealed class PreventAllDamageToYouAndYourPermanentsShield
-    : IReplacementEffect<DamageIntent>, IEndOfTurnExpirable
+    : IDamagePrevention, IEndOfTurnExpirable
 {
     private readonly Player _beneficiary;
 

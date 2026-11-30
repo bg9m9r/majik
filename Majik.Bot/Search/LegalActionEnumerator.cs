@@ -90,6 +90,9 @@ internal static class LegalActionEnumerator
                     break;
                 case PriorityAction.CastSpell cast when cast.MdfcBackFace != true:
                     if (!BotAimsIt(cast.Card, self, ctx)) continue;
+                    // #3961 — not for an X that does nothing (a Walking
+                    // Ballista at X = 0 dies; a Chalice at 0 locks nothing).
+                    if (cast.AlternativeCost is null && XCastRule.WastesTheCard(ctx, self, cast.Card)) continue;
                     break;
                 // #3699 — not when the only target left is a permanent its
                 // own cost sacrifices (Ghost Quarter aimed at itself).

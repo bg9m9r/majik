@@ -60,7 +60,7 @@ public class KorFirewalkerFactoryTests
     [Fact]
     public void KorFirewalker_Identity_KorSoldier_2_2_AtCostW()
     {
-        var c = KorFirewalkerFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(KorFirewalkerFactory.Create(_alice));
 
         c.Name.Should().Be("Kor Firewalker");
         c.ManaCost.Should().Be("{W}{W}");
@@ -79,7 +79,7 @@ public class KorFirewalkerFactoryTests
     [Fact]
     public void KorFirewalker_HasProtectionFromRed_NotOtherColors()
     {
-        var c = KorFirewalkerFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(KorFirewalkerFactory.Create(_alice));
 
         c.Abilities.OfType<ProtectionAbility>().Should().ContainSingle()
             .Which.Quality.Should().Be("red");
@@ -99,7 +99,7 @@ public class KorFirewalkerFactoryTests
     [Fact]
     public void KorFirewalker_HasSingleTriggeredAbility()
     {
-        var card = KorFirewalkerFactory.Create(_alice);
+        var card = Majik.Core.Tests.Helpers.PrintedKeywords.With(KorFirewalkerFactory.Create(_alice));
         card.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1);
     }
 
@@ -110,7 +110,7 @@ public class KorFirewalkerFactoryTests
         var stack = new Majik.Core.Stack.Stack(bus);
         var triggers = new TriggerManager(stack, bus);
 
-        var fw = KorFirewalkerFactory.Create(_alice, triggers);
+        var fw = Majik.Core.Tests.Helpers.PrintedKeywords.With(KorFirewalkerFactory.Create(_alice, triggers));
         PlaceOnBattlefield(_alice, fw);
 
         // Bob casts a red spell (Lightning Bolt, {R}).
@@ -133,7 +133,7 @@ public class KorFirewalkerFactoryTests
         var stack = new Majik.Core.Stack.Stack(bus);
         var triggers = new TriggerManager(stack, bus);
 
-        var fw = KorFirewalkerFactory.Create(_alice, triggers);
+        var fw = Majik.Core.Tests.Helpers.PrintedKeywords.With(KorFirewalkerFactory.Create(_alice, triggers));
         PlaceOnBattlefield(_alice, fw);
 
         bus.Publish(new SpellCastEvent(NewSpell(_alice, "Shock", "{R}")));
@@ -154,7 +154,7 @@ public class KorFirewalkerFactoryTests
         var stack = new Majik.Core.Stack.Stack(bus);
         var triggers = new TriggerManager(stack, bus);
 
-        var fw = KorFirewalkerFactory.Create(_alice, triggers);
+        var fw = Majik.Core.Tests.Helpers.PrintedKeywords.With(KorFirewalkerFactory.Create(_alice, triggers));
         PlaceOnBattlefield(_alice, fw);
 
         bus.Publish(new SpellCastEvent(NewSpell(_bob, "Lightning Helix", "{R}{W}")));
@@ -169,7 +169,7 @@ public class KorFirewalkerFactoryTests
         var stack = new Majik.Core.Stack.Stack(bus);
         var triggers = new TriggerManager(stack, bus);
 
-        var fw = KorFirewalkerFactory.Create(_alice, triggers);
+        var fw = Majik.Core.Tests.Helpers.PrintedKeywords.With(KorFirewalkerFactory.Create(_alice, triggers));
         PlaceOnBattlefield(_alice, fw);
 
         // Bob casts a blue spell — not red, no trigger.
@@ -181,7 +181,7 @@ public class KorFirewalkerFactoryTests
     [Fact]
     public void Trigger_OnlyActiveOnBattlefield()
     {
-        var card = KorFirewalkerFactory.Create(_alice);
+        var card = Majik.Core.Tests.Helpers.PrintedKeywords.With(KorFirewalkerFactory.Create(_alice));
         var trigger = card.Abilities.OfType<TriggeredAbility>().Single();
 
         trigger.ActiveZones.Should().Contain(ZoneType.Battlefield);
