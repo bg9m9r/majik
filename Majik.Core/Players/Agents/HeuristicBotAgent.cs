@@ -110,14 +110,16 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         }
 
         // 2. Highest-priority affordable spell across hand+graveyard.
-        if (PickHighestPriorityCast(ctx, sorceryWindow) is { } castAction)
+        if (PickHighestPriorityCast(ctx, sorceryWindow) is { } castAction
+            && !BotLifePolicy.Refuses(castAction, ctx.Self))
         {
             return Task.FromResult<PriorityAction>(castAction);
         }
 
         // 3. CR 602 activated-ability hook.
         var fired = PickActivatedAbility(ctx);
-        if (fired != null)
+        if (fired != null
+            && !BotLifePolicy.Refuses(new PriorityAction.ActivateAbility(fired, Array.Empty<object>()), ctx.Self))
         {
             _lastAbilityProposed = fired.Id;
             _sacrificedByActivation = TargetPoolDefaults.SacrificedByCosts(fired);
@@ -442,7 +444,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             // Blood Moon a Steam Vents makes only {R}.
             .Where(p => HasActivatableManaAbility(p, spend))
             .Count();
-        if (untapped < cost.TotalValue + reserve) return false;
+        if (untapped < cost.CheapestTotal + reserve) return false;
         return TryPickManaSources(self, cost, spend) != null;
     }
 
@@ -591,6 +593,17 @@ public sealed class HeuristicBotAgent : IPlayerAgent
 
     private static bool HasActivatableManaAbility(Permanent p, Majik.Core.Mana.ManaSpendContext spend) => ActivatableManaAbilities(p, spend).Any();
     private static List<ICard>? TryPickManaSources(Player self, ManaCost cost, Majik.Core.Mana.ManaSpendContext spend)
+    {
+        // CR 107.4e (#3718) — a hybrid pip is paid by one of its halves: the
+        // cost is affordable when one of its plain resolutions is.
+        foreach (var plain in cost.HybridResolutions())
+        {
+            if (TryPickPlainManaSources(self, plain, spend) is { } picked) return picked;
+        }
+        return null;
+    }
+
+    private static List<ICard>? TryPickPlainManaSources(Player self, ManaCost cost, Majik.Core.Mana.ManaSpendContext spend)
     {
         // CR 305.6 — same null-layers fallback as CanAffordWithReserve.
         // When the bot is wired with a ContinuousEffectsService accessor
@@ -866,7 +879,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // of casting the bot proposed (an alternative cost when it chose one).
         var alternative = _lastProposed == source.InstanceId ? _lastProposedAlternative : null;
         var nonXCost = Majik.Core.Costs.CostReduction
-            .TotalCost(source, ctx.Self, ctx.AllPlayers, alternative).TotalValue;
+            .TotalCost(source, ctx.Self, ctx.AllPlayers, alternative).CheapestTotal;
         var available = Math.Max(0, untapped - nonXCost);
 
         // Lethal-face heuristic: if there's an opponent at low life and the

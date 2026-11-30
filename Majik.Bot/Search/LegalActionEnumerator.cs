@@ -75,6 +75,8 @@ internal static class LegalActionEnumerator
 
         foreach (var action in offered)
         {
+            // #3925 — the bot does not pay its last life (CR 119.4 allows it).
+            if (Majik.Core.Players.Agents.BotLifePolicy.Refuses(action, self)) continue;
             switch (action)
             {
                 case PriorityAction.PlayLand:
@@ -164,7 +166,7 @@ internal static class LegalActionEnumerator
             if (cost is Majik.Core.Costs.ManaCostCost manaCostCost)
             {
                 // Mana portion: affordable by tapping — same model as casting.
-                if (manaCostCost.Cost.TotalValue > manaAvailable)
+                if (manaCostCost.Cost.CheapestTotal > manaAvailable)
                     return false;
             }
             else if (!cost.CanPay(self))

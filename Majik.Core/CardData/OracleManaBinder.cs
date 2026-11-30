@@ -417,7 +417,7 @@ public static class OracleManaBinder
                     {
                         if (payLifeLand.IsTapped) return false;
                         var c = payLifeLand.Controller ?? controller;
-                        return c.LifeTotal > 2;
+                        return Majik.Core.Rules.LifePayment.CanPay(c, 2);
                     },
                     additionalCostPayer: p => p.LoseLife(2));
                 boseiju.ProvenanceReaction = MarkUncounterableIfInstantOrSorcery;
@@ -466,7 +466,7 @@ public static class OracleManaBinder
                         {
                             if (payLifeLand.IsTapped) return false;
                             var c = payLifeLand.Controller ?? controller;
-                            return c.LifeTotal >= 1;
+                            return Majik.Core.Rules.LifePayment.CanPay(c, 1);
                         },
                         additionalCostPayer: c => c.LoseLife(1)));
                 }
