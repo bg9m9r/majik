@@ -78,8 +78,13 @@ public sealed record ChoiceRequest(
     IReadOnlyList<object> Candidates,
     BotIntent Intent = BotIntent.None,
     bool Optional = false,
-    Func<GameContext, IReadOnlyList<object>>? CandidateGatherer = null)
+    Func<GameContext, IReadOnlyList<object>>? CandidateGatherer = null,
+    ReflexiveTrade? Trade = null)
 {
+    // Trade: on a reflexive "you may" (CR 603.12), what saying yes gives up and
+    // what the trigger would target, for a bot to weigh
+    // (SacrificeTradePolicy). Not shown to a person; null elsewhere.
+
     /// <summary>
     /// Materialize the live candidate pool — the union of <see cref="Candidates"/>
     /// and any objects produced by <see cref="CandidateGatherer"/> (deduped by

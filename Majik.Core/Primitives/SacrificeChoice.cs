@@ -21,17 +21,20 @@ public static class SacrificeChoice
 
     /// <summary>
     /// Ask <paramref name="player"/> which permanent of the kind to sacrifice.
-    /// Returns null when none is eligible or the resolver declines.
+    /// Returns null when none is eligible or the resolver declines. The
+    /// prompt carries <see cref="BotIntent.Sacrifice"/> and lists the
+    /// candidates least valuable first (<see cref="SacrificeTradePolicy"/>),
+    /// so a bot gives up its least valuable permanent.
     /// </summary>
     public static async ValueTask<Permanent?> ChooseAsync(
         ResolutionContext rc,
         Player player,
         Func<Permanent, bool> kind,
         string description,
-        BotIntent intent = BotIntent.None,
+        BotIntent intent = BotIntent.Sacrifice,
         Func<Permanent?>? resolver = null)
     {
-        var eligible = Eligible(player, kind);
+        var eligible = SacrificeTradePolicy.LeastValuableFirst(Eligible(player, kind));
         if (eligible.Count == 0) return null;
         var agent = rc.Agent ?? AgentRegistry.Get(player);
         if (agent is null || rc.Game is null)
@@ -48,7 +51,7 @@ public static class SacrificeChoice
             Min: 1,
             Max: 1,
             Candidates: eligible.Cast<object>().ToList(),
-            Intent: intent,
+            Intent: intent | BotIntent.Sacrifice,
             Optional: false), rc.Ct).ConfigureAwait(false);
         return chosen.OfType<Permanent>().FirstOrDefault(p => p.Zone == ZoneType.Battlefield);
     }

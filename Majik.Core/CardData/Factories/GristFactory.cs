@@ -81,16 +81,12 @@ namespace Majik.Core.CardData.Factories;
 ///   or planeswalker (CR 606 + CR 701.17 sacrifice + CR 603.3 reflexive trigger
 ///   + CR 701.7 destroy)</b>: activated through the priority loop as a sorcery-
 ///   speed loyalty ability — the loyalty cost is paid as it is put on the stack
-///   and the effect resolves off the stack (CR 606.3). The DESTROY half is a
-///   real agent-chosen target: the ability declares a <see cref="TargetRequest"/>
-///   (gathering every battlefield creature / planeswalker), the dispatch path
-///   prompts the activating player, and the effect destroys the CHOSEN permanent
-///   read off the <see cref="Abilities.ResolutionContext"/> (falling back to
-///   <paramref name="destroyTargetResolver"/> only on the legacy direct-activation
-///   path). The creature to sacrifice comes from <paramref name="sacrificeResolver"/>
-///   ("You MAY sacrifice" — a choice, not a target); no sacrifice chosen ⇒ the
-///   whole clause is skipped, and the "When you do" reflexive trigger (CR 603.3)
-///   is flattened: the destroy follows the sacrifice in the same resolution.
+///   and the effect resolves off the stack (CR 606.3). As it resolves, the
+///   controller is asked "you may" and then which creature to sacrifice
+///   (<see cref="SacrificeChoice"/>, a choice, not a target). Only if one is
+///   sacrificed does the destroy trigger, as its own reflexive ability
+///   (<see cref="ReflexiveTrigger"/>, CR 603.12) whose target is chosen when
+///   it is put on the stack, after the sacrifice.
 /// </summary>
 [CardName("Grist, the Hunger Tide")]
 public static class GristFactory
@@ -225,16 +221,22 @@ public static class GristFactory
                 Fx.Inline("You may sacrifice a creature. When you do, destroy target creature or planeswalker.", async rc =>
                 {
                     var controller = grist.Controller ?? owner;
-                    if (!controller.Zones.Battlefield.GetCards().OfType<Creature>().Any()) return;
+                    static bool IsCreature(Permanent p) => p is Creature;
+                    if (SacrificeChoice.Eligible(controller, IsCreature).Count == 0) return;
                     await ReflexiveTrigger.WhenYouDoAsync(rc, controller, may: true,
                         question: "Sacrifice a creature? When you do, destroy target creature or planeswalker (Grist, the Hunger Tide)",
                         intent: BotIntent.Removal,
+                        givesUp: () => SacrificeChoice.Eligible(controller, IsCreature),
                         action: async () =>
                         {
-                            var toSacrifice = await ChooseSacrificeAsync(rc, controller, sacrificeResolver)
-                                .ConfigureAwait(false);
+                            // CR 701.21 — which creature is a choice (not a
+                            // target); a supplied resolver decides only on the
+                            // direct-resolution path, and null from it declines.
+                            var toSacrifice = await SacrificeChoice.ChooseAsync(rc, controller, IsCreature,
+                                "Choose a creature to sacrifice (Grist, the Hunger Tide)",
+                                resolver: () => sacrificeResolver?.Invoke()?.FirstOrDefault()).ConfigureAwait(false);
                             if (toSacrifice is null || toSacrifice.Zone != ZoneType.Battlefield) return false;
-                            Fx.Sacrifice(toSacrifice); // CR 701.17
+                            Fx.Sacrifice(toSacrifice); // CR 701.21
                             return true;
                         },
                         trigger: () => ReflexiveTrigger.Create(grist, controller,
@@ -316,51 +318,4 @@ public static class GristFactory
             .Where(c => c.HasType(CardType.Creature) || c.HasType(CardType.Planeswalker))
             .Cast<object>()
             .ToList());
-
-    /// <summary>
-    /// CR 701.17 / 115.1 — "You may sacrifice a creature": prompt the controller
-    /// to choose one of THEIR creatures to sacrifice (sacrificing is a choice,
-    /// not targeting). Uses the live agent's unified <c>ChooseAsync</c> sink
-    /// (rendered by the portal as a <c>ChoiceCommand</c> — no new wire contract);
-    /// the yes/no before it models "you MAY" (<see cref="ReflexiveTrigger"/>). Falls back to
-    /// <paramref name="sacrificeResolver"/> only on the legacy direct-resolution
-    /// path where no live agent is threaded (<c>rc.Agent == null</c>). Returns
-    /// null when the controller declines or has no creature to sacrifice.
-    /// </summary>
-    private static async ValueTask<Creature?> ChooseSacrificeAsync(
-        ResolutionContext rc,
-        Player controller,
-        Func<IReadOnlyList<Creature>>? sacrificeResolver)
-    {
-        var eligible = controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
-            .ToList();
-        if (eligible.Count == 0) return null;
-
-        // A supplied resolver represents a PRE-MADE decision (bot policy / a
-        // test scripting the sacrifice), so honour it directly — and its choice
-        // wins over a generic prompt. Only when no resolver is wired do we go to
-        // the live agent (the human-play path).
-        var resolved = sacrificeResolver?.Invoke()?.FirstOrDefault();
-        if (resolved != null) return resolved;
-
-        // Legacy direct-resolution path (no live agent and no resolver): nothing
-        // to choose with → decline.
-        if (rc.Agent == null) return null;
-
-        // CR 701.17 / 115.1 — the controller already said yes to "you may
-        // sacrifice a creature" (ReflexiveTrigger.WhenYouDoAsync), so this is
-        // which creature: one, chosen through the ChoiceCommand prompt.
-        var req = new ChoiceRequest(
-            Kind: ChoiceKind.PickOne,
-            Description: "Choose a creature to sacrifice (Grist, the Hunger Tide)",
-            Min: 1,
-            Max: 1,
-            Candidates: eligible.Cast<object>().ToList(),
-            Intent: BotIntent.Removal,
-            Optional: false);
-
-        var chosen = await rc.Agent.ChooseAsync(rc.Game!, req, rc.Ct).ConfigureAwait(false);
-        return chosen.OfType<Creature>().FirstOrDefault();
-    }
 }

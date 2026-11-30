@@ -1,4 +1,6 @@
 using FluentAssertions;
+using Majik.Core.Api.Commands;
+using Majik.Core.Api.Tests.DeckValidation;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Zones;
@@ -36,6 +38,7 @@ public partial class FactorySpellsInAGameTests
         ((Planeswalker)t.Find(t.Alice, "Grist, the Hunger Tide", ZoneType.Battlefield)!).Loyalty;
 
     [Fact]
+    [Validates("Grist, the Hunger Tide", 3)]
     public async Task Grist_MinusTwo_Declined_SacrificesAndDestroysNothing()
     {
         var alice = GristSeat(["Memnite"], [GristSacrificeQuestion]);
@@ -54,6 +57,7 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
+    [Validates("Grist, the Hunger Tide", 3)]
     public async Task Grist_MinusTwo_SacrificeThenDestroyTargetCreature()
     {
         var alice = GristSeat(["Memnite"]);
@@ -69,6 +73,7 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
+    [Validates("Grist, the Hunger Tide", 3)]
     public async Task Grist_MinusTwo_SacrificeThenDestroyTargetPlaneswalker()
     {
         var alice = GristSeat(["Memnite"]);
@@ -84,6 +89,7 @@ public partial class FactorySpellsInAGameTests
     // The target is chosen after the sacrifice: the creature Alice sacrificed
     // is already in her graveyard and is not offered.
     [Fact]
+    [Validates("Grist, the Hunger Tide", 3)]
     public async Task Grist_MinusTwo_TheSacrificedCreatureIsNotOffered()
     {
         var alice = GristSeat(["Memnite"]);
@@ -99,6 +105,7 @@ public partial class FactorySpellsInAGameTests
     // Bolts the target in response, and the trigger does nothing (CR 608.2b).
     // The sacrifice still happened.
     [Fact]
+    [Validates("Grist, the Hunger Tide", 3)]
     public async Task Grist_MinusTwo_BobKillsTheTargetInResponse_TheTriggerDoesNothing()
     {
         var alice = GristSeat(["Memnite"]);
@@ -148,6 +155,7 @@ public partial class FactorySpellsInAGameTests
         var alice = new Seat { Battlefield = ["Agatha's Soul Cauldron", "Memnite"] };
         var bob = new Seat { Graveyard = ["Grizzly Bears"] };
         var t = Build(alice, bob);
+        var bobSaw = StacksBobHadPriorityOver(t);
 
         await Play(t, alice, bob, 1, 0,
             new Step(true, "Agatha's Soul Cauldron", () => true)
@@ -156,16 +164,43 @@ public partial class FactorySpellsInAGameTests
         t.Find(t.Bob, "Grizzly Bears", ZoneType.Exile).Should().NotBeNull();
         t.Kinds.Count(k => k == "A:ChooseTargetsCommand").Should().Be(2, "the {T} ability's target, then the reflexive trigger's");
         ((Permanent)t.Find(t.Alice, "Memnite", ZoneType.Battlefield)!).Counters.Count(Majik.Core.Counters.CounterType.PlusOnePlusOne).Should().Be(1);
+        bobSaw.Should().Contain(s => s.Contains(CauldronTrigger), "the trigger went on the stack and Bob had priority with it there (CR 603.3, 117.3b)");
+    }
+
+    /// <summary>The Cauldron's reflexive trigger as the stack shows it.</summary>
+    private const string CauldronTrigger = "Agatha's Soul Cauldron trigger";
+
+    /// <summary>The stack's objects (descriptions) each time Bob was given
+    /// priority.</summary>
+    private static List<string> StacksBobHadPriorityOver(Table t)
+    {
+        var seen = new List<string>();
+        t.Observe = p =>
+        {
+            if (p.PlayerId != t.Bob.Id || !p.ExpectedKinds.Contains(nameof(PassPriorityCommand))) return;
+            var stack = t.Facade.GetState().Stack;
+            lock (seen) seen.AddRange(stack.Select(s => s.Description));
+        };
+        return seen;
     }
 
     // CR 603.3d — with no creature to put the counter on, the trigger has no
-    // legal target and is not put on the stack; the exile still happened.
+    // legal target and is not put on the stack: no target is asked, nothing of
+    // it is ever on the stack, and Bob is never given priority over it. The
+    // exile still happened.
     [Fact]
     public async Task AgathasSoulCauldron_WithNoCreatureToTarget_TheTriggerIsRemoved_ButTheCardIsExiled()
     {
         var alice = new Seat { Battlefield = ["Agatha's Soul Cauldron"] };
         var bob = new Seat { Graveyard = ["Grizzly Bears"] };
         var t = Build(alice, bob);
+        var bobSaw = StacksBobHadPriorityOver(t);
+        var stacked = new List<string>();
+        t.Facade.EventBus.Subscribe<Majik.Core.Domain.DomainEvents.StackObjectAddedEvent>(e =>
+        {
+            if (e.StackObject is Majik.Core.Abilities.ITriggeredAbility { Source: ICard source })
+                lock (stacked) stacked.Add(source.Name + " trigger");
+        });
 
         await Play(t, alice, bob, 1, 0,
             new Step(true, "Agatha's Soul Cauldron", () => true)
@@ -173,6 +208,43 @@ public partial class FactorySpellsInAGameTests
 
         t.Find(t.Bob, "Grizzly Bears", ZoneType.Exile).Should().NotBeNull("the exile happened");
         t.Kinds.Count(k => k == "A:ChooseTargetsCommand").Should().Be(1, "only the {T} ability's target; the trigger had none to choose");
+        stacked.Should().NotContain(s => s.Contains(CauldronTrigger), "a trigger with no legal target is not put on the stack (CR 603.3d)");
+        bobSaw.Should().NotContain(s => s.Contains(CauldronTrigger), "so Bob is never given priority with it there");
+        bobSaw.Should().NotBeEmpty("Bob did have priority over the {T} ability itself");
+    }
+
+    // CR 608.2b — the trigger's only target is gone when it resolves: it does
+    // nothing at all, including its part that needs no target ("and you gain
+    // 3 life").
+    [Fact]
+    public async Task Sorin_PlusOne_BobBouncesTheTargetInResponse_NoDamageAndNoLife()
+    {
+        var alice = new Seat
+        {
+            Hand = ["Sorin, Imperious Bloodlord"], Battlefield = ["Vampire Nighthawk"],
+            Lands = [CardSubtype.Swamp, CardSubtype.Swamp, CardSubtype.Swamp],
+        };
+        var bob = new Seat { Hand = ["Unsummon"], Battlefield = ["Grizzly Bears"], Lands = [CardSubtype.Island] };
+        var t = Build(alice, bob);
+
+        var steps = new[]
+        {
+            new Step(true, "Sorin, Imperious Bloodlord", () => true),
+            new Step(true, "Sorin, Imperious Bloodlord", () => true)
+            { Activate = true, Loyalty = true, Ability = 1, From = ZoneType.Battlefield, Targets = ["Grizzly Bears"] },
+            new Step(false, "Unsummon", () =>
+                t.Find(t.Alice, "Vampire Nighthawk", ZoneType.Graveyard) is not null
+                && t.Find(t.Bob, "Grizzly Bears", ZoneType.Battlefield) is not null)
+            { Targets = ["Grizzly Bears"] },
+        };
+        var done = await Play(t, alice, bob, 1, 0, steps);
+
+        done.Should().Contain(steps[2], "Bob had priority with the reflexive trigger on the stack");
+        t.Find(t.Bob, "Grizzly Bears", ZoneType.Hand).Should().NotBeNull("Bob returned his creature to his hand");
+        t.Find(t.Alice, "Vampire Nighthawk", ZoneType.Graveyard).Should().NotBeNull("the sacrifice happened");
+        t.Alice.LifeTotal.Should().Be(20, "its only target was gone, so the trigger did nothing: no life gained (CR 608.2b)");
+        t.Bob.LifeTotal.Should().Be(20);
+        ((Planeswalker)t.Find(t.Alice, "Sorin, Imperious Bloodlord", ZoneType.Battlefield)!).Loyalty.Should().Be(5);
     }
     // Sorin, Imperious Bloodlord's second +1: "You may sacrifice a Vampire.
     // When you do, Sorin deals 3 damage to any target and you gain 3 life."

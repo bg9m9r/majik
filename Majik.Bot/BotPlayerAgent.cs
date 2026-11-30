@@ -400,6 +400,13 @@ public sealed class BotPlayerAgent : IPlayerAgent
         {
             var candidates = req.Candidates ?? Array.Empty<object>();
 
+            // CR 603.12 / 701.21 — a reflexive "you may" trade and a choice of
+            // which permanent to sacrifice: the shared policy both bot agents
+            // use (decline a trade that buys nothing; give up the least
+            // valuable permanent).
+            if (SacrificeTradePolicy.TryChoose(ctx, req, out var policyAnswer))
+                return policyAnswer;
+
             // CR 712.3 — MDFC face prompt: route the face choice through
             // MdfcFacePolicy (deliberate land-vs-spell pick) instead of the
             // first-candidate default, which always picks the front face and so

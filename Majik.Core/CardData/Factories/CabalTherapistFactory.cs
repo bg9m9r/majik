@@ -163,6 +163,7 @@ public static class CabalTherapistFactory
                 await ReflexiveTrigger.WhenYouDoAsync(ctx, controller, may: true,
                     question: "Sacrifice a creature? When you do, name a nonland card; target player reveals their hand and discards all cards with that name (Cabal Therapist)",
                     intent: BotIntent.Discard,
+                    givesUp: () => SacrificeChoice.Eligible(controller, p => p is Creature),
                     action: async () =>
                     {
                         var sacrificed = await SacrificeChoice.ChooseAsync(ctx, controller, p => p is Creature,

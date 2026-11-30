@@ -103,6 +103,10 @@ public static class ReflexiveTrigger
     /// <paramref name="action"/> runs and reports whether it happened (a
     /// sacrifice with nothing to sacrifice did not). Only then is the trigger
     /// built and fired. Returns whether the action happened.
+    /// <paramref name="givesUp"/> lists the permanents the action could take
+    /// from the controller (a sacrifice's choices); with the trigger's targets
+    /// it is carried on the question as a <see cref="ReflexiveTrade"/>, so a
+    /// bot declines a trade that buys nothing (<see cref="SacrificeTradePolicy"/>).
     /// </summary>
     public static async ValueTask<bool> WhenYouDoAsync(
         ResolutionContext rc,
@@ -111,14 +115,23 @@ public static class ReflexiveTrigger
         string question,
         BotIntent intent,
         Func<ValueTask<bool>> action,
-        Func<TriggeredAbility> trigger)
+        Func<TriggeredAbility> trigger,
+        Func<IReadOnlyList<Permanent>>? givesUp = null)
     {
         ArgumentNullException.ThrowIfNull(controller);
         if (may)
         {
             var agent = rc.Agent ?? AgentRegistry.Get(controller);
-            if (agent is not null && !await AskAsync(agent, rc, question, intent).ConfigureAwait(false))
-                return false;
+            if (agent is not null)
+            {
+                // The trade is read from a preview of the trigger (its target
+                // requests); the trigger fired below is built after the action.
+                var trade = rc.Game is null
+                    ? null
+                    : new ReflexiveTrade(controller, givesUp?.Invoke() ?? Array.Empty<Permanent>(), trigger().TargetRequests);
+                if (!await AskAsync(agent, rc, question, intent, trade).ConfigureAwait(false))
+                    return false;
+            }
         }
         if (!await action().ConfigureAwait(false)) return false;
         await FireAsync(trigger(), rc).ConfigureAwait(false);
@@ -128,7 +141,7 @@ public static class ReflexiveTrigger
     /// <summary>The "you may" question as a yes/no choice prompt, which a
     /// person sees and a bot answers by <paramref name="intent"/>. With no
     /// game (a direct-resolution test) the agent's plain yes/no answers.</summary>
-    private static async ValueTask<bool> AskAsync(IPlayerAgent agent, ResolutionContext rc, string question, BotIntent intent)
+    private static async ValueTask<bool> AskAsync(IPlayerAgent agent, ResolutionContext rc, string question, BotIntent intent, ReflexiveTrade? trade)
     {
         if (rc.Game is null) return await agent.ChooseYesNoAsync(question, intent, rc.Ct).ConfigureAwait(false);
         var answer = await agent.ChooseAsync(rc.Game, new ChoiceRequest(
@@ -138,7 +151,8 @@ public static class ReflexiveTrigger
             Max: 1,
             Candidates: Array.Empty<object>(),
             Intent: intent,
-            Optional: true), rc.Ct).ConfigureAwait(false);
+            Optional: true,
+            Trade: trade), rc.Ct).ConfigureAwait(false);
         return answer.Count > 0;
     }
 

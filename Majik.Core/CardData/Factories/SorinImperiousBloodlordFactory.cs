@@ -173,11 +173,12 @@ public static class SorinImperiousBloodlordFactory
                 await ReflexiveTrigger.WhenYouDoAsync(rc, controller, may: true,
                     question: "Sacrifice a Vampire? When you do, Sorin deals 3 damage to any target and you gain 3 life",
                     intent: BotIntent.Removal,
+                    givesUp: () => SacrificeChoice.Eligible(controller, IsVampire),
                     action: async () =>
                     {
                         var vampire = await SacrificeChoice.ChooseAsync(rc, controller, IsVampire,
-                            "Choose a Vampire to sacrifice (Sorin, Imperious Bloodlord)", BotIntent.Removal,
-                            sacrificeVampireResolver is null ? null : () => sacrificeVampireResolver()).ConfigureAwait(false);
+                            "Choose a Vampire to sacrifice (Sorin, Imperious Bloodlord)",
+                            resolver: sacrificeVampireResolver is null ? null : () => sacrificeVampireResolver()).ConfigureAwait(false);
                         if (vampire is null) return false;
                         Fx.Sacrifice(vampire); // CR 701.21
                         return true;
@@ -196,7 +197,7 @@ public static class SorinImperiousBloodlordFactory
                                 return ValueTask.CompletedTask;
                             }),
                         },
-                        new[] { TargetFilters.ToTargetRequest("any_target", "deal 3 damage to", BotIntent.Removal) })).ConfigureAwait(false);
+                        new[] { TargetFilters.ToTargetRequest("any_target", "Sorin deals 3 damage", BotIntent.Removal) })).ConfigureAwait(false);
             }),
         }));
         // -- −3: You may put a Vampire creature card from your hand onto the

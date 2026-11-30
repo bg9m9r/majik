@@ -61,7 +61,35 @@ public sealed class ReflexiveTriggerInventoryTests
     });
 
     private static bool UsesHelper(string name) =>
-        FactorySources.Value.TryGetValue(name, out var source) && source.Contains("ReflexiveTrigger.", StringComparison.Ordinal);
+        FactorySources.Value.TryGetValue(name, out var source) && CallsHelper(source);
+
+    /// <summary>Comments (line, block and XML doc) and string literals, removed
+    /// before looking for a call.</summary>
+    private static readonly Regex CommentsAndStrings = new(
+        @"//[^\n]*|/\*.*?\*/|@""(?:[^""]|"""")*""|""(?:[^""\\\n]|\\.)*""",
+        RegexOptions.CultureInvariant | RegexOptions.Singleline);
+
+    private static readonly Regex HelperCall = new(
+        @"\bReflexiveTrigger\s*\.\s*(?:WhenYouDoAsync|Create|FireAsync)\s*\(",
+        RegexOptions.CultureInvariant);
+
+    /// <summary>Whether <paramref name="source"/> calls the helper: a call to
+    /// <c>ReflexiveTrigger.WhenYouDoAsync</c>, <c>Create</c> or <c>FireAsync</c>
+    /// in code, not a mention in a comment or a string.</summary>
+    internal static bool CallsHelper(string source) =>
+        HelperCall.IsMatch(CommentsAndStrings.Replace(source, " "));
+
+    [Theory]
+    [InlineData("await ReflexiveTrigger.WhenYouDoAsync(rc, c, may: true);", true)]
+    [InlineData("var t = ReflexiveTrigger.Create(src, c, \"d\", effects);", true)]
+    [InlineData("await ReflexiveTrigger.FireAsync(t, rc);", true)]
+    [InlineData("// built with ReflexiveTrigger.WhenYouDoAsync(rc, ...) later", false)]
+    [InlineData("/// <see cref=\"ReflexiveTrigger.Create\"/> builds it", false)]
+    [InlineData("/* ReflexiveTrigger.FireAsync(t, rc) */ var x = 1;", false)]
+    [InlineData("var s = \"ReflexiveTrigger.Create(\";", false)]
+    [InlineData("using static Majik.Core.Abilities.ReflexiveTrigger.Nothing;", false)]
+    public void TheGuard_CountsACall_NotAMention(string source, bool expected) =>
+        CallsHelper(source).Should().Be(expected);
 
     [Fact]
     public void EveryImplementedReflexiveCard_UsesTheHelper_OrIsListed()
