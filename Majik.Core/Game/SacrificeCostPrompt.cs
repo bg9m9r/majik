@@ -166,10 +166,21 @@ public static class SacrificeCostPrompt
             Optional: false)
         {
             Chooser = actor,
+            // CR 732.1 — nothing is paid yet, so the player may back out
+            // (Insolent Neonate, Psychic Frog: no mana step to cancel at).
+            Cancellable = true,
         };
 
+        // A cancel (CastCancelledException) propagates: the dispatcher treats
+        // the activation as never made.
         var chosen = await agent.ChooseAsync(ctx, req, ct).ConfigureAwait(false);
-        discard.Target = chosen.OfType<ICard>().FirstOrDefault(c => hand.Contains(c)) ?? hand[0];
+        var picks = chosen.OfType<ICard>().ToList();
+        // An empty or invalid answer is not a choice: no card is substituted;
+        // the activation is reversed before anything is paid (CR 732.1).
+        // (A person's prompt already refuses such an answer at Submit.)
+        if (picks.Count != 1 || !hand.Contains(picks[0]))
+            throw new CastCancelledException();
+        discard.Target = picks[0];
     }
 
     /// <summary>

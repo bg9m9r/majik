@@ -187,4 +187,68 @@ public sealed class ProliferateInAGameTests
         t.Prompts.Where(p => p.PlayerId == t.Alice.Id).Where(IsProliferatePrompt).Should().ContainSingle();
         wurm.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(2);
     }
+
+    /// <summary>
+    /// CR 732.1 — the card to discard for a "Discard a card" cost is chosen
+    /// before anything is paid, so the player may back out there: the prompt
+    /// offers <see cref="CancelCastCommand"/>, and cancelling leaves the hand,
+    /// the lands and the source as they were. Psychic Frog's ability costs no
+    /// mana, so this is the only place to back out of it; Yawgmoth's costs
+    /// {B}{B} too, and nothing is tapped.
+    /// </summary>
+    [Theory]
+    [InlineData("Psychic Frog")]
+    [InlineData(Yawgmoth)]
+    public async Task DiscardCostPrompt_OffersCancel_AndCancellingRevertsEverything(string name)
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: new[] { "Lightning Bolt", "Llanowar Elves" },
+                Battlefield: new[] { name, "Swamp", "Swamp", "Island" }),
+            new Seat(Battlefield: new[] { "Craw Wurm" }));
+        var source = (Permanent)t.In(t.Alice, ZoneType.Battlefield, name);
+        source.Counters.Add(CounterType.PlusOnePlusOne, 1);
+        var abilityId = source.Abilities.OfType<ActivatedAbility>()
+            .Single(a => a.Costs.Any(c => c is DiscardACardCost)).Id;
+        var lands = t.Alice.Zones.Battlefield.GetCards().Where(c => c.Name is "Swamp" or "Island").ToList();
+        var activated = false;
+        PromptDto? discardPrompt = null;
+        int? handAfter = null;
+        var tappedAfter = -1;
+        int? countersAfter = null;
+        t.ChoiceAnswer = p =>
+        {
+            if (!IsDiscardPrompt(p)) return null;
+            discardPrompt = p;
+            return new CancelCastCommand();
+        };
+
+        GameCommand? Alice(PromptDto p)
+        {
+            if (!t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            if (!activated)
+            {
+                activated = true;
+                return new ActivateAbilityCommand(source.InstanceId, abilityId);
+            }
+            if (handAfter == null)
+            {
+                handAfter = t.Alice.Zones.Hand.Count;
+                tappedAfter = lands.Count(l => l is Permanent { IsTapped: true });
+                countersAfter = source.Counters.Count(CounterType.PlusOnePlusOne);
+            }
+            return null;
+        }
+
+        await t.RunAsync(Alice);
+
+        t.Problems.Should().BeEmpty();
+        discardPrompt.Should().NotBeNull("two cards in hand: the player chooses which to discard");
+        discardPrompt!.ExpectedKinds.Should().Contain(nameof(CancelCastCommand),
+            "nothing is paid yet, so the activation can be backed out of (CR 732.1)");
+        handAfter.Should().Be(2, "cancelling discards nothing");
+        tappedAfter.Should().Be(0, "cancelling taps no land");
+        countersAfter.Should().Be(1, "the ability never resolved");
+        t.Prompts.Where(IsProliferatePrompt).Should().BeEmpty();
+        t.Alice.Zones.Graveyard.Count.Should().Be(0);
+    }
 }

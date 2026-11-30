@@ -94,6 +94,16 @@ public sealed record ChoiceRequest(
     public Majik.Core.Players.Player? Chooser { get; init; }
 
     /// <summary>
+    /// The choice is made while announcing an activation, before anything is
+    /// paid (a cost's choice: the card to discard, CR 602.2b), so the player
+    /// may back out (CR 732.1): a person's prompt offers
+    /// <c>CancelCastCommand</c>, and cancelling throws
+    /// <see cref="CastCancelledException"/>, which the dispatcher treats as an
+    /// activation that never happened.
+    /// </summary>
+    public bool Cancellable { get; init; }
+
+    /// <summary>
     /// Materialize the live candidate pool — the union of <see cref="Candidates"/>
     /// and any objects produced by <see cref="CandidateGatherer"/> (deduped by
     /// reference). When neither yields anything, returns <see cref="Candidates"/>
