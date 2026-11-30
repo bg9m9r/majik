@@ -209,18 +209,14 @@ public static class BorosCharmFactory
                 .OfType<Permanent>()
                 .ToList())
             {
-                if (permanent is Creature creature)
-                {
-                    continuousEffects.Register(
-                        new GrantKeywordUntilEndOfTurnEffect(creature, "Indestructible"));
-                    continue;
-                }
-                var grant = new GrantAbilityEffect(
-                    permanent, permanent,
-                    new KeywordAbility("Indestructible", permanent, caster),
-                    expiresAtEndOfTurn: true);
+                ContinuousEffect grant = permanent is Creature creature
+                    ? new GrantKeywordUntilEndOfTurnEffect(creature, "Indestructible")
+                    : new GrantAbilityEffect(
+                        permanent, permanent,
+                        new KeywordAbility("Indestructible", permanent, caster),
+                        expiresAtEndOfTurn: true);
                 continuousEffects.Register(grant);
-                grant.Sync();
+                (grant as GrantAbilityEffect)?.Sync();
             }
         });
 

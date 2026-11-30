@@ -395,7 +395,8 @@ public partial class FactorySpellsInAGameTests
     [Fact]
     public async Task LightningHelix_UnderSkullcrack_GainsNothing_AndStillDealsThree()
     {
-        var alice = new Seat { Hand = ["Skullcrack", "Lightning Helix"], Lands = [CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Plains] };
+        // A spare Plains: the payment for Skullcrack's {1} may use either colour.
+        var alice = new Seat { Hand = ["Skullcrack", "Lightning Helix"], Lands = [CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Plains, CardSubtype.Plains] };
         var bob = new Seat();
         var t = Build(alice, bob);
         await Play(t, alice, bob, 1, 0,
