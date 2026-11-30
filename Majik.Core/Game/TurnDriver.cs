@@ -1104,27 +1104,6 @@ public sealed class TurnDriver
                 return await SuspendFromHandAsync(actor, castCard, suspend, ctx);
             }
 
-            // CR 601.2b / 601.2e / 601.2f — variable-X spell: announce X NOW,
-            // BEFORE the mana-source prompt + payment below, so {X} is folded
-            // into the dispatcher's cost. Pre-fix this dispatch path prompted /
-            // paid the printed cost (X folded to generic 0) while CastAsync
-            // computed the X-inclusive totalCost AFTER the prompt and the
-            // payManaCost callback deliberately ignored it — the bot's X-spells
-            // underpaid (X effectively free). Mirrors the activated-ability X
-            // ledger (DispatchActivate, GAP 2): prompt ChooseXAsync, fold X into
-            // the cost via ManaCost.AddGenericCost, then prompt + pay that
-            // X-inclusive cost. The chosen X is forwarded to CastAsync so the
-            // flow reuses it (no double-prompt) and threads it into the resolving
-            // effect (ChosenSpellParams.X) + ETB-with-X (PendingCastX).
-            int? chosenX = null;
-            if (def.HasVariableX)
-            {
-                // CR 601.2 — a cancel at the X announcement (nothing moved or
-                // paid yet) propagates to PriorityLoop, which treats it as a
-                // no-op and asks the same player again.
-                chosenX = await _agents[actor].ChooseXAsync(ctx, castCard, ct);
-            }
-
             // Pay mana up front. SpellCastFlow doesn't enforce payment;
             // it just collects ManaPayment for downstream metadata.
             // When the agent elected an alternative cost (CR 118.9 —
@@ -1142,12 +1121,41 @@ public sealed class TurnDriver
             // mana cost, so increases, reductions and minimums apply to it
             // too (issue 3779). The offer (CastOptions) uses the same call.
             var cost = Majik.Core.Costs.CostReduction.TotalCost(
-                castCard, actor, _players, cast.AlternativeCost, cast.AdditionalCosts, castFace,
-                xValue: def.XInManaCost ? chosenX : null);
-            // CR 601.2f — the announced X is part of that one calculation, so
-            // reductions and a minimum apply to it and the mana prompt shows the
-            // amount to pay, not {X} (issue 3803). X paid as life (Toxic Deluge,
-            // SpellDefinition.XInManaCost false) is not mana and stays out.
+                castCard, actor, _players, cast.AlternativeCost, cast.AdditionalCosts, castFace);
+
+            // CR 601.2b / 601.2e / 601.2f — announce X NOW, BEFORE the
+            // mana-source prompt and payment below, so the mana prompt and the
+            // payManaCost callback see (and pay) the X-inclusive cost. One rule
+            // for every spell (SpellX): X is asked when the cost being paid has
+            // {X} (an instant, a sorcery or a permanent such as Walking
+            // Ballista: issue 3961) or when the definition's X sizes a non-mana
+            // cost; a cost being paid with no {X} (a free cast) has X = 0
+            // (CR 107.3b). The chosen X is forwarded to CastAsync so the flow
+            // reuses it (no double prompt) and threads it into the resolving
+            // effect (ChosenSpellParams.X) and the entering permanent
+            // (PendingCastX, CR 107.3m).
+            int? chosenX = Majik.Core.Game.SpellX.Unannounced(def, castCard, cast.AlternativeCost);
+            if (Majik.Core.Game.SpellX.IsAnnounced(def, cost))
+            {
+                // CR 601.2 — a cancel at the X announcement (nothing moved or
+                // paid yet) propagates to PriorityLoop, which treats it as a
+                // no-op and asks the same player again.
+                chosenX = await _agents[actor].ChooseXAsync(ctx, castCard, ct);
+            }
+
+            // CR 107.3 / 601.2f — each {X} symbol of the cost is paid with X
+            // ({X}{X} with X = 2 is four mana), mirroring
+            // SpellCastFlow.ComputeAndApplyTotalCost. An X = 0 spell adds nothing.
+            // The total is computed again with X: reductions and a minimum
+            // apply to the total including X (issue 3803). X paid as life
+            // (Toxic Deluge, SpellDefinition.XInManaCost false) is not mana.
+            if (chosenX is { } && def.XInManaCost)
+            {
+                cost = Majik.Core.Costs.CostReduction.TotalCost(
+                    castCard, actor, _players, cast.AlternativeCost, cast.AdditionalCosts, castFace,
+                    xValue: chosenX);
+            }
+
             // CR 609.4b — "you may spend mana as though it were mana of any
             // color to cast that spell" (Robber of the Rich). When the cast is
             // happening under a runtime exile-cast grant that carries the

@@ -16,7 +16,7 @@ public sealed class OnePipRuleGuardTests
 {
     private static readonly Dictionary<string, (int Count, string Reason)> Allowed = new()
     {
-        ["Majik.Core/ValueObjects/ManaCost.cs"] = (21, "the cost itself: parsing, mana value, combining, reducing, paying X, display and the resolutions"),
+        ["Majik.Core/ValueObjects/ManaCost.cs"] = (22, "the cost itself: parsing, mana value, combining, reducing, paying X (each {X} symbol), display and the resolutions"),
         ["Majik.Core/Cards/CardColors.cs"] = (1, "a card's colours include its hybrid pips' colours (CR 202.2d)"),
         ["Majik.Core/Costs/PhyrexianManaAlternativeCost.cs"] = (1, "rebuilds the printed cost without its Phyrexian pips"),
         ["Majik.Core.Api/PriorityLegalActions.cs"] = (1, "counts pips for the Phyrexian life estimate (#3885)"),

@@ -109,7 +109,7 @@ public sealed class PhyrexianManaAlternativeCost : IAlternativeCost
         // Re-emit the cost as a string with phyrexian pips dropped, then
         // re-parse — avoids depending on ManaCost's internal ctor.
         var sb = new System.Text.StringBuilder();
-        if (printed.HasX) sb.Append("{X}");
+        sb.Append(Repeat("{X}", printed.XSymbols));
         if (printed.Generic > 0) sb.Append('{').Append(printed.Generic).Append('}');
         sb.Append(Repeat("{W}", printed.White));
         sb.Append(Repeat("{U}", printed.Blue));

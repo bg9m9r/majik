@@ -367,7 +367,24 @@ public class PriorityPolicy
     {
         if (card.IsVanillaShell)
             _vanillaTracker?.Notice(card, self, "castable-spell enumeration");
-        return current + ProjectCastDelta(card);
+        return current + ProjectCastDelta(card) + XBodyDelta(card, self);
+    }
+
+    /// <summary>
+    /// CR 107.3 / 107.3m — a 0-toughness creature with {X} in its cost
+    /// (Walking Ballista, Hangarback Walker, Endless One) enters with X
+    /// +1/+1 counters: its body is the X the bot can pay (each {X} symbol is
+    /// paid with X), the same X <see cref="BotPlayerAgent"/> chooses. With no
+    /// X to pay it would enter as a 0/0 and die, so it is credited nothing.
+    /// </summary>
+    private double XBodyDelta(ICard card, Player self)
+    {
+        if (card is not Creature { Toughness: <= 0 }) return 0;
+        var cost = Majik.Core.ValueObjects.ManaCost.Parse(card.ManaCost ?? "");
+        if (!cost.HasX) return 0;
+        var x = Math.Max(0, Majik.Bot.Search.LegalActionEnumerator.UntappedManaSources(self) - cost.CheapestTotal) / cost.XSymbols;
+        if (x <= 0) return 0;
+        return _weights.BoardPower * x + _weights.BoardToughness * x + (x >= 4 ? _weights.KeyCardInPlay : 0);
     }
 
     /// <summary>

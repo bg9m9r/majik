@@ -112,9 +112,15 @@ public static class RepealFactory
     /// <param name="targetResolver">Maps the agent-supplied raw target token to
     /// the live engine object. Pass <c>o =&gt; o</c> for tests that hand
     /// permanents directly.</param>
+    /// <summary>The live cast path's definition (<see cref="NamedSpellDefinitions"/>):
+    /// without it a template that ignores X bound Repeal (#3961).</summary>
+    public static SpellDefinition Definition(SpellTemplates.SpellBindContext ctx) =>
+        BuildDefinition(ctx.Caster, ctx.Resolver, ctx.Zones);
+
     public static SpellDefinition BuildDefinition(
         Player caster,
-        Func<object, object> targetResolver)
+        Func<object, object> targetResolver,
+        Majik.Core.Services.ZoneService? zones = null)
     {
         ArgumentNullException.ThrowIfNull(caster);
         ArgumentNullException.ThrowIfNull(targetResolver);
@@ -151,12 +157,12 @@ public static class RepealFactory
                     new Effect(
                         $"{CardName}: return target nonland permanent with mana value {x} "
                         + "to its owner's hand, then draw a card.",
-                        () => Resolve(raw, x, caster)),
+                        () => Resolve(raw, x, caster, zones)),
                 };
             });
     }
 
-    private static void Resolve(object resolved, int x, Player caster)
+    private static void Resolve(object resolved, int x, Player caster, Majik.Core.Services.ZoneService? zones)
     {
         // CR 608.2b — resolution-time legality re-check. Repeal has exactly one
         // target; if it is illegal the spell does not resolve at all, so the
@@ -167,16 +173,9 @@ public static class RepealFactory
         if (target.HasType(CardType.Land)) return;          // CR 305 — nonland only.
         if (target.ManaCostValue.TotalValue != x) return;   // CR 115.4 — mana value must equal X.
 
-        // CR 701.10 — return the single target to its owner's hand. Raw zone
-        // manipulation, mirroring EchoingTruthFactory.ReturnToOwnersHand.
-        var owner = target.Owner;
-        if (owner == null) return;
-        var controller = target.Controller ?? owner;
-
-        controller.Zones.Battlefield.RemoveCard(target);
-        owner.Zones.Hand.AddCard(target);
-        target.SetZone(ZoneType.Hand);
-        target.SetController(owner);
+        // CR 701.10 — return the single target to its owner's hand, through
+        // the zone service so the move is announced and replacements apply.
+        Fx.BounceToHand(target, zones);
 
         // CR 121.1 — "Draw a card." Simple top-of-library draw for the caster;
         // an empty library flags the SBA-driven loss (CR 704.5b) via
