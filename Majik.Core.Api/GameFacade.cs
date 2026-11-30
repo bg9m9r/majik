@@ -599,19 +599,23 @@ public sealed class GameFacade : IDisposable
             }
             else
             {
+                var auto = manaResolver.CanAfford(actor, payableCost, cast.Card);
+                var castSpend = Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor);
                 var subject = new ManaPaymentSubject(
-                    cast.Card, castFlow.PeekNextCastId(cast.Card),
-                    manaResolver.CanAfford(actor, payableCost, cast.Card))
+                    cast.Card, castFlow.PeekNextCastId(cast.Card), auto)
                 {
+                    Options = Majik.Core.Costs.ActivationMana.OptionsFor(actor, payableCost, exclude: null, castSpend, manaResolver, auto),
                     // CR 601.2g / 106.4 — the same rule as an ability's mana: an
                     // answer naming sources that cannot pay is refused and the
                     // prompt stays open.
                     Refusal = answer => Majik.Core.Costs.ActivationMana.RefusalFor(
                         actor, payableCost, answer, exclude: null,
                         Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor), manaResolver,
-                        // An empty answer goes on to payment, which fails and
-                        // reverses the cast when nothing can pay (CR 732.1).
-                        autoAvailable: true, cast.Card.Name),
+                        // An empty answer goes on to payment when auto-pay
+                        // works or nothing can pay (the cast then fails and is
+                        // reversed, CR 732.1); otherwise it is refused with why.
+                        Majik.Core.Costs.ActivationMana.EmptyAnswerGoesToPayment(actor, payableCost, castSpend, manaResolver, auto),
+                        cast.Card.Name),
                 };
                 payment = await agent.ChooseManaSourcesForAsync(ctx, cost, subject, CancellationToken.None);
                 // CR 601.2 / CR 727 — CancelCastCommand surfaces as the

@@ -27,11 +27,11 @@ namespace Majik.Core.CardData.Factories;
 /// - Correct name, type (Legendary Artifact), mana cost ({2}), owner/controller.
 /// - <b>{T}: Exile target card from a graveyard</b> activated ability with
 ///   real targeting: "target card from a graveyard" ranges over EVERY
-///   player's graveyard, and "target creature you control" is collected as
-///   the optional counter recipient. On resolution the chosen card is exiled
-///   from whichever graveyard holds it; if it is a creature card it is
-///   imprinted (CR 702.49) and the chosen creature you control gets a +1/+1
-///   counter.
+///   player's graveyard. On resolution the chosen card is exiled from
+///   whichever graveyard holds it; if it is a creature card it is imprinted
+///   (CR 702.49) and the reflexive trigger (CR 603.12,
+///   <see cref="ReflexiveTrigger"/>) "put a +1/+1 counter on target creature
+///   you control" fires; its target is chosen when it is put on the stack.
 /// - <b>Static: mana-colour-substitution</b> (CR 609.4b): "you may spend mana
 ///   as though it were mana of any color to activate abilities of creatures
 ///   you control" is wired as a
@@ -295,12 +295,20 @@ public static class AgathasSoulCauldronFactory
         // {T}: Exile target card from a graveyard.
         // When a creature card is exiled this way, put a +1/+1 counter on
         // target creature you control.
+        //
+        // CR 603.12 — "when a creature card is exiled this way" is a reflexive
+        // trigger, a separate ability with the Cauldron as its source. The {T}
+        // ability targets only the graveyard card; the counter's "target
+        // creature you control" is chosen when the reflexive trigger is put on
+        // the stack (after the exile), and the trigger triggers only if a
+        // creature card was actually exiled. With no creature to target it is
+        // removed from the stack (CR 603.3d).
         // ----------------------------------------------------------------
         ActivatedAbility? tapAbility = null;
 
         var exileEffect = new Effect(
-            "Agatha's Soul Cauldron: exile target card from a graveyard, then counter if creature",
-            () =>
+            "Agatha's Soul Cauldron: exile target card from a graveyard; when a creature card is exiled this way, counter",
+            async rc =>
             {
                 if (tapAbility == null) return;
                 var chosen = tapAbility.ChosenTargets;
@@ -331,20 +339,51 @@ public static class AgathasSoulCauldronFactory
                     // every current bearer.
                     grantLifecycle?.Refresh();
 
-                    // "put a +1/+1 counter on target creature you control" —
-                    // the recipient chosen up front (request index 1). No-op
-                    // when none was chosen (no legal creature).
-                    if (chosen.Count > 1 && chosen[1].Count > 0
-                        && chosen[1][0] is Creature recipient)
-                    {
-                        recipient.Counters.Add(
-                            Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
+                    // CR 603.12 — a creature card was exiled this way: fire the
+                    // reflexive "put a +1/+1 counter on target creature you
+                    // control".
+                    var controller = cauldron.Controller ?? owner;
+                    // No-game direct-resolution path only: a recipient the
+                    // caller pre-set in the {T} ability's second slot stands
+                    // in for the reflexive trigger's target (no targets are
+                    // chosen without a game).
+                    var legacyRecipient = chosen.Count > 1 && chosen[1].Count > 0
+                        ? chosen[1][0] as Creature
+                        : null;
+                    await ReflexiveTrigger.FireAsync(ReflexiveTrigger.Create(cauldron, controller,
+                        "Put a +1/+1 counter on target creature you control",
+                        new IEffect[]
+                        {
+                            Effect.WithContext("Agatha's Soul Cauldron: +1/+1 counter on target creature you control", counterRc =>
+                            {
+                                var recipient = (counterRc.ChosenTargets.Count > 0 && counterRc.ChosenTargets[0].Count > 0
+                                        ? counterRc.ChosenTargets[0][0] as Creature
+                                        : null)
+                                    ?? (counterRc.Game is null ? legacyRecipient : null);
+                                if (recipient is null) return; // a chosen target was re-checked for legality (CR 608.2b)
+                                recipient.Counters.Add(
+                                    Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
 
-                        // A creature that just GAINED its first counter newly
-                        // matches the scope; reconcile membership so it picks up
-                        // the grant immediately (CR 611.2c).
-                        grantLifecycle?.Refresh();
-                    }
+                                // A creature that just GAINED its first counter newly
+                                // matches the scope; reconcile membership so it picks up
+                                // the grant immediately (CR 611.2c).
+                                grantLifecycle?.Refresh();
+                            }),
+                        },
+                        new[]
+                        {
+                            new TargetRequest(
+                                Description: "target creature you control (+1/+1 counter)",
+                                MinTargets: 1,
+                                MaxTargets: 1,
+                                LegalCandidates: Array.Empty<object>(),
+                                Intent: BotIntent.Buff,
+                                // "creature you control" — the Cauldron controller's creatures.
+                                CandidateGatherer: ctx => controller.Zones.Battlefield.GetCards()
+                                    .OfType<Creature>()
+                                    .Cast<object>()
+                                    .ToList()),
+                        }), rc).ConfigureAwait(false);
                 }
             });
 
@@ -366,21 +405,6 @@ public static class AgathasSoulCauldronFactory
                         .SelectMany(p => p.Zones.Graveyard.GetCards())
                         .Cast<object>()
                         .ToList()),
-                new TargetRequest(
-                    Description: "target creature you control (counter recipient)",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.None,
-                    // "creature you control" — the Cauldron controller's creatures.
-                    CandidateGatherer: ctx =>
-                    {
-                        var controller = cauldron.Controller ?? owner;
-                        return controller.Zones.Battlefield.GetCards()
-                            .OfType<Creature>()
-                            .Cast<object>()
-                            .ToList();
-                    }),
             });
 
         cauldron.AddAbility(tapAbility);
