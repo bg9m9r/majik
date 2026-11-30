@@ -58,7 +58,7 @@ Wastewood Verge	2	-	{T}: Add {B}. Activate only if you control a Swamp or a Fore
 Windswept Heath	0	-	(no mana cost) Land
 Windswept Heath	1	-	{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle.
 Yawgmoth, Thran Physician	0	-	{2}{B}{B} Legendary Creature — Human Cleric 2/4
-Yawgmoth, Thran Physician	1	-	Protection from Humans
+Yawgmoth, Thran Physician	1	ProtectionInAGameTests.Yawgmoth_ProtectionFromHumans_AHumanAttachmentFallsOff_DEBT	Protection from Humans
 Yawgmoth, Thran Physician	2	LifePaymentBoundaryInAGameTests.Yawgmoth_AtOneLife_IsActivatable_AndPayingLosesTheGame, YawgmothAndShockLandLinesInAGameTests.Yawgmoth_PaysLife_SacrificesAnother_PutsTheCounter_AndDraws, YawgmothAndShockLandLinesInAGameTests.Yawgmoth_WithNoOtherCreatureOfYours_IsNotActivatable, YawgmothAndShockLandLinesInAGameTests.Yawgmoth_WithNoTargetChosen_StillPaysSacrificesAndDraws	Pay 1 life, Sacrifice another creature: Put a -1/-1 counter on up to one target creature and draw a card.
 Yawgmoth, Thran Physician	3	-	{B}{B}, Discard a card: Proliferate.
 Young Wolf	0	-	{G} Creature — Wolf 1/1
