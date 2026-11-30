@@ -10,7 +10,8 @@ namespace Majik.Core.CardData;
 /// binders add as the card enters. The lands listed here print a line no binder
 /// reads (Spymaster's Vault's connive, the surveil lands' activated surveil), or a
 /// mana line whose rider the mana binder drops (the pain lands' "This land
-/// deals 1 damage to you."), so their text alone would leave it dead or
+/// deals 1 damage to you.", the Tron lands' "add {C}{C} instead", Cabal
+/// Coffers' "Add {B} for each Swamp you control", #4126), so their text alone would leave it dead or
 /// partial: they are built by their factory, with the
 /// same additive overlay a non-land factory gets (types, keywords, enters
 /// tapped and the other "as it enters" replacements).
@@ -35,6 +36,8 @@ public static class LandsBuiltByDefinition
         "Blinkmoth Nexus",
         "Blinkmoth Well",
         "Brushland",
+        "Cabal Coffers",
+        "Cabal Stronghold",
         "Castle Embereth",
         "Caves of Koilos",
         "Cephalid Coliseum",
@@ -101,6 +104,9 @@ public static class LandsBuiltByDefinition
         "Ugin's Labyrinth",
         "Underground River",
         "University Campus",
+        "Urza's Mine",
+        "Urza's Power Plant",
+        "Urza's Tower",
         "Yavimaya Coast",
     };
 
@@ -109,6 +115,11 @@ public static class LandsBuiltByDefinition
         name is not null && Names.Contains(name) && !(BuiltFromText.Value?.Contains(name) ?? false);
 
     private static readonly AsyncLocal<IReadOnlySet<string>?> BuiltFromText = new();
+
+    /// <summary>True while a test builds the named land from its text
+    /// (<see cref="BuildFromTextFor"/>), bypassing every definition route,
+    /// the <c>Create(CardBuildContext)</c> one included.</summary>
+    internal static bool IsBuiltFromTextForATest(string name) => BuiltFromText.Value?.Contains(name) ?? false;
 
     /// <summary>Test seam: until disposed, the named listed lands are built
     /// from their text on this flow, so a test can show what a real game

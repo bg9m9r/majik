@@ -66,7 +66,6 @@ public sealed class DynamicManaPreviewClassTests(ITestOutputHelper output)
             foreach (var ability in card.Abilities.OfType<ManaAbility>().Where(a => a.IsDynamic))
             {
                 dynamic++;
-                output.WriteLine($"DYN {name}: {ability.ManaGenerated.ToBraceString()}");
                 var before = Snapshot(t);
                 try
                 {
@@ -104,8 +103,31 @@ public sealed class DynamicManaPreviewClassTests(ITestOutputHelper output)
     {
         var t = LiveTable.Create(new Seat(Battlefield: [name, .. beside]), new Seat());
         var card = t.In(t.Alice, ZoneType.Battlefield, name);
-        output.WriteLine("ABIL " + string.Join(" ; ", card.Abilities.OfType<ManaAbility>().Select(a => $"{a.IsDynamic}:{a.ManaGenerated.ToBraceString()}")));
         var ability = card.Abilities.OfType<ManaAbility>().Single(a => a.IsDynamic);
         ability.ManaGenerated.ToBraceString().Should().Be(expected);
+    }
+
+    /// <summary>Tron assembled pays a seven-mana spell in a real game: the
+    /// Tower's {C}{C}{C} and the Mine's and Power-Plant's {C}{C} are offered
+    /// as the mana they make, and the spell is cast.</summary>
+    [Fact]
+    public async Task TronAssembled_CastsASevenManaSpell()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Karn Liberated"], Battlefield: ["Urza's Tower", "Urza's Mine", "Urza's Power Plant"], Wastes: 3),
+            new Seat());
+        var karn = t.In(t.Alice, ZoneType.Hand, "Karn Liberated");
+        var offered = false;
+        var sent = false;
+        await t.RunAsync(p =>
+        {
+            if (sent || !t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            if (p.LegalActions?.CastOptions?.Any(o => o.CardInstanceId == karn.InstanceId) != true) return null;
+            offered = sent = true;
+            return LiveTable.Cast(karn);
+        });
+        t.Problems.Should().BeEmpty();
+        offered.Should().BeTrue("three Tron lands make seven mana (CR 605.1a)");
+        karn.Zone.Should().Be(ZoneType.Battlefield);
     }
 }
