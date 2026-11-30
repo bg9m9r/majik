@@ -139,7 +139,7 @@ public static class SignetCycleFactory
             controller: owner,
             manaGenerated: output,
             canActivateCheck: () => !signet.IsTapped && owner.ManaPool.CanPay(oneGeneric),
-            additionalCostPayer: p => p.PayMana(oneGeneric)));
+            additionalCostPayer: ManaAbilityCosts.PayMana(oneGeneric)));
 
         return signet;
     }

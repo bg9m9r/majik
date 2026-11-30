@@ -3,10 +3,10 @@ Agatha's Soul Cauldron	0	-	{2} Legendary Artifact
 Agatha's Soul Cauldron	1	-	You may spend mana as though it were mana of any color to activate abilities of creatures you control.
 Agatha's Soul Cauldron	2	-	Creatures you control with +1/+1 counters on them have all activated abilities of all creature cards exiled with Agatha's Soul Cauldron.
 Agatha's Soul Cauldron	3	-	{T}: Exile target card from a graveyard. When a creature card is exiled this way, put a +1/+1 counter on target creature you control.
-Assaultron Invader	0	-	{X}{X} Artifact Creature — Construct 0/0
-Assaultron Invader	1	-	This creature enters with X +1/+1 counters on it.
-Assaultron Invader	2	-	{4}: Put a +1/+1 counter on this creature.
-Assaultron Invader	3	-	Remove a +1/+1 counter from this creature: It deals 1 damage to any target.
+Assaultron Invader	0	XCostsInAGameTests.XX_Creature_AsksX_PaysTwoManaPerX_AndEntersWithXCounters, XCostsInAGameTests.XX_Creature_GenericCost_IsPaidWithAnyMana, XCostsInAGameTests.XX_Creature_IsCastOnlyAtSorceryTiming, XCostsInAGameTests.XX_Creature_OneManaShort_IsNotCast, XCostsInAGameTests.XX_Creature_UnderTrinisphere_PaysAtLeastThree	{X}{X} Artifact Creature — Construct 0/0
+Assaultron Invader	1	XCostsInAGameTests.XX_Creature_AsksX_PaysTwoManaPerX_AndEntersWithXCounters	This creature enters with X +1/+1 counters on it.
+Assaultron Invader	2	XCostsInAGameTests.PutACounter_ForFourGenericMana_AtInstantSpeed_OnTheOpponentsTurn, XCostsInAGameTests.PutACounter_ThreeManaIsOneShort	{4}: Put a +1/+1 counter on this creature.
+Assaultron Invader	3	XCostsInAGameTests.RemoveACounter_DealsOneDamage_ToAnyTarget, XCostsInAGameTests.RemoveACounter_IsNotOfferedWithoutACounter_AndTheLastOneKillsIt	Remove a +1/+1 counter from this creature: It deals 1 damage to any target.
 Badgermole Cub	0	-	{1}{G} Creature — Badger Mole 2/2
 Badgermole Cub	1	-	When this creature enters, earthbend 1.
 Badgermole Cub	2	-	Whenever you tap a creature for mana, add an additional {G}.

@@ -21,8 +21,10 @@ public class DeckValidationTableTests(ITestOutputHelper output)
     /// <summary>Unproved lines per deck. Must equal the table's gap; shrink-only.</summary>
     private static readonly Dictionary<string, int> GapAllowance = new(StringComparer.Ordinal)
     {
+        // #3981: every land line in both lists proved (Burn 63 -> 40, Yawg 71 -> 48).
         ["Burn"] = 40,
-        ["Yawg"] = 48,
+        // #3961: Assaultron Invader lines 0-3 proved (-4).
+        ["Yawg"] = 44,
     };
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;

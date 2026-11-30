@@ -133,7 +133,7 @@ public static class BituminousBlastFactory
             condition: new EventTriggerCondition<SpellCastEvent>(
                 (e, _) => ReferenceEquals(e.Spell.Card, card)),
             effects: new IEffect[] { cascadeEffect },
-            activeZones: new[] { ZoneType.Stack });
+            activeZones: new[] { ZoneType.Stack }) { KeywordName = "Cascade" };
 
         card.AddAbility(cascadeTrigger);
         triggers?.RegisterTriggeredAbility(cascadeTrigger);

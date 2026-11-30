@@ -831,6 +831,31 @@ public interface IPlayerAgent
     }
 
     /// <summary>
+    /// CR 118.3, 605.3a — "will you pay this cost?", asked while a spell or
+    /// ability resolves (Mana Leak's target's controller, a Pact's caster at
+    /// their upkeep, echo). Asked only when the payer can pay; on "yes" the
+    /// engine then asks for mana sources through
+    /// <see cref="ChooseManaSourcesForAsync"/> (Cancel there means "not paid").
+    /// <para>
+    /// Default: a declarative Yes/No through <see cref="ChooseAsync"/> carrying
+    /// the question and <see cref="PaymentOffer.Intent"/> (whose own default is
+    /// the intent heuristic). A remote seat asks its person; the bots answer on
+    /// the merits (<see cref="PaymentOfferPolicy"/>). <paramref name="ctx"/> is
+    /// null when an effect is resolved with no game (unit tests).
+    /// </para>
+    /// </summary>
+    async Task<bool> ChooseToPayAsync(GameContext? ctx, PaymentOffer offer, CancellationToken ct = default)
+    {
+        var req = new ChoiceRequest(
+            ChoiceKind.YesNo, offer.Question, Min: 0, Max: 1,
+            Candidates: Array.Empty<object>(),
+            Intent: offer.Intent,
+            Optional: true);
+        var chosen = await ChooseAsync(ctx!, req, ct).ConfigureAwait(false);
+        return chosen.Count > 0;
+    }
+
+    /// <summary>
     /// Pick exactly one card from a candidate set in
     /// <paramref name="chooser"/>'s hand, or return <see langword="null"/>
     /// to decline (only legal when the calling effect treats the choice as

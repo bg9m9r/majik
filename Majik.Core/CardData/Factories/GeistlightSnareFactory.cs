@@ -78,10 +78,6 @@ public static class GeistlightSnareFactory
     /// (control a Spirit; control an enchantment) — CR 117.7a.</summary>
     public const int PerConditionReduction = 1;
 
-    /// <summary>Pay-or-counter rider (CR 118.4 — "unless its controller pays
-    /// {3}").</summary>
-    public const int UnlessPayGeneric = 3;
-
     /// <summary>
     /// Construct Geistlight Snare as an Instant card with owner / controller
     /// wired + the board-conditional cost-reduction ability attached. The
@@ -145,7 +141,7 @@ public static class GeistlightSnareFactory
     }
 
     /// <summary>
-    /// Build the "counter target spell unless its controller pays {3}"
+    /// Build the "counter target spell unless its controller pays {N}" (the printed amount)
     /// SpellDefinition. Mirrors
     /// <see cref="MysticalDisputeFactory.BuildSpellDefinition"/> with N=3.
     /// CR 608.2b — illegal target at resolution is handled by the pre-resolve
@@ -159,11 +155,14 @@ public static class GeistlightSnareFactory
     /// Null in pure-shape tests; the effect becomes a no-op.</param>
     public static SpellDefinition BuildSpellDefinition(
         Func<object, object> targetResolver,
-        Majik.Core.Stack.Stack? stack)
+        Majik.Core.Stack.Stack? stack,
+        int? unlessPay = null)
     {
+        // The amount is the printed one (CR 118.12), read from the text (#3952).
+        var amount = unlessPay ?? Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterUnlessPayTemplate.PrintedAmountOf(CardName);
         ArgumentNullException.ThrowIfNull(targetResolver);
 
-        var unlessCost = ManaCost.Zero.AddGenericCost(UnlessPayGeneric);
+        var unlessCost = ManaCost.Zero.AddGenericCost(amount);
 
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
@@ -179,16 +178,15 @@ public static class GeistlightSnareFactory
                 return new IEffect[]
                 {
                     new Effect(
-                        "Geistlight Snare — counter target spell unless its controller pays {3}",
-                        () =>
+                        $"Geistlight Snare — counter target spell unless its controller pays {{{amount}}}",
+                        async rc =>
                         {
                             if (stack == null || resolved is not ISpell spell) return;
 
                             // CR 118.4 — target's controller may pay {3} to
                             // prevent the counter. v1 auto-pays when able (same
                             // posture as Mystical Dispute / Mana Leak / Daze).
-                            if (spell.Controller is not null
-                                && spell.Controller.PayMana(unlessCost))
+                            if (await Majik.Core.Primitives.PayUnlessCounterRider.TryPayUnlessAsync(spell, unlessCost, rc))
                             {
                                 return;
                             }
@@ -200,4 +198,13 @@ public static class GeistlightSnareFactory
                 };
             });
     }
+
+    /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// definition-first, so no counter template binds this card in part (#3952).
+    /// The target's controller is asked to pay through the shared resolution
+    /// payment (CR 118.3, 605.3a).
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Resolver, ctx.Stack, Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterUnlessPayTemplate.PrintedAmount(ctx.Text));
 }

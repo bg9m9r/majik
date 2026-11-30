@@ -104,7 +104,7 @@ public static class ShimmeringGrottoFactory
                 canActivateCheck: () =>
                     !land.IsTapped &&
                     (land.Controller ?? owner).ManaPool.CanPay(oneGeneric),
-                additionalCostPayer: p => p.PayMana(oneGeneric)));
+                additionalCostPayer: ManaAbilityCosts.PayMana(oneGeneric)));
         }
 
         return land;
