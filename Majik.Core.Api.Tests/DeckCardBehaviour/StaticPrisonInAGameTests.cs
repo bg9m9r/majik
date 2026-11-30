@@ -73,6 +73,29 @@ public sealed class StaticPrisonInAGameTests
         t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears").Controller.Should().BeSameAs(t.Bob);
     }
 
+    /// <summary>With no energy there is nothing to pay: Alice is not asked,
+    /// Static Prison is sacrificed and the exiled card returns.</summary>
+    [Fact]
+    public async Task FirstMainPhase_NoEnergy_NothingIsAsked_ItIsSacrificed_AndTheCardReturns()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Static Prison"], Battlefield: ["Plains"]),
+            new Seat(Battlefield: ["Grizzly Bears"]));
+        t.PreferTargets.Add(t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears").InstanceId);
+        t.YesNoAnswer = true;
+        var prison = t.In(t.Alice, ZoneType.Hand, "Static Prison");
+        // Alice's energy is spent on Bob's turn, so she has none at her next first main phase.
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(prison)),
+            bob: _ => { if (t.Alice.EnergyCounters > 0) t.Alice.PayEnergy(t.Alice.EnergyCounters); return null; },
+            maxTurns: 3);
+        t.Problems.Should().BeEmpty();
+
+        t.Prompts.Where(p => p.PlayerId == t.Alice.Id && p.YesNoView is { } q && q.Question.Contains("Static Prison"))
+            .Should().BeEmpty("with no energy there is no payment to ask about");
+        PrisonZone(t).Should().Be(ZoneType.Graveyard);
+        ZoneOf(t, "Grizzly Bears").Should().Be(ZoneType.Battlefield, "the exile ends when Static Prison leaves (CR 610.3)");
+    }
+
     [Fact]
     public async Task OnBobsTurn_NothingIsAsked_AndItStays()
     {
