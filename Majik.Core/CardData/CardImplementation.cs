@@ -39,11 +39,8 @@ public static class CardImplementation
     {
         ArgumentNullException.ThrowIfNull(card);
         if (!IsPlayable(card.Name, out reason)) return false;
-        if (card.HasType(Majik.Core.Cards.Types.CardType.Enchantment) && card.HasSubtype(Majik.Core.Cards.Types.CardSubtype.Aura))
-        {
-            reason = $"{card.Name} is not implemented in full: an Aura cast is not attached to its target (#{UnimplementedCards.AurasAreNotAttached}).";
-            return false;
-        }
+        // #3851 — the Aura rule is this one line; #4191 (Auras attach when cast) deletes it.
+        if (card.HasType(Majik.Core.Cards.Types.CardType.Enchantment) && card.HasSubtype(Majik.Core.Cards.Types.CardSubtype.Aura)) { reason = $"{card.Name} is not implemented in full: an Aura cast is not attached to its target (#{UnimplementedCards.AurasAreNotAttached})."; return false; }
         if (card.IsVanillaShell && !Factories.ImplementedCardNames.Contains(card.Name))
         {
             reason = $"{card.Name} is not implemented: the engine does not run its rules text.";
@@ -58,6 +55,31 @@ public static class CardImplementation
 #pragma warning restore CS0162
         reason = null;
         return true;
+    }
+
+    /// <summary>
+    /// CR 712.3 — a modal double-faced card is cast as the face chosen as the
+    /// cast begins: the front face is the built card; the back face is judged
+    /// by its name. Any other card is judged whole.
+    /// </summary>
+    public static bool IsFacePlayable(ICard card, bool backFace, out string? reason)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        return backFace && card is Card { MdfcState: { } mdfc }
+            ? IsPlayable(mdfc.BackFaceName, out reason)
+            : IsPlayable(card, out reason);
+    }
+
+    /// <summary>
+    /// CR 305.1 — the land a land play puts onto the battlefield: a modal
+    /// double-faced card whose front is not a land plays its back face
+    /// (CR 712.3), judged by its name.
+    /// </summary>
+    public static bool IsLandPlayable(ICard card, out string? reason)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        var backLand = card is Card { MdfcState: not null } && !card.HasType(Majik.Core.Cards.Types.CardType.Land);
+        return IsFacePlayable(card, backLand, out reason);
     }
 
     /// <summary>

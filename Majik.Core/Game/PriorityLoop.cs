@@ -460,10 +460,9 @@ public sealed class PriorityLoop
                         return false;
                     }
                     // #4156 — a land the engine does not implement is not
-                    // played (CR 305.1); a modal double-faced card plays its
-                    // land face, which the cast offer judges separately.
-                    if (land.Land is not Majik.Core.Cards.Card { MdfcState: not null }
-                        && !Majik.Core.CardData.CardImplementation.IsPlayable(land.Land, out var notPlayable))
+                    // played (CR 305.1); a modal double-faced card is judged
+                    // by the land face it plays (CR 712.3).
+                    if (!Majik.Core.CardData.CardImplementation.IsLandPlayable(land.Land, out var notPlayable))
                     {
                         System.Console.Error.WriteLine(
                             $"PriorityLoop: rejected PlayLand({land.Land.Name}) by {actor.Name}: {notPlayable}");

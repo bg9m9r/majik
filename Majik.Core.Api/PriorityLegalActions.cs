@@ -137,8 +137,8 @@ public static class PriorityLegalActions
             // #4156 — a card the engine does not implement is not offered, by
             // any way to cast it. A modal double-faced card's back face is
             // judged as its own face (CR 712.3): the land or spell on the back.
-            if (option.Kind != CastOptions.BackFaceKind
-                && !Guard(option.Card, "implemented", () => Majik.Core.CardData.CardImplementation.IsPlayable(option.Card, out _)))
+            if (!Guard(option.Card, "implemented", () => Majik.Core.CardData.CardImplementation.IsFacePlayable(
+                    option.Card, backFace: option.Kind == CastOptions.BackFaceKind, out _)))
             {
                 continue;
             }
@@ -199,7 +199,7 @@ public static class PriorityLegalActions
     /// played. A modal double-faced card plays its land face; its spell face
     /// is judged by the cast offer.</summary>
     private static bool LandIsPlayable(ICard card) =>
-        card is Card { MdfcState: not null } || Majik.Core.CardData.CardImplementation.IsPlayable(card, out _);
+        Majik.Core.CardData.CardImplementation.IsLandPlayable(card, out _);
 
     /// <summary>Run one card-supplied check; a throw counts as "not legal" for
     /// that item only, and is reported (not swallowed, not fail-fast).</summary>

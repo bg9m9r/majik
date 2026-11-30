@@ -253,8 +253,7 @@ public sealed class RemoteAgent : IPlayerAgent
                 // #4156 — CR 305.1: a land the engine does not implement is
                 // not played; refused with the reason (a modal double-faced
                 // card plays its land face).
-                if (land is not Card { MdfcState: not null }
-                    && !Majik.Core.CardData.CardImplementation.IsPlayable(land, out var landNotPlayable))
+                if (!Majik.Core.CardData.CardImplementation.IsLandPlayable(land, out var landNotPlayable))
                 {
                     throw new InvalidOperationException(landNotPlayable);
                 }
@@ -284,8 +283,7 @@ public sealed class RemoteAgent : IPlayerAgent
                 // refused with the reason. A named cast option was offered,
                 // so it already passed the same check.
                 if (cs.CastOptionId is null
-                    && card is not Card { MdfcState.CanCastEitherFace: true }
-                    && !Majik.Core.CardData.CardImplementation.IsPlayable(card, out var castNotPlayable))
+                    && !Majik.Core.CardData.CardImplementation.IsFacePlayable(card, backFace: false, out var castNotPlayable))
                 {
                     throw new InvalidOperationException(castNotPlayable);
                 }

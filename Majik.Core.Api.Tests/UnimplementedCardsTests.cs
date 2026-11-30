@@ -166,11 +166,13 @@ public class UnimplementedCardsTests
             var dto = hand.First(c => c.Name == name);
             dto.IsPlayable.Should().BeFalse(name);
             dto.NotPlayableReason.Should().Contain(name).And.Contain("not implemented", name);
+            dto.PlayNote.Should().BeNull(name);
         }
-        hand.First(c => c.Name == "Lightning Bolt").Should().Match<CardSnapshotDto>(c => c.IsPlayable && c.NotPlayableReason == null);
+        hand.First(c => c.Name == "Lightning Bolt").Should().Match<CardSnapshotDto>(c => c.IsPlayable && c.NotPlayableReason == null && c.PlayNote == null);
         var ragavan = hand.First(c => c.Name == "Ragavan, Nimble Pilferer");
         ragavan.IsPlayable.Should().BeTrue("only dash is missing; the card casts for its mana cost");
-        ragavan.NotPlayableReason.Should().Contain("Dash is not implemented (#4163)");
+        ragavan.NotPlayableReason.Should().BeNull("a playable card is not refused");
+        ragavan.PlayNote.Should().Contain("Dash is not implemented (#4163)");
     }
 
     /// <summary>
@@ -287,6 +289,26 @@ public class UnimplementedCardsTests
         Repo.IsImplemented("Lightning Bolt").Should().BeTrue();
         Repo.IsImplemented("Ragavan, Nimble Pilferer").Should().BeTrue("only dash is missing");
         CardImplementation.RefusesCardsWithMissingCastWays.Should().BeFalse("owner reading (#4156): a missing way to cast is information");
+    }
+
+    /// <summary>CR 712.3 — a modal double-faced card is judged by the face it
+    /// is cast or played as: the front face is the built card, the back face
+    /// is judged by its name, and a land play of a card whose front is not a
+    /// land plays (and is judged as) its back face.</summary>
+    [Fact]
+    public void AModalDoubleFacedCard_IsJudgedByTheFaceCastOrPlayed()
+    {
+        var card = (Card)DeckCardShellBuilder.Build(Repo.GetByName("Lightning Bolt")!);
+        card.MdfcState = new Majik.Core.CardData.MDFCs.MdfcState("Lightning Bolt", "Faithless Looting");
+
+        CardImplementation.IsFacePlayable(card, backFace: false, out _).Should().BeTrue("the front face is Lightning Bolt");
+        CardImplementation.IsFacePlayable(card, backFace: true, out var back).Should().BeFalse("the back face is refused by name");
+        back.Should().Contain("Faithless Looting");
+        CardImplementation.IsLandPlayable(card, out var land).Should().BeFalse("a land play of a nonland front plays its back face");
+        land.Should().Contain("Faithless Looting");
+
+        var plain = DeckCardShellBuilder.Build(Repo.GetByName("Faithless Looting")!);
+        CardImplementation.IsFacePlayable(plain, backFace: true, out _).Should().BeFalse("a card that is not modal double-faced is judged whole");
     }
 
     /// <summary>The lists are disjoint from each other where they overlap in meaning.</summary>

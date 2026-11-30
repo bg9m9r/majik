@@ -159,10 +159,9 @@ public sealed class SpellCastFlow
         // #4156 — a card the engine does not implement is not cast in a real
         // game, whoever casts it: a player, or an effect that lets one cast it
         // (cascade, "cast without paying its mana cost"). CR 601.2 — refused
-        // before anything moves. A modal double-faced card's face is chosen
-        // as the cast begins (CR 712.3): the cast offer refuses its front face.
+        // before anything moves. A modal double-faced card's back face is
+        // cast as a card built for that face (CR 712.3), judged here too.
         if (ctx is { RefusesUnimplementedCards: true }
-            && card is not Card { MdfcState.CanCastEitherFace: true }
             && !Majik.Core.CardData.CardImplementation.IsPlayable(card, out var notPlayable))
         {
             throw new InvalidOperationException(notPlayable);
