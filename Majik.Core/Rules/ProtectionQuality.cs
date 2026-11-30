@@ -92,7 +92,8 @@ public abstract record ProtectionQuality
     /// <summary>From everything: each object (CR 702.16j).</summary>
     public sealed record Everything() : ProtectionQuality
     {
-        public override bool Matches(object source) => Characteristics.Card(source) is not null;
+        public override bool Matches(object source) =>
+            ReferenceEquals(source, Protection.UnknownSource) || Characteristics.Card(source) is not null;
     }
 
     /// <summary>From a player: each object that player controls (CR 702.16k-style

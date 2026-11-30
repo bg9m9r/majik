@@ -17,6 +17,13 @@ namespace Majik.Core.Rules;
 public static class Protection
 {
     /// <summary>
+    /// A source with no characteristics: what targeting asks about when it
+    /// does not know the spell or ability's source. Only "protection from
+    /// everything" (CR 702.16j) matches it.
+    /// </summary>
+    public static readonly object UnknownSource = new();
+
+    /// <summary>
     /// #3892 — THE protection predicate (CR 702.16). True when
     /// <paramref name="protectedObject"/> (a card or permanent, or a player)
     /// has protection from <paramref name="source"/> (a card, a spell, an
@@ -51,7 +58,7 @@ public static class Protection
         }
     }
 
-    public static bool HasProtectionFromColor(ICard card, ManaColor color)
+    internal static bool HasProtectionFromColor(ICard card, ManaColor color)
     {
         if (card == null) throw new ArgumentNullException(nameof(card));
         var name = color switch
@@ -67,7 +74,7 @@ public static class Protection
             q == name || q == "all colors" || q == "everything");
     }
 
-    public static bool HasProtectionFromCardType(ICard card, CardType type)
+    internal static bool HasProtectionFromCardType(ICard card, CardType type)
     {
         if (card == null) throw new ArgumentNullException(nameof(card));
         var plural = type switch
@@ -86,7 +93,7 @@ public static class Protection
 
     /// <summary>CR 702.16j — protection from everything: protection from each
     /// object, whatever its characteristics.</summary>
-    public static bool HasProtectionFromEverything(ICard card)
+    internal static bool HasProtectionFromEverything(ICard card)
     {
         if (card == null) throw new ArgumentNullException(nameof(card));
         return Qualities(card).Any(q => q == "everything");
@@ -112,7 +119,7 @@ public static class Protection
     /// participate — colour / card-type / name qualities are skipped here and
     /// handled by their dedicated helpers.
     /// </summary>
-    public static bool HasProtectionFromSubtype(ICard card, ICard source)
+    internal static bool HasProtectionFromSubtype(ICard card, ICard source)
     {
         if (card == null) throw new ArgumentNullException(nameof(card));
         if (source == null) throw new ArgumentNullException(nameof(source));
@@ -169,24 +176,6 @@ public static class Protection
             && Enum.IsDefined(subtype);
     }
 
-    /// <summary>
-    /// CR 702.16 — true if any <see cref="ProtectionAbility"/> on
-    /// <paramref name="card"/> matches the resolving
-    /// <paramref name="source"/> spell via its
-    /// <see cref="ProtectionAbility.SpellPredicate"/> (used by
-    /// "protection from coloured spells" / "from multicoloured spells"
-    /// shapes where the colour / type / name string surface doesn't
-    /// reduce the clause to a single token). Plain colour / type / name
-    /// protections without a predicate are skipped here — callers fall
-    /// back to <see cref="HasProtectionFromColor"/> /
-    /// <see cref="HasProtectionFromCardType"/> for those.
-    /// </summary>
-    public static bool HasProtectionFromSpell(ICard card, Majik.Core.Spells.ISpell source)
-    {
-        if (card == null) throw new ArgumentNullException(nameof(card));
-        if (source == null) throw new ArgumentNullException(nameof(source));
-        return IsProtectedFrom(card, source);
-    }
 
     /// <summary>
     /// Active-only qualities scan — conditional protection clauses

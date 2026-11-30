@@ -243,10 +243,9 @@ public static partial class TargetCandidateService
         if (!TargetLegality.IsLegal(PermissiveSpec, o, controller)) return false;
         // CR 702.16b — protection: the one predicate (#3892), every quality,
         // read from the spell's card or the ability's source object.
-        if (source is null)
-            // No source known: only "protection from everything" can apply.
-            return !(o is Permanent everything && Majik.Core.Rules.Protection.HasProtectionFromEverything(everything));
-        if (Majik.Core.Rules.Protection.IsProtectedFrom(o, source)) return false;
+        // With no source known, only "protection from everything" can apply.
+        if (Majik.Core.Rules.Protection.IsProtectedFrom(o, source ?? Majik.Core.Rules.Protection.UnknownSource)) return false;
+        if (source is null) return true;
         // CR 702.11e — hexproof from a colour of the source.
         if (Majik.Core.Rules.ProtectionQuality.Characteristics.Card(source) is { } sourceCard)
             foreach (var color in Majik.Core.Cards.CardColors.GetColors(sourceCard))
