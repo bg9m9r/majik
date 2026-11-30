@@ -29,6 +29,10 @@ namespace Majik.Core.Api.Tests.Simulation;
 /// card as a cost, a +1/+1 counter: the live hand lost a card and the live
 /// Frog got the counter; its combat-damage draw moved a live library card
 /// to hand).</para>
+///
+/// <para>One seed, four turns, 20 search iterations a decision: on main each
+/// case fails at every seed tried (1 to 3) with these settings, and search-bot
+/// games are the costliest tests in CI (#4209).</para>
 /// </summary>
 public sealed class TheSearchBotLeavesTheLiveGameAloneInAGameTests(ITestOutputHelper output)
 {
@@ -44,7 +48,7 @@ public sealed class TheSearchBotLeavesTheLiveGameAloneInAGameTests(ITestOutputHe
         var changes = new List<string>();
         var events = new ConcurrentBag<string>();
         var asked = 0;
-        for (var seed = 1; seed <= 3; seed++)
+        for (var seed = 1; seed <= 1; seed++)
         {
             var f = GameFacade.Create("Alice", "Bob", Cards(deck), Cards(deck), cardRepo: Repo);
             foreach (var p in new[] { f.Alice, f.Bob })
@@ -57,13 +61,13 @@ public sealed class TheSearchBotLeavesTheLiveGameAloneInAGameTests(ITestOutputHe
             f.EventBus.SubscribeAll(e => { if (Volatile.Read(ref thinking)) events.Add($"seed {seed}: {e.GetType().Name}"); });
             f.ReplaceAliceAgent(Majik.Bot.BotSeat.Create(f.Alice, deck, seed));
             var bob = Majik.Bot.BotSeat.Create(f.Bob,
-                Majik.Bot.BotSeat.ConfigFor(deck, seed, "mcts") with { MaxMctsIterations = 40, SearchConcurrency = 1 });
+                Majik.Bot.BotSeat.ConfigFor(deck, seed, "mcts") with { MaxMctsIterations = 20, SearchConcurrency = 1 });
             f.ReplaceBobAgent(Watch.Wrap(bob, () => Snapshot(f), on => Volatile.Write(ref thinking, on),
                 (m, diff) => { lock (changes) changes.Add($"seed {seed} {m}: {diff}"); }, () => Interlocked.Increment(ref asked)));
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(180));
             try
             {
-                await f.StartFullGameAsync(firstPlayerSlot: Majik.Bot.BotSeat.FirstPlayerSlot(seed), maxTurns: 8,
+                await f.StartFullGameAsync(firstPlayerSlot: Majik.Bot.BotSeat.FirstPlayerSlot(seed), maxTurns: 4,
                     ct: cts.Token, rng: new GameRandom(seed), logicalClock: StartingPosition.ClockFor(f));
                 await f.FullGameTask!;
             }
