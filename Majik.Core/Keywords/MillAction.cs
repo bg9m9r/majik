@@ -32,7 +32,6 @@ public static class MillAction
         {
             library.RemoveCard(c);
             graveyard.AddCard(c);
-            c.SetZone(ZoneType.Graveyard);
         }
 
         return toMill;
