@@ -117,15 +117,15 @@ public class SilentClearingTests
     }
 
     [Fact]
-    public void SilentClearing_CannotActivateManaAt1Life()
+    public void SilentClearing_CannotActivateManaAt0Life()
     {
         // CR 119.4 — players can't pay more life than they have.
-        var alice = new Player("Alice", 1);
+        var alice = new Player("Alice", 0);
         var land = HorizonLandCycleFactory.Create(alice, new[] { "Silent Clearing", "W", "B" });
         var white = land.Abilities.OfType<ManaAbility>().Single(m => m.ManaGenerated.White == 1);
 
         white.CanActivate().Should().BeFalse(
-            "at 1 life, paying 1 life would drop life to 0 as part of the cost — illegal");
+            "CR 119.4 — life equal to the cost can be paid (#3925); with less life it cannot");
     }
 
     [Fact]

@@ -16,9 +16,11 @@
   "loyalty": null,
   "abilities": {
     "keyword": {
-      "count": 2,
+      "count": 4,
       "list": [
         "Flying",
+        "Morph",
+        "Protection",
         "Trample"
       ]
     },
