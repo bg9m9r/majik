@@ -39,6 +39,7 @@ namespace Majik.Core.CardData.Definitions;
 [JsonDerivedType(typeof(TapTargetEffectDef), "tap_target")]
 [JsonDerivedType(typeof(PreventDamageTargetEffectDef), "prevent_damage_target")]
 [JsonDerivedType(typeof(GainLifeSelfEffectDef), "gain_life_self")]
+[JsonDerivedType(typeof(GainEnergySelfEffectDef), "gain_energy_self")]
 [JsonDerivedType(typeof(LoseLifeSelfEffectDef), "lose_life_self")]
 [JsonDerivedType(typeof(LoseLifeTargetEffectDef), "lose_life_target")]
 [JsonDerivedType(typeof(LoseLifeEachOpponentEffectDef), "lose_life_each_opponent")]
@@ -1004,6 +1005,13 @@ public sealed class FightEffectDef : EffectDefinition
 
 /// <summary>"Controller gains N life." Default <see cref="Amount"/> = 1.</summary>
 public sealed class GainLifeSelfEffectDef : EffectDefinition
+{
+    public int Amount { get; set; } = 1;
+}
+
+/// <summary>"You get {E}{E}" — the ability's controller gets N energy counters
+/// (CR 107.14, 122.1). Default <see cref="Amount"/> = 1.</summary>
+public sealed class GainEnergySelfEffectDef : EffectDefinition
 {
     public int Amount { get; set; } = 1;
 }
