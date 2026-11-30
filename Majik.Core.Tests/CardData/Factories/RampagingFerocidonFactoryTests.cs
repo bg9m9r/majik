@@ -78,7 +78,8 @@ public class RampagingFerocidonFactoryTests
         _alice.AttachReplacementBus(bus);
         _bob.AttachReplacementBus(bus);
 
-        RampagingFerocidonFactory.Create(_alice, triggers: null, replacements: bus);
+        // CR 611.3a — a static ability applies while its permanent is on the battlefield.
+        RampagingFerocidonFactory.Create(_alice, triggers: null, replacements: bus).SetZone(ZoneType.Battlefield);
 
         var aliceLifeBefore = _alice.LifeTotal;
         var bobLifeBefore = _bob.LifeTotal;

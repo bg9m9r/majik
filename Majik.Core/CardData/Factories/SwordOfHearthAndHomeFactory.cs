@@ -302,7 +302,7 @@ public static class SwordOfHearthAndHomeFactory
             pick.SetController(player);
             if (pick is Permanent perm)
             {
-                perm.Tap();
+                if (!perm.IsTapped) perm.Tap();
             }
         }
         // CR 701.20a — shuffle whether or not a card was found.

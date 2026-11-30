@@ -309,16 +309,15 @@ public sealed class BotPlayerAgent : IPlayerAgent
         || (cost.PhyrexianPips.Count > 0 && SourcesThatPay(cost) is not null);
 
     /// <summary>CR 107.3a / 601.2f — the largest X, at most
-    /// <paramref name="upTo"/>, for which the spell's cost with X added can be
-    /// paid now; 0 when none can.</summary>
+    /// <paramref name="upTo"/>, for which the spell's total cost with that X
+    /// can be paid now (<see cref="Majik.Core.Costs.CostReduction.LargestAffordableX"/>);
+    /// 0 when none can.</summary>
     private int LargestPayableX(GameContext ctx, ICard spell, int upTo)
     {
-        ManaCost printed;
-        try { printed = Majik.Core.Costs.CostReduction.GetEffectiveCost(spell, _self, ctx.AllPlayers); }
+        // CR 601.2f — the total with X, every tax, reduction and minimum
+        // (Trinisphere) applied: the one calculation the payment uses.
+        try { return Majik.Core.Costs.CostReduction.LargestAffordableX(spell, _self, ctx.AllPlayers, CanPay, upTo) ?? 0; }
         catch (InvalidOperationException) { return 0; }
-        for (var x = Math.Max(0, upTo); x > 0; x--)
-            if (CanPay(printed.AddGenericCost(x))) return x;
-        return 0;
     }
 
     private Majik.Core.Effects.ContinuousEffectsService? Layers() =>

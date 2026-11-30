@@ -120,7 +120,22 @@ public class Player
     {
         LifeLostThisTurn = 0;
         WasDealtDamageThisTurn = false;
+        SpellsCastThisTurn = 0;
     }
+
+    /// <summary>
+    /// CR 601.2i — the number of spells this player has cast this turn. Reset
+    /// at turn start by <see cref="ResetTurnTrackers"/>, incremented by
+    /// <see cref="Game.TurnState.RecordSpellCast"/> as each cast completes.
+    /// Read where no game context is threaded: a cost rider such as Damping
+    /// Sphere's "costs {1} more for each other spell that player has cast
+    /// this turn" (CR 601.2f), which the total cost reads before the spell
+    /// being cast is counted.
+    /// </summary>
+    public int SpellsCastThisTurn { get; private set; }
+
+    /// <summary>Count one spell cast by this player this turn.</summary>
+    public void RecordSpellCast() => SpellsCastThisTurn++;
 
     /// <summary>
     /// CR 702.11 — player-hexproof query. True iff at least one active
@@ -1066,6 +1081,7 @@ public class Player
         clone._hasLost = _hasLost;
         clone.TriedToDrawFromEmptyLibrary = TriedToDrawFromEmptyLibrary;
         clone.LifeLostThisTurn = LifeLostThisTurn;
+        clone.SpellsCastThisTurn = SpellsCastThisTurn;
         clone.WasDealtDamageThisTurn = WasDealtDamageThisTurn;
         clone.CompanionUsedThisGame = CompanionUsedThisGame;
         clone.HasNoMaximumHandSizeForRestOfGame = HasNoMaximumHandSizeForRestOfGame;

@@ -77,6 +77,13 @@ public class Creature : Permanent
         }
     }
 
+    /// <inheritdoc/>
+    internal override void TakeOverStatusFrom(Permanent faceDown)
+    {
+        base.TakeOverStatusFrom(faceDown);
+        _damage = faceDown is Creature c ? c._damage : 0;
+    }
+
     public Creature(string name, string manaCost, int power, int toughness, IEnumerable<CardSupertype>? supertypes = null, IEnumerable<CardSubtype>? subtypes = null)
         : base(name, manaCost, new[] { CardType.Creature }, supertypes, subtypes)
     {
