@@ -153,7 +153,7 @@ public class TheWanderingEmperorFactoryTests
     }
 
     [Fact]
-    public void Minus2_SkipsUntappedCreature_AndNonCreature_ButStillGainsLife()
+    public void Minus2_WithNoLegalTarget_DoesNothing_NotEvenTheLifeGain()
     {
         var untapped = new Creature("Untapped Bear", "{1}{G}", 2, 2);
         untapped.SetOwner(_bob); untapped.SetController(_bob);
@@ -177,6 +177,8 @@ public class TheWanderingEmperorFactoryTests
             "an untapped creature and a tapped non-creature are not legal −2 targets");
         _bob.Zones.Battlefield.GetCards().Should().Contain(untapped);
         _bob.Zones.Battlefield.GetCards().Should().Contain(artifact);
-        _alice.LifeTotal.Should().Be(22, "the life-gain clause is not gated on the exile");
+        // CR 608.2b — an ability whose every target is illegal does nothing:
+        // the "You gain 2 life" sentence is part of the same ability (#3919).
+        _alice.LifeTotal.Should().Be(20, "with no legal target the whole ability does nothing (CR 608.2b)");
     }
 }

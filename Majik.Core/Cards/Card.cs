@@ -280,17 +280,23 @@ public class Card : ICard
         get => _zone;
         internal set
         {
-            // #3882 — a caller that added this card to a graveyard and then
-            // sets its zone to the graveyard, after a replacement sent it
-            // elsewhere (GraveyardZone), does not pull it back. Once only.
-            if (_ignoreGraveyardSetAt is { } at)
-            {
-                _ignoreGraveyardSetAt = null;
-                if (value == ZoneType.Graveyard && at == ZoneChangeCount) return;
-            }
             var previousZone = _zone;
+            if (previousZone != value && _commitDepth == 0 && Owner is { } liveOwner
+                && Services.ZoneServiceRegistry.Get(liveOwner) is { } live)
+            {
+                // #3929 — in a live game a move into a graveyard, exile or the
+                // battlefield is made by the zone service (Zones.Zone): the
+                // card's zone is where the list holding it is. A caller's own
+                // "its zone is now X" is not a zone change: set before the
+                // add, the add makes the move; set after a replacement sent
+                // the card elsewhere (or while another zone's list still
+                // holds it), it would pull the card out of the zone it is in.
+                // Only a list of that zone placing the card sets it here.
+                if (Zones.Zone.IsFunnelled(value) && HeldBy?.Type != value) return;
+                live.NoteZoneChangeOutsideCommit(this, previousZone, value);
+            }
             _zone = value;
-            if (previousZone != value) ZoneChangeCount++;
+            if (previousZone != value && !_keepsIdentity) ZoneChangeCount++;
             // CR 709.4 / 715.4 — a spell cast as one of its faces has that
             // face's characteristics only on the stack; anywhere else it is
             // its whole card again.
@@ -306,7 +312,7 @@ public class Card : ICard
             // already untapped) so it is safe on every exit. The simulation
             // copy-constructor assigns the backing field directly, bypassing
             // this setter, so clone tap-state fidelity is preserved.
-            if (this is Permanent leaving
+            if (!_keepsIdentity && this is Permanent leaving
                 && previousZone == ZoneType.Battlefield
                 && value != ZoneType.Battlefield)
             {
@@ -346,7 +352,7 @@ public class Card : ICard
             // bring it back: Young Wolf + Agatha's Soul Cauldron looped forever
             // because each counter removal left a 1/1 with the 1 damage it had
             // died with still marked (CR 704.5g).
-            if (this is Permanent entering
+            if (!_keepsIdentity && this is Permanent entering
                 && previousZone != ZoneType.Battlefield
                 && value == ZoneType.Battlefield)
             {
@@ -372,14 +378,40 @@ public class Card : ICard
 
     private BattlefieldRegistrations? _battlefieldRegistrations;
 
-    private int? _ignoreGraveyardSetAt;
+    private int _commitDepth;
 
-    /// <summary>A replacement sent this card elsewhere as it was added to a
-    /// graveyard directly: ignore the caller's next "its zone is the
-    /// graveyard" (<see cref="Zones.GraveyardZone"/>).</summary>
-    internal void IgnoreNextGraveyardSet() => _ignoreGraveyardSetAt = ZoneChangeCount;
+    /// <summary>#3929 — the zone list that holds this card (set as a list
+    /// places it, cleared as that list removes it); null while it is in no
+    /// list (taken out by a caller, on the stack, a new object).</summary>
+    internal Zones.IZone? HeldBy { get; set; }
 
-    internal void ClearIgnoreNextGraveyardSet() => _ignoreGraveyardSetAt = null;
+    /// <summary>True while <see cref="Services.ZoneService"/> is committing a
+    /// move of this card: the zone change it makes is the announced one.</summary>
+    internal bool IsCommitting => _commitDepth > 0;
+
+    internal void BeginCommit() => _commitDepth++;
+
+    private bool _keepsIdentity;
+
+    /// <summary>CR 708.8 — runs <paramref name="change"/> as part of a commit
+    /// whose zone change is not a new object: turning a face-down permanent
+    /// face up swaps the object that stood for the card with the card itself,
+    /// and the permanent stays the same one. No zone-change count is bumped
+    /// and no leave or enter reset runs (CR 400.7 does not apply).
+    /// Used by <see cref="Services.ZoneService"/> only.</summary>
+    internal void KeepIdentityWhile(Action change)
+    {
+        BeginCommit();
+        _keepsIdentity = true;
+        try { change(); }
+        finally
+        {
+            _keepsIdentity = false;
+            EndCommit();
+        }
+    }
+
+    internal void EndCommit() => _commitDepth--;
 
     /// <summary>Raised after every zone change (from, to). The one funnel every
     /// move goes through; services that track a card by zone listen here.</summary>
@@ -1533,6 +1565,19 @@ public class Card : ICard
     }
 
     /// <summary>
+    /// CR 601.2 — this permanent was cast from a graveyard ("if ... you cast
+    /// it from your graveyard": Prized Amalgam, Archfiend's Vessel). Stamped
+    /// at every cast by <see cref="Majik.Core.Game.SpellCastFlow"/> (true from
+    /// a graveyard, false from anywhere else), so it survives Stack →
+    /// Battlefield for enters triggers; cleared on battlefield exit (CR 400.7)
+    /// like <see cref="WasCastFromLibrary"/>. Mirrors
+    /// <see cref="Majik.Core.Spells.Spell.WasCastFromGraveyard"/>.
+    /// </summary>
+    public bool WasCastFromGraveyard { get; private set; }
+
+    internal void SetWasCastFromGraveyard(bool value) => WasCastFromGraveyard = value;
+
+    /// <summary>
     /// CR 400.7 / CR 603.6a — "entered directly from library" sentinel.
     /// Stamped <c>true</c> by <see cref="Majik.Core.Services.ZoneService"/>
     /// when it observes a Library → Battlefield move where
@@ -2157,6 +2202,7 @@ public class Card : ICard
         WasCastFromSuspend = src.WasCastFromSuspend;
         WasCastFromHand = src.WasCastFromHand;
         WasCastFromLibrary = src.WasCastFromLibrary;
+        WasCastFromGraveyard = src.WasCastFromGraveyard;
         WasPlacedFromLibrary = src.WasPlacedFromLibrary;
         WasKicked = src.WasKicked;
         TimesKicked = src.TimesKicked;

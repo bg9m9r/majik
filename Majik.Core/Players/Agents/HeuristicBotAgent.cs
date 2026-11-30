@@ -1549,6 +1549,9 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         GameContext ctx, ChoiceRequest req, CancellationToken ct = default)
     {
         var candidates = req.Candidates ?? Array.Empty<object>();
+        // CR 603.12 / 701.21 — the policy shared with the client's bot.
+        if (SacrificeTradePolicy.TryChoose(ctx, req, out var policyAnswer))
+            return Task.FromResult(policyAnswer);
         if (req.Kind == ChoiceKind.YesNo)
         {
             var yes = ChooseYesNoAsync(req.Description, req.Intent, ct).GetAwaiter().GetResult();

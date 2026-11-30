@@ -112,24 +112,12 @@ public sealed class ManifestedCreature : Creature
         // IsFaceDown see the face-up state during the swap.
         TurnFaceUp();
 
-        if (zones is not null)
-        {
-            zones.MoveCard(this, ZoneType.Battlefield, ZoneType.Exile, Owner ?? controller);
-            // Place underlying creature on the controller's battlefield.
-            creatureUnderneath.SetOwner(Owner ?? controller);
-            creatureUnderneath.SetController(controller);
-            controller.Zones.Battlefield.AddCard(creatureUnderneath);
-            creatureUnderneath.SetZone(ZoneType.Battlefield);
-        }
-        else
-        {
-            controller.Zones.Battlefield.RemoveCard(this);
-            this.SetZone(ZoneType.Exile);
-            creatureUnderneath.SetOwner(Owner ?? controller);
-            creatureUnderneath.SetController(controller);
-            controller.Zones.Battlefield.AddCard(creatureUnderneath);
-            creatureUnderneath.SetZone(ZoneType.Battlefield);
-        }
+        // CR 708.8 — not a zone change: the creature takes this face-down
+        // object's place and status; nothing leaves or enters (#3929). With
+        // or without a zone service: no move is made either way.
+        creatureUnderneath.SetOwner(Owner ?? controller);
+        creatureUnderneath.SetController(controller);
+        Services.ZoneService.TurnFaceUpInPlace(this, creatureUnderneath, controller);
 
         return creatureUnderneath;
     }
