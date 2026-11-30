@@ -147,7 +147,7 @@ public static class IsochronScepterFactory
             async ctx =>
             {
                 var controller = scepter.Controller ?? owner;
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
 
                 // Eligible: instant cards (CR 205.2a) with mana value ≤ 2
                 // (CR 202.3 — printed-cost total value).
@@ -162,9 +162,9 @@ public static class IsochronScepterFactory
                 // (imprinting an instant is the card's whole purpose).
                 bool wantsToExile = agent == null
                     ? true
-                    : (await agent.ChooseYesNoAsync(
+                    : (await agent.ChooseOptionalAsync(
                         $"Exile an instant (MV 2 or less) from your hand to imprint on {CardName}?",
-                        BotIntent.CheatIntoPlay).ConfigureAwait(false));
+                        BotIntent.CheatIntoPlay, CardName).ConfigureAwait(false));
 
                 if (!wantsToExile) return;
 

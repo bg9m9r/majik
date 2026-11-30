@@ -152,9 +152,9 @@ public static class RiskFactorFactory
                             // agent declines (downside life loss).
                             var agent = AgentRegistry.Get(opponent);
                             var accepts = agent?
-                                .ChooseYesNoAsync(
+                                .ChooseOptionalAsync(
                                     $"Have {CardName} deal {DamageAmount} damage to you?",
-                                    BotIntent.LoseLife | BotIntent.CostToDecline)
+                                    BotIntent.LoseLife | BotIntent.CostToDecline, CardName)
                                 .GetAwaiter().GetResult()
                                 ?? false; // No agent → decline.
 
