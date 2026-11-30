@@ -84,7 +84,7 @@ public static class ReflexiveTrigger
         // choose, and it does nothing), then resolve it.
         if (trigger.TargetRequests.Count > 0 && rc.Game is not null)
         {
-            var agent = rc.Agent ?? AgentRegistry.Get(trigger.Controller);
+            var agent = rc.AgentFor(trigger.Controller);
             var chosen = await Targeting.TargetCollection.CollectAsync(
                 trigger.TargetRequests, card: trigger.Source as ICard, rc.Game, agent,
                 throwOnInsufficient: false, rc.Ct, chooser: trigger.Controller).ConfigureAwait(false);
@@ -121,7 +121,7 @@ public static class ReflexiveTrigger
         ArgumentNullException.ThrowIfNull(controller);
         if (may)
         {
-            var agent = rc.Agent ?? AgentRegistry.Get(controller);
+            var agent = rc.AgentFor(controller);
             if (agent is not null)
             {
                 // The trade is read from a preview of the trigger (its target
@@ -143,7 +143,7 @@ public static class ReflexiveTrigger
     /// game (a direct-resolution test) the agent's plain yes/no answers.</summary>
     private static async ValueTask<bool> AskAsync(IPlayerAgent agent, ResolutionContext rc, string question, BotIntent intent, ReflexiveTrade? trade)
     {
-        if (rc.Game is null) return await agent.ChooseYesNoAsync(question, intent, rc.Ct).ConfigureAwait(false);
+        if (rc.Game is null) return await agent.ChooseOptionalAsync(question, intent, sourceCardName: null, rc.Ct).ConfigureAwait(false);
         var answer = await agent.ChooseAsync(rc.Game, new ChoiceRequest(
             Kind: ChoiceKind.YesNo,
             Description: question,

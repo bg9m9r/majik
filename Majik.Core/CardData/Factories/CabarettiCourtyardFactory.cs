@@ -70,6 +70,16 @@ public static class CabarettiCourtyardFactory
     private static readonly CardSubtype[] FetchableSubtypes =
         { CardSubtype.Mountain, CardSubtype.Forest, CardSubtype.Plains };
 
+    /// <summary>#3981 — the build a real game uses (<see cref="CardBuildContext"/>):
+    /// the land is built against the game's live services, so its triggers,
+    /// replacements and effects are wired, not only its shape.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, triggers: s.Triggers);
+    }
+
     /// <summary>Construct Cabaretti Courtyard with the ETB-sacrifice fetch
     /// trigger attached but NOT registered with a
     /// <see cref="TriggerManager"/> — suitable for shape / dispatcher tests
@@ -81,7 +91,7 @@ public static class CabarettiCourtyardFactory
     /// supplied the ETB trigger is registered so the entering
     /// <c>CardMovedEvent</c> places it on the stack automatically
     /// (CR 603.3).</summary>
-    public static Land Create(Player owner, TriggerManager? triggers)
+    internal static Land Create(Player owner, TriggerManager? triggers)
     {
         ArgumentNullException.ThrowIfNull(owner);
 

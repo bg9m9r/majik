@@ -169,7 +169,7 @@ public static class ThroughTheBreachFactory
         IPlayerAgent? agent,
         ResolutionContext ctx)
     {
-        agent = ctx.Agent ?? agent ?? AgentRegistry.Get(caster);
+        agent = ctx.AgentFor(caster) ?? agent;
         // -------------------------------------------------------------------
         // "You may put a creature card from your hand onto the battlefield."
         // With an agent supplied: ChooseYesNoAsync(CheatIntoPlay) +
@@ -185,9 +185,9 @@ public static class ThroughTheBreachFactory
         Creature? pick;
         if (agent != null)
         {
-            var yes = await agent.ChooseYesNoAsync(
+            var yes = await agent.ChooseOptionalAsync(
                 "Put a creature card from your hand onto the battlefield?",
-                BotIntent.CheatIntoPlay).ConfigureAwait(false);
+                BotIntent.CheatIntoPlay, CardName).ConfigureAwait(false);
             if (!yes) return;
             var chosen = await agent.ChooseFromHandAsync(
                 caster, creatures, BotIntent.CheatIntoPlay)
