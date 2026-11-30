@@ -401,7 +401,6 @@ set-after-add	CardData/Factories/HeapedHarvestFactory.cs	1
 set-after-add	CardData/Factories/HedronArchiveFactory.cs	1
 set-after-add	CardData/Factories/HellsparkElementalFactory.cs	3
 set-after-add	CardData/Factories/HighwayRobberyFactory.cs	2
-set-after-add	CardData/Factories/HogaakFactory.cs	1
 set-after-add	CardData/Factories/HollowMarauderFactory.cs	1
 set-after-add	CardData/Factories/HopeOfGhirapurFactory.cs	1
 set-after-add	CardData/Factories/HorizonSpellbombFactory.cs	1
@@ -660,7 +659,6 @@ set-after-add	Costs/DelveAlternativeCost.cs	1
 set-after-add	Costs/DelveCost.cs	1
 set-after-add	Costs/EscapeAlternativeCost.cs	1
 set-after-add	Costs/EvokeAlternativeCost.cs	1
-set-after-add	Costs/ExileCardsFromGraveyardAdditionalCost.cs	1
 set-after-add	Costs/ExileColoredCardAlternativeCost.cs	1
 set-after-add	Costs/ExileGreenMVXAlternativeCost.cs	1
 set-after-add	Costs/ExileSelfFromGraveyardCost.cs	1

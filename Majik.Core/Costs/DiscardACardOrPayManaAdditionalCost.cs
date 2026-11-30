@@ -31,31 +31,24 @@ namespace Majik.Core.Costs;
 ///   pay {5}?") shares a queue with <see cref="DiscardACardCost"/>'s
 ///   deferred discard-target prompt.
 /// </summary>
-public sealed class DiscardACardOrPayManaAdditionalCost : IAdditionalCost
+public sealed class DiscardACardOrPayManaAdditionalCost : IAdditionalCost, IChooseCardToDiscardCost
 {
-    /// <summary>The mana required by the pay-mana mode (Lightning Axe: {5}).</summary>
     public static readonly ManaCost ManaAmount = ManaCost.Parse("{5}");
 
-    /// <summary>The card discarded by <see cref="Pay"/>, if discard mode
-    /// was chosen. Null when pay-mana mode was used or before
-    /// payment.</summary>
+    /// <summary>The card the player chose to discard (CR 601.2h).</summary>
+    public ICard? Target { get; set; }
+
     public ICard? Discarded { get; private set; }
 
-    /// <summary>True when pay-mana mode was chosen by <see cref="Pay"/>.</summary>
     public bool PaidMana { get; private set; }
 
-    /// <inheritdoc/>
     public string Description => $"discard a card or pay {ManaAmount}";
 
-    /// <inheritdoc/>
-    /// <remarks>
-    /// CR 117.1 — payable if EITHER mode can be paid: at least one card in
-    /// the caster's hand (discard mode) OR enough mana in pool to pay
-    /// <see cref="ManaAmount"/> (pay-mana mode). Mana legality is checked
-    /// against the current pool (CR 601.2f-h — additional costs are paid
-    /// after mana abilities are activated; the cast flow gives the caster
-    /// the chance to float mana before this check).
-    /// </remarks>
+    /// <summary>The cards the discard may use: the hand. (Which half is paid
+    /// is not yet the player's choice: #4015.)</summary>
+    public IReadOnlyList<ICard> EligibleDiscards(Player player) =>
+        player == null ? Array.Empty<ICard>() : player.Zones.Hand.GetCards().ToList();
+
     public bool CanPay(Player caster)
     {
         if (caster == null) return false;
@@ -64,33 +57,23 @@ public sealed class DiscardACardOrPayManaAdditionalCost : IAdditionalCost
         return hasHandCard || hasEnoughMana;
     }
 
-    /// <inheritdoc/>
-    /// <remarks>
-    /// v1 deterministic preference: discard a card when one is available
-    /// (CR 601.2f — the caster chooses the mode at announcement; v1
-    /// simplifies to a fixed preference). Falls through to the pay-mana
-    /// mode when the caster's hand is empty. Discard picker mirrors
-    /// <see cref="DiscardACardCost"/> — first card in hand.
-    /// </remarks>
     public bool Pay(Player caster)
     {
         if (caster == null) return false;
-
-        // Mode 1: discard a card. Same picker as DiscardACardCost — first
-        // card in hand.
-        var discardPick = caster.Zones.Hand.GetCards().FirstOrDefault();
-        if (discardPick != null)
+        if (ChosenDiscard.DiscardChosen(this, caster) is { } discarded)
         {
-            // CR 701.8 — route through the central discard chokepoint so a
-            // DiscardedEvent fires (wasCost: true).
-            Majik.Core.Primitives.Fx.DiscardCard(caster, discardPick, wasCost: true);
-            Discarded = discardPick;
+            Discarded = discarded;
             return true;
         }
 
-        // Mode 2: pay {5}.
         if (!caster.PayMana(ManaAmount)) return false;
         PaidMana = true;
         return true;
+    }
+
+    void ICost.Pay(Player player)
+    {
+        if (!Pay(player))
+            throw new Majik.Core.Domain.Exceptions.InvalidPlayerActionException($"Cannot pay {Description}.");
     }
 }

@@ -34,58 +34,38 @@ namespace Majik.Core.Costs;
 /// pre-check rejects the spell (CR 601.2g — an additional cost that can't
 /// be paid makes the cast illegal).
 /// </summary>
-public sealed class DiscardACardAdditionalCost : IAdditionalCost
+public sealed class DiscardACardAdditionalCost : IAdditionalCost, IChooseCardToDiscardCost
 {
-    /// <summary>
-    /// Optionally set by the agent to nominate which card to discard. When
-    /// null the cost falls back to the first card in the caster's hand
-    /// (deterministic v1 behaviour). When non-null, the card must be in the
-    /// caster's hand at <see cref="Pay"/> time.
-    /// </summary>
+    /// <summary>The card the player chose (CR 601.2h), stamped by the cast's
+    /// card choice (<see cref="Majik.Core.Game.AdditionalCostChooserPrompt"/>).</summary>
     public ICard? Target { get; set; }
 
-    /// <summary>The card actually discarded by <see cref="Pay"/>. Null until
-    /// payment succeeds.</summary>
     public ICard? Discarded { get; private set; }
 
-    /// <inheritdoc/>
     public string Description => "discard a card";
 
-    /// <inheritdoc/>
-    /// <remarks>
-    /// CR 117.1 — payable only if the caster has at least one card in hand
-    /// (and, when a <see cref="Target"/> is nominated, that card is actually
-    /// in the caster's hand).
-    /// </remarks>
+    public IReadOnlyList<ICard> EligibleDiscards(Player player) =>
+        player == null ? Array.Empty<ICard>() : player.Zones.Hand.GetCards().ToList();
+
     public bool CanPay(Player caster)
     {
         if (caster == null) return false;
-        // A nominee no longer in hand is stale and ignored (CR 400.7).
         return caster.Zones.Hand.GetCards().Any();
     }
 
-    /// <inheritdoc/>
-    /// <remarks>
-    /// CR 701.16a — discard moves the chosen card from the caster's hand to
-    /// their graveyard. Returns false (rather than throwing) when the cost
-    /// cannot be paid, matching the <see cref="IAdditionalCost"/> contract.
-    /// </remarks>
     public bool Pay(Player caster)
     {
-        if (caster == null) return false;
-
-        // CR 400.7 — a nominee counts only while it is in the caster's hand;
-        // a stale one is ignored.
-        var pick = Target is { } nominee && caster.Zones.Hand.ContainsCard(nominee)
-            ? nominee
-            : caster.Zones.Hand.GetCards().FirstOrDefault();
+        // CR 601.2h, 400.7 — the chosen card while it is still in hand; the
+        // cost never picks for the player (ChosenDiscard.Resolve).
+        var pick = ChosenDiscard.DiscardChosen(this, caster);
         if (pick == null) return false;
-
-        // CR 701.8 — route through the central discard chokepoint so a
-        // DiscardedEvent fires (wasCost: true) and "Whenever you discard a
-        // card …" triggers see it.
-        Majik.Core.Primitives.Fx.DiscardCard(caster, pick, wasCost: true);
         Discarded = pick;
         return true;
+    }
+
+    void ICost.Pay(Player player)
+    {
+        if (!Pay(player))
+            throw new Majik.Core.Domain.Exceptions.InvalidPlayerActionException($"Cannot pay {Description}.");
     }
 }

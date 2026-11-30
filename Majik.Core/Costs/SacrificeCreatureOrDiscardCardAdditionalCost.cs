@@ -41,70 +41,64 @@ namespace Majik.Core.Costs;
 ///   <see cref="SacrificeACreatureAdditionalCost"/> — the picker does
 ///   NOT exclude any specific creature; first eligible wins.
 /// </summary>
-public sealed class SacrificeCreatureOrDiscardCardAdditionalCost : IAdditionalCost
+public sealed class SacrificeCreatureOrDiscardCardAdditionalCost : IAdditionalCost, ISacrificeChoiceCost, IChooseCardToDiscardCost
 {
-    /// <summary>The creature sacrificed by <see cref="Pay"/>, if the sac
-    /// mode was chosen. Null when discard mode was used or before
-    /// payment.</summary>
+    private Permanent? _chosenSacrifice;
+
     public Creature? Sacrificed { get; private set; }
 
-    /// <summary>The card discarded by <see cref="Pay"/>, if the discard
-    /// mode was chosen. Null when sac mode was used or before
-    /// payment.</summary>
+    /// <summary>The card the player chose to discard (CR 601.2h).</summary>
+    public ICard? Target { get; set; }
+
     public ICard? Discarded { get; private set; }
 
-    /// <inheritdoc/>
     public string Description => "sacrifice a creature or discard a card";
 
-    /// <inheritdoc/>
-    /// <remarks>
-    /// CR 117.1 — payable if EITHER mode can be paid: at least one
-    /// creature on the caster's battlefield OR at least one card in
-    /// the caster's hand.
-    /// </remarks>
+    // Which half is paid is not yet the player's choice (#4015): the
+    // sacrifice while there is a creature to sacrifice, else the discard. Each
+    // half asks which object it uses (CR 601.2h).
+
+    public int SacrificeCount => 1;
+
+    public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
+        player == null ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, p => p is Creature);
+
+    public void ChoosePermanents(IReadOnlyList<Permanent> chosen) =>
+        _chosenSacrifice = chosen.Count > 0 ? chosen[0] : null;
+
+    public IReadOnlyList<ICard> EligibleDiscards(Player player) =>
+        player == null || EligiblePermanents(player).Count > 0
+            ? Array.Empty<ICard>()
+            : player.Zones.Hand.GetCards().ToList();
+
     public bool CanPay(Player caster)
     {
         if (caster == null) return false;
-        var hasCreature = SacrificeChoice.Controlled(caster)
-            .OfType<Creature>()
-            .Any();
-        var hasHandCard = caster.Zones.Hand.GetCards().Any();
-        return hasCreature || hasHandCard;
+        return EligiblePermanents(caster).Count > 0 || caster.Zones.Hand.GetCards().Any();
     }
 
-    /// <inheritdoc/>
-    /// <remarks>
-    /// v1 deterministic preference: sacrifice a creature when one is
-    /// available. Falls through to discard mode when the caster
-    /// controls no creature (CR 601.2f — the caster chooses the mode
-    /// at announcement; v1 simplifies to a fixed preference).
-    /// </remarks>
     public bool Pay(Player caster)
     {
         if (caster == null) return false;
-
-        // Mode 1: sacrifice a creature. Same picker as
-        // SacrificeACreatureAdditionalCost — first eligible on the
-        // caster's battlefield.
-        var sacPick = SacrificeChoice.Controlled(caster)
-            .OfType<Creature>()
-            .FirstOrDefault();
-        if (sacPick != null)
+        var eligible = EligiblePermanents(caster);
+        if (eligible.Count > 0)
         {
+            // CR 400.7 — the choice counts only while it is still eligible.
+            var sacPick = _chosenSacrifice is { } c && eligible.Contains(c) ? c : eligible[0];
             SacrificeCostHelper.Sacrifice(caster, sacPick, null);
-            Sacrificed = sacPick;
+            Sacrificed = (Creature)sacPick;
             return true;
         }
 
-        // Mode 2: discard a card. Same picker as DiscardACardCost — first
-        // card in hand.
-        var discardPick = caster.Zones.Hand.GetCards().FirstOrDefault();
-        if (discardPick == null) return false;
-
-        // CR 701.8 — route through the central discard chokepoint so a
-        // DiscardedEvent fires (wasCost: true).
-        Majik.Core.Primitives.Fx.DiscardCard(caster, discardPick, wasCost: true);
-        Discarded = discardPick;
+        var discarded = ChosenDiscard.DiscardChosen(this, caster);
+        if (discarded == null) return false;
+        Discarded = discarded;
         return true;
+    }
+
+    void ICost.Pay(Player player)
+    {
+        if (!Pay(player))
+            throw new Majik.Core.Domain.Exceptions.InvalidPlayerActionException($"Cannot pay {Description}.");
     }
 }

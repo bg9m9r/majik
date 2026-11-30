@@ -151,7 +151,7 @@ public static class CollectiveBrutalityFactory
             // exceeds the OTHER cards available to discard (CR 601.2g).
             Escalate: new EscalateSpec(
                 Description: "Discard a card",
-                BuildPerModeCost: castCard => new EscalateDiscardAdditionalCost(castCard, agent),
+                BuildPerModeCost: castCard => new EscalateDiscardAdditionalCost(castCard),
                 // CR 601.2a — the spell has already moved Hand → Stack (the
                 // engine performs the strict-601.2a move for a hand cast before
                 // cost determination), so the cast card is NO LONGER in hand and

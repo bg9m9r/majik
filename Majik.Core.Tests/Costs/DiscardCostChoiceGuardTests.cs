@@ -25,14 +25,6 @@ public sealed class DiscardCostChoiceGuardTests(ITestOutputHelper output)
         ["DiscardSelfCost"] = "discards the card itself (cycling, channel): nothing to choose",
         ["DiscardXCardsAdditionalCost"] = "asks for its X cards itself (Nahiri's Wrath)",
         ["PitchAndDiscardAlternativeCost"] = "a spell alternative cost built with the card to discard already chosen (Foil)",
-        // Spell additional costs: wired and made to ask by #4014.
-        ["DiscardACardAdditionalCost"] = "spell additional cost, pending #4133",
-        ["DiscardACardOrPayLifeAdditionalCost"] = "spell additional cost, pending #4133",
-        ["DiscardACardOrPayManaAdditionalCost"] = "spell additional cost, pending #4133",
-        ["DiscardACreatureCardAdditionalCost"] = "spell additional cost, pending #4133",
-        ["EscalateDiscardAdditionalCost"] = "spell additional cost, pending #4133",
-        ["SacrificeAnArtifactOrDiscardCardAdditionalCost"] = "spell additional cost, pending #4133",
-        ["SacrificeCreatureOrDiscardCardAdditionalCost"] = "spell additional cost, pending #4133",
     };
 
     private static readonly Regex CostClass = new(
@@ -75,7 +67,15 @@ public sealed class DiscardCostChoiceGuardTests(ITestOutputHelper output)
         NotAsked.Where(e => string.IsNullOrWhiteSpace(e.Value)).Select(e => e.Key).Should().BeEmpty("every list entry carries its reason");
         NotAsked.Keys.Where(n => !discarding.Contains(n)).Should().BeEmpty("the list names only classes that exist and discard");
         NotAsked.Keys.Where(asking.Contains).Should().BeEmpty("a class that asks is not on the list");
-        asking.Should().BeEquivalentTo(new[] { "DiscardACardCost", "DiscardACreatureCardCost", "DiscardALandCardCost" });
+        asking.Should().BeEquivalentTo(new[]
+        {
+            "DiscardACardCost", "DiscardACreatureCardCost", "DiscardALandCardCost",
+            // #4133 — the spell additional costs ask through the same card choice.
+            "DiscardACardAdditionalCost", "DiscardACreatureCardAdditionalCost",
+            "DiscardACardOrPayLifeAdditionalCost", "DiscardACardOrPayManaAdditionalCost",
+            "EscalateDiscardAdditionalCost",
+            "SacrificeAnArtifactOrDiscardCardAdditionalCost", "SacrificeCreatureOrDiscardCardAdditionalCost",
+        });
     }
 
     /// <summary>
@@ -87,6 +87,14 @@ public sealed class DiscardCostChoiceGuardTests(ITestOutputHelper output)
     [InlineData(typeof(DiscardACardCost), "Grizzly Bears", "Forest")]
     [InlineData(typeof(DiscardACreatureCardCost), "Grizzly Bears", "Craw Wurm")]
     [InlineData(typeof(DiscardALandCardCost), "Forest", "Swamp")]
+    // #4133 — the spell additional costs follow the same rule.
+    [InlineData(typeof(DiscardACardAdditionalCost), "Grizzly Bears", "Forest")]
+    [InlineData(typeof(DiscardACreatureCardAdditionalCost), "Grizzly Bears", "Craw Wurm")]
+    [InlineData(typeof(DiscardACardOrPayLifeAdditionalCost), "Grizzly Bears", "Forest")]
+    [InlineData(typeof(DiscardACardOrPayManaAdditionalCost), "Grizzly Bears", "Forest")]
+    [InlineData(typeof(EscalateDiscardAdditionalCost), "Grizzly Bears", "Forest")]
+    [InlineData(typeof(SacrificeAnArtifactOrDiscardCardAdditionalCost), "Grizzly Bears", "Forest")]
+    [InlineData(typeof(SacrificeCreatureOrDiscardCardAdditionalCost), "Grizzly Bears", "Forest")]
     public void AnAskingCost_NeverTakesTheFirstCard(Type costType, string first, string second)
     {
         var alice = new Player("Alice", 20);
@@ -97,8 +105,11 @@ public sealed class DiscardCostChoiceGuardTests(ITestOutputHelper output)
         alice.Zones.Hand.AddCard(a);
         alice.Zones.Hand.AddCard(spell);
         alice.Zones.Hand.AddCard(b);
-        var cost = (IChooseCardToDiscardCost)Activator.CreateInstance(costType)!;
-        if (costType != typeof(DiscardACardCost))
+        var cost = (IChooseCardToDiscardCost)(costType == typeof(EscalateDiscardAdditionalCost)
+            ? new EscalateDiscardAdditionalCost(spell)
+            : Activator.CreateInstance(costType)!);
+        if (costType.Name.Contains("Creature", StringComparison.Ordinal) && !costType.Name.StartsWith("Sacrifice", StringComparison.Ordinal)
+            || costType.Name.Contains("Land", StringComparison.Ordinal))
             cost.EligibleDiscards(alice).Should().BeEquivalentTo(new[] { a, b }, "only the eligible cards are offered");
 
         var unchosen = () => cost.Pay(alice);

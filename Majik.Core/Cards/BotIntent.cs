@@ -105,6 +105,12 @@ public enum BotIntent : ulong
     /// their holder to their own objects and harmful ones to opponents'
     /// (<see cref="Majik.Core.Players.Agents.ProliferatePolicy"/>).</summary>
     Proliferate = 1UL << 27,
+
+    /// <summary>CR 601.2h / 602.2b — the chooser picks which cards of their
+    /// graveyard a cost exiles ("exile six cards from your graveyard"). Bots
+    /// give up non-creature cards first
+    /// (<see cref="Majik.Core.Players.Agents.GraveyardExileCostPolicy"/>).</summary>
+    GraveyardExileCost = 1UL << 28,
 }
 
 public static class BotIntentExtensions

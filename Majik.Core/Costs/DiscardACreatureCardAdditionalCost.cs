@@ -19,24 +19,20 @@ namespace Majik.Core.Costs;
 /// payment, <see cref="Discarded"/> exposes the chosen card for downstream
 /// effects that reference "the discarded creature".
 /// </summary>
-public sealed class DiscardACreatureCardAdditionalCost : IAdditionalCost
+public sealed class DiscardACreatureCardAdditionalCost : IAdditionalCost, IChooseCardToDiscardCost
 {
-    /// <summary>
-    /// The creature card actually discarded once <see cref="Pay"/> has
-    /// succeeded. Null before payment.
-    /// </summary>
+    /// <summary>The creature card the player chose (CR 601.2h).</summary>
+    public ICard? Target { get; set; }
+
     public ICard? Discarded { get; private set; }
 
-    /// <inheritdoc/>
     public string Description => "discard a creature card";
 
-    /// <inheritdoc/>
-    /// <remarks>
-    /// CR 117.1 — payable only if the caster has at least one creature card
-    /// in hand. "Creature card" matches any card whose type set includes
-    /// <see cref="CardType.Creature"/> (so Artifact Creatures and tribal
-    /// instants with the Creature type both qualify — CR 301.1 / CR 302.1).
-    /// </remarks>
+    public IReadOnlyList<ICard> EligibleDiscards(Player player) =>
+        player == null
+            ? Array.Empty<ICard>()
+            : player.Zones.Hand.GetCards().Where(c => c.HasType(CardType.Creature)).ToList();
+
     public bool CanPay(Player caster)
     {
         if (caster == null) return false;
@@ -44,26 +40,17 @@ public sealed class DiscardACreatureCardAdditionalCost : IAdditionalCost
             .Any(c => c.HasType(CardType.Creature));
     }
 
-    /// <inheritdoc/>
-    /// <remarks>
-    /// CR 701.16a — moves the chosen creature card from the caster's hand
-    /// to their graveyard. v1 deterministically picks the first creature
-    /// card in hand (mirrors <see cref="SacrificeACreatureAdditionalCost"/>
-    /// / <see cref="DiscardACardCost"/>). Returns false (no payment) when
-    /// no creature card is available.
-    /// </remarks>
     public bool Pay(Player caster)
     {
-        if (caster == null) return false;
-        var pick = caster.Zones.Hand.GetCards()
-            .FirstOrDefault(c => c.HasType(CardType.Creature));
+        var pick = ChosenDiscard.DiscardChosen(this, caster);
         if (pick == null) return false;
-
-        // CR 701.8 — route through the central discard chokepoint so a
-        // DiscardedEvent fires (wasCost: true) and "Whenever you discard a
-        // card …" triggers see it.
-        Majik.Core.Primitives.Fx.DiscardCard(caster, pick, wasCost: true);
         Discarded = pick;
         return true;
+    }
+
+    void ICost.Pay(Player player)
+    {
+        if (!Pay(player))
+            throw new Majik.Core.Domain.Exceptions.InvalidPlayerActionException($"Cannot pay {Description}.");
     }
 }
