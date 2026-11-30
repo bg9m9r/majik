@@ -9,7 +9,7 @@ BarbarianRingFactory.cs	1	sacrifices, exiles or moves itself
 BatterskullFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 BerserkFactory.cs	2	checks a target or another object, not the source
 BlastZoneFactory.cs	2	acts only on itself (counters, transform, tap, sacrifice, exile)
-BloodchiefAscensionFactory.cs	2	puts a quest counter on itself
+BloodchiefAscensionFactory.cs	1	puts a quest counter on itself
 BottleGnomesFactory.cs	1	sacrifices, exiles or moves itself
 BraveTheElementsFactory.cs	1	checks a target or another object, not the source
 BurnishedHartFactory.cs	1	sacrifices, exiles or moves itself

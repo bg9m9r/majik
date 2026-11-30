@@ -167,7 +167,7 @@ public static class BloodchiefAscensionFactory
             $"{CardName}: opponent loses 2 life; if so, you gain 2 life (paired CR 117.6)",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 // CR 603.4 recheck, by last known information when it has left (CR 608.2h).
                 var quests = card.Zone == ZoneType.Battlefield ? card.Counters.Count(CounterType.Quest) : questsLastSeen;
                 if (quests < QuestThreshold) return;
