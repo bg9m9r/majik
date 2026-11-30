@@ -111,9 +111,9 @@ public sealed class OpeningHandLeylineAlternativeCost
             // Leylines, but stay safe against future shared-state quirks).
             if (card.Zone != ZoneType.Hand) continue;
 
-            var answer = await agent.ChooseYesNoAsync(
+            var answer = await agent.ChooseOptionalAsync(
                 $"Begin with {card.Name} on the battlefield?",
-                BotIntent.OpeningHandLeyline);
+                BotIntent.OpeningHandLeyline, card.Name);
 
             if (!answer) continue;
 

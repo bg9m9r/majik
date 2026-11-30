@@ -190,16 +190,16 @@ public static class GlintSleeveSiphonerFactory
                 // affordability. Decide first whether to pay.
                 if (controller.EnergyCounters < UpkeepEnergyCost) return;
 
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 bool pay;
                 if (agent != null)
                 {
                     // Resolution-time optional-cost prompt (CR 603.4). A
                     // card for {E}{E} plus 1 life is card advantage with a
                     // small life downside.
-                    pay = await agent.ChooseYesNoAsync(
+                    pay = await agent.ChooseOptionalAsync(
                             $"{CardName}: pay {{E}}{{E}} to draw a card and lose {UpkeepLifeLoss} life?",
-                            BotIntent.CardAdvantage | BotIntent.LoseLife)
+                            BotIntent.CardAdvantage | BotIntent.LoseLife, CardName)
                         .ConfigureAwait(false);
                 }
                 else

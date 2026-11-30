@@ -234,14 +234,14 @@ public static class InsidiousFungusFactory
             .ToList();
         if (candidates.Count == 0) return; // No lands → "may" no-op.
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(player);
+        var agent = ctx.AgentFor(player);
 
         // "You may" — CR 117.1a optional gesture. No-agent fallback auto-accepts.
         if (agent != null)
         {
-            var optIn = await agent.ChooseYesNoAsync(
+            var optIn = await agent.ChooseOptionalAsync(
                     "Put a land card from your hand onto the battlefield tapped?",
-                    BotIntent.Ramp).ConfigureAwait(false);
+                    BotIntent.Ramp, CardName).ConfigureAwait(false);
             if (!optIn) return;
         }
 
