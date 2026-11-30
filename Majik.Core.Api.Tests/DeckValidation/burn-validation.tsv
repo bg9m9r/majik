@@ -1,10 +1,10 @@
 card	line	proved by	text
-Arid Mesa	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost, DeckLandLinesInAGameTests.AFetchLand_PaysOneLife_SacrificesItself_AndPutsALandOfItsTypesOntoTheBattlefieldUntapped	(no mana cost) Land
+Arid Mesa	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Arid Mesa	1	DeckLandLinesInAGameTests.AFetchLand_DoesNotFindALandOfAnotherType, DeckLandLinesInAGameTests.AFetchLand_PaysOneLife_SacrificesItself_AndPutsALandOfItsTypesOntoTheBattlefieldUntapped	{T}, Pay 1 life, Sacrifice this land: Search your library for a Mountain or Plains card, put it onto the battlefield, then shuffle.
-Barbarian Ring	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost, DeckLandLinesInAGameTests.BarbarianRing_TapsForRed_AndDealsOneDamageToAlice	(no mana cost) Land
+Barbarian Ring	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Barbarian Ring	1	DeckLandLinesInAGameTests.BarbarianRing_TapsForRed_AndDealsOneDamageToAlice	{T}: Add {R}. This land deals 1 damage to you.
 Barbarian Ring	2	DeckLandLinesInAGameTests.BarbarianRing_Threshold_SacrificesForTwoDamage_OnlyWithSevenCardsInTheGraveyard	Threshold — {R}, {T}, Sacrifice this land: It deals 2 damage to any target. Activate only if there are seven or more cards in your graveyard.
-Bloodstained Mire	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost, DeckLandLinesInAGameTests.AFetchLand_PaysOneLife_SacrificesItself_AndPutsALandOfItsTypesOntoTheBattlefieldUntapped	(no mana cost) Land
+Bloodstained Mire	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Bloodstained Mire	1	DeckLandLinesInAGameTests.AFetchLand_DoesNotFindALandOfAnotherType, DeckLandLinesInAGameTests.AFetchLand_PaysOneLife_SacrificesItself_AndPutsALandOfItsTypesOntoTheBattlefieldUntapped	{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle.
 Boltwave	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Sorcery
 Boltwave	1	-	Boltwave deals 3 damage to each opponent.
@@ -15,13 +15,13 @@ Boros Charm	3	FactorySpellsInAGameTests.BorosCharm_SecondMode_EveryPermanentAlic
 Boros Charm	4	FactorySpellsInAGameTests.BorosCharm_ThirdMode_OnlyTheTargetCreatureGainsDoubleStrike_UntilEndOfTurn	• Target creature gains double strike until end of turn.
 Eidolon of the Great Revel	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R}{R} Enchantment Creature — Spirit 2/2
 Eidolon of the Great Revel	1	-	Whenever a player casts a spell with mana value 3 or less, this creature deals 2 damage to that player.
-Elegant Parlor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost, DeckLandLinesInAGameTests.ASurveilLand_TapsForEitherType_FromItsNextTurn	(no mana cost) Land — Mountain Plains
+Elegant Parlor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Mountain Plains
 Elegant Parlor	1	DeckLandLinesInAGameTests.ASurveilLand_EntersTapped_AndSurveilsOne	This land enters tapped.
 Elegant Parlor	2	DeckLandLinesInAGameTests.ASurveilLand_EntersTapped_AndSurveilsOne	When this land enters, surveil 1.
 Goblin Guide	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Creature — Goblin Scout 2/2
 Goblin Guide	1	FactorySpellsInAGameTests.GoblinGuide_Haste_AttacksTheTurnItIsCast_TheBearsDoNot	Haste
 Goblin Guide	2	FactorySpellsInAGameTests.GoblinGuide_Attacks_TheDefendersTopCard_ToHandOnlyIfALand	Whenever this creature attacks, defending player reveals the top card of their library. If it's a land card, that player puts it into their hand.
-Inspiring Vantage	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost, DeckLandLinesInAGameTests.InspiringVantage_TapsForRedOrWhite	(no mana cost) Land
+Inspiring Vantage	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Inspiring Vantage	1	DeckLandLinesInAGameTests.InspiringVantage_EntersTapped_OnlyWithThreeOrMoreOtherLands	This land enters tapped unless you control two or fewer other lands.
 Inspiring Vantage	2	DeckLandLinesInAGameTests.InspiringVantage_DoesNotTapForGreen, DeckLandLinesInAGameTests.InspiringVantage_TapsForRedOrWhite	{T}: Add {R} or {W}.
 Lava Spike	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Sorcery — Arcane
@@ -31,10 +31,10 @@ Lightning Bolt	1	-	Lightning Bolt deals 3 damage to any target.
 Monastery Swiftspear	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Creature — Human Monk 1/2
 Monastery Swiftspear	1	FactorySpellsInAGameTests.MonasterySwiftspear_Haste_AttacksTheTurnItIsCast	Haste
 Monastery Swiftspear	2	FactorySpellsInAGameTests.MonasterySwiftspear_Prowess_ANoncreatureSpellPumps_ACreatureSpellDoesNot, FactorySpellsInAGameTests.MonasterySwiftspear_Prowess_AnOpponentsNoncreatureSpell_DoesNotPump	Prowess
-Mountain	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost, DeckLandLinesInAGameTests.ABasicLand_DoesNotMakeAnotherColour, DeckLandLinesInAGameTests.ABasicLand_IsPlayed_AndTapsForItsColour	(no mana cost) Basic Land — Mountain
-Sacred Foundry	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost, DeckLandLinesInAGameTests.AShockLand_PaidTwoLife_EntersUntapped_AndTapsForEitherType	(no mana cost) Land — Mountain Plains
+Mountain	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Basic Land — Mountain
+Sacred Foundry	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Mountain Plains
 Sacred Foundry	1	DeckLandLinesInAGameTests.AShockLand_PaidTwoLife_EntersUntapped_AndTapsForEitherType, DeckLandLinesInAGameTests.SacredFoundry_NotPaid_EntersTapped_AndAliceKeepsHerLife	As this land enters, you may pay 2 life. If you don't, it enters tapped.
-Scalding Tarn	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost, DeckLandLinesInAGameTests.AFetchLand_PaysOneLife_SacrificesItself_AndPutsALandOfItsTypesOntoTheBattlefieldUntapped	(no mana cost) Land
+Scalding Tarn	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Scalding Tarn	1	DeckLandLinesInAGameTests.AFetchLand_DoesNotFindALandOfAnotherType, DeckLandLinesInAGameTests.AFetchLand_PaysOneLife_SacrificesItself_AndPutsALandOfItsTypesOntoTheBattlefieldUntapped	{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle.
 Searing Blaze	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R}{R} Instant
 Searing Blaze	1	FactorySpellsInAGameTests.SearingBlaze_DamagesAPlaneswalkerAndACreatureItsControllerControls, FactorySpellsInAGameTests.SearingBlaze_DamagesAPlayerAndACreatureTheyControl_ThreeEachWithLandfall	Searing Blaze deals 1 damage to target player or planeswalker and 1 damage to target creature that player or that planeswalker's controller controls.
@@ -44,10 +44,10 @@ Skewer the Critics	1	FactorySpellsInAGameTests.SkewerTheCritics_AfterBobLostLife
 Skewer the Critics	2	FactorySpellsInAGameTests.SkewerTheCritics_AfterBobLostLife_IsCastForItsSpectacleCost, SkewerTheCriticsValidationTests.ForItsManaCost_PlainsPlainsMountain_CastIt_AndThreeDamageKillsAThreeToughnessCreature, SkewerTheCriticsValidationTests.ForItsManaCost_ThreeMountains_CastItInAliceMainPhase_AndItDealsThree	Skewer the Critics deals 3 damage to any target.
 Skullcrack	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Instant
 Skullcrack	1	CantBePreventedInAGameTests.Skullcrack_ThisTurn_NoPreventionNoLifeGain_NextTurn_Both	Players can't gain life this turn. Damage can't be prevented this turn. Skullcrack deals 3 damage to target player or planeswalker.
-Sunbaked Canyon	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost, DeckLandLinesInAGameTests.SunbakedCanyon_SacrificesToDrawACard	(no mana cost) Land
+Sunbaked Canyon	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Sunbaked Canyon	1	DeckLandLinesInAGameTests.SunbakedCanyon_DoesNotMakeGreen, DeckLandLinesInAGameTests.SunbakedCanyon_PaysOneLife_ForRedOrWhite	{T}, Pay 1 life: Add {R} or {W}.
 Sunbaked Canyon	2	DeckLandLinesInAGameTests.SunbakedCanyon_SacrificesToDrawACard, DeckLandLinesInAGameTests.SunbakedCanyon_WithNoOtherMana_CannotDraw	{1}, {T}, Sacrifice this land: Draw a card.
-Wooded Foothills	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost, DeckLandLinesInAGameTests.AFetchLand_PaysOneLife_SacrificesItself_AndPutsALandOfItsTypesOntoTheBattlefieldUntapped	(no mana cost) Land
+Wooded Foothills	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Wooded Foothills	1	DeckLandLinesInAGameTests.AFetchLand_DoesNotFindALandOfAnotherType, DeckLandLinesInAGameTests.AFetchLand_PaysOneLife_SacrificesItself_AndPutsALandOfItsTypesOntoTheBattlefieldUntapped	{T}, Pay 1 life, Sacrifice this land: Search your library for a Mountain or Forest card, put it onto the battlefield, then shuffle.
 Brotherhood's End	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R}{R} Sorcery
 Brotherhood's End	1	BoardWipesInAGameTests.Burn_BrotherhoodsEnd_FirstMode_DealsThreeToEachCreatureAndPlaneswalker_AndDestroysNoArtifact, BoardWipesInAGameTests.Burn_BrotherhoodsEnd_SecondMode_DestroysOnlyArtifactsWithManaValueThreeOrLess_OnBothSides, FactorySpellsInAGameTests.BrotherhoodsEnd_FirstMode_ThreeDamageToEachCreatureAndPlaneswalker_NotPlayers, FactorySpellsInAGameTests.BrotherhoodsEnd_SecondMode_DestroysEachArtifactWithManaValueThreeOrLess	Choose one —
