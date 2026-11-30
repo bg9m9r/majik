@@ -93,6 +93,57 @@ public sealed class OptionalChoiceReachesThePersonGuardTests
             + string.Join("\n", sites.Select(s => $"{s.File}:{s.Line} {s.Call}")));
     }
 
+    /// <summary>
+    /// The class behind Vexing Devil and Browbeat (review of #4190): in a file
+    /// that asks a "you may", an agent taken as <c>ctx.Agent ?? AgentRegistry.Get(p)</c>
+    /// is the resolving controller's agent whenever <c>ctx.Agent</c> is set,
+    /// so another player's choice ("any opponent may") went to the controller's
+    /// seat. Such files take the chooser's agent with
+    /// <c>ResolutionContext.AgentFor(chooser)</c>.
+    /// </summary>
+    internal static IEnumerable<Site> ScanResolvingAgentFallback(string source, string file)
+    {
+        if (!source.Contains("ChooseOptionalAsync(", StringComparison.Ordinal)) yield break;
+        var root = CSharpSyntaxTree.ParseText(source).GetRoot();
+        foreach (var coalesce in root.DescendantNodes().OfType<BinaryExpressionSyntax>()
+                     .Where(b => b.IsKind(SyntaxKind.CoalesceExpression)))
+        {
+            if (coalesce.Left is not MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Agent" }) continue;
+            if (!coalesce.Right.ToString().Contains("AgentRegistry.Get", StringComparison.Ordinal)) continue;
+            yield return new Site(file, coalesce.GetLocation().GetLineSpan().StartLinePosition.Line + 1, coalesce.ToString());
+        }
+    }
+
+    [Fact]
+    public void AnOptionalChoice_IsAskedOfTheChoosingPlayersSeat()
+    {
+        var repo = RepoRoot();
+        var sep = Path.DirectorySeparatorChar;
+        var sites = ScannedProjects
+            .SelectMany(p => Directory.EnumerateFiles(Path.Combine(repo, p), "*.cs", SearchOption.AllDirectories))
+            .Where(f => !f.Contains($"{sep}obj{sep}") && !f.Contains($"{sep}bin{sep}"))
+            .Select(f => (Full: f, Relative: Path.GetRelativePath(repo, f).Replace('\\', '/')))
+            .Where(f => !IsAgentFile(f.Relative))
+            .SelectMany(f => ScanResolvingAgentFallback(File.ReadAllText(f.Full), f.Relative))
+            .ToList();
+        sites.Should().BeEmpty(
+            "a \"you may\" is asked of the choosing player's seat: ResolutionContext.AgentFor(chooser), "
+            + "not the resolving controller's ctx.Agent (CR 101.4, 113.3). Found:\n"
+            + string.Join("\n", sites.Select(s => $"{s.File}:{s.Line} {s.Call}")));
+    }
+
+    [Theory]
+    [InlineData("var a = ctx.Agent ?? AgentRegistry.Get(opp);", 1)]
+    [InlineData("var a = fxCtx.Agent\n ?? Majik.Core.Players.Agents.AgentRegistry.Get(controller);", 1)]
+    [InlineData("var a = ctx.Agent ?? agent ?? AgentRegistry.Get(controller);", 1)]
+    [InlineData("var a = ctx.AgentFor(opp);", 0)]
+    [InlineData("var a = AgentRegistry.Get(opp);", 0)]
+    public void TheSeatScan_FindsTheResolvingAgentFallback(string statement, int expected)
+    {
+        var source = $"class C {{ async void M() {{ {statement} await a.ChooseOptionalAsync(q, i, n); }} }}";
+        ScanResolvingAgentFallback(source, "C.cs").Should().HaveCount(expected);
+    }
+
     [Theory]
     [InlineData("agent.ChooseYesNoAsync(\"Sacrifice it?\", BotIntent.Tutor)", 1)]
     [InlineData("agent.ChooseYesNoAsync(question, intent, ct)", 1)]

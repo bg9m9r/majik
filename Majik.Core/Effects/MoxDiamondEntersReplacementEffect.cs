@@ -211,7 +211,7 @@ public sealed class MoxDiamondEntersReplacementEffect
     /// else the ambient registry.</summary>
     private IPlayerAgent? AgentFor(Player chooser, ResolutionContext ctx) =>
         _agentSelector != null ? _agentSelector(chooser)
-        : ctx.Agent ?? AgentRegistry.Get(chooser);
+        : ctx.AgentFor(chooser);
 
     private async ValueTask<bool> PromptYesNoAsync(Player chooser, ResolutionContext ctx)
     {

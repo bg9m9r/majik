@@ -142,7 +142,7 @@ public static class BrowbeatFactory
                             var anyAccepted = false;
                             foreach (var p in players)
                             {
-                                var agent = ctx.Agent ?? AgentRegistry.Get(p);
+                                var agent = ctx.AgentFor(p);
                                 var accepts = agent?
                                     .ChooseOptionalAsync(
                                         $"Have {CardName} deal {DamageAmount} damage to you?",

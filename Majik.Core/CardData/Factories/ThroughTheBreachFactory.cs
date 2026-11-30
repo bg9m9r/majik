@@ -169,7 +169,7 @@ public static class ThroughTheBreachFactory
         IPlayerAgent? agent,
         ResolutionContext ctx)
     {
-        agent = ctx.Agent ?? agent ?? AgentRegistry.Get(caster);
+        agent = ctx.AgentFor(caster) ?? agent;
         // -------------------------------------------------------------------
         // "You may put a creature card from your hand onto the battlefield."
         // With an agent supplied: ChooseYesNoAsync(CheatIntoPlay) +

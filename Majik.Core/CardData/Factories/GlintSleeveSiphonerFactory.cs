@@ -190,7 +190,7 @@ public static class GlintSleeveSiphonerFactory
                 // affordability. Decide first whether to pay.
                 if (controller.EnergyCounters < UpkeepEnergyCost) return;
 
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 bool pay;
                 if (agent != null)
                 {

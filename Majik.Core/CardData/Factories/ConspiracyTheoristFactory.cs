@@ -278,7 +278,7 @@ public static class ConspiracyTheoristFactory
     private static async ValueTask<bool> ShouldExileAsync(
         ICard discarded, Player controller, ResolutionContext ctx)
     {
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
         // CR 603.1 may-clause. Default auto-accept (BotIntent.CardAdvantage) so
         // tests with no agent registered take the upside branch.
         if (agent == null) return true;

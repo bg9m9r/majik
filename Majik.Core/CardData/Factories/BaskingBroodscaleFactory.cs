@@ -188,7 +188,7 @@ public static class BaskingBroodscaleFactory
                 // agent. v1 falls back to "auto-create" (yes) when no agent
                 // is registered, since the token is a pure-upside option
                 // with no cost (Animation Module's auto-pay posture).
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 bool create = agent == null
                     || (await agent.ChooseOptionalAsync(
                         "Create a 0/1 colorless Eldrazi Spawn creature token?",

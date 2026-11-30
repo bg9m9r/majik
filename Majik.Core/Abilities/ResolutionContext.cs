@@ -70,6 +70,18 @@ public sealed record ResolutionContext(
     public Player? TriggeringPlayer { get; init; }
 
     /// <summary>
+    /// CR 101.4 / 113.3 — the agent that answers a decision <paramref name="chooser"/>
+    /// makes (#4134). <see cref="Agent"/> is the resolving controller's agent, so
+    /// it answers only the controller's own decisions; another player's
+    /// decision ("any opponent may", "its controller may") is asked of that
+    /// player's own seat.
+    /// </summary>
+    public IPlayerAgent? AgentFor(Player chooser)
+        => ReferenceEquals(chooser, Controller)
+            ? Agent ?? AgentRegistry.Get(chooser)
+            : AgentRegistry.Get(chooser);
+
+    /// <summary>
     /// STAGE 1 (re-sourceable abilities) — the battlefield permanent that is
     /// the SOURCE of the resolving ability (CR 113.7 / 608.2g). Lets an effect
     /// read "its source" generically off the live context instead of capturing

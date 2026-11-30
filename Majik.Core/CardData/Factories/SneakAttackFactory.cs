@@ -169,7 +169,7 @@ public static class SneakAttackFactory
         IPlayerAgent? agent,
         ResolutionContext ctx)
     {
-        agent = ctx.Agent ?? agent ?? AgentRegistry.Get(controller);
+        agent = ctx.AgentFor(controller) ?? agent;
         // -------------------------------------------------------------------
         // "You may put a creature card from your hand onto the battlefield."
         // Agent path (prompts MVP): ChooseYesNoAsync(CheatIntoPlay) +

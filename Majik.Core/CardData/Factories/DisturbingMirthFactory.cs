@@ -155,7 +155,7 @@ public static class DisturbingMirthFactory
                 // (CR 120.2).
                 if (!sacCost.CanPay(controller)) return;
 
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 bool sac = agent == null
                     || await agent.ChooseOptionalAsync(
                         "Sacrifice another enchantment or creature to draw two cards?",

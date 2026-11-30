@@ -76,7 +76,7 @@ public static class PonderFactory
                     // Ponder puts ALL peeked cards back on top in a chosen
                     // order. Sourced from the registered agent; the pre-agent
                     // default keeps the original order (TopOrder = peeked).
-                    var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+                    var agent = ctx.AgentFor(caster);
                     ScryAction.ScryDecision decision;
                     if (agent != null)
                     {
@@ -118,7 +118,7 @@ public static class PonderFactory
                 // tutor factories use). With no agent registered the
                 // IPlayerAgent default-heuristic accept branch fires, so
                 // legacy callers get the historical auto-shuffle posture.
-                var shuffleAgent = ctx.Agent ?? AgentRegistry.Get(caster);
+                var shuffleAgent = ctx.AgentFor(caster);
                 if (shuffleAgent != null)
                 {
                     // TODO: drop sync-over-async once IEffect.Execute becomes async.

@@ -158,7 +158,7 @@ public static class SanctumOfUginFactory
             async ctx =>
             {
                 var controller = land.Controller ?? owner;
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
 
                 // "You may sacrifice this land. If you do, ..."
                 // Default: YES — tutoring is strictly card-advantageous

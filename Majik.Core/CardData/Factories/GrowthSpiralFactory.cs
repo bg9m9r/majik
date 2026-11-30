@@ -130,7 +130,7 @@ public static class GrowthSpiralFactory
             .ToList();
         if (candidates.Count == 0) return; // No lands → "may" no-op.
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
 
         ICard? land;
         if (agent != null)

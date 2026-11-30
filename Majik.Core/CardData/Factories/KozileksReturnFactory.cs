@@ -237,7 +237,7 @@ public static class KozileksReturnFactory
                     // (BotIntent.Wrath falls through to the neutral
                     // auto-accept posture).
                     bool yes = true;
-                    var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                    var agent = ctx.AgentFor(controller);
                     if (agent != null)
                     {
                         yes = (await agent.ChooseOptionalAsync(

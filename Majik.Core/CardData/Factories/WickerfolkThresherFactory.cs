@@ -175,7 +175,7 @@ public static class WickerfolkThresherFactory
         {
             // "you may put it onto the battlefield." Beneficial ramp →
             // BotIntent.CheatIntoPlay (default heuristic accepts).
-            var agent = ctx.Agent ?? AgentRegistry.Get(player);
+            var agent = ctx.AgentFor(player);
             putOntoBattlefield = agent != null
                 ? await agent.ChooseOptionalAsync(
                         $"{CardName}: put the looked-at land onto the battlefield?",

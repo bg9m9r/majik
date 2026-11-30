@@ -168,7 +168,7 @@ public static class UginsLabyrinthFactory
             async ctx =>
             {
                 var controller = land.Controller ?? owner;
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
 
                 // Eligible: colorless (CR 105 — empty colour set) hand cards
                 // with mana value ≥ 7 (CR 202.3 — printed-cost total value).

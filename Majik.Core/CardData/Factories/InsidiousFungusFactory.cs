@@ -234,7 +234,7 @@ public static class InsidiousFungusFactory
             .ToList();
         if (candidates.Count == 0) return; // No lands → "may" no-op.
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(player);
+        var agent = ctx.AgentFor(player);
 
         // "You may" — CR 117.1a optional gesture. No-agent fallback auto-accepts.
         if (agent != null)

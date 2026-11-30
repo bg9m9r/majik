@@ -136,7 +136,7 @@ public static class GhostQuarterFactory
                 // accepts Tutor-tagged prompts (free basic land is strict
                 // upside), preserving the auto-accept posture for
                 // agentless test paths.
-                var agent = ctx.Agent ?? AgentRegistry.Get(destroyedController);
+                var agent = ctx.AgentFor(destroyedController);
                 if (agent != null)
                 {
                     var yes = (await agent.ChooseOptionalAsync(

@@ -163,7 +163,7 @@ public static class VoltaicBrawlerFactory
                 // affordability. Decide first whether to pay.
                 if (controller.EnergyCounters < AttackEnergyCost) return;
 
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 bool pay;
                 if (agent != null)
                 {

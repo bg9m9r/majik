@@ -206,6 +206,53 @@ public sealed class OptionalChoicesReachThePersonInAGameTests
         t.Alice.LifeTotal.Should().Be(yes ? 17 : 20);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ShatterskullTheHammerPass_PlayedAsTheBackFace_ThePersonChoosesWhetherToPayThreeLife(bool yes)
+    {
+        var t = LiveTable.Create(new Seat(Hand: ["Shatterskull Smashing"]), new Seat());
+        var card = t.In(t.Alice, ZoneType.Hand, "Shatterskull Smashing");
+        t.YesNoAnswer = yes;
+        var played = false;
+
+        await t.RunAsync(p =>
+        {
+            if (played || !t.AliceTurn || !t.IsMain) return null;
+            var back = p.LegalActions?.CastOptions?.FirstOrDefault(o => o.CardInstanceId == card.InstanceId && o.Kind == "BackFace");
+            if (back is null) return null;
+            played = true;
+            return new CastSpellCommand(card.InstanceId, Array.Empty<Guid>(), null, null, back.Id);
+        });
+
+        ShouldHaveAsked(t, t.Alice, "Shatterskull, the Hammer Pass");
+        var pass = t.Alice.Zones.Battlefield.GetCards().OfType<Land>().Single(l => l.Name == "Shatterskull, the Hammer Pass");
+        pass.IsTapped.Should().Be(!yes);
+        t.Alice.LifeTotal.Should().Be(yes ? 17 : 20);
+    }
+
+    // ── another player's choice is asked of that player's seat ───────────
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task VexingDevil_Enters_BobChoosesWhetherToTakeFour(bool yes)
+    {
+        // "When this creature enters, any opponent may have it deal 4 damage
+        // to them. If a player does, sacrifice this creature." Bob's choice,
+        // asked of Bob's seat, never Alice's (CR 101.4).
+        var t = LiveTable.Create(new Seat(Hand: ["Vexing Devil"], Battlefield: ["Mountain"]), new Seat());
+        var devil = t.In(t.Alice, ZoneType.Hand, "Vexing Devil");
+        t.YesNoAnswer = yes;
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(devil)));
+
+        ShouldHaveAsked(t, t.Bob, "Vexing Devil");
+        AskedOf(t, t.Alice, "Vexing Devil").Should().BeEmpty("the choice is the opponent's");
+        t.Bob.LifeTotal.Should().Be(yes ? 16 : 20);
+        devil.Zone.Should().Be(yes ? ZoneType.Graveyard : ZoneType.Battlefield);
+    }
+
     // ── the generic optional trigger (TriggeredAbility.OptionalPrompt) ───
 
     [Theory]

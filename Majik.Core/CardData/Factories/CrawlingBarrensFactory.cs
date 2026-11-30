@@ -106,7 +106,7 @@ public static class CrawlingBarrensFactory
                 if (effects == null) return; // no service wired — counters-only path
 
                 var ctrl = land.Controller ?? owner;
-                var agent = ctx.Agent ?? AgentRegistry.Get(ctrl);
+                var agent = ctx.AgentFor(ctrl);
                 var animate = agent == null
                     || await agent.ChooseOptionalAsync(
                         $"Have {CardName} become a 0/0 Elemental creature until end of turn?",

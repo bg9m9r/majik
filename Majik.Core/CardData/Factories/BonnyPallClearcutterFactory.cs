@@ -275,7 +275,7 @@ public static class BonnyPallClearcutterFactory
 
         if (handLands.Count == 0 && graveyardLands.Count == 0) return;
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
 
         ICard? land;
         ZoneType fromZone;

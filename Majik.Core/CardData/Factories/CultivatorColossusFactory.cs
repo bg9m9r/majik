@@ -206,7 +206,7 @@ public static class CultivatorColossusFactory
     /// </summary>
     private static async ValueTask PutLandLoopAsync(Player controller, ZoneService? zoneService, ResolutionContext ctx)
     {
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
 
         // CR 720 / 718 — guard against an unbounded loop from a faulty zone
         // service. Each successful iteration nets at most one extra card into

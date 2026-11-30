@@ -84,7 +84,7 @@ public static class ReflexiveTrigger
         // choose, and it does nothing), then resolve it.
         if (trigger.TargetRequests.Count > 0 && rc.Game is not null)
         {
-            var agent = rc.Agent ?? AgentRegistry.Get(trigger.Controller);
+            var agent = rc.AgentFor(trigger.Controller);
             var chosen = await Targeting.TargetCollection.CollectAsync(
                 trigger.TargetRequests, card: trigger.Source as ICard, rc.Game, agent,
                 throwOnInsufficient: false, rc.Ct, chooser: trigger.Controller).ConfigureAwait(false);
@@ -121,7 +121,7 @@ public static class ReflexiveTrigger
         ArgumentNullException.ThrowIfNull(controller);
         if (may)
         {
-            var agent = rc.Agent ?? AgentRegistry.Get(controller);
+            var agent = rc.AgentFor(controller);
             if (agent is not null)
             {
                 // The trade is read from a preview of the trigger (its target

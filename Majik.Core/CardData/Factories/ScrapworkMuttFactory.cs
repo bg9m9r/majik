@@ -179,7 +179,7 @@ public static class ScrapworkMuttFactory
     private static async ValueTask ResolveLootAsync(Creature card, Player owner, IPlayerAgent? agent, ResolutionContext ctx)
     {
         var controller = card.Controller ?? owner;
-        agent = ctx.Agent ?? agent ?? AgentRegistry.Get(controller);
+        agent = ctx.AgentFor(controller) ?? agent;
 
         var hand = controller.Zones.Hand.GetCards().ToList();
         if (hand.Count == 0) return; // "you may discard" — nothing to discard.
