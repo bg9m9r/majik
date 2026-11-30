@@ -70,6 +70,7 @@ public sealed class OnePipRuleGuardTests
         ["Majik.Core/Game/TurnDriver.cs"] = (1, "'is there any mana to pay' (> 0) for suspend"),
         ["Majik.Core/Players/Agents/SacrificeTradePolicy.cs"] = (3, "mana value to order what a bot gives up and to weigh a trade, not a payment bound"),
         ["Majik.Core/Players/Agents/HeuristicBotAgent.cs"] = (19,"mana value for ordering, bids and evaluation; its bounds read CheapestTotal"),
+        ["Majik.Core/Rules/ProtectionQuality.cs"] = (1, "a source's mana value for 'protection from mana value N or greater' (CR 202.3)"),
         ["Majik.Core/Rules/ActionValidator.cs"] = (2, "a spell's mana value for 'even / N or less' checks (CR 202.3)"),
         ["Majik.Core/Combat/CombatFlow.cs"] = (1, "an attack tax total, generic mana only"),
         ["Majik.Core/Effects/DampingSphereCappedManaAbility.cs"] = (1, "a mana ability's output, not a cost"),

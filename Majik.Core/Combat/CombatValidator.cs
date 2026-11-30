@@ -179,26 +179,9 @@ public class CombatValidator
         return true;
     }
 
-    private static bool AttackerProtectedFromBlocker(Permanent attacker, Permanent blocker)
-    {
-        // CR 105.3 / 702.16e — use the blocker's EFFECTIVE colour so a
-        // Layer-5 colour-changing effect (e.g. "is all colors") is honoured.
-        // Falls back to the printed/static colour when no effect is active.
-        var blockerColors = blocker.GetEffectiveColors();
-        foreach (var c in blockerColors)
-        {
-            if (Majik.Core.Rules.Protection.HasProtectionFromColor(attacker, c))
-                return true;
-        }
-
-        // CR 702.16e / 205.3 — protection from a creature SUBTYPE (Baneslayer
-        // Angel — "protection from Demons and from Dragons") also forbids the
-        // block. Reads the blocker's EFFECTIVE subtypes (Layer-4).
-        if (Majik.Core.Rules.Protection.HasProtectionFromSubtype(attacker, blocker))
-            return true;
-
-        return false;
-    }
+    // CR 702.16f — the one protection predicate (#3892).
+    private static bool AttackerProtectedFromBlocker(Permanent attacker, Permanent blocker) =>
+        Majik.Core.Rules.Protection.IsProtectedFrom(attacker, blocker);
 
     /// <summary>
     /// Check if a player can be attacked.
