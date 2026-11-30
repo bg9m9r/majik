@@ -1676,7 +1676,7 @@ public static class CardDefRuntime
                 // (re-resolved live; a control change since the ability went on
                 // the stack carries). For a sacrifice-self panorama the source is
                 // already in the graveyard, so we lean on the controller capture.
-                var searcher = (card as Permanent)?.Controller ?? controller;
+                var searcher = (ctx.Source ?? card as Permanent)?.Controller ?? controller;
 
                 await RunLibrarySearchAsync(
                         ctx, searcher, subtypes, requireBasic, includeBasicLands, cardType,
@@ -1888,7 +1888,7 @@ public static class CardDefRuntime
             $"{card.Name}: each opponent loses {amount} life",
             ctx =>
             {
-                var controller = (card as Permanent)?.Controller ?? ctx.Controller;
+                var controller = (ctx.Source ?? card as Permanent)?.Controller ?? ctx.Controller;
                 if (controller == null || ctx.Game == null) return ValueTask.CompletedTask;
 
                 foreach (var player in ctx.Game.AllPlayers)
@@ -1914,10 +1914,10 @@ public static class CardDefRuntime
             $"{card.Name}: deal {amount} damage to each opponent",
             ctx =>
             {
-                var controller = (card as Permanent)?.Controller ?? ctx.Controller;
+                var controller = (ctx.Source ?? card as Permanent)?.Controller ?? ctx.Controller;
                 if (controller == null || ctx.Game == null) return ValueTask.CompletedTask;
 
-                var source = card as Creature;
+                var source = ctx.Source as Creature ?? card as Creature;
                 foreach (var player in ctx.Game.AllPlayers)
                 {
                     if (ReferenceEquals(player, controller)) continue;
@@ -2932,18 +2932,11 @@ public static class CardDefRuntime
                 // CR 601.2b, an optional cost that can't be paid isn't paid.
                 if (optionalCost != null)
                 {
-                    var agent = ctx.Agent
-                        ?? Majik.Core.Players.Agents.AgentRegistry.Get(controller);
-                    var wantsToPay = agent != null
-                        && await agent.ChooseYesNoAsync(
-                                ctx.Game,
-                                $"Pay {optionalCost} to gain control of {permanent.Name}?",
-                                cardName,
-                                ctx.Ct)
-                            .ConfigureAwait(false);
-                    if (!wantsToPay) return;
-                    if (!controller.ManaPool.CanPay(optionalCost)) return;
-                    if (!controller.PayMana(optionalCost)) return;
+                    // Through the one resolution payment (#3952, CR 605.3a).
+                    if (Majik.Core.Primitives.ResolutionPayment.AgentFor(controller, ctx) == null) return; // no seat: not paid
+                    var offer = Majik.Core.Players.Agents.PaymentOffer.MayPay(controller, optionalCost, sourceCard,
+                        $"gain control of {permanent.Name}", BotIntent.Removal);
+                    if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(offer, ctx).ConfigureAwait(false)) return;
                 }
 
                 // CR 613.2 — only swap if we don't already control it.
@@ -3040,10 +3033,10 @@ public static class CardDefRuntime
             {
                 // Resolve the controller live so a control change carries the
                 // ability (CR 109.5); fall back to the resolution controller.
-                var controller = (card as Permanent)?.Controller ?? ctx.Controller;
+                var controller = (ctx.Source ?? card as Permanent)?.Controller ?? ctx.Controller;
                 if (controller == null || ctx.Game == null) return ValueTask.CompletedTask;
 
-                var source = card as Creature;
+                var source = ctx.Source as Creature ?? card as Creature;
 
                 // Step 1 — snapshot the set (opponents' battlefield flyers).
                 var flyers = new List<Creature>();
@@ -3226,11 +3219,15 @@ public static class CardDefRuntime
                 });
         }
 
+        // CR 113.7 / 707.2 — "this creature" is the ability's source at
+        // resolution (ResolutionContext.Source): an ability granted to another
+        // creature (Agatha's Soul Cauldron re-homes it, RebindTo) puts the
+        // counter on that creature, not on the exiled card it came from (#4017).
         return new Effect(
             $"{card.Name}: put {amount} {def.Counter} counter(s) on self",
-            () =>
+            ctx =>
             {
-                if (card is Permanent permanent)
+                if ((ctx.Source ?? card as Permanent) is { } permanent)
                 {
                     if (counterType == CounterType.PlusOnePlusOne)
                     {
@@ -3241,6 +3238,7 @@ public static class CardDefRuntime
                         permanent.Counters.Add(counterType, amount);
                     }
                 }
+                return ValueTask.CompletedTask;
             });
     }
 
@@ -3325,7 +3323,7 @@ public static class CardDefRuntime
                 {
                     // self-source: the fighter is this card; it must still be a
                     // creature on the battlefield (CR 701.12c).
-                    fighter = card is Creature self
+                    fighter = (ctx.Source ?? card as Permanent) is Creature self
                               && self.Zone == ZoneType.Battlefield
                         ? self
                         : null;

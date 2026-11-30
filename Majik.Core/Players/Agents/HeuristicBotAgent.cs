@@ -877,6 +877,10 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // hold back before sinking the rest into X.
         // CR 601.2f — the same single calculation the cast pays, for the way
         // of casting the bot proposed (an alternative cost when it chose one).
+        // A spell whose definition reads no X (#4000) gains nothing from X.
+        if (ctx.SpellDefinitions?.Invoke(source, ctx.Self) is { HasVariableX: false }
+            && (source.HasType(Majik.Core.Cards.Types.CardType.Instant) || source.HasType(Majik.Core.Cards.Types.CardType.Sorcery)))
+            return Task.FromResult(0);
         var alternative = _lastProposed == source.InstanceId ? _lastProposedAlternative : null;
         // The largest X whose TOTAL (X added, then every tax, reduction and
         // minimum such as Trinisphere) the untapped sources cover: the same
@@ -1552,6 +1556,9 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // CR 603.12 / 701.21 — the policy shared with the client's bot.
         if (SacrificeTradePolicy.TryChoose(ctx, req, out var policyAnswer))
             return Task.FromResult(policyAnswer);
+        // #3880 — a pick made for another player goes against them.
+        if (PickForAnotherPlayer.TryChoose(req, out var againstThem))
+            return Task.FromResult(againstThem);
         if (req.Kind == ChoiceKind.YesNo)
         {
             var yes = ChooseYesNoAsync(req.Description, req.Intent, ct).GetAwaiter().GetResult();
@@ -1577,6 +1584,11 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         IReadOnlyList<object> picked = candidates.Take(Math.Min(take, candidates.Count)).ToList();
         return Task.FromResult(picked);
     }
+
+    /// <summary>CR 118.3, 605.3a — a cost asked while a spell or ability
+    /// resolves, answered on its merits (<see cref="PaymentOfferPolicy"/>).</summary>
+    public Task<bool> ChooseToPayAsync(GameContext? ctx, PaymentOffer offer, CancellationToken ct = default)
+        => Task.FromResult(PaymentOfferPolicy.ShouldPay(offer));
 
     public Task<bool> ChooseYesNoAsync(
         string question,

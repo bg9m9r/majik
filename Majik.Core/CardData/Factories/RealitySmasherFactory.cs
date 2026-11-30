@@ -202,39 +202,30 @@ public static class RealitySmasherFactory
         // no GameContext).
         var wardEffect = new Effect(
             $"{CardName} — counter that spell unless its controller discards a card",
-            ctx =>
+            async ctx =>
             {
                 var source = capturedSource;
                 capturedSource = null;
 
                 var liveStack = ctx.Game?.Stack ?? stack;
-                if (source == null || liveStack == null)
-                    return System.Threading.Tasks.ValueTask.CompletedTask;
+                if (source == null || liveStack == null) return;
 
                 // CR 608.2b — recheck the targeting spell is still on the stack
                 // at resolution. If it already left, nothing to counter.
-                if (!liveStack.GetAll().Contains(source))
-                    return System.Threading.Tasks.ValueTask.CompletedTask;
+                if (!liveStack.GetAll().Contains(source)) return;
+                if (source.Controller == null) return;
 
-                var caster = source.Controller;
-                if (caster == null)
-                    return System.Threading.Tasks.ValueTask.CompletedTask;
+                // "Unless its controller discards a card": asked through the
+                // one resolution payment (#3952), like a mana ward cost.
+                if (await Majik.Core.Primitives.PayUnlessCounterRider
+                        .TryPayUnlessAsync(source, ManaCost.Zero, ctx, new[] { ward.PaymentCost }, card)
+                        .ConfigureAwait(false))
+                {
+                    return; // discarded → not countered.
+                }
 
-                // CR 702.21f — "unless its controller discards a card." The
-                // bound WardEffect charges the DiscardACardCost when the caster
-                // can (and, in v1, auto-chooses to) pay. Resolve returns true
-                // when the spell should be COUNTERED (cost not paid).
-                if (!ward.Resolve(caster))
-                    return System.Threading.Tasks.ValueTask.CompletedTask; // discarded → not countered.
-
-                // CR 701.5b — counter the spell. RemoveFromStack returns false
-                // for an uncounterable spell (it stays put).
-                if (!OracleSpellBinder.CounterSpell(liveStack, source))
-                    return System.Threading.Tasks.ValueTask.CompletedTask;
-
-                // CR 701.5b — a countered SPELL goes to its owner's graveyard (CounterSpell).
-
-                return System.Threading.Tasks.ValueTask.CompletedTask;
+                // CR 701.5b — counter the spell (an uncounterable spell stays).
+                OracleSpellBinder.CounterSpell(liveStack, source);
             });
 
         var trigger = new TriggeredAbility(

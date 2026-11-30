@@ -97,13 +97,15 @@ public static class LeylineOfLightningFactory
 
         var damageEffect = new Effect(
             $"{CardName}: you may pay {{1}}; if you do, deal 1 damage to target player or planeswalker",
-            () =>
+            async ctx =>
             {
-                // "You may pay {1}." v1 auto-pays when the controller's pool
-                // can cover it. Player.PayMana is atomic — it returns false
-                // and deducts nothing when {1} isn't available.
+                // "You may pay {1}": asked through the one resolution payment
+                // (#3952, CR 605.3a), from the pool and untapped sources.
                 var controller = card.Controller ?? owner;
-                if (!controller.PayMana(ManaCost.Zero.AddGenericCost(1))) return;
+                if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
+                        Majik.Core.Players.Agents.PaymentOffer.MayPay(controller, ManaCost.Zero.AddGenericCost(1), card,
+                            "deal 1 damage to target player or planeswalker", Majik.Core.Cards.BotIntent.Burn), ctx)
+                    .ConfigureAwait(false)) return;
 
                 // "If you do, deal 1 damage to target player or planeswalker."
                 // No chosen target → no-op (CR 608.2b — do as much as

@@ -180,17 +180,11 @@ public static class MishrasSelfReplicatorFactory
                 // Agent-less fallback: auto-pay if able (Mentor of the Meek
                 // posture).
                 var oneGeneric = ManaCost.Zero.AddGenericCost(OptionalManaCost);
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
-                bool pay = agent == null
-                    || await agent.ChooseYesNoAsync(
-                        $"Pay {{{OptionalManaCost}}} to copy {CardName}?",
-                        BotIntent.Token).ConfigureAwait(false);
-
-                if (!pay) return;
-
-                // CR 117.5 — optional may-pay; trigger fizzles when the mana
-                // isn't available.
-                if (!controller.PayMana(oneGeneric)) return;
+                // "You may pay": asked through the one resolution payment (#3952,
+                // CR 605.3a): only when it can be paid, from the pool and untapped sources.
+                if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
+                        Majik.Core.Players.Agents.PaymentOffer.MayPay(controller, oneGeneric, card, "create a token copy of Mishra's Self-Replicator", BotIntent.Token), ctx)
+                    .ConfigureAwait(false)) return;
 
                 // CR 706 / 707.2 — create a token that's a copy of this
                 // creature. The copy snapshots the source's copiable values

@@ -54,9 +54,16 @@ public class ManaCost : IEquatable<ManaCost>
     public int Colorless { get; }
 
     /// <summary>
+    /// CR 107.3 — how many {X} symbols this cost has ({X}{X} has two). Each
+    /// symbol is paid with the announced value of X (CR 107.3, 601.2f), so
+    /// {X}{X} with X = 2 is four generic mana.
+    /// </summary>
+    public int XSymbols { get; }
+
+    /// <summary>
     /// Whether this mana cost contains X (variable cost).
     /// </summary>
-    public bool HasX { get; }
+    public bool HasX => XSymbols > 0;
 
     /// <summary>
     /// CR 107.4e — hybrid pips like {R/G} or {2/W}. Each pip contributes 1
@@ -116,7 +123,7 @@ public class ManaCost : IEquatable<ManaCost>
         {
             if (i == HybridPips.Count)
             {
-                var plain = new ManaCost(generic, w, u, b, r, g, HasX,
+                var plain = new ManaCost(generic, w, u, b, r, g, XSymbols,
                     Array.Empty<HybridPip>(), PhyrexianPips, c);
                 if (seen.Add(plain)) results.Add(plain);
                 return;
@@ -140,7 +147,7 @@ public class ManaCost : IEquatable<ManaCost>
         }
     }
 
-    private ManaCost(int generic, int white, int blue, int black, int red, int green, bool hasX,
+    private ManaCost(int generic, int white, int blue, int black, int red, int green, int xSymbols,
         int colorless = 0)
     {
         Generic = generic;
@@ -150,12 +157,12 @@ public class ManaCost : IEquatable<ManaCost>
         Red = red;
         Green = green;
         Colorless = colorless;
-        HasX = hasX;
+        XSymbols = xSymbols;
     }
 
-    private ManaCost(int generic, int white, int blue, int black, int red, int green, bool hasX,
+    private ManaCost(int generic, int white, int blue, int black, int red, int green, int xSymbols,
         IReadOnlyList<HybridPip> hybrid, IReadOnlyList<ManaColor> phyrexian, int colorless = 0)
-        : this(generic, white, blue, black, red, green, hasX, colorless)
+        : this(generic, white, blue, black, red, green, xSymbols, colorless)
     {
         HybridPips = hybrid;
         PhyrexianPips = phyrexian;
@@ -214,7 +221,7 @@ public class ManaCost : IEquatable<ManaCost>
     private static ManaCost ParseUncached(string manaCost)
     {
         int generic = 0, white = 0, blue = 0, black = 0, red = 0, green = 0, colorless = 0;
-        bool hasX = false;
+        int xSymbols = 0;
         var hybrid = new List<HybridPip>();
         var phyrexian = new List<ManaColor>();
 
@@ -244,10 +251,13 @@ public class ManaCost : IEquatable<ManaCost>
 
         var upper = stripped.ToUpperInvariant();
 
-        // Check for X
-        if (upper.Contains('X'))
+        // CR 107.3 — count the X symbols: {X}{X} is paid with X twice.
+        foreach (var ch in upper)
         {
-            hasX = true;
+            if (ch == 'X') xSymbols++;
+        }
+        if (xSymbols > 0)
+        {
             upper = upper.Replace("X", "");
         }
 
@@ -290,7 +300,7 @@ public class ManaCost : IEquatable<ManaCost>
             }
         }
 
-        return new ManaCost(generic, white, blue, black, red, green, hasX, hybrid, phyrexian, colorless);
+        return new ManaCost(generic, white, blue, black, red, green, xSymbols, hybrid, phyrexian, colorless);
     }
 
     private static ManaColor ParseColor(char c) => c switch
@@ -315,7 +325,7 @@ public class ManaCost : IEquatable<ManaCost>
     /// shared instance is indistinguishable from a fresh one (Zero is on the
     /// Parse hot path via the empty-string short-circuit).
     /// </summary>
-    public static ManaCost Zero { get; } = new(0, 0, 0, 0, 0, 0, false);
+    public static ManaCost Zero { get; } = new(0, 0, 0, 0, 0, 0, 0);
 
     /// <summary>
     /// Add N generic mana to this cost (e.g. paying X as part of a spell cost).
@@ -323,7 +333,24 @@ public class ManaCost : IEquatable<ManaCost>
     public ManaCost AddGenericCost(int amount)
     {
         if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount));
-        return new ManaCost(Generic + amount, White, Blue, Black, Red, Green, HasX,
+        return new ManaCost(Generic + amount, White, Blue, Black, Red, Green, XSymbols,
+            HybridPips, PhyrexianPips, Colorless);
+    }
+
+    /// <summary>
+    /// CR 107.3 / 601.2f — this cost with the announced value of X paid: each
+    /// {X} symbol adds <paramref name="x"/> generic mana, so {X}{X} with X = 2
+    /// adds four. The result has no {X} left: X is now a number (CR 601.2f
+    /// locks the total cost), so {X}{X}{B} with X = 2 reads {4}{B} and with
+    /// X = 0 reads {B}. A cost with no {X} symbol is returned unchanged
+    /// (CR 107.3b: a cost being paid that has no X, such as a free cast, pays
+    /// nothing for X).
+    /// </summary>
+    public ManaCost WithX(int x)
+    {
+        if (x < 0) throw new ArgumentOutOfRangeException(nameof(x));
+        if (XSymbols == 0) return this;
+        return new ManaCost(Generic + x * XSymbols, White, Blue, Black, Red, Green, xSymbols: 0,
             HybridPips, PhyrexianPips, Colorless);
     }
 
@@ -336,7 +363,10 @@ public class ManaCost : IEquatable<ManaCost>
     public ManaCost WithXPaid(int x)
     {
         if (x < 0) throw new ArgumentOutOfRangeException(nameof(x));
-        return new ManaCost(Generic + x, White, Blue, Black, Red, Green, hasX: false,
+        // CR 107.3 — each {X} is paid with X. A cost string that omits the
+        // {X} its spell reads (an engine-built card) adds X once, as before.
+        if (XSymbols > 0) return WithX(x);
+        return new ManaCost(Generic + x, White, Blue, Black, Red, Green, xSymbols: 0,
             HybridPips, PhyrexianPips, Colorless);
     }
 
@@ -350,7 +380,7 @@ public class ManaCost : IEquatable<ManaCost>
     /// <para>Every component adds: generic, each color, colorless ({C}) pips,
     /// and the hybrid / Phyrexian pip lists concatenate (a fused
     /// {1}{W/B} // {4}{B/R}{B/R} demands {5} generic plus all three hybrid
-    /// pips). <see cref="HasX"/> is OR-ed — a fused cost with an X half still
+    /// pips). The {X} symbols add up — a fused cost with an X half still
     /// carries an X to announce (CR 601.2b).</para>
     ///
     /// <para>Pure — neither operand is mutated (CR 712 — the combined cost is a
@@ -382,7 +412,7 @@ public class ManaCost : IEquatable<ManaCost>
             Black + other.Black,
             Red + other.Red,
             Green + other.Green,
-            HasX || other.HasX,
+            XSymbols + other.XSymbols,
             hybrid,
             phyrexian,
             Colorless + other.Colorless);
@@ -430,7 +460,7 @@ public class ManaCost : IEquatable<ManaCost>
     /// </summary>
     public ManaCost WithPlainPips(int generic, int white, int blue, int black, int red, int green)
         => new(Math.Max(0, generic), Math.Max(0, white), Math.Max(0, blue), Math.Max(0, black), Math.Max(0, red),
-            Math.Max(0, green), HasX, HybridPips, PhyrexianPips, Math.Min(Colorless, Math.Max(0, generic)));
+            Math.Max(0, green), XSymbols, HybridPips, PhyrexianPips, Math.Min(Colorless, Math.Max(0, generic)));
 
     /// <summary>Construct a new ManaCost with a different generic component
     /// (other components preserved). Used by cost-reduction effects. Generic
@@ -440,7 +470,7 @@ public class ManaCost : IEquatable<ManaCost>
     public ManaCost WithGeneric(int newGeneric)
     {
         if (newGeneric < Colorless) newGeneric = Colorless;
-        return new ManaCost(newGeneric, White, Blue, Black, Red, Green, HasX,
+        return new ManaCost(newGeneric, White, Blue, Black, Red, Green, XSymbols,
             HybridPips, PhyrexianPips, Colorless);
     }
 
@@ -479,7 +509,7 @@ public class ManaCost : IEquatable<ManaCost>
         return new ManaCost(
             Generic + coloredPips,
             white: 0, blue: 0, black: 0, red: 0, green: 0,
-            HasX, keptHybrid, PhyrexianPips, Colorless);
+            XSymbols, keptHybrid, PhyrexianPips, Colorless);
     }
 
     /// <summary>
@@ -489,10 +519,7 @@ public class ManaCost : IEquatable<ManaCost>
     {
         var parts = new List<string>();
 
-        if (HasX)
-        {
-            parts.Add("X");
-        }
+        parts.AddRange(Enumerable.Repeat("X", XSymbols));
 
         // Colorless is a subset of Generic; the non-colorless remainder prints
         // as the generic number, the colorless portion as "C" pips (CR 107.4c).
@@ -519,7 +546,7 @@ public class ManaCost : IEquatable<ManaCost>
     /// brace-less shape for logs and existing callers.
     /// </summary>
     public string ToBraceString() =>
-        Brace(HasX, Generic - Colorless, Colorless, HybridPips, PhyrexianPips, White, Blue, Black, Red, Green);
+        Brace(XSymbols, Generic - Colorless, Colorless, HybridPips, PhyrexianPips, White, Blue, Black, Red, Green);
 
     /// <summary>
     /// CR 601.2g-h — what is still unpaid once <paramref name="pool"/>'s floating
@@ -536,14 +563,14 @@ public class ManaCost : IEquatable<ManaCost>
             g = Math.Max(0, Green - pool.Green), c = Math.Max(0, Colorless - pool.Colorless);
         var spent = (White - w) + (Blue - u) + (Black - b) + (Red - r) + (Green - g) + (Colorless - c);
         var generic = Math.Max(0, (Generic - Colorless) - (pool.Total - spent));
-        return Brace(false, generic, c, HybridPips, PhyrexianPips, w, u, b, r, g);
+        return Brace(0, generic, c, HybridPips, PhyrexianPips, w, u, b, r, g);
     }
 
-    private static string Brace(bool x, int generic, int colorless, IReadOnlyList<HybridPip> hybrid,
+    private static string Brace(int xSymbols, int generic, int colorless, IReadOnlyList<HybridPip> hybrid,
         IReadOnlyList<ManaColor> phyrexian, int w, int u, int b, int r, int g)
     {
         var s = new System.Text.StringBuilder();
-        if (x) s.Append("{X}");
+        for (var i = 0; i < xSymbols; i++) s.Append("{X}");
         if (generic > 0) s.Append('{').Append(generic).Append('}');
         Repeat("C", colorless);
         foreach (var h in hybrid)
@@ -575,7 +602,7 @@ public class ManaCost : IEquatable<ManaCost>
                Red == other.Red &&
                Green == other.Green &&
                Colorless == other.Colorless &&
-               HasX == other.HasX;
+               XSymbols == other.XSymbols;
     }
 
     public override bool Equals(object? obj)
@@ -585,7 +612,7 @@ public class ManaCost : IEquatable<ManaCost>
 
     public override int GetHashCode()
     {
-        return HashCode.Combine(Generic, White, Blue, Black, Red, Green, Colorless, HasX);
+        return HashCode.Combine(Generic, White, Blue, Black, Red, Green, Colorless, XSymbols);
     }
 
     public static bool operator ==(ManaCost? left, ManaCost? right)
