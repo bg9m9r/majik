@@ -126,46 +126,10 @@ public static class ArdentPleaFactory
         card.AddAbility(new KeywordAbility("Exalted", card, owner));
 
         // ----------------------------------------------------------------
-        // CR 702.90b — Exalted. "Whenever a creature you control attacks
-        // alone, that creature gets +1/+1 until end of turn." Same
-        // source-closure shape as Ignoble Hierarch / Noble Hierarch.
-        // ----------------------------------------------------------------
-        var exaltedEffect = new Effect(
-            $"{CardName} Exalted: +1/+1 EOT when a creature attacks alone",
-            () =>
-            {
-                if (attackingCreaturesSource == null) return;
-
-                var attackers = attackingCreaturesSource() ?? Array.Empty<Creature>();
-
-                // Only creatures controlled by Ardent Plea's current
-                // controller count (CR 702.90b — "a creature you control
-                // attacks alone").
-                var controlledAttackers = new List<Creature>();
-                foreach (var atk in attackers)
-                {
-                    if (atk == null) continue;
-                    if (!ReferenceEquals(atk.Controller, card.Controller)) continue;
-                    controlledAttackers.Add(atk);
-                }
-
-                // "attacks alone" — exactly 1 controlled attacker.
-                if (controlledAttackers.Count != 1) return;
-
-                var soloAttacker = controlledAttackers[0];
-                if (soloAttacker.ActiveEffects == null) return;
-
-                soloAttacker.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(soloAttacker, 1, 1));
-            });
-
-        var exaltedTrigger = new TriggeredAbility(
-            source: card,
-            controller: owner,
-            condition: new EventTriggerCondition<CreatureAttacksEvent>(
-                (e, _) => ReferenceEquals(e.Attacker.Controller, card.Controller)),
-            effects: new IEffect[] { exaltedEffect },
-            activeZones: new[] { ZoneType.Battlefield }) { KeywordName = "Exalted" };
+        // CR 702.83a — Exalted, built by the one shared builder (#4218):
+        // it triggers only when exactly one creature you control is
+        // declared as an attacker, and pumps that creature.
+        var exaltedTrigger = Exalted.Build(card, owner, attackingCreaturesSource);
 
         card.AddAbility(exaltedTrigger);
         triggers?.RegisterTriggeredAbility(exaltedTrigger);

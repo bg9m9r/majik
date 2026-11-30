@@ -166,59 +166,13 @@ public static class SublimeArchangelFactory
         return card;
     }
 
-    /// <summary>
-    /// CR 702.91b — build one instance of exalted bound to
-    /// <paramref name="source"/>. "Whenever a creature you control attacks
-    /// alone, that creature gets +1/+1 until end of turn." The trigger fires
-    /// on any <see cref="CreatureAttacksEvent"/> whose attacker is controlled
-    /// by <paramref name="source"/>'s controller; at resolution the live
-    /// attackers (via <paramref name="attackingCreaturesSource"/>) are read and
-    /// if exactly one controller-side attacker exists it is pumped +1/+1 EOT.
-    /// </summary>
+    /// <summary>CR 702.83a/b — one instance of exalted bound to
+    /// <paramref name="source"/>, from the one shared builder (#4218).</summary>
     private static TriggeredAbility BuildExaltedTrigger(
         Creature source,
         Player controller,
-        Func<IReadOnlyList<Creature>>? attackingCreaturesSource)
-    {
-        // #4218 — attackers are read from the game's combat as the trigger
-        // resolves (CR 508.1); the dispatcher builds the card with no source.
-        attackingCreaturesSource ??= Majik.Core.Combat.LiveCombat.AttackingCreatures;
-        var exaltedEffect = new Effect(
-            "Sublime Archangel Exalted: +1/+1 EOT when a creature attacks alone",
-            () =>
-            {
-                if (attackingCreaturesSource == null) return;
-
-                var attackers = attackingCreaturesSource() ?? Array.Empty<Creature>();
-
-                // CR 702.91b — count only attackers controlled by this exalted
-                // instance's controller; "attacks alone" means no other
-                // controlled creatures are attacking.
-                var controlledAttackers = new List<Creature>();
-                foreach (var atk in attackers)
-                {
-                    if (atk == null) continue;
-                    if (!ReferenceEquals(atk.Controller, source.Controller)) continue;
-                    controlledAttackers.Add(atk);
-                }
-
-                if (controlledAttackers.Count != 1) return;
-
-                var soloAttacker = controlledAttackers[0];
-                if (soloAttacker.ActiveEffects == null) return;
-
-                soloAttacker.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(soloAttacker, 1, 1));
-            });
-
-        return new TriggeredAbility(
-            source: source,
-            controller: controller,
-            condition: new EventTriggerCondition<CreatureAttacksEvent>(
-                (e, _) => ReferenceEquals(e.Attacker.Controller, source.Controller)),
-            effects: new IEffect[] { exaltedEffect },
-            activeZones: new[] { ZoneType.Battlefield }) { KeywordName = "Exalted" };
-    }
+        Func<IReadOnlyList<Creature>>? attackingCreaturesSource) =>
+        Exalted.Build(source, controller, attackingCreaturesSource);
 
     /// <summary>
     /// Live candidate set for the "other creatures you control have exalted"

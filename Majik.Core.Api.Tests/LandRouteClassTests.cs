@@ -144,7 +144,9 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
         var fromKeywords = lines.Count(l => KindOf(l) == LineKind.Keyword && Cycling.IsMatch(AbilityWord.Replace(l, "")));
         if (activated.Count < act) missing.Add($"{activated.Count} activated abilities, prints {act}");
         if (activated.Count > act + fromKeywords) missing.Add($"{activated.Count} activated abilities, prints {act + fromKeywords} (a duplicate)");
-        var trig = kinds.Count(k => k == LineKind.Triggered);
+        // A triggered keyword is a triggered ability (CR 702.83a exalted, #4218).
+        var trig = kinds.Count(k => k == LineKind.Triggered)
+            + lines.Count(l => KindOf(l) == LineKind.Keyword && AbilityWord.Replace(l, "").StartsWith("Exalted", StringComparison.OrdinalIgnoreCase));
         if (triggered < trig) missing.Add($"{triggered} triggered abilities, prints {trig}");
         if (triggered > trig && !TriggersForPrintedRules.ContainsKey(card.Name))
             missing.Add($"{triggered} triggered abilities, prints {trig} (a duplicate)");

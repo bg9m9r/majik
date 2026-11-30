@@ -1,4 +1,7 @@
 using FluentAssertions;
+using Majik.Core.Api.Commands;
+using Majik.Core.Api.Dtos;
+using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
 
@@ -62,5 +65,76 @@ public sealed class AttackKeywordTriggersInAGameTests
             ? await AttackWith(new[] { card, "Memnite" }, card, "Memnite")
             : await AttackWith(new[] { card, "Memnite" }, "Memnite");
         t.Bob.LifeTotal.Should().Be(bobLife);
+    }
+
+    /// <summary>The most objects on the stack at any priority prompt of
+    /// Alice's declare-attackers step: the attack triggers, before any
+    /// resolves.</summary>
+    private static async Task<(LiveTable T, int Triggers)> CountAttackTriggers(string[] battlefield, params string[] attackers)
+    {
+        var t = LiveTable.Create(new Seat(Battlefield: battlefield), new Seat());
+        foreach (var name in attackers)
+            t.Attack.Add(t.In(t.Alice, ZoneType.Battlefield, name).InstanceId);
+        var most = 0;
+        GameCommand? Watch(PromptDto p)
+        {
+            if (t.AliceTurn && t.Facade.CurrentPhase == StepStateType.DeclareAttackers) most = Math.Max(most, t.StackCount);
+            return null;
+        }
+        await t.RunAsync(Watch, Watch, maxTurns: 1);
+        t.Problems.Should().BeEmpty();
+        return (t, most);
+    }
+
+    // #4245 review — each instance of exalted triggers once for a lone
+    // attacker (CR 702.83b): three sources, three triggers, Memnite deals 4.
+    [Fact]
+    public async Task LoneAttacker_WithThreeExaltedSources_PutsThreeTriggersOnTheStack()
+    {
+        var (t, triggers) = await CountAttackTriggers(
+            new[] { "Noble Hierarch", "Ignoble Hierarch", "Cathedral of War", "Memnite" }, "Memnite");
+        triggers.Should().Be(3);
+        t.Bob.LifeTotal.Should().Be(16, "Memnite 1/1 gets +1/+1 three times");
+    }
+
+    // #4245 review — with two creatures declared, exalted does not trigger at
+    // all (CR 702.83a, 506.5).
+    [Fact]
+    public async Task TwoAttackers_WithExaltedSources_PutNoTriggerOnTheStack()
+    {
+        var (t, triggers) = await CountAttackTriggers(
+            new[] { "Noble Hierarch", "Ignoble Hierarch", "Grizzly Bears", "Memnite" }, "Grizzly Bears", "Memnite");
+        triggers.Should().Be(0);
+        t.Bob.LifeTotal.Should().Be(17);
+    }
+
+    // #4245 review — "attacks alone" is decided at declaration (CR 506.5):
+    // Goblin Guide and Memnite attack, Bob bolts Memnite at his first
+    // priority in the declare-attackers step, and Goblin Guide, now the only
+    // attacker, still gets no exalted bonus. Bob takes 2.
+    [Fact]
+    public async Task TwoDeclared_OneKilledInTheStep_TheOtherGetsNoExalted()
+    {
+        var t = LiveTable.Create(
+            new Seat(Battlefield: new[] { "Noble Hierarch", "Goblin Guide", "Memnite" }),
+            new Seat(Hand: new[] { "Lightning Bolt" }, Battlefield: new[] { "Mountain" }));
+        var memnite = t.In(t.Alice, ZoneType.Battlefield, "Memnite");
+        t.Attack.Add(t.In(t.Alice, ZoneType.Battlefield, "Goblin Guide").InstanceId);
+        t.Attack.Add(memnite.InstanceId);
+        var bolted = false;
+        GameCommand? Bob(PromptDto p)
+        {
+            if (bolted || !t.AliceTurn || t.Facade.CurrentPhase != StepStateType.DeclareAttackers
+                || !p.ExpectedKinds.Contains(nameof(PassPriorityCommand))) return null;
+            bolted = true;
+            t.PreferTargets.Clear();
+            t.PreferTargets.Add(memnite.InstanceId);
+            return LiveTable.Cast(t.In(t.Bob, ZoneType.Hand, "Lightning Bolt"));
+        }
+        await t.RunAsync(_ => null, Bob, maxTurns: 1);
+        t.Problems.Should().BeEmpty();
+        bolted.Should().BeTrue();
+        t.Alice.Zones.Graveyard.GetCards().Select(c => c.Name).Should().Contain("Memnite");
+        t.Bob.LifeTotal.Should().Be(18, "Goblin Guide did not attack alone, so exalted never triggered");
     }
 }

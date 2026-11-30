@@ -140,52 +140,10 @@ public static class NobleHierarchFactory
             manaGenerated: ManaCost.Parse("{U}"),
             canActivateCheck: () => !card.IsTapped));
 
-        // CR 702.90b — Exalted. "Whenever a creature you control attacks
-        // alone, that creature gets +1/+1 until end of turn."
-        // The trigger fires on every CreatureAttacksEvent whose attacker is
-        // controlled by Noble Hierarch's controller. At resolution time the
-        // factory reads the live attackers list via attackingCreaturesSource;
-        // if exactly 1 controller-side attacker is found it is pumped +1/+1.
-        var exaltedEffect = new Effect(
-            "Noble Hierarch Exalted: +1/+1 EOT when a creature attacks alone",
-            () =>
-            {
-                if (attackingCreaturesSource == null) return;
-
-                var attackers = attackingCreaturesSource() ?? Array.Empty<Creature>();
-
-                // Count only creatures controlled by Noble Hierarch's current
-                // controller (CR 702.90b — "a creature you control attacks
-                // alone" means no other controlled creatures are attacking).
-                var controlledAttackers = new List<Creature>();
-                foreach (var atk in attackers)
-                {
-                    if (atk == null) continue;
-                    if (!ReferenceEquals(atk.Controller, card.Controller)) continue;
-                    controlledAttackers.Add(atk);
-                }
-
-                // "attacks alone" — exactly 1 controlled attacker.
-                if (controlledAttackers.Count != 1) return;
-
-                var soloAttacker = controlledAttackers[0];
-                if (soloAttacker.ActiveEffects == null) return;
-
-                soloAttacker.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(soloAttacker, 1, 1));
-            });
-
-        // The trigger condition fires for any CreatureAttacksEvent where the
-        // attacker is controlled by Noble Hierarch's controller — the pump
-        // body itself gates on the "exactly 1 attacker" invariant so we don't
-        // need a finer predicate here.
-        var exaltedTrigger = new TriggeredAbility(
-            source: card,
-            controller: owner,
-            condition: new EventTriggerCondition<CreatureAttacksEvent>(
-                (e, _) => ReferenceEquals(e.Attacker.Controller, card.Controller)),
-            effects: new IEffect[] { exaltedEffect },
-            activeZones: new[] { ZoneType.Battlefield }) { KeywordName = "Exalted" };
+        // CR 702.83a — Exalted, built by the one shared builder (#4218):
+        // it triggers only when exactly one creature you control is
+        // declared as an attacker, and pumps that creature.
+        var exaltedTrigger = Exalted.Build(card, owner, attackingCreaturesSource);
 
         card.AddAbility(exaltedTrigger);
         triggers?.RegisterTriggeredAbility(exaltedTrigger);
