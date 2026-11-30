@@ -54,7 +54,6 @@ public sealed class GraveyardExileInAGameTests
     }
 
     [Fact]
-    [Validates("Rest in Peace", 0)]
     [Validates("Rest in Peace", 1)]
     public async Task RestInPeace_WhenItEnters_EveryGraveyardIsExiled()
     {
@@ -76,7 +75,6 @@ public sealed class GraveyardExileInAGameTests
     }
 
     [Fact]
-    [Validates("Rest in Peace", 0)]
     public async Task RestInPeace_TwoMountains_CannotPayItsWhite()
     {
         var t = LiveTable.Create(

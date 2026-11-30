@@ -164,9 +164,7 @@ public static class SpellQuellerFactory
 
                 // CR 202.3b — mana value = printed + chosen X. Spell Snare
                 // / Chalice of the Void use the same shape.
-                var printed = targetCard.ManaCostValue.TotalValue;
-                var x = targetCard.PendingCastX ?? 0;
-                var manaValue = printed + x;
+                var manaValue = Majik.Core.Rules.SpellManaValue.Of(targetCard);
                 if (manaValue > MaxTargetManaValue) return;
 
                 // CR 701.21 — exile is a zone change: the spell leaves the

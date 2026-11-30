@@ -2,6 +2,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Costs;
@@ -142,7 +143,7 @@ public sealed class SacrificeTwoArtifactsCost : ICost, IRebindableCost
     }
 
     private IEnumerable<Permanent> EligibleArtifacts(Player player) =>
-        player.Zones.Battlefield.GetCards()
+        SacrificeChoice.Controlled(player)
             .OfType<Permanent>()
             .Where(p => p.HasType(CardType.Artifact)
                      && (_excludeSource == null || !ReferenceEquals(p, _excludeSource)));

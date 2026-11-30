@@ -16,7 +16,7 @@ namespace Majik.Core.Costs;
 /// consumes exactly the chosen object(s).
 ///
 /// <para>This is the SPELL-side analogue of the activated-ability
-/// <see cref="IChoosePermanentToSacrificeCost"/> / <see cref="IChooseCreatureToSacrificeCost"/>
+/// <see cref="IChoosePermanentToSacrificeCost"/> / <see cref="ISacrificeChoiceCost"/>
 /// pair (prompted by <see cref="Majik.Core.Game.SacrificeCostPrompt"/>): those
 /// hang off <see cref="ICost"/> on an <c>IActivatedAbility</c>, while this one
 /// hangs off <see cref="IAdditionalCost"/> on a <see cref="Spells.Spell"/> cast.

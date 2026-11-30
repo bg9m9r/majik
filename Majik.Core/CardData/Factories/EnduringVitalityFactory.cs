@@ -218,7 +218,7 @@ public static class EnduringVitalityFactory
     {
         ArgumentNullException.ThrowIfNull(card);
 
-        // CR 603.6c — intervening "if": only return if it was still a creature
+        // CR 603.4 — intervening "if": only return if it was still a creature
         // when it died. Once it has already returned as a (non-creature)
         // enchantment, a subsequent death fails this check, so it stays put.
         if (hasReturned) return;
