@@ -193,7 +193,14 @@ public sealed class LiveTable
                     _ = Facade.SubmitAsync(new PassPriorityCommand { PlayerId = p.PlayerId }).ContinueWith(_ => { });
                 // A refused mana answer leaves the mana prompt open: auto-pay it.
                 else if (sent is ChooseManaCommand { SourceInstanceIds.Count: > 0 })
-                    _ = Facade.SubmitAsync(new ChooseManaCommand(Array.Empty<Guid>()) { PlayerId = p.PlayerId }).ContinueWith(_ => { });
+                    _ = Facade.SubmitAsync(new ChooseManaCommand(Array.Empty<Guid>()) { PlayerId = p.PlayerId }).ContinueWith(r2 =>
+                    {
+                        // Auto-pay refused too (#3916: only a source it does not use can pay): back out.
+                        if (r2.IsFaulted) _ = Facade.SubmitAsync(new CancelCastCommand { PlayerId = p.PlayerId }).ContinueWith(_ => { });
+                    });
+                // A refused auto-pay answer (#3916): back out of the payment.
+                else if (sent is ChooseManaCommand)
+                    _ = Facade.SubmitAsync(new CancelCastCommand { PlayerId = p.PlayerId }).ContinueWith(_ => { });
             }, TaskContinuationOptions.OnlyOnFaulted);
         });
         await Facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: maxTurns, rng: new GameRandom(1), logicalClock: StartingPosition.ClockFor(Facade));

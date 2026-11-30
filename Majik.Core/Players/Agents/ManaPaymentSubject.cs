@@ -17,9 +17,16 @@ public sealed record ManaPaymentSubject(ICard Source, Guid? StackEntryId, bool A
 {
     /// <summary>
     /// Why an answer cannot pay, or null when it can (an empty answer is
-    /// auto-pay). A seat that validates its own answers (a remote player)
+    /// auto-pay; refused with the reason auto-pay is unavailable when it is). A seat that validates its own answers (a remote player)
     /// refuses such an answer with this reason and keeps the prompt open.
     /// Null: the engine checks the payment itself.
     /// </summary>
-    public Func<ManaPayment, string?>? Refusal { get; init; }
+    public Func<ManaPayment, Majik.Core.Costs.ManaPaymentProblem?>? Refusal { get; init; }
+
+    /// <summary>
+    /// #3916 — the sources the player may name and, when auto-pay is
+    /// unavailable, why. Built on demand by a seat that shows the prompt (a
+    /// remote player); a bot never calls it. Null: not offered.
+    /// </summary>
+    public Func<Majik.Core.Costs.ManaPaymentOptions>? Options { get; init; }
 }

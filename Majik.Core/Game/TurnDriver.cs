@@ -949,13 +949,14 @@ public sealed class TurnDriver
                 var payment = Majik.Core.Players.Agents.ManaPayment.Empty;
                 if (!actor.SpendablePool(spend).CanPay(cost))
                 {
+                    var auto = manaResolver.TryAutoSelectSources(actor, cost, out _, exclude: null, spend);
                     var subject = new Majik.Core.Players.Agents.ManaPaymentSubject(
-                        card, castFlow.PeekNextCastId(card),
-                        manaResolver.TryAutoSelectSources(actor, cost, out _, exclude: null, spend))
+                        card, castFlow.PeekNextCastId(card), auto)
                     {
                         Refusal = answer => Majik.Core.Costs.ActivationMana.RefusalFor(
                             actor, cost, answer, exclude: null, spend, manaResolver,
-                            autoAvailable: true, card.Name),
+                            Majik.Core.Costs.ActivationMana.EmptyAnswerGoesToPayment(actor, cost, spend, manaResolver, auto), card.Name),
+                        Options = Majik.Core.Costs.ActivationMana.OptionsFor(actor, cost, exclude: null, spend, manaResolver, auto),
                     };
                     payment = await _agents[actor].ChooseManaSourcesForAsync(ctx, cost, subject, ct);
                     if (payment.IsCancelled) throw new Majik.Core.Players.Agents.CastCancelledException();
@@ -1195,19 +1196,23 @@ public sealed class TurnDriver
             {
                 // CR 601.2g-h — name the spell, its stack entry and whether
                 // auto-pay works on the prompt (display only).
+                var auto = manaResolver.CanAfford(actor, payableCost, castCard);
+                var castSpend = Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor);
                 var subject = new Majik.Core.Players.Agents.ManaPaymentSubject(
-                    castCard, castFlow.PeekNextCastId(castCard),
-                    manaResolver.CanAfford(actor, payableCost, castCard))
+                    castCard, castFlow.PeekNextCastId(castCard), auto)
                 {
+                    Options = Majik.Core.Costs.ActivationMana.OptionsFor(actor, payableCost, exclude: null, castSpend, manaResolver, auto),
                     // CR 601.2g / 106.4 — the same rule as an ability's mana: an
                     // answer naming sources that cannot pay is refused and the
                     // prompt stays open.
                     Refusal = answer => Majik.Core.Costs.ActivationMana.RefusalFor(
                         actor, payableCost, answer, exclude: null,
                         Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor), manaResolver,
-                        // An empty answer goes on to payment, which fails and
-                        // reverses the cast when nothing can pay (CR 732.1).
-                        autoAvailable: true, castCard.Name),
+                        // An empty answer goes on to payment when auto-pay
+                        // works or nothing can pay (the cast then fails and is
+                        // reversed, CR 732.1); otherwise it is refused with why.
+                        Majik.Core.Costs.ActivationMana.EmptyAnswerGoesToPayment(actor, payableCost, castSpend, manaResolver, auto),
+                        castCard.Name),
                 };
                 payment = await _agents[actor].ChooseManaSourcesForAsync(ctx, cost, subject, ct);
                 // CR 601.2 / CR 727 — remote player aborted the cast at
