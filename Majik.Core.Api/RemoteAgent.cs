@@ -121,7 +121,7 @@ public sealed class RemoteAgent : IPlayerAgent
 
     // Why a ChooseMana answer cannot pay, for the open mana prompt (an activated
     // ability's, #3708); null when the engine checks the payment itself.
-    private Func<ManaPayment, string?>? _pendingManaRefusal;
+    private Func<ManaPayment, Majik.Core.Costs.ManaPaymentProblem?>? _pendingManaRefusal;
 
     public RemoteAgent(
         Player player,
@@ -364,7 +364,7 @@ public sealed class RemoteAgent : IPlayerAgent
                 // reason and the mana prompt stays open (nothing is tapped).
                 if (_pendingManaRefusal?.Invoke(answer) is { } why)
                 {
-                    throw new InvalidOperationException(why);
+                    throw new ManaPaymentRefusedException(ToDto(why));
                 }
                 _pendingManaRefusal = null;
                 complete = Done<ManaPayment>(tcs, answer);
@@ -1398,7 +1398,7 @@ public sealed class RemoteAgent : IPlayerAgent
         try
         {
             var xSymbols = Math.Max(1, card.ManaCost.Count(ch => ch == 'X' || ch == 'x'));
-            var rest = Majik.Core.Costs.CostReduction.TotalCost(card, _player, ctx?.AllPlayers).TotalValue;
+            var rest = Majik.Core.Costs.CostReduction.TotalCost(card, _player, ctx?.AllPlayers).CheapestTotal;
             var available = PriorityLegalActions.PotentialMana(_player, Layers);
             return Math.Max(0, (available - rest) / xSymbols);
         }
@@ -1636,10 +1636,17 @@ public sealed class RemoteAgent : IPlayerAgent
         ArgumentNullException.ThrowIfNull(subject);
         if (_pending != null) throw new InvalidOperationException("A prompt is already pending.");
         _pendingManaRefusal = subject.Refusal;
+        // #3916 — built here, for the seat that shows the prompt; a bot never
+        // builds it.
+        var options = subject.Options?.Invoke();
         _pendingPayload = new PromptPayload(ManaPayment: new ManaPaymentViewDto(
             subject.StackEntryId, subject.Source.InstanceId,
             StateSnapshotter.DisplayName(subject.Source, _player),
-            cost.ToBraceString(), cost.RemainingAfter(_player.ManaPool), subject.AutoPayAvailable));
+            cost.ToBraceString(), cost.RemainingAfter(_player.ManaPool), subject.AutoPayAvailable,
+            options?.Sources.Select(o => new ManaSourceOptionDto(
+                o.Source.InstanceId, StateSnapshotter.DisplayName(o.Source, _player),
+                o.Produces, o.SpendsPermanent, o.CostNote)).ToList(),
+            options?.AutoPayUnavailable is { } why ? ToDto(why) : null));
         try
         {
             return ChooseManaSourcesAsync(ctx, cost, ct);
@@ -1650,6 +1657,9 @@ public sealed class RemoteAgent : IPlayerAgent
             throw;
         }
     }
+
+    private static ManaPaymentProblemDto ToDto(Majik.Core.Costs.ManaPaymentProblem problem) =>
+        new(problem.Kind.ToString(), problem.Sources.Select(s => s.InstanceId).ToList(), problem.Text);
 
     public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
         // CR 601.2 / CR 727 — CancelCastCommand is offered alongside

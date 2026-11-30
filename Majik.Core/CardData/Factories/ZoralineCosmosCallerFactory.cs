@@ -270,7 +270,7 @@ public static class ZoralineCosmosCallerFactory
         // halves must be payable; the life requirement is the controller
         // having at least 2 life to lose as a cost (CR 118.4 / 119.4).
         if (!controller.ManaPool.CanPay(manaCost)) return;
-        if (controller.LifeTotal < ReflexiveLifeCost) return;
+        if (!Majik.Core.Rules.LifePayment.CanPay(controller, ReflexiveLifeCost)) return;
         if (!controller.PayMana(manaCost)) return;
         controller.LoseLife(ReflexiveLifeCost);
 

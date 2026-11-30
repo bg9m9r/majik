@@ -16,8 +16,10 @@
   "loyalty": null,
   "abilities": {
     "keyword": {
-      "count": 1,
+      "count": 3,
       "list": [
+        "Convoke",
+        "Delve",
         "Trample"
       ]
     },

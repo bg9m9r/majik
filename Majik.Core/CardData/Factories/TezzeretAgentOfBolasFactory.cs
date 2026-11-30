@@ -351,6 +351,7 @@ public sealed class TezzeretAnimateArtifactEffect : ContinuousEffect
     public TezzeretAnimateArtifactEffect(Permanent target)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
     }
 
     /// <summary>The artifact being animated.</summary>
@@ -399,6 +400,7 @@ public sealed class TezzeretSetBasePTEffect : ContinuousEffect
     public TezzeretSetBasePTEffect(Permanent target, int power, int toughness)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
         NewPower = power;
         NewToughness = toughness;
     }

@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Rules;
+using Majik.Core.Rules.Sba.Checks;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Moq;
@@ -73,11 +74,12 @@ public class LegendRuleTests
         var printedLegend = new Creature("Kaheera", "1G", 3, 2,
             supertypes: new[] { CardSupertype.Legendary }) { Owner = player, Controller = player };
 
-        // Same name, but printed NON-legendary; it becomes a copy of a Legendary
-        // source so its EFFECTIVE supertype set gains Legendary.
-        var copier = new Creature("Kaheera", "1G", 3, 2) { Owner = player, Controller = player };
+        // Printed NON-legendary with another name; it becomes a copy of the
+        // legend, so its EFFECTIVE name and supertypes are the legend's
+        // (CR 707.2) and the legend rule reads them (#3920).
+        var copier = new Creature("Phantasmal Image", "1U", 0, 0) { Owner = player, Controller = player };
         copier.ActiveEffects = svc;
-        var legendarySource = new Creature("Some Legend", "1G", 3, 2,
+        var legendarySource = new Creature("Kaheera", "1G", 3, 2,
             supertypes: new[] { CardSupertype.Legendary });
 
         printedLegend.SetZone(ZoneType.Battlefield);
@@ -293,5 +295,110 @@ public class LegendRuleTests
         cards.All(c => c.Zone == ZoneType.Battlefield).Should().BeTrue();
         _eventBusMock.Verify(x => x.Publish(It.Is<StateBasedActionExecutedEvent>(e => 
             e.ActionDescription.Contains("Legend rule"))), Times.Never);
+    }
+
+    // ── #3920: the controller chooses (CR 704.5j) ─────────────────────────
+
+    private (Player Alice, Creature Older, Creature Newer) TwoThalias()
+    {
+        var alice = new Player("Alice", 20);
+        Creature Thalia() => new("Thalia, Guardian of Thraben", "1W", 2, 1,
+            supertypes: new[] { CardSupertype.Legendary }) { Owner = alice, Controller = alice };
+        var older = Thalia();
+        var newer = Thalia();
+        _zoneService.MoveCardTo(older, ZoneType.Battlefield, alice);
+        _zoneService.MoveCardTo(newer, ZoneType.Battlefield, alice);
+        older.ClearSummoningSickness();
+        return (alice, older, newer);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void TheControllerChooses_AndTheOtherGoesToTheGraveyard(int pick)
+    {
+        using var scope = Majik.Core.Players.Agents.AgentRegistry.PushScope();
+        var (alice, older, newer) = TwoThalias();
+        var agent = new Majik.Core.Players.Agents.ScriptedAgent();
+        IReadOnlyList<object>? offered = null;
+        agent.QueueChoice(c => { offered = c; return new[] { c[pick] }; });
+        Majik.Core.Players.Agents.AgentRegistry.Set(alice, agent);
+
+        _sba.CheckStateBasedActions(new[] { alice }, new ICard[] { older, newer });
+
+        offered.Should().NotBeNull("CR 704.5j — the controller is asked which legend to keep");
+        offered!.Should().HaveCount(2);
+        var kept = (ICard)offered[pick];
+        var gone = (ICard)offered[1 - pick];
+        kept.Zone.Should().Be(ZoneType.Battlefield, "the chosen legend stays");
+        gone.Zone.Should().Be(ZoneType.Graveyard, "the rest go to the graveyard");
+    }
+
+    [Fact]
+    public void TheChoiceOffersTheBestToKeepFirst_SoTheDefaultKeepsIt()
+    {
+        var (alice, older, newer) = TwoThalias();
+
+        LegendRuleCheck.RankToKeep(new Permanent[] { newer, older }).Should().Equal(older, newer);
+        older.Tap();
+        LegendRuleCheck.RankToKeep(new Permanent[] { older, newer }).Should().Equal(new Permanent[] { newer, older },
+            "an untapped legend is kept before a tapped one");
+        older.Counters.Add(Majik.Core.Counters.CounterType.PlusOnePlusOne);
+        LegendRuleCheck.RankToKeep(new Permanent[] { newer, older }).Should().Equal(new Permanent[] { older, newer },
+            "more counters come first");
+        newer.Counters.Add(Majik.Core.Counters.CounterType.PlusOnePlusOne, 2);
+        older.Counters.Add(Majik.Core.Counters.CounterType.MinusOneMinusOne);
+        LegendRuleCheck.RankToKeep(new Permanent[] { older, newer }).Should().Equal(newer, older);
+    }
+
+    [Fact]
+    public void ALegendaryPlaneswalker_FollowsTheLegendRule_KeepingTheMostLoyalty()
+    {
+        var alice = new Player("Alice", 20);
+        Planeswalker Liliana() => new("Liliana of the Veil", "1BB", 3,
+            supertypes: new[] { CardSupertype.Legendary }, subtypes: new[] { CardSubtype.Liliana }) { Owner = alice, Controller = alice };
+        var used = Liliana();
+        var fresh = Liliana();
+        _zoneService.MoveCardTo(used, ZoneType.Battlefield, alice);
+        _zoneService.MoveCardTo(fresh, ZoneType.Battlefield, alice);
+        used.RemoveLoyalty(2);
+
+        _sba.CheckStateBasedActions(new[] { alice }, new ICard[] { used, fresh });
+
+        fresh.Zone.Should().Be(ZoneType.Battlefield, "the default keeps the one with more loyalty");
+        used.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
+    [Fact]
+    public void TwoDifferentPlaneswalkersOfOneType_BothStay()
+    {
+        // The planeswalker uniqueness rule is gone (CR 704.5j covers legendary
+        // planeswalkers by name): two different Lilianas coexist.
+        var alice = new Player("Alice", 20);
+        var veil = new Planeswalker("Liliana of the Veil", "1BB", 3,
+            supertypes: new[] { CardSupertype.Legendary }, subtypes: new[] { CardSubtype.Liliana }) { Owner = alice, Controller = alice };
+        var hope = new Planeswalker("Liliana, the Last Hope", "1BB", 3,
+            supertypes: new[] { CardSupertype.Legendary }, subtypes: new[] { CardSubtype.Liliana }) { Owner = alice, Controller = alice };
+        _zoneService.MoveCardTo(veil, ZoneType.Battlefield, alice);
+        _zoneService.MoveCardTo(hope, ZoneType.Battlefield, alice);
+
+        _sba.CheckStateBasedActions(new[] { alice }, new ICard[] { veil, hope });
+
+        veil.Zone.Should().Be(ZoneType.Battlefield);
+        hope.Zone.Should().Be(ZoneType.Battlefield);
+    }
+
+    [Fact]
+    public void AnIndestructibleLegend_StillGoesToTheGraveyard()
+    {
+        // CR 704.5j puts the rest into the graveyard: it is not a destruction,
+        // so indestructible does not stop it.
+        var (alice, older, newer) = TwoThalias();
+        newer.AddAbility(new Majik.Core.Abilities.KeywordAbility("Indestructible", newer, alice));
+
+        _sba.CheckStateBasedActions(new[] { alice }, new ICard[] { older, newer });
+
+        newer.Zone.Should().Be(ZoneType.Graveyard);
+        older.Zone.Should().Be(ZoneType.Battlefield);
     }
 }

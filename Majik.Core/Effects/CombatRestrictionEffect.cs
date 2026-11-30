@@ -64,6 +64,9 @@ public sealed class CombatRestrictionEffect : StaticAbilityEffect
         Restriction = restriction;
         Target = target;
         _expiresEot = expiresAtEndOfTurn;
+        // CR 611.2 / 400.7 — "target creature can't block this turn" applies
+        // to that object; flickered, it is a new creature that can block.
+        if (expiresAtEndOfTurn) Tracks(target);
     }
 
     /// <summary>

@@ -161,6 +161,7 @@ public sealed class KilnFiendPumpEffect : ContinuousEffect
     public KilnFiendPumpEffect(Creature target)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
     }
 
     public override Layer Layer => Layer.PT_Modify;

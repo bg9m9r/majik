@@ -265,6 +265,7 @@ internal sealed class KarnAnimatedShimPTEffect : ContinuousEffect
     public KarnAnimatedShimPTEffect(Permanent target, int power, int toughness)
     {
         _target = target;
+        Tracks(_target);
         NewPower = power;
         NewToughness = toughness;
     }

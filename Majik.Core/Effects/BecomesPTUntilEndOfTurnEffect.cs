@@ -28,6 +28,7 @@ public sealed class BecomesPTUntilEndOfTurnEffect : ContinuousEffect
     public BecomesPTUntilEndOfTurnEffect(Creature target, int power, int toughness)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
         NewPower = power;
         NewToughness = toughness;
     }

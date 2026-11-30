@@ -41,6 +41,9 @@ public sealed class CdaPowerToughnessEffect : StaticAbilityEffect
         _powerOf = powerOf ?? throw new ArgumentNullException(nameof(powerOf));
         _toughnessOf = toughnessOf ?? throw new ArgumentNullException(nameof(toughnessOf));
         _expiresAtEndOfTurn = expiresAtEndOfTurn;
+        // CR 611.2 / 400.7 — "until end of turn" is created by a resolved
+        // ability (a manland's animation): it applies to the object as it is.
+        if (expiresAtEndOfTurn) Tracks(_source);
     }
 
     public override Layer Layer => Layer.PT_Cda;
