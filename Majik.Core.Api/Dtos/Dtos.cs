@@ -820,10 +820,26 @@ public sealed record AbilityRefDto(Guid PermanentInstanceId, Guid AbilityId, str
 /// <c>ChooseDamageDivisionCommand</c> so the engine maps the amounts to the
 /// right slot regardless of UI row order.
 /// </summary>
+/// <para>
+/// #4125 — also the combat damage division prompt (CR 510.1c-d, 702.19b),
+/// with <see cref="Combat"/> true: a creature blocked by two or more
+/// creatures, blocking two or more, or trampling past lethal. There each
+/// amount may be 0 (<see cref="MinimumPerTarget"/> is 0), the amounts sum to
+/// <see cref="TotalDamage"/>, and with <see cref="Trample"/> the last target
+/// (the player, planeswalker or battle attacked) may get damage only when
+/// every other target has at least its
+/// <see cref="DamageDivisionTargetDto.LethalDamage"/>. Each target's
+/// <see cref="DamageDivisionTargetDto.SuggestedAmount"/> is the engine's
+/// default division, a ready answer. An illegal answer is replaced by that
+/// default.
+/// </para>
 public sealed record DamageDivisionViewDto(
     string SourceCardName,
     int TotalDamage,
-    IReadOnlyList<DamageDivisionTargetDto> Targets);
+    IReadOnlyList<DamageDivisionTargetDto> Targets,
+    bool Combat = false,
+    bool Trample = false,
+    int MinimumPerTarget = 1);
 
 /// <summary>
 /// One chosen damage-division target surfaced on
@@ -832,9 +848,16 @@ public sealed record DamageDivisionViewDto(
 /// target, the <c>Player.Id</c>. <see cref="Name"/> is the human-readable
 /// label the portal renders next to the numeric input.
 /// </summary>
+/// On a combat prompt (#4125) <see cref="LethalDamage"/> is the damage lethal
+/// to a creature target (CR 702.19b; deathtouch makes it 1), null for the
+/// player, planeswalker or battle attacked, and <see cref="SuggestedAmount"/>
+/// is the engine's default amount for this target. Both are null on a
+/// spell's division prompt.
 public sealed record DamageDivisionTargetDto(
     Guid TargetId,
-    string Name);
+    string Name,
+    int? LethalDamage = null,
+    int? SuggestedAmount = null);
 
 /// <summary>
 /// CR 700.6 / 701.x — per-prompt body for a generic declarative choice

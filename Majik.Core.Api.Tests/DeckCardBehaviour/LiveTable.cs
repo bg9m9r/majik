@@ -59,6 +59,13 @@ public sealed class LiveTable
     /// leaves the default answer.</summary>
     public Func<PromptDto, GameCommand?>? ChoiceAnswer { get; set; }
 
+    /// <summary>#4125 — answers a divide-damage prompt (a spell's or a
+    /// combat division) before the default; null falls through.</summary>
+    public Func<PromptDto, GameCommand?>? DivisionAnswer { get; set; }
+
+    /// <summary>#4125 — every combat division prompt answered by default.</summary>
+    public List<PromptDto> CombatDivisions { get; } = new();
+
     /// <summary>Choose no target at a target prompt ("up to one"); off by default.</summary>
     public bool DeclineTargets { get; set; }
 
@@ -351,7 +358,15 @@ public sealed class LiveTable
             return new ChooseCardsToBottomCommand(me.Zones.Hand.GetCards().Take(p.BottomCount ?? 0).Select(c => c.InstanceId).ToList());
         if (Expects(nameof(ChooseDamageDivisionCommand)))
         {
+            if (DivisionAnswer?.Invoke(p) is { } divided) return divided;
             var view = p.DamageDivisionView!;
+            // #4125 — a combat division: take the engine's suggested default.
+            if (view.Combat)
+            {
+                lock (Problems) CombatDivisions.Add(p);
+                return new ChooseDamageDivisionCommand(view.Targets
+                    .Select(t => new DamageDivisionAllocationDto(t.TargetId, t.SuggestedAmount ?? 0)).ToList());
+            }
             return new ChooseDamageDivisionCommand(view.Targets.Select((t, i) =>
                 new DamageDivisionAllocationDto(t.TargetId, i == 0 ? view.TotalDamage - (view.Targets.Count - 1) : 1)).ToList());
         }
@@ -377,6 +392,20 @@ public sealed class LiveTable
         return p =>
         {
             if (next >= steps.Length || !AliceTurn || !IsMain || StackCount > 0) return null;
+            return steps[next++]();
+        };
+    }
+
+    /// <summary>#4125 — a script that sends each command once, in order, at
+    /// Alice's priority prompts in <paramref name="step"/> of her turn with
+    /// an empty stack (e.g. the declare-blockers step, after blocks).</summary>
+    public Func<PromptDto, GameCommand?> InStep(StepStateType step, params Func<GameCommand?>[] steps)
+    {
+        var next = 0;
+        return p =>
+        {
+            if (next >= steps.Length || !AliceTurn || Facade.CurrentPhase != step || StackCount > 0
+                || !p.ExpectedKinds.Contains(nameof(PassPriorityCommand))) return null;
             return steps[next++]();
         };
     }
