@@ -31,6 +31,19 @@ public sealed class PrintedCostsGuardTests(ITestOutputHelper output)
         return (generic > 0 ? $"{{{generic}}}" : "") + string.Concat(rest);
     }
 
+    /// <summary>The comparison keeps every symbol: a Phyrexian or hybrid pip is
+    /// not its plain colour (CR 107.4e-f), and only the order of symbols and
+    /// the split of generic mana are ignored.</summary>
+    [Theory]
+    [InlineData("{R/P}", "{R}", false)]
+    [InlineData("{1}{B/P}{B/P}", "{1}{B}{B}", false)]
+    [InlineData("{B/R}{B/R}", "{B}{R}", false)]
+    [InlineData("{2/W}", "{2}{W}", false)]
+    [InlineData("{W}{U}{R}", "{U}{R}{W}", true)]
+    [InlineData("{1}{1}{G}", "{2}{G}", true)]
+    public void Canonical_KeepsEverySymbol(string a, string b, bool same)
+        => (Canonical(a) == Canonical(b)).Should().Be(same);
+
     [Fact]
     public void EveryImplementedCard_IsBuiltWithItsPrintedManaCost()
     {
