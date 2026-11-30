@@ -34,11 +34,11 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 | Eldrazi Tron | 29 | 19 | 1 | 9 | no |
 | Esper Blink | 30 | 22 | 2 | 6 | no |
 | Goryo's Vengeance | 31 | 28 | 2 | 1 | no |
-| Grixis Reanimator | 28 | 24 | 2 | 2 | no |
+| Grixis Reanimator | 28 | 25 | 1 | 2 | no |
 | Gruul Broodscale | 28 | 22 | 1 | 5 | no |
 | Living End | 31 | 26 | 1 | 4 | no |
 | Mono-Black Midrange | 21 | 11 | 1 | 9 | no |
-| Neobrand | 28 | 18 | 4 | 6 | no |
+| Neobrand | 28 | 20 | 2 | 6 | no |
 | Prowess | 28 | 23 | 2 | 3 | no |
 | Rhinos | 31 | 26 | 1 | 4 | no |
 | Ruby Storm | 33 | 22 | 5 | 6 | no |
