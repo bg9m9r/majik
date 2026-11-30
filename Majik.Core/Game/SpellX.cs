@@ -23,6 +23,18 @@ namespace Majik.Core.Game;
 /// </summary>
 public static class SpellX
 {
+    /// <summary>
+    /// Implemented permanents with {X} in their cost whose X has no effect in
+    /// the engine yet: X is asked and paid, and nothing reads it. A bot pays
+    /// X = 0 for them. Exact and shrink-only (XCostClassTests).
+    /// <list type="bullet">
+    ///   <item>Engineered Explosives: sunburst (CR 702.44) counts no colours
+    ///   yet, so it enters with no charge counters whatever is paid (#4036).</item>
+    /// </list>
+    /// </summary>
+    public static readonly IReadOnlySet<string> PermanentsWhoseXDoesNothing =
+        new HashSet<string>(StringComparer.Ordinal) { "Engineered Explosives" };
+
     /// <summary>Whether the caster announces X for this cast (CR 601.2b).</summary>
     public static bool IsAnnounced(SpellDefinition? definition, ManaCost costBeingPaid)
     {

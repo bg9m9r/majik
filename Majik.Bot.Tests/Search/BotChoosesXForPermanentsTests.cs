@@ -91,10 +91,12 @@ public sealed class BotChoosesXForPermanentsTests
         var ballistas = recorder.Xs.Where(x => x.Card == "Walking Ballista").ToList();
         ballistas.Should().NotBeEmpty("the engine asks X for a permanent with {X} in its cost (CR 601.2b)");
         ballistas.Should().Contain(x => x.X > 0, "with two or more lands the bot casts it with X > 0");
+        ballistas.Should().NotContain(x => x.X == 0, "a Ballista cast with X = 0 enters as a 0/0 and dies: the bot does not cast it (XCastRule)");
         foreach (var (_, untapped, x) in ballistas)
             x.Should().Be(untapped / 2, $"with {untapped} untapped lands the largest X {{X}}{{X}} can be paid with is {untapped / 2}");
         recorder.Reversed.Should().NotContain(r => r.Contains("mana payment failed"), "the X chosen is one the bot can pay");
         entered.Where(n => n > 0).Should().NotBeEmpty("a Ballista cast with X > 0 enters with X +1/+1 counters");
+        entered.Should().NotContain(0);
     }
 
     /// <summary>#4009 — Chalice of the Void's X is the mana value it should
@@ -124,5 +126,56 @@ public sealed class BotChoosesXForPermanentsTests
         chalices.Should().Contain(x => x.Untapped >= 4, "the bot casts Chalice with four or more lands untapped");
         chalices.Where(x => x.Untapped >= 2).Should().OnlyContain(x => x.X == 1,
             "Lightning Bolt has mana value 1; X = 1 locks it, a larger X locks nothing");
+    }
+
+    private static (GameFacade Facade, Recorder Recorder) Table(int seed, List<ICard> alice, List<ICard> bob)
+    {
+        var facade = GameFacade.Create("Alice", "Bob", alice, bob, cardRepo: Repo);
+        var proxy = DispatchProxy.Create<IPlayerAgent, Recorder>();
+        var recorder = (Recorder)(object)proxy;
+        recorder.Inner = new BotPlayerAgent(facade.Alice, new BotConfig("Default", Strategy: "heuristic", RandomSeed: seed));
+        recorder.Self = facade.Alice;
+        facade.ReplaceAliceAgent(proxy);
+        facade.ReplaceBobAgent(new BotPlayerAgent(facade.Bob, new BotConfig("Default", Strategy: "heuristic", RandomSeed: seed + 1)));
+        return (facade, recorder);
+    }
+
+    /// <summary>Chalice of the Void at X = 0 locks only mana-value-0 spells.
+    /// Against a deck whose only mana-value-0 objects are tokens (never cast),
+    /// the bot never casts it with X = 0, at one land or many.</summary>
+    [Theory]
+    [InlineData(3)]
+    [InlineData(5)]
+    public async Task ChaliceOfTheVoid_IsNotCastWithXZero_AgainstTokens(int seed)
+    {
+        var (facade, recorder) = Table(seed,
+            Deck(("Wastes", 24), ("Chalice of the Void", 16)),
+            Deck(("Plains", 20), ("Raise the Alarm", 20)));
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        await facade.StartFullGameAsync(maxTurns: 8, ct: cts.Token, rng: new GameRandom(seed));
+        await facade.FullGameTask!;
+
+        var chalices = recorder.Xs.Where(x => x.Card == "Chalice of the Void").ToList();
+        chalices.Should().NotBeEmpty();
+        chalices.Should().OnlyContain(x => x.X >= 1, "Soldier tokens are not spells cast; X = 0 would lock nothing");
+    }
+
+    /// <summary>Engineered Explosives' sunburst counts nothing yet (#4036), so
+    /// paying X buys nothing: the bot casts it with X = 0.</summary>
+    [Fact]
+    public async Task EngineeredExplosives_IsCastWithXZero_WhileItsXDoesNothing()
+    {
+        var (facade, recorder) = Table(3,
+            Deck(("Wastes", 24), ("Engineered Explosives", 16)),
+            Deck(("Forest", 20), ("Grizzly Bears", 20)));
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        await facade.StartFullGameAsync(maxTurns: 8, ct: cts.Token, rng: new GameRandom(3));
+        await facade.FullGameTask!;
+
+        var explosives = recorder.Xs.Where(x => x.Card == "Engineered Explosives").ToList();
+        explosives.Should().NotBeEmpty();
+        explosives.Should().OnlyContain(x => x.X == 0);
     }
 }

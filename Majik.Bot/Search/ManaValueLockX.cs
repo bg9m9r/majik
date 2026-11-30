@@ -23,6 +23,8 @@ namespace Majik.Bot.Search;
 ///   <item>With nothing of the opponent's seen, the X that hits fewest of the
 ///   bot's own cards among 1 and 2 (the cheap spells most decks run).</item>
 ///   <item>Ties go to the smaller X (cheaper).</item>
+///   <item>X = 0 only when the opponent has shown a mana-value-0 spell
+///   (tokens do not count: they are not cast).</item>
 /// </list>
 /// Recognised from the card's text, so every card with that wording uses it.
 /// </summary>
@@ -38,17 +40,15 @@ internal static class ManaValueLockX
         Cache.GetOrAdd(card.Name, static name =>
             SharedCardData.Repo.GetByName(name)?.OracleText is { } t && LockPattern.IsMatch(t));
 
-    /// <summary>The X to choose, at most <paramref name="largestAffordable"/>.</summary>
+    /// <summary>The X to choose, at most <paramref name="largestAffordable"/>.
+    /// X = 0 only when the opponent has shown a mana-value-0 spell; otherwise
+    /// the result is at least 1, or 0 when 1 cannot be paid (and the caller
+    /// does not cast it, <see cref="XCastRule"/>).</summary>
     public static int Choose(GameContext ctx, Player self, int largestAffordable)
     {
-        if (largestAffordable <= 0) return 0;
-        var opponents = ctx.AllPlayers.Where(p => !ReferenceEquals(p, self)).ToList();
-        var seen = opponents.SelectMany(p => p.Zones.Graveyard.GetCards()
-                .Concat(p.Zones.Battlefield.GetCards())
-                .Concat(p.Zones.Exile.GetCards()))
-            .Concat(ctx.Stack.GetAll().OfType<Majik.Core.Spells.ISpell>()
-                .Where(s => !ReferenceEquals(s.Controller, self)).Select(s => s.Card))
-            .Where(IsSpellCard).Select(ManaValue).ToList();
+        var seen = SeenManaValues(ctx, self);
+        var lowest = seen.Contains(0) ? 0 : 1;
+        if (largestAffordable < lowest) return 0;
         var own = self.Zones.Hand.GetCards().Concat(self.Zones.Library.GetCards())
             .Where(IsSpellCard).Select(ManaValue).ToList();
 
@@ -58,10 +58,29 @@ internal static class ManaValueLockX
             return cheap.OrderBy(x => own.Count(v => v == x)).ThenBy(x => x).First();
         }
 
-        return Enumerable.Range(0, largestAffordable + 1)
+        return Enumerable.Range(lowest, largestAffordable - lowest + 1)
             .Select(x => (X: x, Score: seen.Count(v => v == x) * 2 - own.Count(v => v == x)))
             .OrderByDescending(s => s.Score).ThenBy(s => s.X)
             .First().X;
+    }
+
+    /// <summary>Whether the opponent has shown a spell card with mana value
+    /// <paramref name="manaValue"/> (tokens are not spells cast).</summary>
+    public static bool OpponentHasShown(GameContext ctx, Player self, int manaValue) =>
+        SeenManaValues(ctx, self).Contains(manaValue);
+
+    // The opponent's nonland cards seen: graveyard, battlefield, exile and the
+    // stack. Tokens are left out: they were never cast (CR 111.1).
+    private static List<int> SeenManaValues(GameContext ctx, Player self)
+    {
+        var opponents = ctx.AllPlayers.Where(p => !ReferenceEquals(p, self)).ToList();
+        return opponents.SelectMany(p => p.Zones.Graveyard.GetCards()
+                .Concat(p.Zones.Battlefield.GetCards())
+                .Concat(p.Zones.Exile.GetCards()))
+            .Concat(ctx.Stack.GetAll().OfType<Majik.Core.Spells.ISpell>()
+                .Where(s => !ReferenceEquals(s.Controller, self)).Select(s => s.Card))
+            .Where(c => c is not Permanent { IsToken: true })
+            .Where(IsSpellCard).Select(ManaValue).ToList();
     }
 
     private static bool IsSpellCard(ICard c) => !c.HasType(CardType.Land);

@@ -339,7 +339,7 @@ public class PriorityPolicy
             // CR 702.33 — a kicked spell does more; credit the extra mana
             // spent like a bigger spell, so kicking wins when it can be paid.
             PriorityAction.CastSpell cs =>
-                ScoreCastSpell(cs.Card, self, current)
+                ScoreCastSpell(cs.Card, ctx, self, current)
                 + (cs.AdditionalCosts?.OfType<Majik.Core.Costs.KickerAdditionalCost>()
                     .Sum(k => _weights.Tempo * k.KickerCost.TotalValue) ?? 0),
 
@@ -363,24 +363,28 @@ public class PriorityPolicy
     /// WARN + bus event) so the bot's -CMC penalty surfaces in diagnostics,
     /// then delegates to <see cref="ProjectCastDelta"/>.
     /// </summary>
-    private double ScoreCastSpell(ICard card, Player self, double current)
+    private double ScoreCastSpell(ICard card, GameContext ctx, Player self, double current)
     {
         if (card.IsVanillaShell)
             _vanillaTracker?.Notice(card, self, "castable-spell enumeration");
-        return current + ProjectCastDelta(card) + XBodyDelta(card, self) + ManaValueLockDelta(card, self);
+        if (!Majik.Bot.Search.XCastRule.HasX(card)) return current + ProjectCastDelta(card);
+        // #3961 — the X this cast would have is the X the bot chooses
+        // (XCastRule), the same rule as its X prompt and its cast offers.
+        var x = Majik.Bot.Search.XCastRule.ChooseX(ctx, self, card);
+        return current + ProjectCastDelta(card) + XBodyDelta(card, x) + ManaValueLockDelta(card, x, ctx, self);
     }
 
     /// <summary>
     /// #4009 — a permanent whose X sets the mana value it locks (Chalice of the
-    /// Void) cast with X = 0 locks only mana-value-0 spells: it is not worth a
-    /// card, so the cast is scored below passing until X = 1 can be paid.
+    /// Void) cast with X = 0 locks only mana-value-0 spells: unless the
+    /// opponent has shown one, it is not worth a card, so the cast is scored
+    /// below passing until X = 1 can be paid.
     /// </summary>
-    private double ManaValueLockDelta(ICard card, Player self)
+    private double ManaValueLockDelta(ICard card, int x, GameContext ctx, Player self)
     {
         if (!Majik.Bot.Search.ManaValueLockX.IsManaValueLock(card)) return 0;
-        var cost = Majik.Core.ValueObjects.ManaCost.Parse(card.ManaCost ?? "");
-        var x = Math.Max(0, Majik.Bot.Search.LegalActionEnumerator.UntappedManaSources(self) - cost.CheapestTotal) / Math.Max(1, cost.XSymbols);
-        return x >= 1 ? 0 : -(Math.Abs(ProjectCastDelta(card)) + 1);
+        if (x >= 1 || Majik.Bot.Search.ManaValueLockX.OpponentHasShown(ctx, self, 0)) return 0;
+        return -(Math.Abs(ProjectCastDelta(card)) + 1);
     }
 
     /// <summary>
@@ -390,12 +394,9 @@ public class PriorityPolicy
     /// paid with X), the same X <see cref="BotPlayerAgent"/> chooses. With no
     /// X to pay it would enter as a 0/0 and die, so it is credited nothing.
     /// </summary>
-    private double XBodyDelta(ICard card, Player self)
+    private double XBodyDelta(ICard card, int x)
     {
         if (card is not Creature { Toughness: <= 0 }) return 0;
-        var cost = Majik.Core.ValueObjects.ManaCost.Parse(card.ManaCost ?? "");
-        if (!cost.HasX) return 0;
-        var x = Math.Max(0, Majik.Bot.Search.LegalActionEnumerator.UntappedManaSources(self) - cost.CheapestTotal) / cost.XSymbols;
         if (x <= 0) return 0;
         return _weights.BoardPower * x + _weights.BoardToughness * x + (x >= 4 ? _weights.KeyCardInPlay : 0);
     }

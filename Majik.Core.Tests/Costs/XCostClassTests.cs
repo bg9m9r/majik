@@ -91,6 +91,24 @@ public class XCostClassTests(ITestOutputHelper output)
     /// {1}{R} it has no X (SpellX.Unannounced) and deals 2.</summary>
     private static readonly string[] XDefinitionsWithoutAnXCost = ["Avacyn's Judgment"];
 
+    /// <summary>The permanents whose X does nothing yet
+    /// (<see cref="SpellX.PermanentsWhoseXDoesNothing"/>: a bot pays X = 0
+    /// for them). Exact and shrink-only: Engineered Explosives until sunburst
+    /// counts colours (#4036).</summary>
+    [Fact]
+    public void ThePermanentsWhoseXDoesNothing_AreExactlyTheListed()
+    {
+        SpellX.PermanentsWhoseXDoesNothing.Should().BeEquivalentTo(new[] { "Engineered Explosives" },
+            "the list only shrinks: remove a card when its X does something");
+        foreach (var name in SpellX.PermanentsWhoseXDoesNothing)
+        {
+            var entity = Repo.GetByName(name);
+            entity.Should().NotBeNull();
+            entity!.IsImplemented.Should().BeTrue();
+            entity.ManaCost.Should().Contain("{X}");
+        }
+    }
+
     [Fact]
     public void XDefinitions_AgreeWithTheirCosts()
     {
