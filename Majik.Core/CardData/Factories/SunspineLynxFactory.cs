@@ -147,7 +147,7 @@ public static class SunspineLynxFactory
             $"{CardName}: deal damage to each player = their nonbasic lands",
             ctx =>
             {
-                if (card.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
+                // CR 603.6a, 113.7a — the ability resolves even if the Lynx has left; it is still the damage's source (#3998).
 
                 var players = ctx.Game?.AllPlayers
                     ?? (IReadOnlyList<Player>)new[] { owner };

@@ -179,7 +179,7 @@ public static class FelotharDawnOfTheAbzanFactory
     {
         var effect = new Effect(label, async ctx =>
         {
-            if (card.Zone != ZoneType.Battlefield) return;
+            // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
             var controller = card.Controller ?? owner;
 
             var agent = ctx.Agent ?? AgentRegistry.Get(controller);
