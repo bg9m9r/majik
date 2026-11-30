@@ -88,8 +88,8 @@ public static class RoilingVortexFactory
                 {
                     var target = upkeepPlayer;
                     upkeepPlayer = null;
-                    if (target is null || target.HasLost || card.Zone != ZoneType.Battlefield) return;
-                    // #3991 — damage from the Vortex, through the one funnel (CR 120.3).
+                    if (target is null || target.HasLost) return; // CR 113.7a: resolves even if this has left
+                    // #3991 — damage from the Vortex, through the one funnel (CR 120.3); by last known information once it has left.
                     Majik.Core.Primitives.Fx.DealDamageFrom(card, target, 1);
                 }),
             },
@@ -115,7 +115,7 @@ public static class RoilingVortexFactory
                 {
                     var target = freeCastPlayer;
                     freeCastPlayer = null;
-                    if (target is null || target.HasLost || card.Zone != ZoneType.Battlefield) return;
+                    if (target is null || target.HasLost) return; // CR 113.7a: resolves even if this has left
                     Majik.Core.Primitives.Fx.DealDamageFrom(card, target, FreeCastDamage);
                 }),
             },

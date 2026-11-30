@@ -999,12 +999,7 @@ public static class CardDefRuntime
             // Eidolon predicate).
             if (maxManaValue is int cap)
             {
-                var mv = 0;
-                if (e.Spell.Card is Card concrete)
-                {
-                    mv = concrete.ManaCostValue.TotalValue;
-                    if (concrete.PendingCastX is int x) mv += x;
-                }
+                var mv = Majik.Core.Rules.SpellManaValue.Of(e.Spell.Card);
                 if (mv > cap) return false;
             }
 
@@ -2486,6 +2481,7 @@ public static class CardDefRuntime
         var excludeSelf = def.ExcludeSelf;
         var maxMv = def.MaxManaValue;
         var sameNameGroup = def.SameNameGroup;
+        var untilThisLeaves = def.UntilThisLeaves;
 
         // CR 608.2b — the composed resolution-time legality re-check. Mirrors
         // the hand-rolled factories (BanishingLight / GlassCasket / PortableHole
@@ -2521,6 +2517,30 @@ public static class CardDefRuntime
         }
 
         // ----------------------------------------------------------------
+        // #4120 — one ability, "exile … until this leaves the battlefield"
+        // (Banishing Light): the shared mechanism. Nothing is exiled when the
+        // source is no longer the object the ability triggered for (CR 610.3c,
+        // 400.7), and the exiled card returns at once when the source leaves
+        // (CR 610.3), without the stack.
+        // ----------------------------------------------------------------
+        if (untilThisLeaves)
+        {
+            var until = ExileUntilSourceLeaves.For(card, controller);
+            return new Effect(
+                def.BuildEffectDescription(card.Name),
+                ctx =>
+                {
+                    // CR 603.5 — a declined "you may" (no target) does nothing.
+                    if (ChosenTargetAt(ctx, targetRequestIndex) is Permanent target && IsLegalTarget(target))
+                        until.Exile(ctx, target);
+                    return ValueTask.CompletedTask;
+                });
+        }
+
+        // ----------------------------------------------------------------
+        // Two abilities ("When this enters, exile … When this leaves, return
+        // …": Oblivion Ring, Detention Sphere). The exile happens even if the
+        // source has left, and then the card stays exiled.
         // LTB triggered ability — CR 603.6e / CR 610.3. Fires whenever the
         // source moves OUT of the battlefield (any destination — covers dies +
         // bounce + flicker, matching "leaves the battlefield" wording, same
