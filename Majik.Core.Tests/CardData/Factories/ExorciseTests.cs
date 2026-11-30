@@ -128,10 +128,10 @@ public class ExorciseTests
     }
 
     [Fact]
-    public async Task TargetingCreaturePower3_IsNoOp_BelowThreshold()
+    public async Task TargetingCreaturePower3_IsRefused_BelowThreshold()
     {
-        // Power 3 creature that is NOT an artifact/enchantment — illegal target;
-        // CR 608.2b makes the resolution a no-op.
+        // Power 3 creature that is NOT an artifact/enchantment — not a legal
+        // target, so the cast that names it is refused (CR 601.2c).
         var bear = new Creature("Big Bear", "{2}{G}", 3, 3);
         bear.SetOwner(_bob);
         bear.SetController(_bob);
@@ -140,7 +140,8 @@ public class ExorciseTests
 
         ExorciseFactory.IsLegalTarget(bear).Should().BeFalse();
 
-        await CastAndResolveAsync(bear);
+        var cast = () => CastAndResolveAsync(bear);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
 
         bear.Zone.Should().Be(ZoneType.Battlefield,
             because: "power 3 is below the 'power 4 or greater' creature gate");

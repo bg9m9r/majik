@@ -133,6 +133,30 @@ public sealed class ExileUntilSourceLeavesTests
         until.Exile(enters, bears).Should().BeFalse();
     }
 
+    /// <summary>#4200 — countering one firing (CR 701.5a) leaves the other
+    /// with its own source stamp: removing the older entry, the newer still
+    /// exiles; removing the newer, the older still does not.</summary>
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    public void RemovingOneFiring_LeavesTheOtherWithItsOwnStamp(int removed, bool otherExiles)
+    {
+        var (source, enters, until, _) = Setup();
+        _triggers.PutPendingTriggersOnStack(_alice);
+        Leave(source, ZoneType.Exile);
+        Put(source, _alice, ZoneType.Battlefield);
+        _bus.Publish(new CardMovedEvent(source, ZoneType.Exile, ZoneType.Battlefield));
+        _triggers.PutPendingTriggersOnStack(_alice);
+        var entries = _stack.TargetableEntries();
+        var kept = entries[1 - removed];
+
+        _stack.Remove(entries[removed]).Should().BeTrue();
+
+        _stack.GetEntryIds().Should().Equal(kept.Id);
+        _stack.Pop().Should().BeSameAs(enters);
+        until.CanExile(enters).Should().Be(otherExiles);
+    }
+
     [Fact]
     public void WhenTheSourceLeaves_TheCardReturnsAtOnce_WithoutTheStack()
     {

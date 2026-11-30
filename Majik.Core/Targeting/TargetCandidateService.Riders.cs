@@ -25,7 +25,7 @@ public static partial class TargetCandidateService
     private static bool IsStackKind(object o, string? description)
     {
         if (StackKinds((description ?? string.Empty).ToLowerInvariant()) is not { } k) return false;
-        return o switch
+        return Majik.Core.Stack.StackEntry.Unwrap(o) switch
         {
             ISpell => k.Spell,
             IActivatedAbility => k.Activated,

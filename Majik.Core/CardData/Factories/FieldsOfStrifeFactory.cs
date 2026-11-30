@@ -49,6 +49,16 @@ public static class FieldsOfStrifeFactory
     private static readonly CardDefinition Definition =
         CardDefinitionLoader.FromEmbeddedResource(Slug);
 
+    /// <summary>#3981 — the build a real game uses (<see cref="CardBuildContext"/>):
+    /// the land is built against the game's live services, so its triggers,
+    /// replacements and effects are wired, not only its shape.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, replacements: s.Replacements);
+    }
+
     /// <summary>Construct Fields of Strife owned and controlled by
     /// <paramref name="owner"/> (shape-only path — enters-tapped is omitted,
     /// no <see cref="ReplacementBus"/> to register against). This is the
@@ -58,7 +68,7 @@ public static class FieldsOfStrifeFactory
     /// <summary>Construct Fields of Strife with optional replacement-bus wiring
     /// so the unconditional enters-tapped restriction (CR 614.1c) is registered
     /// against <paramref name="replacements"/>.</summary>
-    public static Land Create(Player owner, ReplacementBus? replacements)
+    internal static Land Create(Player owner, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
