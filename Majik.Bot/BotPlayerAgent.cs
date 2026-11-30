@@ -33,6 +33,7 @@ public sealed class BotPlayerAgent : IPlayerAgent
         // mana: its auto-pay keeps the last life, and it never names such a
         // source itself (CR 119.4 makes paying legal; it is never worth a spell).
         _self.AutoPayKeepsLastLife = true;
+        _self.NeverPaysLastLifeForMana = true;
         _onThinking = onThinking;
         // The decision sink is consumer-supplied: run it off the engine flow
         // (EngineFlow.RunExternal) like every other external callback.
@@ -279,7 +280,7 @@ public sealed class BotPlayerAgent : IPlayerAgent
             // #4115 — nor one whose mana costs the bot its last life: a source
             // all of whose abilities do is left out (one with a free ability
             // stays; the resolver uses a last-life ability only when nothing else pays).
-            .Where(s => s.Abilities.Any(a => Majik.Core.Abilities.ManaAbilityCosts.LifeCost(a) < self.LifeTotal))
+            .Where(s => s.Abilities.Any(a => !self.DeclinesLastLifeFor(a)))
             // Lands first, then other permanents; tokens (a Treasure, a Spawn)
             // last, so a token is spent only when nothing else pays.
             .OrderBy(s => s.Card is Land ? 0 : s.Card is Permanent { IsToken: true } ? 2 : 1)
