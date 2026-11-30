@@ -168,8 +168,8 @@ public static class GlasspoolMimicFactory
             // subtypes are already on the card, but registering the riders
             // keeps them correct under a future CopyEffect that mirrors
             // subtypes (today CopyEffect handles P/T + keywords only).
-            effects.Register(new AddSubtypeEffect(card, CardSubtype.Shapeshifter));
-            effects.Register(new AddSubtypeEffect(card, CardSubtype.Rogue));
+            effects.Register(new AddSubtypeEffect(card, CardSubtype.Shapeshifter, ObjectTracking.None)); // built with the card: its own static rider (CR 611.3)
+            effects.Register(new AddSubtypeEffect(card, CardSubtype.Rogue, ObjectTracking.None)); // built with the card: its own static rider (CR 611.3)
 
             // Plumb ContinuousEffects into the card so P/T lookups consult the
             // layer system (CR 613). The CopyEffect registered by the

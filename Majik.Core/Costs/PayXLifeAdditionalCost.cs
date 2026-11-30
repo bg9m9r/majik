@@ -33,7 +33,7 @@ public sealed class PayXLifeAdditionalCost : IVariableXAdditionalCost
         X = x;
     }
 
-    public bool CanPay(Player caster) => caster != null && caster.LifeTotal >= X;
+    public bool CanPay(Player caster) => Majik.Core.Rules.LifePayment.CanPay(caster, X);
 
     public bool Pay(Player caster)
     {

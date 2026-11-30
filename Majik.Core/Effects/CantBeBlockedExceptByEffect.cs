@@ -59,6 +59,10 @@ public class CantBeBlockedExceptByEffect : ContinuousEffect
         bool expiresAtEndOfTurn = false)
     {
         SourceCard = source ?? throw new ArgumentNullException(nameof(source));
+        // CR 611.2 / 611.3 — "this turn" (a resolved spell or ability) applies to
+        // the creature as it is now; without a duration it is the creature's own
+        // static ability (Juggernaut, Steel Leaf Champion), built with the card.
+        if (expiresAtEndOfTurn) Tracks(SourceCard);
         AllowedBlockerPredicate = predicate ?? throw new ArgumentNullException(nameof(predicate));
         _expiresEot = expiresAtEndOfTurn;
     }

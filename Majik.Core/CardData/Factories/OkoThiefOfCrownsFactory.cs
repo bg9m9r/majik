@@ -315,6 +315,7 @@ public sealed class OkoBecomesElkTypeEffect : ContinuousEffect
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
     }
 
     public Permanent Target => _target;

@@ -121,6 +121,9 @@ public partial class FactorySpellsInAGameTests
         public List<string> Prompts { get; } = new();
         /// <summary>Sees every prompt before the script answers it.</summary>
         public Action<PromptDto>? Observe { get; set; }
+        /// <summary>Cards (by instance) picked first at a choice, before the seat's
+        /// picks by name: two legends with one name (CR 704.5j).</summary>
+        public List<Guid> PickIds { get; } = new();
         public Player Alice => Facade.Alice;
         public Player Bob => Facade.Bob;
         public Player Of(bool alice) => alice ? Alice : Bob;
@@ -316,7 +319,8 @@ public partial class FactorySpellsInAGameTests
                 else
                 {
                     var pool = p.Candidates ?? Array.Empty<CardSnapshotDto>();
-                    var chosen = pool.Where(c => seat.Picks.Contains(c.Name)).Take(view.Max).Select(c => c.InstanceId).ToList();
+                    var chosen = pool.Where(c => t.PickIds.Contains(c.InstanceId)).Concat(pool.Where(c => seat.Picks.Contains(c.Name)))
+                        .Select(c => c.InstanceId).Distinct().Take(view.Max).ToList();
                     chosen.AddRange(pool.Where(c => !chosen.Contains(c.InstanceId)).Take(Math.Max(0, view.Min - chosen.Count)).Select(c => c.InstanceId));
                     answer = new ChoiceCommand(view.Kind, chosen);
                 }

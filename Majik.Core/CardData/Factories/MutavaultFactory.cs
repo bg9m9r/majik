@@ -222,6 +222,7 @@ public sealed class MutavaultAnimateEffect : ContinuousEffect
     public MutavaultAnimateEffect(Permanent target)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
     }
 
     /// <summary>The permanent being animated.</summary>
@@ -303,6 +304,7 @@ public sealed class MutavaultBecomesPTEffect : ContinuousEffect
     public MutavaultBecomesPTEffect(Permanent target, int power, int toughness)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
         NewPower = power;
         NewToughness = toughness;
     }

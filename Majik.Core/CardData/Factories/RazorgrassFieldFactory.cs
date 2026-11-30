@@ -135,7 +135,7 @@ public static class RazorgrassFieldFactory
 
         // CR 119.4 — life floor at exactly 3 (a payment that brings the
         // total to 0 is legal — SBAs handle the loss-of-game afterward).
-        if (controller.LifeTotal < 3) return false;
+        if (!Majik.Core.Rules.LifePayment.CanPay(controller, 3)) return false;
 
         var agent = AgentRegistry.Get(controller);
         if (agent == null)
