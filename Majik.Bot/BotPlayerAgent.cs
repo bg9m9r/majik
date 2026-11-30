@@ -397,6 +397,11 @@ public sealed class BotPlayerAgent : IPlayerAgent
             if (SacrificeTradePolicy.TryChoose(ctx, req, out var policyAnswer))
                 return policyAnswer;
 
+            // #3880 — a pick made for another player (Tasigur's opponent,
+            // Gifts Ungiven's): the shared policy picks against them.
+            if (Majik.Core.Players.Agents.PickForAnotherPlayer.TryChoose(req, out var againstThem))
+                return againstThem;
+
             // CR 712.3 — MDFC face prompt: route the face choice through
             // MdfcFacePolicy (deliberate land-vs-spell pick) instead of the
             // first-candidate default, which always picks the front face and so
