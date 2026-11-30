@@ -18,6 +18,10 @@ namespace Majik.Core.Game;
 /// stamp the chosen permanent onto the cost so <see cref="ICost.Pay"/>
 /// sacrifices the right one.
 ///
+/// <para>The same holds for "Discard a card" as a cost
+/// (<see cref="DiscardACardCost"/>, CR 602.2b, 601.2h): the player chooses which card
+/// from their hand, and the pick is stamped on <see cref="DiscardACardCost.Target"/>.</para>
+///
 /// <para>This shared helper is called by every activation-dispatch path
 /// (<c>GameFacade.DispatchActivate</c> and <c>TurnDriver.DispatchActivate</c>)
 /// before <c>AbilityActivator.ActivateAbility</c> pays the costs. It reuses the
@@ -61,6 +65,11 @@ public static class SacrificeCostPrompt
                 case IChoosePermanentToSacrificeCost permanentSac:
                     await PromptPermanentSacAsync(actor, permanentSac, ability.Source, agent, ctx, ct)
                         .ConfigureAwait(false);
+                    break;
+                // CR 602.2b, 601.2h — "Discard a card" as a cost: the player chooses
+                // which card (Yawgmoth's proliferate, Hazoret, Glint-Horn).
+                case DiscardACardCost discard:
+                    await PromptDiscardAsync(actor, discard, agent, ctx, ct).ConfigureAwait(false);
                     break;
             }
         }
@@ -128,6 +137,50 @@ public static class SacrificeCostPrompt
         var chosen = await agent.ChooseAsync(ctx, req, ct).ConfigureAwait(false);
         var pick = chosen.OfType<Permanent>().FirstOrDefault() ?? eligible[0];
         sacCost.ChoosePermanent(pick);
+    }
+
+    private static async Task PromptDiscardAsync(
+        Player actor,
+        DiscardACardCost discard,
+        IPlayerAgent agent,
+        GameContext ctx,
+        CancellationToken ct)
+    {
+        var hand = actor.Zones.Hand.GetCards().ToList();
+        if (hand.Count == 0) return; // unaffordable — handled upstream.
+        if (hand.Count == 1)
+        {
+            discard.Target = hand[0];
+            return;
+        }
+
+        // A cost discard of exactly one card; bots answer with
+        // DiscardCostPolicy (BotIntent.DiscardCost and the chooser).
+        var req = new ChoiceRequest(
+            Kind: ChoiceKind.PickN,
+            Description: $"Choose a card to discard ({discard.Description})",
+            Min: 1,
+            Max: 1,
+            Candidates: hand.Cast<object>().ToList(),
+            Intent: BotIntent.DiscardCost,
+            Optional: false)
+        {
+            Chooser = actor,
+            // CR 732.1 — nothing is paid yet, so the player may back out
+            // (Insolent Neonate, Psychic Frog: no mana step to cancel at).
+            Cancellable = true,
+        };
+
+        // A cancel (CastCancelledException) propagates: the dispatcher treats
+        // the activation as never made.
+        var chosen = await agent.ChooseAsync(ctx, req, ct).ConfigureAwait(false);
+        var picks = chosen.OfType<ICard>().ToList();
+        // An empty or invalid answer is not a choice: no card is substituted;
+        // the activation is reversed before anything is paid (CR 732.1).
+        // (A person's prompt already refuses such an answer at Submit.)
+        if (picks.Count != 1 || !hand.Contains(picks[0]))
+            throw new CastCancelledException();
+        discard.Target = picks[0];
     }
 
     /// <summary>
