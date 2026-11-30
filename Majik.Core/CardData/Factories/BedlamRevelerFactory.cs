@@ -269,10 +269,6 @@ public static class BedlamRevelerFactory
                     {
                         controller.Zones.Hand.RemoveCard(c);
                         controller.Zones.Graveyard.AddCard(c);
-                        if (c is Card concreteHandCard)
-                        {
-                            concreteHandCard.SetZone(ZoneType.Graveyard);
-                        }
                     }
                 }
 
