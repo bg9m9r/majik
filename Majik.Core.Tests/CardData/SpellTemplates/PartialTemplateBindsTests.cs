@@ -21,10 +21,10 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
     private static readonly EmbeddedCardRepository Repo = new();
 
     // Shrink-only: lower these as spells leave the list; never raise them.
-    private const int UnimplementedCount = 2478;
-    private const int ImplementedCount = 92; // #3991: Wild Slash binds fully (93, -1).
-    private const int BuiltInDeckCount = 20;
-    private const int KeptForTheBusCount = 51; // #3991: Wild Slash (52, -1).
+    private const int UnimplementedCount = 2406;
+    private const int ImplementedCount = 89;
+    private const int BuiltInDeckCount = 19;
+    private const int KeptForTheBusCount = 51;
 
     [Fact]
     public void EverySpellBoundWithTextLeftOver_IsListed_AndEveryListedSpellStillIs()
@@ -62,6 +62,7 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
             .Concat(PartialTemplateBinds.ImplementedCards.Keys)
             .Concat(PartialTemplateBinds.BuiltInDeckCards.Keys).ToList();
         foreach (var n in listed.Except(partial)) output.WriteLine($"now bound fully or not at all: {n}");
+        foreach (var n in partial.Except(listed)) output.WriteLine($"newly partial: {n}");
         listed.Except(partial).Should().BeEmpty("a listed spell that is bound fully, or not at all, leaves the list (shrink-only)");
         partial.Except(listed).Should().BeEmpty("only a listed spell is bound by a template that drops part of its text");
     }

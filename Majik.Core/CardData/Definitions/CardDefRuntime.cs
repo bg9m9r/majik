@@ -999,12 +999,7 @@ public static class CardDefRuntime
             // Eidolon predicate).
             if (maxManaValue is int cap)
             {
-                var mv = 0;
-                if (e.Spell.Card is Card concrete)
-                {
-                    mv = concrete.ManaCostValue.TotalValue;
-                    if (concrete.PendingCastX is int x) mv += x;
-                }
+                var mv = Majik.Core.Rules.SpellManaValue.Of(e.Spell.Card);
                 if (mv > cap) return false;
             }
 
