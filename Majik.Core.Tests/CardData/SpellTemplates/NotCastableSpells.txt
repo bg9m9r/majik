@@ -1,5 +1,6 @@
 # Instants and sorceries with no spell definition (#3538). Shrink-only: a spell leaves when it
 # becomes castable; none may be added without the owner (checked, with a game's services, against the commit before #3889).
+# #4005 (board wipes): template-only spells whose sweep text a template now refuses (it read only part of it, e.g. "each creature target player controls" as every creature) are not castable until a template reads them; none is implemented.
 Abuelo's Awakening
 Abzan Advantage
 Academic Dispute
@@ -13,6 +14,7 @@ Aether Spike
 Aether Tradewinds
 Aetherspouts
 Agadeem's Awakening // Agadeem, the Undercrypt
+Aggravate
 Agonizing Memories
 Alchemist's Retrieval
 Alesha's Legacy
@@ -30,6 +32,7 @@ Animist's Awakening
 Animist's Might
 Another Chance
 Another Round
+Anzrag's Rampage
 Apex of Power
 Appeal // Authority
 Arcane Omens
@@ -43,6 +46,7 @@ Armed and Armored
 Army of the Damned
 Arrow Volley Trap
 Artillery Blast
+Ashling's Command
 Ashnod's Intervention
 Asinine Antics
 Aspect of Hydra
@@ -54,6 +58,7 @@ Atlantis Attacks
 Aura Barbs
 Aurelia's Fury
 Auron's Inspiration
+Austere Command
 Autumn's Veil
 Avatar's Wrath
 Awaken the Erstwhile
@@ -136,6 +141,7 @@ Carnival // Carnage
 Cartographer's Survey
 Catch // Release
 Cathartic Parting
+Caught in the Crossfire
 Cauldron Haze
 Cauldron's Gift
 Cease // Desist
@@ -152,6 +158,8 @@ Chocobo Kick
 Choice of Damnations
 Choking Fumes
 Chronomantic Escape
+Cinderclasm
+Citywide Bust
 Claim // Fame
 Clarion Ultimatum
 Clinging Mists
@@ -302,11 +310,14 @@ Ego Erasure
 Elemental Teachings
 Elemental Uprising
 Eliminate the Competition
+Ember Gale
 Emergent Ultimatum
 Emeria's Call // Emeria, Shattered Skyclave
 Empty the Catacombs
 Encircling Fissure
+End Hostilities
 End of the Hunt
+End the Festivities
 Endless Detour
 Enduring Ideal
 Engulf the Shore
@@ -330,6 +341,7 @@ Executioner's Swing
 Exhaustion
 Expand the Sphere
 Expansion // Explosion
+Expel the Interlopers
 Expel the Unworthy
 Explosive Entry
 Explosive Revelation
@@ -360,6 +372,7 @@ Festive Funeral
 Field Trip
 Fierce Invocation
 Fierce Retribution
+Fight to the Death
 Final Judgment
 Final Parting
 Final Punishment
@@ -370,7 +383,9 @@ Fire Giant's Fury
 Fire Magic
 Fireball
 Firemind's Foresight
+Firespout
 First Day of Class
+Flames of the Raze-Boar
 Flare of Fortitude
 Flesh // Blood
 Flood of Tears
@@ -415,6 +430,7 @@ Gates Ablaze
 Gather Specimens
 Gaze of Adamaro
 Gaze of Granite
+Gaze of the Gorgon
 Genesis Ultimatum
 Geosurge
 Germination Practicum
@@ -454,6 +470,7 @@ Gruesome Slaughter
 Guttural Response
 HULK SMASH!
 Hagra Mauling // Hagra Broodpit
+Hail Storm
 Hail of Arrows
 Hallow
 Hallowed Burial
@@ -485,6 +502,7 @@ Hit the Mother Lode
 Hobbit's Sting
 Hold the Line
 Hostile Negotiations
+Hour of Devastation
 Hour of Eternity
 Hubris
 Hunt Down
@@ -505,6 +523,7 @@ Imaginary Threats
 Immortal Servitude
 Impractical Joke
 Improvisation Capstone
+In Garruk's Wake
 Incite
 Incite Hysteria
 Increasing Confusion
@@ -515,6 +534,7 @@ Induce Despair
 Inevitable Betrayal
 Inferno Jet
 Infinite Obliteration
+Inflame
 Infuse with the Elements
 Inner Calm, Outer Strength
 Inner Fire
@@ -525,6 +545,7 @@ Inscription of Ruin
 Insult // Injury
 Integrity // Intervention
 Into the Core
+Into the Fire
 Into the Fray
 Into the Night
 Into the North
@@ -568,6 +589,7 @@ Leonardo's Technique
 Let's Play a Game
 Lethargy Trap
 Lich-Knights' Conquest
+Life's Finale
 Lifecraft Awakening
 Light Up the Stage
 Lightning Storm
@@ -599,6 +621,7 @@ March of Swirling Mist
 Mark for Death
 Marsh Casualties
 Marshaling Cry
+Martial Coup
 Mass Manipulation
 Mass Polymorph
 Massive Raid
@@ -720,6 +743,7 @@ Perilous Predicament
 Perish the Thought
 Persecute
 Pestilent Cauldron // Restorative Burst
+Phyrexian Rebirth
 Pillage the Bog
 Pitiless Carnage
 Plague of Vermin
@@ -744,6 +768,7 @@ Preposterous Proportions
 Presumed Dead
 Price of Betrayal
 Primal Surge
+Primeval Light
 Profit // Loss
 Protect // Serve
 Providence
@@ -818,6 +843,7 @@ Restoration Magic
 Restoration Seminar
 Restore Balance
 Restore the Peace
+Retaliate
 Retether
 Retract
 Return the Favor
@@ -875,6 +901,7 @@ Sanguimancy
 Sanguine Sacrament
 Sanity Grinding
 Sauron's Ransom
+Savage Alliance
 Savage Summoning
 Saving Grasp
 Scale Blessing
@@ -888,6 +915,7 @@ Scrounge
 Sea Gate Restoration // Sea Gate, Reborn
 Sea God's Scorn
 Search Warrant
+Season of Gathering
 Season of the Bold
 Seasons Past
 Secret Salvage
@@ -928,6 +956,7 @@ Silence
 Silundi Vision // Silundi Isle
 Silver Scrutiny
 Single Combat
+Singularity Rupture
 Sink into Stupor // Soporific Springs
 Sins of the Past
 Siphon Insight
@@ -940,9 +969,11 @@ Slaughter the Strong
 Smell Fear
 Smuggler's Surprise
 Solar Blaze
+Solar Tide
 Solstice Revelations
 Song-Mad Treachery // Song-Mad Ruins
 Sorceress's Schemes
+Soul Immolation
 Soul Parry
 Soul Summons
 Soul Transfer
@@ -951,12 +982,12 @@ Soul's Majesty
 Soul's Might
 Soulblast
 Soulquake
-Soulscour
 Sozin's Comet
 Space-Time Anomaly
 Spare from Evil
 Spark of Creativity
 Sparkmage's Gambit
+Spectacular Pileup
 Spelltwine
 Sphinx's Decree
 Sphinx's Revelation
@@ -965,6 +996,7 @@ Spinning Wheel Kick
 Spiraling Embers
 Spire Barrage
 Spitting Earth
+Splatter Technique
 Splendid Agony
 Split the Party
 Spoils of the Vault
@@ -997,6 +1029,7 @@ Strength of the Pack
 Strength of the Tajuru
 Strip Bare
 Stronghold Discipline
+Structural Assault
 Structural Collapse
 Struggle // Survive
 Struggle for Sanity
@@ -1005,6 +1038,7 @@ Sudden Disappearance
 Sudden Impact
 Sudden Setback
 Sudden Spoiling
+Sulfurous Blast
 Summary Dismissal
 Summoning Trap
 Sunbringer's Touch
@@ -1030,6 +1064,7 @@ Tasha's Hideous Laughter
 Tasigur's Cruelty
 Tawnos's Tinkering
 Tears of Rage
+Tectonic Hazard
 Telemin Performance
 Telling Time
 Temporal Eddy
@@ -1044,6 +1079,7 @@ Terrific Team-Up
 Terrifying Presence
 Terror Tide
 Test of Faith
+The Battle of Bywater
 The Elderspell
 The Great Aurora
 The Last Ronin's Technique
@@ -1100,6 +1136,7 @@ Turn to Frog
 Turntimber Symbiosis // Turntimber, Serpentine Wood
 Turtles Forever
 Turtles in Time
+Twinstrike
 Twist Allegiance
 Tyrannize
 Uncharted Voyage
@@ -1145,6 +1182,7 @@ Virtue of Persistence // Locthwain Scorn
 Virtue of Strength // Garenbrig Growth
 Vision Quest
 Vivien's Invocation
+Void
 Volatile Claws
 Volcanic Rush
 Volcanic Salvo
@@ -1168,6 +1206,7 @@ Whims of the Fates
 Whiplash Trap
 Whirlwind Denial
 Whispering Madness
+White Sun's Twilight
 Widespread Brutality
 Widow's Bite
 Wild Onslaught
@@ -1183,6 +1222,7 @@ Wings of Velis Vel
 Wisdom of Ages
 Wisecrack
 Witch's Vengeance
+Withering Curse
 Witness the End
 Wojek Siren
 World at War
@@ -1197,6 +1237,7 @@ Wrenn's Resolve
 Write into Being
 Zealous Persecution
 Zenith Flare
+Zero Point Ballad
 Zimone's Experiment
 Zof Consumption // Zof Bloodbog
 Zombie Apocalypse
