@@ -12,43 +12,6 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Damage;
 internal static class DamageSpellFactory
 {
     /// <summary>
-    /// Publish a generic <see cref="DamageDealtEvent"/> for spell-source
-    /// damage (CR 119) so the portal can animate per-target damage pings.
-    /// CR 120.2 — the source of the damage is the spell: the card of the spell
-    /// resolving on <paramref name="stack"/> (the effect runs during its
-    /// resolution, CR 608.2). <paramref name="caster"/> is the source only
-    /// when no resolving spell is known (a direct effect call with no stack).
-    /// </summary>
-    internal static void EmitDamageDealt(
-        IEventBus? bus, Player? caster, Majik.Core.Stack.Stack? stack, object target, int amount)
-    {
-        if (bus == null || caster == null || amount <= 0) return;
-        var source = (stack?.CurrentlyResolving as Majik.Core.Spells.ISpell)?.Card;
-        if (source != null) caster = null;
-        switch (target)
-        {
-            case Creature c:
-                bus.Publish(new DamageDealtEvent(
-                    sourceCard: source, sourcePlayer: caster,
-                    targetCard: c, targetPlayer: null,
-                    amount: amount, damageType: DamageType.Spell));
-                break;
-            case Planeswalker pw:
-                bus.Publish(new DamageDealtEvent(
-                    sourceCard: source, sourcePlayer: caster,
-                    targetCard: pw, targetPlayer: null,
-                    amount: amount, damageType: DamageType.Spell));
-                break;
-            case Player p:
-                bus.Publish(new DamageDealtEvent(
-                    sourceCard: source, sourcePlayer: caster,
-                    targetCard: null, targetPlayer: p,
-                    amount: amount, damageType: DamageType.Spell));
-                break;
-        }
-    }
-
-    /// <summary>
     /// #3991 — deal spell damage through the one damage funnel
     /// (<see cref="DamageFunnel"/>): the intent goes through the
     /// ReplacementBus once and is dealt. Returns the damage dealt; 0 means it
@@ -62,12 +25,13 @@ internal static class DamageSpellFactory
     /// caster) is used only when nothing is resolving (a direct effect call).
     /// </summary>
     internal static int Deal(
-        ReplacementBus? bus, Majik.Core.Stack.Stack? stack, object fallbackSource, object target, int n)
+        ReplacementBus? bus, Majik.Core.Stack.Stack? stack, object fallbackSource, object target, int n,
+        IEventBus? events = null)
     {
         var source = (object?)(stack?.CurrentlyResolving as Majik.Core.Spells.ISpell)?.Card
             ?? DamageSourceScope.SourceOf(DamageSourceScope.Current)
             ?? fallbackSource;
-        return DamageFunnel.Deal(target, n, source, bus: bus);
+        return DamageFunnel.Deal(target, n, source, bus: bus, events: events, spell: true);
     }
 
     internal static SpellDefinition DamageAnySpell(int n, Func<object, object> resolver) =>
@@ -89,9 +53,8 @@ internal static class DamageSpellFactory
             var target = resolver(p.Targets[0][0]);
             return new IEffect[] { new Effect($"deal {n}", () =>
             {
-                var amount = Deal(replacements, stack, (object?)caster ?? target, target, n);
+                var amount = Deal(replacements, stack, (object?)caster ?? target, target, n, events: bus);
                 if (amount <= 0) return;
-                EmitDamageDealt(bus, caster, stack, target, amount);
             }) };
         });
 
@@ -118,9 +81,8 @@ internal static class DamageSpellFactory
                 // CR 800.4a / 104.3a — a player who has already left the game
                 // can't be dealt damage; LoseLife would throw on a lost player.
                 if (player.HasLost) return;
-                var amount = Deal(replacements, stack, (object?)caster ?? target, player, n);
+                var amount = Deal(replacements, stack, (object?)caster ?? target, player, n, events: bus);
                 if (amount <= 0) return;
-                EmitDamageDealt(bus, caster, stack, player, amount);
             }) };
         });
 
@@ -207,9 +169,8 @@ internal static class DamageSpellFactory
             return new IEffect[] { new Effect($"deal {n} to creature", () =>
             {
                 if (target is not Creature creature) return;
-                var amount = Deal(replacements, stack, (object?)caster ?? creature, creature, n);
+                var amount = Deal(replacements, stack, (object?)caster ?? creature, creature, n, events: bus);
                 if (amount <= 0) return;
-                EmitDamageDealt(bus, caster, stack, creature, amount);
             }) };
         });
 
@@ -233,9 +194,8 @@ internal static class DamageSpellFactory
             var x = p.X ?? 0;
             return new IEffect[] { new Effect($"deal X={x}", () =>
             {
-                var amount = Deal(replacements, stack, (object?)caster ?? target, target, x);
+                var amount = Deal(replacements, stack, (object?)caster ?? target, target, x, events: bus);
                 if (amount <= 0) return;
-                EmitDamageDealt(bus, caster, stack, target, amount);
             }) };
         });
 
@@ -260,9 +220,8 @@ internal static class DamageSpellFactory
             return new IEffect[] { new Effect($"deal X={x} to creature", () =>
             {
                 if (target is not Creature creature) return;
-                var amount = Deal(replacements, stack, (object?)caster ?? creature, creature, x);
+                var amount = Deal(replacements, stack, (object?)caster ?? creature, creature, x, events: bus);
                 if (amount <= 0) return;
-                EmitDamageDealt(bus, caster, stack, creature, amount);
             }) };
         });
 
@@ -332,9 +291,8 @@ internal static class DamageSpellFactory
                     if (share <= 0) continue;
                     var target = resolver(slots[i]);
                     if (target is null) continue; // illegal at resolution (CR 608.2b)
-                    var amount = Deal(replacements, stack, (object?)caster ?? target, target, share);
+                    var amount = Deal(replacements, stack, (object?)caster ?? target, target, share, events: bus);
                     if (amount <= 0) continue;
-                    EmitDamageDealt(bus, caster, stack, target, amount);
                 }
             }) };
         });
@@ -361,9 +319,8 @@ internal static class DamageSpellFactory
                 {
                     var target = resolver(slot);
                     if (target is null) continue; // illegal at resolution (CR 608.2b)
-                    var amount = Deal(replacements, stack, (object?)caster ?? target, target, n);
+                    var amount = Deal(replacements, stack, (object?)caster ?? target, target, n, events: bus);
                     if (amount <= 0) continue;
-                    EmitDamageDealt(bus, caster, stack, target, amount);
                 }
             }) };
         });

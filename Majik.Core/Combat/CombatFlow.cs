@@ -545,17 +545,15 @@ public sealed class CombatFlow
         // target keys creature replacements; an animated non-creature land is
         // dealt the raw amount), then wither / infect counters, deathtouch and
         // lifelink are read from the source.
-        var dealt = Majik.Core.Effects.DamageFunnel.Deal(target, amount, source, combat: true, bus: _replacements);
+        var dealt = Majik.Core.Effects.DamageFunnel.Deal(target, amount, source, combat: true, bus: _replacements, events: _bus);
         if (dealt <= 0) return;
-        _bus.Publish(new CombatDamageDealtEvent(source, target, dealt));
     }
 
     private void DealDamageToPlaneswalker(Permanent source, Permanent target, int amount)
     {
         // #3991 — through the funnel (CR 120.3c loyalty removal, lifelink).
-        var dealt = Majik.Core.Effects.DamageFunnel.Deal(target, amount, source, combat: true, bus: _replacements);
+        var dealt = Majik.Core.Effects.DamageFunnel.Deal(target, amount, source, combat: true, bus: _replacements, events: _bus);
         if (dealt <= 0) return;
-        _bus.Publish(new CombatDamageDealtEvent(source, target, dealt));
     }
 
     private void DealDamageToPlayer(Permanent source, Player target, int amount)
@@ -564,7 +562,7 @@ public sealed class CombatFlow
 
         // #3991 — through the funnel: life loss or infect poison (CR 702.90c),
         // and lifelink (CR 702.15b).
-        var dealt = Majik.Core.Effects.DamageFunnel.Deal(target, amount, source, combat: true, bus: _replacements);
+        var dealt = Majik.Core.Effects.DamageFunnel.Deal(target, amount, source, combat: true, bus: _replacements, events: _bus);
         if (dealt <= 0) return;
         // CR 702.180b — Toxic N. A creature with toxic N that deals combat
         // damage to a player causes that player to ALSO get N poison counters,
@@ -591,7 +589,6 @@ public sealed class CombatFlow
             target.Commander.TakeCommanderDamage(source, dealt);
         }
 
-        _bus.Publish(new CombatDamageDealtEvent(source, target, dealt));
     }
 
     private void CleanupAfterDamage(Player attacker, Player defender)

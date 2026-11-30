@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -22,6 +23,15 @@ public class DamageFunnelTests
         public bool OneShot => false;
         public object? Tag => this;
         public bool Applies(DamageIntent intent, IReadOnlyList<object> history) { Seen.Add(intent); return Prevent; }
+        public DamageIntent? Replace(DamageIntent intent, IReadOnlyList<object> history) => null;
+    }
+
+    // A prevention that stays past the turn.
+    private sealed class PreventAll : IDamagePrevention
+    {
+        public bool OneShot => false;
+        public object? Tag => this;
+        public bool Applies(DamageIntent intent, IReadOnlyList<object> history) => true;
         public DamageIntent? Replace(DamageIntent intent, IReadOnlyList<object> history) => null;
     }
 
@@ -140,5 +150,61 @@ public class DamageFunnelTests
         {
             EventBusRegistry.SetDefault(previous);
         }
+    }
+
+    // ── #3991 G2: one damage event per funnel call ─────────────────────────
+
+    /// <summary>Every damage the funnel deals publishes exactly one damage
+    /// event, with its source and the amount dealt, whatever the target; a
+    /// prevented damage publishes none.</summary>
+    [Fact]
+    public void EachFunnelCall_PublishesExactlyOneDamageEvent_AndNoneWhenPrevented()
+    {
+        var alice = new Player("Alice", 20);
+        var bob = new Player("Bob", 20);
+        var events = new EventBus();
+        var dealt = new List<DamageDealtEvent>();
+        events.Subscribe<DamageDealtEvent>(dealt.Add);
+        events.Subscribe<CombatDamageDealtEvent>(dealt.Add);
+        var bolt = new Instant("Lightning Bolt", "{R}");
+        bolt.SetOwner(alice); bolt.SetController(alice);
+        var bear = Bear(bob);
+        var attacker = Bear(alice);
+
+        DamageFunnel.Deal(bear, 1, bolt, events: events);
+        DamageFunnel.Deal(bob, 2, bolt, events: events);
+        DamageFunnel.Deal(bob, 2, attacker, combat: true, events: events);
+
+        dealt.Should().HaveCount(3, "one event per damage dealt");
+        dealt[0].Should().Match<DamageDealtEvent>(e => e.SourceCard == bolt && e.TargetCard == bear && e.Amount == 1 && e.DamageType == DamageType.Spell);
+        dealt[1].Should().Match<DamageDealtEvent>(e => e.SourceCard == bolt && e.TargetPlayer == bob && e.Amount == 2);
+        dealt[2].Should().BeOfType<CombatDamageDealtEvent>().Which.Amount.Should().Be(2);
+
+        var shield = new ReplacementBus();
+        shield.Register(new Recorder { Prevent = true });
+        DamageFunnel.Deal(bob, 3, bolt, bus: shield, events: events).Should().Be(0);
+        dealt.Should().HaveCount(3, "prevented damage is not dealt, so no event (CR 615.5)");
+    }
+
+    /// <summary>CR 615.12 — where damage can't be prevented, a prevention is
+    /// skipped and the damage is dealt; a replacement that is not a
+    /// prevention still applies.</summary>
+    [Fact]
+    public void DamageThatCantBePrevented_SkipsPreventions_ButNotOtherReplacements()
+    {
+        var bob = new Player("Bob", 20);
+        var bolt = new Instant("Lightning Bolt", "{R}");
+        var bus = new ReplacementBus();
+        bus.Register<DamageIntent>(new PreventAll());
+        bus.RegisterSuppressor(new DamageCantBePreventedThisTurn());
+
+        DamageFunnel.Deal(bob, 3, bolt, bus: bus).Should().Be(3);
+        bob.LifeTotal.Should().Be(17);
+
+        bus.Register<DamageIntent>(new DamageDoubleReplacement(_ => true));
+        DamageFunnel.Deal(bob, 1, bolt, bus: bus).Should().Be(2, "doubling is a replacement, not a prevention");
+
+        bus.ExpireEndOfTurn();
+        DamageFunnel.Deal(bob, 3, bolt, bus: bus).Should().Be(0, "the suppression ends with the turn, so the shield prevents again");
     }
 }

@@ -39,6 +39,11 @@ public sealed record DamageIntent(
     /// </summary>
     public bool IsCombatDamage { get; init; }
 
+    /// <summary>CR 615.12 — "this damage can't be prevented", carried by the
+    /// damage itself (as opposed to a turn-wide or static effect registered on
+    /// the bus). Prevention effects are skipped for it.</summary>
+    public bool CantBePrevented { get; init; }
+
     /// <summary>#3991 — what the rules read from the source (lifelink,
     /// deathtouch, wither, infect, its controller), captured by
     /// <see cref="DamageFunnel"/> when the damage is dealt. Null on an intent

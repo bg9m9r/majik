@@ -128,10 +128,8 @@ public static class TribalFlamesFactory
                         var domain = DomainRule.CountTypes(controller, effects);
                         if (domain <= 0) return;
                         var amount = SpellTemplates.Templates.Damage.DamageSpellFactory.Deal(
-                            replacements, stack, controller, target, domain);
+                            replacements, stack, controller, target, domain, events: bus);
                         if (amount <= 0) return;
-                        SpellTemplates.Templates.Damage.DamageSpellFactory.EmitDamageDealt(
-                            bus, controller, stack, target, amount);
                     }),
                 };
             });

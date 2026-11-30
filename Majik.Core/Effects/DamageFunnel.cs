@@ -1,4 +1,5 @@
 using Majik.Core.Cards;
+using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Players;
 
@@ -40,7 +41,9 @@ public static class DamageFunnel
         object? source = null,
         bool combat = false,
         ReplacementBus? bus = null,
-        bool alreadyFiltered = false)
+        bool alreadyFiltered = false,
+        IEventBus? events = null,
+        bool spell = false)
     {
         ArgumentNullException.ThrowIfNull(target);
         if (amount <= 0) return 0;
@@ -69,16 +72,53 @@ public static class DamageFunnel
             }
         }
 
+        int dealt;
         Depth.Value++;
         try
         {
-            return Apply(target, amount, info);
+            dealt = Apply(target, amount, info);
         }
         finally
         {
             Depth.Value--;
         }
+
+        // CR 120.3 — one damage event per funnel call, published here, so a
+        // "deals damage" / "is dealt damage" trigger does not depend on which
+        // code dealt the damage.
+        if (dealt > 0) Publish(source, target, dealt, combat, spell, events);
+        return dealt;
     }
+
+    /// <summary>The <see cref="DamageDealtEvent"/> for damage the funnel dealt
+    /// (a <see cref="CombatDamageDealtEvent"/> for combat damage).</summary>
+    private static void Publish(object? source, object target, int dealt, bool combat, bool spell, IEventBus? events)
+    {
+        var targetPlayer = target as Player;
+        var targetCard = target as ICard;
+        var player = targetPlayer ?? targetCard?.Controller ?? targetCard?.Owner;
+        events ??= EventBusRegistry.Get(player) ?? EventBusRegistry.Default;
+        if (events is null) return;
+
+        var sourceCard = source as ICard;
+        // The source is the card; a player is named only when no card is.
+        var sourcePlayer = sourceCard is null ? source as Player : null;
+        if (sourceCard is null && sourcePlayer is null) return; // no source: reported as DamageWithoutSourceEvent
+
+        // The bus dispatches on the published type: publish the concrete one.
+        if (combat && source is Permanent attacker)
+            events.Publish(targetPlayer is not null
+                ? new CombatDamageDealtEvent(attacker, targetPlayer, dealt)
+                : new CombatDamageDealtEvent(attacker, targetCard, dealt));
+        else
+            events.Publish(new DamageDealtEvent(sourceCard, sourcePlayer, targetCard, targetPlayer, dealt,
+                spell || IsSpell(sourceCard) ? DamageType.Spell : DamageType.Ability));
+    }
+
+    // A spell's damage: an instant or sorcery card (its source while it
+    // resolves, CR 608.2h); any other card's damage is from it or its ability.
+    private static bool IsSpell(ICard? card) =>
+        card is not null && (card.HasType(Cards.Types.CardType.Instant) || card.HasType(Cards.Types.CardType.Sorcery));
 
     /// <summary>The intent for a target, or null for a shape the bus does not
     /// key on (an animated land that is not a creature object).</summary>
@@ -155,6 +195,22 @@ public static class DamageFunnel
     private static void MarkDeathtouch(Permanent p, DamageSourceInfo? info)
     {
         if (info?.Deathtouch == true) p.MarkedForDestructionByDeathtouch = true;
+    }
+
+    /// <summary>
+    /// CR 615.12 — "Damage can't be prevented this turn" (Skullcrack, Stomp,
+    /// Wild Slash with ferocious): registers the turn-long suppression on the
+    /// game's replacement bus. The bus is <paramref name="bus"/>, else the one
+    /// of <paramref name="controller"/>, else the one of the resolving spell's
+    /// controller.
+    /// </summary>
+    public static void DamageCantBePreventedThisTurn(ReplacementBus? bus = null, Player? controller = null)
+    {
+        controller ??= (DamageSourceScope.SourceOf(DamageSourceScope.Current) as ICard) is { } card
+            ? card.Controller ?? card.Owner
+            : null;
+        bus ??= controller is null ? null : Services.ZoneServiceRegistry.Get(controller)?.Replacements;
+        bus?.RegisterSuppressor(new DamageCantBePreventedThisTurn());
     }
 
     private static ReplacementBus? BusFor(object target)

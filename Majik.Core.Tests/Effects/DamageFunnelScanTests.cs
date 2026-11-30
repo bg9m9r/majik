@@ -91,6 +91,32 @@ public sealed class DamageFunnelScanTests
         return found;
     }
 
+    /// <summary>#3991 G2 — the damage event is published by the funnel only,
+    /// once per damage it deals. A site that builds one itself would double it
+    /// or stand in for damage the funnel did not deal.</summary>
+    private static readonly Regex DamageEventBuilt = new(@"new\s+(?:Combat)?DamageDealtEvent\s*\(");
+
+    /// <summary>Files allowed to build a damage event: the funnel, and the
+    /// combat damage assigner that is already listed above as dealing damage
+    /// around the funnel (mark, life-as-damage).</summary>
+    private static readonly HashSet<string> MayBuildDamageEvent = new(StringComparer.Ordinal)
+    {
+        "Effects/DamageFunnel.cs",
+        "Combat/CombatDamageAssigner.cs",
+    };
+
+    [Fact]
+    public void OnlyTheFunnel_PublishesADamageEvent()
+    {
+        var root = CoreRoot();
+        var builders = SourceFiles(root)
+            .Where(rel => DamageEventBuilt.IsMatch(File.ReadAllText(Path.Combine(root, rel))))
+            .ToList();
+
+        builders.Should().BeEquivalentTo(MayBuildDamageEvent,
+            "the funnel publishes one DamageDealtEvent per damage it deals; no other site builds one");
+    }
+
     private static IEnumerable<string> SourceFiles(string root) =>
         Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
             .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
