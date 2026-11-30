@@ -50,8 +50,13 @@ internal static class StartingPosition
     {
         using var clock = LogicalClockScope.Push(ClockFor(facade));
         if (to == ZoneType.Battlefield) card.SetController(p);
-        p.Zones.GetZone(to).AddCard(card);
-        card.SetZone(to);
+        // Placed, not moved: in a live game a plain add would be a move the
+        // zone service replaces and announces (#3929, Zones.Zone). A placement
+        // is the zone list operation alone, as part of no move.
+        var placed = (Card)card;
+        placed.BeginCommit();
+        try { ((Zone)p.Zones.GetZone(to)).Place(card, index: null); }
+        finally { placed.EndCommit(); }
         if (to == ZoneType.Battlefield && card is Permanent permanent)
         {
             permanent.MarkEnteredBattlefield();

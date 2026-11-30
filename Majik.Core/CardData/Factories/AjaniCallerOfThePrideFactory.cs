@@ -120,31 +120,33 @@ public static class AjaniCallerOfThePrideFactory
         // CR 606 (loyalty) + CR 122 (counters) + CR 115.1b ("up to one" — zero
         // is a legal number of targets). v1 picks the creature from the
         // resolver; a null result is the legal zero-target choice.
-        ajani.AddAbility(new LoyaltyAbility(ajani, +1, () =>
-        {
-            var target = plusOneTargetResolver?.Invoke();
-            if (target == null) return;
-            if (target.Zone != ZoneType.Battlefield) return;
-            Fx.PlaceCounter(target, CounterType.PlusOnePlusOne);
-        }));
+        // Targets are chosen as each ability is activated (CR 602.2b, #3919);
+        // the resolvers are the legacy direct-activation fallback.
+        ajani.AddAbility(TargetedLoyalty.Create(ajani, +1,
+            LoyaltyTarget.Creature("Put a +1/+1 counter on up to one target creature", BotIntent.Buff, upToOne: true),
+            (_, targets) =>
+            {
+                if (targets.Count > 0 && targets[0] is Creature target)
+                    Fx.PlaceCounter(target, CounterType.PlusOnePlusOne);
+            },
+            () => plusOneTargetResolver?.Invoke() is { } c ? new object[] { c } : null));
 
         // -- −3: Target creature gains flying and double strike until end of
         //    turn. -------------------------------------------------------------
         // CR 606 (loyalty) + CR 613.1c layer 6 (keyword grant) + CR 514.2
         // (cleanup expiry). Both grants register on the target's
         // ContinuousEffectsService; without one wired the clause no-ops.
-        ajani.AddAbility(new LoyaltyAbility(ajani, -3, () =>
-        {
-            var target = minusThreeTargetResolver?.Invoke();
-            if (target == null) return;
-            if (target.Zone != ZoneType.Battlefield) return;
-            if (target.ActiveEffects == null) return;
-
-            target.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(target, GrantedFlying));
-            target.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(target, GrantedDoubleStrike));
-        }));
+        ajani.AddAbility(TargetedLoyalty.Create(ajani, -3,
+            LoyaltyTarget.Creature("Target creature gains flying and double strike until end of turn", BotIntent.Buff),
+            (_, targets) =>
+            {
+                if (targets[0] is not Creature target || target.ActiveEffects == null) return;
+                target.ActiveEffects.Register(
+                    new GrantKeywordUntilEndOfTurnEffect(target, GrantedFlying));
+                target.ActiveEffects.Register(
+                    new GrantKeywordUntilEndOfTurnEffect(target, GrantedDoubleStrike));
+            },
+            () => minusThreeTargetResolver?.Invoke() is { } c ? new object[] { c } : null));
 
         // -- −8: Create X 2/2 white Cat creature tokens, X = your life total. --
         // CR 606 (loyalty) + CR 111 (token creation). X is read at resolution

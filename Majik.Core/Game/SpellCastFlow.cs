@@ -1850,6 +1850,12 @@ public sealed class SpellCastFlow
         {
             spell.WasCastFromGraveyard = true;
         }
+        // #3929 — and on the card, for "if you cast it from your graveyard"
+        // enters triggers (Prized Amalgam): every cast restamps it.
+        if (card is Card concreteForGraveyardCast)
+        {
+            concreteForGraveyardCast.SetWasCastFromGraveyard(sourceZoneAtCast == ZoneType.Graveyard);
+        }
     }
 
     /// <summary>

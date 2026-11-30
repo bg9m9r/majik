@@ -22,9 +22,8 @@ public class DeckValidationTableTests(ITestOutputHelper output)
     private static readonly Dictionary<string, int> GapAllowance = new(StringComparer.Ordinal)
     {
         ["Burn"] = 64,
-        // #3907: Grist line 3's proof is withdrawn (+1).
-        // #3961: Assaultron Invader lines 0-3 proved (-4).
-        ["Yawg"] = 68,
+        // #3961: Assaultron Invader lines 0-3 proved (main 71, -4).
+        ["Yawg"] = 67,
     };
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
