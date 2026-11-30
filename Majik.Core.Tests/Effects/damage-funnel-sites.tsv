@@ -1,5 +1,4 @@
 # kind	file	count (#3991; shrink-only; MAJIK_UPDATE_DAMAGE_FUNNEL_SITES=1)
-life-as-damage	Abilities/ManaAbilityCost.cs	1
 life-as-damage	CardData/Factories/AsylumVisitorFactory.cs	1
 life-as-damage	CardData/Factories/GibberingDescentFactory.cs	1
 life-as-damage	CardData/Factories/PainfulQuandaryFactory.cs	1

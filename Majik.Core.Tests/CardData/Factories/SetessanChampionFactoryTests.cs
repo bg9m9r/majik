@@ -55,11 +55,11 @@ public class SetessanChampionFactoryTests
         c.HasSubtype(CardSubtype.Warrior).Should().BeTrue();
         c.BasePower.Should().Be(1);
         c.BaseToughness.Should().Be(3);
-        c.ManaCost.Should().Be("{1}{G}{G}");
+        c.ManaCost.Should().Be("{2}{G}");
 
         var parsed = ManaCost.Parse(c.ManaCost);
-        parsed.Generic.Should().Be(1);
-        parsed.Green.Should().Be(2, "two green pips");
+        parsed.Generic.Should().Be(2);
+        parsed.Green.Should().Be(1, "one green pip");
         parsed.TotalValue.Should().Be(3);
 
         c.Owner.Should().BeSameAs(_alice);

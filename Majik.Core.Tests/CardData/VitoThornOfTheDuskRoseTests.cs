@@ -44,7 +44,7 @@ public class VitoThornOfTheDuskRoseTests
         var c = VitoThornOfTheDuskRoseFactory.Create(_alice);
 
         c.Name.Should().Be("Vito, Thorn of the Dusk Rose");
-        c.ManaCost.Should().Be("{1}{B}{B}");
+        c.ManaCost.Should().Be("{2}{B}");
         c.HasType(CardType.Creature).Should().BeTrue();
         c.HasSupertype(CardSupertype.Legendary).Should().BeTrue();
         c.HasSubtype(CardSubtype.Vampire).Should().BeTrue();

@@ -86,6 +86,14 @@ public static class CreatureTypes
 
     internal static void Track(ICard card, CreatureTypeChoice choice) => _choices.AddOrUpdate(card, choice);
 
+    /// <summary>#4148 — a simulated copy of <paramref name="original"/> sees its
+    /// chosen type: the copy's own choice object (rebound to the copy's card).</summary>
+    internal static void CarryOver(Card original, Card copy, Majik.Core.Simulation.SimRebinder rebinder)
+    {
+        if (_choices.TryGetValue(original, out var choice))
+            _choices.AddOrUpdate(copy, (CreatureTypeChoice)rebinder.Rebind(choice)!);
+    }
+
     /// <summary>
     /// Every creature type printed in the card pool: the subtypes on the type
     /// line of each creature or kindred card. Read from the card data, not from

@@ -53,12 +53,12 @@ public class GalvanicIterationTests
     }
 
     [Fact]
-    public void GalvanicIteration_Identity_Instant_AtCost1R()
+    public void GalvanicIteration_Identity_Instant_AtCostUR()
     {
         var gi = GalvanicIterationFactory.Create(_alice);
 
         gi.Name.Should().Be("Galvanic Iteration");
-        gi.ManaCost.Should().Be("{1}{R}");
+        gi.ManaCost.Should().Be("{U}{R}");
         gi.HasType(CardType.Instant).Should().BeTrue();
         gi.Owner.Should().BeSameAs(_alice);
         gi.Controller.Should().BeSameAs(_alice);

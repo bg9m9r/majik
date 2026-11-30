@@ -82,53 +82,15 @@ public static class MalevolentRumbleFactory
     }
 
     /// <summary>
-    /// Build Malevolent Rumble's resolve effect — reveal top 4, first
-    /// permanent (if any) to hand, rest to graveyard, then create one
-    /// Eldrazi Spawn 0/1 token. Mirrors
-    /// <see cref="Majik.Core.CardData.SpellTemplates.Templates.Bespoke.MalevolentRumblePatternTemplate"/>.
+    /// Malevolent Rumble's resolve effect: reveal the top four, a permanent
+    /// card among them may go to hand, the rest to the graveyard, then one
+    /// Eldrazi Spawn token. #4130 — the game binds the card through
+    /// <see cref="Majik.Core.CardData.SpellTemplates.Templates.Bespoke.MalevolentRumblePatternTemplate"/>;
+    /// this returns that template's effects, so there is one implementation.
     /// </summary>
     public static IReadOnlyList<IEffect> BuildResolveEffect(Player caster)
     {
         ArgumentNullException.ThrowIfNull(caster);
-        return new IEffect[]
-        {
-            new Effect(
-                "Malevolent Rumble: reveal top 4, may put a permanent into hand, " +
-                "rest into graveyard, then create a 0/1 colorless Eldrazi Spawn token.",
-                async ctx =>
-                {
-                    // CR 701.15 — reveal top 4, may put a permanent card
-                    // into hand, rest into graveyard. Shared helper handles
-                    // library underflow, agent prompting (including the
-                    // "you may" opt-out + the empty-eligible reveal so the
-                    // player still sees the reveal pile), and routes zone
-                    // moves through ZoneServiceRegistry when registered so
-                    // ETB-from-graveyard observers see the discarded cards.
-                    await RevealAndChoose.RevealTopAndChooseAsync(
-                        ctx: ctx,
-                        caster: caster,
-                        count: 4,
-                        eligiblePredicate: IsPermanentCard,
-                        optional: true,
-                        label: "Permanent to put into hand",
-                        pickedDestination: ZoneType.Hand,
-                        restDestination: ZoneType.Graveyard,
-                        sourceTag: "malevolent-rumble").ConfigureAwait(false);
-
-                    // Token creation is unconditional — not gated on
-                    // library size. Even an empty library yields a Spawn.
-                    TokenFactory.CreateEldraziSpawn(caster);
-                }),
-        };
+        return Majik.Core.CardData.SpellTemplates.Templates.Bespoke.MalevolentRumblePatternTemplate.ResolveEffects(caster);
     }
-
-    // CR 110.1 — permanent card types (artifact, creature, enchantment,
-    // land, planeswalker, battle). Battle is in the printed list but the
-    // engine's CardType enum predates MoM; add it here when shipped.
-    private static bool IsPermanentCard(ICard c) =>
-        c.HasType(CardType.Creature) ||
-        c.HasType(CardType.Artifact) ||
-        c.HasType(CardType.Enchantment) ||
-        c.HasType(CardType.Land) ||
-        c.HasType(CardType.Planeswalker);
 }

@@ -53,7 +53,7 @@ public class SamwiseGamgeeFactoryTests
         var c = SamwiseGamgeeFactory.Create(_alice);
 
         c.Name.Should().Be("Samwise Gamgee");
-        c.ManaCost.Should().Be("{1}{W}");
+        c.ManaCost.Should().Be("{G}{W}");
         c.HasType(CardType.Creature).Should().BeTrue();
         c.HasSupertype(CardSupertype.Legendary).Should().BeTrue();
         c.Subtypes.Should().Contain(CardSubtype.Halfling);

@@ -6,11 +6,15 @@ namespace Majik.Core.CardData.Factories;
 
 /// <summary>
 /// Shared helper for the Urza "Tron" land cycle (Urza's Mine, Urza's
-/// Tower, Urza's Power-Plant — Antiquities). Each card has the
-/// identical mana ability:
+/// Tower, Urza's Power-Plant — Antiquities). Their mana abilities
+/// (current Oracle text; #4126 found the old "{2}" wording here):
 ///
-///   "{T}: Add {C}. If you control an Urza's Mine, an Urza's
-///    Power-Plant, and an Urza's Tower, add {2} instead."
+///   Urza's Mine:        "{T}: Add {C}. If you control an Urza's Power-Plant
+///                        and an Urza's Tower, add {C}{C} instead."
+///   Urza's Power Plant: "{T}: Add {C}. If you control an Urza's Mine and an
+///                        Urza's Tower, add {C}{C} instead."
+///   Urza's Tower:       "{T}: Add {C}. If you control an Urza's Mine and an
+///                        Urza's Power-Plant, add {C}{C}{C} instead."
 ///
 /// CR 605 — this is a mana ability (no stack, no targets). The "if you
 /// control all three" check runs at activation time against the
@@ -28,35 +32,20 @@ namespace Majik.Core.CardData.Factories;
 public static class TronLandHelper
 {
     /// <summary>
-    /// Compute the mana amount the Tron lands' tap ability adds at the
-    /// moment of activation. Returns {2} (two generic) if the
-    /// controller's battlefield contains at least one permanent with
-    /// each of <see cref="CardSubtype.Mine"/>, <see cref="CardSubtype.Tower"/>,
-    /// and <see cref="CardSubtype.PowerPlant"/> subtypes — otherwise
-    /// returns {C} (one colourless, which the engine buckets as +1
-    /// generic per CR 107.4c).
-    ///
-    /// Controller-only: opposing Tron pieces never count. Matches CR
-    /// 109.5 "you / control" wording on the printed oracle text.
+    /// What the Tron land with subtype <paramref name="self"/> adds when
+    /// tapped (current Oracle text, CR 605.1a): {C}; with the other two
+    /// Urza's lands under its controller's control, Urza's Mine and Urza's
+    /// Power-Plant add {C}{C} instead and Urza's Tower adds {C}{C}{C}
+    /// instead. Colourless mana, not generic (CR 106.1b). Controller-only:
+    /// an opponent's Tron pieces never count.
     /// </summary>
-    public static ManaCost ComputeManaAddition(Player controller)
+    public static ManaCost ComputeManaAddition(Player controller, CardSubtype self)
     {
         ArgumentNullException.ThrowIfNull(controller);
-
+        var others = new[] { CardSubtype.Mine, CardSubtype.Tower, CardSubtype.PowerPlant }.Where(st => st != self).ToArray();
         var battlefield = controller.Zones.Battlefield.GetCards();
-        var hasMine = false;
-        var hasTower = false;
-        var hasPowerPlant = false;
-        foreach (var card in battlefield)
-        {
-            if (!hasMine && card.HasSubtype(CardSubtype.Mine)) hasMine = true;
-            if (!hasTower && card.HasSubtype(CardSubtype.Tower)) hasTower = true;
-            if (!hasPowerPlant && card.HasSubtype(CardSubtype.PowerPlant)) hasPowerPlant = true;
-            if (hasMine && hasTower && hasPowerPlant) break;
-        }
-
-        return (hasMine && hasTower && hasPowerPlant)
-            ? ManaCost.Parse("2")
-            : ManaCost.Parse("C");
+        var assembled = others.All(st => battlefield.Any(c => c.HasSubtype(st)));
+        if (!assembled) return ManaCost.Parse("C");
+        return self == CardSubtype.Tower ? ManaCost.Parse("CCC") : ManaCost.Parse("CC");
     }
 }

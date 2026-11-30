@@ -150,6 +150,15 @@ public static class TargetCollection
                 ? await agent!.ChooseTargetsAsync(ctx, promptReq, ct).ConfigureAwait(false)
                 : (IReadOnlyList<object>)Array.Empty<object>();
 
+            // CR 113.7 / 603.3 — an ability on the stack is offered once per
+            // entry (Stack.TargetableEntries). A pick of the bare ability object
+            // names its topmost entry.
+            picked = picked.Select(p => p is Majik.Core.Stack.IStackObject and not Majik.Core.Stack.StackEntry
+                        && !live.Contains(p)
+                        && live.OfType<Majik.Core.Stack.StackEntry>().LastOrDefault(e => ReferenceEquals(e.Object, p)) is { } entry
+                    ? entry
+                    : p).ToList();
+
             if (earlier.Count > 0 && picked.Any(earlier.Contains))
             {
                 if (throwOnInsufficient)
@@ -303,7 +312,13 @@ public static class TargetCollection
         TargetRequest req, GameContext ctx, bool synthesizeWhenEmpty = true)
     {
         var live = req.ResolveCandidates(ctx);
-        if (synthesizeWhenEmpty && live.Count == 0 && !req.PoolIsExact)
+        // #4131 review — a request that brings its own gatherer says what it
+        // can target: an empty gather is "nothing", not "anything the
+        // description's category names" (Quicksand's "target attacking
+        // creature without flying" with no creature attacking). #4191: so
+        // does an exact pool (an Aura's enchant restriction, CR 303.4a).
+        if (synthesizeWhenEmpty && live.Count == 0 && !req.PoolIsExact
+            && req.CandidateGatherer is null && req.RebindableGatherer is null)
         {
             var central = TargetCandidateService.GatherCandidates(
                 req.Description, ctx, ctx.Self);

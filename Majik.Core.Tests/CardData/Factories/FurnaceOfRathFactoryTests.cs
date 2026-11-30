@@ -45,7 +45,7 @@ public class FurnaceOfRathFactoryTests
         var c = FurnaceOfRathFactory.Create(_alice);
 
         c.Name.Should().Be("Furnace of Rath");
-        c.ManaCost.Should().Be("{2}{R}{R}");
+        c.ManaCost.Should().Be("{1}{R}{R}{R}");
         c.HasType(CardType.Enchantment).Should().BeTrue();
         c.Owner.Should().BeSameAs(_alice);
         c.Controller.Should().BeSameAs(_alice);

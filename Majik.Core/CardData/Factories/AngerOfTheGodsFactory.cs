@@ -74,7 +74,7 @@ namespace Majik.Core.CardData.Factories;
 public static class AngerOfTheGodsFactory
 {
     public const string CardName = "Anger of the Gods";
-    public const string PrintedManaCost = "{2}{R}";
+    public const string PrintedManaCost = "{1}{R}{R}";
     public const int Damage = 3;
 
     /// <summary>

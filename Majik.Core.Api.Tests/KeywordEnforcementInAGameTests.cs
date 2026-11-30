@@ -456,6 +456,7 @@ public partial class FactorySpellsInAGameTests
 
     [Fact]
     [ProvesKeywordMechanism(KE.Timing, "Orcish Bowmasters", "Flash")]
+    [Validates("Orcish Bowmasters", 1)]
     public async Task OrcishBowmasters_IsCastOnTheOpponentsTurn()
     {
         var alice = new Seat { Hand = ["Orcish Bowmasters"], Lands = Lands(CardSubtype.Swamp, 2) };

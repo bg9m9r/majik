@@ -68,7 +68,7 @@ namespace Majik.Core.CardData.Factories;
 public static class PuresteelPaladinFactory
 {
     public const string CardName = "Puresteel Paladin";
-    public const string Cost = "{1}{W}";
+    public const string Cost = "{W}{W}";
 
     /// <summary>
     /// Cost-provider hook for <see cref="EquipActivatedAbility"/>: the shared

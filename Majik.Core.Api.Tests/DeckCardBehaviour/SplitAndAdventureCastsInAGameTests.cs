@@ -180,4 +180,31 @@ public sealed class SplitAndAdventureCastsInAGameTests
         t.Problems.Should().ContainSingle(m => m.Contains("rejected") && m.Contains("not supported yet"));
         card.Zone.Should().Be(ZoneType.Hand);
     }
+
+    [Fact]
+    public async Task MosswoodDreadknight_IsCastForOneAndGreen_FromTheHand()
+    {
+        var t = LiveTable.Create(new Seat(Hand: new[] { "Mosswood Dreadknight" }, Battlefield: new[] { "Forest", "Wastes" }), new Seat());
+        var knight = t.In(t.Alice, ZoneType.Hand, "Mosswood Dreadknight");
+
+        var script = await Run(t, (knight, "Cast Mosswood Dreadknight"));
+
+        script.Seen.Should().Contain("Normal|Cast Mosswood Dreadknight|{1}{G}", "the card prints {1}{G}");
+        knight.Zone.Should().Be(ZoneType.Battlefield);
+        t.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Count(l => l.IsTapped).Should().Be(2, "{1}{G} was paid");
+    }
+
+    [Fact]
+    public async Task MosswoodDreadknight_DreadWhispers_ThenTheKnightIsCastFromExileForOneAndGreen()
+    {
+        var t = LiveTable.Create(new Seat(Hand: new[] { "Mosswood Dreadknight" },
+            Battlefield: new[] { "Swamp", "Wastes", "Forest", "Wastes" }, Library: new[] { "Grizzly Bears", "Craw Wurm" }), new Seat());
+        var knight = t.In(t.Alice, ZoneType.Hand, "Mosswood Dreadknight");
+
+        var script = await Run(t, (knight, "Cast Dread Whispers (adventure)"), (knight, "Cast Mosswood Dreadknight from exile for {1}{G}"));
+
+        script.Seen.Should().Contain("Adventure|Cast Dread Whispers (adventure)|{1}{B}");
+        knight.Zone.Should().Be(ZoneType.Battlefield, "the knight is cast from exile after its adventure (CR 715.3d)");
+        t.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Count(l => l.IsTapped).Should().Be(4, "{1}{B} and then {1}{G} were paid");
+    }
 }

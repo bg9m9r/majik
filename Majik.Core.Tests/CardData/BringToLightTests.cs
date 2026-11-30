@@ -37,12 +37,12 @@ public class BringToLightTests
     // ── Identity / dispatch ─────────────────────────────────────────────
 
     [Fact]
-    public void BringToLight_IsSorcery_At2GWU()
+    public void BringToLight_IsSorcery_At3GU()
     {
         var s = BringToLightFactory.Create(_alice);
 
         s.Name.Should().Be("Bring to Light");
-        s.ManaCost.Should().Be("{2}{G}{W}{U}");
+        s.ManaCost.Should().Be("{3}{G}{U}");
         s.HasType(CardType.Sorcery).Should().BeTrue();
         s.Owner.Should().BeSameAs(_alice);
         s.Controller.Should().BeSameAs(_alice);
@@ -56,7 +56,7 @@ public class BringToLightTests
         card.Should().BeOfType<Sorcery>();
         card.Name.Should().Be("Bring to Light");
         card.HasType(CardType.Sorcery).Should().BeTrue();
-        card.ManaCost.Should().Be("{2}{G}{W}{U}");
+        card.ManaCost.Should().Be("{3}{G}{U}");
     }
 
     // ── Resolve — tutor + exile + shuffle ───────────────────────────────

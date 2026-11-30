@@ -50,7 +50,7 @@ namespace Majik.Core.CardData.Factories;
 public static class FurnaceOfRathFactory
 {
     public const string CardName = "Furnace of Rath";
-    public const string Cost = "{2}{R}{R}";
+    public const string Cost = "{1}{R}{R}{R}";
 
     /// <summary>
     /// Construct Furnace of Rath with card identity only — no damage-
