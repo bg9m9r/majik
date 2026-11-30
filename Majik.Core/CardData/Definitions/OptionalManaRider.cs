@@ -35,6 +35,27 @@ namespace Majik.Core.CardData.Definitions;
 /// </summary>
 internal static class OptionalManaRider
 {
+    // "... you may pay {cost}. If you do, <what the payment buys>."
+    private static readonly System.Text.RegularExpressions.Regex IfYouDo = new(
+        @"you may pay [^.]*\.\s*If you do,\s*(?<b>[^.]+)\.",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// What the payment buys, as the card prints it after "If you do,", so the
+    /// payer's question says it ("pay {1}{C} to gain control of target creature
+    /// until end of turn, untap that creature, and it gains haste until end of
+    /// turn?"). Falls back to naming the card's effect when the text has no
+    /// such clause.
+    /// </summary>
+    internal static string WhatItBuys(string cardName)
+    {
+        string text;
+        try { text = PrintedCardText.Of(cardName); }
+        catch (InvalidOperationException) { return $"have {cardName}'s effect"; }
+        var m = IfYouDo.Match(text);
+        return m.Success ? m.Groups["b"].Value.Trim() : $"have {cardName}'s effect";
+    }
+
     /// <summary>
     /// Build the gating effect. The returned effect, when resolved, prompts
     /// <paramref name="controller"/>'s agent to pay <paramref name="cost"/>;
@@ -58,17 +79,11 @@ internal static class OptionalManaRider
                 // "yes" attempt the {cost} payment via the shared Player.PayMana
                 // primitive. A decline OR an unpayable cost skips the ENTIRE "if
                 // you do" effect block.
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
-                var wantsToPay = agent != null
-                    && await agent.ChooseYesNoAsync(
-                            ctx.Game,
-                            $"Pay {cost}?",
-                            cardName,
-                            ctx.Ct)
-                        .ConfigureAwait(false);
-                if (!wantsToPay) return;
-                if (!controller.ManaPool.CanPay(cost)) return;
-                if (!controller.PayMana(cost)) return;
+                // Through the one resolution payment (#3952, CR 605.3a): asked
+                // only when payable from the pool and untapped sources.
+                if (Majik.Core.Primitives.ResolutionPayment.AgentFor(controller, ctx) == null) return; // no seat: not paid (as before)
+                var offer = PaymentOffer.MayPay(controller, cost, card, WhatItBuys(cardName), BotIntent.Buff);
+                if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(offer, ctx).ConfigureAwait(false)) return;
 
                 // Payment made — run the gated effects in printed order with the
                 // live resolution context (so a wrapped targeted effect reads its

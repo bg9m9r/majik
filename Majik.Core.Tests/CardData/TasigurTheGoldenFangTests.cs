@@ -62,20 +62,21 @@ public class TasigurTheGoldenFangTests
     }
 
     [Fact]
-    public void Tasigur_HasOneActivatedAbility_With_BGU_ManaCost()
+    public void Tasigur_HasOneActivatedAbility_With_2GUGU_ManaCost()
     {
         var t = TasigurTheGoldenFangFactory.Create(_alice);
 
         var activated = t.Abilities.OfType<ActivatedAbility>().ToList();
         activated.Should().HaveCount(1);
 
-        // The single cost is a ManaCostCost — printed {B}{G}{U}.
+        // #3686 — the single cost is a ManaCostCost: {2}{G/U}{G/U} (CR 107.4e
+        // hybrid), with no timing restriction.
         activated[0].Costs.Should().HaveCount(1);
         var mana = activated[0].Costs.OfType<ManaCostCost>().Single();
-        mana.Cost.Black.Should().Be(1);
-        mana.Cost.Green.Should().Be(1);
-        mana.Cost.Blue.Should().Be(1);
-        mana.Cost.Generic.Should().Be(0);
+        mana.Cost.Generic.Should().Be(2);
+        mana.Cost.Black.Should().Be(0);
+        mana.Cost.TotalValue.Should().Be(4);
+        activated[0].IsSorcerySpeed.Should().BeFalse();
     }
 
     // -----------------------------------------------------------------------
@@ -135,6 +136,33 @@ public class TasigurTheGoldenFangTests
         _alice.Zones.Graveyard.GetCards().Should().Contain(new[] { b, c });
         b.Zone.Should().Be(ZoneType.Graveyard);
         c.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
+    [Fact]
+    public void Tasigur_ActivatedAbility_MillsTwo_ThenReturnsOnlyANonlandCard()
+    {
+        var land = new Land("Yard-Land");
+        land.SetOwner(_alice);
+        land.SetZone(ZoneType.Graveyard);
+        _alice.Zones.Graveyard.AddCard(land);
+        var top = new[] { new Card("Lib-1", ""), new Card("Lib-2", ""), new Card("Lib-3", "") };
+        foreach (var card in top)
+        {
+            card.SetOwner(_alice);
+            card.SetZone(ZoneType.Library);
+            _alice.Zones.Library.AddCard(card);
+        }
+        var tasigur = TasigurTheGoldenFangFactory.Create(
+            _alice,
+            allPlayersResolver: () => new[] { _alice, _bob },
+            opponentChooser: () => _bob);
+
+        foreach (var eff in tasigur.Abilities.OfType<ActivatedAbility>().Single().Effects)
+            eff.Execute();
+
+        _alice.Zones.Library.GetCards().Should().HaveCount(1, "two cards were milled (CR 701.13)");
+        land.Zone.Should().Be(ZoneType.Graveyard, "a land card cannot be returned");
+        _alice.Zones.Hand.GetCards().Should().ContainSingle().Which.Name.Should().StartWith("Lib-");
     }
 
     [Fact]

@@ -115,7 +115,9 @@ public static class StasisFactory
                 card.SetZone(ZoneType.Graveyard);
             },
             promptText: "Pay {U} to keep Stasis?",
-            guard: () => card.Zone == ZoneType.Battlefield);
+            guard: () => card.Zone == ZoneType.Battlefield,
+            ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.SacrificePermanent,
+            atStake: card);
 
         var upkeepTrigger = new TriggeredAbility(
             source: card,

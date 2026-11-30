@@ -490,7 +490,7 @@ public static class PriorityLegalActions
     /// floating pool plus one activation (largest output) of every untapped mana
     /// source — the same candidate set auto-pay uses. Used for the X hint.
     /// </summary>
-    internal static int PotentialMana(Player player, ContinuousEffectsService? layers) =>
+    public static int PotentialMana(Player player, ContinuousEffectsService? layers) =>
         player.ManaPool.Total + ManaSources(player, layers).Sum(s => s.MaxTotal);
 
 
