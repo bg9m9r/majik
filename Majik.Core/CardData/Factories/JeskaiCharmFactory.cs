@@ -280,7 +280,8 @@ public static class JeskaiCharmFactory
         ContinuousEffectsService? continuousEffects) =>
         Effect.WithContext($"{CardName} — creatures you control get +1/+1 and gain lifelink until end of turn", rc =>
         {
-            if (continuousEffects == null) return;
+            var continuousEffectsInPlay = ResolvingGame.Effects(rc, continuousEffects);
+            if (continuousEffectsInPlay == null) return;
 
             // CR 613.7c (Layer 7c +1/+1) + CR 702.15 / 613.1f (Layer 6
             // lifelink grant) until end of turn (CR 514.2) to every creature
@@ -290,8 +291,8 @@ public static class JeskaiCharmFactory
                 .OfType<Creature>()
                 .ToList())
             {
-                ResolvingGame.Effects(rc, continuousEffects).Register(new PumpUntilEndOfTurnEffect(creature, 1, 1));
-                ResolvingGame.Effects(rc, continuousEffects).Register(
+                continuousEffectsInPlay.Register(new PumpUntilEndOfTurnEffect(creature, 1, 1));
+                continuousEffectsInPlay.Register(
                     new GrantKeywordUntilEndOfTurnEffect(creature, "Lifelink"));
             }
         });

@@ -292,14 +292,15 @@ public static class HellsparkElementalFactory
             $"{CardName}: unearth — exile at next end step",
             rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 if (card.Zone != ZoneType.Battlefield) return;
                 var bfPlayer = card.Controller ?? owner;
                 if (!bfPlayer.Zones.Battlefield.GetCards().Contains(card)) return;
                 var exileOwner = card.Owner ?? owner;
 
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
-                    ResolvingGame.Zones(rc, zoneService).MoveCard(card, ZoneType.Battlefield, ZoneType.Exile, bfPlayer);
+                    zoneServiceInPlay.MoveCard(card, ZoneType.Battlefield, ZoneType.Exile, bfPlayer);
                 }
                 else
                 {

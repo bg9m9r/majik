@@ -242,6 +242,7 @@ public static class BedlamRevelerFactory
             $"{CardName}: discard your hand, then draw {DrawCount} cards (if cast from hand)",
             rc =>
             {
+                var zonesInPlay = ResolvingGame.Zones(rc, zones);
                 var controller = card.Controller ?? owner;
 
                 // CR 603.6e — re-check the intervening-if at resolve
@@ -261,9 +262,9 @@ public static class BedlamRevelerFactory
                 var hand = controller.Zones.Hand.GetCards().ToList();
                 foreach (var c in hand)
                 {
-                    if (zones != null)
+                    if (zonesInPlay != null)
                     {
-                        ResolvingGame.Zones(rc, zones).MoveCard(c, ZoneType.Hand, ZoneType.Graveyard);
+                        zonesInPlay.MoveCard(c, ZoneType.Hand, ZoneType.Graveyard);
                     }
                     else
                     {

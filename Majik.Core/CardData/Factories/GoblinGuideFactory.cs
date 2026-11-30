@@ -138,6 +138,7 @@ public static class GoblinGuideFactory
             $"{CardName}: defending player reveals top of library; land → hand",
             rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 var victim = capturedDefender;
                 if (victim == null) return; // PW defender — no-op (no library).
 
@@ -156,9 +157,9 @@ public static class GoblinGuideFactory
                                                          // on top of library.
 
                 // Land — that player puts it into their hand.
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
-                    ResolvingGame.Zones(rc, zoneService).MoveCard(top, ZoneType.Library, ZoneType.Hand);
+                    zoneServiceInPlay.MoveCard(top, ZoneType.Library, ZoneType.Hand);
                 }
                 else
                 {

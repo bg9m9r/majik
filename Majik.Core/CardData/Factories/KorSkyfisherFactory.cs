@@ -127,6 +127,7 @@ public static class KorSkyfisherFactory
             "Kor Skyfisher — return a permanent you control to its owner's hand",
             rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 if (etbTrigger == null) return;
 
                 var chosen = etbTrigger.ChosenTargets;
@@ -143,10 +144,10 @@ public static class KorSkyfisherFactory
                 if (targetOwner == null) return;
 
                 // CR 701.10 — return to owner's hand.
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
                     // Full path: replacement bus fires, CardMovedEvent published.
-                    ResolvingGame.Zones(rc, zoneService).MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
+                    zoneServiceInPlay.MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
                 }
                 else
                 {

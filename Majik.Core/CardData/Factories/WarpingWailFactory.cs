@@ -196,7 +196,8 @@ public static class WarpingWailFactory
             $"{CardName}: counter target sorcery spell",
             rc =>
             {
-                if (stack == null) return;
+                var stackInPlay = ResolvingGame.Stack(rc, stack);
+                if (stackInPlay == null) return;
                 if (p.Targets.Count <= ModeCounterSorcery) return;
                 var slot = p.Targets[ModeCounterSorcery];
                 if (slot.Count == 0) return;
@@ -209,7 +210,7 @@ public static class WarpingWailFactory
 
                 // CR 701.5 — remove from stack and send the card to its
                 // owner's graveyard (Fx.Counter honours uncounterable spells).
-                Fx.Counter(ResolvingGame.Stack(rc, stack), spell);
+                Fx.Counter(stackInPlay, spell);
             });
 
     private static IEffect BuildCreateScionEffect(

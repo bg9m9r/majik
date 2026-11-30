@@ -122,8 +122,9 @@ public static class MuckDrubbFactory
             $"{CardName} — change the target of target spell to this creature",
             rc =>
             {
+                var stackInPlay = ResolvingGame.Stack(rc, stack);
                 if (etbTrigger == null) return;
-                if (stack == null) return;
+                if (stackInPlay == null) return;
 
                 var chosen = etbTrigger.ChosenTargets;
                 if (chosen.Count == 0 || chosen[0].Count == 0) return;
@@ -136,7 +137,7 @@ public static class MuckDrubbFactory
                 if (raw is not Majik.Core.Spells.Spell targetSpell) return;
 
                 // CR 114.6 — change the spell's lone target to THIS creature.
-                SpellTargetRedirector.RedirectSingleTarget(ResolvingGame.Stack(rc, stack), targetSpell, card);
+                SpellTargetRedirector.RedirectSingleTarget(stackInPlay, targetSpell, card);
             });
 
         etbTrigger = new TriggeredAbility(

@@ -186,6 +186,7 @@ public static class PickYourPoisonFactory
 
         return Effect.WithContext($"{CardName}: each opponent sacrifices a {label} of their choice", rc =>
         {
+            var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
             // Prefer the resolution-time player list when the runtime supplies
             // it; otherwise use the list captured at cast time.
             var players = p.AllPlayers is { Count: > 0 } fresh ? fresh : allPlayers;
@@ -235,7 +236,7 @@ public static class PickYourPoisonFactory
                 // its owner's graveyard. Bypasses Indestructible / regen. With
                 // a bus, publish a PermanentSacrificedEvent crediting the
                 // affected opponent (CR 701.16a) for aristocrat payoffs.
-                if (eventBus != null) Fx.Sacrifice(pick, pl, ResolvingGame.EventBus(rc, eventBus));
+                if (eventBusInPlay != null) Fx.Sacrifice(pick, pl, eventBusInPlay);
                 else Fx.Sacrifice(pick);
             }
         });

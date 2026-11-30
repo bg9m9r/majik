@@ -253,6 +253,7 @@ public static class ThroughTheBreachFactory
             $"Through the Breach: sacrifice {pick.Name} at next end step",
             rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 if (pick.Zone != ZoneType.Battlefield) return;
                 var battlefield = pick.Controller?.Zones.Battlefield;
                 if (battlefield == null) return;
@@ -262,9 +263,9 @@ public static class ThroughTheBreachFactory
                 // graveyard. ZoneService routes the publish when supplied.
                 var bfPlayer = pick.Controller!;
                 var graveyardOwner = pick.Owner ?? caster;
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
-                    ResolvingGame.Zones(rc, zoneService).MoveCard(
+                    zoneServiceInPlay.MoveCard(
                         pick, ZoneType.Battlefield, ZoneType.Graveyard, bfPlayer);
                 }
                 else

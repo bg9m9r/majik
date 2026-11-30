@@ -143,6 +143,7 @@ public static class PheliaExuberantShepherdFactory
             $"{CardName}: exile another target nonland permanent; return at next end step",
             rc =>
             {
+                var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
                 if (attackTrigger == null) return;
                 var chosen = attackTrigger.ChosenTargets;
                 if (chosen.Count == 0 || chosen[0].Count == 0) return;
@@ -180,7 +181,7 @@ public static class PheliaExuberantShepherdFactory
                 // CR 603.7 — register a delayed end-step return rider.
                 // Skipped when no TriggerManager is wired (same posture
                 // as TouchTheSpiritRealmFactory / WrennsResolveFactory).
-                if (triggers == null) return;
+                if (triggersInPlay == null) return;
 
                 var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
                 var returnEffect = new Effect(
@@ -213,7 +214,7 @@ public static class PheliaExuberantShepherdFactory
                                   && e.Timestamp > resolvedAt),
                     effects: new IEffect[] { returnEffect });
 
-                ResolvingGame.Triggers(rc, triggers).RegisterDelayed(delayed);
+                triggersInPlay.RegisterDelayed(delayed);
             });
 
         attackTrigger = new TriggeredAbility(

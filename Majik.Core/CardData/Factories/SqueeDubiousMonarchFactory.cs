@@ -218,6 +218,7 @@ public static class SqueeDubiousMonarchFactory
             $"{CardName}: exile three other gy cards, return self gy → bf",
             ctx =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(ctx, zoneService);
                 // Zone guard — only payable from graveyard.
                 if (card.Zone != ZoneType.Graveyard) return;
                 if (card.Owner == null) return;
@@ -240,11 +241,11 @@ public static class SqueeDubiousMonarchFactory
                 }
 
                 // Return Squee from graveyard to battlefield.
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
                     // ZoneService.MoveCard fires ETB triggers + replacements
                     // (CR 603.6a).
-                    ResolvingGame.Zones(ctx, zoneService).MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
+                    zoneServiceInPlay.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
                 }
                 else
                 {

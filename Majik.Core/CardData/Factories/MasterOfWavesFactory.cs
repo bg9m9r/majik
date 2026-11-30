@@ -187,6 +187,7 @@ public static class MasterOfWavesFactory
             $"{CardName}: create devotion-to-blue many 1/0 blue Elemental tokens",
             rc =>
             {
+                var continuousEffectsInPlay = ResolvingGame.Effects(rc, continuousEffects);
                 var controller = card.Controller ?? owner;
                 var n = NykthosShrineToNyxFactory.ComputeDevotionToColor(
                     controller, ManaColor.Blue);
@@ -199,7 +200,7 @@ public static class MasterOfWavesFactory
                     // Wire the anthem service into the token so the +1/+1
                     // Elemental anthem (Layer 7c) applies — 1/0 → 2/1, so the
                     // token survives SBA 704.5f.
-                    if (continuousEffects != null) token.ActiveEffects = continuousEffects;
+                    if (continuousEffectsInPlay != null) token.ActiveEffects = continuousEffectsInPlay;
                 }
             });
 

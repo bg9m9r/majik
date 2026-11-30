@@ -212,6 +212,7 @@ public static class NecrodominanceFactory
                     "Necrodominance: exile top of library + grant cast-from-exile until EOT",
                     rc =>
                     {
+                        var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                         // Necrodominance only functions while on the battlefield
                         // (CR 113.6). Guard the effect body too — the cost
                         // payment has already happened by the time we reach
@@ -242,7 +243,7 @@ public static class NecrodominanceFactory
                         // next Cleanup step. No bus → no auto-revocation
                         // (factory was built shape-only; callers manage EOT
                         // manually).
-                        if (eventBus == null) return;
+                        if (eventBusInPlay == null) return;
 
                         Action<StepStartedEvent>? handler = null;
                         handler = (e) =>
@@ -250,9 +251,9 @@ public static class NecrodominanceFactory
                             if (e.StepType != StepStateType.Cleanup) return;
                             permission.Revoke();
                             activeCasts.Remove(permission);
-                            if (handler != null) eventBus.Unsubscribe(handler);
+                            if (handler != null) eventBusInPlay.Unsubscribe(handler);
                         };
-                        ResolvingGame.EventBus(rc, eventBus).Subscribe(handler);
+                        eventBusInPlay.Subscribe(handler);
                     }),
             });
 

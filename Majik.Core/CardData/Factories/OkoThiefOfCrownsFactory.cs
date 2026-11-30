@@ -144,12 +144,13 @@ public static class OkoThiefOfCrownsFactory
         // -- +1: Target artifact/creature loses abilities + becomes 3/3 Elk
         oko.AddAbility(new LoyaltyAbility(oko, +1, ctx =>
         {
+            var effectsInPlay = ResolvingGame.Effects(ctx, effects);
             var target = PickElkTarget(battlefieldResolver);
             if (target == null) return; // no resolver / no valid pick — no-op
-            if (effects == null) return; // shape-only path
+            if (effectsInPlay == null) return; // shape-only path
 
             // Layer 4 — add Creature type + set creature subtype to Elk.
-            ResolvingGame.Effects(ctx, effects).Register(new OkoBecomesElkTypeEffect(source: oko, target: target));
+            effectsInPlay.Register(new OkoBecomesElkTypeEffect(source: oko, target: target));
 
             // Layer 6 — strip all abilities (CR 613.6). Scoped to the
             // single target. Pool is supplied as a single-element list
@@ -157,13 +158,13 @@ public static class OkoThiefOfCrownsFactory
             // battlefield zone + predicate.
             if (target is Creature targetCreature)
             {
-                ResolvingGame.Effects(ctx, effects).Register(new LoseAllAbilitiesEffect(
+                effectsInPlay.Register(new LoseAllAbilitiesEffect(
                     source: oko,
                     pool: new[] { targetCreature },
                     predicate: c => ReferenceEquals(c, targetCreature)));
 
                 // Layer 7b — set base P/T to 3/3.
-                ResolvingGame.Effects(ctx, effects).Register(new BecomesPTEffect(targetCreature, 3, 3));
+                effectsInPlay.Register(new BecomesPTEffect(targetCreature, 3, 3));
             }
             else
             {
@@ -173,7 +174,7 @@ public static class OkoThiefOfCrownsFactory
                 // We still register the Layer 7b shim so future Compute
                 // upgrades (Permanent-to-Creature row promotion under
                 // Layer 4) can surface the 3/3.
-                ResolvingGame.Effects(ctx, effects).Register(new KarnAnimatedShimPTEffect(target, 3, 3));
+                effectsInPlay.Register(new KarnAnimatedShimPTEffect(target, 3, 3));
             }
         }));
 

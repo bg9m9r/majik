@@ -253,15 +253,16 @@ public static class PersistCardFactory
             $"{CardName}: exile {picked.Name} at next end step",
             rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 if (picked.Zone != ZoneType.Battlefield) return;
                 var bfPlayer = picked.Controller;
                 if (bfPlayer == null) return;
                 if (!bfPlayer.Zones.Battlefield.GetCards().Contains(picked)) return;
 
                 var exileOwner = picked.Owner ?? caster;
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
-                    ResolvingGame.Zones(rc, zoneService).MoveCard(
+                    zoneServiceInPlay.MoveCard(
                         picked, ZoneType.Battlefield, ZoneType.Exile, exileOwner);
                 }
                 else

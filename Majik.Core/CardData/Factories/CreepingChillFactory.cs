@@ -113,6 +113,7 @@ public static class CreepingChillFactory
             $"{CardName}: exile from graveyard + deal {Damage} to each opp + gain {LifeGain}",
             async ctx =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(ctx, zoneService);
                 // CR 608.2b — re-check the zone at resolution.
                 if (card.Zone != ZoneType.Graveyard) return;
                 if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
@@ -129,9 +130,9 @@ public static class CreepingChillFactory
                 // Exile. ZoneService-routed when supplied so any future
                 // exile-watching trigger (Rest in Peace, Leyline of the
                 // Void) can observe the move.
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
-                    ResolvingGame.Zones(ctx, zoneService).MoveCard(card, ZoneType.Graveyard, ZoneType.Exile, owner);
+                    zoneServiceInPlay.MoveCard(card, ZoneType.Graveyard, ZoneType.Exile, owner);
                 }
                 else
                 {

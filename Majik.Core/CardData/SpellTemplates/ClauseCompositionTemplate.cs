@@ -451,15 +451,16 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
                 $"anaphoric pump {p:+#;-#;0}/{t:+#;-#;0} EOT",
                 rc =>
                 {
+                    var effectsInPlay = Majik.Core.Abilities.ResolvingGame.Effects(rc, effects);
                     // No effects service → silently skip (lossy v1 fallback).
-                    if (effects == null) return;
+                    if (effectsInPlay == null) return;
                     foreach (var slot in _params.Targets)
                     {
                         foreach (var obj in slot)
                         {
                             if (obj is Cards.Creature c)
                             {
-                                Majik.Core.Abilities.ResolvingGame.Effects(rc, effects).Register(new Majik.Core.Effects.PumpUntilEndOfTurnEffect(c, p, t));
+                                effectsInPlay.Register(new Majik.Core.Effects.PumpUntilEndOfTurnEffect(c, p, t));
                             }
                         }
                     }
@@ -470,7 +471,8 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
                 $"anaphoric grant {kwPhrase} EOT",
                 rc =>
                 {
-                    if (effects == null) return;
+                    var effectsInPlay = Majik.Core.Abilities.ResolvingGame.Effects(rc, effects);
+                    if (effectsInPlay == null) return;
                     var kw = ExtractFirstKeyword(kwPhrase);
                     if (string.IsNullOrEmpty(kw)) return;
                     foreach (var slot in _params.Targets)
@@ -479,7 +481,7 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
                         {
                             if (obj is Cards.Creature c)
                             {
-                                Majik.Core.Abilities.ResolvingGame.Effects(rc, effects).Register(new Majik.Core.Effects.GrantKeywordUntilEndOfTurnEffect(c, kw));
+                                effectsInPlay.Register(new Majik.Core.Effects.GrantKeywordUntilEndOfTurnEffect(c, kw));
                             }
                         }
                     }

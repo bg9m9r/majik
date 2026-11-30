@@ -173,6 +173,7 @@ public static class EngineeredExplosivesFactory
             "Engineered Explosives: destroy each nonland permanent with mv = charge counters",
             ctx =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                 var target = card.Counters.Count(CounterType.Charge);
 
                 // Sacrifice payment is a no-op stub — move EE to graveyard
@@ -184,9 +185,9 @@ public static class EngineeredExplosivesFactory
                 // no-ops there (single publish either way).
                 if (card.Zone == ZoneType.Battlefield)
                 {
-                    if (eventBus != null)
+                    if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(card, card.Controller ?? owner, ResolvingGame.EventBus(ctx, eventBus));
+                        Fx.Sacrifice(card, card.Controller ?? owner, eventBusInPlay);
                     }
                     else
                     {

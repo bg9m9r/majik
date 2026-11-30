@@ -126,6 +126,7 @@ public static class AshiokDreamRenderFactory
             LoyaltyTarget.Player("Target player mills four cards", BotIntent.Mill),
                 (rc, targets) =>
                 {
+                    var replacementsInPlay = ResolvingGame.Replacements(rc, replacements);
                     // ------------- Mill half (CR 701.13b) ---------------------
                     if (targets[0] is Player target)
                     {
@@ -136,9 +137,9 @@ public static class AshiokDreamRenderFactory
                     // Unconditional graveyard-bound rewrite for the rest of the
                     // turn; EOT-expirable so ReplacementBus.ExpireEndOfTurn drops
                     // it during cleanup (CR 514.2).
-                    if (replacements != null)
+                    if (replacementsInPlay != null)
                     {
-                        ResolvingGame.Replacements(rc, replacements).Register<ZoneMoveIntent>(
+                        replacementsInPlay.Register<ZoneMoveIntent>(
                             new GraveyardToExileReplacement());
                     }
                 }));

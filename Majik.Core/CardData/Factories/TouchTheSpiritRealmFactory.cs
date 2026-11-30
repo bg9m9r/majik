@@ -194,6 +194,8 @@ public static class TouchTheSpiritRealmFactory
             $"{CardName} (Channel): exile target artifact/creature; return at next end step",
             rc =>
             {
+                var zonesInPlay = ResolvingGame.Zones(rc, zones);
+                var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
                 var ability = channel!;
                 if (ability.ChosenTargets.Count == 0 || ability.ChosenTargets[0].Count == 0) return;
                 if (ability.ChosenTargets[0][0] is not Permanent target) return;
@@ -203,9 +205,9 @@ public static class TouchTheSpiritRealmFactory
                 if (!target.HasType(CardType.Artifact) && !target.HasType(CardType.Creature)) return;
 
                 // CR 701.21 — exile. Prefer ZoneService so LTB events fire.
-                if (zones != null)
+                if (zonesInPlay != null)
                 {
-                    ResolvingGame.Zones(rc, zones).MoveCard(target, ZoneType.Battlefield, ZoneType.Exile);
+                    zonesInPlay.MoveCard(target, ZoneType.Battlefield, ZoneType.Exile);
                 }
                 else
                 {
@@ -219,7 +221,7 @@ public static class TouchTheSpiritRealmFactory
                 }
 
                 // CR 603.7 — delayed end-step return (only with a live TriggerManager).
-                if (triggers == null) return;
+                if (triggersInPlay == null) return;
 
                 var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
                 var returnEffect = Effect.WithContext(
@@ -228,9 +230,9 @@ public static class TouchTheSpiritRealmFactory
                     {
                         if (target.Zone != ZoneType.Exile) return; // CR 111.8
                         var returnOwner = target.Owner ?? controller;
-                        if (zones != null)
+                        if (zonesInPlay != null)
                         {
-                            ResolvingGame.Zones(resolving, zones).MoveCard(target, ZoneType.Exile, ZoneType.Battlefield, returnOwner);
+                            zonesInPlay.MoveCard(target, ZoneType.Exile, ZoneType.Battlefield, returnOwner);
                         }
                         else
                         {
@@ -241,7 +243,7 @@ public static class TouchTheSpiritRealmFactory
                         }
                     });
 
-                ResolvingGame.Triggers(rc, triggers).RegisterDelayed(new DelayedTriggeredAbility(
+                triggersInPlay.RegisterDelayed(new DelayedTriggeredAbility(
                     source: card,
                     controller: controller,
                     condition: new EventTriggerCondition<StepStartedEvent>(

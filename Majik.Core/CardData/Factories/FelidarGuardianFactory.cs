@@ -142,6 +142,7 @@ public static class FelidarGuardianFactory
             $"{CardName} — exile another target permanent you control, then return it",
             rc =>
             {
+                var zonesInPlay = ResolvingGame.Zones(rc, zones);
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
                 if (chosen.Count == 0 || chosen[0].Count == 0) return; // "may" → declined
@@ -154,9 +155,9 @@ public static class FelidarGuardianFactory
                 if (!ReferenceEquals(target.Controller, owner)) return;
 
                 // CR 701.21 — Exile. Prefer ZoneService when supplied.
-                if (zones != null)
+                if (zonesInPlay != null)
                 {
-                    ResolvingGame.Zones(rc, zones).MoveCard(target, ZoneType.Battlefield, ZoneType.Exile);
+                    zonesInPlay.MoveCard(target, ZoneType.Battlefield, ZoneType.Exile);
                 }
                 else
                 {
@@ -170,9 +171,9 @@ public static class FelidarGuardianFactory
                 // your control". CR 111.8 — token guard.
                 if (target.Zone != ZoneType.Exile) return;
 
-                if (zones != null)
+                if (zonesInPlay != null)
                 {
-                    ResolvingGame.Zones(rc, zones).MoveCard(target, ZoneType.Exile, ZoneType.Battlefield, owner);
+                    zonesInPlay.MoveCard(target, ZoneType.Exile, ZoneType.Battlefield, owner);
                 }
                 else
                 {

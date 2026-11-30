@@ -171,10 +171,11 @@ public static class EldraziMimicFactory
             $"{CardName}: base P/T becomes that creature's P/T until end of turn",
             rc =>
             {
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 var src = lastEntered;
                 lastEntered = null; // consume — next trigger captures afresh
                 if (src == null) return;
-                if (effects == null) return; // shape-only path
+                if (effectsInPlay == null) return; // shape-only path
 
                 // CR 608.2b — illegal-on-resolution: Mimic must still be on
                 // the battlefield to receive the rider; if the source has
@@ -189,7 +190,7 @@ public static class EldraziMimicFactory
                 var p = src.Power;
                 var t = src.Toughness;
 
-                ResolvingGame.Effects(rc, effects).Register(new BecomesPTUntilEndOfTurnEffect(card, p, t));
+                effectsInPlay.Register(new BecomesPTUntilEndOfTurnEffect(card, p, t));
             });
 
         var etbTrigger = new TriggeredAbility(

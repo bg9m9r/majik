@@ -189,6 +189,7 @@ public static class KalitasTraitorOfGhetFactory
             $"{CardName}: exile dying opponent's creature + create 2/2 black Zombie",
             rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 var dying = pendingDying[0];
                 pendingDying[0] = null;
 
@@ -201,9 +202,9 @@ public static class KalitasTraitorOfGhetFactory
                         && dying.Zone == ZoneType.Graveyard
                         && dyingOwner.Zones.Graveyard.GetCards().Contains(dying))
                     {
-                        if (zoneService != null)
+                        if (zoneServiceInPlay != null)
                         {
-                            ResolvingGame.Zones(rc, zoneService).MoveCard(
+                            zoneServiceInPlay.MoveCard(
                                 dying, ZoneType.Graveyard, ZoneType.Exile);
                         }
                         else
@@ -228,7 +229,7 @@ public static class KalitasTraitorOfGhetFactory
                     // CR 105 / CR 111.4 — printed "2/2 black Zombie".
                     Colors: new[] { ManaColor.Black });
 
-                TokenFactory.CreateOnBattlefield(spec, owner, ResolvingGame.Zones(rc, zoneService));
+                TokenFactory.CreateOnBattlefield(spec, owner, zoneServiceInPlay);
             });
 
         var diesTrigger = new TriggeredAbility(

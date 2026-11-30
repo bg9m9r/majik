@@ -51,10 +51,11 @@ public static class ShamblingVentFactory
             $"{CardName}: becomes 2/3 white and black Elemental creature with lifelink until EOT (still a land)",
             rc =>
             {
-                if (effects == null) return;
-                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleAnimateEffect(
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return;
+                effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land, new[] { "Lifelink" }));
-                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleBecomesPTEffect(land, 2, 3));
+                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, 2, 3));
             });
 
         land.AddAbility(new ActivatedAbility(

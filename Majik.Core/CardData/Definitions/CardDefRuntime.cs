@@ -835,6 +835,7 @@ public static class CardDefRuntime
                     $"{def.Name}: counter target {step.Target}",
                     ctx =>
                     {
+                        var stackInPlay = ResolvingGame.Stack(ctx, stack);
                         // CR 701.5 — counter target spell. Requires the live
                         // stack reference (passed by callers wiring real
                         // gameplay); shape-only tests pass null and the
@@ -842,12 +843,12 @@ public static class CardDefRuntime
                         // check at resolution: target must still be a spell
                         // on the stack, and the NoncreatureSpell filter
                         // gates creature spells out.
-                        if (stack is null) { _ = targetResolver(chosenTarget); return; }
+                        if (stackInPlay is null) { _ = targetResolver(chosenTarget); return; }
                         var live = targetResolver(chosenTarget);
                         if (live is not ISpell spell) return;
                         if (step.Target == TargetKind.NoncreatureSpell
                             && spell.Card.HasType(CardType.Creature)) return;
-                        Fx.Counter(ResolvingGame.Stack(ctx, stack), spell);
+                        Fx.Counter(stackInPlay, spell);
                     });
 
             case ResolveEffectKind.AddMana:
@@ -2918,7 +2919,8 @@ public static class CardDefRuntime
                 + (optionalCost != null ? $" (may pay {def.OptionalManaCost})" : ""),
             async ctx =>
             {
-                if (continuous == null) return;
+                var continuousInPlay = ResolvingGame.Effects(ctx, continuous);
+                if (continuousInPlay == null) return;
                 if (ChosenTargetAt(ctx, targetRequestIndex) is not Permanent permanent
                     || permanent.Zone != ZoneType.Battlefield)
                 {
@@ -2958,7 +2960,7 @@ public static class CardDefRuntime
                     Func<bool>? until = whileSourceOnBattlefield
                         ? () => sourceCard.Zone == ZoneType.Battlefield
                         : null;
-                    ResolvingGame.Effects(ctx, continuous).Register(new TemporaryControlChangeEffect(permanent, controller, until));
+                    continuousInPlay.Register(new TemporaryControlChangeEffect(permanent, controller, until));
                 }
 
                 // CR 701.21 — "Untap that permanent."
@@ -2974,7 +2976,7 @@ public static class CardDefRuntime
                 // with), so the rider is creature-gated.
                 if (gainsHaste && permanent is Creature creature)
                 {
-                    ResolvingGame.Effects(ctx, continuous).Register(new GrantKeywordUntilEndOfTurnEffect(creature, "Haste"));
+                    continuousInPlay.Register(new GrantKeywordUntilEndOfTurnEffect(creature, "Haste"));
                 }
 
                 // "It gets +N/+M until end of turn." (Layer 7c +P/+T, CR 613.1g;
@@ -2983,7 +2985,7 @@ public static class CardDefRuntime
                 // non-creature ignores the rider. Malevolent Whispers's +2/+0.
                 if ((powerBonus != 0 || toughnessBonus != 0) && permanent is Creature pumped)
                 {
-                    ResolvingGame.Effects(ctx, continuous).Register(
+                    continuousInPlay.Register(
                         new PumpUntilEndOfTurnEffect(pumped, powerBonus, toughnessBonus));
                 }
             });
@@ -3089,11 +3091,12 @@ public static class CardDefRuntime
             $"{card.Name}: prevent next {amount} damage to target {def.TargetFilter} this turn",
             ctx =>
             {
-                if (replacements != null
+                var replacementsInPlay = ResolvingGame.Replacements(ctx, replacements);
+                if (replacementsInPlay != null
                     && ChosenTargetAt(ctx, targetRequestIndex) is Creature creature
                     && creature.Zone == ZoneType.Battlefield)
                 {
-                    ResolvingGame.Replacements(ctx, replacements).Register(
+                    replacementsInPlay.Register(
                         new PreventNextNDamageToCreatureShield(creature, amount));
                 }
                 return ValueTask.CompletedTask;

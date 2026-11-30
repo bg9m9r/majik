@@ -178,6 +178,8 @@ public static class GoblinEngineerFactory
             "Goblin Engineer: sacrifice an artifact, reanimate target artifact card from your graveyard",
             rc =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 // Re-resolve the sacrifice pick at resolution time so the
                 // closure observes current battlefield state (CR 608.2b
                 // re-check). The activated-ability path doesn't yet plumb
@@ -203,18 +205,18 @@ public static class GoblinEngineerFactory
                 if (graveyardArtifact == null) return; // CR 117.x — no-op.
 
                 var sacOwner = sacArtifact.Owner ?? owner;
-                if (eventBus != null)
+                if (eventBusInPlay != null)
                 {
                     // CR 701.16a — "Sacrifice an artifact" cost; the cost-payer
                     // (Goblin Engineer's controller) is the sacrificing player.
                     // Fx.Sacrifice routes the battlefield -> graveyard move AND
                     // publishes a PermanentSacrificedEvent so aristocrat payoffs
                     // observe the cost sacrifice.
-                    Fx.Sacrifice(sacArtifact, sacArtifact.Controller ?? owner, ResolvingGame.EventBus(rc, eventBus));
+                    Fx.Sacrifice(sacArtifact, sacArtifact.Controller ?? owner, eventBusInPlay);
                 }
-                else if (zoneService != null)
+                else if (zoneServiceInPlay != null)
                 {
-                    ResolvingGame.Zones(rc, zoneService).MoveCard(
+                    zoneServiceInPlay.MoveCard(
                         sacArtifact,
                         ZoneType.Battlefield,
                         ZoneType.Graveyard,
@@ -227,9 +229,9 @@ public static class GoblinEngineerFactory
                     sacArtifact.SetZone(ZoneType.Graveyard);
                 }
 
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
-                    ResolvingGame.Zones(rc, zoneService).MoveCard(
+                    zoneServiceInPlay.MoveCard(
                         graveyardArtifact,
                         ZoneType.Graveyard,
                         ZoneType.Battlefield,

@@ -163,12 +163,13 @@ public static class DauntlessBodyguardFactory
             $"{CardName}: sacrifice self + grant chosen creature indestructible EOT",
             rc =>
             {
-                SacrificeSelf(card, owner, continuousEffects?.EventBus);
+                var continuousEffectsInPlay = ResolvingGame.Effects(rc, continuousEffects);
+                SacrificeSelf(card, owner, continuousEffectsInPlay?.EventBus);
 
-                if (continuousEffects == null) return;
+                if (continuousEffectsInPlay == null) return;
                 if (!_chosen.TryGetValue(card, out var box) || box.Value == null) return;
 
-                ResolvingGame.Effects(rc, continuousEffects).Register(
+                continuousEffectsInPlay.Register(
                     new GrantKeywordUntilEndOfTurnEffect(box.Value, "Indestructible"));
             });
 

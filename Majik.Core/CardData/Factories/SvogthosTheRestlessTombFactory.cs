@@ -74,9 +74,10 @@ public static class SvogthosTheRestlessTombFactory
             $"{CardName}: becomes a */* black and green Plant Zombie creature until EOT (still a land)",
             rc =>
             {
-                if (effects == null) return; // shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // shape-only path
 
-                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land,
                     keywords: Array.Empty<string>(),
                     subtypes: new[] { CardSubtype.Plant, CardSubtype.Zombie },
@@ -84,14 +85,14 @@ public static class SvogthosTheRestlessTombFactory
                     expiresAtEndOfTurn: true));
 
                 // CR 604.3 / 613.2 Layer 7a — P/T = creature cards in graveyard.
-                ResolvingGame.Effects(rc, effects).Register(new CdaPowerToughnessEffect(
+                effectsInPlay.Register(new CdaPowerToughnessEffect(
                     source: land,
                     powerOf: GraveyardCreatureCount,
                     toughnessOf: GraveyardCreatureCount,
                     expiresAtEndOfTurn: true));
 
                 // CR 613.1e Layer 5 — black and green body.
-                ResolvingGame.Effects(rc, effects).Register(new SetColorsEffect(
+                effectsInPlay.Register(new SetColorsEffect(
                     source: land,
                     scope: pm => ReferenceEquals(pm, land),
                     colors: new[] { ManaColor.Black, ManaColor.Green },

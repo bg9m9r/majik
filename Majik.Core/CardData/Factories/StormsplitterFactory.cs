@@ -213,12 +213,13 @@ public static class StormsplitterFactory
             $"{CardName}: exile token at next end step",
             rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 if (token.Zone != ZoneType.Battlefield) return;
                 if (!controller.Zones.Battlefield.GetCards().Contains(token)) return;
 
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
-                    ResolvingGame.Zones(rc, zoneService).MoveCard(token, ZoneType.Battlefield, ZoneType.Exile, controller);
+                    zoneServiceInPlay.MoveCard(token, ZoneType.Battlefield, ZoneType.Exile, controller);
                 }
                 else
                 {

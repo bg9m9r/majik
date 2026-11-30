@@ -148,6 +148,7 @@ public static class FallenShinobiFactory
             + "play-without-paying EOT grant",
             rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 var victim = capturedDamaged;
                 if (victim == null) return;
 
@@ -161,9 +162,9 @@ public static class FallenShinobiFactory
 
                 foreach (var top in topCards)
                 {
-                    if (zoneService != null)
+                    if (zoneServiceInPlay != null)
                     {
-                        ResolvingGame.Zones(rc, zoneService).MoveCard(top, ZoneType.Library, ZoneType.Exile);
+                        zoneServiceInPlay.MoveCard(top, ZoneType.Library, ZoneType.Exile);
                     }
                     else
                     {

@@ -273,6 +273,7 @@ public static class GoryosVengeanceFactory
             $"{CardName}: exile {pick.Name} at next end step",
             rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 if (pick.Zone != ZoneType.Battlefield) return;
                 if ((pick as Majik.Core.Cards.Card)?.ZoneChangeCount != enteredAs) return;
                 var battlefield = pick.Controller?.Zones.Battlefield;
@@ -283,9 +284,9 @@ public static class GoryosVengeanceFactory
                 // exile. ZoneService routes the publish when supplied.
                 var bfPlayer = pick.Controller!;
                 var exileOwner = pick.Owner ?? caster;
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
-                    ResolvingGame.Zones(rc, zoneService).MoveCard(
+                    zoneServiceInPlay.MoveCard(
                         pick, ZoneType.Battlefield, ZoneType.Exile, exileOwner);
                 }
                 else

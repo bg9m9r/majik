@@ -51,10 +51,11 @@ public static class NeedleSpiresFactory
             $"{CardName}: becomes 2/1 red and white Elemental creature with double strike until EOT (still a land)",
             rc =>
             {
-                if (effects == null) return;
-                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleAnimateEffect(
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return;
+                effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land, new[] { "Double Strike" }));
-                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleBecomesPTEffect(land, 2, 1));
+                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, 2, 1));
             });
 
         land.AddAbility(new ActivatedAbility(

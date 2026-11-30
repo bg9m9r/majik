@@ -106,16 +106,17 @@ public static class SelflessSpiritFactory
             $"{CardName}: sacrifice self + grant team indestructible EOT",
             rc =>
             {
-                SacrificeSelf(card, owner, continuousEffects?.EventBus);
+                var continuousEffectsInPlay = ResolvingGame.Effects(rc, continuousEffects);
+                SacrificeSelf(card, owner, continuousEffectsInPlay?.EventBus);
 
-                if (continuousEffects == null) return;
+                if (continuousEffectsInPlay == null) return;
 
                 foreach (var creature in owner.Zones.Battlefield
                     .GetCards()
                     .OfType<Creature>()
                     .ToList())
                 {
-                    ResolvingGame.Effects(rc, continuousEffects).Register(
+                    continuousEffectsInPlay.Register(
                         new GrantKeywordUntilEndOfTurnEffect(creature, "Indestructible"));
                 }
             });

@@ -95,8 +95,9 @@ public static class RestlessApparitionFactory
             $"{CardName}: this creature gets +{PumpAmount}/+{PumpAmount} until end of turn",
             rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
-                ResolvingGame.Effects(rc, effects).Register(new PumpUntilEndOfTurnEffect(card, PumpAmount, PumpAmount));
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
+                effectsInPlay.Register(new PumpUntilEndOfTurnEffect(card, PumpAmount, PumpAmount));
             });
 
         card.AddAbility(new ActivatedAbility(

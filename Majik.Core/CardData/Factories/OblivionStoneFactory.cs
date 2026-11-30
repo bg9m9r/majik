@@ -177,6 +177,7 @@ public static class OblivionStoneFactory
             $"{CardName}: destroy each nonland permanent without a fate counter; remove all fate counters",
             ctx =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                 // Self-sac stub — perform the zone move so visible state
                 // matches CR 701.16 BEFORE the sweep scans the battlefield.
                 // When a bus is wired (prod effects-aware build) route through
@@ -186,9 +187,9 @@ public static class OblivionStoneFactory
                 // so this no-ops there (single publish either way).
                 if (stone.Zone == ZoneType.Battlefield)
                 {
-                    if (eventBus != null)
+                    if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(stone, stone.Controller ?? owner, ResolvingGame.EventBus(ctx, eventBus));
+                        Fx.Sacrifice(stone, stone.Controller ?? owner, eventBusInPlay);
                     }
                     else
                     {

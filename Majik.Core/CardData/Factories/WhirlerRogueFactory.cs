@@ -182,7 +182,8 @@ public static class WhirlerRogueFactory
             $"{CardName}: target creature can't be blocked this turn",
             rc =>
             {
-                if (effects == null) return; // shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // shape-only path
 
                 if (unblockableAbility == null) return;
                 if (unblockableAbility.ChosenTargets.Count == 0) return;
@@ -194,7 +195,7 @@ public static class WhirlerRogueFactory
                     return; // target left the battlefield in response
 
                 // expiresAtEndOfTurn defaults to true → "this turn".
-                ResolvingGame.Effects(rc, effects).Register(new CombatRestrictionEffect(
+                effectsInPlay.Register(new CombatRestrictionEffect(
                     CombatRestriction.CannotBeBlocked,
                     target: target));
             });

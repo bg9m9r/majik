@@ -139,10 +139,11 @@ public static class VexingBaubleFactory
             $"{CardName}: counter the free spell",
             rc =>
             {
+                var stackInPlay = ResolvingGame.Stack(rc, stack);
                 var spell = capturedFreeSpell;
                 capturedFreeSpell = null;
-                if (spell == null || stack == null) return;
-                Majik.Core.Primitives.Fx.Counter(ResolvingGame.Stack(rc, stack), spell);
+                if (spell == null || stackInPlay == null) return;
+                Majik.Core.Primitives.Fx.Counter(stackInPlay, spell);
             });
 
         var counterTrigger = new TriggeredAbility(

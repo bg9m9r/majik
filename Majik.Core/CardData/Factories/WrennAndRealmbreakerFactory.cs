@@ -140,6 +140,7 @@ public static class WrennAndRealmbreakerFactory
                 "Wrenn and Realmbreaker: -2 — reanimate a nonland permanent card from a graveyard.",
                 rc =>
                 {
+                    var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                     // The graveyards to scan are read from the LIVE resolution
                     // context (rc.Game.AllPlayers, CR 102.1 / 800.4a) at
                     // resolution rather than a factory-captured resolver that is
@@ -157,9 +158,9 @@ public static class WrennAndRealmbreakerFactory
                             .FirstOrDefault(c => !c.HasType(CardType.Land));
                         if (pick == null) continue;
 
-                        if (zoneService != null)
+                        if (zoneServiceInPlay != null)
                         {
-                            ResolvingGame.Zones(rc, zoneService).MoveCard(pick, ZoneType.Graveyard, ZoneType.Battlefield, owner);
+                            zoneServiceInPlay.MoveCard(pick, ZoneType.Graveyard, ZoneType.Battlefield, owner);
                         }
                         else
                         {

@@ -137,6 +137,8 @@ public static class GlintHawkFactory
             "Glint Hawk — sacrifice it unless you return an artifact you control to its owner's hand",
             rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
+                var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 if (etbTrigger == null) return;
 
                 var chosen = etbTrigger.ChosenTargets;
@@ -155,9 +157,9 @@ public static class GlintHawkFactory
                     var targetOwner = target.Owner;
                     if (targetOwner != null)
                     {
-                        if (zoneService != null)
+                        if (zoneServiceInPlay != null)
                         {
-                            ResolvingGame.Zones(rc, zoneService).MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
+                            zoneServiceInPlay.MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
                         }
                         else
                         {
@@ -177,9 +179,9 @@ public static class GlintHawkFactory
                 // (CR 701.15c). Only sacrifice if it's still on the battlefield.
                 if (card.Zone != ZoneType.Battlefield) return;
 
-                if (eventBus != null)
+                if (eventBusInPlay != null)
                 {
-                    Fx.Sacrifice(card, card.Controller ?? owner, ResolvingGame.EventBus(rc, eventBus));
+                    Fx.Sacrifice(card, card.Controller ?? owner, eventBusInPlay);
                 }
                 else
                 {

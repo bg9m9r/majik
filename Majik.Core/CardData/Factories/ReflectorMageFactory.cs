@@ -122,6 +122,8 @@ public static class ReflectorMageFactory
             "Reflector Mage — bounce target creature an opponent controls to its owner's hand",
             rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
+                var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 if (etbTrigger == null) return;
 
                 var chosen = etbTrigger.ChosenTargets;
@@ -138,10 +140,10 @@ public static class ReflectorMageFactory
                 if (targetOwner == null) return;
 
                 // CR 701.10 — return to owner's hand.
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
                     // Full path: replacement bus fires, CardMovedEvent published.
-                    ResolvingGame.Zones(rc, zoneService).MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
+                    zoneServiceInPlay.MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
                 }
                 else
                 {
@@ -176,7 +178,7 @@ public static class ReflectorMageFactory
                     // receives is therefore the controller's NEXT turn
                     // (CR 702 — "your next turn" reads as the controller's,
                     // not the affected player's).
-                    if (eventBus != null)
+                    if (eventBusInPlay != null)
                     {
                         var benController = card.Controller ?? owner;
                         Action<TurnStartedEvent>? handler = null;
@@ -184,9 +186,9 @@ public static class ReflectorMageFactory
                         {
                             if (!ReferenceEquals(ev.Player, benController)) return;
                             CastingRestrictions.RemoveNamedCardBlock(card);
-                            if (handler != null) eventBus.Unsubscribe<TurnStartedEvent>(handler);
+                            if (handler != null) eventBusInPlay.Unsubscribe<TurnStartedEvent>(handler);
                         };
-                        ResolvingGame.EventBus(rc, eventBus).Subscribe<TurnStartedEvent>(handler);
+                        eventBusInPlay.Subscribe<TurnStartedEvent>(handler);
                     }
                 }
             });

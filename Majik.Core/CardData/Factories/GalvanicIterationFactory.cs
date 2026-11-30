@@ -123,7 +123,9 @@ public static class GalvanicIterationFactory
                 $"{CardName}: register delayed 'copy next instant/sorcery you cast' trigger",
                 rc =>
                 {
-                    if (triggers == null || stack == null) return;
+                    var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
+                    var stackInPlay = ResolvingGame.Stack(rc, stack);
+                    if (triggersInPlay == null || stackInPlay == null) return;
 
                     // The triggering spell is captured into a closure by the
                     // condition — same plumbing as NextSpellCopyTemplate. The
@@ -150,7 +152,7 @@ public static class GalvanicIterationFactory
                         ctx =>
                         {
                             if (captured is null) return;
-                            SpellCopier.PushCopyOfTopSpell(ResolvingGame.Stack(ctx, stack), captured);
+                            SpellCopier.PushCopyOfTopSpell(stackInPlay, captured);
                         });
 
                     var delayed = new DelayedTriggeredAbility(
@@ -158,7 +160,7 @@ public static class GalvanicIterationFactory
                         controller: caster,
                         condition: condition,
                         effects: new IEffect[] { copyEffect });
-                    ResolvingGame.Triggers(rc, triggers).RegisterDelayed(delayed);
+                    triggersInPlay.RegisterDelayed(delayed);
                 }),
         };
     }

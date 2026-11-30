@@ -224,6 +224,7 @@ public static class KayasGuileFactory
         IEventBus? eventBus) =>
         Effect.WithContext($"{CardName}: each opponent sacrifices a creature of their choice", rc =>
         {
+            var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
             var players = p.AllPlayers is { Count: > 0 } fresh ? fresh : allPlayers;
             if (players == null) return;
 
@@ -266,7 +267,7 @@ public static class KayasGuileFactory
                 // bypassing Indestructible / regeneration. With a bus, publish
                 // a PermanentSacrificedEvent crediting the affected opponent
                 // (CR 701.16a) for aristocrat payoffs.
-                if (eventBus != null) Fx.Sacrifice(pick, pl, ResolvingGame.EventBus(rc, eventBus));
+                if (eventBusInPlay != null) Fx.Sacrifice(pick, pl, eventBusInPlay);
                 else Fx.Sacrifice(pick);
             }
         });

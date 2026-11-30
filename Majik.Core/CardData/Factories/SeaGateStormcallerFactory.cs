@@ -148,7 +148,9 @@ public static class SeaGateStormcallerFactory
             $"{CardName}: register delayed 'copy next instant/sorcery (MV≤{MaxCopyableManaValue}) you cast this turn' trigger",
             rc =>
             {
-                if (triggers == null || stack == null) return;
+                var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
+                var stackInPlay = ResolvingGame.Stack(rc, stack);
+                if (triggersInPlay == null || stackInPlay == null) return;
 
                 var controller = card.Controller ?? owner;
 
@@ -156,7 +158,7 @@ public static class SeaGateStormcallerFactory
                 // spell twice; otherwise once. Snapshot now (ETB resolution).
                 var copyCount = card.WasKicked ? 2 : 1;
 
-                RegisterDelayedCopy(ResolvingGame.Triggers(rc, triggers), ResolvingGame.Stack(rc, stack), controller, copyCount);
+                RegisterDelayedCopy(triggersInPlay, stackInPlay, controller, copyCount);
             });
 
         var etbTrigger = new TriggeredAbility(

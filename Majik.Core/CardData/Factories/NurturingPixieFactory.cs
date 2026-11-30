@@ -122,6 +122,7 @@ public static class NurturingPixieFactory
             $"{CardName} — return up to one non-Faerie nonland permanent you control to hand, then grow if returned",
             rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 if (etbTrigger == null) return;
 
                 // "Up to one target" — zero chosen is legal (CR 115.1c); the
@@ -146,10 +147,10 @@ public static class NurturingPixieFactory
                 if (targetOwner == null) return;
 
                 // CR 701.10 — return to owner's hand.
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
                     // Full path: replacement bus fires, CardMovedEvent published.
-                    ResolvingGame.Zones(rc, zoneService).MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
+                    zoneServiceInPlay.MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
                 }
                 else
                 {

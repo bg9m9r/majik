@@ -237,6 +237,7 @@ public static class KappaCannoneerFactory
             $"{CardName}: +1/+1 counter + can't be blocked this turn",
             rc =>
             {
+                var continuousEffectsInPlay = ResolvingGame.Effects(rc, continuousEffects);
                 if (card.Zone != ZoneType.Battlefield) return;
 
                 // CR 122.1c — counter placement (routed through
@@ -249,9 +250,9 @@ public static class KappaCannoneerFactory
                 // validator directly (Apply is a no-op for restrictions).
                 // EOT cleanup runs via ContinuousEffectsService's
                 // expiresAtEndOfTurn pipeline (CR 514.2).
-                if (continuousEffects != null)
+                if (continuousEffectsInPlay != null)
                 {
-                    ResolvingGame.Effects(rc, continuousEffects).Register(new CombatRestrictionEffect(
+                    continuousEffectsInPlay.Register(new CombatRestrictionEffect(
                         CombatRestriction.CannotBeBlocked,
                         target: card,
                         expiresAtEndOfTurn: true));

@@ -229,6 +229,7 @@ public static class YorionSkyNomadFactory
                 $"{CardName} — return {exiled.Count} exiled card(s) to the battlefield",
                 rc =>
                 {
+                    var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                     foreach (var card in exiled)
                     {
                         // CR 111.8 — tokens that left the battlefield
@@ -236,9 +237,9 @@ public static class YorionSkyNomadFactory
                         // pile it has since been removed by SBAs.
                         if (card.Zone != ZoneType.Exile) continue;
 
-                        if (zoneService != null)
+                        if (zoneServiceInPlay != null)
                         {
-                            ResolvingGame.Zones(rc, zoneService).MoveCard(card, ZoneType.Exile, ZoneType.Battlefield, owner);
+                            zoneServiceInPlay.MoveCard(card, ZoneType.Exile, ZoneType.Battlefield, owner);
                         }
                         else
                         {

@@ -141,7 +141,8 @@ public static class WishclawTalismanFactory
             "Wishclaw Talisman: an opponent gains control of this",
             rc =>
             {
-                if (effects == null || opponentChooser == null) return;
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null || opponentChooser == null) return;
                 if (card.Zone != ZoneType.Battlefield) return;
 
                 var newController = opponentChooser();
@@ -151,7 +152,7 @@ public static class WishclawTalismanFactory
                 // CR 613.2 — Layer 2 control-changing effect. Permanent.Controller
                 // is left untouched; ContinuousEffectsService.EffectiveController
                 // returns the new controller while the effect is active.
-                ResolvingGame.Effects(rc, effects).Register(new ControlChangeEffect(card, newController));
+                effectsInPlay.Register(new ControlChangeEffect(card, newController));
             });
 
         var activated = new ActivatedAbility(

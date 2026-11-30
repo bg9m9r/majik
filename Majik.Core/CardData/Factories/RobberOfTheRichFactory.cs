@@ -156,6 +156,7 @@ public static class RobberOfTheRichFactory
             "Robber of the Rich: exile top of defending player's library + may-cast grant",
             rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 var defender = capturedDefender;
                 if (defender == null) return;
 
@@ -172,9 +173,9 @@ public static class RobberOfTheRichFactory
                 var top = defender.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null) return;
 
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
-                    ResolvingGame.Zones(rc, zoneService).MoveCard(top, ZoneType.Library, ZoneType.Exile);
+                    zoneServiceInPlay.MoveCard(top, ZoneType.Library, ZoneType.Exile);
                 }
                 else
                 {

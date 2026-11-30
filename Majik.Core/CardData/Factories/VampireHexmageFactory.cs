@@ -125,6 +125,7 @@ public static class VampireHexmageFactory
             $"{CardName}: sacrifice self + remove all counters from target permanent",
             rc =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 // Sacrifice payment — battlefield → owner's graveyard.
                 // CR 701.16a — route through the bus-aware Fx.Sacrifice overload
                 // when a bus is wired so PermanentSacrificedEvent fires; bus-less
@@ -132,7 +133,7 @@ public static class VampireHexmageFactory
                 if (card.Zone == ZoneType.Battlefield)
                 {
                     var controller = card.Controller ?? owner;
-                    if (eventBus != null) Primitives.Fx.Sacrifice(card, controller, ResolvingGame.EventBus(rc, eventBus));
+                    if (eventBusInPlay != null) Primitives.Fx.Sacrifice(card, controller, eventBusInPlay);
                     else Primitives.Fx.Sacrifice(card);
                 }
 

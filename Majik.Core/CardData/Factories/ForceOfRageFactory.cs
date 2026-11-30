@@ -156,6 +156,7 @@ public static class ForceOfRageFactory
             $"{CardName} — sacrifice the three Elemental tokens at next end step",
             rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 foreach (var tok in spawned)
                 {
                     if (tok.Zone != ZoneType.Battlefield) continue;
@@ -165,9 +166,9 @@ public static class ForceOfRageFactory
 
                     var bfPlayer = tok.Controller!;
                     var graveyardOwner = tok.Owner ?? caster;
-                    if (zoneService != null)
+                    if (zoneServiceInPlay != null)
                     {
-                        ResolvingGame.Zones(rc, zoneService).MoveCard(
+                        zoneServiceInPlay.MoveCard(
                             tok, ZoneType.Battlefield, ZoneType.Graveyard, bfPlayer);
                     }
                     else

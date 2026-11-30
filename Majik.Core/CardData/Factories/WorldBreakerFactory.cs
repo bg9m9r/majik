@@ -276,6 +276,7 @@ public static class WorldBreakerFactory
             $"{CardName}: exile from graveyard, return to owner's hand",
             ctx =>
             {
+                var zonesInPlay = ResolvingGame.Zones(ctx, zones);
                 // Live source (the bearer after a RebindTo; otherwise this
                 // World Breaker) drives "this card" + "its owner".
                 var self = (ctx.Source as ICard) ?? card;
@@ -284,9 +285,9 @@ public static class WorldBreakerFactory
                 if (self.Zone != ZoneType.Graveyard) return ValueTask.CompletedTask;
 
                 // Cost half — exile self from owner's graveyard.
-                if (zones != null)
+                if (zonesInPlay != null)
                 {
-                    ResolvingGame.Zones(ctx, zones).MoveCard(self, ZoneType.Graveyard, ZoneType.Exile);
+                    zonesInPlay.MoveCard(self, ZoneType.Graveyard, ZoneType.Exile);
                 }
                 else
                 {
@@ -299,9 +300,9 @@ public static class WorldBreakerFactory
                 // hand. CR 701.20 — "return … to its owner's hand". The
                 // exile zone we just moved through is the staging post
                 // for the cost; the hand move is the printed effect.
-                if (zones != null)
+                if (zonesInPlay != null)
                 {
-                    ResolvingGame.Zones(ctx, zones).MoveCard(self, ZoneType.Exile, ZoneType.Hand, cardOwner);
+                    zonesInPlay.MoveCard(self, ZoneType.Exile, ZoneType.Hand, cardOwner);
                 }
                 else
                 {

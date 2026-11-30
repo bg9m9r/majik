@@ -120,6 +120,7 @@ public static class DaringWaveriderFactory
             "Daring Waverider — you may cast target instant or sorcery with mana value 4 or less from your graveyard without paying its mana cost; exile it instead of putting it in the graveyard",
             rc =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 if (etb == null) return;
                 var chosen = etb.ChosenTargets;
                 // "you may cast target … card" — optional. No target → no-op.
@@ -146,7 +147,7 @@ public static class DaringWaveriderFactory
                 // CR 514.2 — schedule cleanup. If the granted card was never
                 // cast, clear the grant on the first Cleanup step. No bus → no
                 // auto-cleanup (shape-only path; callers manage EOT).
-                if (eventBus == null) return;
+                if (eventBusInPlay == null) return;
 
                 Action<StepStartedEvent>? handler = null;
                 handler = e =>
@@ -154,9 +155,9 @@ public static class DaringWaveriderFactory
                     if (e.StepType != StepStateType.Cleanup) return;
                     // Only clear if it is still in the graveyard (uncast).
                     if (target.Zone == ZoneType.Graveyard) target.ClearRuntimeFlashback();
-                    if (handler != null) eventBus.Unsubscribe(handler);
+                    if (handler != null) eventBusInPlay.Unsubscribe(handler);
                 };
-                ResolvingGame.EventBus(rc, eventBus).Subscribe(handler);
+                eventBusInPlay.Subscribe(handler);
             });
 
         etb = new TriggeredAbility(

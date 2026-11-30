@@ -80,6 +80,7 @@ public static class WrennsResolveFactory
         {
             Effect.WithContext("Wrenn's Resolve: draw two cards, exile them at next end step.", rc =>
             {
+                var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
                 // ----------------------------------------------------------
                 // CR 121.1 — "Draw two cards." Two simple top-of-library
                 // draws. Empty library mid-draw flags the player for the
@@ -99,7 +100,7 @@ public static class WrennsResolveFactory
                     drawn.Add(top);
                 }
 
-                if (drawn.Count == 0 || triggers == null)
+                if (drawn.Count == 0 || triggersInPlay == null)
                 {
                     return;
                 }
@@ -143,7 +144,7 @@ public static class WrennsResolveFactory
                                   && e.Timestamp > resolvedAt),
                     effects: new IEffect[] { exileEffect });
 
-                ResolvingGame.Triggers(rc, triggers).RegisterDelayed(delayed);
+                triggersInPlay.RegisterDelayed(delayed);
             }),
         };
     }

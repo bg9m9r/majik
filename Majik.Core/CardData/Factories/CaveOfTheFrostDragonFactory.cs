@@ -145,14 +145,15 @@ public static class CaveOfTheFrostDragonFactory
             $"{CardName}: becomes 3/4 white Dragon creature with flying until EOT (still a land)",
             rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature type, Dragon subtype, Flying.
                 // Printed Land type stays ("it's still a land").
-                ResolvingGame.Effects(rc, effects).Register(new CaveOfTheFrostDragonAnimateEffect(land));
+                effectsInPlay.Register(new CaveOfTheFrostDragonAnimateEffect(land));
 
                 // Layer 7b — set base P/T 3/4.
-                ResolvingGame.Effects(rc, effects).Register(new CaveOfTheFrostDragonBecomesPTEffect(land, Power, Toughness));
+                effectsInPlay.Register(new CaveOfTheFrostDragonBecomesPTEffect(land, Power, Toughness));
             });
 
         land.AddAbility(new ActivatedAbility(

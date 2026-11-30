@@ -125,8 +125,9 @@ public static class GingerbruteFactory
             $"{CardName}: can't be blocked this turn except by creatures with haste (CR 509.1b)",
             rc =>
             {
-                if (effects == null) return;
-                ResolvingGame.Effects(rc, effects).Register(new HasteOnlyBlockableUntilEndOfTurnEffect(card));
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return;
+                effectsInPlay.Register(new HasteOnlyBlockableUntilEndOfTurnEffect(card));
             });
 
         var evasionAbility = new ActivatedAbility(

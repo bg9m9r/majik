@@ -215,6 +215,7 @@ public static class BloodsoakedChampionFactory
             $"{CardName}: return self from graveyard to battlefield (Raid)",
             rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 // Re-check zone at resolution — only returns from the owner's
                 // graveyard (printed "from your graveyard"). Off-zone
                 // activations are no-op-shaped while engine zone-scoping is
@@ -223,11 +224,11 @@ public static class BloodsoakedChampionFactory
                 if (!ReferenceEquals(card.Owner, owner)) return;
                 if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
 
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
                     // ZoneService.MoveCard fires ETB triggers + replacements
                     // (CR 603.6a).
-                    ResolvingGame.Zones(rc, zoneService).MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
+                    zoneServiceInPlay.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
                 }
                 else
                 {

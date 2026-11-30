@@ -137,6 +137,7 @@ public static class CuriousCadaverFactory
             $"{CardName}: return from graveyard to hand (sacrifice-a-Clue trigger)",
             rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 // CR 603.6d — re-check zone at resolution. If Curious Cadaver
                 // has left the graveyard since the trigger was put on the
                 // stack, do nothing.
@@ -144,11 +145,11 @@ public static class CuriousCadaverFactory
                 if (!ReferenceEquals(card.Owner, owner)) return;
                 if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
 
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
                     // ZoneService.MoveCard fires zone-change events (CR 603.6a)
                     // so portal/log subscribers see the recursion.
-                    ResolvingGame.Zones(rc, zoneService).MoveCard(card, ZoneType.Graveyard, ZoneType.Hand, owner);
+                    zoneServiceInPlay.MoveCard(card, ZoneType.Graveyard, ZoneType.Hand, owner);
                 }
                 else
                 {

@@ -164,13 +164,14 @@ public static class EscapeTunnelFactory
             $"{CardName}: target creature (power <= 2) can't be blocked this turn",
             rc =>
             {
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (unblockableAbility == null) return;
 
                 // Self-sacrifice — the {T},Sacrifice cost; inlined because the
                 // generic sacrifice payment is a no-op stub.
                 SacrificeToOwnersGraveyard(land);
 
-                if (effects == null) return; // shape-only path
+                if (effectsInPlay == null) return; // shape-only path
 
                 if (unblockableAbility.ChosenTargets.Count == 0) return;
                 if (unblockableAbility.ChosenTargets[0].Count == 0) return;
@@ -183,7 +184,7 @@ public static class EscapeTunnelFactory
                     return; // CR 608.2b — "power 2 or less" restriction failed
 
                 // expiresAtEndOfTurn defaults to true → "this turn".
-                ResolvingGame.Effects(rc, effects).Register(new CombatRestrictionEffect(
+                effectsInPlay.Register(new CombatRestrictionEffect(
                     CombatRestriction.CannotBeBlocked,
                     target: target));
             });

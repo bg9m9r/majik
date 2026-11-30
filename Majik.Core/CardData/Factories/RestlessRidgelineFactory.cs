@@ -155,19 +155,20 @@ public static class RestlessRidgelineFactory
             $"{CardName}: becomes {AnimatedPower}/{AnimatedToughness} red and green Dinosaur creature until EOT (still a land)",
             rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature type + Dinosaur subtype. No printed
                 // keywords on the animated body. Printed Land type stays
                 // ("it's still a land", CR 613.1c).
-                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land,
                     keywords: Array.Empty<string>(),
                     subtypes: new[] { CardSubtype.Dinosaur },
                     extraTypes: null));
 
                 // Layer 7b — set base P/T 3/4.
-                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
                     land, AnimatedPower, AnimatedToughness));
             });
 

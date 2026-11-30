@@ -131,14 +131,15 @@ public static class ForbiddingWatchtowerFactory
             $"{CardName}: becomes 1/5 white Soldier creature until EOT (still a land)",
             rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature type + Soldier subtype. Printed
                 // Land type stays ("it's still a land").
-                ResolvingGame.Effects(rc, effects).Register(new ForbiddingWatchtowerAnimateEffect(land));
+                effectsInPlay.Register(new ForbiddingWatchtowerAnimateEffect(land));
 
                 // Layer 7b — set base P/T 1/5.
-                ResolvingGame.Effects(rc, effects).Register(new ForbiddingWatchtowerBecomesPTEffect(land, Power, Toughness));
+                effectsInPlay.Register(new ForbiddingWatchtowerBecomesPTEffect(land, Power, Toughness));
             });
 
         land.AddAbility(new ActivatedAbility(

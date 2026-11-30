@@ -392,18 +392,19 @@ public static class EmperorOfBonesFactory
                 $"{CardName}: sacrifice {pick.Name} at next end step",
                 rc =>
                 {
+                    var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                     if (pick.Zone != ZoneType.Battlefield) return;
                     var bfPlayer = pick.Controller;
                     if (bfPlayer == null) return;
                     if (!bfPlayer.Zones.Battlefield.GetCards().Contains(pick)) return;
 
-                    if (zoneService != null)
+                    if (zoneServiceInPlay != null)
                     {
                         // CR 701.16 — sacrifice routes through ZoneService
                         // so the finality counter's die-redirect (registered
                         // on the same bus) rewrites Battlefield → Graveyard
                         // to Battlefield → Exile.
-                        ResolvingGame.Zones(rc, zoneService).MoveCard(
+                        zoneServiceInPlay.MoveCard(
                             pick, ZoneType.Battlefield, ZoneType.Graveyard, bfPlayer);
                     }
                     else

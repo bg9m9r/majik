@@ -51,10 +51,11 @@ public static class StirringWildwoodFactory
             $"{CardName}: becomes 3/4 green and white Elemental creature with reach until EOT (still a land)",
             rc =>
             {
-                if (effects == null) return;
-                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleAnimateEffect(
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return;
+                effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land, new[] { "Reach" }));
-                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleBecomesPTEffect(land, 3, 4));
+                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, 3, 4));
             });
 
         land.AddAbility(new ActivatedAbility(

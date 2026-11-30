@@ -138,6 +138,7 @@ public static class SaffiEriksdotterFactory
             $"{CardName}: sacrifice → arm reanimate-on-death delayed trigger",
             rc =>
             {
+                var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
                 if (sacAbility == null) return;
 
                 // Self-sacrifice happens as part of the activated
@@ -161,7 +162,7 @@ public static class SaffiEriksdotterFactory
                 // happened (cost was paid + resolution body executed),
                 // matching the shape-only posture every other
                 // delayed-trigger card uses.
-                if (triggers == null) return;
+                if (triggersInPlay == null) return;
 
                 var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
                 var reanimateEffect = Effect.WithContext(
@@ -195,7 +196,7 @@ public static class SaffiEriksdotterFactory
                                   && e.Timestamp > resolvedAt),
                     effects: new IEffect[] { reanimateEffect });
 
-                ResolvingGame.Triggers(rc, triggers).RegisterDelayed(delayed);
+                triggersInPlay.RegisterDelayed(delayed);
             });
 
         sacAbility = new ActivatedAbility(

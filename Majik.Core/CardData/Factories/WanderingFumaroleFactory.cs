@@ -77,19 +77,20 @@ public static class WanderingFumaroleFactory
             $"{CardName}: becomes 1/4 blue and red Elemental creature with \"{{0}}: Switch P/T\" until EOT (still a land)",
             rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature + Elemental. Printed Land stays
                 // (CR 613.1c — "It's still a land").
-                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land, keywords: Array.Empty<string>()));
 
                 // Layer 7b — set base P/T 1/4.
-                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleBecomesPTEffect(land, 1, 4));
+                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, 1, 4));
 
                 // Layer 6 — grant "{0}: Switch this creature's power and
                 // toughness until end of turn" (CR 613.1f). EOT-expiring.
-                ResolvingGame.Effects(rc, effects).Register(new GrantAbilityEffect(
+                effectsInPlay.Register(new GrantAbilityEffect(
                     source: land,
                     targetSelector: () => land,
                     abilityFactory: bearer => new ActivatedAbility(
@@ -109,7 +110,7 @@ public static class WanderingFumaroleFactory
                                     // (shared cycle shim — see class xmldoc).
                                     if (bearer is Creature creature)
                                     {
-                                        ResolvingGame.Effects(ctx, effects).Register(new SwitchPTEffect(creature));
+                                        effectsInPlay.Register(new SwitchPTEffect(creature));
                                     }
                                 }),
                         }),

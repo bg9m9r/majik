@@ -140,6 +140,7 @@ public static class MatterReshaperFactory
             $"{CardName}: reveal top, permanent + mv <= 3 → battlefield, else → hand",
             rc =>
             {
+                var zonesInPlay = ResolvingGame.Zones(rc, zones);
                 // The dying card's controller drives the reveal target;
                 // for v1 we use the configured owner (which is also the
                 // initial controller). Control-change effects on a creature
@@ -184,14 +185,14 @@ public static class MatterReshaperFactory
                     ? ZoneType.Battlefield
                     : ZoneType.Hand;
 
-                if (zones != null)
+                if (zonesInPlay != null)
                 {
                     // CR 110.2a — when the card enters the battlefield, it
                     // does so under Matter Reshaper's controller (the
                     // controller who's resolving this trigger). Pass the
                     // controller through so ZoneService stamps it on the
                     // permanent.
-                    ResolvingGame.Zones(rc, zones).MoveCard(top, ZoneType.Library, destination,
+                    zonesInPlay.MoveCard(top, ZoneType.Library, destination,
                         destination == ZoneType.Battlefield ? owner : null);
                 }
                 else

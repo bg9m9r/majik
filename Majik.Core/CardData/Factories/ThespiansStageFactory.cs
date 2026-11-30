@@ -120,12 +120,13 @@ public static class ThespiansStageFactory
             $"{CardName}: becomes a copy of target land",
             rc =>
             {
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (copyAbility == null) return;
 
                 var controller = land.Controller ?? owner;
 
                 // No service wired — shape-only path (NamedCardFactory.Create).
-                if (effects == null) return;
+                if (effectsInPlay == null) return;
 
                 // CR 608.2b — read the chosen target; copy nothing if it's
                 // gone / illegal. Must be a permanent still on the battlefield
@@ -142,7 +143,7 @@ public static class ThespiansStageFactory
                 // has this ability" needs no special handling — the copy effect
                 // rewrites only the characteristics row, never land.Abilities,
                 // so the copy ability instance survives.
-                ResolvingGame.Effects(rc, effects).Register(new CopyCharacteristicsEffect(
+                effectsInPlay.Register(new CopyCharacteristicsEffect(
                     land, source, expiresAtEndOfTurn: false));
             });
 

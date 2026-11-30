@@ -101,15 +101,16 @@ public static class MishrasFactoryFactory
             $"{CardName}: becomes 2/2 Assembly-Worker artifact creature until EOT (still a land)",
             rc =>
             {
-                if (effects == null) return; // shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // shape-only path
 
-                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land,
                     keywords: Array.Empty<string>(),
                     subtypes: new[] { CardSubtype.AssemblyWorker },
                     extraTypes: new[] { CardType.Artifact }));
 
-                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
                     land, AnimatedPower, AnimatedToughness));
             });
 

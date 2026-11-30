@@ -130,6 +130,8 @@ public static class BallLightningFactory
             $"{CardName}: sacrifice this creature at the beginning of the end step",
             rc =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 if (card.Zone != ZoneType.Battlefield) return;
 
                 // CR 701.16 — sacrifice (battlefield → owner's graveyard,
@@ -139,13 +141,13 @@ public static class BallLightningFactory
                 // PermanentSacrificedEvent fires (CR 701.16a) crediting the
                 // controller as the sacrificing player — the seam aristocrat
                 // payoffs read.
-                if (eventBus != null)
+                if (eventBusInPlay != null)
                 {
-                    Fx.Sacrifice(card, card.Controller ?? owner, ResolvingGame.EventBus(rc, eventBus));
+                    Fx.Sacrifice(card, card.Controller ?? owner, eventBusInPlay);
                 }
-                else if (zoneService != null)
+                else if (zoneServiceInPlay != null)
                 {
-                    ResolvingGame.Zones(rc, zoneService).MoveCard(
+                    zoneServiceInPlay.MoveCard(
                         card, ZoneType.Battlefield, ZoneType.Graveyard, owner);
                 }
                 else

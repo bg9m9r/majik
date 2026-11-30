@@ -113,14 +113,15 @@ public static class FearOfTheDarkFactory
             $"{CardName}: gains menace and deathtouch until end of turn (CR 702.111 / 702.2)",
             rc =>
             {
-                if (continuousEffects == null) return;
+                var continuousEffectsInPlay = ResolvingGame.Effects(rc, continuousEffects);
+                if (continuousEffectsInPlay == null) return;
                 if (card.Zone != ZoneType.Battlefield) return;
 
                 // CR 702.111 — Menace (Layer 6 keyword grant, EOT, CR 514.2).
-                ResolvingGame.Effects(rc, continuousEffects).Register(
+                continuousEffectsInPlay.Register(
                     new GrantKeywordUntilEndOfTurnEffect(card, GrantedMenace));
                 // CR 702.2 — Deathtouch.
-                ResolvingGame.Effects(rc, continuousEffects).Register(
+                continuousEffectsInPlay.Register(
                     new GrantKeywordUntilEndOfTurnEffect(card, GrantedDeathtouch));
             });
 

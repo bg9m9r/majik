@@ -105,15 +105,16 @@ public static class StalkingStonesFactory
             $"{CardName}: becomes {AnimatedPower}/{AnimatedToughness} Elemental artifact creature indefinitely (still a land)",
             rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature + Artifact types + Elemental
                 // subtype. Printed Land type stays ("that's still a land",
                 // CR 613.1c).
-                ResolvingGame.Effects(rc, effects).Register(new StalkingStonesAnimateEffect(land));
+                effectsInPlay.Register(new StalkingStonesAnimateEffect(land));
 
                 // Layer 7b — set base P/T 3/3.
-                ResolvingGame.Effects(rc, effects).Register(new StalkingStonesBecomesPTEffect(
+                effectsInPlay.Register(new StalkingStonesBecomesPTEffect(
                     land, AnimatedPower, AnimatedToughness));
             });
 

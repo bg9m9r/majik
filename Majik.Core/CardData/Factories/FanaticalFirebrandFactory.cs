@@ -164,6 +164,7 @@ public static class FanaticalFirebrandFactory
             $"{CardName}: 1 damage to any target + sac self",
             ctx =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                 var subject = (ctx.Source as Permanent) ?? card;
 
                 // Sacrifice payment — battlefield → controller's graveyard.
@@ -179,7 +180,7 @@ public static class FanaticalFirebrandFactory
                     // the bus-aware Fx.Sacrifice overload when a bus is wired so
                     // PermanentSacrificedEvent fires; bus-less = move only.
                     var controller = subject.Controller ?? owner;
-                    if (eventBus != null) Fx.Sacrifice(subject, controller, ResolvingGame.EventBus(ctx, eventBus));
+                    if (eventBusInPlay != null) Fx.Sacrifice(subject, controller, eventBusInPlay);
                     else Fx.Sacrifice(subject);
                 }
 

@@ -113,6 +113,7 @@ public static class WeldingJarFactory
             $"{CardName}: regenerate target artifact (sacrifice self)",
             rc =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 // Self-sacrifice: Battlefield → Graveyard. Idempotent if
                 // somehow already off the battlefield (mirrors
                 // TormodsCryptFactory.SacrificeSelf shape).
@@ -128,9 +129,9 @@ public static class WeldingJarFactory
                 if (jar.Zone == ZoneType.Battlefield)
                 {
                     var controller = jar.Controller ?? owner;
-                    if (eventBus != null)
+                    if (eventBusInPlay != null)
                     {
-                        Majik.Core.Primitives.Fx.Sacrifice(jar, controller, ResolvingGame.EventBus(rc, eventBus));
+                        Majik.Core.Primitives.Fx.Sacrifice(jar, controller, eventBusInPlay);
                     }
                     else
                     {

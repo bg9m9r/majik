@@ -144,6 +144,7 @@ public static class RattlechainsFactory
             $"{CardName} — grant target Spirit hexproof EOT",
             rc =>
             {
+                var continuousEffectsInPlay = ResolvingGame.Effects(rc, continuousEffects);
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
                 if (chosen.Count == 0 || chosen[0].Count == 0) return;
@@ -157,9 +158,9 @@ public static class RattlechainsFactory
                 if (!target.HasSubtype(CardSubtype.Spirit)) return;
                 if (!ReferenceEquals(target.Controller, owner)) return;
 
-                if (continuousEffects == null) return;
+                if (continuousEffectsInPlay == null) return;
 
-                ResolvingGame.Effects(rc, continuousEffects).Register(
+                continuousEffectsInPlay.Register(
                     new GrantKeywordUntilEndOfTurnEffect(target, "Hexproof"));
             });
 

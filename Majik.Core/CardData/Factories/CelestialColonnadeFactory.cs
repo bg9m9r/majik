@@ -63,10 +63,11 @@ public static class CelestialColonnadeFactory
             $"{CardName}: becomes 4/4 white and blue Elemental creature with flying and vigilance until EOT (still a land)",
             rc =>
             {
-                if (effects == null) return;
-                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleAnimateEffect(
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return;
+                effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land, new[] { "Flying", "Vigilance" }));
-                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleBecomesPTEffect(land, 4, 4));
+                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, 4, 4));
             });
 
         land.AddAbility(new ActivatedAbility(

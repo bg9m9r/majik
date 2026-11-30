@@ -252,6 +252,7 @@ public static class PrismariCharmFactory
         ZoneService? zoneService) =>
         Effect.WithContext("Prismari Charm — return target nonland permanent to its owner's hand", rc =>
         {
+            var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
             if (p.Targets.Count <= ModeBounce) return;
             var slot = p.Targets[ModeBounce];
             if (slot.Count == 0) return;
@@ -270,9 +271,9 @@ public static class PrismariCharmFactory
             var controller = target.Controller ?? targetOwner;
 
             // CR 701.10 — return to owner's hand.
-            if (zoneService != null)
+            if (zoneServiceInPlay != null)
             {
-                ResolvingGame.Zones(rc, zoneService).MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
+                zoneServiceInPlay.MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
             }
             else
             {

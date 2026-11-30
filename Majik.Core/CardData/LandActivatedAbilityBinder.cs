@@ -1290,6 +1290,7 @@ public static class LandActivatedAbilityBinder
             $"{land.Name}: Earthbend {n} (animate target land you control)",
             rc =>
             {
+                var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
                 if (FirstChosen(ability) is not Land target) return;
                 // CR 608.2b — resolve-time legality recheck: the chosen land must
                 // still be on the battlefield and still controlled by the
@@ -1303,13 +1304,13 @@ public static class LandActivatedAbilityBinder
                 // return-tapped delayed trigger EarthbendAction newly attaches.
                 var before = target.Abilities.OfType<TriggeredAbility>().ToHashSet();
                 Majik.Core.Keywords.EarthbendAction.Apply(target, you, n, ResolvingGame.Effects(rc, effects));
-                if (triggers != null)
+                if (triggersInPlay != null)
                 {
                     foreach (var trig in target.Abilities.OfType<TriggeredAbility>())
                     {
                         if (!before.Contains(trig))
                         {
-                            ResolvingGame.Triggers(rc, triggers).RegisterTriggeredAbility(trig);
+                            triggersInPlay.RegisterTriggeredAbility(trig);
                         }
                     }
                 }
@@ -1759,7 +1760,8 @@ public static class LandActivatedAbilityBinder
             $"{land.Name}: install this-turn attack trigger → {count} {power}/{toughness} {color} {subtype} tokens per attack",
             rc =>
             {
-                if (triggers == null) return;
+                var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
+                if (triggersInPlay == null) return;
                 var ctrl = land.Controller ?? controller;
 
                 var tokenEffect = new Effect(
@@ -1778,7 +1780,7 @@ public static class LandActivatedAbilityBinder
                         if (sacrificeAtEndStep && minted.Count > 0)
                         {
                             ScheduleEndStepSacrifice(
-                                land, land.Controller ?? controller, triggers!, minted);
+                                land, land.Controller ?? controller, triggersInPlay!, minted);
                         }
                     });
 
@@ -1790,7 +1792,7 @@ public static class LandActivatedAbilityBinder
                     effects: new IEffect[] { tokenEffect },
                     activeZones: new[] { ZoneType.Battlefield });
 
-                ResolvingGame.Triggers(rc, triggers).RegisterTriggeredAbility(attackTrigger);
+                triggersInPlay.RegisterTriggeredAbility(attackTrigger);
 
                 // CR 603.7 — unregister the attack trigger at the next end step,
                 // modelling the printed "this turn" duration.
@@ -1805,9 +1807,9 @@ public static class LandActivatedAbilityBinder
                     {
                         new Effect(
                             $"{land.Name}: unregister attack-token trigger (EOT cleanup)",
-                            () => triggers.UnregisterTriggeredAbility(attackTrigger)),
+                            () => triggersInPlay.UnregisterTriggeredAbility(attackTrigger)),
                     });
-                ResolvingGame.Triggers(rc, triggers).RegisterDelayed(cleanup);
+                triggersInPlay.RegisterDelayed(cleanup);
             });
 
         land.AddAbility(new ActivatedAbility(

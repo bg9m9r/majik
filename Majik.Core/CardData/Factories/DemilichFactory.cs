@@ -171,6 +171,7 @@ public static class DemilichFactory
             $"{CardName}: exile two instants or sorceries from your graveyard (on cast)",
             async ctx =>
             {
+                var zonesInPlay = ResolvingGame.Zones(ctx, zones);
                 // CR 603.10b illegal-on-resolution recheck — re-pull the
                 // caster's graveyard at resolve time; the controller may
                 // have shifted from the cast moment to now.
@@ -219,9 +220,9 @@ public static class DemilichFactory
                     if (!pickCard.HasType(CardType.Instant)
                         && !pickCard.HasType(CardType.Sorcery)) continue;
 
-                    if (zones != null)
+                    if (zonesInPlay != null)
                     {
-                        ResolvingGame.Zones(ctx, zones).MoveCard(pickCard, ZoneType.Graveyard, ZoneType.Exile);
+                        zonesInPlay.MoveCard(pickCard, ZoneType.Graveyard, ZoneType.Exile);
                     }
                     else
                     {

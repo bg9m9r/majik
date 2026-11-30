@@ -107,6 +107,7 @@ public static class SnapcasterMageFactory
             "Snapcaster Mage — target instant or sorcery in your graveyard gains flashback until end of turn (cost = its mana cost)",
             rc =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 if (etb == null) return;
                 var chosen = etb.ChosenTargets;
                 if (chosen.Count == 0 || chosen[0].Count == 0) return;
@@ -128,16 +129,16 @@ public static class SnapcasterMageFactory
                 // and clear the grant when the first Cleanup step fires.
                 // No bus → no auto-cleanup (factory was built shape-only;
                 // callers manage EOT manually).
-                if (eventBus == null) return;
+                if (eventBusInPlay == null) return;
 
                 Action<StepStartedEvent>? handler = null;
                 handler = (e) =>
                 {
                     if (e.StepType != StepStateType.Cleanup) return;
                     target.ClearRuntimeFlashback();
-                    if (handler != null) eventBus.Unsubscribe(handler);
+                    if (handler != null) eventBusInPlay.Unsubscribe(handler);
                 };
-                ResolvingGame.EventBus(rc, eventBus).Subscribe(handler);
+                eventBusInPlay.Subscribe(handler);
             });
 
         etb = new TriggeredAbility(

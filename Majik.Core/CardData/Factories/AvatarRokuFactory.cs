@@ -155,6 +155,7 @@ public static class AvatarRokuFactory
             $"Firebending {amount}: add {amount} red mana until end of combat",
             rc =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 var controller = creature.Controller ?? owner;
 
                 // CR 106.4 — slot-level provenance (deferral #1). Tag each {R}
@@ -167,7 +168,7 @@ public static class AvatarRokuFactory
                 var fireToken = new object();
                 controller.AddManaToPool(redMana, provenanceSource: fireToken);
 
-                if (eventBus == null || amount <= 0) return;
+                if (eventBusInPlay == null || amount <= 0) return;
 
                 // CR 500.4 — "this mana lasts until end of combat." When the
                 // controller's end-of-combat step begins, drop the remaining
@@ -186,9 +187,9 @@ public static class AvatarRokuFactory
                     if (removable > 0)
                         controller.PayMana(ManaCost.Parse(new string('R', removable)));
 
-                    if (handler != null) eventBus.Unsubscribe(handler);
+                    if (handler != null) eventBusInPlay.Unsubscribe(handler);
                 };
-                ResolvingGame.EventBus(rc, eventBus).Subscribe(handler);
+                eventBusInPlay.Subscribe(handler);
             });
 
         var attackTrigger = new TriggeredAbility(

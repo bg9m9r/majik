@@ -171,9 +171,10 @@ public static class PyromancerAscensionFactory
             $"{CardName}: copy the just-cast instant or sorcery (CR 707.10)",
             rc =>
             {
+                var stackInPlay = ResolvingGame.Stack(rc, stack);
                 if (capturedSpell is null) return;
-                if (stack is null) return;
-                SpellCopier.PushCopyOfTopSpell(ResolvingGame.Stack(rc, stack), capturedSpell);
+                if (stackInPlay is null) return;
+                SpellCopier.PushCopyOfTopSpell(stackInPlay, capturedSpell);
             });
 
         var copyTrigger = new TriggeredAbility(

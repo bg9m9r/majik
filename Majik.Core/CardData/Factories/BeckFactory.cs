@@ -131,7 +131,8 @@ public static class BeckFactory
                 $"{CardName}: register 'whenever a creature enters this turn, you may draw a card' (CR 603.7e)",
                 rc =>
                 {
-                    if (triggers == null)
+                    var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
+                    if (triggersInPlay == null)
                     {
                         return;
                     }
@@ -160,7 +161,7 @@ public static class BeckFactory
                         condition: Triggers.OnAnyCreatureEntersBattlefield(),
                         effects: new IEffect[] { drawEffect });
 
-                    ResolvingGame.Triggers(rc, triggers).RegisterDelayed(delayed);
+                    triggersInPlay.RegisterDelayed(delayed);
                 }),
         };
     }

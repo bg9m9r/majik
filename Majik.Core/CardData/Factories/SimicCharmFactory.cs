@@ -209,7 +209,8 @@ public static class SimicCharmFactory
         ContinuousEffectsService? continuousEffects) =>
         Effect.WithContext("Simic Charm — permanents you control gain hexproof until end of turn", rc =>
         {
-            if (continuousEffects == null) return;
+            var continuousEffectsInPlay = ResolvingGame.Effects(rc, continuousEffects);
+            if (continuousEffectsInPlay == null) return;
 
             // CR 702.11b / 613.1f — grant Hexproof until end of turn to every
             // creature the caster controls on the battlefield.
@@ -222,7 +223,7 @@ public static class SimicCharmFactory
                 .OfType<Creature>()
                 .ToList())
             {
-                ResolvingGame.Effects(rc, continuousEffects).Register(
+                continuousEffectsInPlay.Register(
                     new GrantKeywordUntilEndOfTurnEffect(creature, GrantedHexproof));
             }
         });
@@ -237,6 +238,7 @@ public static class SimicCharmFactory
         ZoneService? zoneService) =>
         Effect.WithContext("Simic Charm — return target creature to its owner's hand", rc =>
         {
+            var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
             if (p.Targets.Count <= ModeBounce) return;
             var slot = p.Targets[ModeBounce];
             if (slot.Count == 0) return;
@@ -252,9 +254,9 @@ public static class SimicCharmFactory
             var controller = target.Controller ?? targetOwner;
 
             // CR 701.10 — return to owner's hand.
-            if (zoneService != null)
+            if (zoneServiceInPlay != null)
             {
-                ResolvingGame.Zones(rc, zoneService).MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
+                zoneServiceInPlay.MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
             }
             else
             {

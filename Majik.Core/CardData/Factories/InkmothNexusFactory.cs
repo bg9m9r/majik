@@ -113,8 +113,9 @@ public static class InkmothNexusFactory
             "with flying and infect until end of turn",
             rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
-                ResolvingGame.Effects(rc, effects).Register(new InkmothAnimateLandEffect(land));
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
+                effectsInPlay.Register(new InkmothAnimateLandEffect(land));
             });
 
         land.AddAbility(new ActivatedAbility(

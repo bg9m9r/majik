@@ -311,15 +311,16 @@ public static class NikoLightOfHopeFactory
             $"{CardName}: return exiled creature to owner's battlefield at next end step (CR 603.7)",
             rc =>
             {
+                var zonesInPlay = ResolvingGame.Zones(rc, zones);
                 // CR 111.8 — tokens cease to exist when they leave the
                 // battlefield; guard defensively so a token target no-ops.
                 if (target.Zone != ZoneType.Exile) return;
 
                 // "under its owner's control" (CR 108.3 / 614) — route through
                 // the owner's zones; the owner regains control.
-                if (zones != null)
+                if (zonesInPlay != null)
                 {
-                    ResolvingGame.Zones(rc, zones).MoveCard(target, ZoneType.Exile, ZoneType.Battlefield, targetOwner);
+                    zonesInPlay.MoveCard(target, ZoneType.Exile, ZoneType.Battlefield, targetOwner);
                 }
                 else
                 {

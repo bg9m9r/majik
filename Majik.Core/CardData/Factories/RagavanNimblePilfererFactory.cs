@@ -124,13 +124,14 @@ public static class RagavanNimblePilfererFactory
             "Ragavan: Treasure + exile top of damaged player's library + may-cast EOT grant",
             rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 var victim = capturedDamaged;
                 if (victim == null) return;
 
                 // 1) Create a Treasure token under the Ragavan controller.
                 //    Routes through TokenFactory so the standard 5x
                 //    ManaAbility-per-colour shape is preserved.
-                TokenFactory.CreateTreasure(owner, ResolvingGame.Zones(rc, zoneService));
+                TokenFactory.CreateTreasure(owner, zoneServiceInPlay);
 
                 // 2) Exile the top card of the damaged player's library.
                 //    Empty-library is a no-op (CR 120.3 — state-based
@@ -138,9 +139,9 @@ public static class RagavanNimblePilfererFactory
                 var top = victim.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null) return;
 
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
-                    ResolvingGame.Zones(rc, zoneService).MoveCard(top, ZoneType.Library, ZoneType.Exile);
+                    zoneServiceInPlay.MoveCard(top, ZoneType.Library, ZoneType.Exile);
                 }
                 else
                 {

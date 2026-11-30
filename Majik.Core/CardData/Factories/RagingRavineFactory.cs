@@ -135,15 +135,16 @@ public static class RagingRavineFactory
             "\"Whenever this creature attacks, put a +1/+1 counter on it.\" until EOT (still a land)",
             rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature type + Elemental subtype. Printed
                 // Land type stays ("it's still a land", CR 613.1c).
-                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land, keywords: Array.Empty<string>()));
 
                 // Layer 7b — set base P/T 3/3.
-                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleBecomesPTEffect(land, 3, 3));
+                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, 3, 3));
 
                 // CR 508.1f — granted attack trigger: "Whenever this
                 // creature attacks, put a +1/+1 counter on it." Same shape

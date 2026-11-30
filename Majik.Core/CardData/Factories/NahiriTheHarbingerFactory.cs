@@ -228,6 +228,8 @@ public static class NahiriTheHarbingerFactory
         // (haste) + CR 603.7 (delayed trigger).
         nahiri.AddAbility(new LoyaltyAbility(nahiri, UltimateLoyalty, ctx =>
         {
+            var zoneServiceInPlay = ResolvingGame.Zones(ctx, zoneService);
+            var triggersInPlay = ResolvingGame.Triggers(ctx, triggers);
             var controller = nahiri.Controller ?? owner;
 
             // "an artifact or creature card" — v1 deterministic first pick
@@ -249,9 +251,9 @@ public static class NahiriTheHarbingerFactory
             // "put it onto the battlefield" — prefer ZoneService so ETB
             // triggers / replacements fire (CR 603.6a / CR 614); raw move
             // otherwise.
-            if (zoneService != null)
+            if (zoneServiceInPlay != null)
             {
-                ResolvingGame.Zones(ctx, zoneService).MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, controller);
+                zoneServiceInPlay.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, controller);
             }
             else
             {
@@ -272,9 +274,9 @@ public static class NahiriTheHarbingerFactory
             // — CR 603.7 delayed triggered ability. Only register when a
             // TriggerManager is supplied (shape-only fallback per
             // Otherworldly Journey).
-            if (triggers != null)
+            if (triggersInPlay != null)
             {
-                RegisterDelayedReturnToHand(pick, controller, ResolvingGame.Triggers(ctx, triggers), ResolvingGame.Zones(ctx, zoneService));
+                RegisterDelayedReturnToHand(pick, controller, triggersInPlay, zoneServiceInPlay);
             }
         }));
 
@@ -314,14 +316,15 @@ public static class NahiriTheHarbingerFactory
             $"{CardName} — return {permanent.Name} to its owner's hand at next end step (CR 603.7)",
             rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 // CR 111.8 — guard: only return if it's still the same
                 // permanent on the battlefield.
                 if (permanent.Zone != ZoneType.Battlefield) return;
                 var returnOwner = permanent.Owner ?? controller;
 
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
-                    ResolvingGame.Zones(rc, zoneService).MoveCard(permanent, ZoneType.Battlefield, ZoneType.Hand, returnOwner);
+                    zoneServiceInPlay.MoveCard(permanent, ZoneType.Battlefield, ZoneType.Hand, returnOwner);
                 }
                 else
                 {

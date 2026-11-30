@@ -197,7 +197,8 @@ public static class DrownInTheLochFactory
         Majik.Core.Stack.Stack? stack) =>
         Majik.Core.Abilities.Effect.WithContext("Drown in the Loch — counter target spell with mv ≤ X", rc =>
         {
-            if (stack == null) return;
+            var stackInPlay = ResolvingGame.Stack(rc, stack);
+            if (stackInPlay == null) return;
             if (p.Targets.Count <= ModeCounter) return;
             var slot = p.Targets[ModeCounter];
             if (slot.Count == 0) return;
@@ -212,7 +213,7 @@ public static class DrownInTheLochFactory
             if (spellCard.ManaCostValue.TotalValue > x) return;
 
             // CR 701.5 — counter → top of graveyard via the shared facade.
-            Fx.Counter(ResolvingGame.Stack(rc, stack), spell);
+            Fx.Counter(stackInPlay, spell);
         });
 
     private static IEffect BuildDestroyEffect(

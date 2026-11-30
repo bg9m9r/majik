@@ -112,6 +112,7 @@ public static class MindslaverFactory
             $"{CardName}: control target player next turn + sac self",
             rc =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 // Self-sac stub — perform the zone move so visible state
                 // matches CR 701.16. Done first so the target-player
                 // record is independent of Mindslaver's zone. CR 701.16a —
@@ -121,9 +122,9 @@ public static class MindslaverFactory
                 // moved the slaver, so this no-ops (single publish either way).
                 if (slaver.Zone == ZoneType.Battlefield)
                 {
-                    if (eventBus != null)
+                    if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(slaver, slaver.Controller ?? owner, ResolvingGame.EventBus(rc, eventBus));
+                        Fx.Sacrifice(slaver, slaver.Controller ?? owner, eventBusInPlay);
                     }
                     else
                     {

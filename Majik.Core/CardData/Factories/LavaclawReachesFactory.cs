@@ -141,17 +141,18 @@ public static class LavaclawReachesFactory
             $"{CardName}: becomes X/X black and red Elemental creature with +X/+0 until EOT (still a land)",
             rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 var x = xValueProvider?.Invoke() ?? 0;
 
                 // Layer 4 — add Creature + Elemental subtype. Printed
                 // Land + Mountain + Swamp stay.
-                ResolvingGame.Effects(rc, effects).Register(new LavaclawReachesAnimateEffect(land));
+                effectsInPlay.Register(new LavaclawReachesAnimateEffect(land));
 
                 // Layer 7b — set base P/T to 2X/X (X/X body + X/+0
                 // rider, see CR 107.3 note above).
-                ResolvingGame.Effects(rc, effects).Register(new LavaclawReachesBecomesPTEffect(land, x));
+                effectsInPlay.Register(new LavaclawReachesBecomesPTEffect(land, x));
             });
 
         land.AddAbility(new ActivatedAbility(

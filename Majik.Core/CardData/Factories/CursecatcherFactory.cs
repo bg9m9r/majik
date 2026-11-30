@@ -129,6 +129,8 @@ public static class CursecatcherFactory
             "Cursecatcher — sacrifice self, then counter target spell unless its controller pays {1}",
             rc =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
+                var stackInPlay = ResolvingGame.Stack(rc, stack);
                 // ---- Sacrifice Cursecatcher (self-zone-move) ----
                 // CR 701.16a — the resolve closure performs the sacrifice.
                 // Route through the bus-aware Fx.Sacrifice overload when a bus is
@@ -137,7 +139,7 @@ public static class CursecatcherFactory
                 if (card.Zone == ZoneType.Battlefield)
                 {
                     var controller = card.Controller ?? owner;
-                    if (eventBus != null) Majik.Core.Primitives.Fx.Sacrifice(card, controller, ResolvingGame.EventBus(rc, eventBus));
+                    if (eventBusInPlay != null) Majik.Core.Primitives.Fx.Sacrifice(card, controller, eventBusInPlay);
                     else Majik.Core.Primitives.Fx.Sacrifice(card);
                 }
 
@@ -148,7 +150,7 @@ public static class CursecatcherFactory
 
                 var raw = chosen[0][0];
                 if (raw is not ISpell spell) return;
-                if (stack == null) return;
+                if (stackInPlay == null) return;
 
                 // CR 118.4 — target's controller may pay {1} to prevent
                 // the counter. v1: auto-pay if mana is available in pool.
@@ -161,7 +163,7 @@ public static class CursecatcherFactory
 
                 // CR 701.5 — counter the spell: remove from stack,
                 // move to graveyard.
-                OracleSpellBinder.CounterSpell(ResolvingGame.Stack(rc, stack), spell);
+                OracleSpellBinder.CounterSpell(stackInPlay, spell);
             });
 
         ability = new ActivatedAbility(

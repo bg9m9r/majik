@@ -89,8 +89,9 @@ public static class LiquimetalCoatingFactory
             $"{CardName}: target permanent becomes an artifact until EOT",
             rc =>
             {
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (coating.Zone != ZoneType.Battlefield) return;
-                if (effects == null) return; // shape-only path
+                if (effectsInPlay == null) return; // shape-only path
 
                 if (typeAddAbility == null) return;
                 if (typeAddAbility.ChosenTargets.Count == 0) return;
@@ -101,7 +102,7 @@ public static class LiquimetalCoatingFactory
                 if (target.Zone != ZoneType.Battlefield)
                     return; // target left battlefield in response
 
-                ResolvingGame.Effects(rc, effects).Register(new LiquimetalCoatingAddArtifactEffect(target));
+                effectsInPlay.Register(new LiquimetalCoatingAddArtifactEffect(target));
             });
 
         typeAddAbility = new ActivatedAbility(

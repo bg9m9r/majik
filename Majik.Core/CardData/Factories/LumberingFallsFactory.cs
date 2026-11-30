@@ -55,10 +55,11 @@ public static class LumberingFallsFactory
             $"{CardName}: becomes 3/3 green and blue Elemental creature with hexproof until EOT (still a land)",
             rc =>
             {
-                if (effects == null) return;
-                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleAnimateEffect(
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return;
+                effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land, new[] { "Hexproof" }));
-                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleBecomesPTEffect(land, 3, 3));
+                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, 3, 3));
             });
 
         land.AddAbility(new ActivatedAbility(

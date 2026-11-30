@@ -146,6 +146,7 @@ public static class RoilingDragonstormFactory
             $"{CardName}: a Dragon you control entered — return this enchantment to its owner's hand",
             rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 // CR 608.2b — if the enchantment has already left the
                 // battlefield at resolution, do nothing.
                 if (card.Zone != ZoneType.Battlefield) return;
@@ -153,10 +154,10 @@ public static class RoilingDragonstormFactory
                 var cardOwner = card.Owner ?? owner;
 
                 // CR 701.10 — return to owner's hand.
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
                     // Full path: replacement bus fires, CardMovedEvent published.
-                    ResolvingGame.Zones(rc, zoneService).MoveCard(card, ZoneType.Battlefield, ZoneType.Hand);
+                    zoneServiceInPlay.MoveCard(card, ZoneType.Battlefield, ZoneType.Hand);
                 }
                 else
                 {

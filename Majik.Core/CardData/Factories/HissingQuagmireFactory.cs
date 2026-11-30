@@ -51,10 +51,11 @@ public static class HissingQuagmireFactory
             $"{CardName}: becomes 2/2 black and green Elemental creature with deathtouch until EOT (still a land)",
             rc =>
             {
-                if (effects == null) return;
-                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleAnimateEffect(
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return;
+                effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land, new[] { "Deathtouch" }));
-                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleBecomesPTEffect(land, 2, 2));
+                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, 2, 2));
             });
 
         land.AddAbility(new ActivatedAbility(

@@ -215,7 +215,8 @@ public static class KozilekTheGreatDistortionFactory
             $"{CardName}: counter target spell with mana value X (X = discarded card's mana value)",
             rc =>
             {
-                if (counterAbility == null || stack == null) return;
+                var stackInPlay = ResolvingGame.Stack(rc, stack);
+                if (counterAbility == null || stackInPlay == null) return;
 
                 // X — the mana value of the card discarded as the cost
                 // (CR 602.5). The cost's nominated card (or the v1 first-in-
@@ -233,7 +234,7 @@ public static class KozilekTheGreatDistortionFactory
                 if (spellCard.ManaCostValue.TotalValue != x) return;
 
                 // CR 701.5 — counter → top of owner's graveyard.
-                Fx.Counter(ResolvingGame.Stack(rc, stack), spell);
+                Fx.Counter(stackInPlay, spell);
             });
 
         counterAbility = new ActivatedAbility(

@@ -132,13 +132,14 @@ public static class GorgonRecluseFactory
             $"{CardName}: destroy that creature at end of combat",
             rc =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 var thatCreature = capturedThatCreature;
                 if (thatCreature == null) return;
 
                 // CR 603.7 — delayed effect. Don't destroy now; schedule the
                 // destroy for the controller's end-of-combat step. Without a
                 // bus there's nothing to drive the step — clean no-op.
-                if (eventBus == null) return;
+                if (eventBusInPlay == null) return;
 
                 var controller = card.Controller ?? owner;
 
@@ -158,9 +159,9 @@ public static class GorgonRecluseFactory
                         Fx.MoveToGraveyard(thatCreature, ZoneMoveReason.Destroy);
                     }
 
-                    if (handler != null) eventBus.Unsubscribe(handler);
+                    if (handler != null) eventBusInPlay.Unsubscribe(handler);
                 };
-                ResolvingGame.EventBus(rc, eventBus).Subscribe(handler);
+                eventBusInPlay.Subscribe(handler);
             });
 
         var trigger = new TriggeredAbility(

@@ -118,8 +118,9 @@ public static class BlinkmothNexusFactory
             $"{CardName}: become a 1/1 Blinkmoth artifact creature with flying until end of turn",
             rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
-                ResolvingGame.Effects(rc, effects).Register(new BlinkmothAnimateLandEffect(land));
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
+                effectsInPlay.Register(new BlinkmothAnimateLandEffect(land));
             });
 
         land.AddAbility(new ActivatedAbility(

@@ -173,7 +173,8 @@ public static class PyroblastFactory
         Majik.Core.Stack.Stack? stack) =>
         Effect.WithContext($"{CardName} — counter target spell if it's blue", rc =>
         {
-            if (stack == null) return;
+            var stackInPlay = ResolvingGame.Stack(rc, stack);
+            if (stackInPlay == null) return;
             if (p.Targets.Count <= ModeCounter) return;
             var slot = p.Targets[ModeCounter];
             if (slot.Count == 0) return;
@@ -187,7 +188,7 @@ public static class PyroblastFactory
 
             // CR 701.5 — counter the spell: remove from stack and move the
             // card to its owner's graveyard.
-            OracleSpellBinder.CounterSpell(ResolvingGame.Stack(rc, stack), spell);
+            OracleSpellBinder.CounterSpell(stackInPlay, spell);
         });
 
     /// <summary>

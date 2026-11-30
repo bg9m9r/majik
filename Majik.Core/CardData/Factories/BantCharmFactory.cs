@@ -246,7 +246,8 @@ public static class BantCharmFactory
         Majik.Core.Stack.Stack? stack) =>
         Effect.WithContext($"{CardName} — counter target instant spell", rc =>
         {
-            if (stack == null) return;
+            var stackInPlay = ResolvingGame.Stack(rc, stack);
+            if (stackInPlay == null) return;
             if (p.Targets.Count <= ModeCounterInstant) return;
             var slot = p.Targets[ModeCounterInstant];
             if (slot.Count == 0) return;
@@ -259,6 +260,6 @@ public static class BantCharmFactory
             // CR 701.5 — remove from the stack; the helper vetoes per CR 701.5b
             // (uncounterable) and returns false, in which case the spell stays
             // on the stack and resolves normally (don't send it to graveyard).
-            if (!OracleSpellBinder.CounterSpell(ResolvingGame.Stack(rc, stack), spell)) return;
+            if (!OracleSpellBinder.CounterSpell(stackInPlay, spell)) return;
         });
 }

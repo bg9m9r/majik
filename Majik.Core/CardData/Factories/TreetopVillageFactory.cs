@@ -111,13 +111,14 @@ public static class TreetopVillageFactory
             $"{CardName}: becomes 3/3 green Ape creature with trample until EOT (still a land)",
             rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature + Ape subtype + Trample keyword.
-                ResolvingGame.Effects(rc, effects).Register(new TreetopVillageAnimateEffect(land));
+                effectsInPlay.Register(new TreetopVillageAnimateEffect(land));
 
                 // Layer 7b — set base P/T 3/3.
-                ResolvingGame.Effects(rc, effects).Register(new TreetopVillageBecomesPTEffect(land, 3, 3));
+                effectsInPlay.Register(new TreetopVillageBecomesPTEffect(land, 3, 3));
             });
 
         land.AddAbility(new ActivatedAbility(

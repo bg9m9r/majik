@@ -177,7 +177,8 @@ public static class WildwoodMentorFactory
             $"{CardName}: another target attacking creature gets +X/+X until end of turn (X = this creature's power)",
             rc =>
             {
-                if (effects == null) return; // no layers service — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no layers service — shape-only path
 
                 var target = ResolveTargetCreature(attackTrigger, card);
                 if (target == null) return; // illegal / removed target → no-op
@@ -186,7 +187,7 @@ public static class WildwoodMentorFactory
                 // (includes accrued +1/+1 counters). CR 613.7c / 514.2 —
                 // +X/+X expiring at end of turn.
                 int x = card.Power;
-                ResolvingGame.Effects(rc, effects).Register(new PumpUntilEndOfTurnEffect(target, x, x));
+                effectsInPlay.Register(new PumpUntilEndOfTurnEffect(target, x, x));
             });
 
         attackTrigger = new TriggeredAbility(

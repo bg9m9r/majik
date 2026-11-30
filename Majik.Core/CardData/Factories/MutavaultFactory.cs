@@ -121,14 +121,15 @@ public static class MutavaultFactory
             "Mutavault: becomes a 2/2 every-creature-type creature until EOT (it's still a land)",
             rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature type and every creature subtype
                 // (CR 613.1c). Printed Land type stays.
-                ResolvingGame.Effects(rc, effects).Register(new MutavaultAnimateEffect(land));
+                effectsInPlay.Register(new MutavaultAnimateEffect(land));
 
                 // Layer 7b — set base P/T 2/2 (CR 613.7b).
-                ResolvingGame.Effects(rc, effects).Register(new MutavaultBecomesPTEffect(land, 2, 2));
+                effectsInPlay.Register(new MutavaultBecomesPTEffect(land, 2, 2));
             });
 
         land.AddAbility(new ActivatedAbility(

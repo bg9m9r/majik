@@ -118,6 +118,7 @@ public static class GlimpseTheImpossibleFactory
                 "Glimpse the Impossible: exile top 3 + cast-this-turn grant + end-step graveyard/Spawn rider",
                 rc =>
                 {
+                    var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
                     // ----------------------------------------------------------
                     // Phase 1: exile top 3 and grant exile-cast for this turn.
                     // CR 701.20 — move each card from library to exile zone.
@@ -141,7 +142,7 @@ public static class GlimpseTheImpossibleFactory
                         }
                     }
 
-                    if (stamped.Count == 0 || triggers == null) return;
+                    if (stamped.Count == 0 || triggersInPlay == null) return;
 
                     // ----------------------------------------------------------
                     // Phase 2: delayed end-step trigger (CR 603.7).
@@ -205,7 +206,7 @@ public static class GlimpseTheImpossibleFactory
                                       && e.Timestamp > resolvedAt),
                         effects: new IEffect[] { endStepEffect });
 
-                    ResolvingGame.Triggers(rc, triggers).RegisterDelayed(delayed);
+                    triggersInPlay.RegisterDelayed(delayed);
                 }),
         };
     }

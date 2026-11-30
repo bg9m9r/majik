@@ -189,8 +189,9 @@ public static class MimeoplasmReveredOneFactory
             "except it's 0/0 and has this ability",
             rc =>
             {
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (copyAbility == null) return;
-                if (effects == null) return; // shape-only path
+                if (effectsInPlay == null) return; // shape-only path
 
                 // CR 608.2b — read the chosen target; copy nothing if it's
                 // gone / illegal. Must be a creature card still linked to this
@@ -204,14 +205,14 @@ public static class MimeoplasmReveredOneFactory
                 // (expiresAtEndOfTurn: false). "Has this ability" falls out for
                 // free: the copy effect rewrites only the characteristics row,
                 // never card.Abilities, so the copy ability instance survives.
-                ResolvingGame.Effects(rc, effects).Register(new CopyCharacteristicsEffect(
+                effectsInPlay.Register(new CopyCharacteristicsEffect(
                     card, source, expiresAtEndOfTurn: false));
 
                 // "except it's 0/0" — CR 613.7b Layer-7b set-base wipes the
                 // copied P/T to 0/0. The +1/+1 counters already on Mimeoplasm
                 // then add on top at Layer 7d, so the final P/T is
                 // 0/0 + 3·count counters.
-                ResolvingGame.Effects(rc, effects).Register(new BecomesPTEffect(card, 0, 0));
+                effectsInPlay.Register(new BecomesPTEffect(card, 0, 0));
             });
 
         copyAbility = new ActivatedAbility(

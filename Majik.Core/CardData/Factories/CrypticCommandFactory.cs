@@ -176,13 +176,14 @@ public static class CrypticCommandFactory
         Majik.Core.Stack.Stack? stack) =>
         Effect.WithContext("Cryptic Command — counter target spell", rc =>
         {
-            if (stack == null) return;
+            var stackInPlay = ResolvingGame.Stack(rc, stack);
+            if (stackInPlay == null) return;
             if (p.Targets.Count <= ModeCounter) return;
             var slot = p.Targets[ModeCounter];
             if (slot.Count == 0) return;
             var resolved = resolver(slot[0]);
             if (resolved is not ISpell spell) return;
-            OracleSpellBinder.CounterSpell(ResolvingGame.Stack(rc, stack), spell);
+            OracleSpellBinder.CounterSpell(stackInPlay, spell);
         });
 
     private static IEffect BuildBounceEffect(

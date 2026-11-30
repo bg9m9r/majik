@@ -134,6 +134,7 @@ public static class ThoughtKnotSeerFactory
             $"{CardName}: target opponent reveals hand → controller exiles a nonland card",
             async ctx =>
             {
+                var zonesInPlay = ResolvingGame.Zones(ctx, zones);
                 if (etb == null) return;
                 var chosen = etb.ChosenTargets;
                 if (chosen.Count == 0 || chosen[0].Count == 0) return;
@@ -179,9 +180,9 @@ public static class ThoughtKnotSeerFactory
                 // ZoneService when supplied so CardMovedEvent fires for
                 // any zone-change subscribers (Containment Priest,
                 // Tormod's Crypt, etc.).
-                if (zones != null)
+                if (zonesInPlay != null)
                 {
-                    ResolvingGame.Zones(ctx, zones).MoveCard(pick, ZoneType.Hand, ZoneType.Exile);
+                    zonesInPlay.MoveCard(pick, ZoneType.Hand, ZoneType.Exile);
                 }
                 else
                 {

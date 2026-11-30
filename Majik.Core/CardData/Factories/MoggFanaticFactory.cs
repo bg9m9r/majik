@@ -140,6 +140,7 @@ public static class MoggFanaticFactory
             $"{CardName}: 1 damage to any target + sac self",
             rc =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 // Sacrifice payment — battlefield → owner's graveyard.
                 // Sac BEFORE the damage so the "it deals 1 damage" source
                 // is the Fanatic on its way to the graveyard; for the
@@ -153,7 +154,7 @@ public static class MoggFanaticFactory
                     // overload when a bus is wired so PermanentSacrificedEvent
                     // fires crediting the controller; bus-less = move only.
                     var controller = card.Controller ?? owner;
-                    if (eventBus != null) Fx.Sacrifice(card, controller, ResolvingGame.EventBus(rc, eventBus));
+                    if (eventBusInPlay != null) Fx.Sacrifice(card, controller, eventBusInPlay);
                     else Fx.Sacrifice(card);
                 }
 

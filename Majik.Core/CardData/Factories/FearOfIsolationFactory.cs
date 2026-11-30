@@ -133,6 +133,7 @@ public static class FearOfIsolationFactory
                 "Fear of Isolation: as an additional cost, return a permanent you control to its owner's hand.",
                 async ctx =>
                 {
+                    var zoneServiceInPlay = ResolvingGame.Zones(ctx, zoneService);
                     // CR 109.5 / 601.2f — "a permanent you control." Eligible
                     // candidates are the permanents the caster controls on the
                     // battlefield, excluding the spell itself (it isn't a
@@ -172,11 +173,11 @@ public static class FearOfIsolationFactory
                     if (targetOwner == null) return;
 
                     // CR 701.10 — return to its owner's hand.
-                    if (zoneService != null)
+                    if (zoneServiceInPlay != null)
                     {
                         // Full path: replacement bus fires, CardMovedEvent
                         // published for downstream triggers.
-                        ResolvingGame.Zones(ctx, zoneService).MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
+                        zoneServiceInPlay.MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
                     }
                     else
                     {

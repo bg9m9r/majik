@@ -78,25 +78,26 @@ public static class GreatHallOfTheBiblioplexFactory
             $"{CardName}: becomes a {Power}/{Toughness} Wizard creature (still a land)",
             rc =>
             {
-                if (effects == null) return; // shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // shape-only path
 
                 // CR 613.1c — no-op if already a creature.
-                if (effects.Compute(land).Types.Contains(CardType.Creature)) return;
+                if (effectsInPlay.Compute(land).Types.Contains(CardType.Creature)) return;
 
-                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land,
                     keywords: Array.Empty<string>(),
                     subtypes: new[] { CardSubtype.Wizard },
                     extraTypes: null,
                     expiresAtEndOfTurn: false));
-                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
                     land, Power, Toughness, expiresAtEndOfTurn: false));
 
                 // CR 603.1 — granted "Whenever you cast an instant or sorcery
                 // spell, this creature gets +1/+0 until end of turn." trigger.
                 var pump = Effect.WithContext(
                     $"{CardName}: +{PumpAmount}/+0 until end of turn (cast instant or sorcery)",
-                    ctx => ResolvingGame.Effects(ctx, effects).Register(
+                    ctx => effectsInPlay.Register(
                         new ManlandCyclePumpEffect(land, PumpAmount, 0)));
                 var condition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
                 {

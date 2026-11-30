@@ -218,6 +218,7 @@ public static class KaitoBaneOfNightmaresFactory
         // (CR 114 — emblems last the rest of the game; no teardown).
         kaito.AddAbility(new LoyaltyAbility(kaito, Plus1Loyalty, ctx =>
         {
+            var effectsInPlay = ResolvingGame.Effects(ctx, effects);
             var controller = kaito.Controller ?? owner;
             var emblem = new Emblem(
                 controller: controller,
@@ -225,14 +226,14 @@ public static class KaitoBaneOfNightmaresFactory
                 abilities: Array.Empty<IAbility>());
             controller.AddEmblem(emblem);
 
-            if (effects != null)
+            if (effectsInPlay != null)
             {
                 var anthem = new EmblemAnthemEffect(
                     controller: controller,
                     matchingSubtype: CardSubtype.Ninja,
                     power: 1,
                     toughness: 1);
-                ResolvingGame.Effects(ctx, effects).Register(anthem);
+                effectsInPlay.Register(anthem);
                 emblem.AddEffect(anthem);
             }
         }));

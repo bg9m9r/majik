@@ -149,6 +149,7 @@ public static class KothOfTheHammerFactory
             {
                 Fx.Inline("Untap target Mountain; it becomes a 4/4 red Elemental creature until end of turn (it's still a land)", rc =>
                 {
+                    var continuousEffectsInPlay = ResolvingGame.Effects(rc, continuousEffects);
                     var mountain = (rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
                         ? rc.ChosenTargets[0][0] as Land
                         : null)
@@ -161,23 +162,23 @@ public static class KothOfTheHammerFactory
 
                     // Animate to a 4/4 red Elemental until EOT (CR 613). Printed
                     // Land type stays ("It's still a land").
-                    if (continuousEffects != null)
+                    if (continuousEffectsInPlay != null)
                     {
                         // Layer 4 — add Creature type + Elemental subtype.
-                        ResolvingGame.Effects(rc, continuousEffects).Register(new ManlandCycleAnimateEffect(
+                        continuousEffectsInPlay.Register(new ManlandCycleAnimateEffect(
                             mountain,
                             keywords: Array.Empty<string>(),
                             subtypes: new[] { CardSubtype.Elemental },
                             extraTypes: null));
 
                         // Layer 5 — set colour to red (CR 613.1e).
-                        ResolvingGame.Effects(rc, continuousEffects).Register(new SetColorsEffect(
+                        continuousEffectsInPlay.Register(new SetColorsEffect(
                             mountain,
                             scope: p => ReferenceEquals(p, mountain),
                             colors: new[] { ManaColor.Red }));
 
                         // Layer 7b — set base P/T to 4/4 (CR 613.7b).
-                        ResolvingGame.Effects(rc, continuousEffects).Register(new ManlandCycleBecomesPTEffect(
+                        continuousEffectsInPlay.Register(new ManlandCycleBecomesPTEffect(
                             mountain, AnimatedPower, AnimatedToughness));
                     }
 

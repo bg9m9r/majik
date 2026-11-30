@@ -146,18 +146,19 @@ public static class RestlessReefFactory
             $"{CardName}: becomes 4/4 blue and black Shark creature with deathtouch until EOT (still a land)",
             rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature type, Shark subtype, Deathtouch.
                 // Printed Land type stays ("it's still a land").
-                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land,
                     keywords: new[] { "Deathtouch" },
                     subtypes: new[] { CardSubtype.Shark },
                     extraTypes: null));
 
                 // Layer 7b — set base P/T 4/4.
-                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleBecomesPTEffect(land, Power, Toughness));
+                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, Power, Toughness));
             });
 
         land.AddAbility(new ActivatedAbility(
