@@ -2636,10 +2636,52 @@
         ],
         "type": "object"
       },
+      "ManaPaymentProblemDto": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "permanentIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "permanentIds",
+          "text"
+        ],
+        "type": "object"
+      },
       "ManaPaymentViewDto": {
         "properties": {
           "autoPayAvailable": {
             "type": "boolean"
+          },
+          "autoPayUnavailableReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ManaPaymentProblemDto"
+              }
+            ]
+          },
+          "payableSources": {
+            "items": {
+              "$ref": "#/components/schemas/ManaSourceOptionDto"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
           },
           "remainingCost": {
             "type": "string"
@@ -2739,6 +2781,40 @@
           "red",
           "green",
           "colorless"
+        ],
+        "type": "object"
+      },
+      "ManaSourceOptionDto": {
+        "properties": {
+          "costNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "permanentId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "produces": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "spendsPermanent": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "permanentId",
+          "name",
+          "produces",
+          "spendsPermanent",
+          "costNote"
         ],
         "type": "object"
       },

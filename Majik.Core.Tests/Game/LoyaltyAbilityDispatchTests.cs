@@ -483,8 +483,8 @@ public class LoyaltyAbilityDispatchTests
         {
             // The end-step delayed trigger's land prompt: choose the late land if
             // it is among the offered candidates (it only exists post-+1).
-            // The prompt pipeline offers the final pool as LegalCandidates.
-            if (request.ResolveCandidates(ctx).Contains(_lateLand))
+            // #3982 — the prompt offers its gathered, filtered pool as LegalCandidates.
+            if (request.LegalCandidates.Contains(_lateLand))
                 return Task.FromResult<IReadOnlyList<object>>(new object[] { _lateLand });
             return Task.FromResult<IReadOnlyList<object>>(System.Array.Empty<object>());
         }

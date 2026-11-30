@@ -81,6 +81,13 @@ public static class TargetCollection
             // is marked so a bot applies its label defaults within it.
             var live = ResolveLivePool(req, ctx, synthesizeWhenEmpty: true);
             var ownPoolEmpty = req.ResolveCandidates(ctx).Count == 0;
+            // #3982 — CR 115.4 / 702.11b / 702.18a / 702.16b: the prompt offers
+            // only objects this spell or ability can target (hexproof, shroud,
+            // protection from any quality of the source), whatever pool the request
+            // brought. One filter for every target prompt.
+            // The source is the spell's card, or the ability (labelSource)
+            // whose own source protection reads (#3892).
+            live = TargetableOnly(live, chooser ?? ctx.Self, card ?? labelSource);
 
             // CR 115.5 — a spell can't target itself (the cast path: a
             // trigger's source card may legitimately be a spell it targets).
@@ -95,13 +102,6 @@ public static class TargetCollection
             var source = card ?? labelSource;
             var excludeSource = source != null && AnotherRx.IsMatch(req.Description ?? string.Empty);
             if (excludeSource) live = live.Where(o => !ReferenceEquals(o, source)).ToList();
-
-            // CR 702.16b — a permanent or player with protection from a
-            // quality of the spell or ability's source can't be its target
-            // (#3892, the one predicate). Card pools and the central pool are
-            // gathered without the source, so the source is applied here.
-            if (source != null && live.Any(o => ProtectedFromSource(o, source)))
-                live = live.Where(o => !ProtectedFromSource(o, source)).ToList();
 
             // CR 601.2c — "any other target": the earlier request's picks are
             // not candidates. With no pool of its own, the pool is the earlier
@@ -126,13 +126,10 @@ public static class TargetCollection
                     $"needs {req.MinTargets} legal target(s); there are {live.Count} ({Rule(verb)}).");
             }
 
-            var promptReq = ReferenceEquals(live, req.LegalCandidates)
+            // #3982 — the prompt offers exactly the filtered pool.
+            var promptReq = ReferenceEquals(live, req.LegalCandidates) && req.CandidateGatherer is null
                 ? req
-                // The pool is final here: an agent that re-resolves the request
-                // (RemoteAgent) must not union the card's gatherer back in and
-                // re-offer what was filtered out above (protection, "another",
-                // an earlier request's picks).
-                : req.WithCandidates(live) with { CandidatesSynthesized = ownPoolEmpty && live.Count > 0, CandidateGatherer = null };
+                : req.OfferOnly(live) with { CandidatesSynthesized = ownPoolEmpty && live.Count > 0 };
             if (labelSource != null) promptReq = promptReq.WithSourceLabel(labelSource);
 
             // A remote seat's prompt with 0 candidates deadlocks its client
@@ -236,6 +233,23 @@ public static class TargetCollection
 
     private static string Rule(string verb) => verb == "activate" ? "CR 602.2b" : "CR 601.2c";
 
+    /// <summary>
+    /// #3982 — the objects of <paramref name="pool"/> that a spell or ability
+    /// controlled by <paramref name="controller"/>, from
+    /// <paramref name="source"/>, can target right now (CR 115.4: hexproof,
+    /// shroud and protection; <see cref="TargetCandidateService.IsTargetableBy"/>).
+    /// The one filter every target prompt's pool passes through; returns
+    /// <paramref name="pool"/> itself when nothing is removed.
+    /// </summary>
+    public static IReadOnlyList<object> TargetableOnly(IReadOnlyList<object> pool, Majik.Core.Players.Player controller, object? source)
+    {
+        ArgumentNullException.ThrowIfNull(pool);
+        ArgumentNullException.ThrowIfNull(controller);
+        return pool.All(o => TargetCandidateService.IsTargetableBy(o, controller, source))
+            ? pool
+            : pool.Where(o => TargetCandidateService.IsTargetableBy(o, controller, source)).ToList();
+    }
+
     private static readonly System.Text.RegularExpressions.Regex AnotherRx = new(
         @"\banother\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
@@ -266,13 +280,6 @@ public static class TargetCollection
     /// <see cref="TargetRequest.CandidatesSynthesized"/> so a bot keeps its
     /// label defaults within it (#3667).
     /// </summary>
-    /// <summary>CR 702.16b — protection applies to targeting of a permanent on
-    /// the battlefield or a player; a card elsewhere has no protection to
-    /// check.</summary>
-    private static bool ProtectedFromSource(object o, object source) =>
-        o is Permanent { Zone: Majik.Core.Zones.ZoneType.Battlefield } or Majik.Core.Players.Player
-        && Majik.Core.Rules.Protection.IsProtectedFrom(o, source);
-
     internal static IReadOnlyList<object> ResolveLivePool(
         TargetRequest req, GameContext ctx, bool synthesizeWhenEmpty = true)
     {
