@@ -149,8 +149,12 @@ public static class TargetedLoyalty
                     .Where(o => o != null && target.IsLegal(o, you)).Take(target.Max).ToList();
             var list = chosen.ToList();
             chosenAny |= list.Count > 0;
-            // CR 608.2b — keep the targets still legal as the ability resolves.
-            legal.Add(list.Where(o => o != null && target.IsLegal(o, you)).Take(target.Max).ToList());
+            // CR 608.2b — keep the targets still legal as the ability resolves:
+            // of the kind the phrase names, and still targetable by this
+            // ability (hexproof, shroud, protection gained in response; the
+            // one check every target prompt uses, CR 115.4).
+            legal.Add(list.Where(o => o != null && target.IsLegal(o, you)
+                && Majik.Core.Targeting.TargetCandidateService.IsTargetableBy(o, you, source)).Take(target.Max).ToList());
         }
         // Every target illegal: the ability does nothing. An "up to" ability
         // with no target chosen still resolves.
