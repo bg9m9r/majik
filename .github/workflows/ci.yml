@@ -89,4 +89,24 @@ jobs:
         # that no longer occurs (the detector adds about 3 s: ~10 s on 16
         # cores, ~12 s with 4 shards). Its own step so the signature table
         # (detailed logger) is readable in the log.
+        # #4199: a listed entry (either list) that no longer occurs fails on
+        # main; on a pull request or in the merge queue it fails only when its
+        # item is closed, and otherwise is a warning (step summary and an
+        # annotation below), since which seeded games reach an open defect
+        # moves with bot play. The token reads item states.
+        env:
+          MAJIK_GATE_MODE: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'pr' || 'strict' }}
+          MAJIK_GATE_WARNINGS: ${{ runner.temp }}/gate-warnings.txt
+          GITHUB_TOKEN: ${{ github.token }}
         run: dotnet test Majik.Bot.Tests/Majik.Bot.Tests.csproj --no-build --configuration Release --filter "Category=FullGameGate" --logger "console;verbosity=detailed"
+
+      - name: Full-game gate warnings
+        # Turn the gate's warnings (allow-list entries not reached on a pull
+        # request, #4199) into annotations shown on the pull request's checks.
+        if: always()
+        env:
+          WARNINGS: ${{ runner.temp }}/gate-warnings.txt
+        run: |
+          if [ -s "$WARNINGS" ]; then
+            while IFS= read -r line; do echo "::warning title=Full-game gate allow-list::$line"; done < "$WARNINGS"
+          fi

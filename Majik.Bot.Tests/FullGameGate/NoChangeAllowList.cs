@@ -4,8 +4,9 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// Signatures whose cast or activation changed nothing in a gate game
 /// (<see cref="NoChangeDetector"/>), each with a category and reason
 /// (<see cref="NoChangeEntry"/>). The gate fails on a signature not listed here
-/// (a new card that does nothing when the bot uses it) and on a listed one that
-/// no longer occurs (remove it), so the list only shrinks on purpose.
+/// (a new card that does nothing when the bot uses it). A listed one that no
+/// longer occurs fails on main (remove it), so the list only shrinks on purpose;
+/// on a pull request it warns while its item is open (#4199, <see cref="GateAllowListPolicy"/>).
 ///
 /// <para>Regenerate it with one command (Release, as CI runs the gate):
 /// <c>MAJIK_UPDATE_NOCHANGE_ALLOWLIST=1 dotnet test Majik.Bot.Tests -c Release --filter "Category=FullGameGate"</c>.
