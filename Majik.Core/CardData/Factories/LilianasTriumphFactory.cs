@@ -31,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 ///     1. Pre-filter the opponent's battlefield to creatures.
 ///     2. The affected player's agent drives the pick
 ///        (<see cref="IPlayerAgent.ChooseFromBattlefieldAsync"/>, intent
-///        <see cref="BotIntent.Removal"/>); a null / illegal pick falls back
+///        <see cref="BotIntent.Sacrifice"/>); a null / illegal pick falls back
 ///        deterministically to the first creature in battlefield order.
 ///     3. CR 701.16 — "sacrifice" moves the permanent battlefield → owner's
 ///        graveyard, bypassing Indestructible / regeneration. An opponent with
@@ -141,8 +141,8 @@ public static class LilianasTriumphFactory
                         // of their choice (CR 701.16). ---
                         foreach (var pl in opponents)
                         {
-                            var creatures = pl.Zones.Battlefield.GetCards()
-                                .OfType<Creature>()
+                            // CR 701.21a — every creature they control, whoever owns it.
+                            var creatures = SacrificeChoice.Eligible(pl, c => c is Creature)
                                 .Cast<ICard>()
                                 .ToList();
 
@@ -152,7 +152,7 @@ public static class LilianasTriumphFactory
                             if (agent != null)
                             {
                                 var chosen = agent
-                                    .ChooseFromBattlefieldAsync(pl, creatures, BotIntent.Removal)
+                                    .ChooseFromBattlefieldAsync(pl, creatures, BotIntent.Sacrifice)
                                     .GetAwaiter().GetResult();
 
                                 // Validate the agent pick — still on this player's

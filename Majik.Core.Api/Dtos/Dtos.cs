@@ -627,6 +627,18 @@ public sealed record AttackerBlockRuleDto(
 /// <param name="LifeTotal">The paying player's life total, for the life choice
 /// (CR 119.4: N life can be paid only with N or more). Null when the cost has
 /// no Phyrexian pip.</param>
+/// <param name="AutoPayCosts">#4075 — when auto-pay is available but must use a
+/// source with a cost beyond tapping (life, damage, mana), one line per such
+/// source ("Auto-pay will pay 1 life for Sunbaked Canyon"), to show before the
+/// player answers; empty when auto-pay uses only free sources. Null when the
+/// seat was not given the list, and when auto-pay is unavailable.
+/// <para>The principle behind it and <paramref name="AutoPayUnavailableReason"/>:
+/// auto-pay never spends a person's life silently. Where the person has a real
+/// choice between mana and life (a Phyrexian pip, #4042), auto-pay is
+/// unavailable and the person chooses (<c>NeedsChoice</c>); where the only
+/// alternative to paying a cost is not to pay (Sunbaked Canyon when nothing
+/// else makes {R}), auto-pay is available and announces the cost here first.
+/// When both apply, unavailable wins: this list is then null.</para></param>
 public sealed record ManaPaymentViewDto(
     Guid? StackEntryId,
     Guid SourceCardId,
@@ -637,7 +649,8 @@ public sealed record ManaPaymentViewDto(
     IReadOnlyList<ManaSourceOptionDto>? PayableSources = null,
     ManaPaymentProblemDto? AutoPayUnavailableReason = null,
     IReadOnlyList<string>? PhyrexianPips = null,
-    int? LifeTotal = null);
+    int? LifeTotal = null,
+    IReadOnlyList<string>? AutoPayCosts = null);
 
 
 /// <summary>#3916 — a permanent a mana prompt accepts as a source
