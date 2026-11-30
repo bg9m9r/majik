@@ -137,7 +137,9 @@ public static class DeckCardBuilder
         // a factory that declares Create(CardBuildContext) builds its card
         // against the game's live services and is authoritative for it. The
         // oracle binders run only as the dedupe-guarded additive overlay.
-        if (routeThroughNamedFactories && services != null)
+        if (routeThroughNamedFactories && services != null
+            // A test that builds a land from its text (LandsBuiltByDefinition.BuildFromTextFor).
+            && !(shell.HasType(Majik.Core.Cards.Types.CardType.Land) && LandsBuiltByDefinition.IsBuiltFromTextForATest(shell.Name)))
         {
             var contextEntity = cardRepo?.GetByName(shell.Name);
             var replacementsBefore = services.Replacements.Count;
