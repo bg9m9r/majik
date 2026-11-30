@@ -129,7 +129,7 @@ public static class SeasonedPyromancerFactory
 
         var etbEffect = new Effect(
             $"{CardName}: discard two, draw two, create Elemental token per nonland discarded",
-            ctx => ResolveEtbTriggerAsync(card, owner, zoneService, ctx));
+            ctx => ResolveEtbTriggerAsync(card, owner, ResolvingGame.Zones(ctx, zoneService), ctx));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -154,7 +154,7 @@ public static class SeasonedPyromancerFactory
         // --------------------------------------------------------------------
         var activatedEffect = new Effect(
             $"{CardName}: exile self from graveyard, create two 1/1 red Elemental tokens",
-            ctx => ResolveGraveyardActivation(ctx, card, owner, zoneService));
+            ctx => ResolveGraveyardActivation(ctx, card, owner, ResolvingGame.Zones(ctx, zoneService)));
 
         var activatedAbility = new ActivatedAbility(
             source: card,

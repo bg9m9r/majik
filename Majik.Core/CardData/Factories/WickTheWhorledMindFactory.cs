@@ -174,7 +174,7 @@ public static class WickTheWhorledMindFactory
                 {
                     // CR 111 — "create a 1/1 black Snail creature token if you
                     // don't control a Snail."
-                    CreateSnailToken(controller, zones);
+                    CreateSnailToken(controller, ResolvingGame.Zones(rc, zones));
                 }
                 else
                 {

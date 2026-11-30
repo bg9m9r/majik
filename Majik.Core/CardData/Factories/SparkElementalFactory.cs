@@ -134,9 +134,9 @@ public static class SparkElementalFactory
         // Unscoped wording (CR 603.3d): fires on EVERY player's end step, so
         // the condition matches on step type alone (no controller filter).
         // ----------------------------------------------------------------
-        var sacrificeEffect = new Effect(
+        var sacrificeEffect = Effect.WithContext(
             $"{CardName}: at the beginning of the end step, sacrifice this creature",
-            () =>
+            rc =>
             {
                 // Only sacrifice while still on the battlefield (it may have
                 // already left — e.g. died in combat earlier the same turn).
@@ -150,11 +150,11 @@ public static class SparkElementalFactory
                 // controller as the sacrificing player.
                 if (eventBus != null)
                 {
-                    Fx.Sacrifice(card, card.Controller ?? owner, eventBus);
+                    Fx.Sacrifice(card, card.Controller ?? owner, ResolvingGame.EventBus(rc, eventBus));
                 }
                 else if (zoneService != null)
                 {
-                    zoneService.MoveCard(
+                    ResolvingGame.Zones(rc, zoneService).MoveCard(
                         card, ZoneType.Battlefield, ZoneType.Graveyard, card.Controller ?? owner);
                 }
                 else

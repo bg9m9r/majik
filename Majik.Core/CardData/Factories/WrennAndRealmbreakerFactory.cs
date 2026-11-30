@@ -159,7 +159,7 @@ public static class WrennAndRealmbreakerFactory
 
                         if (zoneService != null)
                         {
-                            zoneService.MoveCard(pick, ZoneType.Graveyard, ZoneType.Battlefield, owner);
+                            ResolvingGame.Zones(rc, zoneService).MoveCard(pick, ZoneType.Graveyard, ZoneType.Battlefield, owner);
                         }
                         else
                         {

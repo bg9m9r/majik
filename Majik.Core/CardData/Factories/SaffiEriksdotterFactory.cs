@@ -164,9 +164,9 @@ public static class SaffiEriksdotterFactory
                 if (triggers == null) return;
 
                 var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-                var reanimateEffect = new Effect(
+                var reanimateEffect = Effect.WithContext(
                     $"{CardName}: return {target.Name} to battlefield under owner's control",
-                    () =>
+                    ctx =>
                     {
                         // CR 701.20 — reanimate from graveyard to
                         // battlefield. Routes through ZoneService so
@@ -182,7 +182,7 @@ public static class SaffiEriksdotterFactory
                         Fx.ReturnFromGraveyardToBattlefield(
                             target,
                             newController: graveyardOwner,
-                            zones: zoneService);
+                            zones: ResolvingGame.Zones(ctx, zoneService));
                     });
 
                 var delayed = new DelayedTriggeredAbility(

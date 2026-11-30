@@ -111,9 +111,9 @@ public static class PastInFlamesFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 $"{CardName}: each instant and sorcery in your graveyard gains flashback until end of turn (cost = its mana cost)",
-                () =>
+                rc =>
                 {
                     // Snapshot the graveyard at resolution time. The
                     // controller's graveyard is the only legal source
@@ -150,7 +150,7 @@ public static class PastInFlamesFactory
                         foreach (var c in granted) c.ClearRuntimeFlashback();
                         if (handler != null) eventBus.Unsubscribe(handler);
                     };
-                    eventBus.Subscribe(handler);
+                    ResolvingGame.EventBus(rc, eventBus).Subscribe(handler);
                 }),
         };
     }

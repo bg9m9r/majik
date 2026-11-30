@@ -118,9 +118,9 @@ public static class NurturingPixieFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName} — return up to one non-Faerie nonland permanent you control to hand, then grow if returned",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
 
@@ -149,7 +149,7 @@ public static class NurturingPixieFactory
                 if (zoneService != null)
                 {
                     // Full path: replacement bus fires, CardMovedEvent published.
-                    zoneService.MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
+                    ResolvingGame.Zones(rc, zoneService).MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
                 }
                 else
                 {

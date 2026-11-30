@@ -159,7 +159,7 @@ public static class WeaponsManufacturingFactory
             {
                 if (card.Zone != ZoneType.Battlefield) return;
                 var controller = card.Controller ?? owner;
-                CreateMunitionsToken(controller, ResolvingGame.Triggers(rc, triggers), zoneService);
+                CreateMunitionsToken(controller, ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService));
             });
 
         var etbTrigger = new TriggeredAbility(

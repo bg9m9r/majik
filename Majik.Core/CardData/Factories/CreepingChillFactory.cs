@@ -131,7 +131,7 @@ public static class CreepingChillFactory
                 // Void) can observe the move.
                 if (zoneService != null)
                 {
-                    zoneService.MoveCard(card, ZoneType.Graveyard, ZoneType.Exile, owner);
+                    ResolvingGame.Zones(ctx, zoneService).MoveCard(card, ZoneType.Graveyard, ZoneType.Exile, owner);
                 }
                 else
                 {

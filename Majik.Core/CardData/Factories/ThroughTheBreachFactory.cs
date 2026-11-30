@@ -151,7 +151,7 @@ public static class ThroughTheBreachFactory
         {
             new Effect(
                 "Through the Breach: put creature from hand → battlefield, haste EOT, sac next end step.",
-                ctx => ResolveBodyAsync(caster, zoneService, ResolvingGame.Triggers(ctx, triggers), agent, ctx)),
+                ctx => ResolveBodyAsync(caster, ResolvingGame.Zones(ctx, zoneService), ResolvingGame.Triggers(ctx, triggers), agent, ctx)),
         };
     }
 
@@ -249,9 +249,9 @@ public static class ThroughTheBreachFactory
         if (triggers == null) return;
 
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var sacEffect = new Effect(
+        var sacEffect = Effect.WithContext(
             $"Through the Breach: sacrifice {pick.Name} at next end step",
-            () =>
+            rc =>
             {
                 if (pick.Zone != ZoneType.Battlefield) return;
                 var battlefield = pick.Controller?.Zones.Battlefield;
@@ -264,7 +264,7 @@ public static class ThroughTheBreachFactory
                 var graveyardOwner = pick.Owner ?? caster;
                 if (zoneService != null)
                 {
-                    zoneService.MoveCard(
+                    ResolvingGame.Zones(rc, zoneService).MoveCard(
                         pick, ZoneType.Battlefield, ZoneType.Graveyard, bfPlayer);
                 }
                 else

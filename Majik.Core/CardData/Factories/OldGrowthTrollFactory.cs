@@ -151,7 +151,7 @@ public static class OldGrowthTrollFactory
                         host => BuildGrantedTokenAbility(host, zones),
                     },
                     continuousEffects: ResolvingGame.Effects(rc, continuousEffects),
-                    zones: zones);
+                    zones: ResolvingGame.Zones(rc, zones));
             });
 
         var diesTrigger = new TriggeredAbility(
@@ -186,9 +186,9 @@ public static class OldGrowthTrollFactory
     {
         var controller = host.Controller ?? host.Owner!;
 
-        var tokenEffect = new Effect(
+        var tokenEffect = Effect.WithContext(
             $"{CardName} Aura: sacrifice the enchanted Forest, create a tapped 4/4 green Troll Warrior with trample",
-            () =>
+            rc =>
             {
                 // Self-sacrifice the land (CR 701.16) — Tectonic Edge posture.
                 SacrificeHost(host);
@@ -204,7 +204,7 @@ public static class OldGrowthTrollFactory
                         Keywords: new[] { "Trample" },
                         Colors: new[] { ManaColor.Green }),
                     controller,
-                    zones);
+                    ResolvingGame.Zones(rc, zones));
 
                 // CR 110.5 — the token enters tapped.
                 token.Tap();

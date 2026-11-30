@@ -147,9 +147,9 @@ public static class BygoneBishopFactory
             return mv <= MaxTriggeringManaValue;
         });
 
-        var investigateEffect = new Effect(
+        var investigateEffect = Effect.WithContext(
             $"{CardName}: investigate (create a Clue token, CR 701.39)",
-            () => TokenFactory.CreateClue(card.Controller ?? owner, zoneService));
+            rc => TokenFactory.CreateClue(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
 
         var investigateTrigger = new TriggeredAbility(
             source: card,

@@ -192,8 +192,8 @@ public static class EmeriasCallFactory
                         Colors: new[] { ManaColor.White });
 
                     // CR 111 — one token per "create"; create two.
-                    TokenFactory.CreateOnBattlefield(spec, caster, zones);
-                    TokenFactory.CreateOnBattlefield(spec, caster, zones);
+                    TokenFactory.CreateOnBattlefield(spec, caster, ResolvingGame.Zones(rc, zones));
+                    TokenFactory.CreateOnBattlefield(spec, caster, ResolvingGame.Zones(rc, zones));
                 }),
         };
     }

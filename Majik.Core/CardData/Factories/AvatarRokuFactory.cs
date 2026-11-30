@@ -151,9 +151,9 @@ public static class AvatarRokuFactory
 
         var redMana = ManaCost.Parse(new string('R', Math.Max(0, amount)));
 
-        var firebendEffect = new Effect(
+        var firebendEffect = Effect.WithContext(
             $"Firebending {amount}: add {amount} red mana until end of combat",
-            () =>
+            rc =>
             {
                 var controller = creature.Controller ?? owner;
 
@@ -188,7 +188,7 @@ public static class AvatarRokuFactory
 
                     if (handler != null) eventBus.Unsubscribe(handler);
                 };
-                eventBus.Subscribe(handler);
+                ResolvingGame.EventBus(rc, eventBus).Subscribe(handler);
             });
 
         var attackTrigger = new TriggeredAbility(
@@ -232,10 +232,10 @@ public static class AvatarRokuFactory
                         Keywords: new[] { "Flying" },
                         Colors: new[] { ManaColor.Red }),
                     controller,
-                    zoneService);
+                    ResolvingGame.Zones(rc, zoneService));
 
                 // The token also has firebending 4.
-                AttachFirebending(dragon, controller, FirebendingAmount, eventBus, ResolvingGame.Triggers(rc, triggers));
+                AttachFirebending(dragon, controller, FirebendingAmount, ResolvingGame.EventBus(rc, eventBus), ResolvingGame.Triggers(rc, triggers));
             });
 
         var ability = new ActivatedAbility(

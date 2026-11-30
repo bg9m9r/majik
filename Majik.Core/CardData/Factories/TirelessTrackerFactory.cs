@@ -119,9 +119,9 @@ public static class TirelessTrackerFactory
             return ReferenceEquals(e.Card.Controller, owner);
         });
 
-        var clueEffect = new Effect(
+        var clueEffect = Effect.WithContext(
             "Tireless Tracker — create a Clue token",
-            () => TokenFactory.CreateClue(owner, zoneService));
+            rc => TokenFactory.CreateClue(owner, ResolvingGame.Zones(rc, zoneService)));
 
         var trigger = new TriggeredAbility(
             source: card,

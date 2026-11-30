@@ -126,9 +126,9 @@ public static class BallLightningFactory
         // after the creature is on the battlefield, on ANY player's turn.
         // The condition is therefore not filtered by player.
         // ----------------------------------------------------------------
-        var sacrificeEffect = new Effect(
+        var sacrificeEffect = Effect.WithContext(
             $"{CardName}: sacrifice this creature at the beginning of the end step",
-            () =>
+            rc =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
 
@@ -141,11 +141,11 @@ public static class BallLightningFactory
                 // payoffs read.
                 if (eventBus != null)
                 {
-                    Fx.Sacrifice(card, card.Controller ?? owner, eventBus);
+                    Fx.Sacrifice(card, card.Controller ?? owner, ResolvingGame.EventBus(rc, eventBus));
                 }
                 else if (zoneService != null)
                 {
-                    zoneService.MoveCard(
+                    ResolvingGame.Zones(rc, zoneService).MoveCard(
                         card, ZoneType.Battlefield, ZoneType.Graveyard, owner);
                 }
                 else

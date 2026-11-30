@@ -192,9 +192,9 @@ public static class UnsettledMarinerFactory
             return false;
         });
 
-        var counterEffect = new Effect(
+        var counterEffect = Effect.WithContext(
             $"{CardName} — counter that spell or ability unless its controller pays {{1}}",
-            () =>
+            rc =>
             {
                 var source = capturedSource;
                 capturedSource = null;
@@ -202,7 +202,7 @@ public static class UnsettledMarinerFactory
 
                 // CR 608.2b — recheck the targeting object is still on the
                 // stack at resolution. If it already left, nothing to counter.
-                if (!stack.GetAll().Contains(source)) return;
+                if (!ResolvingGame.Stack(rc, stack).GetAll().Contains(source)) return;
 
                 // CR 113.3 / 702.21f — "unless its controller pays {1}". The
                 // cost is paid only when the controller both CAN and (in v1)
@@ -214,7 +214,7 @@ public static class UnsettledMarinerFactory
 
                 // CR 701.5b — counter the spell or ability. RemoveFromStack
                 // returns false for an uncounterable spell (it stays put).
-                if (!OracleSpellBinder.CounterSpell(stack, source)) return;
+                if (!OracleSpellBinder.CounterSpell(ResolvingGame.Stack(rc, stack), source)) return;
 
                 // CR 701.5b — a countered SPELL goes to its owner's
                 // graveyard; a countered activated/triggered ability simply

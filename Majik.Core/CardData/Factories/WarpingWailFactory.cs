@@ -192,9 +192,9 @@ public static class WarpingWailFactory
         ChosenSpellParams p,
         Func<object, object> resolver,
         Majik.Core.Stack.Stack? stack) =>
-        Fx.Inline(
+        Majik.Core.Abilities.Effect.WithContext(
             $"{CardName}: counter target sorcery spell",
-            () =>
+            rc =>
             {
                 if (stack == null) return;
                 if (p.Targets.Count <= ModeCounterSorcery) return;
@@ -209,19 +209,19 @@ public static class WarpingWailFactory
 
                 // CR 701.5 — remove from stack and send the card to its
                 // owner's graveyard (Fx.Counter honours uncounterable spells).
-                Fx.Counter(stack, spell);
+                Fx.Counter(ResolvingGame.Stack(rc, stack), spell);
             });
 
     private static IEffect BuildCreateScionEffect(
         Player caster,
         Majik.Core.Services.ZoneService? zones) =>
-        Fx.Inline(
+        Majik.Core.Abilities.Effect.WithContext(
             $"{CardName}: create a 1/1 colourless Eldrazi Scion creature token with \"Sacrifice this creature: Add {{C}}.\"",
-            () =>
+            rc =>
             {
                 // CR 111 / CR 111.4 — one 1/1 colourless Eldrazi Scion under
                 // the caster's control. Reuses Eldrazi Skyspawner's helper
                 // (carries the documented v1 sac-cost-on-mana-ability gap).
-                EldraziSkyspawnerFactory.CreateEldraziScionToken(caster, zones);
+                EldraziSkyspawnerFactory.CreateEldraziScionToken(caster, ResolvingGame.Zones(rc, zones));
             });
 }

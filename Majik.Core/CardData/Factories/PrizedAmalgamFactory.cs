@@ -151,9 +151,9 @@ public static class PrizedAmalgamFactory
                 // that has already fired in the same priority window.
                 var registeredAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
 
-                var returnTappedEffect = new Effect(
+                var returnTappedEffect = Effect.WithContext(
                     $"{CardName}: return from graveyard to battlefield tapped (delayed)",
-                    () =>
+                    ctx =>
                     {
                         // CR 608.2b — re-check at resolve time. If
                         // Amalgam has left the graveyard between
@@ -167,7 +167,7 @@ public static class PrizedAmalgamFactory
 
                         if (zoneService != null)
                         {
-                            zoneService.MoveCard(
+                            ResolvingGame.Zones(ctx, zoneService).MoveCard(
                                 card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
                         }
                         else

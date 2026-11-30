@@ -212,7 +212,7 @@ public static class KnightOfTheEbonLegionFactory
                     CounterType.PlusOnePlusOne,
                     CounterAmount,
                     ResolvingGame.Replacements(ctx, replacements),
-                    eventBus);
+                    ResolvingGame.EventBus(ctx, eventBus));
 
                 return ValueTask.CompletedTask;
             });

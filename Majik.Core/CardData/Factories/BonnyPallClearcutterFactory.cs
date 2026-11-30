@@ -146,7 +146,7 @@ public static class BonnyPallClearcutterFactory
             ctx =>
             {
                 var controller = card.Controller ?? owner;
-                CreateBeauToken(controller, zoneService, ResolvingGame.Effects(ctx, effects));
+                CreateBeauToken(controller, ResolvingGame.Zones(ctx, zoneService), ResolvingGame.Effects(ctx, effects));
                 return ValueTask.CompletedTask;
             });
 
@@ -170,7 +170,7 @@ public static class BonnyPallClearcutterFactory
             ctx =>
             {
                 var controller = card.Controller ?? owner;
-                return ResolveAttackTriggerAsync(controller, zoneService, ctx);
+                return ResolveAttackTriggerAsync(controller, ResolvingGame.Zones(ctx, zoneService), ctx);
             });
 
         var attackTrigger = new TriggeredAbility(

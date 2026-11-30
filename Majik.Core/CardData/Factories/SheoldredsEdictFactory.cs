@@ -187,7 +187,7 @@ public static class SheoldredsEdictFactory
             _ => ("(unknown)", (Func<ICard, bool>)(_ => false)),
         };
 
-        return new Effect($"{CardName}: each opponent sacrifices a {label} of their choice", () =>
+        return Effect.WithContext($"{CardName}: each opponent sacrifices a {label} of their choice", rc =>
         {
             // Prefer the resolution-time player list when the runtime supplies
             // it; otherwise use the list captured at cast time.
@@ -240,7 +240,7 @@ public static class SheoldredsEdictFactory
                 // affected opponent (CR 701.16a) so aristocrat payoffs fire.
                 if (eventBus != null)
                 {
-                    Fx.Sacrifice(pick, pl, eventBus);
+                    Fx.Sacrifice(pick, pl, ResolvingGame.EventBus(rc, eventBus));
                 }
                 else
                 {

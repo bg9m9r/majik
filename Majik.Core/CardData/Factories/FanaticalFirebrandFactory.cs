@@ -179,7 +179,7 @@ public static class FanaticalFirebrandFactory
                     // the bus-aware Fx.Sacrifice overload when a bus is wired so
                     // PermanentSacrificedEvent fires; bus-less = move only.
                     var controller = subject.Controller ?? owner;
-                    if (eventBus != null) Fx.Sacrifice(subject, controller, eventBus);
+                    if (eventBus != null) Fx.Sacrifice(subject, controller, ResolvingGame.EventBus(ctx, eventBus));
                     else Fx.Sacrifice(subject);
                 }
 

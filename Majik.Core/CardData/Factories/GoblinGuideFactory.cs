@@ -134,9 +134,9 @@ public static class GoblinGuideFactory
         // ----------------------------------------------------------------
         Player? capturedDefender = null;
 
-        var attackEffect = new Effect(
+        var attackEffect = Effect.WithContext(
             $"{CardName}: defending player reveals top of library; land → hand",
-            () =>
+            rc =>
             {
                 var victim = capturedDefender;
                 if (victim == null) return; // PW defender — no-op (no library).
@@ -149,7 +149,7 @@ public static class GoblinGuideFactory
                 // CR 701.16 — reveal makes the card public without changing
                 // its zone. Publish a CardRevealedEvent so portal /
                 // observers can flash the top card.
-                eventBus?.Publish(new CardRevealedEvent(
+                ResolvingGame.EventBus(rc, eventBus)?.Publish(new CardRevealedEvent(
                     top, victim, ZoneType.Library, "goblin-guide"));
 
                 if (!top.HasType(CardType.Land)) return; // Non-land — stays
@@ -158,7 +158,7 @@ public static class GoblinGuideFactory
                 // Land — that player puts it into their hand.
                 if (zoneService != null)
                 {
-                    zoneService.MoveCard(top, ZoneType.Library, ZoneType.Hand);
+                    ResolvingGame.Zones(rc, zoneService).MoveCard(top, ZoneType.Library, ZoneType.Hand);
                 }
                 else
                 {

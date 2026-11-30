@@ -236,7 +236,7 @@ public static class PriestOfFellRitesFactory
     {
         var unearthEffect = Effect.WithContext(
             $"{CardName}: unearth — return from graveyard, gain haste, exile next end step",
-            rc => ResolveUnearth(card, owner, zoneService, ResolvingGame.Triggers(rc, triggers)));
+            rc => ResolveUnearth(card, owner, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Triggers(rc, triggers)));
 
         card.AddAbility(new ActivatedAbility(
             source: card,
@@ -287,9 +287,9 @@ public static class PriestOfFellRitesFactory
         if (triggers == null) return;
 
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var exileEffect = new Effect(
+        var exileEffect = Effect.WithContext(
             $"{CardName}: unearth — exile at next end step",
-            () =>
+            rc =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
                 var bfPlayer = card.Controller ?? owner;
@@ -298,7 +298,7 @@ public static class PriestOfFellRitesFactory
 
                 if (zoneService != null)
                 {
-                    zoneService.MoveCard(card, ZoneType.Battlefield, ZoneType.Exile, bfPlayer);
+                    ResolvingGame.Zones(rc, zoneService).MoveCard(card, ZoneType.Battlefield, ZoneType.Exile, bfPlayer);
                 }
                 else
                 {

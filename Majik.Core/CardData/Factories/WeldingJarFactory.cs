@@ -109,9 +109,9 @@ public static class WeldingJarFactory
         //   3. AddRegenerationShield on the target (CR 701.18 / 701.15a).
         // ----------------------------------------------------------------
         ActivatedAbility? regenerateAbility = null;
-        var regenerateEffect = new Effect(
+        var regenerateEffect = Effect.WithContext(
             $"{CardName}: regenerate target artifact (sacrifice self)",
-            () =>
+            rc =>
             {
                 // Self-sacrifice: Battlefield → Graveyard. Idempotent if
                 // somehow already off the battlefield (mirrors
@@ -130,7 +130,7 @@ public static class WeldingJarFactory
                     var controller = jar.Controller ?? owner;
                     if (eventBus != null)
                     {
-                        Majik.Core.Primitives.Fx.Sacrifice(jar, controller, eventBus);
+                        Majik.Core.Primitives.Fx.Sacrifice(jar, controller, ResolvingGame.EventBus(rc, eventBus));
                     }
                     else
                     {

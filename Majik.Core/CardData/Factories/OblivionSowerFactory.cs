@@ -153,10 +153,10 @@ public static class OblivionSowerFactory
         // { Stack } so it is live while Oblivion Sower is on the stack as a
         // spell. Same shape as the Cascade analogues.
         // ----------------------------------------------------------------
-        var castEffect = new Effect(
+        var castEffect = Effect.WithContext(
             $"{CardName} — target opponent exiles top {ExileCount}, then you may put any " +
             "number of land cards that player owns from exile onto the battlefield under your control",
-            () =>
+            rc =>
             {
                 var opponent = opponentSelector?.Invoke();
                 if (opponent == null) return; // no target → no-op (CR 608.2b)
@@ -164,7 +164,7 @@ public static class OblivionSowerFactory
                 var result = ResolveCastTrigger(
                     controller: card.Controller ?? owner,
                     opponent: opponent,
-                    zoneService: zoneService,
+                    zoneService: ResolvingGame.Zones(rc, zoneService),
                     chooseLands: chooseLands);
                 onResolved?.Invoke(result);
             });

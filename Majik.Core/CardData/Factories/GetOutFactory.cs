@@ -178,7 +178,7 @@ public static class GetOutFactory
         ChosenSpellParams p,
         Func<object, object> resolver,
         Majik.Core.Stack.Stack? stack) =>
-        new Effect($"{CardName} — counter target creature or enchantment spell", () =>
+        Effect.WithContext($"{CardName} — counter target creature or enchantment spell", rc =>
         {
             if (stack == null) return;
             if (p.Targets.Count <= ModeCounter) return;
@@ -195,7 +195,7 @@ public static class GetOutFactory
             // CR 701.5 — remove from the stack; the helper vetoes per CR 701.5b
             // (uncounterable) and returns false, in which case the spell stays
             // on the stack and resolves normally (don't send it to graveyard).
-            if (!OracleSpellBinder.CounterSpell(stack, spell)) return;
+            if (!OracleSpellBinder.CounterSpell(ResolvingGame.Stack(rc, stack), spell)) return;
         });
 
     private static IEffect BuildReturnEffect(

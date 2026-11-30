@@ -251,7 +251,7 @@ public static class NahiriTheHarbingerFactory
             // otherwise.
             if (zoneService != null)
             {
-                zoneService.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, controller);
+                ResolvingGame.Zones(ctx, zoneService).MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, controller);
             }
             else
             {
@@ -274,7 +274,7 @@ public static class NahiriTheHarbingerFactory
             // Otherworldly Journey).
             if (triggers != null)
             {
-                RegisterDelayedReturnToHand(pick, controller, ResolvingGame.Triggers(ctx, triggers), zoneService);
+                RegisterDelayedReturnToHand(pick, controller, ResolvingGame.Triggers(ctx, triggers), ResolvingGame.Zones(ctx, zoneService));
             }
         }));
 
@@ -310,9 +310,9 @@ public static class NahiriTheHarbingerFactory
         ZoneService? zoneService)
     {
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var returnEffect = Fx.Inline(
+        var returnEffect = Majik.Core.Abilities.Effect.WithContext(
             $"{CardName} — return {permanent.Name} to its owner's hand at next end step (CR 603.7)",
-            () =>
+            rc =>
             {
                 // CR 111.8 — guard: only return if it's still the same
                 // permanent on the battlefield.
@@ -321,7 +321,7 @@ public static class NahiriTheHarbingerFactory
 
                 if (zoneService != null)
                 {
-                    zoneService.MoveCard(permanent, ZoneType.Battlefield, ZoneType.Hand, returnOwner);
+                    ResolvingGame.Zones(rc, zoneService).MoveCard(permanent, ZoneType.Battlefield, ZoneType.Hand, returnOwner);
                 }
                 else
                 {

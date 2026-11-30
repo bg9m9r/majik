@@ -162,9 +162,9 @@ public static class SoulherderFactory
         // controller passes no target the resolve body no-ops.
         // ----------------------------------------------------------------
         TriggeredAbility? flickerTrigger = null;
-        var flickerEffect = new Effect(
+        var flickerEffect = Effect.WithContext(
             $"{CardName}: end-step exile-and-return target creature you control",
-            () =>
+            ctx =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
                 if (flickerTrigger == null) return;
@@ -177,7 +177,7 @@ public static class SoulherderFactory
                 if (!ReferenceEquals(target.Controller, controller)) return;
                 if (target.Zone != ZoneType.Battlefield) return;
 
-                FlickerToOwner(target, zoneService);
+                FlickerToOwner(target, ResolvingGame.Zones(ctx, zoneService));
             });
 
         flickerTrigger = new TriggeredAbility(

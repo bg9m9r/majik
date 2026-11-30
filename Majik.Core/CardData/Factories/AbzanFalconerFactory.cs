@@ -139,7 +139,7 @@ public static class AbzanFalconerFactory
         var outlastEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on self (Outlast)",
             rc => CountersService.Add(
-                card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements), eventBus));
+                card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus)));
 
         var outlast = new ActivatedAbility(
             source: card,

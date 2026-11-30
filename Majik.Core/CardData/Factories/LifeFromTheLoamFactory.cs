@@ -102,8 +102,8 @@ public static class LifeFromTheLoamFactory
 
         return new IEffect[]
         {
-            new Effect($"{CardName}: return up to {MaxLands} land cards from your graveyard to your hand.",
-                () =>
+            Effect.WithContext($"{CardName}: return up to {MaxLands} land cards from your graveyard to your hand.",
+                rc =>
                 {
                     // Resolve target candidates. Selector path = agent /
                     // explicit pick; fallback path = deterministic first
@@ -138,7 +138,7 @@ public static class LifeFromTheLoamFactory
 
                         if (zoneService != null)
                         {
-                            zoneService.MoveCard(pick, ZoneType.Graveyard, ZoneType.Hand, caster);
+                            ResolvingGame.Zones(rc, zoneService).MoveCard(pick, ZoneType.Graveyard, ZoneType.Hand, caster);
                         }
                         else
                         {

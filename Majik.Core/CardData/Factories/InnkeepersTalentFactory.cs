@@ -203,7 +203,7 @@ public static class InnkeepersTalentFactory
                 // Route through CountersService so the Level-3 doubler (and any
                 // other CR 614 counter replacement) can rewrite the amount.
                 CountersService.Add(
-                    target, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements), eventBus);
+                    target, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus));
             });
 
         combatTrigger = new TriggeredAbility(

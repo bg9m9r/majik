@@ -262,7 +262,7 @@ public static class PriestOfForgottenGodsFactory
                             // CR 701.16 — sacrifice. With a bus, publish a
                             // PermanentSacrificedEvent crediting the affected
                             // player (CR 701.16a) for aristocrat payoffs.
-                            if (eventBus != null) Fx.Sacrifice(pick, p, eventBus);
+                            if (eventBus != null) Fx.Sacrifice(pick, p, ResolvingGame.EventBus(ctx, eventBus));
                             else Fx.Sacrifice(pick);
                         }
 

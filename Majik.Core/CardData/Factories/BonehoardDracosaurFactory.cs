@@ -158,7 +158,7 @@ public static class BonehoardDracosaurFactory
                     {
                         ExilePlayPermission.GrantUntil(
                             concrete, controller, concrete.ManaCostValue,
-                            ExilePlayExpiry.EndOfTurn, eventBus);
+                            ExilePlayExpiry.EndOfTurn, ResolvingGame.EventBus(rc, eventBus));
                         exiled.Add(concrete);
                     }
                 }
@@ -177,7 +177,7 @@ public static class BonehoardDracosaurFactory
                         Subtypes: new[] { CardSubtype.Dinosaur },
                         Keywords: null,
                         Colors: new[] { ManaColor.Red });
-                    TokenFactory.CreateOnBattlefield(dinoSpec, controller, 1, zones, ResolvingGame.Replacements(rc, replacements));
+                    TokenFactory.CreateOnBattlefield(dinoSpec, controller, 1, ResolvingGame.Zones(rc, zones), ResolvingGame.Replacements(rc, replacements));
                 }
 
                 if (exiled.Any(c => !c.HasType(CardType.Land)))
@@ -185,7 +185,7 @@ public static class BonehoardDracosaurFactory
                     // CR 111.4 — a Treasure token (the standard predefined token;
                     // routed through TokenFactory so its mana ability + ETB are
                     // wired identically to every other Treasure source).
-                    TokenFactory.CreateTreasure(controller, zones);
+                    TokenFactory.CreateTreasure(controller, ResolvingGame.Zones(rc, zones));
                 }
             });
 

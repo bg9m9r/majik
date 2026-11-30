@@ -138,9 +138,9 @@ public static class FelidarGuardianFactory
                 .Cast<object>()
                 .ToList());
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName} — exile another target permanent you control, then return it",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -156,7 +156,7 @@ public static class FelidarGuardianFactory
                 // CR 701.21 — Exile. Prefer ZoneService when supplied.
                 if (zones != null)
                 {
-                    zones.MoveCard(target, ZoneType.Battlefield, ZoneType.Exile);
+                    ResolvingGame.Zones(rc, zones).MoveCard(target, ZoneType.Battlefield, ZoneType.Exile);
                 }
                 else
                 {
@@ -172,7 +172,7 @@ public static class FelidarGuardianFactory
 
                 if (zones != null)
                 {
-                    zones.MoveCard(target, ZoneType.Exile, ZoneType.Battlefield, owner);
+                    ResolvingGame.Zones(rc, zones).MoveCard(target, ZoneType.Exile, ZoneType.Battlefield, owner);
                 }
                 else
                 {

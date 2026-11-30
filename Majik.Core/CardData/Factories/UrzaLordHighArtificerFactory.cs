@@ -146,7 +146,7 @@ public static class UrzaLordHighArtificerFactory
             {
                 if (card.Zone != ZoneType.Battlefield) return; // CR 603.6c
                 var controller = card.Controller ?? owner;
-                KarnScionOfUrzaFactory.CreateConstructToken(controller, zoneService, ResolvingGame.Effects(rc, effects));
+                KarnScionOfUrzaFactory.CreateConstructToken(controller, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Effects(rc, effects));
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -181,9 +181,9 @@ public static class UrzaLordHighArtificerFactory
         //   "{5}: Shuffle your library, then exile the top card. Until end
         //    of turn, you may play that card without paying its mana cost."
         // ----------------------------------------------------------------
-        var impulseEffect = new Effect(
+        var impulseEffect = Effect.WithContext(
             $"{CardName}: shuffle library, exile top, may play it (free) until EOT",
-            () => ResolveImpulse(card, owner, eventBus));
+            ctx => ResolveImpulse(card, owner, ResolvingGame.EventBus(ctx, eventBus)));
 
         var impulseAbility = new ActivatedAbility(
             source: card,

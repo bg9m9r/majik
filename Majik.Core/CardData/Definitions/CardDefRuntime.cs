@@ -782,9 +782,9 @@ public static class CardDefRuntime
                     });
 
             case ResolveEffectKind.ReturnToHand:
-                return new Effect(
+                return Effect.WithContext(
                     $"{def.Name}: return {step.Target} to its owner's hand",
-                    () =>
+                    rc =>
                     {
                         // CR 701.20 — "return ... to its owner's hand"
                         // (Unsummon / Disperse / Repeal shape). Routes through
@@ -799,7 +799,7 @@ public static class CardDefRuntime
                         var live = targetResolver(chosenTarget);
                         if (live is not Permanent permanent) return;
                         if (permanent.Zone != ZoneType.Battlefield) return;
-                        Fx.BounceToHand(permanent, zones);
+                        Fx.BounceToHand(permanent, ResolvingGame.Zones(rc, zones));
                     });
 
             case ResolveEffectKind.Mill:
@@ -831,9 +831,9 @@ public static class CardDefRuntime
                     () => controller.LoseLife(step.IntArg));
 
             case ResolveEffectKind.Counter:
-                return new Effect(
+                return Effect.WithContext(
                     $"{def.Name}: counter target {step.Target}",
-                    () =>
+                    ctx =>
                     {
                         // CR 701.5 — counter target spell. Requires the live
                         // stack reference (passed by callers wiring real
@@ -847,7 +847,7 @@ public static class CardDefRuntime
                         if (live is not ISpell spell) return;
                         if (step.Target == TargetKind.NoncreatureSpell
                             && spell.Card.HasType(CardType.Creature)) return;
-                        Fx.Counter(stack, spell);
+                        Fx.Counter(ResolvingGame.Stack(ctx, stack), spell);
                     });
 
             case ResolveEffectKind.AddMana:
@@ -856,9 +856,9 @@ public static class CardDefRuntime
                     () => controller.AddManaToPool(ManaCost.Parse(step.StringArg ?? "")));
 
             case ResolveEffectKind.CreateToken:
-                return new Effect(
+                return Effect.WithContext(
                     $"{def.Name}: create token",
-                    () =>
+                    resolving =>
                     {
                         // CR 111 / CR 111.4 — token shape (name, P/T,
                         // subtypes, keywords, colour identity) lives on the
@@ -874,7 +874,7 @@ public static class CardDefRuntime
                             blueprint.Subtypes,
                             blueprint.Keywords,
                             blueprint.Colors);
-                        TokenFactory.CreateOnBattlefield(spec, controller, zones);
+                        TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(resolving, zones));
                     });
 
             default:

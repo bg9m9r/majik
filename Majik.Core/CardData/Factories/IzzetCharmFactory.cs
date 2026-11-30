@@ -151,7 +151,7 @@ public static class IzzetCharmFactory
         ChosenSpellParams p,
         Func<object, object> resolver,
         Majik.Core.Stack.Stack? stack) =>
-        new Effect("Izzet Charm — counter noncreature spell unless its controller pays {2}", () =>
+        Effect.WithContext("Izzet Charm — counter noncreature spell unless its controller pays {2}", rc =>
         {
             if (stack == null) return;
             if (p.Targets.Count <= ModeCounter) return;
@@ -173,7 +173,7 @@ public static class IzzetCharmFactory
                 return;
             }
 
-            OracleSpellBinder.CounterSpell(stack, spell);
+            OracleSpellBinder.CounterSpell(ResolvingGame.Stack(rc, stack), spell);
         });
 
     private static IEffect BuildDamageEffect(

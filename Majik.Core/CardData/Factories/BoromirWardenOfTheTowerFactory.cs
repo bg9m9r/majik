@@ -150,14 +150,14 @@ public static class BoromirWardenOfTheTowerFactory
             return true;
         });
 
-        var counterEffect = new Effect(
+        var counterEffect = Effect.WithContext(
             $"{CardName}: counter the free spell",
-            () =>
+            rc =>
             {
                 var spell = capturedFreeSpell;
                 capturedFreeSpell = null;
                 if (spell == null || stack == null) return;
-                Majik.Core.Primitives.Fx.Counter(stack, spell);
+                Majik.Core.Primitives.Fx.Counter(ResolvingGame.Stack(rc, stack), spell);
             });
 
         var counterTrigger = new TriggeredAbility(
@@ -238,7 +238,7 @@ public static class BoromirWardenOfTheTowerFactory
                     ?? controller.Zones.Battlefield.GetCards()
                         .OfType<Creature>()
                         .FirstOrDefault();
-                controller.TheRingTemptsYou(chosen, eventBus, ResolvingGame.Triggers(ctx, triggers), allPlayersResolver);
+                controller.TheRingTemptsYou(chosen, ResolvingGame.EventBus(ctx, eventBus), ResolvingGame.Triggers(ctx, triggers), allPlayersResolver);
                 return ValueTask.CompletedTask;
             });
 

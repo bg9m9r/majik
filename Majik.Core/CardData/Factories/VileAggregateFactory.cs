@@ -164,9 +164,9 @@ public static class VileAggregateFactory
         // ----------------------------------------------------------------
         Player? capturedDamaged = null;
 
-        var ingestEffect = new Effect(
+        var ingestEffect = Effect.WithContext(
             $"{CardName}: damaged player exiles the top card of their library (Ingest)",
-            () =>
+            rc =>
             {
                 var victim = capturedDamaged;
                 if (victim == null) return;
@@ -176,7 +176,7 @@ public static class VileAggregateFactory
 
                 if (zoneService != null)
                 {
-                    zoneService.MoveCard(top, ZoneType.Library, ZoneType.Exile, victim);
+                    ResolvingGame.Zones(rc, zoneService).MoveCard(top, ZoneType.Library, ZoneType.Exile, victim);
                 }
                 else
                 {

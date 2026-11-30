@@ -193,9 +193,9 @@ public static class ShrineOfBurningRageFactory
         // chosen "any target" (CR 119.3 / CR 306.7).
         // ----------------------------------------------------------------
         ActivatedAbility? burnAbility = null;
-        var burnEffect = new Effect(
+        var burnEffect = Effect.WithContext(
             $"{CardName}: deal damage = charge counters to any target",
-            () =>
+            rc =>
             {
                 // Snapshot BEFORE the sacrifice — once the Shrine is in the
                 // graveyard its Counters bag is gone (CR 121.2).
@@ -218,7 +218,7 @@ public static class ShrineOfBurningRageFactory
                 {
                     if (eventBus != null)
                     {
-                        Fx.Sacrifice(shrine, shrine.Controller ?? owner, eventBus);
+                        Fx.Sacrifice(shrine, shrine.Controller ?? owner, ResolvingGame.EventBus(rc, eventBus));
                     }
                     else
                     {

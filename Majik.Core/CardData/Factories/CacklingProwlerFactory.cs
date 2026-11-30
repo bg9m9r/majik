@@ -169,7 +169,7 @@ public static class CacklingProwlerFactory
                     CounterType.PlusOnePlusOne,
                     CounterAmount,
                     ResolvingGame.Replacements(rc, replacements),
-                    eventBus);
+                    ResolvingGame.EventBus(rc, eventBus));
             });
 
         var endStepTrigger = new TriggeredAbility(

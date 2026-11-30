@@ -164,7 +164,7 @@ public static class ArchmagesCharmFactory
         ChosenSpellParams p,
         Func<object, object> resolver,
         Majik.Core.Stack.Stack? stack) =>
-        new Effect("Archmage's Charm — counter target spell", () =>
+        Effect.WithContext("Archmage's Charm — counter target spell", rc =>
         {
             if (stack == null) return;
             if (p.Targets.Count <= ModeCounter) return;
@@ -172,7 +172,7 @@ public static class ArchmagesCharmFactory
             if (slot.Count == 0) return;
             var resolved = resolver(slot[0]);
             if (resolved is not ISpell spell) return;
-            OracleSpellBinder.CounterSpell(stack, spell);
+            OracleSpellBinder.CounterSpell(ResolvingGame.Stack(rc, stack), spell);
         });
 
     private static IEffect BuildDrawEffect(

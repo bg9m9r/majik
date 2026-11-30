@@ -129,13 +129,13 @@ public static class OriginSpellbombFactory
         // sacrifice is performed by the effect closure (AdditionalCost.Pay
         // is a stub — same posture as Nihil / Aether Spellbomb).
         // ----------------------------------------------------------------
-        var tokenEffect = new Effect(
+        var tokenEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 colorless Myr artifact creature token + sac self",
-            () =>
+            rc =>
             {
                 // Sacrifice payment stub: move spellbomb Battlefield → Graveyard.
                 SacrificeSelf(spellbomb, owner);
-                CreateMyrToken(spellbomb, owner, zones);
+                CreateMyrToken(spellbomb, owner, ResolvingGame.Zones(rc, zones));
             });
 
         var tokenAbility = new ActivatedAbility(

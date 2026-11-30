@@ -125,9 +125,9 @@ public static class CursecatcherFactory
         // ----------------------------------------------------------------
         ActivatedAbility? ability = null;
 
-        var counterEffect = new Effect(
+        var counterEffect = Effect.WithContext(
             "Cursecatcher — sacrifice self, then counter target spell unless its controller pays {1}",
-            () =>
+            rc =>
             {
                 // ---- Sacrifice Cursecatcher (self-zone-move) ----
                 // CR 701.16a — the resolve closure performs the sacrifice.
@@ -137,7 +137,7 @@ public static class CursecatcherFactory
                 if (card.Zone == ZoneType.Battlefield)
                 {
                     var controller = card.Controller ?? owner;
-                    if (eventBus != null) Majik.Core.Primitives.Fx.Sacrifice(card, controller, eventBus);
+                    if (eventBus != null) Majik.Core.Primitives.Fx.Sacrifice(card, controller, ResolvingGame.EventBus(rc, eventBus));
                     else Majik.Core.Primitives.Fx.Sacrifice(card);
                 }
 
@@ -161,7 +161,7 @@ public static class CursecatcherFactory
 
                 // CR 701.5 — counter the spell: remove from stack,
                 // move to graveyard.
-                OracleSpellBinder.CounterSpell(stack, spell);
+                OracleSpellBinder.CounterSpell(ResolvingGame.Stack(rc, stack), spell);
             });
 
         ability = new ActivatedAbility(

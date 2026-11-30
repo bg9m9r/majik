@@ -136,12 +136,12 @@ public static class SandstormSalvagerFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create a 3/3 colourless Golem artifact creature token",
-            () =>
+            ctx =>
             {
                 var controller = card.Controller ?? owner;
-                CreateGolemToken(controller, zones);
+                CreateGolemToken(controller, ResolvingGame.Zones(ctx, zones));
             });
 
         var etb = new TriggeredAbility(
@@ -181,7 +181,7 @@ public static class SandstormSalvagerFactory
                     // Hardened Scales / Doubling Season rewrite the count.
                     CountersService.Add(
                         token, CounterType.PlusOnePlusOne, CounterAmount,
-                        ResolvingGame.Replacements(rc, replacements), eventBus);
+                        ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus));
 
                     // CR 702.19 / 613.1c Layer 6 — grant trample until end of
                     // turn (CR 514.2). One effect per token; no-op when no

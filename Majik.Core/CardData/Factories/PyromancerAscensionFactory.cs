@@ -167,13 +167,13 @@ public static class PyromancerAscensionFactory
             return matched;
         });
 
-        var copyEffect = new Effect(
+        var copyEffect = Effect.WithContext(
             $"{CardName}: copy the just-cast instant or sorcery (CR 707.10)",
-            () =>
+            rc =>
             {
                 if (capturedSpell is null) return;
                 if (stack is null) return;
-                SpellCopier.PushCopyOfTopSpell(stack, capturedSpell);
+                SpellCopier.PushCopyOfTopSpell(ResolvingGame.Stack(rc, stack), capturedSpell);
             });
 
         var copyTrigger = new TriggeredAbility(

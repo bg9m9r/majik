@@ -337,9 +337,9 @@ public static class IntiSeneschalOfTheSunFactory
             return true;
         });
 
-        var exileEffect = new Effect(
+        var exileEffect = Effect.WithContext(
             $"{CardName}: on discard, exile the top card of your library; you may play it until your next end step",
-            () => ResolveDiscardTrigger(card, owner, eventBus));
+            rc => ResolveDiscardTrigger(card, owner, ResolvingGame.EventBus(rc, eventBus)));
 
         var discardTrigger = new TriggeredAbility(
             source: card,

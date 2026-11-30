@@ -130,12 +130,12 @@ public static class ScuteSwarmFactory
                 if (CountLands(controller) >= LandThreshold)
                 {
                     // CR 706.2 — create a token that's a copy of this creature.
-                    CreateScuteSwarmCopyToken(controller, zones, ResolvingGame.Triggers(rc, triggers));
+                    CreateScuteSwarmCopyToken(controller, ResolvingGame.Zones(rc, zones), ResolvingGame.Triggers(rc, triggers));
                 }
                 else
                 {
                     // CR 111 — create one 1/1 green Insect creature token.
-                    TokenFactory.CreateOnBattlefield(VanillaInsectSpec, controller, zones);
+                    TokenFactory.CreateOnBattlefield(VanillaInsectSpec, controller, ResolvingGame.Zones(rc, zones));
                 }
             });
 

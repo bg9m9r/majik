@@ -160,7 +160,7 @@ public static class MutableExplorerFactory
                 MutavaultFactory.CreateAsToken(
                     controller: controller,
                     effects: ResolvingGame.Effects(rc, effects),
-                    zones: zones,
+                    zones: ResolvingGame.Zones(rc, zones),
                     tapped: true);
             });
 

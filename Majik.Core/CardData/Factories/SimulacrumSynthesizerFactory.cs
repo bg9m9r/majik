@@ -192,7 +192,7 @@ public static class SimulacrumSynthesizerFactory
             {
                 if (card.Zone != ZoneType.Battlefield) return; // CR 603.6c
                 var controller = card.Controller ?? owner;
-                KarnScionOfUrzaFactory.CreateConstructToken(controller, zoneService, ResolvingGame.Effects(rc, effects));
+                KarnScionOfUrzaFactory.CreateConstructToken(controller, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Effects(rc, effects));
             });
 
         var tokenTrigger = new TriggeredAbility(

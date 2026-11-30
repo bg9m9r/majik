@@ -156,7 +156,7 @@ public static class SeaGateStormcallerFactory
                 // spell twice; otherwise once. Snapshot now (ETB resolution).
                 var copyCount = card.WasKicked ? 2 : 1;
 
-                RegisterDelayedCopy(ResolvingGame.Triggers(rc, triggers), stack, controller, copyCount);
+                RegisterDelayedCopy(ResolvingGame.Triggers(rc, triggers), ResolvingGame.Stack(rc, stack), controller, copyCount);
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -219,9 +219,9 @@ public static class SeaGateStormcallerFactory
             return true;
         });
 
-        var copyEffect = new Effect(
+        var copyEffect = Effect.WithContext(
             $"{CardName}: copy captured spell {copyCount}x (CR 707.10)",
-            () =>
+            rc =>
             {
                 if (captured is null) return;
 
@@ -230,7 +230,7 @@ public static class SeaGateStormcallerFactory
                 // effects (v1 SpellCopier stub).
                 for (var i = 0; i < copyCount; i++)
                 {
-                    SpellCopier.PushCopyOfTopSpell(stack, captured);
+                    SpellCopier.PushCopyOfTopSpell(ResolvingGame.Stack(rc, stack), captured);
                 }
             });
 

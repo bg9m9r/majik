@@ -133,7 +133,7 @@ public static class SqueeGoblinNabobFactory
                 {
                     // ZoneService.MoveCard fires zone-change events (CR 603.6a)
                     // so portal/log subscribers see the recursion.
-                    zoneService.MoveCard(card, ZoneType.Graveyard, ZoneType.Hand, owner);
+                    ResolvingGame.Zones(ctx, zoneService).MoveCard(card, ZoneType.Graveyard, ZoneType.Hand, owner);
                 }
                 else
                 {

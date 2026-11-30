@@ -93,9 +93,9 @@ public static class GoblinLackeyFactory
         // Mirrors the Ragavan, Nimble Pilferer shape — same event, same
         // controller-side resolution context.
         // ----------------------------------------------------------------
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             "Goblin Lackey: put a Goblin creature card from hand to battlefield",
-            () => PutGoblinFromHand(card, owner, zoneService));
+            rc => PutGoblinFromHand(card, owner, ResolvingGame.Zones(rc, zoneService)));
 
         var trigger = new TriggeredAbility(
             source: card,

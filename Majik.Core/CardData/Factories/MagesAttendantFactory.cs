@@ -160,12 +160,12 @@ public static class MagesAttendantFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 blue Wizard creature token with a sac-to-counter ability",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
-                CreateWizardToken(controller, zones, stack, eventBus);
+                CreateWizardToken(controller, ResolvingGame.Zones(rc, zones), ResolvingGame.Stack(rc, stack), ResolvingGame.EventBus(rc, eventBus));
             });
 
         var etb = new TriggeredAbility(
@@ -223,9 +223,9 @@ public static class MagesAttendantFactory
     {
         ActivatedAbility? ability = null;
 
-        var counterEffect = new Effect(
+        var counterEffect = Effect.WithContext(
             $"{WizardTokenName} token — counter target noncreature spell unless its controller pays {{{UnlessPayN}}}",
-            () => ResolveCounterActivation(ability, stack));
+            rc => ResolveCounterActivation(ability, ResolvingGame.Stack(rc, stack)));
 
         ability = new ActivatedAbility(
             source: token,

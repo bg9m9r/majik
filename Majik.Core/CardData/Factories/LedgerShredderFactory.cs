@@ -133,7 +133,7 @@ public static class LedgerShredderFactory
                     // Empty library — the surveil attempt still counts
                     // as a surveil event per CR 701.42a. Publish so the
                     // self-trigger fires; no library mutation needed.
-                    eventBus?.Publish(new SurveilEvent(owner, 1, Array.Empty<ICard>()));
+                    ResolvingGame.EventBus(ctx, eventBus)?.Publish(new SurveilEvent(owner, 1, Array.Empty<ICard>()));
                     return;
                 }
 
@@ -154,7 +154,7 @@ public static class LedgerShredderFactory
                 // SurveilEvent on the supplied bus — the self-trigger
                 // (Triggers.OnSurveil) picks it up via the trigger
                 // pipeline so the +1/+1 counter chains naturally.
-                Majik.Core.Primitives.Fx.Surveil(owner, 1, decision, eventBus);
+                Majik.Core.Primitives.Fx.Surveil(owner, 1, decision, ResolvingGame.EventBus(ctx, eventBus));
             });
 
         var secondSpellTrigger = new TriggeredAbility(

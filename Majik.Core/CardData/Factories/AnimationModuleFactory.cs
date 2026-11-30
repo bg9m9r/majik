@@ -233,7 +233,7 @@ public static class AnimationModuleFactory
                     Keywords: null,
                     Colors: Array.Empty<ManaColor>());
 
-                var token = TokenFactory.CreateOnBattlefield(spec, triggerController, zones);
+                var token = TokenFactory.CreateOnBattlefield(spec, triggerController, ResolvingGame.Zones(ctx, zones));
 
                 // CR 111.1 — Servo tokens are artifact creatures. The
                 // Artifact type is layered on AFTER mint so the token
@@ -284,7 +284,7 @@ public static class AnimationModuleFactory
                     CounterType.PlusOnePlusOne,
                     1,
                     ResolvingGame.Replacements(rc, replacements),
-                    eventBus);
+                    ResolvingGame.EventBus(rc, eventBus));
             });
 
         activated = new ActivatedAbility(

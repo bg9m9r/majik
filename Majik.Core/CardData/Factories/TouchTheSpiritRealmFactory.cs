@@ -205,7 +205,7 @@ public static class TouchTheSpiritRealmFactory
                 // CR 701.21 — exile. Prefer ZoneService so LTB events fire.
                 if (zones != null)
                 {
-                    zones.MoveCard(target, ZoneType.Battlefield, ZoneType.Exile);
+                    ResolvingGame.Zones(rc, zones).MoveCard(target, ZoneType.Battlefield, ZoneType.Exile);
                 }
                 else
                 {
@@ -222,15 +222,15 @@ public static class TouchTheSpiritRealmFactory
                 if (triggers == null) return;
 
                 var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-                var returnEffect = new Effect(
+                var returnEffect = Effect.WithContext(
                     $"{CardName} (Channel): return exiled card at next end step (CR 603.7)",
-                    () =>
+                    resolving =>
                     {
                         if (target.Zone != ZoneType.Exile) return; // CR 111.8
                         var returnOwner = target.Owner ?? controller;
                         if (zones != null)
                         {
-                            zones.MoveCard(target, ZoneType.Exile, ZoneType.Battlefield, returnOwner);
+                            ResolvingGame.Zones(resolving, zones).MoveCard(target, ZoneType.Exile, ZoneType.Battlefield, returnOwner);
                         }
                         else
                         {

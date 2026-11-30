@@ -173,7 +173,7 @@ public static class MaraudingMakoFactory
                 Effect.WithContext(
                     $"{CardName}: put a +1/+1 counter on it (you discarded a card)",
                     rc => CountersService.Add(
-                        card, CounterType.PlusOnePlusOne, CountersPerDiscard, ResolvingGame.Replacements(rc, replacements), eventBus)),
+                        card, CounterType.PlusOnePlusOne, CountersPerDiscard, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus))),
             },
             // CR 113.6 — abilities on permanent cards function from the
             // battlefield only. A Mako in hand / graveyard does not fire.

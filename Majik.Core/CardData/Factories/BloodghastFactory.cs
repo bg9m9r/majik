@@ -194,7 +194,7 @@ public static class BloodghastFactory
                 {
                     // ZoneService.MoveCard fires ETB triggers + replacements
                     // (CR 603.6a).
-                    zoneService.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
+                    ResolvingGame.Zones(ctx, zoneService).MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
                 }
                 else
                 {

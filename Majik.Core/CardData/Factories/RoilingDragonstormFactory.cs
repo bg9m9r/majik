@@ -142,9 +142,9 @@ public static class RoilingDragonstormFactory
         // enchantment is not itself a Dragon, so it never self-triggers on its
         // own ETB.
         // ----------------------------------------------------------------
-        var bounceEffect = new Effect(
+        var bounceEffect = Effect.WithContext(
             $"{CardName}: a Dragon you control entered — return this enchantment to its owner's hand",
-            () =>
+            rc =>
             {
                 // CR 608.2b — if the enchantment has already left the
                 // battlefield at resolution, do nothing.
@@ -156,7 +156,7 @@ public static class RoilingDragonstormFactory
                 if (zoneService != null)
                 {
                     // Full path: replacement bus fires, CardMovedEvent published.
-                    zoneService.MoveCard(card, ZoneType.Battlefield, ZoneType.Hand);
+                    ResolvingGame.Zones(rc, zoneService).MoveCard(card, ZoneType.Battlefield, ZoneType.Hand);
                 }
                 else
                 {

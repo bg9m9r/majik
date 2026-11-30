@@ -164,7 +164,7 @@ public static class TheOzolithFactory
                     from: leavingPermanent,
                     to: card,
                     replacements: ResolvingGame.Replacements(rc, replacements),
-                    eventBus: eventBus);
+                    eventBus: ResolvingGame.EventBus(rc, eventBus));
                 leavingPermanent = null;
             });
 
@@ -215,7 +215,7 @@ public static class TheOzolithFactory
                     from: card,
                     to: target,
                     replacements: ResolvingGame.Replacements(ctx, replacements),
-                    eventBus: eventBus);
+                    eventBus: ResolvingGame.EventBus(ctx, eventBus));
             });
 
         moveTrigger = new TriggeredAbility(

@@ -128,9 +128,9 @@ public static class GorgonRecluseFactory
             return true;
         });
 
-        var destroyEffect = new Effect(
+        var destroyEffect = Effect.WithContext(
             $"{CardName}: destroy that creature at end of combat",
-            () =>
+            rc =>
             {
                 var thatCreature = capturedThatCreature;
                 if (thatCreature == null) return;
@@ -160,7 +160,7 @@ public static class GorgonRecluseFactory
 
                     if (handler != null) eventBus.Unsubscribe(handler);
                 };
-                eventBus.Subscribe(handler);
+                ResolvingGame.EventBus(rc, eventBus).Subscribe(handler);
             });
 
         var trigger = new TriggeredAbility(

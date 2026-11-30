@@ -119,12 +119,12 @@ public static class GeistOfSaintTraftFactory
         // xmldoc — and ships a normal 4/4 white flier ETB on Geist's
         // controller's battlefield.
         // ----------------------------------------------------------------
-        var attackEffect = new Effect(
+        var attackEffect = Effect.WithContext(
             $"{CardName}: create 4/4 white Angel token with Flying (CR 508.1f)",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
-                CreateAngelToken(controller, zoneService);
+                CreateAngelToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
         var attackTrigger = new TriggeredAbility(

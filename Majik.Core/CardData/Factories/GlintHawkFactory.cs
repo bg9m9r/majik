@@ -133,9 +133,9 @@ public static class GlintHawkFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Glint Hawk — sacrifice it unless you return an artifact you control to its owner's hand",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
 
@@ -157,7 +157,7 @@ public static class GlintHawkFactory
                     {
                         if (zoneService != null)
                         {
-                            zoneService.MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
+                            ResolvingGame.Zones(rc, zoneService).MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
                         }
                         else
                         {
@@ -179,7 +179,7 @@ public static class GlintHawkFactory
 
                 if (eventBus != null)
                 {
-                    Fx.Sacrifice(card, card.Controller ?? owner, eventBus);
+                    Fx.Sacrifice(card, card.Controller ?? owner, ResolvingGame.EventBus(rc, eventBus));
                 }
                 else
                 {

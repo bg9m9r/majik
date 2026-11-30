@@ -152,7 +152,7 @@ public static class PerniciousDeedFactory
                 {
                     if (eventBus != null)
                     {
-                        Fx.Sacrifice(card, card.Controller ?? owner, eventBus);
+                        Fx.Sacrifice(card, card.Controller ?? owner, ResolvingGame.EventBus(ctx, eventBus));
                     }
                     else
                     {

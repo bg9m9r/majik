@@ -158,7 +158,7 @@ public static class SengirVampireFactory
                 Effect.WithContext(
                     $"{CardName}: put a +1/+1 counter on it (a creature it damaged died)",
                     rc => CountersService.Add(
-                        card, CounterType.PlusOnePlusOne, CountersPerDeath, ResolvingGame.Replacements(rc, replacements), eventBus)),
+                        card, CounterType.PlusOnePlusOne, CountersPerDeath, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus))),
             },
             activeZones: new[] { ZoneType.Battlefield });
 

@@ -188,7 +188,7 @@ public static class OblivionStoneFactory
                 {
                     if (eventBus != null)
                     {
-                        Fx.Sacrifice(stone, stone.Controller ?? owner, eventBus);
+                        Fx.Sacrifice(stone, stone.Controller ?? owner, ResolvingGame.EventBus(ctx, eventBus));
                     }
                     else
                     {

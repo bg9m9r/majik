@@ -134,9 +134,9 @@ public static class ShowAndTellFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 "Show and Tell: each player may put a permanent card from their hand onto the battlefield.",
-                () =>
+                rc =>
                 {
                     foreach (var pl in allPlayers)
                     {
@@ -168,7 +168,7 @@ public static class ShowAndTellFactory
                         // manipulation when no service is wired (test path).
                         if (zoneService != null)
                         {
-                            zoneService.MoveCard(pick, ZoneType.Hand, ZoneType.Battlefield, pl);
+                            ResolvingGame.Zones(rc, zoneService).MoveCard(pick, ZoneType.Hand, ZoneType.Battlefield, pl);
                         }
                         else
                         {

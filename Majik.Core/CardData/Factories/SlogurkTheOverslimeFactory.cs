@@ -199,7 +199,7 @@ public static class SlogurkTheOverslimeFactory
                 // CR 701.20 — bounce to owner's hand. ZoneService
                 // routes the publish so LTB triggers fire — including
                 // this card's own LTB (CR 603.6d / 603.10c).
-                Fx.BounceToHand(subject, zoneService);
+                Fx.BounceToHand(subject, ResolvingGame.Zones(ctx, zoneService));
                 return ValueTask.CompletedTask;
             });
 
@@ -221,9 +221,9 @@ public static class SlogurkTheOverslimeFactory
         // last-known-information on the battlefield.) v1 deterministic
         // first-three pick.
         // ----------------------------------------------------------------
-        var ltbEffect = new Effect(
+        var ltbEffect = Effect.WithContext(
             $"{CardName}: LTB — return up to three lands from graveyard to hand",
-            () =>
+            rc =>
             {
                 var lands = owner.Zones.Graveyard.GetCards()
                     .Where(c => c.HasType(CardType.Land))
@@ -232,7 +232,7 @@ public static class SlogurkTheOverslimeFactory
 
                 foreach (var land in lands)
                 {
-                    Fx.ReturnFromGraveyardToHand(land, zoneService);
+                    Fx.ReturnFromGraveyardToHand(land, ResolvingGame.Zones(rc, zoneService));
                 }
             });
 

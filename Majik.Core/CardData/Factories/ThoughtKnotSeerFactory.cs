@@ -181,7 +181,7 @@ public static class ThoughtKnotSeerFactory
                 // Tormod's Crypt, etc.).
                 if (zones != null)
                 {
-                    zones.MoveCard(pick, ZoneType.Hand, ZoneType.Exile);
+                    ResolvingGame.Zones(ctx, zones).MoveCard(pick, ZoneType.Hand, ZoneType.Exile);
                 }
                 else
                 {

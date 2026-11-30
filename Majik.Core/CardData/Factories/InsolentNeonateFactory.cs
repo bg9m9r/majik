@@ -147,7 +147,7 @@ public static class InsolentNeonateFactory
                 if (subject.Zone == ZoneType.Battlefield)
                 {
                     var sacrificer = subject.Controller ?? drawer;
-                    if (eventBus != null) Primitives.Fx.Sacrifice(subject, sacrificer, eventBus);
+                    if (eventBus != null) Primitives.Fx.Sacrifice(subject, sacrificer, ResolvingGame.EventBus(ctx, eventBus));
                     else Primitives.Fx.Sacrifice(subject);
                 }
 

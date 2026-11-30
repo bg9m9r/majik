@@ -71,13 +71,13 @@ public static class CaptainsCallFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 $"{CardName}: create {TokensCreated} 1/1 white Soldier tokens",
-                () =>
+                rc =>
                 {
                     for (var i = 0; i < TokensCreated; i++)
                     {
-                        CreateSoldierToken(caster, zoneService);
+                        CreateSoldierToken(caster, ResolvingGame.Zones(rc, zoneService));
                     }
                 }),
         };

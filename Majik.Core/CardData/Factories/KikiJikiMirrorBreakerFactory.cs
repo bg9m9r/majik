@@ -196,7 +196,7 @@ public static class KikiJikiMirrorBreakerFactory
                     Keywords: keywords,
                     Colors: colours);
 
-                var token = TokenFactory.CreateOnBattlefield(spec, controller, zoneService);
+                var token = TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(ctx, zoneService));
 
                 // CR 702.10b — Haste lets the token attack immediately.
                 token.HasSummoningSickness = false;
@@ -208,16 +208,16 @@ public static class KikiJikiMirrorBreakerFactory
                 if (triggers != null)
                 {
                     var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-                    var exileEffect = new Effect(
+                    var exileEffect = Effect.WithContext(
                         $"{CardName}: exile token at next end step",
-                        () =>
+                        rc =>
                         {
                             if (token.Zone != ZoneType.Battlefield) return;
                             if (!controller.Zones.Battlefield.GetCards().Contains(token)) return;
 
                             if (zoneService != null)
                             {
-                                zoneService.MoveCard(token, ZoneType.Battlefield, ZoneType.Exile, controller);
+                                ResolvingGame.Zones(rc, zoneService).MoveCard(token, ZoneType.Battlefield, ZoneType.Exile, controller);
                             }
                             else
                             {

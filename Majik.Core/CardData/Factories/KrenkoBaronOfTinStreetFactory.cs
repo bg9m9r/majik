@@ -221,7 +221,7 @@ public static class KrenkoBaronOfTinStreetFactory
                 // mana isn't available.
                 if (!controller.PayMana(redCost)) return;
 
-                CreateHastyGoblinToken(controller, zoneService);
+                CreateHastyGoblinToken(controller, ResolvingGame.Zones(ctx, zoneService));
             });
 
         var artifactDiesTrigger = new TriggeredAbility(

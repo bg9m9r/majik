@@ -230,7 +230,7 @@ public static class BloodthirstyAdversaryFactory
 
                     // CR 514.2 — clear the grant at the next Cleanup step so
                     // the free cast is bounded to this turn (matches Snapcaster).
-                    ScheduleEndOfTurnClear(eventBus, target);
+                    ScheduleEndOfTurnClear(ResolvingGame.EventBus(ctx, eventBus), target);
                 }
             });
 

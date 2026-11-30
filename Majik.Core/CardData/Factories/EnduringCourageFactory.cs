@@ -218,9 +218,9 @@ public static class EnduringCourageFactory
             condition: Triggers.OnDies(card),
             effects: new IEffect[]
             {
-                Fx.Inline(
+                Majik.Core.Abilities.Effect.WithContext(
                     $"{CardName}: dies — if it was a creature, return it as a (non-creature) enchantment",
-                    () => ReturnAsEnchantment(card, zoneService, ref hasReturned)),
+                    ctx => ReturnAsEnchantment(card, ResolvingGame.Zones(ctx, zoneService), ref hasReturned)),
             },
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
         card.AddAbility(diesTrigger);

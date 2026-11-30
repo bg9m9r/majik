@@ -140,7 +140,7 @@ public static class KembaKhaRegentFactory
                 // Bus-aware overload — token doublers (Doubling Season,
                 // Parallel Lives, Anointed Procession; CR 616.1c) rewrite the
                 // count before minting when a ReplacementBus is supplied.
-                TokenFactory.CreateOnBattlefield(spec, controller, count, zones, ResolvingGame.Replacements(rc, replacements));
+                TokenFactory.CreateOnBattlefield(spec, controller, count, ResolvingGame.Zones(rc, zones), ResolvingGame.Replacements(rc, replacements));
             });
 
         var upkeepTrigger = new TriggeredAbility(

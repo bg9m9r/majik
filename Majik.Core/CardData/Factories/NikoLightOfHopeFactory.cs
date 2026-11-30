@@ -157,13 +157,13 @@ public static class NikoLightOfHopeFactory
         // ETB trigger — CR 603.1.
         //   "When Niko enters, create two Shard tokens."
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create two Shard tokens",
-            () =>
+            ctx =>
             {
                 var controller = niko.Controller ?? owner;
-                CreateShard(controller, zones);
-                CreateShard(controller, zones);
+                CreateShard(controller, ResolvingGame.Zones(ctx, zones));
+                CreateShard(controller, ResolvingGame.Zones(ctx, zones));
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -202,7 +202,7 @@ public static class NikoLightOfHopeFactory
                 if (!ReferenceEquals(target.Controller, controller)) return;
                 if (target.HasEffectiveSupertype(CardSupertype.Legendary)) return;
 
-                ExecuteExileCopyReturn(target, controller, ResolvingGame.Effects(rc, effects), ResolvingGame.Triggers(rc, triggers), zones);
+                ExecuteExileCopyReturn(target, controller, ResolvingGame.Effects(rc, effects), ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zones));
             });
 
         exileAbility = new ActivatedAbility(
@@ -307,9 +307,9 @@ public static class NikoLightOfHopeFactory
         if (triggers == null) return;
 
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var returnEffect = new Effect(
+        var returnEffect = Effect.WithContext(
             $"{CardName}: return exiled creature to owner's battlefield at next end step (CR 603.7)",
-            () =>
+            rc =>
             {
                 // CR 111.8 — tokens cease to exist when they leave the
                 // battlefield; guard defensively so a token target no-ops.
@@ -319,7 +319,7 @@ public static class NikoLightOfHopeFactory
                 // the owner's zones; the owner regains control.
                 if (zones != null)
                 {
-                    zones.MoveCard(target, ZoneType.Exile, ZoneType.Battlefield, targetOwner);
+                    ResolvingGame.Zones(rc, zones).MoveCard(target, ZoneType.Exile, ZoneType.Battlefield, targetOwner);
                 }
                 else
                 {

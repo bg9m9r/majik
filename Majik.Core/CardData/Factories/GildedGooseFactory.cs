@@ -146,12 +146,12 @@ public static class GildedGooseFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create a Food token",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
-                TokenFactory.CreateFood(controller, zones);
+                TokenFactory.CreateFood(controller, ResolvingGame.Zones(rc, zones));
             });
 
         var etb = new TriggeredAbility(
@@ -168,12 +168,12 @@ public static class GildedGooseFactory
         // that USES the stack (it produces a token, not mana — it is not a
         // mana ability per CR 605.1a). Costs: {1}{G} mana + {T} on the Goose.
         // ----------------------------------------------------------------
-        var makeFoodEffect = new Effect(
+        var makeFoodEffect = Effect.WithContext(
             $"{CardName}: create a Food token",
-            () =>
+            ctx =>
             {
                 var controller = card.Controller ?? owner;
-                TokenFactory.CreateFood(controller, zones);
+                TokenFactory.CreateFood(controller, ResolvingGame.Zones(ctx, zones));
             });
 
         var makeFoodAbility = new ActivatedAbility(

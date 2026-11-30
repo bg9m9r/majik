@@ -110,9 +110,9 @@ public static class TinybonesThePickpocketFactory
         // ----------------------------------------------------------------
         Player? capturedDamaged = null;
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             "Tinybones: grant non-owner graveyard cast of a nonland permanent card (CR 601.3e)",
-            () =>
+            rc =>
             {
                 var victim = capturedDamaged;
                 if (victim == null) return;
@@ -148,7 +148,7 @@ public static class TinybonesThePickpocketFactory
                         }
                         if (handler != null) eventBus.Unsubscribe(handler);
                     };
-                    eventBus.Subscribe(handler);
+                    ResolvingGame.EventBus(rc, eventBus).Subscribe(handler);
                 }
             });
 

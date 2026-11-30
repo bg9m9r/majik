@@ -110,9 +110,9 @@ public static class BorosReckonerFactory
         // ----------------------------------------------------------------
         int capturedAmount = 0;
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             "Boros Reckoner: deal captured amount of damage to redirect target",
-            () =>
+            rc =>
             {
                 // RedirectTarget is set on the ability instance below.
                 // No-op when unset or when the captured amount is 0.
@@ -125,7 +125,7 @@ public static class BorosReckonerFactory
                 // CR 119.2c — non-combat damage from a triggered ability.
                 Player? targetPlayer = target as Player;
                 ICard? targetCard = target as ICard;
-                eventBus?.Publish(new DamageDealtEvent(
+                ResolvingGame.EventBus(rc, eventBus)?.Publish(new DamageDealtEvent(
                     sourceCard: card,
                     sourcePlayer: null,
                     targetCard: targetCard,

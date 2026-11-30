@@ -152,7 +152,7 @@ public static class SedgemoorWitchFactory
             rc =>
             {
                 var controller = card.Controller ?? owner;
-                CreatePestToken(controller, ResolvingGame.Triggers(rc, triggers), zoneService);
+                CreatePestToken(controller, ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService));
             });
 
         var tokenTrigger = new TriggeredAbility(

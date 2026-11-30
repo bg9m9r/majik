@@ -145,12 +145,12 @@ public static class GalvanicIterationFactory
                         return true;
                     });
 
-                    var copyEffect = new Effect(
+                    var copyEffect = Effect.WithContext(
                         $"{CardName}: copy captured spell",
-                        () =>
+                        ctx =>
                         {
                             if (captured is null) return;
-                            SpellCopier.PushCopyOfTopSpell(stack, captured);
+                            SpellCopier.PushCopyOfTopSpell(ResolvingGame.Stack(ctx, stack), captured);
                         });
 
                     var delayed = new DelayedTriggeredAbility(

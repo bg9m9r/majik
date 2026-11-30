@@ -159,7 +159,7 @@ public static class ExperimentOneFactory
         var evolveEffect = Effect.WithContext(
             $"{CardName}: evolve — put a +1/+1 counter on self (CR 702.100c)",
             rc => CountersService.Add(
-                card, CounterType.PlusOnePlusOne, EvolveCounters, ResolvingGame.Replacements(rc, replacements), eventBus));
+                card, CounterType.PlusOnePlusOne, EvolveCounters, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus)));
 
         var evolveTrigger = new TriggeredAbility(
             source: card,

@@ -116,9 +116,9 @@ public static class DaringWaveriderFactory
         var condition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Daring Waverider — you may cast target instant or sorcery with mana value 4 or less from your graveyard without paying its mana cost; exile it instead of putting it in the graveyard",
-            () =>
+            rc =>
             {
                 if (etb == null) return;
                 var chosen = etb.ChosenTargets;
@@ -156,7 +156,7 @@ public static class DaringWaveriderFactory
                     if (target.Zone == ZoneType.Graveyard) target.ClearRuntimeFlashback();
                     if (handler != null) eventBus.Unsubscribe(handler);
                 };
-                eventBus.Subscribe(handler);
+                ResolvingGame.EventBus(rc, eventBus).Subscribe(handler);
             });
 
         etb = new TriggeredAbility(

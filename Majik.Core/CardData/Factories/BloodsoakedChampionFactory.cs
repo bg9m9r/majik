@@ -211,9 +211,9 @@ public static class BloodsoakedChampionFactory
         // turn. (CR 113.6 / 117.1a; gate via canActivateCheck — CR 605.1b
         // style activation legality.)
         // ----------------------------------------------------------------
-        var returnEffect = new Effect(
+        var returnEffect = Effect.WithContext(
             $"{CardName}: return self from graveyard to battlefield (Raid)",
-            () =>
+            rc =>
             {
                 // Re-check zone at resolution — only returns from the owner's
                 // graveyard (printed "from your graveyard"). Off-zone
@@ -227,7 +227,7 @@ public static class BloodsoakedChampionFactory
                 {
                     // ZoneService.MoveCard fires ETB triggers + replacements
                     // (CR 603.6a).
-                    zoneService.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
+                    ResolvingGame.Zones(rc, zoneService).MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
                 }
                 else
                 {

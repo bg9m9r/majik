@@ -164,7 +164,7 @@ public static class VengevineFactory
                 if (zoneService != null)
                 {
                     // CR 603.6a — ETB triggers + replacements fire.
-                    zoneService.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
+                    ResolvingGame.Zones(ctx, zoneService).MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
                 }
                 else
                 {

@@ -118,9 +118,9 @@ public static class FearOfFallingFactory
             return true;
         });
 
-        var debuffEffect = new Effect(
+        var debuffEffect = Effect.WithContext(
             $"{CardName}: target creature defending player controls gets -2/-0 and loses flying until your next turn",
-            () =>
+            rc =>
             {
                 var chosen = attackTrigger?.ChosenTargets;
                 if (chosen is not { Count: > 0 } || chosen[0].Count == 0) return;
@@ -165,7 +165,7 @@ public static class FearOfFallingFactory
                         target.ActiveEffects?.Prune();
                         if (handler != null) eventBus.Unsubscribe<TurnStartedEvent>(handler);
                     };
-                    eventBus.Subscribe<TurnStartedEvent>(handler);
+                    ResolvingGame.EventBus(rc, eventBus).Subscribe<TurnStartedEvent>(handler);
                 }
             });
 

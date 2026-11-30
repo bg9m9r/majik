@@ -179,7 +179,7 @@ public static class RedElementalBlastFactory
         ChosenSpellParams p,
         Func<object, object> resolver,
         Majik.Core.Stack.Stack? stack) =>
-        new Effect($"{CardName} — counter target blue spell", () =>
+        Effect.WithContext($"{CardName} — counter target blue spell", rc =>
         {
             if (stack == null) return;
             if (p.Targets.Count <= ModeCounter) return;
@@ -195,7 +195,7 @@ public static class RedElementalBlastFactory
 
             // CR 701.5 — counter the spell: remove from stack, move card to
             // graveyard.
-            OracleSpellBinder.CounterSpell(stack, spell);
+            OracleSpellBinder.CounterSpell(ResolvingGame.Stack(rc, stack), spell);
         });
 
     private static IEffect BuildDestroyEffect(

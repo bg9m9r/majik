@@ -221,7 +221,7 @@ public static class DemilichFactory
 
                     if (zones != null)
                     {
-                        zones.MoveCard(pickCard, ZoneType.Graveyard, ZoneType.Exile);
+                        ResolvingGame.Zones(ctx, zones).MoveCard(pickCard, ZoneType.Graveyard, ZoneType.Exile);
                     }
                     else
                     {

@@ -193,11 +193,11 @@ public static class VexingDevilFactory
                     // player.
                     if (eventBus != null)
                     {
-                        Fx.Sacrifice(card, controller, eventBus);
+                        Fx.Sacrifice(card, controller, ResolvingGame.EventBus(ctx, eventBus));
                     }
                     else if (zoneService != null)
                     {
-                        zoneService.MoveCard(
+                        ResolvingGame.Zones(ctx, zoneService).MoveCard(
                             card, ZoneType.Battlefield, ZoneType.Graveyard, owner);
                     }
                     else

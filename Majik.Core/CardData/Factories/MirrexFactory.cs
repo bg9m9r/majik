@@ -162,9 +162,9 @@ public static class MirrexFactory
         // resolution it mints one Mite token under the source's live
         // controller.
         // ----------------------------------------------------------------
-        var makeMite = new Effect(
+        var makeMite = Effect.WithContext(
             $"{CardName}: create a 1/1 colorless Phyrexian Mite artifact creature token (toxic 1, can't block)",
-            () => CreateMiteToken(land, owner, zones));
+            rc => CreateMiteToken(land, owner, ResolvingGame.Zones(rc, zones)));
 
         var tokenAbility = new ActivatedAbility(
             source: land,

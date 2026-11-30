@@ -141,7 +141,7 @@ public static class SneakAttackFactory
         // ----------------------------------------------------------------
         var effect = new Effect(
             $"{CardName}: put creature from hand → battlefield, haste, sac next end step",
-            ctx => ResolveActivationAsync(card, owner, zoneService, ResolvingGame.Triggers(ctx, triggers), agent, ctx));
+            ctx => ResolveActivationAsync(card, owner, ResolvingGame.Zones(ctx, zoneService), ResolvingGame.Triggers(ctx, triggers), agent, ctx));
 
         var ability = new ActivatedAbility(
             source: card,
@@ -256,9 +256,9 @@ public static class SneakAttackFactory
         if (triggers == null) return;
 
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var sacEffect = new Effect(
+        var sacEffect = Effect.WithContext(
             $"{CardName}: sacrifice {pick.Name} at next end step",
-            () =>
+            rc =>
             {
                 if (pick.Zone != ZoneType.Battlefield) return;
                 var battlefield = pick.Controller?.Zones.Battlefield;
@@ -271,7 +271,7 @@ public static class SneakAttackFactory
                 var graveyardOwner = pick.Owner ?? controller;
                 if (zoneService != null)
                 {
-                    zoneService.MoveCard(
+                    ResolvingGame.Zones(rc, zoneService).MoveCard(
                         pick, ZoneType.Battlefield, ZoneType.Graveyard, bfPlayer);
                 }
                 else

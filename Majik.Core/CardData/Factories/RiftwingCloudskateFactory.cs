@@ -129,9 +129,9 @@ public static class RiftwingCloudskateFactory
 
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: bounce target permanent to its owner's hand (CR 701.10)",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
 
@@ -151,7 +151,7 @@ public static class RiftwingCloudskateFactory
                 {
                     // Full path: replacement bus fires, CardMovedEvent
                     // published.
-                    zoneService.MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
+                    ResolvingGame.Zones(rc, zoneService).MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
                 }
                 else
                 {

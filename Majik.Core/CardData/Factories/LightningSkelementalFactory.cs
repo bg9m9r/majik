@@ -214,9 +214,9 @@ public static class LightningSkelementalFactory
         // the condition matches on step type alone (no controller filter).
         // Byte-identical to SparkElementalFactory.
         // ----------------------------------------------------------------
-        var sacrificeEffect = new Effect(
+        var sacrificeEffect = Effect.WithContext(
             $"{CardName}: at the beginning of the end step, sacrifice this creature",
-            () =>
+            rc =>
             {
                 // Only sacrifice while still on the battlefield (it may have
                 // already left — e.g. died in combat earlier the same turn).
@@ -231,11 +231,11 @@ public static class LightningSkelementalFactory
                 // payoffs read.
                 if (eventBus != null)
                 {
-                    Fx.Sacrifice(card, card.Controller ?? owner, eventBus);
+                    Fx.Sacrifice(card, card.Controller ?? owner, ResolvingGame.EventBus(rc, eventBus));
                 }
                 else if (zoneService != null)
                 {
-                    zoneService.MoveCard(
+                    ResolvingGame.Zones(rc, zoneService).MoveCard(
                         card, ZoneType.Battlefield, ZoneType.Graveyard, card.Controller ?? owner);
                 }
                 else

@@ -118,9 +118,9 @@ public static class ReflectorMageFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Reflector Mage — bounce target creature an opponent controls to its owner's hand",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
 
@@ -141,7 +141,7 @@ public static class ReflectorMageFactory
                 if (zoneService != null)
                 {
                     // Full path: replacement bus fires, CardMovedEvent published.
-                    zoneService.MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
+                    ResolvingGame.Zones(rc, zoneService).MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
                 }
                 else
                 {
@@ -186,7 +186,7 @@ public static class ReflectorMageFactory
                             CastingRestrictions.RemoveNamedCardBlock(card);
                             if (handler != null) eventBus.Unsubscribe<TurnStartedEvent>(handler);
                         };
-                        eventBus.Subscribe<TurnStartedEvent>(handler);
+                        ResolvingGame.EventBus(rc, eventBus).Subscribe<TurnStartedEvent>(handler);
                     }
                 }
             });

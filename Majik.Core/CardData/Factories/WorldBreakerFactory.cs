@@ -124,9 +124,9 @@ public static class WorldBreakerFactory
         // land." CR 603.6a + CR 701.21.
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: exile target nonbasic land (ETB)",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -139,7 +139,7 @@ public static class WorldBreakerFactory
                 if (target.HasSupertype(CardSupertype.Basic)) return;
                 if (target.Zone != ZoneType.Battlefield) return;
 
-                ExileFromBattlefield(target, owner, zones);
+                ExileFromBattlefield(target, owner, ResolvingGame.Zones(rc, zones));
             });
 
         etbTrigger = new TriggeredAbility(
@@ -184,9 +184,9 @@ public static class WorldBreakerFactory
         // 701.21.
         // ----------------------------------------------------------------
         TriggeredAbility? attackTrigger = null;
-        var attackEffect = new Effect(
+        var attackEffect = Effect.WithContext(
             $"{CardName}: exile target coloured permanent (attack)",
-            () =>
+            resolving =>
             {
                 if (attackTrigger == null) return;
                 var chosen = attackTrigger.ChosenTargets;
@@ -199,7 +199,7 @@ public static class WorldBreakerFactory
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (CardColors.GetColors(target).Count == 0) return;
 
-                ExileFromBattlefield(target, owner, zones);
+                ExileFromBattlefield(target, owner, ResolvingGame.Zones(resolving, zones));
             });
 
         attackTrigger = new TriggeredAbility(
@@ -286,7 +286,7 @@ public static class WorldBreakerFactory
                 // Cost half — exile self from owner's graveyard.
                 if (zones != null)
                 {
-                    zones.MoveCard(self, ZoneType.Graveyard, ZoneType.Exile);
+                    ResolvingGame.Zones(ctx, zones).MoveCard(self, ZoneType.Graveyard, ZoneType.Exile);
                 }
                 else
                 {
@@ -301,7 +301,7 @@ public static class WorldBreakerFactory
                 // for the cost; the hand move is the printed effect.
                 if (zones != null)
                 {
-                    zones.MoveCard(self, ZoneType.Exile, ZoneType.Hand, cardOwner);
+                    ResolvingGame.Zones(ctx, zones).MoveCard(self, ZoneType.Exile, ZoneType.Hand, cardOwner);
                 }
                 else
                 {

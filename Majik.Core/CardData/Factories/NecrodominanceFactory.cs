@@ -208,9 +208,9 @@ public static class NecrodominanceFactory
             },
             effects: new IEffect[]
             {
-                new Effect(
+                Effect.WithContext(
                     "Necrodominance: exile top of library + grant cast-from-exile until EOT",
-                    () =>
+                    rc =>
                     {
                         // Necrodominance only functions while on the battlefield
                         // (CR 113.6). Guard the effect body too — the cost
@@ -252,7 +252,7 @@ public static class NecrodominanceFactory
                             activeCasts.Remove(permission);
                             if (handler != null) eventBus.Unsubscribe(handler);
                         };
-                        eventBus.Subscribe(handler);
+                        ResolvingGame.EventBus(rc, eventBus).Subscribe(handler);
                     }),
             });
 

@@ -164,9 +164,9 @@ public static class NimbleObstructionistFactory
         // ----------------------------------------------------------------
         TriggeredAbility? cycleTrigger = null;
 
-        var counterEffect = new Effect(
+        var counterEffect = Effect.WithContext(
             $"{CardName} — counter target activated or triggered ability you don't control",
-            () =>
+            rc =>
             {
                 if (cycleTrigger == null || stack == null) return;
 
@@ -188,11 +188,11 @@ public static class NimbleObstructionistFactory
                 // is an illegal target (CR 608.2b → no-op).
                 if (ReferenceEquals(obj.Controller, card.Controller ?? owner)) return;
 
-                if (!stack.GetAll().Contains(obj)) return;
+                if (!ResolvingGame.Stack(rc, stack).GetAll().Contains(obj)) return;
 
                 // CR 701.5b — countered ability ceases to exist (no
                 // graveyard hop for an ability).
-                OracleSpellBinder.RemoveFromStack(stack, obj);
+                OracleSpellBinder.RemoveFromStack(ResolvingGame.Stack(rc, stack), obj);
             });
 
         cycleTrigger = new TriggeredAbility(

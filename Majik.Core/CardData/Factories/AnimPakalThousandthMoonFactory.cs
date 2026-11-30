@@ -169,7 +169,7 @@ public static class AnimPakalThousandthMoonFactory
 
         var effect = Effect.WithContext(
             $"{CardName}: +1/+1 counter, then create X tapped & attacking 1/1 Gnome artifact creatures",
-            rc => ResolveAttackTrigger(card, owner, combat, eventBus, ResolvingGame.Replacements(rc, replacements)));
+            rc => ResolveAttackTrigger(card, owner, combat, ResolvingGame.EventBus(rc, eventBus), ResolvingGame.Replacements(rc, replacements)));
 
         var trigger = new TriggeredAbility(
             source: card,

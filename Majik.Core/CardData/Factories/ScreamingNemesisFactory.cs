@@ -121,9 +121,9 @@ public static class ScreamingNemesisFactory
         // ----------------------------------------------------------------
         int capturedAmount = 0;
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             "Screaming Nemesis: deal captured damage to redirect target; lock life gain if a player",
-            () =>
+            rc =>
             {
                 if (capturedAmount <= 0) return;
 
@@ -141,7 +141,7 @@ public static class ScreamingNemesisFactory
                 // CR 119.2c — non-combat damage from a triggered ability.
                 Player? targetPlayer = target as Player;
                 ICard? targetCard = target as ICard;
-                eventBus?.Publish(new DamageDealtEvent(
+                ResolvingGame.EventBus(rc, eventBus)?.Publish(new DamageDealtEvent(
                     sourceCard: card,
                     sourcePlayer: null,
                     targetCard: targetCard,

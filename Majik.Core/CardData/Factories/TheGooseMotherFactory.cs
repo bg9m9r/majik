@@ -212,16 +212,16 @@ public static class TheGooseMotherFactory
         // intact), then clears the stamp so a non-cast re-entry doesn't reuse
         // it.
         // ----------------------------------------------------------------
-        var foodEffect = new Effect(
+        var foodEffect = Effect.WithContext(
             $"{CardName}: create half X Food tokens, rounded up (CR 111.10)",
-            () =>
+            rc =>
             {
                 var x = CaptureX();
                 var foodCount = (x + 1) / 2; // ceil(X / 2)
                 var controller = card.Controller ?? owner;
                 for (var i = 0; i < foodCount; i++)
                 {
-                    TokenFactory.CreateFood(controller, zones);
+                    TokenFactory.CreateFood(controller, ResolvingGame.Zones(rc, zones));
                 }
                 card.ClearPendingCastX();
             });

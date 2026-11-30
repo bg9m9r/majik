@@ -230,7 +230,7 @@ public static class EmperorOfBonesFactory
             $"{CardName}: return creature card exiled with this creature " +
             "(finality counter + haste + delayed sac next end step)",
             rc => ResolveCounterReturn(
-                card, owner, state, zoneService, ResolvingGame.Triggers(rc, triggers), ResolvingGame.Replacements(rc, replacements), eventBus));
+                card, owner, state, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Triggers(rc, triggers), ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus)));
 
         var counterTrigger = new TriggeredAbility(
             source: card,
@@ -388,9 +388,9 @@ public static class EmperorOfBonesFactory
         if (triggers != null)
         {
             var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-            var sacEffect = new Effect(
+            var sacEffect = Effect.WithContext(
                 $"{CardName}: sacrifice {pick.Name} at next end step",
-                () =>
+                rc =>
                 {
                     if (pick.Zone != ZoneType.Battlefield) return;
                     var bfPlayer = pick.Controller;
@@ -403,7 +403,7 @@ public static class EmperorOfBonesFactory
                         // so the finality counter's die-redirect (registered
                         // on the same bus) rewrites Battlefield → Graveyard
                         // to Battlefield → Exile.
-                        zoneService.MoveCard(
+                        ResolvingGame.Zones(rc, zoneService).MoveCard(
                             pick, ZoneType.Battlefield, ZoneType.Graveyard, bfPlayer);
                     }
                     else

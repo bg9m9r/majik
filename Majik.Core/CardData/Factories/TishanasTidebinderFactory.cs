@@ -113,9 +113,9 @@ public static class TishanasTidebinderFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName} — counter up to one target activated or triggered ability",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
                 if (stack == null) return;
@@ -138,14 +138,14 @@ public static class TishanasTidebinderFactory
                 switch (raw)
                 {
                     case ITriggeredAbility trig:
-                        if (!stack.GetAll().Contains(trig)) return;
-                        OracleSpellBinder.RemoveFromStack(stack, trig);
+                        if (!ResolvingGame.Stack(rc, stack).GetAll().Contains(trig)) return;
+                        OracleSpellBinder.RemoveFromStack(ResolvingGame.Stack(rc, stack), trig);
                         // CR 701.5b — countered ability ceases to exist.
                         return;
 
                     case IActivatedAbility act:
-                        if (!stack.GetAll().Contains(act)) return;
-                        OracleSpellBinder.RemoveFromStack(stack, act);
+                        if (!ResolvingGame.Stack(rc, stack).GetAll().Contains(act)) return;
+                        OracleSpellBinder.RemoveFromStack(ResolvingGame.Stack(rc, stack), act);
                         return;
 
                     // Any other shape (spell, off-stack object) is

@@ -161,7 +161,7 @@ public static class RatchetBombFactory
                 {
                     if (eventBus != null)
                     {
-                        Fx.Sacrifice(bomb, bomb.Controller ?? owner, eventBus);
+                        Fx.Sacrifice(bomb, bomb.Controller ?? owner, ResolvingGame.EventBus(ctx, eventBus));
                     }
                     else
                     {

@@ -125,7 +125,7 @@ public static class RecommissionFactory
         {
             Majik.Core.Abilities.Effect.WithContext(
                 $"{CardName}: reanimate target artifact/creature MV ≤ {MaxManaValue}; +1/+1 if creature",
-                rc => Resolve(caster, zoneService, ResolvingGame.Replacements(rc, replacements))),
+                rc => Resolve(caster, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Replacements(rc, replacements))),
         };
     }
 

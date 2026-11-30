@@ -207,10 +207,10 @@ public static class LunarConvocationFactory
         // Intervening-if requires BOTH gained life (latch > 0) AND lost life
         // (Player.LifeLostThisTurn > 0) this turn.
         // ----------------------------------------------------------------
-        var batEffect = new Effect(
+        var batEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 black Bat token with flying " +
             "if you gained and lost life this turn",
-            () =>
+            rc =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
                 var controller = card.Controller ?? owner;
@@ -219,7 +219,7 @@ public static class LunarConvocationFactory
                 if (lifeGainedThisTurn[0] <= 0) return;
                 if (controller.LifeLostThisTurn <= 0) return;
 
-                CreateBatToken(controller, zoneService);
+                CreateBatToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
         var batTrigger = new TriggeredAbility(

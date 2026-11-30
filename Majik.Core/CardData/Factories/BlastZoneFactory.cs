@@ -245,7 +245,7 @@ public static class BlastZoneFactory
                 {
                     if (eventBus != null)
                     {
-                        Fx.Sacrifice(land, land.Controller ?? owner, eventBus);
+                        Fx.Sacrifice(land, land.Controller ?? owner, ResolvingGame.EventBus(ctx, eventBus));
                     }
                     else
                     {

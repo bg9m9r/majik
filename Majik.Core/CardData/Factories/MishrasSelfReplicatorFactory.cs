@@ -196,7 +196,7 @@ public static class MishrasSelfReplicatorFactory
                 // creature. The copy snapshots the source's copiable values
                 // and carries the same cast trigger (the self-replicating
                 // snowball).
-                BuildSelfCopyToken(card, controller, ResolvingGame.Triggers(ctx, triggers), zoneService);
+                BuildSelfCopyToken(card, controller, ResolvingGame.Triggers(ctx, triggers), ResolvingGame.Zones(ctx, zoneService));
             });
 
         var castTrigger = new TriggeredAbility(

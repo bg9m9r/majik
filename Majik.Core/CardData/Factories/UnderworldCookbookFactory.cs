@@ -128,13 +128,13 @@ public static class UnderworldCookbookFactory
         Player owner,
         ZoneService? zoneService)
     {
-        var foodEffect = new Effect(
+        var foodEffect = Effect.WithContext(
             $"{CardName}: create a Food token, then draw a card",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
                 // CR 111.10 — Food token shape stamped by TokenFactory.
-                TokenFactory.CreateFood(controller, zoneService);
+                TokenFactory.CreateFood(controller, ResolvingGame.Zones(rc, zoneService));
                 // CR 121.1 — "then draw a card" is sequenced after the
                 // token creation (oracle uses "then"); resolves to a
                 // single top-of-library draw (CR 120 / CR 614 replacement
@@ -170,9 +170,9 @@ public static class UnderworldCookbookFactory
     {
         ActivatedAbility? ability = null;
 
-        var returnEffect = new Effect(
+        var returnEffect = Effect.WithContext(
             $"{CardName}: return target creature card from your graveyard to your hand",
-            () => ResolveGraveyardReturn(card, owner, ability, zoneService));
+            rc => ResolveGraveyardReturn(card, owner, ability, ResolvingGame.Zones(rc, zoneService)));
 
         ability = new ActivatedAbility(
             source: card,

@@ -161,9 +161,9 @@ public sealed class TezzeretsTouchFactory
             return true;
         });
 
-        var ltbEffect = new Effect(
+        var ltbEffect = Effect.WithContext(
             $"{CardName} — return enchanted artifact to its owner's hand",
-            () => ReturnToOwnersHand(lastBearer ?? card.AttachedTo, zoneService));
+            rc => ReturnToOwnersHand(lastBearer ?? card.AttachedTo, ResolvingGame.Zones(rc, zoneService)));
 
         var ltbTrigger = new TriggeredAbility(
             source: card,

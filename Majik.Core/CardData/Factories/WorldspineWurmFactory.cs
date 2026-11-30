@@ -161,9 +161,9 @@ public static class WorldspineWurmFactory
                       && e.FromZone == ZoneType.Battlefield
                       && e.ToZone == ZoneType.Graveyard);
 
-        var diesEffect = new Effect(
+        var diesEffect = Effect.WithContext(
             $"{CardName} dies: create three 5/5 green Wurm tokens with trample",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
 
@@ -180,7 +180,7 @@ public static class WorldspineWurmFactory
                     Colors: new[] { ManaColor.Green });
 
                 TokenFactory.CreateOnBattlefield(
-                    spec, controller, TokenCount, zoneService, zoneService?.Replacements);
+                    spec, controller, TokenCount, ResolvingGame.Zones(rc, zoneService), zoneService?.Replacements);
             });
 
         var diesTrigger = new TriggeredAbility(

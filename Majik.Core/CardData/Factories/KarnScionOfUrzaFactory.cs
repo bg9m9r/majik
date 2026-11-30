@@ -186,7 +186,7 @@ public static class KarnScionOfUrzaFactory
         // -----------------------------------------------------------------
         karn.AddAbility(new LoyaltyAbility(karn, -2, rc =>
         {
-            CreateConstructToken(owner, zoneService, ResolvingGame.Effects(rc, effects));
+            CreateConstructToken(owner, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Effects(rc, effects));
         }));
 
         return karn;

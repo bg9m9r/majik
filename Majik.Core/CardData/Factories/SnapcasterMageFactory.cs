@@ -103,9 +103,9 @@ public static class SnapcasterMageFactory
         var condition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Snapcaster Mage — target instant or sorcery in your graveyard gains flashback until end of turn (cost = its mana cost)",
-            () =>
+            rc =>
             {
                 if (etb == null) return;
                 var chosen = etb.ChosenTargets;
@@ -137,7 +137,7 @@ public static class SnapcasterMageFactory
                     target.ClearRuntimeFlashback();
                     if (handler != null) eventBus.Unsubscribe(handler);
                 };
-                eventBus.Subscribe(handler);
+                ResolvingGame.EventBus(rc, eventBus).Subscribe(handler);
             });
 
         etb = new TriggeredAbility(

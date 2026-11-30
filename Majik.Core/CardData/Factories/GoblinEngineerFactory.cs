@@ -174,9 +174,9 @@ public static class GoblinEngineerFactory
         // sacrificed-artifact zone move (mirrors EngineeredExplosives /
         // MishrasBauble / PerniciousDeed).
         // ----------------------------------------------------------------
-        var activatedEffect = new Effect(
+        var activatedEffect = Effect.WithContext(
             "Goblin Engineer: sacrifice an artifact, reanimate target artifact card from your graveyard",
-            () =>
+            rc =>
             {
                 // Re-resolve the sacrifice pick at resolution time so the
                 // closure observes current battlefield state (CR 608.2b
@@ -210,11 +210,11 @@ public static class GoblinEngineerFactory
                     // Fx.Sacrifice routes the battlefield -> graveyard move AND
                     // publishes a PermanentSacrificedEvent so aristocrat payoffs
                     // observe the cost sacrifice.
-                    Fx.Sacrifice(sacArtifact, sacArtifact.Controller ?? owner, eventBus);
+                    Fx.Sacrifice(sacArtifact, sacArtifact.Controller ?? owner, ResolvingGame.EventBus(rc, eventBus));
                 }
                 else if (zoneService != null)
                 {
-                    zoneService.MoveCard(
+                    ResolvingGame.Zones(rc, zoneService).MoveCard(
                         sacArtifact,
                         ZoneType.Battlefield,
                         ZoneType.Graveyard,
@@ -229,7 +229,7 @@ public static class GoblinEngineerFactory
 
                 if (zoneService != null)
                 {
-                    zoneService.MoveCard(
+                    ResolvingGame.Zones(rc, zoneService).MoveCard(
                         graveyardArtifact,
                         ZoneType.Graveyard,
                         ZoneType.Battlefield,

@@ -112,7 +112,7 @@ public static class RenegadeMapFactory
             async ctx =>
             {
                 var controller = map.Controller ?? owner;
-                SacrificeSelf(map, owner, eventBus);
+                SacrificeSelf(map, owner, ResolvingGame.EventBus(ctx, eventBus));
                 await TutorOneBasicToHandAsync(controller, ctx).ConfigureAwait(false);
             });
 

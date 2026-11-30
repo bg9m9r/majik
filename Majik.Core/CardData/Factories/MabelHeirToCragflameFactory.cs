@@ -146,7 +146,7 @@ public static class MabelHeirToCragflameFactory
         // ----------------------------------------------------------------
         var etbEffect = Effect.WithContext(
             $"{CardName}: create the Cragflame Equipment token",
-            rc => CreateCragflame(card.Controller ?? owner, ResolvingGame.Effects(rc, effects), zones));
+            rc => CreateCragflame(card.Controller ?? owner, ResolvingGame.Effects(rc, effects), ResolvingGame.Zones(rc, zones)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,

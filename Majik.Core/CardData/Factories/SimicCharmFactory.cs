@@ -235,7 +235,7 @@ public static class SimicCharmFactory
         ChosenSpellParams p,
         Func<object, object> resolver,
         ZoneService? zoneService) =>
-        new Effect("Simic Charm — return target creature to its owner's hand", () =>
+        Effect.WithContext("Simic Charm — return target creature to its owner's hand", rc =>
         {
             if (p.Targets.Count <= ModeBounce) return;
             var slot = p.Targets[ModeBounce];
@@ -254,7 +254,7 @@ public static class SimicCharmFactory
             // CR 701.10 — return to owner's hand.
             if (zoneService != null)
             {
-                zoneService.MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
+                ResolvingGame.Zones(rc, zoneService).MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
             }
             else
             {

@@ -215,9 +215,9 @@ public static class HangarbackWalkerFactory
         // / dies triggers see the card in its new zone but the ability
         // remains observable).
         // ----------------------------------------------------------------
-        var diesEffect = new Effect(
+        var diesEffect = Effect.WithContext(
             $"{CardName}: create N Thopter tokens (N = +1/+1 counters at dies)",
-            () =>
+            ctx =>
             {
                 var n = card.Counters.Count(CounterType.PlusOnePlusOne);
                 if (n <= 0) return;
@@ -233,7 +233,7 @@ public static class HangarbackWalkerFactory
                         Keywords: new[] { "Flying" },
                         Colors: Array.Empty<ManaColor>());
 
-                    var token = TokenFactory.CreateOnBattlefield(spec, controller, zones);
+                    var token = TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(ctx, zones));
 
                     // CR 111.1 — Thopter tokens are artifact creatures.
                     // Stamp Artifact additively (TokenFactory's shell is
@@ -271,7 +271,7 @@ public static class HangarbackWalkerFactory
             rc =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
-                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements), eventBus);
+                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus));
             });
 
         var activatedAbility = new ActivatedAbility(

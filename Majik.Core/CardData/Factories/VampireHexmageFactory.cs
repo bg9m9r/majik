@@ -121,9 +121,9 @@ public static class VampireHexmageFactory
         // counter type to zero (CR 122.5 — "remove all counters").
         // ----------------------------------------------------------------
         ActivatedAbility? removeAbility = null;
-        var removeEffect = new Effect(
+        var removeEffect = Effect.WithContext(
             $"{CardName}: sacrifice self + remove all counters from target permanent",
-            () =>
+            rc =>
             {
                 // Sacrifice payment — battlefield → owner's graveyard.
                 // CR 701.16a — route through the bus-aware Fx.Sacrifice overload
@@ -132,7 +132,7 @@ public static class VampireHexmageFactory
                 if (card.Zone == ZoneType.Battlefield)
                 {
                     var controller = card.Controller ?? owner;
-                    if (eventBus != null) Primitives.Fx.Sacrifice(card, controller, eventBus);
+                    if (eventBus != null) Primitives.Fx.Sacrifice(card, controller, ResolvingGame.EventBus(rc, eventBus));
                     else Primitives.Fx.Sacrifice(card);
                 }
 

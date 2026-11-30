@@ -190,9 +190,9 @@ public static class DaiLiIndoctrinationFactory
         Func<object, object> resolver,
         IPlayerAgent? agent,
         IEventBus? eventBus) =>
-        new Effect(
+        Effect.WithContext(
             $"{CardName} — reveal hand → caster picks a nonland permanent → discard",
-            () =>
+            rc =>
             {
                 if (p.Targets.Count <= ModeDiscard) return;
                 var slot = p.Targets[ModeDiscard];
@@ -202,7 +202,7 @@ public static class DaiLiIndoctrinationFactory
                 if (resolver(slot[0]) is not Player victim) return;
 
                 // CR 701.16 — reveal the hand.
-                using var revealedHand = RevealHelper.RevealHand(eventBus, victim, CardName);
+                using var revealedHand = RevealHelper.RevealHand(ResolvingGame.EventBus(rc, eventBus), victim, CardName);
 
                 // CR 700.2 — "You choose a nonland permanent card from it."
                 // Permanent types (CR 110.4): artifact, battle, creature,

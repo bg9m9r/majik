@@ -157,7 +157,7 @@ public static class KavuPredatorFactory
                 var amount = slot.Amount;
                 slot.Amount = 0;
                 if (amount <= 0) return;
-                CountersService.Add(card, CounterType.PlusOnePlusOne, amount, ResolvingGame.Replacements(rc, replacements), eventBus);
+                CountersService.Add(card, CounterType.PlusOnePlusOne, amount, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus));
             });
 
         var punishTrigger = new TriggeredAbility(

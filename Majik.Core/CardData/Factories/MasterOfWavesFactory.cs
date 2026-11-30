@@ -183,9 +183,9 @@ public static class MasterOfWavesFactory
             // CR 105 / 111.4 — printed "1/0 blue Elemental creature token".
             Colors: new[] { ManaColor.Blue });
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create devotion-to-blue many 1/0 blue Elemental tokens",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
                 var n = NykthosShrineToNyxFactory.ComputeDevotionToColor(
@@ -195,7 +195,7 @@ public static class MasterOfWavesFactory
                 for (var i = 0; i < n; i++)
                 {
                     var token = TokenFactory.CreateOnBattlefield(
-                        tokenSpec, controller, zoneService);
+                        tokenSpec, controller, ResolvingGame.Zones(rc, zoneService));
                     // Wire the anthem service into the token so the +1/+1
                     // Elemental anthem (Layer 7c) applies — 1/0 → 2/1, so the
                     // token survives SBA 704.5f.

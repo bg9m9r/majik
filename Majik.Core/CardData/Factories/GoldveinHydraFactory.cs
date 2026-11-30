@@ -137,9 +137,9 @@ public static class GoldveinHydraFactory
         // create one TAPPED Treasure token (CR 111.10 colourless artifact;
         // tapped per CR 701.21a). Zero / negative power → zero tokens.
         // ----------------------------------------------------------------
-        var diesEffect = new Effect(
+        var diesEffect = Effect.WithContext(
             $"{CardName} dies: create tapped Treasure tokens equal to its power",
-            () =>
+            rc =>
             {
                 var power = card.Power;
                 if (power <= 0) return;
@@ -147,7 +147,7 @@ public static class GoldveinHydraFactory
                 var controller = card.Controller ?? owner;
                 for (var i = 0; i < power; i++)
                 {
-                    var treasure = TokenFactory.CreateTreasure(controller, zones);
+                    var treasure = TokenFactory.CreateTreasure(controller, ResolvingGame.Zones(rc, zones));
                     // "tapped Treasure tokens" — enters tapped (CR 701.21a).
                     treasure.Tap();
                 }

@@ -204,7 +204,7 @@ public static class PeltCollectorFactory
                 // CR 614 — route through CountersService.Add so Hardened
                 // Scales / Doubling Season rewrite the count and the
                 // post-commit CounterAddedEvent fires.
-                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements), eventBus);
+                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus));
             });
 
         var trigger = new TriggeredAbility(

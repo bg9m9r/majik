@@ -253,7 +253,7 @@ public static class KaitoBaneOfNightmaresFactory
                 var decision = new SurveilAction.SurveilDecision(
                     ToGraveyard: Array.Empty<ICard>(),
                     TopOrder: peeked);
-                Fx.Surveil(controller, SurveilCount, decision, eventBus);
+                Fx.Surveil(controller, SurveilCount, decision, ResolvingGame.EventBus(rc, eventBus));
 
                 // "Then draw a card for each opponent who lost life this turn."
                 // CR 121 — count opponents whose LifeLostThisTurn > 0 (the same

@@ -187,7 +187,7 @@ public static class PowerConduitFactory
                 if (picked == null) return;
 
                 source.Counters.Remove(picked, 1);
-                CountersService.Add(target, picked, 1, ResolvingGame.Replacements(rc, replacements), eventBus);
+                CountersService.Add(target, picked, 1, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus));
             });
 
         activated = new ActivatedAbility(

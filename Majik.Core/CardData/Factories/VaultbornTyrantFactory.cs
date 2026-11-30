@@ -180,7 +180,7 @@ public static class VaultbornTyrantFactory
         {
             var diesEffect = Effect.WithContext(
                 $"{CardName}: create an artifact token copy of it",
-                rc => CreateArtifactCopyToken(card.Controller ?? owner, zones, ResolvingGame.Triggers(rc, triggers)));
+                rc => CreateArtifactCopyToken(card.Controller ?? owner, ResolvingGame.Zones(rc, zones), ResolvingGame.Triggers(rc, triggers)));
 
             var diesTrigger = new TriggeredAbility(
                 source: card,

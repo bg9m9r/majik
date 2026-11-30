@@ -169,7 +169,7 @@ public static class SakuraTribeScoutFactory
                     // CR 614 — async move so a prompting ETB replacement on the
                     // land (shock-land "pay 2 life?") awaits the controller's
                     // agent off the ResolutionContext instead of auto-deciding.
-                    await zoneService.MoveCardAsync(
+                    await ResolvingGame.Zones(ctx, zoneService).MoveCardAsync(
                         land, ZoneType.Hand, ZoneType.Battlefield, ctx, controller)
                         .ConfigureAwait(false);
                 }

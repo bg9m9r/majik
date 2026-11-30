@@ -258,7 +258,7 @@ public static class HiredClawFactory
                     CounterType.PlusOnePlusOne,
                     CounterAmount,
                     ResolvingGame.Replacements(rc, replacements),
-                    eventBus);
+                    ResolvingGame.EventBus(rc, eventBus));
 
                 // CR 602.5e — record this turn's single permitted activation.
                 usedThisTurn[0] = 1;

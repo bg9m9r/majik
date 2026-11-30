@@ -133,9 +133,9 @@ public static class CuriousCadaverFactory
         // the sacrificing player is the owner (CR 109.5 — "you") AND the
         // sacrificed card is a Clue (CR 205.3m — Clue is an artifact subtype).
         // ----------------------------------------------------------------
-        var returnEffect = new Effect(
+        var returnEffect = Effect.WithContext(
             $"{CardName}: return from graveyard to hand (sacrifice-a-Clue trigger)",
-            () =>
+            rc =>
             {
                 // CR 603.6d — re-check zone at resolution. If Curious Cadaver
                 // has left the graveyard since the trigger was put on the
@@ -148,7 +148,7 @@ public static class CuriousCadaverFactory
                 {
                     // ZoneService.MoveCard fires zone-change events (CR 603.6a)
                     // so portal/log subscribers see the recursion.
-                    zoneService.MoveCard(card, ZoneType.Graveyard, ZoneType.Hand, owner);
+                    ResolvingGame.Zones(rc, zoneService).MoveCard(card, ZoneType.Graveyard, ZoneType.Hand, owner);
                 }
                 else
                 {

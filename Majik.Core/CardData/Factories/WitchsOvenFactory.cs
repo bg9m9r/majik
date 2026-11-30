@@ -97,21 +97,21 @@ public static class WitchsOvenFactory
         // ----------------------------------------------------------------
         var sacCost = new SacrificeACreatureCostWithCapture();
 
-        var bakeEffect = new Effect(
+        var bakeEffect = Effect.WithContext(
             $"{CardName}: create 1 or 2 Food tokens (toughness ≥{BigCreatureToughnessThreshold} → 2)",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
                 // CR 111.10 — Food token. Always create one; conditionally
                 // create a second when the sacrificed creature's printed
                 // toughness was 4 or greater.
-                TokenFactory.CreateFood(controller, zoneService);
+                TokenFactory.CreateFood(controller, ResolvingGame.Zones(rc, zoneService));
 
                 var sacrificed = sacCost.Sacrificed;
                 if (sacrificed != null
                     && sacrificed.BaseToughness >= BigCreatureToughnessThreshold)
                 {
-                    TokenFactory.CreateFood(controller, zoneService);
+                    TokenFactory.CreateFood(controller, ResolvingGame.Zones(rc, zoneService));
                 }
             });
 

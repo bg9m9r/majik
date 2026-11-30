@@ -119,7 +119,7 @@ public static class TenaciousUnderdogFactory
             {
                 Effect.WithContext(
                     $"{CardName}: apply blitz enters-riders (haste + delayed sac)",
-                    rc => BlitzFactory.ApplyEntersRiders(card, ResolvingGame.Triggers(rc, triggers), zoneService)),
+                    rc => BlitzFactory.ApplyEntersRiders(card, ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService))),
             },
             activeZones: new[] { ZoneType.Battlefield });
         card.AddAbility(etbRider);

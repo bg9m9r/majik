@@ -179,7 +179,7 @@ public static class TwistRealityFactory
         ChosenSpellParams p,
         Func<object, object> resolver,
         Majik.Core.Stack.Stack? stack) =>
-        new Effect("Twist Reality — counter target spell", () =>
+        Effect.WithContext("Twist Reality — counter target spell", rc =>
         {
             if (stack == null) return;
             if (p.Targets.Count <= ModeCounter) return;
@@ -188,7 +188,7 @@ public static class TwistRealityFactory
             var resolved = resolver(slot[0]);
             if (resolved is not ISpell spell) return;
 
-            OracleSpellBinder.CounterSpell(stack, spell);
+            OracleSpellBinder.CounterSpell(ResolvingGame.Stack(rc, stack), spell);
         });
 
     /// <summary>
@@ -197,6 +197,6 @@ public static class TwistRealityFactory
     /// for the caster.
     /// </summary>
     private static IEffect BuildManifestDreadEffect(Player caster, ZoneService? zones) =>
-        new Effect("Twist Reality — manifest dread (CR 701.59)", () =>
-            ManifestDreadEffect.Resolve(caster, zones));
+        Effect.WithContext("Twist Reality — manifest dread (CR 701.59)", rc =>
+            ManifestDreadEffect.Resolve(caster, ResolvingGame.Zones(rc, zones)));
 }

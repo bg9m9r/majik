@@ -120,9 +120,9 @@ public static class GlenElendraArchmageFactory
         // ----------------------------------------------------------------
         ActivatedAbility? ability = null;
 
-        var counterEffect = new Effect(
+        var counterEffect = Effect.WithContext(
             $"{CardName} — sacrifice self, then counter target noncreature spell",
-            () =>
+            rc =>
             {
                 // ---- Sacrifice self ----
                 // CR 701.16a — route through the bus-aware Fx.Sacrifice overload
@@ -131,7 +131,7 @@ public static class GlenElendraArchmageFactory
                 if (card.Zone == ZoneType.Battlefield)
                 {
                     var controller = card.Controller ?? owner;
-                    if (eventBus != null) Fx.Sacrifice(card, controller, eventBus);
+                    if (eventBus != null) Fx.Sacrifice(card, controller, ResolvingGame.EventBus(rc, eventBus));
                     else Fx.Sacrifice(card);
                 }
 
@@ -148,7 +148,7 @@ public static class GlenElendraArchmageFactory
                 // became a creature spell, the counter does nothing.
                 if (spell.Card.HasType(CardType.Creature)) return;
 
-                Fx.Counter(stack, spell);
+                Fx.Counter(ResolvingGame.Stack(rc, stack), spell);
             });
 
         ability = new ActivatedAbility(

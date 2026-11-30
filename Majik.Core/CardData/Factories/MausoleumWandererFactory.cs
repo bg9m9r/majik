@@ -231,7 +231,7 @@ public static class MausoleumWandererFactory
             "Mausoleum Wanderer — sac self, then counter target instant or sorcery unless its controller pays {X}",
             ctx =>
             {
-                ResolveCounterActivation(ctx, card, owner, stack, eventBus);
+                ResolveCounterActivation(ctx, card, owner, ResolvingGame.Stack(ctx, stack), ResolvingGame.EventBus(ctx, eventBus));
                 return ValueTask.CompletedTask;
             });
 

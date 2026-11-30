@@ -136,9 +136,9 @@ public static class MatterReshaperFactory
         // last controller before the dies-event is who owns the trigger
         // per CR 603.6d).
         // ----------------------------------------------------------------
-        var diesEffect = new Effect(
+        var diesEffect = Effect.WithContext(
             $"{CardName}: reveal top, permanent + mv <= 3 → battlefield, else → hand",
-            () =>
+            rc =>
             {
                 // The dying card's controller drives the reveal target;
                 // for v1 we use the configured owner (which is also the
@@ -162,7 +162,7 @@ public static class MatterReshaperFactory
 
                 // CR 701.16 — public reveal. Library zone (card hasn't
                 // moved yet).
-                eventBus?.Publish(new CardRevealedEvent(
+                ResolvingGame.EventBus(rc, eventBus)?.Publish(new CardRevealedEvent(
                     top, owner, ZoneType.Library, CardName));
 
                 // CR 110.4a — permanent card = a card with one or more of
@@ -191,7 +191,7 @@ public static class MatterReshaperFactory
                     // controller who's resolving this trigger). Pass the
                     // controller through so ZoneService stamps it on the
                     // permanent.
-                    zones.MoveCard(top, ZoneType.Library, destination,
+                    ResolvingGame.Zones(rc, zones).MoveCard(top, ZoneType.Library, destination,
                         destination == ZoneType.Battlefield ? owner : null);
                 }
                 else

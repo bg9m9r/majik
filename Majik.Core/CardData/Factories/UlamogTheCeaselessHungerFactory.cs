@@ -125,9 +125,9 @@ public static class UlamogTheCeaselessHungerFactory
         var castCondition = new EventTriggerCondition<SpellCastEvent>(
             (e, _) => ReferenceEquals(e.Spell.Card, card));
 
-        var castEffect = new Effect(
+        var castEffect = Effect.WithContext(
             $"{CardName}: exile two target permanents (cast trigger)",
-            () =>
+            rc =>
             {
                 if (castTrigger == null) return;
                 var chosen = castTrigger.ChosenTargets;
@@ -145,7 +145,7 @@ public static class UlamogTheCeaselessHungerFactory
                     // ZoneService when supplied so CardMovedEvent fires.
                     if (zones != null)
                     {
-                        zones.MoveCard(permCard, ZoneType.Battlefield, ZoneType.Exile);
+                        ResolvingGame.Zones(rc, zones).MoveCard(permCard, ZoneType.Battlefield, ZoneType.Exile);
                     }
                     else
                     {
@@ -191,9 +191,9 @@ public static class UlamogTheCeaselessHungerFactory
         // ----------------------------------------------------------------
         Player? capturedDefender = null;
 
-        var attackEffect = new Effect(
+        var attackEffect = Effect.WithContext(
             $"{CardName}: defending player exiles top {AttackTriggerExileCount} cards of their library",
-            () =>
+            ctx =>
             {
                 var victim = capturedDefender;
                 if (victim == null) return;
@@ -207,7 +207,7 @@ public static class UlamogTheCeaselessHungerFactory
 
                     if (zones != null)
                     {
-                        zones.MoveCard(top, ZoneType.Library, ZoneType.Exile);
+                        ResolvingGame.Zones(ctx, zones).MoveCard(top, ZoneType.Library, ZoneType.Exile);
                     }
                     else
                     {

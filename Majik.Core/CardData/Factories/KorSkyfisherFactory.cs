@@ -123,9 +123,9 @@ public static class KorSkyfisherFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Kor Skyfisher — return a permanent you control to its owner's hand",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
 
@@ -146,7 +146,7 @@ public static class KorSkyfisherFactory
                 if (zoneService != null)
                 {
                     // Full path: replacement bus fires, CardMovedEvent published.
-                    zoneService.MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
+                    ResolvingGame.Zones(rc, zoneService).MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
                 }
                 else
                 {

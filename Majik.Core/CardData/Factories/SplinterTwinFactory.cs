@@ -212,7 +212,7 @@ public static class SplinterTwinFactory
                     Keywords: keywords,
                     Colors: colours);
 
-                var token = TokenFactory.CreateOnBattlefield(spec, controller, zones);
+                var token = TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(rc, zones));
 
                 // Haste applies — clear summoning sickness so the bot /
                 // tests observe the token as attack-ready immediately
@@ -235,9 +235,9 @@ public static class SplinterTwinFactory
                     aura,
                     token,
                     controller,
-                    zones,
+                    ResolvingGame.Zones(rc, zones),
                     ResolvingGame.Triggers(rc, triggers),
-                    eventBus);
+                    ResolvingGame.EventBus(rc, eventBus));
                 token.AddAbility(tokenAbility);
 
                 // CR 603.7 — delayed end-step trigger to exile the token.
@@ -246,16 +246,16 @@ public static class SplinterTwinFactory
                 if (triggers != null && eventBus != null)
                 {
                     var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-                    var exileEffect = new Effect(
+                    var exileEffect = Effect.WithContext(
                         $"{CardName}: exile token at next end step",
-                        () =>
+                        ctx =>
                         {
                             if (token.Zone != ZoneType.Battlefield) return;
                             if (!controller.Zones.Battlefield.GetCards().Contains(token)) return;
 
                             if (zones != null)
                             {
-                                zones.MoveCard(token, ZoneType.Battlefield, ZoneType.Exile, controller);
+                                ResolvingGame.Zones(ctx, zones).MoveCard(token, ZoneType.Battlefield, ZoneType.Exile, controller);
                             }
                             else
                             {

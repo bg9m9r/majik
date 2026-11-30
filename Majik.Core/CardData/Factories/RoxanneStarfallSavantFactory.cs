@@ -148,7 +148,7 @@ public static class RoxanneStarfallSavantFactory
             rc =>
             {
                 var controller = card.Controller ?? owner;
-                CreateMeteorite(controller, zoneService, ResolvingGame.Triggers(rc, triggers));
+                CreateMeteorite(controller, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Triggers(rc, triggers));
             });
 
         var entersTrigger = new TriggeredAbility(

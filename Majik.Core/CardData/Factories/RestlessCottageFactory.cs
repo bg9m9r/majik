@@ -192,16 +192,16 @@ public static class RestlessCottageFactory
         // ----------------------------------------------------------------
         TriggeredAbility? attackTrigger = null;
 
-        var attackEffect = new Effect(
+        var attackEffect = Effect.WithContext(
             $"{CardName}: create a Food token and exile up to one target card from a graveyard",
-            () =>
+            ctx =>
             {
                 var controller = land.Controller ?? owner;
 
                 // Always create a Food token (CR 701 token creation). This
                 // half of the trigger is not targeted, so it resolves
                 // regardless of whether an exile target was chosen.
-                TokenFactory.CreateFood(controller, zoneService);
+                TokenFactory.CreateFood(controller, ResolvingGame.Zones(ctx, zoneService));
 
                 // Exile the chosen graveyard card, if any ("up to one").
                 if (attackTrigger == null

@@ -249,9 +249,9 @@ public static class PersistCardFactory
         if (triggers == null) return;
 
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var exileEffect = new Effect(
+        var exileEffect = Effect.WithContext(
             $"{CardName}: exile {picked.Name} at next end step",
-            () =>
+            rc =>
             {
                 if (picked.Zone != ZoneType.Battlefield) return;
                 var bfPlayer = picked.Controller;
@@ -261,7 +261,7 @@ public static class PersistCardFactory
                 var exileOwner = picked.Owner ?? caster;
                 if (zoneService != null)
                 {
-                    zoneService.MoveCard(
+                    ResolvingGame.Zones(rc, zoneService).MoveCard(
                         picked, ZoneType.Battlefield, ZoneType.Exile, exileOwner);
                 }
                 else
