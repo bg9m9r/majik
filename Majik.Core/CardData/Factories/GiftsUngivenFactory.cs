@@ -170,7 +170,7 @@ public static class GiftsUngivenFactory
             return;
         }
 
-        var toGraveyard = ChooseOpponentGraveyardPicks(targetOpponent, revealed);
+        var toGraveyard = ChooseOpponentGraveyardPicks(controller, targetOpponent, revealed);
         SplitRevealedPile(controller, revealed, toGraveyard);
 
         // CR 701.20a — shuffle after search.
@@ -218,50 +218,19 @@ public static class GiftsUngivenFactory
     }
 
     // --- Opponent picks 2 to graveyard (CR 700.1) -------------------------
+    // The shared "a player picks N cards for another player" step (#3880):
+    // the opponent's seat is asked; a bot opponent picks the two cards worth
+    // most to the caster, since the picked cards are lost to them. With two
+    // or fewer revealed, all go to the graveyard (CR 609.3).
     private static List<ICard> ChooseOpponentGraveyardPicks(
+        Player caster,
         Player targetOpponent,
-        List<ICard> revealed)
-    {
-        var toGraveyard = new List<ICard>(OpponentGraveyardPicks);
-
-        if (revealed.Count <= OpponentGraveyardPicks)
-        {
-            // Do-as-much-as-possible (CR 119.x / 121.4): all revealed →
-            // graveyard, hand pile empty.
-            toGraveyard.AddRange(revealed);
-            return toGraveyard;
-        }
-
-        var opponentAgent = AgentRegistry.Get(targetOpponent);
-        var remaining = new List<ICard>(revealed);
-        for (var i = 0; i < OpponentGraveyardPicks; i++)
-        {
-            var pick = PickOneForGraveyard(opponentAgent, targetOpponent, remaining, i);
-            toGraveyard.Add(pick);
-            remaining.Remove(pick);
-        }
-        return toGraveyard;
-    }
-
-    private static ICard PickOneForGraveyard(
-        IPlayerAgent? opponentAgent,
-        Player targetOpponent,
-        List<ICard> remaining,
-        int slotIndex)
-    {
-        ICard? pick = opponentAgent != null
-            ? opponentAgent.ChooseFromPileAsync(
-                targetOpponent,
-                remaining,
-                $"card #{slotIndex + 1} of {OpponentGraveyardPicks} to put into the caster's graveyard",
-                Majik.Core.Cards.BotIntent.Removal)
-                .GetAwaiter().GetResult()
-            : remaining[0];
-        // Mandatory pick — opponent doesn't get to skip. Fall back to the
-        // first remaining candidate on decline / out-of-list.
-        if (pick == null || !remaining.Contains(pick)) pick = remaining[0];
-        return pick;
-    }
+        List<ICard> revealed) =>
+        PickForAnotherPlayer.PickAsync(
+                ctx: null, targetOpponent, caster, revealed, OpponentGraveyardPicks,
+                pickedHelpThem: false,
+                label: $"{OpponentGraveyardPicks} of the revealed cards to put into {caster.Name}'s graveyard")
+            .GetAwaiter().GetResult().ToList();
 
     // --- Split pile → graveyard + hand (CR 401.4 / 608.2c) ----------------
     private static void SplitRevealedPile(
