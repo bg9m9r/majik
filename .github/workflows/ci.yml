@@ -7,6 +7,12 @@ on:
     branches: [main]
   merge_group:
 
+# One run per pull request (or ref): a new push to a pull request cancels its
+# older run. Main pushes and the merge queue are never cancelled.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # #4209: the tests run in three parallel jobs, each building only what it
   # tests, instead of one ~11-minute job. Required checks are unchanged: the
@@ -19,13 +25,16 @@ jobs:
   # never picked up and is cancelled after 24 hours, which blocks merging
   # (#3567). Reintroduce a self-hosted pool only with an availability check.
   # Timeouts: no wall-clock limits in tests (#4176); a job limit only catches a
-  # hang, set at about 1.5x the job's measured time on hosted runners
+  # hang, with room over the job's measured time on hosted runners
   # (2026-11-30, run 46519605752: core-tests 6.0 min, api-tests 4.5 min,
   # bot-server-gate 3.9 min; the whole run 6.2 min, against about 11 before).
+  # NuGet packages are cached per job (each restores a different set), keyed
+  # on the project files (there is no lock file, so setup-dotnet's own cache
+  # does not apply).
 
   core-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 9
+    timeout-minutes: 12
     permissions:
       contents: read
     steps:
@@ -37,6 +46,13 @@ jobs:
           DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
         with:
           global-json-file: global.json
+
+      - name: NuGet cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ github.job }}-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Packages.props', 'global.json') }}
+          restore-keys: nuget-${{ github.job }}-${{ runner.os }}-
 
       - name: Build
         run: dotnet build Majik.Core.Tests/Majik.Core.Tests.csproj --configuration Release
@@ -54,9 +70,8 @@ jobs:
         run: dotnet test Majik.Core.Tests/Majik.Core.Tests.csproj --no-build --configuration Release --filter "Category=Scanner" --logger "console;verbosity=detailed"
 
   api-tests:
-    # 8 rather than 7: the search-bot tests of #4186 add to this job.
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -68,6 +83,13 @@ jobs:
           DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
         with:
           global-json-file: global.json
+
+      - name: NuGet cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ github.job }}-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Packages.props', 'global.json') }}
+          restore-keys: nuget-${{ github.job }}-${{ runner.os }}-
 
       - name: Build
         run: dotnet build Majik.Core.Api.Tests/Majik.Core.Api.Tests.csproj --configuration Release
@@ -91,7 +113,7 @@ jobs:
       contents: read
       issues: read
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 9
     steps:
       - uses: actions/checkout@v7
 
@@ -101,6 +123,13 @@ jobs:
           DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
         with:
           global-json-file: global.json
+
+      - name: NuGet cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ github.job }}-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Packages.props', 'global.json') }}
+          restore-keys: nuget-${{ github.job }}-${{ runner.os }}-
 
       - name: Build
         # The whole solution, so a project no other job builds still fails CI
