@@ -320,7 +320,10 @@ public partial class FactorySpellsInAGameTests
                     answer = new ChoiceCommand(view.Kind, ordered.Take(view.Min).Select(c => c.InstanceId).ToList());
                 }
                 else if (seat.DeclineChoices)
-                    answer = new ChoiceCommand(view.Kind, Array.Empty<Guid>());
+                    // A choice made while paying a cost offers Cancel (CR 732.1).
+                    answer = Expects(nameof(CancelCastCommand))
+                        ? new CancelCastCommand { PlayerId = me.Id }
+                        : new ChoiceCommand(view.Kind, Array.Empty<Guid>());
                 else
                 {
                     var pool = p.Candidates ?? Array.Empty<CardSnapshotDto>();

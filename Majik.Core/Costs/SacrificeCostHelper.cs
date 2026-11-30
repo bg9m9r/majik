@@ -20,8 +20,8 @@ namespace Majik.Core.Costs;
 ///
 /// <para>This consolidates the previously-duplicated raw
 /// <c>RemoveCard / AddCard / SetZone</c> triplet each sacrifice cost class
-/// inlined (which published nothing). Passing a null bus preserves the legacy
-/// publish-nothing posture for unit-test / no-live-game shapes.</para>
+/// inlined (which published nothing). A null bus publishes on the game's bus
+/// for the payer (<see cref="EventBusRegistry"/>); outside a game, nothing.</para>
 /// </summary>
 internal static class SacrificeCostHelper
 {
@@ -67,6 +67,9 @@ internal static class SacrificeCostHelper
 
         // CR 701.16a — publish AFTER the zone move so a payoff that reads the
         // sacrificed card (It That Betrays) finds it in the graveyard.
-        eventBus?.Publish(new PermanentSacrificedEvent(permanent, payer, wasToken));
+        // A cost built without a bus (Claws of Gix's, Lava Dart's flashback)
+        // publishes on the game's bus for the payer, so every sacrifice paid
+        // as a cost is seen (Mayhem Devil). Outside a game there is none.
+        (eventBus ?? EventBusRegistry.Get(payer))?.Publish(new PermanentSacrificedEvent(permanent, payer, wasToken));
     }
 }

@@ -1337,7 +1337,10 @@ public sealed class RemoteAgent : IPlayerAgent
         _pendingPayload = decorate?.Invoke(payload) ?? payload;
         try
         {
-            return Prompt<IReadOnlyList<object>>(ct, WithCancel(cancellable, typeof(ChoiceCommand)));
+            // CR 732.1 — a choice made while paying a cost (which permanent to
+            // sacrifice) offers Cancel, which backs out of the cast or
+            // activation (FailWithCancel).
+            return Prompt<IReadOnlyList<object>>(ct, WithCancel(cancellable || req.Cancellable, typeof(ChoiceCommand)));
         }
         catch
         {

@@ -61,10 +61,10 @@ public static class SacrificeChoice
     /// <summary>
     /// CR 601.2h / 602.2b — ask which <paramref name="count"/> permanents to
     /// sacrifice while a cost is paid. When there are no more candidates than
-    /// the cost needs, they are used without asking. The prompt is optional:
-    /// a person may cancel, and an empty or short answer returns null, which
-    /// the caller turns into backing out of the cast or activation before
-    /// anything is paid (CR 732.1). A bot answers through the same prompt
+    /// the cost needs, they are used without asking. The prompt is
+    /// cancellable (<see cref="ChoiceRequest.Cancellable"/>): a person may
+    /// Cancel (CancelCastCommand), and Cancel or a short answer backs out of
+    /// the cast or activation before anything is paid (CR 732.1; null here). A bot answers through the same prompt
     /// (<see cref="BotIntent.Sacrifice"/>), giving up the first candidates:
     /// least valuable first, the source last.
     /// </summary>
@@ -86,7 +86,7 @@ public static class SacrificeChoice
             Max: count,
             Candidates: ordered.Cast<object>().ToList(),
             Intent: BotIntent.Sacrifice,
-            Optional: true), ct).ConfigureAwait(false);
+            Cancellable: true), ct).ConfigureAwait(false);
         var picks = chosen.OfType<Permanent>().Where(ordered.Contains).Distinct().ToList();
         return picks.Count == count ? picks : null;
     }
@@ -97,6 +97,9 @@ public static class SacrificeChoice
     /// prompt carries <see cref="BotIntent.Sacrifice"/> and lists the
     /// candidates least valuable first (<see cref="SacrificeTradePolicy"/>),
     /// so a bot gives up its least valuable permanent.
+    /// <paramref name="optional"/>: "you may sacrifice" — the player may choose
+    /// none (Min 0), which returns null. <paramref name="agent"/> overrides
+    /// the sacrificing player's agent (a test seat).
     /// </summary>
     public static async ValueTask<Permanent?> ChooseAsync(
         ResolutionContext rc,
@@ -104,14 +107,19 @@ public static class SacrificeChoice
         Func<Permanent, bool> kind,
         string description,
         BotIntent intent = BotIntent.Sacrifice,
-        Func<Permanent?>? resolver = null)
+        Func<Permanent?>? resolver = null,
+        bool optional = false,
+        IPlayerAgent? agent = null)
     {
-        var eligible = SacrificeTradePolicy.LeastValuableFirst(Eligible(player, kind));
+        ArgumentNullException.ThrowIfNull(rc);
+        var eligible = Eligible(player, kind);
         if (eligible.Count == 0) return null;
         // The sacrificing player chooses (an opponent of the resolving
         // ability's controller answers on their own agent).
-        var agent = (ReferenceEquals(player, rc.Controller) ? rc.Agent : null) ?? AgentRegistry.Get(player);
-        if (agent is null || rc.Game is null)
+        // An agent passed in is asked even outside a live game.
+        var asked = agent;
+        agent ??= (ReferenceEquals(player, rc.Controller) ? rc.Agent : null) ?? AgentRegistry.Get(player);
+        if (agent is null || (rc.Game is null && asked is null))
         {
             // A supplied resolver decides, and null from it declines; with
             // none, the first eligible permanent.
@@ -119,14 +127,17 @@ public static class SacrificeChoice
             var resolved = resolver();
             return resolved is not null && eligible.Contains(resolved) ? resolved : null;
         }
-        var chosen = await agent.ChooseAsync(rc.Game, new ChoiceRequest(
+        var chosen = await agent.ChooseAsync(rc.Game!, new ChoiceRequest(
             Kind: ChoiceKind.PickOne,
             Description: description,
-            Min: 1,
+            Min: optional ? 0 : 1,
             Max: 1,
             Candidates: eligible.Cast<object>().ToList(),
             Intent: intent | BotIntent.Sacrifice,
-            Optional: false), rc.Ct).ConfigureAwait(false);
-        return chosen.OfType<Permanent>().FirstOrDefault(p => p.Zone == ZoneType.Battlefield);
+            Optional: optional), rc.Ct).ConfigureAwait(false);
+        var pick = chosen.OfType<Permanent>().FirstOrDefault(p => p.Zone == ZoneType.Battlefield && eligible.Contains(p));
+        // A mandatory sacrifice is made even when the answer names nothing
+        // usable (CR 701.21a: the player must sacrifice one).
+        return pick ?? (optional ? null : eligible[0]);
     }
 }

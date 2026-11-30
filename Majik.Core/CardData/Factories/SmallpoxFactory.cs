@@ -137,11 +137,7 @@ public static class SmallpoxFactory
             {
                 Fx.Inline(
                     $"{CardName}: each player loses 1 life, discards a card, sacrifices a creature, then sacrifices a land",
-                    ctx =>
-                    {
-                        Resolve(ctx.Game?.AllPlayers, agentSelector);
-                        return ValueTask.CompletedTask;
-                    }),
+                    ctx => ResolveAsync(ctx, ctx.Game?.AllPlayers, agentSelector)),
             });
     }
 
@@ -149,7 +145,8 @@ public static class SmallpoxFactory
     // Resolution body — CR 608.2. For each player, in order:
     //   loseLife → discard → sacrifice a creature → then sacrifice a land.
     // -----------------------------------------------------------------------
-    private static void Resolve(
+    private static async ValueTask ResolveAsync(
+        ResolutionContext rc,
         IReadOnlyList<Player>? players,
         Func<Player, IPlayerAgent?>? agentSelector)
     {
@@ -170,11 +167,11 @@ public static class SmallpoxFactory
             DiscardOfTheirChoice(pl, agent);
 
             // 3. CR 701.16 — sacrifices a creature of their choice.
-            SacrificeOfTheirChoice(pl, CardType.Creature, agent);
+            await SacrificeOfTheirChoiceAsync(rc, pl, CardType.Creature, agentSelector?.Invoke(pl)).ConfigureAwait(false);
 
             // 4. CR 608.2 "then" — sacrifices a land of their choice, AFTER
             //    the creature sacrifice.
-            SacrificeOfTheirChoice(pl, CardType.Land, agent);
+            await SacrificeOfTheirChoiceAsync(rc, pl, CardType.Land, agentSelector?.Invoke(pl)).ConfigureAwait(false);
         }
     }
 
@@ -215,33 +212,15 @@ public static class SmallpoxFactory
     /// (<see cref="BotIntent.Sacrifice"/>) with a deterministic first-eligible
     /// fallback.
     /// </summary>
-    private static void SacrificeOfTheirChoice(
-        Player player, CardType type, IPlayerAgent? agent)
+    private static async ValueTask SacrificeOfTheirChoiceAsync(
+        ResolutionContext rc, Player player, CardType type, IPlayerAgent? agent)
     {
-        // CR 701.21a — every permanent of the type the player controls, whoever
-        // owns it.
-        var eligible = SacrificeChoice.Eligible(player, c => c.HasType(type))
-            .Cast<ICard>()
-            .ToList();
-        if (eligible.Count == 0) return;
-
-        ICard pick;
-        if (agent != null)
-        {
-            var chosen = agent
-                .ChooseFromBattlefieldAsync(player, eligible, BotIntent.Sacrifice)
-                .GetAwaiter().GetResult();
-            pick = (chosen != null
-                    && chosen.Zone == ZoneType.Battlefield
-                    && ReferenceEquals(chosen.Controller, player)
-                    && chosen.HasType(type))
-                ? chosen
-                : eligible[0];
-        }
-        else
-        {
-            pick = eligible[0];
-        }
+        // CR 701.21a — the shared choice: every permanent of the type the
+        // player controls, whoever owns it, asked of that player.
+        var pick = await SacrificeChoice.ChooseAsync(rc, player, c => c.HasType(type),
+                $"Choose a {type.ToString().ToLowerInvariant()} to sacrifice ({CardName})", agent: agent)
+            .ConfigureAwait(false);
+        if (pick is null) return; // none of the type: nothing (CR 608.2c).
 
         // CR 701.16 — sacrifice bypasses Indestructible / regeneration.
         Fx.Sacrifice(pick);

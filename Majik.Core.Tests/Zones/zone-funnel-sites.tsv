@@ -557,7 +557,7 @@ set-after-add	CardData/Factories/SoulherderFactory.cs	2
 set-after-add	CardData/Factories/SpelunkingFactory.cs	1
 set-after-add	CardData/Factories/SplashPortalFactory.cs	2
 set-after-add	CardData/Factories/SplinterTwinFactory.cs	1
-set-after-add	CardData/Factories/SpringbloomDruidFactory.cs	2
+set-after-add	CardData/Factories/SpringbloomDruidFactory.cs	1
 set-after-add	CardData/Factories/SqueeDubiousMonarchFactory.cs	2
 set-after-add	CardData/Factories/StargazeFactory.cs	1
 set-after-add	CardData/Factories/StasisFactory.cs	1

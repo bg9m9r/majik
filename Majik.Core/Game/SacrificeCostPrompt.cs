@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -60,10 +61,28 @@ public static class SacrificeCostPrompt
         var eligible = cost.EligiblePermanents(actor);
         if (eligible.Count == 0) return;
         var count = Math.Max(1, cost.SacrificeCount);
-        var what = count == 1 ? "a permanent" : $"{count} permanents";
         var picks = await SacrificeChoice.ChooseForCostAsync(agent, ctx, eligible, count,
-                $"Choose {what} to sacrifice ({costText})", source, ct)
+                $"Choose {What(costText, count, eligible)} to sacrifice ({costText})", source, ct)
             .ConfigureAwait(false);
         cost.ChoosePermanents(picks ?? throw new CastCancelledException());
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex SacrificeWording = new(
+        @"^\s*sacrifice\s+((?:an?|another|one|two|three|four|five|six|\d+)\s+[^,:.;]+?)\s*$",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>What the prompt asks for, in the cost's own words ("a
+    /// creature", "another Goblin", "an artifact"); when the cost text does not
+    /// say, the kind every candidate shares (creature, artifact, land), else
+    /// "permanent".</summary>
+    internal static string What(string costText, int count, IReadOnlyList<Permanent> eligible)
+    {
+        var m = SacrificeWording.Match(costText ?? "");
+        if (m.Success) return m.Groups[1].Value;
+        var kind = new CardType?[] { CardType.Creature, CardType.Artifact, CardType.Land, CardType.Enchantment }
+            .FirstOrDefault(t => eligible.Count > 0 && eligible.All(p => p.HasType(t!.Value)));
+        var noun = kind is { } k ? k.ToString().ToLowerInvariant() : "permanent";
+        if (count != 1) return $"{count} {noun}s";
+        return (noun[0] is 'a' or 'e' ? "an " : "a ") + noun;
     }
 }

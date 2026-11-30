@@ -79,11 +79,17 @@ public sealed record ChoiceRequest(
     BotIntent Intent = BotIntent.None,
     bool Optional = false,
     Func<GameContext, IReadOnlyList<object>>? CandidateGatherer = null,
-    ReflexiveTrade? Trade = null)
+    ReflexiveTrade? Trade = null,
+    bool Cancellable = false)
 {
     // Trade: on a reflexive "you may" (CR 603.12), what saying yes gives up and
     // what the trigger would target, for a bot to weigh
     // (SacrificeTradePolicy). Not shown to a person; null elsewhere.
+    //
+    // Cancellable: the choice is part of paying a cost (CR 601.2h, 602.2b), so
+    // the player may back out of the cast or activation instead of answering
+    // (CR 732.1). A person's prompt offers Cancel (CancelCastCommand); the
+    // choice itself stays mandatory (Min).
 
     /// <summary>
     /// Materialize the live candidate pool — the union of <see cref="Candidates"/>
