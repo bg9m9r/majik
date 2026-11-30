@@ -244,7 +244,7 @@ public static class PrimevalTitanFactory
             pick.SetController(caster);
             if (pick is Permanent perm)
             {
-                perm.Tap();
+                if (!perm.IsTapped) perm.Tap();
             }
         }
     }
