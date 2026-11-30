@@ -75,7 +75,7 @@ public class SacrificeAnotherCreatureCostTests
 
         var cost = new SacrificeAnotherCreatureCost(yawgmoth);
 
-        cost.EligibleSacrifices(alice).Should().Contain(animatedLand,
+        cost.EligiblePermanents(alice).Should().Contain(animatedLand,
             "a land animated into a creature is an eligible sacrifice target (CR 701.16)");
     }
 
@@ -88,7 +88,7 @@ public class SacrificeAnotherCreatureCostTests
 
         var cost = new SacrificeAnotherCreatureCost(yawgmoth);
 
-        cost.EligibleSacrifices(alice).Should().BeEmpty(
+        cost.EligiblePermanents(alice).Should().BeEmpty(
             "a plain land that is not currently a creature cannot be sacrificed");
     }
 
@@ -101,7 +101,7 @@ public class SacrificeAnotherCreatureCostTests
 
         var cost = new SacrificeAnotherCreatureCost(yawgmoth);
 
-        cost.EligibleSacrifices(alice).Should().Contain((Permanent)bear);
+        cost.EligiblePermanents(alice).Should().Contain((Permanent)bear);
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public class SacrificeAnotherCreatureCostTests
 
         var cost = new SacrificeAnotherCreatureCost(yawgmoth);
 
-        cost.EligibleSacrifices(alice).Should().NotContain((Permanent)yawgmoth,
+        cost.EligiblePermanents(alice).Should().NotContain((Permanent)yawgmoth,
             "Yawgmoth cannot sacrifice itself");
     }
 
@@ -159,7 +159,7 @@ public class SacrificeAnotherCreatureCostTests
         var animatedLand = AnimatedLand("Animated Forest", alice);
 
         var cost = new SacrificeAnotherCreatureCost(yawgmoth);
-        cost.ChooseSacrifice(animatedLand);
+        cost.ChoosePermanent(animatedLand);
         cost.Pay(alice);
 
         animatedLand.Zone.Should().Be(ZoneType.Graveyard,

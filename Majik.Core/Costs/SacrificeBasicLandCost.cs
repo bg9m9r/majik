@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Costs;
@@ -19,7 +20,7 @@ namespace Majik.Core.Costs;
 /// avoided so multi-land boards keep agent control over which Mountain
 /// dies (e.g. shock lands vs basic Mountains).
 /// </summary>
-public sealed class SacrificeBasicLandCost : IAdditionalCost, IChooseAdditionalCostPayment
+public sealed class SacrificeBasicLandCost : IAdditionalCost, ISacrificeChoiceCost
 {
     /// <summary>The chosen land to sacrifice.</summary>
     public ICard Target { get; private set; }
@@ -54,37 +55,18 @@ public sealed class SacrificeBasicLandCost : IAdditionalCost, IChooseAdditionalC
         return true;
     }
 
-    /// <summary>
-    /// CR 601.2h — the player chooses which land to sacrifice as they pay.
-    /// No prompt when only one land qualifies (it is <see cref="Target"/>).
-    /// </summary>
-    public ChoiceRequest? BuildChoiceRequest(Player caster)
-    {
-        if (caster == null) return null;
-        var eligible = caster.Zones.Battlefield.GetCards()
-            .Where(c => ReferenceEquals(c.Controller, caster)
-                        && c.HasType(CardType.Land)
-                        && c.HasSubtype(RequiredSubtype))
-            .ToList();
-        if (eligible.Count <= 1) return null;
-        return new ChoiceRequest(
-            Kind: ChoiceKind.PickOne,
-            Description: $"Choose a {RequiredSubtype} to sacrifice",
-            Min: 1,
-            Max: 1,
-            Candidates: eligible.Cast<object>().ToList(),
-            Intent: BotIntent.None,
-            Optional: false);
-    }
+    /// <summary>CR 701.21a — every land of the subtype the caster controls,
+    /// whoever owns it; asked through the shared sacrifice choice.</summary>
+    public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
+        player == null
+            ? Array.Empty<Permanent>()
+            : SacrificeChoice.Eligible(player, c => c.HasType(CardType.Land) && c.HasSubtype(RequiredSubtype));
 
-    /// <summary>Sacrifice the chosen land instead of the default one.</summary>
-    public void ApplyChoice(IReadOnlyList<object> chosen)
+    public void ChoosePermanents(IReadOnlyList<Permanent> chosen)
     {
-        if (chosen?.OfType<ICard>().FirstOrDefault() is { } land
-            && land.HasType(CardType.Land)
-            && land.HasSubtype(RequiredSubtype))
+        if (chosen.Count > 0 && chosen[0].HasType(CardType.Land) && chosen[0].HasSubtype(RequiredSubtype))
         {
-            Target = land;
+            Target = chosen[0];
         }
     }
 }
