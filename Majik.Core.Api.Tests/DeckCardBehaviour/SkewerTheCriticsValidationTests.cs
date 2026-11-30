@@ -15,7 +15,6 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 public sealed class SkewerTheCriticsValidationTests
 {
     [Fact]
-    [Validates("Skewer the Critics", 0)]
     [Validates("Skewer the Critics", 2)]
     public async Task ForItsManaCost_ThreeMountains_CastItInAliceMainPhase_AndItDealsThree()
     {
@@ -39,7 +38,6 @@ public sealed class SkewerTheCriticsValidationTests
     }
 
     [Fact]
-    [Validates("Skewer the Critics", 0)]
     public async Task ForItsManaCost_TwoMountains_CannotCastIt()
     {
         var t = LiveTable.Create(new Seat(Hand: ["Skewer the Critics"], Battlefield: ["Mountain", "Mountain"]), new Seat());
@@ -58,7 +56,6 @@ public sealed class SkewerTheCriticsValidationTests
     }
 
     [Fact]
-    [Validates("Skewer the Critics", 0)]
     public async Task ForItsManaCost_ThreePlains_CannotCastIt_ItNeedsRed()
     {
         var t = LiveTable.Create(new Seat(Hand: ["Skewer the Critics"], Battlefield: ["Plains", "Plains", "Plains"]), new Seat());
@@ -76,7 +73,6 @@ public sealed class SkewerTheCriticsValidationTests
     }
 
     [Fact]
-    [Validates("Skewer the Critics", 0)]
     [Validates("Skewer the Critics", 2)]
     public async Task ForItsManaCost_PlainsPlainsMountain_CastIt_AndThreeDamageKillsAThreeToughnessCreature()
     {

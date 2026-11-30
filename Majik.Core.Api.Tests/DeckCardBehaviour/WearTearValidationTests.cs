@@ -42,7 +42,6 @@ public sealed class WearTearValidationTests
         LiveTable.Create(new Seat(Hand: ["Wear"], Battlefield: lands), new Seat(Battlefield: bobs));
 
     [Fact]
-    [Validates("Wear // Tear", 0)]
     public async Task Characteristics_EachHalfIsOfferedAtItsOwnCost_NeverAsOneSpell()
     {
         var t = Table(["Mountain", "Mountain", "Plains"], ["Mind Stone", "Blood Moon"]);
@@ -57,7 +56,6 @@ public sealed class WearTearValidationTests
     }
 
     [Fact]
-    [Validates("Wear // Tear", 0)]
     public async Task Characteristics_TwoPlains_OfferTearOnly()
     {
         var t = Table(["Plains", "Plains"], ["Mind Stone", "Blood Moon"]);
@@ -153,7 +151,6 @@ public sealed class WearTearValidationTests
     }
 
     [Fact]
-    [Validates("Wear // Tear", 0)]
     public async Task Characteristics_AnInstant_IsCastOnTheOpponentsTurn()
     {
         var t = Table(["Plains"], ["Blood Moon"]);
