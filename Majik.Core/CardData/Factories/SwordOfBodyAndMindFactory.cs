@@ -153,7 +153,7 @@ public static class SwordOfBodyAndMindFactory
             $"{CardName}: create a 2/2 green Wolf and damaged player mills 10",
             rc =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                 var controller = card.Controller ?? owner;
 

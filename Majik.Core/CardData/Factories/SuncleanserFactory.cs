@@ -146,7 +146,7 @@ public static class SuncleanserFactory
             rc =>
             {
                 if (etbTrigger == null) return;
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
 
                 if (mode == ModeCreature)
                 {

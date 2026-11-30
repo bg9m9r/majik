@@ -33,7 +33,7 @@ namespace Majik.Core.CardData.Factories;
 ///        (CR 701.16 — sacrifice bypasses Indestructible / regeneration). The
 ///        affected player's agent drives the "of their choice" pick
 ///        (<see cref="IPlayerAgent.ChooseFromBattlefieldAsync"/>, intent
-///        <see cref="BotIntent.Removal"/>), mirroring
+///        <see cref="BotIntent.Sacrifice"/>), mirroring
 ///        <see cref="DiabolicEdictFactory"/>; deterministic fallback (no agent,
 ///        or an illegal pick) = first creature in battlefield order. A player
 ///        controlling no creature sacrifices nothing (no-op).
@@ -228,8 +228,10 @@ public static class PriestOfForgottenGodsFactory
                             p.LoseLife(2);
 
                             // CR 701.16 — "sacrifice a creature of their choice".
-                            var creatures = p.Zones.Battlefield.GetCards()
-                                .OfType<Creature>()
+                            // CR 701.21a — every creature they control, whoever owns
+                            // it. (Kept synchronous: the explicit sacrificeAgent
+                            // test override drives the pick.)
+                            var creatures = SacrificeChoice.Eligible(p, c => c is Creature)
                                 .Cast<ICard>()
                                 .ToList();
                             if (creatures.Count == 0) continue;
@@ -243,7 +245,7 @@ public static class PriestOfForgottenGodsFactory
                             if (agent != null)
                             {
                                 var chosen = agent
-                                    .ChooseFromBattlefieldAsync(p, creatures, BotIntent.Removal)
+                                    .ChooseFromBattlefieldAsync(p, creatures, BotIntent.Sacrifice)
                                     .GetAwaiter().GetResult();
 
                                 // Validate: a creature still on this player's

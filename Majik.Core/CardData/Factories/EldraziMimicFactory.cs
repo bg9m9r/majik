@@ -147,18 +147,13 @@ public static class EldraziMimicFactory
             // honours TokenColorsOverride for explicit-colourless tokens.
             if (CardColors.GetColors(e.Card).Count != 0) return false;
 
-            // CR 202.3b — mana value of the entering card.
-            // ManaCostValue includes the printed numeric + colored pip
-            // contributions; PendingCastX (for variable-X spells) is the
-            // chosen X, additive to the printed mv. The card may have
-            // already cleared PendingCastX by the time we read it in some
-            // resolution orderings, but the cost-side TotalValue is the
-            // safe lower-bound read.
+            // CR 202.3 — mana value of the entering card: its printed cost.
             var printedMv = e.Card is Card cc
                 ? cc.ManaCostValue.TotalValue
                 : ManaCost.Parse(e.Card.ManaCost ?? string.Empty).TotalValue;
-            var x = (e.Card as Card)?.PendingCastX ?? 0;
-            if (printedMv + x < 4) return false;
+            // #4118 — CR 202.3e: X is 0 for a permanent on the battlefield;
+            // only a spell on the stack counts its announced X.
+            if (printedMv < 4) return false;
 
             // Predicate passed — capture the entering creature for the
             // resolve closure. Down-cast safe because HasType(Creature)

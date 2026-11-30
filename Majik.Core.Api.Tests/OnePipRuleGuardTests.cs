@@ -16,10 +16,9 @@ public sealed class OnePipRuleGuardTests
 {
     private static readonly Dictionary<string, (int Count, string Reason)> Allowed = new()
     {
-        ["Majik.Core/ValueObjects/ManaCost.cs"] = (23, "the cost itself: parsing, mana value, combining, reducing, paying X (each {X} symbol), display, the resolutions and what produced mana leaves of a resolved cost (#3949)"),
+        ["Majik.Core/ValueObjects/ManaCost.cs"] = (25, "the cost itself: parsing, mana value, combining, reducing, paying X (each {X} symbol), display, the resolutions, what produced mana leaves of a resolved cost (#3949), paying its Phyrexian pips and keeping a minimum for them (#3885)"),
         ["Majik.Core/Cards/CardColors.cs"] = (1, "a card's colours include its hybrid pips' colours (CR 202.2d)"),
         ["Majik.Core/Costs/PhyrexianManaAlternativeCost.cs"] = (1, "rebuilds the printed cost without its Phyrexian pips"),
-        ["Majik.Core.Api/PriorityLegalActions.cs"] = (1, "counts pips for the Phyrexian life estimate (#3885)"),
     };
 
     private static readonly Regex Read = new(@"\.HybridPips\b|\bHybridPips\b");
@@ -58,7 +57,7 @@ public sealed class OnePipRuleGuardTests
     /// </summary>
     private static readonly Dictionary<string, (int Count, string Reason)> TotalValueReads = new()
     {
-        ["Majik.Core/ValueObjects/ManaCost.cs"] = (1, "CheapestTotal itself: the least TotalValue over the resolutions"),
+        ["Majik.Core/ValueObjects/ManaCost.cs"] = (2, "CheapestTotal itself: the least TotalValue over the resolutions; PayPhyrexian raising the mana left to a minimum (Trinisphere, CR 601.2f, #3885)"),
         ["Majik.Core.Api/PriorityLegalActions.cs"] = (1, "a source's most output (MaxTotal), not a cost"),
         ["Majik.Core/Costs/ActivationMana.cs"] = (2, "'is there any mana to pay' (> 0 / == 0), the same for both counts"),
         ["Majik.Core/Costs/CostReductionAbility.cs"] = (2, "the Trinisphere minimum on the unresolved cost: a known gap with hybrid, bg9m9r/majik#3951"),
@@ -71,9 +70,10 @@ public sealed class OnePipRuleGuardTests
         ["Majik.Core/Players/Agents/PaymentOffer.cs"] = (1, "'is there any mana to pay' (> 0) in the question"),
         ["Majik.Core/Players/Agents/PaymentOfferPolicy.cs"] = (1, "a card's mana value (what is at stake); the cost reads CheapestTotal"),
         ["Majik.Core/Players/Agents/HeuristicBotAgent.cs"] = (19, "mana value for ordering, bids and evaluation; its bounds read CheapestTotal"),
-        ["Majik.Core/Players/Agents/SacrificeTradePolicy.cs"] = (3, "mana value to order what a bot gives up and to weigh a trade, not a payment bound"),
+        ["Majik.Core/Players/Agents/SacrificeTradePolicy.cs"] = (2, "mana value to order what a bot gives up and to weigh a trade, not a payment bound"),
         ["Majik.Core/Rules/ProtectionQuality.cs"] = (1, "a source's mana value for 'protection from mana value N or greater' (CR 202.3)"),
-        ["Majik.Core/Rules/ActionValidator.cs"] = (2, "a spell's mana value for 'even / N or less' checks (CR 202.3)"),
+        ["Majik.Core/Rules/SpellManaValue.cs"] = (1, "a spell's mana value on the stack, X counted as announced (CR 202.3e, #4118)"),
+        ["Majik.Core.Api/StateSnapshotter.cs"] = (1, "a card's mana value shown to the client (CR 202.3, #4118)"),
         ["Majik.Core/Combat/CombatFlow.cs"] = (1, "an attack tax total, generic mana only"),
         ["Majik.Core/Effects/DampingSphereCappedManaAbility.cs"] = (1, "a mana ability's output, not a cost"),
         ["Majik.Bot/BotPlayerAgent.cs"] = (2, "a card's mana value, and the generous upper size of the source search"),

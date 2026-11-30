@@ -220,8 +220,16 @@ public static class GildedGooseFactory
     /// colourless artifact with subtype Food, so the picker matches both
     /// Food tokens and any nontoken Food permanent (e.g. Gingerbrute).
     /// </summary>
-    public sealed class SacrificeAFoodCost : ICost
+    public sealed class SacrificeAFoodCost : IChoosePermanentToSacrificeCost
     {
+        /// <summary>Every Food the player controls, whoever owns it (CR 701.21a).</summary>
+        public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
+            player == null
+                ? Array.Empty<Permanent>()
+                : Majik.Core.Primitives.SacrificeChoice.Eligible(player, p => IsEligible(p, player));
+
+        public void ChoosePermanent(Permanent? permanent) => Target = permanent;
+
         /// <summary>
         /// Optionally set by the agent to nominate which Food to sacrifice.
         /// When null the first eligible Food on the controller's battlefield
@@ -238,9 +246,7 @@ public static class GildedGooseFactory
         {
             if (player == null) return false;
             if (Target != null) return IsEligible(Target, player);
-            return player.Zones.Battlefield.GetCards()
-                .OfType<Permanent>()
-                .Any(p => IsEligible(p, player));
+            return EligiblePermanents(player).Count > 0;
         }
 
         /// <inheritdoc/>
@@ -248,17 +254,15 @@ public static class GildedGooseFactory
         {
             if (player == null) throw new ArgumentNullException(nameof(player));
 
-            var pick = Target ?? player.Zones.Battlefield.GetCards()
-                .OfType<Permanent>()
-                .FirstOrDefault(p => IsEligible(p, player));
+            var pick = Target is { } t && IsEligible(t, player)
+                ? t
+                : EligiblePermanents(player).FirstOrDefault();
 
             if (pick == null)
                 throw new InvalidOperationException(
                     $"Cannot pay {Description}: no eligible Food to sacrifice.");
 
-            player.Zones.Battlefield.RemoveCard(pick);
-            player.Zones.Graveyard.AddCard(pick);
-            pick.SetZone(ZoneType.Graveyard);
+            SacrificeCostHelper.Sacrifice(player, pick, null);
         }
 
         private static bool IsEligible(Permanent p, Player player) =>
@@ -303,5 +307,6 @@ public sealed class GildedGooseManaAbility : ManaAbility
     {
         SacrificeChoice = sacrificeCost;
         CostSacrificesOrDiscards = true;
+        SacrificeChoiceCost = sacrificeCost;
     }
 }

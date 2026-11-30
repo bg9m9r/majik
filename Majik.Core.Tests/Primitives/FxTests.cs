@@ -43,13 +43,14 @@ public class FxTests
     }
 
     [Fact]
-    public void DealDamage_PlaneswalkerNotRouted_NoLoyaltyLoss()
+    public void DealDamage_ToPlaneswalker_RemovesLoyalty()
     {
-        // CR 119 — bare DealDamage does NOT cover Planeswalker; that's
-        // DealDamageAny's job. This locks in the split.
+        // CR 120.3c — damage dealt to a planeswalker removes that much
+        // loyalty. #3991: DealDamage goes through the damage funnel, which
+        // applies the result for every kind of target.
         var pw = new Planeswalker("Liliana", "{1}{B}{B}", startingLoyalty: 3);
         Fx.DealDamage(pw, 2);
-        pw.Loyalty.Should().Be(3);
+        pw.Loyalty.Should().Be(1);
     }
 
     [Fact]

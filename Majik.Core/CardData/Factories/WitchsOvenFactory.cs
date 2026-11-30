@@ -142,52 +142,16 @@ public static class WitchsOvenFactory
     /// resolve-time effect can read its base toughness (CR 122.x —
     /// "sacrificed creature's toughness").
     /// </summary>
-    public sealed class SacrificeACreatureCostWithCapture : ICost
+    public sealed class SacrificeACreatureCostWithCapture : SacrificeFilteredCost
     {
-        /// <summary>Optionally set by the agent to nominate which creature
-        /// to sacrifice. When null the first eligible creature is chosen
-        /// deterministically (v1 picker policy).</summary>
-        public Creature? Target { get; set; }
+        public SacrificeACreatureCostWithCapture() : base(p => p.IsEffectivelyCreature(), "sacrifice a creature") { }
 
-        /// <summary>The creature actually sacrificed after a successful
-        /// <see cref="Pay"/>. Null before payment.</summary>
-        public Creature? Sacrificed { get; private set; }
-
-        /// <inheritdoc/>
-        public string Description => "sacrifice a creature";
-
-        /// <inheritdoc/>
-        public bool CanPay(Player player)
+        public new Creature? Target
         {
-            if (player == null) return false;
-            if (Target != null)
-            {
-                return ReferenceEquals(Target.Controller, player)
-                    && Target.Zone == ZoneType.Battlefield
-                    && Target.HasType(CardType.Creature);
-            }
-            return player.Zones.Battlefield.GetCards()
-                .OfType<Creature>()
-                .Any();
+            get => base.Target as Creature;
+            set => base.Target = value;
         }
 
-        /// <inheritdoc/>
-        public void Pay(Player player)
-        {
-            if (player == null) throw new ArgumentNullException(nameof(player));
-
-            var pick = Target ?? player.Zones.Battlefield.GetCards()
-                .OfType<Creature>()
-                .FirstOrDefault();
-
-            if (pick == null)
-                throw new InvalidPlayerActionException(
-                    $"Cannot pay {Description}: no eligible creature to sacrifice.");
-
-            player.Zones.Battlefield.RemoveCard(pick);
-            player.Zones.Graveyard.AddCard(pick);
-            pick.SetZone(ZoneType.Graveyard);
-            Sacrificed = pick;
-        }
+        public new Creature? Sacrificed => base.Sacrificed as Creature;
     }
 }

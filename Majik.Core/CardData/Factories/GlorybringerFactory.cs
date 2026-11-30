@@ -247,8 +247,9 @@ public static class GlorybringerFactory
                             ?? (damageRc.Game is null ? PickTarget(opponentCreaturesResolver?.Invoke(combat), controller) : null);
                         if (target == null) return; // a chosen target was re-checked for legality (CR 608.2b)
 
-                        // CR 120.3 — Glorybringer deals 4 damage to the chosen creature.
-                        target.TakeDamage(ExertDamage);
+                        // CR 120.3 — Glorybringer deals 4 damage to the chosen creature,
+                        // through the damage funnel (#3991).
+                        Majik.Core.Primitives.Fx.DealDamageFrom(card, target, ExertDamage);
                     }),
                 },
                 new[] { NonDragonOpponentCreatureRequest(controller) })).ConfigureAwait(false);

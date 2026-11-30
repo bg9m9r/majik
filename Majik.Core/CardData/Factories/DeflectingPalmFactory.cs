@@ -116,7 +116,8 @@ public static class DeflectingPalmFactory
     /// </summary>
     public static IReadOnlyList<IEffect> BuildResolveEffect(
         Player caster,
-        ReplacementBus replacements)
+        ReplacementBus replacements,
+        ICard? source = null)
     {
         ArgumentNullException.ThrowIfNull(caster);
         ArgumentNullException.ThrowIfNull(replacements);
@@ -139,7 +140,9 @@ public static class DeflectingPalmFactory
                                 var controller = ResolveSourceController(intent.Source);
                                 if (controller is not null)
                                 {
-                                    Fx.DealDamage(controller, amount);
+                                    // #3991 — Deflecting Palm is the source, not
+                                    // the object whose damage it prevented.
+                                    Majik.Core.Effects.DamageFunnel.Deal(controller, amount, (object?)source ?? caster);
                                 }
                             }));
                 }),

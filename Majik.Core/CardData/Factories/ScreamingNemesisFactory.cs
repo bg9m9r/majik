@@ -141,16 +141,9 @@ public static class ScreamingNemesisFactory
                 // CR 119.2c — non-combat damage from a triggered ability.
                 Player? targetPlayer = target as Player;
                 ICard? targetCard = target as ICard;
-                ResolvingGame.EventBus(rc, eventBus)?.Publish(new DamageDealtEvent(
-                    sourceCard: card,
-                    sourcePlayer: null,
-                    targetCard: targetCard,
-                    targetPlayer: targetPlayer,
-                    amount: amount,
-                    damageType: DamageType.Ability));
 
                 // Deal the damage (Player / Creature / Planeswalker).
-                Fx.DealDamageAny(target, amount);
+                Majik.Core.Effects.DamageFunnel.Deal(target, amount, card, events: ResolvingGame.EventBus(rc, eventBus));
 
                 // CR 614 / CR 119.6 — "If a player is dealt damage this way,
                 // they can't gain life for the rest of the game." Register a

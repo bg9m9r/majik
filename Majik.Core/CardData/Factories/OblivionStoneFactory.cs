@@ -125,7 +125,7 @@ public static class OblivionStoneFactory
             $"{CardName}: put a fate counter on each nonland permanent",
             ctx =>
             {
-                if (stone.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                 // "Each nonland permanent" — across every player's battlefield,
                 // read from the LIVE game at resolution (ctx.Game.AllPlayers).

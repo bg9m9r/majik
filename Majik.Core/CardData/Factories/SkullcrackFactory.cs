@@ -120,9 +120,10 @@ public static class SkullcrackFactory
                             replacements.Register(new SkullcrackLifeGainBlocker());
                         }
 
-                        // "Damage can't be prevented this turn" — DEFERRED v1 no-op.
-                        // No global prevention-suppression infrastructure exists;
-                        // see XML doc comment above for the future wiring point.
+                        // "Damage can't be prevented this turn" — CR 615.12:
+                        // prevention effects are skipped for the rest of the
+                        // turn, this spell's own damage included.
+                        Majik.Core.Effects.DamageFunnel.DamageCantBePreventedThisTurn(replacements);
 
                         // 3 damage to target player or planeswalker (CR 608.2b:
                         // no-op for creature targets — only these two types are legal).

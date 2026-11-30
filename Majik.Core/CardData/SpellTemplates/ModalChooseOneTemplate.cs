@@ -155,18 +155,14 @@ public sealed class ModalChooseOneTemplate : ISpellTemplate
             ISpellTemplate? chosen = null;
             SpellDefinition? def = null;
             var partial = false;
-            foreach (var t in _registry.OrderedTemplates)
-            {
-                if (t is ModalChooseOneTemplate) continue; // avoid recursion
-                if (t.TryBind(subCtx) is not { } d) continue;
-                var full = SpellTemplateCoverage.Unaccounted(t, subCtx).Length == 0;
-                if (full) { chosen = t; def = d; partial = false; break; }
-                if (chosen is null) { chosen = t; def = d; partial = true; }
-            }
             var clauseIntent = Majik.Core.Cards.BotIntent.None;
-            if (chosen is not null && def is not null)
+            // A template that refuses the mode leaves it unbound (#4005).
+            if (_registry.FirstBinding(subCtx, t => t is ModalChooseOneTemplate,
+                    accept: t => SpellTemplateCoverage.Unaccounted(t, subCtx).Length == 0, partialFallback: true) is { } hit)
             {
-                def = def.WithIntentStamp(chosen.Intent);
+                chosen = hit.Template;
+                partial = SpellTemplateCoverage.Unaccounted(chosen, subCtx).Length > 0;
+                def = hit.Definition.WithIntentStamp(chosen.Intent);
                 clauseIntent = chosen.Intent;
                 // Composer matched: its own Intent is None by design, but
                 // each composed sub-template stamped its Intent onto the

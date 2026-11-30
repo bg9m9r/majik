@@ -110,7 +110,7 @@ public static class StromkirkOccultistFactory
             $"{CardName}: exile top of your library + may-play-it-this-turn grant",
             rc =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 var controller = card.Controller ?? owner;
 
                 // Exile the top card of the controller's own library.

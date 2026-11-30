@@ -90,7 +90,7 @@ public static class LiquimetalCoatingFactory
             rc =>
             {
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
-                if (coating.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 if (effectsInPlay == null) return; // shape-only path
 
                 if (typeAddAbility == null) return;

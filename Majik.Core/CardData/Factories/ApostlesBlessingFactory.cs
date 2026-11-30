@@ -85,12 +85,12 @@ public static class ApostlesBlessingFactory
     public const string CardName = "Apostle's Blessing";
 
     /// <summary>
-    /// Printed mana cost (the <c>{W}</c> pip of the single phyrexian
-    /// <c>{W/P}</c>, plus the generic <c>{1}</c>). The 2-life alternative
-    /// reduces the printed cost to <c>{1}</c>; see
-    /// <see cref="PhyrexianAlternativeCost"/>.
+    /// The printed mana cost, Phyrexian pips kept (CR 107.4f): each is paid with
+    /// mana of its colour or 2 life when the spell is cast (ManaPaymentResolver,
+    /// #3885). <see cref="PhyrexianAlternativeCost"/> is the all-life payment
+    /// as a separate cost, used only by unit tests.
     /// </summary>
-    public const string PrintedManaCost = "{1}{W}";
+    public const string PrintedManaCost = "{1}{W/P}";
 
     /// <summary>
     /// Resolve-time picker for the protection quality. Receives the

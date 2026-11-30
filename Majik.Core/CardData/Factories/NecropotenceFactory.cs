@@ -189,12 +189,7 @@ public static class NecropotenceFactory
                     rc =>
                     {
                         var triggerManagerInPlay = ResolvingGame.Triggers(rc, triggerManager);
-                        // Necropotence only functions while on the battlefield
-                        // (CR 113.6). Guard the effect body too — the cost
-                        // payment has already happened by the time we reach
-                        // here, but a destroyed Necropotence shouldn't be
-                        // able to dredge more cards in response.
-                        if (card.Zone != ZoneType.Battlefield) return;
+                        // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                         var top = owner.Zones.Library.GetCards().FirstOrDefault();
                         if (top == null)

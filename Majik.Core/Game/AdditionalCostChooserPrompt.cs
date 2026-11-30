@@ -17,7 +17,7 @@ namespace Majik.Core.Game;
 ///
 /// <para>This is the SPELL-cast analogue of <see cref="SacrificeCostPrompt"/>
 /// (which handles the activated-ability <see cref="IChoosePermanentToSacrificeCost"/>
-/// / <see cref="IChooseCreatureToSacrificeCost"/> pair). It is invoked by
+/// / <see cref="ISacrificeChoiceCost"/> pair). It is invoked by
 /// <see cref="SpellCastFlow"/> at the CR 601.2h payment point — AFTER target
 /// choice (CR 601.2c) and immediately before <c>PayAdditionalCosts</c> — so a
 /// targeting failure rewinds the cast (CR 731.1) without ever prompting the
@@ -47,6 +47,14 @@ public static class AdditionalCostChooserPrompt
 
         foreach (var cost in mergedAdditional)
         {
+            // CR 601.2h — "As an additional cost to cast this spell, sacrifice
+            // a [kind]": the shared sacrifice choice, with Cancel.
+            if (cost is ISacrificeChoiceCost sacrifice and not IChooseAdditionalCostPayment)
+            {
+                await SacrificeCostPrompt.ChooseAsync(sacrifice, cost.Description, caster, null, agent, ctx, ct)
+                    .ConfigureAwait(false);
+                continue;
+            }
             if (cost is not IChooseAdditionalCostPayment chooser) continue;
 
             var request = chooser.BuildChoiceRequest(caster);

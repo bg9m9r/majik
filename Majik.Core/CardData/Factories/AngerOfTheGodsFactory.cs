@@ -93,6 +93,17 @@ public static class AngerOfTheGodsFactory
     }
 
     /// <summary>
+    /// The live cast path's definition (<see cref="NamedSpellDefinitions"/>,
+    /// #4005): the sweep reaches every player's creatures
+    /// (<see cref="Majik.Core.CardData.SpellTemplates.EveryBattlefield"/>) and
+    /// the exile rider registers on the game's replacement bus. The generic
+    /// damage template it used to bind to dropped the rider.
+    /// </summary>
+    public static Majik.Core.Game.SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        new(Array.Empty<string>(), HasVariableX: false, Array.Empty<Majik.Core.Players.Agents.TargetRequest>(),
+            p => BuildResolveEffect(Majik.Core.CardData.SpellTemplates.EveryBattlefield.Players(ctx.Caster, p), ctx.Replacements));
+
+    /// <summary>
     /// Build Anger of the Gods's resolve effect. Two halves:
     ///   1. Sweep 3 damage to every creature on every supplied player's
     ///      battlefield (CR 109.5), recording each hit creature so the
@@ -128,7 +139,7 @@ public static class AngerOfTheGodsFactory
                     {
                         foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
                         {
-                            if (damaged.Add(c)) c.TakeDamage(Damage);
+                            if (damaged.Add(c)) Majik.Core.Primitives.Fx.DealDamage(c, Damage);
                         }
                     }
 

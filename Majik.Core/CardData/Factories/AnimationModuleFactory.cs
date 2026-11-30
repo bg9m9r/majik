@@ -188,12 +188,7 @@ public static class AnimationModuleFactory
             async ctx =>
             {
                 if (trigger is null) return;
-                // CR 603.6c — source must still be on the battlefield to
-                // create the token (leaves-the-battlefield triggers
-                // exempt; this is "Whenever counters are put on …" which
-                // is NOT a LTB trigger, so if Animation Module left the
-                // battlefield between event and resolve, no-op).
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                 var triggerController = card.Controller ?? owner;
 

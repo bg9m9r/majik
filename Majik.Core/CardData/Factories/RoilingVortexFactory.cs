@@ -29,8 +29,8 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="CantGainLife"/> covering its controller's opponents on the
 ///   game's replacement bus, dropped in the cleanup step.
 ///
-/// Both pings reach the player through <see cref="Player.LoseLife"/>, not
-/// the damage route (the same class as #3956: damage that bypasses the bus).
+/// Both pings are damage from the Vortex through the one damage funnel
+/// (#3991), so prevention and "can't be prevented" apply to them.
 /// </summary>
 [CardName("Roiling Vortex")]
 public static class RoilingVortexFactory
@@ -88,8 +88,9 @@ public static class RoilingVortexFactory
                 {
                     var target = upkeepPlayer;
                     upkeepPlayer = null;
-                    if (target is null || target.HasLost || card.Zone != ZoneType.Battlefield) return;
-                    target.LoseLife(1);
+                    if (target is null || target.HasLost) return; // CR 113.7a: resolves even if this has left
+                    // #3991 — damage from the Vortex, through the one funnel (CR 120.3); by last known information once it has left.
+                    Majik.Core.Primitives.Fx.DealDamageFrom(card, target, 1);
                 }),
             },
             activeZones: new[] { ZoneType.Battlefield });
@@ -114,8 +115,8 @@ public static class RoilingVortexFactory
                 {
                     var target = freeCastPlayer;
                     freeCastPlayer = null;
-                    if (target is null || target.HasLost || card.Zone != ZoneType.Battlefield) return;
-                    target.LoseLife(FreeCastDamage);
+                    if (target is null || target.HasLost) return; // CR 113.7a: resolves even if this has left
+                    Majik.Core.Primitives.Fx.DealDamageFrom(card, target, FreeCastDamage);
                 }),
             },
             activeZones: new[] { ZoneType.Battlefield });

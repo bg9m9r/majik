@@ -159,7 +159,7 @@ public static class RampagingFerocidonFactory
             $"{CardName}: deal {PingDamage} damage to the entering creature's controller",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 var target = enteringController;
                 enteringController = null;
                 if (target == null) return;

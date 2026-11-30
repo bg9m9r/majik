@@ -144,7 +144,7 @@ public static class UrzaLordHighArtificerFactory
             $"{CardName}: create 0/0 Construct artifact-creature token (+1/+1 per artifact)",
             rc =>
             {
-                if (card.Zone != ZoneType.Battlefield) return; // CR 603.6c
+                // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
                 var controller = card.Controller ?? owner;
                 KarnScionOfUrzaFactory.CreateConstructToken(controller, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Effects(rc, effects));
             });

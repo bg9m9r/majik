@@ -107,7 +107,7 @@ public static class RoguesPassageFactory
             rc =>
             {
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
-                if (passage.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 if (effectsInPlay == null) return; // shape-only path
 
                 if (unblockableAbility == null) return;

@@ -28,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 ///   scaled from "a creature" to thirteen creatures per player. For every
 ///   player, in order (CR 608.2), that player sacrifices up to thirteen
 ///   creatures OF THEIR CHOICE (CR 701.16) — the affected player's agent
-///   drives each pick (<see cref="BotIntent.Removal"/>) with a deterministic
+///   drives each pick (<see cref="BotIntent.Sacrifice"/>) with a deterministic
 ///   first-creature fallback. A player with fewer than thirteen creatures
 ///   sacrifices all of them (CR 608.2 — do as much as possible).
 /// - <b>Conditional fixed-mana alternative cost (CR 118.9)</b>: pay {B} rather
@@ -164,8 +164,9 @@ public static class BlasphemousEdictFactory
     /// </summary>
     private static bool SacrificeOneCreatureOfTheirChoice(Player player, IPlayerAgent? agent)
     {
-        var eligible = player.Zones.Battlefield.GetCards()
-            .Where(c => c.HasType(CardType.Creature))
+        // CR 701.21a — every creature the player controls, whoever owns it.
+        var eligible = SacrificeChoice.Eligible(player, c => c.HasType(CardType.Creature))
+            .Cast<ICard>()
             .ToList();
         if (eligible.Count == 0) return false;
 
@@ -173,7 +174,7 @@ public static class BlasphemousEdictFactory
         if (agent != null)
         {
             var chosen = agent
-                .ChooseFromBattlefieldAsync(player, eligible, BotIntent.Removal)
+                .ChooseFromBattlefieldAsync(player, eligible, BotIntent.Sacrifice)
                 .GetAwaiter().GetResult();
             pick = (chosen != null
                     && chosen.Zone == ZoneType.Battlefield

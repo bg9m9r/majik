@@ -213,7 +213,7 @@ public static class ResplendentAngelFactory
             "if you gained 5 or more life this turn",
             rc =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 if (lifeGainedThisTurn[0] < LifeGainThreshold) return;
 
                 // CR 110.2 — read controller at resolve so the token enters

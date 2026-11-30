@@ -142,7 +142,7 @@ public static class SwordOfWarAndPeaceFactory
             $"{CardName}: deal damage = damaged player's hand size + gain life = your hand size",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                 var controller = card.Controller ?? owner;
 
@@ -155,7 +155,7 @@ public static class SwordOfWarAndPeaceFactory
                     var damage = victim.Zones.Hand.GetCards().Count();
                     if (damage > 0)
                     {
-                        victim.LoseLife(damage);
+                        Majik.Core.Primitives.Fx.DealDamage(victim, damage); // #3991: the trigger's source
                     }
                 }
 

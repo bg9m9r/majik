@@ -642,7 +642,7 @@ public static class OracleTriggeredAbilityBinder
                         foreach (var pl in allPlayers)
                         {
                             if (ReferenceEquals(pl, ctrl)) continue;
-                            pl.LoseLife(dmg);
+                            Majik.Core.Primitives.Fx.DealDamageFrom(source, pl, dmg); // #3991
                         }
                     }),
                 });
@@ -880,7 +880,7 @@ public static class OracleTriggeredAbilityBinder
                     new Effect($"~ deals {n} damage to its controller", () =>
                     {
                         var youController = (source as Permanent)?.Controller ?? ctrl;
-                        youController.LoseLife(n);
+                        Majik.Core.Primitives.Fx.DealDamageFrom(source, youController, n); // #3991
                     }),
                 },
                 activeZones: new[] { ZoneType.Battlefield });
