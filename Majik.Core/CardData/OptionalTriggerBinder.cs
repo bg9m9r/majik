@@ -38,7 +38,8 @@ public static class OptionalTriggerBinder
         "Arboreal Grazer", "Basking Broodscale", "Conspiracy Theorist", "Containment Construct",
         "Cultivator Colossus", "Cynical Loner", "Deathcap Marionette", "Disturbing Mirth",
         "Glint-Sleeve Siphoner", "Isochron Scepter", "Kona, Rescue Beastie", "Kozilek's Return",
-        "Sanctum of Ugin", "Scrapwork Mutt", "Springbloom Druid", "The Goose Mother", "Voltaic Brawler",
+        "Sanctum of Ugin", "Scrapwork Mutt", "Springbloom Druid", "The Goose Mother", "Ugin's Labyrinth",
+        "Voltaic Brawler",
     };
 
     /// <summary>The trigger lines of <paramref name="oracleText"/> (CR 603.1).</summary>

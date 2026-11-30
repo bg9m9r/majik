@@ -11,8 +11,8 @@ Badgermole Cub	0	-	{1}{G} Creature — Badger Mole 2/2
 Badgermole Cub	1	-	When this creature enters, earthbend 1.
 Badgermole Cub	2	-	Whenever you tap a creature for mana, add an additional {G}.
 Boseiju, Who Endures	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Legendary Land
-Boseiju, Who Endures	1	-	{T}: Add {G}.
-Boseiju, Who Endures	2	-	Channel — {1}{G}, Discard this card: Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. This ability costs {1} less to activate for each legendary creature you control.
+Boseiju, Who Endures	1	DeckLandLinesInAGameTests.Boseiju_DoesNotTapForBlack, DeckLandLinesInAGameTests.Boseiju_IsALegendaryLand_ThatTapsForGreen	{T}: Add {G}.
+Boseiju, Who Endures	2	DeckLandLinesInAGameTests.Boseiju_Channel_DestroysANonbasicLand_AndItsControllerSearchesForALandWithABasicType	Channel — {1}{G}, Discard this card: Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. This ability costs {1} less to activate for each legendary creature you control.
 Delighted Halfling	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Halfling Citizen 1/2
 Delighted Halfling	1	-	{T}: Add {C}.
 Delighted Halfling	2	-	{T}: Add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered.
@@ -36,27 +36,27 @@ Grist, the Hunger Tide	4	FactorySpellsInAGameTests.Grist_MinusFive_CountsCreatur
 Malevolent Rumble	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Sorcery
 Malevolent Rumble	1	-	Reveal the top four cards of your library. You may put a permanent card from among them into your hand. Put the rest into your graveyard. Create a 0/1 colorless Eldrazi Spawn creature token with "Sacrifice this token: Add {C}."
 Misty Rainforest	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
-Misty Rainforest	1	-	{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle.
+Misty Rainforest	1	DeckLandLinesInAGameTests.AFetchLand_DoesNotFindALandOfAnotherType, DeckLandLinesInAGameTests.AFetchLand_PaysOneLife_SacrificesItself_AndPutsALandOfItsTypesOntoTheBattlefieldUntapped	{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle.
 Orcish Bowmasters	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Orc Archer 1/1
 Orcish Bowmasters	1	-	Flash
 Orcish Bowmasters	2	-	When this creature enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, this creature deals 1 damage to any target. Then amass Orcs 1.
 Overgrown Tomb	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Swamp Forest
 Overgrown Tomb	1	LifePaymentBoundaryInAGameTests.OvergrownTomb_AtOneLife_IsNotAsked_AndEntersTapped, LifePaymentBoundaryInAGameTests.OvergrownTomb_AtTwoLife_Paid_EntersUntapped_AndLoses, YawgmothAndShockLandLinesInAGameTests.OvergrownTomb_Played_AsksToPay2Life_OrEntersTapped	As this land enters, you may pay 2 life. If you don't, it enters tapped.
 Spymaster's Vault	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
-Spymaster's Vault	1	-	This land enters tapped unless you control a Swamp.
-Spymaster's Vault	2	-	{T}: Add {B}.
-Spymaster's Vault	3	-	{B}, {T}: Target creature you control connives X, where X is the number of creatures that died this turn.
+Spymaster's Vault	1	DeckLandLinesInAGameTests.SpymastersVault_EntersTapped_UnlessAliceControlsASwamp	This land enters tapped unless you control a Swamp.
+Spymaster's Vault	2	DeckLandLinesInAGameTests.SpymastersVault_DoesNotTapForGreen, DeckLandLinesInAGameTests.SpymastersVault_TapsForBlack	{T}: Add {B}.
+Spymaster's Vault	3	DeckLandLinesInAGameTests.SpymastersVault_ConnivesForEachCreatureThatDiedThisTurn, DeckLandLinesInAGameTests.SpymastersVault_WithNoCreatureDeadThisTurn_ConnivesZero	{B}, {T}: Target creature you control connives X, where X is the number of creatures that died this turn.
 Swamp	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Basic Land — Swamp
 Underground Mortuary	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Swamp Forest
-Underground Mortuary	1	-	This land enters tapped.
-Underground Mortuary	2	-	When this land enters, surveil 1.
+Underground Mortuary	1	DeckLandLinesInAGameTests.ASurveilLand_EntersTapped_AndSurveilsOne	This land enters tapped.
+Underground Mortuary	2	DeckLandLinesInAGameTests.ASurveilLand_EntersTapped_AndSurveilsOne	When this land enters, surveil 1.
 Verdant Catacombs	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
-Verdant Catacombs	1	-	{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle.
+Verdant Catacombs	1	DeckLandLinesInAGameTests.AFetchLand_DoesNotFindALandOfAnotherType, DeckLandLinesInAGameTests.AFetchLand_PaysOneLife_SacrificesItself_AndPutsALandOfItsTypesOntoTheBattlefieldUntapped	{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle.
 Wastewood Verge	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
-Wastewood Verge	1	-	{T}: Add {G}.
-Wastewood Verge	2	-	{T}: Add {B}. Activate only if you control a Swamp or a Forest.
+Wastewood Verge	1	DeckLandLinesInAGameTests.WastewoodVerge_TapsForGreen	{T}: Add {G}.
+Wastewood Verge	2	DeckLandLinesInAGameTests.WastewoodVerge_TapsForBlack_OnlyWithASwampOrAForest	{T}: Add {B}. Activate only if you control a Swamp or a Forest.
 Windswept Heath	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
-Windswept Heath	1	-	{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle.
+Windswept Heath	1	DeckLandLinesInAGameTests.AFetchLand_DoesNotFindALandOfAnotherType, DeckLandLinesInAGameTests.AFetchLand_PaysOneLife_SacrificesItself_AndPutsALandOfItsTypesOntoTheBattlefieldUntapped	{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle.
 Yawgmoth, Thran Physician	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B}{B} Legendary Creature — Human Cleric 2/4
 Yawgmoth, Thran Physician	1	ProtectionInAGameTests.Yawgmoth_ProtectionFromHumans_AHumanAttachmentFallsOff_DEBT	Protection from Humans
 Yawgmoth, Thran Physician	2	LifePaymentBoundaryInAGameTests.Yawgmoth_AtOneLife_IsActivatable_AndPayingLosesTheGame, YawgmothAndShockLandLinesInAGameTests.Yawgmoth_PaysLife_SacrificesAnother_PutsTheCounter_AndDraws, YawgmothAndShockLandLinesInAGameTests.Yawgmoth_WithNoOtherCreatureOfYours_IsNotActivatable, YawgmothAndShockLandLinesInAGameTests.Yawgmoth_WithNoTargetChosen_StillPaysSacrificesAndDraws	Pay 1 life, Sacrifice another creature: Put a -1/-1 counter on up to one target creature and draw a card.

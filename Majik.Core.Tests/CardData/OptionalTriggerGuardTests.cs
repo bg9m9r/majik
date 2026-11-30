@@ -26,10 +26,6 @@ public sealed class OptionalTriggerGuardTests(ITestOutputHelper output)
     /// <summary>Cards that do not ask yet, with the item that makes them.</summary>
     private static readonly Dictionary<string, string> Known = new(StringComparer.Ordinal)
     {
-        // Lands are never built through their factory, so neither trigger exists in a game.
-        ["Emeria, the Sky Ruin"] = "#4073",
-        ["Flagstones of Trokair"] = "#4073",
-        ["Ugin's Labyrinth"] = "#4073",
     };
 
     private static IEnumerable<(string Name, int OptionalLines)> Cards() =>
