@@ -11,7 +11,6 @@ BerserkFactory.cs	2	checks a target or another object, not the source
 BlastZoneFactory.cs	2	acts only on itself (counters, transform, tap, sacrifice, exile)
 BloodchiefAscensionFactory.cs	2	puts a quest counter on itself
 BottleGnomesFactory.cs	1	sacrifices, exiles or moves itself
-BrainMaggotFactory.cs	1	exile until this leaves: nothing is exiled once it has left (CR 610.3c)
 BraveTheElementsFactory.cs	1	checks a target or another object, not the source
 BurnishedHartFactory.cs	1	sacrifices, exiles or moves itself
 CacklingProwlerFactory.cs	1	puts +1/+1 counters on itself
@@ -27,7 +26,6 @@ CrucibleOfWorldsFactory.cs	1	a static ability (not a resolving ability)
 CryptcallerChariotFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 DarksteelReactorFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 DauntlessBodyguardFactory.cs	1	sacrifices, exiles or moves itself
-DeepCavernBatFactory.cs	1	exile until this leaves: nothing is exiled once it has left (CR 610.3c)
 DelverOfSecretsFactory.cs	1	transforms itself
 DressDownFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 EldraziMimicFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
@@ -44,7 +42,6 @@ FeloniousRageFactory.cs	1	checks a target or another object, not the source
 FoundryStreetDenizenFactory.cs	1	pumps or grants abilities to itself
 GatewayPlazaFactory.cs	1	sacrifices itself unless paid
 GemstoneMineFactory.cs	2	acts only on itself (counters, transform, tap, sacrifice, exile); sacrifices, exiles or moves itself
-GlassCasketFactory.cs	1	exile until this leaves: nothing is exiled once it has left (CR 610.3c)
 GlimmervoidFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 GlintHawkFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 GlissaSunslayerFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
@@ -58,7 +55,6 @@ IfnirDeadlandsFactory.cs	1	sacrifices, exiles or moves itself
 ImplementOfCombustionFactory.cs	1	sacrifices, exiles or moves itself
 KappaCannoneerFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 KeldonMaraudersFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
-KitesailFreebooterFactory.cs	1	exile until this leaves: nothing is exiled once it has left (CR 610.3c)
 KnightOfTheEbonLegionFactory.cs	1	puts +1/+1 counters on itself
 KroxaTitanFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 LanternOfInsightFactory.cs	1	sacrifices, exiles or moves itself
@@ -86,7 +82,6 @@ PatchworkAutomatonFactory.cs	1	acts only on itself (counters, transform, tap, sa
 PhantasmalBearFactory.cs	1	sacrifices itself
 PhantasmalImageFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 PlazaOfHeroesFactory.cs	1	sacrifices, exiles or moves itself
-PortableHoleFactory.cs	1	exile until this leaves: nothing is exiled once it has left (CR 610.3c)
 PriestOfFellRitesFactory.cs	2	acts only on itself (counters, transform, tap, sacrifice, exile)
 PugnaciousHammerskullFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 PyriteSpellbombFactory.cs	1	sacrifices, exiles or moves itself
@@ -102,7 +97,6 @@ RuptureSpireFactory.cs	1	sacrifices itself unless paid
 SakuraTribeElderFactory.cs	1	sacrifices, exiles or moves itself
 SanctumOfUginFactory.cs	1	"you may sacrifice this land. If you do": nothing to sacrifice once it has left
 ScrapworkMuttFactory.cs	2	acts only on itself (counters, transform, tap, sacrifice, exile)
-SealAwayFactory.cs	1	exile until this leaves: nothing is exiled once it has left (CR 610.3c)
 SealOfCleansingFactory.cs	1	sacrifices, exiles or moves itself
 SearingBloodFactory.cs	1	checks a target or another object, not the source
 SelflessSpiritFactory.cs	1	sacrifices, exiles or moves itself
@@ -125,7 +119,6 @@ TerrarionFactory.cs	1	sacrifices, exiles or moves itself
 TheStoneBrainFactory.cs	1	sacrifices, exiles or moves itself
 TheUnderworldCookbookFactory.cs	1	sacrifices, exiles or moves itself
 ThingInTheIceFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
-TouchTheSpiritRealmFactory.cs	1	exile until this leaves: nothing is exiled once it has left (CR 610.3c)
 TransguildPromenadeFactory.cs	1	sacrifices itself unless paid
 TravelersAmuletFactory.cs	1	sacrifices, exiles or moves itself
 TwitchingDollFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)

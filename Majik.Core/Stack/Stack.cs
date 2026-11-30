@@ -126,6 +126,9 @@ public class Stack
         var entryId = NextEntryId(stackObject);
         _objects.Push(stackObject);
         _entryIds.Push(entryId);
+        // CR 400.7 / 603.3 — a triggered ability's per-firing source stamp
+        // follows its stack entry (TriggeredAbility.SourceZoneChangesWhenTriggered).
+        (stackObject as Majik.Core.Abilities.TriggeredAbility)?.OnPutOnStack(entryId);
         _eventBus?.Publish(new StackObjectAddedEvent(stackObject) { EntryId = entryId });
     }
 
@@ -168,8 +171,10 @@ public class Stack
             return null;
         }
 
-        _entryIds.Pop();
-        return _objects.Pop();
+        var entryId = _entryIds.Pop();
+        var top = _objects.Pop();
+        (top as Majik.Core.Abilities.TriggeredAbility)?.OnTakenFromStack(entryId);
+        return top;
     }
 
     /// <summary>

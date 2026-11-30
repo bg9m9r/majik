@@ -193,6 +193,71 @@ public class TriggeredAbility : ITriggeredAbility
     /// </summary>
     public void SetTriggeringPlayer(Player? player) => TriggeringPlayer = player;
 
+    /// <summary>
+    /// CR 400.7 — the zone-change count of the ability's source card at the
+    /// moment the ability triggered (stamped by
+    /// <see cref="TriggerManager.EvaluateTriggers"/>). A source that has left
+    /// its zone since is a new object, even if it is back on the battlefield
+    /// (flickered in response), and an effect that acts for "this permanent"
+    /// can tell (<see cref="ResolutionContext.SourceIsTheObjectThatTriggered"/>).
+    /// Null when the source is not a card or the ability was resolved without
+    /// triggering (a unit test resolving it directly).
+    /// <para>CR 603.3 — the engine puts the same ability object on the stack
+    /// once per firing, so the stamp is kept per firing: each firing's stamp
+    /// waits in order until that firing is put on the stack, is then held for
+    /// its stack entry, and is made current again as that entry is popped to
+    /// resolve. A flickered source's old firing therefore still sees the old
+    /// object even after the new object's firing re-stamped the ability.</para>
+    /// </summary>
+    public int? SourceZoneChangesWhenTriggered { get; private set; }
+
+    private readonly Queue<int?> _firingStamps = new();
+    private readonly Dictionary<Guid, int?> _entryStamps = new();
+
+    /// <summary>Stamp <see cref="SourceZoneChangesWhenTriggered"/> as the
+    /// ability triggers; <paramref name="waitsForTheStack"/> when this firing
+    /// is queued to be put on the stack.</summary>
+    internal void NoteSourceWhenTriggered(bool waitsForTheStack)
+    {
+        SourceZoneChangesWhenTriggered = (Source as Cards.Card)?.ZoneChangeCount;
+        if (waitsForTheStack) lock (_firingStamps) _firingStamps.Enqueue(SourceZoneChangesWhenTriggered);
+    }
+
+    /// <summary>The queued firings were dropped without reaching the stack.</summary>
+    internal void ForgetQueuedFirings()
+    {
+        lock (_firingStamps) _firingStamps.Clear();
+    }
+
+    /// <summary>A firing was put on the stack as entry <paramref name="entryId"/>.</summary>
+    internal void OnPutOnStack(Guid entryId)
+    {
+        lock (_firingStamps)
+        {
+            if (_firingStamps.Count > 0) _entryStamps[entryId] = _firingStamps.Dequeue();
+        }
+    }
+
+    /// <summary>Stack entry <paramref name="entryId"/> left the stack (to
+    /// resolve): its firing's stamp is the current one.</summary>
+    internal void OnTakenFromStack(Guid entryId)
+    {
+        lock (_firingStamps)
+        {
+            if (_entryStamps.Remove(entryId, out var stamp)) SourceZoneChangesWhenTriggered = stamp;
+        }
+    }
+
+    /// <summary>
+    /// CR 610.3 — not a triggered ability in the rules' sense: the one-shot
+    /// effect an "until" duration creates, performed immediately after its event
+    /// (the return of a card exiled "until this leaves the battlefield"). It
+    /// never goes on the stack, so no player can respond to it:
+    /// <see cref="TriggerManager.EvaluateTriggers"/> resolves it as the event
+    /// happens. Built by <see cref="Primitives.ExileUntilSourceLeaves"/>.
+    /// </summary>
+    public bool ResolvesAtOnce { get; init; }
+
     public TriggeredAbility(
         object source,
         Player controller,
@@ -276,7 +341,7 @@ public class TriggeredAbility : ITriggeredAbility
             activeWhen: ActiveWhen,
             modeRequest: ModeRequest,
             damageDivision: DamageDivision,
-            optionalPrompt: OptionalPrompt) { IsReflexive = IsReflexive };
+            optionalPrompt: OptionalPrompt) { IsReflexive = IsReflexive, ResolvesAtOnce = ResolvesAtOnce };
 
     /// <summary>
     /// Store the targets chosen by the controller's agent. Called by
@@ -376,6 +441,7 @@ public class TriggeredAbility : ITriggeredAbility
             with
             {
                 TriggeringPlayer = TriggeringPlayer,
+                SourceZoneChangesWhenTriggered = SourceZoneChangesWhenTriggered,
                 ChosenModes = _chosenModes,
                 DamageDivision = _chosenDamageDivision,
             };

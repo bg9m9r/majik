@@ -194,7 +194,30 @@ public class TriggerManager
             throw new ArgumentNullException(nameof(ability));
         }
 
+        Queue(ability);
+    }
+
+    /// <summary>
+    /// Queue a triggered ability that has just triggered. CR 400.7 — its
+    /// source's current object is stamped first, so the ability can tell at
+    /// resolution whether that object is still the one it triggered for. CR
+    /// 610.3 — an "until" duration's return (<see cref="TriggeredAbility.ResolvesAtOnce"/>)
+    /// is not queued: it happens at once, without the stack. Returns whether
+    /// the ability was queued.
+    /// </summary>
+    private bool Queue(ITriggeredAbility ability)
+    {
+        if (ability is TriggeredAbility stamped)
+        {
+            stamped.NoteSourceWhenTriggered(waitsForTheStack: !stamped.ResolvesAtOnce);
+            if (stamped.ResolvesAtOnce)
+            {
+                stamped.Resolve();
+                return false;
+            }
+        }
         _pending.Add(ability);
+        return true;
     }
 
     public void UnregisterTriggeredAbility(ITriggeredAbility ability)
@@ -206,6 +229,7 @@ public class TriggerManager
 
         RemoveAbility(ability);
         _pending.RemoveAll(t => ReferenceEquals(t, ability));
+        (ability as TriggeredAbility)?.ForgetQueuedFirings();
     }
 
     /// <summary>
@@ -279,7 +303,7 @@ public class TriggerManager
                 continue;
             }
 
-            _pending.Add(ability);
+            if (!Queue(ability)) continue;
 
             // CR 603.7 — a one-shot delayed trigger fires exactly once, so it
             // auto-unregisters here. A turn-scoped REPEATING delayed trigger
@@ -351,7 +375,7 @@ public class TriggerManager
                 continue;
             }
 
-            _pending.Add(ability);
+            if (!Queue(ability)) continue;
         }
     }
 
@@ -589,6 +613,7 @@ public class TriggerManager
     {
         if (_abilities.Count > 0) _abilitiesDirty = true;
         _abilities.Clear();
+        foreach (var dropped in _pending.OfType<TriggeredAbility>()) dropped.ForgetQueuedFirings();
         _pending.Clear();
         _boundCards.Clear();
     }

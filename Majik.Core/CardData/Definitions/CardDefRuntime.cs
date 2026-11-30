@@ -2511,6 +2511,30 @@ public static class CardDefRuntime
         }
 
         // ----------------------------------------------------------------
+        // #4120 — one ability, "exile … until this leaves the battlefield"
+        // (Banishing Light): the shared mechanism. Nothing is exiled when the
+        // source is no longer the object the ability triggered for (CR 610.3c,
+        // 400.7), and the exiled card returns at once when the source leaves
+        // (CR 610.3), without the stack.
+        // ----------------------------------------------------------------
+        if (untilThisLeaves)
+        {
+            var until = ExileUntilSourceLeaves.For(card, controller);
+            return new Effect(
+                def.BuildEffectDescription(card.Name),
+                ctx =>
+                {
+                    // CR 603.5 — a declined "you may" (no target) does nothing.
+                    if (ChosenTargetAt(ctx, targetRequestIndex) is Permanent target && IsLegalTarget(target))
+                        until.Exile(ctx, target);
+                    return ValueTask.CompletedTask;
+                });
+        }
+
+        // ----------------------------------------------------------------
+        // Two abilities ("When this enters, exile … When this leaves, return
+        // …": Oblivion Ring, Detention Sphere). The exile happens even if the
+        // source has left, and then the card stays exiled.
         // LTB triggered ability — CR 603.6e / CR 610.3. Fires whenever the
         // source moves OUT of the battlefield (any destination — covers dies +
         // bounce + flicker, matching "leaves the battlefield" wording, same
@@ -2566,9 +2590,6 @@ public static class CardDefRuntime
             def.BuildEffectDescription(card.Name),
             ctx =>
             {
-                // CR 610.3c — "exile … until this leaves the battlefield": if
-                // the source has already left, the object is not exiled at all.
-                if (untilThisLeaves && card.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
                 var live = ChosenTargetAt(ctx, targetRequestIndex);
                 // CR 603.5 — a "you may" trigger whose controller declined (no
                 // target chosen) does nothing, so the LTB later returns nothing.
