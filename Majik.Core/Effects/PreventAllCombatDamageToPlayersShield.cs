@@ -13,7 +13,7 @@ namespace Majik.Core.Effects;
 /// Auto-drops at cleanup via <see cref="IEndOfTurnExpirable"/>.
 /// </summary>
 public sealed class PreventAllCombatDamageToPlayersShield
-    : IReplacementEffect<DamageIntent>, IEndOfTurnExpirable
+    : IDamagePrevention, IEndOfTurnExpirable
 {
     public bool OneShot => false;
     public object? Tag => this;

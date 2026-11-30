@@ -174,9 +174,9 @@ public static class BloodthirstyAdversaryFactory
                 // No live decision surface (shape-only resolve) ⇒ N == 0.
                 var n = await RepeatableManaPayment
                     .PromptAsync(
-                        controller, ctx.Agent, ctx.Game, PayCost,
-                        promptText: $"{CardName}: pay {PayCostText} again?",
-                        ct: ctx.Ct)
+                        controller, card, PayCost,
+                        benefit: "put a +1/+1 counter on it and copy an instant or sorcery from your graveyard (once per payment)",
+                        ctx)
                     .ConfigureAwait(false);
 
                 // CR 603.2 — the reflexive "when you pay this cost one or more

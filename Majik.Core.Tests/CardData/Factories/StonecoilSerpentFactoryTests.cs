@@ -43,7 +43,7 @@ public class StonecoilSerpentFactoryTests
     [Fact]
     public void Stonecoil_Identity()
     {
-        var s = StonecoilSerpentFactory.Create(_alice);
+        var s = Majik.Core.Tests.Helpers.PrintedKeywords.With(StonecoilSerpentFactory.Create(_alice));
 
         s.Name.Should().Be("Stonecoil Serpent");
         s.ManaCost.Should().Be("{X}");
@@ -61,7 +61,7 @@ public class StonecoilSerpentFactoryTests
     public void Stonecoil_IsColorless()
     {
         // {X} cost, no coloured mana symbols, no colour indicator → colourless.
-        var s = StonecoilSerpentFactory.Create(_alice);
+        var s = Majik.Core.Tests.Helpers.PrintedKeywords.With(StonecoilSerpentFactory.Create(_alice));
         CardColors.GetColors(s).Should().BeEmpty("Stonecoil Serpent is colourless");
     }
 
@@ -79,7 +79,7 @@ public class StonecoilSerpentFactoryTests
     [Fact]
     public void Stonecoil_HasReachAndTrample()
     {
-        var s = StonecoilSerpentFactory.Create(_alice);
+        var s = Majik.Core.Tests.Helpers.PrintedKeywords.With(StonecoilSerpentFactory.Create(_alice));
 
         CombatAbilities.HasReach(s).Should().BeTrue("CR 702.17 — Reach");
         CombatAbilities.HasTrample(s).Should().BeTrue("CR 702.19 — trample");
@@ -88,7 +88,7 @@ public class StonecoilSerpentFactoryTests
     [Fact]
     public void Stonecoil_HasProtectionFromMulticolored()
     {
-        var s = StonecoilSerpentFactory.Create(_alice);
+        var s = Majik.Core.Tests.Helpers.PrintedKeywords.With(StonecoilSerpentFactory.Create(_alice));
 
         // CR 702.16 — protection from multicolored: a spell with two or more
         // colours matches the predicate; a mono-colour / colourless spell
@@ -98,11 +98,11 @@ public class StonecoilSerpentFactoryTests
         var mono = MakeSpell("{R}");          // 1 colour
         var colourless = MakeSpell("{2}");    // 0 colours
 
-        Protection.HasProtectionFromSpell(s, multi).Should().BeTrue(
+        Protection.IsProtectedFrom(s, multi).Should().BeTrue(
             "a multicolored spell (2+ colours) can't target a creature with protection from multicolored");
-        Protection.HasProtectionFromSpell(s, mono).Should().BeFalse(
+        Protection.IsProtectedFrom(s, mono).Should().BeFalse(
             "a mono-colour spell is not multicolored");
-        Protection.HasProtectionFromSpell(s, colourless).Should().BeFalse(
+        Protection.IsProtectedFrom(s, colourless).Should().BeFalse(
             "a colourless spell is not multicolored");
     }
 
@@ -111,7 +111,7 @@ public class StonecoilSerpentFactoryTests
     {
         // CR 614.1d — the ETB counters are a binder-registered replacement, NOT
         // a factory-attached TriggeredAbility.
-        var s = StonecoilSerpentFactory.Create(_alice);
+        var s = Majik.Core.Tests.Helpers.PrintedKeywords.With(StonecoilSerpentFactory.Create(_alice));
 
         s.Abilities.OfType<TriggeredAbility>().Should().BeEmpty(
             "Stonecoil's ETB counters are a binder-registered replacement, " +
@@ -124,7 +124,7 @@ public class StonecoilSerpentFactoryTests
         // The factory must leave SelfManagesEntersWithCounters false so the
         // EntersWithCountersBinder DOES register the variable-X replacement on
         // the prod route. Setting the flag suppresses the binder → 0 counters.
-        var s = StonecoilSerpentFactory.Create(_alice);
+        var s = Majik.Core.Tests.Helpers.PrintedKeywords.With(StonecoilSerpentFactory.Create(_alice));
 
         s.SelfManagesEntersWithCounters.Should().BeFalse(
             "the binder owns the ETB-X replacement; self-managing suppresses it " +
@@ -137,7 +137,7 @@ public class StonecoilSerpentFactoryTests
         // The prod mechanism: factory build + binder (reads the card's real
         // oracle text) + ZoneService move. X = 4 (cast {4}).
         var bus = new ReplacementBus();
-        var s = StonecoilSerpentFactory.Create(_alice);
+        var s = Majik.Core.Tests.Helpers.PrintedKeywords.With(StonecoilSerpentFactory.Create(_alice));
 
         EntersWithCountersBinder.Bind(s, StonecoilEntity(), bus).Should().BeTrue(
             "the binder matches 'enters with X +1/+1 counters on it' and registers " +
@@ -162,7 +162,7 @@ public class StonecoilSerpentFactoryTests
         // No PendingCastX stamp → X = 0 → a 0/0 the SBA layer sends to the
         // graveyard (CR 704.5f). Non-cast entries (blink, copy) take this path.
         var bus = new ReplacementBus();
-        var s = StonecoilSerpentFactory.Create(_alice);
+        var s = Majik.Core.Tests.Helpers.PrintedKeywords.With(StonecoilSerpentFactory.Create(_alice));
 
         EntersWithCountersBinder.Bind(s, StonecoilEntity(), bus).Should().BeTrue();
 

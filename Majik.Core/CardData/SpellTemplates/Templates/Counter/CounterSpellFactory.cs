@@ -9,6 +9,20 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Counter;
 
 internal static class CounterSpellFactory
 {
+    private static readonly System.Text.RegularExpressions.Regex UnlessPaid = new(
+        @"\bcounter\b[^.]*\bunless\b",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// CR 118.3, 605.3a — whether <paramref name="oracleText"/> counters
+    /// "unless" (Mana Leak, Logic Knot, Flusterstorm, Stubborn Denial:
+    /// "unless its controller pays"). A plain counter template binding such a card would
+    /// counter outright and never ask the payer (#3952): those templates
+    /// refuse it; the card binds through <see cref="CounterUnlessPayTemplate"/>
+    /// when that sentence is its whole text, or its own definition.
+    /// </summary>
+    public static bool CountersUnlessPaid(string? oracleText) => UnlessPaid.IsMatch(oracleText ?? string.Empty);
+
     /// <summary>Template parameter naming where a spell countered this way goes.</summary>
     internal const string DestinationParam = "dest";
 
@@ -191,5 +205,28 @@ internal static class CounterSpellFactory
                     unlessPayN: unlessPayN,
                     destination: destination),
             };
+        });
+
+    /// <summary>
+    /// "Counter target spell unless its controller pays {X}" (Logic Knot,
+    /// Spectral Denial): the spell reads X (CR 107.3), so the caster is asked
+    /// for it, and the amount to pay is that X. With X = 0 the controller pays
+    /// {0} (CR 118.5) and the spell is not countered.
+    /// </summary>
+    internal static SpellDefinition CounterTargetSpellUnlessPayX(
+        Func<object, object> resolver,
+        Majik.Core.Stack.Stack? stack,
+        bool requireCreature = false,
+        bool requireNonCreature = false,
+        ZoneType destination = ZoneType.Graveyard) => new(
+        Modes: Array.Empty<string>(), HasVariableX: true,
+        TargetRequests: new[] { new TargetRequest(TypedSpellTarget(requireCreature, requireNonCreature), 1, 1, Array.Empty<object>()) },
+        EffectFactory: p =>
+        {
+            var x = Math.Max(0, p.X ?? 0);
+            if (x == 0)
+                return new IEffect[] { new Effect("counter target spell unless its controller pays {0}: {0} is paid (CR 118.5)", () => { }) };
+            var inner = CounterTargetSpellUnlessPay(resolver, stack, x, requireCreature, requireNonCreature, destination);
+            return inner.EffectFactory(p);
         });
 }

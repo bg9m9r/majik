@@ -116,25 +116,11 @@ public static class FrenziedGoblinFactory
 
                 // "You may pay {R}" — consult the controller's agent. Agent-less
                 // fallback: auto-pay if able (Mentor of the Meek posture).
-                var agent = ctx.Agent ?? AgentRegistry.Get(triggerController);
-                bool pay;
-                if (agent != null)
-                {
-                    pay = await agent.ChooseYesNoAsync(
-                        $"Pay {OptionalManaCost} so target creature can't block this turn?",
-                        BotIntent.Removal).ConfigureAwait(false);
-                }
-                else
-                {
-                    pay = true;
-                }
-
-                if (!pay) return;
-
-                // CR 117.5 / 117.12 — optional may-pay; the "If you do" clause
-                // only fires when the mana is actually paid. PayMana returns
-                // false when the pool can't satisfy {R}.
-                if (!triggerController.PayMana(ManaCost.Parse(OptionalManaCost))) return;
+                // "You may pay": asked through the one resolution payment (#3952,
+                // CR 605.3a): only when it can be paid, from the pool and untapped sources.
+                if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
+                        PaymentOffer.MayPay(triggerController, ManaCost.Parse(OptionalManaCost), card, "make target creature unable to block this turn", BotIntent.Removal), ctx)
+                    .ConfigureAwait(false)) return;
 
                 // CR 115 — read the chosen target out of ChosenTargets.
                 var chosen = attackTrigger.ChosenTargets;

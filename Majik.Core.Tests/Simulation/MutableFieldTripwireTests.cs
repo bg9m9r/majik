@@ -181,6 +181,7 @@ public sealed class MutableFieldTripwireTests
             "_otherCounters",           // COPIED (foreach loop copies all entries)
 
             // ── auto-property backing fields (normalized) ────────────────────
+            "AutoPayKeepsLastLife",     // COPIED (clone.AutoPayKeepsLastLife = AutoPayKeepsLastLife, #4023)
             "Commander",                // SKIPPED-DEFER: CommanderState ref — commander format deferred for sim
             "CompanionUsedThisGame",    // COPIED (clone.CompanionUsedThisGame = CompanionUsedThisGame)
             "EnergyCounters",           // COPIED (clone.EnergyCounters = EnergyCounters)

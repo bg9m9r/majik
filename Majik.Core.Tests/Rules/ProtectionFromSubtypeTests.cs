@@ -88,13 +88,13 @@ public class ProtectionFromSubtypeTests
         var angel = ProtectedFromDemonsAndDragons(_bob);
         var dragonSource = DragonFor(_alice);
         // An ability whose source is a Dragon can't target the protected Angel.
-        TargetLegality.CanBeTargetedBy(angel, dragonSource, _alice).Should().BeFalse();
+        Majik.Core.Targeting.TargetCandidateService.IsTargetableBy(angel, _alice, dragonSource).Should().BeFalse();
     }
 
     [Fact]
     public void Factory_Wires_FlyingFirstStrikeLifelink_AndSubtypeProtection()
     {
-        var angel = BaneslayerAngelFactory.Create(_alice);
+        var angel = Majik.Core.Tests.Helpers.PrintedKeywords.With(BaneslayerAngelFactory.Create(_alice));
         angel.Name.Should().Be("Baneslayer Angel");
         angel.Power.Should().Be(5);
         angel.Toughness.Should().Be(5);

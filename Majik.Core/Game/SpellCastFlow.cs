@@ -448,11 +448,14 @@ public sealed class SpellCastFlow
         // reuse that pre-chosen value here instead of re-prompting (CR 601.2g:
         // one X announcement per cast). Still stamp PendingCastX so ETB-with-X
         // effects read it even on the dispatch path.
+        // CR 107.3 / 107.3m — one rule for every spell (SpellX): X is asked
+        // when the cost being paid has {X}, permanents included, and the
+        // value is stamped on the card so the permanent knows X as it enters.
         int? xValue = preChosenX
-            ?? await PromptForXAsync(definition, card, ctx, agent, ct);
-        if (preChosenX is { } && definition.HasVariableX && card is Card concretePreX)
+            ?? await PromptForXAsync(definition, card, caster, ctx, agent, alternativeCost, mergedAdditional, ct);
+        if (xValue is { } stampedX && card is Card concretePreX)
         {
-            concretePreX.SetPendingCastX(preChosenX.Value);
+            concretePreX.SetPendingCastX(stampedX);
         }
 
         // CR 601.2b / 601.2f — an additional cost sized by X ("pay X life")
@@ -1299,15 +1302,16 @@ public sealed class SpellCastFlow
     /// ETB-with-X-counters effects (Chalice of the Void, Walking Ballista)
     /// can read it without threading ChosenSpellParams.</summary>
     private static async Task<int?> PromptForXAsync(
-        SpellDefinition definition, ICard card, GameContext ctx, IPlayerAgent agent, CancellationToken ct)
+        SpellDefinition definition, ICard card, Player caster, GameContext ctx, IPlayerAgent agent,
+        IAlternativeCost? alternativeCost, IReadOnlyList<IAdditionalCost> mergedAdditional, CancellationToken ct)
     {
-        if (!definition.HasVariableX) return null;
-        var xValue = await agent.ChooseXAsync(ctx, card, ct);
-        if (card is Card concreteForX)
-        {
-            concreteForX.SetPendingCastX(xValue);
-        }
-        return xValue;
+        // CR 601.2b / 107.3b — asked when the cost being paid has {X} (or the
+        // definition's X sizes a non-mana cost); a spell that reads X but is
+        // cast for a cost with no {X} has X = 0.
+        var costBeingPaid = Majik.Core.Costs.CostReduction.TotalCost(
+            card, caster, ctx.AllPlayers, alternativeCost, mergedAdditional);
+        if (!SpellX.IsAnnounced(definition, costBeingPaid)) return SpellX.Unannounced(definition, card, alternativeCost);
+        return await agent.ChooseXAsync(ctx, card, ct);
     }
 
     /// <summary>CR 601.2c — collect targets in declaration order, lazy-

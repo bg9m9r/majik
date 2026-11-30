@@ -103,7 +103,7 @@ public static class ChromaticSphereFactory
                 canActivateCheck: () => !sphere.IsTapped
                                         && sphere.Zone == ZoneType.Battlefield
                                         && owner.ManaPool.CanPay(oneGeneric),
-                additionalCostPayer: payer => PayActivationCostAndCantrip(sphere, owner, payer, oneGeneric)) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
+                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: oneGeneric), payer => PayActivationCostAndCantrip(sphere, owner, payer, oneGeneric))) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
 
         return sphere;

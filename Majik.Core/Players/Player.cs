@@ -90,6 +90,15 @@ public class Player
     public int LifeLostThisTurn { get; private set; }
 
     /// <summary>
+    /// #4023 — this player's auto-pay never chooses a mana ability that costs
+    /// their last life (Mana Confluence, a horizon land or a painland at 1
+    /// life): paying it is legal (CR 119.4) but theirs to choose, by naming
+    /// the source. Set for a seat that shows the mana prompt (a person); an
+    /// engine bot's auto-pay is unchanged and its own policy decides.
+    /// </summary>
+    public bool AutoPayKeepsLastLife { get; set; }
+
+    /// <summary>
     /// CR 120.3 — true once this player has been dealt damage at least once
     /// during the current turn. Distinct from <see cref="LifeLostThisTurn"/>:
     /// damage and life loss overlap heavily (most damage is applied as life
@@ -165,16 +174,6 @@ public class Player
     public bool HasShroud =>
         Majik.Core.Rules.PlayerStaticAbilities.HasShroud(this);
 
-    /// <summary>
-    /// CR 702.16 — player-level protection from a card type. True iff at least
-    /// one active grant gives this player protection from
-    /// <paramref name="type"/> (Serra's Emissary's "You ... have protection
-    /// from the chosen card type"). A spell or ability whose source is of that
-    /// card type can't target this player, and combat/spell damage from such a
-    /// source to this player is prevented (CR 702.16e).
-    /// </summary>
-    public bool HasProtectionFromCardType(Cards.Types.CardType type) =>
-        Majik.Core.Rules.PlayerStaticAbilities.HasProtectionFromCardType(this, type);
 
     // ── CR 122 — counters on PLAYERS (poison / energy / experience / …) ──────
     //
@@ -1079,6 +1078,7 @@ public class Player
         clone.SpellsCastThisTurn = SpellsCastThisTurn;
         clone.WasDealtDamageThisTurn = WasDealtDamageThisTurn;
         clone.CompanionUsedThisGame = CompanionUsedThisGame;
+        clone.AutoPayKeepsLastLife = AutoPayKeepsLastLife;
         clone.HasNoMaximumHandSizeForRestOfGame = HasNoMaximumHandSizeForRestOfGame;
         clone._hasCitysBlessing = _hasCitysBlessing;
 

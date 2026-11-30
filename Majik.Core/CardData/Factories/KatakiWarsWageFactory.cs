@@ -196,7 +196,9 @@ public static class KatakiWarsWageFactory
                 bearer.SetZone(ZoneType.Graveyard);
             },
             promptText: "Pay {1} to keep this artifact?",
-            guard: () => bearer.Zone == ZoneType.Battlefield);
+            guard: () => bearer.Zone == ZoneType.Battlefield,
+            ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.SacrificePermanent,
+            atStake: bearer);
 
         var tax = new TriggeredAbility(
             source: bearer,
