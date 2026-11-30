@@ -31,28 +31,6 @@ public class NotEnforcedKeywordsGuardTests(ITestOutputHelper output)
         ["Yawgmoth, Thran Physician|Protection from Humans"] = "#3892",
     };
 
-    /// <summary>Keywords no implemented card enforces: no reader, or a cost
-    /// no cast option offers a player (#3996; escape, overload, foretell and
-    /// plot are #3606, rebound #3562). Shrink-only.</summary>
-    private static readonly HashSet<string> KnownLabelKeywords = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "Bargain", "Bestow", "Blitz", "Bloodthirst", "Casualty", "Champion", "Cleave", "Crew",
-        "Dash", "Entwine", "Escape", "Eternalize", "Foretell", "Jump-start", "Overload", "Plot",
-        "Rebound", "Replicate", "Splice", "Surge", "Unearth",
-    };
-
-    /// <summary>"Card|keyword" for a keyword that works on other cards but
-    /// whose behaviour this card's factory does not build (#3996, #3892).
-    /// Shrink-only.</summary>
-    private static readonly HashSet<string> KnownLabelCards = new(StringComparer.Ordinal)
-    {
-        "Cathedral of War|Exalted",
-        "Eldrazi Skyspawner|Devoid",
-        "Hollow One|Cycling",
-        "Ichor Slick|Cycling",
-        "Yawgmoth, Thran Physician|Protection",
-    };
-
     internal static ICard BuildLive(string name)
     {
         var owner = new Player("Alice");
@@ -85,8 +63,70 @@ public class NotEnforcedKeywordsGuardTests(ITestOutputHelper output)
         KnownOnValidatedDecks.Keys.Except(keys).Should().BeEmpty("a keyword that now works leaves the shrink-only list");
     }
 
+    /// <summary>
+    /// Every mechanism the classifier may claim (<see cref="KeywordEnforcement.Mechanisms"/>)
+    /// has a real-game test that plays a card's keyword through it and checks
+    /// the effect (<see cref="ProvesKeywordMechanismAttribute"/>), and the
+    /// classifier gives that card's keyword that mechanism. A mechanism added
+    /// without such a test fails here.
+    /// </summary>
     [Fact]
-    public void EveryImplementedCard_ListsAsNotEnforced_OnlyKeywordsTheEngineDoesNotBuildForIt()
+    public void EveryKeywordMechanism_HasARealGameTest_OnACardItEnforces()
+    {
+        var proofs = typeof(NotEnforcedKeywordsGuardTests).Assembly.GetTypes()
+            .SelectMany(type => type.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+            .Where(m => m.GetCustomAttributes(typeof(FactAttribute), inherit: false).Length > 0)
+            .SelectMany(m => m.GetCustomAttributes(typeof(ProvesKeywordMechanismAttribute), inherit: false)
+                .Cast<ProvesKeywordMechanismAttribute>().Select(a => (Test: $"{m.DeclaringType!.Name}.{m.Name}", Proof: a)))
+            .ToList();
+        foreach (var (test, proof) in proofs) output.WriteLine($"PROOF {proof.Mechanism}: {proof.Card} {proof.Keyword} — {test}");
+
+        KeywordEnforcement.Mechanisms.Keys.Except(proofs.Select(p => p.Proof.Mechanism)).Should().BeEmpty(
+            "every keyword mechanism is proven by a real-game test");
+        proofs.Select(p => p.Proof.Mechanism).Except(KeywordEnforcement.Mechanisms.Keys).Should().BeEmpty(
+            "a proof names a listed mechanism");
+        using var scope = CastingRestrictions.PushScope();
+        using var activation = ActivatedAbilityRestrictions.PushScope();
+        foreach (var (test, proof) in proofs)
+        {
+            KeywordEnforcement.EnforcedBy(BuildLive(proof.Card), proof.Keyword).Should().Be(proof.Mechanism,
+                $"{test} proves {proof.Card}'s {proof.Keyword} through that mechanism");
+        }
+    }
+
+    /// <summary>
+    /// Keywords the reviewer found listed as enforced although a real game
+    /// does not act on them (#4020 review): each is listed as not enforced.
+    /// Engineered Explosives' Sunburst adds no counters, Stormscale Scion's
+    /// Storm makes no copy, Utopia Sprawl attaches to nothing, Batterskull
+    /// makes no Germ, Ephemerate is never cast again from exile, and Amalia's
+    /// ward does not trigger (#3967).
+    /// </summary>
+    [Theory]
+    [InlineData("Engineered Explosives", "Sunburst")]
+    [InlineData("Stormscale Scion", "Storm")]
+    [InlineData("Utopia Sprawl", "Enchant")]
+    [InlineData("Batterskull", "Living weapon")]
+    [InlineData("Ephemerate", "Rebound")]
+    [InlineData("Amalia Benavides Aguirre", "Ward")]
+    public void AKeywordNoProvenMechanismEnforces_IsListedAsNotEnforced(string card, string keyword)
+    {
+        var (enforced, notEnforced) = Split(card);
+        enforced.Should().NotContain(k => k.StartsWith(keyword, StringComparison.OrdinalIgnoreCase));
+        notEnforced.Should().Contain(k => k.StartsWith(keyword, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static (IReadOnlyList<string> Enforced, IReadOnlyList<string> NotEnforced) Split(string name)
+    {
+        using var scope = CastingRestrictions.PushScope();
+        using var activation = ActivatedAbilityRestrictions.PushScope();
+        return StateSnapshotter.SplitKeywords(BuildLive(name));
+    }
+
+    /// <summary>The class inventory: implemented cards with a printed keyword
+    /// no proven mechanism enforces (#3996). Output only.</summary>
+    [Fact]
+    public void Inventory_ImplementedCardsWithAKeywordNotShownToWork()
     {
         var byKeyword = new SortedDictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         var cards = 0;
@@ -99,36 +139,14 @@ public class NotEnforcedKeywordsGuardTests(ITestOutputHelper output)
             if (notEnforced.Count > 0) labelled++;
             foreach (var k in notEnforced)
             {
-                var key = k.StartsWith("Protection from ", StringComparison.OrdinalIgnoreCase) ? "Protection"
-                    : System.Text.RegularExpressions.Regex.Replace(k, @" \d+$", "");
+                var key = System.Text.RegularExpressions.Regex.Replace(k, @" \d+$", "");
                 if (!byKeyword.TryGetValue(key, out var list)) byKeyword[key] = list = new();
                 list.Add(name);
             }
         }
-
-        output.WriteLine($"CLASS implemented cards {cards}; with a printed keyword the engine does not enforce {labelled}");
+        output.WriteLine($"CLASS implemented cards {cards}; with a printed keyword no proven mechanism enforces {labelled}");
         foreach (var (k, list) in byKeyword.OrderByDescending(p => p.Value.Count))
             output.WriteLine($"  {k} {list.Count}: {string.Join(", ", list.Take(8))}");
-
         cards.Should().BeGreaterThan(1000, "the scan must reach the class");
-        var cardLevel = byKeyword.Where(p => !KnownLabelKeywords.Contains(p.Key))
-            .SelectMany(p => p.Value.Select(c => $"{c}|{p.Key}")).ToList();
-        cardLevel.Except(KnownLabelCards).Should().BeEmpty(
-            "a keyword the engine builds (equip, cycling, madness, flashback, ...) is not flagged as not enforced; a card whose factory does not build it is tracked");
-        KnownLabelCards.Except(cardLevel).Should().BeEmpty("a card whose keyword now works leaves the shrink-only list");
-        KnownLabelKeywords.Except(byKeyword.Keys).Should().BeEmpty("a keyword that now works on every card leaves the shrink-only list");
-    }
-
-    /// <summary>Escalate is charged by the spell definition, built per cast, so
-    /// <see cref="KeywordMarkers.EscalateBySpellDefinition"/> names its cards;
-    /// it must be exactly the implemented cards that print escalate.</summary>
-    [Fact]
-    public void TheEscalateList_IsExactlyTheImplementedCardsThatPrintIt()
-    {
-        var printing = ImplementedCardNames.All
-            .Where(n => Repo.GetByName(n) is { } e
-                && KeywordBinder.PrintedKeywords(e).Any(k => k.Name.Equals("Escalate", StringComparison.OrdinalIgnoreCase)))
-            .ToHashSet(StringComparer.Ordinal);
-        KeywordMarkers.EscalateBySpellDefinition.Should().BeEquivalentTo(printing);
     }
 }

@@ -469,21 +469,18 @@ public static class StateSnapshotter
     internal static IReadOnlyList<string> SnapshotKeywords(ICard card) => SplitKeywords(card).Enforced;
 
     /// <summary>
-    /// #3963 — <paramref name="card"/>'s keywords split in two: those the
-    /// engine acts on, and those it prints but does not enforce
-    /// (<see cref="KeywordMarkers.IsLabelOnly"/>: a marker bound from the card
-    /// data that no reader enforces and nothing on the card builds). A client
-    /// shows the second list as text, not as a working keyword.
+    /// #3963 — <paramref name="card"/>'s keywords split in two: those an
+    /// engine mechanism is proven to enforce for this card
+    /// (<see cref="KeywordEnforcement.EnforcedBy"/>, each mechanism with a
+    /// real-game test), and the rest, which the card prints but the engine is
+    /// not shown to act on. A client shows the second list as text, not as a
+    /// working keyword.
     /// </summary>
     internal static (IReadOnlyList<string> Enforced, IReadOnlyList<string> NotEnforced) SplitKeywords(ICard card)
     {
         var printed = card.Abilities.OfType<KeywordAbility>().ToList();
         var notEnforced = new List<string>();
-        bool LabelOnly(string name)
-        {
-            var same = printed.Where(k => string.Equals(k.Keyword, name, StringComparison.OrdinalIgnoreCase)).ToList();
-            return same.Count > 0 && same.All(k => KeywordMarkers.IsLabelOnly(card, k));
-        }
+        bool LabelOnly(string name) => KeywordEnforcement.EnforcedBy(card, name) is null;
         IEnumerable<string> names = card is Permanent { ActiveEffects: { } fx, Zone: ZoneType.Battlefield } perm
             ? fx.Compute(perm).Keywords
             : printed.Select(k => k.Keyword);
