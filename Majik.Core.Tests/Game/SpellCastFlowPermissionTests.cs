@@ -259,7 +259,7 @@ public class SpellCastFlowPermissionTests
     [Fact]
     public async Task XSpell_PromptsForX_PaysGenericOnTop()
     {
-        var fireball = new Instant("Fireball", "R") { Owner = _alice, Zone = ZoneType.Hand };
+        var fireball = new Instant("Fireball", "XR") { Owner = _alice, Zone = ZoneType.Hand };
         _alice.Zones.Hand.AddCard(fireball);
 
         Majik.Core.ValueObjects.ManaCost? promptedCost = null;

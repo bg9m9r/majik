@@ -64,3 +64,15 @@ public interface IPaysPartOfTotalCost : IAlternativeCost
     /// <summary>The mana left to pay once this pays its part of <paramref name="total"/>.</summary>
     ManaCost PayPartOf(ManaCost total);
 }
+
+/// <summary>
+/// CR 107.3b — an alternative cost that includes X without an {X} mana
+/// symbol (the Shoals: "exile a card with mana value X from your hand rather
+/// than pay this spell's mana cost"). Casting for it, X is the value the
+/// cost declares, not 0; <see cref="Majik.Core.Game.SpellX"/> reads it.
+/// </summary>
+public interface IAlternativeCostWithX : IAlternativeCost
+{
+    /// <summary>The value of X this cost declares.</summary>
+    int X { get; }
+}
