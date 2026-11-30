@@ -1,0 +1,273 @@
+using Majik.Core.Abilities;
+using Majik.Core.Cards;
+using Majik.Core.Effects;
+using Majik.Core.Mana;
+using Majik.Core.Players;
+using Majik.Core.Players.Agents;
+using Majik.Core.ValueObjects;
+
+namespace Majik.Core.Costs;
+
+/// <summary>What a mana payment problem is about (#3916).</summary>
+public enum ManaPaymentProblemKind
+{
+    /// <summary>Only a source whose ability sacrifices that source can pay
+    /// (an Eldrazi Spawn, a Treasure): auto-pay never gives a permanent up
+    /// (CR 601.2g, 605.3a). Name it to use it.</summary>
+    WouldSacrifice,
+    /// <summary>Only a source whose ability sacrifices or discards something
+    /// else can pay (Phyrexian Tower): the player picks what to give up.</summary>
+    WouldSacrificeOrDiscard,
+    /// <summary>The sources that would pay make mana this payment may not be
+    /// spent on (Delighted Halfling, Cavern of Souls; CR 106.4).</summary>
+    RestrictedMana,
+    /// <summary>The payment holds a choice auto-pay cannot make: a Phyrexian
+    /// pip is paid with its colour or 2 life (CR 107.4f), and auto-pay finds
+    /// neither enough mana nor life it can pay without losing the game.</summary>
+    NeedsChoice,
+    /// <summary>The permanent whose own cost taps or sacrifices it is the one
+    /// that would pay (CR 602.2b).</summary>
+    SourceSpentByCost,
+    /// <summary>The untapped sources cannot pay, together.</summary>
+    TooFewSources,
+    /// <summary>A named source cannot pay any part of this cost: it is tapped,
+    /// has no mana ability that can be activated now, makes only mana this
+    /// payment may not spend, or makes nothing the cost still needs.</summary>
+    SourceCannotPay,
+    /// <summary>The named sources each help, but together with the floating
+    /// mana they do not pay the whole cost.</summary>
+    SourcesDoNotPay,
+    /// <summary>The Phyrexian pips named to pay with life are not pips of this
+    /// cost, or the player cannot pay that much life (CR 107.4f, 119.4).</summary>
+    LifeNotPayable,
+}
+
+/// <summary>
+/// Why auto-pay is unavailable, or why named sources were refused (#3916).
+/// <paramref name="Text"/> is for showing as it is; <paramref name="Sources"/>
+/// are the permanents it is about (empty when it is about none).
+/// </summary>
+public sealed record ManaPaymentProblem(ManaPaymentProblemKind Kind, IReadOnlyList<ICard> Sources, string Text);
+
+/// <summary>
+/// A permanent the player may name to pay this cost (#3916): naming it with
+/// enough other listed sources is accepted, and it makes mana the cost still
+/// needs.
+/// </summary>
+/// <param name="Source">The permanent.</param>
+/// <param name="Produces">What each of its mana abilities that can help makes,
+/// brace form, one per ability (<c>{B}</c>, <c>{C}</c>).</param>
+/// <param name="SpendsPermanent">Using it sacrifices it (a Treasure, an
+/// Eldrazi Spawn): the payment uses an ability that sacrifices its source
+/// only when it has no other that helps.</param>
+/// <param name="CostNote">What using it costs beyond tapping it, for display
+/// ("Sacrifices Eldrazi Spawn"); null when nothing more.</param>
+public sealed record ManaSourceOption(ICard Source, IReadOnlyList<string> Produces, bool SpendsPermanent, string? CostNote);
+
+/// <summary>The sources that can pay a mana prompt and, when auto-pay is
+/// unavailable, why (#3916).</summary>
+public sealed record ManaPaymentOptions(IReadOnlyList<ManaSourceOption> Sources, ManaPaymentProblem? AutoPayUnavailable);
+
+public sealed partial class ManaPaymentResolver
+{
+    /// <summary>
+    /// CR 601.2g-h, 106.4 — the permanents <paramref name="payer"/> may name to
+    /// pay <paramref name="cost"/> under <paramref name="spend"/>, and the
+    /// reason auto-pay is unavailable when <paramref name="autoAvailable"/> is
+    /// false. The engine is the only judge: a source is listed when naming it,
+    /// with the other listed sources, is accepted by
+    /// <see cref="ProblemWith"/>, the same rule the payment uses. Probes only.
+    /// <para>Cost: one pass over the untapped permanents, one payment check
+    /// with all of them, and up to four auto-pay searches for the reason. It is
+    /// built only for a seat that shows the prompt (a remote player), never in
+    /// a bot's search.</para>
+    /// </summary>
+    public ManaPaymentOptions OptionsFor(Player payer, ManaCost cost, ManaSpendContext? spend, ICard? exclude, bool autoAvailable)
+    {
+        ArgumentNullException.ThrowIfNull(payer);
+        ArgumentNullException.ThrowIfNull(cost);
+        var pool = spend is { } sc ? payer.SpendablePool(sc) : payer.ManaPool;
+        var listed = new List<ManaSourceOption>();
+        var candidates = new List<ICard>();
+        foreach (var card in payer.Zones.Battlefield.GetCards())
+        {
+            if (card is not Permanent perm || perm.IsTapped || ReferenceEquals(card, exclude)) continue;
+            var helping = HelpingAbilities(perm, cost, pool, spend);
+            if (helping.Count == 0) continue;
+            candidates.Add(card);
+            // The payment uses an ability that sacrifices or discards only
+            // when the source has no other that can be activated (PickAbilities).
+            var spends = helping.All(a => a.CostSacrificesOrDiscards);
+            var onlyItself = spends && helping.All(a => a.CostSacrificesOnlyItsSource);
+            listed.Add(new ManaSourceOption(
+                card,
+                helping.Select(a => a.ManaGenerated.TotalValue == 0 ? "{?}" : a.ManaGenerated.ToBraceString()).Distinct().ToList(),
+                onlyItself,
+                !spends ? null
+                    : onlyItself ? $"Sacrifices {card.Name}"
+                    : $"{card.Name}'s mana ability sacrifices or discards something"));
+        }
+        // Naming sources is accepted only when they pay together; when all of
+        // them cannot, no answer can, and none is offered.
+        if (listed.Count > 0 && !CanProduceFor(payer, cost, new ManaPayment(candidates), spend)) listed.Clear();
+        return new ManaPaymentOptions(listed, autoAvailable ? null : WhyNoAutoPay(payer, cost, spend, exclude));
+    }
+
+    /// <summary>
+    /// CR 601.2g, 106.4 — why naming <paramref name="named"/> cannot pay
+    /// <paramref name="cost"/>, or null when it can. Every named source must
+    /// make mana the cost still needs through an ability whose mana the
+    /// payment may spend, and together with the floating mana they must pay
+    /// the whole cost. <see cref="OptionsFor"/> lists exactly the sources the
+    /// first part accepts.
+    /// </summary>
+    public ManaPaymentProblem? ProblemWith(Player payer, ManaCost cost, IReadOnlyList<ICard> named, ManaSpendContext? spend,
+        ICard? exclude, string what)
+    {
+        ArgumentNullException.ThrowIfNull(payer);
+        ArgumentNullException.ThrowIfNull(cost);
+        ArgumentNullException.ThrowIfNull(named);
+        if (exclude is not null && named.FirstOrDefault(s => ReferenceEquals(s, exclude)) is { } self)
+            return new(ManaPaymentProblemKind.SourceSpentByCost, new[] { self },
+                $"{self.Name} is tapped or sacrificed by {what}'s own cost, so it cannot also pay its mana (CR 602.2b).");
+        var pool = spend is { } sc ? payer.SpendablePool(sc) : payer.ManaPool;
+        foreach (var source in named)
+        {
+            if (WhyCannotHelp(source, cost, pool, spend, payer) is { } why)
+                return new(ManaPaymentProblemKind.SourceCannotPay, new[] { source }, why);
+        }
+        return CanProduceFor(payer, cost, new ManaPayment(named), spend) ? null
+            : new(ManaPaymentProblemKind.SourcesDoNotPay, named,
+                $"Those sources cannot pay all of {cost.ToBraceString()} for {what}; name more of them (CR 601.2g).");
+    }
+
+    private string? WhyCannotHelp(ICard source, ManaCost cost, ManaPool pool, ManaSpendContext? spend, Player payer)
+    {
+        if (source is not Permanent perm || !payer.Zones.Battlefield.GetCards().Any(c => ReferenceEquals(c, source)))
+            return $"{source.Name} is not a permanent you control, so it cannot pay mana.";
+        if (perm.IsTapped) return $"{source.Name} is tapped.";
+        var all = EffectiveManaAbilities.For(perm, _layers);
+        if (all.Count == 0) return $"{source.Name} has no mana ability.";
+        var activatable = all.Where(SafeCanActivate).ToList();
+        if (activatable.Count == 0) return $"{source.Name}'s mana ability cannot be activated now.";
+        if (HelpingAbilities(perm, cost, pool, spend).Count > 0) return null;
+        // Would one of its restricted abilities have helped? Then that is why.
+        var restricted = HelpingAbilities(perm, cost, pool, spend: null).Where(a => !Permitted(a, spend)).ToList();
+        if (restricted.Count > 0)
+            return $"{source.Name}'s {Which(restricted, activatable.Any(a => Permitted(a, spend)))}mana can be spent only on {RestrictionText(restricted)}, not on this (CR 106.4).";
+        return $"{source.Name} makes no mana that {cost.ToBraceString()} still needs.";
+    }
+
+    /// <summary>The abilities of <paramref name="perm"/> that can be activated
+    /// now, whose mana the payment may spend, and that make mana the cost still
+    /// needs after the floating pool (any plain resolution of its hybrid pips;
+    /// a Phyrexian pip can be paid with its colour).</summary>
+    private List<IManaAbility> HelpingAbilities(Permanent perm, ManaCost cost, ManaPool pool, ManaSpendContext? spend) =>
+        EffectiveManaAbilities.For(perm, _layers)
+            .Where(a => Permitted(a, spend) && SafeCanActivate(a)
+                && cost.HybridResolutions().Any(plain => Helps(plain, cost.PhyrexianPips, pool, a.ManaGenerated)))
+            .ToList();
+
+    private static bool Helps(ManaCost plain, IReadOnlyList<ManaColor> phyrexian, ManaPool pool, ManaCost output)
+    {
+        // A dynamic ability shows nothing before it is activated (Cabal
+        // Coffers): it may help, and the payment decides.
+        if (output.TotalValue == 0) return true;
+        int Phy(ManaColor c) => phyrexian.Count(p => p == c);
+        int needW = plain.White + Phy(ManaColor.White) - pool.White;
+        int needU = plain.Blue + Phy(ManaColor.Blue) - pool.Blue;
+        int needB = plain.Black + Phy(ManaColor.Black) - pool.Black;
+        int needR = plain.Red + Phy(ManaColor.Red) - pool.Red;
+        int needG = plain.Green + Phy(ManaColor.Green) - pool.Green;
+        int usedColoured = Math.Min(pool.White, plain.White) + Math.Min(pool.Blue, plain.Blue)
+            + Math.Min(pool.Black, plain.Black) + Math.Min(pool.Red, plain.Red) + Math.Min(pool.Green, plain.Green);
+        int usedColourless = Math.Min(pool.Colorless, plain.Colorless);
+        int needC = plain.Colorless - usedColourless;
+        int needGeneric = plain.Generic - plain.Colorless - (pool.Total - usedColoured - usedColourless);
+        return (needW > 0 && output.White > 0) || (needU > 0 && output.Blue > 0) || (needB > 0 && output.Black > 0)
+            || (needR > 0 && output.Red > 0) || (needG > 0 && output.Green > 0)
+            || (needC > 0 && output.Colorless > 0) || needGeneric > 0;
+    }
+
+    private ManaPaymentProblem WhyNoAutoPay(Player payer, ManaCost cost, ManaSpendContext? spend, ICard? exclude)
+    {
+        if (cost.PhyrexianPips.Count > 0)
+        {
+            var pips = string.Concat(cost.PhyrexianPips.Select(c => "{" + Letter(c) + "/P}"));
+            return new(ManaPaymentProblemKind.NeedsChoice, Array.Empty<ICard>(),
+                $"Auto-pay cannot pay {pips} with mana, or with life you can pay without losing; name the pips to pay with life and the sources to pay with (CR 107.4f, 119.4).");
+        }
+        // A source auto-pay does not use: one whose ability sacrifices or discards.
+        if (TrySelectSourcesAllowing(payer, cost, a => a.CostSacrificesOrDiscards, out var withSacrifice, exclude, spend))
+        {
+            var givers = withSacrifice.Sources.OfType<Permanent>()
+                .Where(p => EffectiveManaAbilities.For(p, _layers)
+                    .Where(a => Permitted(a, spend) && SafeCanActivate(a)).All(a => a.CostSacrificesOrDiscards))
+                .Cast<ICard>().ToList();
+            var onlyThemselves = givers.All(g => g is Permanent p
+                && EffectiveManaAbilities.For(p, _layers).Where(a => a.CostSacrificesOrDiscards).All(a => a.CostSacrificesOnlyItsSource));
+            var names = NameList(givers);
+            return onlyThemselves
+                ? new(ManaPaymentProblemKind.WouldSacrifice, givers,
+                    $"Auto-pay will not sacrifice {names}; name {(givers.Count == 1 ? "it" : "them")} to pay with {(givers.Count == 1 ? "it" : "them")}.")
+                : new(ManaPaymentProblemKind.WouldSacrificeOrDiscard, givers,
+                    $"Auto-pay will not pay the sacrifice or discard cost of {names}'s mana ability; name the source to pay with it.");
+        }
+        // Mana this payment may not spend (CR 106.4).
+        if (spend is not null
+            && TrySelectSourcesAllowing(payer, cost, _ => true, out var unrestricted, exclude, spend: null))
+        {
+            var restricted = unrestricted.Sources.OfType<Permanent>()
+                .Where(p => EffectiveManaAbilities.For(p, _layers).Any(a => SafeCanActivate(a) && !Permitted(a, spend)))
+                .ToList();
+            if (restricted.Count > 0)
+            {
+                var text = string.Join(" ", restricted.Select(p =>
+                    $"{p.Name}'s {Which(EffectiveManaAbilities.For(p, _layers).Where(a => !Permitted(a, spend)), EffectiveManaAbilities.For(p, _layers).Any(a => SafeCanActivate(a) && Permitted(a, spend)))}mana can be spent only on {RestrictionText(EffectiveManaAbilities.For(p, _layers).Where(a => !Permitted(a, spend)))}, not on this."));
+                return new(ManaPaymentProblemKind.RestrictedMana, restricted.Cast<ICard>().ToList(), text + " (CR 106.4)");
+            }
+        }
+        if (exclude is not null
+            && TrySelectSourcesAllowing(payer, cost, _ => true, out var withSelf, exclude: null, spend)
+            && withSelf.Sources.Any(s => ReferenceEquals(s, exclude)))
+        {
+            return new(ManaPaymentProblemKind.SourceSpentByCost, new[] { exclude },
+                $"{exclude.Name} is tapped or sacrificed by this cost, so it cannot also pay its mana (CR 602.2b).");
+        }
+        return new(ManaPaymentProblemKind.TooFewSources, Array.Empty<ICard>(),
+            $"Your untapped sources cannot pay {cost.ToBraceString()}.");
+    }
+
+    private static string RestrictionText(IEnumerable<IManaAbility> abilities)
+    {
+        var texts = abilities.OfType<ManaAbility>().Select(a => a.SpendRestriction?.Description)
+            .Where(d => !string.IsNullOrEmpty(d)).Distinct().ToList();
+        return texts.Count == 0 ? "other costs" : string.Join(" or ", texts.Select(t => ("aeiouAEIOU".Contains(t![0]) ? "an " : "a ") + t));
+    }
+
+    /// <summary>"coloured " when the source also makes mana without the
+    /// restriction and the restricted mana is all coloured (Delighted
+    /// Halfling), "other " for any other partly restricted source, "" when all
+    /// its mana is restricted.</summary>
+    private static string Which(IEnumerable<IManaAbility> restricted, bool hasUnrestricted) =>
+        !hasUnrestricted ? ""
+        : restricted.All(a => a.ManaGenerated.TotalValue > 0 && a.ManaGenerated.Colorless == 0 && a.ManaGenerated.Generic == 0) ? "coloured "
+        : "other ";
+
+    private static string NameList(IReadOnlyList<ICard> cards)
+    {
+        var names = cards.Select(c => c.Name).Distinct().ToList();
+        return names.Count switch
+        {
+            0 => "a source",
+            1 => names[0],
+            _ => string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1],
+        };
+    }
+
+    private static string Letter(ManaColor c) => c switch
+    {
+        ManaColor.White => "W", ManaColor.Blue => "U", ManaColor.Black => "B",
+        ManaColor.Red => "R", ManaColor.Green => "G", _ => "C",
+    };
+}

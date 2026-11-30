@@ -366,7 +366,7 @@ public static class OracleLandActivatedAbilityBinder
                 pick.SetController(controller);
                 if (pick is Permanent perm)
                 {
-                    perm.Tap();
+                    if (!perm.IsTapped) perm.Tap();
                 }
             }
 

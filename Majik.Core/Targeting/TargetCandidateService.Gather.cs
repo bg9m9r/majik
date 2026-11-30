@@ -240,10 +240,24 @@ public static partial class TargetCandidateService
     {
         if (o is not (Permanent { Zone: Majik.Core.Zones.ZoneType.Battlefield } or Player)) return true;
         if (!TargetLegality.IsLegal(PermissiveSpec, o, controller)) return false;
+        // #3982 — CR 702.16b: protection is read where the engine keeps it,
+        // the permanent's ProtectionAbility objects (Rules/Protection), not
+        // only a bare "Protection from {colour}" keyword.
+        var protectedPermanent = o as Permanent;
+        if (protectedPermanent is not null && Majik.Core.Rules.Protection.HasProtectionFromEverything(protectedPermanent))
+            return false;
         if (source is null) return true;
         foreach (var color in Majik.Core.Cards.CardColors.GetColors(source))
         {
             if (!TargetLegality.IsLegal(PermissiveSpec, o, controller, color.ToString())) return false;
+            if (protectedPermanent is not null && Majik.Core.Rules.Protection.HasProtectionFromColor(protectedPermanent, color))
+                return false;
+        }
+        if (protectedPermanent is not null)
+        {
+            foreach (var type in source.CardTypes)
+                if (Majik.Core.Rules.Protection.HasProtectionFromCardType(protectedPermanent, type)) return false;
+            if (Majik.Core.Rules.Protection.HasProtectionFromSubtype(protectedPermanent, source)) return false;
         }
         return true;
     }

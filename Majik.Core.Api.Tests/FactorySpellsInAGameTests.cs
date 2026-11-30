@@ -278,6 +278,9 @@ public partial class FactorySpellsInAGameTests
                 lock (underpaid) underpay = seat.UnderpayFirstMana && underpaid.Add(me.Id);
                 if (underpay) untapped = untapped.Take(1).ToList();
                 else if (seat.AutoPay && p.ManaPayment is { AutoPayAvailable: true }) untapped = [];
+                // #3916: name the sources the prompt lists (a land whose mana pays
+                // no part of the cost is refused).
+                else if (p.ManaPayment?.PayableSources is { Count: > 0 } listed) untapped = listed.Select(s => s.PermanentId).ToList();
                 bool cancel;
                 lock (underpaid) cancel = seat.CancelFirstMana && underpaid.Add(me.Id);
                 answer = cancel ? new CancelCastCommand { PlayerId = me.Id }
@@ -766,7 +769,8 @@ public partial class FactorySpellsInAGameTests
     /// Issue 3611 follow-up. With the payment search budget lowered so the
     /// check cannot finish, a card is offered although the lands cannot pay
     /// it ({W}{W}{U}{U} from three W/U lands and a G land). The answer naming
-    /// those lands is refused with the reason (CR 601.2g, #3708); the player
+    /// those lands is refused with the reason, naming the G land (CR 601.2g,
+    /// #3708, #3916); the player
     /// cancels, no mana is spent, and they keep priority (CR 732.1).
     /// </summary>
     [Fact]
@@ -802,7 +806,7 @@ public partial class FactorySpellsInAGameTests
         lands.Should().OnlyContain(l => !l.IsTapped, "no mana is spent on a reversed cast");
         t.Alice.ManaPool.IsEmpty.Should().BeTrue();
         t.Cast.Should().NotContain("Quad Pip Sphinx");
-        var refused = t.Prompts.FindIndex(p => p.StartsWith("A:refused:") && p.Contains("for Quad Pip Sphinx"));
+        var refused = t.Prompts.FindIndex(p => p.StartsWith("A:refused:") && p.Contains("Land G makes no mana that {W}{W}{U}{U} still needs"));
         refused.Should().BeGreaterThan(-1, $"the player is told why the answer cannot pay (prompts: {string.Join(" | ", t.Prompts.Take(20))})");
         t.Prompts.Skip(refused + 1).First(p => p.StartsWith("A:") && !p.StartsWith("A:refused:"))
             .Should().StartWith("A:" + nameof(PassPriorityCommand), "the caster keeps priority (CR 732.1)");

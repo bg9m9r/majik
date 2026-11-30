@@ -95,35 +95,31 @@ public static class KarnLiberatedFactory
         // game's players (read off the resolution context), then that player
         // exiles the first card in their hand (CR 701.21). On the shape-only
         // path (no live game) the body is a silent no-op.
-        karn.AddAbility(new LoyaltyAbility(karn, +4, new[]
-        {
-            new Effect(
-                $"{CardName}: +4 — target player exiles a card from their hand.",
-                async rc =>
-                {
-                    var target = await ChooseTargetPlayerAsync(owner, rc).ConfigureAwait(false);
-                    if (target is null) return;
-
-                    var pick = target.Zones.Hand.GetCards().FirstOrDefault();
-                    if (pick is null) return;
-                    target.Zones.Hand.RemoveCard(pick);
-                    target.Zones.Exile.AddCard(pick);
-                    pick.SetZone(ZoneType.Exile);
-                }),
-        }));
+        // The target player is chosen as the ability is activated (CR 602.2b,
+        // #3919); a direct activation with no game falls back to the old
+        // resolution-time choice.
+        karn.AddAbility(TargetedLoyalty.Create(karn, +4,
+            LoyaltyTarget.Player("Target player exiles a card from their hand", BotIntent.HandHate),
+            (_, targets) =>
+            {
+                if (targets[0] is not Player target) return;
+                var pick = target.Zones.Hand.GetCards().FirstOrDefault();
+                if (pick is null) return;
+                target.Zones.Hand.RemoveCard(pick);
+                target.Zones.Exile.AddCard(pick);
+                pick.SetZone(ZoneType.Exile);
+            }));
 
         // -- -3: Exile target permanent. ----------------------------------
         // v1 auto-pick: first permanent returned by the resolver. CR
         // 701.21 (exile to its owner's exile zone). With no resolver
         // wired the effect is silent.
-        karn.AddAbility(new LoyaltyAbility(karn, -3, () =>
+        karn.AddAbility(TargetedLoyalty.Create(karn, -3,
+            LoyaltyTarget.Permanent("Exile target permanent", BotIntent.Removal, (_, _) => true),
+            (_, targets) =>
         {
-            var candidates = targetResolver?.Invoke();
-            if (candidates == null) return;
-            foreach (var p in candidates)
+            foreach (var p in targets.OfType<Permanent>())
             {
-                if (p == null) continue;
-                if (p.Zone != ZoneType.Battlefield) continue; // illegal at resolution
                 var pOwner = p.Owner ?? owner;
                 if (p.Controller != null)
                 {
@@ -137,7 +133,8 @@ public static class KarnLiberatedFactory
                 p.SetZone(ZoneType.Exile);
                 return; // "target permanent" — one permanent
             }
-        }));
+        },
+            () => targetResolver?.Invoke()));
 
         // -- -14 ultimate: Restart the game (CR 720), preserving non-Aura
         //    permanent cards exiled with Karn, then put them onto the
@@ -148,40 +145,5 @@ public static class KarnLiberatedFactory
         karn.AddAbility(new LoyaltyAbility(karn, -14, () => { /* deferred — restart-the-game */ }));
 
         return karn;
-    }
-
-    /// <summary>
-    /// CR 109.1 / 601.2c — choose the "target player" for the +4. The
-    /// activating player's agent picks one player from the live game's player
-    /// list (every in-game player is a legal "target player"; Karn's +4 is the
-    /// rare loyalty ability that can name its OWN controller, CR 109.1).
-    /// Routed through <see cref="Players.Agents.IPlayerAgent.ChoosePlayerAsync"/>
-    /// over the live resolution context — forced in a one-legal-player game, a
-    /// real choice in a multiplayer match. Returns <see langword="null"/> only
-    /// when no live game context is available (shape-only path) — then the +4
-    /// no-ops while the loyalty change still applies (CR 606.3).
-    /// </summary>
-    private static async Task<Player?> ChooseTargetPlayerAsync(Player controller, ResolutionContext rc)
-    {
-        var game = rc.Game;
-        if (game?.AllPlayers is not { Count: > 0 } all) return null;
-
-        // CR 800.4a — a player who has left the game is no longer a legal
-        // target player. "Target player" may be ANY player, including the
-        // controller (CR 109.1) — do NOT filter the controller out.
-        var candidates = new List<Player>(all.Count);
-        foreach (var p in all)
-        {
-            if (p is null || p.HasLost) continue;
-            candidates.Add(p);
-        }
-        if (candidates.Count == 0) return null;
-
-        var agent = rc.Agent ?? AgentRegistry.Get(controller);
-        if (agent is null) return candidates[0];
-
-        return await agent.ChoosePlayerAsync(
-            game, candidates, $"{CardName}: +4 — choose target player to exile a card from hand",
-            Cards.BotIntent.None, rc.Ct).ConfigureAwait(false);
     }
 }
