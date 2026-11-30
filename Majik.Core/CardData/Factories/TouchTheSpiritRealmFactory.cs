@@ -107,9 +107,6 @@ public static class TouchTheSpiritRealmFactory
             $"{CardName}: exile up to one target artifact or creature until this leaves (CR 701.21)",
             () =>
             {
-                // CR 610.3c — "exile … until this leaves the battlefield": if it
-                // has already left, nothing is exiled.
-                if (card.Zone != ZoneType.Battlefield) return;
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
                 // "Up to one" — an empty choice is a legal no-op (CR 115.1b).
