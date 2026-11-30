@@ -419,6 +419,13 @@ public sealed class GameFacade : IDisposable
             AttackRestrictions = attackRestrictions,
         };
 
+        // #3887 — every player's life gain and counters consult the game's
+        // replacement bus (CR 614.1): "can't gain life" (CR 119.6), "can't get
+        // counters", doublers. Without it those effects register on a bus
+        // that no player reads.
+        alice.AttachReplacementBus(Replacements);
+        bob.AttachReplacementBus(Replacements);
+
         _aliceAgent = new RemoteAgent(alice, LookupCard, LookupPlayer) { Layers = ContinuousEffects };
         _bobAgent = new RemoteAgent(bob, LookupCard, LookupPlayer) { Layers = ContinuousEffects };
         _aliceAgent.PromptRaised = (kinds, payload) => OnPromptRaised(_alice, kinds, payload);

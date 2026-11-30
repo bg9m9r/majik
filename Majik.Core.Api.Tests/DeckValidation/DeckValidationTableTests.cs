@@ -21,7 +21,7 @@ public class DeckValidationTableTests(ITestOutputHelper output)
     /// <summary>Unproved lines per deck. Must equal the table's gap; shrink-only.</summary>
     private static readonly Dictionary<string, int> GapAllowance = new(StringComparer.Ordinal)
     {
-        ["Burn"] = 64,
+        ["Burn"] = 63,
         // #3961: Assaultron Invader lines 0-3 proved (main 71, -4).
         ["Yawg"] = 67,
     };
