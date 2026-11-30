@@ -22,7 +22,8 @@ public class DeckValidationTableTests(ITestOutputHelper output)
     private static readonly Dictionary<string, int> GapAllowance = new(StringComparer.Ordinal)
     {
         ["Burn"] = 63,
-        ["Yawg"] = 71,
+        // #3962: Yawgmoth line 3 (proliferate) proved (main 71, -1).
+        ["Yawg"] = 70,
     };
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;

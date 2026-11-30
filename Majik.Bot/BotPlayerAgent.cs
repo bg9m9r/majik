@@ -410,6 +410,9 @@ public sealed class BotPlayerAgent : IPlayerAgent
             // CR 701.34 — proliferate: the policy shared with the engine's bot.
             if (ProliferatePolicy.TryChoose(req, out var proliferateAnswer))
                 return proliferateAnswer;
+            // A card discarded as a cost: the policy shared by both bots.
+            if (DiscardCostPolicy.TryChoose(req, out var discardAnswer))
+                return discardAnswer;
 
             // CR 712.3 — MDFC face prompt: route the face choice through
             // MdfcFacePolicy (deliberate land-vs-spell pick) instead of the

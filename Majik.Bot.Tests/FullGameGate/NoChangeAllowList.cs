@@ -62,7 +62,6 @@ public static class NoChangeAllowList
         ["NoChange|Cast|Prismatic Ending"] = Undiagnosed(),
         ["NoChange|Cast|Pyroclasm"] = Undiagnosed(),
         ["NoChange|Cast|Shatterskull Smashing"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
-        ["NoChange|Cast|Spell Snare"] = Defect(3899, "no target left at resolution; to diagnose"),
         ["NoChange|Cast|Suppression Ray"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
         ["NoChange|Cast|Supreme Verdict"] = Undiagnosed(),
         ["NoChange|Cast|Thraben Charm"] = Defect(3656, "modal spell bound with no effects"),

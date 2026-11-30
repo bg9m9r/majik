@@ -187,14 +187,15 @@ public sealed class ProliferateTests(ITestOutputHelper output)
         foreach (var name in missing) output.WriteLine($"  not implemented: {name}");
 
         implemented.Should().Equal(ImplementedProliferateCards,
-            "the list of implemented proliferate cards is current (add a newly implemented one, which must use Proliferate.RunAsync)");
+            "the list of implemented proliferate cards is current (add a newly implemented one, which must use the primitive)");
 
         var factories = Directory.GetFiles(Path.Combine(RepoRoot(), "Majik.Core", "CardData", "Factories"), "*.cs");
         foreach (var name in implemented)
         {
             var file = factories.FirstOrDefault(f => File.ReadAllText(f).Contains($"[CardName(\"{name}\")]"));
             file.Should().NotBeNull($"{name} is built by a named factory (a JSON-defined card needs a proliferate verb first)");
-            File.ReadAllText(file!).Should().Contain("Primitives.Proliferate.RunAsync",
+            File.ReadAllText(file!).Should().Match(
+                text => text.Contains("Primitives.Proliferate.RunAsync") || text.Contains("Primitives.ProliferateEffect("),
                 $"{name} proliferates through the one primitive (CR 701.34)");
         }
     }

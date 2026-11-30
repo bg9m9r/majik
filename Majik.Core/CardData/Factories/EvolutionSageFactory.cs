@@ -78,9 +78,9 @@ public static class EvolutionSageFactory
         // No target (CR 701.34a): the controller chooses what to proliferate
         // on resolution, through the engine's one primitive.
         // ----------------------------------------------------------------
-        var proliferateEffect = new Effect(
+        var proliferateEffect = new Majik.Core.Primitives.ProliferateEffect(
             $"{CardName}: landfall — proliferate (CR 701.34)",
-            async ctx => await Majik.Core.Primitives.Proliferate.RunAsync(ctx, card.Controller ?? owner));
+            () => card.Controller ?? owner);
 
         var landfallTrigger = new TriggeredAbility(
             source: card,

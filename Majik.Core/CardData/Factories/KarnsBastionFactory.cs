@@ -64,9 +64,9 @@ public static class KarnsBastionFactory
         // is {4} mana plus the tap symbol. Resolution runs the proliferate
         // primitive (CR 701.34).
         // ----------------------------------------------------------------
-        var proliferateEffect = new Effect(
+        var proliferateEffect = new Majik.Core.Primitives.ProliferateEffect(
             $"{CardName}: proliferate (CR 701.34)",
-            async ctx => await Majik.Core.Primitives.Proliferate.RunAsync(ctx, land.Controller ?? owner));
+            () => land.Controller ?? owner);
 
         land.AddAbility(new ActivatedAbility(
             source: land,

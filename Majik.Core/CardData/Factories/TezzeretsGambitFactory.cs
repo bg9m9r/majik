@@ -112,9 +112,9 @@ public static class TezzeretsGambitFactory
                     // library stamps the SBA loss flag (CR 704.5b).
                     Fx.DrawCards(caster, DrawAmount);
                 }),
-            new Effect(
+            new Majik.Core.Primitives.ProliferateEffect(
                 $"{CardName}: proliferate (CR 701.34).",
-                async ctx => await Majik.Core.Primitives.Proliferate.RunAsync(ctx, caster)),
+                () => caster),
         };
     }
 }

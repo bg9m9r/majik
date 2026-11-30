@@ -91,6 +91,14 @@ internal static class LegalActionEnumerator
                 case PriorityAction.CastSpell cast when cast.MdfcBackFace != true:
                     if (!BotAimsIt(cast.Card, self, ctx)) continue;
                     break;
+                // CR 701.34 — an ability that only proliferates does nothing
+                // the bot wants when its proliferate policy would choose
+                // nothing (it would pay the cost, Yawgmoth's discard, for nothing).
+                case PriorityAction.ActivateAbility { Ability: ActivatedAbility proliferating }
+                    when proliferating.Effects.Count > 0
+                        && proliferating.Effects.All(e => e is Majik.Core.Primitives.ProliferateEffect)
+                        && ProliferatePolicy.Choose(self, Majik.Core.Primitives.Proliferate.Candidates(ctx.AllPlayers)).Count == 0:
+                    continue;
                 // #3699 — not when the only target left is a permanent its
                 // own cost sacrifices (Ghost Quarter aimed at itself).
                 case PriorityAction.ActivateAbility { Ability: ActivatedAbility sacrificing }

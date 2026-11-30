@@ -134,3 +134,29 @@ public static class Proliferate
         }
     }
 }
+
+/// <summary>
+/// An effect that is exactly "proliferate" (Karn's Bastion's {4}, {T};
+/// Yawgmoth's {B}{B}, Discard a card; Evolution Sage's landfall), so a bot can
+/// tell that activating it does something only when
+/// <see cref="ProliferatePolicy"/> would choose something.
+/// </summary>
+public sealed class ProliferateEffect : Effect
+{
+    /// <param name="description">The effect's text.</param>
+    /// <param name="fallbackController">The controller on the context-less
+    /// legacy path (read when the effect resolves).</param>
+    /// <param name="replacements">The game's replacement bus, when the card
+    /// was built with it; otherwise the controller's.</param>
+    /// <param name="eventBus">The game's event bus, when the card was built
+    /// with it; otherwise the controller's.</param>
+    public ProliferateEffect(
+        string description,
+        Func<Player?> fallbackController,
+        ReplacementBus? replacements = null,
+        IEventBus? eventBus = null)
+        : base(description, async ctx =>
+            await Proliferate.RunAsync(ctx, fallbackController(), replacements, eventBus))
+    {
+    }
+}

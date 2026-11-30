@@ -154,16 +154,19 @@ public static class SacrificeCostPrompt
             return;
         }
 
-        // A discard of exactly one card (the bots' discard policy reads
-        // BotIntent.Discard on a PickN of a fixed count).
+        // A cost discard of exactly one card; bots answer with
+        // DiscardCostPolicy (BotIntent.DiscardCost and the chooser).
         var req = new ChoiceRequest(
             Kind: ChoiceKind.PickN,
             Description: $"Choose a card to discard ({discard.Description})",
             Min: 1,
             Max: 1,
             Candidates: hand.Cast<object>().ToList(),
-            Intent: BotIntent.Discard,
-            Optional: false);
+            Intent: BotIntent.DiscardCost,
+            Optional: false)
+        {
+            Chooser = actor,
+        };
 
         var chosen = await agent.ChooseAsync(ctx, req, ct).ConfigureAwait(false);
         discard.Target = chosen.OfType<ICard>().FirstOrDefault(c => hand.Contains(c)) ?? hand[0];

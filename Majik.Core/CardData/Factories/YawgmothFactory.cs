@@ -251,10 +251,9 @@ public static class YawgmothFactory
         // ----------------------------------------------------------------
         // "{B}{B}, Discard a card: Proliferate." (CR 602, 701.34). No target.
         // ----------------------------------------------------------------
-        var proliferateEffect = new Effect(
+        var proliferateEffect = new Majik.Core.Primitives.ProliferateEffect(
             $"{CardName}: proliferate",
-            async ctx => await Majik.Core.Primitives.Proliferate.RunAsync(
-                ctx, ctx.Controller ?? owner, replacements, eventBus));
+            () => owner, replacements, eventBus);
 
         card.AddAbility(new ActivatedAbility(
             source: card,
