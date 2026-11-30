@@ -55,6 +55,10 @@ public sealed class LiveTable
     /// blocks the given attacker. Empty: no blocks.</summary>
     public List<(Guid Blocker, Guid Attacker)> Blocks { get; } = new();
 
+    /// <summary>Asked first at a choice prompt; a command answers it, null
+    /// leaves the default answer.</summary>
+    public Func<PromptDto, GameCommand?>? ChoiceAnswer { get; set; }
+
     /// <summary>Choose no target at a target prompt ("up to one"); off by default.</summary>
     public bool DeclineTargets { get; set; }
 
@@ -314,6 +318,7 @@ public sealed class LiveTable
         if (Expects(nameof(ChooseYesNoCommand))) return new ChooseYesNoCommand(YesNoAnswer);
         if (Expects(nameof(ChoiceCommand)))
         {
+            if (ChoiceAnswer?.Invoke(p) is { } scripted) return scripted;
             var view = p.ChoiceView!;
             if (view.Kind == "YesNo") return new ChoiceCommand(view.Kind, Array.Empty<Guid>(), YesNo: YesNoAnswer);
             var options = p.ChoiceOptions?.Select(o => (o.Id, o.Label)).ToList()
