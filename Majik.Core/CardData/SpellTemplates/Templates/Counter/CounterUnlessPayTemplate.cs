@@ -11,7 +11,9 @@ public sealed class CounterUnlessPayTemplate : ISpellTemplate
     // hypothetical creature variant. Captured into the params dict so
     // Rehydrate can route to the right typed counter.
     private static readonly Regex Pattern = new(
-        @"counter\s+target\s+(?<qualifier>noncreature\s+|creature\s+)?spell\s+unless\s+its\s+controller\s+pays\s+\{?(?<n>\d+|X)\}?",
+        // "{X}, where X is …" (Spell Rupture, Thassa's Rebuff) is an amount the
+        // text defines, not an X the caster chooses: not this template.
+        @"counter\s+target\s+(?<qualifier>noncreature\s+|creature\s+)?spell\s+unless\s+its\s+controller\s+pays\s+\{?(?<n>\d+|X(?!\}?,?\s*where\s+X\s+is))\}?",
         RegexOptions.IgnoreCase);
 
     public int Priority => 100;

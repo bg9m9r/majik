@@ -21,7 +21,7 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
     private static readonly EmbeddedCardRepository Repo = new();
 
     // Shrink-only: lower these as spells leave the list; never raise them.
-    private const int UnimplementedCount = 2486;
+    private const int UnimplementedCount = 2483;
     private const int ImplementedCount = 94;
     private const int BuiltInDeckCount = 20;
     private const int KeptForTheBusCount = 53;
