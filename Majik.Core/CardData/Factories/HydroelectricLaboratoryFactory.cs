@@ -162,9 +162,9 @@ public static class HydroelectricLaboratoryFactory
         bool wantsToPay;
         try
         {
-            wantsToPay = agent.ChooseYesNoAsync(
+            wantsToPay = agent.ChooseOptionalAsync(
                 question: $"Pay {LifeCost} life so {CardName} enters untapped?",
-                intent: BotIntent.LoseLife | BotIntent.CostToDecline,
+                intent: BotIntent.LoseLife | BotIntent.CostToDecline, CardName,
                 ct: default)
                 .GetAwaiter().GetResult();
         }

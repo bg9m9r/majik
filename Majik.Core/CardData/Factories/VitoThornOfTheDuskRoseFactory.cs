@@ -55,7 +55,7 @@ namespace Majik.Core.CardData.Factories;
 public static class VitoThornOfTheDuskRoseFactory
 {
     public const string CardName = "Vito, Thorn of the Dusk Rose";
-    public const string PrintedManaCost = "{1}{B}{B}";
+    public const string PrintedManaCost = "{2}{B}";
     public const int Power = 1;
     public const int Toughness = 3;
 

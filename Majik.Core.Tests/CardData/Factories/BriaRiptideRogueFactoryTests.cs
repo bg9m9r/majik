@@ -95,7 +95,7 @@ public class BriaRiptideRogueFactoryTests
         var c = BriaRiptideRogueFactory.Create(_alice);
 
         c.Name.Should().Be("Bria, Riptide Rogue");
-        c.ManaCost.Should().Be("{1}{U}{R}");
+        c.ManaCost.Should().Be("{2}{U}{R}");
         c.HasType(CardType.Creature).Should().BeTrue();
         c.HasSupertype(CardSupertype.Legendary).Should().BeTrue();
         c.HasSubtype(CardSubtype.Otter).Should().BeTrue();

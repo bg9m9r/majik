@@ -47,18 +47,18 @@ public class AbandonReasonFactoryTests : IDisposable
     // =========================================================================
 
     [Fact]
-    public void AbandonReason_Identity_RedInstant_ManaValueTwo()
+    public void AbandonReason_Identity_RedInstant_ManaValueThree()
     {
         var alice = new Player("Alice", 20);
         var card = AbandonReasonFactory.Create(alice);
 
         card.Name.Should().Be("Abandon Reason");
-        card.ManaCost.Should().Be("{1}{R}");
+        card.ManaCost.Should().Be("{2}{R}");
         card.HasType(CardType.Instant).Should().BeTrue();
         card.Owner.Should().BeSameAs(alice);
         card.Controller.Should().BeSameAs(alice);
-        ManaCost.Parse(card.ManaCost).TotalValue.Should().Be(2,
-            "Abandon Reason costs {1}{R} — generic 1 + {R} = mana value 2 (CR 202.3)");
+        ManaCost.Parse(card.ManaCost).TotalValue.Should().Be(3,
+            "Abandon Reason costs {2}{R} — generic 2 + {R} = mana value 3 (CR 202.3)");
 
         var colors = CardColors.GetColors(card);
         colors.Should().Contain(ManaColor.Red);

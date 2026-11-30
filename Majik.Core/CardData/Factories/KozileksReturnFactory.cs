@@ -237,12 +237,12 @@ public static class KozileksReturnFactory
                     // (BotIntent.Wrath falls through to the neutral
                     // auto-accept posture).
                     bool yes = true;
-                    var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                    var agent = ctx.AgentFor(controller);
                     if (agent != null)
                     {
-                        yes = (await agent.ChooseYesNoAsync(
+                        yes = (await agent.ChooseOptionalAsync(
                             $"Exile {CardName} from your graveyard to deal {RecursionDamage} damage to each creature?",
-                            BotIntent.Wrath).ConfigureAwait(false));
+                            BotIntent.Wrath, CardName).ConfigureAwait(false));
                     }
                     if (!yes) return;
 

@@ -14,7 +14,7 @@ namespace Majik.Core.Tests.Simulation;
 /// Phase-0 performance gate: measures clone cost (µs) and rollout cost (ms)
 /// for a representative mid-game board, then reports implied rollouts/3-second
 /// decision window. The printed [PERF] line is the real deliverable; the
-/// assertions are loose ceilings only.
+/// timing is report-only; allocation per clone is the guard.
 ///
 /// Board: each player has 5 creatures (mix of tapped/untapped, with
 /// damage/counters), 5 lands, 3 hand cards, and a 20-card basic-land library
@@ -58,10 +58,35 @@ public sealed class SandboxPerfTests
         _out.WriteLine(
             $"[PERF] board: 2 players × (5 creatures + 5 lands + 3 hand + 20-card library), maxTurns=6");
 
-        // ── Loose ceilings — the printed number is the real output ──────────
-        perCloneUs.Should().BeLessThan(5_000,  "clone should complete in <5 ms even on slow CI hardware");
-        perRolloutMs.Should().BeLessThan(500,  "<500 ms per shallow rollout (maxTurns=6, all-pass agent)");
+        // Report-only: wall-clock time depends on the machine and its load, so
+        // it is printed, not asserted (#4176). The load-independent guard is
+        // AClone_AllocatesWithinItsBudget below.
     }
+
+    /// <summary>
+    /// The load-independent guard on clone cost: bytes allocated per clone of
+    /// the representative board (managed allocations on this thread, the same
+    /// on any machine). Since #4148 a clone also copies each card's behaviour;
+    /// the budget is about twice what that costs today on this board, so a
+    /// step change fails while ordinary drift does not.
+    /// </summary>
+    [Fact]
+    public void AClone_AllocatesWithinItsBudget()
+    {
+        var (alice, bob) = BuildRepresentativeMidGameBoard();
+        var players = new[] { alice, bob };
+        for (var i = 0; i < 20; i++) _ = GameStateCloner.Clone(players);
+
+        const int N = 50;
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < N; i++) _ = GameStateCloner.Clone(players);
+        var perCloneKb = (GC.GetAllocatedBytesForCurrentThread() - before) / 1024.0 / N;
+
+        _out.WriteLine($"[PERF] clone allocates {perCloneKb:F1} KB");
+        perCloneKb.Should().BeLessThan(AllocationBudgetKb, "a clone of this board allocates within its budget");
+    }
+
+    private const double AllocationBudgetKb = 300; // 150 KB measured at #4148
 
     // ── Board builder ────────────────────────────────────────────────────────
 

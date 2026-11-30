@@ -163,9 +163,9 @@ public static class CleansingWildfireFactory
         bool wantsToSearch;
         try
         {
-            wantsToSearch = agent.ChooseYesNoAsync(
+            wantsToSearch = agent.ChooseOptionalAsync(
                 question: "Search your library for a basic land card and put it onto the battlefield tapped?",
-                intent: BotIntent.Ramp,
+                intent: BotIntent.Ramp, CardName,
                 ct: default)
                 .GetAwaiter().GetResult();
         }

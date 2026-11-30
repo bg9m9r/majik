@@ -1,7 +1,7 @@
 ==== abandon-reason ====
 {
   "name": "Abandon Reason",
-  "manaCost": "{1}{R}",
+  "manaCost": "{2}{R}",
   "primaryType": "Instant",
   "cardTypes": [
     "Instant"
@@ -757,7 +757,7 @@
 ==== aftermath-analyst ====
 {
   "name": "Aftermath Analyst",
-  "manaCost": "{2}{G}",
+  "manaCost": "{1}{G}",
   "primaryType": "Creature",
   "cardTypes": [
     "Creature"
@@ -7066,7 +7066,7 @@
 ==== bria-riptide-rogue ====
 {
   "name": "Bria, Riptide Rogue",
-  "manaCost": "{1}{U}{R}",
+  "manaCost": "{2}{U}{R}",
   "primaryType": "Creature",
   "cardTypes": [
     "Creature"
@@ -13746,7 +13746,7 @@
 ==== distemper-of-the-blood ====
 {
   "name": "Distemper of the Blood",
-  "manaCost": "{R}",
+  "manaCost": "{1}{R}",
   "primaryType": "Sorcery",
   "cardTypes": [
     "Sorcery"
@@ -14442,7 +14442,7 @@
 ==== dredgers-insight ====
 {
   "name": "Dredger\u0027s Insight",
-  "manaCost": "1G",
+  "manaCost": "{1}{G}",
   "primaryType": "Enchantment",
   "cardTypes": [
     "Enchantment"
@@ -17395,7 +17395,7 @@
 ==== faebloom-trick ====
 {
   "name": "Faebloom Trick",
-  "manaCost": "{1}{U}",
+  "manaCost": "{2}{U}",
   "primaryType": "Instant",
   "cardTypes": [
     "Instant"
@@ -23637,7 +23637,7 @@
 ==== goldvein-pick ====
 {
   "name": "Goldvein Pick",
-  "manaCost": "{1}",
+  "manaCost": "{2}",
   "primaryType": "Artifact",
   "cardTypes": [
     "Artifact"
@@ -47399,7 +47399,7 @@
 ==== samwise-gamgee ====
 {
   "name": "Samwise Gamgee",
-  "manaCost": "{1}{W}",
+  "manaCost": "{G}{W}",
   "primaryType": "Creature",
   "cardTypes": [
     "Creature"
@@ -47446,6 +47446,7 @@
   },
   "mdfc": null,
   "colors": [
+    "Green",
     "White"
   ]
 }
@@ -48403,7 +48404,7 @@
 ==== scute-swarm ====
 {
   "name": "Scute Swarm",
-  "manaCost": "{1}{G}",
+  "manaCost": "{2}{G}",
   "primaryType": "Creature",
   "cardTypes": [
     "Creature"
@@ -55149,6 +55150,57 @@
   "mdfc": null,
   "colors": [
     "Black"
+  ]
+}
+==== static-prison ====
+{
+  "name": "Static Prison",
+  "manaCost": "{W}",
+  "primaryType": "Enchantment",
+  "cardTypes": [
+    "Enchantment"
+  ],
+  "supertypes": [],
+  "subtypes": [],
+  "power": null,
+  "toughness": null,
+  "loyalty": null,
+  "abilities": {
+    "keyword": {
+      "count": 0,
+      "list": []
+    },
+    "mana": {
+      "count": 0,
+      "list": []
+    },
+    "activated": {
+      "count": 0,
+      "list": []
+    },
+    "triggered": {
+      "count": 2,
+      "list": [
+        "trig:CardMovedEvent=\u003EEffect",
+        "trig:CardMovedEvent=\u003EEffect\u002BEffect"
+      ]
+    },
+    "static": {
+      "count": 0,
+      "list": []
+    },
+    "other": {
+      "count": 0,
+      "list": []
+    }
+  },
+  "replacements": {
+    "count": 0,
+    "list": []
+  },
+  "mdfc": null,
+  "colors": [
+    "White"
   ]
 }
 ==== steamcore-scholar ====

@@ -194,9 +194,9 @@ public static class PainfulQuandaryFactory
         if (agent != null)
         {
             willDiscard = agent
-                .ChooseYesNoAsync(
+                .ChooseOptionalAsync(
                     $"{CardName}: discard a card? (otherwise you lose {LifeLoss} life)",
-                    BotIntent.Discard)
+                    BotIntent.Discard, CardName)
                 .GetAwaiter().GetResult();
 
             if (willDiscard)

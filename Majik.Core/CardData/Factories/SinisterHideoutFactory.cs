@@ -60,6 +60,16 @@ public static class SinisterHideoutFactory
     private static readonly CardDefinition Definition =
         CardDefinitionLoader.FromEmbeddedResource(Slug);
 
+    /// <summary>#3981 — the build a real game uses (<see cref="CardBuildContext"/>):
+    /// the land is built against the game's live services, so its triggers,
+    /// replacements and effects are wired, not only its shape.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, replacements: s.Replacements);
+    }
+
     /// <summary>
     /// Construct Sinister Hideout without a <see cref="ReplacementBus"/> wired.
     /// The unconditional ETB-tapped replacement is omitted (shape-only posture);
@@ -77,7 +87,7 @@ public static class SinisterHideoutFactory
     /// <param name="replacements">When supplied, the unconditional
     /// "this land enters tapped" replacement is registered (CR 614.1c).
     /// May be null.</param>
-    public static Land Create(Player owner, ReplacementBus? replacements)
+    internal static Land Create(Player owner, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 

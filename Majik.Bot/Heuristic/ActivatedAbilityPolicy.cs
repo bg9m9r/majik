@@ -68,6 +68,12 @@ public static class ActivatedAbilityPolicy
             return LandFetchDelta(ability, self, fetchText, weights);
         }
 
+        // A card-selection mana sink spends mana the bot's spells and held-up
+        // answers would use. It is taken only at the opponent's end step
+        // (CR 513), when that mana untaps next; elsewhere passing wins.
+        if (IsCardSelectionManaSink(ability) && !AtOpponentsEndStep(ctx, self))
+            return 0;
+
         // CR 701.21a — a cost that sacrifices a permanent the bot chooses is
         // not paid for a trivial gain (Claws of Gix's 1 life): the shared
         // trade policy weighs what would be given up. Pass wins.
@@ -80,6 +86,33 @@ public static class ActivatedAbilityPolicy
         var effectDelta = EffectDelta(ability, ctx, self, weights);
         return costDelta + effectDelta;
     }
+
+    /// <summary>
+    /// A mana sink that only finds cards: an instant-speed activation with a
+    /// mana cost and no target whose printed effect is card selection in
+    /// every instruction (Monumental Henge's "look at the top five … put it
+    /// into your hand … put the rest on the bottom"), read by
+    /// <see cref="PrintedAbilityEffects"/> from the card's Oracle text. An
+    /// ability with any other instruction acts on the game (Relic of
+    /// Progenitus's "Exile all graveyards. Draw a card.") and is scored on
+    /// its effect, so it can answer something on the stack. The mana cost is
+    /// not in the projection (<see cref="CostDelta"/>), and spending it in the
+    /// bot's own turn tapped Azorius Control out of Counterspell, so a sink
+    /// waits for the opponent's end step.
+    /// </summary>
+    public static bool IsCardSelectionManaSink(IActivatedAbility ability)
+    {
+        if (ability is not ActivatedAbility concrete || concrete.IsSorcerySpeed) return false;
+        if (concrete.TargetRequests.Count > 0) return false;
+        // {2/W} counts as one (CR 107.4e), like every bound on what is paid.
+        if (!ability.Costs.OfType<ManaCostCost>().Any(m => m.Cost.CheapestTotal > 0)) return false;
+        var kinds = PrintedAbilityEffects.Of(ability);
+        return kinds is { Count: > 0 } && kinds.All(k => k == PrintedAbilityEffects.EffectKind.CardSelection);
+    }
+
+    /// <summary>The end step of a turn that is not the bot's (CR 513).</summary>
+    public static bool AtOpponentsEndStep(GameContext ctx, Player self) =>
+        ctx.CurrentPhase == StepStateType.End && !ReferenceEquals(ctx.ActivePlayer, self);
 
     // ----- Land-fetch shape (fetchlands / Evolving Wilds / Prismatic Vista) -----
 

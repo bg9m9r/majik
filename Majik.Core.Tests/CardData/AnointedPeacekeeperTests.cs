@@ -54,9 +54,9 @@ public class AnointedPeacekeeperTests
             "Anointed Peacekeeper is NOT printed as Legendary");
         peacekeeper.HasSubtype(CardSubtype.Human).Should().BeTrue();
         peacekeeper.HasSubtype(CardSubtype.Cleric).Should().BeTrue();
-        peacekeeper.ManaCost.Should().Be("{1}{W}{W}");
-        peacekeeper.ManaCostValue.Generic.Should().Be(1);
-        peacekeeper.ManaCostValue.White.Should().Be(2);
+        peacekeeper.ManaCost.Should().Be("{2}{W}");
+        peacekeeper.ManaCostValue.Generic.Should().Be(2);
+        peacekeeper.ManaCostValue.White.Should().Be(1);
         peacekeeper.Power.Should().Be(3);
         peacekeeper.Toughness.Should().Be(3);
         peacekeeper.Owner.Should().BeSameAs(_alice);

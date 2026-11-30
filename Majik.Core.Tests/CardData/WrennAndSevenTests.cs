@@ -46,12 +46,12 @@ public class WrennAndSevenTests
     }
 
     [Fact]
-    public void WrennAndSeven_IsLegendaryPlaneswalker_Wrenn_5Loyalty_AtCost4G()
+    public void WrennAndSeven_IsLegendaryPlaneswalker_Wrenn_5Loyalty_AtCost3GG()
     {
         var wrenn = WrennAndSevenFactory.Create(_alice);
 
         wrenn.Name.Should().Be("Wrenn and Seven");
-        wrenn.ManaCost.Should().Be("{4}{G}");
+        wrenn.ManaCost.Should().Be("{3}{G}{G}");
         wrenn.HasType(CardType.Planeswalker).Should().BeTrue();
         wrenn.HasSupertype(CardSupertype.Legendary).Should().BeTrue();
         wrenn.HasSubtype(CardSubtype.Wrenn).Should().BeTrue();
