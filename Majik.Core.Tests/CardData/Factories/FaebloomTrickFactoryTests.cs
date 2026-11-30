@@ -74,7 +74,7 @@ public class FaebloomTrickFactoryTests
         card.HasType(CardType.Instant).Should().BeTrue();
         CardColors.GetColors(card).Should().ContainSingle()
             .Which.Should().Be(ManaColor.Blue, "single {U} pip — mono-blue (CR 202.2c)");
-        card.ManaCostValue.TotalValue.Should().Be(2, "CR 202.3 — {1}{U} has mana value 2");
+        card.ManaCostValue.TotalValue.Should().Be(3, "CR 202.3 — {2}{U} has mana value 3");
         card.Owner.Should().BeSameAs(_alice);
         card.Controller.Should().BeSameAs(_alice);
     }

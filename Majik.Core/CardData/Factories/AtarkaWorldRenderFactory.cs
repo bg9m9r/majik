@@ -64,7 +64,7 @@ namespace Majik.Core.CardData.Factories;
 public static class AtarkaWorldRenderFactory
 {
     public const string CardName = "Atarka, World Render";
-    public const string PrintedManaCost = "{5}{R}{R}";
+    public const string PrintedManaCost = "{5}{R}{G}";
     public const int Power = 6;
     public const int Toughness = 4;
 
