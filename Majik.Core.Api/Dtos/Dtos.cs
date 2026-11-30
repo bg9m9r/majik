@@ -607,13 +607,60 @@ public sealed record AttackerBlockRuleDto(
 /// form; <c>{0}</c> when it covers everything.</param>
 /// <param name="AutoPayAvailable">Whether a <c>ChooseManaCommand</c> with no
 /// sources (auto-pay) pays the cost.</param>
+/// <param name="PayableSources">#3916 — the permanents a <c>ChooseManaCommand</c>
+/// may name: each makes mana this cost still needs through an ability whose
+/// mana may be spent on it, and naming listed sources that pay together is
+/// accepted. Naming any other permanent is refused with
+/// <see cref="Majik.Core.Api.ManaPaymentRefusedException"/>. Light only these. Empty when no
+/// named answer can pay. Null when the seat was not given the list.</param>
+/// <param name="AutoPayUnavailableReason">#3916 — when <paramref name="AutoPayAvailable"/>
+/// is false, why; null otherwise. An empty answer is then refused with it,
+/// unless no source can pay at all (the cast is then reversed).</param>
 public sealed record ManaPaymentViewDto(
     Guid? StackEntryId,
     Guid SourceCardId,
     string SourceName,
     string TotalCost,
     string RemainingCost,
-    bool AutoPayAvailable);
+    bool AutoPayAvailable,
+    IReadOnlyList<ManaSourceOptionDto>? PayableSources = null,
+    ManaPaymentProblemDto? AutoPayUnavailableReason = null);
+
+/// <summary>#3916 — a permanent a mana prompt accepts as a source
+/// (<see cref="ManaPaymentViewDto.PayableSources"/>).</summary>
+/// <param name="PermanentId">The id a <c>ChooseManaCommand</c> names.</param>
+/// <param name="Name">The permanent's name.</param>
+/// <param name="Produces">What each of its mana abilities that can help makes,
+/// brace form (<c>{B}</c>, <c>{C}</c>); <c>{?}</c> for an ability whose amount
+/// is known only when it is activated.</param>
+/// <param name="SpendsPermanent">Paying with it sacrifices it (an Eldrazi
+/// Spawn, a Treasure): mark it apart from a land.</param>
+/// <param name="CostNote">What using it costs beyond tapping it, to show as it
+/// is ("Sacrifices Eldrazi Spawn"); null when nothing more.</param>
+public sealed record ManaSourceOptionDto(
+    Guid PermanentId,
+    string Name,
+    IReadOnlyList<string> Produces,
+    bool SpendsPermanent,
+    string? CostNote);
+
+/// <summary>#3916 — why auto-pay is unavailable, or why named sources were
+/// refused (<see cref="Majik.Core.Api.ManaPaymentRefusedException.Problem"/>).</summary>
+/// <param name="Kind">One of: <c>WouldSacrifice</c> (only a source that
+/// sacrifices itself can pay), <c>WouldSacrificeOrDiscard</c> (only a source
+/// whose ability sacrifices or discards something else), <c>RestrictedMana</c>
+/// (the mana may not be spent on this, CR 106.4), <c>NeedsChoice</c> (a
+/// Phyrexian pip: mana or 2 life, CR 107.4f), <c>SourceSpentByCost</c> (the
+/// permanent the cost itself taps or sacrifices, CR 602.2b),
+/// <c>TooFewSources</c>, <c>SourceCannotPay</c> (a named source cannot pay any
+/// of this), <c>SourcesDoNotPay</c> (the named sources do not pay it all).
+/// New kinds may be added; show <paramref name="Text"/> for any kind.</param>
+/// <param name="PermanentIds">The permanents it is about, to highlight; may be empty.</param>
+/// <param name="Text">To show as it is.</param>
+public sealed record ManaPaymentProblemDto(
+    string Kind,
+    IReadOnlyList<Guid> PermanentIds,
+    string Text);
 
 /// <summary>One mode on <see cref="PromptDto.ModeOptions"/>.</summary>
 /// <param name="Index">Zero-based printed index; the value <c>ChooseModeCommand.ModeIndex</c> accepts.</param>

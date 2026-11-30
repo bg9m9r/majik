@@ -174,20 +174,13 @@ public static class ChandraTorchOfDefianceFactory
         }));
 
         // -- −3: Chandra deals 4 damage to target creature. --------------------
-        // CR 606 (loyalty) + CR 119 (damage). v1 picks the first creature from
-        // the resolver (no agent target prompt yet — see class xmldoc).
-        chandra.AddAbility(new LoyaltyAbility(chandra, -3, () =>
-        {
-            var candidates = targetCreatureResolver?.Invoke();
-            if (candidates == null) return;
-            foreach (var creature in candidates)
-            {
-                if (creature == null) continue;
-                if (creature.Zone != ZoneType.Battlefield) continue;
-                Fx.DealDamageAny(creature, Minus3Damage);
-                return; // "target creature" — a single creature.
-            }
-        }));
+        // CR 606 (loyalty) + CR 119 (damage). The target is chosen as the
+        // ability is activated (CR 602.2b, #3919); the resolver is the legacy
+        // direct-activation fallback.
+        chandra.AddAbility(TargetedLoyalty.Create(chandra, -3,
+            LoyaltyTarget.Creature("Chandra deals 4 damage to target creature", BotIntent.Removal),
+            (_, targets) => Fx.DealDamageAny(targets[0], Minus3Damage),
+            () => targetCreatureResolver?.Invoke()));
 
         // -- −7: You get an emblem with "Whenever you cast a spell, this emblem
         //    deals 5 damage to any target." ------------------------------------
