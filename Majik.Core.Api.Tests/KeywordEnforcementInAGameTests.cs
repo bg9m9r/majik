@@ -472,6 +472,7 @@ public partial class FactorySpellsInAGameTests
 
     [Fact]
     [ProvesKeywordMechanism(KE.ProtectionRule, "Kor Firewalker", "Protection from red")]
+    [Validates("Kor Firewalker", 1)]
     public async Task KorFirewalker_IsNotOfferedToARedBolt()
     {
         var alice = new Seat { Hand = ["Lightning Bolt"], Lands = [CardSubtype.Mountain] };
