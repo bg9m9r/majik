@@ -75,8 +75,8 @@ Pick Your Poison	3	FactorySpellsInAGameTests.PickYourPoison_EnchantmentMode_BobS
 Pick Your Poison	4	FactorySpellsInAGameTests.PickYourPoison_FlyingMode_BobSacrificesTheFlyerHeChooses	• Each opponent sacrifices a creature with flying of their choice.
 Plague Engineer	0	-	{2}{B} Creature — Phyrexian Carrier 2/2
 Plague Engineer	1	-	Deathtouch
-Plague Engineer	2	-	As this creature enters, choose a creature type.
-Plague Engineer	3	-	Creatures of the chosen type your opponents control get -1/-1.
+Plague Engineer	2	FactorySpellsInAGameTests.PlagueEngineer_AliceChoosesBear_TheBearsShrinks_TheElvesLive, FactorySpellsInAGameTests.PlagueEngineer_AliceChoosesElf_OnlyTheOpponentsElvesGetMinusOne	As this creature enters, choose a creature type.
+Plague Engineer	3	FactorySpellsInAGameTests.PlagueEngineer_AliceChoosesBear_TheBearsShrinks_TheElvesLive, FactorySpellsInAGameTests.PlagueEngineer_AliceChoosesElf_OnlyTheOpponentsElvesGetMinusOne, FactorySpellsInAGameTests.PlagueEngineer_LeavesTheBattlefield_TheMinusOneEnds	Creatures of the chosen type your opponents control get -1/-1.
 Sheoldred's Edict	0	FactorySpellsInAGameTests.SheoldredsEdict_Characteristics_TwoManaOneBlack_AnInstant	{1}{B} Instant
 Sheoldred's Edict	1	FactorySpellsInAGameTests.SheoldredsEdict_CreatureTokenMode_SacrificesATokenAndSparesTheCard, FactorySpellsInAGameTests.SheoldredsEdict_NontokenCreatureMode_BobChoosesAmongHisNontokenCreaturesOnly, FactorySpellsInAGameTests.SheoldredsEdict_PlaneswalkerMode_BobSacrificesThePlaneswalkerHeChooses	Choose one —
 Sheoldred's Edict	2	FactorySpellsInAGameTests.SheoldredsEdict_NontokenCreatureMode_BobChoosesAmongHisNontokenCreaturesOnly	• Each opponent sacrifices a nontoken creature of their choice.

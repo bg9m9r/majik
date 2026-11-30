@@ -79,6 +79,40 @@ public static class PlagueEngineerFactory
 
     private sealed class ChoiceBox { public CardSubtype Value; }
 
+    // #4142 — the live game's choice, made as the card enters.
+    private static readonly
+        System.Runtime.CompilerServices.ConditionalWeakTable<Creature, CreatureTypeChoice>
+        _liveChoice = new();
+
+    /// <summary>
+    /// #4142 — the live game's Plague Engineer. CR 614.12: as it enters, its
+    /// controller is asked for a creature type
+    /// (<see cref="ChooseCreatureTypeReplacement"/>, every type in the pool,
+    /// the opponents' most common types first). While it is on the
+    /// battlefield, creatures of that type its controller's opponents control
+    /// get -1/-1 (CR 613.4c). A type with no <see cref="CardSubtype"/> value
+    /// yet (#4128) is offered but matches nothing.
+    /// </summary>
+    public static Creature Create(Majik.Core.CardData.CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        var card = Create(ctx.Owner, continuousEffects: null, typeChooser: null);
+        var choice = new CreatureTypeChoice();
+        _liveChoice.Add(card, choice);
+        s.Replacements.Register(new ChooseCreatureTypeReplacement(card, choice, s.Players, againstOpponents: true));
+        ctx.WhileOnBattlefield(card, () =>
+        {
+            if (choice.Subtype is not { } chosen) return () => { };
+            var debuff = new LordStaticEffect(
+                source: card, matchingSubtype: chosen, power: -1, toughness: -1,
+                grantedKeywords: null, includeSelf: false, opponentsOnly: true);
+            s.Effects.Register(debuff);
+            return () => s.Effects.Unregister(debuff);
+        });
+        return card;
+    }
+
     /// <summary>
     /// Construct a Plague Engineer with no live continuous-effects wiring
     /// and no ETB type choice resolved. Suitable for card-shape /
@@ -105,7 +139,7 @@ public static class PlagueEngineerFactory
     /// <param name="typeChooser">Resolves the chosen creature subtype
     /// at ETB time. Called with the Plague Engineer's controller. May
     /// be null — no live debuff (no chosen type means no scope).</param>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         ContinuousEffectsService? continuousEffects,
         Func<Player, CardSubtype>? typeChooser)
@@ -165,6 +199,7 @@ public static class PlagueEngineerFactory
     public static CardSubtype? GetChosenType(Creature plagueEngineer)
     {
         ArgumentNullException.ThrowIfNull(plagueEngineer);
+        if (_liveChoice.TryGetValue(plagueEngineer, out var live)) return live.Subtype;
         return _chosenType.TryGetValue(plagueEngineer, out var box) ? box.Value : null;
     }
 }

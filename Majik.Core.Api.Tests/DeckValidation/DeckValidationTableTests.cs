@@ -25,7 +25,8 @@ public class DeckValidationTableTests(ITestOutputHelper output)
         ["Burn"] = 43,
         // #3961: Assaultron Invader lines 0-3 proved (71, -4); #3538: seven
         // spell lines proved (67, -7); #3991: Yawgmoth line 1, protection from Humans (60, -1).
-        ["Yawg"] = 59,
+        // #4142: Plague Engineer lines 2 and 3 proved (main 59, -2).
+        ["Yawg"] = 57,
     };
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
