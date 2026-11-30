@@ -67,7 +67,7 @@ public static class BoonReflectionFactory
     /// on Boon Reflection being on the battlefield. Without a bus only
     /// the structural shape is wired.
     /// </summary>
-    public static Enchantment Create(Player owner, ReplacementBus? replacements)
+    internal static Enchantment Create(Player owner, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -80,18 +80,34 @@ public static class BoonReflectionFactory
         // matches the controller as the gain target AND requires Boon
         // Reflection to still be on the battlefield.
         // ----------------------------------------------------------------
-        if (replacements != null)
-        {
-            replacements.Register<LifeGainIntent>(new LambdaReplacement<LifeGainIntent>(
-                applies: (intent, _) =>
-                    intent.Amount > 0
-                    && ReferenceEquals(intent.Target, card.Controller)
-                    && card.Zone == ZoneType.Battlefield,
-                replace: (intent, _) => intent with { Amount = intent.Amount * 2 },
-                oneShot: false,
-                tag: card));
-        }
+        if (replacements != null) Doubler(replacements, card);
 
         return card;
+    }
+
+    /// <summary>
+    /// The live game's build (#3887): the doubling is on the game's
+    /// replacement bus while Boon Reflection is on the battlefield (CR 611.3a).
+    /// </summary>
+    public static Enchantment Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var card = Create(ctx.Owner, replacements: null);
+        ctx.WhileOnBattlefield(card, () => Doubler(ctx.Services.Replacements, card));
+        return card;
+    }
+
+    private static Action Doubler(ReplacementBus replacements, Enchantment card)
+    {
+        var doubler = new LambdaReplacement<LifeGainIntent>(
+            applies: (intent, _) =>
+                intent.Amount > 0
+                && ReferenceEquals(intent.Target, card.Controller)
+                && card.Zone == ZoneType.Battlefield,
+            replace: (intent, _) => intent with { Amount = intent.Amount * 2 },
+            oneShot: false,
+            tag: card);
+        replacements.Register<LifeGainIntent>(doubler);
+        return () => replacements.Unregister<LifeGainIntent>(doubler);
     }
 }
