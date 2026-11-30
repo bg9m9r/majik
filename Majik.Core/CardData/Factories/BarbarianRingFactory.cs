@@ -93,7 +93,7 @@ public static class BarbarianRingFactory
             controller: owner,
             manaGenerated: mana,
             canActivateCheck: () => !land.IsTapped,
-            additionalCostPayer: p => p.LoseLife(1)));
+            additionalCostPayer: ManaAbilityCosts.DealsDamage(1)));
 
         // ----------------------------------------------------------------
         // Threshold — {R}, {T}, Sacrifice Barbarian Ring:

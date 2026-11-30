@@ -99,6 +99,10 @@ public sealed class ResolutionPaymentClassGuardTests
         ["Majik.Core/Game/TurnDriver.cs"] = (3, CastCost),
         ["Majik.Core/Primitives/ResolutionPayment.cs"] = (2, "the helper itself: the pool check with no seat to ask, and before auto-pay"),
         ["Majik.Core/Keywords/CyclingAbility.cs"] = (1, ItsOwnCost),
+        ["Majik.Core/Abilities/ManaAbilityCost.cs"] = (1, ItsOwnCost),
+        ["Majik.Core/CardData/OracleManaBinder.cs"] = (2, ItsOwnCost),
+        ["Majik.Core/CardData/Factories/ChromaticStarFactory.cs"] = (2, ItsOwnCost),
+        ["Majik.Core/Costs/ManaPaymentCostedSources.cs"] = (1, "whether the floating pool already pays a cast cost before auto-pay is asked (#4023; not a payment)"),
         ["Majik.Core/Rules/RulesEngine.cs"] = (1, ItsOwnCost),
     };
 

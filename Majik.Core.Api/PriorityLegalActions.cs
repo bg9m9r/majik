@@ -457,8 +457,9 @@ public static class PriorityLegalActions
     /// <summary>One untapped permanent's mana capability (each source taps once).</summary>
     private sealed record ManaSource(Permanent Permanent, IReadOnlyList<IManaAbility> Abilities)
     {
-        public IReadOnlyList<ManaCost> Outputs { get; } = Abilities.Select(a => a.ManaGenerated).ToList();
-        public int MaxTotal => Outputs.Count == 0 ? 0 : Outputs.Max(o => o.TotalValue);
+        // #3949 — net of what an ability costs in mana (a Signet adds one).
+        public int MaxTotal => Abilities.Count == 0 ? 0
+            : Abilities.Max(a => a.ManaGenerated.TotalValue - (a.ExtraCost?.Mana?.CheapestTotal ?? 0));
 
         /// <summary>CR 106.4 — this source with only the abilities whose mana
         /// <paramref name="spend"/> may spend; null when none is left.</summary>
@@ -478,7 +479,7 @@ public static class PriorityLegalActions
         {
             if (card is not Permanent perm || perm.IsTapped) continue;
             var abilities = Guard<IReadOnlyList<IManaAbility>>(perm, "mana source", () => EffectiveManaAbilities.For(perm, layers)
-                .Where(SafeCanActivate)
+                .Where(ManaPaymentResolver.CouldActivate)
                 .ToList(), fallback: Array.Empty<IManaAbility>());
             if (abilities.Count > 0) list.Add(new ManaSource(perm, abilities));
         }
@@ -504,8 +505,9 @@ public static class PriorityLegalActions
     /// colour-blind total check with Phyrexian pips payable by 2 life
     /// (CR 107.4f); spend restrictions on
     /// floating mana and the "spend as any
-    /// colour" permission are ignored; sources whose abilities have extra
-    /// costs (filter lands, painlands' life) count as their printed output.
+    /// colour" permission are ignored. An ability that costs mana (a filter
+    /// land, a Signet) is charged its cost (#3949); one that costs life counts
+    /// as its output.
     /// </summary>
     // CR 106.4 — casting reads the sources and the floating pool under the
     // spell's spend, as the payment does: Ancient Ziggurat's coloured mana
@@ -540,7 +542,7 @@ public static class PriorityLegalActions
         // unaffordable cards on a large board stays cheap.
         // A search over its budget has not shown the cost is unpayable
         // (issue 3611): the card stays offered, and the miss is reported.
-        var check = ManaPaymentResolver.CheckPayFrom(pool, sources.Select(s => s.Outputs).ToList(), cost);
+        var check = ManaPaymentResolver.CheckPayFromAbilities(pool, sources.Select(s => s.Abilities).ToList(), cost);
         if (check != PaymentCheck.Unknown) return check == PaymentCheck.Pays;
         GameFacade.ReportContainedFaultOnce(card, "PriorityLegalActions:payment-budget",
             new PaymentSearchBudgetExceededException(

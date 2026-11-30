@@ -63,6 +63,12 @@ public class ManaAbility : IManaAbility
     public SpendRestriction? SpendRestriction { get; }
 
     /// <inheritdoc/>
+    public ManaAbilityCost? ExtraCost { get; init; }
+
+    /// <inheritdoc/>
+    public bool HasAdditionalCost => _additionalCostPayer is not null;
+
+    /// <inheritdoc/>
     public bool CostSacrificesOrDiscards { get; init; }
 
     /// <inheritdoc/>
@@ -208,6 +214,7 @@ public class ManaAbility : IManaAbility
         _manaGenerator = manaGenerator ?? throw new ArgumentNullException(nameof(manaGenerator));
         _canActivateCheck = canActivateCheck ?? throw new ArgumentNullException(nameof(canActivateCheck));
         _additionalCostPayer = additionalCostPayer ?? throw new ArgumentNullException(nameof(additionalCostPayer));
+        ExtraCost = ManaAbilityCosts.DeclaredFor(additionalCostPayer);
         // Inspection seed (printed amount) when provided so pre-activation
         // readers (bot mana picker / UI mana-source hints) see the produced
         // colour; else Zero until the generator runs at Activate time. The
@@ -242,6 +249,7 @@ public class ManaAbility : IManaAbility
         ManaGenerated = manaGenerated ?? throw new ArgumentNullException(nameof(manaGenerated));
         _canActivateCheck = canActivateCheck ?? throw new ArgumentNullException(nameof(canActivateCheck));
         _additionalCostPayer = additionalCostPayer ?? throw new ArgumentNullException(nameof(additionalCostPayer));
+        ExtraCost = ManaAbilityCosts.DeclaredFor(additionalCostPayer);
         _manaGenerator = () => manaGenerated;
         _tapsAsCost = true;
     }
@@ -277,6 +285,7 @@ public class ManaAbility : IManaAbility
         ManaGenerated = manaGenerated ?? throw new ArgumentNullException(nameof(manaGenerated));
         _canActivateCheck = canActivateCheck ?? throw new ArgumentNullException(nameof(canActivateCheck));
         _additionalCostPayer = additionalCostPayer ?? throw new ArgumentNullException(nameof(additionalCostPayer));
+        ExtraCost = ManaAbilityCosts.DeclaredFor(additionalCostPayer);
         _manaGenerator = () => manaGenerated;
         _tapsAsCost = tapsAsCost;
     }

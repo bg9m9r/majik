@@ -48,6 +48,43 @@ public static class SpellSupport
         return definitions(card, caster) is null;
     }
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> CastableByName = new(StringComparer.Ordinal);
+
+    private static readonly Lazy<(Func<ICard, Player, Majik.Core.Stack.Stack?, SpellDefinition?>? Resolve, Player Caster)> GameDefinitions = new(() =>
+    {
+        var caster = new Player("Caster");
+        var services = Majik.Core.CardData.GameServices.Scratch(() => new[] { caster });
+        return (Majik.Core.CardData.SpellDefinitionResolverFactory.Create(new Majik.Core.CardData.EmbeddedCardRepository(), services), caster);
+    });
+
+    /// <summary>
+    /// #3963 — whether <paramref name="card"/> can be cast in a game at all:
+    /// false for an instant or sorcery the game's spell-definition resolver
+    /// (<see cref="Majik.Core.CardData.SpellDefinitionResolverFactory"/>, the
+    /// same one a game's cast options read through
+    /// <see cref="FrontFaceIsUnsupported"/>) has no definition for. A cast
+    /// option keyword on such a spell (flashback, spectacle) is never offered,
+    /// so it is not proven. Cached by name: the resolver binds by name.
+    /// </summary>
+    public static bool HasADefinitionInAGame(ICard card)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        if (!card.HasType(CardType.Instant) && !card.HasType(CardType.Sorcery)) return true;
+        return CastableByName.GetOrAdd(card.Name, _ =>
+        {
+            var (resolve, caster) = GameDefinitions.Value;
+            if (resolve is null) return true;
+            try
+            {
+                return resolve(card, caster, null) is not null;
+            }
+            catch (InvalidOperationException)
+            {
+                return false;
+            }
+        });
+    }
+
     /// <summary>
     /// The spell cannot be cast now: it is unsupported
     /// (<see cref="IsUnsupported"/>), or an additional cost its definition

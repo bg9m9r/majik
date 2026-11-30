@@ -224,6 +224,7 @@ public static class StateSnapshotter
         if (card is Permanent { IsFaceDown: true, Zone: ZoneType.Battlefield } faceDown)
             return SnapshotFaceDown(faceDown, f, imprinted, viewer);
 
+        var keywords = SplitKeywords(card);
         return new CardSnapshotDto(
             InstanceId: card.InstanceId,
             Name: card.Name,
@@ -237,7 +238,8 @@ public static class StateSnapshotter
             ProducedManaColors: f.ProducedManaColors,
             Counters: f.Counters,
             ImprintedCards: imprinted,
-            Keywords: SnapshotKeywords(card));
+            Keywords: keywords.Enforced,
+            UnprovenKeywords: keywords.Unproven);
     }
 
     /// <summary>
@@ -257,6 +259,7 @@ public static class StateSnapshotter
     {
         var looks = MayLookAt(perm, viewer);
         var represented = RepresentedCard(perm);
+        var keywords = SplitKeywords(perm);
         return new CardSnapshotDto(
             InstanceId: perm.InstanceId,
             Name: looks ? represented.Name : FaceDownName,
@@ -273,7 +276,8 @@ public static class StateSnapshotter
             Counters: f.Counters,
             ImprintedCards: imprinted,
             IsFaceDown: true,
-            Keywords: SnapshotKeywords(perm),
+            Keywords: keywords.Enforced,
+            UnprovenKeywords: keywords.Unproven,
             FaceDownCard: looks && !ReferenceEquals(represented, perm)
                 ? SnapshotCard(represented, includeImprints: false, viewer: null)
                 : null);
@@ -462,9 +466,21 @@ public static class StateSnapshotter
     /// carries it ("Ward 2"); protection from a quality is listed as
     /// "Protection from …" (CR 702.16). Engine marker keywords are left out.
     /// </summary>
-    internal static IReadOnlyList<string> SnapshotKeywords(ICard card)
+    internal static IReadOnlyList<string> SnapshotKeywords(ICard card) => SplitKeywords(card).Enforced;
+
+    /// <summary>
+    /// #3963 — <paramref name="card"/>'s keywords split in two: those an
+    /// engine mechanism is proven to enforce for this card
+    /// (<see cref="KeywordEnforcement.EnforcedBy"/>, each mechanism with a
+    /// real-game test per keyword), and the rest: no proof that the engine
+    /// enforces them; they may work. A client shows the second list as text,
+    /// not as a proven keyword.
+    /// </summary>
+    internal static (IReadOnlyList<string> Enforced, IReadOnlyList<string> Unproven) SplitKeywords(ICard card)
     {
         var printed = card.Abilities.OfType<KeywordAbility>().ToList();
+        var unproven = new List<string>();
+        bool LabelOnly(string name) => KeywordEnforcement.EnforcedBy(card, name) is null;
         IEnumerable<string> names = card is Permanent { ActiveEffects: { } fx, Zone: ZoneType.Battlefield } perm
             ? fx.Compute(perm).Keywords
             : printed.Select(k => k.Keyword);
@@ -478,7 +494,12 @@ public static class StateSnapshotter
             if (!KeywordNames.TryCanonical(name, out var shown)) continue;
             var arg = printed.FirstOrDefault(k => k.Arg is not null
                 && string.Equals(k.Keyword, name, StringComparison.OrdinalIgnoreCase))?.Arg;
-            Add(arg is int n ? $"{shown} {n}" : shown);
+            var display = arg is int n ? $"{shown} {n}" : shown;
+            if (LabelOnly(name))
+            {
+                if (!unproven.Contains(display, StringComparer.OrdinalIgnoreCase)) unproven.Add(display);
+            }
+            else Add(display);
         }
         foreach (var p in card.Abilities.OfType<ProtectionAbility>().Where(p => p.IsCurrentlyActive))
         {
@@ -488,7 +509,8 @@ public static class StateSnapshotter
                     && r.Contains(p.Quality, StringComparison.OrdinalIgnoreCase))) continue;
             if (KeywordNames.TryCanonical("Protection from " + p.Quality, out var shown)) Add(shown);
         }
-        return result;
+        unproven.RemoveAll(n => result.Contains(n, StringComparer.OrdinalIgnoreCase));
+        return (result, unproven);
     }
 
     private static AbilityDto SnapshotAbility(IAbility ability) => ability switch
