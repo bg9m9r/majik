@@ -31,9 +31,26 @@ public static class PrintedCastCosts
     /// turn that every "lost life this turn" check reads.
     /// </summary>
     public static SpectacleAlternativeCost? Spectacle(ICard card, Player caster, IReadOnlyList<Player> allPlayers) =>
-        card is Card { PrintedSpectacleCost: { } cost }
+        SpectacleCost(card) is { } cost
             ? new SpectacleAlternativeCost(cost, allPlayers.Where(p => !ReferenceEquals(p, caster)).ToList())
             : null;
+
+    /// <summary>CR 702.118a — the printed spectacle cost the cast options
+    /// offer, or null. The one read of it (#3963: the keyword table reads
+    /// this too).</summary>
+    public static ValueObjects.ManaCost? SpectacleCost(ICard card) =>
+        card is Card { PrintedSpectacleCost: { } cost } ? cost : null;
+
+    /// <summary>CR 702.62a — the printed suspend the cast options offer from
+    /// hand, or null.</summary>
+    public static SuspendAlternativeCost? Suspend(ICard card) =>
+        card is Card { PrintedSuspend: { } suspend } ? suspend : null;
+
+    /// <summary>CR 702.34a — the printed flashback the cast options offer
+    /// from the graveyard, or null (a flashback whose cost has a part the
+    /// engine cannot charge is never offered).</summary>
+    public static CardData.FlashbackDescriptor? Flashback(ICard card) =>
+        card is Card { PrintedFlashback: { UnsupportedCost: null } printed } ? printed : null;
 
     /// <summary>
     /// CR 702.74a — the evoke costs <paramref name="caster"/> could cast

@@ -62,6 +62,7 @@ public class StaticEffectsAfterADeathInAGameTests
     /// cast must not end it.
     /// </summary>
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.ProvesKeywordMechanism("equip", "Bonesplitter", "Equip")]
     public async Task Bonesplitter_CastAfterACreatureDied_GivesTheEquippedCreaturePlusTwo()
     {
         var t = LiveTable.Create(

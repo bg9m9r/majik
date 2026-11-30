@@ -101,6 +101,7 @@ public sealed class ProtectionQualityGuardTests
         ["CardData/KeywordBinder.cs"] = "binds printed protection from the card data, skipping qualities already bound",
         ["Abilities/KeywordNames.cs"] = "keyword-name parsing ('Protection from X' is the Protection keyword)",
         ["CardData/Parsing/KeywordRegistry.cs"] = "the keyword's reminder text",
+        ["Abilities/KeywordEnforcement.cs"] = "the keyword classifier (#3963): whether the card's protection abilities hold every printed quality, for display and deck coverage only",
     };
 
     [Fact]

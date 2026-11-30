@@ -139,11 +139,11 @@ public static class WallOfRootsFactory
             controller: owner,
             manaGenerated: ManaCost.Parse("{G}"),
             canActivateCheck: () => usedThisTurn[0] == 0,
-            additionalCostPayer: _ =>
+            additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Puts a -0/-1 counter on it"), _ =>
             {
                 card.Counters.Add(CounterType.MinusZeroMinusOne, 1);
                 usedThisTurn[0] = 1;
-            },
+            }),
             tapsAsCost: false));
 
         // CR 500.1 — reset the per-turn activation lock at the start of

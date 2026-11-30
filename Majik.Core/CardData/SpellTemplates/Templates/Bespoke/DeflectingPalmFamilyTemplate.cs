@@ -114,23 +114,22 @@ public sealed class DeflectingPalmFamilyTemplate : ISpellTemplate
             TargetRequests: Array.Empty<TargetRequest>(),
             EffectFactory: _ => new IEffect[] { new Effect("deflecting-palm-family", () =>
             {
-                var onPrevent = BuildRider(riderKind, caster);
+                var onPrevent = BuildRider(riderKind, caster, (object?)ctx.Card ?? caster);
                 bus.Register(new PreventNextDamageFromChosenSourceShield(caster, onPrevent));
             }) });
     }
 
-    private static Action<int, DamageIntent>? BuildRider(string riderKind, Player caster) =>
+    private static Action<int, DamageIntent>? BuildRider(string riderKind, Player caster, object spellSource) =>
         riderKind switch
         {
             RiderBounce => (amount, intent) =>
             {
-                // CR 615 — the "bounce damage" rider is itself a damage
-                // event from the spell to the source's controller. v1
-                // shortcut: drop the controller's life directly. A future
-                // pass should route this through ReplacementBus so it
-                // composes with other prevention shields.
+                // CR 615 / 119 — the "bounce damage" rider is itself a damage
+                // event, from the spell (Deflecting Palm) to the prevented
+                // source's controller, through the one damage funnel (#3991).
                 var controller = ResolveSourceController(intent.Source);
-                if (controller is not null && amount > 0) controller.LoseLife(amount);
+                if (controller is not null && amount > 0)
+                    Majik.Core.Effects.DamageFunnel.Deal(controller, amount, spellSource);
             },
             RiderRedBounce => null, // lossy — needs source-color introspection
             RiderGainLife => (amount, _) =>

@@ -25,6 +25,10 @@ namespace Majik.Core.Game;
 /// (<see cref="AdditionalCostChooserPrompt"/>). A cancel throws
 /// <see cref="CastCancelledException"/> before anything is paid, which backs
 /// out of the cast or activation (CR 732.1).</para>
+///
+/// <para>"Discard a card" as an activation cost (<see cref="DiscardACardCost"/>,
+/// CR 602.2b, 601.2h) is asked here too: the player chooses which card from
+/// their hand, and the pick is stamped on <see cref="DiscardACardCost.Target"/>.</para>
 /// </summary>
 public static class SacrificeCostPrompt
 {
@@ -41,7 +45,55 @@ public static class SacrificeCostPrompt
         {
             if (cost is ISacrificeChoiceCost choice)
                 await ChooseAsync(choice, cost.Description, actor, ability.Source, agent, ctx, ct).ConfigureAwait(false);
+            // CR 602.2b, 601.2h — "Discard a card" as a cost: the player chooses
+            // which card (Yawgmoth's proliferate, Hazoret, Glint-Horn).
+            else if (cost is DiscardACardCost discard)
+                await PromptDiscardAsync(actor, discard, agent, ctx, ct).ConfigureAwait(false);
         }
+    }
+
+    private static async Task PromptDiscardAsync(
+        Player actor,
+        DiscardACardCost discard,
+        IPlayerAgent agent,
+        GameContext ctx,
+        CancellationToken ct)
+    {
+        var hand = actor.Zones.Hand.GetCards().ToList();
+        if (hand.Count == 0) return; // unaffordable — handled upstream.
+        if (hand.Count == 1)
+        {
+            discard.Target = hand[0];
+            return;
+        }
+
+        // A cost discard of exactly one card; bots answer with
+        // DiscardCostPolicy (BotIntent.DiscardCost and the chooser).
+        var req = new ChoiceRequest(
+            Kind: ChoiceKind.PickN,
+            Description: $"Choose a card to discard ({discard.Description})",
+            Min: 1,
+            Max: 1,
+            Candidates: hand.Cast<object>().ToList(),
+            Intent: BotIntent.DiscardCost,
+            Optional: false)
+        {
+            Chooser = actor,
+            // CR 732.1 — nothing is paid yet, so the player may back out
+            // (Insolent Neonate, Psychic Frog: no mana step to cancel at).
+            Cancellable = true,
+        };
+
+        // A cancel (CastCancelledException) propagates: the dispatcher treats
+        // the activation as never made.
+        var chosen = await agent.ChooseAsync(ctx, req, ct).ConfigureAwait(false);
+        var picks = chosen.OfType<ICard>().ToList();
+        // An empty or invalid answer is not a choice: no card is substituted;
+        // the activation is reversed before anything is paid (CR 732.1).
+        // (A person's prompt already refuses such an answer at Submit.)
+        if (picks.Count != 1 || !hand.Contains(picks[0]))
+            throw new CastCancelledException();
+        discard.Target = picks[0];
     }
 
     /// <summary>

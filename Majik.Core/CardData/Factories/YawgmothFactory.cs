@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Effects;
 using Majik.Core.Costs;
 using Majik.Core.Counters;
 using Majik.Core.Events;
@@ -88,9 +89,15 @@ namespace Majik.Core.CardData.Factories;
 ///   targeting, attachment and combat damage work. Noncombat ability damage is
 ///   prevented only once bg9m9r/majik#3991 routes it through the replacement
 ///   bus.
-/// - <b>"{B}{B}, Discard a card: Proliferate."</b>: the second activated
-///   ability is not modelled — no Proliferate primitive exists in the engine
-///   today (CR 701.27). Deferred alongside the other counter-manipulation gaps.
+///
+/// ## "{B}{B}, Discard a card: Proliferate."
+/// - The second activated ability: {B}{B} and a discard as costs (the player
+///   chooses the card, <see cref="Majik.Core.Game.SacrificeCostPrompt"/>; the
+///   discard goes through <see cref="Fx.DiscardCard"/>, so madness applies),
+///   and the engine's one proliferate primitive,
+///   <see cref="Majik.Core.Primitives.Proliferate"/> (CR 701.34), on
+///   resolution. Its effect reads the controller off the resolution context,
+///   so it is rebind-safe like the first ability.
 /// ## Sacrifice cost — prompted (the fix)
 /// - The "Sacrifice another creature" cost now implements
 ///   <see cref="Costs.ISacrificeChoiceCost"/>, so the activation
@@ -115,13 +122,13 @@ public static class YawgmothFactory
     public static Creature Create(CardBuildContext ctx)
     {
         ArgumentNullException.ThrowIfNull(ctx);
-        return Build(ctx.Owner, ctx.Services.EventBus);
+        return Build(ctx.Owner, ctx.Services.EventBus, ctx.Services.Replacements);
     }
 
     /// <summary>Canonical build — see class xmldoc.</summary>
-    public static Creature Create(Player owner) => Build(owner, eventBus: null);
+    public static Creature Create(Player owner) => Build(owner, eventBus: null, replacements: null);
 
-    private static Creature Build(Player owner, IEventBus? eventBus)
+    private static Creature Build(Player owner, IEventBus? eventBus, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -245,6 +252,24 @@ public static class YawgmothFactory
             });
 
         card.AddAbility(ability);
+
+        // ----------------------------------------------------------------
+        // "{B}{B}, Discard a card: Proliferate." (CR 602, 701.34). No target.
+        // ----------------------------------------------------------------
+        var proliferateEffect = new Majik.Core.Primitives.ProliferateEffect(
+            $"{CardName}: proliferate",
+            () => owner, replacements, eventBus);
+
+        card.AddAbility(new ActivatedAbility(
+            source: card,
+            controller: owner,
+            costs: new ICost[]
+            {
+                new ManaCostCost("{B}{B}"),
+                new DiscardACardCost(),
+            },
+            effects: new IEffect[] { proliferateEffect },
+            rebindSafe: true));
         return card;
     }
 

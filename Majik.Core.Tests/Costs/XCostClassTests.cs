@@ -81,15 +81,18 @@ public class XCostClassTests(ITestOutputHelper output)
     /// the effect ignores it. Filed as #4000; shrink-only.</summary>
     private static readonly string[] XSpellsWhoseDefinitionIgnoresX =
     [
-        "Chord of Calling", "Disrupting Shoal", "Genesis Wave", "Kozilek's Command",
-        "March of Otherworldly Light", "Prismatic Ending", "Secure the Wastes",
+        // #3538: Disrupting Shoal, Genesis Wave, Kozilek's Command and March of
+        // Otherworldly Light bind by their factory definitions, which read X.
+        "Chord of Calling", "Prismatic Ending", "Secure the Wastes",
     ];
 
     /// <summary>Implemented spells whose definition reads X as mana while
     /// their mana cost has no {X}. Allowed only when X comes from an
     /// alternative cost: Avacyn's Judgment's madness cost is {X}{R}; cast for
-    /// {1}{R} it has no X (SpellX.Unannounced) and deals 2.</summary>
-    private static readonly string[] XDefinitionsWithoutAnXCost = ["Avacyn's Judgment"];
+    /// {1}{R} it has no X (SpellX.Unannounced) and deals 2. From Under the
+    /// Floorboards likewise: madness {X}{B}{B} makes X tokens, its {3}{B}{B}
+    /// cast makes three (#3538: it binds by its factory definition).</summary>
+    private static readonly string[] XDefinitionsWithoutAnXCost = ["Avacyn's Judgment", "From Under the Floorboards"];
 
     /// <summary>The permanents whose X does nothing yet
     /// (<see cref="SpellX.PermanentsWhoseXDoesNothing"/>: a bot pays X = 0

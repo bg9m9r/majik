@@ -127,7 +127,15 @@ public sealed record CardSnapshotDto(
     // keywords. Empty for a card with none, for a face-down permanent to a
     // player who may not look at it beyond what its face-down state grants,
     // and null only from constructions predating this field.
-    IReadOnlyList<string>? Keywords = null);
+    // #3963 — only the keywords a real-game test proves the engine enforces;
+    // the card's other printed keywords are in UnprovenKeywords instead.
+    IReadOnlyList<string>? Keywords = null,
+    // #3963 — keywords the card prints with no proof that the engine
+    // enforces them; they may work (Ward, Rebound, Living weapon, Exalted).
+    // A client shows them as printed text, not as proven keywords. Empty when
+    // every printed keyword is proven; null only from constructions
+    // predating this field.
+    IReadOnlyList<string>? UnprovenKeywords = null);
 
 public sealed record AbilityDto(string Kind, string Description, Guid? Id = null);
 
@@ -607,6 +615,13 @@ public sealed record AttackerBlockRuleDto(
 /// <param name="AutoPayUnavailableReason">#3916 — when <paramref name="AutoPayAvailable"/>
 /// is false, why; null otherwise. An empty answer is then refused with it,
 /// unless no source can pay at all (the cast is then reversed).</param>
+/// <param name="PhyrexianPips">CR 107.4f — the cost's Phyrexian pips in brace
+/// form (<c>{B/P}</c>), each payable with one mana of its colour or 2 life. A
+/// <c>ChooseManaCommand</c> names the ones paid with life by index in
+/// <c>PhyrexianLifePips</c>. Null when the cost has none.</param>
+/// <param name="LifeTotal">The paying player's life total, for the life choice
+/// (CR 119.4: N life can be paid only with N or more). Null when the cost has
+/// no Phyrexian pip.</param>
 public sealed record ManaPaymentViewDto(
     Guid? StackEntryId,
     Guid SourceCardId,
@@ -615,7 +630,10 @@ public sealed record ManaPaymentViewDto(
     string RemainingCost,
     bool AutoPayAvailable,
     IReadOnlyList<ManaSourceOptionDto>? PayableSources = null,
-    ManaPaymentProblemDto? AutoPayUnavailableReason = null);
+    ManaPaymentProblemDto? AutoPayUnavailableReason = null,
+    IReadOnlyList<string>? PhyrexianPips = null,
+    int? LifeTotal = null);
+
 
 /// <summary>#3916 — a permanent a mana prompt accepts as a source
 /// (<see cref="ManaPaymentViewDto.PayableSources"/>).</summary>
@@ -644,7 +662,9 @@ public sealed record ManaSourceOptionDto(
 /// Phyrexian pip: mana or 2 life, CR 107.4f), <c>SourceSpentByCost</c> (the
 /// permanent the cost itself taps or sacrifices, CR 602.2b),
 /// <c>TooFewSources</c>, <c>SourceCannotPay</c> (a named source cannot pay any
-/// of this), <c>SourcesDoNotPay</c> (the named sources do not pay it all).
+/// of this), <c>SourcesDoNotPay</c> (the named sources do not pay it all),
+/// <c>LifeNotPayable</c> (the pips named to pay with life are not this cost's,
+/// or that much life cannot be paid, CR 107.4f, 119.4).
 /// New kinds may be added; show <paramref name="Text"/> for any kind.</param>
 /// <param name="PermanentIds">The permanents it is about, to highlight; may be empty.</param>
 /// <param name="Text">To show as it is.</param>

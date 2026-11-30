@@ -43,6 +43,11 @@ public sealed class DampingSphereCappedManaAbility : IManaAbility
     public Player Controller => _inner.Controller;
     public ManaCost ManaGenerated => Cap(_inner.ManaGenerated);
     public bool CanActivate() => _inner.CanActivate();
+    // #4023 — the wrapped ability's costs are its costs.
+    public Majik.Core.Abilities.ManaAbilityCost? ExtraCost => _inner.ExtraCost;
+    public bool HasAdditionalCost => _inner.HasAdditionalCost;
+    public bool CostSacrificesOrDiscards => _inner.CostSacrificesOrDiscards;
+    public bool CostSacrificesOnlyItsSource => _inner.CostSacrificesOnlyItsSource;
 
     public ManaCost Activate()
     {

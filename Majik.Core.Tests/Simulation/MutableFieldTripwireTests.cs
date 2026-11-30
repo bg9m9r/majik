@@ -89,6 +89,7 @@ public sealed class MutableFieldTripwireTests
             "MadnessCastX",                         // COPIED (MadnessCastX = src.MadnessCastX — madness {X} pay-time stamp)
             "PendingDelveExiledCount",              // COPIED (PendingDelveExiledCount = src.PendingDelveExiledCount)
             "ReturnToHandOnResolution",             // COPIED (ReturnToHandOnResolution = src.ReturnToHandOnResolution)
+            "ShuffleIntoLibraryOnResolution",       // COPIED (ShuffleIntoLibraryOnResolution = src.ShuffleIntoLibraryOnResolution)
             "SelfManagesEntersWithCounters",        // COPIED (SelfManagesEntersWithCounters = src.SelfManagesEntersWithCounters — factory self-manages X counters)
             "RuntimeEscapeCost",                    // COPIED (immutable value-object ref)
             "RuntimeEscapeExileCount",              // COPIED (RuntimeEscapeExileCount = src.RuntimeEscapeExileCount)
@@ -181,6 +182,7 @@ public sealed class MutableFieldTripwireTests
             "_otherCounters",           // COPIED (foreach loop copies all entries)
 
             // ── auto-property backing fields (normalized) ────────────────────
+            "AutoPayKeepsLastLife",     // COPIED (clone.AutoPayKeepsLastLife = AutoPayKeepsLastLife, #4023)
             "Commander",                // SKIPPED-DEFER: CommanderState ref — commander format deferred for sim
             "CompanionUsedThisGame",    // COPIED (clone.CompanionUsedThisGame = CompanionUsedThisGame)
             "EnergyCounters",           // COPIED (clone.EnergyCounters = EnergyCounters)

@@ -90,6 +90,14 @@ public sealed record ChoiceRequest(
     // (SacrificeTradePolicy). Not shown to a person; null elsewhere.
 
     /// <summary>
+    /// The player making the choice, for a decision-maker whose answer depends
+    /// on whose objects the candidates are (proliferate, CR 701.34:
+    /// <see cref="ProliferatePolicy"/>). Not shown to a person; null where the
+    /// request does not need it.
+    /// </summary>
+    public Majik.Core.Players.Player? Chooser { get; init; }
+
+    /// <summary>
     /// The choice is made while announcing an activation, before anything is
     /// paid (a cost's choice: the card to discard, CR 602.2b), so the player
     /// may back out (CR 732.1): a person's prompt offers

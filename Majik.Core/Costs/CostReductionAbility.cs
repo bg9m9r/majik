@@ -68,6 +68,10 @@ public class CostReductionAbility : IAbility
 
     public string Description { get; }
 
+    /// <summary>#3963: the printed keyword this reduction is (affinity,
+    /// CR 702.41), or null. <see cref="Abilities.KeywordEnforcement"/> reads it.</summary>
+    public string? KeywordName { get; init; }
+
     public CostReductionAbility(int perInstance, Func<ICard, bool> predicate, string description)
     {
         if (perInstance <= 0) throw new ArgumentOutOfRangeException(nameof(perInstance));
@@ -108,7 +112,7 @@ public class CostReductionAbility : IAbility
     }
 
     public static CostReductionAbility AffinityFor(CardType type) =>
-        new(1, c => c.HasType(type), $"Affinity for {type.ToString().ToLowerInvariant()}s");
+        new(1, c => c.HasType(type), $"Affinity for {type.ToString().ToLowerInvariant()}s") { KeywordName = "Affinity" };
 }
 
 /// <summary>
@@ -546,6 +550,8 @@ public static class CostReduction
         // under Trinisphere is {X}{1}{W}{W}, not castable with two Plains.
         if (minimumTotal > 0 && result.TotalValue < minimumTotal)
             result = result.WithGeneric(newGeneric + minimumTotal - result.TotalValue);
-        return result;
+        // #3885 — a Phyrexian pip paid with life is not mana: the minimum is
+        // kept, so the mana left once the pips are announced is raised to it.
+        return result.WithMinimumTotal(minimumTotal);
     }
 }

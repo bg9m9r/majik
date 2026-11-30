@@ -21,14 +21,19 @@ public enum ManaPaymentProblemKind
     /// <summary>The sources that would pay make mana this payment may not be
     /// spent on (Delighted Halfling, Cavern of Souls; CR 106.4).</summary>
     RestrictedMana,
-    /// <summary>The payment holds a choice auto-pay does not make: a Phyrexian
-    /// pip is paid with its colour or 2 life (CR 107.4f).</summary>
+    /// <summary>The payment holds a choice auto-pay cannot make: a Phyrexian
+    /// pip is paid with its colour or 2 life (CR 107.4f), and auto-pay finds
+    /// neither enough mana nor life it can pay without losing the game.</summary>
     NeedsChoice,
     /// <summary>The permanent whose own cost taps or sacrifices it is the one
     /// that would pay (CR 602.2b).</summary>
     SourceSpentByCost,
     /// <summary>The untapped sources cannot pay, together.</summary>
     TooFewSources,
+    /// <summary>Only a source whose ability costs the player's last life can
+    /// pay (Mana Confluence, a horizon land or a painland at 1 life): auto-pay
+    /// never pays it (CR 119.4, #4023). Name it to use it.</summary>
+    WouldPayLastLife,
     /// <summary>A named source cannot pay any part of this cost: it is tapped,
     /// has no mana ability that can be activated now, makes only mana this
     /// payment may not spend, or makes nothing the cost still needs.</summary>
@@ -36,6 +41,9 @@ public enum ManaPaymentProblemKind
     /// <summary>The named sources each help, but together with the floating
     /// mana they do not pay the whole cost.</summary>
     SourcesDoNotPay,
+    /// <summary>The Phyrexian pips named to pay with life are not pips of this
+    /// cost, or the player cannot pay that much life (CR 107.4f, 119.4).</summary>
+    LifeNotPayable,
 }
 
 /// <summary>
@@ -85,10 +93,13 @@ public sealed partial class ManaPaymentResolver
         var pool = spend is { } sc ? payer.SpendablePool(sc) : payer.ManaPool;
         var listed = new List<ManaSourceOption>();
         var candidates = new List<ICard>();
-        foreach (var card in payer.Zones.Battlefield.GetCards())
+        var untapped = payer.Zones.Battlefield.GetCards().OfType<Permanent>()
+            .Where(p => !p.IsTapped && !ReferenceEquals(p, exclude)).ToList();
+        var need = NeedWithFeeding(cost, untapped, pool, spend);
+        foreach (var perm in untapped)
         {
-            if (card is not Permanent perm || perm.IsTapped || ReferenceEquals(card, exclude)) continue;
-            var helping = HelpingAbilities(perm, cost, pool, spend);
+            ICard card = perm;
+            var helping = HelpingAbilities(perm, need, pool, spend);
             if (helping.Count == 0) continue;
             candidates.Add(card);
             // The payment uses an ability that sacrifices or discards only
@@ -99,13 +110,18 @@ public sealed partial class ManaPaymentResolver
                 card,
                 helping.Select(a => a.ManaGenerated.TotalValue == 0 ? "{?}" : a.ManaGenerated.ToBraceString()).Distinct().ToList(),
                 onlyItself,
-                !spends ? null
+                !spends ? ExtraCostNote(helping)
                     : onlyItself ? $"Sacrifices {card.Name}"
                     : $"{card.Name}'s mana ability sacrifices or discards something"));
         }
         // Naming sources is accepted only when they pay together; when all of
         // them cannot, no answer can, and none is offered.
         if (listed.Count > 0 && !CanProduceFor(payer, cost, new ManaPayment(candidates), spend)) listed.Clear();
+        // #3885 — CR 601.2b: the player announces which Phyrexian pips to pay
+        // with life. Auto-pay for a person pays them only with mana; when it
+        // would need life, the player must name the pips.
+        if (autoAvailable && !AutoPaysWithoutLife(payer, cost, exclude, spend))
+            return new ManaPaymentOptions(listed, PhyrexianChoiceNeeded(cost, Array.Empty<ManaColor>()));
         return new ManaPaymentOptions(listed, autoAvailable ? null : WhyNoAutoPay(payer, cost, spend, exclude));
     }
 
@@ -127,9 +143,12 @@ public sealed partial class ManaPaymentResolver
             return new(ManaPaymentProblemKind.SourceSpentByCost, new[] { self },
                 $"{self.Name} is tapped or sacrificed by {what}'s own cost, so it cannot also pay its mana (CR 602.2b).");
         var pool = spend is { } sc ? payer.SpendablePool(sc) : payer.ManaPool;
+        var need = NeedWithFeeding(cost,
+            named.OfType<Permanent>().Where(p => !p.IsTapped && payer.Zones.Battlefield.GetCards().Any(c => ReferenceEquals(c, p))).ToList(),
+            pool, spend);
         foreach (var source in named)
         {
-            if (WhyCannotHelp(source, cost, pool, spend, payer) is { } why)
+            if (WhyCannotHelp(source, need, pool, spend, payer) is { } why)
                 return new(ManaPaymentProblemKind.SourceCannotPay, new[] { source }, why);
         }
         return CanProduceFor(payer, cost, new ManaPayment(named), spend) ? null
@@ -144,7 +163,7 @@ public sealed partial class ManaPaymentResolver
         if (perm.IsTapped) return $"{source.Name} is tapped.";
         var all = EffectiveManaAbilities.For(perm, _layers);
         if (all.Count == 0) return $"{source.Name} has no mana ability.";
-        var activatable = all.Where(SafeCanActivate).ToList();
+        var activatable = all.Where(CouldActivate).ToList();
         if (activatable.Count == 0) return $"{source.Name}'s mana ability cannot be activated now.";
         if (HelpingAbilities(perm, cost, pool, spend).Count > 0) return null;
         // Would one of its restricted abilities have helped? Then that is why.
@@ -154,13 +173,45 @@ public sealed partial class ManaPaymentResolver
         return $"{source.Name} makes no mana that {cost.ToBraceString()} still needs.";
     }
 
+    /// <summary>
+    /// #4023 — the mana the payment still needs, with what the sources' own
+    /// mana costs need: a source whose helping ability costs mana (a Signet's
+    /// {1}, a filter land's {R/G}, Chromatic Star's {1}) is paid from the pool
+    /// during the payment (CR 605.3a, 601.2g), so a source that only feeds it
+    /// (Wastes for the Signet) makes mana the payment needs. Grown to a fixed
+    /// point over <paramref name="sources"/> (a feeder of a feeder); each
+    /// source adds the mana cost of one helping ability, since it is tapped
+    /// once. The list and the refusal both judge against it, so a feeder is
+    /// listed exactly when naming it with the others is accepted (#3916).
+    /// </summary>
+    private ManaCost NeedWithFeeding(ManaCost cost, IReadOnlyList<Permanent> sources, ManaPool pool, ManaSpendContext? spend)
+    {
+        var need = cost;
+        var feeding = new HashSet<Permanent>(ReferenceEqualityComparer.Instance);
+        while (true)
+        {
+            var grown = false;
+            foreach (var perm in sources)
+            {
+                if (feeding.Contains(perm)) continue;
+                var costed = HelpingAbilities(perm, need, pool, spend)
+                    .FirstOrDefault(a => a.ExtraCost?.Mana is { IsZero: false });
+                if (costed is null) continue;
+                feeding.Add(perm);
+                need = need.Combine(costed.ExtraCost!.Mana!);
+                grown = true;
+            }
+            if (!grown) return need;
+        }
+    }
+
     /// <summary>The abilities of <paramref name="perm"/> that can be activated
     /// now, whose mana the payment may spend, and that make mana the cost still
     /// needs after the floating pool (any plain resolution of its hybrid pips;
     /// a Phyrexian pip can be paid with its colour).</summary>
     private List<IManaAbility> HelpingAbilities(Permanent perm, ManaCost cost, ManaPool pool, ManaSpendContext? spend) =>
         EffectiveManaAbilities.For(perm, _layers)
-            .Where(a => Permitted(a, spend) && SafeCanActivate(a)
+            .Where(a => Permitted(a, spend) && CouldActivate(a)
                 && cost.HybridResolutions().Any(plain => Helps(plain, cost.PhyrexianPips, pool, a.ManaGenerated)))
             .ToList();
 
@@ -185,13 +236,36 @@ public sealed partial class ManaPaymentResolver
             || (needC > 0 && output.Colorless > 0) || needGeneric > 0;
     }
 
+    /// <summary>#3885 — whether auto-pay pays <paramref name="cost"/> with no
+    /// life: the floating mana or the sources pay every Phyrexian pip with its
+    /// colour. True for a cost with no Phyrexian pip.</summary>
+    public bool AutoPaysWithoutLife(Player payer, ManaCost cost, ICard? exclude, ManaSpendContext? spend)
+    {
+        if (cost.PhyrexianPips.Count == 0) return true;
+        var noLife = new ManaPayment(Array.Empty<ICard>()) { PhyrexianLife = Array.Empty<ManaColor>() };
+        var pool = spend is { } sc ? payer.SpendablePool(sc) : payer.ManaPool;
+        return pool.CanPay(cost.PayPhyrexian(Array.Empty<ManaColor>()))
+            || TryAutoSelectSources(payer, cost, noLife, out _, exclude, spend);
+    }
+
+    /// <summary>
+    /// CR 107.4f, 601.2b — a person's answer pays the Phyrexian pips it does
+    /// not name with mana, and that cannot pay: the player names the pips to
+    /// pay with 2 life each (the engine never spends life unasked).
+    /// </summary>
+    public static ManaPaymentProblem PhyrexianChoiceNeeded(ManaCost cost, IReadOnlyList<ManaColor> namedLife)
+    {
+        var pips = string.Concat(cost.PhyrexianPips.Select(c => "{" + Letter(c) + "/P}"));
+        var named = namedLife.Count == 0 ? "no pip" : string.Concat(namedLife.Select(c => "{" + Letter(c) + "/P}"));
+        return new(ManaPaymentProblemKind.NeedsChoice, Array.Empty<ICard>(),
+            $"Your mana cannot pay {pips} of {cost.ToBraceString()} with {named} paid with life. Name the Phyrexian pips to pay with 2 life each (PhyrexianLifePips) and the sources for the rest, or cancel (CR 107.4f, 601.2b).");
+    }
+
     private ManaPaymentProblem WhyNoAutoPay(Player payer, ManaCost cost, ManaSpendContext? spend, ICard? exclude)
     {
         if (cost.PhyrexianPips.Count > 0)
         {
-            var pips = string.Concat(cost.PhyrexianPips.Select(c => "{" + Letter(c) + "/P}"));
-            return new(ManaPaymentProblemKind.NeedsChoice, Array.Empty<ICard>(),
-                $"Auto-pay does not choose between mana and 2 life for {pips}; name the sources to pay with (CR 107.4f).");
+            return PhyrexianChoiceNeeded(cost, Array.Empty<ManaColor>());
         }
         // A source auto-pay does not use: one whose ability sacrifices or discards.
         if (TrySelectSourcesAllowing(payer, cost, a => a.CostSacrificesOrDiscards, out var withSacrifice, exclude, spend))
@@ -208,6 +282,17 @@ public sealed partial class ManaPaymentResolver
                     $"Auto-pay will not sacrifice {names}; name {(givers.Count == 1 ? "it" : "them")} to pay with {(givers.Count == 1 ? "it" : "them")}.")
                 : new(ManaPaymentProblemKind.WouldSacrificeOrDiscard, givers,
                     $"Auto-pay will not pay the sacrifice or discard cost of {names}'s mana ability; name the source to pay with it.");
+        }
+        // #4023 — a source auto-pay does not use: one that costs the last life (CR 119.4).
+        if (TrySelectSourcesAllowing(payer, cost, a => CostsLastLife(a, payer) && !a.CostSacrificesOrDiscards,
+                out var withLastLife, exclude, spend))
+        {
+            var lifers = withLastLife.Sources.OfType<Permanent>()
+                .Where(p => EffectiveManaAbilities.For(p, _layers)
+                    .Where(a => Permitted(a, spend) && SafeCanActivate(a)).All(a => CostsLastLife(a, payer)))
+                .Cast<ICard>().ToList();
+            return new(ManaPaymentProblemKind.WouldPayLastLife, lifers,
+                $"Auto-pay will not pay your last life for {NameList(lifers)}; name {(lifers.Count == 1 ? "it" : "them")} to pay with {(lifers.Count == 1 ? "it" : "them")}.");
         }
         // Mana this payment may not spend (CR 106.4).
         if (spend is not null
@@ -232,6 +317,20 @@ public sealed partial class ManaPaymentResolver
         }
         return new(ManaPaymentProblemKind.TooFewSources, Array.Empty<ICard>(),
             $"Your untapped sources cannot pay {cost.ToBraceString()}.");
+    }
+
+    /// <summary>#4023 — what using the source costs beyond tapping it, from the
+    /// costs its helping abilities declare (<see cref="ManaAbility.ExtraCost"/>):
+    /// one note when they all cost the same, each ability's own when they
+    /// differ, null when none costs anything more.</summary>
+    private static string? ExtraCostNote(IReadOnlyList<IManaAbility> helping)
+    {
+        var withCost = helping.Where(a => a.ExtraCost is { Note.Length: > 0 }).ToList();
+        if (withCost.Count == 0) return null;
+        var notes = withCost.Select(a => a.ExtraCost!.Note).Distinct().ToList();
+        if (withCost.Count == helping.Count && notes.Count == 1) return notes[0];
+        return string.Join("; ", withCost.GroupBy(a => a.ExtraCost!.Note).Select(g =>
+            $"{string.Join(", ", g.Select(a => a.ManaGenerated.ToBraceString()).Distinct())}: {g.Key}"));
     }
 
     private static string RestrictionText(IEnumerable<IManaAbility> abilities)

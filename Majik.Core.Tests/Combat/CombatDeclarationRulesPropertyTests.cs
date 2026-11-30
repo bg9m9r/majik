@@ -197,7 +197,9 @@ public class CombatDeclarationRulesPropertyTests
             reason.Should().NotBeNull("blocking nothing obeys none of the 20 requirements");
             CombatDeclarationRules.ValidateBlocks(repaired, attackers, blockers, null).Should().BeNull();
         }
-        best.Should().BeLessThan(50, "the search no longer enumerates every subset of the attackers");
+        // 500 ms, not 50: a loaded CI runner took 59 ms, while the subset
+        // enumeration this guards against takes seconds.
+        best.Should().BeLessThan(500, "the search no longer enumerates every subset of the attackers");
     }
 
     /// <summary>#3727 — more than 20 Lure-style attackers: none is ignored.

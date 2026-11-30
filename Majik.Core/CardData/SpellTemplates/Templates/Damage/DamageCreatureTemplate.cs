@@ -29,7 +29,7 @@ public sealed class DamageCreatureTemplate : ISpellTemplate
     // whatever creature is chosen — modifier informs target legality, not
     // the resolved effect, which keeps the stub faithful.
     private static readonly Regex Pattern = new(
-        @"deals?\s+(?<n>\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+damage\s+to\s+target\s+(?:(?:[\w-]+|or)\s*,?\s*){0,5}creature\b",
+        @"deals?\s+(?<n>\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+damage\s+to\s+target\s+(?:(?:[\w-]+|or)\s*,?\s*){0,5}creature\b(?:\s+and\s+you\s+gain\s+(?<gain>\d+|one|two|three|four|five|six|seven|eight|nine|ten|x)\s+life)?",
         RegexOptions.IgnoreCase);
 
     public int Priority => 60;
@@ -42,13 +42,14 @@ public sealed class DamageCreatureTemplate : ISpellTemplate
     public IReadOnlyDictionary<string, string>? TryExtractParams(string oracleText)
     {
         var m = Pattern.Match(oracleText);
-        return m.Success
-            ? new Dictionary<string, string> { ["n"] = m.Groups["n"].Value }
-            : null;
+        if (!m.Success) return null;
+        var p = new Dictionary<string, string> { ["n"] = m.Groups["n"].Value };
+        if (m.Groups["gain"].Success) p["gain"] = m.Groups["gain"].Value;
+        return p;
     }
 
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
-        DamageSpellFactory.DamageCreatureSpell(
+        DamageSpellFactory.AndYouGainLife(DamageSpellFactory.DamageCreatureSpell(
             SpellTemplateHelpers.WordToInt(@params["n"]), ctx.Resolver,
-            ctx.Replacements, ctx.Caster, ctx.EventBus, ctx.Stack);
+            ctx.Replacements, ctx.Caster, ctx.EventBus, ctx.Stack), ctx.Caster, @params);
 }

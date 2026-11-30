@@ -639,7 +639,7 @@ public sealed class GameFacade : IDisposable
                 // Mirrors TurnDriver.DispatchCast.
                 if (payment.Sources.Count == 0
                     && !actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor)).CanPay(payableCost)
-                    && manaResolver.TryAutoSelectSources(actor, payableCost, out var autoPayment, exclude: null,
+                    && manaResolver.TryAutoSelectSources(actor, payableCost, payment, out var autoPayment, exclude: null,
                         spend: Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor)))
                 {
                     payment = autoPayment;
@@ -1091,7 +1091,7 @@ public sealed class GameFacade : IDisposable
     /// live-deck cards. The logic was extracted verbatim from this class; see
     /// the builder for the full routed-vs-binder-chain documentation.
     /// </summary>
-    private static ICard BuildDeckCard(
+    internal static ICard BuildDeckCard(
         ICard shell,
         Player owner,
         ICardRepository? cardRepo,

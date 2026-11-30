@@ -171,8 +171,7 @@ public static class StormbreathDragonFactory
                     // player's hand (per-opponent variable). Empty hand ⇒ 0.
                     var damage = opp.Zones.Hand.GetCards().Count();
                     if (damage <= 0) continue;
-                    opp.RecordDamageDealt(damage); // CR 120.3
-                    opp.LoseLife(damage);
+                    Majik.Core.Primitives.Fx.DealDamageFrom(card, opp, damage); // CR 120.3, #3991
                 }
 
                 return ValueTask.CompletedTask;

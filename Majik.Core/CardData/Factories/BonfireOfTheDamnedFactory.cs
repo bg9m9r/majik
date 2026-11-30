@@ -176,7 +176,7 @@ public static class BonfireOfTheDamnedFactory
 
                             foreach (var c in creatures)
                             {
-                                c.TakeDamage(x);
+                                Majik.Core.Primitives.Fx.DealDamage(c, x);
                             }
                         }),
                 };

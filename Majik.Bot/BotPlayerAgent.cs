@@ -241,18 +241,36 @@ public sealed class BotPlayerAgent : IPlayerAgent
         => WrapAsync(() => NameSourcesWhenAutoPayCannot(SpendManaTokensIfNeeded(_strategy.PickMana(ctx, _self, cost), cost), cost), ct);
 
     /// <summary>
-    /// #3673 — auto-pay (an empty answer) does not pay a Phyrexian pip: the
-    /// player chooses mana or life (CR 107.4f, 601.2h; #3885). A hybrid pip
-    /// auto-pay pays with one of its halves (#3718). When the strategy
-    /// answers auto-pay for a Phyrexian cost, name the fewest untapped
-    /// sources the engine's resolver accepts for it; the empty answer stands
-    /// when none do (the engine then reverses the cast, as for a person).
+    /// #3673 — auto-pay (an empty answer) declines what the player must
+    /// choose, and the bot makes the choice by naming sources.
+    /// <list type="bullet">
+    /// <item>#3885 — a Phyrexian pip is paid with mana of its colour or 2 life
+    /// (CR 107.4f, 601.2h). The strategy picks sources without counting that
+    /// choice, so for a Phyrexian cost its sources are kept only when the
+    /// engine's resolver says they pay every pip with mana; otherwise auto-pay
+    /// answers if it can (mana first, then life the bot survives), else the
+    /// fewest untapped sources that can. The strategy's answer stands when
+    /// none can (the engine then reverses the cast, as for a person).</item>
+    /// <item>#4023 — when auto-pay declines only because the sources that pay
+    /// would cost the seat its last life: naming them is the player's choice,
+    /// and the bot makes it (its play is unchanged).</item>
+    /// </list>
     /// </summary>
     private ManaPayment NameSourcesWhenAutoPayCannot(ManaPayment picked, ManaCost cost)
     {
-        if (picked.Sources.Count > 0 || picked.IsCancelled) return picked;
-        if (cost.PhyrexianPips.Count == 0) return picked;
-        if (_self.ManaPool.CanPay(cost)) return picked;
+        if (picked.IsCancelled) return picked;
+        if (cost.PhyrexianPips.Count == 0)
+        {
+            if (picked.Sources.Count > 0 || !Resolver(_self).AutoPayDeclinesOnlyForLastLife(_self, cost)) return picked;
+            if (_self.ManaPool.CanPay(cost)) return picked;
+            return SourcesThatPay(_self, cost) is { } lastLife ? lastLife : picked;
+        }
+        var resolver = Resolver(_self);
+        // Kept only when they pay every pip with mana: sources that leave a pip
+        // to life while auto-pay could pay it with mana (a Forest named for
+        // {R/P} beside a Mountain) would spend life for nothing (#3885 review).
+        if (picked.Sources.Count > 0 && resolver.CanProduceFor(_self, cost, picked with { PhyrexianLife = Array.Empty<ManaColor>() })) return picked;
+        if (resolver.TryAutoSelectSources(_self, cost, out _)) return ManaPayment.Empty;
         return SourcesThatPay(_self, cost) is { } named ? named : picked;
     }
 
@@ -405,6 +423,12 @@ public sealed class BotPlayerAgent : IPlayerAgent
             // valuable permanent).
             if (SacrificeTradePolicy.TryChoose(ctx, req, out var policyAnswer))
                 return policyAnswer;
+            // CR 701.34 — proliferate: the policy shared with the engine's bot.
+            if (ProliferatePolicy.TryChoose(req, out var proliferateAnswer))
+                return proliferateAnswer;
+            // A card discarded as a cost: the policy shared by both bots.
+            if (DiscardCostPolicy.TryChoose(req, out var discardAnswer))
+                return discardAnswer;
 
             // #3880 — a pick made for another player (Tasigur's opponent,
             // Gifts Ungiven's): the shared policy picks against them.
