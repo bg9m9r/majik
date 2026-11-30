@@ -509,6 +509,8 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             // cost sacrifices (Ghost Quarter aimed at itself, CR 608.2b).
             .Where(a => a is not Majik.Core.Abilities.ActivatedAbility sacrificing
                 || TargetPoolDefaults.HasTargetSurvivingCosts(sacrificing, ctx))
+            // CR 701.21a — not a sacrifice for a trivial gain (Claws of Gix).
+            .Where(a => SacrificeTradePolicy.WorthActivating(a, self))
             .ToList();
         // Prefer abilities whose TargetRequests resolve cleanly (we have
         // an opponent / creature / etc. to point at). Simple "first

@@ -325,66 +325,20 @@ public sealed class SlingGangLieutenantAbility : ActivatedAbility
 /// Mirrors the deterministic v1 picker used by
 /// <see cref="GoblinSledderFactory"/> / <see cref="SkirkProspectorFactory"/>.
 /// </summary>
-public sealed class SlingGangSacrificeAGoblinCost : ICost
+public sealed class SlingGangSacrificeAGoblinCost : SacrificeFilteredCost
 {
     private readonly Creature _self;
     private readonly Player _controller;
 
-    /// <summary>The Goblin actually sacrificed once <see cref="Pay"/>
-    /// succeeded. Null before payment.</summary>
-    public Creature? Sacrificed { get; private set; }
+    public Creature Self => _self;
+
+    public new Creature? Sacrificed => base.Sacrificed as Creature;
 
     public SlingGangSacrificeAGoblinCost(Creature self, Player controller)
+        : base(p => p.IsEffectivelyCreature() && p.HasSubtype(CardSubtype.Goblin), "Sacrifice a Goblin")
     {
         _self = self ?? throw new ArgumentNullException(nameof(self));
         _controller = controller ?? throw new ArgumentNullException(nameof(controller));
-    }
-
-    public string Description => "Sacrifice a Goblin";
-
-    public bool CanPay(Player player)
-    {
-        if (player == null) return false;
-        if (!ReferenceEquals(player, _controller) &&
-            !ReferenceEquals(player, _self.Controller))
-        {
-            return false;
-        }
-
-        var ctrl = _self.Controller ?? _controller;
-        return ctrl.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
-            .Any(c => c.HasSubtype(CardSubtype.Goblin));
-    }
-
-    public void Pay(Player player)
-    {
-        if (!CanPay(player))
-        {
-            throw new InvalidOperationException(
-                "Cannot pay Sacrifice a Goblin: no Goblin on the battlefield.");
-        }
-
-        var ctrl = _self.Controller ?? _controller;
-
-        // Deterministic v1: prefer another Goblin first; fall back to self.
-        Creature? pick = ctrl.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
-            .FirstOrDefault(c =>
-                c.HasSubtype(CardSubtype.Goblin) && !ReferenceEquals(c, _self))
-            ?? ctrl.Zones.Battlefield.GetCards()
-                .OfType<Creature>()
-                .FirstOrDefault(c => c.HasSubtype(CardSubtype.Goblin));
-
-        if (pick == null)
-        {
-            throw new InvalidOperationException(
-                "Sacrifice a Goblin: no Goblin found at payment time.");
-        }
-
-        ctrl.Zones.Battlefield.RemoveCard(pick);
-        ctrl.Zones.Graveyard.AddCard(pick);
-        pick.SetZone(ZoneType.Graveyard);
-        Sacrificed = pick;
+        Source = self;
     }
 }

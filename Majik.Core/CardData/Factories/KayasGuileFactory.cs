@@ -232,22 +232,23 @@ public static class KayasGuileFactory
                 // "Each opponent" — exclude the caster (CR 102.1).
                 if (ReferenceEquals(pl, caster)) continue;
 
-                var candidates = pl.Zones.Battlefield.GetCards()
-                    .Where(c => c.HasType(CardType.Creature))
+                // CR 701.21a — every creature the opponent controls, whoever owns it.
+                var candidates = SacrificeChoice.Eligible(pl, c => c.HasType(CardType.Creature))
+                    .Cast<ICard>()
                     .ToList();
 
                 // No creature → this opponent sacrifices nothing (CR 701.16).
                 if (candidates.Count == 0) continue;
 
                 // "Of their choice" — the affected player's agent drives the
-                // pick (BotIntent.Removal); deterministic fallback to the
+                // pick (BotIntent.Sacrifice); deterministic fallback to the
                 // first creature in battlefield order (mirrors Sheoldred's
                 // Edict / Diabolic Edict).
                 ICard pick;
                 if (agent != null)
                 {
                     var chosen = agent
-                        .ChooseFromBattlefieldAsync(pl, candidates, BotIntent.Removal)
+                        .ChooseFromBattlefieldAsync(pl, candidates, BotIntent.Sacrifice)
                         .GetAwaiter().GetResult();
 
                     pick = (chosen != null

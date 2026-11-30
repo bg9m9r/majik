@@ -2,6 +2,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Costs;
@@ -49,7 +50,7 @@ public sealed class SacrificeNNonlandPermanentsCost : ICost
     public bool CanPay(Player player)
     {
         if (player == null) return false;
-        return player.Zones.Battlefield.GetCards()
+        return SacrificeChoice.Controlled(player)
             .OfType<Permanent>()
             .Count(IsEligible) >= Count;
     }
@@ -62,7 +63,7 @@ public sealed class SacrificeNNonlandPermanentsCost : ICost
             throw new InvalidOperationException(
                 $"Cannot pay {Description}: fewer than {Count} nonland permanents controlled.");
 
-        var toSacrifice = player.Zones.Battlefield.GetCards()
+        var toSacrifice = SacrificeChoice.Controlled(player)
             .OfType<Permanent>()
             .Where(IsEligible)
             .Take(Count)

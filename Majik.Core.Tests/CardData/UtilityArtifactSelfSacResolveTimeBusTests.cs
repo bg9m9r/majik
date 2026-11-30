@@ -185,6 +185,8 @@ public class UtilityArtifactSelfSacResolveTimeBusTests
         var ability = engineer.Abilities
             .OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<ManaCostCost>().Any());
+        // CR 602.2b — the sacrifice is a cost, paid as the ability is activated.
+        foreach (var cost in ability.Costs.OfType<Majik.Core.Costs.SacrificeFilteredCost>()) cost.Pay(alice);
         ability.Resolve();
 
         fodder.Zone.Should().Be(ZoneType.Graveyard,
