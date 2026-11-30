@@ -303,7 +303,7 @@ public static class TargetCollection
         TargetRequest req, GameContext ctx, bool synthesizeWhenEmpty = true)
     {
         var live = req.ResolveCandidates(ctx);
-        if (synthesizeWhenEmpty && live.Count == 0)
+        if (synthesizeWhenEmpty && live.Count == 0 && !req.PoolIsExact)
         {
             var central = TargetCandidateService.GatherCandidates(
                 req.Description, ctx, ctx.Self);

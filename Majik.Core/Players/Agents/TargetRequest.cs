@@ -143,6 +143,14 @@ public sealed record TargetRequest(
     public bool CandidatesSynthesized { get; init; }
 
     /// <summary>
+    /// CR 303.4a, 601.2c — the request's own pool is the whole legal pool:
+    /// when it is empty there is no legal target, and no pool is built from
+    /// the <see cref="Description"/> instead (an Aura whose enchant
+    /// restriction finds nothing, Daybreak Coronet with no enchanted creature).
+    /// </summary>
+    public bool PoolIsExact { get; init; }
+
+    /// <summary>
     /// CR 601.2c — the PRINTED minimum this request demands when its mode is
     /// chosen: <see cref="PrintedMinTargets"/> when set. A modal factory
     /// definition gives each mode's request a minimum of 0 so an unchosen mode

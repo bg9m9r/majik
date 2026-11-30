@@ -105,6 +105,6 @@ public static class LiveAuraDefinitions
         var removal = (request.Intent & BotIntent.Removal) != 0;
         bool Mine(object c) => c is Permanent p && ReferenceEquals(p.Controller ?? p.Owner, caster);
         var ordered = request.LegalCandidates.OrderBy(c => Mine(c) == removal ? 1 : 0).ToList();
-        return definition with { TargetRequests = new[] { request with { LegalCandidates = ordered } } };
+        return definition with { TargetRequests = new[] { request with { LegalCandidates = ordered, PoolIsExact = true } } };
     }
 }

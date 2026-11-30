@@ -105,4 +105,53 @@ public class LiveAuraDefinitionsGuardTests
         }
         NotYet.Keys.Should().BeSubsetOf(AuraGaps.Lines.Keys, "an Aura with no live cast is also refused by name");
     }
+
+    /// <summary>
+    /// The implemented Auras that are playable, each with the real-game test
+    /// in <c>Majik.Core.Api.Tests/DeckCardBehaviour/AuraSpellsInAGameTests</c>
+    /// that proves every printed line. An Aura is here only with such a test.
+    /// </summary>
+    private static readonly Dictionary<string, string> ProvenInARealGame = new(StringComparer.Ordinal)
+    {
+        ["All That Glitters"] = "AllThatGlitters_PumpsPerArtifactAndEnchantment",
+        ["Curiosity"] = "Curiosity_DrawsWhenTheCreatureDamagesAnOpponent",
+        ["Dead Weight"] = "DeadWeight_KillsATwoTwo",
+        ["Ethereal Armor"] = "EtherealArmor_PumpsPerEnchantment_AndGrantsFirstStrike",
+        ["Madcap Skills"] = "MadcapSkills_PumpsAndGrantsMenace",
+    };
+
+    /// <summary>
+    /// Owner rule (a card run only in part is refused): every implemented
+    /// Aura is either refused by name (<see cref="AuraGaps.Lines"/>) or proved
+    /// line by line in a real game, never both and never neither. A new Aura
+    /// factory fails here until it is listed or proved.
+    /// </summary>
+    [Fact]
+    public void EveryImplementedAura_IsRefusedByName_OrProvedInARealGame()
+    {
+        var implemented = ImplementedAuras().Select(e => e.Name).ToHashSet(StringComparer.Ordinal);
+        var neither = implemented.Where(n => !AuraGaps.Lines.ContainsKey(n) && !ProvenInARealGame.ContainsKey(n)).ToList();
+        neither.Should().BeEmpty("an Aura is playable only when every printed line is proved in a real game");
+        AuraGaps.Lines.Keys.Intersect(ProvenInARealGame.Keys).Should().BeEmpty("a proved Aura leaves the gap list");
+        ProvenInARealGame.Keys.Should().BeSubsetOf(implemented);
+    }
+
+    /// <summary>Every Aura factory with a cast-time definition
+    /// (<c>BuildSpellDefinition</c>) and a card in the pool is used by the
+    /// live cast path. (Animate Dead has a factory but is not in the Modern
+    /// pool.)</summary>
+    [Fact]
+    public void EveryAuraFactoryWithASpellDefinition_IsInTheLiveRegistry()
+    {
+        var repo = new EmbeddedCardRepository();
+        var missing = typeof(LiveAuraDefinitions).Assembly.GetTypes()
+            .Where(t => t.Namespace == "Majik.Core.CardData.Factories"
+                && t.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+                    .Any(m => m.Name == "BuildSpellDefinition" && m.GetParameters().FirstOrDefault()?.ParameterType == typeof(Enchantment)))
+            .SelectMany(t => t.GetCustomAttributes(typeof(Majik.Core.CardData.Factories.CardNameAttribute), false)
+                .Cast<Majik.Core.CardData.Factories.CardNameAttribute>().Select(a => a.Name))
+            .Where(n => repo.GetByName(n) is not null && !LiveAuraDefinitions.Names.Contains(n))
+            .ToList();
+        missing.Should().BeEmpty();
+    }
 }

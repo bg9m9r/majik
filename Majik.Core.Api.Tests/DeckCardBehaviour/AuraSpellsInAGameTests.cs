@@ -89,19 +89,173 @@ public sealed class AuraSpellsInAGameTests
         OnBattlefield(t, t.Alice, "Utopia Sprawl").AttachedTo!.Name.Should().Be("Forest");
     }
 
-    /// <summary>Ethereal Armor on Alice's Grizzly Bears: attached; the Bears
-    /// get +1/+1 for the one enchantment Alice controls and first strike.</summary>
+    private static IReadOnlyCollection<string> KeywordsOf(Permanent p) =>
+        p.ActiveEffects?.Compute(p).Keywords.ToList() ?? new List<string>();
+
+    /// <summary>Ethereal Armor on Alice's Grizzly Bears, with Ghostly Prison
+    /// also on her battlefield: "+1/+1 for each enchantment you control" is
+    /// +2/+2 (Ghostly Prison and the Armor itself), "and has first strike".</summary>
     [Fact]
-    public async Task EtherealArmor_AttachesAndPumps()
+    public async Task EtherealArmor_PumpsPerEnchantment_AndGrantsFirstStrike()
     {
         var t = await CastAura(
-            new Seat(Hand: new[] { "Ethereal Armor" }, Battlefield: new[] { "Grizzly Bears", "Plains" }),
+            new Seat(Hand: new[] { "Ethereal Armor" }, Battlefield: new[] { "Grizzly Bears", "Ghostly Prison", "Plains" }),
             new Seat(),
             "Ethereal Armor", t => t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears").InstanceId);
 
         OnBattlefield(t, t.Alice, "Ethereal Armor").AttachedTo!.Name.Should().Be("Grizzly Bears");
         var bears = OnBattlefield(t, t.Alice, "Grizzly Bears");
-        bears.GetEffectivePower().Should().Be(3);
-        bears.GetEffectiveToughness().Should().Be(3);
+        bears.GetEffectivePower().Should().Be(4);
+        bears.GetEffectiveToughness().Should().Be(4);
+        KeywordsOf(bears).Should().Contain("First Strike");
+    }
+
+    /// <summary>All That Glitters on Alice's Grizzly Bears with Mind Stone:
+    /// "+1/+1 for each artifact and/or enchantment you control" is +2/+2.</summary>
+    [Fact]
+    public async Task AllThatGlitters_PumpsPerArtifactAndEnchantment()
+    {
+        var t = await CastAura(
+            new Seat(Hand: new[] { "All That Glitters" }, Battlefield: new[] { "Grizzly Bears", "Mind Stone", "Plains", "Plains" }),
+            new Seat(),
+            "All That Glitters", t => t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears").InstanceId);
+
+        var bears = OnBattlefield(t, t.Alice, "Grizzly Bears");
+        bears.GetEffectivePower().Should().Be(4);
+        bears.GetEffectiveToughness().Should().Be(4);
+    }
+
+    /// <summary>Dead Weight on Bob's Grizzly Bears: -2/-2, so the Bears die
+    /// (CR 704.5f).</summary>
+    [Fact]
+    public async Task DeadWeight_KillsATwoTwo()
+    {
+        var t = await CastAura(
+            new Seat(Hand: new[] { "Dead Weight" }, Battlefield: new[] { "Swamp" }),
+            new Seat(Battlefield: new[] { "Grizzly Bears" }),
+            "Dead Weight", t => t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears").InstanceId);
+
+        t.Bob.Zones.Graveyard.GetCards().Should().Contain(c => c.Name == "Grizzly Bears");
+        t.Alice.Zones.Graveyard.GetCards().Should().Contain(c => c.Name == "Dead Weight", "its creature left (CR 704.5m)");
+    }
+
+    /// <summary>Madcap Skills on Alice's Grizzly Bears: +3/+0 and menace.</summary>
+    [Fact]
+    public async Task MadcapSkills_PumpsAndGrantsMenace()
+    {
+        var t = await CastAura(
+            new Seat(Hand: new[] { "Madcap Skills" }, Battlefield: new[] { "Grizzly Bears", "Mountain", "Mountain" }),
+            new Seat(),
+            "Madcap Skills", t => t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears").InstanceId);
+
+        var bears = OnBattlefield(t, t.Alice, "Grizzly Bears");
+        bears.GetEffectivePower().Should().Be(5);
+        bears.GetEffectiveToughness().Should().Be(2);
+        KeywordsOf(bears).Should().Contain("Menace");
+    }
+
+    /// <summary>Curiosity on Alice's Grizzly Bears, which attack Bob
+    /// unblocked: "Whenever enchanted creature deals damage to an opponent,
+    /// you may draw a card." Alice draws one card from the damage.</summary>
+    [Fact]
+    public async Task Curiosity_DrawsWhenTheCreatureDamagesAnOpponent()
+    {
+        var drawsAfterCast = 0;
+        var entered = false;
+        var t = await CastAura(
+            new Seat(Hand: new[] { "Curiosity" }, Battlefield: new[] { "Grizzly Bears", "Island" }),
+            new Seat(),
+            "Curiosity", t => t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears").InstanceId,
+            setUp: t =>
+            {
+                t.Attack.Add(t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears").InstanceId);
+                t.Facade.EventBus.Subscribe<Majik.Core.Events.CardMovedEvent>(e =>
+                {
+                    if (e.Card.Name == "Curiosity" && e.ToZone == ZoneType.Battlefield) entered = true;
+                });
+                t.Facade.EventBus.Subscribe<Majik.Core.Events.CardDrawnEvent>(_ =>
+                {
+                    if (entered) drawsAfterCast++;
+                });
+            });
+
+        t.Bob.LifeTotal.Should().Be(18);
+        drawsAfterCast.Should().Be(1, "the Bears dealt combat damage to Bob");
+    }
+
+    /// <summary>Alice casts <paramref name="aura"/> at Bob's or her own
+    /// <paramref name="target"/>; while it is on the stack Bob casts
+    /// <paramref name="response"/> at the same permanent.</summary>
+    private static async Task<LiveTable> CastAuraWithResponse(
+        Seat alice, Seat bob, string aura, Func<LiveTable, Guid> target, string response)
+    {
+        var t = LiveTable.Create(alice, bob);
+        var card = t.In(t.Alice, ZoneType.Hand, aura);
+        var targetId = target(t);
+        t.PreferTargets.Add(targetId);
+        bool cast = false, responded = false;
+        GameCommand? Alice(PromptDto p)
+        {
+            if (!cast && t.AliceTurn && t.IsMain && t.StackCount == 0)
+            {
+                cast = true;
+                return LiveTable.Cast(card);
+            }
+            return null;
+        }
+        GameCommand? Bob(PromptDto p)
+        {
+            if (responded || t.Facade.LiveStack.Top is not Majik.Core.Spells.Spell s || !ReferenceEquals(s.Card, card)) return null;
+            responded = true;
+            return LiveTable.Cast(t.In(t.Bob, ZoneType.Hand, response));
+        }
+        await t.RunAsync(Alice, Bob, maxTurns: 1);
+        responded.Should().BeTrue("Bob responded while the Aura was on the stack");
+        return t;
+    }
+
+    /// <summary>CR 608.2b, 702.11: Pacifism targets Bob's Grizzly Bears; Bob
+    /// gives the Bears hexproof in response (Snakeskin Veil). Pacifism's
+    /// only target is illegal, so it is countered and goes to the graveyard.</summary>
+    [Theory]
+    [InlineData("Snakeskin Veil")]
+    [InlineData("Tamiyo's Safekeeping")]
+    public async Task Pacifism_IsCountered_WhenItsTargetGainsHexproofInResponse(string response)
+    {
+        var t = await CastAuraWithResponse(
+            new Seat(Hand: new[] { "Pacifism" }, Battlefield: new[] { "Plains", "Plains" }),
+            new Seat(Hand: new[] { response }, Battlefield: new[] { "Grizzly Bears", "Forest" }),
+            "Pacifism", t => t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears").InstanceId, response);
+
+        t.Bob.Zones.Graveyard.GetCards().Should().Contain(c => c.Name == response);
+        t.Alice.Zones.Battlefield.GetCards().Should().NotContain(c => c.Name == "Pacifism");
+        t.Alice.Zones.Graveyard.GetCards().Should().Contain(c => c.Name == "Pacifism", "it was countered on resolution");
+    }
+
+    /// <summary>CR 303.4a, 601.2c: Daybreak Coronet enchants only a creature
+    /// with another Aura attached. With only a bare Grizzly Bears there is no
+    /// legal target: the Coronet is not offered as castable, and a cast sent
+    /// anyway does not attach it to the Bears (no pool is built from the
+    /// words "target creature").</summary>
+    [Fact]
+    public async Task DaybreakCoronet_WithNoEnchantedCreature_IsNotCastable_AndNeverAttaches()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: new[] { "Daybreak Coronet" }, Battlefield: new[] { "Grizzly Bears", "Plains", "Plains", "Plains" }),
+            new Seat());
+        var coronet = t.In(t.Alice, ZoneType.Hand, "Daybreak Coronet");
+        bool? offered = null;
+        var sent = false;
+        GameCommand? Alice(PromptDto p)
+        {
+            if (sent || !t.AliceTurn || !t.IsMain || t.StackCount != 0 || p.LegalActions is null) return null;
+            offered = p.LegalActions.CastableCardIds?.Contains(coronet.InstanceId) ?? false;
+            sent = true;
+            return LiveTable.Cast(coronet);
+        }
+        await t.RunAsync(Alice, _ => null, maxTurns: 1);
+
+        offered.Should().BeFalse("no creature has another Aura attached (CR 303.4a)");
+        t.Alice.Zones.Battlefield.GetCards().Should().NotContain(c => c.Name == "Daybreak Coronet");
     }
 }
