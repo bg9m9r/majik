@@ -65,7 +65,7 @@ public class AftermathAnalystFactoryTests
         var c = AftermathAnalystFactory.Create(alice);
 
         c.Name.Should().Be("Aftermath Analyst");
-        c.ManaCost.Should().Be("{2}{G}");
+        c.ManaCost.Should().Be("{1}{G}");
         c.HasType(CardType.Creature).Should().BeTrue();
         c.HasSubtype(CardSubtype.Elf).Should().BeTrue();
         c.HasSubtype(CardSubtype.Detective).Should().BeTrue();

@@ -114,7 +114,7 @@ namespace Majik.Core.CardData.Factories;
 public static class HeliodSunCrownedFactory
 {
     public const string CardName = "Heliod, Sun-Crowned";
-    public const string PrintedManaCost = "{1}{W}{W}";
+    public const string PrintedManaCost = "{2}{W}";
     public const int Power = 5;
     public const int Toughness = 5;
     public const string LifelinkActivationCost = "{1}{W}";

@@ -51,7 +51,7 @@ namespace Majik.Core.CardData.Factories;
 public static class PainfulTruthsFactory
 {
     public const string CardName = "Painful Truths";
-    public const string PrintedManaCost = "{1}{B}{B}";
+    public const string PrintedManaCost = "{2}{B}";
 
     /// <summary>
     /// Default X when no <c>colorsSpentProvider</c> is supplied. The

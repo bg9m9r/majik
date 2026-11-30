@@ -31,12 +31,12 @@ public class ManabarbsTests
     private readonly Player _bob = new("Bob", 20);
 
     [Fact]
-    public void Manabarbs_Identity_EnchantmentAt2RR()
+    public void Manabarbs_Identity_EnchantmentAt3R()
     {
         var barbs = ManabarbsFactory.Create(_alice);
 
         barbs.Name.Should().Be("Manabarbs");
-        barbs.ManaCost.Should().Be("{2}{R}{R}");
+        barbs.ManaCost.Should().Be("{3}{R}");
         barbs.HasType(CardType.Enchantment).Should().BeTrue();
         barbs.Owner.Should().BeSameAs(_alice);
         barbs.Controller.Should().BeSameAs(_alice);
@@ -50,7 +50,7 @@ public class ManabarbsTests
 
         card.Should().BeOfType<Enchantment>();
         card.Name.Should().Be("Manabarbs");
-        card.ManaCost.Should().Be("{2}{R}{R}");
+        card.ManaCost.Should().Be("{3}{R}");
         card.HasType(CardType.Enchantment).Should().BeTrue();
         card.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1);
     }
