@@ -2,6 +2,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Costs;
@@ -89,7 +90,7 @@ public sealed class SacrificeAnArtifactCost : ICost, IChoosePermanentToSacrifice
     /// <remarks>CR 117.1 — the player paying the cost chooses; the activation
     /// asks through <see cref="Majik.Core.Game.SacrificeCostPrompt"/>.</remarks>
     public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
-        player.Zones.Battlefield.GetCards().OfType<Permanent>().Where(IsEligible).ToList();
+        SacrificeChoice.Controlled(player).OfType<Permanent>().Where(IsEligible).ToList();
 
     /// <inheritdoc/>
     public void ChoosePermanent(Permanent? permanent) => Target = permanent;
@@ -98,7 +99,7 @@ public sealed class SacrificeAnArtifactCost : ICost, IChoosePermanentToSacrifice
     public bool CanPay(Player player)
     {
         if (player == null) return false;
-        return player.Zones.Battlefield.GetCards()
+        return SacrificeChoice.Controlled(player)
             .OfType<Permanent>()
             .Any(IsEligible);
     }
@@ -114,9 +115,9 @@ public sealed class SacrificeAnArtifactCost : ICost, IChoosePermanentToSacrifice
         // back as a new object somewhere else); reusing it put one card in two
         // zones (Arcbound Ravager re-sacrificing a Mox Opal in the library).
         var pick = Target is { Zone: ZoneType.Battlefield } nominated && IsEligible(nominated)
-            && player.Zones.Battlefield.GetCards().Contains(nominated)
+            && SacrificeChoice.Controlled(player).Contains(nominated)
             ? nominated
-            : player.Zones.Battlefield.GetCards()
+            : SacrificeChoice.Controlled(player)
                 .OfType<Permanent>()
                 .FirstOrDefault(IsEligible);
 

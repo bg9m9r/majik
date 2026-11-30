@@ -192,46 +192,14 @@ public static class SheoldredWhisperingOneFactory
                 var victim = triggeringOpponent;
                 if (victim == null) return; // condition not satisfied → no-op
 
-                // Pre-filter the opponent's battlefield to creatures they
-                // control (legal sacrifice picks).
-                var candidates = victim.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
-                    .Cast<ICard>()
-                    .ToList();
-
-                // No creature → no-op (CR 701.16 can't be executed when the
-                // player controls no creatures; the ability still resolves).
-                if (candidates.Count == 0) return;
-
-                // "Sacrifices a creature" — the VICTIM (an opponent) chooses,
-                // NOT the resolving controller. Do not point this at ctx.Agent;
-                // the victim's own agent drives the pick (CR 701.16) with a
-                // deterministic fallback to the first creature in battlefield
-                // order. This stays a sync-over-async site — the different-
-                // player prompt path is a later slice (only controller-acting
-                // prompts migrate in this batch).
-                ICard sacrificed;
-                var agent = AgentRegistry.Get(victim);
-                if (agent != null)
-                {
-                    var chosen = await agent
-                        .ChooseFromBattlefieldAsync(victim, candidates, BotIntent.Removal)
-                        .ConfigureAwait(false);
-
-                    // Validate the agent pick: must still be a creature on
-                    // the victim's battlefield. Invalid → deterministic
-                    // fallback (mirrors DiabolicEdictFactory).
-                    sacrificed = (chosen != null
-                                  && chosen.Zone == ZoneType.Battlefield
-                                  && ReferenceEquals(chosen.Controller, victim)
-                                  && chosen.HasType(CardType.Creature))
-                        ? chosen
-                        : candidates[0];
-                }
-                else
-                {
-                    sacrificed = candidates[0];
-                }
+                // "That player sacrifices a creature of their choice" — the
+                // victim chooses from every creature they control, whoever
+                // owns it (CR 701.21a), on their own agent (SacrificeChoice).
+                // No creature → no-op; the ability still resolves.
+                var sacrificed = await SacrificeChoice.ChooseAsync(ctx, victim, p => p is Creature,
+                        $"Choose a creature to sacrifice ({CardName})")
+                    .ConfigureAwait(false);
+                if (sacrificed is null) return;
 
                 // CR 701.16 — sacrifice: move permanent to its owner's
                 // graveyard. Bypasses Indestructible / regeneration.

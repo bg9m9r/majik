@@ -190,6 +190,15 @@ public class Creature : Permanent
         // filtered by RecordDamageDealt.
         RecordDamageDealt(amount);
         Damage += amount;
+
+        // #3991 — damage reaches a creature through the one damage funnel. A
+        // mark made outside it skipped the replacement bus and the source
+        // rules; it is reported so a real game flags it.
+        if (amount > 0 && Zone == Majik.Core.Zones.ZoneType.Battlefield && !Majik.Core.Effects.DamageFunnel.Dealing)
+        {
+            (Majik.Core.Events.EventBusRegistry.Get(Controller) ?? Majik.Core.Events.EventBusRegistry.Default)?.Publish(
+                new Majik.Core.Effects.DamageOutsideFunnelEvent(this, amount, Name));
+        }
     }
 
     /// <summary>

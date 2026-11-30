@@ -20,6 +20,10 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Copy;
 /// </summary>
 public sealed class CopyTargetSpellTemplate : ISpellTemplate
 {
+    /// <summary>#3538 — the copy re-prompts its controller for new targets (CR 707.10c).</summary>
+    public IReadOnlyList<System.Text.RegularExpressions.Regex> ImpliedText { get; } = SpellTemplateCoverage.Implied(
+        @"you\s+may\s+choose\s+new\s+targets\s+for\s+the\s+copy\.");
+
     // Anchored on the copy clause. Tolerates the optional "you may choose new
     // targets for the copy" trailing rider (consumed-but-ignored in v1).
     private static readonly Regex Pattern = new(

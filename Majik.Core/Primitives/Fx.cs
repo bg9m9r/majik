@@ -56,74 +56,43 @@ public static class Fx
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// CR 119 — deal <paramref name="amount"/> damage to <paramref name="target"/>.
-    /// Routes Player → <see cref="Player.LoseLife"/>, Creature →
-    /// <see cref="Creature.TakeDamage"/>. Planeswalker targets are NOT
-    /// routed — use <see cref="DealDamageAny"/> for any-target resolution.
-    /// No-op when <paramref name="amount"/> ≤ 0 or <paramref name="target"/>
-    /// doesn't match a damage-receiving shape.
+    /// CR 119 / 120 — deal <paramref name="amount"/> damage to
+    /// <paramref name="target"/> (a creature, planeswalker or player) through
+    /// the one damage funnel (#3991): the source is the spell or ability
+    /// resolving now, the game's replacement bus applies once, and lifelink,
+    /// deathtouch, wither and infect are read from the source.
     /// </summary>
     public static void DealDamage(object target, int amount)
     {
         if (amount <= 0) return;
-        OracleSpellBinder.DealDamage(target, amount);
+        DamageFunnel.Deal(target, amount);
     }
 
-    /// <summary>
-    /// CR 119 + CR 306.7 — deal <paramref name="amount"/> damage to
-    /// <paramref name="target"/>, routing Planeswalker targets to loyalty
-    /// removal. Matches the "any target" resolution shape (Player /
-    /// Creature / Planeswalker) used by Lightning Bolt, Lightning Helix,
-    /// Searing Blaze, Tribal Flames, etc.
-    /// </summary>
+    /// <summary>As <see cref="DealDamage(object,int)"/>; "any target" resolution
+    /// (player, creature or planeswalker: Lightning Bolt, Searing Blaze).</summary>
     public static void DealDamageAny(object target, int amount)
     {
         if (amount <= 0) return;
-        switch (target)
-        {
-            // CR 120.3 — stamp "was dealt damage this turn" on a planeswalker
-            // dealt noncombat damage. RemoveLoyalty alone is also a loyalty-
-            // ability cost (not damage), so the flag is recorded at the damage
-            // seam, not inside RemoveLoyalty.
-            // CR 120.3c / 120.3e — a planeswalker that is also a creature has
-            // the damage marked as well (MarkDamage removes the loyalty too).
-            case Planeswalker pw when pw.IsEffectivelyCreature(): pw.MarkDamage(amount); break;
-            case Planeswalker pw: pw.RecordDamageDealt(amount); pw.RemoveLoyalty(amount); break;
-            // CR 711 / 306.7 — a creature-front transform DFC flipped to its
-            // planeswalker back carries a transient loyalty body (not a
-            // Planeswalker C# instance); damage to it removes loyalty.
-            case Permanent p when p.IsEffectivePlaneswalker():
-                p.RecordDamageDealt(amount); p.RemoveTransientLoyalty(amount); break;
-            default: OracleSpellBinder.DealDamage(target, amount); break;
-        }
+        DamageFunnel.Deal(target, amount);
     }
 
     /// <summary>
-    /// CR 119 + CR 306.7 — source-aware overload of
-    /// <see cref="DealDamageAny(object,int)"/>. When <paramref name="source"/>
-    /// is a creature with infect (CR 702.90c), damage to a CREATURE is dealt as
-    /// -1/-1 counters and damage to a PLAYER as poison counters instead of life
-    /// loss. Planeswalker damage is unchanged (CR 702.90 does not redirect it).
-    /// A null source behaves exactly like the parameterless overload.
+    /// As <see cref="DealDamageAny(object,int)"/> with an explicit
+    /// <paramref name="source"/> (CR 120.1): the creature that deals the
+    /// damage when it is not the resolving object's own source. A null source
+    /// is the resolving object's source.
     /// </summary>
     public static void DealDamageAny(object target, int amount, Creature? source)
     {
         if (amount <= 0) return;
-        switch (target)
-        {
-            // CR 120.3 — see the parameterless overload: stamp the planeswalker
-            // "was dealt damage this turn" flag at the damage seam.
-            // CR 120.3c / 120.3e — a planeswalker that is also a creature has
-            // the damage marked as well (MarkDamage removes the loyalty too).
-            case Planeswalker pw when pw.IsEffectivelyCreature(): pw.MarkDamage(amount); break;
-            case Planeswalker pw: pw.RecordDamageDealt(amount); pw.RemoveLoyalty(amount); break;
-            // CR 711 / 306.7 — transient-loyalty back-face planeswalker body on
-            // a non-Planeswalker permanent absorbs damage as loyalty removal.
-            case Permanent p when p.IsEffectivePlaneswalker():
-                p.RecordDamageDealt(amount); p.RemoveTransientLoyalty(amount); break;
-            default: OracleSpellBinder.DealDamage(target, amount, source); break;
-        }
+        DamageFunnel.Deal(target, amount, source);
     }
+
+    /// <summary>CR 120.1 — <paramref name="source"/> deals
+    /// <paramref name="amount"/> damage to <paramref name="target"/>, through
+    /// the funnel. Returns the damage dealt.</summary>
+    public static int DealDamageFrom(object source, object target, int amount) =>
+        amount <= 0 ? 0 : DamageFunnel.Deal(target, amount, source);
 
     /// <summary>
     /// CR 601.2d / CR 119.4 / CR 306.7 — resolve a "deals N damage divided as
@@ -204,10 +173,8 @@ public static class Fx
     /// </para>
     ///
     /// <para>
-    /// No-op for a null fighter. Damage routes through
-    /// <see cref="Creature.TakeDamage"/> directly (no replacement-bus hop) —
-    /// the fight verbs that call this do not yet thread a bus, matching the
-    /// existing fight templates.
+    /// No-op for a null fighter. Each creature is the source of its own
+    /// damage, dealt through <see cref="DamageFunnel"/> (#3991).
     /// </para>
     /// </summary>
     public static void Fight(Creature? a, Creature? b)
@@ -234,32 +201,9 @@ public static class Fx
     private static void DealFightDamage(Creature source, Creature target, int amount)
     {
         if (amount <= 0) return;
-
-        // CR 702.90b — wither / infect deals damage to a CREATURE as that many
-        // -1/-1 counters instead of marked damage. This applies to ALL damage
-        // to creatures, including noncombat fight damage (a wither creature's
-        // fight). The Layer 7c P/T mod + CR 704.5g SBA handle lethal-via-0-
-        // toughness; deathtouch still independently marks the target.
-        if (Combat.CombatAbilities.DealsCreatureDamageAsMinusCounters(source))
-        {
-            // CR 120.3 — wither redirects the FORM to counters but the
-            // creature was still dealt damage this turn; TakeDamage's stamp
-            // is bypassed on this branch, so record it explicitly.
-            target.RecordDamageDealt(amount);
-            target.Counters.Add(CounterType.MinusOneMinusOne, amount);
-        }
-        else
-        {
-            target.TakeDamage(amount);
-        }
-        if (Combat.CombatAbilities.HasDeathtouch(source))
-        {
-            target.MarkedForDestructionByDeathtouch = true;
-        }
-        if (Combat.CombatAbilities.HasLifelink(source) && source.Controller != null)
-        {
-            source.Controller.GainLife(amount);
-        }
+        // #3991 — through the funnel: wither / infect counters, deathtouch and
+        // lifelink are read from the fighting creature, and the bus applies.
+        DamageFunnel.Deal(target, amount, source);
     }
 
     // ------------------------------------------------------------------

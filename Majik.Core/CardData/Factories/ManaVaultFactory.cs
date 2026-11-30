@@ -122,7 +122,7 @@ public static class ManaVaultFactory
             "Mana Vault: at upkeep if tapped, pay {4} or take 1 damage",
             owner,
             ManaCost.Parse("4"),
-            consequence: () => (card.Controller ?? owner).LoseLife(1),
+            consequence: () => Majik.Core.Primitives.Fx.DealDamageFrom(card, card.Controller ?? owner, 1), // #3991: damage
             promptText: "Pay {4} to keep Mana Vault tapped without taking 1 damage?",
             guard: () => card.Zone == ZoneType.Battlefield && card.IsTapped,
             source: card);

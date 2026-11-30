@@ -191,6 +191,6 @@ public static class BeastieBeatdownFactory
         // controlled creature deals damage. Power is read AFTER the delirium
         // counters resolve (CR 122 modifies P/T via the layer system, layer 7).
         var power = mine.Power;
-        if (power > 0) theirs.TakeDamage(power);
+        if (power > 0) Majik.Core.Primitives.Fx.DealDamageFrom(mine, theirs, power);
     }
 }

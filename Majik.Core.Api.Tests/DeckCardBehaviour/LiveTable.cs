@@ -39,6 +39,11 @@ public sealed class LiveTable
     /// <summary>Ids tried first when a targets or choice prompt offers them.</summary>
     public List<Guid> PreferTargets { get; } = new();
 
+    /// <summary>Targets answered in order, one per target prompt, before
+    /// <see cref="PreferTargets"/> (for a spell with two target slots that
+    /// must name different objects).</summary>
+    public Queue<Guid> TargetOrder { get; } = new();
+
     /// <summary>Names tried first when a choice offers named options.</summary>
     public List<string> PreferNames { get; } = new();
 
@@ -50,6 +55,10 @@ public sealed class LiveTable
     /// blocks the given attacker. Empty: no blocks.</summary>
     public List<(Guid Blocker, Guid Attacker)> Blocks { get; } = new();
 
+    /// <summary>Asked first at a choice prompt; a command answers it, null
+    /// leaves the default answer.</summary>
+    public Func<PromptDto, GameCommand?>? ChoiceAnswer { get; set; }
+
     /// <summary>Choose no target at a target prompt ("up to one"); off by default.</summary>
     public bool DeclineTargets { get; set; }
 
@@ -58,6 +67,10 @@ public sealed class LiveTable
 
     /// <summary>The answer to an X prompt; null answers 1 (within the prompt's range).</summary>
     public int? XAnswer { get; set; }
+
+    /// <summary>The mode (by printed index) a "choose one" prompt answers;
+    /// null answers the first choosable mode.</summary>
+    public int? ModeAnswer { get; set; }
 
     /// <summary>A surveil puts every card it looks at into the graveyard
     /// (default: back on top).</summary>
@@ -126,7 +139,23 @@ public sealed class LiveTable
         {
             lock (Problems) ChoiceSkips.Add($"{card.Name}: {replacement.GetType().Name}");
         };
+        // #3991 — all damage goes through the one damage funnel, with a source.
+        facade.EventBus.Subscribe<Majik.Core.Effects.DamageWithoutSourceEvent>(e =>
+        {
+            lock (Problems) Problems.Add($"{e.Amount} damage to {Describe(e.Target)} had no source");
+        });
+        facade.EventBus.Subscribe<Majik.Core.Effects.DamageOutsideFunnelEvent>(e =>
+        {
+            lock (Problems) Problems.Add($"{e.Amount} damage to {Describe(e.Target)} went around the damage funnel");
+        });
     }
+
+    private static string Describe(object o) => o switch
+    {
+        ICard c => c.Name,
+        Player p => p.Name,
+        _ => o.ToString() ?? "?",
+    };
 
     /// <summary>#3929 — destinations every move into which goes through the
     /// zone service in a live game.</summary>
@@ -279,6 +308,8 @@ public sealed class LiveTable
             var ids = (p.Candidates ?? Array.Empty<CardSnapshotDto>()).Select(c => c.InstanceId)
                 .Concat((p.PlayerCandidates ?? Array.Empty<PlayerCandidateDto>()).Select(c => c.Id))
                 .Concat((p.StackCandidates ?? Array.Empty<StackCandidateDto>()).Select(c => c.Id)).ToList();
+            if (TargetOrder.TryPeek(out var next) && ids.Contains(next))
+                return new ChooseTargetsCommand(new[] { TargetOrder.Dequeue() });
             Guid? pick = PreferTargets.FirstOrDefault(ids.Contains) is var pref && pref != Guid.Empty ? pref
                 : p.PlayerCandidates?.FirstOrDefault(c => c.Id == them.Id)?.Id
                 ?? ids.Cast<Guid?>().FirstOrDefault();
@@ -287,10 +318,11 @@ public sealed class LiveTable
         if (Expects(nameof(ChooseManaCommand))) return ManaAnswer?.Invoke(p) ?? new ChooseManaCommand(Array.Empty<Guid>());
         if (Expects(nameof(ChooseXCommand))) return new ChooseXCommand(XAnswer ?? Math.Clamp(1, p.MinX ?? 0, p.MaxX ?? 1));
         if (Expects(nameof(ChooseModeCommand)))
-            return new ChooseModeCommand(p.ModeOptions?.FirstOrDefault(m => m.IsChoosable)?.Index ?? 0);
+            return new ChooseModeCommand(ModeAnswer ?? p.ModeOptions?.FirstOrDefault(m => m.IsChoosable)?.Index ?? 0);
         if (Expects(nameof(ChooseYesNoCommand))) return new ChooseYesNoCommand(YesNoAnswer);
         if (Expects(nameof(ChoiceCommand)))
         {
+            if (ChoiceAnswer?.Invoke(p) is { } scripted) return scripted;
             var view = p.ChoiceView!;
             if (view.Kind == "YesNo") return new ChoiceCommand(view.Kind, Array.Empty<Guid>(), YesNo: YesNoAnswer);
             var options = p.ChoiceOptions?.Select(o => (o.Id, o.Label)).ToList()

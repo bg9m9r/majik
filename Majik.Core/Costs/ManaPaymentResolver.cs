@@ -118,14 +118,60 @@ public sealed partial class ManaPaymentResolver
     /// so offering, producing and paying pick the same abilities.
     /// </summary>
     private List<IManaAbility>? PickAbilities(Player payer, ManaCost matchCost, ManaPayment payment, ManaSpendContext? spend = null)
+        => PickAbilities(payer, matchCost, payment, spend, out _);
+
+    /// <summary><see cref="PickAbilities(Player, ManaCost, ManaPayment, ManaSpendContext?)"/>,
+    /// also reporting the Phyrexian pips the payment pays with life
+    /// (<see cref="PhyrexianLifeSplits"/>).</summary>
+    private List<IManaAbility>? PickAbilities(Player payer, ManaCost matchCost, ManaPayment payment, ManaSpendContext? spend,
+        out IReadOnlyList<ManaColor> life)
     {
-        // CR 107.4e — a hybrid pip is paid by one of its halves: the sources
-        // pay the cost when they pay one of its plain resolutions.
-        foreach (var plain in matchCost.HybridResolutions())
+        life = Array.Empty<ManaColor>();
+        foreach (var split in PhyrexianLifeSplits(payer, matchCost, payment))
         {
-            if (PickAbilitiesPlain(payer, plain, payment, spend) is { } picked) return picked;
+            // CR 107.4e — a hybrid pip is paid by one of its halves: the sources
+            // pay the cost when they pay one of its plain resolutions.
+            foreach (var plain in matchCost.PayPhyrexian(split).HybridResolutions())
+            {
+                if (PickAbilitiesPlain(payer, plain, payment, spend) is { } picked)
+                {
+                    life = split;
+                    return picked;
+                }
+            }
         }
         return null;
+    }
+
+    /// <summary>
+    /// CR 107.4f / 601.2h / 119.4 — the ways <paramref name="payment"/> may pay
+    /// the Phyrexian pips of <paramref name="cost"/>, each as the colours paid
+    /// with 2 life (the others are paid with mana of their colour). The
+    /// player's choice (<see cref="ManaPayment.PhyrexianLife"/>) is the only
+    /// way when made, if the player can pay that life. Left to the payment:
+    /// fewest life first, so mana pays a pip whenever the sources can, and
+    /// never a split whose life would lose the game (a player who wants that
+    /// names it). A cost with no Phyrexian pip has the one empty split.
+    /// </summary>
+    public static IEnumerable<IReadOnlyList<ManaColor>> PhyrexianLifeSplits(Player payer, ManaCost cost, ManaPayment payment)
+    {
+        if (cost.PhyrexianPips.Count == 0)
+        {
+            yield return Array.Empty<ManaColor>();
+            yield break;
+        }
+        if (payment.PhyrexianLife is { } chosen)
+        {
+            if (cost.HasPhyrexianPips(chosen) && Majik.Core.Rules.LifePayment.CanPay(payer, 2 * chosen.Count))
+                yield return chosen;
+            yield break;
+        }
+        foreach (var split in cost.PhyrexianSplits())
+        {
+            var life = 2 * split.Count;
+            if (Majik.Core.Rules.LifePayment.CanPay(payer, life) && !Majik.Core.Rules.LifePayment.IsLethal(payer, life))
+                yield return split;
+        }
     }
 
     private List<IManaAbility>? PickAbilitiesPlain(Player payer, ManaCost matchCost, ManaPayment payment, ManaSpendContext? spend)
@@ -165,7 +211,8 @@ public sealed partial class ManaPaymentResolver
             // #3949 — an ability that costs mana is judged before the other
             // sources have made the mana for it.
             var activatable = options.Where(o => Permitted(o, spend) && CouldActivate(o))
-                .OrderBy(o => o.CostSacrificesOrDiscards).ThenBy(o => CostsLastLife(o, payer)).ToList();
+                .OrderBy(o => o.CostSacrificesOrDiscards).ThenBy(o => CostsLastLife(o, payer))
+                .ThenBy(CostRank).ToList(); // #4075 — a free ability before one with a cost, the cheapest cost first
             if (activatable.Count == 0) return null;
             options = activatable;
             optionsPerSource.Add(options);
@@ -245,7 +292,9 @@ public sealed partial class ManaPaymentResolver
         ArgumentNullException.ThrowIfNull(cost);
         ArgumentNullException.ThrowIfNull(payment);
         produced = Array.Empty<(IManaAbility, ManaCost)>();
-        var abilities = PickAbilities(payer, cost, payment, spend);
+        // The mana goes to the pool, which pays a Phyrexian pip with mana of
+        // its colour (CR 107.4f): produce for every pip, none paid with life.
+        var abilities = PickAbilities(payer, cost, payment with { PhyrexianLife = Array.Empty<ManaColor>() }, spend);
         if (abilities is null) return false;
         var list = new List<(IManaAbility, ManaCost)>(abilities.Count);
         foreach (var ability in abilities)
@@ -277,6 +326,31 @@ public sealed partial class ManaPaymentResolver
     private static bool Permitted(IManaAbility ability, ManaSpendContext? spend) =>
         spend is not { } s || s.Permits((ability as ManaAbility)?.SpendRestriction);
 
+    /// <summary>#4075 — a mana ability whose only cost is tapping its source
+    /// (no life, damage, mana, sacrifice or other cost).</summary>
+    internal static bool IsFree(IManaAbility ability) =>
+        ability.ExtraCost is null && !ability.HasAdditionalCost && !ability.CostSacrificesOrDiscards;
+
+    /// <summary>
+    /// #4075 — the order in which auto-pay spends costs, cheapest first; the
+    /// one place it is stated. 0: free (tapping only). 1: mana from the pool
+    /// (a Signet's {1}). Then life (Sunbaked Canyon, Mana Confluence, a
+    /// Talisman's coloured mana), less before more; then damage to you (a
+    /// painland, City of Brass), less before more; then any other declared
+    /// cost. An undeclared additional cost ranks last. Sacrifices and discards
+    /// are never auto-paid (the player names them).
+    /// </summary>
+    internal static int CostRank(IManaAbility ability) =>
+        IsFree(ability) ? 0
+        : ability.ExtraCost switch
+        {
+            { Mana: not null, Life: 0, Other: null } => 1,
+            { Mana: null, Life: > 0 and var life, Other: null } => 100 + life,
+            { Mana: null, Life: > 0 and var damage } => 200 + damage,
+            not null => 300,
+            null => 400,
+        };
+
     private static bool SafeCanActivate(IManaAbility ability)
     {
         try { return ability.CanActivate(); }
@@ -293,6 +367,27 @@ public sealed partial class ManaPaymentResolver
     /// </summary>
     public bool TryAutoSelectSources(Player payer, ManaCost cost, out ManaPayment payment, ICard? exclude, ManaSpendContext? spend) =>
         AutoSelect(payer, cost, out payment, exclude, spend, alsoAllow: null);
+
+    /// <summary>
+    /// Auto-pay for an answer that names no source (CR 601.2g-h): the
+    /// selection <see cref="TryAutoSelectSources(Player, ManaCost, out ManaPayment, ICard?, ManaSpendContext?)"/>
+    /// makes, keeping the Phyrexian pips the player chose to pay with life
+    /// (<see cref="ManaPayment.PhyrexianLife"/>, CR 107.4f): the sources are
+    /// chosen for the rest of the cost. False when that life cannot be paid
+    /// (CR 119.4) or the sources cannot pay the rest.
+    /// </summary>
+    public bool TryAutoSelectSources(Player payer, ManaCost cost, ManaPayment answer, out ManaPayment payment, ICard? exclude,
+        ManaSpendContext? spend)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        if (answer.PhyrexianLife is not { } life || cost.PhyrexianPips.Count == 0)
+            return TryAutoSelectSources(payer, cost, out payment, exclude, spend);
+        payment = ManaPayment.Empty;
+        if (!PhyrexianLifeSplits(payer, cost, answer).Any()) return false;
+        if (!AutoSelect(payer, cost.PayPhyrexian(life), out var plain, exclude, spend, alsoAllow: null)) return false;
+        payment = plain with { PhyrexianLife = life };
+        return true;
+    }
 
     /// <summary>
     /// The selection <see cref="TryAutoSelectSources(Player, ManaCost, out ManaPayment, ICard?, ManaSpendContext?)"/>
@@ -315,11 +410,21 @@ public sealed partial class ManaPaymentResolver
 
         payment = ManaPayment.Empty;
 
-        // CR 107.4f — a Phyrexian pip is paid with its colour or 2 life, the
-        // player's choice (#3885): not auto-paid. A hybrid pip (CR 107.4e) is:
-        // each plain resolution is tried and the fewest sources win.
+        // CR 107.4f — a Phyrexian pip is paid with its colour or 2 life.
+        // Auto-pay pays with mana when the sources can and with life otherwise
+        // (PhyrexianLifeSplits, fewest life first), and the payment it returns
+        // records that choice so Pay pays exactly it. A hybrid pip (CR 107.4e)
+        // is paid too: each plain resolution is tried and the fewest sources win.
         if (cost.PhyrexianPips.Count > 0)
         {
+            foreach (var split in PhyrexianLifeSplits(payer, cost, ManaPayment.Empty))
+            {
+                if (AutoSelect(payer, cost.PayPhyrexian(split), out var plainPayment, exclude, spend, alsoAllow))
+                {
+                    payment = plainPayment with { PhyrexianLife = split };
+                    return true;
+                }
+            }
             return false;
         }
 
@@ -361,11 +466,35 @@ public sealed partial class ManaPaymentResolver
         }
         candidates.AddRange(keepForLast);
 
+        // #4075 — auto-pay never pays a declared cost (life, damage, mana,
+        // anything beyond tapping) when free abilities pay, and when they
+        // cannot it uses as few sources with a cost as it can, the cheapest
+        // first (CostRank). Pass 0 selects from the free abilities alone; pass
+        // k adds every ability of the k cheapest sources that have a cost.
+        // (It used to take the sources in battlefield order: Sunbaked Canyon's
+        // life before a Mountain; and then any costed set: Ash Zealot's {R}{R}
+        // with Canyon, Mana Confluence and a Mountain paid 2 life, not 1.)
+        var everyCandidate = candidates;
+        var costed = everyCandidate.Where(c => c.Abilities.Any(a => !IsFree(a)))
+            // Ranked by its cheapest COSTED ability: a source's free ability ({C}
+            // from a painland or Talisman) is already in every pass, so it says
+            // nothing about what adding the source costs.
+            .OrderBy(c => c.Abilities.Where(a => !IsFree(a)).Min(CostRank)).ToList();
         List<ICard>? best = null;
-        foreach (var plain in cost.HybridResolutions())
+        for (var k = 0; k <= costed.Count && best is null; k++)
         {
-            if (SelectFor(plain) is { } chosen && (best is null || chosen.Count < best.Count)) best = chosen;
+            var added = costed.Take(k).Select(c => c.Card).ToHashSet(ReferenceEqualityComparer.Instance);
+            candidates = everyCandidate
+                .Select(c => (c.Card, Abilities: added.Contains(c.Card) ? c.Abilities
+                    : (IReadOnlyList<IManaAbility>)c.Abilities.Where(IsFree).ToList()))
+                .Where(c => c.Abilities.Count > 0)
+                .OrderBy(c => added.Contains(c.Card) ? 1 : 0).ToList();
+            foreach (var plain in cost.HybridResolutions())
+            {
+                if (SelectFor(plain) is { } chosen && (best is null || chosen.Count < best.Count)) best = chosen;
+            }
         }
+        candidates = everyCandidate;
         best ??= SelectWithManaCosts();
         if (best == null) return false;
         payment = new ManaPayment(best);
@@ -943,6 +1072,23 @@ public sealed partial class ManaPaymentResolver
         if (cost == null) throw new ArgumentNullException(nameof(cost));
         if (payment == null) throw new ArgumentNullException(nameof(payment));
 
+        // CR 107.4f / 601.2h — each Phyrexian pip is paid with mana of its
+        // colour or 2 life: the split the player chose, or (left to the
+        // payment) the one with the least life these sources can pay. The mana
+        // part is paid as a plain cost, then the life (CR 119.4). Nothing is
+        // paid when no split can be.
+        if (cost.PhyrexianPips.Count > 0)
+        {
+            var splitSpend = spentOn != null ? ManaSpendContext.ForSpell(new Mana.ProspectiveSpell(spentOn, payer)) : ManaSpendContext.None;
+            var splitMatch = spendAsAnyColor ? cost.WithColoredFoldedToGeneric() : cost;
+            if (PickAbilities(payer, splitMatch, payment, splitSpend, out var lifePips) is null) return false;
+            var plainCost = cost.PayPhyrexian(lifePips);
+            if (!Pay(payer, plainCost, payment with { PhyrexianLife = null }, spentOn, spendAsAnyColor, out colorsSpent, out colorCounts))
+                return false;
+            PayPhyrexianLife(payer, 2 * lifePips.Count);
+            return true;
+        }
+
         // CR 609.4b — under a "spend as though any color" permission the colored
         // pips become color-agnostic generic requirements. Fold once; all the
         // color-sensitive steps below (greedy ability pick, payability sim,
@@ -1098,6 +1244,17 @@ public sealed partial class ManaPaymentResolver
         if (deltaC > 0) payer.ConsumeProvenanceSlotsOnSpend(ValueObjects.ManaColor.Colorless, deltaC, spentOn);
 
         return true;
+    }
+
+    /// <summary>CR 107.4f / 119.4 — pay the life for Phyrexian pips: life
+    /// loss through <see cref="Player.LoseLife"/>, published as a cost
+    /// (<see cref="Majik.Core.Events.LifePaidEvent"/>) as
+    /// <see cref="PayLifeCost"/> does.</summary>
+    private void PayPhyrexianLife(Player payer, int life)
+    {
+        if (life <= 0) return;
+        payer.LoseLife(life);
+        _eventBus?.Publish(new Majik.Core.Events.LifePaidEvent(payer, life, wasCost: true));
     }
 
     /// <summary>
