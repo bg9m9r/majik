@@ -150,6 +150,15 @@ public static class TargetCollection
                 ? await agent!.ChooseTargetsAsync(ctx, promptReq, ct).ConfigureAwait(false)
                 : (IReadOnlyList<object>)Array.Empty<object>();
 
+            // CR 113.7 / 603.3 — an ability on the stack is offered once per
+            // entry (Stack.TargetableEntries). A pick of the bare ability object
+            // names its topmost entry.
+            picked = picked.Select(p => p is Majik.Core.Stack.IStackObject and not Majik.Core.Stack.StackEntry
+                        && !live.Contains(p)
+                        && live.OfType<Majik.Core.Stack.StackEntry>().LastOrDefault(e => ReferenceEquals(e.Object, p)) is { } entry
+                    ? entry
+                    : p).ToList();
+
             if (earlier.Count > 0 && picked.Any(earlier.Contains))
             {
                 if (throwOnInsufficient)

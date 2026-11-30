@@ -122,11 +122,11 @@ public static class ConsignToMemoryFactory
                             //   * colorless spell on the stack
                             // Anything else (activated ability, coloured
                             // spell, off-stack object) → clean no-op.
-                            switch (resolved)
+                            switch (Majik.Core.Stack.StackEntry.Unwrap(resolved))
                             {
-                                case ITriggeredAbility trig:
-                                    if (!stack.GetAll().Contains(trig)) return;
-                                    OracleSpellBinder.RemoveFromStack(stack, trig);
+                                case ITriggeredAbility:
+                                    if (!stack.Contains((Majik.Core.Stack.IStackObject)resolved)) return;
+                                    OracleSpellBinder.RemoveFromStack(stack, (Majik.Core.Stack.IStackObject)resolved);
                                     // Abilities have no zone — they simply
                                     // cease to exist (CR 701.5b).
                                     return;

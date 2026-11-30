@@ -69,7 +69,7 @@ public static partial class TargetCandidateService
                 .Concat(GatherCandidates(PermanentHalfOfSpellOrPermanent(description), ctx, caster)),
             TargetCategory.NoncreatureSpell => Spells().Where(s => !SpellIsCreature(s)),
             TargetCategory.CreatureSpell => Spells().Where(SpellIsCreature),
-            TargetCategory.StackObject => ctx.Stack.GetAll().Where(o => IsStackKind(o, description)),
+            TargetCategory.StackObject => ctx.Stack.TargetableEntries().Where(o => IsStackKind(o, description)),
             TargetCategory.GraveyardCard => GraveyardCards(description, ctx, caster),
             TargetCategory.PermanentTypes => AllPermanents().Where(p => HasAnyPermanentType(p, PermanentTypes(description)!)),
             _ => Array.Empty<object>(),
@@ -138,7 +138,7 @@ public static partial class TargetCandidateService
         if (Classify(description) == TargetCategory.None) return true;
         var d = (description ?? string.Empty).ToLowerInvariant();
 
-        switch (o)
+        switch (Majik.Core.Stack.StackEntry.Unwrap(o))
         {
             case Majik.Core.Spells.ISpell spell:
                 if (!d.Contains("spell")) return false;

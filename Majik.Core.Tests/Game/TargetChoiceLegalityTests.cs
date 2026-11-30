@@ -147,7 +147,7 @@ public class TargetChoiceLegalityTests
         var trigger = BobsTrigger(() => { });
 
         TargetCandidateService.GatherCandidates("target triggered ability or colorless spell", Ctx(_alice), _alice)
-            .Should().BeEquivalentTo(new object[] { stone, trigger }, o => o.WithStrictOrdering().IgnoringCyclicReferences())
+            .Should().Equal(new object[] { stone, new Majik.Core.Stack.StackEntry(trigger, trigger.Id) }, "an ability is offered as its stack entry (CR 113.7, #4200)")
             .And.NotContain(bolt);
     }
 
