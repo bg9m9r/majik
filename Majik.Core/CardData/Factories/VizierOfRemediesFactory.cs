@@ -72,7 +72,7 @@ namespace Majik.Core.CardData.Factories;
 public static class VizierOfRemediesFactory
 {
     public const string CardName = "Vizier of Remedies";
-    public const string PrintedManaCost = "{W}{W}";
+    public const string PrintedManaCost = "{1}{W}";
     public const int Power = 2;
     public const int Toughness = 1;
 

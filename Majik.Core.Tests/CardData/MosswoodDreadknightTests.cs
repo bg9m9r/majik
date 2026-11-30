@@ -14,7 +14,7 @@ namespace Majik.Core.Tests.CardData;
 
 /// <summary>
 /// Unit tests for <see cref="MosswoodDreadknightFactory"/> (Wilds of
-/// Eldraine, {B/G}{B/G}).
+/// Eldraine, {1}{G}).
 ///
 /// Covers:
 /// - Identity (name, type, subtypes, P/T, mana cost, owner/controller).
@@ -40,7 +40,8 @@ public class MosswoodDreadknightTests
         var c = MosswoodDreadknightFactory.Create(_alice);
 
         c.Name.Should().Be("Mosswood Dreadknight");
-        c.ManaCost.Should().Be("{B/G}{B/G}");
+        c.ManaCost.Should().Be("{1}{G}");
+        Majik.Core.Cards.CardColors.GetColors(c).Should().BeEquivalentTo(new[] { Majik.Core.ValueObjects.ManaColor.Green }, "it is green (CR 202.2)");
         c.HasType(CardType.Creature).Should().BeTrue();
         c.HasSubtype(CardSubtype.Human).Should().BeTrue();
         c.HasSubtype(CardSubtype.Knight).Should().BeTrue();

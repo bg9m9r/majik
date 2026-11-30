@@ -92,6 +92,16 @@ public static class MurmuringBoskFactory
     private static readonly CardDefinition Definition =
         CardDefinitionLoader.FromEmbeddedResource("murmuring-bosk");
 
+    /// <summary>#3981 — the build a real game uses (<see cref="CardBuildContext"/>):
+    /// the land is built against the game's live services, so its triggers,
+    /// replacements and effects are wired, not only its shape.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, replacements: s.Replacements);
+    }
+
     /// <summary>
     /// Construct Murmuring Bosk with no ETB wiring (single-arg dispatcher
     /// path). The reveal-or-tapped replacement is omitted — no
@@ -202,9 +212,9 @@ public static class MurmuringBoskFactory
         {
             // Revealing a card you already hold is pure upside — classify
             // as CardAdvantage so heuristic bots reveal by default.
-            return agent.ChooseYesNoAsync(
+            return agent.ChooseOptionalAsync(
                 question: "Reveal a Treefolk card so this land enters untapped?",
-                intent: BotIntent.CardAdvantage,
+                intent: BotIntent.CardAdvantage, CardName,
                 ct: default)
                 .GetAwaiter().GetResult();
         }

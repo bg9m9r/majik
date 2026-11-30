@@ -46,7 +46,7 @@ public class AngerOfTheGodsTests
         var c = AngerOfTheGodsFactory.Create(_alice);
 
         c.Name.Should().Be("Anger of the Gods");
-        c.ManaCost.Should().Be("{2}{R}");
+        c.ManaCost.Should().Be("{1}{R}{R}");
         c.HasType(CardType.Sorcery).Should().BeTrue();
         c.Owner.Should().BeSameAs(_alice);
         c.Controller.Should().BeSameAs(_alice);
@@ -60,7 +60,7 @@ public class AngerOfTheGodsTests
         card.Should().BeOfType<Sorcery>();
         card.Name.Should().Be("Anger of the Gods");
         card.HasType(CardType.Sorcery).Should().BeTrue();
-        card.ManaCost.Should().Be("{2}{R}");
+        card.ManaCost.Should().Be("{1}{R}{R}");
         card.Owner.Should().BeSameAs(_alice);
     }
 

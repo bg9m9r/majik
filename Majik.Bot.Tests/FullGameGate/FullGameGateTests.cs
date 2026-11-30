@@ -14,9 +14,14 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// fault is reported, and no event handler throws.
 ///
 /// <para>Known failures are allow-listed by signature, each with a reason and
-/// an issue. The gate fails on a signature that is NOT listed (a new bug) and
-/// on a listed signature that no longer occurs (fixed: remove the entry, so the
-/// list cannot go stale and hide a regression).</para>
+/// an issue. The gate fails on a signature that is NOT listed (a new bug). A
+/// listed signature that no longer occurs fails in a local or verifier run
+/// (fixed: remove the entry, so the list cannot go stale and hide a
+/// regression); in CI it fails only when its item is closed, and otherwise
+/// warns, because which seeded games reach an open defect moves with bot play;
+/// main pushes list such entries on one rolling item (#4199,
+/// <see cref="GateAllowListPolicy"/>). The same rule holds for
+/// <see cref="NoChangeAllowList"/>.</para>
 /// </summary>
 [Trait("Category", "FullGameGate")]
 [Collection(HandlerHookCollection.Name)]
@@ -110,7 +115,7 @@ public class FullGameGateTests
 
         var (unlisted, vanishedKeys) = FullGameGateRunner.Evaluate(results,
             AllowList.Keys.ToList());
-        var vanished = vanishedKeys.Select(k => $"{k} (#{AllowList[k].Issue})").ToList();
+        foreach (var k in vanishedKeys) _out.WriteLine($"GATE sig [GONE] {k} (#{AllowList[k].Issue})");
 
         // Casts and activations that changed nothing (NoChangeDetector), per card name.
         var noChange = results.SelectMany(r => r.NoChange.Select(kv => (kv.Key, kv.Value, r.Game)))
@@ -135,9 +140,28 @@ public class FullGameGateTests
         }
         foreach (var k in goneNoChange) _out.WriteLine($"GATE nochange [GONE] {k}");
 
-        unlisted.Should().BeEmpty("a failure signature that is not on the allow-list is a new engine bug");
-        newNoChange.Should().BeEmpty("a card whose cast or activation changed nothing, not on NoChangeAllowList, is a new engine bug");
-        goneNoChange.Should().BeEmpty("a NoChangeAllowList entry no longer occurs: it was fixed, remove its entry");
-        vanished.Should().BeEmpty("an allow-listed signature no longer occurs: it was fixed, remove its entry");
+        // #4130 — no trigger's resolve body read another ability's targets.
+        var crossReads = Majik.Core.Abilities.TriggeredAbility.CrossTargetReads.Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
+        foreach (var x in crossReads) _out.WriteLine($"GATE cross-target read {x}");
+        crossReads.Should().BeEmpty("a resolving trigger reads only its own targets (CR 608.2b)");
+
+        // #4199: NEW fails everywhere; GONE fails in a local or verifier run
+        // (strict) and, in CI, warns while its item is open (GateAllowListPolicy).
+        var mode = GateAllowListPolicy.ModeFromEnvironment();
+        var gone = vanishedKeys.Select(k => new GoneEntry("signature", k, AllowList[k].Issue))
+            .Concat(goneNoChange.Select(k => new GoneEntry("nochange", k, NoChangeAllowList.Entries[k].Issue)));
+        var verdict = GateAllowListPolicy.Judge(
+            unlisted.Select(u => $"signature {u}").Concat(newNoChange.Select(n => $"nochange {n}")),
+            gone, mode, GitHubIssueState.IsOpen);
+        _out.WriteLine($"GATE allow-list mode={mode} failures={verdict.Failures.Count} warnings={verdict.Warnings.Count}");
+        foreach (var w in verdict.Warnings) _out.WriteLine($"GATE warning {w}");
+        GateAllowListPolicy.WriteGone(gone, Environment.GetEnvironmentVariable(GateAllowListPolicy.GoneFileVariable));
+        GateAllowListPolicy.Publish(verdict.Warnings,
+            Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY"),
+            Environment.GetEnvironmentVariable(GateAllowListPolicy.WarningsFileVariable));
+
+        verdict.Failures.Should().BeEmpty(
+            "a signature or no-change card not on its allow-list is a new engine bug; a listed one that no longer occurs " +
+            "fails in a local run (remove it), and in CI only when its item is closed (#4199)");
     }
 }

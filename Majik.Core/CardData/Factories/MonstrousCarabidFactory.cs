@@ -49,7 +49,7 @@ namespace Majik.Core.CardData.Factories;
 public static class MonstrousCarabidFactory
 {
     public const string CardName = "Monstrous Carabid";
-    public const string PrintedManaCost = "{4}{B}";
+    public const string PrintedManaCost = "{3}{B}{R}";
     public const int Power = 4;
     public const int Toughness = 4;
     public const string CyclingCost = "{2}";

@@ -126,7 +126,7 @@ public static class SakuraTribeScoutFactory
                     .ToList();
                 if (candidates.Count == 0) return; // No lands → "may" no-op.
 
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
 
                 // "You may" — CR 117.1a optional gesture. Smart agent path
                 // via ChooseYesNoAsync(BotIntent.Ramp); no-agent fallback
@@ -135,9 +135,9 @@ public static class SakuraTribeScoutFactory
                 // Stoneforge Mystic).
                 if (agent != null)
                 {
-                    var optIn = (await agent.ChooseYesNoAsync(
+                    var optIn = (await agent.ChooseOptionalAsync(
                             "Put a land card from your hand onto the battlefield?",
-                            BotIntent.Ramp).ConfigureAwait(false));
+                            BotIntent.Ramp, CardName).ConfigureAwait(false));
                     if (!optIn) return;
                 }
 

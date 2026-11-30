@@ -143,9 +143,9 @@ public static class ModularFactory
                 // preserve pre-prompt behaviour.
                 if (agent != null)
                 {
-                    var yes = (await agent.ChooseYesNoAsync(
+                    var yes = (await agent.ChooseOptionalAsync(
                         "Move +1/+1 counters to target artifact creature?",
-                        BotIntent.CardAdvantage).ConfigureAwait(false));
+                        BotIntent.CardAdvantage, source.Name).ConfigureAwait(false));
                     if (!yes) return;
                 }
 

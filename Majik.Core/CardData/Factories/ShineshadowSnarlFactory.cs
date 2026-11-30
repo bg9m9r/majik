@@ -155,9 +155,9 @@ public static class ShineshadowSnarlFactory
         {
             // Revealing a card you already hold is pure upside — classify
             // as CardAdvantage so heuristic bots reveal by default.
-            return agent.ChooseYesNoAsync(
+            return agent.ChooseOptionalAsync(
                 question: "Reveal a Plains or Swamp card so this land enters untapped?",
-                intent: BotIntent.CardAdvantage,
+                intent: BotIntent.CardAdvantage, CardName,
                 ct: default)
                 .GetAwaiter().GetResult();
         }

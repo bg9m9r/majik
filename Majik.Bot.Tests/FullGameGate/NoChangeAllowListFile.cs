@@ -48,8 +48,10 @@ public static class NoChangeAllowListFile
         sb.Append("/// Signatures whose cast or activation changed nothing in a gate game\n");
         sb.Append("/// (<see cref=\"NoChangeDetector\"/>), each with a category and reason\n");
         sb.Append("/// (<see cref=\"NoChangeEntry\"/>). The gate fails on a signature not listed here\n");
-        sb.Append("/// (a new card that does nothing when the bot uses it) and on a listed one that\n");
-        sb.Append("/// no longer occurs (remove it), so the list only shrinks on purpose.\n");
+        sb.Append("/// (a new card that does nothing when the bot uses it). A listed one that no\n");
+        sb.Append("/// longer occurs fails in a local run (remove it), so the list only shrinks on\n");
+        sb.Append("/// purpose; in CI it warns while its item is open and main pushes list it on one\n");
+        sb.Append("/// rolling item (#4199, <see cref=\"GateAllowListPolicy\"/>).\n");
         sb.Append("///\n");
         sb.Append("/// <para>Regenerate it with one command (Release, as CI runs the gate):\n");
         sb.Append("/// <c>MAJIK_UPDATE_NOCHANGE_ALLOWLIST=1 dotnet test Majik.Bot.Tests -c Release --filter \"Category=FullGameGate\"</c>.\n");
