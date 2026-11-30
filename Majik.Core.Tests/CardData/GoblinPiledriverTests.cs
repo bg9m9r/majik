@@ -54,7 +54,7 @@ public class GoblinPiledriverTests
     [Fact]
     public void GoblinPiledriver_Identity()
     {
-        var c = GoblinPiledriverFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(GoblinPiledriverFactory.Create(_alice));
 
         c.Name.Should().Be("Goblin Piledriver");
         c.ManaCost.Should().Be("{1}{R}");
@@ -81,7 +81,7 @@ public class GoblinPiledriverTests
     [Fact]
     public void GoblinPiledriver_HasProtectionFromBlue()
     {
-        var c = GoblinPiledriverFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(GoblinPiledriverFactory.Create(_alice));
 
         var prot = c.Abilities.OfType<ProtectionAbility>().ToList();
         prot.Should().ContainSingle(
@@ -93,7 +93,7 @@ public class GoblinPiledriverTests
     [Fact]
     public void GoblinPiledriver_HasAttackTrigger_MatchesSelfOnly()
     {
-        var c = GoblinPiledriverFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(GoblinPiledriverFactory.Create(_alice));
         c.SetZone(ZoneType.Battlefield);
 
         var trigger = GetAttackTrigger(c);
@@ -113,7 +113,7 @@ public class GoblinPiledriverTests
     {
         var svc = new ContinuousEffectsService();
 
-        var pile = GoblinPiledriverFactory.Create(_alice);
+        var pile = Majik.Core.Tests.Helpers.PrintedKeywords.With(GoblinPiledriverFactory.Create(_alice));
         pile.SetZone(ZoneType.Battlefield);
         pile.ActiveEffects = svc;
 
@@ -129,10 +129,10 @@ public class GoblinPiledriverTests
         // was for identity-only assertions; this rebuild attaches the
         // attackers-source.
         IReadOnlyList<Creature> attackerSnapshot = new[] { pile, g1, g2, g3 };
-        var pileWired = GoblinPiledriverFactory.Create(
+        var pileWired = Majik.Core.Tests.Helpers.PrintedKeywords.With(GoblinPiledriverFactory.Create(
             _alice,
             triggers: null,
-            attackingCreaturesSource: () => attackerSnapshot);
+            attackingCreaturesSource: () => attackerSnapshot));
         pileWired.SetZone(ZoneType.Battlefield);
         pileWired.ActiveEffects = svc;
 
@@ -142,10 +142,10 @@ public class GoblinPiledriverTests
         // Rewire the closure to read the patched snapshot — rebuild once
         // more with the updated list (closure captures by reference).
         var listBox = new List<Creature> { pileWired, g1, g2, g3 };
-        var pile2 = GoblinPiledriverFactory.Create(
+        var pile2 = Majik.Core.Tests.Helpers.PrintedKeywords.With(GoblinPiledriverFactory.Create(
             _alice,
             triggers: null,
-            attackingCreaturesSource: () => listBox);
+            attackingCreaturesSource: () => listBox));
         pile2.SetZone(ZoneType.Battlefield);
         pile2.ActiveEffects = svc;
         listBox[0] = pile2; // self-reference correct now.
@@ -166,10 +166,10 @@ public class GoblinPiledriverTests
 
         Creature? pile = null;
         var attackers = new List<Creature>();
-        pile = GoblinPiledriverFactory.Create(
+        pile = Majik.Core.Tests.Helpers.PrintedKeywords.With(GoblinPiledriverFactory.Create(
             _alice,
             triggers: null,
-            attackingCreaturesSource: () => attackers);
+            attackingCreaturesSource: () => attackers));
         pile.SetZone(ZoneType.Battlefield);
         pile.ActiveEffects = svc;
 
@@ -199,10 +199,10 @@ public class GoblinPiledriverTests
 
         Creature? pile = null;
         var attackers = new List<Creature>();
-        pile = GoblinPiledriverFactory.Create(
+        pile = Majik.Core.Tests.Helpers.PrintedKeywords.With(GoblinPiledriverFactory.Create(
             _alice,
             triggers: null,
-            attackingCreaturesSource: () => attackers);
+            attackingCreaturesSource: () => attackers));
         pile.SetZone(ZoneType.Battlefield);
         pile.ActiveEffects = svc;
 
@@ -227,10 +227,10 @@ public class GoblinPiledriverTests
 
         Creature? pile = null;
         var attackers = new List<Creature>();
-        pile = GoblinPiledriverFactory.Create(
+        pile = Majik.Core.Tests.Helpers.PrintedKeywords.With(GoblinPiledriverFactory.Create(
             _alice,
             triggers: null,
-            attackingCreaturesSource: () => attackers);
+            attackingCreaturesSource: () => attackers));
         pile.SetZone(ZoneType.Battlefield);
         pile.ActiveEffects = svc;
 
@@ -251,7 +251,7 @@ public class GoblinPiledriverTests
         // the trigger effect runs.
         var svc = new ContinuousEffectsService();
 
-        var pile = GoblinPiledriverFactory.Create(_alice);
+        var pile = Majik.Core.Tests.Helpers.PrintedKeywords.With(GoblinPiledriverFactory.Create(_alice));
         pile.SetZone(ZoneType.Battlefield);
         pile.ActiveEffects = svc;
 

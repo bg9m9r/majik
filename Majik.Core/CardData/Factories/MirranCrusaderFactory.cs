@@ -14,10 +14,11 @@ namespace Majik.Core.CardData.Factories;
 /// 2/2) is materialised from the embedded JSON definition
 /// (<c>mirran-crusader.json</c>) via
 /// <see cref="CardDefinitionLoader.FromEmbeddedResource"/> +
-/// <see cref="CardDefinitionFactory.Build"/>. The two printed static
-/// keyword riders (Double strike, the two protections) are layered on top
-/// here — the JSON <c>AbilityDefinition</c> schema doesn't yet express
-/// keyword markers or protection qualities, so they live in the factory
+/// <see cref="CardDefinitionFactory.Build"/>. The printed Double strike rider
+/// is layered on top here — the JSON <c>AbilityDefinition</c> schema doesn't
+/// yet express keyword markers, so it lives in the factory. The two
+/// protections are bound from the card data by
+/// <see cref="Majik.Core.CardData.KeywordBinder"/> (#3892)
 /// (same posture as <see cref="StormscaleScionFactory"/> and the other
 /// JSON-backed creatures whose behaviour outgrows the schema).
 ///
@@ -26,17 +27,10 @@ namespace Majik.Core.CardData.Factories;
 ///   marker so <see cref="Majik.Core.Combat.CombatAbilities.HasDoubleStrike"/>
 ///   surfaces the combat property (first-strike + regular-damage steps).
 ///   Same marker shape as Stormscale Scion's Flying.
-/// - <b>Protection from black and from green (CR 702.16)</b> — two
-///   <see cref="ProtectionAbility"/> markers attached directly to the
-///   creature. Unlike the Sword-equipment riders (which re-project the
-///   protection onto the equipped creature), Mirran Crusader's protection
-///   is intrinsic and always-on, so the markers live on the creature
-///   itself — the canonical shape that
-///   <see cref="Majik.Core.Rules.Protection.HasProtectionFromColor"/> reads
-///   (DEBT-A: can't be Damaged / Enchanted-Equipped / Blocked / Targeted by
-///   anything black or green). Identical wiring shape to
-///   <see cref="GoblinPiledriverFactory"/>'s intrinsic protection-from-blue
-///   rider.
+/// - <b>Protection from black and from green (CR 702.16)</b> — bound from the
+///   card data by <see cref="Majik.Core.CardData.KeywordBinder"/> (#3892) and
+///   read by <see cref="Majik.Core.Rules.Protection.IsProtectedFrom"/>. This
+///   factory adds nothing.
 ///
 /// ## Deferred (v1 gaps)
 /// - None. Mirran Crusader has no triggered or activated abilities — its
@@ -51,9 +45,8 @@ public static class MirranCrusaderFactory
     public const string Slug = "mirran-crusader";
 
     /// <summary>
-    /// Construct Mirran Crusader. Fully wired — Double strike + the two
-    /// protection riders are all static markers with no service
-    /// dependency, so this single overload is also the
+    /// Construct Mirran Crusader. Fully wired — Double strike is a static
+    /// marker with no service dependency, so this single overload is also the
     /// <see cref="NamedCardFactory"/> dispatch target.
     /// </summary>
     public static Creature Create(Player owner)
@@ -71,12 +64,8 @@ public static class MirranCrusaderFactory
         // regular-damage combat behaviour.
         card.AddAbility(new KeywordAbility("Double strike", card, owner));
 
-        // CR 702.16 — Protection from black and from green. Qualities stored
-        // normalised; the Rules.Protection / TargetLegality / CombatAbilities
-        // helpers interpret them (DEBT-A). Same intrinsic-marker shape as
-        // Goblin Piledriver's protection-from-blue.
-        card.AddAbility(new ProtectionAbility("black"));
-        card.AddAbility(new ProtectionAbility("green"));
+        // CR 702.16 — Protection from black and from green is bound from the
+        // card data by KeywordBinder (#3892); nothing to add here.
 
         return card;
     }

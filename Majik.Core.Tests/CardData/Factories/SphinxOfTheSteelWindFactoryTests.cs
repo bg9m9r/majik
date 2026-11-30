@@ -40,7 +40,7 @@ public class SphinxOfTheSteelWindFactoryTests
     [Fact]
     public void SphinxOfTheSteelWind_Identity()
     {
-        var c = SphinxOfTheSteelWindFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(SphinxOfTheSteelWindFactory.Create(_alice));
 
         c.Name.Should().Be("Sphinx of the Steel Wind");
         c.HasType(CardType.Creature).Should().BeTrue();
@@ -72,7 +72,7 @@ public class SphinxOfTheSteelWindFactoryTests
     [Fact]
     public void SphinxOfTheSteelWind_HasFlyingFirstStrikeVigilanceLifelink()
     {
-        var c = SphinxOfTheSteelWindFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(SphinxOfTheSteelWindFactory.Create(_alice));
 
         CombatAbilities.HasFlying(c).Should().BeTrue(
             "Sphinx of the Steel Wind prints Flying (CR 702.9).");
@@ -89,7 +89,7 @@ public class SphinxOfTheSteelWindFactoryTests
     [Fact]
     public void SphinxOfTheSteelWind_HasProtectionFromRedAndGreen()
     {
-        var c = SphinxOfTheSteelWindFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(SphinxOfTheSteelWindFactory.Create(_alice));
 
         var qualities = c.Abilities.OfType<ProtectionAbility>()
             .Select(p => p.Quality)
@@ -101,7 +101,7 @@ public class SphinxOfTheSteelWindFactoryTests
     [Fact]
     public void SphinxOfTheSteelWind_ProtectionFromColor_SurfacesViaRulesProtection()
     {
-        var c = SphinxOfTheSteelWindFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(SphinxOfTheSteelWindFactory.Create(_alice));
 
         Protection.HasProtectionFromColor(c, ManaColor.Red).Should().BeTrue(
             "Sphinx of the Steel Wind has protection from red (CR 702.16).");
@@ -112,7 +112,7 @@ public class SphinxOfTheSteelWindFactoryTests
     [Fact]
     public void SphinxOfTheSteelWind_NoProtectionFromOtherColors()
     {
-        var c = SphinxOfTheSteelWindFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(SphinxOfTheSteelWindFactory.Create(_alice));
 
         Protection.HasProtectionFromColor(c, ManaColor.White).Should().BeFalse();
         Protection.HasProtectionFromColor(c, ManaColor.Blue).Should().BeFalse();

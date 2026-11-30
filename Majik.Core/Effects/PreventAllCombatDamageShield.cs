@@ -17,7 +17,7 @@ namespace Majik.Core.Effects;
 /// gate here will keep Fog combat-only without further change.
 /// </summary>
 public sealed class PreventAllCombatDamageShield
-    : IReplacementEffect<DamageIntent>, IEndOfTurnExpirable
+    : IDamagePrevention, IEndOfTurnExpirable
 {
     public bool OneShot => false;
     public object? Tag => this;  // unique per shield instance; fires once per intent

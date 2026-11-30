@@ -38,7 +38,7 @@ public class SanctifierEnVecFactoryTests
     [Fact]
     public void SanctifierEnVec_Identity_AndPT_AndSubtypes()
     {
-        var c = SanctifierEnVecFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(SanctifierEnVecFactory.Create(_alice));
 
         c.Name.Should().Be("Sanctifier en-Vec");
         c.ManaCost.Should().Be("{W}{W}");
@@ -54,7 +54,7 @@ public class SanctifierEnVecFactoryTests
     [Fact]
     public void SanctifierEnVec_HasProtectionFromBlackAndRed()
     {
-        var c = SanctifierEnVecFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(SanctifierEnVecFactory.Create(_alice));
 
         var qualities = c.Abilities.OfType<ProtectionAbility>()
             .Select(p => p.Quality)
@@ -112,8 +112,8 @@ public class SanctifierEnVecFactoryTests
     public void Static_RewritesBlackGraveyardMove_ToExile()
     {
         var bus = new ReplacementBus();
-        var c = SanctifierEnVecFactory.Create(_alice, replacements: bus,
-            zoneService: null, triggers: null);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(SanctifierEnVecFactory.Create(_alice, replacements: bus,
+            zoneService: null, triggers: null));
         PlaceOnBattlefield(c, _alice);
 
         var black = new Creature("Gravedigger", "{3}{B}", 2, 2);
@@ -127,8 +127,8 @@ public class SanctifierEnVecFactoryTests
     public void Static_RewritesRedGraveyardMove_ToExile()
     {
         var bus = new ReplacementBus();
-        var c = SanctifierEnVecFactory.Create(_alice, replacements: bus,
-            zoneService: null, triggers: null);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(SanctifierEnVecFactory.Create(_alice, replacements: bus,
+            zoneService: null, triggers: null));
         PlaceOnBattlefield(c, _alice);
 
         var red = new Instant("Lightning Bolt", "{R}");
@@ -142,8 +142,8 @@ public class SanctifierEnVecFactoryTests
     public void Static_DoesNotAffect_NonBlackNonRedGraveyardMove()
     {
         var bus = new ReplacementBus();
-        var c = SanctifierEnVecFactory.Create(_alice, replacements: bus,
-            zoneService: null, triggers: null);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(SanctifierEnVecFactory.Create(_alice, replacements: bus,
+            zoneService: null, triggers: null));
         PlaceOnBattlefield(c, _alice);
 
         var green = new Creature("Bear", "{1}{G}", 2, 2);
@@ -158,8 +158,8 @@ public class SanctifierEnVecFactoryTests
     public void Static_DoesNotAffect_NonGraveyardMoves()
     {
         var bus = new ReplacementBus();
-        var c = SanctifierEnVecFactory.Create(_alice, replacements: bus,
-            zoneService: null, triggers: null);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(SanctifierEnVecFactory.Create(_alice, replacements: bus,
+            zoneService: null, triggers: null));
         PlaceOnBattlefield(c, _alice);
 
         var black = new Creature("Gravedigger", "{3}{B}", 2, 2);
@@ -174,8 +174,8 @@ public class SanctifierEnVecFactoryTests
     public void Static_IsInert_WhileNotOnBattlefield()
     {
         var bus = new ReplacementBus();
-        var c = SanctifierEnVecFactory.Create(_alice, replacements: bus,
-            zoneService: null, triggers: null);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(SanctifierEnVecFactory.Create(_alice, replacements: bus,
+            zoneService: null, triggers: null));
         // Not placed on the battlefield.
 
         var black = new Creature("Gravedigger", "{3}{B}", 2, 2);
@@ -190,8 +190,8 @@ public class SanctifierEnVecFactoryTests
     public void Static_IsNotEndOfTurnExpirable()
     {
         var bus = new ReplacementBus();
-        var c = SanctifierEnVecFactory.Create(_alice, replacements: bus,
-            zoneService: null, triggers: null);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(SanctifierEnVecFactory.Create(_alice, replacements: bus,
+            zoneService: null, triggers: null));
         PlaceOnBattlefield(c, _alice);
 
         bus.ExpireEndOfTurn();
@@ -206,7 +206,7 @@ public class SanctifierEnVecFactoryTests
     [Fact]
     public void SingleArgPath_DoesNotRegisterReplacement()
     {
-        var c = SanctifierEnVecFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(SanctifierEnVecFactory.Create(_alice));
 
         var black = new Creature("Gravedigger", "{3}{B}", 2, 2);
         black.SetOwner(_bob);

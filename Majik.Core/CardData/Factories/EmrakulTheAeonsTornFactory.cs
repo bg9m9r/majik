@@ -41,16 +41,10 @@ namespace Majik.Core.CardData.Factories;
 ///   every counter-effect path (Fx.Counter + counter templates) gates the
 ///   "card → graveyard" tail on that return so the spell stays on the
 ///   stack and resolves normally.
-/// - <b>Protection from coloured spells (CR 702.16)</b>: shipped as a
-///   <see cref="ProtectionAbility"/> carrying a
-///   <see cref="ProtectionAbility.SpellPredicate"/> closure
-///   <c>spell => CardColors.GetColors(spell.Card).Count > 0</c>.
-///   Targeting / damage / blocking gates that hold a live spell handle
-///   consult <see cref="Majik.Core.Rules.Protection.HasProtectionFromSpell"/>;
-///   the legacy colour-string surface
-///   (<see cref="Majik.Core.Rules.Protection.HasProtectionFromColor"/>)
-///   is untouched. Quality string "coloured spells" is the marker /
-///   discoverability label.
+/// - <b>Protection from coloured spells (CR 702.16)</b>: bound from the card
+///   data by <see cref="Majik.Core.CardData.KeywordBinder"/> (#3892) and read
+///   by <see cref="Majik.Core.Rules.Protection.IsProtectedFrom"/>. This
+///   factory adds nothing.
 /// - <b>Cast trigger — take an extra turn (CR 603.6a / CR 603.10)</b>:
 ///   triggered ability over <see cref="SpellCastEvent"/> filtered to
 ///   <c>e.Spell.Card == card</c> (same self-cast detection pattern as
@@ -62,7 +56,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Wiring overloads
 /// - <see cref="Create(Player)"/> — shape only. All ability markers +
-///   the cast trigger + protection predicate are attached; the trigger
+///   the cast trigger are attached; the trigger
 ///   isn't registered with any <see cref="TriggerManager"/>; the
 ///   extra-turn enqueue is a no-op without a <see cref="TurnManager"/>.
 ///   Suitable for dispatcher / structural tests.
@@ -83,7 +77,7 @@ public static class EmrakulTheAeonsTornFactory
 
     /// <summary>
     /// Construct Emrakul with no live wiring. All markers + the cast
-    /// trigger + protection predicate are attached; nothing registers
+    /// trigger are attached; nothing registers
     /// with a trigger bus or turn manager. Suitable for dispatcher /
     /// structural tests.
     /// </summary>
@@ -137,20 +131,8 @@ public static class EmrakulTheAeonsTornFactory
         // the same trigger.
         card.AddAbility(new KeywordAbility("Uncounterable", card, owner));
 
-        // CR 702.16 — Protection from coloured spells. The predicate
-        // closes over CardColors so the same spell instance flowing
-        // through targeting / damage / blocking gates is evaluated
-        // against its live colour identity (CR 105 — colour can be
-        // mutated by continuous effects; we read off the card at gate
-        // time, not at cast time). The quality string "coloured spells"
-        // is the discoverability marker — Rules.Protection.HasProtectionFromColor
-        // is intentionally NOT extended to recognise it because the
-        // legacy colour-string surface is for single-colour predicates;
-        // ProtectionAbility.SpellPredicate is the canonical surface for
-        // "any coloured spell" / future multi-colour clauses.
-        card.AddAbility(new ProtectionAbility(
-            "coloured spells",
-            spellPredicate: spell => CardColors.GetColors(spell.Card).Count > 0));
+        // CR 702.16 — Protection from coloured spells is bound from the
+        // card data by KeywordBinder (#3892); nothing to add here.
 
         // CR 702.86 — Annihilator 6. Marker for discoverability + the
         // wired trigger (AnnihilatorFactory.Build) so attacks fire

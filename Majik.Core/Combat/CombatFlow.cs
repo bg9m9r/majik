@@ -539,10 +539,9 @@ public sealed class CombatFlow
 
     private void DealDamageToCreature(Permanent source, Permanent target, int amount)
     {
-        // CR 702.16e — protection-from-X prevents damage from any source
-        // matching the quality. Check colour-quality before mutating state.
-        if (HasProtectionFromSource(target, source)) return;
-
+        // CR 702.16e — protection's damage prevention is a rule effect on the
+        // replacement bus (ProtectionDamagePrevention, #3892), like every
+        // other prevention, so "damage can't be prevented" reaches it too.
         // CR 614/615 — the replacement pipeline keys creature-damage replacements
         // off a real Creature target. An animated NON-creature combatant (a
         // manland) carries no Creature instance, so it is passed null here and
@@ -553,8 +552,16 @@ public sealed class CombatFlow
         var intent = new Majik.Core.Effects.DamageIntent(
             source, amount, TargetCreature: target as Creature)
         { IsCombatDamage = true };
-        intent = _replacements?.Apply(intent) ?? intent;
-        if (intent == null || intent.Amount <= 0) return;
+        // CR 615 — a prevention returns null: none of the damage is dealt.
+        // (#3892: `Apply(intent) ?? intent` used to restore the original and
+        // so ignored every prevention that returns null.)
+        if (_replacements is not null)
+        {
+            var replaced = _replacements.Apply(intent);
+            if (replaced is null) return;
+            intent = replaced;
+        }
+        if (intent.Amount <= 0) return;
 
         // CR 702.90b — a source with wither (or infect) deals its damage to a
         // CREATURE in the form of that many -1/-1 counters instead of marked
@@ -594,8 +601,16 @@ public sealed class CombatFlow
         var intent = new Majik.Core.Effects.DamageIntent(
             source, amount, TargetPlaneswalker: target)
         { IsCombatDamage = true };
-        intent = _replacements?.Apply(intent) ?? intent;
-        if (intent == null || intent.Amount <= 0) return;
+        // CR 615 — a prevention returns null: none of the damage is dealt.
+        // (#3892: `Apply(intent) ?? intent` used to restore the original and
+        // so ignored every prevention that returns null.)
+        if (_replacements is not null)
+        {
+            var replaced = _replacements.Apply(intent);
+            if (replaced is null) return;
+            intent = replaced;
+        }
+        if (intent.Amount <= 0) return;
 
         // CR 120.3 — a planeswalker dealt damage (loyalty removal) "was dealt
         // damage this turn" too. RemoveTransientLoyalty is shared with
@@ -619,8 +634,16 @@ public sealed class CombatFlow
         var intent = new Majik.Core.Effects.DamageIntent(
             source, amount, TargetPlayer: target)
         { IsCombatDamage = true };
-        intent = _replacements?.Apply(intent) ?? intent;
-        if (intent == null || intent.Amount <= 0) return;
+        // CR 615 — a prevention returns null: none of the damage is dealt.
+        // (#3892: `Apply(intent) ?? intent` used to restore the original and
+        // so ignored every prevention that returns null.)
+        if (_replacements is not null)
+        {
+            var replaced = _replacements.Apply(intent);
+            if (replaced is null) return;
+            intent = replaced;
+        }
+        if (intent.Amount <= 0) return;
 
         // CR 120.3 — record damage (Bloodthirst etc.) before applying it.
         target.RecordDamageDealt(intent.Amount);
@@ -671,31 +694,6 @@ public sealed class CombatFlow
         }
 
         _bus.Publish(new CombatDamageDealtEvent(source, target, intent.Amount));
-    }
-
-    private static bool HasProtectionFromSource(ICard target, ICard source)
-    {
-        // CR 105.3 / 702.16e — a battlefield source's colour can be changed
-        // by a Layer-5 effect; use its effective colour. Non-permanent
-        // sources (instants/sorceries) have no Layer-5 colour effect, so the
-        // printed/static colour applies.
-        var sourceColors = source is Permanent perm
-            ? perm.GetEffectiveColors()
-            : Majik.Core.Cards.CardColors.GetColors(source);
-        foreach (var c in sourceColors)
-        {
-            if (Majik.Core.Rules.Protection.HasProtectionFromColor(target, c))
-                return true;
-        }
-
-        // CR 702.16e / 205.3 — protection from a creature SUBTYPE prevents
-        // combat damage from a matching source (Baneslayer Angel takes no
-        // damage from a Demon or Dragon). Reads the source's effective
-        // subtypes (Layer-4).
-        if (Majik.Core.Rules.Protection.HasProtectionFromSubtype(target, source))
-            return true;
-
-        return false;
     }
 
     private void CleanupAfterDamage(Player attacker, Player defender)
