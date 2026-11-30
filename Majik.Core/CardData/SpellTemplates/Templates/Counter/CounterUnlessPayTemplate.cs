@@ -11,7 +11,7 @@ public sealed class CounterUnlessPayTemplate : ISpellTemplate
     // hypothetical creature variant. Captured into the params dict so
     // Rehydrate can route to the right typed counter.
     private static readonly Regex Pattern = new(
-        // "{X}, where X is …" (Spell Rupture, Thassa's Rebuff) is an amount the
+        // "{X}, where X is ..." (Spell Rupture, Thassa's Rebuff) is an amount the
         // text defines, not an X the caster chooses: not this template.
         @"counter\s+target\s+(?<qualifier>noncreature\s+|creature\s+)?spell\s+unless\s+its\s+controller\s+pays\s+\{?(?<n>\d+|X(?!\}?,?\s*where\s+X\s+is))\}?",
         RegexOptions.IgnoreCase);
@@ -70,10 +70,12 @@ public sealed class CounterUnlessPayTemplate : ISpellTemplate
     {
         var m = Pattern.Match(oracleText);
         if (!m.Success) return null;
-        // A spell is bound fully or not at all (#3538, #3952): the sentence
-        // must be the whole text, so a rider ("plus {1} for each Faerie",
-        // "if you control a Bird ... {4} instead", modes) is never dropped.
-        if (!IsWhole(oracleText)) return null;
+        // A spell whose text is more than this sentence (a rider: "plus {1}
+        // for each Faerie", "if you control a Bird ... {4} instead", modes)
+        // binds in part, asking the printed base amount, and is listed in
+        // PartialTemplateBinds until its own definition reads the rider: it
+        // stays castable until the owner decides otherwise (#3538). IsWhole
+        // is the full-coverage reading: only a whole sentence counts as full.
         // Capture the cost payable and the (optional) "(non)creature" type
         // qualifier so the compiled row stays faithful to the oracle and
         // Rehydrate can dispatch to the right factory variant.
@@ -82,7 +84,11 @@ public sealed class CounterUnlessPayTemplate : ISpellTemplate
             : string.Empty;
         var result = new Dictionary<string, string>
         {
-            ["n"] = PrintedAmount(m.Value).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            // {X} is the X the caster chooses (#4011); the pattern refuses
+            // "{X}, where X is ..." (Spell Rupture).
+            ["n"] = m.Groups["n"].Value.Equals("X", StringComparison.OrdinalIgnoreCase)
+                ? "X"
+                : PrintedAmount(m.Value).ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["q"] = qualifier,
         };
         foreach (var (key, value) in CounterSpellFactory.DestinationParams(oracleText)) result[key] = value;
@@ -91,9 +97,10 @@ public sealed class CounterUnlessPayTemplate : ISpellTemplate
 
     private static readonly Regex Reminder = new(@"\([^)]*\)", RegexOptions.CultureInvariant);
 
-    // The sentence through its period: "pays {N}." with nothing between.
+    // The sentence through its period: "pays {N}." or "pays {X}." with nothing
+    // between, so "{X}, where X is ..." (an amount the text defines) is not it.
     private static readonly Regex WholeSentence = new(
-        @"counter\s+target\s+(?:noncreature\s+|creature\s+)?spell\s+unless\s+its\s+controller\s+pays\s+\{?\d+\}?\s*\.",
+        @"counter\s+target\s+(?:noncreature\s+|creature\s+)?spell\s+unless\s+its\s+controller\s+pays\s+\{?(?:\d+|X)\}?\s*\.",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     // Text that may stand beside it: the exile destination this template

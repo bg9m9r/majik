@@ -2539,7 +2539,6 @@ public static partial class PartialTemplateBinds
         [@"Highway Robbery"] = new(3538, @"You may discard a card or sacrifice a land. If you do,"),
         [@"Igneous Inspiration"] = new(3991, @"Learn."),
         [@"Incinerate"] = new(3991, @"A creature dealt damage this way can't be regenerated this turn."),
-        [@"Izzet Charm"] = new(3991, @"• Draw two cards, then discard two cards"),
         [@"Jeskai Charm"] = new(3991, @"• ~ deals 4 damage to target opponent or planeswalker … • Creatures you control get +1/+1 and gain lifelink until end of turn"),
         [@"Kaya's Guile"] = new(4043, @"• Exile all opponents' graveyards"),
         [@"Lava Axe"] = new(3991, @"or planeswalker."),
