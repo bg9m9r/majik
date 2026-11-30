@@ -28,13 +28,20 @@ public static class MillAction
         var graveyard = player.Zones.Graveyard;
 
         var toMill = library.GetCards().Take(count).ToList();
+        var milled = new List<ICard>(toMill.Count);
         foreach (var c in toMill)
         {
             library.RemoveCard(c);
             graveyard.AddCard(c);
+            // #4006 — in a game the add is a move the zone service may
+            // replace (Dauthi Voidwalker, Rest in Peace: exiled instead). A
+            // card put somewhere else was not milled (CR 701.13a, 614.6):
+            // it keeps the zone it went to and is not returned.
+            if (!graveyard.ContainsCard(c)) continue;
             c.SetZone(ZoneType.Graveyard);
+            milled.Add(c);
         }
 
-        return toMill;
+        return milled;
     }
 }

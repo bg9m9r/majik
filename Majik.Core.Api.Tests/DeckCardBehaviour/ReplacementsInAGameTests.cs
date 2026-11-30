@@ -132,6 +132,28 @@ public sealed class ReplacementsInAGameTests
         t.Bob.Zones.Graveyard.GetCards().Should().NotContain(c => c.Name == "Hill Giant");
     }
 
+    [Fact]
+    public async Task RestInPeace_DredgersInsight_TheMilledCardsAreExiled_AndNoneCanBePicked()
+    {
+        // Mill 4 into an exiling graveyard: the cards were not milled
+        // (CR 701.13a, 614.6), so none of them can be put into the hand
+        // "from among the milled cards", and none is in two zones.
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Dredger's Insight"], Battlefield: ["Forest", "Forest", "Rest in Peace"]),
+            new Seat());
+        var insight = t.In(t.Alice, ZoneType.Hand, "Dredger's Insight");
+        var hand = t.Alice.Zones.Hand.Count;
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(insight)), maxTurns: 1);
+
+        t.Problems.Should().BeEmpty();
+        insight.Zone.Should().Be(ZoneType.Battlefield);
+        t.Alice.Zones.Exile.Count.Should().Be(4, "Rest in Peace exiled the four cards instead");
+        t.Alice.Zones.Hand.Count.Should().Be(hand - 1, "no milled card reached the graveyard to be picked");
+        var all = new[] { ZoneType.Hand, ZoneType.Library, ZoneType.Graveyard, ZoneType.Exile, ZoneType.Battlefield }
+            .SelectMany(z => t.Alice.Zones.GetZone(z).GetCards()).ToList();
+        all.Should().OnlyHaveUniqueItems("a card is in one zone (CR 400.1)");
+    }
+
     // =====================================================================
     // enters tapped
     // =====================================================================
