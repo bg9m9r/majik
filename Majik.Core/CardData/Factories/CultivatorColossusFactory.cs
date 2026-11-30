@@ -286,7 +286,7 @@ public static class CultivatorColossusFactory
             land.SetController(controller);
             if (land is Permanent perm)
             {
-                perm.Tap();
+                if (!perm.IsTapped) perm.Tap();
             }
         }
     }

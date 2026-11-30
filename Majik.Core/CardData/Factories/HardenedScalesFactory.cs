@@ -84,6 +84,33 @@ public static class HardenedScalesFactory
         => Create(owner, replacements: null);
 
     /// <summary>
+    /// The real game's build (#3929): the counter replacements are registered
+    /// with the game's replacement bus while Hardened Scales is on the
+    /// battlefield (CR 611.3a) and unregistered as it leaves. Before this the
+    /// deck build called <see cref="Create(Player)"/>, which registers
+    /// nothing, so Hardened Scales did nothing in a game.
+    /// </summary>
+    public static Enchantment Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var card = Create(ctx.Owner, replacements: null);
+        var bus = ctx.Services.Replacements;
+        ctx.WhileOnBattlefield(card, () =>
+        {
+            var entering = new HardenedScalesEtbReplacement(card);
+            var adding = new HardenedScalesAddReplacement(card);
+            bus.Register<ZoneMoveIntent>(entering);
+            bus.Register<CounterAddIntent>(adding);
+            return () =>
+            {
+                bus.Unregister<ZoneMoveIntent>(entering);
+                bus.Unregister<CounterAddIntent>(adding);
+            };
+        });
+        return card;
+    }
+
+    /// <summary>
     /// Constructs a Hardened Scales. When <paramref name="replacements"/>
     /// is supplied, two <see cref="HardenedScalesReplacement"/> instances
     /// (one per intent type) are registered so the printed "+1 counter"
@@ -91,7 +118,7 @@ public static class HardenedScalesFactory
     /// <see cref="CounterAddIntent"/> routed via
     /// <see cref="CountersService.Add"/>.
     /// </summary>
-    public static Enchantment Create(Player owner, ReplacementBus? replacements)
+    internal static Enchantment Create(Player owner, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 

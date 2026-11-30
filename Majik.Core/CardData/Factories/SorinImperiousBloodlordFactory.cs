@@ -1,3 +1,4 @@
+using Majik.Core.Players.Agents;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
@@ -154,28 +155,47 @@ public static class SorinImperiousBloodlordFactory
             () => ownCreatureResolver?.Invoke()));
         // -- +1: You may sacrifice a Vampire. When you do, Sorin deals 3 damage
         //    to any target and you gain 3 life.
-        // CR 606 (loyalty) + CR 701.16 (sacrifice) + CR 603.10 (reflexive
-        // "when you do" trigger) + CR 119 (damage) + CR 119.3 (life gain). The
-        // sacrifice is optional ("you may"); a null resolver / no Vampire
-        // declines it and the reflexive rider never resolves.
-        sorin.AddAbility(new LoyaltyAbility(sorin, +1, () =>
+        // CR 606 (loyalty) + CR 701.21 (sacrifice, a choice) + CR 603.12 (a
+        // reflexive trigger) + CR 120 (damage) + CR 119.1 (life gain). The +1
+        // targets nothing; only if a Vampire is sacrificed does the damage
+        // trigger, with its "any target" chosen as it is put on the stack.
+        sorin.AddAbility(new LoyaltyAbility(sorin, +1, new[]
         {
-            var controller = sorin.Controller ?? owner;
-
-            var vampire = sacrificeVampireResolver?.Invoke();
-            if (vampire == null) return;                 // declined the sacrifice
-            if (vampire.Zone != ZoneType.Battlefield) return;
-            if (!vampire.HasSubtype(CardSubtype.Vampire)) return; // must be a Vampire
-
-            Fx.Sacrifice(vampire); // CR 701.16 — not a destroy effect.
-
-            // "When you do" reflexive trigger (CR 603.10): 3 damage to any
-            // target + you gain 3 life.
-            var target = anyTargetResolver?.Invoke();
-            if (target != null) Fx.DealDamageAny(target, SacrificeDamage);
-            Fx.GainLife(controller, SacrificeLifeGain);
+            Fx.Inline("You may sacrifice a Vampire. When you do, Sorin deals 3 damage to any target and you gain 3 life.", async rc =>
+            {
+                var controller = sorin.Controller ?? owner;
+                static bool IsVampire(Permanent p) => p is Creature && p.HasSubtype(CardSubtype.Vampire);
+                if (SacrificeChoice.Eligible(controller, IsVampire).Count == 0) return;
+                await ReflexiveTrigger.WhenYouDoAsync(rc, controller, may: true,
+                    question: "Sacrifice a Vampire? When you do, Sorin deals 3 damage to any target and you gain 3 life",
+                    intent: BotIntent.Removal,
+                    givesUp: () => SacrificeChoice.Eligible(controller, IsVampire),
+                    action: async () =>
+                    {
+                        var vampire = await SacrificeChoice.ChooseAsync(rc, controller, IsVampire,
+                            "Choose a Vampire to sacrifice (Sorin, Imperious Bloodlord)",
+                            resolver: sacrificeVampireResolver is null ? null : () => sacrificeVampireResolver()).ConfigureAwait(false);
+                        if (vampire is null) return false;
+                        Fx.Sacrifice(vampire); // CR 701.21
+                        return true;
+                    },
+                    trigger: () => ReflexiveTrigger.Create(sorin, controller,
+                        "Sorin deals 3 damage to any target and you gain 3 life",
+                        new[]
+                        {
+                            Fx.Inline("Sorin deals 3 damage to any target and you gain 3 life", damageRc =>
+                            {
+                                var target = damageRc.ChosenTargets.Count > 0 && damageRc.ChosenTargets[0].Count > 0
+                                    ? damageRc.ChosenTargets[0][0]
+                                    : damageRc.Game is null ? anyTargetResolver?.Invoke() : null;
+                                if (target is not null) Fx.DealDamageAny(target, SacrificeDamage);
+                                Fx.GainLife(controller, SacrificeLifeGain);
+                                return ValueTask.CompletedTask;
+                            }),
+                        },
+                        new[] { TargetFilters.ToTargetRequest("any_target", "Sorin deals 3 damage", BotIntent.Removal) })).ConfigureAwait(false);
+            }),
         }));
-
         // -- −3: You may put a Vampire creature card from your hand onto the
         //    battlefield.
         // CR 606 (loyalty) + CR 701.20-free put (not a cast). v1 takes the
