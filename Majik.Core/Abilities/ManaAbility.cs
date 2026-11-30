@@ -23,8 +23,10 @@ public class ManaAbility : IManaAbility
     // holder), a live preview generator (_livePreview) recomputes the seed on
     // every read so it never goes stale when the underlying choice changes
     // (CR 614.12 — the colour can be stamped AFTER the ability is bound). For
-    // fixed-mana abilities and side-effecting dynamic abilities (Cabal Coffers'
-    // "{2},{T}: …"), _livePreview is null and this stored value is used.
+    // fixed-mana abilities and dynamic ones given a printed seed, _livePreview
+    // is null and this stored value is used. A dynamic generator with no seed
+    // is its own preview (#4126), so a generator must be side-effect-free:
+    // costs go in additionalCostPayer, choices are made before it runs.
     private ManaCost _manaGenerated = ManaCost.Zero;
     private readonly Func<ManaCost>? _livePreview = null;
 
@@ -34,10 +36,14 @@ public class ManaAbility : IManaAbility
     /// for fixed-mana abilities the printed amount; for a side-effect-free
     /// dynamic ability (a chosen-color land reading its <c>ColorChoice</c>) the
     /// LIVE preview, recomputed each read so a colour stamped after binding is
-    /// reflected (CR 614.12); for a side-effecting dynamic ability (Cabal
-    /// Coffers) the static printed seed (the generator is NOT evaluated here —
-    /// it would pay {2}).
+    /// reflected (CR 614.12); for any other dynamic ability without a printed
+    /// seed, its generator (Cabal Coffers counts Swamps; the {2} is paid by its
+    /// additional-cost payer, not here) (#4126).
     /// </summary>
+    /// <summary>True when the amount is computed by a generator at activation
+    /// (CR 605.1a "Add … for each …") rather than printed.</summary>
+    public bool IsDynamic { get; }
+
     public ManaCost ManaGenerated
     {
         get => _livePreview is not null ? _livePreview() : _manaGenerated;
@@ -168,8 +174,8 @@ public class ManaAbility : IManaAbility
     /// (the static <paramref name="printedManaGenerated"/> seed would otherwise
     /// stay at the bind-time default and mis-report the produced colour to the
     /// resolver's spend-restriction gate and the bot's mana picker). Pass ONLY a
-    /// pure generator here — it is evaluated on inspection, so a side-effecting
-    /// one (Cabal Coffers paying {2}) must leave this null.</param>
+    /// pure generator here — it is evaluated on inspection. When null and no
+    /// seed is printed, <paramref name="manaGenerator"/> is the preview (#4126).</param>
     public ManaAbility(
         object source,
         Player controller,
@@ -183,10 +189,10 @@ public class ManaAbility : IManaAbility
         Controller = controller ?? throw new ArgumentNullException(nameof(controller));
         _manaGenerator = manaGenerator ?? throw new ArgumentNullException(nameof(manaGenerator));
         _canActivateCheck = canActivateCheck;
-        _livePreview = livePreview;
-        // Inspection seed (printed amount) when provided, else Zero until the
-        // generator runs at Activate time. Ignored when livePreview is supplied
-        // (the getter recomputes the seed live).
+        // #4126 — with no printed seed, the generator is the preview: what
+        // the ability would make now (a count of Swamps, devotion, Tron).
+        _livePreview = livePreview ?? (printedManaGenerated is null ? manaGenerator : null);
+        IsDynamic = true;
         ManaGenerated = printedManaGenerated ?? ManaCost.Zero;
         _tapsAsCost = true;
         SpendRestriction = spendRestriction;
@@ -224,11 +230,11 @@ public class ManaAbility : IManaAbility
         _canActivateCheck = canActivateCheck ?? throw new ArgumentNullException(nameof(canActivateCheck));
         _additionalCostPayer = additionalCostPayer ?? throw new ArgumentNullException(nameof(additionalCostPayer));
         ExtraCost = ManaAbilityCosts.DeclaredFor(additionalCostPayer);
-        // Inspection seed (printed amount) when provided so pre-activation
-        // readers (bot mana picker / UI mana-source hints) see the produced
-        // colour; else Zero until the generator runs at Activate time. The
-        // generator still computes the real (possibly Goldspan-modified) amount
-        // on activation.
+        // Inspection seed (printed amount) when provided; else (#4126) the
+        // generator is the preview. It only counts: the {N} is paid by
+        // additionalCostPayer, never by the generator.
+        _livePreview = printedManaGenerated is null ? manaGenerator : null;
+        IsDynamic = true;
         ManaGenerated = printedManaGenerated ?? ManaCost.Zero;
         _tapsAsCost = true;
     }
@@ -389,44 +395,5 @@ public class ManaAbility : IManaAbility
         }
 
         return mana;
-    }
-
-    /// <summary>
-    /// Simulation-clone helper: returns a new <see cref="ManaAbility"/> bound
-    /// to <paramref name="newSource"/> and <paramref name="newController"/>
-    /// that is otherwise equivalent to this one. Used by
-    /// <see cref="Majik.Core.Cards.Permanent.RelinkReferences"/> to replace
-    /// shared-ref mana abilities on sandbox clones so that tapping a cloned
-    /// land doesn't tap the LIVE permanent (which would corrupt live game
-    /// state across MCTS iterations).
-    ///
-    /// <para>
-    /// Only the "simple fixed-mana" shape is supported for cloning:
-    ///   • no custom <c>canActivateCheck</c> (defaults to <c>!Source.IsTapped</c>)
-    ///   • no additional cost payer (e.g. "Pay 1 life", Painland damage)
-    ///   • taps the source as its cost (<c>_tapsAsCost == true</c>)
-    ///   • no spend restriction
-    /// This covers every basic land ability wired by
-    /// <c>NamedCardFactory.AttachBasicLandMana</c> and the vast majority of
-    /// produced-mana abilities on simple non-land permanents.
-    /// </para>
-    ///
-    /// <para>Returns <c>null</c> for abilities that don't fit the simple shape
-    /// (dynamic generators, additional-cost payers, spend-restricted mana):
-    /// the caller keeps the original ability in that case. Those abilities
-    /// will still reference the live source — a known limitation that will be
-    /// addressed when those card types are added to the sim scope.</para>
-    /// </summary>
-    internal ManaAbility? CloneForSim(object newSource, Player newController)
-    {
-        // Only clone the simple fixed-mana shape — all four guards must pass.
-        if (_canActivateCheck != null)   return null;   // custom gate → can't rebind
-        if (_additionalCostPayer != null) return null;  // side-effect cost → can't rebind
-        if (!_tapsAsCost)                return null;   // no-tap ability → rebind logic differs
-        if (SpendRestriction != null)    return null;   // spend restriction → keep original for now
-
-        var cloned = new ManaAbility(newSource, newController, ManaGenerated);
-        cloned.ProvenanceReaction = ProvenanceReaction;
-        return cloned;
     }
 }

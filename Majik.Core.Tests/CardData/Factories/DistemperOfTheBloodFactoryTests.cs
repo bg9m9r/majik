@@ -55,12 +55,12 @@ public class DistemperOfTheBloodFactoryTests
     // ── Identity ──────────────────────────────────────────────────────────────
 
     [Fact]
-    public void Create_HasSorceryShape_Red_AtCostR()
+    public void Create_HasSorceryShape_Red_AtCost1R()
     {
         var d = DistemperOfTheBloodFactory.Create(_alice);
 
         d.Name.Should().Be("Distemper of the Blood");
-        d.ManaCost.Should().Be("{R}");
+        d.ManaCost.Should().Be("{1}{R}");
         d.HasType(CardType.Sorcery).Should().BeTrue();
         d.Owner.Should().BeSameAs(_alice);
         d.Controller.Should().BeSameAs(_alice);

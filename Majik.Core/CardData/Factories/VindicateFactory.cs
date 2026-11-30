@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 public static class VindicateFactory
 {
     public const string CardName = "Vindicate";
-    public const string PrintedManaCost = "{W}{B}{B}";
+    public const string PrintedManaCost = "{1}{W}{B}";
 
     /// <summary>CardDef DSL — card shape only. Resolve behaviour (destroy
     /// target permanent) is built on demand via

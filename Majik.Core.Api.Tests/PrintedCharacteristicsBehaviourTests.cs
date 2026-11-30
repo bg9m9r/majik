@@ -64,7 +64,7 @@ public sealed class PrintedCharacteristicsBehaviourTests
         battlefield.Single(c => c.Name == "Urza's Mine").HasSubtype(Majik.Core.Cards.Types.CardSubtype.Mine).Should().BeTrue();
         battlefield.Single(c => c.Name == "Urza's Power Plant").HasSubtype(Majik.Core.Cards.Types.CardSubtype.PowerPlant).Should().BeTrue();
         battlefield.Single(c => c.Name == "Urza's Tower").HasSubtype(Majik.Core.Cards.Types.CardSubtype.Tower).Should().BeTrue();
-        Majik.Core.CardData.Factories.TronLandHelper.ComputeManaAddition(alice).ToString().Should().NotBe(Majik.Core.ValueObjects.ManaCost.Parse("C").ToString(),
+        Majik.Core.CardData.Factories.TronLandHelper.ComputeManaAddition(alice, Majik.Core.Cards.Types.CardSubtype.Tower).ToString().Should().NotBe(Majik.Core.ValueObjects.ManaCost.Parse("C").ToString(),
             "with all three in play the Tron condition holds");
     }
     [Fact]

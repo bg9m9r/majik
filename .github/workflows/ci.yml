@@ -7,25 +7,36 @@ on:
     branches: [main]
   merge_group:
 
+# One run per pull request (or ref): a new push to a pull request cancels its
+# older run. Main pushes and the merge queue are never cancelled.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  build-test:
-    # Read-only token: it is in the environment of the step that runs the
-    # pull request's test code (the gate reads item states with it, #4199).
+  # #4209: the tests run in three parallel jobs, each building only what it
+  # tests, instead of one ~11-minute job. Required checks are unchanged: the
+  # build-test job below passes only when all three pass. Within a job the test
+  # assemblies run one after another, not `dotnet test Majik.sln` in parallel:
+  # on CI's low core count the parallel run intermittently deadlocked
+  # (sync-over-async thread-pool starvation), hanging to the timeout.
+  # Every job is GitHub-hosted. The former dual-pool routing sent every
+  # even-numbered run to self-hosted runners; when those are offline the job is
+  # never picked up and is cancelled after 24 hours, which blocks merging
+  # (#3567). Reintroduce a self-hosted pool only with an availability check.
+  # Timeouts: no wall-clock limits in tests (#4176); a job limit only catches a
+  # hang, with room over the job's measured time on hosted runners
+  # (2026-11-30, run 46519605752: core-tests 6.0 min, api-tests 4.5 min,
+  # bot-server-gate 3.9 min; the whole run 6.2 min, against about 11 before).
+  # NuGet packages are cached per job (each restores a different set), keyed
+  # on the project files (there is no lock file, so setup-dotnet's own cache
+  # does not apply).
+
+  core-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
     permissions:
       contents: read
-      issues: read
-    # Always GitHub-hosted. The former dual-pool routing sent every even-numbered run to
-    # self-hosted runners; when those are offline the job is never picked up and is
-    # cancelled after 24 hours, which blocks merging (#3567). Hosted runners are free for
-    # this public repository. Reintroduce a self-hosted pool only with an availability check.
-    runs-on: ubuntu-latest
-    # Measured on hosted runners, 2026-11-30, main run 46457769382: build 150 s; test 402 s
-    # (Core.Tests 3.05 min, Core.Api.Tests 2.35 min, Server.Tests 45 s, Bot.Tests about 1 min);
-    # target-filter scanner 29 s; built-in deck coverage 25 s; full-game gate 56 s. That is about
-    # 11 min, against the former 12-minute limit, which #4089 and #4186 each hit once.
-    # 20 minutes is a stopgap until the job is split (bg9m9r/majik#4209); a hang still fails.
-    timeout-minutes: 20
-
     steps:
       - uses: actions/checkout@v7
 
@@ -36,36 +47,18 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Restore
-        run: dotnet restore Majik.sln
+      - name: NuGet cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ github.job }}-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Packages.props', 'global.json') }}
+          restore-keys: nuget-${{ github.job }}-${{ runner.os }}-
 
       - name: Build
-        run: dotnet build Majik.sln --no-restore --configuration Release
+        run: dotnet build Majik.Core.Tests/Majik.Core.Tests.csproj --configuration Release
 
-      - name: Test
-        # Run each test assembly SEQUENTIALLY rather than `dotnet test Majik.sln`
-        # (which runs all projects in PARALLEL). On CI's low core count the
-        # parallel run intermittently deadlocked — silently hanging to the
-        # timeout and ejecting unrelated PRs — a classic sync-over-async
-        # thread-pool starvation that never reproduces on a 16-core dev box.
-        # Each assembly alone is <35s, so sequential costs ~1-2 min wall-clock
-        # but is deterministic. Majik.Bot.Tests.Integration is omitted from the
-        # required gate: supplementary bot-vs-bot / SignalR smoke (mostly
-        # [Skip]-ed per CLAUDE.md) + the same flake class #1731 quarantined.
-        run: |
-          set -e
-          echo "::group::test Majik.Core.Tests"
-          dotnet test Majik.Core.Tests/Majik.Core.Tests.csproj --no-build --configuration Release --verbosity normal --filter "Category!=Scanner"
-          echo "::endgroup::"
-          echo "::group::test Majik.Core.Api.Tests"
-          dotnet test Majik.Core.Api.Tests/Majik.Core.Api.Tests.csproj --no-build --configuration Release --verbosity normal --filter "Category!=DeckCoverage"
-          echo "::endgroup::"
-          echo "::group::test Majik.Server.Tests"
-          dotnet test Majik.Server.Tests/Majik.Server.Tests.csproj --no-build --configuration Release --verbosity normal
-          echo "::endgroup::"
-          echo "::group::test Majik.Bot.Tests"
-          dotnet test Majik.Bot.Tests/Majik.Bot.Tests.csproj --no-build --configuration Release --verbosity normal --filter "Category!=FullGameGate"
-          echo "::endgroup::"
+      - name: Test Majik.Core.Tests
+        run: dotnet test Majik.Core.Tests/Majik.Core.Tests.csproj --no-build --configuration Release --verbosity normal --filter "Category!=Scanner"
 
       - name: Target-filter scanner
         # CR 115.1 / 601.2c — every template-bound target request in the
@@ -76,6 +69,34 @@ jobs:
         # mismatch table (detailed logger) is readable in the log.
         run: dotnet test Majik.Core.Tests/Majik.Core.Tests.csproj --no-build --configuration Release --filter "Category=Scanner" --logger "console;verbosity=detailed"
 
+  api-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
+        with:
+          global-json-file: global.json
+
+      - name: NuGet cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ github.job }}-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Packages.props', 'global.json') }}
+          restore-keys: nuget-${{ github.job }}-${{ runner.os }}-
+
+      - name: Build
+        run: dotnet build Majik.Core.Api.Tests/Majik.Core.Api.Tests.csproj --configuration Release
+
+      - name: Test Majik.Core.Api.Tests
+        run: dotnet test Majik.Core.Api.Tests/Majik.Core.Api.Tests.csproj --no-build --configuration Release --verbosity normal --filter "Category!=DeckCoverage"
+
       - name: Built-in deck coverage
         # Every card of every built-in deck (main deck and sideboard) played in
         # a real game through GameFacade, against the checked-in tables in
@@ -84,6 +105,44 @@ jobs:
         # verdict differs in either direction (~5 s on 4 cores). Its own step so
         # the differing rows (detailed logger) are readable in the log.
         run: dotnet test Majik.Core.Api.Tests/Majik.Core.Api.Tests.csproj --no-build --configuration Release --filter "Category=DeckCoverage" --logger "console;verbosity=detailed"
+
+  bot-server-gate:
+    # Read-only token: it is in the environment of the step that runs the
+    # pull request's test code (the gate reads item states with it, #4199).
+    permissions:
+      contents: read
+      issues: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
+        with:
+          global-json-file: global.json
+
+      - name: NuGet cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ github.job }}-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Packages.props', 'global.json') }}
+          restore-keys: nuget-${{ github.job }}-${{ runner.os }}-
+
+      - name: Build
+        # The whole solution, so a project no other job builds still fails CI
+        # when it does not compile. Majik.Bot.Tests.Integration is built but not
+        # run: supplementary bot-vs-bot / SignalR smoke, mostly skipped, and the
+        # flake class #1731 quarantined.
+        run: dotnet build Majik.sln --configuration Release
+
+      - name: Test Majik.Server.Tests
+        run: dotnet test Majik.Server.Tests/Majik.Server.Tests.csproj --no-build --configuration Release --verbosity normal
+
+      - name: Test Majik.Bot.Tests
+        run: dotnet test Majik.Bot.Tests/Majik.Bot.Tests.csproj --no-build --configuration Release --verbosity normal --filter "Category!=FullGameGate"
 
       - name: Full-game gate
         # #3543 — every ordered BotDeckCatalog archetype pair x 2 seeds,
@@ -132,13 +191,29 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  build-test:
+    # The required check: passes only when every test job passed.
+    needs: [core-tests, api-tests, bot-server-gate]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every test job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "core-tests api-tests bot-server-gate: $RESULTS"
+          for r in $RESULTS; do [ "$r" = success ] || exit 1; done
+
   gate-allow-list-item:
     # #4199: on a main push, one rolling item lists every full-game gate
     # allow-list entry that no longer occurs, so the lists do not go stale
     # unseen while CI only warns about them. Found by title (open or closed):
     # created, reopened and updated while entries are listed; closed when none
     # is. Its own job, so only it has a token that can write items. When the
-    # gate did not run (an earlier step failed), it changes nothing.
+    # gate did not run (an earlier step failed), it changes nothing. It follows
+    # build-test, which runs after bot-server-gate has uploaded the list.
     needs: build-test
     if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build-test.result != 'cancelled'
     runs-on: ubuntu-latest

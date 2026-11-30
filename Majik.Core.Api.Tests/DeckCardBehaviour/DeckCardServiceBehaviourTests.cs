@@ -41,7 +41,6 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
         ["Ocelot Pride"] = "no Cat token at the end step after gaining life (life 23)",
         ["Pinnacle Monk"] = "after a noncreature spell it is 2/2, should be 3/3 (printed 2/2, prowess, CR 702.108)",
         ["Quantum Riddler"] = "its enters-draw with an empty hand left 1 cards in hand, should be 2 (one card, plus one more)",
-        ["Static Prison"] = "Bob's Grizzly Bears is in Battlefield; its enters-trigger exiles it",
         ["Tameshi, Reality Architect"] = "its ability did not return Mishra's Bauble to the battlefield (Graveyard); Alice has 0 cards in hand after returning a land, should be 2 (the land and a draw); the activation is offered but does nothing",
         ["Territorial Kavu"] = "is 2/2, should be 3/3",
         ["Voice of Victory"] = "Bob can still cast Lightning Bolt on Alice's turn",
