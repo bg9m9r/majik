@@ -109,7 +109,7 @@ public static class DampingSphereFactory
         card.AddAbility(new SpellCostIncreaseAbility(
             predicate: _ => true,
             extraGeneric: (_, caster) =>
-                liveTurnState?.SpellsCastByPlayer(caster) ?? 0,
+                liveTurnState?.SpellsCastByPlayer(caster) ?? caster.SpellsCastThisTurn,
             description: "Each spell a player casts costs {1} more to cast for each other spell that player has cast this turn."));
 
         return card;

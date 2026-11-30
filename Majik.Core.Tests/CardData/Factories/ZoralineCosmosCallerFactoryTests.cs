@@ -153,7 +153,7 @@ public class ZoralineCosmosCallerFactoryTests
         // Drive the reflexive (ETB/attack) reanimation effect directly with a
         // yes-agent context — both reanimation triggers carry the same effect.
         var reanimateAbility = zoraline.Abilities.OfType<TriggeredAbility>()
-            .First(t => t.TargetRequests.Count == 1);
+            .First(t => t.Effects.Any(e => e.Description.Contains("finality")));
         var ctx = new ResolutionContext(
             Controller: _alice, Agent: new YesAgent(), Game: null,
             ChosenTargets: System.Array.Empty<IReadOnlyList<object>>());
@@ -183,7 +183,7 @@ public class ZoralineCosmosCallerFactoryTests
         _alice.AddManaToPool(ManaCost.Parse("{W}{B}"));
 
         var reanimateAbility = zoraline.Abilities.OfType<TriggeredAbility>()
-            .First(t => t.TargetRequests.Count == 1);
+            .First(t => t.Effects.Any(e => e.Description.Contains("finality")));
         // Null agent ⇒ no decision surface ⇒ treated as "did not pay".
         var ctx = new ResolutionContext(
             Controller: _alice, Agent: null, Game: null,
@@ -210,7 +210,7 @@ public class ZoralineCosmosCallerFactoryTests
         _alice.AddManaToPool(ManaCost.Parse("{W}{B}"));
 
         var reanimateAbility = zoraline.Abilities.OfType<TriggeredAbility>()
-            .First(t => t.TargetRequests.Count == 1);
+            .First(t => t.Effects.Any(e => e.Description.Contains("finality")));
         var ctx = new ResolutionContext(
             Controller: _alice, Agent: new YesAgent(), Game: null,
             ChosenTargets: System.Array.Empty<IReadOnlyList<object>>());

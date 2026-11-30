@@ -2160,7 +2160,7 @@ public static class LandActivatedAbilityBinder
                         ctrl.Zones.Battlefield.AddCard(pick);
                         pick.SetZone(ZoneType.Battlefield);
                         pick.SetController(ctrl);
-                        if (pick is Permanent perm) perm.Tap();
+                        if (pick is Permanent { IsTapped: false } perm) perm.Tap();
                     }
                 }
 

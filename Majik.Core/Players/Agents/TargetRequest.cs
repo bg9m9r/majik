@@ -181,6 +181,15 @@ public sealed record TargetRequest(
         this with { LegalCandidates = candidates };
 
     /// <summary>
+    /// #3982 — the request as a prompt offers it: exactly
+    /// <paramref name="candidates"/>, with no gatherer left for the agent to
+    /// re-resolve and union back in. The pool has already been gathered and
+    /// filtered to what the spell or ability can target (CR 115.4).
+    /// </summary>
+    public TargetRequest OfferOnly(IReadOnlyList<object> candidates) =>
+        this with { LegalCandidates = candidates, CandidateGatherer = null, RebindableGatherer = null };
+
+    /// <summary>
     /// Return a copy of this request whose <see cref="Description"/> names the
     /// activating <paramref name="source"/> card (e.g. "Yawgmoth, Thran
     /// Physician: up to one target creature") so the player knows what they're

@@ -136,7 +136,11 @@ public static TheoryData<string, ZoneType> ContextNamesByDestination()
     private static object Counts(GameServices s, ICard card) => new
     {
         Replacements = s.Replacements.Count,
-        Triggers = s.Triggers.RegisteredCount,
+        // The card's own triggered abilities that work in the zone it is in
+        // are registered there by design (CR 603.6d: Prized Amalgam's
+        // graveyard trigger); everything else must be undone.
+        Triggers = s.Triggers.RegisteredCount
+            - card.Abilities.OfType<ITriggeredAbility>().Count(a => a.ActiveZones.Contains(card.Zone) && !a.ActiveZones.Contains(ZoneType.Battlefield)),
         Effects = s.Effects.EffectCount,
         AttackRestrictions = s.AttackRestrictions.Active.Count,
         Handlers = ((EventBus)s.EventBus).HandlerCount,

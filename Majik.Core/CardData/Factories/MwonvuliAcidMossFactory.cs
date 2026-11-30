@@ -201,7 +201,7 @@ public static class MwonvuliAcidMossFactory
                 caster.Zones.Library.RemoveCard(pick);
                 caster.Zones.Battlefield.AddCard(pick);
                 pick.SetZone(ZoneType.Battlefield);
-                if (pick is Permanent permRaw) permRaw.Tap();
+                if (pick is Permanent { IsTapped: false } permRaw) permRaw.Tap();
             }
         }
 

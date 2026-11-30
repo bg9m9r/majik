@@ -32,30 +32,23 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1)
 /// - Land identity (no supertype, no subtypes — produces no mana on its own;
 ///   CR 305.6).
-/// - <b>ETB trigger (CR 603.6a / 603.6e)</b>: "When this land enters,
-///   sacrifice it." The reflexive "When you do, …" clause (CR 603.6b — a
-///   triggered ability that triggers off the sacrifice) is folded into the same
-///   resolution: the land sacrifices itself, then searches the controller's
-///   library for a basic Mountain / Forest / Plains card (CR 205.4a basic
-///   supertype + CR 205.3 land subtype), puts it onto the battlefield tapped,
-///   shuffles (CR 701.20a), and the controller gains 1 life (CR 119.3). This
-///   single-resolution fold matches the FabledPassage / Esper Panorama tutor
-///   posture (the reflexive trigger has no independent timing window that any
-///   other game action can interleave into in v1).
+/// - <b>ETB trigger (CR 603.6a)</b>: "When this land enters, sacrifice it."
+///   The sacrifice is mandatory. The "When you do, …" clause is a separate
+///   reflexive trigger (CR 603.12, <see cref="ReflexiveTrigger"/>) that
+///   triggers only if the land was actually sacrificed; it goes on the stack
+///   the next time a player would receive priority, then searches the
+///   controller's library for a basic Mountain / Forest / Plains card
+///   (CR 205.4a basic supertype + CR 205.3 land subtype), puts it onto the
+///   battlefield tapped, shuffles (CR 701.20a), and the controller gains
+///   1 life (CR 119.3).
 /// - Self-sacrifice inlined in the resolve closure (same trick as
 ///   <see cref="FabledPassageFactory"/>): the land moves Battlefield →
-///   owner's Graveyard before the search so it is no longer in the library
-///   during the tutor.
+///   owner's Graveyard (CR 701.21).
 /// - Library → Battlefield routed through <see cref="ZoneServiceRegistry"/> so
 ///   ETB-tapped replacements and CardMovedEvent subscribers fire on the tutored
 ///   basic; the printed "tapped" rider is then applied (CR 305 / 614).
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>Reflexive-trigger split</b>: the "sacrifice it. When you do, …" is
-///   resolved as one effect rather than two stacked triggered abilities. The
-///   observable game state is identical in v1 (nothing interleaves between the
-///   sacrifice and the reflexive search), so this is a fidelity simplification,
-///   not a behaviour gap.
 /// - <b>Reveal event</b>: the tutored basic moves Library → Battlefield without
 ///   publishing a reveal event. Same gap as every tutor factory.
 /// </summary>
@@ -100,22 +93,31 @@ public static class CabarettiCourtyardFactory
         // "When this land enters, sacrifice it. When you do, search your
         //  library for a basic Mountain, Forest, or Plains card, put it onto
         //  the battlefield tapped, then shuffle and you gain 1 life."
-        //  CR 603.6a (ETB trigger) + CR 603.6b (reflexive "when you do").
+        //  CR 603.6a (ETB trigger) + CR 603.12 (reflexive "when you do").
+        //  The sacrifice is mandatory (no "you may"); the search is a separate
+        //  reflexive trigger that triggers only if the land was actually
+        //  sacrificed (it is not, if it already left the battlefield).
         // ----------------------------------------------------------------
         var etbEffect = new Effect(
-            $"{CardName}: sacrifice self -> tutor basic Mountain/Forest/Plains "
+            $"{CardName}: sacrifice self; when you do, tutor basic Mountain/Forest/Plains "
                 + "-> battlefield tapped, shuffle, gain 1 life",
             async ctx =>
             {
                 var controller = land.Controller ?? land.Owner;
                 if (controller == null) return;
 
-                // Self-sacrifice — Battlefield → owner's graveyard (CR 701.16).
-                // Must precede the search so the land is no longer on the
-                // battlefield / in any zone the tutor inspects.
-                SacrificeToOwnersGraveyard(land);
-
-                await TutorBasicThenGainLifeAsync(controller, ctx).ConfigureAwait(false);
+                await ReflexiveTrigger.WhenYouDoAsync(ctx, controller, may: false,
+                    question: string.Empty,
+                    intent: BotIntent.None,
+                    // CR 701.21 — self-sacrifice, Battlefield → owner's graveyard.
+                    action: () => ValueTask.FromResult(SacrificeToOwnersGraveyard(land)),
+                    trigger: () => ReflexiveTrigger.Create(land, controller,
+                        "Search your library for a basic Mountain, Forest, or Plains card, put it onto the battlefield tapped, then shuffle and you gain 1 life",
+                        new IEffect[]
+                        {
+                            new Effect($"{CardName}: tutor basic, gain {LifeGain} life",
+                                rc => TutorBasicThenGainLifeAsync(controller, rc)),
+                        })).ConfigureAwait(false);
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -131,16 +133,20 @@ public static class CabarettiCourtyardFactory
         return land;
     }
 
-    private static void SacrificeToOwnersGraveyard(Land self)
+    /// <summary>CR 701.21 — sacrifice this land. Returns whether it was
+    /// sacrificed (false when it already left the battlefield), which gates
+    /// the reflexive trigger (CR 603.12).</summary>
+    private static bool SacrificeToOwnersGraveyard(Land self)
     {
         var ownerOfSelf = self.Owner;
-        if (ownerOfSelf == null) return;
-        if (self.Zone != ZoneType.Battlefield) return;
+        if (ownerOfSelf == null) return false;
+        if (self.Zone != ZoneType.Battlefield) return false;
 
         var holder = self.Controller ?? ownerOfSelf;
         holder.Zones.Battlefield.RemoveCard(self);
         ownerOfSelf.Zones.Graveyard.AddCard(self);
         self.SetZone(ZoneType.Graveyard);
+        return true;
     }
 
     /// <summary>
@@ -186,7 +192,7 @@ public static class CabarettiCourtyardFactory
                 pick.SetController(player);
                 if (pick is Permanent perm)
                 {
-                    perm.Tap();
+                    if (!perm.IsTapped) perm.Tap();
                 }
             }
         }

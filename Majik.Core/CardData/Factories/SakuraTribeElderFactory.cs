@@ -238,7 +238,7 @@ public static class SakuraTribeElderFactory
                 pick.SetZone(ZoneType.Battlefield);
                 pick.SetController(player);
                 if (pick is Permanent perm)
-                    perm.Tap();
+                    if (!perm.IsTapped) perm.Tap();
             }
         }
 
