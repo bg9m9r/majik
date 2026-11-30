@@ -370,21 +370,13 @@ public class PriorityPolicy
         if (!Majik.Bot.Search.XCastRule.HasX(card)) return current + ProjectCastDelta(card);
         // #3961 — the X this cast would have is the X the bot chooses
         // (XCastRule), the same rule as its X prompt and its cast offers.
+        // Whether casting it now wastes the card (a permanent that does nothing
+        // at X = 0, with X = 0 the X it would have) is XCastRule's one
+        // decision: scored below passing, so the bot waits for X >= 1.
+        if (Majik.Bot.Search.XCastRule.WastesTheCard(ctx, self, card))
+            return current - (Math.Abs(ProjectCastDelta(card)) + 1);
         var x = Majik.Bot.Search.XCastRule.ChooseX(ctx, self, card);
-        return current + ProjectCastDelta(card) + XBodyDelta(card, x) + ManaValueLockDelta(card, x, ctx, self);
-    }
-
-    /// <summary>
-    /// #4009 — a permanent whose X sets the mana value it locks (Chalice of the
-    /// Void) cast with X = 0 locks only mana-value-0 spells: unless the
-    /// opponent has shown one, it is not worth a card, so the cast is scored
-    /// below passing until X = 1 can be paid.
-    /// </summary>
-    private double ManaValueLockDelta(ICard card, int x, GameContext ctx, Player self)
-    {
-        if (!Majik.Bot.Search.ManaValueLockX.IsManaValueLock(card)) return 0;
-        if (x >= 1 || Majik.Bot.Search.ManaValueLockX.OpponentHasShown(ctx, self, 0)) return 0;
-        return -(Math.Abs(ProjectCastDelta(card)) + 1);
+        return current + ProjectCastDelta(card) + XBodyDelta(card, x);
     }
 
     /// <summary>

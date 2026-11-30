@@ -80,6 +80,22 @@ public class ManaCost : IEquatable<ManaCost>
     public IReadOnlyList<ManaColor> PhyrexianPips { get; } = Array.Empty<ManaColor>();
 
     /// <summary>
+    /// CR 601.2b, 601.2f — a minimum the total cost was raised to (Trinisphere:
+    /// "costs at least three mana"), kept on a cost with Phyrexian pips so the
+    /// total is determined after the Phyrexian choice is announced:
+    /// <see cref="PayPhyrexian"/> raises the mana it leaves back to this
+    /// minimum, since a pip paid with life is not mana. 0 when none applies.
+    /// </summary>
+    public int MinimumTotal { get; private init; }
+
+    /// <summary>This cost, with the minimum its total was raised to kept for
+    /// <see cref="PayPhyrexian"/> (#3885). Only a cost with Phyrexian pips
+    /// keeps it; any other cost is returned unchanged.</summary>
+    public ManaCost WithMinimumTotal(int minimum) =>
+        PhyrexianPips.Count == 0 || minimum <= 0 ? this
+            : new ManaCost(Generic, White, Blue, Black, Red, Green, XSymbols, HybridPips, PhyrexianPips, Colorless) { MinimumTotal = minimum };
+
+    /// <summary>
     /// Total mana value (generic + colored + hybrid + phyrexian).
     /// For {2/W} hybrids, uses the generic alternative (higher value).
     /// </summary>
@@ -501,6 +517,76 @@ public class ManaCost : IEquatable<ManaCost>
     /// coloured half, it is one generic mana ({2/W} included, paid as its {W}).
     /// A hybrid pip with a {C} half keeps that half's choice and is not folded.</para>
     /// </summary>
+    /// <summary>
+    /// CR 107.4f / 601.2h — this cost with its Phyrexian pips paid: each pip in
+    /// <paramref name="lifePips"/> (by colour, one entry per pip) is paid with 2
+    /// life and leaves the mana cost; every other Phyrexian pip becomes a
+    /// coloured pip of its colour. The result has no Phyrexian pip. The life is
+    /// paid by the caller (<c>2 * lifePips.Count</c>).
+    /// </summary>
+    public ManaCost PayPhyrexian(IReadOnlyList<ManaColor> lifePips)
+    {
+        ArgumentNullException.ThrowIfNull(lifePips);
+        if (PhyrexianPips.Count == 0) return this;
+        if (!HasPhyrexianPips(lifePips))
+            throw new ArgumentException("Every pip paid with life must be one of the cost's Phyrexian pips.", nameof(lifePips));
+        var life = lifePips.GroupBy(c => c).ToDictionary(g => g.Key, g => g.Count());
+        int w = White, u = Blue, b = Black, r = Red, g = Green;
+        foreach (var pip in PhyrexianPips)
+        {
+            if (life.TryGetValue(pip, out var n) && n > 0) { life[pip] = n - 1; continue; }
+            switch (pip)
+            {
+                case ManaColor.White: w++; break;
+                case ManaColor.Blue: u++; break;
+                case ManaColor.Black: b++; break;
+                case ManaColor.Red: r++; break;
+                case ManaColor.Green: g++; break;
+                default: throw new InvalidOperationException($"A Phyrexian pip of colour {pip} is not a coloured pip.");
+            }
+        }
+        var paid = new ManaCost(Generic, w, u, b, r, g, XSymbols, HybridPips, Array.Empty<ManaColor>(), Colorless);
+        // CR 601.2b then 601.2f — the pips paid with life were announced before
+        // the total was determined, so a minimum applies to the mana left:
+        // Gut Shot under Trinisphere with its pip paid with life costs {3}.
+        var manaLeft = paid.TotalValue;
+        if (MinimumTotal > manaLeft)
+            paid = paid.WithGeneric(paid.Generic + MinimumTotal - manaLeft);
+        return paid;
+    }
+
+    /// <summary>
+    /// CR 107.4f — whether <paramref name="lifePips"/> names only Phyrexian pips
+    /// of this cost (each colour at most as often as the cost has it).
+    /// </summary>
+    public bool HasPhyrexianPips(IReadOnlyList<ManaColor> lifePips) =>
+        lifePips.GroupBy(c => c).All(g => PhyrexianPips.Count(p => p == g.Key) >= g.Count());
+
+    /// <summary>
+    /// CR 107.4f — every way to split this cost's Phyrexian pips between mana
+    /// and life, as the colours paid with life, fewest life first (all mana
+    /// first). Pips of one colour are interchangeable, so each split appears
+    /// once. A cost with no Phyrexian pip has one split, the empty one.
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<ManaColor>> PhyrexianSplits()
+    {
+        var byColor = PhyrexianPips.GroupBy(c => c).Select(g => (Color: g.Key, Count: g.Count())).ToList();
+        var splits = new List<IReadOnlyList<ManaColor>>();
+        Walk(0, new List<ManaColor>());
+        return splits.OrderBy(s => s.Count).ToList();
+
+        void Walk(int i, List<ManaColor> chosen)
+        {
+            if (i == byColor.Count) { splits.Add(chosen.ToList()); return; }
+            for (var n = 0; n <= byColor[i].Count; n++)
+            {
+                var next = new List<ManaColor>(chosen);
+                next.AddRange(Enumerable.Repeat(byColor[i].Color, n));
+                Walk(i + 1, next);
+            }
+        }
+    }
+
     public ManaCost WithColoredFoldedToGeneric()
     {
         var foldable = HybridPips.Where(h => h.Color1 != ManaColor.Colorless && h.Color2 != ManaColor.Colorless).ToList();
