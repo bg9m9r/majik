@@ -160,7 +160,7 @@ public sealed class PayLifeAdditionalCost : IAdditionalCost
 
     public string Description => $"pay {_amount} life";
 
-    public bool CanPay(Player caster) => caster != null && caster.LifeTotal >= _amount;
+    public bool CanPay(Player caster) => Majik.Core.Rules.LifePayment.CanPay(caster, _amount);
 
     public bool Pay(Player caster)
     {

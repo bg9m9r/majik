@@ -32,8 +32,7 @@ public class SbaStrategyTests
             "SpellWithNoCard",
             "CreatureDeath",
             "PlaneswalkerDeath",
-            "LegendRule",
-            "PlaneswalkerUniqueness");
+            "LegendRule");
     }
 
     [Fact]

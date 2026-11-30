@@ -67,6 +67,7 @@ public class Player
     /// Idempotent.</summary>
     public void MarkLost() => _hasLost = true;
 
+
     /// <summary>
     /// CR 704.5b — sticky flag: true whenever the player attempted to draw
     /// a card from an empty library. Set via

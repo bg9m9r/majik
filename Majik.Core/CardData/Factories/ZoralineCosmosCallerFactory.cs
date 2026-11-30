@@ -242,11 +242,10 @@ public static class ZoralineCosmosCallerFactory
             intent: BotIntent.Reanimate | BotIntent.CardAdvantage,
             action: () =>
             {
-                // An optional payment that can't be made isn't made. Both
-                // halves must be payable; the life half needs at least 2 life
-                // to pay (CR 119.4).
+                // CR 601.2b — an optional cost that can't be paid isn't paid.
+                // Both halves must be payable (life: CR 118.4 / 119.4).
                 if (!controller.ManaPool.CanPay(manaCost)) return ValueTask.FromResult(false);
-                if (controller.LifeTotal < ReflexiveLifeCost) return ValueTask.FromResult(false);
+                if (!Majik.Core.Rules.LifePayment.CanPay(controller, ReflexiveLifeCost)) return ValueTask.FromResult(false);
                 if (!controller.PayMana(manaCost)) return ValueTask.FromResult(false);
                 controller.LoseLife(ReflexiveLifeCost);
                 return ValueTask.FromResult(true);
