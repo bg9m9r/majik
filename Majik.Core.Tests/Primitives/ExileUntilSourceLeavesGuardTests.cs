@@ -139,7 +139,7 @@ public sealed class ExileUntilSourceLeavesGuardTests
     /// CR 400.7 / 603.3 — a triggered ability's firing stamp follows its stack
     /// entry, so code outside the stack never empties the stack and pushes
     /// entries back to remove one (that gives every re-pushed entry a new
-    /// entry and loses its stamp). It calls <c>Stack.RemoveAll</c>.
+    /// entry and loses its stamp). It calls <c>Stack.Remove</c>.
     /// </summary>
     [Fact]
     public void NoCodeRebuildsTheStackToRemoveAnObject()
@@ -151,7 +151,7 @@ public sealed class ExileUntilSourceLeavesGuardTests
             .Where(f => rebuild.IsMatch(File.ReadAllText(f)))
             .Select(f => Path.GetRelativePath(CoreRoot(), f))
             .ToList();
-        sites.Should().BeEmpty("remove a stack object in place with Stack.RemoveAll");
+        sites.Should().BeEmpty("remove a stack object in place with Stack.Remove");
     }
 
     private static string CoreRoot()

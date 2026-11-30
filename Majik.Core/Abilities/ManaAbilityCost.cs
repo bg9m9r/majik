@@ -20,7 +20,12 @@ namespace Majik.Core.Abilities;
 /// lands), or lost to the damage it deals you (a painland); 0 when none.</param>
 /// <param name="Other">Any other cost, as a note to show ("Removes a charge
 /// counter"); null when none.</param>
-public sealed record ManaAbilityCost(ManaCost? Mana = null, int Life = 0, string? Other = null)
+/// <param name="DamageToController">Damage the ability's source deals its
+/// controller when it is activated (a painland's "This land deals 1 damage to
+/// you"); 0 when none. The ability deals it through the damage funnel with
+/// itself as the source (CR 120.3, 605.3), so prevention and replacement
+/// apply; <paramref name="Life"/> carries the same amount for auto-pay.</param>
+public sealed record ManaAbilityCost(ManaCost? Mana = null, int Life = 0, string? Other = null, int DamageToController = 0)
 {
     /// <summary>What using the ability costs beyond tapping, to show as it is.</summary>
     public string Note => Other is not null ? Other
@@ -44,10 +49,14 @@ public static class ManaAbilityCosts
         Declare(p => p.LoseLife(life), new ManaAbilityCost(Life: life));
 
     /// <summary>"[This] deals N damage to you" on activation (a painland,
-    /// City of Brass): not a cost, but it loses life the same way, so auto-pay
-    /// treats it like paying that much life (CR 120.3a).</summary>
+    /// City of Brass). It is damage, not life paid: the
+    /// <see cref="ManaAbility"/> deals it through
+    /// <see cref="Majik.Core.Effects.DamageFunnel"/> with its source, so
+    /// Worship, prevention and redirection apply (CR 120.3a, 615). The payer
+    /// does nothing itself; only the ability knows the source. Auto-pay
+    /// prices it like paying that much life.</summary>
     public static Action<Player> DealsDamage(int damage) =>
-        Declare(p => p.LoseLife(damage), new ManaAbilityCost(Life: damage, Other: $"Deals {damage} damage to you"));
+        Declare(_ => ArgumentOutOfRangeException.ThrowIfNegative(damage), new ManaAbilityCost(Life: damage, Other: $"Deals {damage} damage to you", DamageToController: damage));
 
     /// <summary>"{N}" or "{A/B}" paid from the mana pool (CR 605.1, 107.4e).</summary>
     public static Action<Player> PayMana(ManaCost mana)
@@ -90,6 +99,12 @@ public static class ManaAbilityCosts
 
     /// <summary>The life <paramref name="ability"/> costs; 0 when none.</summary>
     public static int LifeCost(IManaAbility ability) => ability.ExtraCost?.Life ?? 0;
+
+    /// <summary>#4148 — a simulated copy's payer declares what the live one declared.</summary>
+    internal static void CarryOver(Action<Player> original, Action<Player> copy)
+    {
+        if (Declarations.TryGetValue(original, out var cost)) Declarations.AddOrUpdate(copy, cost);
+    }
 
     private static Action<Player> Declare(Action<Player> pay, ManaAbilityCost cost)
     {
