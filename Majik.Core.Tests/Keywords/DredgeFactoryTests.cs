@@ -388,6 +388,17 @@ public class DredgeFactoryTests
             return _yesNo.Task;
         }
 
+        // A person's seat answers dredge's declarative Yes/No (#4106) without
+        // blocking: the default ChooseAsync bridges the intent overload
+        // synchronously, which only a bot's already-completed answer survives.
+        public async Task<IReadOnlyList<object>> ChooseAsync(
+            Majik.Core.Game.GameContext ctx, Majik.Core.Players.Agents.ChoiceRequest req, CancellationToken ct = default)
+        {
+            req.Kind.Should().Be(Majik.Core.Players.Agents.ChoiceKind.YesNo);
+            WasPrompted = true;
+            return await _yesNo.Task.ConfigureAwait(false) ? new object[] { true } : Array.Empty<object>();
+        }
+
         public Task<Majik.Core.Players.Agents.PriorityAction> ChoosePriorityActionAsync(Majik.Core.Game.GameContext ctx, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<Majik.Core.Players.Agents.MulliganDecision> ChooseMulliganAsync(Majik.Core.Game.GameContext ctx, IReadOnlyList<ICard> hand, int mulligansTaken, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<ICard>> ChooseCardsToBottomAsync(Majik.Core.Game.GameContext ctx, IReadOnlyList<ICard> hand, int countToBottom, CancellationToken ct = default) => throw new NotSupportedException();

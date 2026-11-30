@@ -110,10 +110,14 @@ public sealed class ReplacementRegistrationInventoryTests(ITestOutputHelper outp
             .Where(t => t.GetMethods(BindingFlags.Static | BindingFlags.Public)
                 .Any(m => m.Name == "BuildSpellDefinition" && m.GetParameters().Any(p => p.ParameterType == typeof(ReplacementBus))))
             .Where(t => t.GetMethod("Definition", BindingFlags.Static | BindingFlags.Public) is null)
+            // #3538: the generator calls an adapted builder with the bind
+            // context's services, the bus among them (ctx.Replacements).
+            .Where(t => !t.GetCustomAttributes<CardNameAttribute>()
+                .All(a => NamedSpellDefinitions.TryGetAdapted(a.Name, out _)))
             .Select(t => t.Name)
             .Where(n => !exempt.Contains(n))
             .ToList();
-        offenders.Should().BeEmpty("the cast path calls Definition(SpellBindContext); a builder it never calls leaves the rider out of the game");
+        offenders.Should().BeEmpty("the cast path calls Definition(SpellBindContext) or an adapted builder (#3538); a builder it never calls leaves the rider out of the game");
     }
 
     [Fact]
