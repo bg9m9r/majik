@@ -157,7 +157,18 @@ public sealed class BotPlayerAgent : IPlayerAgent
             // included) is an upper bound; the X chosen is the largest the
             // spell's cost can be paid with (CR 107.3a, 601.2f-h), so the
             // cast is never reversed at payment for an X the bot can't pay.
-            return LargestPayableX(ctx, source, _strategy.PickX(ctx, _self));
+            // A spell whose definition reads no X (#4000: a template that
+            // ignores it) gains nothing from X; X = 0 spends no mana on it.
+            if (ctx.SpellDefinitions?.Invoke(source, _self) is { HasVariableX: false }
+                && (source.HasType(Majik.Core.Cards.Types.CardType.Instant) || source.HasType(Majik.Core.Cards.Types.CardType.Sorcery)))
+                return 0;
+            var largest = LargestPayableX(ctx, source, _strategy.PickX(ctx, _self));
+            // #4009 — a permanent whose X sets the mana value it locks
+            // (Chalice of the Void) takes the X that hits the opponent's
+            // spells, not the most mana.
+            return Majik.Bot.Search.ManaValueLockX.IsManaValueLock(source)
+                ? Majik.Bot.Search.ManaValueLockX.Choose(ctx, _self, largest)
+                : largest;
         }
 
         // Affordable X = total available mana minus the {X} ability's fixed

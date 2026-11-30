@@ -96,4 +96,33 @@ public sealed class BotChoosesXForPermanentsTests
         recorder.Reversed.Should().NotContain(r => r.Contains("mana payment failed"), "the X chosen is one the bot can pay");
         entered.Where(n => n > 0).Should().NotBeEmpty("a Ballista cast with X > 0 enters with X +1/+1 counters");
     }
+
+    /// <summary>#4009 — Chalice of the Void's X is the mana value it should
+    /// lock, not the most mana: against a deck of one-mana spells the bot
+    /// casts it with X = 1, however many lands it has.</summary>
+    [Theory]
+    [InlineData(3)]
+    [InlineData(5)]
+    public async Task ChaliceOfTheVoid_IsCastWithTheXThatLocksTheOpponentsSpells(int seed)
+    {
+        var facade = GameFacade.Create("Alice", "Bob",
+            Deck(("Wastes", 24), ("Chalice of the Void", 16)),
+            Deck(("Mountain", 20), ("Lightning Bolt", 20)),
+            cardRepo: Repo);
+        var proxy = DispatchProxy.Create<IPlayerAgent, Recorder>();
+        var recorder = (Recorder)(object)proxy;
+        recorder.Inner = new BotPlayerAgent(facade.Alice, new BotConfig("Default", Strategy: "heuristic", RandomSeed: seed));
+        recorder.Self = facade.Alice;
+        facade.ReplaceAliceAgent(proxy);
+        facade.ReplaceBobAgent(new BotPlayerAgent(facade.Bob, new BotConfig("Default", Strategy: "heuristic", RandomSeed: seed + 1)));
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        await facade.StartFullGameAsync(maxTurns: 8, ct: cts.Token, rng: new GameRandom(seed));
+        await facade.FullGameTask!;
+
+        var chalices = recorder.Xs.Where(x => x.Card == "Chalice of the Void").ToList();
+        chalices.Should().Contain(x => x.Untapped >= 4, "the bot casts Chalice with four or more lands untapped");
+        chalices.Where(x => x.Untapped >= 2).Should().OnlyContain(x => x.X == 1,
+            "Lightning Bolt has mana value 1; X = 1 locks it, a larger X locks nothing");
+    }
 }

@@ -367,7 +367,20 @@ public class PriorityPolicy
     {
         if (card.IsVanillaShell)
             _vanillaTracker?.Notice(card, self, "castable-spell enumeration");
-        return current + ProjectCastDelta(card) + XBodyDelta(card, self);
+        return current + ProjectCastDelta(card) + XBodyDelta(card, self) + ManaValueLockDelta(card, self);
+    }
+
+    /// <summary>
+    /// #4009 — a permanent whose X sets the mana value it locks (Chalice of the
+    /// Void) cast with X = 0 locks only mana-value-0 spells: it is not worth a
+    /// card, so the cast is scored below passing until X = 1 can be paid.
+    /// </summary>
+    private double ManaValueLockDelta(ICard card, Player self)
+    {
+        if (!Majik.Bot.Search.ManaValueLockX.IsManaValueLock(card)) return 0;
+        var cost = Majik.Core.ValueObjects.ManaCost.Parse(card.ManaCost ?? "");
+        var x = Math.Max(0, Majik.Bot.Search.LegalActionEnumerator.UntappedManaSources(self) - cost.CheapestTotal) / Math.Max(1, cost.XSymbols);
+        return x >= 1 ? 0 : -(Math.Abs(ProjectCastDelta(card)) + 1);
     }
 
     /// <summary>

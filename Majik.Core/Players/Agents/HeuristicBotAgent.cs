@@ -877,6 +877,10 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // hold back before sinking the rest into X.
         // CR 601.2f — the same single calculation the cast pays, for the way
         // of casting the bot proposed (an alternative cost when it chose one).
+        // A spell whose definition reads no X (#4000) gains nothing from X.
+        if (ctx.SpellDefinitions?.Invoke(source, ctx.Self) is { HasVariableX: false }
+            && (source.HasType(Majik.Core.Cards.Types.CardType.Instant) || source.HasType(Majik.Core.Cards.Types.CardType.Sorcery)))
+            return Task.FromResult(0);
         var alternative = _lastProposed == source.InstanceId ? _lastProposedAlternative : null;
         // The largest X whose TOTAL (X added, then every tax, reduction and
         // minimum such as Trinisphere) the untapped sources cover: the same
