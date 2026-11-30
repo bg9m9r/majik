@@ -89,10 +89,13 @@ public sealed partial class ManaPaymentResolver
         var pool = spend is { } sc ? payer.SpendablePool(sc) : payer.ManaPool;
         var listed = new List<ManaSourceOption>();
         var candidates = new List<ICard>();
-        foreach (var card in payer.Zones.Battlefield.GetCards())
+        var untapped = payer.Zones.Battlefield.GetCards().OfType<Permanent>()
+            .Where(p => !p.IsTapped && !ReferenceEquals(p, exclude)).ToList();
+        var need = NeedWithFeeding(cost, untapped, pool, spend);
+        foreach (var perm in untapped)
         {
-            if (card is not Permanent perm || perm.IsTapped || ReferenceEquals(card, exclude)) continue;
-            var helping = HelpingAbilities(perm, cost, pool, spend);
+            ICard card = perm;
+            var helping = HelpingAbilities(perm, need, pool, spend);
             if (helping.Count == 0) continue;
             candidates.Add(card);
             // The payment uses an ability that sacrifices or discards only
@@ -131,9 +134,12 @@ public sealed partial class ManaPaymentResolver
             return new(ManaPaymentProblemKind.SourceSpentByCost, new[] { self },
                 $"{self.Name} is tapped or sacrificed by {what}'s own cost, so it cannot also pay its mana (CR 602.2b).");
         var pool = spend is { } sc ? payer.SpendablePool(sc) : payer.ManaPool;
+        var need = NeedWithFeeding(cost,
+            named.OfType<Permanent>().Where(p => !p.IsTapped && payer.Zones.Battlefield.GetCards().Any(c => ReferenceEquals(c, p))).ToList(),
+            pool, spend);
         foreach (var source in named)
         {
-            if (WhyCannotHelp(source, cost, pool, spend, payer) is { } why)
+            if (WhyCannotHelp(source, need, pool, spend, payer) is { } why)
                 return new(ManaPaymentProblemKind.SourceCannotPay, new[] { source }, why);
         }
         return CanProduceFor(payer, cost, new ManaPayment(named), spend) ? null
@@ -156,6 +162,38 @@ public sealed partial class ManaPaymentResolver
         if (restricted.Count > 0)
             return $"{source.Name}'s {Which(restricted, activatable.Any(a => Permitted(a, spend)))}mana can be spent only on {RestrictionText(restricted)}, not on this (CR 106.4).";
         return $"{source.Name} makes no mana that {cost.ToBraceString()} still needs.";
+    }
+
+    /// <summary>
+    /// #4023 — the mana the payment still needs, with what the sources' own
+    /// mana costs need: a source whose helping ability costs mana (a Signet's
+    /// {1}, a filter land's {R/G}, Chromatic Star's {1}) is paid from the pool
+    /// during the payment (CR 605.3a, 601.2g), so a source that only feeds it
+    /// (Wastes for the Signet) makes mana the payment needs. Grown to a fixed
+    /// point over <paramref name="sources"/> (a feeder of a feeder); each
+    /// source adds the mana cost of one helping ability, since it is tapped
+    /// once. The list and the refusal both judge against it, so a feeder is
+    /// listed exactly when naming it with the others is accepted (#3916).
+    /// </summary>
+    private ManaCost NeedWithFeeding(ManaCost cost, IReadOnlyList<Permanent> sources, ManaPool pool, ManaSpendContext? spend)
+    {
+        var need = cost;
+        var feeding = new HashSet<Permanent>(ReferenceEqualityComparer.Instance);
+        while (true)
+        {
+            var grown = false;
+            foreach (var perm in sources)
+            {
+                if (feeding.Contains(perm)) continue;
+                var costed = HelpingAbilities(perm, need, pool, spend)
+                    .FirstOrDefault(a => a.ExtraCost?.Mana is { IsZero: false });
+                if (costed is null) continue;
+                feeding.Add(perm);
+                need = need.Combine(costed.ExtraCost!.Mana!);
+                grown = true;
+            }
+            if (!grown) return need;
+        }
     }
 
     /// <summary>The abilities of <paramref name="perm"/> that can be activated

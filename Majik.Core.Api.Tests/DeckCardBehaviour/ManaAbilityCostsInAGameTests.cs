@@ -192,6 +192,52 @@ public sealed class ManaAbilityCostsInAGameTests
         offered.Should().BeFalse();
     }
 
+    /// <summary>
+    /// A source that only feeds another source's mana cost (Wastes paying a
+    /// Signet's {1}) makes mana the payment needs (CR 605.3a, 601.2g): it is
+    /// listed, and naming it with the source it feeds pays. Chromatic Star is
+    /// the case auto-pay never pays (it sacrifices itself), so naming is the
+    /// only way to use it.
+    /// </summary>
+    [Theory]
+    [InlineData("Lightning Bolt", "Chromatic Star,Wastes")]
+    [InlineData("Lightning Bolt", "Rakdos Signet,Wastes")]
+    [InlineData("Kalonian Tusker", "Fire-Lit Thicket,Mountain")]
+    public async Task AFeeder_IsListed_AndNamedWithTheSourceItFeeds_Pays(string spell, string battlefield)
+    {
+        var t = LiveTable.Create(new Seat(Hand: new[] { spell }, Battlefield: battlefield.Split(',')), new Seat());
+        var card = t.In(t.Alice, ZoneType.Hand, spell);
+        var sources = battlefield.Split(',').Select(n => t.In(t.Alice, ZoneType.Battlefield, n).InstanceId).ToList();
+        t.PreferTargets.Add(t.Bob.Id);
+        t.ManaAnswer = _ => new ChooseManaCommand(sources);
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(card)), maxTurns: 1);
+
+        ManaPrompt(t).PayableSources!.Select(s => s.PermanentId).Should().BeEquivalentTo(sources,
+            "the feeder makes mana the other source's ability needs, so it is listed (listed equals accepted, #3916)");
+        t.Problems.Should().BeEmpty();
+        card.Zone.Should().NotBe(ZoneType.Hand, "the named sources paid");
+    }
+
+    [Theory]
+    [InlineData("Lightning Bolt", "Chromatic Star,Wastes", "Wastes")]
+    [InlineData("Lightning Bolt", "Rakdos Signet,Wastes", "Wastes")]
+    [InlineData("Kalonian Tusker", "Fire-Lit Thicket,Mountain", "Mountain")]
+    public async Task AFeeder_NamedAlone_IsRefused(string spell, string battlefield, string feeder)
+    {
+        var t = LiveTable.Create(new Seat(Hand: new[] { spell }, Battlefield: battlefield.Split(',')), new Seat());
+        var card = t.In(t.Alice, ZoneType.Hand, spell);
+        var named = t.In(t.Alice, ZoneType.Battlefield, feeder);
+        t.PreferTargets.Add(t.Bob.Id);
+        t.ManaAnswer = _ => new ChooseManaCommand(new[] { named.InstanceId });
+
+        // The refused answer is reported, and the table cancels the cast.
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(card)), maxTurns: 1);
+
+        t.Problems.Should().Contain(p => p.StartsWith("ChooseManaCommand rejected") && p.Contains($"{feeder} makes no mana"),
+            "without the source it feeds, its mana pays nothing the spell needs");
+    }
+
     private static ManaPaymentViewDto ManaPrompt(LiveTable t)
     {
         lock (t.Prompts)

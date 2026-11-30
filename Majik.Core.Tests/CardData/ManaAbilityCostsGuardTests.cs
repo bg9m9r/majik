@@ -128,4 +128,64 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
         KnownMisbound.Where(k => !misbound.Any(m => m.StartsWith(k + ":", StringComparison.Ordinal))).Should().BeEmpty(
             "a fixed card leaves the known list");
     }
+    /// <summary>
+    /// The declaration is only half of it: activating every mana ability that
+    /// declares a mana cost takes exactly that cost from the pool (CR 605.1,
+    /// 107.4e: a hybrid pip by one mana). A declared cost whose payer pays
+    /// nothing (a filter land that filters for free) fails here.
+    /// </summary>
+    [Fact]
+    public void EveryDeclaredManaCost_IsTakenFromThePool_WhenTheAbilityIsActivated()
+    {
+        var wrong = new SortedSet<string>(StringComparer.Ordinal);
+        var checkedAbilities = 0;
+        foreach (var entity in Repo.Search(null, implementedOnly: true, limit: int.MaxValue))
+        {
+            // A fresh card for each ability: one that sacrifices its source
+            // (Chromatic Star) leaves the others unusable.
+            for (var index = 0; ; index++)
+            {
+                using var castingScope = CastingRestrictions.PushScope();
+                using var activatedScope = ActivatedAbilityRestrictions.PushScope();
+                var owner = new Player("Alice");
+                var s = GameServices.Scratch(() => new[] { owner, new Player("Bob") });
+                ICard card;
+                try
+                {
+                    card = DeckCardBuilder.Build(entity.Name, owner, Repo, s.Replacements, s.Effects,
+                        s.Triggers, s.Zones, s.EventBus, routeThroughNamedFactories: true, services: s);
+                }
+                catch
+                {
+                    break;
+                }
+                var costed = card.Abilities.OfType<IManaAbility>().Where(a => a.ExtraCost?.Mana is { IsZero: false }).ToList();
+                if (index >= costed.Count || card is not Permanent perm) break;
+                owner.Zones.Battlefield.AddCard(card);
+                card.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
+                card.SetController(owner);
+                if (perm is Creature creature) creature.ClearSummoningSickness();
+                else perm.HasSummoningSickness = false;
+
+                var a = costed[index];
+                owner.AddManaToPool(ManaCost.Parse("{3}{W}{W}{U}{U}{B}{B}{R}{R}{G}{G}{C}{C}"));
+                var before = owner.ManaPool.Total;
+                var cost = a.ExtraCost!.Mana!;
+                if (!a.CanActivate())
+                {
+                    wrong.Add($"{entity.Name}: {a.ManaGenerated.ToBraceString()} cannot be activated with {cost.ToBraceString()} floating");
+                    continue;
+                }
+                a.Activate();
+                checkedAbilities++;
+                var paid = before - owner.ManaPool.Total;
+                if (paid != cost.CheapestTotal)
+                    wrong.Add($"{entity.Name}: {a.ManaGenerated.ToBraceString()} declares {cost.ToBraceString()} but took {paid} mana");
+            }
+        }
+        output.WriteLine($"mana abilities with a declared mana cost, activated: {checkedAbilities}");
+        foreach (var w in wrong) output.WriteLine($"WRONG {w}");
+        checkedAbilities.Should().BeGreaterThan(20);
+        wrong.Should().BeEmpty("a declared mana cost is paid from the pool by the ability that declares it");
+    }
 }
