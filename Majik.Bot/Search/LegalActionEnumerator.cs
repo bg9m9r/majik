@@ -94,6 +94,12 @@ internal static class LegalActionEnumerator
                     // Ballista at X = 0 dies; a Chalice at 0 locks nothing).
                     if (cast.AlternativeCost is null && XCastRule.WastesTheCard(ctx, self, cast.Card)) continue;
                     break;
+                // #3981 — not an activation whose resolution would change
+                // nothing now (the gate's no-change rule, applied before
+                // choosing): the ability declares what it acts on.
+                case PriorityAction.ActivateAbility { Ability: ActivatedAbility idle }
+                    when idle.WouldChangeSomething is { } acts && !acts(ctx):
+                    continue;
                 // #3699 — not when the only target left is a permanent its
                 // own cost sacrifices (Ghost Quarter aimed at itself).
                 case PriorityAction.ActivateAbility { Ability: ActivatedAbility sacrificing }

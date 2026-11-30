@@ -34,6 +34,8 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
     /// <summary>Shrink-only: lands whose printed lines are not all on the permanent in a game.</summary>
     private static readonly Dictionary<string, string> LinesNotBound = new(StringComparer.Ordinal)
     {
+        // Unbound since main's #4058 (a mana ability with a mana cost); owned by #4074.
+        ["Cabal Coffers"] = "#4074: \"{2}, {T}: Add {B} for each Swamp you control.\" has no ability in a real game",
     };
 
     /// <summary>Shrink-only: lands printing an unconditional "enters tapped" that enter untapped.</summary>
@@ -255,8 +257,9 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
         {
             var line = Lines(oracle).FirstOrDefault(l => PainRider.IsMatch(l));
             if (line is null) continue;
-            var colour = Regex.Match(line, @"Add \{([WUBRG])\}").Groups[1].Value;
-            d.Add(name, colour[0]);
+            // Every colour the line adds: "{T}: Add {R} or {W}. This land deals 1 damage to you."
+            var before = line[..line.IndexOf(" This land deals", StringComparison.Ordinal)];
+            foreach (Match m in Regex.Matches(before, @"\{([WUBRG])\}")) d.Add(name, m.Groups[1].Value[0]);
         }
         return d;
     }
@@ -286,6 +289,43 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
         t.Problems.Should().BeEmpty();
         cast.Should().BeTrue($"{land} makes the {{{colour}}} for {spell}");
         t.Alice.LifeTotal.Should().Be(19, $"{land} deals 1 damage to its controller when tapped for {{{colour}}}");
+    }
+
+    /// <summary>Every implemented land with a damage-dealing mana line that
+    /// also prints a plain "{T}: Add {C}." line (the pain lands).</summary>
+    public static TheoryData<string> PainLandsWithColourless()
+    {
+        var d = new TheoryData<string>();
+        foreach (var (name, oracle) in Inventory())
+            if (Lines(oracle).Any(l => PainRider.IsMatch(l)) && Lines(oracle).Any(l => l == "{T}: Add {C}."))
+                d.Add(name);
+        return d;
+    }
+
+    /// <summary>
+    /// The same lands' "{T}: Add {C}." line is there in a real game and costs
+    /// no life: Alice casts a {1} spell with only the land, and stays at 20
+    /// (#4073: on main the {C} line of a deck-built pain land was not bound).
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(PainLandsWithColourless))]
+    public async Task APainLand_MakesColourless_ForNoDamage(string land)
+    {
+        var t = LiveTable.Create(new Seat(Hand: ["Shadowspear"], Battlefield: [land]), new Seat());
+        var card = t.In(t.Alice, ZoneType.Hand, "Shadowspear");
+        var cast = false;
+        await t.RunAsync(p =>
+        {
+            if (cast || !t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            if (p.LegalActions?.CastOptions?.Any(o => o.CardInstanceId == card.InstanceId) != true) return null;
+            cast = true;
+            return LiveTable.Cast(card);
+        });
+
+        t.Problems.Should().BeEmpty();
+        cast.Should().BeTrue($"{land} pays {{1}}");
+        card.Zone.Should().Be(ZoneType.Battlefield);
+        t.Alice.LifeTotal.Should().Be(20, $"{land}'s {{C}} costs no life");
     }
 
     // "{T}: Add {B}. Activate only if you control a Swamp or a Forest."
@@ -348,7 +388,7 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void ThePainLandCheck_CoversTheClass() => PainLands().Count.Should().BeGreaterThanOrEqualTo(13);
+    public void ThePainLandCheck_CoversTheClass() => PainLands().Count.Should().BeGreaterThanOrEqualTo(23);
 
     [Theory]
     [InlineData("{T}: Add {C}.", LineKind.Mana)]
