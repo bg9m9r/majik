@@ -129,16 +129,16 @@ public static class GenesisChamberFactory
             return true;
         });
 
-        var mintEffect = new Effect(
+        var mintEffect = Effect.WithContext(
             $"{CardName}: that creature's controller creates a 1/1 colourless Myr artifact creature token",
-            () =>
+            rc =>
             {
                 // CR 109.4 — "that creature's controller". Fall back to this
                 // artifact's controller only if the entering controller was
                 // not captured (defensive; should always be set when fired
                 // through the bus).
                 var beneficiary = enteringController ?? card.Controller ?? owner;
-                CreateMyrToken(beneficiary, zoneService);
+                CreateMyrToken(beneficiary, ResolvingGame.Zones(rc, zoneService));
             });
 
         var entersTrigger = new TriggeredAbility(

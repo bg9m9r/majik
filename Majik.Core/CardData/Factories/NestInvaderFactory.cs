@@ -113,15 +113,15 @@ public static class NestInvaderFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create a 0/1 colourless Eldrazi Spawn creature token with \"Sacrifice this token: Add {{C}}.\"",
-            () =>
+            rc =>
             {
                 // CR 111.10 — 0/1 colourless Eldrazi Spawn with its
                 // "Sacrifice this creature: Add {C}." (sacrifice-cost) mana
                 // ability. Created under the controller's control.
                 var controller = card.Controller ?? owner;
-                TokenFactory.CreateEldraziSpawn(controller, zones);
+                TokenFactory.CreateEldraziSpawn(controller, ResolvingGame.Zones(rc, zones));
             });
 
         var etb = new TriggeredAbility(

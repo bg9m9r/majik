@@ -14,7 +14,6 @@ hand-add	CardData/Factories/BalaGedRecoveryFactory.cs	1
 hand-add	CardData/Factories/BatterskullFactory.cs	1
 hand-add	CardData/Factories/BomatCourierFactory.cs	1
 hand-add	CardData/Factories/BorderlandRangerFactory.cs	1
-hand-add	CardData/Factories/BrainMaggotFactory.cs	1
 hand-add	CardData/Factories/BrazenBorrowerFactory.cs	1
 hand-add	CardData/Factories/BrightglassGearhulkFactory.cs	1
 hand-add	CardData/Factories/BuriedRuinFactory.cs	1
@@ -31,7 +30,6 @@ hand-add	CardData/Factories/CuriousCadaverFactory.cs	1
 hand-add	CardData/Factories/CyclonicRiftFactory.cs	1
 hand-add	CardData/Factories/DarkConfidantFactory.cs	1
 hand-add	CardData/Factories/DeadGoneFactory.cs	1
-hand-add	CardData/Factories/DeepCavernBatFactory.cs	1
 hand-add	CardData/Factories/DigThroughTimeFactory.cs	1
 hand-add	CardData/Factories/DriftOfPhantasmsFactory.cs	1
 hand-add	CardData/Factories/EchoingTruthFactory.cs	1
@@ -64,7 +62,6 @@ hand-add	CardData/Factories/IntoTheFloodMawFactory.cs	1
 hand-add	CardData/Factories/JourneyersKiteFactory.cs	1
 hand-add	CardData/Factories/KarnScionOfUrzaFactory.cs	1
 hand-add	CardData/Factories/KarnTheGreatCreatorFactory.cs	1
-hand-add	CardData/Factories/KitesailFreebooterFactory.cs	1
 hand-add	CardData/Factories/KnightErrantOfEosFactory.cs	1
 hand-add	CardData/Factories/KolaghansCommandFactory.cs	1
 hand-add	CardData/Factories/KorSkyfisherFactory.cs	1
@@ -285,11 +282,9 @@ set-after-add	CardData/Factories/BonehoardDracosaurFactory.cs	1
 set-after-add	CardData/Factories/BonnyPallClearcutterFactory.cs	1
 set-after-add	CardData/Factories/BountifulLandscapeFactory.cs	2
 set-after-add	CardData/Factories/BragoKingEternalFactory.cs	2
-set-after-add	CardData/Factories/BrainMaggotFactory.cs	1
 set-after-add	CardData/Factories/BridgeFromBelowFactory.cs	1
 set-after-add	CardData/Factories/BringToLightFactory.cs	1
 set-after-add	CardData/Factories/BringerOfTheLastGiftFactory.cs	2
-set-after-add	CardData/Factories/BrutalCatharFactory.cs	2
 set-after-add	CardData/Factories/BurglarRatFactory.cs	1
 set-after-add	CardData/Factories/BuriedAliveFactory.cs	1
 set-after-add	CardData/Factories/BuriedRuinFactory.cs	1
@@ -328,7 +323,6 @@ set-after-add	CardData/Factories/CynicalLonerFactory.cs	1
 set-after-add	CardData/Factories/DaiLiIndoctrinationFactory.cs	1
 set-after-add	CardData/Factories/DalkovanEncampmentFactory.cs	1
 set-after-add	CardData/Factories/DecreeOfPainFactory.cs	1
-set-after-add	CardData/Factories/DeepCavernBatFactory.cs	1
 set-after-add	CardData/Factories/DemilichFactory.cs	1
 set-after-add	CardData/Factories/DemolitionFieldFactory.cs	3
 set-after-add	CardData/Factories/DespiseFactory.cs	1
@@ -379,7 +373,6 @@ set-after-add	CardData/Factories/GenesisWaveFactory.cs	2
 set-after-add	CardData/Factories/GhostQuarterFactory.cs	3
 set-after-add	CardData/Factories/GhostlyFlickerFactory.cs	2
 set-after-add	CardData/Factories/GiftsUngivenFactory.cs	1
-set-after-add	CardData/Factories/GlassCasketFactory.cs	2
 set-after-add	CardData/Factories/GlimmervoidFactory.cs	1
 set-after-add	CardData/Factories/GlimpseOfTomorrowFactory.cs	1
 set-after-add	CardData/Factories/GlimpseTheImpossibleFactory.cs	2
@@ -422,7 +415,6 @@ set-after-add	CardData/Factories/KatakiWarsWageFactory.cs	1
 set-after-add	CardData/Factories/KayasGuileFactory.cs	1
 set-after-add	CardData/Factories/KeldonMaraudersFactory.cs	1
 set-after-add	CardData/Factories/KikiJikiMirrorBreakerFactory.cs	1
-set-after-add	CardData/Factories/KitesailFreebooterFactory.cs	1
 set-after-add	CardData/Factories/KnightOfTheReliquaryFactory.cs	1
 set-after-add	CardData/Factories/KnightOfTheWhiteOrchidFactory.cs	1
 set-after-add	CardData/Factories/KolaghansCommandFactory.cs	1
@@ -489,7 +481,6 @@ set-after-add	CardData/Factories/PhoenixChickFactory.cs	1
 set-after-add	CardData/Factories/PiecesOfThePuzzleFactory.cs	1
 set-after-add	CardData/Factories/PlaguecrafterFactory.cs	1
 set-after-add	CardData/Factories/PlazaOfHeroesFactory.cs	1
-set-after-add	CardData/Factories/PortableHoleFactory.cs	2
 set-after-add	CardData/Factories/PriestOfFellRitesFactory.cs	2
 set-after-add	CardData/Factories/PrimeSpeakerVannifarFactory.cs	1
 set-after-add	CardData/Factories/PrimevalTitanFactory.cs	1
@@ -529,7 +520,6 @@ set-after-add	CardData/Factories/ScavengerGroundsFactory.cs	1
 set-after-add	CardData/Factories/ScavengingOozeFactory.cs	1
 set-after-add	CardData/Factories/ScrapheapScroungerFactory.cs	2
 set-after-add	CardData/Factories/ScrapworkMuttFactory.cs	3
-set-after-add	CardData/Factories/SealAwayFactory.cs	2
 set-after-add	CardData/Factories/SealOfCleansingFactory.cs	1
 set-after-add	CardData/Factories/SealOfFireFactory.cs	1
 set-after-add	CardData/Factories/SeasonedPyromancerFactory.cs	1
@@ -597,7 +587,7 @@ set-after-add	CardData/Factories/ToothAndNailFactory.cs	1
 set-after-add	CardData/Factories/TopiaryStomperFactory.cs	1
 set-after-add	CardData/Factories/TormentingVoiceFactory.cs	1
 set-after-add	CardData/Factories/TormodsCryptFactory.cs	2
-set-after-add	CardData/Factories/TouchTheSpiritRealmFactory.cs	4
+set-after-add	CardData/Factories/TouchTheSpiritRealmFactory.cs	2
 set-after-add	CardData/Factories/TourachDreadCantorFactory.cs	1
 set-after-add	CardData/Factories/TransguildPromenadeFactory.cs	1
 set-after-add	CardData/Factories/TravelersAmuletFactory.cs	1

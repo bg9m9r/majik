@@ -148,23 +148,24 @@ public static class RestlessPrairieFactory
         // {2}{G}{W}, no tap rider. Resolution registers Layer 4 + Layer 7b
         // continuous effects flagged ExpiresAtEndOfTurn (CR 514.2).
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes {AnimatedPower}/{AnimatedToughness} green and white Llama creature until EOT (still a land)",
-            () =>
+            rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature type + Llama subtype. No printed
                 // keywords on the animated body. Printed Land type stays
                 // ("it's still a land", CR 613.1c).
-                effects.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land,
                     keywords: Array.Empty<string>(),
                     subtypes: new[] { CardSubtype.Llama },
                     extraTypes: null));
 
                 // Layer 7b — set base P/T 3/3.
-                effects.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
                     land, AnimatedPower, AnimatedToughness));
             });
 
@@ -193,11 +194,12 @@ public static class RestlessPrairieFactory
         // moves don't disturb the enumeration (same posture as Violent
         // Outburst / Pyroclasm).
         // ----------------------------------------------------------------
-        var anthemEffect = new Effect(
+        var anthemEffect = Effect.WithContext(
             $"{CardName}: other creatures you control get +{PumpPower}/+{PumpToughness} until end of turn",
-            () =>
+            ctx =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(ctx, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 var controller = land.Controller ?? owner;
                 var others = controller.Zones.Battlefield.GetCards()
@@ -208,7 +210,7 @@ public static class RestlessPrairieFactory
                 foreach (var creature in others)
                 {
                     // CR 613.7c — +1/+1 with CR 514.2 end-of-turn expiry.
-                    effects.Register(new PumpUntilEndOfTurnEffect(
+                    effectsInPlay.Register(new PumpUntilEndOfTurnEffect(
                         creature, PumpPower, PumpToughness));
                 }
             });

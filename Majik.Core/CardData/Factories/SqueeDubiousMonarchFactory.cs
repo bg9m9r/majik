@@ -160,9 +160,9 @@ public static class SqueeDubiousMonarchFactory
         // see class xmldoc). The token's body is otherwise correct (1/1
         // red Goblin under Squee's controller).
         // ----------------------------------------------------------------
-        var attackEffect = new Effect(
+        var attackEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 red Goblin token (tapped + attacking — v1: untapped, no attacker stamp)",
-            () =>
+            ctx =>
             {
                 var controller = card.Controller ?? owner;
                 var spec = new TokenFactory.TokenSpec(
@@ -175,7 +175,7 @@ public static class SqueeDubiousMonarchFactory
                     // token".
                     Colors: new[] { ManaColor.Red });
 
-                TokenFactory.CreateOnBattlefield(spec, controller, zoneService);
+                TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(ctx, zoneService));
 
                 // v1 gap: TokenFactory doesn't yet support
                 // "tapped + attacking" ETB state. The token ships untapped
@@ -214,10 +214,11 @@ public static class SqueeDubiousMonarchFactory
         // (so the cost is payable). Spurious activations from other zones
         // are no-op-shaped while engine zone-scoping is deferred.
         // ----------------------------------------------------------------
-        var activatedEffect = new Effect(
+        var activatedEffect = Effect.WithContext(
             $"{CardName}: exile three other gy cards, return self gy → bf",
-            () =>
+            rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 // Zone guard — only payable from graveyard.
                 if (card.Zone != ZoneType.Graveyard) return;
                 if (card.Owner == null) return;
@@ -240,11 +241,11 @@ public static class SqueeDubiousMonarchFactory
                 }
 
                 // Return Squee from graveyard to battlefield.
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
                     // ZoneService.MoveCard fires ETB triggers + replacements
                     // (CR 603.6a).
-                    zoneService.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
+                    zoneServiceInPlay.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
                 }
                 else
                 {

@@ -122,20 +122,20 @@ public static class ScuteSwarmFactory
         // count is checked at RESOLUTION (CR 603.4), reading the controller's
         // live battlefield.
         // ----------------------------------------------------------------
-        var landfallEffect = new Effect(
+        var landfallEffect = Effect.WithContext(
             $"{CardName}: landfall — create a 1/1 green Insect token (a copy of this creature if you control {LandThreshold}+ lands)",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
                 if (CountLands(controller) >= LandThreshold)
                 {
                     // CR 706.2 — create a token that's a copy of this creature.
-                    CreateScuteSwarmCopyToken(controller, zones, triggers);
+                    CreateScuteSwarmCopyToken(controller, ResolvingGame.Zones(rc, zones), ResolvingGame.Triggers(rc, triggers));
                 }
                 else
                 {
                     // CR 111 — create one 1/1 green Insect creature token.
-                    TokenFactory.CreateOnBattlefield(VanillaInsectSpec, controller, zones);
+                    TokenFactory.CreateOnBattlefield(VanillaInsectSpec, controller, ResolvingGame.Zones(rc, zones));
                 }
             });
 

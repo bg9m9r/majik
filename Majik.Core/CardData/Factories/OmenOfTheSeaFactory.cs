@@ -164,7 +164,7 @@ public static class OmenOfTheSeaFactory
             async ctx =>
             {
                 // Sacrifice payment stub: move Battlefield → Graveyard.
-                SacrificeSelf(card, owner, eventBus);
+                SacrificeSelf(card, owner, ResolvingGame.EventBus(ctx, eventBus));
 
                 // CR 701.20 — Scry 2.
                 await Scry2Async(owner, ctx).ConfigureAwait(false);

@@ -143,9 +143,9 @@ public static class RazorkinHordecallerFactory
             // attacking player (CR 508.1 / 109.5).
             ReferenceEquals(e.Combat.AttackingPlayer, card.Controller ?? owner));
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{CardName}: on attack, create a 1/1 red Gremlin creature token",
-            () => CreateGremlinToken(card.Controller ?? owner, zones));
+            rc => CreateGremlinToken(card.Controller ?? owner, ResolvingGame.Zones(rc, zones)));
 
         var trigger = new TriggeredAbility(
             source: card,

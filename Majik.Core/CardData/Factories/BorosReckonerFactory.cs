@@ -110,9 +110,9 @@ public static class BorosReckonerFactory
         // ----------------------------------------------------------------
         int capturedAmount = 0;
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             "Boros Reckoner: deal captured amount of damage to redirect target",
-            () =>
+            rc =>
             {
                 // RedirectTarget is set on the ability instance below.
                 // No-op when unset or when the captured amount is 0.
@@ -127,7 +127,7 @@ public static class BorosReckonerFactory
                 ICard? targetCard = target as ICard;
 
                 // Mutate state through the shared damage primitive.
-                Majik.Core.Effects.DamageFunnel.Deal(target, capturedAmount, card, events: eventBus);
+                Majik.Core.Effects.DamageFunnel.Deal(target, capturedAmount, card, events: ResolvingGame.EventBus(rc, eventBus));
 
                 // Clear captured amount so a future fire doesn't reuse it.
                 capturedAmount = 0;

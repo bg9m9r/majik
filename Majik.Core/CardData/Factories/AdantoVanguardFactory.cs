@@ -139,11 +139,11 @@ public static class AdantoVanguardFactory
         // Layer-6 EOT keyword (CR 702.12 / 514.2). No mana component;
         // repeatable while the controller can pay (CR 602.2a).
         // ----------------------------------------------------------------
-        var grantEffect = new Effect(
+        var grantEffect = Effect.WithContext(
             $"{CardName}: gains indestructible until end of turn (CR 702.12)",
-            () =>
+            rc =>
             {
-                continuousEffects?.Register(
+                ResolvingGame.Effects(rc, continuousEffects)?.Register(
                     new GrantKeywordUntilEndOfTurnEffect(card, "Indestructible"));
             });
 

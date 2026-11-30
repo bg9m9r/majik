@@ -156,12 +156,12 @@ public static class MoggWarMarshalFactory
         // dying / entering card's controller (defaults to owner for v1 —
         // same control-change caveat as Wurmcoil / Matter Reshaper).
         // ----------------------------------------------------------------
-        IEffect MakeTokenEffect(string when) => new Effect(
+        IEffect MakeTokenEffect(string when) => Effect.WithContext(
             $"{CardName} ({when}): create 1/1 red Goblin token",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
-                GoblinRabblemasterFactory.CreateGoblinToken(controller, zoneService);
+                GoblinRabblemasterFactory.CreateGoblinToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
         // CR 603.6a — ETB trigger. "When Mogg War Marshal enters"

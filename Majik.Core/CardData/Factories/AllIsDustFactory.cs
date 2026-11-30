@@ -151,9 +151,9 @@ public static class AllIsDustFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 $"{CardName}: each player sacrifices all coloured permanents they control (CR 701.16).",
-                () =>
+                rc =>
                 {
                     foreach (var pl in players)
                     {
@@ -165,7 +165,7 @@ public static class AllIsDustFactory
 
                         foreach (var permanent in coloured)
                         {
-                            SacrificePermanent(permanent, zoneService);
+                            SacrificePermanent(permanent, ResolvingGame.Zones(rc, zoneService));
                         }
                     }
                 }),

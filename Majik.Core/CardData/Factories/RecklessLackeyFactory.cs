@@ -105,9 +105,9 @@ public static class RecklessLackeyFactory
         // through the standard ManaCostCost; the self-sacrifice through
         // SacrificeSelfCost.
         // ----------------------------------------------------------------
-        var drawAndTreasureEffect = new Effect(
+        var drawAndTreasureEffect = Effect.WithContext(
             $"{CardName}: draw a card and create a Treasure token.",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
 
@@ -120,7 +120,7 @@ public static class RecklessLackeyFactory
                 // artifact with the five-option any-colour sac mana ability.
                 // TokenFactory.CreateTreasure handles the full spec + the
                 // battlefield ETB move.
-                TokenFactory.CreateTreasure(controller, zoneService);
+                TokenFactory.CreateTreasure(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
         var ability = new ActivatedAbility(

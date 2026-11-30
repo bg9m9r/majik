@@ -96,12 +96,12 @@ public static class BottleGnomesFactory
         // CR 602.1 — activated ability; CR 118.5 — sacrifice as a cost;
         // CR 119.3 — lifegain is a discrete event. No mana, no {T}.
         // ----------------------------------------------------------------
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{CardName}: sacrifice self + gain {LifeGain} life",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
-                SacrificeSelf(card, controller, eventBus);
+                SacrificeSelf(card, controller, ResolvingGame.EventBus(rc, eventBus));
 
                 // CR 119.3 — lifegain fired unconditionally per the printed
                 // "You gain 3 life". The gnomes is already gone (sacrifice
