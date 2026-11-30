@@ -1,14 +1,14 @@
 deck	list	card	copies	status	detail
-Affinity	main	Arcbound Ravager	2	works	
+Affinity	main	Arcbound Ravager	2	cannot tell	line 2 Modular
 Affinity	main	Claws of Gix	3	works	
-Affinity	main	Emry, Lurker of the Loch	1	works	
-Affinity	main	Engineered Explosives	4	works	
+Affinity	main	Emry, Lurker of the Loch	1	cannot tell	line 1 Affinity
+Affinity	main	Engineered Explosives	4	cannot tell	line 1 Sunburst
 Affinity	main	Fiery Islet	4	works	
 Affinity	main	Galvanic Blast	1	works	
 Affinity	main	Island	2	works	
-Affinity	main	Kappa Cannoneer	4	works	
+Affinity	main	Kappa Cannoneer	4	cannot tell	line 1 Improvise; line 2 Ward
 Affinity	main	Krang, Master Mind	1	missing ability	line 3 Krang gets +1/+0 for each other artifact you control.
-Affinity	main	Metallic Rebuke	2	works	
+Affinity	main	Metallic Rebuke	2	cannot tell	line 1 Improvise
 Affinity	main	Mishra's Bauble	4	missing ability	line 1 {T}, Sacrifice this artifact: Look at the top card of tar...
 Affinity	main	Mox Opal	4	works	
 Affinity	main	Pinnacle Emissary	4	missing ability	line 2 Warp
@@ -26,7 +26,7 @@ Affinity	sideboard	Ceremonious Rejection	2	works
 Affinity	sideboard	Dispel	1	works	
 Affinity	sideboard	Galvanic Blast	2	works	
 Affinity	sideboard	Hurkyl's Recall	2	works	
-Affinity	sideboard	Metallic Rebuke	2	works	
+Affinity	sideboard	Metallic Rebuke	2	cannot tell	line 1 Improvise
 Affinity	sideboard	Soul-Guide Lantern	2	cannot tell	line 3 {1}, {T}, Sacrifice this artifact: Draw a card.
 Affinity	sideboard	Spell Pierce	2	works	
 Affinity	sideboard	Welding Jar	2	missing ability	line 1 Sacrifice this artifact: Regenerate target artifact.
@@ -39,7 +39,7 @@ AzoriusBlink	main	Flickerwisp	3	works
 AzoriusBlink	main	Flooded Strand	1	works	
 AzoriusBlink	main	Hallowed Fountain	2	works	
 AzoriusBlink	main	Island	1	works	
-AzoriusBlink	main	Kitchen Finks	1	works	
+AzoriusBlink	main	Kitchen Finks	1	cannot tell	line 2 Persist
 AzoriusBlink	main	Mutavault	4	works	
 AzoriusBlink	main	Path to Exile	4	works	
 AzoriusBlink	main	Plains	3	works	
@@ -112,10 +112,10 @@ AzoriusLotusBelcher	main	Tameshi, Reality Architect	4	works
 AzoriusLotusBelcher	main	Tamiyo, Inquisitive Student	1	cannot tell	line 1 (no oracle text in the card data)
 AzoriusLotusBelcher	main	Thundertrap Trainer	3	missing ability	line 1 Offspring
 AzoriusLotusBelcher	main	Waterlogged Teachings	2	cannot tell	line 1 (no oracle text in the card data)
-AzoriusLotusBelcher	main	Whir of Invention	4	works	
+AzoriusLotusBelcher	main	Whir of Invention	4	cannot tell	line 1 Improvise
 AzoriusLotusBelcher	sideboard	Boseiju, Who Endures	2	works	
 AzoriusLotusBelcher	sideboard	Dovin's Veto	2	works	
-AzoriusLotusBelcher	sideboard	Flusterstorm	1	works	
+AzoriusLotusBelcher	sideboard	Flusterstorm	1	cannot tell	line 2 Storm
 AzoriusLotusBelcher	sideboard	Hurkyl's Recall	2	works	
 AzoriusLotusBelcher	sideboard	Mystical Dispute	2	cannot tell	line 1 This spell costs {2} less to cast if it targets a blue sp...
 AzoriusLotusBelcher	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be put into a graveyard from any...
@@ -132,7 +132,7 @@ Belcher	main	Pinnacle Monk	4	cannot tell	line 1 (no oracle text in the card data
 Belcher	main	Pyretic Ritual	4	works	
 Belcher	main	Razorgrass Ambush	1	cannot tell	its spell face deals damage to target attacking or blocking creature, and the position has no combat (the card data has no face text)
 Belcher	main	Shatterskull Smashing	4	cannot tell	line 1 (no oracle text in the card data)
-Belcher	main	Stormscale Scion	4	works	
+Belcher	main	Stormscale Scion	4	cannot tell	line 3 Storm
 Belcher	main	Strike It Rich	4	works	
 Belcher	main	Sundering Eruption	4	cannot tell	line 1 (no oracle text in the card data)
 Belcher	main	Talisman of Conviction	4	works	
@@ -170,7 +170,7 @@ BorosEnergy	main	Solitude	1	works
 BorosEnergy	main	Static Prison	1	works	
 BorosEnergy	main	The Legend of Roku	1	cannot tell	line 1 (no oracle text in the card data)
 BorosEnergy	main	Thraben Charm	2	cast changes nothing	resolved with no change to the game
-BorosEnergy	main	Voice of Victory	2	cannot tell	line 2 Your opponents can't cast spells during your turn.
+BorosEnergy	main	Voice of Victory	2	cannot tell	line 1 Mobilize; line 2 Your opponents can't cast spells during your turn.
 BorosEnergy	main	Windswept Heath	2	works	
 BorosEnergy	sideboard	Brotherhood's End	2	works	
 BorosEnergy	sideboard	Deflecting Palm	2	works	
@@ -346,9 +346,9 @@ EldraziRamp	main	Ghost Quarter	1	works
 EldraziRamp	main	Kozilek's Command	4	cast changes nothing	resolved with no change to the game
 EldraziRamp	main	Kozilek's Return	2	works	
 EldraziRamp	main	Malevolent Rumble	4	works	
-EldraziRamp	main	Mutable Explorer	1	works	
+EldraziRamp	main	Mutable Explorer	1	cannot tell	line 1 Changeling
 EldraziRamp	main	Shifting Woodland	1	cannot tell	line 3 Delirium — {2}{G}{G}: This land becomes a copy of target ...
-EldraziRamp	main	Sire of Seven Deaths	3	works	
+EldraziRamp	main	Sire of Seven Deaths	3	cannot tell	line 4 Ward
 EldraziRamp	main	Sowing Mycospawn	4	works	
 EldraziRamp	main	Stomping Ground	1	works	
 EldraziRamp	main	Talisman of Impulse	4	works	
@@ -400,7 +400,7 @@ EldraziTron	sideboard	Warping Wail	2	works
 EldraziTron	sideboard	Wurmcoil Engine	1	works	
 EsperBlink	main	Boggart Trawler	1	cannot tell	line 1 (no oracle text in the card data)
 EsperBlink	main	Emperor of Bones	3	works	
-EsperBlink	main	Ephemerate	3	works	
+EsperBlink	main	Ephemerate	3	cannot tell	line 2 Rebound
 EsperBlink	main	Fatal Push	3	works	
 EsperBlink	main	Flickerwisp	1	works	
 EsperBlink	main	Flooded Strand	4	works	
@@ -434,7 +434,7 @@ EsperBlink	sideboard	Wrath of God	1	works
 GoryoVengeance	main	Atraxa, Grand Unifier	4	works	
 GoryoVengeance	main	Breeding Pool	1	works	
 GoryoVengeance	main	Emperor of Bones	1	works	
-GoryoVengeance	main	Ephemerate	4	works	
+GoryoVengeance	main	Ephemerate	4	cannot tell	line 2 Rebound
 GoryoVengeance	main	Faithful Mending	2	works	
 GoryoVengeance	main	Flooded Strand	4	works	
 GoryoVengeance	main	Force of Negation	3	works	
@@ -525,7 +525,7 @@ GruulBroodscale	sideboard	Nature's Claim	2	works
 GruulBroodscale	sideboard	Pick Your Poison	2	works	
 GruulBroodscale	sideboard	Veil of Summer	2	works	
 LivingEnd	main	Breeding Pool	1	works	
-LivingEnd	main	Colossal Skyturtle	2	works	
+LivingEnd	main	Colossal Skyturtle	2	cannot tell	line 1 Ward
 LivingEnd	main	Commercial District	1	works	
 LivingEnd	main	Curator of Mysteries	4	works	
 LivingEnd	main	Endurance	4	works	
@@ -582,7 +582,7 @@ MonoBlackMidrange	sideboard	Sheoldred's Edict	2	works
 MonoBlackMidrange	sideboard	Thoughtseize	2	works	
 MonoBlackMidrange	sideboard	Toxic Deluge	2	works	
 Neobrand	main	Allosaurus Rider	4	enters wrong	did not stay on the battlefield (it is in Graveyard)
-Neobrand	main	Autochthon Wurm	1	works	
+Neobrand	main	Autochthon Wurm	1	cannot tell	line 1 Convoke
 Neobrand	main	Burning-Tree Emissary	4	works	
 Neobrand	main	Chancellor of the Tangle	4	cannot tell	line 1 You may reveal this card from your opening hand. If you d...
 Neobrand	main	Eladamri's Call	4	works	
@@ -633,7 +633,7 @@ Prowess	sideboard	Abrade	2	works
 Prowess	sideboard	Anger of the Gods	2	works	
 Prowess	sideboard	Blood Moon	1	works	
 Prowess	sideboard	Echoing Truth	2	works	
-Prowess	sideboard	Engineered Explosives	2	works	
+Prowess	sideboard	Engineered Explosives	2	cannot tell	line 1 Sunburst
 Prowess	sideboard	Mystical Dispute	2	cannot tell	line 1 This spell costs {2} less to cast if it targets a blue sp...
 Prowess	sideboard	Spell Pierce	2	works	
 Prowess	sideboard	Surgical Extraction	2	works	
@@ -681,7 +681,7 @@ RubyStorm	main	Elegant Parlor	1	works
 RubyStorm	main	Flashback	2	works	
 RubyStorm	main	Gemstone Caverns	1	cannot tell	line 1 If this card is in your opening hand and you're not the s...
 RubyStorm	main	Glimpse the Impossible	2	works	
-RubyStorm	main	Grapeshot	1	works	
+RubyStorm	main	Grapeshot	1	cannot tell	line 2 Storm
 RubyStorm	main	Manamorphose	4	works	
 RubyStorm	main	Mountain	4	works	
 RubyStorm	main	Past in Flames	3	cannot be cast	not offered as a cast with mana and targets available
@@ -700,9 +700,9 @@ RubyStorm	sideboard	Abrade	2	works
 RubyStorm	sideboard	Blood Moon	2	works	
 RubyStorm	sideboard	Brotherhood's End	1	works	
 RubyStorm	sideboard	Echoing Truth	2	works	
-RubyStorm	sideboard	Empty the Warrens	1	works	
+RubyStorm	sideboard	Empty the Warrens	1	cannot tell	line 2 Storm
 RubyStorm	sideboard	Goblin Bombardment	1	works	
-RubyStorm	sideboard	Grapeshot	1	works	
+RubyStorm	sideboard	Grapeshot	1	cannot tell	line 2 Storm
 RubyStorm	sideboard	Pyroclasm	2	works	
 RubyStorm	sideboard	Pyromancer Ascension	1	works	
 RubyStorm	sideboard	Roiling Vortex	2	works	
