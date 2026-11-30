@@ -57,7 +57,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Sacrifice-target prompt</b>: <see cref="SacrificeAnotherCreatureCost"/>
-///   prompts via <see cref="IChooseCreatureToSacrificeCost"/> on the live
+///   prompts via <see cref="ISacrificeChoiceCost"/> on the live
 ///   dispatch path and falls back to the first eligible creature deterministically
 ///   on factory-direct / bot-convenience paths (same gap as Carrion Feeder /
 ///   Goblin Bombardment).

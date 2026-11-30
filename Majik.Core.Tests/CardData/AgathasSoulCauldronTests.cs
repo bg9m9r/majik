@@ -5708,7 +5708,7 @@ public class AgathasSoulCauldronTests
         // The sacrifice-another cost was re-homed: it now excludes the BEARER
         // (the new source), not the exiled Yawgmoth.
         var sac = rehomed.Costs.OfType<Majik.Core.Costs.SacrificeAnotherCreatureCost>().Single();
-        sac.EligibleSacrifices(alice).Should().NotContain(bearer,
+        sac.EligiblePermanents(alice).Should().NotContain(bearer,
             "the re-homed sacrifice-another cost excludes the BEARER (its new source)");
 
         // The pay-life leg survives.
@@ -7571,6 +7571,8 @@ public class AgathasSoulCauldronTests
         // Resolve the re-homed tutor through the ability path so
         // ResolutionContext.Source = the bearer → controller = bearer's
         // controller drives both "your library" and the Forest/Plains sacrifice.
+        // CR 602.2b — the sacrifice is a cost, paid as the ability is activated.
+        foreach (var cost in tutor.Costs.OfType<Majik.Core.Costs.SacrificeFilteredCost>()) cost.Pay(alice);
         await tutor.ResolveAsync(agent: null, game: null);
 
         forest.Zone.Should().Be(ZoneType.Graveyard,

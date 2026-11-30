@@ -7,17 +7,89 @@ using Majik.Core.Zones;
 namespace Majik.Core.Primitives;
 
 /// <summary>
-/// CR 701.21a / 115.1 — "sacrifice a [kind]" as an instruction: the player
-/// chooses which of their own permanents of that kind to sacrifice. It is a
-/// choice, not a target. Asked through the agent's choice prompt
-/// (<see cref="ChoiceKind.PickOne"/>); with no agent (a direct-resolution
-/// test) the supplied resolver decides, else the first eligible permanent.
+/// CR 701.21a — "sacrifice a [kind]", as a cost or an instruction: the player
+/// chooses which permanent of that kind they control to sacrifice, whoever
+/// owns it. It is a choice, not a target. The one shared choice for every
+/// sacrifice cost and effect:
+/// <list type="bullet">
+/// <item><see cref="Controlled"/> and <see cref="Eligible"/> gather the
+/// candidates from every battlefield, so a permanent the player controls but
+/// does not own is offered and one they own but do not control is not
+/// (CR 108.4, 110.2).</item>
+/// <item><see cref="ChooseAsync"/> asks during resolution (an effect).</item>
+/// <item><see cref="ChooseForCostAsync"/> asks while a cost is paid, with
+/// Cancel (CR 601.2h, 602.2b).</item>
+/// </list>
+/// Both prompts carry <see cref="BotIntent.Sacrifice"/> and list the
+/// candidates least valuable first (<see cref="SacrificeTradePolicy"/>).
 /// </summary>
 public static class SacrificeChoice
 {
-    /// <summary>The permanents <paramref name="player"/> could sacrifice.</summary>
+    /// <summary>
+    /// Every permanent on the battlefield that <paramref name="player"/>
+    /// controls, whoever owns it. A stolen permanent stays in its owner's
+    /// battlefield collection with its controller changed
+    /// (<see cref="Card.ChangeController"/>), so every player's battlefield is
+    /// read. Outside a game (no registered players) only the player's own
+    /// battlefield is read. A permanent with no controller set is controlled by
+    /// the player whose battlefield holds it.
+    /// </summary>
+    public static IEnumerable<Permanent> Controlled(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        var players = new List<Player> { player };
+        players.AddRange(Majik.Core.Game.GamePlayersRegistry.AllPlayers);
+        var seen = new HashSet<Player>(ReferenceEqualityComparer.Instance);
+        foreach (var zoneOwner in players)
+        {
+            if (zoneOwner is null || !seen.Add(zoneOwner)) continue;
+            foreach (var card in zoneOwner.Zones.Battlefield.GetCards())
+            {
+                if (card is not Permanent p || p.Zone != ZoneType.Battlefield) continue;
+                if (ReferenceEquals(p.Controller ?? zoneOwner, player)) yield return p;
+            }
+        }
+    }
+
+    /// <summary>The permanents of the kind <paramref name="player"/> could
+    /// sacrifice: every one they control (<see cref="Controlled"/>), least
+    /// valuable first, so a bot answering a sacrifice prompt built from them
+    /// gives up the first (<see cref="SacrificeTradePolicy"/>).</summary>
     public static IReadOnlyList<Permanent> Eligible(Player player, Func<Permanent, bool> kind) =>
-        player.Zones.Battlefield.GetCards().OfType<Permanent>().Where(kind).ToList();
+        SacrificeTradePolicy.LeastValuableFirst(Controlled(player).Where(kind));
+
+    /// <summary>
+    /// CR 601.2h / 602.2b — ask which <paramref name="count"/> permanents to
+    /// sacrifice while a cost is paid. When there are no more candidates than
+    /// the cost needs, they are used without asking. The prompt is optional:
+    /// a person may cancel, and an empty or short answer returns null, which
+    /// the caller turns into backing out of the cast or activation before
+    /// anything is paid (CR 732.1). A bot answers through the same prompt
+    /// (<see cref="BotIntent.Sacrifice"/>), giving up the first candidates:
+    /// least valuable first, the source last.
+    /// </summary>
+    public static async Task<IReadOnlyList<Permanent>?> ChooseForCostAsync(
+        IPlayerAgent agent,
+        Majik.Core.Game.GameContext ctx,
+        IReadOnlyList<Permanent> eligible,
+        int count,
+        string description,
+        object? source,
+        CancellationToken ct = default)
+    {
+        var ordered = SacrificeTradePolicy.LeastValuableFirst(eligible, source);
+        if (ordered.Count <= count) return ordered;
+        var chosen = await agent.ChooseAsync(ctx, new ChoiceRequest(
+            Kind: count == 1 ? ChoiceKind.PickOne : ChoiceKind.PickN,
+            Description: description,
+            Min: count,
+            Max: count,
+            Candidates: ordered.Cast<object>().ToList(),
+            Intent: BotIntent.Sacrifice,
+            Optional: true), ct).ConfigureAwait(false);
+        var picks = chosen.OfType<Permanent>().Where(ordered.Contains).Distinct().ToList();
+        return picks.Count == count ? picks : null;
+    }
 
     /// <summary>
     /// Ask <paramref name="player"/> which permanent of the kind to sacrifice.
@@ -36,7 +108,9 @@ public static class SacrificeChoice
     {
         var eligible = SacrificeTradePolicy.LeastValuableFirst(Eligible(player, kind));
         if (eligible.Count == 0) return null;
-        var agent = rc.Agent ?? AgentRegistry.Get(player);
+        // The sacrificing player chooses (an opponent of the resolving
+        // ability's controller answers on their own agent).
+        var agent = (ReferenceEquals(player, rc.Controller) ? rc.Agent : null) ?? AgentRegistry.Get(player);
         if (agent is null || rc.Game is null)
         {
             // A supplied resolver decides, and null from it declines; with

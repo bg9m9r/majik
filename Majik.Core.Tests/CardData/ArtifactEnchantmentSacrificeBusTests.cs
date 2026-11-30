@@ -178,6 +178,8 @@ public class ArtifactEnchantmentSacrificeBusTests
             Agent: null,
             Game: null,
             ChosenTargets: Array.Empty<IReadOnlyList<object>>());
+        // CR 602.2b — the sacrifice is a cost, paid as the ability is activated.
+        foreach (var cost in ability.Costs.OfType<Majik.Core.Costs.SacrificeFilteredCost>()) cost.Pay(alice);
         foreach (var effect in ability.Effects)
         {
             await effect.ExecuteAsync(ctx);

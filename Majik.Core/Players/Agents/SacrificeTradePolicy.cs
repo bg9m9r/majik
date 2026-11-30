@@ -120,8 +120,11 @@ public static class SacrificeTradePolicy
             && request.Intent.HasAny(BotIntent.Sacrifice)
             && candidates.Count > 0 && candidates.All(c => c is Permanent))
         {
+            // The shared choice (SacrificeChoice) lists the candidates least
+            // valuable first with the ability's source last, so the first ones
+            // are given up.
             var count = request.Kind == ChoiceKind.PickOne ? 1 : Math.Max(1, request.Min);
-            answer = LeastValuableFirst(candidates.Cast<Permanent>())
+            answer = candidates
                 .Take(Math.Min(count, candidates.Count))
                 .Cast<object>()
                 .ToList();

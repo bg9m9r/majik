@@ -212,14 +212,16 @@ public static class SmallpoxFactory
     /// <paramref name="type"/> (creature or land) of their choice from the
     /// permanents they control. No eligible permanent → nothing sacrificed
     /// (CR 608.2 — do as much as possible). Agent-driven pick
-    /// (<see cref="BotIntent.Removal"/>) with a deterministic first-eligible
+    /// (<see cref="BotIntent.Sacrifice"/>) with a deterministic first-eligible
     /// fallback.
     /// </summary>
     private static void SacrificeOfTheirChoice(
         Player player, CardType type, IPlayerAgent? agent)
     {
-        var eligible = player.Zones.Battlefield.GetCards()
-            .Where(c => c.HasType(type))
+        // CR 701.21a — every permanent of the type the player controls, whoever
+        // owns it.
+        var eligible = SacrificeChoice.Eligible(player, c => c.HasType(type))
+            .Cast<ICard>()
             .ToList();
         if (eligible.Count == 0) return;
 
@@ -227,7 +229,7 @@ public static class SmallpoxFactory
         if (agent != null)
         {
             var chosen = agent
-                .ChooseFromBattlefieldAsync(player, eligible, BotIntent.Removal)
+                .ChooseFromBattlefieldAsync(player, eligible, BotIntent.Sacrifice)
                 .GetAwaiter().GetResult();
             pick = (chosen != null
                     && chosen.Zone == ZoneType.Battlefield

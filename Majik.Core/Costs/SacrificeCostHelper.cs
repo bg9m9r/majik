@@ -55,8 +55,14 @@ internal static class SacrificeCostHelper
             throw new InvalidOperationException(
                 $"Cannot sacrifice {permanent.Name}: it is in the {permanent.Zone}, not on the battlefield (CR 701.16a).");
 
-        payer.Zones.Battlefield.RemoveCard(permanent);
-        payer.Zones.Graveyard.AddCard(permanent);
+        // CR 400.3 / 701.21a — the card goes to its OWNER's graveyard. A
+        // permanent the payer controls but does not own (stolen) is held in
+        // its owner's battlefield collection (control does not move it), so
+        // it leaves the collection that holds it.
+        var owner = permanent.Owner ?? payer;
+        var holder = owner.Zones.Battlefield.ContainsCard(permanent) ? owner : payer;
+        holder.Zones.Battlefield.RemoveCard(permanent);
+        owner.Zones.Graveyard.AddCard(permanent);
         permanent.SetZone(ZoneType.Graveyard);
 
         // CR 701.16a — publish AFTER the zone move so a payoff that reads the

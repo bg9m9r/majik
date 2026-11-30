@@ -154,23 +154,12 @@ public static class Edict
                     {
                         foreach (var victim in victims)
                         {
-                            var candidates = victim.Zones.Battlefield.GetCards().OfType<Permanent>()
-                                .Where(c => ReferenceEquals(c.Controller, victim) && filter(c))
-                                .ToList();
-                            if (candidates.Count == 0) continue;
-                            var pick = candidates[0];
-                            if (candidates.Count > 1)
-                            {
-                                var agent = (ReferenceEquals(victim, rc.Controller) ? rc.Agent : null)
-                                    ?? AgentRegistry.Get(victim);
-                                if (agent != null)
-                                {
-                                    var chosen = await agent.ChooseFromBattlefieldAsync(
-                                        victim, candidates.Cast<ICard>().ToList(), BotIntent.Removal, rc.Ct)
-                                        .ConfigureAwait(false);
-                                    if (chosen is Permanent cp && candidates.Contains(cp)) pick = cp;
-                                }
-                            }
+                            // CR 701.21a — the victim chooses among every
+                            // permanent of the kind they control, whoever owns
+                            // it (the shared sacrifice choice).
+                            var pick = await SacrificeChoice.ChooseAsync(rc, victim, filter,
+                                $"Choose a {kind} to sacrifice").ConfigureAwait(false);
+                            if (pick is null) continue;
                             // CR 701.16 — a sacrifice ignores indestructible and
                             // regeneration. With a bus the sacrifice is published
                             // for the sacrificing player (CR 701.16a).

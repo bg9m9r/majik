@@ -210,6 +210,8 @@ public class GoblinTrashmasterFactoryTests
 
         var ability = trashmaster.Abilities.OfType<ActivatedAbility>().Single();
         ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { artifact } });
+        // CR 602.2b — the sacrifice is a cost, paid as the ability is activated.
+        foreach (var cost in ability.Costs.OfType<Majik.Core.Costs.SacrificeFilteredCost>()) cost.Pay(_alice);
         foreach (var effect in ability.Effects) effect.Execute();
 
         fodder.Zone.Should().Be(ZoneType.Graveyard, "a Goblin was sacrificed to pay the cost.");
@@ -242,6 +244,8 @@ public class GoblinTrashmasterFactoryTests
 
         var ability = trashmaster.Abilities.OfType<ActivatedAbility>().Single();
         ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { bear } });
+        // CR 602.2b — the sacrifice is a cost, paid as the ability is activated.
+        foreach (var cost in ability.Costs.OfType<Majik.Core.Costs.SacrificeFilteredCost>()) cost.Pay(_alice);
         foreach (var effect in ability.Effects) effect.Execute();
 
         fodder.Zone.Should().Be(ZoneType.Graveyard);
@@ -265,10 +269,7 @@ public class GoblinTrashmasterFactoryTests
         var ability = trashmaster.Abilities.OfType<ActivatedAbility>().Single();
         ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { artifact } });
 
-        var act = () => { foreach (var effect in ability.Effects) effect.Execute(); };
-        act.Should().NotThrow();
-
-        artifact.Zone.Should().Be(ZoneType.Battlefield,
-            "no Goblin available to sacrifice → cost unpayable → effect does nothing.");
+        // CR 602.2b — with nothing to sacrifice the ability cannot be activated.
+        ability.Costs.OfType<Majik.Core.Costs.SacrificeFilteredCost>().Should().ContainSingle().Which.CanPay(_alice).Should().BeFalse();
     }
 }
