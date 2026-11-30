@@ -26,7 +26,6 @@ public sealed class ExileUntilSourceLeavesGuardTests
     /// with its item. Shrink-only.</summary>
     private static readonly Dictionary<string, string> NotYet = new(StringComparer.Ordinal)
     {
-        ["Static Prison"] = "#4122: its factory implements a different (stasis-counter) text and exiles nothing",
     };
 
     private static readonly Regex UntilThisLeaves = new(
