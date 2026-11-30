@@ -1304,8 +1304,26 @@
       },
       "DamageDivisionTargetDto": {
         "properties": {
+          "lethalDamage": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
           "name": {
             "type": "string"
+          },
+          "suggestedAmount": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
           },
           "targetId": {
             "format": "uuid",
@@ -1320,6 +1338,19 @@
       },
       "DamageDivisionViewDto": {
         "properties": {
+          "combat": {
+            "default": false,
+            "type": "boolean"
+          },
+          "minimumPerTarget": {
+            "default": 1,
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
           "sourceCardName": {
             "type": "string"
           },
@@ -1336,6 +1367,10 @@
               "integer",
               "string"
             ]
+          },
+          "trample": {
+            "default": false,
+            "type": "boolean"
           }
         },
         "required": [

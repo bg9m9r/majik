@@ -248,6 +248,24 @@ public interface IPlayerAgent
     }
 
     /// <summary>
+    /// CR 510.1c-d, 702.19b — how a creature this player controls divides its
+    /// combat damage: blocked by two or more creatures, blocking two or more,
+    /// or trampling with damage past lethal. Asked only when more than one
+    /// division is legal. Returns one amount per
+    /// <see cref="Majik.Core.Combat.CombatDamageChoice.Recipients"/> entry, in
+    /// order; an illegal answer is replaced by the default. The default (the
+    /// bot's policy): lethal to each blocker in declaration order, the excess
+    /// to what a trampler attacks, otherwise to the last blocker.
+    /// </summary>
+    Task<IReadOnlyList<int>> ChooseCombatDamageAssignmentAsync(
+        GameContext? ctx,
+        Majik.Core.Combat.CombatDamageChoice choice,
+        CancellationToken ct = default)
+    {
+        return Task.FromResult(Majik.Core.Combat.CombatDamageAssignment.DefaultDivision(choice));
+    }
+
+    /// <summary>
     /// CR 614.12 / CR 601.2c — "as this enters / as you cast this, choose a
     /// color" (Sunken Citadel, Temple of the Dragon Queen, Coldsteel Heart,
     /// Utopia Sprawl, …). Picks one of the five mana colours — colourless is

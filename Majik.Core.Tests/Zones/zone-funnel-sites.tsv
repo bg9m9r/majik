@@ -188,7 +188,7 @@ library-add	CardData/Factories/CondemnFactory.cs	1
 library-add	CardData/Factories/ConduitOfRuinFactory.cs	1
 library-add	CardData/Factories/ConjurersBaubleFactory.cs	1
 library-add	CardData/Factories/ConsultTheStarChartsFactory.cs	1
-library-add	CardData/Factories/EnduranceFactory.cs	2
+library-add	CardData/Factories/EnduranceFactory.cs	1
 library-add	CardData/Factories/ExpressiveIterationFactory.cs	1
 library-add	CardData/Factories/FblthpTheLostFactory.cs	1
 library-add	CardData/Factories/FireProphecyFactory.cs	1
