@@ -51,6 +51,7 @@ public sealed class AttackKeywordTriggersInAGameTests
     /// beside it, and Bob's life after the attack. Exalted cards stay home
     /// and Memnite attacks alone; battle cry cards attack with Memnite.</summary>
     [Theory]
+    [InlineData("Cathedral of War", false, 18)]   // exalted on a land: Memnite 2
     [InlineData("Ignoble Hierarch", false, 18)]   // exalted: Memnite 2
     [InlineData("Noble Hierarch", false, 18)]     // exalted: Memnite 2
     [InlineData("Goblin Wardriver", true, 16)]    // battle cry: Wardriver 2 + Memnite 2

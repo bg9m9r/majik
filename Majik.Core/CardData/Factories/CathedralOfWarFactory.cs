@@ -146,7 +146,7 @@ public static class CathedralOfWarFactory
             condition: new EventTriggerCondition<CreatureAttacksEvent>(
                 (e, _) => ReferenceEquals(e.Attacker.Controller, land.Controller)),
             effects: new IEffect[] { exaltedEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield }) { KeywordName = "Exalted" };
 
         // Added to the card shape — the live TriggerManager auto-binds it on
         // the first zone crossing onto the battlefield (no explicit registration

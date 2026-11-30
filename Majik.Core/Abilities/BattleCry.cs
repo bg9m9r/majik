@@ -19,7 +19,17 @@ public static class BattleCry
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(owner);
         card.AddAbility(new KeywordAbility("Battle cry", card, owner));
-        var trigger = new TriggeredAbility(
+        var trigger = Build(card, owner);
+        card.AddAbility(trigger);
+        return trigger;
+    }
+
+    /// <summary>The battle cry trigger of <paramref name="card"/>.</summary>
+    public static TriggeredAbility Build(Creature card, Player owner)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(owner);
+        return new TriggeredAbility(
             source: card,
             controller: owner,
             condition: Triggers.OnAttackSelf(card),
@@ -35,8 +45,6 @@ public static class BattleCry
                     }
                 }),
             },
-            activeZones: new[] { ZoneType.Battlefield });
-        card.AddAbility(trigger);
-        return trigger;
+            activeZones: new[] { ZoneType.Battlefield }) { KeywordName = "Battle cry" };
     }
 }

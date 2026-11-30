@@ -217,7 +217,7 @@ public static class SublimeArchangelFactory
             condition: new EventTriggerCondition<CreatureAttacksEvent>(
                 (e, _) => ReferenceEquals(e.Attacker.Controller, source.Controller)),
             effects: new IEffect[] { exaltedEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield }) { KeywordName = "Exalted" };
     }
 
     /// <summary>

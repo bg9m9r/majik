@@ -174,7 +174,7 @@ public static class SanguineEvangelistFactory
             controller: owner,
             condition: Triggers.OnAttackSelf(card),
             effects: new IEffect[] { battleCryEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield }) { KeywordName = "Battle cry" };
 
         card.AddAbility(battleCryTrigger);
         triggers?.RegisterTriggeredAbility(battleCryTrigger);

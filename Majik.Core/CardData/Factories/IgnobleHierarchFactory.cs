@@ -155,7 +155,7 @@ public static class IgnobleHierarchFactory
             condition: new EventTriggerCondition<CreatureAttacksEvent>(
                 (e, _) => ReferenceEquals(e.Attacker.Controller, card.Controller)),
             effects: new IEffect[] { exaltedEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield }) { KeywordName = "Exalted" };
 
         card.AddAbility(exaltedTrigger);
         triggers?.RegisterTriggeredAbility(exaltedTrigger);
