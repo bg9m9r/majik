@@ -1255,7 +1255,7 @@ public sealed class RemoteAgent : IPlayerAgent
     /// </summary>
     public Task<IReadOnlyList<object>> ChooseAsync(
         GameContext ctx, ChoiceRequest req, CancellationToken ct = default)
-        => ChooseCoreAsync(ctx, req, ct, label: null, decorate: null);
+        => ChooseCoreAsync(ctx, req, ct, label: null, decorate: null, cancellable: req?.Cancellable == true);
 
     // The interface's "pick zero or one card" shims (ChooseFromHand /
     // ChooseFromBattlefield / ChooseFromPile) document null as a decline the
@@ -1337,10 +1337,7 @@ public sealed class RemoteAgent : IPlayerAgent
         _pendingPayload = decorate?.Invoke(payload) ?? payload;
         try
         {
-            // CR 732.1 — a choice made while paying a cost (which permanent to
-            // sacrifice) offers Cancel, which backs out of the cast or
-            // activation (FailWithCancel).
-            return Prompt<IReadOnlyList<object>>(ct, WithCancel(cancellable || req.Cancellable, typeof(ChoiceCommand)));
+            return Prompt<IReadOnlyList<object>>(ct, WithCancel(cancellable, typeof(ChoiceCommand)));
         }
         catch
         {

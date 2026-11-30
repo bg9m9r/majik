@@ -85,8 +85,8 @@ public static class SacrificeChoice
             Min: count,
             Max: count,
             Candidates: ordered.Cast<object>().ToList(),
-            Intent: BotIntent.Sacrifice,
-            Cancellable: true), ct).ConfigureAwait(false);
+            Intent: BotIntent.Sacrifice)
+        { Cancellable = true }, ct).ConfigureAwait(false);
         var picks = chosen.OfType<Permanent>().Where(ordered.Contains).Distinct().ToList();
         return picks.Count == count ? picks : null;
     }
