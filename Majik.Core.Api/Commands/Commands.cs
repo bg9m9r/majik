@@ -69,9 +69,10 @@ public sealed record ChooseModeCommand(int ModeIndex) : GameCommand;
 /// <param name="SourceInstanceIds">The permanents to tap (or otherwise activate) for mana.</param>
 /// <param name="PhyrexianLifePips">CR 107.4f — zero-based indexes into the
 /// prompt's <c>ManaPaymentViewDto.PhyrexianPips</c> of the Phyrexian pips to pay
-/// with 2 life each; the others are paid with mana of their colour. Null leaves
-/// the choice to the payment: mana when the sources can pay it, else life
-/// (never life that would lose the game). An empty list pays every pip with mana.</param>
+/// with 2 life each; the others are paid with mana of their colour. Null is the
+/// same as an empty list: every pip is paid with mana, and the payment is
+/// refused with <c>NeedsChoice</c> when the mana cannot pay it. Life is only
+/// ever paid for the pips named here.</param>
 public sealed record ChooseManaCommand(IReadOnlyList<Guid> SourceInstanceIds, IReadOnlyList<int>? PhyrexianLifePips = null) : GameCommand;
 
 /// <summary>
