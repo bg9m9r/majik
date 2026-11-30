@@ -108,6 +108,8 @@ public class Target : ITarget
     /// </summary>
     public static Target? Wrap(object obj) => obj switch
     {
+        // CR 113.7 — one entry of an ability on the stack names that ability.
+        Stack.StackEntry entry => Wrap(entry.Object),
         Cards.Permanent perm => Permanent(perm),
         Spells.ISpell spell => Spell(spell),
         Abilities.IActivatedAbility activated => Ability(activated),

@@ -107,11 +107,11 @@ public static class CrawlingBarrensFactory
                 if (effectsInPlay == null) return; // no service wired — counters-only path
 
                 var ctrl = land.Controller ?? owner;
-                var agent = ctx.Agent ?? AgentRegistry.Get(ctrl);
+                var agent = ctx.AgentFor(ctrl);
                 var animate = agent == null
-                    || await agent.ChooseYesNoAsync(
+                    || await agent.ChooseOptionalAsync(
                         $"Have {CardName} become a 0/0 Elemental creature until end of turn?",
-                        BotIntent.Buff).ConfigureAwait(false);
+                        BotIntent.Buff, CardName).ConfigureAwait(false);
                 if (!animate) return;
 
                 effectsInPlay.Register(new ManlandCycleAnimateEffect(
