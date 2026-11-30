@@ -44,6 +44,9 @@ public static class KeywordNames
         "Job select", "Tiered", "Station", "Warp", "Web-slinging", "Mayhem", "Firebending",
     };
 
+    /// <summary>Every CR 702 keyword ability name, in its printed casing.</summary>
+    public static IReadOnlyList<string> All => Printed;
+
     private static readonly Dictionary<string, string> ByName =
         Printed.ToDictionary(n => n, n => n, StringComparer.OrdinalIgnoreCase);
 

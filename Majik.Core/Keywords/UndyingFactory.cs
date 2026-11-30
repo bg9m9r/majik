@@ -106,6 +106,6 @@ public static class UndyingFactory
             condition,
             effects: new[] { effect },
             interveningIf: () => source.Counters.Count(CounterType.PlusOnePlusOne) == 0,
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard }) { KeywordName = "Undying" };
     }
 }

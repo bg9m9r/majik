@@ -43,7 +43,7 @@ public sealed class PayLifeCost : ICost, IBusAwareCost
     /// 0 life is always legal (no-op).
     /// </remarks>
     public bool CanPay(Player player) =>
-        player != null && player.LifeTotal >= _amount;
+        Majik.Core.Rules.LifePayment.CanPay(player, _amount);
 
     /// <inheritdoc/>
     /// <remarks>

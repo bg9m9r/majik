@@ -93,7 +93,7 @@ public sealed class ShockLandReplacement : IReplacementEffect<ZoneMoveIntent>
 
         // CR 119.4 deferral — refuse the auto-suicide. At low life the
         // production replacement never prompts and always enters tapped.
-        if (controller.LifeTotal <= 2)
+        if (!Majik.Core.Rules.LifePayment.CanPay(controller, 2))
         {
             return intent with { EntersTapped = true };
         }

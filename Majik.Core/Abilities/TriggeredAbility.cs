@@ -47,6 +47,12 @@ public class TriggeredAbility : ITriggeredAbility
     private IReadOnlyList<Game.DamageAllocation>? _chosenDamageDivision;
 
     public Guid Id { get; }
+
+    /// <summary>The keyword ability whose trigger this is (CR 702.108 Prowess,
+    /// 702.93 Undying, 702.74 Evoke), set by the keyword's builder, so the
+    /// keyword binder never wires it twice (#3839). Null for other triggers.</summary>
+    public string? KeywordName { get; set; }
+
     public Player Controller { get; }
     public DateTime Timestamp { get; }
     public object Source { get; }

@@ -17,6 +17,13 @@ namespace Majik.Core.Api;
 /// timing, casting restrictions, targets and affordability (the engine's own
 /// payment search over every untapped source, colours included) are the
 /// engine's.
+/// <para>
+/// Every land, cast option and non-mana ability in the list a person gets is
+/// here. Mana abilities are not: the person's list names each source with one
+/// <see cref="PriorityLegalActions.ManaKind"/> entry so a client can float
+/// mana, but a seat that pays as it casts activates them while paying (CR
+/// 605.3a, 601.2g), so there is no separate action to choose.
+/// </para>
 /// </summary>
 public static class OfferedPriorityActions
 {
@@ -49,9 +56,13 @@ public static class OfferedPriorityActions
         }
 
         // CR 602 / 606 — activated and loyalty abilities (mana abilities are
-        // activated while paying, CR 605.3a, and are not offered here).
+        // activated while paying, CR 605.3a, and are not offered here). The
+        // objects are looked up in every zone an offered ability can be in
+        // (exile too, for an ability that works there), so no offered
+        // ability is dropped here.
         var objects = self.Zones.Hand.GetCards()
             .Concat(self.Zones.Graveyard.GetCards())
+            .Concat(self.Zones.Exile.GetCards())
             .Concat(ctx.AllPlayers.SelectMany(p => p.Zones.Battlefield.GetCards()))
             .GroupBy(c => c.InstanceId).ToDictionary(g => g.Key, g => g.First());
         foreach (var reference in dto.ActivatableAbilities)

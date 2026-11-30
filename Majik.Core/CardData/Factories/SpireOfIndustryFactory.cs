@@ -112,7 +112,7 @@ public static class SpireOfIndustryFactory
                 manaGenerated: ManaCost.Parse(color),
                 canActivateCheck: () =>
                     !land.IsTapped
-                    && owner.LifeTotal > 1
+                    && Majik.Core.Rules.LifePayment.CanPay(owner, 1)
                     && ControllerControlsAnArtifact(land, owner),
                 additionalCostPayer: p => p.LoseLife(1)));
         }

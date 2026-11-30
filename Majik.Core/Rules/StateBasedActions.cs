@@ -60,8 +60,9 @@ public class StateBasedActions
         yield return new SpellWithNoCardCheck();
         yield return new CreatureDeathCheck();
         yield return new PlaneswalkerDeathCheck();
+        // CR 704.5j covers legendary planeswalkers too: the planeswalker
+        // uniqueness rule is no longer part of the rules.
         yield return new LegendRuleCheck();
-        yield return new PlaneswalkerUniquenessCheck();
     }
 
     /// <summary>
