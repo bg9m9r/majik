@@ -1669,8 +1669,8 @@ public sealed class RemoteAgent : IPlayerAgent
                 o.Source.InstanceId, StateSnapshotter.DisplayName(o.Source, _player),
                 o.Produces, o.SpendsPermanent, o.CostNote)).ToList(),
             options?.AutoPayUnavailable is { } why ? ToDto(why) : null,
-            phyrexian, phyrexian is null ? null : _player.LifeTotal));
-
+            phyrexian, phyrexian is null ? null : _player.LifeTotal,
+            options?.AutoPayCosts));
         try
         {
             return ChooseManaSourcesAsync(ctx, cost, ct);
@@ -2259,6 +2259,61 @@ public sealed class RemoteAgent : IPlayerAgent
                 SourceCardName: source.Name,
                 TotalDamage: totalDamage,
                 Targets: targetRows));
+        try
+        {
+            return Prompt<IReadOnlyList<int>>(ct, typeof(ChooseDamageDivisionCommand));
+        }
+        catch
+        {
+            _pendingDamageDivisionTargets = null;
+            _pendingPayload = null;
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// #4125 — CR 510.1c-d, 702.19b: a person divides a creature's combat
+    /// damage. Surfaced as the divide-damage prompt
+    /// (<see cref="PromptDto.DamageDivisionView"/> with
+    /// <see cref="DamageDivisionViewDto.Combat"/> true) and answered with a
+    /// <see cref="ChooseDamageDivisionCommand"/>. The engine asks only when
+    /// more than one division is legal, and replaces an illegal answer with
+    /// the default (each target's <see cref="DamageDivisionTargetDto.SuggestedAmount"/>).
+    /// </summary>
+    public Task<IReadOnlyList<int>> ChooseCombatDamageAssignmentAsync(
+        GameContext? ctx,
+        Majik.Core.Combat.CombatDamageChoice choice,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(choice);
+        if (choice.Recipients.Count == 0)
+        {
+            return Task.FromResult<IReadOnlyList<int>>(Array.Empty<int>());
+        }
+        if (_pending != null)
+        {
+            throw new InvalidOperationException("A prompt is already pending.");
+        }
+        var suggested = Majik.Core.Combat.CombatDamageAssignment.DefaultDivision(choice);
+        var targets = choice.Recipients.Select(r => r.Target).ToList();
+        var targetRows = choice.Recipients
+            .Select((r, i) => new DamageDivisionTargetDto(
+                DamageDivisionTargetId(r.Target),
+                DamageDivisionTargetName(r.Target, _player),
+                LethalDamage: r.Lethal,
+                SuggestedAmount: suggested[i]))
+            .ToList();
+        _pendingDamageDivisionTargets = targets;
+        _pendingPayload = new PromptPayload(
+            Candidates: null,
+            Label: $"Assign {StateSnapshotter.DisplayName(choice.Source, _player)}'s {choice.Total} combat damage",
+            DamageDivisionView: new DamageDivisionViewDto(
+                SourceCardName: StateSnapshotter.DisplayName(choice.Source, _player),
+                TotalDamage: choice.Total,
+                Targets: targetRows,
+                Combat: true,
+                Trample: choice.Trample,
+                MinimumPerTarget: 0));
         try
         {
             return Prompt<IReadOnlyList<int>>(ct, typeof(ChooseDamageDivisionCommand));

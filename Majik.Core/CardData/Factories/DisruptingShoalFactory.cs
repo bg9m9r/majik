@@ -144,11 +144,7 @@ public static class DisruptingShoalFactory
                         // (printed mv + the target's own chosen X). Mirrors
                         // Disdainful Stroke / Spell Snare.
                         var castCard = spell.Card;
-                        var printed = castCard is Card concrete
-                            ? concrete.ManaCostValue.TotalValue
-                            : Majik.Core.ValueObjects.ManaCost.Parse(castCard.ManaCost).TotalValue;
-                        var targetX = (castCard as Card)?.PendingCastX ?? 0;
-                        var manaValue = printed + targetX;
+                        var manaValue = Majik.Core.Rules.SpellManaValue.Of(castCard);
 
                         // CR 608.2b — illegal target at resolution (mv != X) →
                         // effect does nothing for that target.

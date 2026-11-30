@@ -191,7 +191,7 @@ public static class SwordOfFeastAndFamineFactory
             $"{CardName}: damaged player discards 1 + untap all your lands",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                 // 1) Damaged player discards a card (CR 701.16a). v1
                 //    deterministic first-card-in-hand pick; the printed

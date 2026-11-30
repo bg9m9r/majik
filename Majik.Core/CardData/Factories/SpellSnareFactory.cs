@@ -69,11 +69,7 @@ public static class SpellSnareFactory
                         // Mirrors Chalice of the Void's MV read (printed +
                         // PendingCastX where applicable).
                         var castCard = spell.Card;
-                        var printed = castCard is Card concrete
-                            ? concrete.ManaCostValue.TotalValue
-                            : Majik.Core.ValueObjects.ManaCost.Parse(castCard.ManaCost).TotalValue;
-                        var x = (castCard as Card)?.PendingCastX ?? 0;
-                        var manaValue = printed + x;
+                        var manaValue = Majik.Core.Rules.SpellManaValue.Of(castCard);
 
                         // CR 608.2b — illegal target at resolution → effect
                         // does nothing for that target.

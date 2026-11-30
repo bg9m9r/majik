@@ -155,7 +155,7 @@ public static class CabalTherapistFactory
             $"{CardName}: may sacrifice a creature; when you do, name + discard",
             async ctx =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 var controller = card.Controller ?? owner;
                 if (SacrificeChoice.Eligible(controller, p => p is Creature).Count == 0) return;
                 if ((ctx.Agent ?? AgentRegistry.Get(controller)) is null) return; // no decision-maker: "you may" declines.

@@ -148,12 +148,10 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
-    [Validates("Sheoldred's Edict", 0)]
     public Task SheoldredsEdict_Characteristics_TwoManaOneBlack_AnInstant() =>
         ProveSpellCharacteristics("Sheoldred's Edict", CardSubtype.Swamp, CardSubtype.Forest, 2, instant: true, ["Grizzly Bears"]);
 
     [Fact]
-    [Validates("Pick Your Poison", 0)]
     public Task PickYourPoison_Characteristics_OneGreen_ASorcery() =>
         ProveSpellCharacteristics("Pick Your Poison", CardSubtype.Forest, CardSubtype.Swamp, 1, instant: false, ["Mind Stone"]);
 

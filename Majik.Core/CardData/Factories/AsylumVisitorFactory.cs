@@ -155,7 +155,7 @@ public static class AsylumVisitorFactory
             $"{CardName}: controller draws a card and loses {LifeLoss} life",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 // CR 603.4 — re-check the intervening-if on resolution.
                 if (!InterveningIf()) return;
 

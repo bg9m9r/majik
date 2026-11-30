@@ -118,7 +118,7 @@ public static class KorFirewalkerFactory
             $"{CardName}: gain 1 life (controller)",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 var you = card.Controller ?? owner;
                 if (you.HasLost) return;
 
