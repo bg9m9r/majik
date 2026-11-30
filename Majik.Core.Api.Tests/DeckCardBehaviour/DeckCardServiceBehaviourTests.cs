@@ -37,18 +37,14 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
         ["Laboratory Maniac"] = "Alice lost drawing from an empty library (CR 704.5b); the replacement should win the game",
         ["Leyline of the Guildpact"] = "Grizzly Bears has 1 colours, should be all five; Island has [Island], should have every basic land type",
         ["Magus of the Moon"] = "not migrated to the build context, so the deck-built card wires no effect: Steam Vents keeps Island, taps for {U} and Mutavault keeps its ability (CR 305.7; the shared LandTypeSetting applies once migrated, #3654)",
-        ["Monumental Henge"] = "land, built by binders not its factory: has 0 activated abilities in play, prints 1",
         ["Nishoba Brawler"] = "is 0/3, should be 2/3",
         ["Ocelot Pride"] = "no Cat token at the end step after gaining life (life 23)",
         ["Pinnacle Monk"] = "after a noncreature spell it is 2/2, should be 3/3 (printed 2/2, prowess, CR 702.108)",
         ["Quantum Riddler"] = "its enters-draw with an empty hand left 1 cards in hand, should be 2 (one card, plus one more)",
         ["Roiling Vortex"] = "Bob is at 20 after his upkeep, should be 19",
-        ["Shifting Woodland"] = "land, built by binders not its factory: has 0 activated abilities in play, prints 1",
-        ["Spymaster's Vault"] = "land, built by binders not its factory: has 0 activated abilities in play, prints 1",
         ["Static Prison"] = "Bob's Grizzly Bears is in Battlefield; its enters-trigger exiles it",
         ["Tameshi, Reality Architect"] = "its ability did not return Mishra's Bauble to the battlefield (Graveyard); Alice has 0 cards in hand after returning a land, should be 2 (the land and a draw); the activation is offered but does nothing",
         ["Territorial Kavu"] = "is 2/2, should be 3/3",
-        ["Ugin's Labyrinth"] = "land, built by binders not its factory: imprint did not exile Ulamog's Crusher from the hand (Hand)",
         ["Voice of Victory"] = "Bob can still cast Lightning Bolt on Alice's turn",
     };
 

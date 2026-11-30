@@ -153,7 +153,11 @@ public static class BarbarianRingFactory
                     MinTargets: 1,
                     MaxTargets: 1,
                     LegalCandidates: Array.Empty<object>()),
-            });
+            },
+            // "Activate only if there are seven or more cards in your
+            // graveyard" (CR 702.57, 602.5b): not offered and not activatable
+            // without threshold, not only a no-op at resolution.
+            canActivateCheck: () => IsThresholdActive(owner));
 
         land.AddAbility(sacAbility);
 
