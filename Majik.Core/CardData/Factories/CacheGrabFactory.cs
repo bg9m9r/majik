@@ -134,7 +134,7 @@ public static class CacheGrabFactory
     }
 
     // CR 110.1 — permanent card types (artifact, creature, enchantment, land,
-    // planeswalker). Mirrors MalevolentRumbleFactory.IsPermanentCard; battle
+    // planeswalker). Mirrors MalevolentRumblePatternTemplate.IsPermanentCard; battle
     // is in the printed permanent list but the engine's CardType enum predates
     // it, so it's omitted until shipped.
     private static bool IsPermanentCard(ICard c) =>
