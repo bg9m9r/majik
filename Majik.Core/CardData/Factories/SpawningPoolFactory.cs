@@ -112,28 +112,29 @@ public static class SpawningPoolFactory
         // {1}{B}, no tap rider. Resolution registers Layer 4 + Layer 7b +
         // Layer 6 continuous effects flagged ExpiresAtEndOfTurn.
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes 1/1 black Skeleton creature with \"{{B}}: Regenerate this creature\" until EOT (still a land)",
-            () =>
+            rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature + Skeleton. Printed Land stays
                 // (CR 613.1c — "It's still a land"). No keyword grants.
-                effects.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land,
                     keywords: Array.Empty<string>(),
                     subtypes: new[] { CardSubtype.Skeleton },
                     extraTypes: null));
 
                 // Layer 7b — set base P/T 1/1.
-                effects.Register(new ManlandCycleBecomesPTEffect(land, Power, Toughness));
+                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, Power, Toughness));
 
                 // Layer 6 — grant "{B}: Regenerate this creature" until end
                 // of turn (CR 613.1f). EOT-expiring. Resolution adds a
                 // regeneration shield (CR 701.18 / 701.15a) to the bearer,
                 // same primitive as Mortivore's "{B}: Regenerate Mortivore".
-                effects.Register(new GrantAbilityEffect(
+                effectsInPlay.Register(new GrantAbilityEffect(
                     source: land,
                     targetSelector: () => land,
                     abilityFactory: bearer => new ActivatedAbility(

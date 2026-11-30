@@ -98,10 +98,11 @@ public static class MishrasBaubleFactory
         bauble.SetOwner(owner);
         bauble.SetController(owner);
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             "Mishra's Bauble: look at top of library, register upkeep draw",
-            () =>
+            rc =>
             {
+                var triggerManagerInPlay = ResolvingGame.Triggers(rc, triggerManager);
                 // ----------------------------------------------------------
                 // "Look at the top card of target player's library."
                 // v1: auto-target the controller (no targeting prompt yet).
@@ -136,7 +137,7 @@ public static class MishrasBaubleFactory
                 // all zones, so the bauble being in the graveyard does
                 // not deactivate them.
                 // ----------------------------------------------------------
-                if (triggerManager == null)
+                if (triggerManagerInPlay == null)
                 {
                     return; // no registry — caller opted out of delayed draw
                 }
@@ -170,7 +171,7 @@ public static class MishrasBaubleFactory
                                   && e.Timestamp > activatedAt),
                     effects: new IEffect[] { drawEffect });
 
-                triggerManager.RegisterDelayed(delayed);
+                triggerManagerInPlay.RegisterDelayed(delayed);
             });
 
         var ability = new ActivatedAbility(

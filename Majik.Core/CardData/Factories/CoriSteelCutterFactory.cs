@@ -172,9 +172,9 @@ public static class CoriSteelCutterFactory
             return spellsCastThisTurn[0] == 2;
         });
 
-        var flurryEffect = new Effect(
+        var flurryEffect = Effect.WithContext(
             $"{CardName}: Flurry — create a 1/1 white Monk token with prowess and attach this Equipment to it",
-            () =>
+            rc =>
             {
                 // 1) Create the 1/1 white Monk token (CR 105 / CR 111.4 —
                 //    white stamped via TokenSpec.Colors). Prowess pump on
@@ -189,7 +189,7 @@ public static class CoriSteelCutterFactory
                     // CR 105 / CR 111.4 — printed "1/1 white Monk creature
                     // token with prowess".
                     Colors: new[] { Majik.Core.ValueObjects.ManaColor.White });
-                var token = TokenFactory.CreateOnBattlefield(spec, controller, zoneService);
+                var token = TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(rc, zoneService));
 
                 // 2) "You may attach this Equipment to it." v1 auto-accepts
                 //    the may-clause (CR 117 — controller choices made on

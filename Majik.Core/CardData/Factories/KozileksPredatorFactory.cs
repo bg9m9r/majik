@@ -111,14 +111,14 @@ public static class KozileksPredatorFactory
         // No targets — pure token-creation. Mints SpawnCount (= 2) Eldrazi
         // Spawn tokens via the shared TokenFactory primitive (CR 111.10).
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create two 0/1 colorless Eldrazi Spawn creature tokens with \"Sacrifice this token: Add {{C}}.\"",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
                 for (var i = 0; i < SpawnCount; i++)
                 {
-                    TokenFactory.CreateEldraziSpawn(controller, zones);
+                    TokenFactory.CreateEldraziSpawn(controller, ResolvingGame.Zones(rc, zones));
                 }
             });
 

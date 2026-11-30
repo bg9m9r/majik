@@ -123,10 +123,11 @@ public static class AngerOfTheGodsFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 $"Anger of the Gods: deal {Damage} damage to each creature; tagged dies → exile until EOT.",
-                () =>
+                rc =>
                 {
+                    var replacementsInPlay = ResolvingGame.Replacements(rc, replacements);
                     // ---------------------------------------------------------
                     // Step 1 — sweep. Track every creature the sweep actually
                     // damages so the rider can gate its replacement on that
@@ -147,9 +148,9 @@ public static class AngerOfTheGodsFactory
                     // replacement; the bus's cleanup-step sweep removes it
                     // automatically (CR 514.2).
                     // ---------------------------------------------------------
-                    if (replacements != null)
+                    if (replacementsInPlay != null)
                     {
-                        replacements.Register<ZoneMoveIntent>(
+                        replacementsInPlay.Register<ZoneMoveIntent>(
                             new AngerOfTheGodsExileInsteadReplacement(damaged));
                     }
                 }),

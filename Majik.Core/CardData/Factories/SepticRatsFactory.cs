@@ -160,12 +160,13 @@ public static class SepticRatsFactory
             return defender != null && defender.PoisonCounters >= 1;
         }
 
-        var pumpEffect = new Effect(
+        var pumpEffect = Effect.WithContext(
             $"{CardName}: gets +{PumpPower}/+{PumpToughness} until EOT "
             + "(CR 603.4 intervening-if: defending player poisoned)",
-            () =>
+            rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // CR 603.4 — re-check the intervening-if on resolution. If the
                 // defending player is no longer poisoned (e.g. counters removed
@@ -173,7 +174,7 @@ public static class SepticRatsFactory
                 if (!DefendingPlayerPoisoned()) return;
 
                 // CR 613.7c — +1/+1 with CR 514.2 end-of-turn expiry.
-                effects.Register(new PumpUntilEndOfTurnEffect(
+                effectsInPlay.Register(new PumpUntilEndOfTurnEffect(
                     card, PumpPower, PumpToughness));
             });
 

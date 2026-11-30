@@ -121,9 +121,9 @@ public static class ImplementOfCombustionFactory
         // paid.
         // ----------------------------------------------------------------
         ActivatedAbility? damageAbility = null;
-        var damageEffect = new Effect(
+        var damageEffect = Effect.WithContext(
             "Implement of Combustion: 1 damage to target player or planeswalker + sac self",
-            () =>
+            rc =>
             {
                 if (damageAbility != null
                     && damageAbility.ChosenTargets.Count > 0
@@ -133,7 +133,7 @@ public static class ImplementOfCombustionFactory
                     Fx.DealDamageAny(target, 1);
                 }
 
-                SacrificeSelf(impl, owner, eventBus);
+                SacrificeSelf(impl, owner, ResolvingGame.EventBus(rc, eventBus));
             });
 
         damageAbility = new ActivatedAbility(

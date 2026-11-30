@@ -152,7 +152,7 @@ public static class SojournersCompanionFactory
             $"{CardName}: tutor a basic land -> battlefield tapped + sac self",
             async ctx =>
             {
-                SacrificeSelf(card, owner, eventBus);
+                SacrificeSelf(card, owner, ResolvingGame.EventBus(ctx, eventBus));
 
                 var candidates = owner.Zones.Library.GetCards()
                     .Where(c => Majik.Core.Cards.BasicLand.Is(c))

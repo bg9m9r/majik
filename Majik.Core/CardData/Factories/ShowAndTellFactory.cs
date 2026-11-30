@@ -134,10 +134,11 @@ public static class ShowAndTellFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 "Show and Tell: each player may put a permanent card from their hand onto the battlefield.",
-                () =>
+                rc =>
                 {
+                    var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                     foreach (var pl in allPlayers)
                     {
                         // CR 117.1a — choose the card to put in at resolution
@@ -166,9 +167,9 @@ public static class ShowAndTellFactory
                         // triggers / replacements on the permanent fire
                         // (CR 603.6a, CR 614). Fall back to raw zone
                         // manipulation when no service is wired (test path).
-                        if (zoneService != null)
+                        if (zoneServiceInPlay != null)
                         {
-                            zoneService.MoveCard(pick, ZoneType.Hand, ZoneType.Battlefield, pl);
+                            zoneServiceInPlay.MoveCard(pick, ZoneType.Hand, ZoneType.Battlefield, pl);
                         }
                         else
                         {

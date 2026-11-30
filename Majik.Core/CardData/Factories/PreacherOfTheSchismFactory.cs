@@ -140,7 +140,7 @@ public static class PreacherOfTheSchismFactory
                             Keywords: new[] { "Lifelink" },
                             Colors: new[] { ManaColor.White }),
                         controller,
-                        zoneService);
+                        ResolvingGame.Zones(ctx, zoneService));
                 }
 
                 return default;

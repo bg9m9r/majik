@@ -106,13 +106,13 @@ public static class RazzleDazzlerFactory
             return spellsCastThisTurn[0] == 2;
         });
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             "Razzle-Dazzler: put a +1/+1 counter on it and it can't be blocked this turn",
-            () =>
+            rc =>
             {
                 // CR 122.1 — counter placed in real time; routed through
                 // CountersService so replacements (Hardened Scales, etc.) apply.
-                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, replacements);
+                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements));
 
                 // CR 509.1c — "can't be blocked" restriction registered on
                 // this creature's own ActiveEffects (queried by the combat

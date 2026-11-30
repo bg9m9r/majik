@@ -131,9 +131,9 @@ public static class FieldOfTheDeadFactory
         // --------------------------------------------------------------
         TriggeredAbility? trigger = null;
 
-        var spawnEffect = new Effect(
+        var spawnEffect = Effect.WithContext(
             $"{CardName}: create 2/2 black Zombie token",
-            () =>
+            rc =>
             {
                 if (trigger == null) return;
 
@@ -155,7 +155,7 @@ public static class FieldOfTheDeadFactory
                     Keywords: null,
                     Colors: new[] { ManaColor.Black });
 
-                TokenFactory.CreateOnBattlefield(spec, controller, zones);
+                TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(rc, zones));
             });
 
         trigger = new TriggeredAbility(

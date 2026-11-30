@@ -184,10 +184,11 @@ public static class NecropotenceFactory
             },
             effects: new IEffect[]
             {
-                new Effect(
+                Effect.WithContext(
                     "Necropotence: exile top of library + queue delayed end-step return-to-hand",
-                    () =>
+                    rc =>
                     {
+                        var triggerManagerInPlay = ResolvingGame.Triggers(rc, triggerManager);
                         // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                         var top = owner.Zones.Library.GetCards().FirstOrDefault();
@@ -206,7 +207,7 @@ public static class NecropotenceFactory
                         // down": no effect lets anyone look at it.
                         (top as Card)?.MarkExiledFaceDown(System.Array.Empty<Player>());
 
-                        if (triggerManager == null)
+                        if (triggerManagerInPlay == null)
                         {
                             // No registry — caller opted out of the delayed
                             // return-to-hand. The card stays in exile.
@@ -233,7 +234,7 @@ public static class NecropotenceFactory
                                           && e.Timestamp > activatedAt),
                             effects: new IEffect[] { returnEffect });
 
-                        triggerManager.RegisterDelayed(delayed);
+                        triggerManagerInPlay.RegisterDelayed(delayed);
                     }),
             });
 
