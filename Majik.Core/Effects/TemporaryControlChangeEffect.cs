@@ -86,6 +86,7 @@ public sealed class TemporaryControlChangeEffect : ContinuousEffect
     public TemporaryControlChangeEffect(Permanent target, Player newController, Func<bool>? until = null)
     {
         Target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(Target);
         NewController = newController ?? throw new ArgumentNullException(nameof(newController));
         _until = until;
 

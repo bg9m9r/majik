@@ -131,17 +131,18 @@ public class GriselbrandFactoryTests
     }
 
     [Fact]
-    public void Griselbrand_ActivatedAbility_CanPay_FalseWhenLifeSevenOrLess()
+    public void Griselbrand_ActivatedAbility_CanPay_FalseWhenLifeBelowSeven()
     {
         var c = GriselbrandFactory.Create(_alice);
         var activated = c.Abilities.OfType<ActivatedAbility>().Single();
         var lifeCost = activated.Costs.OfType<AdditionalCost>()
             .Single(x => x.CostType == AdditionalCostType.PayLife);
 
-        // Drain Alice down to exactly 7 life — CanPay is > not >=
+        // CR 119.4 — 7 life can be paid at exactly 7 (#3925); not at 6.
         _alice.LoseLife(13); // 20 → 7
-        lifeCost.CanPay(_alice).Should().BeFalse(
-            "Alice has exactly 7 life; cost requires strictly > 7 (engine posture: CanPay = life > 7)");
+        lifeCost.CanPay(_alice).Should().BeTrue("Alice has exactly 7 life, enough to pay 7");
+        _alice.LoseLife(1); // 7 → 6
+        lifeCost.CanPay(_alice).Should().BeFalse("6 life can't pay 7");
     }
 
     // -------------------------------------------------------------------------

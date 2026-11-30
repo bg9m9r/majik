@@ -130,15 +130,15 @@ public class IfnirDeadlandsFactoryTests
     }
 
     [Fact]
-    public void IfnirDeadlands_BlackManaAbility_CannotActivateAtOneLife()
+    public void IfnirDeadlands_BlackManaAbility_CannotActivateAtZeroLife()
     {
-        var lowLife = new Player("LowLife", 1);
+        var lowLife = new Player("LowLife", 0);
         var land = IfnirDeadlandsFactory.Create(lowLife);
         var blackMana = land.Abilities.OfType<ManaAbility>()
             .Single(m => m.ManaGenerated.Black == 1);
 
         blackMana.CanActivate().Should().BeFalse(
-            "CR 119.4 — can't pay 1 life with only 1 life remaining");
+            "CR 119.4 — life equal to the cost can be paid (#3925); with less life it cannot");
     }
 
     // -----------------------------------------------------------------------

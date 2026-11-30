@@ -29,9 +29,10 @@ public sealed class RemoveSupertypeEffect : ContinuousEffect
     /// <summary>The supertype removed from the target's effective set.</summary>
     public CardSupertype Supertype { get; }
 
-    public RemoveSupertypeEffect(Permanent target, CardSupertype supertype)
+    public RemoveSupertypeEffect(Permanent target, CardSupertype supertype, ObjectTracking tracking = ObjectTracking.ThisObject)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target, tracking);
         Supertype = supertype;
     }
 

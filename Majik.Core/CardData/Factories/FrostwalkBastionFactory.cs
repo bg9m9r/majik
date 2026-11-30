@@ -263,6 +263,7 @@ public sealed class FrostwalkBastionAnimateEffect : ContinuousEffect
     public FrostwalkBastionAnimateEffect(Permanent target)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
     }
 
     /// <summary>The permanent being animated.</summary>
@@ -318,6 +319,7 @@ public sealed class FrostwalkBastionBecomesPTEffect : ContinuousEffect
     public FrostwalkBastionBecomesPTEffect(Permanent target, int power, int toughness)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
         NewPower = power;
         NewToughness = toughness;
     }

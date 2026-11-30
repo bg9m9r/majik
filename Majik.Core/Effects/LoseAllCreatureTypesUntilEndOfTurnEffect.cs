@@ -36,6 +36,7 @@ public sealed class LoseAllCreatureTypesUntilEndOfTurnEffect : ContinuousEffect
     public LoseAllCreatureTypesUntilEndOfTurnEffect(Creature target)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
     }
 
     public override Layer Layer => Layer.Type;

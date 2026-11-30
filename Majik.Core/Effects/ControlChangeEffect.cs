@@ -21,6 +21,7 @@ public sealed class ControlChangeEffect : ContinuousEffect
     public ControlChangeEffect(Permanent target, Player newController)
     {
         Target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(Target);
         NewController = newController ?? throw new ArgumentNullException(nameof(newController));
     }
 
