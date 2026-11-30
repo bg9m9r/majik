@@ -294,7 +294,7 @@ public static class ChannelLandCycleFactory
                 ICard? pick = null;
                 if (eligible.Count > 0)
                 {
-                    var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                    var agent = ctx.AgentFor(controller);
                     pick = agent != null
                         ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game, eligible, "creature or planeswalker card").ConfigureAwait(false))
                         : eligible[0];

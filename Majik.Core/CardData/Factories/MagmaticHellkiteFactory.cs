@@ -205,7 +205,7 @@ public static class MagmaticHellkiteFactory
         bool IsBasicLand(ICard c) =>
             c.HasType(CardType.Land) && c.HasSupertype(CardSupertype.Basic);
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(player);
+        var agent = ctx.AgentFor(player);
 
         var candidates = player.Zones.Library.GetCards().Where(IsBasicLand).ToList();
         ICard? pick = null;

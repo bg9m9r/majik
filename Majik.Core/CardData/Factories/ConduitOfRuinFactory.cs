@@ -180,7 +180,7 @@ public static class ConduitOfRuinFactory
                 // search wiring is consistent with WorldlyTutorFactory).
                 if (candidates.Count == 0) return;
 
-                var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+                var agent = ctx.AgentFor(caster);
                 ICard? pick = agent != null
                     ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game,
                         candidates,

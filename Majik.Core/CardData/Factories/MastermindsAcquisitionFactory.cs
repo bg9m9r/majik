@@ -147,7 +147,7 @@ public static class MastermindsAcquisitionFactory
             var candidates = caster.Zones.Library.GetCards().ToList();
             if (candidates.Count == 0) return;
 
-            var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+            var agent = ctx.AgentFor(caster);
             ICard? pick = agent != null
                 ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game, candidates, "card").ConfigureAwait(false))
                 : candidates[0];

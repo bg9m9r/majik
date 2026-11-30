@@ -191,7 +191,7 @@ public static class SuppressionRayFactory
                             var maxStun = Math.Min(caster.EnergyCounters, tappedThisWay.Count);
                             if (maxStun <= 0) return;
 
-                            var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+                            var agent = ctx.AgentFor(caster);
                             if (agent == null) return;
 
                             var candidates = tappedThisWay.Cast<object>().ToList();

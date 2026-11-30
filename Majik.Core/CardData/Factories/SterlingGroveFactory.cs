@@ -210,7 +210,7 @@ public static class SterlingGroveFactory
             return;
         }
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(player);
+        var agent = ctx.AgentFor(player);
         ICard? pick = agent != null
             ? await agent.ChooseLibraryPickAsync(ctx.Game, candidates, "enchantment card")
                 .ConfigureAwait(false)

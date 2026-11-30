@@ -75,10 +75,10 @@ namespace Majik.Core.CardData.Factories;
 /// caster draws three. The target request is tagged
 /// <see cref="BotIntent.Draw"/> so the heuristic bot still values it.
 ///
-/// ## Deferred (v1 gaps)
-/// - <b>Damage-source tracking</b>: <see cref="Fx.DealDamage"/> does not
-///   thread Risk Factor through as the damage source, matching the rest of
-///   the "deal N damage to a player" family.
+/// The damage goes through the damage funnel (<see cref="Fx.DealDamage"/>)
+/// with the resolving spell as its source (CR 609.7). The cast binds this
+/// builder through the generator's adapted path (#4195); the template it had
+/// before dropped the "may" clause and asked no one.
 /// </summary>
 [CardName("Risk Factor")]
 public static class RiskFactorFactory
@@ -142,7 +142,7 @@ public static class RiskFactorFactory
                 {
                     new Effect(
                         "Risk Factor — target opponent may take 4 damage; if they don't, you draw three",
-                        () =>
+                        async ctx =>
                         {
                             if (resolved is not Player opponent) return;
 
@@ -150,18 +150,20 @@ public static class RiskFactorFactory
                             // damage to them." CR 601-style "may" choice,
                             // offered only to the targeted opponent. Default
                             // agent declines (downside life loss).
-                            var agent = AgentRegistry.Get(opponent);
-                            var accepts = agent?
-                                .ChooseOptionalAsync(
+                            // #4195: the opponent's own seat, awaited.
+                            var agent = ctx.AgentFor(opponent);
+                            var accepts = agent is not null
+                                && await agent.ChooseOptionalAsync(
                                     $"Have {CardName} deal {DamageAmount} damage to you?",
-                                    BotIntent.LoseLife | BotIntent.CostToDecline, CardName)
-                                .GetAwaiter().GetResult()
-                                ?? false; // No agent → decline.
+                                    BotIntent.LoseLife | BotIntent.CostToDecline, CardName, ctx.Ct)
+                                    .ConfigureAwait(false); // No agent → decline.
 
                             if (accepts)
                             {
                                 // CR 119 — Risk Factor deals 4 damage to the
                                 // accepting opponent. The caster draws nothing.
+                                // Through the damage funnel with Risk Factor
+                                // as its source (CR 609.7, 615).
                                 Fx.DealDamage(opponent, DamageAmount);
                                 return;
                             }

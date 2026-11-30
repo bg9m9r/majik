@@ -161,7 +161,7 @@ public static class RevealAndChoose
         // eligible when no agent is registered (matches the historical
         // FirstOrDefault auto-pick the helper replaces).
         ICard? picked;
-        var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+        var agent = ctx.AgentFor(caster);
         if (agent != null)
         {
             // PLAN 01 (Slice D) — genuinely prompt off the live context.

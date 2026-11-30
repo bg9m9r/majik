@@ -190,7 +190,7 @@ public static class OverlordOfTheBalemurkFactory
         }
         else
         {
-            var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+            var agent = ctx.AgentFor(controller);
             pick = agent != null
                 ? await agent.ChooseFromPileAsync(
                     chooser: controller,

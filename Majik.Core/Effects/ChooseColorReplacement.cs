@@ -78,8 +78,9 @@ public sealed class ChooseColorReplacement : IReplacementEffect<ZoneMoveIntent>
         ZoneMoveIntent intent, IReadOnlyList<object> history, ResolutionContext ctx)
     {
         var controller = intent.Controller ?? _card.Owner;
-        var agent = ctx.Agent
-            ?? (controller is not null ? AgentRegistry.Get(controller) : null);
+        // The entering permanent's controller chooses (CR 614.12), even when
+        // the move resolves in another player's context (#4195).
+        var agent = controller is not null ? ctx.AgentFor(controller) : ctx.Agent;
         if (agent is null)
         {
             // No agent to prompt — keep the seeded default colour (one
