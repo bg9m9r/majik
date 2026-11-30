@@ -96,7 +96,7 @@ public sealed class MassDamageFromSourcePowerTemplate : ISpellTemplate
                         foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>())
                         {
                             if (ReferenceEquals(c, sc)) continue;
-                            if (seen.Add(c)) c.TakeDamage(power);
+                            if (seen.Add(c)) Majik.Core.Primitives.Fx.DealDamageFrom(sc, c, power);
                         }
                     }
 
@@ -105,7 +105,7 @@ public sealed class MassDamageFromSourcePowerTemplate : ISpellTemplate
                         foreach (var pl in allPlayers)
                         {
                             if (ReferenceEquals(pl, caster)) continue;
-                            pl.LoseLife(power);
+                            Majik.Core.Primitives.Fx.DealDamageFrom(sc, pl, power);
                         }
                     }
                 }) };

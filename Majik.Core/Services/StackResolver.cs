@@ -123,12 +123,16 @@ public class StackResolver
             stack.CurrentResolutionController = top.Controller;
             stack.CurrentlyResolving = top;
             stack.CurrentlyResolvingEntryId = topEntryId;
+            // #3991 — CR 609.7: damage dealt while this object resolves has
+            // its source; the previous source comes back afterwards.
+            var damageSource = Majik.Core.Effects.DamageSourceScope.Enter(top);
             try
             {
                 await top.ResolveAsync(agent, game, ct).ConfigureAwait(false);
             }
             finally
             {
+                damageSource.Dispose();
                 stack.CurrentResolutionController = previousResolutionController;
                 stack.CurrentlyResolving = previousResolving;
                 stack.CurrentlyResolvingEntryId = previousResolvingEntryId;
@@ -248,6 +252,16 @@ public class StackResolver
                 card.SetController(spell.Controller);
             }
         }
+
+        // CR 701.24 — the spell shuffled into its owner's library: then shuffle it.
+        if (card is Card shuffledIn && shuffledIn.ShuffleIntoLibraryOnResolution)
+        {
+            shuffledIn.ClearShuffleIntoLibraryOnResolution();
+            if (destinationZone == ZoneType.Library && card.Owner is { } owner)
+            {
+                Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(owner, "shuffled into its owner's library on resolution");
+            }
+        }
     }
 
     /// <summary>
@@ -275,6 +289,12 @@ public class StackResolver
         // CR 608.3 override — a spell whose resolution returned ITSELF to its
         // owner's hand (Recross the Paths clash-win). Consume the per-cast
         // sentinel so a later cast / recast from hand starts clean.
+        // CR 608.2n — "Shuffle this card into its owner's library".
+        if (card is Card shuffled && shuffled.ShuffleIntoLibraryOnResolution)
+        {
+            return ZoneType.Library;
+        }
+
         if (card is Card concreteCard && concreteCard.ReturnToHandOnResolution)
         {
             concreteCard.ClearReturnToHandOnResolution();

@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Costs;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
@@ -85,52 +86,22 @@ public static class SkirkProspectorFactory
         // "Sacrifice a Goblin: Add {R}." — CR 605.1 mana ability (doesn't
         // use the stack). Printed cost is a single sacrifice; there is no
         // {T} in the printed activation cost, so tapsAsCost = false.
-        //
-        // CanActivate: at least one Goblin on the controller's battlefield
-        // (includes self — oracle has no "another" qualifier).
-        // AdditionalCostPayer: sacrifice one Goblin. Prefers other Goblins
-        // (so the line "tap a row of Goblins for red, finish on
-        // Prospector" plays out naturally with a deterministic picker);
-        // falls back to self when self is the only candidate.
         // ----------------------------------------------------------------
-        bool CanSacAGoblin()
+        // CR 605.3a / 701.21a — the player chooses which Goblin they control
+        // to sacrifice, this one included (the shared sacrifice choice).
+        var sacrificeAGoblin = new SacrificeFilteredCost(
+            p => p.IsEffectivelyCreature() && p.HasSubtype(CardSubtype.Goblin), "sacrifice a Goblin")
         {
-            var ctrl = card.Controller ?? owner;
-            return ctrl.Zones.Battlefield.GetCards()
-                .Any(c => c.HasSubtype(CardSubtype.Goblin));
-        }
-
-        void SacrificeAGoblin(Player ctrl)
-        {
-            ArgumentNullException.ThrowIfNull(ctrl);
-
-            // Deterministic v1: prefer sacrificing another Goblin first
-            // (saves Prospector for the chain-end), fall back to self when
-            // self is the only Goblin on the battlefield.
-            ICard? pick = ctrl.Zones.Battlefield.GetCards()
-                .FirstOrDefault(c =>
-                    c.HasSubtype(CardSubtype.Goblin) && !ReferenceEquals(c, card))
-                ?? ctrl.Zones.Battlefield.GetCards()
-                    .FirstOrDefault(c => c.HasSubtype(CardSubtype.Goblin));
-
-            if (pick == null)
-            {
-                throw new InvalidOperationException(
-                    "Skirk Prospector activation requires at least one Goblin to sacrifice.");
-            }
-
-            ctrl.Zones.Battlefield.RemoveCard(pick);
-            ctrl.Zones.Graveyard.AddCard(pick);
-            pick.SetZone(ZoneType.Graveyard);
-        }
+            Source = card,
+        };
 
         var manaAbility = new ManaAbility(
             source: card,
             controller: owner,
             manaGenerated: ManaCost.Parse(ManaProduced),
-            canActivateCheck: CanSacAGoblin,
-            additionalCostPayer: SacrificeAGoblin,
-            tapsAsCost: false) { CostSacrificesOrDiscards = true };
+            canActivateCheck: () => sacrificeAGoblin.CanPay(card.Controller ?? owner),
+            additionalCostPayer: sacrificeAGoblin.Pay,
+            tapsAsCost: false) { CostSacrificesOrDiscards = true, SacrificeChoiceCost = sacrificeAGoblin };
 
         card.AddAbility(manaAbility);
 

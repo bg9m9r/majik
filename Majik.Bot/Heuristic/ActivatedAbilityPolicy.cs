@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Game;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 
 namespace Majik.Bot.Heuristic;
@@ -65,6 +66,14 @@ public static class ActivatedAbilityPolicy
         if (IsLandFetch(ability, out var fetchText))
         {
             return LandFetchDelta(ability, self, fetchText, weights);
+        }
+
+        // CR 701.21a — a cost that sacrifices a permanent the bot chooses is
+        // not paid for a trivial gain (Claws of Gix's 1 life): the shared
+        // trade policy weighs what would be given up. Pass wins.
+        if (!SacrificeTradePolicy.WorthActivating(ability, self))
+        {
+            return -(weights.ManaSources + weights.KeyCardInPlay);
         }
 
         var costDelta = CostDelta(ability, self, weights);

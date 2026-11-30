@@ -128,7 +128,7 @@ public static class SulfuricVortexFactory
                 upkeepPlayer = null;
                 if (target == null) return;
                 if (target.HasLost) return;
-                target.LoseLife(UpkeepDamage);
+                Majik.Core.Primitives.Fx.DealDamageFrom(card, target, UpkeepDamage); // #3991
             });
 
         var upkeepTrigger = new TriggeredAbility(

@@ -166,9 +166,10 @@ public static class PlaguecrafterFactory
 
             // Eligible permanents = creatures OR planeswalkers this player
             // controls on the battlefield (CR 701.16 — "of their choice").
-            var eligible = pl.Zones.Battlefield.GetCards()
-                .Where(c => c.HasType(CardType.Creature)
-                            || c.HasType(CardType.Planeswalker))
+            // CR 701.21a — whoever owns them.
+            var eligible = SacrificeChoice.Eligible(pl,
+                    c => c.HasType(CardType.Creature) || c.HasType(CardType.Planeswalker))
+                .Cast<ICard>()
                 .ToList();
 
             if (eligible.Count > 0)
@@ -200,7 +201,7 @@ public static class PlaguecrafterFactory
         if (agent != null)
         {
             var chosen = agent
-                .ChooseFromBattlefieldAsync(player, eligible, BotIntent.Removal)
+                .ChooseFromBattlefieldAsync(player, eligible, BotIntent.Sacrifice)
                 .GetAwaiter().GetResult();
 
             // Validate: must still be on this player's battlefield and be a

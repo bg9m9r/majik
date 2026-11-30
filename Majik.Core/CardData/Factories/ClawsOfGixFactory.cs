@@ -136,61 +136,10 @@ public sealed class ClawsOfGixAbility : ActivatedAbility
 ///   <see cref="SacrificeAnotherCreatureCost"/>). Full agent-driven
 ///   target prompting deferred.
 /// </summary>
-public sealed class SacrificeAnyPermanentCost : ICost
+public sealed class SacrificeAnyPermanentCost : SacrificeFilteredCost
 {
-    private readonly Permanent _source;
-
-    /// <summary>
-    /// Optionally set by the agent to indicate which permanent to
-    /// sacrifice. When null the cost falls back to the first permanent
-    /// on the controller's battlefield (deterministic v1 behaviour).
-    /// </summary>
-    public Permanent? Target { get; set; }
-
-    public SacrificeAnyPermanentCost(Permanent source)
+    public SacrificeAnyPermanentCost(Permanent source) : base(_ => true, "sacrifice a permanent")
     {
-        _source = source ?? throw new ArgumentNullException(nameof(source));
-    }
-
-    /// <inheritdoc/>
-    public string Description => "sacrifice a permanent";
-
-    /// <inheritdoc/>
-    /// <remarks>
-    /// CanPay is true as long as the controller controls at least one
-    /// permanent on the battlefield (including <paramref name="_source"/>
-    /// itself — self-sacrifice is legal).
-    /// </remarks>
-    public bool CanPay(Player player)
-    {
-        if (player == null) return false;
-        return player.Zones.Battlefield.GetCards()
-            .OfType<Permanent>()
-            .Any();
-    }
-
-    /// <inheritdoc/>
-    /// <remarks>
-    /// Moves the chosen (or first-deterministic) permanent from the
-    /// controller's battlefield to its owner's graveyard
-    /// (CR 701.16a — sacrificed permanents go to their owner's
-    /// graveyard, not necessarily the activating player's).
-    /// </remarks>
-    public void Pay(Player player)
-    {
-        if (player == null) throw new ArgumentNullException(nameof(player));
-
-        var pick = Target ?? player.Zones.Battlefield.GetCards()
-            .OfType<Permanent>()
-            .FirstOrDefault();
-
-        if (pick == null)
-            throw new InvalidOperationException(
-                $"Cannot pay {Description}: no permanent to sacrifice.");
-
-        var owner = pick.Owner ?? player;
-        player.Zones.Battlefield.RemoveCard(pick);
-        owner.Zones.Graveyard.AddCard(pick);
-        pick.SetZone(ZoneType.Graveyard);
+        ArgumentNullException.ThrowIfNull(source);
     }
 }
