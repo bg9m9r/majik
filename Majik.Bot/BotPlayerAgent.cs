@@ -29,6 +29,10 @@ public sealed class BotPlayerAgent : IPlayerAgent
     {
         ArgumentNullException.ThrowIfNull(self);
         _self = self;
+        // #4115 — a bot never pays its last life (or takes lethal damage) for
+        // mana: its auto-pay keeps the last life, and it never names such a
+        // source itself (CR 119.4 makes paying legal; it is never worth a spell).
+        _self.AutoPayKeepsLastLife = true;
         _onThinking = onThinking;
         // The decision sink is consumer-supplied: run it off the engine flow
         // (EngineFlow.RunExternal) like every other external callback.
@@ -247,14 +251,14 @@ public sealed class BotPlayerAgent : IPlayerAgent
     /// answers auto-pay for a Phyrexian cost, name the fewest untapped
     /// sources the engine's resolver accepts for it; the empty answer stands
     /// when none do (the engine then reverses the cast, as for a person).
-    /// #4023 — likewise when auto-pay declines only because the sources that
-    /// pay would cost the seat its last life: naming them is the player's
-    /// choice, and the bot makes it (its play is unchanged).
+    /// #4115 — not when auto-pay declines because the sources that pay would
+    /// cost the bot its last life: it does not name them (it used to, and
+    /// Prowess paid its last life to Fiery Islet for a spell).
     /// </summary>
     private ManaPayment NameSourcesWhenAutoPayCannot(ManaPayment picked, ManaCost cost)
     {
         if (picked.Sources.Count > 0 || picked.IsCancelled) return picked;
-        if (cost.PhyrexianPips.Count == 0 && !Resolver(_self).AutoPayDeclinesOnlyForLastLife(_self, cost)) return picked;
+        if (cost.PhyrexianPips.Count == 0) return picked;
         if (_self.ManaPool.CanPay(cost)) return picked;
         return SourcesThatPay(_self, cost) is { } named ? named : picked;
     }
@@ -272,6 +276,10 @@ public sealed class BotPlayerAgent : IPlayerAgent
             // Never a source whose mana sacrifices or discards something other
             // than a source made to be spent (Phyrexian Tower, Wild Cantor).
             .Where(s => s.Abilities.Any(a => a.CanActivate() && (!a.CostSacrificesOrDiscards || MadeToBeSpent(a))))
+            // #4115 — nor one whose mana costs the bot its last life: a source
+            // all of whose abilities do is left out (one with a free ability
+            // stays; the resolver uses a last-life ability only when nothing else pays).
+            .Where(s => s.Abilities.Any(a => Majik.Core.Abilities.ManaAbilityCosts.LifeCost(a) < self.LifeTotal))
             // Lands first, then other permanents; tokens (a Treasure, a Spawn)
             // last, so a token is spent only when nothing else pays.
             .OrderBy(s => s.Card is Land ? 0 : s.Card is Permanent { IsToken: true } ? 2 : 1)
