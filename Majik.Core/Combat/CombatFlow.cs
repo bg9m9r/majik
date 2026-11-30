@@ -430,42 +430,45 @@ public sealed class CombatFlow
 
     private enum DamageStep { SingleStep, FirstStrike, Regular }
 
+    /// <summary>
+    /// #4125 — CR 510.1, 510.2: every attacking and blocking creature's
+    /// combat damage for the step is assigned first, from the creatures as
+    /// they are now (<see cref="CombatDamageAssignment"/>), then all of it is
+    /// dealt, each through the damage funnel.
+    /// </summary>
     private void AssignAndDealDamage(
         CombatPlan attackPlan,
         Dictionary<Permanent, List<Majik.Core.Players.Agents.BlockerDeclaration>> blockersByAttacker,
         Player defender,
         DamageStep step)
     {
-        foreach (var decl in attackPlan.Attackers)
+        var attackers = attackPlan.Attackers
+            .Select(decl =>
+            {
+                var blocked = blockersByAttacker.TryGetValue(decl.Attacker, out var blocks) && blocks.Count > 0;
+                return new CombatDamageAssignment.AttackingCreature(
+                    decl.Attacker,
+                    decl.DefendingPlayerOrPlaneswalker,
+                    blocked ? blocks!.Select(b => b.Blocker).ToList() : Array.Empty<Permanent>(),
+                    blocked);
+            })
+            .ToList();
+
+        var assigned = CombatDamageAssignment.Assign(attackers, c => CreatureDealsDamageThisStep(c, step), defender);
+
+        foreach (var damage in assigned)
         {
-            var attacker = decl.Attacker;
-            if (!CreatureDealsDamageThisStep(attacker, step)) continue;
-            if (attacker.Zone != ZoneType.Battlefield) continue;
-
-            if (blockersByAttacker.TryGetValue(attacker, out var blocks) && blocks.Count > 0)
+            switch (damage.Target)
             {
-                DealBlockedDamage(attacker, blocks, defender);
-            }
-            else if (decl.DefendingPlayerOrPlaneswalker is Player p)
-            {
-                DealDamageToPlayer(attacker, p, attacker.GetEffectivePower());
-            }
-            else if (decl.DefendingPlayerOrPlaneswalker is Permanent pw && pw.IsEffectivePlaneswalker())
-            {
-                DealDamageToPlaneswalker(attacker, pw, attacker.GetEffectivePower());
-            }
-        }
-
-        // Blockers deal damage back to their assigned attackers.
-        foreach (var (attacker, blocks) in blockersByAttacker)
-        {
-            foreach (var b in blocks)
-            {
-                if (!CreatureDealsDamageThisStep(b.Blocker, step)) continue;
-                if (b.Blocker.Zone != ZoneType.Battlefield) continue;
-                if (attacker.Zone != ZoneType.Battlefield) continue;
-
-                DealDamageToCreature(b.Blocker, attacker, b.Blocker.GetEffectivePower());
+                case Player p:
+                    DealDamageToPlayer(damage.Source, p, damage.Amount);
+                    break;
+                case Permanent pw when pw.IsEffectivePlaneswalker() && !pw.IsEffectivelyCreature():
+                    DealDamageToPlaneswalker(damage.Source, pw, damage.Amount);
+                    break;
+                case Permanent creature:
+                    DealDamageToCreature(damage.Source, creature, damage.Amount);
+                    break;
             }
         }
     }
@@ -477,65 +480,6 @@ public sealed class CombatFlow
         DamageStep.Regular => !CombatAbilities.HasFirstStrike(c) || CombatAbilities.HasDoubleStrike(c),
         _ => true,
     };
-
-    private void DealBlockedDamage(Permanent attacker, List<Majik.Core.Players.Agents.BlockerDeclaration> blocks, Player defender)
-    {
-        var remaining = attacker.GetEffectivePower();
-        var deathtouch = CombatAbilities.HasDeathtouch(attacker);
-        var trample = CombatAbilities.HasTrample(attacker);
-
-        for (var idx = 0; idx < blocks.Count; idx++)
-        {
-            var b = blocks[idx];
-            if (remaining <= 0) break;
-            if (b.Blocker.Zone != ZoneType.Battlefield) continue;
-
-            var lethal = deathtouch
-                ? 1
-                : Math.Max(1, b.Blocker.GetEffectiveToughness() - b.Blocker.MarkedDamage);
-
-            if (remaining < lethal)
-            {
-                // CR 510.1c — the attacking player must assign at least lethal
-                // damage to a blocker before assigning damage to the NEXT one,
-                // but is never forced to "waste" the remainder on a later
-                // blocker. The auto-assigner keeps the "rest is lost" semantics
-                // once it has already assigned lethal to a PRIOR blocker (the
-                // attacker is allowed to stop). But a creature whose power is
-                // less than its lone blocker's toughness still deals all its
-                // damage to that blocker (a 3-power attacker vs a lone 4/4
-                // deals 3 — marked, or as -1/-1 counters under wither). Detect
-                // that case: nothing has been assigned yet (remaining ==
-                // attacker.Power) and there is no later battlefield blocker.
-                var nothingAssignedYet = remaining == attacker.GetEffectivePower();
-                var hasLaterBlocker = false;
-                for (var j = idx + 1; j < blocks.Count; j++)
-                {
-                    if (blocks[j].Blocker.Zone == ZoneType.Battlefield) { hasLaterBlocker = true; break; }
-                }
-
-                if (trample)
-                {
-                    DealDamageToPlayer(attacker, defender, remaining);
-                    remaining = 0;
-                }
-                else if (nothingAssignedYet && !hasLaterBlocker)
-                {
-                    DealDamageToCreature(attacker, b.Blocker, remaining);
-                    remaining = 0;
-                }
-                break;
-            }
-
-            DealDamageToCreature(attacker, b.Blocker, lethal);
-            remaining -= lethal;
-        }
-
-        if (trample && remaining > 0)
-        {
-            DealDamageToPlayer(attacker, defender, remaining);
-        }
-    }
 
     private void DealDamageToCreature(Permanent source, Permanent target, int amount)
     {

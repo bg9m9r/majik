@@ -49,7 +49,7 @@ public class MultiBlockerOrderingTests
     }
 
     [Fact]
-    public async Task ThreePower_VsTwoTwoBlockers_KillsFirstOnly_RestIsLost()
+    public async Task ThreePower_VsTwoTwoBlockers_KillsFirst_TheRestToTheSecond()
     {
         var attacker = Make("Attacker", 3, 5, _alice);
         var b1 = Make("Blocker1", 2, 2, _bob);
@@ -57,9 +57,11 @@ public class MultiBlockerOrderingTests
 
         await RunCombat(attacker, new[] { b1, b2 });
 
+        // #4125 — CR 510.1c: a blocked creature assigns all its combat damage;
+        // none is lost. Lethal to the first blocker, the 1 left to the second.
         b1.Zone.Should().Be(ZoneType.Graveyard); // 2 dmg, lethal
-        b2.Zone.Should().Be(ZoneType.Battlefield); // 0 dmg, only 1 left after b1
-        b2.Damage.Should().Be(0);
+        b2.Zone.Should().Be(ZoneType.Battlefield); // 1 dmg, survives
+        b2.Damage.Should().Be(1);
         attacker.Zone.Should().Be(ZoneType.Battlefield); // 2+2=4 toughness, survives
     }
 
