@@ -27,6 +27,8 @@ public sealed class ManaAffordabilityCallSiteGuardTests
         [("Majik.Core/Costs/ActivationMana.cs", "TrySelectSourcesAllowing")] = (3, AnySource),     // prompt or no prompt; CanProduce; an empty answer when only a sacrifice source pays (#3916)
         [("Majik.Core/Costs/ManaPaymentOptions.cs", "TrySelectSourcesAllowing")] = (3, AnySource), // #3916: why auto-pay is unavailable (a sacrifice source, restricted mana, the source the cost spends)
         [("Majik.Core/Game/SpellCastFlow.cs", "CanPayWithAnySource")] = (1, AnySource),            // escalate pre-check
+        [("Majik.Core/Primitives/ResolutionPayment.cs", "CanPayWithAnySource")] = (1, AnySource),  // a payment during resolution: ask only when payable (#3952)
+        [("Majik.Core/Primitives/ResolutionPayment.cs", "TryAutoSelectSources")] = (1, AutoPay),   // no card to name the prompt after: auto-pay
         [("Majik.Core/Game/TurnDriver.cs", "CanAfford")] = (1, AutoPay),
         [("Majik.Core/Game/TurnDriver.cs", "TryAutoSelectSources")] = (3, AutoPay),          // cast; suspend's prompt flag and empty answer
         [("Majik.Core/Game/TurnDriver.cs", "TrySelectSourcesAllowing")] = (1, AnySource),          // activation stale-proposal check

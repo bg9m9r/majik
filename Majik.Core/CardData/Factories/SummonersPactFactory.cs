@@ -178,7 +178,8 @@ public static class SummonersPactFactory
             pactCost,
             consequence: caster.MarkLost,
             promptText: $"Pay {DelayedUpkeepCost} or lose the game?",
-            guard: () => !caster.HasLost);
+            guard: () => !caster.HasLost,
+            ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.LoseGame);
 
         var delayed = new DelayedTriggeredAbility(
             source: caster,

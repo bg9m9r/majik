@@ -60,7 +60,7 @@ public static class SpellStutterFactory
     /// <summary>The fixed base of the unless-cost, before the per-Faerie
     /// additional {1} (CR — printed "{2} plus an additional {1} for each
     /// Faerie you control").</summary>
-    public const int BaseUnlessPay = 2;
+    public static int BaseUnlessPay => Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterUnlessPayTemplate.PrintedAmountOf(CardName);
 
     /// <summary>Create a Spell Stutter card owned by <paramref name="owner"/>.
     /// Card shape only — call <see cref="BuildSpellDefinition"/> separately to
@@ -111,7 +111,7 @@ public static class SpellStutterFactory
                 {
                     new Effect(
                         "Spell Stutter — counter target spell unless its controller pays {2} plus {1} per Faerie you control",
-                        () =>
+                        async rc =>
                         {
                             if (stack == null || resolved is not ISpell spell) return;
 
@@ -125,9 +125,7 @@ public static class SpellStutterFactory
                             // generic total they may do so to save their spell.
                             // v1 auto-pays when able (mirrors MetallicRebuke /
                             // Daze's unless-pay pattern).
-                            if (spell.Controller is not null
-                                && spell.Controller.PayMana(
-                                    ManaCost.Zero.AddGenericCost(unlessAmount)))
+                            if (await Majik.Core.Primitives.PayUnlessCounterRider.TryPayUnlessAsync(spell, ManaCost.Zero.AddGenericCost(unlessAmount), rc))
                             {
                                 return; // paid — counter no-ops, spell survives
                             }
@@ -151,4 +149,13 @@ public static class SpellStutterFactory
             : caster.Zones.Battlefield.GetCards()
                 .OfType<Creature>()
                 .Count(c => c.HasSubtype(CardSubtype.Faerie));
+
+    /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// definition-first, so no counter template binds this card in part (#3952).
+    /// The target's controller is asked to pay through the shared resolution
+    /// payment (CR 118.3, 605.3a).
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Caster, ctx.Resolver, ctx.Stack);
 }

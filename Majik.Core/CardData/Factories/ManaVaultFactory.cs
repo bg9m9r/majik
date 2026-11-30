@@ -124,7 +124,8 @@ public static class ManaVaultFactory
             ManaCost.Parse("4"),
             consequence: () => (card.Controller ?? owner).LoseLife(1),
             promptText: "Pay {4} to keep Mana Vault tapped without taking 1 damage?",
-            guard: () => card.Zone == ZoneType.Battlefield && card.IsTapped);
+            guard: () => card.Zone == ZoneType.Battlefield && card.IsTapped,
+            source: card);
 
         var upkeepTrigger = new TriggeredAbility(
             source: card,

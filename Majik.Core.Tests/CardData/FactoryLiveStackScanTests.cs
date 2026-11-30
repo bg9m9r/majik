@@ -25,10 +25,11 @@ public class FactoryLiveStackScanTests
     // Issue 3594: effects that need the stack and capture a null one.
     private static readonly string[] KnownCapturedNullStack =
     {
-        "BoromirWardenOfTheTowerFactory", "CursecatcherFactory", "GlenElendraArchmageFactory",
-        "HydroelectricSpecimenFactory", "KozilekTheGreatDistortionFactory", "MagesAttendantFactory",
+        // #3952 fixed Cursecatcher, Mage's Attendant and Unsettled Mariner.
+        "BoromirWardenOfTheTowerFactory", "GlenElendraArchmageFactory",
+        "HydroelectricSpecimenFactory", "KozilekTheGreatDistortionFactory",
         "MuckDrubbFactory", "NimbleObstructionistFactory", "PyromancerAscensionFactory",
-        "SeaGateStormcallerFactory", "UnsettledMarinerFactory", "VenserShaperSavantFactory",
+        "SeaGateStormcallerFactory", "VenserShaperSavantFactory",
         "VexingBaubleFactory", "VoiceOfResurgenceFactory",
     };
 

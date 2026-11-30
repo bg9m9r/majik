@@ -202,7 +202,11 @@ public static class ActivationMana
         var autoOk = resolver.TryAutoSelectSources(actor, mana, out var auto, exclude: null, spend);
         var paymentSubject = new ManaPaymentSubject(subject, null, autoOk)
         {
-            Refusal = answer => RefusalFor(actor, mana, answer, exclude: null, spend, resolver, autoAvailable: true, "this cost"),
+            // An empty answer is auto-pay only when auto-pay can pay: when only a
+            // source auto-pay does not use can complete it (a Treasure, #3683),
+            // "auto-pay" is refused with the reason instead of silently
+            // meaning "not paid".
+            Refusal = answer => RefusalFor(actor, mana, answer, exclude: null, spend, resolver, autoAvailable: autoOk, subject.Name),
             Options = OptionsFor(actor, mana, exclude: null, spend, resolver, autoOk),
         };
         var chosen = await agent.ChooseManaSourcesForAsync(ctx, mana, paymentSubject, ct).ConfigureAwait(false);

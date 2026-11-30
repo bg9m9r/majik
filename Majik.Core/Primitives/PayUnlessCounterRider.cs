@@ -26,25 +26,11 @@ namespace Majik.Core.Primitives;
 /// </para>
 ///
 /// <para>
-/// On the live async path it asks the paying player's agent
-/// (<see cref="IPlayerAgent.ChooseYesNoAsync(string,Cards.BotIntent,System.Threading.CancellationToken)"/>)
-/// "Pay {N} to keep this spell on the stack?", with a non-destructive
-/// affordability probe against a copy of the pool (the SAME probe
-/// <see cref="RepeatableManaPayment"/> uses) BEFORE the prompt so a "yes" that
-/// can't be paid is never offered (CR 601.2g — no half-payment leaks). On a
-/// "yes" it commits via <see cref="Player.PayMana"/> and the counter no-ops
-/// (the spell survives); on a "no" / can't-afford / no-agent it counters via
-/// <see cref="Fx.Counter"/> (uncounterable spells survive per CR 701.5b).
-/// </para>
-///
-/// <para>
-/// LEGACY / SHAPE-ONLY path (no live agent OR no game context — direct
-/// <c>EffectFactory(...)[i].Execute()</c> unit tests and shape-only resolves):
-/// there is no decision surface, so the historical deterministic posture is
-/// preserved — the controller <b>auto-pays if able</b>. This keeps every
-/// pre-existing factory-direct test (Spell Pierce / Mana Tithe / Quench / …,
-/// which call the synchronous <c>Execute()</c>) green while the live engine
-/// now genuinely prompts.
+/// The payment is <see cref="ResolutionPayment"/> (#3952): the spell's
+/// controller is asked only when they can pay from their pool and untapped
+/// mana sources (CR 605.3a); the question names the spell countered otherwise.
+/// Paid ⇒ the counter does nothing; otherwise the spell is countered (an
+/// uncounterable spell survives, CR 701.5b).
 /// </para>
 /// </summary>
 public static class PayUnlessCounterRider
@@ -77,8 +63,7 @@ public static class PayUnlessCounterRider
             if (spell is null) return;
             if (Majik.Core.CardData.OracleSpellBinder.LiveStack(stack, ctx, description) is not { } live) return;
 
-            var controller = spell.Controller;
-            if (await TryPayUnlessAsync(controller, unlessPayN, ctx).ConfigureAwait(false))
+            if (await TryPayUnlessAsync(spell, unlessPayN, ctx).ConfigureAwait(false))
             {
                 // Paid — the counter no-ops; the spell stays on the stack.
                 return;
@@ -93,56 +78,45 @@ public static class PayUnlessCounterRider
     }
 
     /// <summary>
-    /// Returns true when the <paramref name="controller"/> pays {N} to keep
-    /// their spell (so the caller must NOT counter). Returns false when the
-    /// rider has no pay clause, the controller is gone, can't afford it, or
-    /// declines — the caller then counters.
+    /// Returns true when <paramref name="target"/>'s controller pays
+    /// {<paramref name="unlessPayN"/>} to keep it (so the caller must NOT
+    /// counter): asked through <see cref="ResolutionPayment"/>. False when there
+    /// is no pay clause, the controller is gone, cannot pay, or declines.
     /// </summary>
-    public static async System.Threading.Tasks.ValueTask<bool> TryPayUnlessAsync(
-        Player? controller,
+    public static System.Threading.Tasks.ValueTask<bool> TryPayUnlessAsync(
+        ISpell target,
         int unlessPayN,
         ResolutionContext ctx)
+        => unlessPayN <= 0
+            ? System.Threading.Tasks.ValueTask.FromResult(false) // no pay clause: always counter
+            : TryPayUnlessAsync(target, ManaCost.Zero.AddGenericCost(unlessPayN), ctx);
+
+    /// <summary>
+    /// "Counter target spell or ability unless its controller pays
+    /// <paramref name="cost"/>" for any stack object (ward counters abilities
+    /// too); <paramref name="otherCosts"/> are a ward's non-mana parts.
+    /// </summary>
+    public static async System.Threading.Tasks.ValueTask<bool> TryPayUnlessAsync(
+        object target,
+        ManaCost cost,
+        ResolutionContext ctx,
+        IReadOnlyList<Majik.Core.Costs.ICost>? otherCosts = null,
+        ICard? source = null)
     {
+        ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(ctx);
-
-        if (unlessPayN <= 0 || controller is null) return false;
-
-        var cost = ManaCost.Zero.AddGenericCost(unlessPayN);
-
-        // CR 601.2g — non-destructive affordability probe (same probe
-        // RepeatableManaPayment uses). Can't afford ⇒ no choice to make.
-        var (_, affordable) = controller.ManaPool.Pay(cost);
-        if (!affordable) return false;
-
-        // Route the prompt to the PAYING player's agent. The resolution
-        // context's Agent is the COUNTERSPELL caster's seat, so look up the
-        // target spell's controller's agent off the per-game registry. No
-        // agent / no game ⇒ shape-only resolve ⇒ deterministic "pay if able"
-        // (preserves the legacy synchronous posture).
-        var payingAgent = AgentRegistry.Get(controller);
-        if (payingAgent == null || ctx.Game == null)
+        var others = otherCosts ?? Array.Empty<Majik.Core.Costs.ICost>();
+        // CR 118.5 — a cost of {0} (Logic Knot or Spectral Denial with X = 0)
+        // is paid by acknowledging it: the spell is not countered.
+        if (cost.TotalValue <= 0 && others.Count == 0) return true;
+        var controller = target switch
         {
-            return controller.PayMana(cost);
-        }
-
-        // CR 118.4 — ask the paying player. The intent-carrying overload is
-        // the one the live HeuristicBotAgent / ScriptedAgent / remote UI agents
-        // implement. BotIntent.None keeps the default heuristic bot at the
-        // historical "pay-if-able" posture (neutral intent ⇒ accept), while a
-        // remote / human agent receives the real "Pay {N}?" question text and
-        // decides for itself. The affordability probe above guarantees a "yes"
-        // can be honoured.
-        var pay = await payingAgent
-            .ChooseYesNoAsync(
-                $"Pay {cost} to keep your spell on the stack?",
-                BotIntent.None,
-                ctx.Ct)
-            .ConfigureAwait(false);
-
-        if (!pay) return false;
-
-        // Commit. PayMana re-checks affordability; the probe above means it
-        // succeeds here.
-        return controller.PayMana(cost);
+            ISpell s => s.Controller,
+            Majik.Core.Stack.IStackObject so => so.Controller,
+            _ => null,
+        };
+        if (controller is null) return false;
+        var offer = PaymentOffer.CounterUnless(controller, cost, target, source ?? ctx.SourceCard ?? ctx.Source, others);
+        return await ResolutionPayment.TryPayAsync(offer, ctx).ConfigureAwait(false);
     }
 }
