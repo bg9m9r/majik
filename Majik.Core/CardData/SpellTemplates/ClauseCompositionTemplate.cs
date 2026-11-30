@@ -360,22 +360,19 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
         // it; with none, the first that matches at all, and the clause is
         // reported as text left over.
         var clauseText = clause + ".";
-        EncodedClause? fallback = null;
-        foreach (var t in _registry!.OrderedTemplates)
+        // A template that refuses the clause leaves it unbound (#4005).
+        if (_registry!.FirstExtraction(clauseText, cardName: "", t => ReferenceEquals(t, this),
+                accept: t => SpellTemplateCoverage.AccountsForAll(t, clauseText), partialFallback: true) is not { } hit)
         {
-            if (ReferenceEquals(t, this)) continue;
-            var p = SpellTemplateBindHelper.CachedTryExtractParams(t, clauseText);
-            if (p is null) continue;
-            var encoded = new EncodedClause
-            {
-                t = t.Name,
-                p = p.ToDictionary(kv => kv.Key, kv => kv.Value),
-            };
-            if (SpellTemplateCoverage.AccountsForAll(t, clauseText)) { partial = false; return encoded; }
-            fallback ??= encoded;
+            partial = false;
+            return null;
         }
-        partial = fallback is not null;
-        return fallback;
+        partial = !SpellTemplateCoverage.AccountsForAll(hit.Template, clauseText);
+        return new EncodedClause
+        {
+            t = hit.Template.Name,
+            p = hit.Params.ToDictionary(kv => kv.Key, kv => kv.Value),
+        };
     }
 
     private static List<string> SplitClauses(string text) =>

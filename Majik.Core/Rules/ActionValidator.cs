@@ -187,7 +187,7 @@ public class ActionValidator
             && action.Player != null
             && CastingRestrictions.CannotCastEvenManaValueSpell(action.Player))
         {
-            var manaValue = evenMvCard.ManaCostValue.TotalValue + (evenMvCard.PendingCastX ?? 0);
+            var manaValue = SpellManaValue.Of(evenMvCard);
             if (manaValue % 2 == 0)
             {
                 return ValidationResult.Invalid(
@@ -217,7 +217,7 @@ public class ActionValidator
         if (action.Card is Card mvCard
             && !mvCard.HasType(Cards.Types.CardType.Creature))
         {
-            var manaValue = mvCard.ManaCostValue.TotalValue + (mvCard.PendingCastX ?? 0);
+            var manaValue = SpellManaValue.Of(mvCard);
             if (CastingRestrictions.IsNoncreatureManaValueBlocked(manaValue))
             {
                 return ValidationResult.Invalid(

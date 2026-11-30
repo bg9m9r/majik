@@ -503,6 +503,13 @@ public sealed class ExileUntilLeavesEffectDef : EffectDefinition
     /// <summary>"with mana value N or less" (CR 202.3). Null = no cap.</summary>
     public int? MaxManaValue { get; set; }
 
+    /// <summary>#4089 — printed as one ability, "exile … until this leaves the
+    /// battlefield" (Banishing Light), not as two triggers (Oblivion Ring). If
+    /// the source has already left when the exile resolves, nothing is exiled
+    /// (CR 610.3c). Default <c>false</c> (the two-trigger form: the target is
+    /// exiled, and the return trigger has already passed).</summary>
+    public bool UntilThisLeaves { get; set; }
+
     /// <summary>
     /// Detention Sphere variant — "and all other permanents with the same name
     /// as that permanent" (CR 201.2). When <c>true</c>, the ETB exiles the
