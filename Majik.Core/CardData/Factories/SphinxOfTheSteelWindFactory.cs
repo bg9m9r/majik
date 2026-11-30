@@ -16,13 +16,13 @@ namespace Majik.Core.CardData.Factories;
 /// {5}{W}{U}{B}, 6/6) is materialised from the embedded JSON definition
 /// (<c>sphinx-of-the-steel-wind.json</c>) via
 /// <see cref="CardDefinitionLoader.FromEmbeddedResource"/> +
-/// <see cref="CardDefinitionFactory.Build"/>. The five printed static
-/// keyword riders (Flying, first strike, vigilance, lifelink, and the two
-/// protections) are layered on top here — the JSON <c>AbilityDefinition</c>
-/// schema doesn't yet express keyword markers or protection qualities, so
-/// they live in the factory (same posture as
-/// <see cref="MirranCrusaderFactory"/>, whose Double strike + two
-/// protection riders use the identical wiring).
+/// <see cref="CardDefinitionFactory.Build"/>. The four printed static
+/// keyword riders (Flying, first strike, vigilance, lifelink) are layered on
+/// top here — the JSON <c>AbilityDefinition</c> schema doesn't yet express
+/// keyword markers, so they live in the factory (same posture as
+/// <see cref="MirranCrusaderFactory"/>'s Double strike). The two protections
+/// are bound from the card data by
+/// <see cref="Majik.Core.CardData.KeywordBinder"/> (#3892).
 ///
 /// ## Implemented (v1)
 /// - 6/6 Sphinx (CR 205.3m) at {5}{W}{U}{B}, Artifact Creature. Owner /
@@ -34,15 +34,10 @@ namespace Majik.Core.CardData.Factories;
 ///   properties (canonical keyword casing matching the
 ///   <c>CombatAbilities.Has*</c> lookups). Same marker shape as Mirran
 ///   Crusader's Double strike.
-/// - <b>Protection from red and from green (CR 702.16)</b> — two
-///   <see cref="ProtectionAbility"/> markers attached directly to the
-///   creature. Sphinx of the Steel Wind's protection is intrinsic and
-///   always-on, so the markers live on the creature itself — the canonical
-///   shape that
-///   <see cref="Majik.Core.Rules.Protection.HasProtectionFromColor"/> reads
-///   (DEBT-A: can't be Damaged / Enchanted-Equipped / Blocked / Targeted by
-///   anything red or green). Identical wiring shape to Mirran Crusader's
-///   protection-from-black-and-green.
+/// - <b>Protection from red and from green (CR 702.16)</b> — bound from the
+///   card data by <see cref="Majik.Core.CardData.KeywordBinder"/> (#3892) and
+///   read by <see cref="Majik.Core.Rules.Protection.IsProtectedFrom"/>. This
+///   factory adds nothing.
 ///
 /// ## Deferred (v1 gaps)
 /// - None. Sphinx of the Steel Wind has no triggered or activated
@@ -79,12 +74,8 @@ public static class SphinxOfTheSteelWindFactory
         card.AddAbility(new KeywordAbility("Vigilance", card, owner));    // CR 702.21
         card.AddAbility(new KeywordAbility("Lifelink", card, owner));     // CR 702.15
 
-        // CR 702.16 — Protection from red and from green. Qualities stored
-        // normalised; the Rules.Protection / TargetLegality / CombatAbilities
-        // helpers interpret them (DEBT-A). Same intrinsic-marker shape as
-        // Mirran Crusader's protection-from-black-and-green.
-        card.AddAbility(new ProtectionAbility("red"));
-        card.AddAbility(new ProtectionAbility("green"));
+        // CR 702.16 — Protection from red and from green is bound from the
+        // card data by KeywordBinder (#3892); nothing to add here.
 
         return card;
     }

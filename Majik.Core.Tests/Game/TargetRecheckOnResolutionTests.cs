@@ -103,7 +103,7 @@ public class TargetRecheckOnResolutionTests
     {
         await Cast("Arc Trail", ArcTrailFactory.BuildSpellDefinition(o => o!),
             new object[] { _bear }, new object[] { _elk });
-        _bear.AddAbility(new KeywordAbility("Protection from Red", _bear, _bob));
+        _bear.AddAbility(new ProtectionAbility("red"));
 
         await _resolver.ResolveTopAsync(_stack, null, Ctx);
 
