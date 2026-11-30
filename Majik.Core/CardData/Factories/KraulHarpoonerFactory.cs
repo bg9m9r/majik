@@ -99,6 +99,7 @@ public static class KraulHarpoonerFactory
         public PumpUntilEndOfTurnEffect(Creature target, int p, int t)
         {
             _target = target;
+            Tracks(_target);
             _p = p;
             _t = t;
         }

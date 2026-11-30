@@ -15,9 +15,10 @@ public sealed class BecomesPTEffect : ContinuousEffect
     public int NewPower { get; }
     public int NewToughness { get; }
 
-    public BecomesPTEffect(Creature target, int power, int toughness)
+    public BecomesPTEffect(Creature target, int power, int toughness, ObjectTracking tracking = ObjectTracking.ThisObject)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target, tracking);
         NewPower = power;
         NewToughness = toughness;
     }

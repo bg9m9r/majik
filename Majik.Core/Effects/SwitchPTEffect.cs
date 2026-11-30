@@ -14,6 +14,7 @@ public sealed class SwitchPTEffect : ContinuousEffect
     public SwitchPTEffect(Creature target)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
     }
 
     public override Layer Layer => Layer.PT_Switch;
