@@ -21,10 +21,13 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
     private static readonly EmbeddedCardRepository Repo = new();
 
     // Shrink-only: lower these as spells leave the list; never raise them.
-    private const int UnimplementedCount = 2406;
-    private const int ImplementedCount = 89;
+    private const int UnimplementedCount = 2368;
+    // #4006: Elspeth's Smite, Lava Coil, Magma Spray, Pillar of Flame,
+    // Scorching Dragonfire and Torch the Tower declare their definition (their
+    // exile rider on the game's bus); their damage takes #3991's funnel (-6).
+    private const int ImplementedCount = 76;
     private const int BuiltInDeckCount = 19;
-    private const int KeptForTheBusCount = 51;
+    private const int KeptForTheBusCount = 41;
 
     [Fact]
     public void EverySpellBoundWithTextLeftOver_IsListed_AndEveryListedSpellStillIs()

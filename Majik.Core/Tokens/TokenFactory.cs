@@ -108,7 +108,6 @@ public static class TokenFactory
         else
         {
             controller.Zones.Library.RemoveCard(token);
-            token.SetZone(ZoneType.Battlefield);
             controller.Zones.Battlefield.AddCard(token);
         }
 
@@ -205,7 +204,6 @@ public static class TokenFactory
         else
         {
             controller.Zones.Library.RemoveCard(token);
-            token.SetZone(ZoneType.Battlefield);
             controller.Zones.Battlefield.AddCard(token);
         }
 
@@ -474,7 +472,6 @@ public static class TokenFactory
         else
         {
             controller.Zones.Library.RemoveCard(token);
-            token.SetZone(ZoneType.Battlefield);
             controller.Zones.Battlefield.AddCard(token);
         }
 
@@ -521,7 +518,6 @@ public static class TokenFactory
 
         controller.Zones.Battlefield.RemoveCard(permanent);
         owner.Zones.Graveyard.AddCard(permanent);
-        permanent.SetZone(ZoneType.Graveyard);
 
         // CR 701.16a — the cost-payer (the permanent's controller) is the
         // sacrificing player. The token-builder seam carries no IEventBus
@@ -604,7 +600,6 @@ public static class TokenFactory
                     var wasToken = source.IsToken; // CR 111.7 — snapshot pre-move.
                     controller.Zones.Battlefield.RemoveCard(source);
                     controller.Zones.Graveyard.AddCard(source);
-                    source.SetZone(ZoneType.Graveyard);
 
                     // CR 701.16a — credit the cost-payer (the controller) as the
                     // sacrificing player on the ambient bus so "whenever you
@@ -669,7 +664,6 @@ public static class TokenFactory
                     var wasToken = source.IsToken; // CR 111.7 — snapshot pre-move.
                     controller.Zones.Battlefield.RemoveCard(source);
                     controller.Zones.Graveyard.AddCard(source);
-                    source.SetZone(ZoneType.Graveyard);
 
                     // CR 701.16a — credit the cost-payer on the ambient bus so
                     // "whenever you sacrifice …" payoffs fire (best-effort).
@@ -739,7 +733,6 @@ public static class TokenFactory
             // trigger subscribers (Treasure ETB visible, downstream
             // triggers like Soul Warden fire).
             controller.Zones.MoveCard(token, ZoneType.Library, ZoneType.Battlefield);
-            token.SetZone(ZoneType.Battlefield);
         }
     }
 }

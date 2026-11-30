@@ -38,7 +38,6 @@ public static class MillAction
             // card put somewhere else was not milled (CR 701.13a, 614.6):
             // it keeps the zone it went to and is not returned.
             if (!graveyard.ContainsCard(c)) continue;
-            c.SetZone(ZoneType.Graveyard);
             milled.Add(c);
         }
 

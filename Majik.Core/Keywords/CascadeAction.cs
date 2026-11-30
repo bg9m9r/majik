@@ -205,7 +205,6 @@ public static class CascadeAction
 
             library.RemoveCard(top);
             exile.AddCard(top);
-            top.SetZone(ZoneType.Exile);
             exiled.Add(top);
 
             if (IsEligible(top, sourceManaValue))
