@@ -530,7 +530,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     /// </summary>
     private static bool TargetsExist(ICard card, GameContext ctx)
     {
-        if (SpellSupport.IsUnsupported(card, ctx.Self, ctx.SpellDefinitions)) return false;
+        if (SpellSupport.CannotBeCast(card, ctx.Self, ctx.SpellDefinitions)) return false;
         // #4156 — the game refuses a card the engine does not implement.
         if (ctx.RefusesUnimplementedCards
             && !Majik.Core.CardData.CardImplementation.IsFacePlayable(card, backFace: false, out _)) return false;

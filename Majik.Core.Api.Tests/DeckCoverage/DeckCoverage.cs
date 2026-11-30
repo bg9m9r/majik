@@ -191,7 +191,9 @@ public static class DeckCoverage
         var (status, detail) = Status(entity, front, o, isLand, isPermanent, lines);
         // #3538 — a spell bound with part of its text dropped does not work,
         // whatever the probe saw.
-        if (status == Works && Majik.Core.CardData.SpellTemplates.PartialTemplateBinds.Reason(name) is { } partial)
+        // #4014 — so does a card cast without its printed additional cost (#4147).
+        if (status == Works && (Majik.Core.CardData.SpellTemplates.PartialTemplateBinds.Reason(name)
+                                ?? Majik.Core.CardData.SpellTemplates.UnchargedAdditionalCosts.Reason(name)) is { } partial)
             (status, detail) = (Partial, partial);
         return new CardResult(name, status, detail, lines);
     }

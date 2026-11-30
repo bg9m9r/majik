@@ -27,8 +27,6 @@ public static class UnimplementedCards
         ["Krang, Master Mind"] = new(4161, "Krang gets +1/+0 for each other artifact you control."),
         ["Nishoba Brawler"] = new(4161, "Domain — Nishoba Brawler's power is equal to the number of basic land types among lands you control."),
         ["Territorial Kavu"] = new(4161, "Domain — Territorial Kavu's power and toughness are each equal to the number of basic land types among lands you control."),
-        // #4014 — a printed additional cost is not charged (open PR #4124 charges the class).
-        ["Abhorrent Oculus"] = new(4014, "As an additional cost to cast this spell, exile six cards from your graveyard."),
         // #4021 — a printed "Sacrifice a <kind>" activated ability is not built.
         ["World Breaker"] = new(4021, "{2}{C}, Sacrifice a land: Return this card from your graveyard to your hand."),
     };

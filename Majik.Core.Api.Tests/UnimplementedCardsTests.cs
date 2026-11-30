@@ -213,7 +213,7 @@ public class UnimplementedCardsTests
         ["Molten Rain"] = 3991, ["Soul Spike"] = 3991, ["Stock Up"] = 3941, ["Supreme Verdict"] = 3938,
         ["Tear Asunder"] = 3946, ["Thraben Charm"] = 3991, ["Veil of Summer"] = 3947, ["Wrath of God"] = 3939,
         // UnimplementedCards.Lines.
-        ["Abhorrent Oculus"] = 4014, ["Allosaurus Rider"] = 4161, ["Krang, Master Mind"] = 4161,
+        ["Allosaurus Rider"] = 4161, ["Krang, Master Mind"] = 4161,
         ["Nishoba Brawler"] = 4161, ["Territorial Kavu"] = 4161, ["World Breaker"] = 4021,
         // Auras are not attached when cast.
         ["Utopia Sprawl"] = 3851,
@@ -309,6 +309,20 @@ public class UnimplementedCardsTests
 
         var plain = DeckCardShellBuilder.Build(Repo.GetByName("Faithless Looting")!);
         CardImplementation.IsFacePlayable(plain, backFace: true, out _).Should().BeFalse("a card that is not modal double-faced is judged whole");
+    }
+
+    /// <summary>#4147 — every card whose printed additional cost the engine
+    /// does not charge is refused, with that reason.</summary>
+    [Fact]
+    public void EveryCardWithAnUnchargedAdditionalCost_IsRefused()
+    {
+        UnchargedAdditionalCosts.Cards.Should().NotBeEmpty();
+        foreach (var name in UnchargedAdditionalCosts.Cards.Keys)
+        {
+            CardImplementation.IsPlayable(name, out var reason).Should().BeFalse(name);
+            reason.Should().Contain("additional cost not charged").And.Contain("#4147", name);
+            Repo.IsImplemented(name).Should().BeFalse(name);
+        }
     }
 
     /// <summary>The lists are disjoint from each other where they overlap in meaning.</summary>

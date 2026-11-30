@@ -15,6 +15,7 @@ namespace Majik.Core.CardData;
 /// <list type="bullet">
 /// <item><see cref="UnsupportedSpells"/>: no rules at all for the spell;</item>
 /// <item><see cref="PartialTemplateBinds"/>: a spell bound with part of its text dropped;</item>
+/// <item><see cref="UnchargedAdditionalCosts"/>: a printed additional cost not charged (#4147);</item>
 /// <item><see cref="UnimplementedCards.Lines"/>: a printed line not run in a real game;</item>
 /// <item>an Aura (#3851: not attached when cast);</item>
 /// <item>a vanilla shell with no factory: rules text and no engine object at all.</item>
@@ -99,6 +100,12 @@ public static class CardImplementation
         if (PartialTemplateBinds.Reason(name) is { } partial && !OnlyAnOfferedWayToCastIsDropped(name))
         {
             reason = $"{name} is not implemented in full: {partial}.";
+            return false;
+        }
+        // #4147 — a printed additional cost the engine does not charge.
+        if (UnchargedAdditionalCosts.Cards.ContainsKey(name))
+        {
+            reason = $"{name} is not implemented in full: {UnchargedAdditionalCosts.Reason(name)}.";
             return false;
         }
         if (UnimplementedCards.Lines.TryGetValue(name, out var gap))

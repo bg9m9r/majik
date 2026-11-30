@@ -129,6 +129,6 @@ public sealed class SacrificeSelfCost : ICost, IBusAwareCost, IRebindableCost
         // already in the graveyard for a steal-on-sacrifice payoff. The
         // sacrificing player is the controller at sacrifice time (the
         // activating player), per CR 701.16a.
-        eventBus?.Publish(new PermanentSacrificedEvent(_self, player, wasToken));
+        (eventBus ?? EventBusRegistry.Get(player))?.Publish(new PermanentSacrificedEvent(_self, player, wasToken));
     }
 }

@@ -42,11 +42,10 @@ public sealed class BotCastsUnderCostModifiersTests(ITestOutputHelper output)
     /// <summary>A suspended card's free cast (CR 702.62a) that a tax or a
     /// minimum makes cost mana: the bot answers yes to casting it without the
     /// mana, and the cast is refused at payment. Not an offer of this PR's
-    /// calculation; filed as #3868. Shrink-only.</summary>
-    private static readonly string[] SuspendCastsNotYetChecked = ["Crashing Footfalls", "Living End",
-        // #4189: offered and chosen, then reversed at payment; reached once
-        // #4156 stopped unimplemented cards being cast. Shrink-only.
-        "Ice-Fang Coatl"];
+    /// calculation; filed as #3868. Shrink-only. The same class for cascade:
+    /// Ice-Fang Coatl cascaded from Shardless Agent under Trinisphere with the
+    /// lands tapped (RubyStorm vs SultaiMidrange, seed 44), #4102.</summary>
+    private static readonly string[] SuspendCastsNotYetChecked = ["Crashing Footfalls", "Ice-Fang Coatl", "Living End"];
 
     [Fact]
     public async Task UnderTrinisphereOrDampingSphere_TheBotNeverChoosesACastItCannotPay()

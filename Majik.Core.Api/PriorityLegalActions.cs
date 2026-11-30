@@ -335,10 +335,12 @@ public static class PriorityLegalActions
         if (!Validator.ValidateAction(action).IsValid) return false;
 
         // CR 601.2f — effective cost after reductions / increases; X chosen as 0.
+        // A printed "or pay {N}" cost paid with mana is in the total (#4014).
         ManaCost cost;
         try
         {
-            cost = CostReduction.TotalCost(card, self, ctx.AllPlayers);
+            cost = CostReduction.TotalCost(card, self, ctx.AllPlayers, alternative: null,
+                PrintedCostMana.With(null, ctx.SpellDefinitions?.Invoke(card, self)?.AdditionalCosts));
         }
         catch (InvalidOperationException)
         {
@@ -351,8 +353,9 @@ public static class PriorityLegalActions
         // The definition is the one the cast dispatcher resolves (memoized by
         // the priority loop); without a resolver the check is skipped.
         // CR 608.2 — an instant or sorcery the dispatcher has no definition
-        // for would do nothing; it is not offered.
-        if (SpellSupport.IsUnsupported(card, self, ctx.SpellDefinitions)) return false;
+        // for would do nothing; it is not offered. Nor is one whose printed
+        // additional cost cannot be paid (CR 601.2g, #4014).
+        if (SpellSupport.CannotBeCast(card, self, ctx.SpellDefinitions)) return false;
         var definition = ctx.SpellDefinitions?.Invoke(card, self);
         return definition is null || Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
     }
@@ -386,7 +389,7 @@ public static class PriorityLegalActions
         if (!CanAfford(card, self, cost, sources)) return false;
         if (option.Additional is { } additional && !additional.All(c => c.CanPay(self))) return false;
 
-        if (SpellSupport.IsUnsupported(card, self, ctx.SpellDefinitions)) return false;
+        if (SpellSupport.CannotBeCast(card, self, ctx.SpellDefinitions)) return false;
         var definition = ctx.SpellDefinitions?.Invoke(card, self);
         return definition is null || Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
     }
@@ -443,7 +446,8 @@ public static class PriorityLegalActions
         ManaCost cost;
         try
         {
-            cost = CostReduction.TotalCost(card, self, ctx.AllPlayers, face, option.Additional);
+            cost = CostReduction.TotalCost(card, self, ctx.AllPlayers, face,
+                PrintedCostMana.With(option.Additional, face.Definition(card, self, ctx)?.AdditionalCosts));
         }
         catch (InvalidOperationException)
         {
