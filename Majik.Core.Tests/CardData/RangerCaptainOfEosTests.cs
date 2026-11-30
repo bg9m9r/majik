@@ -214,10 +214,20 @@ public class RangerCaptainOfEosTests : IDisposable
         ContextResolve.Resolve(ability, _alice, _alice, _bob);
         CastingRestrictions.CannotCastNoncreatureSpell(_bob).Should().BeTrue();
 
-        // Publish a TurnEndedEvent — handler clears the restriction.
-        bus.Publish(new TurnEndedEvent(_alice, 1));
+        // #3688 — "this turn" ends at the cleanup step (CR 514.2); the live
+        // engine publishes StepStartedEvent, not TurnEndedEvent.
+        bus.Publish(new StepStartedEvent(Majik.Core.StateMachine.StepStateType.End, _alice));
+        CastingRestrictions.CannotCastNoncreatureSpell(_bob).Should().BeTrue("the end step is still this turn");
+        bus.Publish(new StepStartedEvent(Majik.Core.StateMachine.StepStateType.Cleanup, _alice));
 
         CastingRestrictions.CannotCastNoncreatureSpell(_bob).Should().BeFalse();
+
+        // The handler was one-shot: a later activation is not cleared by an
+        // unrelated step, only by its own turn's cleanup.
+        CastingRestrictions.AddNoncreatureSpellRestrictionForTurn(_bob);
+        bus.Publish(new StepStartedEvent(Majik.Core.StateMachine.StepStateType.Cleanup, _bob));
+        CastingRestrictions.CannotCastNoncreatureSpell(_bob).Should().BeTrue("the handler unsubscribed itself");
+        CastingRestrictions.ClearNoncreatureRestrictionForTurn();
     }
 
     [Fact]
