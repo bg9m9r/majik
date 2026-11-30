@@ -109,4 +109,45 @@ public sealed class DamageFunnelInAGameTests
         t.Bob.LifeTotal.Should().Be(17, "Bolt's 3 damage to Bob is dealt");
         t.Alice.LifeTotal.Should().Be(20, "the Eidolon trigger's 2 damage to Alice is prevented (CR 615)");
     }
+
+    /// <summary>Bob casts Endure in Alice's main phase. Alice then activates
+    /// Grim Lavamancer ("{R}, {T}, Exile two cards from your graveyard: This
+    /// creature deals 2 damage to any target") at Bob: the ability's damage is
+    /// prevented. The two cards exiled as its cost show it resolved.</summary>
+    [Fact]
+    public async Task AnActivatedAbilitysDamage_ToAPlayer_IsPreventedByAShield()
+    {
+        var t = LiveTable.Create(
+            new Seat(Battlefield: new[] { "Grim Lavamancer", "Mountain" }, Graveyard: new[] { "Opt", "Opt", "Opt", "Opt" }),
+            new Seat(Hand: new[] { "Endure" }, Battlefield: new[] { "Plains", "Plains", "Plains", "Plains", "Plains" }));
+        var lavamancer = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Grim Lavamancer");
+        var endure = t.In(t.Bob, ZoneType.Hand, "Endure");
+        t.PreferTargets.Add(t.Bob.Id);
+        var endureCast = false;
+        var activated = false;
+
+        GameCommand? Alice(PromptDto p)
+        {
+            if (activated || !t.AliceTurn || !t.IsMain || t.StackCount > 0 || endure.Zone != ZoneType.Graveyard) return null;
+            activated = true;
+            var ability = lavamancer.EffectiveAbilities.OfType<Majik.Core.Abilities.IActivatedAbility>()
+                .First(a => a is not Majik.Core.Abilities.IManaAbility);
+            return new ActivateAbilityCommand(lavamancer.InstanceId, ability.Id);
+        }
+
+        GameCommand? Bob(PromptDto p)
+        {
+            if (endureCast || !t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            endureCast = true;
+            return LiveTable.Cast(endure);
+        }
+
+        await t.RunAsync(Alice, Bob);
+
+        t.Problems.Should().BeEmpty();
+        activated.Should().BeTrue();
+        lavamancer.IsTapped.Should().BeTrue("Grim Lavamancer's ability was activated");
+        t.Alice.Zones.Graveyard.GetCards().Count(c => c.Name == "Opt").Should().Be(2, "two cards were exiled as its cost");
+        t.Bob.LifeTotal.Should().Be(20, "Grim Lavamancer's 2 damage to Bob is prevented (CR 615)");
+    }
 }
