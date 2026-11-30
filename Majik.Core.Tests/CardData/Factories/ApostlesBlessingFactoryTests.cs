@@ -42,7 +42,7 @@ public class ApostlesBlessingFactoryTests
         var card = ApostlesBlessingFactory.Create(_alice);
 
         card.Name.Should().Be("Apostle's Blessing");
-        card.ManaCost.Should().Be("{1}{W}");
+        card.ManaCost.Should().Be("{1}{W/P}", "the printed Phyrexian pip is kept and paid with {W} or 2 life (CR 107.4f, #3885)");
         card.HasType(CardType.Instant).Should().BeTrue();
         CardColors.GetColors(card).Should().Contain(ManaColor.White);
         card.Should().BeOfType<Instant>();
