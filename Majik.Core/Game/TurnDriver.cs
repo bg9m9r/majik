@@ -1143,18 +1143,12 @@ public sealed class TurnDriver
             // mana cost, so increases, reductions and minimums apply to it
             // too (issue 3779). The offer (CastOptions) uses the same call.
             var cost = Majik.Core.Costs.CostReduction.TotalCost(
-                castCard, actor, _players, cast.AlternativeCost, cast.AdditionalCosts, castFace);
-
-            // CR 601.2f — fold the announced X into the effective cost as
-            // generic mana, mirroring SpellCastFlow.ComputeAndApplyTotalCost
-            // (totalCost.AddGenericCost(xv)). This is what makes the mana
-            // prompt + payManaCost callback below see — and pay — the
-            // X-inclusive cost. An X=0 spell adds nothing (X is legally 0).
-            if (chosenX is { } xv && xv > 0 && def.XInManaCost)
-            {
-                cost = cost.AddGenericCost(xv);
-            }
-
+                castCard, actor, _players, cast.AlternativeCost, cast.AdditionalCosts, castFace,
+                xValue: def.XInManaCost ? chosenX : null);
+            // CR 601.2f — the announced X is part of that one calculation, so
+            // reductions and a minimum apply to it and the mana prompt shows the
+            // amount to pay, not {X} (issue 3803). X paid as life (Toxic Deluge,
+            // SpellDefinition.XInManaCost false) is not mana and stays out.
             // CR 609.4b — "you may spend mana as though it were mana of any
             // color to cast that spell" (Robber of the Rich). When the cast is
             // happening under a runtime exile-cast grant that carries the
