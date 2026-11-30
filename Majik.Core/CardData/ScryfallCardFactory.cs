@@ -267,11 +267,17 @@ public sealed class ScryfallCardFactory
 
         // #3538 / #3847 — no template accounts for the whole text: the
         // factory's own builder, adapted to the bind context, if it has one.
-        if (AdaptedDefinition(name, entity) is { } adapted)
-        {
-            return (adapted(new SpellTemplates.SpellBindContext(
+        // A damage spell whose builder deals damage around the bus keeps its
+        // template, which deals it through the bus (#3991).
+        var keepsTemplate = PartialTemplateBinds.KeepsItsTemplate(entity.Name) || PartialTemplateBinds.KeepsItsTemplate(name);
+        // A builder whose required services this context lacks gives null
+        // (a bind outside a game) and the next path is tried.
+        if (!keepsTemplate && AdaptedDefinition(name, entity) is { } adapted
+            && adapted(new SpellTemplates.SpellBindContext(
                 entity, caster, targetResolver, _effects, stack, _replacements,
-                _triggers, _eventBus, _zones, card, _players?.Invoke())), SpellDefinitionSource.Adapted);
+                _triggers, _eventBus, _zones, card, _players?.Invoke())) is { } adaptedDefinition)
+        {
+            return (adaptedDefinition, SpellDefinitionSource.Adapted);
         }
 
         // #3538 — a listed spell keeps the template that binds part of its

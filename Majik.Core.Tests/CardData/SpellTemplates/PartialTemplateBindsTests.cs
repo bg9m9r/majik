@@ -22,8 +22,9 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
 
     // Shrink-only: lower these as spells leave the list; never raise them.
     private const int UnimplementedCount = 2416;
-    private const int ImplementedCount = 39;
-    private const int BuiltInDeckCount = 14;
+    private const int ImplementedCount = 89;
+    private const int BuiltInDeckCount = 20;
+    private const int KeptForTheBusCount = 56;
 
     [Fact]
     public void EverySpellBoundWithTextLeftOver_IsListed_AndEveryListedSpellStillIs()
@@ -62,5 +63,38 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
             .Where(n => !Repo.IsImplemented(n)).Should().BeEmpty("groups (b) and (c) hold implemented cards");
         PartialTemplateBinds.ImplementedCards.Values.Concat(PartialTemplateBinds.BuiltInDeckCards.Values)
             .Should().OnlyContain(b => b.Issue > 0 && b.DroppedText.Length > 0, "each names its dropped text and item");
+    }
+
+    /// <summary>An adapted builder bound outside a game (no services: a
+    /// legality check, an inventory) gives no definition rather than
+    /// throwing, so the next binding path is tried; in a game it gives one.</summary>
+    [Fact]
+    public void EveryAdaptedBuilder_WithoutTheServicesItNeeds_GivesNoDefinition_AndDoesNotThrow()
+    {
+        var caster = new Player("Alice", 20);
+        var thrown = new List<string>();
+        foreach (var name in NamedSpellDefinitions.AdaptedNames)
+        {
+            if (Repo.GetByName(name) is not { } entity) continue;
+            NamedSpellDefinitions.TryGetAdapted(name, out var build).Should().BeTrue();
+            try { build(new SpellBindContext(entity, caster, _ => null!, null, null)); }
+            catch (Exception ex) { thrown.Add($"{name}: {ex.GetType().Name}"); }
+        }
+        thrown.Should().BeEmpty();
+    }
+
+    /// <summary>The damage spells that keep their template until #3991 each
+    /// have an adapted builder to move to, and only those keep it.</summary>
+    [Fact]
+    public void EverySpellKeepingItsTemplate_HasABuilderToMoveTo()
+    {
+        var kept = PartialTemplateBinds.ImplementedCards.Concat(PartialTemplateBinds.BuiltInDeckCards)
+            .Where(kv => kv.Value.Issue == PartialTemplateBinds.FactoryDamageBypassesTheBus)
+            .Select(kv => kv.Key).ToList();
+
+        kept.Should().HaveCount(KeptForTheBusCount, "lower the count when a spell moves to its builder");
+        kept.Where(n => !NamedSpellDefinitions.TryGetAdapted(n, out _))
+            .Should().BeEmpty("a spell keeps its template only while its own builder bypasses the bus");
+        kept.Should().OnlyContain(n => PartialTemplateBinds.KeepsItsTemplate(n));
     }
 }

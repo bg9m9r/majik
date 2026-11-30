@@ -35,6 +35,21 @@ public static partial class PartialTemplateBinds
     /// <summary>(c) Cards in a built-in deck.</summary>
     public static IReadOnlyDictionary<string, PartialBind> BuiltInDeckCards => BuiltInDeck;
 
+    /// <summary>
+    /// #3991 (which absorbed #3956) — the item of the damage spells whose
+    /// factory builder deals its damage around the replacement bus, with no
+    /// source. They keep the template that binds part of their text (its
+    /// damage goes through the bus) instead of their adapted builder, until
+    /// all noncombat damage does too.
+    /// </summary>
+    public const int FactoryDamageBypassesTheBus = 3991;
+
+    /// <summary>Whether <paramref name="name"/> keeps its partial template over its factory's adapted builder (#3991).</summary>
+    public static bool KeepsItsTemplate(string? name) =>
+        name is not null
+        && (Implemented.TryGetValue(name, out var b) || BuiltInDeck.TryGetValue(name, out b))
+        && b.Issue == FactoryDamageBypassesTheBus;
+
     /// <summary>Why a listed spell is a partial implementation; null when it is not listed.</summary>
     public static string? Reason(string? name)
     {

@@ -54,6 +54,8 @@ public partial class FactorySpellsInAGameTests
         public bool DeclineCascade { get; init; }
         /// <summary>Yes/no questions containing any of these are answered no.</summary>
         public string[] No { get; init; } = [];
+        /// <summary>Find nothing when this seat searches a library ("may search", CR 701.19a).</summary>
+        public bool DeclineSearch { get; init; }
         /// <summary>Answer card choices with no card (a "you may choose" decline).</summary>
         public bool DeclineChoices { get; init; }
         /// <summary>Cards this seat discards at cleanup (CR 514.1); the rest of
@@ -322,7 +324,7 @@ public partial class FactorySpellsInAGameTests
             else if (Expects(nameof(ChooseLibraryPickCommand)))
             {
                 var pool = p.Candidates ?? p.LibraryView ?? Array.Empty<CardSnapshotDto>();
-                var pick = pool.FirstOrDefault(c => seat.Picks.Contains(c.Name)) ?? pool.FirstOrDefault();
+                var pick = seat.DeclineSearch ? null : pool.FirstOrDefault(c => seat.Picks.Contains(c.Name)) ?? pool.FirstOrDefault();
                 answer = new ChooseLibraryPickCommand(pick?.InstanceId);
             }
             else if (Expects(nameof(ChooseFromRevealedCommand)))

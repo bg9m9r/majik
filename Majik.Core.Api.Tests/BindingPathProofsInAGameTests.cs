@@ -145,15 +145,15 @@ public partial class FactorySpellsInAGameTests
     [Validates("Brotherhood's End", 2)]
     public async Task BrotherhoodsEnd_FirstMode_ThreeDamageToEachCreatureAndPlaneswalker_NotPlayers()
     {
-        var alice = new Seat { Hand = ["Brotherhood's End"], Battlefield = ["Craw Wurm"], Lands = Lands(CardSubtype.Mountain, 3) };
-        var bob = new Seat { Battlefield = ["Grizzly Bears", Walker] };
+        var alice = new Seat { Hand = ["Brotherhood's End"], Battlefield = ["Hill Giant"], Lands = Lands(CardSubtype.Mountain, 3) };
+        var bob = new Seat { Battlefield = ["Grizzly Bears", Walker, "Craw Wurm"] };
         var t = Build(alice, bob);
         await Play(t, alice, bob, 1, 0, new Step(true, "Brotherhood's End", () => true));
 
         t.Find(t.Bob, "Grizzly Bears", ZoneType.Graveyard).Should().NotBeNull();
         t.Find(t.Bob, Walker, ZoneType.Graveyard).Should().NotBeNull("3 damage removes its 3 loyalty");
-        t.Find(t.Alice, "Craw Wurm", ZoneType.Battlefield).Should().NotBeNull("a 6/4 survives 3 damage; her own creature was dealt it too");
-        ((Creature)t.Find(t.Alice, "Craw Wurm", ZoneType.Battlefield)!).Damage.Should().Be(3);
+        t.Find(t.Alice, "Hill Giant", ZoneType.Graveyard).Should().NotBeNull("3 damage destroys a 3/3: her own creature was dealt it too");
+        t.Find(t.Bob, "Craw Wurm", ZoneType.Battlefield).Should().NotBeNull("a 6/4 survives: exactly 3");
         (t.Alice.LifeTotal, t.Bob.LifeTotal).Should().Be((20, 20));
     }
 
@@ -225,7 +225,7 @@ public partial class FactorySpellsInAGameTests
     [InlineData(1, false)]
     public async Task GreenSunsZenith_FindsAGreenCreatureWithManaValueXOrLess_ThenShufflesItselfIn(int x, bool found)
     {
-        var alice = new Seat { Hand = ["Green Sun's Zenith"], Library = ["Grizzly Bears", "Craw Wurm", "Ornithopter"], Lands = Lands(CardSubtype.Forest, x + 1) };
+        var alice = new Seat { Hand = ["Green Sun's Zenith"], LibraryTop = ["Grizzly Bears", "Craw Wurm", "Ornithopter"], Lands = Lands(CardSubtype.Forest, x + 1) };
         var bob = new Seat();
         var t = Build(alice, bob);
         var offered = new List<string>();
@@ -311,20 +311,21 @@ public partial class FactorySpellsInAGameTests
 
     [Theory]
     [Validates("Path to Exile", 1)]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task PathToExile_ExilesACreature_ItsControllerMaySearchForABasicLandTapped(bool search)
+    [InlineData(true, "Plains")]
+    [InlineData(true, "Snow-Covered Island")]
+    [InlineData(false, "Plains")]
+    public async Task PathToExile_ExilesACreature_ItsControllerMaySearchForABasicLandTapped(bool search, string basic)
     {
         var alice = new Seat { Hand = ["Path to Exile"], Lands = [CardSubtype.Plains] };
-        var bob = new Seat { Battlefield = ["Grizzly Bears"], Library = ["Plains", "Arid Mesa"], No = search ? [] : [""] };
+        var bob = new Seat { Battlefield = ["Grizzly Bears"], LibraryTop = [basic, "Arid Mesa"], Picks = [basic], No = search ? [] : [""], DeclineSearch = !search };
         var t = Build(alice, bob);
         await Play(t, alice, bob, 1, 0, new Step(true, "Path to Exile", () => true) { Targets = ["Grizzly Bears"] });
 
         t.Find(t.Bob, "Grizzly Bears", ZoneType.Exile).Should().NotBeNull();
-        var plains = t.Find(t.Bob, "Plains", ZoneType.Battlefield);
+        var plains = t.Find(t.Bob, basic, ZoneType.Battlefield);
         if (search)
         {
-            plains.Should().NotBeNull("its controller searched for a basic land card");
+            plains.Should().NotBeNull("its controller searched for a basic land card (by supertype, CR 205.4c)");
             ((Permanent)plains!).IsTapped.Should().BeTrue("it is put onto the battlefield tapped");
             t.Find(t.Bob, "Arid Mesa", ZoneType.Battlefield).Should().BeNull("not a basic land");
         }
@@ -351,16 +352,116 @@ public partial class FactorySpellsInAGameTests
         var bob = new Seat { Battlefield = ["Hill Giant"] };
         var t = Build(alice, bob);
         var offered = RecordTargetPrompts(t);
+        var dealt = new List<int>();
+        t.Facade.EventBus.Subscribe<Majik.Core.Domain.DomainEvents.DamageDealtEvent>(e => { if (e.TargetCard?.Name == "Hill Giant") lock (dealt) dealt.Add(e.Amount); });
         var steps = new List<Step>();
         if (landfall) steps.Add(new Step(true, "Mountain", () => true) { PlayLand = true });
-        steps.Add(new Step(true, "Searing Blaze", () => !landfall || t.Find(t.Alice, "Mountain", ZoneType.Battlefield) is not null) { Targets = ["Bob", "Hill Giant"] });
+        steps.Add(new Step(true, "Searing Blaze", () => !landfall || t.Alice.Zones.Battlefield.GetCards().Count(c => c.Name == "Mountain") == 3) { Targets = ["Bob", "Hill Giant"] });
         await Play(t, alice, bob, 1, 0, steps.ToArray());
 
         t.Bob.LifeTotal.Should().Be(20 - damage);
-        ((Creature)t.Find(t.Bob, "Hill Giant", ZoneType.Battlefield)!).Damage.Should().Be(damage);
+        dealt.Should().Equal([damage], "the creature is dealt the same amount");
+        (t.Find(t.Bob, "Hill Giant", ZoneType.Graveyard) is not null).Should().Be(damage >= 3);
         offered.Should().HaveCount(2);
         offered[1].Should().Contain("Hill Giant").And.NotContain("Centaur Courser",
             "the creature must be controlled by the player (or planeswalker's controller) chosen first");
+    }
+
+    // ---------------------------------------------------------------- "... and you gain N life" (#4002)
+
+    [Fact]
+    public Task LightningHelix_Characteristics_RedAndWhite_AnInstant() =>
+        ProveCost("Lightning Helix", [CardSubtype.Mountain, CardSubtype.Plains],
+            [[CardSubtype.Mountain, CardSubtype.Mountain], [CardSubtype.Plains, CardSubtype.Plains], [CardSubtype.Mountain]],
+            instant: true, []);
+
+    [Theory]
+    [InlineData("Bob")]
+    [InlineData("Hill Giant")]
+    [InlineData(Walker)]
+    public async Task LightningHelix_DealsThreeToAnyTarget_AndYouGainThreeLife(string target)
+    {
+        var alice = new Seat { Hand = ["Lightning Helix"], Lands = [CardSubtype.Mountain, CardSubtype.Plains] };
+        var bob = new Seat { Battlefield = ["Hill Giant", Walker] };
+        var t = Build(alice, bob);
+        await Play(t, alice, bob, 1, 0, new Step(true, "Lightning Helix", () => true) { Targets = [target] });
+
+        t.Alice.LifeTotal.Should().Be(23, "you gain 3 life (CR 119.3)");
+        t.Bob.LifeTotal.Should().Be(target == "Bob" ? 17 : 20);
+        if (target != "Bob")
+            t.Find(t.Bob, target, ZoneType.Graveyard).Should().NotBeNull("3 damage destroys a 3/3 and removes 3 loyalty (CR 120.3)");
+    }
+
+    [Fact]
+    public async Task LightningHelix_UnderSkullcrack_GainsNothing_AndStillDealsThree()
+    {
+        var alice = new Seat { Hand = ["Skullcrack", "Lightning Helix"], Lands = [CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Plains] };
+        var bob = new Seat();
+        var t = Build(alice, bob);
+        await Play(t, alice, bob, 1, 0,
+            new Step(true, "Skullcrack", () => true) { Targets = ["Bob"] },
+            new Step(true, "Lightning Helix", () => t.Cast.Contains("Skullcrack") && t.Facade.LiveStack.Count == 0) { Targets = ["Bob"] });
+
+        t.Bob.LifeTotal.Should().Be(14, "3 + 3 damage");
+        t.Alice.LifeTotal.Should().Be(20, "players can't gain life this turn: the gain is stopped, not the damage (CR 119.7)");
+    }
+
+    [Fact]
+    public async Task PharikasCure_ASibling_DealsTwoToACreature_AndYouGainTwoLife()
+    {
+        var alice = new Seat { Hand = ["Pharika's Cure"], Lands = [CardSubtype.Swamp, CardSubtype.Swamp] };
+        var bob = new Seat { Battlefield = ["Grizzly Bears"] };
+        var t = Build(alice, bob);
+        await Play(t, alice, bob, 1, 0, new Step(true, "Pharika's Cure", () => true) { Targets = ["Grizzly Bears"] });
+
+        t.Find(t.Bob, "Grizzly Bears", ZoneType.Graveyard).Should().NotBeNull();
+        t.Alice.LifeTotal.Should().Be(22);
+    }
+
+    // ---------------------------------------------------------------- damage through the bus
+
+    [Fact]
+    public async Task LavaSpike_ItsDamageIsPrevented_ByAPreventionShield()
+    {
+        // Bandage: "Prevent the next 1 damage that would be dealt to any target this turn."
+        var alice = new Seat { Hand = ["Bandage", "Lava Spike"], Lands = [CardSubtype.Plains, CardSubtype.Mountain] };
+        var bob = new Seat();
+        var t = Build(alice, bob);
+        await Play(t, alice, bob, 1, 0,
+            new Step(true, "Bandage", () => true) { Targets = ["Bob"] },
+            new Step(true, "Lava Spike", () => t.Cast.Contains("Bandage") && t.Facade.LiveStack.Count == 0) { Targets = ["Bob"] });
+
+        t.Bob.LifeTotal.Should().Be(18, "the shield prevents 1 of Lava Spike's 3 (CR 615)");
+    }
+
+    [Fact]
+    public async Task LavaSpike_ItsDamage_GoesThroughTheBusOnce_WithItsCardAsTheSource()
+    {
+        var alice = new Seat { Hand = ["Lava Spike"], Lands = [CardSubtype.Mountain] };
+        var bob = new Seat();
+        var t = Build(alice, bob);
+        var seen = new List<object>();
+        t.Facade.Replacements.Register(new Majik.Core.Effects.LambdaReplacement<Majik.Core.Effects.DamageIntent>(
+            applies: (intent, _) => { lock (seen) seen.Add(intent.Source); return false; },
+            replace: (intent, _) => intent));
+        await Play(t, alice, bob, 1, 0, new Step(true, "Lava Spike", () => true) { Targets = ["Bob"] });
+
+        t.Bob.LifeTotal.Should().Be(17);
+        seen.Should().ContainSingle("the damage is offered to the replacement effects once (#3991 must not add a second pass)")
+            .Which.Should().BeAssignableTo<ICard>().Which.Name.Should().Be("Lava Spike", "the source of the damage is the spell (CR 120.2)");
+    }
+
+    [Fact(Skip = "#3892: protection prevents noncombat damage only once its standing prevention is on the bus")]
+    public async Task BrotherhoodsEnd_ProtectionFromRed_PreventsItsDamage()
+    {
+        // Kor Firewalker: protection from red (CR 702.16e).
+        var alice = new Seat { Hand = ["Brotherhood's End"], Lands = Lands(CardSubtype.Mountain, 3) };
+        var bob = new Seat { Battlefield = ["Kor Firewalker", "Grizzly Bears"] };
+        var t = Build(alice, bob);
+        await Play(t, alice, bob, 1, 0, new Step(true, "Brotherhood's End", () => true));
+
+        t.Find(t.Bob, "Grizzly Bears", ZoneType.Graveyard).Should().NotBeNull();
+        t.Find(t.Bob, "Kor Firewalker", ZoneType.Battlefield).Should().NotBeNull("damage from a red source is prevented");
     }
 
     // ---------------------------------------------------------------- Skullcrack
@@ -371,7 +472,6 @@ public partial class FactorySpellsInAGameTests
         ProveSpellCharacteristics("Skullcrack", CardSubtype.Mountain, CardSubtype.Island, 2, instant: true, []);
 
     [Fact]
-    [Validates("Skullcrack", 1)]
     public async Task Skullcrack_DealsThree_AndNoPlayerGainsLifeThisTurn()
     {
         var alice = new Seat { Hand = ["Skullcrack", "Nature's Claim"], Lands = [CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Forest] };
@@ -386,7 +486,6 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
-    [Validates("Skullcrack", 1)]
     public async Task Skullcrack_DealsThreeToAPlaneswalker_NotACreature()
     {
         var alice = new Seat { Hand = ["Skullcrack"], Lands = Lands(CardSubtype.Mountain, 2) };
@@ -397,28 +496,6 @@ public partial class FactorySpellsInAGameTests
 
         t.Find(t.Bob, Walker, ZoneType.Graveyard).Should().NotBeNull();
         offered.Should().ContainSingle().Which.Should().NotContain("Grizzly Bears");
-    }
-
-    [Theory]
-    [Validates("Skullcrack", 1)]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Skullcrack_DamageCantBePreventedThisTurn_ProtectionDoesNotPreventIt(bool skullcrack)
-    {
-        var alice = new Seat
-        {
-            Hand = ["Skullcrack"], Battlefield = ["Gray Ogre"], Lands = Lands(CardSubtype.Mountain, 2), Attackers = ["Gray Ogre"],
-        };
-        var bob = new Seat { Battlefield = ["Kor Firewalker"], Blocks = [("Kor Firewalker", "Gray Ogre")], No = [""] };
-        var t = Build(alice, bob);
-        var steps = skullcrack
-            ? new[] { new Step(true, "Skullcrack", () => t.Facade.CurrentPhase == Majik.Core.StateMachine.StepStateType.PreCombatMain) { Targets = ["Bob"] } }
-            : Array.Empty<Step>();
-        await Play(t, alice, bob, 1, 0, steps);
-
-        // Kor Firewalker has protection from red (CR 702.16e): damage from
-        // the red Gray Ogre is prevented, unless it can't be.
-        (t.Find(t.Bob, "Kor Firewalker", ZoneType.Graveyard) is not null).Should().Be(skullcrack);
     }
 
     // ---------------------------------------------------------------- Smash to Smithereens

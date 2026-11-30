@@ -64,11 +64,6 @@ public static class CleansingWildfireFactory
     public const string CardName = "Cleansing Wildfire";
     public const string Slug = "cleansing-wildfire";
 
-    // CR 305.6 — basic land names used by the compensation search.
-    private static readonly HashSet<string> BasicLandNames =
-        new(StringComparer.OrdinalIgnoreCase)
-        { "Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes" };
-
     /// <summary>Build the card shape from the embedded JSON definition.</summary>
     public static Sorcery Create(Player owner)
     {
@@ -182,7 +177,7 @@ public static class CleansingWildfireFactory
         if (!wantsToSearch) return;
 
         var candidates = landController.Zones.Library.GetCards()
-            .Where(c => c.HasType(CardType.Land) && BasicLandNames.Contains(c.Name))
+            .Where(c => Majik.Core.Cards.BasicLand.Is(c))
             .ToList();
 
         if (candidates.Count == 0)

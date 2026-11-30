@@ -48,7 +48,9 @@ public static partial class NamedSpellDefinitions
     /// below a template that accounts for the card's whole text (those
     /// templates carry the engine's later fixes, and a card proved through
     /// one keeps it) and above none: it is how a card whose text no template
-    /// fully covers (#3538) stays castable with its whole behaviour.
+    /// fully covers (#3538) stays castable with its whole behaviour. The
+    /// function returns null when the context lacks a service the builder
+    /// requires (a bind outside a game), so the caller tries the next path.
     /// </summary>
     public static bool TryGetAdapted(string name, out Func<SpellBindContext, SpellDefinition> definition)
     {

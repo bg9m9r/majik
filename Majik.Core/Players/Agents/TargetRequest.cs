@@ -55,6 +55,15 @@ namespace Majik.Core.Players.Agents;
 /// picks from this one's pool, and a repeated pick makes the cast illegal
 /// (CR 601.2c).
 /// </para>
+///
+/// <para>
+/// <see cref="ControlledByRequest"/> (default = null) is the index of an
+/// earlier request whose pick names whose permanent this one must be: "target
+/// creature that player or that planeswalker's controller controls" (Searing
+/// Blaze). <c>TargetCollection.CollectAsync</c> keeps only the candidates
+/// controlled by the earlier pick (a player, or a planeswalker's controller),
+/// CR 115.1 / 601.2c.
+/// </para>
 /// </summary>
 public sealed record TargetRequest(
     string Description,
@@ -66,7 +75,8 @@ public sealed record TargetRequest(
     int? PrintedMinTargets = null,
     int? ModeIndex = null,
     IRebindableGatherer? RebindableGatherer = null,
-    int? DistinctFromRequest = null)
+    int? DistinctFromRequest = null,
+    int? ControlledByRequest = null)
 {
     /// <summary>
     /// agatha-mother-of-runes-style-candidate-gatherer-controller-rebind —

@@ -82,7 +82,8 @@ public static class SearingBlazeFactory
     public static SpellDefinition BuildSpellDefinition(
         Player controller,
         Func<TurnState?> turnStateResolver,
-        Func<object, object> resolver)
+        Func<object, object> resolver,
+        Majik.Core.Effects.ReplacementBus? replacements = null, Majik.Core.Stack.Stack? stack = null, Majik.Core.Events.IEventBus? eventBus = null)
     {
         ArgumentNullException.ThrowIfNull(controller);
         ArgumentNullException.ThrowIfNull(turnStateResolver);
@@ -94,10 +95,10 @@ public static class SearingBlazeFactory
             TargetRequests: new[]
             {
                 new TargetRequest("target player or planeswalker", 1, 1, Array.Empty<object>()),
-                // V1: targeting prompt cannot express "controlled by the
-                // previous target's controller" — the constraint is enforced
-                // at the agent/caller level, not at TargetRequest declaration.
-                new TargetRequest("target creature", 1, 1, Array.Empty<object>()),
+                // "target creature that player or that planeswalker's
+                // controller controls" (CR 601.2c): only creatures controlled
+                // by the first target's player are candidates.
+                new TargetRequest("target creature", 1, 1, Array.Empty<object>(), ControlledByRequest: 0),
             },
             EffectFactory: chosen =>
             {
@@ -110,8 +111,12 @@ public static class SearingBlazeFactory
                         var amount = IsLandfallActive(controller, turnStateResolver)
                             ? LandfallDamage
                             : BaseDamage;
-                        Fx.DealDamageAny(playerOrPw, amount);
-                        Fx.DealDamageAny(creature, amount);
+                        Majik.Core.CardData.SpellTemplates.Templates.Damage.DamageSpellFactory.Deal(replacements, stack, eventBus, controller, playerOrPw, amount);
+                        // CR 608.2b — a creature no longer controlled by that
+                        // player is an illegal target: it is dealt nothing.
+                        var named = Majik.Core.Targeting.TargetCollection.ControllerNamedBy(playerOrPw);
+                        if (creature is Permanent perm && ReferenceEquals(perm.Controller ?? perm.Owner, named))
+                            Majik.Core.CardData.SpellTemplates.Templates.Damage.DamageSpellFactory.Deal(replacements, stack, eventBus, controller, creature, amount);
                     }),
                 };
             });

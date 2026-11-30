@@ -107,6 +107,16 @@ public static class TargetCollection
                 live = live.Where(c => !earlier.Contains(c)).ToList();
             }
 
+            // CR 601.2c — "target creature that player controls": only the
+            // permanents controlled by the earlier request's pick (a player,
+            // or a planeswalker's controller) are candidates.
+            if (req.ControlledByRequest is { } by && by >= 0 && by < collected.Count)
+            {
+                var controllers = collected[by].Select(ControllerNamedBy).Where(p => p != null).ToList();
+                live = live.Where(c => c is Permanent perm
+                    && controllers.Any(p => ReferenceEquals(perm.Controller ?? perm.Owner, p))).ToList();
+            }
+
             // CR 601.2c / 602.2b — an agent that can only pick from the offered
             // pool can't answer a required request whose pool is too small: the
             // action is illegal, so reverse it now rather than raise a prompt
@@ -255,6 +265,15 @@ public static class TargetCollection
     /// <see cref="TargetRequest.CandidatesSynthesized"/> so a bot keeps its
     /// label defaults within it (#3667).
     /// </summary>
+    /// <summary>The player a "that player" / "that planeswalker's controller"
+    /// reference names: the player, or a planeswalker's controller.</summary>
+    internal static Majik.Core.Players.Player? ControllerNamedBy(object pick) => pick switch
+    {
+        Majik.Core.Players.Player p => p,
+        Permanent perm => perm.Controller ?? perm.Owner,
+        _ => null,
+    };
+
     internal static IReadOnlyList<object> ResolveLivePool(
         TargetRequest req, GameContext ctx, bool synthesizeWhenEmpty = true)
     {

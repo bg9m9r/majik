@@ -65,11 +65,6 @@ public static class SettleTheWreckageFactory
     public const string CardName = "Settle the Wreckage";
     public const string PrintedManaCost = "{2}{W}{W}";
 
-    /// <summary>Basic land names per CR 305.6.</summary>
-    private static readonly HashSet<string> BasicLandNames =
-        new(StringComparer.OrdinalIgnoreCase)
-        { "Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes" };
-
     /// <summary>
     /// Build a Settle the Wreckage instant owned and controlled by
     /// <paramref name="owner"/>. Card shape only — wire the resolve body
@@ -196,7 +191,7 @@ public static class SettleTheWreckageFactory
         for (var i = 0; i < count; i++)
         {
             var candidates = player.Zones.Library.GetCards()
-                .Where(c => c.HasType(CardType.Land) && BasicLandNames.Contains(c.Name))
+                .Where(c => Majik.Core.Cards.BasicLand.Is(c))
                 .ToList();
             if (candidates.Count == 0) break;
 

@@ -96,11 +96,13 @@ public sealed class NamedSpellDefinitionGenerator : IIncrementalGenerator
             string? best = null;
             var bestCount = -1;
             var bestLive = false;
+            var bestNeeds = new List<string>();
             foreach (var m in cls.GetMembers(builder).OfType<IMethodSymbol>())
             {
                 if (!m.IsStatic || m.DeclaredAccessibility != Accessibility.Public
                     || m.ReturnType.Name != "SpellDefinition" || m.IsGenericMethod) continue;
                 var args = new List<string>();
+                var needs = new List<string>();
                 var live = false;
                 var ok = true;
                 foreach (var p in m.Parameters)
@@ -108,13 +110,21 @@ public sealed class NamedSpellDefinitionGenerator : IIncrementalGenerator
                     var arg = Argument(p, ref live);
                     if (arg is null) { ok = false; break; }
                     if (arg.Length > 0) args.Add(p.Name + ": " + arg);
+                    if (arg.StartsWith("ctx.") && arg.EndsWith("!")) needs.Add(arg.Substring(0, arg.Length - 1) + " is null");
                 }
                 if (!ok || args.Count <= bestCount) continue;
                 bestCount = args.Count;
                 bestLive = live;
+                bestNeeds = needs;
                 best = typeName + "." + builder + "(" + string.Join(", ", args) + ")";
             }
             if (best is null) continue;
+            // A context without a service the builder requires (a bind outside
+            // a game: legality checks, inventories) gets no definition (null),
+            // and the factory goes on to the next binding path, rather than a
+            // builder that throws.
+            if (bestNeeds.Count > 0)
+                best = "(" + string.Join(" || ", bestNeeds) + ") ? null! : " + best;
             return bestLive
                 ? "ctx => { var live = new global::Majik.Core.CardData.LiveResolution(); return global::Majik.Core.CardData.LiveResolution.Attach(" + best + ", live); }"
                 : "ctx => " + best;

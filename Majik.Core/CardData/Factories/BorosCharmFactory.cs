@@ -102,7 +102,8 @@ public static class BorosCharmFactory
         Player caster,
         Func<object, object> targetResolver,
         IReadOnlyList<Player> allPlayers,
-        ContinuousEffectsService? continuousEffects = null)
+        ContinuousEffectsService? continuousEffects = null,
+        Majik.Core.Effects.ReplacementBus? replacements = null, Majik.Core.Stack.Stack? stack = null, Majik.Core.Events.IEventBus? eventBus = null)
     {
         ArgumentNullException.ThrowIfNull(caster);
         ArgumentNullException.ThrowIfNull(targetResolver);
@@ -150,7 +151,8 @@ public static class BorosCharmFactory
                     switch (raw)
                     {
                         case ModeDamage:
-                            effectsOut.Add(BuildDamageEffect(p, targetResolver));
+                            effectsOut.Add(BuildDamageEffect(p, targetResolver,
+                                (target, n) => Majik.Core.CardData.SpellTemplates.Templates.Damage.DamageSpellFactory.Deal(replacements, stack, eventBus, caster, target, n)));
                             break;
                         case ModeIndestructible:
                             effectsOut.Add(BuildIndestructibleEffect(caster, continuousEffects));
@@ -170,7 +172,8 @@ public static class BorosCharmFactory
 
     private static IEffect BuildDamageEffect(
         ChosenSpellParams p,
-        Func<object, object> resolver) =>
+        Func<object, object> resolver,
+        Action<object, int> deal) =>
         new Effect($"Boros Charm — deals {DamageAmount} damage to target player or planeswalker", () =>
         {
             if (p.Targets.Count <= ModeDamage) return;
@@ -182,7 +185,7 @@ public static class BorosCharmFactory
             // this mode; other types are a no-op.
             if (resolved is Player || resolved is Planeswalker)
             {
-                Fx.DealDamageAny(resolved, DamageAmount);
+                deal(resolved, DamageAmount);
             }
         });
 
@@ -197,19 +200,27 @@ public static class BorosCharmFactory
         {
             if (continuousEffects == null) return;
 
-            // CR 613.1f / 702.12 — grant indestructible until end of turn to
-            // every creature the caster controls on the battlefield.
-            // GrantKeywordUntilEndOfTurnEffect targets Creature objects; for
-            // non-creature permanents (lands, artifacts, enchantments) the
-            // EOT keyword grant path is not yet wired — same limitation as
-            // SelflessSpiritFactory (creatures-only scope in v1).
-            foreach (var creature in caster.Zones.Battlefield
+            // CR 613.1f / 702.12 — "Permanents you control gain indestructible
+            // until end of turn": every permanent, not only creatures. A
+            // creature gets the keyword grant combat and SBAs read; any other
+            // permanent gets the ability itself, which destruction reads.
+            foreach (var permanent in caster.Zones.Battlefield
                 .GetCards()
-                .OfType<Creature>()
+                .OfType<Permanent>()
                 .ToList())
             {
-                continuousEffects.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(creature, "Indestructible"));
+                if (permanent is Creature creature)
+                {
+                    continuousEffects.Register(
+                        new GrantKeywordUntilEndOfTurnEffect(creature, "Indestructible"));
+                    continue;
+                }
+                var grant = new GrantAbilityEffect(
+                    permanent, permanent,
+                    new KeywordAbility("Indestructible", permanent, caster),
+                    expiresAtEndOfTurn: true);
+                continuousEffects.Register(grant);
+                grant.Sync();
             }
         });
 

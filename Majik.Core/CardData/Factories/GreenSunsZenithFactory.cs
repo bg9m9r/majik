@@ -192,6 +192,14 @@ public static class GreenSunsZenithFactory
                         var ownerPlayer = card.Owner ?? caster;
                         var fromZone = card.Zone;
                         if (fromZone == ZoneType.Library) return;
+                        // In a game the spell is on the stack: it leaves the
+                        // stack for its owner's library, shuffled (CR 608.2n),
+                        // instead of the graveyard.
+                        if (fromZone == ZoneType.Stack && card is Card spellCard)
+                        {
+                            spellCard.MarkShuffleIntoLibraryOnResolution();
+                            return;
+                        }
                         if (zoneService != null)
                         {
                             zoneService.MoveCard(card, fromZone, ZoneType.Library, ownerPlayer);
