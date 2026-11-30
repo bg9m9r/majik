@@ -128,8 +128,8 @@ public sealed class ExileUntilSourceLeaves
         var hostZoneChanges = (host as Card)?.ZoneChangeCount;
 
         TakeOut(card, owner);
+        // The exile zone's add commits the move through the zone funnel.
         owner.Zones.Exile.AddCard(card);
-        card.SetZone(ZoneType.Exile);
         // A replacement may have sent it elsewhere (CR 614): then it is not
         // exiled with the source and nothing returns.
         if (card.Zone != ZoneType.Exile) return false;
@@ -173,7 +173,8 @@ public sealed class ExileUntilSourceLeaves
             // A card exiled from a hand (Brain Maggot) returns to its owner's hand.
             h.Owner.Zones.Exile.RemoveCard(card);
             h.Owner.Zones.GetZone(h.From).AddCard(card);
-            card.SetZone(h.From);
+            // A hand add is not funnelled yet (#3932): set the zone.
+            if (card.Zone != h.From) card.SetZone(h.From);
             return;
         }
 
@@ -191,7 +192,6 @@ public sealed class ExileUntilSourceLeaves
 
         h.Owner.Zones.Exile.RemoveCard(card);
         h.Owner.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
         // CR 610.3 — "under its owner's control".
         if (card is Card returned) returned.ChangeController(h.Owner);
         if (host != null && card is Permanent aura) aura.AttachTo(host);
