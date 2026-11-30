@@ -130,9 +130,9 @@ public static class KilnFiendFactory
                 && (e.Spell.Card.HasType(CardType.Instant)
                     || e.Spell.Card.HasType(CardType.Sorcery)));
 
-            var pump = new Effect(
+            var pump = Effect.WithContext(
                 $"{CardName}: +{PumpAmount}/+0 until end of turn (cast instant or sorcery)",
-                () => effects.Register(new KilnFiendPumpEffect(card)));
+                rc => ResolvingGame.Effects(rc, effects).Register(new KilnFiendPumpEffect(card)));
 
             var trigger = new TriggeredAbility(
                 source: card,

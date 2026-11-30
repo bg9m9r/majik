@@ -124,12 +124,12 @@ public static class BrimazKingOfOreskosFactory
         // CR 508.3g — "Whenever Brimaz attacks, create a 1/1 white Cat Soldier
         // creature token with vigilance that's attacking."
         // ----------------------------------------------------------------
-        var attackEffect = new Effect(
+        var attackEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 white Cat Soldier (vigilance) attacking",
-            () =>
+            rc =>
             {
                 var token = TokenFactory.CreateOnBattlefield(
-                    CatSoldierSpec(), card.Controller ?? owner, zones);
+                    CatSoldierSpec(), card.Controller ?? owner, ResolvingGame.Zones(rc, zones));
                 // CR 508.3g — splice the token into the in-progress combat as
                 // tapped and attacking the same defender. No-combat fallback:
                 // token stays on the battlefield not attacking.
@@ -156,12 +156,12 @@ public static class BrimazKingOfOreskosFactory
         // ----------------------------------------------------------------
         Permanent? capturedBlockedAttacker = null;
 
-        var blockEffect = new Effect(
+        var blockEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 white Cat Soldier (vigilance) blocking that creature",
-            () =>
+            ctx =>
             {
                 var token = TokenFactory.CreateOnBattlefield(
-                    CatSoldierSpec(), card.Controller ?? owner, zones);
+                    CatSoldierSpec(), card.Controller ?? owner, ResolvingGame.Zones(ctx, zones));
                 // CR 509.1h — splice the token in as a token already blocking
                 // the same attacker Brimaz blocked. No-combat fallback (or the
                 // attacker already left combat): token stays on the battlefield

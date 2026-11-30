@@ -229,9 +229,9 @@ public static class TersaLightshatterFactory
         var condition = new EventTriggerCondition<AttackersDeclaredEvent>(
             (e, _) => IsSelfAmongAttackers(e, card));
 
-        var attackEffect = new Effect(
+        var attackEffect = Effect.WithContext(
             $"{CardName}: on attack (≥{GraveyardThreshold} cards in graveyard), exile a random graveyard card; you may play it this turn",
-            () => ResolveAttackTrigger(card, owner, eventBus));
+            rc => ResolveAttackTrigger(card, owner, ResolvingGame.EventBus(rc, eventBus)));
 
         var attackTrigger = new TriggeredAbility(
             source: card,

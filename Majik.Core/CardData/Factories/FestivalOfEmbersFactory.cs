@@ -178,9 +178,9 @@ public static class FestivalOfEmbersFactory
         // (CR 701.16a). The sacrifice is the EFFECT here (not a cost), so it is
         // performed in the resolution closure.
         // ----------------------------------------------------------------
-        var sacEffect = new Effect(
+        var sacEffect = Effect.WithContext(
             $"{CardName}: sacrifice this enchantment",
-            () => SacrificeSelf(card, owner, eventBus));
+            rc => SacrificeSelf(card, owner, ResolvingGame.EventBus(rc, eventBus)));
 
         card.AddAbility(new ActivatedAbility(
             source: card,

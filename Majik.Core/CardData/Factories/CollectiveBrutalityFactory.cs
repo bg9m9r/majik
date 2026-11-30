@@ -207,7 +207,7 @@ public static class CollectiveBrutalityFactory
         Func<object, object> resolver,
         IPlayerAgent? agent,
         IEventBus? eventBus) =>
-        new Effect("Collective Brutality — opponent reveals hand; discard an instant/sorcery", () =>
+        Effect.WithContext("Collective Brutality — opponent reveals hand; discard an instant/sorcery", rc =>
         {
             if (p.Targets.Count <= ModeDiscard) return;
             var slot = p.Targets[ModeDiscard];
@@ -215,7 +215,7 @@ public static class CollectiveBrutalityFactory
             if (resolver(slot[0]) is not Player victim) return;
 
             // CR 701.16 — reveal the target opponent's hand.
-            using var revealedHand = RevealHelper.RevealHand(eventBus, victim, CardName);
+            using var revealedHand = RevealHelper.RevealHand(ResolvingGame.EventBus(rc, eventBus), victim, CardName);
 
             // CR 700.2 — "You choose an instant or sorcery card from it."
             var eligible = victim.Zones.Hand.GetCards()

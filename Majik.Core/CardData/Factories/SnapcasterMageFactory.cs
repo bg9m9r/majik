@@ -103,10 +103,11 @@ public static class SnapcasterMageFactory
         var condition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Snapcaster Mage — target instant or sorcery in your graveyard gains flashback until end of turn (cost = its mana cost)",
-            () =>
+            rc =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 if (etb == null) return;
                 var chosen = etb.ChosenTargets;
                 if (chosen.Count == 0 || chosen[0].Count == 0) return;
@@ -128,16 +129,16 @@ public static class SnapcasterMageFactory
                 // and clear the grant when the first Cleanup step fires.
                 // No bus → no auto-cleanup (factory was built shape-only;
                 // callers manage EOT manually).
-                if (eventBus == null) return;
+                if (eventBusInPlay == null) return;
 
                 Action<StepStartedEvent>? handler = null;
                 handler = (e) =>
                 {
                     if (e.StepType != StepStateType.Cleanup) return;
                     target.ClearRuntimeFlashback();
-                    if (handler != null) eventBus.Unsubscribe(handler);
+                    if (handler != null) eventBusInPlay.Unsubscribe(handler);
                 };
-                eventBus.Subscribe(handler);
+                eventBusInPlay.Subscribe(handler);
             });
 
         etb = new TriggeredAbility(

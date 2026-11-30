@@ -149,7 +149,7 @@ public static class CynicalLonerFactory
         // ----------------------------------------------------------------
         var survivalEffect = new Effect(
             $"{CardName}: Survival — may search library for a card → graveyard, then shuffle",
-            ctx => ResolveSurvivalAsync(card, owner, zoneService, ctx));
+            ctx => ResolveSurvivalAsync(card, owner, ResolvingGame.Zones(ctx, zoneService), ctx));
 
         var survivalTrigger = new TriggeredAbility(
             source: card,

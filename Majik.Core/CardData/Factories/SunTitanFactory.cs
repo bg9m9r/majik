@@ -115,7 +115,7 @@ public static class SunTitanFactory
         // triggers on the reanimated permanent fire (CR 603.6a).
         // ----------------------------------------------------------------
         IEffect BuildReanimateEffect(string label) =>
-            new Effect(label, () => ReanimatePermanentPick(owner, zoneService, maxManaValue: 3));
+            Effect.WithContext(label, rc => ReanimatePermanentPick(owner, ResolvingGame.Zones(rc, zoneService), maxManaValue: 3));
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.1.

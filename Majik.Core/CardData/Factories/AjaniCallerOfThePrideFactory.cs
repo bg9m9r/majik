@@ -151,7 +151,7 @@ public static class AjaniCallerOfThePrideFactory
         // -- −8: Create X 2/2 white Cat creature tokens, X = your life total. --
         // CR 606 (loyalty) + CR 111 (token creation). X is read at resolution
         // (CR 608.2). A non-positive life total mints nothing.
-        ajani.AddAbility(new LoyaltyAbility(ajani, -8, () =>
+        ajani.AddAbility(new LoyaltyAbility(ajani, -8, rc =>
         {
             var controller = ajani.Controller ?? owner;
             var x = controller.LifeTotal;
@@ -167,7 +167,7 @@ public static class AjaniCallerOfThePrideFactory
 
             for (var i = 0; i < x; i++)
             {
-                TokenFactory.CreateOnBattlefield(spec, controller, zones);
+                TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(rc, zones));
             }
         }));
 

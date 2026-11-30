@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 
@@ -37,12 +38,9 @@ namespace Majik.Core.CardData.Factories;
 ///       reference to the exiled card AND its owner is captured in a
 ///       per-Portable-Hole closure shared with the LTB ability.</item>
 ///   </list>
-/// - <b>LTB triggered ability</b> (CR 603.6c / CR 603.10c): fires whenever
-///   Portable Hole moves OUT of the battlefield (any destination — covers
-///   dies + bounce + flicker, matching "leaves the battlefield" wording, same
-///   posture as Banishing Light / Skyclave Apparition). On resolve: if a card
-///   was exiled and is still in exile, it is returned to the battlefield under
-///   its owner's control (CR 110.2 — Controller := Owner on the way back).
+/// - <b>The return</b> (CR 610.3): <see cref="Majik.Core.Primitives.ExileUntilSourceLeaves"/>
+///   returns the card at once when Portable Hole leaves the battlefield; nothing is
+///   exiled if Portable Hole has left before its ability resolves (CR 610.3c).
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Legality prompt</b>: CR 601.2c target selection is supplied by the
@@ -87,9 +85,11 @@ public static class PortableHoleFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        // Shared closure: ETB writes, LTB reads.
-        ICard? exiled = null;
-        Player? exiledOwner = null;
+        // #4120 — "exile … until this leaves the battlefield": the shared
+        // mechanism exiles only while Portable Hole is still the object its ability
+        // triggered for (CR 610.3c, 400.7) and returns the card at once when
+        // it leaves (CR 610.3).
+        var until = ExileUntilSourceLeaves.For(card, owner, triggers);
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a / CR 701.21.
@@ -104,9 +104,6 @@ public static class PortableHoleFactory
             $"{card.Name}: exile target nonland permanent an opponent controls with mv ≤ 2 (CR 701.21)",
             () =>
             {
-                // CR 610.3c — "exile … until this leaves the battlefield": if it
-                // has already left, nothing is exiled.
-                if (card.Zone != ZoneType.Battlefield) return;
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
                 if (chosen.Count == 0 || chosen[0].Count == 0) return;
@@ -121,19 +118,8 @@ public static class PortableHoleFactory
                 // CR 202.3 — printed "mana value 2 or less" cap.
                 if (target.ManaCostValue.TotalValue > MaxTargetManaValue) return;
 
-                // CR 701.21 — exile (Battlefield → Exile). Routed through the
-                // target's owner's zones — same posture as Banishing Light /
-                // Skyclave Apparition.
-                var targetOwner = target.Owner;
-                if (targetOwner != null)
-                {
-                    targetOwner.Zones.Battlefield.RemoveCard(target);
-                    targetOwner.Zones.Exile.AddCard(target);
-                }
-                target.SetZone(ZoneType.Exile);
-
-                exiled = target;
-                exiledOwner = targetOwner;
+                // CR 701.21 — exile until Portable Hole leaves.
+                until.Exile(etbTrigger, target);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -155,44 +141,6 @@ public static class PortableHoleFactory
 
         card.AddAbility(etbTrigger);
         triggers?.RegisterTriggeredAbility(etbTrigger);
-
-        // ----------------------------------------------------------------
-        // LTB triggered ability — CR 603.6c / CR 603.10c.
-        //   "until this artifact leaves the battlefield" — when this leaves,
-        //   return the exiled card to the battlefield under its owner's
-        //   control.
-        // ----------------------------------------------------------------
-        var ltbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card)
-                      && e.FromZone == ZoneType.Battlefield);
-
-        var ltbEffect = new Effect(
-            $"{card.Name}: return the exiled card to the battlefield under its owner's control",
-            () =>
-            {
-                if (exiled == null || exiledOwner == null) return;
-                // CR 400.7 — if the exiled card has since left exile, skip.
-                if (exiled.Zone != ZoneType.Exile) return;
-
-                exiledOwner.Zones.Exile.RemoveCard(exiled);
-                exiledOwner.Zones.Battlefield.AddCard(exiled);
-                exiled.SetZone(ZoneType.Battlefield);
-                // CR 110.2 — "under its owner's control" maps Controller :=
-                // Owner on the way back.
-                if (exiled is Card returned) returned.ChangeController(exiledOwner);
-            });
-
-        var ltbTrigger = new TriggeredAbility(
-            source: card,
-            controller: owner,
-            condition: ltbCondition,
-            effects: new IEffect[] { ltbEffect },
-            // CR 603.6d — LTB triggers see the permanent as it last existed on
-            // the battlefield (same "looks back" semantics as Banishing Light).
-            activeZones: new[] { ZoneType.Battlefield });
-
-        card.AddAbility(ltbTrigger);
-        triggers?.RegisterTriggeredAbility(ltbTrigger);
 
         return card;
     }

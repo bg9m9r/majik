@@ -144,13 +144,13 @@ public static class MostValuableSlayerFactory
         });
 
         TriggeredAbility? attackTrigger = null;
-        var pumpEffect = new Effect(
+        var pumpEffect = Effect.WithContext(
             $"{CardName}: target attacking creature gets +{PowerBonus}/+{ToughnessBonus} and gains first strike until end of turn",
-            () =>
+            rc =>
             {
                 var combat = capturedCombat;
                 capturedCombat = null;
-                ResolveAttackTrigger(attackTrigger, combat, card, owner, continuousEffects, attackTargetResolver);
+                ResolveAttackTrigger(attackTrigger, combat, card, owner, ResolvingGame.Effects(rc, continuousEffects), attackTargetResolver);
             });
 
         attackTrigger = new TriggeredAbility(
