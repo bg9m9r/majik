@@ -22,9 +22,9 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
 
     // Shrink-only: lower these as spells leave the list; never raise them.
     private const int UnimplementedCount = 2406;
-    private const int ImplementedCount = 90;
+    private const int ImplementedCount = 89;
     private const int BuiltInDeckCount = 19;
-    private const int KeptForTheBusCount = 52;
+    private const int KeptForTheBusCount = 51;
 
     [Fact]
     public void EverySpellBoundWithTextLeftOver_IsListed_AndEveryListedSpellStillIs()

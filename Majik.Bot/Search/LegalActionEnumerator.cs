@@ -94,6 +94,13 @@ internal static class LegalActionEnumerator
                     // Ballista at X = 0 dies; a Chalice at 0 locks nothing).
                     if (cast.AlternativeCost is null && XCastRule.WastesTheCard(ctx, self, cast.Card)) continue;
                     break;
+                // CR 701.34 — an ability that only proliferates is offered only
+                // when it is worth its cost (ProliferateActivationPolicy): never
+                // a card discarded for a lone +1/+1 counter.
+                case PriorityAction.ActivateAbility { Ability: var proliferating }
+                    when ProliferateActivationPolicy.OnlyProliferates(proliferating)
+                        && !ProliferateActivationPolicy.WorthActivating(proliferating, self, ctx.AllPlayers):
+                    continue;
                 // #3699 — not when the only target left is a permanent its
                 // own cost sacrifices (Ghost Quarter aimed at itself).
                 case PriorityAction.ActivateAbility { Ability: ActivatedAbility sacrificing }

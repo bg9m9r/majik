@@ -54,7 +54,7 @@ public sealed class SelfFightTemplate : ISpellTemplate
                 {
                     if (target is not Creature c) return;
                     var power = c.Power;
-                    if (power > 0) c.TakeDamage(power);
+                    if (power > 0) Majik.Core.Primitives.Fx.DealDamageFrom(c, c, power);
                 }) };
             });
     }
