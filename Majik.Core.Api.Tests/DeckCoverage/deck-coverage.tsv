@@ -246,7 +246,7 @@ DimirMidrange	main	Darkslick Shores	1	works
 DimirMidrange	main	Drown in the Loch	2	works	
 DimirMidrange	main	Fatal Push	4	works	
 DimirMidrange	main	Flooded Strand	3	works	
-DimirMidrange	main	Force of Despair	2	works	
+DimirMidrange	main	Force of Despair	2	cast changes nothing	resolved with no change to the game
 DimirMidrange	main	Force of Negation	3	works	
 DimirMidrange	main	Gloomlake Verge	1	works	
 DimirMidrange	main	Island	2	works	
@@ -563,7 +563,7 @@ MonoBlackMidrange	main	Castle Locthwain	3	works
 MonoBlackMidrange	main	Dauthi Voidwalker	2	cannot tell	line 1 Shadow; line 2 If a card would be put into an opponent's graveyard from ...; line 3 {T}, Sacrifice this creature: Choose an exiled card an op...
 MonoBlackMidrange	main	Fatal Push	4	works	
 MonoBlackMidrange	main	Fell the Profane	4	cannot tell	line 1 (no oracle text in the card data)
-MonoBlackMidrange	main	Force of Despair	3	works	
+MonoBlackMidrange	main	Force of Despair	3	cast changes nothing	resolved with no change to the game
 MonoBlackMidrange	main	Graveyard Trespasser	2	cannot tell	line 1 (no oracle text in the card data)
 MonoBlackMidrange	main	Inquisition of Kozilek	2	works	
 MonoBlackMidrange	main	March of Wretched Sorrow	3	cannot tell	line 1 As an additional cost to cast this spell, you may exile a...

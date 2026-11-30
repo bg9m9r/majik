@@ -75,13 +75,14 @@ public sealed class SweepDescription
     ];
 
     private static readonly Regex AfterAllOrEach = new(
-        @"\b(?:each|all)\s+(?<desc>[^.\n]*?)(?=\s+and\s+each\b|\s+gets?\s+[+-]\d|\s*[.\n]|$)",
+        @"\b(?:each|all)\s+(?<desc>[^.\n]*?)(?=\s+and\s+each\b|\s+gets?\s+[+-]\d|\s*,\s*where\b|\s*[.\n]|$)",
         RegexOptions.IgnoreCase);
 
     /// <summary>The words after the first "all" / "each" at or after
     /// <paramref name="from"/> in <paramref name="oracleText"/>, up to the
-    /// end of the clause ("and each player", "get -N/-N" and the sentence
-    /// end close it); null when there is none.</summary>
+    /// end of the clause ("and each player", "get -N/-N", a
+    /// definition of X (", where X is ...") and the sentence end close it);
+    /// null when there is none.</summary>
     public static string? DescriptionAt(string oracleText, int from)
     {
         var m = AfterAllOrEach.Match(oracleText, from);

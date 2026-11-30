@@ -27,7 +27,7 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 | Boros Energy | 35 | 21 | 4 | 10 | no |
 | Boros Land Destruction | 28 | 21 | 1 | 6 | no |
 | Burn | 28 | 26 | 0 | 2 | no |
-| Dimir Midrange | 32 | 25 | 4 | 3 | no |
+| Dimir Midrange | 32 | 24 | 5 | 3 | no |
 | Domain Zoo | 32 | 26 | 3 | 3 | no |
 | Eldrazi Broodscale | 26 | 18 | 2 | 6 | no |
 | Eldrazi Ramp | 33 | 23 | 5 | 5 | no |
@@ -37,7 +37,7 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 | Grixis Reanimator | 28 | 24 | 2 | 2 | no |
 | Gruul Broodscale | 28 | 22 | 2 | 4 | no |
 | Living End | 31 | 27 | 1 | 3 | no |
-| Mono-Black Midrange | 21 | 11 | 1 | 9 | no |
+| Mono-Black Midrange | 21 | 10 | 2 | 9 | no |
 | Neobrand | 28 | 19 | 4 | 5 | no |
 | Prowess | 28 | 23 | 2 | 3 | no |
 | Rhinos | 31 | 26 | 1 | 4 | no |

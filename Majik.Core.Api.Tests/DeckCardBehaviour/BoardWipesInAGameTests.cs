@@ -170,4 +170,27 @@ public sealed class BoardWipesInAGameTests
         BothSides(alice, bob, "Grizzly Bears", ZoneType.Exile, "a creature dealt damage this way that would die is exiled");
         BothSides(alice, bob, "Hazoret the Fervent", ZoneType.Battlefield, "indestructible, 3 damage to a 5/4");
     }
+
+    [Fact]
+    public async Task DestroyAll_ForceOfDespair_TakesOnlyCreaturesThatEnteredThisTurn()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Grizzly Bears", "Force of Despair"], Battlefield: [.. Lands, "Hill Giant"]),
+            new Seat(Battlefield: [.. Lands, "Hill Giant"]));
+        var bears = t.In(t.Alice, ZoneType.Hand, "Grizzly Bears");
+        var force = t.In(t.Alice, ZoneType.Hand, "Force of Despair");
+        var giants = new[] { t.In(t.Alice, ZoneType.Battlefield, "Hill Giant"), t.In(t.Bob, ZoneType.Battlefield, "Hill Giant") };
+        (ZoneType Bears, ZoneType[] Giants)? after = null;
+
+        await t.RunAsync(t.InMain(
+            () => LiveTable.Cast(bears),
+            () => LiveTable.Cast(force),
+            () => { after = (bears.Zone, giants.Select(g => g.Zone).ToArray()); return null; }));
+
+        t.Problems.Should().BeEmpty();
+        after.Should().NotBeNull("both spells resolved and the main phase went on");
+        after!.Value.Bears.Should().Be(ZoneType.Graveyard, "the Bears entered the battlefield this turn");
+        after.Value.Giants.Should().OnlyContain(z => z == ZoneType.Battlefield,
+            "creatures already on the battlefield, on either side, did not enter this turn");
+    }
 }
