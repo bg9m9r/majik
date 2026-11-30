@@ -39,12 +39,12 @@ public class VindicateTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void Vindicate_IsSorcery_AtCostWBB()
+    public void Vindicate_IsSorcery_AtCost1WB()
     {
         var card = VindicateFactory.Create(_alice);
 
         card.Name.Should().Be("Vindicate");
-        card.ManaCost.Should().Be("{W}{B}{B}");
+        card.ManaCost.Should().Be("{1}{W}{B}");
         card.HasType(CardType.Sorcery).Should().BeTrue();
         card.Owner.Should().BeSameAs(_alice);
         card.Controller.Should().BeSameAs(_alice);
@@ -58,7 +58,7 @@ public class VindicateTests
         card.Should().BeOfType<Sorcery>();
         card.Name.Should().Be("Vindicate");
         card.HasType(CardType.Sorcery).Should().BeTrue();
-        card.ManaCost.Should().Be("{W}{B}{B}");
+        card.ManaCost.Should().Be("{1}{W}{B}");
         card.Owner.Should().BeSameAs(_alice);
     }
 

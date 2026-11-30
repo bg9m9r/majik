@@ -54,7 +54,7 @@ public class RamunapExcavatorFactoryTests
         var excavator = RamunapExcavatorFactory.Create(_alice);
 
         excavator.Name.Should().Be("Ramunap Excavator");
-        excavator.ManaCost.Should().Be("{1}{G}{G}");
+        excavator.ManaCost.Should().Be("{2}{G}");
         excavator.HasType(CardType.Creature).Should().BeTrue();
         excavator.HasSubtype(CardSubtype.Snake).Should().BeTrue();
         excavator.HasSubtype(CardSubtype.Cleric).Should().BeTrue();
