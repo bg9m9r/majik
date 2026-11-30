@@ -878,9 +878,11 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // CR 601.2f — the same single calculation the cast pays, for the way
         // of casting the bot proposed (an alternative cost when it chose one).
         var alternative = _lastProposed == source.InstanceId ? _lastProposedAlternative : null;
-        var nonXCost = Majik.Core.Costs.CostReduction
-            .TotalCost(source, ctx.Self, ctx.AllPlayers, alternative).CheapestTotal;
-        var available = Math.Max(0, untapped - nonXCost);
+        // The largest X whose TOTAL (X added, then every tax, reduction and
+        // minimum such as Trinisphere) the untapped sources cover: the same
+        // function the client's bot uses.
+        var available = Majik.Core.Costs.CostReduction.LargestAffordableX(
+            source, ctx.Self, ctx.AllPlayers, total => total.CheapestTotal <= untapped, upTo: untapped, alternative) ?? 0;
 
         // Lethal-face heuristic: if there's an opponent at low life and the
         // card likely deals X damage, aim for exact-lethal.
