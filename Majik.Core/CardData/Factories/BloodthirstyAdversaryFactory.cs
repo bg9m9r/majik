@@ -203,7 +203,8 @@ public static class BloodthirstyAdversaryFactory
                     Description: $"up to {n} target instant and/or sorcery card(s) with mana value {MaxTargetManaValue} or less from your graveyard",
                     MinTargets: 0,
                     MaxTargets: n,
-                    LegalCandidates: legal.Cast<object>().ToList(),
+                    // #3982 — the shared targetability filter (graveyard cards have no hexproof, CR 115.4).
+                    LegalCandidates: Majik.Core.Targeting.TargetCollection.TargetableOnly(legal.Cast<object>().ToList(), controller, null),
                     Intent: BotIntent.Reanimate);
 
                 var chosen = await ctx.Agent

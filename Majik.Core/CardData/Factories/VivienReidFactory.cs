@@ -157,20 +157,13 @@ public static class VivienReidFactory
         // creature with the Flying keyword (CR 702.9). MoveToGraveyard with
         // ZoneMoveReason.Destroy respects indestructible (CR 702.12b) and
         // regeneration (CR 701.15c).
-        vivien.AddAbility(new LoyaltyAbility(vivien, Minus3Loyalty, () =>
-        {
-            var candidates = targetResolver?.Invoke();
-            if (candidates == null) return;
-            foreach (var p in candidates)
-            {
-                if (p == null) continue;
-                if (p.Zone != ZoneType.Battlefield) continue;
-                if (!IsDestroyTarget(p)) continue;
-
-                OracleSpellBinder.MoveToGraveyard(p, ZoneMoveReason.Destroy);
-                return; // "target" — a single permanent.
-            }
-        }));
+        // #3919 — the target is chosen as the ability is activated (CR
+        // 602.2b); the resolver is the legacy direct-activation fallback.
+        vivien.AddAbility(TargetedLoyalty.Create(vivien, Minus3Loyalty,
+            LoyaltyTarget.Permanent("Destroy target artifact, enchantment, or creature with flying", BotIntent.Removal,
+                (p, _) => IsDestroyTarget(p)),
+            (_, targets) => OracleSpellBinder.MoveToGraveyard((Permanent)targets[0], ZoneMoveReason.Destroy),
+            () => targetResolver?.Invoke()));
 
         // -- −8: You get an emblem with "Creatures you control get +2/+2 and
         //    have vigilance, trample, and indestructible." -------------------

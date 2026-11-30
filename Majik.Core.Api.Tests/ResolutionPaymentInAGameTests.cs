@@ -325,7 +325,14 @@ public sealed class ResolutionPaymentInAGameTests
             });
 
         t.Problems.Should().ContainSingle("the empty answer is refused, once")
-            .Which.Should().Contain("cannot pay {3} for Mana Leak");
+            .Which.Should().Contain("Auto-pay will not sacrifice Treasure");
+        // #3916 — the resolution's mana prompt says what can pay and why auto-pay cannot.
+        PromptDto prompt;
+        lock (t.Prompts) prompt = t.Prompts.First(p => p.PlayerId == t.Alice.Id && p.ManaPayment?.SourceName == "Mana Leak");
+        prompt.ManaPayment!.AutoPayAvailable.Should().BeFalse();
+        prompt.ManaPayment.AutoPayUnavailableReason.Should().NotBeNull();
+        prompt.ManaPayment.PayableSources.Should().NotBeNull()
+            .And.Contain(src => src.PermanentId == treasure.InstanceId, "the Treasure can pay and is listed");
         t.Alice.Zones.Battlefield.GetCards().Should().Contain(c => c.Name == "Grizzly Bears", "she paid with the Treasure");
         treasure.Zone.Should().NotBe(ZoneType.Battlefield);
     }

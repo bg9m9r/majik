@@ -181,11 +181,13 @@ public static class SpellCopier
         for (var slot = 0; slot < requests.Count; slot++)
         {
             var request = requests[slot];
-            var candidates = request.ResolveCandidates(game);
+            // #3982 — new targets for the copy must be targetable (CR 707.10c, 115.4).
+            var candidates = Majik.Core.Targeting.TargetCollection.TargetableOnly(
+                request.ResolveCandidates(game), copy.Controller, copy.Card);
             // Materialize candidates for the prompt (CandidateGatherer ⇒ live pool).
-            var promptRequest = candidates == request.LegalCandidates
+            var promptRequest = candidates == request.LegalCandidates && request.CandidateGatherer is null
                 ? request
-                : request.WithCandidates(candidates);
+                : request.OfferOnly(candidates);
 
             var picks = await agent
                 .ChooseTargetsAsync(game, promptRequest, ct)
