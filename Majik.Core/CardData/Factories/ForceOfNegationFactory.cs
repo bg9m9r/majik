@@ -37,28 +37,14 @@ public static class ForceOfNegationFactory
     public static Instant Create(Player owner) =>
         (Instant)CardDefRuntime.Build(Define(), owner);
 
-    /// <summary>Build the "counter target noncreature spell" SpellDefinition.
-    /// Mirrors <c>CounterSpellFactory.CounterTypedSpell(requireNonCreature: true)</c>
-    /// — inlined here so the named-card factory is fully self-contained.</summary>
+    /// <summary>Build the "counter target noncreature spell. If that spell is
+    /// countered this way, exile it instead of putting it into its owner's
+    /// graveyard" SpellDefinition: the typed counter the template binds
+    /// (<see cref="Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterSpellFactory"/>),
+    /// with the countered spell exiled (CR 701.6a, 614.1a). The type is checked
+    /// again on resolution (CR 608.2b).</summary>
     public static SpellDefinition BuildDefinition(Func<object, object> targetResolver, Majik.Core.Stack.Stack? stack) =>
-        new(
-            Modes: Array.Empty<string>(),
-            HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest("target noncreature spell", 1, 1, Array.Empty<object>()) },
-            EffectFactory: p =>
-            {
-                var raw = p.Targets[0][0];
-                var resolved = targetResolver(raw);
-                return new IEffect[]
-                {
-                    new Effect("Force of Negation — counter target noncreature spell", () =>
-                    {
-                        if (stack == null || resolved is not ISpell spell) return;
-                        // CR 608.2b — if the target is illegal at resolution
-                        // (i.e. a creature spell), do nothing.
-                        if (spell.Card.HasType(CardType.Creature)) return;
-                        OracleSpellBinder.CounterSpell(stack, spell);
-                    }),
-                };
-            });
+        Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterSpellFactory.CounterTypedSpell(
+            targetResolver, stack, requireNonCreature: true, destination: ZoneType.Exile,
+            targetDescription: "target noncreature spell");
 }

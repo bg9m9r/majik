@@ -1129,6 +1129,22 @@ public class Card : ICard
     public void ClearReturnToHandOnResolution() => ReturnToHandOnResolution = false;
 
     /// <summary>
+    /// CR 608.2n / 701.24 — "Shuffle this card into its owner's library" on an
+    /// instant or sorcery (Green Sun's Zenith, the Beacons and Zeniths): the
+    /// spell goes to its owner's library as it leaves the stack, and that
+    /// library is shuffled, instead of the move to the graveyard. Set during
+    /// resolution and consumed by <see cref="Majik.Core.Services.StackResolver"/>
+    /// when it moves the spell; cleared there so a later cast starts clean.
+    /// </summary>
+    public bool ShuffleIntoLibraryOnResolution { get; private set; }
+
+    /// <summary>Mark this spell to be shuffled into its owner's library as it leaves the stack.</summary>
+    public void MarkShuffleIntoLibraryOnResolution() => ShuffleIntoLibraryOnResolution = true;
+
+    /// <summary>Clear the shuffle-into-library sentinel once the move has consumed it.</summary>
+    public void ClearShuffleIntoLibraryOnResolution() => ShuffleIntoLibraryOnResolution = false;
+
+    /// <summary>
     /// CR 702.44 — distinct colors of mana actually spent to pay this
     /// card's cast cost (colored pips + colored mana used to satisfy
     /// generic). Stamped by
@@ -2241,6 +2257,7 @@ public class Card : ICard
         PendingCastX = src.PendingCastX;
         SelfManagesEntersWithCounters = src.SelfManagesEntersWithCounters;
         ReturnToHandOnResolution = src.ReturnToHandOnResolution;
+        ShuffleIntoLibraryOnResolution = src.ShuffleIntoLibraryOnResolution;
         PendingCastColors = src.PendingCastColors;
         PendingCastColorCounts = src.PendingCastColorCounts;
         PendingCastUncounterable = src.PendingCastUncounterable;
