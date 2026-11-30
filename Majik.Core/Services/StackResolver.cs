@@ -252,6 +252,16 @@ public class StackResolver
                 card.SetController(spell.Controller);
             }
         }
+
+        // CR 701.24 — the spell shuffled into its owner's library: then shuffle it.
+        if (card is Card shuffledIn && shuffledIn.ShuffleIntoLibraryOnResolution)
+        {
+            shuffledIn.ClearShuffleIntoLibraryOnResolution();
+            if (destinationZone == ZoneType.Library && card.Owner is { } owner)
+            {
+                Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(owner, "shuffled into its owner's library on resolution");
+            }
+        }
     }
 
     /// <summary>
@@ -279,6 +289,12 @@ public class StackResolver
         // CR 608.3 override — a spell whose resolution returned ITSELF to its
         // owner's hand (Recross the Paths clash-win). Consume the per-cast
         // sentinel so a later cast / recast from hand starts clean.
+        // CR 608.2n — "Shuffle this card into its owner's library".
+        if (card is Card shuffled && shuffled.ShuffleIntoLibraryOnResolution)
+        {
+            return ZoneType.Library;
+        }
+
         if (card is Card concreteCard && concreteCard.ReturnToHandOnResolution)
         {
             concreteCard.ClearReturnToHandOnResolution();

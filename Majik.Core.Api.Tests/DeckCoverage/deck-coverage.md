@@ -19,30 +19,30 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 
 | Deck | Cards | Works | Defects | Cannot tell | Fully working |
 |---|---|---|---|---|---|
-| Affinity | 28 | 17 | 4 | 7 | no |
-| Azorius Blink | 29 | 26 | 0 | 3 | no |
-| Azorius Control | 31 | 25 | 2 | 4 | no |
-| Azorius Lotus Belcher | 26 | 13 | 2 | 11 | no |
-| Belcher | 24 | 12 | 2 | 10 | no |
+| Affinity | 28 | 14 | 5 | 9 | no |
+| Azorius Blink | 29 | 25 | 1 | 3 | no |
+| Azorius Control | 31 | 22 | 5 | 4 | no |
+| Azorius Lotus Belcher | 26 | 10 | 3 | 13 | no |
+| Belcher | 24 | 11 | 3 | 10 | no |
 | Boros Energy | 35 | 21 | 4 | 10 | no |
-| Boros Land Destruction | 28 | 21 | 1 | 6 | no |
+| Boros Land Destruction | 28 | 20 | 2 | 6 | no |
 | Burn | 28 | 26 | 0 | 2 | no |
-| Dimir Midrange | 32 | 26 | 3 | 3 | no |
-| Domain Zoo | 32 | 26 | 3 | 3 | no |
+| Dimir Midrange | 32 | 23 | 5 | 4 | no |
+| Domain Zoo | 32 | 24 | 5 | 3 | no |
 | Eldrazi Broodscale | 26 | 18 | 1 | 7 | no |
-| Eldrazi Ramp | 33 | 23 | 4 | 6 | no |
+| Eldrazi Ramp | 33 | 20 | 5 | 8 | no |
 | Eldrazi Tron | 29 | 19 | 1 | 9 | no |
-| Esper Blink | 30 | 23 | 2 | 5 | no |
-| Goryo's Vengeance | 31 | 29 | 2 | 0 | no |
-| Grixis Reanimator | 28 | 24 | 2 | 2 | no |
-| Gruul Broodscale | 28 | 22 | 1 | 5 | no |
-| Living End | 31 | 27 | 1 | 3 | no |
-| Mono-Black Midrange | 21 | 11 | 1 | 9 | no |
-| Neobrand | 28 | 19 | 4 | 5 | no |
-| Prowess | 28 | 23 | 2 | 3 | no |
-| Rhinos | 31 | 26 | 1 | 4 | no |
-| Ruby Storm | 33 | 24 | 5 | 4 | no |
-| Sultai Midrange | 27 | 22 | 1 | 4 | no |
+| Esper Blink | 30 | 21 | 3 | 6 | no |
+| Goryo's Vengeance | 31 | 27 | 3 | 1 | no |
+| Grixis Reanimator | 28 | 23 | 3 | 2 | no |
+| Gruul Broodscale | 28 | 21 | 2 | 5 | no |
+| Living End | 31 | 25 | 2 | 4 | no |
+| Mono-Black Midrange | 21 | 10 | 2 | 9 | no |
+| Neobrand | 28 | 18 | 4 | 6 | no |
+| Prowess | 28 | 19 | 6 | 3 | no |
+| Rhinos | 31 | 25 | 2 | 4 | no |
+| Ruby Storm | 33 | 20 | 7 | 6 | no |
+| Sultai Midrange | 27 | 20 | 3 | 4 | no |
 | Yawgmoth | 30 | 25 | 0 | 5 | no |
 
 Counts are distinct cards (main deck and sideboard together), not copies.

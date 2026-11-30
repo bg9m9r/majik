@@ -277,14 +277,18 @@ public static class AbilityPresence
         if (hit is not null)
         {
             markers.Remove(hit);
-            // #3871 — a marker bound from the card data that no reader
-            // enforces and nothing builds is a label, not a working keyword.
-            // Protection works only through a ProtectionAbility (counted
-            // above), so its bare marker is always a label. Other keywords a
-            // factory may wire without an ability object this judge can see
-            // (Sunburst's counters, an Aura's enchant) stay "cannot tell".
-            if (!KeywordMarkers.IsLabelOnly(card, hit))
-                return new LineVerdict(l, Presence.Present, "keyword marker");
+            // #3871 / #3963 — a keyword is present only when an engine
+            // mechanism proven by a real-game test enforces it for this card
+            // (KeywordEnforcement). A marker bound from the card data that no
+            // reader enforces and nothing builds is a label. Protection works
+            // only through a ProtectionAbility (counted above), so its bare
+            // marker is always a label. Other keywords a factory may wire
+            // without a proven mechanism (Sunburst's counters, an Aura's
+            // enchant, a factory's own marker) stay "cannot tell".
+            if (KeywordEnforcement.EnforcedBy(card, hit.Keyword) is { } mechanism)
+                return new LineVerdict(l, Presence.Present, "keyword enforced by " + mechanism);
+            if (!KeywordMarkers.IsLabelOnly(card, hit) && !hit.FromCardData)
+                return new LineVerdict(l, Presence.CannotTell, "keyword marker the factory typed; no proven mechanism enforces it");
             return string.Equals(k, "Protection", StringComparison.OrdinalIgnoreCase)
                    || !Majik.Core.CardData.Factories.ImplementedCardNames.Contains(card.Name)
                 ? new LineVerdict(l, Presence.Absent, "label only: nothing reads or builds this keyword")

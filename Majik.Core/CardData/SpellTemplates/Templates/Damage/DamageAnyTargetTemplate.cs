@@ -8,7 +8,7 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Damage;
 public sealed class DamageAnyTargetTemplate : ISpellTemplate
 {
     private static readonly Regex Pattern = new(
-        @"deals?\s+(?<n>\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+damage\s+to\s+any\s+target",
+        @"deals?\s+(?<n>\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+damage\s+to\s+any\s+target(?:\s+and\s+you\s+gain\s+(?<gain>\d+|one|two|three|four|five|six|seven|eight|nine|ten|x)\s+life)?",
         RegexOptions.IgnoreCase);
 
     public int Priority => 50;
@@ -21,13 +21,14 @@ public sealed class DamageAnyTargetTemplate : ISpellTemplate
     public IReadOnlyDictionary<string, string>? TryExtractParams(string oracleText)
     {
         var m = Pattern.Match(oracleText);
-        return m.Success
-            ? new Dictionary<string, string> { ["n"] = m.Groups["n"].Value }
-            : null;
+        if (!m.Success) return null;
+        var p = new Dictionary<string, string> { ["n"] = m.Groups["n"].Value };
+        if (m.Groups["gain"].Success) p["gain"] = m.Groups["gain"].Value;
+        return p;
     }
 
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
-        DamageSpellFactory.DamageAnySpell(
+        DamageSpellFactory.AndYouGainLife(DamageSpellFactory.DamageAnySpell(
             SpellTemplateHelpers.WordToInt(@params["n"]), ctx.Resolver,
-            ctx.Replacements, ctx.Caster, ctx.EventBus, ctx.Stack);
+            ctx.Replacements, ctx.Caster, ctx.EventBus, ctx.Stack), ctx.Caster, @params);
 }

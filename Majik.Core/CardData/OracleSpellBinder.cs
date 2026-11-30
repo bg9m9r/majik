@@ -255,6 +255,7 @@ public static class OracleSpellBinder
         Majik.Core.Abilities.TriggerManager? triggers,
         Majik.Core.Events.IEventBus? eventBus,
         Majik.Core.Services.ZoneService? zones,
+        bool allowPartial = true,
         Majik.Core.Cards.ICard? card = null)
     {
         ArgumentNullException.ThrowIfNull(entity);
@@ -264,7 +265,7 @@ public static class OracleSpellBinder
         // names the spell as a source (Deflecting Palm's return damage) has it.
         return Registry.TryBind(new SpellBindContext(
             entity, caster, resolver, effects, stack, replacements,
-            triggers, eventBus, zones, card));
+            triggers, eventBus, zones, card), allowPartial);
     }
 
     /// <summary>

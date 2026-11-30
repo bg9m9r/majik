@@ -71,11 +71,6 @@ public static class DemolitionFieldFactory
 {
     public const string CardName = "Demolition Field";
 
-    // Basic land names per CR 305.6.
-    private static readonly HashSet<string> BasicLandNames =
-        new(StringComparer.OrdinalIgnoreCase)
-        { "Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes" };
-
     /// <summary>Construct Demolition Field owned and controlled by
     /// <paramref name="owner"/>.</summary>
     public static Land Create(Player owner)
@@ -175,7 +170,7 @@ public static class DemolitionFieldFactory
         if (player == null) return;
 
         var candidates = player.Zones.Library.GetCards()
-            .Where(c => c.HasType(CardType.Land) && BasicLandNames.Contains(c.Name))
+            .Where(c => Majik.Core.Cards.BasicLand.Is(c))
             .ToList();
 
         ICard? pick = null;
