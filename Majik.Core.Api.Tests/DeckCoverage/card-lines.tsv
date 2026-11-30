@@ -22,7 +22,7 @@ Allosaurus Rider	2	Static	cannot tell	the permanent never reached the battlefiel
 Ancient Stirrings	1	SpellText	judged by the cast	spell text: judged by the cast	Look at the top five cards of your library. You may reveal a colorless card from among them and put it into your hand. Then put the rest on the bottom of your library in any order.
 Anger of the Gods	1	SpellText	judged by the cast	spell text: judged by the cast	Anger of the Gods deals 3 damage to each creature. If a creature dealt damage this way would die this turn, exile it instead.
 Arcbound Ravager	1	Activated	present	activated: resolved and changed the game	Sacrifice an artifact: Put a +1/+1 counter on this creature.
-Arcbound Ravager	2	Keyword:Modular	cannot tell	keyword marker the factory typed; no proven mechanism enforces it	Modular 1
+Arcbound Ravager	2	Keyword:Modular	present	keyword enforced by keyword trigger	Modular 1
 Archon of Cruelty	1	Keyword:Flying	present	on the creature in play	Flying
 Archon of Cruelty	2	Triggered	present	triggered ability	Whenever this creature enters or attacks, target opponent sacrifices a creature or planeswalker of their choice, discards a card, and loses 3 life. You draw a card and gain 3 life.
 Arena of Glory	1	Static	present	entered untapped (the condition holds)	This land enters tapped unless you control a Mountain.
@@ -180,7 +180,7 @@ Emrakul, the Promised End	2	Triggered	present	triggered ability	When you cast th
 Emrakul, the Promised End	3	Keyword:Flying	present	on the creature in play	Flying, trample, protection from instants
 Emrakul, the Promised End	3	Keyword:Trample	present	on the creature in play	Flying, trample, protection from instants
 Emrakul, the Promised End	3	Keyword:Protection	present	protection ability	Flying, trample, protection from instants
-Emry, Lurker of the Loch	1	Keyword:Affinity	cannot tell	marker from the card data only; the factory's wiring is not judged here	Affinity for artifacts
+Emry, Lurker of the Loch	1	Keyword:Affinity	present	keyword enforced by cost reduction	Affinity for artifacts
 Emry, Lurker of the Loch	2	Triggered	present	triggered ability	When Emry enters, mill four cards.
 Emry, Lurker of the Loch	3	Activated	present	activated: resolved and changed the game	{T}: Choose target artifact card in your graveyard. You may cast that card this turn.
 Endurance	1	Keyword:Flash	present	offered as a response	Flash
@@ -305,7 +305,7 @@ Kataki, War's Wage	1	Static	present	static ability or continuous effect	All arti
 Ketria Triome	1	Static	present	entered tapped	This land enters tapped.
 Ketria Triome	2	Keyword:Cycling	present	activated: resolved and changed the game	Cycling {3}
 Kitchen Finks	1	Triggered	present	triggered ability	When this creature enters, you gain 2 life.
-Kitchen Finks	2	Keyword:Persist	cannot tell	keyword marker the factory typed; no proven mechanism enforces it	Persist
+Kitchen Finks	2	Keyword:Persist	present	keyword enforced by keyword trigger	Persist
 Kor Firewalker	1	Keyword:Protection	present	protection ability	Protection from red
 Kor Firewalker	2	Triggered	present	triggered ability	Whenever a player casts a red spell, you may gain 1 life.
 Kozilek's Command	1	SpellText	judged by the cast	spell text: judged by the cast	Choose two —
@@ -316,7 +316,7 @@ Kozilek's Command	5	SpellText	judged by the cast	spell text: judged by the cast	
 Kozilek's Return	1	Keyword:Devoid	present	colourless	Devoid
 Kozilek's Return	2	SpellText	judged by the cast	spell text: judged by the cast	Kozilek's Return deals 2 damage to each creature.
 Kozilek's Return	3	Triggered	present	triggered ability	Whenever you cast an Eldrazi creature spell with mana value 7 or greater, you may exile this card from your graveyard. If you do, this card deals 5 damage to each creature.
-Krang, Master Mind	1	Keyword:Affinity	cannot tell	keyword marker the factory typed; no proven mechanism enforces it	Affinity for artifacts
+Krang, Master Mind	1	Keyword:Affinity	present	keyword enforced by cost reduction	Affinity for artifacts
 Krang, Master Mind	2	Triggered	present	triggered ability	When Krang enters, if you have fewer than four cards in hand, draw cards equal to the difference.
 Krang, Master Mind	3	Static	absent	its condition holds but it is 1/4, its printed size	Krang gets +1/+0 for each other artifact you control.
 Laboratory Maniac	1	Static	cannot tell	no object of its shape; left over: 2 event handlers	If you would draw a card while your library has no cards in it, you win the game instead.
@@ -366,7 +366,7 @@ Mistrise Village	3	Activated	absent	activated: resolved with no change	{U}, {T}:
 Misty Rainforest	1	Activated	present	activated: resolved and changed the game	{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle.
 Molten Rain	1	SpellText	judged by the cast	spell text: judged by the cast	Destroy target land. If that land was nonbasic, Molten Rain deals 2 damage to the land's controller.
 Monastery Swiftspear	1	Keyword:Haste	present	on the creature in play	Haste
-Monastery Swiftspear	2	Keyword:Prowess	present	keyword enforced by binder trigger	Prowess
+Monastery Swiftspear	2	Keyword:Prowess	present	keyword enforced by keyword trigger	Prowess
 Monumental Henge	1	Static	present	entered untapped (the condition holds)	This land enters tapped unless you control a Plains.
 Monumental Henge	2	Mana	present	mana ability	{T}: Add {W}.
 Monumental Henge	3	Activated	cannot tell	no object of its shape; left over: 3 event handlers	{2}{W}{W}, {T}: Look at the top five cards of your library. You may reveal a historic card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.
@@ -735,4 +735,4 @@ Xander's Lounge	2	Keyword:Cycling	present	activated: resolved and changed the ga
 Yawgmoth, Thran Physician	1	Keyword:Protection	present	protection ability	Protection from Humans
 Yawgmoth, Thran Physician	2	Activated	present	activated: resolved and changed the game	Pay 1 life, Sacrifice another creature: Put a -1/-1 counter on up to one target creature and draw a card.
 Yawgmoth, Thran Physician	3	Activated	cannot tell	no object of its shape; left over: 2 event handlers	{B}{B}, Discard a card: Proliferate.
-Young Wolf	1	Keyword:Undying	present	keyword enforced by binder trigger	Undying
+Young Wolf	1	Keyword:Undying	present	keyword enforced by keyword trigger	Undying

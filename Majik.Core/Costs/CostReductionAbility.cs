@@ -68,6 +68,10 @@ public class CostReductionAbility : IAbility
 
     public string Description { get; }
 
+    /// <summary>#3963: the printed keyword this reduction is (affinity,
+    /// CR 702.41), or null. <see cref="Abilities.KeywordEnforcement"/> reads it.</summary>
+    public string? KeywordName { get; init; }
+
     public CostReductionAbility(int perInstance, Func<ICard, bool> predicate, string description)
     {
         if (perInstance <= 0) throw new ArgumentOutOfRangeException(nameof(perInstance));
@@ -108,7 +112,7 @@ public class CostReductionAbility : IAbility
     }
 
     public static CostReductionAbility AffinityFor(CardType type) =>
-        new(1, c => c.HasType(type), $"Affinity for {type.ToString().ToLowerInvariant()}s");
+        new(1, c => c.HasType(type), $"Affinity for {type.ToString().ToLowerInvariant()}s") { KeywordName = "Affinity" };
 }
 
 /// <summary>

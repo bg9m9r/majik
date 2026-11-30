@@ -54,7 +54,7 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
-    [Majik.Core.Api.Tests.DeckValidation.ProvesKeywordMechanism("kicker", "Orim's Chant", "Kicker")]
+    [Majik.Core.Api.Tests.DeckValidation.ProvesKeywordMechanism("kicker cost offered", "Orim's Chant", "Kicker")]
     public async Task OrimsChant_Kicked_CreaturesCantAttackThisTurn()
     {
         var alice = new Seat { Hand = ["Orim's Chant"], Lands = Lands(CardSubtype.Plains, 3), AutoPay = true };

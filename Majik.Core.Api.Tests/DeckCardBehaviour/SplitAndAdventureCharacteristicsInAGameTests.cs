@@ -121,7 +121,7 @@ public sealed class SplitAndAdventureCharacteristicsInAGameTests
     }
 
     [Fact]
-    [Majik.Core.Api.Tests.DeckValidation.ProvesKeywordMechanism("binder trigger", "Monastery Swiftspear", "Prowess")]
+    [Majik.Core.Api.Tests.DeckValidation.ProvesKeywordMechanism("keyword trigger", "Monastery Swiftspear", "Prowess")]
     public async Task PettyTheft_TriggersProwess()
     {
         var t = LiveTable.Create(new Seat(Hand: new[] { "Brazen Borrower" }, Battlefield: new[] { "Island", "Island", "Monastery Swiftspear" }),

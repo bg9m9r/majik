@@ -731,15 +731,6 @@
           "name": {
             "type": "string"
           },
-          "notEnforcedKeywords": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "null",
-              "array"
-            ]
-          },
           "power": {
             "format": "int32",
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -773,6 +764,15 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "unprovenKeywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
           }
         },
         "required": [

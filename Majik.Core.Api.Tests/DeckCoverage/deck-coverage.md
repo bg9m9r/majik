@@ -19,8 +19,8 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 
 | Deck | Cards | Works | Defects | Cannot tell | Fully working |
 |---|---|---|---|---|---|
-| Affinity | 28 | 13 | 4 | 11 | no |
-| Azorius Blink | 29 | 25 | 0 | 4 | no |
+| Affinity | 28 | 15 | 4 | 9 | no |
+| Azorius Blink | 29 | 26 | 0 | 3 | no |
 | Azorius Control | 31 | 25 | 2 | 4 | no |
 | Azorius Lotus Belcher | 26 | 11 | 2 | 13 | no |
 | Belcher | 24 | 12 | 2 | 10 | no |

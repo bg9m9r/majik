@@ -127,16 +127,15 @@ public sealed record CardSnapshotDto(
     // keywords. Empty for a card with none, for a face-down permanent to a
     // player who may not look at it beyond what its face-down state grants,
     // and null only from constructions predating this field.
-    // #3963 — only the keywords the engine acts on; printed keywords it does
-    // not enforce are in NotEnforcedKeywords instead.
+    // #3963 — only the keywords a real-game test proves the engine enforces;
+    // the card's other printed keywords are in UnprovenKeywords instead.
     IReadOnlyList<string>? Keywords = null,
-    // #3963 — keywords the card prints that the engine does not enforce (a
-    // marker bound from the card data that no reader acts on and nothing on
-    // the card builds: Faithless Salvaging's rebound, Yawgmoth's protection
-    // from Humans). A client shows them as printed text, not as working
-    // keywords. Empty when every printed keyword works; null only from
-    // constructions predating this field.
-    IReadOnlyList<string>? NotEnforcedKeywords = null);
+    // #3963 — keywords the card prints with no proof that the engine
+    // enforces them; they may work (Ward, Rebound, Living weapon, Exalted).
+    // A client shows them as printed text, not as proven keywords. Empty when
+    // every printed keyword is proven; null only from constructions
+    // predating this field.
+    IReadOnlyList<string>? UnprovenKeywords = null);
 
 public sealed record AbilityDto(string Kind, string Description, Guid? Id = null);
 

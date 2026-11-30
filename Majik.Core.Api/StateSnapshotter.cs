@@ -239,7 +239,7 @@ public static class StateSnapshotter
             Counters: f.Counters,
             ImprintedCards: imprinted,
             Keywords: keywords.Enforced,
-            NotEnforcedKeywords: keywords.NotEnforced);
+            UnprovenKeywords: keywords.Unproven);
     }
 
     /// <summary>
@@ -277,7 +277,7 @@ public static class StateSnapshotter
             ImprintedCards: imprinted,
             IsFaceDown: true,
             Keywords: keywords.Enforced,
-            NotEnforcedKeywords: keywords.NotEnforced,
+            UnprovenKeywords: keywords.Unproven,
             FaceDownCard: looks && !ReferenceEquals(represented, perm)
                 ? SnapshotCard(represented, includeImprints: false, viewer: null)
                 : null);
@@ -472,14 +472,14 @@ public static class StateSnapshotter
     /// #3963 — <paramref name="card"/>'s keywords split in two: those an
     /// engine mechanism is proven to enforce for this card
     /// (<see cref="KeywordEnforcement.EnforcedBy"/>, each mechanism with a
-    /// real-game test), and the rest, which the card prints but the engine is
-    /// not shown to act on. A client shows the second list as text, not as a
-    /// working keyword.
+    /// real-game test per keyword), and the rest: no proof that the engine
+    /// enforces them; they may work. A client shows the second list as text,
+    /// not as a proven keyword.
     /// </summary>
-    internal static (IReadOnlyList<string> Enforced, IReadOnlyList<string> NotEnforced) SplitKeywords(ICard card)
+    internal static (IReadOnlyList<string> Enforced, IReadOnlyList<string> Unproven) SplitKeywords(ICard card)
     {
         var printed = card.Abilities.OfType<KeywordAbility>().ToList();
-        var notEnforced = new List<string>();
+        var unproven = new List<string>();
         bool LabelOnly(string name) => KeywordEnforcement.EnforcedBy(card, name) is null;
         IEnumerable<string> names = card is Permanent { ActiveEffects: { } fx, Zone: ZoneType.Battlefield } perm
             ? fx.Compute(perm).Keywords
@@ -497,7 +497,7 @@ public static class StateSnapshotter
             var display = arg is int n ? $"{shown} {n}" : shown;
             if (LabelOnly(name))
             {
-                if (!notEnforced.Contains(display, StringComparer.OrdinalIgnoreCase)) notEnforced.Add(display);
+                if (!unproven.Contains(display, StringComparer.OrdinalIgnoreCase)) unproven.Add(display);
             }
             else Add(display);
         }
@@ -509,8 +509,8 @@ public static class StateSnapshotter
                     && r.Contains(p.Quality, StringComparison.OrdinalIgnoreCase))) continue;
             if (KeywordNames.TryCanonical("Protection from " + p.Quality, out var shown)) Add(shown);
         }
-        notEnforced.RemoveAll(n => result.Contains(n, StringComparer.OrdinalIgnoreCase));
-        return (result, notEnforced);
+        unproven.RemoveAll(n => result.Contains(n, StringComparer.OrdinalIgnoreCase));
+        return (result, unproven);
     }
 
     private static AbilityDto SnapshotAbility(IAbility ability) => ability switch

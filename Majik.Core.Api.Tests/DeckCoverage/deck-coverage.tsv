@@ -1,7 +1,7 @@
 deck	list	card	copies	status	detail
-Affinity	main	Arcbound Ravager	2	cannot tell	line 2 Modular
+Affinity	main	Arcbound Ravager	2	works	
 Affinity	main	Claws of Gix	3	works	
-Affinity	main	Emry, Lurker of the Loch	1	cannot tell	line 1 Affinity
+Affinity	main	Emry, Lurker of the Loch	1	works	
 Affinity	main	Engineered Explosives	4	cannot tell	line 1 Sunburst
 Affinity	main	Fiery Islet	4	works	
 Affinity	main	Galvanic Blast	1	works	
@@ -39,7 +39,7 @@ AzoriusBlink	main	Flickerwisp	3	works
 AzoriusBlink	main	Flooded Strand	1	works	
 AzoriusBlink	main	Hallowed Fountain	2	works	
 AzoriusBlink	main	Island	1	works	
-AzoriusBlink	main	Kitchen Finks	1	cannot tell	line 2 Persist
+AzoriusBlink	main	Kitchen Finks	1	works	
 AzoriusBlink	main	Mutavault	4	works	
 AzoriusBlink	main	Path to Exile	4	works	
 AzoriusBlink	main	Plains	3	works	

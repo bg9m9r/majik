@@ -176,6 +176,6 @@ public static class AnnihilatorFactory
             controller: source.Controller,
             condition: condition,
             effects: new IEffect[] { effect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield }) { KeywordName = "Annihilator" };
     }
 }
