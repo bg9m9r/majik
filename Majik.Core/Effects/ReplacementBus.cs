@@ -72,7 +72,22 @@ public sealed class ReplacementBus
     /// if any replacement cancelled it. Each registered effect fires at
     /// most once per Apply call (CR 616.1c — self-replacement).
     /// </summary>
-    public TIntent? Apply<TIntent>(TIntent intent) where TIntent : class
+    public TIntent? Apply<TIntent>(TIntent intent) where TIntent : class =>
+        Apply(intent, skipChoices: false, onSkipped: null);
+
+    /// <summary>
+    /// #3929 — <see cref="Apply{TIntent}"/> for a move that cannot ask a
+    /// player (a synchronous direct add): replacements that need a choice
+    /// (<see cref="IReplacementEffect{TIntent}.RequiresChoice"/>) are not
+    /// applied and are reported to <paramref name="onSkipped"/>; the rest
+    /// apply in the same order (CR 616.1).
+    /// </summary>
+    public TIntent? ApplyWithoutChoices<TIntent>(TIntent intent, Action<object>? onSkipped = null)
+        where TIntent : class =>
+        Apply(intent, skipChoices: true, onSkipped);
+
+    private TIntent? Apply<TIntent>(TIntent intent, bool skipChoices, Action<object>? onSkipped)
+        where TIntent : class
     {
         if (intent == null) return null;
 
@@ -89,6 +104,12 @@ public sealed class ReplacementBus
                 // Each effect fires at most once per intent (CR 616.1c).
                 if (history.Contains((object?)eff.Tag ?? eff)) continue;
                 if (!eff.Applies(current, history)) continue;
+                if (skipChoices && eff.RequiresChoice)
+                {
+                    history.Add(eff.Tag ?? eff);
+                    onSkipped?.Invoke(eff);
+                    continue;
+                }
 
                 var next = eff.Replace(current, history);
                 history.Add(eff.Tag ?? eff);
