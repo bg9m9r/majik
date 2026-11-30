@@ -7,6 +7,12 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Search;
 
 public sealed class SearchLibraryTemplate : ISpellTemplate
 {
+    /// <summary>#3538 — the search reveals the card if told to, puts it into its controller's hand and shuffles (SearchSpellFactory.SearchLibrarySpell).</summary>
+    public IReadOnlyList<System.Text.RegularExpressions.Regex> ImpliedText { get; } = SpellTemplateCoverage.Implied(
+        @"reveal\s+(?:it|that\s+card|them|those\s+cards),",
+        @"put\s+(?:it|that\s+card)\s+into\s+your\s+hand,",
+        @"(?:then\s+)?shuffle(?:\s+your\s+library)?\.");
+
     private static readonly Regex Pattern = new(
         @"search\s+your\s+library\s+for\s+a\s+(?<kind>basic\s+land|land|creature|artifact|enchantment|instant|sorcery|planeswalker)\s+card",
         RegexOptions.IgnoreCase);

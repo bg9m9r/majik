@@ -3,6 +3,8 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 
+using Majik.Core.CardData.SpellTemplates;
+
 namespace Majik.Core.CardData;
 
 /// <summary>
@@ -186,7 +188,7 @@ public sealed class ScryfallCardFactory
         LookupSpellDefinitionWithSource(name, caster, targetResolver, stack, card).Definition;
 
     /// <summary>Where a cast spell's definition came from.</summary>
-    internal enum SpellDefinitionSource { None, SplitHalf, Factory, Template }
+    internal enum SpellDefinitionSource { None, SplitHalf, Factory, Template, Adapted, PartialTemplate }
 
     /// <summary><see cref="LookupSpellDefinition"/>, saying which source supplied
     /// the definition (the guard test reads it).</summary>
@@ -260,9 +262,42 @@ public sealed class ScryfallCardFactory
         var bound = OracleSpellBinder.Bind(
             entity, caster, targetResolver,
             effects: _effects, stack, replacements: _replacements,
-            triggers: _triggers, eventBus: _eventBus, zones: _zones);
-        return (bound, bound is null ? SpellDefinitionSource.None : SpellDefinitionSource.Template);
+            triggers: _triggers, eventBus: _eventBus, zones: _zones, allowPartial: false);
+        if (bound is not null) return (bound, SpellDefinitionSource.Template);
+
+        // #3538 / #3847 — no template accounts for the whole text: the
+        // factory's own builder, adapted to the bind context, if it has one.
+        // A damage spell whose builder deals damage around the bus keeps its
+        // template, which deals it through the bus (#3991).
+        var keepsTemplate = PartialTemplateBinds.KeepsItsTemplate(entity.Name) || PartialTemplateBinds.KeepsItsTemplate(name);
+        // A builder whose required services this context lacks gives null
+        // (a bind outside a game) and the next path is tried.
+        if (!keepsTemplate && AdaptedDefinition(name, entity) is { } adapted
+            && adapted(new SpellTemplates.SpellBindContext(
+                entity, caster, targetResolver, _effects, stack, _replacements,
+                _triggers, _eventBus, _zones, card, _players?.Invoke())) is { } adaptedDefinition)
+        {
+            return (adaptedDefinition, SpellDefinitionSource.Adapted);
+        }
+
+        // #3538 — a listed spell keeps the template that binds part of its
+        // text (reported as partial) until it is bound fully.
+        if (PartialTemplateBinds.Contains(entity.Name) || PartialTemplateBinds.Contains(name))
+        {
+            var partial = OracleSpellBinder.Bind(
+                entity, caster, targetResolver,
+                effects: _effects, stack, replacements: _replacements,
+                triggers: _triggers, eventBus: _eventBus, zones: _zones, allowPartial: true);
+            if (partial is not null) return (partial, SpellDefinitionSource.PartialTemplate);
+        }
+        return (null, SpellDefinitionSource.None);
     }
+
+    private static Func<SpellTemplates.SpellBindContext, SpellDefinition>? AdaptedDefinition(string name, CardEntity entity) =>
+        NamedSpellDefinitions.TryGetAdapted(name, out var d)
+        || NamedSpellDefinitions.TryGetAdapted(entity.Name, out d)
+            ? d
+            : null;
 
     private static Func<SpellTemplates.SpellBindContext, SpellDefinition>? NamedDefinition(string name, CardEntity entity) =>
         NamedSpellDefinitions.TryGet(name, out var d)

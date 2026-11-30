@@ -75,6 +75,16 @@ public sealed class ModalChooseOneTemplate : ISpellTemplate
     public SpellDefinition? TryBind(SpellBindContext ctx) =>
         SpellTemplateBindHelper.DefaultTryBind(this, ctx);
 
+    /// <summary>#3538 — the modes no template binds fully: a mode that would
+    /// be dropped from the choice. The registry treats them as text left
+    /// over.</summary>
+    public string Unaccounted(SpellBindContext ctx)
+    {
+        if (!CanBind(ctx) || SpellTemplateBindHelper.CachedTryExtractParams(this, ctx.Text) is not { } @params) return "";
+        Build(@params, ctx, out var unbound);
+        return string.Join(" … ", unbound.Select(m => "• " + m));
+    }
+
     public bool CanBind(SpellBindContext ctx) => _registry is not null;
 
     /// <summary>
@@ -113,7 +123,10 @@ public sealed class ModalChooseOneTemplate : ISpellTemplate
         return result;
     }
 
-    public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx)
+    public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
+        Build(@params, ctx, out _);
+
+    private SpellDefinition Build(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx, out List<string> unboundModes)
     {
         if (_registry == null)
             throw new InvalidOperationException(
@@ -127,35 +140,46 @@ public sealed class ModalChooseOneTemplate : ISpellTemplate
                 "ModalChooseOne: failed to deserialize 'modes' payload.");
 
         var modeDefs = new List<SpellDefinition?>();
+        var unbound = new List<string>();
+        unboundModes = unbound;
         var modeIntents = new List<Majik.Core.Cards.BotIntent>();
         foreach (var clause in clauses)
         {
             var sub = new CardEntity { Name = ctx.Entity.Name, OracleText = clause };
             var subCtx = new SpellBindContext(sub, ctx.Caster, ctx.Resolver,
                 ctx.Effects, ctx.Stack, ctx.Replacements);
+            // #3538 — the first template that accounts for the whole mode
+            // binds it. With none, the first that matches at all binds it and
+            // the mode is recorded as partial: the registry then binds the
+            // spell only when it is listed as a partial bind.
+            ISpellTemplate? chosen = null;
             SpellDefinition? def = null;
-            var clauseIntent = Majik.Core.Cards.BotIntent.None;
+            var partial = false;
             foreach (var t in _registry.OrderedTemplates)
             {
                 if (t is ModalChooseOneTemplate) continue; // avoid recursion
-                def = t.TryBind(subCtx);
-                if (def != null)
+                if (t.TryBind(subCtx) is not { } d) continue;
+                var full = SpellTemplateCoverage.Unaccounted(t, subCtx).Length == 0;
+                if (full) { chosen = t; def = d; partial = false; break; }
+                if (chosen is null) { chosen = t; def = d; partial = true; }
+            }
+            var clauseIntent = Majik.Core.Cards.BotIntent.None;
+            if (chosen is not null && def is not null)
+            {
+                def = def.WithIntentStamp(chosen.Intent);
+                clauseIntent = chosen.Intent;
+                // Composer matched: its own Intent is None by design, but
+                // each composed sub-template stamped its Intent onto the
+                // sub-clause's TargetRequests. Mode intent = union of
+                // those, so the modal's per-mode signal reflects the
+                // full clause's effect set.
+                if (clauseIntent == Majik.Core.Cards.BotIntent.None)
                 {
-                    def = def.WithIntentStamp(t.Intent);
-                    clauseIntent = t.Intent;
-                    // Composer matched: its own Intent is None by design, but
-                    // each composed sub-template stamped its Intent onto the
-                    // sub-clause's TargetRequests. Mode intent = union of
-                    // those, so the modal's per-mode signal reflects the
-                    // full clause's effect set.
-                    if (clauseIntent == Majik.Core.Cards.BotIntent.None)
-                    {
-                        foreach (var req in def.TargetRequests)
-                            clauseIntent |= req.Intent;
-                    }
-                    break;
+                    foreach (var req in def.TargetRequests)
+                        clauseIntent |= req.Intent;
                 }
             }
+            if (def is null || partial) unbound.Add(clause);
             modeDefs.Add(def);
             modeIntents.Add(clauseIntent);
         }

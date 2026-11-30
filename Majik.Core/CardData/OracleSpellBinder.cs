@@ -254,14 +254,15 @@ public static class OracleSpellBinder
         Majik.Core.Effects.ReplacementBus? replacements,
         Majik.Core.Abilities.TriggerManager? triggers,
         Majik.Core.Events.IEventBus? eventBus,
-        Majik.Core.Services.ZoneService? zones)
+        Majik.Core.Services.ZoneService? zones,
+        bool allowPartial = true)
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(caster);
         ArgumentNullException.ThrowIfNull(resolver);
         return Registry.TryBind(new SpellBindContext(
             entity, caster, resolver, effects, stack, replacements,
-            triggers, eventBus, zones));
+            triggers, eventBus, zones), allowPartial);
     }
 
     /// <summary>
