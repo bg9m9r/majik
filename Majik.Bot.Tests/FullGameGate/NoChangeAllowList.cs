@@ -44,9 +44,6 @@ public static class NoChangeAllowList
         ["NoChange|Activation|Skateboard"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b)"),
         ["NoChange|Activation|Teferi, Time Raveler"] = Defect(3898, "a loyalty or costless activation resolves with no change; to diagnose"),
         ["NoChange|Activation|Umezawa's Jitte"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b)"),
-        // Psychic Frog's "exile three cards from your graveyard: gains flying", granted to
-        // Walking Ballista by Agatha's Soul Cauldron: the same undiagnosed no-change as Psychic Frog.
-        ["NoChange|Activation|Walking Ballista"] = Undiagnosed(),
         ["NoChange|Activation|World Breaker"] = Undiagnosed(),
         ["NoChange|Activation|Young Wolf"] = Defect(3898, "a loyalty or costless activation resolves with no change; to diagnose"),
         ["NoChange|Cast|Disrupting Shoal"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
