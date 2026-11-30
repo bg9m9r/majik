@@ -180,7 +180,7 @@ public static class SolemnSimulacrumFactory
                 player.Zones.Battlefield.AddCard(pick);
                 pick.SetZone(ZoneType.Battlefield);
                 pick.SetController(player);
-                if (pick is Permanent perm) perm.Tap();
+                if (pick is Permanent { IsTapped: false } perm) perm.Tap();
             }
         }
 

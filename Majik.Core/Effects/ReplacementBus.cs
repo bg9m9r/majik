@@ -67,11 +67,6 @@ public sealed class ReplacementBus
         _effects.RemoveAll(e => e is IEndOfTurnExpirable eot && eot.ExpiresAtEndOfTurn);
     }
 
-    /// <summary>
-    /// Push an intent through the bus. Returns transformed intent, or null
-    /// if any replacement cancelled it. Each registered effect fires at
-    /// most once per Apply call (CR 616.1c — self-replacement).
-    /// </summary>
     /// <summary>#3892 — replacement effects that are rules of the game, not
     /// registered by a card: protection's damage prevention (CR 702.16e)
     /// applies on every bus, before the registered effects.</summary>
@@ -80,7 +75,27 @@ public sealed class ReplacementBus
             ? new object[] { ProtectionDamagePrevention.Instance }
             : Array.Empty<object>();
 
-    public TIntent? Apply<TIntent>(TIntent intent) where TIntent : class
+    /// <summary>
+    /// Push an intent through the bus. Returns transformed intent, or null
+    /// if any replacement cancelled it. Each registered effect fires at
+    /// most once per Apply call (CR 616.1c — self-replacement).
+    /// </summary>
+    public TIntent? Apply<TIntent>(TIntent intent) where TIntent : class =>
+        Apply(intent, skipChoices: false, onSkipped: null);
+
+    /// <summary>
+    /// #3929 — <see cref="Apply{TIntent}"/> for a move that cannot ask a
+    /// player (a synchronous direct add): replacements that need a choice
+    /// (<see cref="IReplacementEffect{TIntent}.RequiresChoice"/>) are not
+    /// applied and are reported to <paramref name="onSkipped"/>; the rest
+    /// apply in the same order (CR 616.1).
+    /// </summary>
+    public TIntent? ApplyWithoutChoices<TIntent>(TIntent intent, Action<object>? onSkipped = null)
+        where TIntent : class =>
+        Apply(intent, skipChoices: true, onSkipped);
+
+    private TIntent? Apply<TIntent>(TIntent intent, bool skipChoices, Action<object>? onSkipped)
+        where TIntent : class
     {
         if (intent == null) return null;
 
@@ -97,6 +112,12 @@ public sealed class ReplacementBus
                 // Each effect fires at most once per intent (CR 616.1c).
                 if (history.Contains((object?)eff.Tag ?? eff)) continue;
                 if (!eff.Applies(current, history)) continue;
+                if (skipChoices && eff.RequiresChoice)
+                {
+                    history.Add(eff.Tag ?? eff);
+                    onSkipped?.Invoke(eff);
+                    continue;
+                }
 
                 var next = eff.Replace(current, history);
                 history.Add(eff.Tag ?? eff);

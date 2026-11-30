@@ -51,18 +51,18 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="TriggeredAbility"/> whose condition matches Zoraline's own
 ///   ETB (<see cref="Triggers.OnEnterBattlefieldSelf"/>) OR her own attack
 ///   (<see cref="Triggers.OnAttackSelf"/>). On resolution the controller's
-///   agent is prompted to pay the combined optional cost <c>{W}{B}</c> + 2
-///   life (CR 601.2b — an optional cost that can't be paid isn't paid; the
-///   life requirement and mana payability are both gated up front). When
-///   paid, the "When you do, …" reflexive sub-effect (CR 603.7c) returns a
-///   target nonland permanent card with mana value 3 or less from the
-///   controller's graveyard to the battlefield under their control, with a
-///   <see cref="CounterType.Finality"/> counter on it (CR 122.1m). v1 picks
-///   the target deterministically — first eligible card in the controller's
-///   graveyard — mirroring <see cref="EmperorOfBonesFactory"/> /
-///   <see cref="ReanimateFactory"/>'s deterministic v1 target selection. A
-///   1..1 <see cref="TargetRequest"/> is still exposed so a live caller can
-///   pre-set the chosen target.</item>
+///   agent is asked whether to pay the optional <c>{W}{B}</c> + 2 life
+///   (an action taken as the ability resolves, not a cost of it; it is paid
+///   only if both halves can be paid, CR 118.3 / 119.4). The trigger itself
+///   targets nothing. When paid, "When you do, …" is a separate reflexive
+///   trigger (CR 603.12, <see cref="ReflexiveTrigger"/>) with Zoraline as
+///   its source: it goes on the stack the next time a player would receive
+///   priority, its target nonland permanent card with mana value 3 or less
+///   in the controller's graveyard is chosen then (removed with no legal
+///   target, CR 603.3d), and it returns that card to the battlefield under
+///   their control with a <see cref="CounterType.Finality"/> counter on it
+///   (CR 122.1m). Only on the no-game direct-resolution path does it pick
+///   the first eligible card in the graveyard.</item>
 /// </list>
 ///
 /// <para>
@@ -73,14 +73,6 @@ namespace Majik.Core.CardData.Factories;
 /// a finality counter that would die is exiled instead). Idempotent.
 /// </para>
 ///
-/// ## Deferred (v1 gaps)
-/// <list type="bullet">
-///   <item><b>Agent-driven target prompt</b>: ability 3 honours a pre-set
-///   <see cref="TriggeredAbility.ChosenTargets"/>; otherwise it
-///   deterministically picks the first eligible graveyard card. The
-///   choose-one-from-graveyard agent prompt is the standard v1 deferral
-///   shared with Emperor of Bones / Reanimate.</item>
-/// </list>
 /// </summary>
 [CardName("Zoraline, Cosmos Caller")]
 public static class ZoralineCosmosCallerFactory
@@ -200,124 +192,118 @@ public static class ZoralineCosmosCallerFactory
 
     /// <summary>
     /// Build one of ability 3's two triggered abilities (ETB or attack) over
-    /// <paramref name="condition"/>. Both carry the same reflexive-cost
-    /// reanimation effect and a 1..1 graveyard <see cref="TargetRequest"/>.
+    /// <paramref name="condition"/>. Both carry the same "you may pay; when
+    /// you do" effect and target nothing themselves — the reanimation target
+    /// belongs to the reflexive trigger (CR 603.12).
     /// </summary>
     private static TriggeredAbility BuildReanimateAbility(
         Creature zoraline, Player owner, ITriggerCondition condition,
         ZoneService? zoneService, ReplacementBus? replacements, IEventBus? eventBus)
     {
-        TriggeredAbility? trigger = null;
         var effect = new Effect(
             $"{CardName}: may pay {ReflexiveManaCost} and {ReflexiveLifeCost} life; " +
-            "if you do, return target nonland permanent card with mana value 3 or " +
+            "when you do, return target nonland permanent card with mana value 3 or " +
             "less from your graveyard with a finality counter",
             async ctx => await ResolveReanimate(
-                    zoraline, owner, trigger, zoneService, replacements, eventBus, ctx)
+                    zoraline, owner, zoneService, replacements, eventBus, ctx)
                 .ConfigureAwait(false));
 
-        trigger = new TriggeredAbility(
+        return new TriggeredAbility(
             source: zoraline,
             controller: owner,
             condition: condition,
             effects: new IEffect[] { effect },
-            activeZones: new[] { ZoneType.Battlefield },
-            targetRequests: new[]
-            {
-                new TargetRequest(
-                    Description: "target nonland permanent card with mana value 3 or less in your graveyard",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Reanimate | BotIntent.CardAdvantage),
-            });
-
-        return trigger;
+            activeZones: new[] { ZoneType.Battlefield });
     }
 
     /// <summary>
-    /// Resolve ability 3. Prompt the controller's agent for the optional
-    /// combined cost ({W}{B} + 2 life, CR 601.2b). On yes + payable, pay the
-    /// mana and lose 2 life, then run the reflexive "When you do, …"
-    /// reanimation (CR 603.7c): return the chosen / first-eligible nonland
-    /// permanent card with mana value ≤ 3 from the controller's graveyard to
-    /// the battlefield under their control, stamping a finality counter.
+    /// Resolve ability 3. Ask the controller's agent whether to pay the
+    /// optional {W}{B} + 2 life. On yes + payable, pay the mana and lose 2
+    /// life; then the reflexive "When you do, …" trigger fires (CR 603.12):
+    /// its target nonland permanent card with mana value ≤ 3 in the
+    /// controller's graveyard is chosen when it is put on the stack, and it
+    /// returns that card to the battlefield under their control with a
+    /// finality counter.
     /// </summary>
     private static async System.Threading.Tasks.ValueTask ResolveReanimate(
-        Creature zoraline, Player controller, TriggeredAbility? trigger,
+        Creature zoraline, Player owner,
         ZoneService? zoneService, ReplacementBus? replacements,
         IEventBus? eventBus, ResolutionContext ctx)
     {
-        // CR 601.2b — the optional reflexive cost. Determine the cost is even
-        // payable BEFORE prompting is not required, but pay only on yes.
+        var controller = zoraline.Controller ?? owner;
         var manaCost = ManaCost.Parse(ReflexiveManaCost);
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
         // A null agent (raw shape path) means no decision surface — treat as
-        // "did not pay" so the reflexive block is skipped (clean no-op).
-        if (agent == null) return;
+        // "did not pay" so nothing triggers (clean no-op).
+        if ((ctx.Agent ?? AgentRegistry.Get(controller)) == null) return;
 
-        var wantsToPay = await agent
-            .ChooseYesNoAsync(
-                ctx.Game,
-                $"Pay {ReflexiveManaCost} and {ReflexiveLifeCost} life?",
-                CardName,
-                ctx.Ct)
-            .ConfigureAwait(false);
-        if (!wantsToPay) return;
+        await ReflexiveTrigger.WhenYouDoAsync(ctx, controller, may: true,
+            question: $"Pay {ReflexiveManaCost} and {ReflexiveLifeCost} life? When you do, return target nonland permanent card with mana value 3 or less from your graveyard to the battlefield with a finality counter ({CardName})",
+            intent: BotIntent.Reanimate | BotIntent.CardAdvantage,
+            action: () =>
+            {
+                // CR 601.2b — an optional cost that can't be paid isn't paid.
+                // Both halves must be payable (life: CR 118.4 / 119.4).
+                if (!controller.ManaPool.CanPay(manaCost)) return ValueTask.FromResult(false);
+                if (!Majik.Core.Rules.LifePayment.CanPay(controller, ReflexiveLifeCost)) return ValueTask.FromResult(false);
+                if (!controller.PayMana(manaCost)) return ValueTask.FromResult(false);
+                controller.LoseLife(ReflexiveLifeCost);
+                return ValueTask.FromResult(true);
+            },
+            // CR 603.12 — "When you do, return target nonland permanent card
+            // with mana value 3 or less from your graveyard to the battlefield
+            // with a finality counter on it."
+            trigger: () => ReflexiveTrigger.Create(zoraline, controller,
+                "Return target nonland permanent card with mana value 3 or less from your graveyard to the battlefield with a finality counter on it",
+                new IEffect[]
+                {
+                    Effect.WithContext($"{CardName}: return target card with a finality counter", returnRc =>
+                    {
+                        // The chosen target; the first eligible card only on
+                        // the no-game direct-resolution path (no targets chosen).
+                        var pick = (returnRc.ChosenTargets.Count > 0 && returnRc.ChosenTargets[0].Count > 0
+                                ? returnRc.ChosenTargets[0][0] as ICard
+                                : null)
+                            ?? (returnRc.Game is null
+                                ? controller.Zones.Graveyard.GetCards().FirstOrDefault(IsEligible)
+                                : null);
+                        if (pick == null || !IsEligible(pick)) return;
 
-        // CR 601.2b — an optional cost that can't be paid isn't paid. Both
-        // halves must be payable; the life requirement is the controller
-        // having at least 2 life to lose as a cost (CR 118.4 / 119.4).
-        if (!controller.ManaPool.CanPay(manaCost)) return;
-        if (!Majik.Core.Rules.LifePayment.CanPay(controller, ReflexiveLifeCost)) return;
-        if (!controller.PayMana(manaCost)) return;
-        controller.LoseLife(ReflexiveLifeCost);
+                        // CR 608.2b — the target card must still be in the
+                        // controller's graveyard at resolution.
+                        if (pick.Zone != ZoneType.Graveyard) return;
+                        if (!controller.Zones.Graveyard.GetCards().Contains(pick)) return;
 
-        // "When you do, return target nonland permanent card with mana value
-        // 3 or less from your graveyard …" — the reflexive sub-effect.
-        var pick = SelectTarget(controller, trigger);
-        if (pick == null) return;
+                        // Graveyard → battlefield under the controller. Route
+                        // through ZoneService when wired so ETB triggers fire
+                        // (CR 603.6a).
+                        Fx.ReturnFromGraveyardToBattlefield(pick, controller, zoneService);
 
-        // CR 608.2b — the target card must still be in the controller's
-        // graveyard at resolution.
-        if (pick.Zone != ZoneType.Graveyard) return;
-        if (!controller.Zones.Graveyard.GetCards().Contains(pick)) return;
-
-        // CR 701.20 — graveyard → battlefield under the controller. Route
-        // through ZoneService when wired so ETB triggers fire (CR 603.6a).
-        Fx.ReturnFromGraveyardToBattlefield(pick, controller, zoneService);
-
-        // "With a finality counter on it" — CR 122.1m. Route through
-        // CountersService.Add so the placement publishes its post-commit
-        // event and honours the replacement bus.
-        if (pick is Permanent finalityTarget)
-        {
-            CountersService.Add(
-                finalityTarget, CounterType.Finality, 1, replacements, eventBus);
-        }
+                        // "With a finality counter on it" — CR 122.1m. Route
+                        // through CountersService.Add so the placement publishes
+                        // its post-commit event and honours the replacement bus.
+                        if (pick is Permanent finalityTarget)
+                        {
+                            CountersService.Add(
+                                finalityTarget, CounterType.Finality, 1, replacements, eventBus);
+                        }
+                    }),
+                },
+                new[] { GraveyardTargetRequest(controller) })).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// Pick ability 3's reanimation target. Honours a pre-set chosen target
-    /// on the trigger when present and eligible; otherwise v1 deterministic
-    /// fallback — the first nonland permanent card with mana value ≤ 3 in the
-    /// controller's graveyard (CR 700.6 — a single "target" object).
-    /// </summary>
-    private static ICard? SelectTarget(Player controller, TriggeredAbility? trigger)
-    {
-        if (trigger != null
-            && trigger.ChosenTargets.Count > 0
-            && trigger.ChosenTargets[0].Count > 0
-            && trigger.ChosenTargets[0][0] is ICard chosen
-            && IsEligible(chosen))
-        {
-            return chosen;
-        }
-
-        return controller.Zones.Graveyard.GetCards()
-            .FirstOrDefault(IsEligible);
-    }
+    /// <summary>CR 115.1 — "target nonland permanent card with mana value 3 or
+    /// less from your graveyard".</summary>
+    private static TargetRequest GraveyardTargetRequest(Player controller) => new(
+        Description: "target nonland permanent card with mana value 3 or less in your graveyard",
+        MinTargets: 1,
+        MaxTargets: 1,
+        LegalCandidates: Array.Empty<object>(),
+        Intent: BotIntent.Reanimate | BotIntent.CardAdvantage,
+        CandidateGatherer: _ => controller.Zones.Graveyard.GetCards()
+            .Where(IsEligible)
+            .Cast<object>()
+            .ToList());
 
     /// <summary>
     /// "Nonland permanent card with mana value 3 or less" — CR 110.4a /

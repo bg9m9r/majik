@@ -220,7 +220,8 @@ public sealed class SacrificeAnotherCreatureLivePlayTests
 
         // THE BUG: the player is never prompted to choose which creature to
         // sacrifice, so the sacrifice no-ops and the "if you do" destroy is
-        // skipped. Assert both halves happen.
+        // skipped. Assert both halves happen: the sacrifice, then the reflexive
+        // trigger's destroy (CR 603.12).
         alice.Zones.Battlefield.GetCards().Should().NotContain(fodder,
             "Grist's −2 must sacrifice the chosen creature");
         bob.Zones.Battlefield.GetCards().Should().NotContain(bobCreature,
@@ -275,6 +276,12 @@ public sealed class SacrificeAnotherCreatureLivePlayTests
         {
             // Destroy target — a TargetRequest.
             return new ChooseTargetsCommand(new[] { destroyId });
+        }
+        if (kinds.Contains(nameof(ChoiceCommand)) && prompt.ChoiceView?.Kind == ChoiceKind.YesNo.ToString())
+        {
+            // "You may sacrifice a creature" — yes (CR 603.12: the destroy
+            // triggers only when you do).
+            return new ChoiceCommand(ChoiceKind.YesNo.ToString(), Array.Empty<Guid>(), YesNo: true);
         }
         if (kinds.Contains(nameof(ChoiceCommand)))
         {

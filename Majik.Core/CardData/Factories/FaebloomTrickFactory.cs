@@ -31,29 +31,17 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implemented (v1)
 /// - Instant {1}{U} (blue, mana value 2 per CR 202.2c / 202.3).
-/// - A single 1..1 "target creature an opponent controls" request
-///   (BotIntent.Removal — tapping a blocker/attacker is a tempo play), mirroring
-///   <see cref="IntoTheFloodMawFactory"/>'s opponent-controlled single-target
-///   shape.
-/// - Resolution body (CR 608.2 ordering, top-to-bottom):
+/// - The spell itself targets nothing. Resolution body:
 ///     1. Create two 1/1 blue Faerie creature tokens with flying under the
 ///        caster (CR 111 / 111.4 — one token per "create"; Flying per CR 702.9).
-///     2. Tap the chosen target (CR 701.20) — but only if it is still a Creature
-///        on the battlefield that an opponent controls (CR 608.2b / CR 109.1).
-///
-/// ## Reflexive-trigger simplification (CR 603.2e)
-/// The printed text places the tap inside a reflexive trigger ("When you do,
-/// tap target creature an opponent controls"), which would normally put the tap
-/// on the stack as a separate object that targets after the tokens are created.
-/// Because token creation is unconditional — the spell ALWAYS makes the two
-/// Faeries — the reflexive trigger always fires, so v1 collapses it into the
-/// spell's own resolution: the single target is chosen at cast time
-/// (CR 601.2c) and tapped during resolution, immediately after the tokens are
-/// created. This is gameplay-equivalent whenever the tap target is mandatory
-/// (an opponent controls a creature), and matches the cast-time single-target
-/// posture already shipped for <see cref="IntoTheFloodMawFactory"/>. A future
-/// pass can split the tap onto its own reflexive trigger if a card cares about
-/// the token-ETB happening before the tap targets.
+///     2. "When you do, tap target creature an opponent controls" is a
+///        reflexive trigger (CR 603.12, <see cref="ReflexiveTrigger"/>) with
+///        the spell as its source, fired only if the tokens were created. It
+///        goes on the stack the next time a player would receive priority;
+///        its target (BotIntent.Removal — tapping a blocker/attacker is a
+///        tempo play) is chosen then, and with no legal target it is removed
+///        (CR 603.3d). On resolution it taps the target if it is still a
+///        Creature on the battlefield that an opponent controls (CR 608.2b).
 /// </summary>
 [CardName("Faebloom Trick")]
 public static class FaebloomTrickFactory
@@ -85,16 +73,14 @@ public static class FaebloomTrickFactory
     /// <summary>
     /// Build the resolve-time <see cref="SpellDefinition"/> for Faebloom Trick.
     ///
-    /// One 1..1 "target creature an opponent controls" request (CR 601.2c). On
-    /// resolution the two flying Faerie tokens are created under
-    /// <paramref name="caster"/> (CR 111 / 111.4) and the chosen target — if it
-    /// is still a Creature on the battlefield controlled by an opponent
-    /// (CR 608.2b / CR 109.1) — is tapped (CR 701.20).
+    /// No targets. On resolution the two flying Faerie tokens are created under
+    /// <paramref name="caster"/> (CR 111 / 111.4); when they are, the reflexive
+    /// "tap target creature an opponent controls" fires (CR 603.12).
     /// </summary>
     /// <param name="caster">The player casting Faebloom Trick. The tokens are
-    /// created under this player, and the "an opponent controls" gate at
-    /// resolution is checked against it (CR 109.1). May be null in shape tests,
-    /// in which case the opponent-control gate is skipped.</param>
+    /// created under this player, and it controls the reflexive trigger. May be
+    /// null in shape tests, in which case no tokens are created and nothing
+    /// triggers.</param>
     /// <param name="zones">Optional ZoneService for replacement-bus-aware token
     /// creation. When null, raw zone manipulation is used (shape / dispatcher
     /// path).</param>
@@ -104,29 +90,46 @@ public static class FaebloomTrickFactory
         new(
             Modes: Array.Empty<string>(),
             HasVariableX: false,
-            TargetRequests: new[]
+            TargetRequests: Array.Empty<TargetRequest>(),
+            EffectFactory: _ => new IEffect[]
             {
-                new TargetRequest(
-                    "target creature an opponent controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    BotIntent.Removal),
-            },
-            EffectFactory: chosen =>
-            {
-                var raw = chosen.Targets[0][0];
-                return new IEffect[]
-                {
-                    new Effect(
-                        $"{CardName}: create two 1/1 blue flying Faerie tokens, then tap target creature an opponent controls",
-                        () =>
-                        {
-                            CreateFaeries(caster, zones);
-                            TapTarget(raw, caster);
-                        }),
-                };
+                new Effect(
+                    $"{CardName}: create two 1/1 blue flying Faerie tokens; when you do, tap target creature an opponent controls",
+                    async rc =>
+                    {
+                        if (!CreateFaeries(caster, zones) || caster == null) return;
+
+                        // CR 603.12 — "When you do": a reflexive trigger whose
+                        // source is the spell and whose controller is the caster.
+                        await ReflexiveTrigger.FireAsync(ReflexiveTrigger.Create(
+                            rc.SourceCard ?? (object)caster,
+                            caster,
+                            "Tap target creature an opponent controls",
+                            new IEffect[]
+                            {
+                                Effect.WithContext("Tap target creature an opponent controls", tapRc =>
+                                {
+                                    if (tapRc.ChosenTargets.Count > 0 && tapRc.ChosenTargets[0].Count > 0)
+                                        TapTarget(tapRc.ChosenTargets[0][0], caster);
+                                }),
+                            },
+                            new[] { OpponentCreatureRequest(caster) }), rc).ConfigureAwait(false);
+                    }),
             });
+
+    /// <summary>CR 115.1 — "target creature an opponent controls".</summary>
+    private static TargetRequest OpponentCreatureRequest(Player caster) => new(
+        "target creature an opponent controls",
+        MinTargets: 1,
+        MaxTargets: 1,
+        LegalCandidates: Array.Empty<object>(),
+        BotIntent.Removal,
+        CandidateGatherer: gameCtx => gameCtx.AllPlayers
+            .SelectMany(p => p.Zones.Battlefield.GetCards())
+            .OfType<Creature>()
+            .Where(c => !ReferenceEquals(c.Controller, caster))
+            .Cast<object>()
+            .ToList());
 
     /// <summary>
     /// CR 111 / 111.4 — create two 1/1 blue Faerie creature tokens with flying
@@ -134,11 +137,12 @@ public static class FaebloomTrickFactory
     /// <see cref="TokenFactory.CreateOnBattlefield"/> so CardMovedEvent fires
     /// (token-tribal / ETB triggers see the Faeries). Flying (CR 702.9) is
     /// attached via the TokenSpec keyword list — same shape as
-    /// <see cref="BitterblossomFactory"/>'s Faerie token.
+    /// <see cref="BitterblossomFactory"/>'s Faerie token. Returns whether the
+    /// tokens were created, which gates the reflexive trigger (CR 603.12).
     /// </summary>
-    private static void CreateFaeries(Player? caster, ZoneService? zones)
+    private static bool CreateFaeries(Player? caster, ZoneService? zones)
     {
-        if (caster == null) return;
+        if (caster == null) return false;
 
         var spec = new TokenFactory.TokenSpec(
             Name: "Faerie",
@@ -151,6 +155,7 @@ public static class FaebloomTrickFactory
         // CR 111 — one token per "create"; "two" = two separate create events.
         TokenFactory.CreateOnBattlefield(spec, caster, zones);
         TokenFactory.CreateOnBattlefield(spec, caster, zones);
+        return true;
     }
 
     /// <summary>
