@@ -62,6 +62,45 @@ public sealed class OptionalTriggerGuardTests(ITestOutputHelper output)
         Known.Keys.Except(notAsked).Should().BeEmpty("a Known card that now asks leaves the list (shrink-only)");
     }
 
+    private static IReadOnlyList<TriggeredAbility> Triggers(string name)
+    {
+        var owner = new Player("Alice");
+        var services = GameServices.Scratch(() => new[] { owner, new Player("Bob") });
+        return DeckCardBuilder.Build(name, owner, Repo, services.Replacements, services.Effects,
+                services.Triggers, services.Zones, services.EventBus,
+                routeThroughNamedFactories: true, services: services)
+            .Abilities.OfType<TriggeredAbility>().ToList();
+    }
+
+    /// <summary>The other direction: no trigger a keyword built (evoke's
+    /// sacrifice is mandatory, CR 702.74a) or a delayed trigger carries a
+    /// "you may", on any implemented card.</summary>
+    [Fact]
+    public void NoKeywordOrDelayedTrigger_CarriesAYouMay()
+    {
+        var wrong = Repo.Search(null, implementedOnly: true, limit: int.MaxValue)
+            .SelectMany(e => Triggers(e.Name)
+                .Where(t => !OptionalTriggerBinder.IsForAPrintedLine(t) && t.OptionalPrompt is not null)
+                .Select(t => $"{e.Name}: {t.KeywordName ?? "delayed"}"))
+            .ToList();
+        wrong.Should().BeEmpty("a keyword's or a delayed trigger is not a printed \"you may\"");
+    }
+
+    /// <summary>For each card the binder covers, exactly the triggers built
+    /// for its printed "you may" line carry the prompt.</summary>
+    [Fact]
+    public void ACoveredCard_PromptsExactlyItsPrintedLinesTriggers()
+    {
+        var wrong = Repo.Search(null, implementedOnly: true, limit: int.MaxValue)
+            .Where(e => OptionalTriggerBinder.Covers(e.Name, e.OracleText) && !Known.ContainsKey(e.Name))
+            .Select(e => (e.Name, All: Triggers(e.Name)))
+            .Where(c => c.All.Count(t => t.OptionalPrompt is not null) != c.All.Count(OptionalTriggerBinder.IsForAPrintedLine)
+                || c.All.Count(OptionalTriggerBinder.IsForAPrintedLine) == 0)
+            .Select(c => c.Name)
+            .ToList();
+        wrong.Should().BeEmpty();
+    }
+
     /// <summary>A card that asks in its body must do it through the resolving
     /// context (its controller's seat), never through an agent captured when
     /// the card was built (null in a game, so it never asks).</summary>

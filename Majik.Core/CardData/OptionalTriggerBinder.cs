@@ -68,11 +68,31 @@ public static class OptionalTriggerBinder
         var n = 0;
         foreach (var t in card.Abilities.OfType<TriggeredAbility>())
         {
-            if (t is DelayedTriggeredAbility || t.OptionalPrompt is not null) continue;
+            if (!IsForAPrintedLine(t) || t.OptionalPrompt is not null) continue;
             t.MakeOptional(prompt);
             n++;
         }
         return n;
+    }
+
+    /// <summary>True for a trigger built for a printed trigger line: not a
+    /// delayed trigger, and not one a keyword's builder made (evoke's
+    /// sacrifice, CR 702.74a; echo; persist …: <see cref="TriggeredAbility.KeywordName"/>),
+    /// which is never a printed "you may".</summary>
+    public static bool IsForAPrintedLine(TriggeredAbility t) =>
+        t is not DelayedTriggeredAbility && t.KeywordName is null;
+
+    private static readonly Lazy<EmbeddedCardRepository> Repo = new(() => new EmbeddedCardRepository());
+
+    /// <summary>The "you may" question for a card's first optional trigger
+    /// line, from its Oracle text (a card built from its definition with
+    /// <c>"optional": true</c>); a plain question when the pool has no such line.</summary>
+    public static OptionalTriggerPrompt PromptForCard(string cardName)
+    {
+        var line = TriggerLines(Repo.Value.GetByName(cardName)?.OracleText).FirstOrDefault(IsOptional);
+        return line is null
+            ? new OptionalTriggerPrompt($"{cardName}: do it?", BotIntent.None)
+            : PromptFor(cardName, line);
     }
 
     internal static OptionalTriggerPrompt PromptFor(string cardName, string line)

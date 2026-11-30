@@ -83,6 +83,27 @@ public sealed class OptionalTriggerBinderTests
         OnlyTrigger(card).OptionalPrompt.Should().NotBeNull();
     }
 
+    // #4222 review — Foundation Breaker: its printed "you may destroy" asks;
+    // evoke's sacrifice is a keyword trigger and stays mandatory (CR 702.74a).
+    [Fact]
+    public void FoundationBreaker_OnlyThePrintedLineAsks_NotEvokesSacrifice()
+    {
+        var (card, _) = Build("Foundation Breaker");
+        var triggers = card.Abilities.OfType<TriggeredAbility>().ToList();
+        triggers.Single(t => t.KeywordName == "Evoke").OptionalPrompt.Should().BeNull();
+        triggers.Single(t => t.KeywordName is null).OptionalPrompt!.Value.Question
+            .Should().Be("Foundation Breaker: destroy target artifact or enchantment?");
+    }
+
+    // A definition's "optional": true asks the printed line's question.
+    [Fact]
+    public void MorticianBeetle_AsksItsOracleLine()
+    {
+        var (card, _) = Build("Mortician Beetle");
+        OnlyTrigger(card).OptionalPrompt!.Value.Question
+            .Should().Be("Mortician Beetle: put a +1/+1 counter on this creature?");
+    }
+
     // A prompt the factory declared is kept (Sun Titan asks its own question).
     [Fact]
     public void AFactorysOwnPrompt_IsKept()

@@ -68,7 +68,7 @@ public static class BlitzFactory
             interveningIf: () => source.BlitzWasPaid,
             // Battlefield + Graveyard: zone is stamped to Graveyard before the
             // CardMovedEvent fires, so the trigger must be active in both zones.
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard }) { KeywordName = "Blitz" };
     }
 
     /// <summary>

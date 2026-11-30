@@ -145,7 +145,7 @@ public static class SunburstFactory
             controller: controller,
             condition: Triggers.OnEnterBattlefieldSelf(source),
             effects: new IEffect[] { etbEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield }) { KeywordName = "Sunburst" };
 
         source.AddAbility(etbTrigger);
 

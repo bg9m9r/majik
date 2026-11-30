@@ -235,7 +235,7 @@ public sealed class CardDefTriggeredAbility : CardDefAbility
             targetRequests: requests,
             activeZones: ActiveZones,
             optionalPrompt: FreeOptional
-                ? new OptionalTriggerPrompt($"{card.Name}: do it?", BotIntent.None)
+                ? Majik.Core.CardData.OptionalTriggerBinder.PromptForCard(card.Name)
                 : null);
     }
 }
