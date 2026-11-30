@@ -619,7 +619,8 @@ public sealed class TurnDriver
                     SetPhase(step);
                 }
                 return PriorityRound(activePlayer, roundCt);
-            });
+            },
+            attackerAgent: _agents[activePlayer]);
 
         if (GameIsOver()) return;
 
