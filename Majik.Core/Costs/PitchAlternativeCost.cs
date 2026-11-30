@@ -80,7 +80,7 @@ public sealed class PitchAlternativeCost : IAlternativeCost
         if (ReferenceEquals(ExiledCard, card)) return false;
         if (!CardColors.GetColors(ExiledCard).Contains(RequiredColor)) return false;
         // CR 119.4 — life can be paid only if the life total is at least the amount.
-        if (LifeCost > 0 && caster.LifeTotal < LifeCost) return false;
+        if (!Majik.Core.Rules.LifePayment.CanPay(caster, LifeCost)) return false;
         return true;
     }
 
@@ -101,7 +101,7 @@ public sealed class PitchAlternativeCost : IAlternativeCost
     /// can be paid (CR 119.4).</summary>
     public bool CanPayAtCast(ICard card, Player caster) =>
         ExiledCard.Zone == ZoneType.Hand
-        && (LifeCost == 0 || caster.LifeTotal >= LifeCost);
+        && Majik.Core.Rules.LifePayment.CanPay(caster, LifeCost);
 
     /// <summary>
     /// CR 601.2h / 118.9 — the pitch is paid as the spell is cast: exile the

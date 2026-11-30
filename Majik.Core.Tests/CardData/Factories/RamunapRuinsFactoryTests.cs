@@ -126,15 +126,15 @@ public class RamunapRuinsFactoryTests
     }
 
     [Fact]
-    public void RamunapRuins_RedManaAbility_CannotActivateAtOneLife()
+    public void RamunapRuins_RedManaAbility_CannotActivateAtZeroLife()
     {
-        var lowLife = new Player("LowLife", 1);
+        var lowLife = new Player("LowLife", 0);
         var land = RamunapRuinsFactory.Create(lowLife);
         var redMana = land.Abilities.OfType<ManaAbility>()
             .Single(m => m.ManaGenerated.Red == 1);
 
         redMana.CanActivate().Should().BeFalse(
-            "CR 119.4 — can't pay 1 life with only 1 life remaining");
+            "CR 119.4 — life equal to the cost can be paid (#3925); with less life it cannot");
     }
 
     // -----------------------------------------------------------------------

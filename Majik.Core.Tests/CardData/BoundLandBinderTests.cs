@@ -119,16 +119,18 @@ public class BoundLandBinderTests
         var mana = land.Abilities.OfType<ManaAbility>().Should().ContainSingle().Subject;
         mana.ManaGenerated.Generic.Should().Be(1, "{C} parses as one generic pip");
 
-        // CR 119.4 — payable while life > 2.
+        // CR 119.4 — payable while life >= 2 (#3925).
         mana.CanActivate().Should().BeTrue();
         mana.Activate();
         _alice.LifeTotal.Should().Be(18, "paid 2 life as part of the activation cost");
 
-        // At <= 2 life the ability can't be activated (untap + drop to 2 first).
+        // At exactly 2 life it can be activated; at 1 it can't (CR 119.4).
         land.Untap();
         _alice.LoseLife(16); // 18 → 2
         _alice.LifeTotal.Should().Be(2);
-        mana.CanActivate().Should().BeFalse("CR 119.4 — can't pay 2 life at 2 life");
+        mana.CanActivate().Should().BeTrue("CR 119.4 — 2 life can be paid at 2 life");
+        _alice.LoseLife(1); // 2 → 1
+        mana.CanActivate().Should().BeFalse("CR 119.4 — can't pay 2 life at 1 life");
     }
 
     [Fact]

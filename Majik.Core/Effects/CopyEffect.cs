@@ -17,9 +17,10 @@ public sealed class CopyEffect : ContinuousEffect
     private readonly Creature _copier;
     private readonly Creature _original;
 
-    public CopyEffect(Creature copier, Creature original)
+    public CopyEffect(Creature copier, Creature original, ObjectTracking tracking = ObjectTracking.ThisObject)
     {
         _copier = copier ?? throw new ArgumentNullException(nameof(copier));
+        Tracks(_copier, tracking);
         _original = original ?? throw new ArgumentNullException(nameof(original));
     }
 

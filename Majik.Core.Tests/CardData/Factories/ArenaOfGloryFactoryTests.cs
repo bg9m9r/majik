@@ -323,7 +323,8 @@ public class ArenaOfGloryFactoryTests : IDisposable
         resolver.Pay(alice, ManaCost.Parse("R"), ManaPayment.Empty, spentOn: goblin, out _, out _)
             .Should().BeTrue();
 
-        CombatAbilities.HasHaste(goblin).Should().BeTrue(
+        Resolve(goblin);
+CombatAbilities.HasHaste(goblin).Should().BeTrue(
             "the exert-tagged {R} paid for a creature spell ⇒ it gains haste (CR 702.10)");
     }
 
@@ -358,7 +359,8 @@ public class ArenaOfGloryFactoryTests : IDisposable
         resolver.Pay(alice, ManaCost.Parse("R"), ManaPayment.Empty, spentOn: goblin, out _, out _)
             .Should().BeTrue();
 
-        CombatAbilities.HasHaste(goblin).Should().BeFalse(
+        Resolve(goblin);
+CombatAbilities.HasHaste(goblin).Should().BeFalse(
             "a creature paid with ordinary mana gets no haste — provenance is required");
     }
 
@@ -381,7 +383,8 @@ public class ArenaOfGloryFactoryTests : IDisposable
         var creature1 = new Creature("First", "RR", 2, 2) { Owner = alice, Zone = ZoneType.Hand };
         resolver.Pay(alice, ManaCost.Parse("RR"), ManaPayment.Empty, spentOn: creature1, out _, out _)
             .Should().BeTrue();
-        CombatAbilities.HasHaste(creature1).Should().BeTrue("creature1 was paid with the exert mana");
+        Resolve(creature1);
+CombatAbilities.HasHaste(creature1).Should().BeTrue("creature1 was paid with the exert mana");
 
         // creature2 is paid with fresh (untagged) mountains — no exert mana left.
         var m1 = NamedCardFactory.Create("Mountain", alice);
@@ -393,7 +396,8 @@ public class ArenaOfGloryFactoryTests : IDisposable
             new ManaPayment(new ICard[] { m1, m2 }), spentOn: creature2, out _, out _)
             .Should().BeTrue();
 
-        CombatAbilities.HasHaste(creature2).Should().BeFalse(
+        Resolve(creature2);
+CombatAbilities.HasHaste(creature2).Should().BeFalse(
             "the exert mana was already spent on creature1 — an unrelated later spell gets no haste");
     }
 
@@ -421,7 +425,8 @@ public class ArenaOfGloryFactoryTests : IDisposable
         resolver.Pay(alice, ManaCost.Parse("R"), ManaPayment.Empty, spentOn: goblin, out _, out _)
             .Should().BeTrue();
 
-        CombatAbilities.HasHaste(goblin).Should().BeTrue(
+        Resolve(goblin);
+CombatAbilities.HasHaste(goblin).Should().BeTrue(
             "the spent {R} came from the tagged exert source ⇒ reaction fired");
         alice.ManaProvenance.Should().HaveCount(1,
             "one tagged slot consumed; one tagged + one untagged {R} remain");
@@ -440,5 +445,13 @@ public class ArenaOfGloryFactoryTests : IDisposable
 
         alice.ManaProvenance.Should().BeEmpty(
             "slot provenance dies with the floating mana at end of step/phase (CR 500.4)");
+    }
+
+    /// <summary>The spell resolves: the haste applies to the permanent the
+    /// creature spell becomes (CR 611.2, 400.7), via the stack.</summary>
+    private static void Resolve(Creature spell)
+    {
+        spell.Zone = ZoneType.Stack;
+        spell.Zone = ZoneType.Battlefield;
     }
 }

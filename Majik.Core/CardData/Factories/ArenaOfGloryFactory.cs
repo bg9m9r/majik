@@ -240,6 +240,9 @@ public static class ArenaOfGloryFactory
             ? new ContinuousEffectsService(eventBus)
             : new ContinuousEffectsService();
         creature.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(creature, "Haste"));
+            new GrantKeywordUntilEndOfTurnEffect(creature, "Haste",
+                // Created for the creature spell as it is cast: the permanent
+                // it becomes as it resolves (CR 611.2, 400.7).
+                ObjectTracking.NextBattlefieldObject));
     }
 }
