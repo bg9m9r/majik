@@ -195,9 +195,9 @@ public static class SwordOfTheMeekFactory
                 // "You may" — consult the agent when wired; else auto-accept.
                 if (agent != null)
                 {
-                    var yes = await agent.ChooseYesNoAsync(
+                    var yes = await agent.ChooseOptionalAsync(
                         "Return Sword of the Meek from graveyard and attach it?",
-                        BotIntent.Reanimate).ConfigureAwait(false);
+                        BotIntent.Reanimate, CardName).ConfigureAwait(false);
                     if (!yes) return;
                 }
 

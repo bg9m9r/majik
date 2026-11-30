@@ -191,7 +191,7 @@ public static class UginsLabyrinthFactory
             async ctx =>
             {
                 var controller = land.Controller ?? owner;
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
 
                 // Eligible: colorless (CR 105 — empty colour set) hand cards
                 // with mana value ≥ 7 (CR 202.3 — printed-cost total value).
@@ -206,9 +206,9 @@ public static class UginsLabyrinthFactory
                 // mana upside is strictly beneficial).
                 bool wantsToExile = agent == null
                     ? true
-                    : (await agent.ChooseYesNoAsync(
+                    : (await agent.ChooseOptionalAsync(
                         $"Exile a colorless card (MV 7+) from your hand to imprint on {CardName}?",
-                        BotIntent.CheatIntoPlay).ConfigureAwait(false));
+                        BotIntent.CheatIntoPlay, CardName).ConfigureAwait(false));
 
                 if (!wantsToExile) return;
 

@@ -171,11 +171,11 @@ public static class VexingDevilFactory
                     // 601-style "may" choice made by the opponent. Downside
                     // for the chooser (lose 4 life), so the default heuristic
                     // agent declines (BotIntent.LoseLife | CostToDecline).
-                    var agent = ctx.Agent ?? AgentRegistry.Get(opp);
+                    var agent = ctx.AgentFor(opp);
                     var accepts = agent?
-                        .ChooseYesNoAsync(
+                        .ChooseOptionalAsync(
                             $"Have {CardName} deal {EtbDamageAmount} damage to you?",
-                            BotIntent.LoseLife | BotIntent.CostToDecline)
+                            BotIntent.LoseLife | BotIntent.CostToDecline, CardName)
                         .GetAwaiter().GetResult()
                         ?? false; // No agent → decline (keep the 4/3).
 

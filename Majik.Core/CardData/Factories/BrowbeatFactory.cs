@@ -142,11 +142,11 @@ public static class BrowbeatFactory
                             var anyAccepted = false;
                             foreach (var p in players)
                             {
-                                var agent = ctx.Agent ?? AgentRegistry.Get(p);
+                                var agent = ctx.AgentFor(p);
                                 var accepts = agent?
-                                    .ChooseYesNoAsync(
+                                    .ChooseOptionalAsync(
                                         $"Have {CardName} deal {DamageAmount} damage to you?",
-                                        BotIntent.LoseLife | BotIntent.CostToDecline)
+                                        BotIntent.LoseLife | BotIntent.CostToDecline, CardName)
                                     .GetAwaiter().GetResult()
                                     ?? false; // No agent → decline.
 

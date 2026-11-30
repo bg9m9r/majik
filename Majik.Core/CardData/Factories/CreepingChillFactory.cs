@@ -121,9 +121,9 @@ public static class CreepingChillFactory
                 // "You may exile it" — consult agent or auto-accept.
                 if (agent != null)
                 {
-                    var yes = (await agent.ChooseYesNoAsync(
+                    var yes = (await agent.ChooseOptionalAsync(
                         "Exile Creeping Chill to deal 3 to each opponent and gain 3 life?",
-                        BotIntent.LoseLife | BotIntent.Heal).ConfigureAwait(false));
+                        BotIntent.LoseLife | BotIntent.Heal, CardName).ConfigureAwait(false));
                     if (!yes) return;
                 }
 

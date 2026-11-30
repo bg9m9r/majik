@@ -227,7 +227,7 @@ public class Spell : ISpell
         game ??= _resolvingIn;
         if (game is not null && RequestForTarget(index) is { CandidateGatherer: not null } request)
         {
-            if (!request.ResolveCandidates(AsController(game)).Any(c => ReferenceEquals(c, target)))
+            if (!request.ResolveCandidates(AsController(game)).Any(c => Majik.Core.Stack.StackEntry.SameTarget(c, target)))
                 return false;
         }
         return true;

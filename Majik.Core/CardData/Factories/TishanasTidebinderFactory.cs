@@ -136,17 +136,17 @@ public static class TishanasTidebinderFactory
                 // the stack. Mana abilities can't appear here (CR 605.1
                 // — they don't use the stack), so the reminder text is
                 // satisfied structurally.
-                switch (raw)
+                switch (Majik.Core.Stack.StackEntry.Unwrap(raw))
                 {
-                    case ITriggeredAbility trig:
-                        if (!stackInPlay.GetAll().Contains(trig)) return;
-                        OracleSpellBinder.RemoveFromStack(stackInPlay, trig);
+                    case ITriggeredAbility:
+                        if (!stackInPlay.Contains((Majik.Core.Stack.IStackObject)raw)) return;
+                        OracleSpellBinder.RemoveFromStack(stackInPlay, (Majik.Core.Stack.IStackObject)raw);
                         // CR 701.5b — countered ability ceases to exist.
                         return;
 
-                    case IActivatedAbility act:
-                        if (!stackInPlay.GetAll().Contains(act)) return;
-                        OracleSpellBinder.RemoveFromStack(stackInPlay, act);
+                    case IActivatedAbility:
+                        if (!stackInPlay.Contains((Majik.Core.Stack.IStackObject)raw)) return;
+                        OracleSpellBinder.RemoveFromStack(stackInPlay, (Majik.Core.Stack.IStackObject)raw);
                         return;
 
                     // Any other shape (spell, off-stack object) is

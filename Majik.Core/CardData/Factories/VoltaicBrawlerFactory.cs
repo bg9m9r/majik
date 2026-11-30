@@ -163,15 +163,15 @@ public static class VoltaicBrawlerFactory
                 // affordability. Decide first whether to pay.
                 if (controller.EnergyCounters < AttackEnergyCost) return;
 
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 bool pay;
                 if (agent != null)
                 {
                     // Resolution-time optional-cost prompt (CR 603.4). The
                     // rider is strict upside, so it is classified Buff.
-                    pay = (await agent.ChooseYesNoAsync(
+                    pay = (await agent.ChooseOptionalAsync(
                             $"{CardName}: pay {{E}} for +{PumpAmount}/+{PumpAmount} and trample until end of turn?",
-                            BotIntent.Buff).ConfigureAwait(false));
+                            BotIntent.Buff, CardName).ConfigureAwait(false));
                 }
                 else
                 {

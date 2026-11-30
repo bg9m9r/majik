@@ -691,14 +691,13 @@ public static class OracleTriggeredAbilityBinder
                 async fxCtx =>
                 {
                     var controller = self.Controller ?? ctrl;
-                    var agent = fxCtx.Agent
-                        ?? Majik.Core.Players.Agents.AgentRegistry.Get(controller);
+                    var agent = fxCtx.AgentFor(controller);
 
                     var sacrifice = agent == null
                         ? true
-                        : (await agent.ChooseYesNoAsync(
+                        : (await agent.ChooseOptionalAsync(
                             "Sacrifice this land to search for a colorless creature?",
-                            Majik.Core.Cards.BotIntent.Tutor).ConfigureAwait(false));
+                            Majik.Core.Cards.BotIntent.Tutor, self.Name).ConfigureAwait(false));
                     if (!sacrifice) return;
 
                     // Sacrifice (CR 701.16) — only if still on the battlefield.
@@ -1109,7 +1108,7 @@ public static class OracleTriggeredAbilityBinder
                     var peeked = Majik.Core.Keywords.SurveilAction.Peek(controller, n);
                     if (peeked.Count == 0) return;
 
-                    var agent = ctx.Agent ?? Majik.Core.Players.Agents.AgentRegistry.Get(controller);
+                    var agent = ctx.AgentFor(controller);
                     Majik.Core.Keywords.SurveilAction.SurveilDecision decision;
                     if (agent != null)
                     {
@@ -1144,7 +1143,7 @@ public static class OracleTriggeredAbilityBinder
                     var peeked = Majik.Core.Keywords.ScryAction.Peek(controller, n);
                     if (peeked.Count == 0) return;
 
-                    var agent = ctx.Agent ?? Majik.Core.Players.Agents.AgentRegistry.Get(controller);
+                    var agent = ctx.AgentFor(controller);
                     Majik.Core.Keywords.ScryAction.ScryDecision decision;
                     if (agent != null)
                     {
@@ -1180,7 +1179,7 @@ public static class OracleTriggeredAbilityBinder
                     .ToList();
                 if (lands.Count == 0) return;
 
-                var agent = ctx.Agent ?? Majik.Core.Players.Agents.AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 ICard? pick = agent != null
                     ? (await agent.ChooseFromBattlefieldAsync(
                         controller, lands, Majik.Core.Cards.BotIntent.Bounce).ConfigureAwait(false))
@@ -1300,7 +1299,7 @@ public static class OracleTriggeredAbilityBinder
                     var peeked = Majik.Core.Keywords.ScryAction.Peek(controller, n);
                     if (peeked.Count == 0) return;
 
-                    var agent = ctx.Agent ?? Majik.Core.Players.Agents.AgentRegistry.Get(controller);
+                    var agent = ctx.AgentFor(controller);
                     Majik.Core.Keywords.ScryAction.ScryDecision decision;
                     if (agent != null)
                     {
@@ -1343,7 +1342,7 @@ public static class OracleTriggeredAbilityBinder
                         .ToList();
                     if (candidates.Count == 0) return;
 
-                    var agent = ctx.Agent ?? Majik.Core.Players.Agents.AgentRegistry.Get(controller);
+                    var agent = ctx.AgentFor(controller);
                     ICard? pick = agent != null
                         ? (await agent.ChooseFromPileAsync(
                             controller, candidates, "creature card in your graveyard",
@@ -1685,7 +1684,7 @@ public static class OracleTriggeredAbilityBinder
         var candidates = pool.Where(c => c.Zone == ZoneType.Battlefield).ToList();
         if (candidates.Count == 0) return null;
 
-        var agent = ctx.Agent ?? Majik.Core.Players.Agents.AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
         if (agent == null) return candidates[0];
 
         var pick = await agent.ChooseFromBattlefieldAsync(
