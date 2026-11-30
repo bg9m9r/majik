@@ -188,7 +188,7 @@ public sealed class ScryfallCardFactory
         LookupSpellDefinitionWithSource(name, caster, targetResolver, stack, card).Definition;
 
     /// <summary>Where a cast spell's definition came from.</summary>
-    internal enum SpellDefinitionSource { None, SplitHalf, Factory, Template, Adapted, PartialTemplate }
+    internal enum SpellDefinitionSource { None, SplitHalf, Factory, Template, Adapted, PartialTemplate, Aura }
 
     /// <summary><see cref="LookupSpellDefinition"/>, saying which source supplied
     /// the definition (the guard test reads it).</summary>
@@ -243,7 +243,13 @@ public sealed class ScryfallCardFactory
         var isInstantOrSorcery =
             parsed.Types.Contains(CardType.Instant)
             || parsed.Types.Contains(CardType.Sorcery);
-        if (!isInstantOrSorcery) return (null, SpellDefinitionSource.None);
+        if (!isInstantOrSorcery)
+        {
+            // #4191 — an Aura spell targets what it can enchant and enters
+            // attached to it (CR 303.4a, 303.4f).
+            var aura = LiveAuraDefinitions.For(name, card, entity.OracleText, caster, _players?.Invoke());
+            return aura is null ? (null, SpellDefinitionSource.None) : (aura, SpellDefinitionSource.Aura);
+        }
 
         // #3741 — a card's own definition always wins over a generic text
         // template. A template matches wording, and a card's text can match one
