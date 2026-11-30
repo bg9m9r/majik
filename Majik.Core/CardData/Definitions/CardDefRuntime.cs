@@ -999,12 +999,7 @@ public static class CardDefRuntime
             // Eidolon predicate).
             if (maxManaValue is int cap)
             {
-                var mv = 0;
-                if (e.Spell.Card is Card concrete)
-                {
-                    mv = concrete.ManaCostValue.TotalValue;
-                    if (concrete.PendingCastX is int x) mv += x;
-                }
+                var mv = Majik.Core.Rules.SpellManaValue.Of(e.Spell.Card);
                 if (mv > cap) return false;
             }
 
@@ -2590,6 +2585,9 @@ public static class CardDefRuntime
             def.BuildEffectDescription(card.Name),
             ctx =>
             {
+                // CR 610.3c — "exile … until this leaves the battlefield": if
+                // the source has already left, the object is not exiled at all.
+                if (untilThisLeaves && card.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
                 var live = ChosenTargetAt(ctx, targetRequestIndex);
                 // CR 603.5 — a "you may" trigger whose controller declined (no
                 // target chosen) does nothing, so the LTB later returns nothing.

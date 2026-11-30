@@ -109,6 +109,9 @@ public static class DeepCavernBatFactory
             $"{CardName}: look at target opponent's hand; exile a nonland card until this leaves",
             async ctx =>
             {
+                // CR 610.3c — "exile … until this leaves the battlefield": if it
+                // has already left, nothing is exiled.
+                if (card.Zone != ZoneType.Battlefield) return;
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
                 if (chosen.Count == 0 || chosen[0].Count == 0) return;

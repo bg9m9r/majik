@@ -68,12 +68,22 @@ public static class DeckValidation
         return lines;
     }
 
-    /// <summary>Every <see cref="ValidatesAttribute"/> in this assembly: (card, line) to "Class.Method".</summary>
+    /// <summary>Every <see cref="ValidatesAttribute"/> in this assembly, (card,
+    /// line) to "Class.Method", and line 0 of every deck card that
+    /// <see cref="CharacteristicsInAGameTests"/> proves (#4118): line 0 is
+    /// generated from that proof's card list, never written by hand
+    /// (<see cref="LineZeroIsClaimedOnlyByTheCharacteristicsProof"/>).</summary>
     public static ILookup<(string Card, int Line), string> Proofs() =>
+        Attributed()
+            .Concat(CharacteristicsInAGameTests.Claims().Select(c => ((c, 0), CharacteristicsInAGameTests.ProofName)))
+            .ToLookup(x => x.Item1, x => x.Item2);
+
+    /// <summary>The hand-written claims: every <see cref="ValidatesAttribute"/>.</summary>
+    public static IEnumerable<((string Card, int Line), string Test)> Attributed() =>
         typeof(DeckValidation).Assembly.GetTypes()
             .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
             .SelectMany(m => m.GetCustomAttributes<ValidatesAttribute>().Select(a => (a, m)))
-            .ToLookup(x => (x.a.Card, x.a.Line), x => $"{x.m.DeclaringType!.Name}.{x.m.Name}");
+            .Select(x => ((x.a.Card, x.a.Line), $"{x.m.DeclaringType!.Name}.{x.m.Name}"));
 
     public static IReadOnlyList<Row> Rows(string deck)
     {

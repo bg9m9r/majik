@@ -110,6 +110,9 @@ public static class GlassCasketFactory
             $"{card.Name}: exile target creature an opponent controls with mv ≤ 3 (CR 701.21)",
             () =>
             {
+                // CR 610.3c — "exile … until this leaves the battlefield": if it
+                // has already left, nothing is exiled.
+                if (card.Zone != ZoneType.Battlefield) return;
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
                 if (chosen.Count == 0 || chosen[0].Count == 0) return;
