@@ -23,7 +23,8 @@ public class DeckValidationTableTests(ITestOutputHelper output)
     {
         ["Burn"] = 63,
         // #3961: Assaultron Invader lines 0-3 proved (main 71, -4).
-        ["Yawg"] = 67,
+        // #3991: Yawgmoth line 1 (protection from Humans) proved (67, -1).
+        ["Yawg"] = 66,
     };
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
