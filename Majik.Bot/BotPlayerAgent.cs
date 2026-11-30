@@ -246,11 +246,14 @@ public sealed class BotPlayerAgent : IPlayerAgent
     /// answers auto-pay for a Phyrexian cost, name the fewest untapped
     /// sources the engine's resolver accepts for it; the empty answer stands
     /// when none do (the engine then reverses the cast, as for a person).
+    /// #4023 — likewise when auto-pay declines only because the sources that
+    /// pay would cost the seat its last life: naming them is the player's
+    /// choice, and the bot makes it (its play is unchanged).
     /// </summary>
     private ManaPayment NameSourcesWhenAutoPayCannot(ManaPayment picked, ManaCost cost)
     {
         if (picked.Sources.Count > 0 || picked.IsCancelled) return picked;
-        if (cost.PhyrexianPips.Count == 0) return picked;
+        if (cost.PhyrexianPips.Count == 0 && !Resolver().AutoPayDeclinesOnlyForLastLife(_self, cost)) return picked;
         if (_self.ManaPool.CanPay(cost)) return picked;
         return SourcesThatPay(cost) is { } named ? named : picked;
     }

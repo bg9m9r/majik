@@ -171,6 +171,22 @@ public sealed partial class ManaPaymentResolver
     /// <see cref="ManaAbilityCosts.PayMana"/>), then its mana added. Null when
     /// a cost cannot be paid then.
     /// </summary>
+    /// <summary>
+    /// #4023 — auto-pay cannot pay <paramref name="cost"/>, and only because the
+    /// sources that would pay it cost <paramref name="payer"/> their last life
+    /// (<see cref="CostsLastLife"/>): naming them pays it. The question an
+    /// agent asks before naming sources for that reason.
+    /// </summary>
+    public bool AutoPayDeclinesOnlyForLastLife(Players.Player payer, ManaCost cost)
+    {
+        ArgumentNullException.ThrowIfNull(payer);
+        ArgumentNullException.ThrowIfNull(cost);
+        return payer.AutoPayKeepsLastLife
+            && !payer.ManaPool.CanPay(cost)
+            && !TryAutoSelectSources(payer, cost, out _)
+            && TrySelectSourcesAllowing(payer, cost, a => CostsLastLife(a, payer) && !a.CostSacrificesOrDiscards, out _);
+    }
+
     internal static ManaPool? PoolAfter(ManaPool pool, IEnumerable<IManaAbility> abilities)
     {
         foreach (var ability in abilities)
@@ -203,10 +219,11 @@ public sealed partial class ManaPaymentResolver
 
     /// <summary>CR 119.4, 119.8 — whether activating <paramref name="ability"/>
     /// would cost <paramref name="payer"/> their last life (life paid, or the
-    /// damage a painland deals). Auto-pay does not choose it; the player may
-    /// name it.</summary>
+    /// damage a painland deals) when they keep it from auto-pay
+    /// (<see cref="Players.Player.AutoPayKeepsLastLife"/>, a person's seat).
+    /// Auto-pay does not choose it; the player may name it.</summary>
     internal static bool CostsLastLife(IManaAbility ability, Players.Player payer) =>
-        ManaAbilityCosts.LifeCost(ability) is var life && life > 0 && life >= payer.LifeTotal;
+        payer.AutoPayKeepsLastLife && ManaAbilityCosts.LifeCost(ability) is var life && life > 0 && life >= payer.LifeTotal;
 
     /// <summary>
     /// #3949 — one ability per named source (every one used) that pays

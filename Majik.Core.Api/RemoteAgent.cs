@@ -130,6 +130,8 @@ public sealed class RemoteAgent : IPlayerAgent
     {
         ArgumentNullException.ThrowIfNull(player);
         _player = player;
+        // #4023 — a person's auto-pay does not pay their last life.
+        _player.AutoPayKeepsLastLife = true;
         _cardLookup = cardLookup;
         _playerLookup = playerLookup;
     }
