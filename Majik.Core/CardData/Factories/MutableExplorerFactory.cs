@@ -152,15 +152,15 @@ public static class MutableExplorerFactory
         // ----------------------------------------------------------------
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create a tapped Mutavault token (when this creature enters)",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
                 MutavaultFactory.CreateAsToken(
                     controller: controller,
-                    effects: effects,
-                    zones: zones,
+                    effects: ResolvingGame.Effects(rc, effects),
+                    zones: ResolvingGame.Zones(rc, zones),
                     tapped: true);
             });
 

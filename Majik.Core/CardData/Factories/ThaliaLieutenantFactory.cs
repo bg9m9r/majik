@@ -102,9 +102,9 @@ public static class ThaliaLieutenantFactory
         // that has the Human subtype and is NOT Lieutenant, add 1 +1/+1
         // counter.
         // ----------------------------------------------------------------
-        var etbSelfEffect = new Effect(
+        var etbSelfEffect = Effect.WithContext(
             "Thalia's Lieutenant: put a +1/+1 counter on each other Human you control (ETB)",
-            () =>
+            rc =>
             {
                 var humans = owner.Zones.Battlefield.GetCards()
                     .OfType<Creature>()
@@ -113,7 +113,7 @@ public static class ThaliaLieutenantFactory
 
                 foreach (var human in humans)
                 {
-                    CountersService.Add(human, CounterType.PlusOnePlusOne, 1, replacements);
+                    CountersService.Add(human, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements));
                 }
             });
 
@@ -138,9 +138,9 @@ public static class ThaliaLieutenantFactory
         // Active only while Lieutenant is on the Battlefield.
         // Effect: add 1 +1/+1 counter to Lieutenant (CR 122.1c).
         // ----------------------------------------------------------------
-        var humanEtbCounterEffect = new Effect(
+        var humanEtbCounterEffect = Effect.WithContext(
             "Thalia's Lieutenant: put a +1/+1 counter on it (another Human entered)",
-            () => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, replacements));
+            ctx => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(ctx, replacements)));
 
         var humanEtbTrigger = new TriggeredAbility(
             source: card,

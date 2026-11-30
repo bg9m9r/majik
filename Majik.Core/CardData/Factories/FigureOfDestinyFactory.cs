@@ -108,10 +108,10 @@ public static class FigureOfDestinyFactory
             costs: new ICost[] { new ManaCostCost("{R/W}") },
             effects: new IEffect[]
             {
-                new Effect(
+                Effect.WithContext(
                     $"{CardName}: becomes a Kithkin Spirit with base P/T 2/2 (CR 613.1d / 613.7b)",
-                    () => ApplyLevel(
-                        effects, card,
+                    rc => ApplyLevel(
+                        ResolvingGame.Effects(rc, effects), card,
                         requiredSubtype: null,
                         addedSubtype: CardSubtype.Spirit,
                         power: 2, toughness: 2,
@@ -128,10 +128,10 @@ public static class FigureOfDestinyFactory
             costs: new ICost[] { new ManaCostCost("{R/W}{R/W}{R/W}") },
             effects: new IEffect[]
             {
-                new Effect(
+                Effect.WithContext(
                     $"{CardName}: if a Spirit, becomes a Kithkin Spirit Warrior with base P/T 4/4 (CR 608.2c)",
-                    () => ApplyLevel(
-                        effects, card,
+                    ctx => ApplyLevel(
+                        ResolvingGame.Effects(ctx, effects), card,
                         requiredSubtype: CardSubtype.Spirit,
                         addedSubtype: CardSubtype.Warrior,
                         power: 4, toughness: 4,
@@ -152,10 +152,10 @@ public static class FigureOfDestinyFactory
             },
             effects: new IEffect[]
             {
-                new Effect(
+                Effect.WithContext(
                     $"{CardName}: if a Warrior, becomes a Kithkin Spirit Warrior Avatar with base P/T 8/8, flying, first strike (CR 608.2c / 702.9 / 702.7)",
-                    () => ApplyLevel(
-                        effects, card,
+                    resolving => ApplyLevel(
+                        ResolvingGame.Effects(resolving, effects), card,
                         requiredSubtype: CardSubtype.Warrior,
                         addedSubtype: CardSubtype.Avatar,
                         power: 8, toughness: 8,

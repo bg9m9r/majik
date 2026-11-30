@@ -7,6 +7,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -177,9 +178,10 @@ public static class BrutalCatharFactory
         Player owner,
         TriggerManager? triggers)
     {
-        // Shared closure: ETB writes, LTB reads.
-        ICard? exiled = null;
-        Player? exiledOwner = null;
+        // #4120 — the shared mechanism: nothing is exiled once the Cathar is
+        // no longer the object its ability triggered for (CR 610.3c, 400.7),
+        // and the card returns at once when it leaves (CR 610.3).
+        var until = ExileUntilSourceLeaves.For(card, owner, triggers);
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a / CR 701.21.
@@ -205,16 +207,8 @@ public static class BrutalCatharFactory
                 if (!target.HasType(CardType.Creature)) return;
                 if (ReferenceEquals(target.Controller, card.Controller ?? owner)) return;
 
-                // CR 701.21 — exile (Battlefield → Exile). Routed through the
-                // target's OWNER's zones.
-                var targetOwner = target.Owner;
-                if (targetOwner == null) return;
-                targetOwner.Zones.Battlefield.RemoveCard(target);
-                targetOwner.Zones.Exile.AddCard(target);
-                target.SetZone(ZoneType.Exile);
-
-                exiled = target;
-                exiledOwner = targetOwner;
+                // CR 701.21 — exile until the Cathar leaves.
+                until.Exile(etbTrigger, target);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -236,44 +230,5 @@ public static class BrutalCatharFactory
 
         card.AddAbility(etbTrigger);
         triggers?.RegisterTriggeredAbility(etbTrigger);
-
-        // ----------------------------------------------------------------
-        // LTB triggered ability — CR 603.6c / CR 603.10c.
-        //   "…until this creature leaves the battlefield" — when this leaves,
-        //   return the exiled card to the battlefield under its owner's
-        //   control.
-        // ----------------------------------------------------------------
-        var ltbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card)
-                      && e.FromZone == ZoneType.Battlefield);
-
-        var ltbEffect = new Effect(
-            $"{FrontName}: return the exiled card to the battlefield under its owner's control",
-            () =>
-            {
-                if (exiled == null || exiledOwner == null) return;
-                // CR 400.7 — if the exiled card has since left exile, skip.
-                if (exiled.Zone != ZoneType.Exile) return;
-
-                exiledOwner.Zones.Exile.RemoveCard(exiled);
-                exiledOwner.Zones.Battlefield.AddCard(exiled);
-                exiled.SetZone(ZoneType.Battlefield);
-                // CR 110.2 — "under its owner's control" maps Controller :=
-                // Owner on the way back.
-                if (exiled is Card returned) returned.ChangeController(exiledOwner);
-            });
-
-        var ltbTrigger = new TriggeredAbility(
-            source: card,
-            controller: owner,
-            condition: ltbCondition,
-            effects: new IEffect[] { ltbEffect },
-            // CR 603.6d — LTB triggers look back at the permanent as it last
-            // existed on the battlefield (same posture as Banishing Light /
-            // Skyclave Apparition).
-            activeZones: new[] { ZoneType.Battlefield });
-
-        card.AddAbility(ltbTrigger);
-        triggers?.RegisterTriggeredAbility(ltbTrigger);
     }
 }

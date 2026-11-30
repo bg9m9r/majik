@@ -109,9 +109,9 @@ public static class UnearthFactory
 
         return new IEffect[]
         {
-            Fx.Inline(
+            Majik.Core.Abilities.Effect.WithContext(
                 $"{CardName}: return target creature card with mana value ≤ {MaxManaValue} from caster's graveyard to battlefield",
-                () => Resolve(caster, zoneService)),
+                rc => Resolve(caster, ResolvingGame.Zones(rc, zoneService))),
         };
     }
 

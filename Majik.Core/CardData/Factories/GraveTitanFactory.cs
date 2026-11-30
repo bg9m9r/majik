@@ -120,9 +120,9 @@ public static class GraveTitanFactory
 
         // ETB half — CR 603.6a. Token-minting on self-entering the
         // battlefield (Hangarback / Bitterblossom-style).
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: on enter, create two 2/2 black Zombie creature tokens",
-            () => CreateZombieTokens(card.Controller ?? owner, zoneService));
+            rc => CreateZombieTokens(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -135,9 +135,9 @@ public static class GraveTitanFactory
         triggers?.RegisterTriggeredAbility(etbTrigger);
 
         // Attack half — CR 508.1f self-match.
-        var attackEffect = new Effect(
+        var attackEffect = Effect.WithContext(
             $"{CardName}: on attack, create two 2/2 black Zombie creature tokens",
-            () => CreateZombieTokens(card.Controller ?? owner, zoneService));
+            ctx => CreateZombieTokens(card.Controller ?? owner, ResolvingGame.Zones(ctx, zoneService)));
 
         var attackTrigger = new TriggeredAbility(
             source: card,

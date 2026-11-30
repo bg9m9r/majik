@@ -127,9 +127,9 @@ public static class KariZevSkyshipRaiderFactory
         // 2/1 red Monkey creature token. Ragavan enters tapped and attacking.
         // Exile that token at end of combat."
         // ----------------------------------------------------------------
-        var tokenEffect = new Effect(
+        var tokenEffect = Effect.WithContext(
             $"{CardName}: create Ragavan (legendary 2/1 red Monkey) tapped & attacking, exile EOC",
-            () => ResolveRagavanRider(card, owner, combat, eventBus));
+            rc => ResolveRagavanRider(card, owner, combat, ResolvingGame.EventBus(rc, eventBus)));
 
         var tokenTrigger = new TriggeredAbility(
             source: card,

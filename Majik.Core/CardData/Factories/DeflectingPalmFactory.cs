@@ -124,11 +124,11 @@ public static class DeflectingPalmFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 $"{CardName}: prevent next damage to you this turn, deal it back to the source's controller (CR 615/119).",
-                () =>
+                rc =>
                 {
-                    replacements.Register(
+                    ResolvingGame.Replacements(rc, replacements).Register(
                         new PreventNextDamageFromChosenSourceShield(
                             caster,
                             onPrevent: (amount, intent) =>

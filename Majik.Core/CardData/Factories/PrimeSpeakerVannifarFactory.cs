@@ -128,7 +128,7 @@ public static class PrimeSpeakerVannifarFactory
             ctx =>
             {
                 var controller = card.Controller ?? owner;
-                return TutorExactManaValueAsync(controller, sacrificeCost, ctx, zoneService);
+                return TutorExactManaValueAsync(controller, sacrificeCost, ctx, ResolvingGame.Zones(ctx, zoneService));
             });
 
         var ability = new PrimeSpeakerVannifarAbility(

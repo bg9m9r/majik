@@ -143,7 +143,7 @@ public static class SpikeFeederFactory
                 if (ctx.ChosenTargets[0][0] is not Creature target) return ValueTask.CompletedTask;
                 // CR 608.2b — resolution recheck: target still on battlefield.
                 if (target.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
-                CountersService.Add(target, CounterType.PlusOnePlusOne, 1, replacements, eventBus: null);
+                CountersService.Add(target, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(ctx, replacements), eventBus: null);
                 return ValueTask.CompletedTask;
             });
 

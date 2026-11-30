@@ -196,9 +196,9 @@ public static class GoblinSurpriseFactory
     /// Identical token body to Krenko's Command.
     /// </summary>
     public static IEffect BuildTokensEffect(Player caster, ZoneService? zones = null) =>
-        new Effect(
+        Effect.WithContext(
             $"{CardName}: create {TokenCount} 1/1 red Goblin creature tokens.",
-            () =>
+            rc =>
             {
                 var spec = new TokenFactory.TokenSpec(
                     Name: "Goblin",
@@ -212,7 +212,7 @@ public static class GoblinSurpriseFactory
                 // CR 111 — one token per "create"; the card creates two.
                 for (var i = 0; i < TokenCount; i++)
                 {
-                    TokenFactory.CreateOnBattlefield(spec, caster, zones);
+                    TokenFactory.CreateOnBattlefield(spec, caster, ResolvingGame.Zones(rc, zones));
                 }
             });
 }

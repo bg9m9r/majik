@@ -143,9 +143,9 @@ public static class CartoucheOfSolidarityFactory
         // ETB trigger: "When this Aura enters, create a 1/1 white Warrior
         // creature token with vigilance." CR 603.6a / 603.6d / 111 / 111.4.
         // ----------------------------------------------------------------
-        var tokenEffect = new Effect(
+        var tokenEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 white Warrior creature token with vigilance",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
                 // CR 111.4 / 702.20 — 1/1 white Warrior token with Vigilance.
@@ -156,7 +156,7 @@ public static class CartoucheOfSolidarityFactory
                     Subtypes: new[] { CardSubtype.Warrior },
                     Keywords: new[] { "Vigilance" },
                     Colors: new[] { ManaColor.White });
-                TokenFactory.CreateOnBattlefield(spec, controller, zoneService);
+                TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(rc, zoneService));
             });
 
         var etbTrigger = new TriggeredAbility(

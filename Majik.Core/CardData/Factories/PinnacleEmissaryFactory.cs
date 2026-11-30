@@ -152,12 +152,12 @@ public static class PinnacleEmissaryFactory
             ReferenceEquals(e.Spell.Controller, owner)
             && e.Spell.Card.HasType(CardType.Artifact));
 
-        var droneEffect = new Effect(
+        var droneEffect = Effect.WithContext(
             $"{CardName}: create 1/1 colourless Drone artifact creature token with flying (whenever you cast an artifact spell)",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
-                CreateDroneToken(controller, zoneService);
+                CreateDroneToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
         var droneTrigger = new TriggeredAbility(

@@ -120,16 +120,16 @@ public static class SiegeGangCommanderFactory
         //   "When this creature enters, create three 1/1 red Goblin
         //    creature tokens."
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create three 1/1 red Goblin tokens",
-            () =>
+            rc =>
             {
                 // CR 111 / CR 111.4 — three 1/1 red Goblin tokens under the
                 // entering card's controller (defaults to owner for v1).
                 var controller = card.Controller ?? owner;
                 for (int i = 0; i < TokenCount; i++)
                 {
-                    GoblinRabblemasterFactory.CreateGoblinToken(controller, zoneService);
+                    GoblinRabblemasterFactory.CreateGoblinToken(controller, ResolvingGame.Zones(rc, zoneService));
                 }
             });
 

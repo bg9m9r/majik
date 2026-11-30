@@ -164,7 +164,7 @@ public static class KrenkoMobBossFactory
 
                 for (int i = 0; i < gobCount; i++)
                 {
-                    CreateGoblinToken(controller, zoneService);
+                    CreateGoblinToken(controller, ResolvingGame.Zones(ctx, zoneService));
                 }
 
                 return ValueTask.CompletedTask;

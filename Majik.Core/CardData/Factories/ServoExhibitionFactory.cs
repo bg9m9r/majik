@@ -113,13 +113,13 @@ public static class ServoExhibitionFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 $"{CardName}: create two 1/1 colorless Servo artifact creature tokens.",
-                () =>
+                rc =>
                 {
                     for (var i = 0; i < TokenCount; i++)
                     {
-                        CreateServoToken(caster, zoneService);
+                        CreateServoToken(caster, ResolvingGame.Zones(rc, zoneService));
                     }
                 }),
         };

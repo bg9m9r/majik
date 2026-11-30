@@ -220,6 +220,79 @@ public class TriggeredAbility : ITriggeredAbility
     /// </summary>
     public void SetTriggeringPlayer(Player? player) => TriggeringPlayer = player;
 
+    /// <summary>
+    /// CR 400.7 — the zone-change count of the ability's source card at the
+    /// moment the ability triggered (stamped by
+    /// <see cref="TriggerManager.EvaluateTriggers"/>). A source that has left
+    /// its zone since is a new object, even if it is back on the battlefield
+    /// (flickered in response), and an effect that acts for "this permanent"
+    /// can tell (<see cref="ResolutionContext.SourceIsTheObjectThatTriggered"/>).
+    /// Null when the source is not a card or the ability was resolved without
+    /// triggering (a unit test resolving it directly).
+    /// <para>CR 603.3 — the engine puts the same ability object on the stack
+    /// once per firing, so the stamp is kept per firing: each firing's stamp
+    /// waits in order until that firing is put on the stack, is then held for
+    /// its stack entry, and is made current again as that entry is popped to
+    /// resolve. A flickered source's old firing therefore still sees the old
+    /// object even after the new object's firing re-stamped the ability.</para>
+    /// </summary>
+    public int? SourceZoneChangesWhenTriggered { get; private set; }
+
+    // Not readonly: each firing copy (NewFiring) gets its own (#4130).
+    private Queue<int?> _firingStamps = new();
+    private Dictionary<Guid, int?> _entryStamps = new();
+
+    /// <summary>Stamp <see cref="SourceZoneChangesWhenTriggered"/> as the
+    /// ability triggers; <paramref name="waitsForTheStack"/> when this firing
+    /// is queued to be put on the stack.</summary>
+    internal void NoteSourceWhenTriggered(bool waitsForTheStack)
+    {
+        SourceZoneChangesWhenTriggered = (Source as Cards.Card)?.ZoneChangeCount;
+        if (waitsForTheStack) lock (_firingStamps) _firingStamps.Enqueue(SourceZoneChangesWhenTriggered);
+    }
+
+    /// <summary>The queued firings were dropped without reaching the stack.</summary>
+    internal void ForgetQueuedFirings()
+    {
+        lock (_firingStamps) _firingStamps.Clear();
+    }
+
+    /// <summary>A firing was put on the stack as entry <paramref name="entryId"/>.</summary>
+    internal void OnPutOnStack(Guid entryId)
+    {
+        lock (_firingStamps)
+        {
+            if (_firingStamps.Count > 0) _entryStamps[entryId] = _firingStamps.Dequeue();
+        }
+    }
+
+    /// <summary>Stack entry <paramref name="entryId"/> was removed without
+    /// resolving (countered): its firing's stamp is dropped.</summary>
+    internal void ForgetStackEntry(Guid entryId)
+    {
+        lock (_firingStamps) _entryStamps.Remove(entryId);
+    }
+
+    /// <summary>Stack entry <paramref name="entryId"/> left the stack (to
+    /// resolve): its firing's stamp is the current one.</summary>
+    internal void OnTakenFromStack(Guid entryId)
+    {
+        lock (_firingStamps)
+        {
+            if (_entryStamps.Remove(entryId, out var stamp)) SourceZoneChangesWhenTriggered = stamp;
+        }
+    }
+
+    /// <summary>
+    /// CR 610.3 — not a triggered ability in the rules' sense: the one-shot
+    /// effect an "until" duration creates, performed immediately after its event
+    /// (the return of a card exiled "until this leaves the battlefield"). It
+    /// never goes on the stack, so no player can respond to it:
+    /// <see cref="TriggerManager.EvaluateTriggers"/> resolves it as the event
+    /// happens. Built by <see cref="Primitives.ExileUntilSourceLeaves"/>.
+    /// </summary>
+    public bool ResolvesAtOnce { get; init; }
+
     public TriggeredAbility(
         object source,
         Player controller,
@@ -303,7 +376,7 @@ public class TriggeredAbility : ITriggeredAbility
             activeWhen: ActiveWhen,
             modeRequest: ModeRequest,
             damageDivision: DamageDivision,
-            optionalPrompt: OptionalPrompt) { IsReflexive = IsReflexive };
+            optionalPrompt: OptionalPrompt) { IsReflexive = IsReflexive, ResolvesAtOnce = ResolvesAtOnce };
 
     // #4130 — the registered ability this firing was copied from, when the
     // ability triggered again while an earlier firing was still pending or on
@@ -328,6 +401,11 @@ public class TriggeredAbility : ITriggeredAbility
         copy._chosenTargets = Array.Empty<IReadOnlyList<object>>();
         copy._chosenModes = null;
         copy._chosenDamageDivision = null;
+        // CR 603.3 / 400.7 — the firing is stamped when it is queued (its own
+        // source stamp, its own stack entry): it must not share the registered
+        // ability's per-firing stamps (#4179).
+        copy._firingStamps = new();
+        copy._entryStamps = new();
         return copy;
     }
 
@@ -429,6 +507,7 @@ public class TriggeredAbility : ITriggeredAbility
             with
             {
                 TriggeringPlayer = TriggeringPlayer,
+                SourceZoneChangesWhenTriggered = SourceZoneChangesWhenTriggered,
                 ChosenModes = _chosenModes,
                 DamageDivision = _chosenDamageDivision,
             };
@@ -468,7 +547,7 @@ public class TriggeredAbility : ITriggeredAbility
         // #4130 — a second firing lends its choices to the registered ability
         // while it resolves (see NewFiring), and takes the registered ability's
         // own back afterwards.
-        var lent = _firingOf?.Lend(_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer);
+        var lent = _firingOf?.Lend(_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer, SourceZoneChangesWhenTriggered);
         var outer = Resolving.Value;
         Resolving.Value = this;
         try
@@ -482,7 +561,7 @@ public class TriggeredAbility : ITriggeredAbility
         {
             if (stack is not null) stack.CurrentResolutionController = previousResolutionController;
             Resolving.Value = outer;
-            if (lent is { } back) _firingOf!.Lend(back.Targets, back.Modes, back.Division, back.Player);
+            if (lent is { } back) _firingOf!.Lend(back.Targets, back.Modes, back.Division, back.Player, back.Stamp);
         }
 
         _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
@@ -502,11 +581,14 @@ public class TriggeredAbility : ITriggeredAbility
     }
 
     private (IReadOnlyList<IReadOnlyList<object>> Targets, IReadOnlyList<int>? Modes,
-        IReadOnlyList<Game.DamageAllocation>? Division, Player? Player) Lend(
+        IReadOnlyList<Game.DamageAllocation>? Division, Player? Player, int? Stamp) Lend(
         IReadOnlyList<IReadOnlyList<object>> targets, IReadOnlyList<int>? modes,
-        IReadOnlyList<Game.DamageAllocation>? division, Player? player)
+        IReadOnlyList<Game.DamageAllocation>? division, Player? player, int? stamp)
     {
-        var mine = (_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer);
+        // The source stamp too (#4179): an effect that reads the registered
+        // ability (ExileUntilSourceLeaves.CanExile) sees the resolving firing's.
+        var mine = (_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer, SourceZoneChangesWhenTriggered);
+        SourceZoneChangesWhenTriggered = stamp;
         _chosenTargets = targets;
         _chosenModes = modes;
         _chosenDamageDivision = division;

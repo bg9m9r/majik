@@ -155,20 +155,20 @@ public static class OrcishBowmastersFactory
         // agent-set ChosenTargets if present, else the captured
         // pendingTarget fallback. 1 damage + Amass Orcs 1.
         // ----------------------------------------------------------------
-        IEffect BuildResolveEffect() => new Effect(
+        IEffect BuildResolveEffect() => Effect.WithContext(
             $"{CardName}: 1 damage to any target, then Amass Orcs 1",
-            ctx =>
+            rc =>
             {
                 // #4130 — the resolving trigger's own target, from its stack
                 // object (CR 608.2b), never a sibling trigger's: the enters
                 // trigger's target must not be reused by a later draw trigger.
-                object? target = ctx.ChosenTargets.Count > 0 && ctx.ChosenTargets[0].Count > 0
-                    ? ctx.ChosenTargets[0][0]
+                object? target = rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
+                    ? rc.ChosenTargets[0][0]
                     : null;
 
                 target ??= pendingTarget[0];
                 pendingTarget[0] = null;
-                if (target == null) return ValueTask.CompletedTask;
+                if (target == null) return;
 
                 // CR 119 — 1 damage to chosen target (creature or
                 // player). Fx.DealDamageAny dispatches on type.
@@ -178,8 +178,7 @@ public static class OrcishBowmastersFactory
                 // CURRENT controller (read at resolve so a control
                 // change between trigger + resolve is honoured).
                 var controller = card.Controller ?? owner;
-                AmassAction.Apply(controller, count: 1, tribe: CardSubtype.Orc, zones);
-                return ValueTask.CompletedTask;
+                AmassAction.Apply(controller, count: 1, tribe: CardSubtype.Orc, ResolvingGame.Zones(rc, zones));
             });
 
         // ----------------------------------------------------------------

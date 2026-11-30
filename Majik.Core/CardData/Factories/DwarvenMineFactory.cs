@@ -187,9 +187,9 @@ public static class DwarvenMineFactory
             // enters-tapped replacement by the time CardMovedEvent fires.
             && !land.IsTapped);
 
-        var mintEffect = new Effect(
+        var mintEffect = Effect.WithContext(
             $"{CardName}: create a {TokenPower}/{TokenToughness} red Dwarf creature token",
-            () =>
+            rc =>
             {
                 var bfController = land.Controller ?? controller;
 
@@ -202,7 +202,7 @@ public static class DwarvenMineFactory
                     Keywords: null,
                     Colors: new[] { ManaColor.Red });
 
-                TokenFactory.CreateOnBattlefield(spec, bfController, zones);
+                TokenFactory.CreateOnBattlefield(spec, bfController, ResolvingGame.Zones(rc, zones));
             });
 
         return new TriggeredAbility(

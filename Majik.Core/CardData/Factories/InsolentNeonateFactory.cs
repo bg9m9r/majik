@@ -137,6 +137,7 @@ public static class InsolentNeonateFactory
             $"{CardName}: sacrifice self + draw a card",
             ctx =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                 var subject = (ctx.Source as Permanent) ?? card;
                 var drawer = ctx.Controller ?? subject.Controller ?? owner;
 
@@ -147,7 +148,7 @@ public static class InsolentNeonateFactory
                 if (subject.Zone == ZoneType.Battlefield)
                 {
                     var sacrificer = subject.Controller ?? drawer;
-                    if (eventBus != null) Primitives.Fx.Sacrifice(subject, sacrificer, eventBus);
+                    if (eventBusInPlay != null) Primitives.Fx.Sacrifice(subject, sacrificer, eventBusInPlay);
                     else Primitives.Fx.Sacrifice(subject);
                 }
 

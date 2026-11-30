@@ -138,9 +138,9 @@ public static class GatherTheTownsfolkFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 $"{CardName}: create two 1/1 white Human tokens; fateful hour — if you have 5 or less life, create five instead.",
-                () =>
+                rc =>
                 {
                     // CR 608.2 — life-total check made as the spell resolves.
                     // CR 119.4 — the fateful-hour count replaces ("instead") the
@@ -160,7 +160,7 @@ public static class GatherTheTownsfolkFactory
 
                     for (var i = 0; i < count; i++)
                     {
-                        TokenFactory.CreateOnBattlefield(spec, caster, zoneService);
+                        TokenFactory.CreateOnBattlefield(spec, caster, ResolvingGame.Zones(rc, zoneService));
                     }
                 }),
         };
