@@ -32,9 +32,11 @@ public sealed class AddCardTypeEffect : ContinuousEffect
     /// the battlefield — Phyrexian Metamorph's permanent "in addition" rider).
     /// Set true for an until-end-of-turn "in addition" rider paired with an
     /// until-EOT copy (Saheeli, Sublime Artificer's −2; CR 707.9b).</param>
-    public AddCardTypeEffect(Permanent target, CardType cardType, bool expiresAtEndOfTurn = false)
+    public AddCardTypeEffect(Permanent target, CardType cardType, bool expiresAtEndOfTurn = false,
+        ObjectTracking tracking = ObjectTracking.ThisObject)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target, tracking);
         CardType = cardType;
         _expiresAtEndOfTurn = expiresAtEndOfTurn;
     }

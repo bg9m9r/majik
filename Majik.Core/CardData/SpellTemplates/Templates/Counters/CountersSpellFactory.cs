@@ -172,7 +172,7 @@ internal static class CountersSpellFactory
         private readonly Creature _target;
         private readonly int _p, _t;
         public GlobalPumpEffect(Creature target, int p, int t)
-        { _target = target; _p = p; _t = t; }
+        { _target = target; _p = p; _t = t; Tracks(_target); }
         public override Layer Layer => Layer.PT_Modify;
         public override bool ExpiresAtEndOfTurn => true;
         public override bool AppliesTo(Creature c) => ReferenceEquals(c, _target);
