@@ -217,6 +217,14 @@ public class ActivatedAbility : IActivatedAbility
     /// </summary>
     public bool RebindSafe { get; init; }
 
+    /// <summary>
+    /// CR 113.6 / 602.1 — the zone the ability is activated from when its text
+    /// says so but no cost names the zone ("Return this card from your
+    /// graveyard to the battlefield": Scrapheap Scrounger). Null: the zone a
+    /// cost names, else the battlefield (<see cref="ActivationZone.Of"/>).
+    /// </summary>
+    public Majik.Core.Zones.ZoneType? ActivatedFrom { get; init; }
+
     public ActivatedAbility(
         object source,
         Player controller,

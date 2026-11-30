@@ -386,7 +386,6 @@ set-after-add	CardData/Factories/GoryosVengeanceFactory.cs	1
 set-after-add	CardData/Factories/GraspingDunesFactory.cs	1
 set-after-add	CardData/Factories/GreenSunsZenithFactory.cs	1
 set-after-add	CardData/Factories/GriefFactory.cs	1
-set-after-add	CardData/Factories/GrimLavamancerFactory.cs	1
 set-after-add	CardData/Factories/GrowthSpiralFactory.cs	1
 set-after-add	CardData/Factories/HarshScrutinyFactory.cs	1
 set-after-add	CardData/Factories/HeapedHarvestFactory.cs	1
@@ -517,7 +516,6 @@ set-after-add	CardData/Factories/SanctumOfUginFactory.cs	1
 set-after-add	CardData/Factories/ScapeshiftFactory.cs	2
 set-after-add	CardData/Factories/ScavengerGroundsFactory.cs	1
 set-after-add	CardData/Factories/ScavengingOozeFactory.cs	1
-set-after-add	CardData/Factories/ScrapheapScroungerFactory.cs	2
 set-after-add	CardData/Factories/ScrapworkMuttFactory.cs	3
 set-after-add	CardData/Factories/SealOfCleansingFactory.cs	1
 set-after-add	CardData/Factories/SealOfFireFactory.cs	1

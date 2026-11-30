@@ -41,12 +41,10 @@ namespace Majik.Core.CardData.Factories;
 ///   the live <see cref="ResolutionContext.Source"/>. Repeatable while the
 ///   controller has a card to discard. No mana cost.
 /// - <b>"Exile three cards from your graveyard" activated ability — gains
-///   flying until end of turn (CR 602)</b> — the exile-three-from-graveyard
-///   cost is performed inside the resolve closure (the generic
-///   <see cref="AdditionalCost"/> surface has no exile-from-graveyard payment
-///   type — same posture as <see cref="GrimLavamancerFactory"/> /
-///   <see cref="ClingToDustFactory"/>). The closure short-circuits if fewer
-///   than three cards are available (CR 601.2g). When a
+///   flying until end of turn (CR 602)</b> — the exile is the ability's cost
+///   (<see cref="ExileGraveyardCardsCost"/>, CR 602.2b): the player chooses the
+///   three cards as it is activated, and it cannot be activated with fewer
+///   than three cards in the graveyard. When a
 ///   <see cref="ContinuousEffectsService"/> is supplied, a Layer-6
 ///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> grants the live source
 ///   "Flying" until end of turn (CR 514.2).
@@ -58,10 +56,12 @@ namespace Majik.Core.CardData.Factories;
 /// <c>owner</c>, falling back only on the context-less legacy sync path
 /// (<see cref="ResolutionContext.Legacy"/>, Source = null). Both are marked
 /// <c>rebindSafe: true</c> so Agatha's Soul Cauldron re-homes the REAL
-/// abilities — the +1/+1 counter lands on the BEARER, and the flying grant /
-/// graveyard-exile cost read the BEARER's controller (CR 707.2 / 613.1f).
-/// <see cref="DiscardACardCost"/> is a player-resource cost (no captured
-/// source) and is passed through unchanged by RebindTo.
+/// abilities — the +1/+1 counter and the flying grant land on the BEARER, and
+/// the graveyard-exile cost is paid from the activating player's graveyard
+/// (CR 707.2 / 613.1f).
+/// <see cref="DiscardACardCost"/> and <see cref="ExileGraveyardCardsCost"/> are
+/// player-resource costs (no captured source) and pass through RebindTo
+/// unchanged.
 ///
 /// ## Wiring overloads
 ///
@@ -72,14 +72,9 @@ namespace Majik.Core.CardData.Factories;
 /// - <see cref="Create(Player, TriggerManager?, ReplacementBus?, ContinuousEffectsService?)"/>
 ///   — runtime-wired.
 ///
-/// ## Deferred (v1 gaps)
-///
-/// - <b>Discard prompt</b> on the discard activation cost (CR 701.16a — the
-///   discarding player chooses) — v1 deterministically picks the first card
-///   in hand. Same queue as Liliana of the Veil + Faithless Looting.
-/// - <b>Which three graveyard cards are exiled</b>: the closure exiles the
-///   three front-most graveyard cards (insertion order); an agent-driven pick
-///   is a future refinement.
+/// Both costs ask the player which cards (CR 602.2b): the discard through
+/// <see cref="IChooseCardToDiscardCost"/>, the exile through
+/// <see cref="IChooseCardsCost"/>.
 /// </summary>
 [CardName("Psychic Frog")]
 public static class PsychicFrogFactory
@@ -192,42 +187,22 @@ public static class PsychicFrogFactory
 
         // ----------------------------------------------------------------
         // Activated ability — "Exile three cards from your graveyard: This
-        // creature gains flying until end of turn." CR 602.
-        // The exile-three-from-graveyard cost is paid inside the resolve
-        // closure (no AdditionalCost enum member for it — same posture as
-        // Grim Lavamancer); the closure short-circuits if fewer than three
-        // cards are available (CR 601.2g). RE-SOURCE-SAFE: the cost reads the
-        // live ctx.Source's controller's graveyard and the flying grant lands
-        // on ctx.Source (the BEARER under Agatha).
+        // creature gains flying until end of turn." CR 602.2b — the exile is
+        // the COST: the player chooses the three cards as the ability is
+        // activated (ExileGraveyardCardsCost, IChooseCardsCost), and the
+        // ability cannot be activated with fewer than three cards there.
+        // RE-SOURCE-SAFE: the flying grant lands on ctx.Source (the BEARER
+        // under Agatha).
         // ----------------------------------------------------------------
         var flyingEffect = new Effect(
-            $"{CardName}: exile three from graveyard, gain flying until end of turn",
+            $"{CardName}: gains flying until end of turn",
             ctx =>
             {
                 var subject = (ctx.Source as Creature) ?? card;
-                var controller = subject.Controller ?? card.Controller ?? owner;
-
-                var graveyard = controller.Zones.Graveyard.GetCards().ToList();
-
-                // CR 601.2g — the exile-three cost can only be paid if 3+
-                // cards are present. If not, the activation is illegal: no
-                // exile, no flying grant.
-                if (graveyard.Count < GraveyardExileCount)
-                {
-                    return ValueTask.CompletedTask;
-                }
-
-                for (var i = 0; i < GraveyardExileCount; i++)
-                {
-                    var toExile = graveyard[i];
-                    controller.Zones.Graveyard.RemoveCard(toExile);
-                    controller.Zones.Exile.AddCard(toExile);
-                }
 
                 // CR 514.2 — "gains flying until end of turn": a Layer-6 grant
                 // that expires at cleanup. Registered only when a continuous-
-                // effects service is wired; the shape-only path pays the cost
-                // (proves the exile) but cannot mutate keywords.
+                // effects service is wired.
                 var fx = effects ?? subject.ActiveEffects;
                 fx?.Register(new GrantKeywordUntilEndOfTurnEffect(subject, GrantedKeyword));
 
@@ -237,7 +212,7 @@ public static class PsychicFrogFactory
         var flyingAbility = new ActivatedAbility(
             source: card,
             controller: owner,
-            costs: System.Array.Empty<ICost>(),
+            costs: new ICost[] { new ExileGraveyardCardsCost(GraveyardExileCount, "three cards") },
             effects: new IEffect[] { flyingEffect },
             rebindSafe: true);
 

@@ -73,7 +73,7 @@ public sealed class GraveyardExileCostChoiceGuardTests(ITestOutputHelper output)
         asking.Where(exiling.Contains).Should().BeEquivalentTo(new[]
         {
             "ExileCardsFromGraveyardAdditionalCost", "ExileCreaturesFromGraveyardAdditionalCost", "ExileLandCardFromGraveyardCost",
-            "ExileGraveyardCardsAdditionalCost",
+            "ExileGraveyardCardsAdditionalCost", "ExileGraveyardCardsCost",
         });
     }
 
@@ -82,12 +82,14 @@ public sealed class GraveyardExileCostChoiceGuardTests(ITestOutputHelper output)
         nameof(ExileCardsFromGraveyardAdditionalCost),
         nameof(ExileCreaturesFromGraveyardAdditionalCost),
         nameof(ExileLandCardFromGraveyardCost),
+        nameof(ExileGraveyardCardsCost),
     };
 
     private static IChooseCardsCost Make(string name) => name switch
     {
         nameof(ExileCardsFromGraveyardAdditionalCost) => new ExileCardsFromGraveyardAdditionalCost(2),
         nameof(ExileCreaturesFromGraveyardAdditionalCost) => new ExileCreaturesFromGraveyardAdditionalCost(2),
+        nameof(ExileGraveyardCardsCost) => new ExileGraveyardCardsCost(2, "two cards"),
         _ => new ExileLandCardFromGraveyardCost(),
     };
 
