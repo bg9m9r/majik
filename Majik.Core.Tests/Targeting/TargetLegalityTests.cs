@@ -56,10 +56,13 @@ public class TargetLegalityTests
     {
         var spec = new TargetSpec("creature").Creatures();
         var bear = NewCreature("Bear", _bob);
-        bear.AddAbility(new KeywordAbility("Protection from Red", bear, _bob));
+        bear.AddAbility(new ProtectionAbility("red"));
 
-        TargetLegality.IsLegal(spec, bear, _alice, sourceColor: "Red").Should().BeFalse();
-        TargetLegality.IsLegal(spec, bear, _alice, sourceColor: "Blue").Should().BeTrue();
+        // #3892 — protection is read by the one predicate, through the target
+        // filter; TargetLegality.IsLegal reads hexproof and shroud only.
+        TargetCandidateService.IsTargetableBy(bear, _alice, new Instant("Lightning Bolt", "R")).Should().BeFalse();
+        TargetCandidateService.IsTargetableBy(bear, _alice, new Instant("Removal", "1U")).Should().BeTrue();
+        TargetLegality.IsLegal(spec, bear, _alice, sourceColor: "Red").Should().BeTrue();
     }
 
     [Fact]

@@ -42,7 +42,7 @@ public class EmrakulTheAeonsTornFactoryTests
     [Fact]
     public void Emrakul_Identity()
     {
-        var emrakul = EmrakulTheAeonsTornFactory.Create(_alice);
+        var emrakul = Majik.Core.Tests.Helpers.PrintedKeywords.With(EmrakulTheAeonsTornFactory.Create(_alice));
 
         emrakul.Name.Should().Be("Emrakul, the Aeons Torn");
         emrakul.ManaCost.Should().Be("{15}");
@@ -57,7 +57,7 @@ public class EmrakulTheAeonsTornFactoryTests
     [Fact]
     public void Emrakul_HasFlying_Annihilator6_Uncounterable_Markers()
     {
-        var emrakul = EmrakulTheAeonsTornFactory.Create(_alice);
+        var emrakul = Majik.Core.Tests.Helpers.PrintedKeywords.With(EmrakulTheAeonsTornFactory.Create(_alice));
         var keywords = emrakul.Abilities.OfType<KeywordAbility>().ToList();
 
         keywords.Should().Contain(k => k.Keyword == "Flying",
@@ -71,32 +71,30 @@ public class EmrakulTheAeonsTornFactoryTests
     [Fact]
     public void Emrakul_ProtectionFromColouredSpells_RejectsColouredSpell()
     {
-        var emrakul = EmrakulTheAeonsTornFactory.Create(_alice);
+        var emrakul = Majik.Core.Tests.Helpers.PrintedKeywords.With(EmrakulTheAeonsTornFactory.Create(_alice));
         var prot = emrakul.Abilities.OfType<ProtectionAbility>().Single();
-        prot.SpellPredicate.Should().NotBeNull();
 
         var bolt = new Instant("Lightning Bolt", "{R}") { Owner = _bob };
         var boltSpell = new Majik.Core.Spells.Spell(bolt, _bob);
 
-        prot.SpellPredicate!(boltSpell).Should().BeTrue(
+        prot.Qualities.Any(q => q.Matches(boltSpell)).Should().BeTrue(
             "Lightning Bolt has the red colour identity (CR 105.2)");
-        Protection.HasProtectionFromSpell(emrakul, boltSpell).Should().BeTrue();
+        Protection.IsProtectedFrom(emrakul, boltSpell).Should().BeTrue();
     }
 
     [Fact]
     public void Emrakul_ProtectionFromColouredSpells_AllowsColourlessSpell()
     {
-        var emrakul = EmrakulTheAeonsTornFactory.Create(_alice);
+        var emrakul = Majik.Core.Tests.Helpers.PrintedKeywords.With(EmrakulTheAeonsTornFactory.Create(_alice));
         var prot = emrakul.Abilities.OfType<ProtectionAbility>().Single();
-        prot.SpellPredicate.Should().NotBeNull();
 
         // Karn Liberated is colourless ({7}).
         var karn = NamedCardFactory.Create("Karn Liberated", _bob);
         var karnSpell = new Majik.Core.Spells.Spell(karn, _bob);
 
-        prot.SpellPredicate!(karnSpell).Should().BeFalse(
+        prot.Qualities.Any(q => q.Matches(karnSpell)).Should().BeFalse(
             "Karn Liberated is colourless — protection from coloured spells does not apply");
-        Protection.HasProtectionFromSpell(emrakul, karnSpell).Should().BeFalse();
+        Protection.IsProtectedFrom(emrakul, karnSpell).Should().BeFalse();
     }
 
     [Fact]
@@ -107,7 +105,7 @@ public class EmrakulTheAeonsTornFactoryTests
         // Bootstrap the rotation so AddExtraTurn doesn't trip the
         // "active player not initialised" path (TurnManager.AddExtraTurn
         // only requires the player be in the rotation list).
-        var emrakul = EmrakulTheAeonsTornFactory.Create(_alice, turns, triggers: null, agentSelector: null);
+        var emrakul = Majik.Core.Tests.Helpers.PrintedKeywords.With(EmrakulTheAeonsTornFactory.Create(_alice, turns, triggers: null, agentSelector: null));
 
         var castTrigger = emrakul.Abilities
             .OfType<TriggeredAbility>()

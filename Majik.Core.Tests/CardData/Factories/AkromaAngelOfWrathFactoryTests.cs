@@ -31,7 +31,7 @@ public class AkromaAngelOfWrathFactoryTests
     [Fact]
     public void Akroma_Identity_LegendaryAngel66()
     {
-        var c = AkromaAngelOfWrathFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(AkromaAngelOfWrathFactory.Create(_alice));
 
         c.Name.Should().Be("Akroma, Angel of Wrath");
         c.ManaCost.Should().Be("{5}{W}{W}{W}");
@@ -47,7 +47,7 @@ public class AkromaAngelOfWrathFactoryTests
     [Fact]
     public void Akroma_HasAllFiveEvergreenKeywords()
     {
-        var c = AkromaAngelOfWrathFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(AkromaAngelOfWrathFactory.Create(_alice));
 
         var keywords = c.Abilities.OfType<KeywordAbility>()
             .Select(k => k.Keyword).ToList();
@@ -61,7 +61,7 @@ public class AkromaAngelOfWrathFactoryTests
     [Fact]
     public void Akroma_CombatAbilities_LookupsAllTrue()
     {
-        var c = AkromaAngelOfWrathFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(AkromaAngelOfWrathFactory.Create(_alice));
 
         CombatAbilities.HasFlying(c).Should().BeTrue();
         CombatAbilities.HasFirstStrike(c).Should().BeTrue();
@@ -73,7 +73,7 @@ public class AkromaAngelOfWrathFactoryTests
     [Fact]
     public void Akroma_HasProtectionFromBlackAndRed()
     {
-        var c = AkromaAngelOfWrathFactory.Create(_alice);
+        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(AkromaAngelOfWrathFactory.Create(_alice));
 
         var protections = c.Abilities.OfType<ProtectionAbility>()
             .Select(p => p.Quality).ToList();
@@ -85,7 +85,7 @@ public class AkromaAngelOfWrathFactoryTests
     [Fact]
     public void Akroma_NullOwner_Throws()
     {
-        var act = () => AkromaAngelOfWrathFactory.Create(null!);
+        var act = () => Majik.Core.Tests.Helpers.PrintedKeywords.With(AkromaAngelOfWrathFactory.Create(null!));
         act.Should().Throw<ArgumentNullException>();
     }
 }

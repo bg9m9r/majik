@@ -24,14 +24,11 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Majik.Core.Combat.CombatAbilities.HasFirstStrike"/>
 ///   (same wiring as <see cref="ThaliaGuardianOfThrabenFactory"/> /
 ///   <see cref="BorosReckonerFactory"/>).
-/// - <b>Protection from red and from white (CR 702.16)</b>: two
-///   separate <see cref="ProtectionAbility"/> instances (quality
-///   "red" and quality "white"). <see cref="Majik.Core.Rules.Protection"/>
-///   helpers read both colours via
-///   <see cref="Majik.Core.Rules.Protection.HasProtectionFromColor"/>
-///   (same shape as <see cref="SwordOfFireAndIceFactory"/>'s "red and
-///   blue" pair — two independent qualities, not a single combined
-///   string).
+/// - <b>Protection from red and from white (CR 702.16)</b>: bound from the
+///   card data by <see cref="Majik.Core.CardData.KeywordBinder"/> (#3892),
+///   one ability per quality, and read by
+///   <see cref="Majik.Core.Rules.Protection.IsProtectedFrom"/>. This factory
+///   adds nothing.
 /// - <b>Infect (CR 702.90)</b>: <see cref="KeywordAbility"/> marker
 ///   "Infect". The combat-damage replacement is deferred at the
 ///   primitive level; the marker surfaces the keyword so a downstream
@@ -77,13 +74,8 @@ public static class PhyrexianCrusaderFactory
         // damage step reads this via CombatAbilities.HasFirstStrike.
         card.AddAbility(new KeywordAbility("First strike", card, owner));
 
-        // CR 702.16 — Protection from red and from white. Two separate
-        // ProtectionAbility instances (one quality each) — mirrors the
-        // Sword of Fire and Ice "red + blue" pair. Rules.Protection
-        // reads each quality independently; combat / damage / target /
-        // attach gates consult HasProtectionFromColor per colour.
-        card.AddAbility(new ProtectionAbility("red"));
-        card.AddAbility(new ProtectionAbility("white"));
+        // CR 702.16 — Protection from red and from white is bound from the
+        // card data by KeywordBinder (#3892); nothing to add here.
 
         // CR 702.90 — Infect. Keyword marker; combat-damage replacement
         // is deferred (see class xmldoc).

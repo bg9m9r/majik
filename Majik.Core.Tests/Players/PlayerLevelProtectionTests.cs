@@ -37,7 +37,7 @@ public class PlayerLevelProtectionTests : IDisposable
     public void Player_NoShroud_NoProtection_ByDefault()
     {
         _alice.HasShroud.Should().BeFalse();
-        _alice.HasProtectionFromCardType(CardType.Instant).Should().BeFalse();
+        Majik.Core.Rules.PlayerStaticAbilities.HasProtectionFromCardType(_alice, CardType.Instant).Should().BeFalse();
     }
 
     [Fact]
@@ -59,12 +59,12 @@ public class PlayerLevelProtectionTests : IDisposable
         var token = new object();
         PlayerStaticAbilities.AddProtectionFromCardType(token, _alice, CardType.Creature);
 
-        _alice.HasProtectionFromCardType(CardType.Creature).Should().BeTrue();
-        _alice.HasProtectionFromCardType(CardType.Instant).Should().BeFalse();
-        _bob.HasProtectionFromCardType(CardType.Creature).Should().BeFalse();
+        Majik.Core.Rules.PlayerStaticAbilities.HasProtectionFromCardType(_alice, CardType.Creature).Should().BeTrue();
+        Majik.Core.Rules.PlayerStaticAbilities.HasProtectionFromCardType(_alice, CardType.Instant).Should().BeFalse();
+        Majik.Core.Rules.PlayerStaticAbilities.HasProtectionFromCardType(_bob, CardType.Creature).Should().BeFalse();
 
         PlayerStaticAbilities.RemoveProtectionFromCardType(token);
-        _alice.HasProtectionFromCardType(CardType.Creature).Should().BeFalse();
+        Majik.Core.Rules.PlayerStaticAbilities.HasProtectionFromCardType(_alice, CardType.Creature).Should().BeFalse();
     }
 
     // ── Target legality (CR 608.2b) ──────────────────────────────────────
@@ -236,7 +236,7 @@ public class PlayerLevelProtectionTests : IDisposable
         continuous.Compute(bear); // reconcile group grant
 
         // Player half — Alice has protection from instants.
-        _alice.HasProtectionFromCardType(CardType.Instant).Should().BeTrue();
+        Majik.Core.Rules.PlayerStaticAbilities.HasProtectionFromCardType(_alice, CardType.Instant).Should().BeTrue();
 
         // Creatures half — the bear gained "protection from instants".
         Protection.HasProtectionFromCardType(bear, CardType.Instant).Should().BeTrue();
