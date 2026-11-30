@@ -12,7 +12,7 @@ namespace Majik.Core.Costs;
 /// so it is used whenever the hand holds such a card (the spell itself is on
 /// the stack by then, CR 601.2a); otherwise the mana is paid from the pool.
 /// </summary>
-public sealed class RevealCardOrPayManaAdditionalCost : IAddsManaToTotalCost
+public sealed class RevealCardOrPayManaAdditionalCost : IAddsManaToTotalCost, IChooseCardsCost
 {
     public RevealCardOrPayManaAdditionalCost(CardSubtype subtype, ManaCost mana)
     {
@@ -31,6 +31,21 @@ public sealed class RevealCardOrPayManaAdditionalCost : IAddsManaToTotalCost
 
     public string Description => $"reveal a {Subtype} card from your hand or pay {ManaAmount}";
 
+    public int CardCount => 1;
+
+    /// <summary>Revealing costs a bot nothing: any eligible card will do.</summary>
+    public BotIntent ChoiceIntent => BotIntent.None;
+
+    /// <summary>The card the player chose to reveal (CR 601.2h).</summary>
+    public IReadOnlyList<ICard>? ChosenCards { get; private set; }
+
+    public void ChooseCards(IReadOnlyList<ICard>? chosen) => ChosenCards = chosen;
+
+    /// <summary>The cards the reveal may use. (Whether to reveal or pay is not
+    /// yet the player's choice: #4015.)</summary>
+    public IReadOnlyList<ICard> EligibleCards(Player player) =>
+        player == null ? Array.Empty<ICard>() : player.Zones.Hand.GetCards().Where(c => c.HasSubtype(Subtype)).ToList();
+
     public bool CanPay(Player caster) => CanPayToCast(caster, null);
 
     public bool CanPayToCast(Player caster, ICard? spell) =>
@@ -40,9 +55,10 @@ public sealed class RevealCardOrPayManaAdditionalCost : IAddsManaToTotalCost
     public bool Pay(Player caster)
     {
         if (caster == null) return false;
-        if (RevealCandidate(caster, null) is { } card)
+        if (RevealCandidate(caster, null) is not null)
         {
-            Revealed = card;
+            // CR 601.2h — the card the player chose (ChosenCards.Resolve).
+            Revealed = Majik.Core.Costs.ChosenCards.Resolve(this, caster)[0];
             return true;
         }
         // CR 601.2f — the mana joined the total cost (ManaAddedToTotal) and
