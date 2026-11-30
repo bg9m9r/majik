@@ -130,15 +130,15 @@ public static class GrowthSpiralFactory
             .ToList();
         if (candidates.Count == 0) return; // No lands → "may" no-op.
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
 
         ICard? land;
         if (agent != null)
         {
             // CR 117.1a — optional "you may" gesture, resolved by the agent.
-            var optIn = await agent.ChooseYesNoAsync(
+            var optIn = await agent.ChooseOptionalAsync(
                     "Put a land card from your hand onto the battlefield?",
-                    BotIntent.Ramp)
+                    BotIntent.Ramp, CardName)
                 .ConfigureAwait(false);
             if (!optIn) return;
 

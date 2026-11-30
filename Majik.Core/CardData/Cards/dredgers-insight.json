@@ -1,7 +1,7 @@
 {
   "name": "Dredger's Insight",
   "types": ["Enchantment"],
-  "manaCost": "1G",
+  "manaCost": "{1}{G}",
   "abilities": [
     {
       "kind": "triggered",

@@ -1,0 +1,79 @@
+using System.Reflection;
+using FluentAssertions;
+using Majik.Core.Abilities;
+using Majik.Core.Api.Commands;
+using Majik.Core.CardData.Factories;
+using Majik.Core.Cards;
+using Majik.Core.Players;
+using Majik.Core.Players.Agents;
+using Majik.Core.Zones;
+using Xunit;
+
+namespace Majik.Core.Api.Tests;
+
+/// <summary>
+/// #4134 — "you may" sites that no real game reaches today (a land's factory,
+/// a build-time agent), checked at the site with a person's seat
+/// (<see cref="RemoteAgent"/>): the person is asked, the prompt is named after
+/// the card, and the answer is honoured.
+/// </summary>
+public class OptionalChoiceSitesAskThePersonTests
+{
+    private readonly Player _alice = new("Alice", 20);
+
+    /// <summary>Runs <paramref name="act"/> off the test thread, waits for the
+    /// person's prompt, answers it, and returns the prompt's card name.</summary>
+    private static async Task<string?> AnswerAsync(RemoteAgent remote, Action act, bool answer, Player who)
+    {
+        var run = Task.Run(act);
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (!remote.HasPending && !run.IsCompleted && DateTime.UtcNow < deadline) await Task.Delay(5);
+        remote.HasPending.Should().BeTrue("the person is asked");
+        var source = remote.PendingPayload!.YesNoView!.SourceCardName;
+        remote.Submit(new ChooseYesNoCommand(answer) { PlayerId = who.Id });
+        await run;
+        return source;
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Squee_UpkeepReturn_AsksThePerson(bool yes)
+    {
+        var remote = new RemoteAgent(_alice);
+        var squee = SqueeGoblinNabobFactory.Create(_alice, zoneService: null, triggers: null, agent: remote);
+        _alice.Zones.Graveyard.AddCard(squee);
+        squee.SetZone(ZoneType.Graveyard);
+        var trigger = squee.Abilities.OfType<TriggeredAbility>().Single();
+
+        var source = await AnswerAsync(remote, () => { foreach (var e in trigger.Effects) e.Execute(); }, yes, _alice);
+
+        source.Should().Be("Squee, Goblin Nabob");
+        squee.Zone.Should().Be(yes ? ZoneType.Hand : ZoneType.Graveyard);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ShockLandFactory_PayTwoLife_AsksThePerson(bool yes)
+    {
+        var remote = new RemoteAgent(_alice);
+        AgentRegistry.Set(_alice, remote);
+        try
+        {
+            var foundry = ShockLandCycleFactory.Create(_alice);
+            var pay = typeof(ShockLandCycleFactory).GetMethod("TryPayTwoLifeOrEnterTapped", BindingFlags.NonPublic | BindingFlags.Static)!;
+            bool untapped = false;
+
+            var source = await AnswerAsync(remote, () => untapped = (bool)pay.Invoke(null, new object[] { _alice, foundry })!, yes, _alice);
+
+            source.Should().Be(foundry.Name);
+            untapped.Should().Be(yes);
+            _alice.LifeTotal.Should().Be(yes ? 18 : 20);
+        }
+        finally
+        {
+            AgentRegistry.Remove(_alice);
+        }
+    }
+}

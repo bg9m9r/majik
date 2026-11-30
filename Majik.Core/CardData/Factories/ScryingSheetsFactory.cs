@@ -61,6 +61,16 @@ public static class ScryingSheetsFactory
     public const string CardName = "Scrying Sheets";
     public const string ActivationManaCost = "{1}{S}";
 
+    /// <summary>#3981 — the build a real game uses (<see cref="CardBuildContext"/>):
+    /// the land is built against the game's live services, so its triggers,
+    /// replacements and effects are wired, not only its shape.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, eventBus: s.EventBus);
+    }
+
     /// <summary>
     /// Construct Scrying Sheets without an <see cref="IEventBus"/> wired.
     /// The reveal still moves the snow card to hand; only the
@@ -76,7 +86,7 @@ public static class ScryingSheetsFactory
     /// <param name="eventBus">When supplied, a
     /// <see cref="CardRevealedEvent"/> is published when a snow top card is
     /// revealed. May be null.</param>
-    public static Land Create(Player owner, IEventBus? eventBus)
+    internal static Land Create(Player owner, IEventBus? eventBus)
     {
         ArgumentNullException.ThrowIfNull(owner);
 

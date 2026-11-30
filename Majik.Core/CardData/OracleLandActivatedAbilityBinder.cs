@@ -104,6 +104,17 @@ public static class OracleLandActivatedAbilityBinder
         };
 
     /// <summary>
+    /// #3981 review — whether this binder builds the ability for an activation
+    /// line (the Horizon sac-to-draw line or a fetch line), so the generic
+    /// <see cref="LandActivatedAbilityBinder"/> leaves the line to it. One
+    /// printed line, one ability: Sunbaked Canyon and the rest of its cycle
+    /// had two sacrifice-to-draw abilities.
+    /// </summary>
+    public static bool Claims(string line) =>
+        HorizonSacDraw.IsMatch(line) || BasicLandFetchTapped.IsMatch(line)
+        || BasicLandFetch.IsMatch(line) || FetchLand.IsMatch(line);
+
+    /// <summary>
     /// Inspect <paramref name="entity"/>'s oracle text and, if a fetch-land
     /// pattern is detected, attach the corresponding <see cref="ActivatedAbility"/>
     /// to <paramref name="card"/>. Does nothing if the card is not a

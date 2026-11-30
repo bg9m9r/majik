@@ -492,48 +492,8 @@ public class Permanent : Card
             }
         }
 
-        // Re-link ManaAbility.Source: the copy-ctor shares ability refs by
-        // reference (_abilities.AddRange). Any ManaAbility whose Source is the
-        // original live permanent would tap the LIVE permanent when activated in
-        // the sandbox, corrupting live game state across MCTS iterations (the
-        // live land becomes tapped after each sandbox run, so subsequent
-        // iterations can no longer pay the mana cost). Replace such abilities
-        // with new instances bound to THIS clone so sandbox taps stay local.
-        // ManaAbility.CloneForSim returns null for non-simple-shape abilities
-        // (dynamic generators, additional-cost payers, etc.); those keep the
-        // original ref — a known limitation tracked for future work.
-        // Manual scan (no LINQ): this runs for every cloned permanent on every
-        // MCTS-iteration clone — the OfType/Where/ToList chain allocated a
-        // closure + enumerators + a list per permanent per clone. The list is
-        // only materialized when an ability actually needs relinking (we
-        // mutate the ability list inside the loop below, so the scan must
-        // complete before any Remove/Add anyway).
-        List<Majik.Core.Abilities.ManaAbility>? manaAbilitiesToRelink = null;
-        var abilities = Abilities;
-        for (var i = 0; i < abilities.Count; i++)
-        {
-            if (abilities[i] is Majik.Core.Abilities.ManaAbility ma && ReferenceEquals(ma.Source, src))
-            {
-                (manaAbilitiesToRelink ??= new List<Majik.Core.Abilities.ManaAbility>()).Add(ma);
-            }
-        }
-        if (manaAbilitiesToRelink is null) return;
-
-        foreach (var old in manaAbilitiesToRelink)
-        {
-            var ctrl = old.Controller != null && players.TryGetValue(old.Controller, out var cp)
-                ? cp
-                : old.Controller;
-            if (ctrl == null) continue; // no controller to bind — keep original
-            var replacement = old.CloneForSim(this, ctrl);
-            if (replacement != null)
-            {
-                RemoveAbility(old);
-                AddAbility(replacement);
-            }
-            // else: keep original (complex ability shape; live-source tap is a
-            // known limitation until those shapes are sim-clonable too).
-        }
+        // Abilities (mana abilities included) are given to the copy by
+        // RebindBehaviour (#4148), after every card is relinked.
     }
 
     /// <summary>

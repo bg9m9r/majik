@@ -206,7 +206,7 @@ public static class CultivatorColossusFactory
     /// </summary>
     private static async ValueTask PutLandLoopAsync(Player controller, ZoneService? zoneService, ResolutionContext ctx)
     {
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
 
         // CR 720 / 718 — guard against an unbounded loop from a faulty zone
         // service. Each successful iteration nets at most one extra card into
@@ -226,9 +226,9 @@ public static class CultivatorColossusFactory
             if (agent != null)
             {
                 // CR 117.1a — optional "you may", resolved by the agent.
-                var optIn = await agent.ChooseYesNoAsync(
+                var optIn = await agent.ChooseOptionalAsync(
                         "Put a land card from your hand onto the battlefield tapped?",
-                        BotIntent.Ramp)
+                        BotIntent.Ramp, CardName)
                     .ConfigureAwait(false);
                 if (!optIn) return; // Declining stops the loop (CR 603.1).
 

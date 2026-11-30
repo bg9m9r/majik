@@ -83,7 +83,7 @@ namespace Majik.Core.CardData.Factories;
 public static class BriaRiptideRogueFactory
 {
     public const string CardName = "Bria, Riptide Rogue";
-    public const string PrintedManaCost = "{1}{U}{R}";
+    public const string PrintedManaCost = "{2}{U}{R}";
     public const int Power = 2;
     public const int Toughness = 2;
 

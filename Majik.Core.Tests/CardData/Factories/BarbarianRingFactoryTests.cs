@@ -130,29 +130,43 @@ public class BarbarianRingFactoryTests
             "the Threshold sac ability is the only non-mana activated ability");
     }
 
-    [Fact]
-    public void BarbarianRing_SacAbility_WithLessThanSevenCardsInGraveyard_IsNoOp()
+    [Theory]
+    [InlineData(6, false)]
+    [InlineData(7, true)]
+    public void BarbarianRing_Threshold_GatesActivation(int graveyard, bool canActivate)
     {
-        // Fewer than 7 cards in graveyard — threshold NOT met.
-        // The resolve-time guard should short-circuit: target takes no damage,
-        // land stays on battlefield.
+        // CR 702.57 / 602.5b — "Activate only if there are seven or more
+        // cards in your graveyard" is checked when activating.
         var alice = new Player("Alice", 20);
         var ring = BarbarianRingFactory.Create(alice);
         alice.Zones.Battlefield.AddCard(ring);
         ring.SetZone(ZoneType.Battlefield);
+        SeedGraveyard(alice, graveyard);
 
+        ring.Abilities.OfType<ActivatedAbility>().Single().CanActivateNow().Should().Be(canActivate);
+    }
+
+    [Fact]
+    public void BarbarianRing_Threshold_IsNotCheckedAgainOnResolution()
+    {
+        // CR 602.5b — the restriction applies to activation only: an ability
+        // activated with threshold resolves even if the graveyard has dropped
+        // below seven cards since (e.g. exiled in response).
+        var alice = new Player("Alice", 20);
+        var ring = BarbarianRingFactory.Create(alice);
+        alice.Zones.Battlefield.AddCard(ring);
+        ring.SetZone(ZoneType.Battlefield);
         var bob = new Player("Bob", 20);
-        SeedGraveyard(alice, 6); // exactly one short of threshold
+        SeedGraveyard(alice, 7);
 
         var sac = ring.Abilities.OfType<ActivatedAbility>().Single();
+        sac.CanActivateNow().Should().BeTrue();
+        foreach (var c in alice.Zones.Graveyard.GetCards().ToList()) alice.Zones.Graveyard.RemoveCard(c);
         sac.SetChosenTargets(new[] { new object[] { bob } });
 
         sac.Resolve();
 
-        bob.LifeTotal.Should().Be(20,
-            "threshold NOT met (<7 graveyard cards) — sac ability is a no-op, target takes no damage");
-        ring.Zone.Should().Be(ZoneType.Battlefield,
-            "ring should still be on the battlefield when threshold is not met");
+        bob.LifeTotal.Should().Be(18, "it was activated with threshold; it deals 2 damage");
     }
 
     [Fact]

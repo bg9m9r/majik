@@ -70,7 +70,7 @@ namespace Majik.Core.CardData.Factories;
 public static class PathOfPerilFactory
 {
     public const string CardName = "Path of Peril";
-    public const string PrintedManaCost = "{2}{B}";
+    public const string PrintedManaCost = "{1}{B}{B}";
 
     /// <summary>Cleave cost (CR 702.156) — not yet implemented. Held
     /// as a constant for the future cast-pipeline binding.</summary>

@@ -526,7 +526,7 @@ public class TriggeredAbility : ITriggeredAbility
             if (promptAgent != null)
             {
                 var perform = await promptAgent
-                    .ChooseYesNoAsync(may.Question, may.Intent, ct)
+                    .ChooseOptionalAsync(may.Question, may.Intent, (Source as Majik.Core.Cards.ICard)?.Name, ct)
                     .ConfigureAwait(false);
                 if (!perform)
                 {

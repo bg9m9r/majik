@@ -84,7 +84,7 @@ namespace Majik.Core.CardData.Factories;
 public static class AnointedPeacekeeperFactory
 {
     public const string CardName = "Anointed Peacekeeper";
-    public const string PrintedManaCost = "{1}{W}{W}";
+    public const string PrintedManaCost = "{2}{W}";
     public const int Power = 3;
     public const int Toughness = 3;
 

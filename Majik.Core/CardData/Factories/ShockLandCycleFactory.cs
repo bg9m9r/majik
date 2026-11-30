@@ -224,9 +224,9 @@ public static class ShockLandCycleFactory
         bool wantsToPay;
         try
         {
-            wantsToPay = agent.ChooseYesNoAsync(
+            wantsToPay = agent.ChooseOptionalAsync(
                 question: "Pay 2 life so this land enters untapped?",
-                intent: BotIntent.LoseLife | BotIntent.CostToDecline,
+                intent: BotIntent.LoseLife | BotIntent.CostToDecline, sourceCardName: self.Name,
                 ct: default)
                 .GetAwaiter().GetResult();
         }
