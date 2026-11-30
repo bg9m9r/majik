@@ -109,9 +109,9 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
     [Fact]
     public void EverySpellKeepingItsTemplate_HasABuilderToMoveTo()
     {
-        var kept = PartialTemplateBinds.ImplementedCards.Concat(PartialTemplateBinds.BuiltInDeckCards)
-            .Where(kv => kv.Value.Issue == PartialTemplateBinds.FactoryDamageBypassesTheBus)
-            .Select(kv => kv.Key).ToList();
+        var kept = PartialTemplateBinds.KeepingTheirTemplate.ToList();
+        kept.Should().OnlyContain(n => PartialTemplateBinds.ImplementedCards.ContainsKey(n) || PartialTemplateBinds.BuiltInDeckCards.ContainsKey(n),
+            "a spell keeping its template is a listed partial bind");
 
         kept.Should().HaveCount(KeptForTheBusCount, "lower the count when a spell moves to its builder");
         kept.Where(n => !NamedSpellDefinitions.TryGetAdapted(n, out _))

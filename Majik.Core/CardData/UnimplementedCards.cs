@@ -12,9 +12,9 @@ public static class UnimplementedCards
     /// <summary>A printed line the engine does not run, and the item that fixes it.</summary>
     public sealed record Gap(int Issue, string Text);
 
-    /// <summary>#3851 — an Aura cast in a real game gets no target and is not
+    /// <summary>#4191 (was #3851) — an Aura cast in a real game gets no target and is not
     /// attached (CR 303.4a, 601.2c), so every Aura is refused until it is.</summary>
-    public const int AurasAreNotAttached = 3851;
+    public const int AurasAreNotAttached = 4191;
 
     /// <summary>
     /// Cards that are not playable: a printed line has no engine object, or
