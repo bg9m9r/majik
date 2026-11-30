@@ -101,6 +101,11 @@ internal static class LegalActionEnumerator
                     when ProliferateActivationPolicy.OnlyProliferates(proliferating)
                         && !ProliferateActivationPolicy.WorthActivating(proliferating, self, ctx.AllPlayers):
                     continue;
+                // #4219 — graveyard hate (Relic of Progenitus, Tormod's Crypt)
+                // is held until there is a graveyard threat to answer.
+                case PriorityAction.ActivateAbility { Ability: var hate }
+                    when !GraveyardHateActivationPolicy.WorthActivating(hate, self, ctx.AllPlayers, ctx.Stack):
+                    continue;
                 // #3699 — not when the only target left is a permanent its
                 // own cost sacrifices (Ghost Quarter aimed at itself).
                 case PriorityAction.ActivateAbility { Ability: ActivatedAbility sacrificing }
