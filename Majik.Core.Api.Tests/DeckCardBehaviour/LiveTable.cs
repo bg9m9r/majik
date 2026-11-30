@@ -106,6 +106,19 @@ public sealed class LiveTable
                     Problems.Add($"{moved.Name}'s move {e.FromZone} -> {e.ToZone} was announced twice");
             }
         });
+        facade.Zones.ZoneChangedOutsideCommit += (card, from, to) =>
+        {
+            lock (Problems)
+            {
+                if (UnfunnelledDestinations.Contains(to)) UnannouncedChanges.Add($"{card.Name}: {from} -> {to}");
+                else if (FunnelledDestinations.Contains(to))
+                    Problems.Add($"{card.Name}'s move {from} -> {to} was made outside the zone service: not replaced, not announced (#3929)");
+            }
+        };
+        facade.Zones.ChoiceReplacementSkipped += (card, replacement) =>
+        {
+            lock (Problems) ChoiceSkips.Add($"{card.Name}: {replacement.GetType().Name}");
+        };
         // #3991 — all damage goes through the one damage funnel, with a source.
         facade.EventBus.Subscribe<Majik.Core.Effects.DamageWithoutSourceEvent>(e =>
         {
@@ -123,6 +136,25 @@ public sealed class LiveTable
         Player p => p.Name,
         _ => o.ToString() ?? "?",
     };
+
+    /// <summary>#3929 — destinations every move into which goes through the
+    /// zone service in a live game.</summary>
+    public static readonly IReadOnlySet<ZoneType> FunnelledDestinations =
+        new HashSet<ZoneType> { ZoneType.Graveyard, ZoneType.Exile, ZoneType.Battlefield };
+
+    /// <summary>Destinations not yet funnelled (hand #3932, library #3933):
+    /// their unannounced moves are recorded in <see cref="UnannouncedChanges"/>,
+    /// not failed. Shrink-only. Stack and command moves are not zone-service
+    /// moves (a cast is announced as a cast).</summary>
+    public static readonly IReadOnlySet<ZoneType> UnfunnelledDestinations =
+        new HashSet<ZoneType> { ZoneType.Hand, ZoneType.Library };
+
+    /// <summary>Replacements that needed a choice and met a direct add, so
+    /// were not applied (#3929; see <c>ZoneService.CommitDirectMove</c>).</summary>
+    public List<string> ChoiceSkips { get; } = new();
+
+    /// <summary>Unannounced moves into a destination not yet funnelled.</summary>
+    public List<string> UnannouncedChanges { get; } = new();
 
     /// <summary>
     /// The opening hand is drawn on top of the placed hand. At a seat's first
