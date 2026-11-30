@@ -124,7 +124,6 @@ public class PrintedCharacteristicsInAGameTests
     /// Mountain does not cast it; a Mountain and a Swamp do, and it is an
     /// enchantment on the battlefield.</summary>
     [Fact]
-    [Validates("Roiling Vortex", 0)]
     public async Task RoilingVortex_CostsOneRed_AndIsAnEnchantment()
     {
         var short1 = LiveTable.Create(
