@@ -376,7 +376,15 @@ public static class CostReduction
         // CR 107.3 / 601.2f — once X is chosen the total includes it. An
         // alternative cost with no {X} ignores it; the spell's own cost adds it
         // even where the engine's cost string omits the {X} (as it always did).
-        if (xValue is { } x && (start.HasX || alternative is null or IFaceCastCost)) start = start.WithXPaid(Math.Max(0, x));
+        // Each {X} symbol of the card's own cost is paid with X (CR 107.3):
+        // {X}{X} with X = 2 adds four.
+        if (xValue is { } x && (start.HasX || alternative is null or IFaceCastCost))
+        {
+            var xSymbols = alternative is null or IFaceCastCost
+                ? Math.Max(1, (card.ManaCost ?? "").Count(ch => ch is 'X' or 'x'))
+                : 1;
+            start = start.WithXPaid(Math.Max(0, x) * xSymbols);
+        }
         start = KickerAdditionalCost.AddManaPaidWithSpell(start, additional);
         var paidReduction = 0;
         if (additional != null)
