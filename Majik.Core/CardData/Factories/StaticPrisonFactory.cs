@@ -65,10 +65,7 @@ public static class StaticPrisonFactory
                 // CR 701.17a — only a permanent on the battlefield can be
                 // sacrificed; once it has left there is nothing to keep.
                 if (card.Zone == ZoneType.Battlefield && !await PaysToKeep(ctx, controller).ConfigureAwait(false))
-                {
-                    if (eventBus != null) Fx.Sacrifice(card, controller, eventBus);
-                    else Fx.Sacrifice(card);
-                }
+                    Sacrifice(card, controller, ResolvingGame.EventBus(ctx, eventBus));
             });
 
         var keepTrigger = new TriggeredAbility(
@@ -88,6 +85,14 @@ public static class StaticPrisonFactory
         }
 
         return card;
+    }
+
+    /// <summary>CR 701.17a — sacrificed through the resolving game's bus (the
+    /// one its players are seated in), so the move is announced there.</summary>
+    private static void Sacrifice(Enchantment card, Player controller, IEventBus? bus)
+    {
+        if (bus != null) Fx.Sacrifice(card, controller, bus);
+        else Fx.Sacrifice(card);
     }
 
     private static async ValueTask<bool> PaysToKeep(ResolutionContext ctx, Player controller)
