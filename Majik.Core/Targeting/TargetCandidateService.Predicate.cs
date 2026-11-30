@@ -35,13 +35,14 @@ public static partial class TargetCandidateService
         return cat switch
         {
             TargetCategory.None => null,
-            TargetCategory.AnyTarget => o => o is Creature || o is Planeswalker || o is Player,
-            TargetCategory.Creature => o => o is Creature,
+            TargetCategory.AnyTarget => o => CreatureNow.Is(o) || o is Planeswalker || o is Player,
+            // #4182 — by current types (CR 613.1d), not the C# class.
+            TargetCategory.Creature => CreatureNow.Is,
             TargetCategory.Planeswalker => o => o is Planeswalker,
             TargetCategory.Player => o => o is Player,
             TargetCategory.Opponent => o => o is Player,
-            TargetCategory.CreatureOrPlayer => o => o is Creature || o is Player,
-            TargetCategory.CreatureOrPlaneswalker => o => o is Creature || o is Planeswalker,
+            TargetCategory.CreatureOrPlayer => o => CreatureNow.Is(o) || o is Player,
+            TargetCategory.CreatureOrPlaneswalker => o => CreatureNow.Is(o) || o is Planeswalker,
             TargetCategory.PlayerOrPlaneswalker => o => o is Player || o is Planeswalker,
             TargetCategory.Permanent => o => o is Permanent,
             TargetCategory.NonlandPermanent => o => o is Permanent p && !p.HasType(CardType.Land),

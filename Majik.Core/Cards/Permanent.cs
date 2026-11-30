@@ -792,8 +792,11 @@ public class Permanent : Card
     /// </summary>
     public bool IsEffectivelyCreature()
     {
+        // CR 301.7b (#4056) — a Vehicle is not a creature until crewed; with no
+        // layer service there is no crew either.
         if (ActiveEffects == null)
-            return CardTypes.Contains(Types.CardType.Creature);
+            return CardTypes.Contains(Types.CardType.Creature)
+                && !Effects.ContinuousEffectsService.IsVehicleShell(this);
         return ActiveEffects.Compute(this).Types.Contains(Types.CardType.Creature);
     }
 

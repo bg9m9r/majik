@@ -461,6 +461,13 @@ public sealed class ContinuousEffectsService
         }
 
         var chars = SeedPrintedCharacteristics(permanent);
+        // CR 702.122b — crewed, a Vehicle "becomes an artifact creature until
+        // end of turn" (its timestamp is the crew's; later type-changing
+        // effects still apply on top in Layer 4).
+        if (IsVehicleShell(permanent)
+            && _effects.Any(e => e is VehicleCrewEffect crew && crew.AppliesTo((Creature)permanent))
+            && !chars.Types.Contains(Majik.Core.Cards.Types.CardType.Creature))
+            chars.Types.Add(Majik.Core.Cards.Types.CardType.Creature);
 
         // CR 613.6 — pre-compute the set of creatures whose abilities have been
         // stripped by an active Layer 6 ability-removing effect. We then drop
@@ -587,6 +594,11 @@ public sealed class ContinuousEffectsService
     /// and the printed/static colour set. SHARED by both the zero-effect fast
     /// path and the full layer pipeline so the two can never diverge.
     /// </summary>
+    /// <summary>CR 301.7 — a Vehicle built on a <see cref="Creature"/> shell
+    /// (its printed P/T lives on the creature object).</summary>
+    internal static bool IsVehicleShell(Permanent permanent) =>
+        permanent is Creature && permanent.Subtypes.Contains(Majik.Core.Cards.Types.CardSubtype.Vehicle);
+
     private static PermanentCharacteristics SeedPrintedCharacteristics(Permanent permanent)
     {
         // CR 711 / Layer-0 — a transform DFC permanent that is currently
@@ -623,6 +635,11 @@ public sealed class ContinuousEffectsService
         chars.ManaCost = permanent.ManaCost;
         // Seed printed types; Layer 4 effects add/remove on top.
         foreach (var t in permanent.CardTypes) chars.Types.Add(t);
+        // CR 301.7b (#4056) — a Vehicle is an artifact, not a creature, until
+        // it is crewed. Vehicles are built on a Creature shell (for their
+        // printed P/T), so the printed seed drops the creature type here;
+        // ComputeCore adds it back while a crew effect applies.
+        if (IsVehicleShell(permanent)) chars.Types.Remove(Majik.Core.Cards.Types.CardType.Creature);
         // Seed printed subtypes; Layer 4 effects add/remove on top.
         foreach (var st in permanent.Subtypes) chars.Subtypes.Add(st);
         // CR 205.4 / 613.1d — seed printed supertypes; GrantSupertypeEffect

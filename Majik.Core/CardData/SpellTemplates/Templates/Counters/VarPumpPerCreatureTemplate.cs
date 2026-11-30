@@ -60,7 +60,7 @@ public sealed class VarPumpPerCreatureTemplate : ISpellTemplate
                 return new IEffect[] { new Effect("var pump per creature EOT", () =>
                 {
                     if (target is not Creature c || c.ActiveEffects is null) return;
-                    var n = caster.Zones.Battlefield.GetCards().OfType<Creature>().Count();
+                    var n = CreatureNow.In(caster.Zones.Battlefield.GetCards()).Count();
                     if (n > 0) c.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(c, n, n));
                     if (!string.IsNullOrEmpty(kw))
                     {

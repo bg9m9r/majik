@@ -34,8 +34,10 @@ public static partial class TargetCandidateService
             ctx.AllPlayers
                 .SelectMany(p => p.Zones.Battlefield.GetCards())
                 .OfType<Permanent>();
-        IEnumerable<Creature> Creatures() =>
-            AllPermanents().Where(p => p.IsEffectivelyCreature()).OfType<Creature>();
+        // #4182 — a creature by its current types (CR 613.1d): an animated
+        // land is one, an uncrewed Vehicle is not; never by the C# class.
+        IEnumerable<Permanent> Creatures() =>
+            AllPermanents().Where(CreatureNow.Is);
         IEnumerable<Planeswalker> Walkers() =>
             AllPermanents().Where(p => p.IsEffectivePlaneswalker()).OfType<Planeswalker>();
         IEnumerable<Player> Players() => ctx.AllPlayers;

@@ -310,10 +310,9 @@ public class CombatManager
         // (CR 509.1c — Lure / Breaker of Armies / Nemesis Mask family), not
         // just per-block legality.
         var blocks = declarationList.Select(d => (d.Creature, d.Attacker)).ToList();
-        var availableBlockers = defendingPlayer.Zones.Battlefield
-            .GetCards()
-            .OfType<Creature>()
-            .ToList();
+        // #4182 — creatures by their current types: an animated land must block
+        // a Lure like any creature; an uncrewed Vehicle need not (CR 301.7b).
+        var availableBlockers = CreatureNow.In(defendingPlayer.Zones.Battlefield.GetCards()).ToList();
         if (!_validator.IsValidBlockDeclaration(
                 blocks, defendingPlayer, _currentCombat.Attackers, availableBlockers))
         {

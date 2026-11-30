@@ -162,7 +162,7 @@ internal static class DestroySpellFactory
         EffectFactory: _ => new IEffect[] { new Effect("destroy all creatures", () =>
         {
             // Snapshot the list — we're about to mutate the zone.
-            var creatures = caster.Zones.Battlefield.GetCards().OfType<Creature>().ToList();
+            var creatures = CreatureNow.In(caster.Zones.Battlefield.GetCards()).ToList();
             foreach (var c in creatures)
             {
                 OracleSpellBinder.MoveToGraveyard(c, Majik.Core.Zones.ZoneMoveReason.Destroy);

@@ -142,8 +142,8 @@ internal static class DamageSpellFactory
             var x = p.X ?? 0;
             return new IEffect[] { new Effect($"deal X={x} to each creature", () =>
             {
-                var seen = new HashSet<Creature>();
-                foreach (var c in caster.Zones.Battlefield.GetCards().OfType<Creature>())
+                var seen = new HashSet<Permanent>();
+                foreach (var c in CreatureNow.In(caster.Zones.Battlefield.GetCards()))
                 {
                     if (seen.Add(c)) Majik.Core.Primitives.Fx.DealDamage(c, x);
                 }
@@ -159,8 +159,8 @@ internal static class DamageSpellFactory
             // Reach via the caster's GameContext.AllPlayers in production;
             // here we look at every player accessible from the caster's
             // perspective. Each player tracks their own battlefield.
-            var seen = new HashSet<Creature>();
-            foreach (var c in caster.Zones.Battlefield.GetCards().OfType<Creature>())
+            var seen = new HashSet<Permanent>();
+            foreach (var c in CreatureNow.In(caster.Zones.Battlefield.GetCards()))
             {
                 if (seen.Add(c)) Majik.Core.Primitives.Fx.DealDamage(c, n);
             }
@@ -216,7 +216,7 @@ internal static class DamageSpellFactory
             var target = resolver(p.Targets[0][0]);
             return new IEffect[] { new Effect($"deal {n} to creature", () =>
             {
-                if (target is not Creature creature) return;
+                if (target is not Permanent creature || !creature.IsEffectivelyCreature()) return;
                 var amount = Deal(replacements, stack, (object?)caster ?? creature, creature, n, events: bus);
                 if (amount <= 0) return;
             }) };
@@ -267,7 +267,7 @@ internal static class DamageSpellFactory
             var x = p.X ?? 0;
             return new IEffect[] { new Effect($"deal X={x} to creature", () =>
             {
-                if (target is not Creature creature) return;
+                if (target is not Permanent creature || !creature.IsEffectivelyCreature()) return;
                 var amount = Deal(replacements, stack, (object?)caster ?? creature, creature, x, events: bus);
                 if (amount <= 0) return;
             }) };

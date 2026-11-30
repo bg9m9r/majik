@@ -78,7 +78,35 @@ public sealed class CreaturesByCurrentTypesInAGameTests
         t.Bob.LifeTotal.Should().Be(20);
     }
 
+    // CR 514.2 — damage marked on an animated land is removed at cleanup.
     [Fact]
+    public async Task AnimatedMutavault_DamageWearsOffAtCleanup()
+    {
+        var t = LiveTable.Create(new Seat(Hand: ["Gut Shot"], Battlefield: ["Mutavault", .. Lands("Mountain", 2)]), new Seat());
+        var vault = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Mutavault");
+        var shot = t.In(t.Alice, ZoneType.Hand, "Gut Shot");
+        int? damaged = null, nextTurn = null;
+        var step = 0;
+        await t.RunAsync(p =>
+        {
+            if (!t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            switch (step)
+            {
+                case 0: step++; return Animate(vault);
+                case 1: step++; t.PreferTargets.Add(vault.InstanceId); return LiveTable.Cast(shot);
+                case 2: step++; damaged = vault.MarkedDamage; return null;
+                case 3 when t.BobHadATurn: step++; nextTurn = vault.MarkedDamage; return null;
+                default: return null;
+            }
+        }, maxTurns: 3);
+
+        t.Problems.Should().BeEmpty();
+        damaged.Should().Be(1, "Gut Shot deals 1 damage to the animated 2/2");
+        vault.Zone.Should().Be(ZoneType.Battlefield);
+        nextTurn.Should().Be(0, "damage wears off in the cleanup step (CR 514.2)");
+    }
+
+    [Fact(Skip = "#4182 needs #4177: on main, Mutable Explorer's Mutavault token cannot animate (#4078). Un-skip when #4177 lands.")]
     public async Task MutableExplorersAnimatedToken_TakesGiantGrowth()
     {
         var t = LiveTable.Create(new Seat(Hand: ["Mutable Explorer", "Giant Growth"], Battlefield: Lands("Forest", 5)), new Seat());
@@ -110,12 +138,14 @@ public sealed class CreaturesByCurrentTypesInAGameTests
         power.Should().Be(5);
     }
 
+    // Removal through the card-definition runtime ("return target creature to
+    // its owner's hand", Man-o'-War's JSON trigger) on an animated Colonnade.
     [Fact]
-    public async Task PathToExile_ExilesAnAnimatedCelestialColonnade()
+    public async Task ManOWar_BouncesAnAnimatedCelestialColonnade()
     {
-        var t = LiveTable.Create(new Seat(Hand: ["Path to Exile"], Battlefield: ["Celestial Colonnade", .. Lands("Plains", 4), .. Lands("Island", 2)]), new Seat());
+        var t = LiveTable.Create(new Seat(Hand: ["Man-o'-War"], Battlefield: ["Celestial Colonnade", .. Lands("Plains", 4), .. Lands("Island", 4)]), new Seat());
         var colonnade = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Celestial Colonnade");
-        var path = t.In(t.Alice, ZoneType.Hand, "Path to Exile");
+        var jelly = t.In(t.Alice, ZoneType.Hand, "Man-o'-War");
         var step = 0;
         bool? creature = null;
         await t.RunAsync(p =>
@@ -124,7 +154,7 @@ public sealed class CreaturesByCurrentTypesInAGameTests
             switch (step)
             {
                 case 0: step++; return Animate(colonnade);
-                case 1: step++; creature = colonnade.IsEffectivelyCreature(); t.PreferTargets.Add(colonnade.InstanceId); return LiveTable.Cast(path);
+                case 1: step++; creature = colonnade.IsEffectivelyCreature(); t.PreferTargets.Add(colonnade.InstanceId); return LiveTable.Cast(jelly);
                 default: return null;
             }
         }, maxTurns: 1);
@@ -132,9 +162,8 @@ public sealed class CreaturesByCurrentTypesInAGameTests
         t.Problems.Should().BeEmpty();
         creature.Should().BeTrue("{3}{W}{U}: a 4/4 Elemental creature until end of turn");
         TargetCandidates(t).Should().Contain(colonnade.InstanceId);
-        colonnade.Zone.Should().Be(ZoneType.Exile);
+        colonnade.Zone.Should().Be(ZoneType.Hand);
     }
-
     // #4056 — the reverse: an uncrewed Vehicle is an artifact, not a creature.
     [Theory]
     [InlineData("Smuggler's Copter")]

@@ -675,8 +675,7 @@ public static class CardDefRuntime
         TargetKind.CreatureOrPlayer => new TargetRequest(
             "target creature or player", 1, 1, Array.Empty<object>(), BotIntent.Burn,
             CandidateGatherer: ctx => ctx.AllPlayers
-                .SelectMany(p => p.Zones.Battlefield.GetCards())
-                .OfType<Creature>()
+                .SelectMany(p => CreatureNow.In(p.Zones.Battlefield.GetCards()))
                 .Cast<object>()
                 .Concat(ctx.AllPlayers.Cast<object>())
                 .ToList()),
@@ -707,10 +706,10 @@ public static class CardDefRuntime
             .Concat(ctx.AllPlayers.Cast<object>())
             .ToList();
 
-    private static IReadOnlyList<object> CreaturesWhere(GameContext ctx, Func<Creature, bool> filter) =>
+    // #4182 — creatures by their current types (CR 613.1d), not the C# class.
+    private static IReadOnlyList<object> CreaturesWhere(GameContext ctx, Func<Permanent, bool> filter) =>
         ctx.AllPlayers
-            .SelectMany(p => p.Zones.Battlefield.GetCards())
-            .OfType<Creature>()
+            .SelectMany(p => CreatureNow.In(p.Zones.Battlefield.GetCards()))
             .Where(filter)
             .Cast<object>()
             .ToList();
@@ -758,7 +757,8 @@ public static class CardDefRuntime
                         // tests) → silently no-op; same posture as
                         // DismemberFactory / MutagenicGrowthFactory.
                         var live = targetResolver(chosenTarget);
-                        if (live is not Creature creature) return;
+                        // #4182 — a creature by its current types (CR 613.1d).
+                        if (live is not Permanent creature || !creature.IsEffectivelyCreature()) return;
                         if (creature.Zone != ZoneType.Battlefield) return;
                         if (creature.ActiveEffects == null) return;
                         creature.ActiveEffects.Register(
@@ -2283,7 +2283,7 @@ public static class CardDefRuntime
             ctx =>
             {
                 var live = ChosenTargetAt(ctx, targetRequestIndex);
-                if (live is Creature creature
+                if (live is Permanent creature && creature.IsEffectivelyCreature()
                     && creature.Zone == ZoneType.Battlefield
                     && TargetFilters.Matches(filter, creature)
                     && creature.ActiveEffects != null)
@@ -2347,7 +2347,7 @@ public static class CardDefRuntime
             ctx =>
             {
                 var live = ChosenTargetAt(ctx, targetRequestIndex);
-                if (live is Creature creature
+                if (live is Permanent creature && creature.IsEffectivelyCreature()
                     && creature.Zone == ZoneType.Battlefield
                     && TargetFilters.Matches(filter, creature)
                     && creature.ActiveEffects != null)

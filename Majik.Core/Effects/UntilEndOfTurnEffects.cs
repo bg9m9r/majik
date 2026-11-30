@@ -8,9 +8,11 @@ namespace Majik.Core.Effects;
 /// </summary>
 public sealed class PumpUntilEndOfTurnEffect : ContinuousEffect
 {
-    private readonly Creature _target;
+    // #4182 — any permanent: an animated land or artifact is a creature
+    // (CR 613.1d) and takes a pump like one.
+    private readonly Permanent _target;
     private readonly int _p, _t;
-    public PumpUntilEndOfTurnEffect(Creature target, int p, int t)
+    public PumpUntilEndOfTurnEffect(Permanent target, int p, int t)
     { _target = target; _p = p; _t = t; Tracks(_target); }
     public override Layer Layer => Layer.PT_Modify;
     public override bool ExpiresAtEndOfTurn => true;
@@ -18,6 +20,7 @@ public sealed class PumpUntilEndOfTurnEffect : ContinuousEffect
     // Source is intentionally NOT overridden — see BecomesPTEffect for rationale.
     internal override Permanent? SimAnchorPermanent => _target;
     public override bool AppliesTo(Creature c) => ReferenceEquals(c, _target);
+    public override bool AppliesTo(Permanent p) => ReferenceEquals(p, _target);
     public override void Apply(CreatureCharacteristics chars)
     { chars.Power += _p; chars.Toughness += _t; }
 
@@ -29,9 +32,7 @@ public sealed class PumpUntilEndOfTurnEffect : ContinuousEffect
     internal override ContinuousEffect? CloneForSim(
         Permanent clonedSource,
         System.Func<System.Collections.Generic.IReadOnlyList<Majik.Core.Players.Player>>? clonedPlayers)
-        => clonedSource is Creature clonedCreature
-            ? new PumpUntilEndOfTurnEffect(clonedCreature, _p, _t)
-            : null;
+        => new PumpUntilEndOfTurnEffect(clonedSource, _p, _t);
 }
 
 /// <summary>
@@ -40,13 +41,14 @@ public sealed class PumpUntilEndOfTurnEffect : ContinuousEffect
 /// </summary>
 public sealed class GrantKeywordUntilEndOfTurnEffect : ContinuousEffect
 {
-    private readonly Creature _target;
+    private readonly Permanent _target;
     private readonly string _kw;
-    public GrantKeywordUntilEndOfTurnEffect(Creature target, string kw, ObjectTracking tracking = ObjectTracking.ThisObject)
+    public GrantKeywordUntilEndOfTurnEffect(Permanent target, string kw, ObjectTracking tracking = ObjectTracking.ThisObject)
     { _target = target; _kw = kw; Tracks(_target, tracking); }
     public override Layer Layer => Layer.Abilities;
     public override bool ExpiresAtEndOfTurn => true;
     public override bool AppliesTo(Creature c) => ReferenceEquals(c, _target);
+    public override bool AppliesTo(Permanent p) => ReferenceEquals(p, _target);
     public override void Apply(CreatureCharacteristics chars)
     { chars.Keywords.Add(_kw); }
 }

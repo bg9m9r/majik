@@ -79,7 +79,7 @@ public sealed class PumpThenReturnTemplate : ISpellTemplate
                 var target = resolver(param.Targets[0][0]);
                 return new IEffect[] { new Effect($"pump-then-return {p:+#;-#;0}/{t:+#;-#;0}", () =>
                 {
-                    if (target is not Creature c) return;
+                    if (target is not Permanent c || !c.IsEffectivelyCreature()) return;
                     if ((p != 0 || t != 0) && c.ActiveEffects is not null)
                     {
                         c.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(c, p, t));

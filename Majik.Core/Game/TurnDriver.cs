@@ -599,8 +599,7 @@ public sealed class TurnDriver
         var plan = combatResume.Rebind(_players);
         if (plan is null) return; // no attacker survived the clone — combat fizzles
 
-        var eligibleBlockers = defender.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+        var eligibleBlockers = CreatureNow.In(defender.Zones.Battlefield.GetCards())
             .Where(c => !c.IsTapped && !CannotBlock(c))
             .ToList();
 
@@ -1998,6 +1997,13 @@ public sealed class TurnDriver
                 // CR 514.2 — "attack as though it didn't have defender this
                 // turn" grants (Nivix Cyclops) expire at cleanup.
                 creature.CanAttackAsThoughItDidntHaveDefenderThisTurn = false;
+            }
+            else
+            {
+                // CR 514.2 (#4182) — damage marked on an animated land or
+                // artifact (a creature that is not a Creature object) is
+                // removed at cleanup too.
+                permanent.ClearMarkedDamage();
             }
             // CR 514.2 — the per-turn "was dealt damage this turn" flag
             // (Needle Drop etc., CR 120.3) clears alongside marked damage.

@@ -29,7 +29,7 @@ public sealed record CombatResumeState(
         var defender = players.FirstOrDefault(p => p.Id == DefendingPlayerId);
         if (defender is null) return null;
         var byId = players
-            .SelectMany(p => p.Zones.Battlefield.GetCards().OfType<Creature>())
+            .SelectMany(p => CreatureNow.In(p.Zones.Battlefield.GetCards()))
             .ToDictionary(c => c.InstanceId);
         var decls = AttackerInstanceIds
             .Where(byId.ContainsKey)

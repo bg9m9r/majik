@@ -153,7 +153,7 @@ public static class TargetFilters
             "opponent" or "target_opponent" =>
                 ($"target opponent to {verb}", o => o is Player),
             "creature" =>
-                ($"{verb} target creature", o => o is Creature c && OnBattlefield(c)),
+                ($"{verb} target creature", o => o is Permanent c && OnBattlefield(c) && c.IsEffectivelyCreature()),
             // CR 109.5 / 205.3m — "non-Fox creature": a battlefield creature that
             // does NOT have the Fox subtype. Both the candidate gatherer and the
             // CR 608.2b resolution re-check apply the !Fox gate, so a target that
@@ -163,7 +163,7 @@ public static class TargetFilters
             // this creature leaves the battlefield."
             "non_fox_creature" or "nonfox_creature" =>
                 ($"{verb} target non-Fox creature",
-                    o => o is Creature c && OnBattlefield(c)
+                    o => o is Permanent c && OnBattlefield(c) && c.IsEffectivelyCreature()
                          && !c.HasSubtype(CardSubtype.Fox)),
             // CR 109.5 / 701.20 — "tapped creature an opponent controls"
             // (Harbinger of the Tides ETB). Base predicate: a TAPPED
@@ -175,7 +175,7 @@ public static class TargetFilters
             // CR 601.2c, and not re-checked).
             "tapped_creature_opponent_controls" =>
                 ($"{verb} target tapped creature an opponent controls",
-                    o => o is Creature c && OnBattlefield(c) && c.IsTapped),
+                    o => o is Permanent c && OnBattlefield(c) && c.IsEffectivelyCreature() && c.IsTapped),
             // CR 109.5 / 701.7 — "tapped creature" (any controller). A TAPPED
             // battlefield creature regardless of who controls it — the
             // control-scope-free sibling of "tapped_creature_opponent_controls".
@@ -186,14 +186,14 @@ public static class TargetFilters
             // "Destroy target tapped creature."
             "tapped_creature" =>
                 ($"{verb} target tapped creature",
-                    o => o is Creature c && OnBattlefield(c) && c.IsTapped),
+                    o => o is Permanent c && OnBattlefield(c) && c.IsEffectivelyCreature() && c.IsTapped),
             // CR 109.5 — control-scoped creature filters. The base predicate is
             // a battlefield creature; the "you control" / "you don't control"
             // rider is applied context-aware in the candidate gatherer
             // (ToTargetRequest), since Matches/Resolve have no resolving-player
             // context. Used by the fight family (Prey Upon, Pounce).
             "creature_you_control" =>
-                ($"target creature you control to {verb}", o => o is Creature c && OnBattlefield(c)),
+                ($"target creature you control to {verb}", o => o is Permanent c && OnBattlefield(c) && c.IsEffectivelyCreature()),
             // CR 109.5 — "creature and/or planeswalker you control" (Semester's
             // End). Base predicate: a battlefield creature OR planeswalker; the
             // "you control" rider is applied context-aware in the candidate
@@ -201,15 +201,15 @@ public static class TargetFilters
             "creature_or_planeswalker_you_control" =>
                 ($"target creature and/or planeswalker you control to {verb}",
                     o => o is Permanent p && OnBattlefield(p)
-                         && (p.HasType(CardType.Creature) || p.HasType(CardType.Planeswalker))),
+                         && (p.IsEffectivelyCreature() || p.HasType(CardType.Planeswalker))),
             "creature_you_dont_control" or "creature_you_don't_control" =>
-                ($"target creature you don't control to {verb}", o => o is Creature c && OnBattlefield(c)),
+                ($"target creature you don't control to {verb}", o => o is Permanent c && OnBattlefield(c) && c.IsEffectivelyCreature()),
             // CR 205.3m — a "Wizard" is a creature with the Wizard subtype. The
             // "you control" rider is applied context-aware in the candidate
             // gatherer (ToTargetRequest). Canonical case: Riptide Laboratory.
             "wizard_you_control" =>
                 ($"target Wizard you control to {verb}",
-                    o => o is Creature c && OnBattlefield(c) && c.HasSubtype(CardSubtype.Wizard)),
+                    o => o is Permanent c && OnBattlefield(c) && c.IsEffectivelyCreature() && c.HasSubtype(CardSubtype.Wizard)),
             "permanent" =>
                 ($"target permanent to {verb}", o => o is Permanent p && OnBattlefield(p)),
             "legendary_permanent" =>
@@ -217,7 +217,7 @@ public static class TargetFilters
                     o => o is Permanent p && OnBattlefield(p) && p.HasSupertype(CardSupertype.Legendary)),
             "legendary_creature" =>
                 ($"target legendary creature to {verb}",
-                    o => o is Creature c && OnBattlefield(c) && c.HasSupertype(CardSupertype.Legendary)),
+                    o => o is Permanent c && OnBattlefield(c) && c.IsEffectivelyCreature() && c.HasSupertype(CardSupertype.Legendary)),
             "nonbasic_land" =>
                 ($"target nonbasic land to {verb}",
                     o => o is Permanent p && OnBattlefield(p)
@@ -240,7 +240,7 @@ public static class TargetFilters
                 ($"target noncreature artifact to {verb}",
                     o => o is Permanent p && OnBattlefield(p)
                          && p.HasType(CardType.Artifact)
-                         && !p.HasType(CardType.Creature)),
+                         && !p.IsEffectivelyCreature()),
             "artifact_or_enchantment" =>
                 ($"target artifact or enchantment to {verb}",
                     o => o is Permanent p && OnBattlefield(p)
@@ -263,7 +263,7 @@ public static class TargetFilters
             "noncreature_artifact_or_enchantment" =>
                 ($"target noncreature artifact or noncreature enchantment to {verb}",
                     o => o is Permanent p && OnBattlefield(p)
-                         && !p.HasType(CardType.Creature)
+                         && !p.IsEffectivelyCreature()
                          && (p.HasType(CardType.Artifact) || p.HasType(CardType.Enchantment))),
             "enchantment" =>
                 ($"target enchantment to {verb}",
@@ -274,7 +274,7 @@ public static class TargetFilters
             "creature_enchantment_or_planeswalker" =>
                 ($"target creature, enchantment, or planeswalker to {verb}",
                     o => o is Permanent p && OnBattlefield(p)
-                         && (p.HasType(CardType.Creature)
+                         && (p.IsEffectivelyCreature()
                              || p.HasType(CardType.Enchantment)
                              || p.HasType(CardType.Planeswalker))),
             // Conditional battlefield filters — the description is verbatim so
@@ -292,7 +292,7 @@ public static class TargetFilters
                          && ManaValueOf(p) >= 4),
             "creature_toughness_ge_4" =>
                 ("target creature with toughness 4 or greater",
-                    o => o is Creature c && OnBattlefield(c) && c.Toughness >= 4),
+                    o => o is Permanent c && OnBattlefield(c) && c.IsEffectivelyCreature() && c.GetEffectiveToughness() >= 4),
             // CR 109.5 / 702.9 — "creature with flying": a battlefield creature
             // that has the Flying keyword (printed or granted). The check goes
             // through CombatAbilities.HasFlying, the same canonical predicate
@@ -305,7 +305,7 @@ public static class TargetFilters
             // with flying."
             "creature_with_flying" =>
                 ($"target creature with flying to {verb}",
-                    o => o is Creature c && OnBattlefield(c)
+                    o => o is Permanent c && OnBattlefield(c) && c.IsEffectivelyCreature()
                          && Majik.Core.Combat.CombatAbilities.HasFlying(c)),
             // Graveyard-zone targets (CR 406 / 701.21 — "exile target card from
             // a graveyard"). The predicate gates on Graveyard zone, so the same
