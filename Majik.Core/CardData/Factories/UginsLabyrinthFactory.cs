@@ -75,6 +75,16 @@ public static class UginsLabyrinthFactory
 {
     public const string CardName = "Ugin's Labyrinth";
 
+    /// <summary>#3981 — the build a real game uses (<see cref="CardBuildContext"/>):
+    /// the land is built against the game's live services, so its triggers,
+    /// replacements and effects are wired, not only its shape.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, eventBus: s.EventBus, triggers: s.Triggers);
+    }
+
     /// <summary>
     /// Construct Ugin's Labyrinth with no live event-bus / trigger wiring.
     /// The ETB trigger is attached but not registered. Suitable for
@@ -89,7 +99,7 @@ public static class UginsLabyrinthFactory
     /// registered so <see cref="CardMovedEvent"/>s published on the bus
     /// automatically route it to the stack.
     /// </summary>
-    public static Land Create(
+    internal static Land Create(
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers)

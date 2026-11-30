@@ -148,6 +148,65 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
         stale.Should().BeEmpty("a land whose text binds every printed line is built from its text: remove it from LandsBuiltByDefinition");
     }
 
+    /// <summary>Factories whose fuller overload takes something no game service
+    /// supplies. Each is a known gap with its issue; the list only shrinks.</summary>
+    private static readonly Dictionary<string, string> BuiltWithoutWhatTheirDefinitionTakes = new(StringComparer.Ordinal)
+    {
+        ["Kessig Wolf Run"] = "#4100: X is supplied by a caller-injected callback, so it is 0 in a real game",
+        ["The Mycosynth Gardens"] = "#4100: X is supplied by a caller-injected callback, so it is 0 in a real game",
+        ["Quicksand"] = "#4100: the attacking creatures come from a caller-injected lookup, so it finds none in a real game",
+        ["Spymaster's Vault"] = "its TurnState overload is for factory-direct tests; in a game it reads the game's turn state at resolution (proven in DeckLandLinesInAGameTests)",
+    };
+
+    private static readonly HashSet<Type> GameServiceTypes =
+    [
+        typeof(Majik.Core.Effects.ContinuousEffectsService), typeof(Majik.Core.Effects.ReplacementBus),
+        typeof(Majik.Core.Abilities.TriggerManager), typeof(Majik.Core.Events.IEventBus), typeof(Majik.Core.Services.ZoneService),
+    ];
+
+    /// <summary>#3981 — a land built by its definition is built the way a game
+    /// builds it: when its factory has an overload that takes the game's
+    /// services (triggers, replacements, effects, events, zones), the game must
+    /// reach it, through <c>Create(CardBuildContext)</c>. A routed land
+    /// otherwise gets the shape-only <c>Create(Player)</c>: its ability exists
+    /// but its trigger never fires or its effect does nothing (Ugin's Labyrinth
+    /// never imprinted; Shifting Woodland never became a copy). Only the
+    /// two-argument <c>Create(Player, ContinuousEffectsService)</c> is reached
+    /// without one.</summary>
+    [Fact]
+    public void ALandBuiltByItsDefinition_IsBuiltWithTheGameServicesItsDefinitionTakes()
+    {
+        var factories = typeof(CardNameAttribute).Assembly.GetTypes()
+            .SelectMany(t => t.GetCustomAttributes(typeof(CardNameAttribute), false).Cast<CardNameAttribute>().Select(a => (a.Name, Type: t)))
+            .ToLookup(x => x.Name, x => x.Type, StringComparer.Ordinal);
+        var unreached = new List<string>();
+        var stale = BuiltWithoutWhatTheirDefinitionTakes.Keys.Where(k => !LandsBuiltByDefinition.Contains(k)).ToList();
+        foreach (var name in LandsBuiltByDefinition.Names.OrderBy(n => n, StringComparer.Ordinal))
+        {
+            // A card defined in JSON alone (no factory class) is built by its
+            // definition, which takes no services.
+            if (!factories[name].Any()) continue;
+            var type = factories[name].Should().ContainSingle($"{name} has one factory").Subject;
+            var creates = type.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+                .Where(m => m.Name == "Create").Select(m => m.GetParameters().Select(p => p.ParameterType).ToArray()).ToList();
+            if (creates.Any(ps => ps.Length == 1 && ps[0] == typeof(CardBuildContext))) continue;
+            bool Reached(Type[] ps) => ps.Length == 1
+                || (ps.Length == 2 && ps[1] == typeof(Majik.Core.Effects.ContinuousEffectsService))
+                || (ps.Length == 2 && ps[1] == typeof(string[]));
+            var richer = creates.Where(ps => !Reached(ps)).ToList();
+            if (richer.Count == 0) continue;
+            var takesOnlyServices = richer.All(ps => ps.Skip(1).All(GameServiceTypes.Contains));
+            if (BuiltWithoutWhatTheirDefinitionTakes.ContainsKey(name))
+            {
+                if (takesOnlyServices) stale.Add(name);
+                continue;
+            }
+            unreached.Add($"{name}: Create({string.Join(", ", richer.OrderByDescending(r => r.Length).First().Select(t => t.Name))}) is never called by a game");
+        }
+        unreached.Should().BeEmpty("a game builds a listed land with Create(CardBuildContext) when its factory has one, so every overload that takes game services needs one");
+        stale.Should().BeEmpty("an exception whose land is no longer listed, or now takes only game services, is removed");
+    }
+
     [Fact]
     public async Task EveryLandThatPrintsEntersTapped_EntersTapped_WhenPlayed()
     {

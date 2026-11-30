@@ -696,20 +696,28 @@ public sealed class ContinuousEffectsService
         List<ContinuousEffect> applicable,
         HashSet<Creature> stripped)
     {
-        // Fast exit: no Layer-4 effect at all → printed types decide, and a
+        // Fast exit: no Layer-1 or Layer-4 effect at all → printed types decide, and a
         // non-Creature instance is never printed as a creature here.
-        var typeLayer = applicable
-            .Where(e => e.Layer == Layer.Type)
+        // #3981 — Layer 1 too: a non-creature permanent that becomes a copy of
+        // a creature (Shifting Woodland, CR 707.2) is a creature from the copy
+        // layer, and needs the creature row for the copied P/T; without it its
+        // toughness read 0 and it died to CR 704.5f.
+        var typeLayers = applicable
+            .Where(e => e.Layer == Layer.Copy || e.Layer == Layer.Type)
             .ToList();
-        if (typeLayer.Count == 0) return false;
+        if (typeLayers.Count == 0) return false;
 
-        // Apply just the Type layer (CR 613.1c) to a probe row seeded from the
-        // printed types, honouring the same intra-layer dependency order.
+        // Apply just the copy and Type layers (CR 613.1a, 613.1c), in order, to
+        // a probe row seeded from the printed types, honouring the same
+        // intra-layer dependency order.
         var probe = new PermanentCharacteristics();
         foreach (var t in permanent.CardTypes) probe.Types.Add(t);
-        foreach (var effect in TopoSortByDependencies(typeLayer))
+        foreach (var layer in typeLayers.GroupBy(e => (int)e.Layer).OrderBy(g => g.Key))
         {
-            effect.Apply(probe);
+            foreach (var effect in TopoSortByDependencies(layer.ToList()))
+            {
+                effect.Apply(probe);
+            }
         }
         return probe.Types.Contains(Majik.Core.Cards.Types.CardType.Creature);
     }
