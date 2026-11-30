@@ -88,6 +88,16 @@ public static class IdyllicGrangeFactory
     public const string CardName = "Idyllic Grange";
     public const string Slug = "idyllic-grange";
 
+    /// <summary>#3981 — the build a real game uses (<see cref="CardBuildContext"/>):
+    /// the land is built against the game's live services, so its triggers,
+    /// replacements and effects are wired, not only its shape.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, replacements: s.Replacements, triggers: s.Triggers);
+    }
+
     /// <summary>
     /// Construct Idyllic Grange with no runtime service wiring. The
     /// enters-untapped trigger is attached for shape inspection but is not
@@ -109,7 +119,7 @@ public static class IdyllicGrangeFactory
     /// <param name="triggers">When supplied, the "when this land enters
     /// untapped" +1/+1-counter trigger is registered for bus-driven firing
     /// (CR 603.6e).</param>
-    public static Land Create(Player owner, ReplacementBus? replacements, TriggerManager? triggers)
+    internal static Land Create(Player owner, ReplacementBus? replacements, TriggerManager? triggers)
     {
         ArgumentNullException.ThrowIfNull(owner);
 

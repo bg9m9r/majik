@@ -63,6 +63,16 @@ public static class FountainportFactory
 {
     public const string CardName = "Fountainport";
 
+    /// <summary>#3981 — the build a real game uses (<see cref="CardBuildContext"/>):
+    /// the land is built against the game's live services, so its triggers,
+    /// replacements and effects are wired, not only its shape.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, zoneService: s.Zones);
+    }
+
     /// <summary>
     /// Construct Fountainport with no live <see cref="ZoneService"/> wiring.
     /// All four abilities are attached for shape inspection; spawned tokens
@@ -76,7 +86,7 @@ public static class FountainportFactory
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="zoneService">Zone service used so spawned tokens publish
     /// <see cref="CardMovedEvent"/> on battlefield entry. May be null.</param>
-    public static Land Create(Player owner, ZoneService? zoneService)
+    internal static Land Create(Player owner, ZoneService? zoneService)
     {
         ArgumentNullException.ThrowIfNull(owner);
 

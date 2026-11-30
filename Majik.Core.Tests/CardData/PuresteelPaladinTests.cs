@@ -54,7 +54,7 @@ public class PuresteelPaladinTests : IDisposable
         var c = PuresteelPaladinFactory.Create(_alice);
 
         c.Name.Should().Be("Puresteel Paladin");
-        c.ManaCost.Should().Be("{1}{W}");
+        c.ManaCost.Should().Be("{W}{W}");
         c.HasType(CardType.Creature).Should().BeTrue();
         c.HasType(CardType.Artifact).Should().BeFalse(
             "Puresteel Paladin is an artifact-care card, not itself an artifact");

@@ -119,9 +119,9 @@ public static class ShowAndTellFactory
                 var agent = agentSelector(pl);
                 if (agent == null) return cands.FirstOrDefault();
                 if (cands.Count == 0) return null;
-                var yes = agent.ChooseYesNoAsync(
+                var yes = agent.ChooseOptionalAsync(
                     "Put a permanent card from your hand onto the battlefield?",
-                    BotIntent.CheatIntoPlay).GetAwaiter().GetResult();
+                    BotIntent.CheatIntoPlay, CardName).GetAwaiter().GetResult();
                 if (!yes) return null;
                 var chosen = agent.ChooseFromHandAsync(
                     pl, cands.Cast<ICard>().ToList(), BotIntent.CheatIntoPlay)

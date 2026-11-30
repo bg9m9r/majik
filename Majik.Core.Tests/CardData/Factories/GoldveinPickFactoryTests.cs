@@ -41,7 +41,7 @@ public class GoldveinPickFactoryTests
         var c = GoldveinPickFactory.Create(_alice);
 
         c.Name.Should().Be("Goldvein Pick");
-        c.ManaCost.Should().Be("{1}");
+        c.ManaCost.Should().Be("{2}");
         c.HasType(CardType.Artifact).Should().BeTrue();
         c.HasSubtype(CardSubtype.Equipment).Should().BeTrue(
             "Goldvein Pick is an Equipment");

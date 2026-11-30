@@ -71,7 +71,7 @@ namespace Majik.Core.CardData.Factories;
 public static class BringToLightFactory
 {
     public const string CardName = "Bring to Light";
-    public const string PrintedManaCost = "{2}{G}{W}{U}";
+    public const string PrintedManaCost = "{3}{G}{U}";
 
     /// <summary>
     /// Default colors-spent cap when no provider is supplied. The

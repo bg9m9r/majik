@@ -140,6 +140,11 @@ public class FullGameGateTests
         }
         foreach (var k in goneNoChange) _out.WriteLine($"GATE nochange [GONE] {k}");
 
+        // #4130 — no trigger's resolve body read another ability's targets.
+        var crossReads = Majik.Core.Abilities.TriggeredAbility.CrossTargetReads.Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
+        foreach (var x in crossReads) _out.WriteLine($"GATE cross-target read {x}");
+        crossReads.Should().BeEmpty("a resolving trigger reads only its own targets (CR 608.2b)");
+
         // #4199: NEW fails everywhere; GONE fails in a local or verifier run
         // (strict) and, in CI, warns while its item is open (GateAllowListPolicy).
         var mode = GateAllowListPolicy.ModeFromEnvironment();

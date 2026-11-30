@@ -158,16 +158,16 @@ public static class SanctumOfUginFactory
             async ctx =>
             {
                 var controller = land.Controller ?? owner;
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
 
                 // "You may sacrifice this land. If you do, ..."
                 // Default: YES — tutoring is strictly card-advantageous
                 // (same auto-accept posture as MentorOfTheMeek).
                 bool sacrifice = agent == null
                     ? true
-                    : (await agent.ChooseYesNoAsync(
+                    : (await agent.ChooseOptionalAsync(
                         $"Sacrifice {CardName} to search for a colorless creature?",
-                        BotIntent.Tutor).ConfigureAwait(false));
+                        BotIntent.Tutor, CardName).ConfigureAwait(false));
 
                 if (!sacrifice) return;
 

@@ -162,9 +162,9 @@ public static class ArclightPhoenixFactory
                 if (instantSorceryCastsThisTurn[0] < 3) return;
                 if (agent != null)
                 {
-                    var yes = (await agent.ChooseYesNoAsync(
+                    var yes = (await agent.ChooseOptionalAsync(
                         "Return Arclight Phoenix from graveyard to battlefield?",
-                        BotIntent.Reanimate | BotIntent.CardAdvantage).ConfigureAwait(false));
+                        BotIntent.Reanimate | BotIntent.CardAdvantage, CardName).ConfigureAwait(false));
                     if (!yes) return;
                 }
 

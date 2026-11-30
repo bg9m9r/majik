@@ -116,6 +116,8 @@ public static class InkmothNexusFactory
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (effectsInPlay == null) return; // no service wired — shape-only path
                 effectsInPlay.Register(new InkmothAnimateLandEffect(land));
+                // CR 613.4b — "becomes a 1/1" sets base P/T in layer 7b.
+                effectsInPlay.Register(new AnimateLandSetPTEffect(land, 1, 1, expiresAtEndOfTurn: true));
             });
 
         land.AddAbility(new ActivatedAbility(
@@ -187,12 +189,9 @@ public sealed class InkmothAnimateLandEffect : ContinuousEffect
 
     public override void Apply(CreatureCharacteristics chars)
     {
+        // P/T is set in layer 7b by the AnimateLandSetPTEffect companion
+        // (CR 613.4b), not here in layer 4.
         Apply((PermanentCharacteristics)chars);
-        // If the engine later upgrades Compute(Permanent) to return a
-        // CreatureCharacteristics for type-changed-to-Creature permanents,
-        // this branch sets the layer-7b base P/T to 1/1 in the same pass.
-        chars.Power = NewPower;
-        chars.Toughness = NewToughness;
     }
 
     public override void Apply(PermanentCharacteristics chars)
