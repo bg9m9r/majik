@@ -357,6 +357,13 @@ public class ManaAbility : IManaAbility
         // CanActivate gated legality up front.
         _additionalCostPayer?.Invoke(Controller);
 
+        // CR 120.3 / 605.3 — "this land deals N damage to you" is damage from
+        // the ability's source, dealt through the funnel.
+        if (ExtraCost is { DamageToController: > 0 } dmg)
+        {
+            Majik.Core.Effects.DamageFunnel.Deal(Controller, dmg.DamageToController, source: Source);
+        }
+
         return mana;
     }
 
