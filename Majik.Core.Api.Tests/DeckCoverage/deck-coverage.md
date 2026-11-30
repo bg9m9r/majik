@@ -21,16 +21,16 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 |---|---|---|---|---|---|
 | Affinity | 28 | 17 | 4 | 7 | no |
 | Azorius Blink | 29 | 26 | 0 | 3 | no |
-| Azorius Control | 31 | 25 | 2 | 4 | no |
+| Azorius Control | 31 | 26 | 2 | 3 | no |
 | Azorius Lotus Belcher | 26 | 13 | 2 | 11 | no |
 | Belcher | 24 | 12 | 2 | 10 | no |
 | Boros Energy | 35 | 21 | 4 | 10 | no |
 | Boros Land Destruction | 28 | 21 | 1 | 6 | no |
-| Burn | 28 | 26 | 0 | 2 | no |
+| Burn | 28 | 25 | 0 | 3 | no |
 | Dimir Midrange | 32 | 25 | 4 | 3 | no |
 | Domain Zoo | 32 | 26 | 3 | 3 | no |
 | Eldrazi Broodscale | 26 | 18 | 2 | 6 | no |
-| Eldrazi Ramp | 33 | 23 | 5 | 5 | no |
+| Eldrazi Ramp | 33 | 23 | 7 | 3 | no |
 | Eldrazi Tron | 29 | 19 | 2 | 8 | no |
 | Esper Blink | 30 | 23 | 2 | 5 | no |
 | Goryo's Vengeance | 31 | 29 | 2 | 0 | no |
@@ -43,6 +43,6 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 | Rhinos | 31 | 26 | 1 | 4 | no |
 | Ruby Storm | 33 | 24 | 5 | 4 | no |
 | Sultai Midrange | 27 | 22 | 1 | 4 | no |
-| Yawgmoth | 30 | 25 | 1 | 4 | no |
+| Yawgmoth | 30 | 25 | 2 | 3 | no |
 
 Counts are distinct cards (main deck and sideboard together), not copies.
