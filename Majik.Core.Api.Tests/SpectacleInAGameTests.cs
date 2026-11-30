@@ -19,6 +19,7 @@ public partial class FactorySpellsInAGameTests
     [Fact]
     [Validates("Skewer the Critics", 1)]
     [Validates("Skewer the Critics", 2)]
+    [Majik.Core.Api.Tests.DeckValidation.ProvesKeywordMechanism("cast option", "Skewer the Critics", "Spectacle")]
     public async Task SkewerTheCritics_AfterBobLostLife_IsCastForItsSpectacleCost()
     {
         var alice = new Seat { Hand = ["Lightning Bolt", "Skewer the Critics"], Lands = Lands(CardSubtype.Mountain, 2), AutoPay = true };

@@ -162,7 +162,8 @@ public class PrintedKeywordsInAGameTests
     /// <summary>CR 702.9, 702.43 (modular), 702.21 (ward), 702.16 — the
     /// printed keywords reach the client with their parameters: Phoenix of
     /// Ash's flying (its factory left it off), Arcbound Ravager's Modular 1,
-    /// Tolarian Terror's ward and Baneslayer Angel's protection.</summary>
+    /// Tolarian Terror's ward and Baneslayer Angel's protection. Modular is
+    /// proven (#3963); ward is unproven until a real-game test proves it (#3967).</summary>
     [Fact]
     public async Task PrintedKeywords_AreOnTheCards_WithTheirParameters()
     {
@@ -186,8 +187,10 @@ public class PrintedKeywordsInAGameTests
         var phoenix = (Creature)t.In(t.Alice, ZoneType.Battlefield, "Phoenix of Ash");
         phoenix.HasEffectiveKeyword("Flying").Should().BeTrue();
         Card("Phoenix of Ash").Keywords.Should().Contain(new[] { "Flying", "Haste" });
+        // #3963 — modular is proven; ward reaches the client, with its
+        // parameter, as unproven.
         Card("Arcbound Ravager").Keywords.Should().Contain("Modular 1");
-        Card("Tolarian Terror").Keywords.Should().Contain("Ward 2");
+        Card("Tolarian Terror").UnprovenKeywords.Should().Contain("Ward 2");
         var ravager = t.In(t.Alice, ZoneType.Battlefield, "Arcbound Ravager");
         ravager.Abilities.OfType<KeywordAbility>().Single(k => k.Keyword == "Modular").Arg.Should().Be(1);
         Card("Baneslayer Angel").Keywords.Should().Contain(new[] { "Flying", "First strike", "Lifelink" })
