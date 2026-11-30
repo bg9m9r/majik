@@ -117,6 +117,7 @@ public static class SakuraTribeScoutFactory
             "Sakura-Tribe Scout: put a land card from hand onto the battlefield",
             async ctx =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(ctx, zoneService);
                 var controller = card.Controller ?? owner;
 
                 // Candidate set: every land card in the controller's hand.
@@ -125,7 +126,7 @@ public static class SakuraTribeScoutFactory
                     .ToList();
                 if (candidates.Count == 0) return; // No lands → "may" no-op.
 
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
 
                 // "You may" — CR 117.1a optional gesture. Smart agent path
                 // via ChooseYesNoAsync(BotIntent.Ramp); no-agent fallback
@@ -134,9 +135,9 @@ public static class SakuraTribeScoutFactory
                 // Stoneforge Mystic).
                 if (agent != null)
                 {
-                    var optIn = (await agent.ChooseYesNoAsync(
+                    var optIn = (await agent.ChooseOptionalAsync(
                             "Put a land card from your hand onto the battlefield?",
-                            BotIntent.Ramp).ConfigureAwait(false));
+                            BotIntent.Ramp, CardName).ConfigureAwait(false));
                     if (!optIn) return;
                 }
 
@@ -164,12 +165,12 @@ public static class SakuraTribeScoutFactory
                 // triggers / Lotus Cobra all need the
                 // CardMovedEvent publication that ZoneService.MoveCard
                 // emits). Raw zone manipulation fallback for shape tests.
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
                     // CR 614 — async move so a prompting ETB replacement on the
                     // land (shock-land "pay 2 life?") awaits the controller's
                     // agent off the ResolutionContext instead of auto-deciding.
-                    await zoneService.MoveCardAsync(
+                    await zoneServiceInPlay.MoveCardAsync(
                         land, ZoneType.Hand, ZoneType.Battlefield, ctx, controller)
                         .ConfigureAwait(false);
                 }

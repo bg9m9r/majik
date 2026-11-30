@@ -113,6 +113,7 @@ public static class CreepingChillFactory
             $"{CardName}: exile from graveyard + deal {Damage} to each opp + gain {LifeGain}",
             async ctx =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(ctx, zoneService);
                 // CR 608.2b — re-check the zone at resolution.
                 if (card.Zone != ZoneType.Graveyard) return;
                 if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
@@ -120,18 +121,18 @@ public static class CreepingChillFactory
                 // "You may exile it" — consult agent or auto-accept.
                 if (agent != null)
                 {
-                    var yes = (await agent.ChooseYesNoAsync(
+                    var yes = (await agent.ChooseOptionalAsync(
                         "Exile Creeping Chill to deal 3 to each opponent and gain 3 life?",
-                        BotIntent.LoseLife | BotIntent.Heal).ConfigureAwait(false));
+                        BotIntent.LoseLife | BotIntent.Heal, CardName).ConfigureAwait(false));
                     if (!yes) return;
                 }
 
                 // Exile. ZoneService-routed when supplied so any future
                 // exile-watching trigger (Rest in Peace, Leyline of the
                 // Void) can observe the move.
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
-                    zoneService.MoveCard(card, ZoneType.Graveyard, ZoneType.Exile, owner);
+                    zoneServiceInPlay.MoveCard(card, ZoneType.Graveyard, ZoneType.Exile, owner);
                 }
                 else
                 {

@@ -95,12 +95,12 @@ public static class BontusLastReckoningFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 $"{CardName}: destroy all creatures; lands you control skip your next untap step.",
-                () =>
+                rc =>
                 {
                     DestroyAllCreatures(allPlayers);
-                    SkipLandsNextUntap(caster, eventBus);
+                    SkipLandsNextUntap(caster, ResolvingGame.EventBus(rc, eventBus));
                 }),
         };
     }

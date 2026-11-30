@@ -144,7 +144,7 @@ public static class SpelunkingFactory
                 // CR 113.6c — "then you may put a land card from your hand onto
                 // the battlefield." CR 119.3 — "If you put a Cave onto the
                 // battlefield this way, you gain 4 life."
-                await PutLandThenMaybeGainLifeAsync(controller, zoneService, ctx)
+                await PutLandThenMaybeGainLifeAsync(controller, ResolvingGame.Zones(ctx, zoneService), ctx)
                     .ConfigureAwait(false);
             });
 
@@ -196,15 +196,15 @@ public static class SpelunkingFactory
             .ToList();
         if (candidates.Count == 0) return; // No lands → "may" no-op.
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
 
         ICard? land;
         if (agent != null)
         {
             // CR 117.1a — optional "you may" gesture, resolved by the agent.
-            var optIn = await agent.ChooseYesNoAsync(
+            var optIn = await agent.ChooseOptionalAsync(
                     "Put a land card from your hand onto the battlefield?",
-                    BotIntent.Ramp)
+                    BotIntent.Ramp, CardName)
                 .ConfigureAwait(false);
             if (!optIn) return;
 

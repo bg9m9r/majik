@@ -146,7 +146,7 @@ public static class BonnyPallClearcutterFactory
             ctx =>
             {
                 var controller = card.Controller ?? owner;
-                CreateBeauToken(controller, zoneService, effects);
+                CreateBeauToken(controller, ResolvingGame.Zones(ctx, zoneService), ResolvingGame.Effects(ctx, effects));
                 return ValueTask.CompletedTask;
             });
 
@@ -170,7 +170,7 @@ public static class BonnyPallClearcutterFactory
             ctx =>
             {
                 var controller = card.Controller ?? owner;
-                return ResolveAttackTriggerAsync(controller, zoneService, ctx);
+                return ResolveAttackTriggerAsync(controller, ResolvingGame.Zones(ctx, zoneService), ctx);
             });
 
         var attackTrigger = new TriggeredAbility(
@@ -275,16 +275,16 @@ public static class BonnyPallClearcutterFactory
 
         if (handLands.Count == 0 && graveyardLands.Count == 0) return;
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
 
         ICard? land;
         ZoneType fromZone;
         if (agent != null)
         {
             // CR 117.1a — optional "you may", resolved by the agent.
-            var optIn = await agent.ChooseYesNoAsync(
+            var optIn = await agent.ChooseOptionalAsync(
                     "Put a land card from your hand or graveyard onto the battlefield?",
-                    BotIntent.Ramp)
+                    BotIntent.Ramp, CardName)
                 .ConfigureAwait(false);
             if (!optIn) return;
 

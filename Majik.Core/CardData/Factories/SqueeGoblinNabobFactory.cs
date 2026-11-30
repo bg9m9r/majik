@@ -113,6 +113,7 @@ public static class SqueeGoblinNabobFactory
             $"{CardName}: return from graveyard to hand (upkeep trigger)",
             async ctx =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(ctx, zoneService);
                 // CR 603.6d — re-check zone at resolution. If Squee has left
                 // the graveyard since the trigger was put on the stack, do
                 // nothing.
@@ -123,17 +124,17 @@ public static class SqueeGoblinNabobFactory
                 // (legacy posture, same as the Bloodghast landfall return).
                 if (agent != null)
                 {
-                    var yes = await agent.ChooseYesNoAsync(
+                    var yes = await agent.ChooseOptionalAsync(
                         "Return Squee, Goblin Nabob from your graveyard to your hand?",
-                        BotIntent.Reanimate | BotIntent.CardAdvantage).ConfigureAwait(false);
+                        BotIntent.Reanimate | BotIntent.CardAdvantage, CardName).ConfigureAwait(false);
                     if (!yes) return;
                 }
 
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
                     // ZoneService.MoveCard fires zone-change events (CR 603.6a)
                     // so portal/log subscribers see the recursion.
-                    zoneService.MoveCard(card, ZoneType.Graveyard, ZoneType.Hand, owner);
+                    zoneServiceInPlay.MoveCard(card, ZoneType.Graveyard, ZoneType.Hand, owner);
                 }
                 else
                 {

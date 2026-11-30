@@ -137,9 +137,9 @@ public static class InsidiousFungusFactory
         CardType requiredType, string targetDescription)
     {
         ActivatedAbility? ability = null;
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{CardName} — destroy {targetDescription} + sac self",
-            () =>
+            rc =>
             {
                 if (ability != null
                     && ability.ChosenTargets.Count > 0
@@ -154,7 +154,7 @@ public static class InsidiousFungusFactory
                     Fx.MoveToGraveyard(target, ZoneMoveReason.Destroy);
                 }
 
-                SacrificeSelf(card, owner, eventBus);
+                SacrificeSelf(card, owner, ResolvingGame.EventBus(rc, eventBus));
             });
 
         ability = new ActivatedAbility(
@@ -204,7 +204,7 @@ public static class InsidiousFungusFactory
                 // Arboreal Grazer's shape path).
                 await PutLandFromHandTappedAsync(controller, ctx).ConfigureAwait(false);
 
-                SacrificeSelf(card, owner, eventBus);
+                SacrificeSelf(card, owner, ResolvingGame.EventBus(ctx, eventBus));
             });
 
         var ability = new ActivatedAbility(
@@ -234,14 +234,14 @@ public static class InsidiousFungusFactory
             .ToList();
         if (candidates.Count == 0) return; // No lands → "may" no-op.
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(player);
+        var agent = ctx.AgentFor(player);
 
         // "You may" — CR 117.1a optional gesture. No-agent fallback auto-accepts.
         if (agent != null)
         {
-            var optIn = await agent.ChooseYesNoAsync(
+            var optIn = await agent.ChooseOptionalAsync(
                     "Put a land card from your hand onto the battlefield tapped?",
-                    BotIntent.Ramp).ConfigureAwait(false);
+                    BotIntent.Ramp, CardName).ConfigureAwait(false);
             if (!optIn) return;
         }
 

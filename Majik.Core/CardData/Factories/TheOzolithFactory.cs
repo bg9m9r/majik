@@ -155,16 +155,16 @@ public static class TheOzolithFactory
             return true;
         });
 
-        var captureEffect = new Effect(
+        var captureEffect = Effect.WithContext(
             $"{CardName}: put the leaving creature's counters on The Ozolith",
-            () =>
+            rc =>
             {
                 if (leavingPermanent == null) return;
                 MoveAllCounters(
                     from: leavingPermanent,
                     to: card,
-                    replacements: replacements,
-                    eventBus: eventBus);
+                    replacements: ResolvingGame.Replacements(rc, replacements),
+                    eventBus: ResolvingGame.EventBus(rc, eventBus));
                 leavingPermanent = null;
             });
 
@@ -192,9 +192,9 @@ public static class TheOzolithFactory
             && card.Counters.HasAny);
 
         TriggeredAbility? moveTrigger = null;
-        var moveEffect = new Effect(
+        var moveEffect = Effect.WithContext(
             $"{CardName}: move all counters from The Ozolith onto target creature",
-            () =>
+            ctx =>
             {
                 if (moveTrigger == null) return;
                 // CR 603.4 — intervening-if re-checked on resolution.
@@ -214,8 +214,8 @@ public static class TheOzolithFactory
                 MoveAllCounters(
                     from: card,
                     to: target,
-                    replacements: replacements,
-                    eventBus: eventBus);
+                    replacements: ResolvingGame.Replacements(ctx, replacements),
+                    eventBus: ResolvingGame.EventBus(ctx, eventBus));
             });
 
         moveTrigger = new TriggeredAbility(

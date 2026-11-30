@@ -141,7 +141,7 @@ public static class SneakAttackFactory
         // ----------------------------------------------------------------
         var effect = new Effect(
             $"{CardName}: put creature from hand → battlefield, haste, sac next end step",
-            ctx => ResolveActivationAsync(card, owner, zoneService, triggers, agent, ctx));
+            ctx => ResolveActivationAsync(card, owner, ResolvingGame.Zones(ctx, zoneService), ResolvingGame.Triggers(ctx, triggers), agent, ctx));
 
         var ability = new ActivatedAbility(
             source: card,
@@ -169,7 +169,7 @@ public static class SneakAttackFactory
         IPlayerAgent? agent,
         ResolutionContext ctx)
     {
-        agent = ctx.Agent ?? agent ?? AgentRegistry.Get(controller);
+        agent = ctx.AgentFor(controller) ?? agent;
         // -------------------------------------------------------------------
         // "You may put a creature card from your hand onto the battlefield."
         // Agent path (prompts MVP): ChooseYesNoAsync(CheatIntoPlay) +
@@ -188,9 +188,9 @@ public static class SneakAttackFactory
         {
             // CR 117.x — "you may" prompt. Decline = no-op (the {R} was
             // still paid for the activation).
-            var yes = await agent.ChooseYesNoAsync(
+            var yes = await agent.ChooseOptionalAsync(
                 "Put a creature card from your hand onto the battlefield?",
-                BotIntent.CheatIntoPlay).ConfigureAwait(false);
+                BotIntent.CheatIntoPlay, CardName).ConfigureAwait(false);
             if (!yes) return;
 
             var chosen = await agent.ChooseFromHandAsync(
@@ -256,10 +256,11 @@ public static class SneakAttackFactory
         if (triggers == null) return;
 
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var sacEffect = new Effect(
+        var sacEffect = Effect.WithContext(
             $"{CardName}: sacrifice {pick.Name} at next end step",
-            () =>
+            rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 if (pick.Zone != ZoneType.Battlefield) return;
                 var battlefield = pick.Controller?.Zones.Battlefield;
                 if (battlefield == null) return;
@@ -269,9 +270,9 @@ public static class SneakAttackFactory
                 // graveyard. ZoneService routes the publish when supplied.
                 var bfPlayer = pick.Controller!;
                 var graveyardOwner = pick.Owner ?? controller;
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
-                    zoneService.MoveCard(
+                    zoneServiceInPlay.MoveCard(
                         pick, ZoneType.Battlefield, ZoneType.Graveyard, bfPlayer);
                 }
                 else

@@ -164,15 +164,16 @@ public static class ArchmagesCharmFactory
         ChosenSpellParams p,
         Func<object, object> resolver,
         Majik.Core.Stack.Stack? stack) =>
-        new Effect("Archmage's Charm — counter target spell", () =>
+        Effect.WithContext("Archmage's Charm — counter target spell", rc =>
         {
-            if (stack == null) return;
+            var stackInPlay = ResolvingGame.Stack(rc, stack);
+            if (stackInPlay == null) return;
             if (p.Targets.Count <= ModeCounter) return;
             var slot = p.Targets[ModeCounter];
             if (slot.Count == 0) return;
             var resolved = resolver(slot[0]);
             if (resolved is not ISpell spell) return;
-            OracleSpellBinder.CounterSpell(stack, spell);
+            OracleSpellBinder.CounterSpell(stackInPlay, spell);
         });
 
     private static IEffect BuildDrawEffect(
@@ -198,8 +199,9 @@ public static class ArchmagesCharmFactory
         ChosenSpellParams p,
         Func<object, object> resolver,
         ContinuousEffectsService? effects) =>
-        new Effect("Archmage's Charm — gain control of target nonland permanent with mv ≤ 1", () =>
+        Effect.WithContext("Archmage's Charm — gain control of target nonland permanent with mv ≤ 1", rc =>
         {
+            var effectsInPlay = ResolvingGame.Effects(rc, effects);
             if (p.Targets.Count <= ModeGainControl) return;
             var slot = p.Targets[ModeGainControl];
             if (slot.Count == 0) return;
@@ -217,8 +219,8 @@ public static class ArchmagesCharmFactory
             // ContinuousEffectsService the swap silently no-ops (shape-
             // only test path) — matches WishclawTalismanFactory's
             // single-arg dispatcher behaviour.
-            if (effects == null) return;
+            if (effectsInPlay == null) return;
             if (ReferenceEquals(perm.Controller, caster)) return;
-            effects.Register(new ControlChangeEffect(perm, caster));
+            effectsInPlay.Register(new ControlChangeEffect(perm, caster));
         });
 }

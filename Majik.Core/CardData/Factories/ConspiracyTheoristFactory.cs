@@ -154,9 +154,9 @@ public static class ConspiracyTheoristFactory
         Func<bool>? payAndDiscard,
         TriggerManager? triggers)
     {
-        var lootEffect = new Effect(
+        var lootEffect = Effect.WithContext(
             $"{CardName}: on attack, you may pay {{1}} and discard a card; if you do, draw a card",
-            () => ResolveAttackLoot(card, owner, eventBus, payAndDiscard));
+            rc => ResolveAttackLoot(card, owner, ResolvingGame.EventBus(rc, eventBus), payAndDiscard));
 
         var attackTrigger = new TriggeredAbility(
             source: card,
@@ -238,7 +238,7 @@ public static class ConspiracyTheoristFactory
             {
                 var discarded = capturedDiscard;
                 capturedDiscard = null;
-                await ResolveDiscardPayoffAsync(discarded, card, owner, eventBus, ctx)
+                await ResolveDiscardPayoffAsync(discarded, card, owner, ResolvingGame.EventBus(ctx, eventBus), ctx)
                     .ConfigureAwait(false);
             });
 
@@ -278,13 +278,13 @@ public static class ConspiracyTheoristFactory
     private static async ValueTask<bool> ShouldExileAsync(
         ICard discarded, Player controller, ResolutionContext ctx)
     {
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
         // CR 603.1 may-clause. Default auto-accept (BotIntent.CardAdvantage) so
         // tests with no agent registered take the upside branch.
         if (agent == null) return true;
-        return await agent.ChooseYesNoAsync(
+        return await agent.ChooseOptionalAsync(
             $"Exile {discarded.Name} from {controller.Name}'s graveyard to cast it this turn?",
-            BotIntent.CardAdvantage).ConfigureAwait(false);
+            BotIntent.CardAdvantage, CardName).ConfigureAwait(false);
     }
 
     private static bool MoveDiscardToExile(ICard discarded)

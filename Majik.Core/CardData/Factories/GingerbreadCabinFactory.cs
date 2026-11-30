@@ -74,6 +74,16 @@ public static class GingerbreadCabinFactory
     public const string CardName = "Gingerbread Cabin";
     public const string Slug = "gingerbread-cabin";
 
+    /// <summary>#3981 — the build a real game uses (<see cref="CardBuildContext"/>):
+    /// the land is built against the game's live services, so its triggers,
+    /// replacements and effects are wired, not only its shape.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, replacements: s.Replacements, triggers: s.Triggers, zoneService: s.Zones);
+    }
+
     /// <summary>
     /// Construct Gingerbread Cabin with no runtime service wiring. The
     /// enters-untapped Food trigger is attached for shape inspection but is not
@@ -98,7 +108,7 @@ public static class GingerbreadCabinFactory
     /// (CR 603.6e).</param>
     /// <param name="zoneService">Zone service threaded into the Food token's
     /// creation so its ETB <see cref="CardMovedEvent"/> fires. May be null.</param>
-    public static Land Create(
+    internal static Land Create(
         Player owner,
         ReplacementBus? replacements,
         TriggerManager? triggers,
@@ -134,9 +144,9 @@ public static class GingerbreadCabinFactory
         // trigger has no target — it unconditionally creates one Food token
         // (CR 111.10) on resolution.
         // ----------------------------------------------------------------
-        var foodEffect = new Effect(
+        var foodEffect = Effect.WithContext(
             "Gingerbread Cabin: create a Food token",
-            () => TokenFactory.CreateFood(land.Controller ?? owner, zoneService));
+            rc => TokenFactory.CreateFood(land.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
 
         var etb = new TriggeredAbility(
             source: land,

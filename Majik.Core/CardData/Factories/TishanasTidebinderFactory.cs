@@ -113,12 +113,13 @@ public static class TishanasTidebinderFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName} — counter up to one target activated or triggered ability",
-            () =>
+            rc =>
             {
+                var stackInPlay = ResolvingGame.Stack(rc, stack);
                 if (etbTrigger == null) return;
-                if (stack == null) return;
+                if (stackInPlay == null) return;
 
                 var chosen = etbTrigger.ChosenTargets;
                 if (chosen.Count == 0 || chosen[0].Count == 0)
@@ -135,17 +136,17 @@ public static class TishanasTidebinderFactory
                 // the stack. Mana abilities can't appear here (CR 605.1
                 // — they don't use the stack), so the reminder text is
                 // satisfied structurally.
-                switch (raw)
+                switch (Majik.Core.Stack.StackEntry.Unwrap(raw))
                 {
-                    case ITriggeredAbility trig:
-                        if (!stack.GetAll().Contains(trig)) return;
-                        OracleSpellBinder.RemoveFromStack(stack, trig);
+                    case ITriggeredAbility:
+                        if (!stackInPlay.Contains((Majik.Core.Stack.IStackObject)raw)) return;
+                        OracleSpellBinder.RemoveFromStack(stackInPlay, (Majik.Core.Stack.IStackObject)raw);
                         // CR 701.5b — countered ability ceases to exist.
                         return;
 
-                    case IActivatedAbility act:
-                        if (!stack.GetAll().Contains(act)) return;
-                        OracleSpellBinder.RemoveFromStack(stack, act);
+                    case IActivatedAbility:
+                        if (!stackInPlay.Contains((Majik.Core.Stack.IStackObject)raw)) return;
+                        OracleSpellBinder.RemoveFromStack(stackInPlay, (Majik.Core.Stack.IStackObject)raw);
                         return;
 
                     // Any other shape (spell, off-stack object) is

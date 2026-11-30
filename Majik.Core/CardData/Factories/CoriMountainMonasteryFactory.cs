@@ -83,6 +83,16 @@ public static class CoriMountainMonasteryFactory
     /// added alongside via <see cref="Primitives.Costs.TapSelf"/>.</summary>
     public const string ImpulseManaCost = "{3}{R}";
 
+    /// <summary>#3981 — the build a real game uses (<see cref="CardBuildContext"/>):
+    /// the land is built against the game's live services, so its triggers,
+    /// replacements and effects are wired, not only its shape.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, replacements: s.Replacements, eventBus: s.EventBus);
+    }
+
     /// <summary>
     /// Canonical build with no live wiring (the dispatcher / shape path). The
     /// mana ability and the impulse activated ability are attached; the
@@ -103,7 +113,7 @@ public static class CoriMountainMonasteryFactory
     /// <param name="eventBus">Event bus for the impulse ability's "until the end
     /// of your next turn" expiry (CR 514.2). May be null — the grant persists
     /// until cleared by hand (the test path).</param>
-    public static Land Create(
+    internal static Land Create(
         Player owner,
         ReplacementBus? replacements,
         IEventBus? eventBus)
@@ -139,9 +149,9 @@ public static class CoriMountainMonasteryFactory
         // reusable "you may play that card until end of your next turn"
         // permission.
         // ----------------------------------------------------------------
-        var impulseEffect = new Effect(
+        var impulseEffect = Effect.WithContext(
             $"{CardName}: exile top card of library; you may play it until end of your next turn",
-            () => ResolveImpulse(land, owner, eventBus));
+            rc => ResolveImpulse(land, owner, ResolvingGame.EventBus(rc, eventBus)));
 
         land.AddAbility(new ActivatedAbility(
             source: land,

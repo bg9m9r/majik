@@ -134,9 +134,9 @@ public static class DelverOfSecretsFactory
         //      controller still knows what it is, but no public reveal
         //      and no transform).
         // ----------------------------------------------------------------
-        var upkeepEffect = new Effect(
+        var upkeepEffect = Effect.WithContext(
             $"{FrontName}: upkeep peek; transform if instant/sorcery revealed",
-            () =>
+            rc =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
                 if (card.MdfcState == null || card.MdfcState.IsBackFace) return;
@@ -151,7 +151,7 @@ public static class DelverOfSecretsFactory
 
                 // CR 701.16 — reveal the card to all players. The card
                 // stays on top of the library; no zone move.
-                eventBus?.Publish(new CardRevealedEvent(
+                ResolvingGame.EventBus(rc, eventBus)?.Publish(new CardRevealedEvent(
                     top, controller, ZoneType.Library, FrontName));
 
                 // CR 701.28 — transform. Flip the MdfcState to the back

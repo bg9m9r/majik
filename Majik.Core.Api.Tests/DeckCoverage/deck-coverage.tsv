@@ -63,7 +63,7 @@ AzoriusBlink	sideboard	Supreme Verdict	2	partial	bound by a template that drops 
 AzoriusControl	main	Arid Mesa	2	works	
 AzoriusControl	main	Consult the Star Charts	4	cannot be cast	not offered as a cast with mana and targets available
 AzoriusControl	main	Counterspell	4	works	
-AzoriusControl	main	Demolition Field	2	works	
+AzoriusControl	main	Demolition Field	2	cannot tell	line 2 {2}, {T}, Sacrifice this land: Destroy target nonbasic la...
 AzoriusControl	main	Flooded Strand	4	works	
 AzoriusControl	main	Hall of Storm Giants	1	works	
 AzoriusControl	main	Hallowed Fountain	2	works	
@@ -71,7 +71,7 @@ AzoriusControl	main	Island	3	works
 AzoriusControl	main	Isochron Scepter	2	missing ability	line 2 {2}, {T}: You may copy the exiled card. If you do, you ma...
 AzoriusControl	main	Lórien Revealed	2	works	
 AzoriusControl	main	Meticulous Archive	2	works	
-AzoriusControl	main	Monumental Henge	1	cannot tell	line 3 {2}{W}{W}, {T}: Look at the top five cards of your librar...
+AzoriusControl	main	Monumental Henge	1	works	
 AzoriusControl	main	Mystic Gate	1	works	
 AzoriusControl	main	Orim's Chant	4	works	
 AzoriusControl	main	Otawara, Soaring City	1	works	
@@ -211,7 +211,7 @@ BorosLandDestruction	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or t
 BorosLandDestruction	sideboard	Smash to Smithereens	2	works	
 BorosLandDestruction	sideboard	Wear // Tear	2	cannot tell	line 1 (no oracle text in the card data)
 Burn	main	Arid Mesa	1	works	
-Burn	main	Barbarian Ring	4	works	
+Burn	main	Barbarian Ring	4	cannot tell	line 2 Threshold — {R}, {T}, Sacrifice this land: It deals 2 dam...
 Burn	main	Bloodstained Mire	1	works	
 Burn	main	Boltwave	4	works	
 Burn	main	Boros Charm	4	works	
@@ -347,12 +347,12 @@ EldraziRamp	main	Kozilek's Command	4	works
 EldraziRamp	main	Kozilek's Return	2	partial	bound by a template that drops "Whenever you cast an Eldrazi creature spell with mana value 7 or greater, you may exile this card from your graveyard. If you do, this card deals 5 damage to each creature." (#3944)
 EldraziRamp	main	Malevolent Rumble	4	works	
 EldraziRamp	main	Mutable Explorer	1	cannot tell	line 1 Changeling
-EldraziRamp	main	Shifting Woodland	1	cannot tell	line 3 Delirium — {2}{G}{G}: This land becomes a copy of target ...
+EldraziRamp	main	Shifting Woodland	1	works	
 EldraziRamp	main	Sire of Seven Deaths	3	cannot tell	line 4 Ward
 EldraziRamp	main	Sowing Mycospawn	4	works	
 EldraziRamp	main	Stomping Ground	1	works	
 EldraziRamp	main	Talisman of Impulse	4	works	
-EldraziRamp	main	Ugin's Labyrinth	4	cannot tell	line 1 Imprint — When this land enters, you may exile a colorles...; line 3 {T}: Return the exiled card to its owner's hand.
+EldraziRamp	main	Ugin's Labyrinth	4	missing ability	line 3 {T}: Return the exiled card to its owner's hand.
 EldraziRamp	main	Ugin, Eye of the Storms	1	works	
 EldraziRamp	main	Utopia Sprawl	4	enters wrong	did not stay on the battlefield (it is in Graveyard)
 EldraziRamp	main	Verdant Catacombs	2	works	
@@ -752,7 +752,7 @@ Yawg	main	Malevolent Rumble	4	works
 Yawg	main	Misty Rainforest	1	works	
 Yawg	main	Orcish Bowmasters	1	works	
 Yawg	main	Overgrown Tomb	2	works	
-Yawg	main	Spymaster's Vault	3	cannot tell	line 3 {B}, {T}: Target creature you control connives X, where X...
+Yawg	main	Spymaster's Vault	3	missing ability	line 3 {B}, {T}: Target creature you control connives X, where X...
 Yawg	main	Swamp	1	works	
 Yawg	main	Underground Mortuary	1	works	
 Yawg	main	Verdant Catacombs	4	works	
@@ -764,7 +764,7 @@ Yawg	sideboard	Endurance	2	works
 Yawg	sideboard	Fatal Push	2	works	
 Yawg	sideboard	Nature's Claim	2	works	
 Yawg	sideboard	Pick Your Poison	1	works	
-Yawg	sideboard	Plague Engineer	2	cannot tell	line 2 As this creature enters, choose a creature type.; line 3 Creatures of the chosen type your opponents control get -...
+Yawg	sideboard	Plague Engineer	2	cannot tell	line 3 Creatures of the chosen type your opponents control get -...
 Yawg	sideboard	Sheoldred's Edict	2	works	
 Yawg	sideboard	Thoughtseize	2	works	
 Yawg	sideboard	Toxic Deluge	2	works	

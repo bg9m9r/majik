@@ -470,6 +470,10 @@ public static class LandActivatedAbilityBinder
             if (line.Groups["keyword"].Value.Trim()
                     .Equals("Channel", StringComparison.OrdinalIgnoreCase)) continue;
 
+            // A line OracleLandActivatedAbilityBinder builds (the Horizon
+            // sac-to-draw line, a fetch line) is its ability, not a second one.
+            if (OracleLandActivatedAbilityBinder.Claims(line.Value)) continue;
+
             // The bare mana line ("{T}: Add {U}", "{T}: Add one mana of any
             // color") is OracleManaBinder's job — skip it here.
             if (effectText.StartsWith("Add ", StringComparison.OrdinalIgnoreCase)) continue;
@@ -815,7 +819,7 @@ public static class LandActivatedAbilityBinder
                     // A null agent pick (an agent that declines) is therefore
                     // forced to the first eligible card rather than skipping the
                     // return.
-                    var agent = ctx.Agent ?? AgentRegistry.Get(ctrl);
+                    var agent = ctx.AgentFor(ctrl);
                     var pick = agent != null
                         ? await agent.ChooseLibraryPickAsync(ctx.Game, eligible, "creature or planeswalker card").ConfigureAwait(false)
                         : eligible[0];
@@ -1065,7 +1069,7 @@ public static class LandActivatedAbilityBinder
                 var peeked = ScryAction.Peek(ctrl, n);
                 if (peeked.Count == 0) return;
 
-                var agent = ctx.Agent ?? AgentRegistry.Get(ctrl);
+                var agent = ctx.AgentFor(ctrl);
                 ScryAction.ScryDecision decision;
                 if (agent != null)
                 {
@@ -1286,10 +1290,11 @@ public static class LandActivatedAbilityBinder
             effectText, @"Activate\s+only\s+as\s+a\s+sorcery", RegexOptions.IgnoreCase);
 
         ActivatedAbility? ability = null;
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{land.Name}: Earthbend {n} (animate target land you control)",
-            () =>
+            rc =>
             {
+                var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
                 if (FirstChosen(ability) is not Land target) return;
                 // CR 608.2b — resolve-time legality recheck: the chosen land must
                 // still be on the battlefield and still controlled by the
@@ -1302,14 +1307,14 @@ public static class LandActivatedAbilityBinder
                 // Snapshot the target's abilities so we can register ONLY the
                 // return-tapped delayed trigger EarthbendAction newly attaches.
                 var before = target.Abilities.OfType<TriggeredAbility>().ToHashSet();
-                Majik.Core.Keywords.EarthbendAction.Apply(target, you, n, effects);
-                if (triggers != null)
+                Majik.Core.Keywords.EarthbendAction.Apply(target, you, n, ResolvingGame.Effects(rc, effects));
+                if (triggersInPlay != null)
                 {
                     foreach (var trig in target.Abilities.OfType<TriggeredAbility>())
                     {
                         if (!before.Contains(trig))
                         {
-                            triggers.RegisterTriggeredAbility(trig);
+                            triggersInPlay.RegisterTriggeredAbility(trig);
                         }
                     }
                 }
@@ -1401,23 +1406,23 @@ public static class LandActivatedAbilityBinder
                 // Step 2 (optional, CR 613.1c "you may") — the controller chooses
                 // whether to animate.
                 var ctrl = land.Controller ?? controller;
-                var agent = ctx.Agent ?? AgentRegistry.Get(ctrl);
+                var agent = ctx.AgentFor(ctrl);
                 var animate = agent == null
-                    || await agent.ChooseYesNoAsync(
+                    || await agent.ChooseOptionalAsync(
                         $"Have {land.Name} become a {basePower}/{baseToughness} {subtype} creature until end of turn?",
-                        BotIntent.Buff).ConfigureAwait(false);
+                        BotIntent.Buff, land.Name).ConfigureAwait(false);
                 if (!animate) return;
 
                 // CR 613.1c — additive Creature + Elemental on top of the printed
                 // Land ("It's still a land"); CR 613.7b — set-base P/T. Both lift
                 // at end of turn (CR 514.2). The counters bump the body's P/T via
                 // the standard CounterCollection bookkeeping after the set-base.
-                effects.Register(new ManlandCycleAnimateEffect(
+                ResolvingGame.Effects(ctx, effects).Register(new ManlandCycleAnimateEffect(
                     land,
                     keywords: Array.Empty<string>(),
                     subtypes: new[] { subtype },
                     extraTypes: null));
-                effects.Register(new ManlandCycleBecomesPTEffect(
+                ResolvingGame.Effects(ctx, effects).Register(new ManlandCycleBecomesPTEffect(
                     land, basePower, baseToughness));
             });
 
@@ -1755,11 +1760,12 @@ public static class LandActivatedAbilityBinder
             Keywords: null,
             Colors: new[] { color });
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{land.Name}: install this-turn attack trigger → {count} {power}/{toughness} {color} {subtype} tokens per attack",
-            () =>
+            rc =>
             {
-                if (triggers == null) return;
+                var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
+                if (triggersInPlay == null) return;
                 var ctrl = land.Controller ?? controller;
 
                 var tokenEffect = new Effect(
@@ -1778,7 +1784,7 @@ public static class LandActivatedAbilityBinder
                         if (sacrificeAtEndStep && minted.Count > 0)
                         {
                             ScheduleEndStepSacrifice(
-                                land, land.Controller ?? controller, triggers!, minted);
+                                land, land.Controller ?? controller, triggersInPlay!, minted);
                         }
                     });
 
@@ -1790,7 +1796,7 @@ public static class LandActivatedAbilityBinder
                     effects: new IEffect[] { tokenEffect },
                     activeZones: new[] { ZoneType.Battlefield });
 
-                triggers.RegisterTriggeredAbility(attackTrigger);
+                triggersInPlay.RegisterTriggeredAbility(attackTrigger);
 
                 // CR 603.7 — unregister the attack trigger at the next end step,
                 // modelling the printed "this turn" duration.
@@ -1805,9 +1811,9 @@ public static class LandActivatedAbilityBinder
                     {
                         new Effect(
                             $"{land.Name}: unregister attack-token trigger (EOT cleanup)",
-                            () => triggers.UnregisterTriggeredAbility(attackTrigger)),
+                            () => triggersInPlay.UnregisterTriggeredAbility(attackTrigger)),
                     });
-                triggers.RegisterDelayed(cleanup);
+                triggersInPlay.RegisterDelayed(cleanup);
             });
 
         land.AddAbility(new ActivatedAbility(

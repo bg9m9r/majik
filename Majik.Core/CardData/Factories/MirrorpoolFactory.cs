@@ -89,6 +89,16 @@ public static class MirrorpoolFactory
     /// <summary>Cost of the token-copy ability: {4}{C}, {T}, Sacrifice.</summary>
     public const string CopyCreatureManaCost = "{4}{C}";
 
+    /// <summary>#3981 — the build a real game uses (<see cref="CardBuildContext"/>):
+    /// the land is built against the game's live services, so its triggers,
+    /// replacements and effects are wired, not only its shape.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, zones: s.Zones, replacements: s.Replacements, eventBus: s.EventBus);
+    }
+
     /// <summary>
     /// Construct Mirrorpool with no live runtime services. The activated
     /// abilities are attached structurally for shape / identity tests; the
@@ -110,7 +120,7 @@ public static class MirrorpoolFactory
     /// <param name="eventBus">When supplied, the sacrifice cost publishes a
     /// <see cref="PermanentSacrificedEvent"/> (CR 701.16a) so aristocrat
     /// payoffs fire on the sac-cost activation paths. May be null.</param>
-    public static Land Create(
+    internal static Land Create(
         Player owner,
         ZoneService? zones,
         ReplacementBus? replacements,
@@ -175,12 +185,12 @@ public static class MirrorpoolFactory
         // under Mirrorpool's controller.
         // ----------------------------------------------------------------
         ActivatedAbility? copyCreatureAbility = null;
-        var copyCreatureEffect = new Effect(
+        var copyCreatureEffect = Effect.WithContext(
             $"{CardName}: create a token that's a copy of target creature you control",
-            () =>
+            rc =>
             {
                 if (copyCreatureAbility == null) return;
-                CreateTokenCopyOfTarget(land, owner, copyCreatureAbility, zones);
+                CreateTokenCopyOfTarget(land, owner, copyCreatureAbility, ResolvingGame.Zones(rc, zones));
             });
 
         copyCreatureAbility = new ActivatedAbility(

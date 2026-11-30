@@ -85,10 +85,10 @@ public static class MistbreathElderFactory
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
 
-        var upkeepEffect = new Effect(
+        var upkeepEffect = Effect.WithContext(
             $"{CardName}: return another creature you control (+1/+1 counter) "
             + "or you may return this creature",
-            () => ResolveUpkeep(card, zoneService));
+            rc => ResolveUpkeep(card, ResolvingGame.Zones(rc, zoneService)));
 
         var trigger = new TriggeredAbility(
             source: card,
@@ -150,8 +150,8 @@ public static class MistbreathElderFactory
         if (agent != null)
         {
             bounceSelf = agent
-                .ChooseYesNoAsync(
-                    $"{CardName}: return it to your hand?", BotIntent.Bounce)
+                .ChooseOptionalAsync(
+                    $"{CardName}: return it to your hand?", BotIntent.Bounce, CardName)
                 .GetAwaiter().GetResult();
         }
 

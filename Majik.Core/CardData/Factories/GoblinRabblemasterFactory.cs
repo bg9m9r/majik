@@ -161,14 +161,14 @@ public static class GoblinRabblemasterFactory
         // CR 508.1f — "Whenever Goblin Rabblemaster attacks, create a 1/1
         // red Goblin creature token, then it gets +1/+0 until end of turn
         // for each attacking Goblin you control."
-        var attackEffect = new Effect(
+        var attackEffect = Effect.WithContext(
             $"{CardName}: create 1/1 Goblin token, then +1/+0 EOT per attacking Goblin you control",
-            () =>
+            rc =>
             {
                 // 1. CR 111 / 111.6 — create the 1/1 Goblin token. Always
                 // happens, regardless of whether the attackers source is
                 // wired (the token half is unconditional).
-                CreateGoblinToken(card.Controller ?? owner, zoneService);
+                CreateGoblinToken(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService));
 
                 // 2. CR 508.1f pump rider — +1/+0 EOT for each attacking
                 // Goblin you control. INCLUDES Rabblemaster itself (the

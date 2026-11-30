@@ -92,6 +92,16 @@ public static class ShiftingWoodlandFactory
     /// <summary>The Delirium copy ability's {2}{G}{G} activation cost.</summary>
     public const string CopyAbilityCost = "{2}{G}{G}";
 
+    /// <summary>#3981 — the build a real game uses (<see cref="CardBuildContext"/>):
+    /// the land is built against the game's live services, so its triggers,
+    /// replacements and effects are wired, not only its shape.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, effects: s.Effects, replacements: s.Replacements);
+    }
+
     /// <summary>
     /// Construct Shifting Woodland with no runtime services wired. The
     /// {T}: Add {G} mana ability (from JSON) + the Delirium copy ability
@@ -114,7 +124,7 @@ public static class ShiftingWoodlandFactory
     /// <param name="replacements">Replacement bus for the
     /// "enters tapped unless you control a Forest" rider (CR 614.1c). May be
     /// null — the ETB predicate is omitted (shape-only posture).</param>
-    public static Land Create(
+    internal static Land Create(
         Player owner,
         ContinuousEffectsService? effects,
         ReplacementBus? replacements)
@@ -156,10 +166,11 @@ public static class ShiftingWoodlandFactory
         // (expiresAtEndOfTurn: true, CR 707.2 / 514.2).
         // ----------------------------------------------------------------
         ActivatedAbility? copyAbility = null;
-        var copyEffect = new Effect(
+        var copyEffect = Effect.WithContext(
             $"{CardName}: becomes a copy of target permanent card in your graveyard until EOT (delirium)",
-            () =>
+            rc =>
             {
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (copyAbility == null) return;
 
                 var controller = land.Controller ?? owner;
@@ -175,7 +186,7 @@ public static class ShiftingWoodlandFactory
                 if (!UnholyHeatFactory.IsDeliriumActive(controller)) return;
 
                 // No service wired — shape-only path (NamedCardFactory.Create).
-                if (effects == null) return;
+                if (effectsInPlay == null) return;
 
                 // CR 608.2b — read the chosen target; copy nothing if it's
                 // gone / illegal. Must be a permanent CARD still in the
@@ -196,7 +207,7 @@ public static class ShiftingWoodlandFactory
                 // just its keyword markers (CR 707.2). The grants share the
                 // until-EOT lifetime and drop at the cleanup step.
                 CopyCharacteristicsEffect.RegisterCopy(
-                    effects,
+                    effectsInPlay,
                     land,
                     source,
                     abilityRebind: CopyCharacteristicsEffect.DefaultAbilityRebind,

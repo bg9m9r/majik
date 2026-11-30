@@ -150,9 +150,9 @@ public static class ScrapworkMuttFactory
         // grants Haste, and registers a delayed end-step EXILE (CR 702.84c).
         // Same shape as Hellspark Elemental.
         // ----------------------------------------------------------------
-        var unearthEffect = new Effect(
+        var unearthEffect = Effect.WithContext(
             $"{CardName}: unearth — return from graveyard, gain haste, exile next end step",
-            () => ResolveUnearth(card, owner, zoneService, triggers));
+            rc => ResolveUnearth(card, owner, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Triggers(rc, triggers)));
 
         var unearthAbility = new ActivatedAbility(
             source: card,
@@ -179,7 +179,7 @@ public static class ScrapworkMuttFactory
     private static async ValueTask ResolveLootAsync(Creature card, Player owner, IPlayerAgent? agent, ResolutionContext ctx)
     {
         var controller = card.Controller ?? owner;
-        agent = ctx.Agent ?? agent ?? AgentRegistry.Get(controller);
+        agent = ctx.AgentFor(controller) ?? agent;
 
         var hand = controller.Zones.Hand.GetCards().ToList();
         if (hand.Count == 0) return; // "you may discard" — nothing to discard.
@@ -188,9 +188,9 @@ public static class ScrapworkMuttFactory
         // is card-neutral (net 0 hand size) and digs one card deep, so the
         // upside branch is the deterministic v1 default.
         bool wantsToLoot = agent == null
-            || await agent.ChooseYesNoAsync(
+            || await agent.ChooseOptionalAsync(
                     $"{CardName}: discard a card to draw a card?",
-                    BotIntent.Discard | BotIntent.Draw)
+                    BotIntent.Discard | BotIntent.Draw, CardName)
                 .ConfigureAwait(false);
 
         if (!wantsToLoot) return;
@@ -275,18 +275,19 @@ public static class ScrapworkMuttFactory
         if (triggers == null) return;
 
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var exileEffect = new Effect(
+        var exileEffect = Effect.WithContext(
             $"{CardName}: unearth — exile at next end step",
-            () =>
+            rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 if (card.Zone != ZoneType.Battlefield) return;
                 var bfPlayer = card.Controller ?? owner;
                 if (!bfPlayer.Zones.Battlefield.GetCards().Contains(card)) return;
                 var exileOwner = card.Owner ?? owner;
 
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
-                    zoneService.MoveCard(card, ZoneType.Battlefield, ZoneType.Exile, bfPlayer);
+                    zoneServiceInPlay.MoveCard(card, ZoneType.Battlefield, ZoneType.Exile, bfPlayer);
                 }
                 else
                 {

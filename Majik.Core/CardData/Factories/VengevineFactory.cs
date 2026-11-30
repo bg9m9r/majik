@@ -145,6 +145,7 @@ public static class VengevineFactory
             $"{CardName}: return from graveyard to battlefield (second creature spell)",
             async ctx =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(ctx, zoneService);
                 // CR 608.2b — re-check the zone at resolution. If Vengevine
                 // has already left the graveyard (replay, second copy in
                 // the graveyard, etc.), the effect no-ops.
@@ -155,16 +156,16 @@ public static class VengevineFactory
                 // (same posture as Bloodghast / Narcomoeba).
                 if (agent != null)
                 {
-                    var yes = (await agent.ChooseYesNoAsync(
+                    var yes = (await agent.ChooseOptionalAsync(
                         "Return Vengevine from graveyard to the battlefield?",
-                        BotIntent.Reanimate).ConfigureAwait(false));
+                        BotIntent.Reanimate, CardName).ConfigureAwait(false));
                     if (!yes) return;
                 }
 
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
                     // CR 603.6a — ETB triggers + replacements fire.
-                    zoneService.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
+                    zoneServiceInPlay.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
                 }
                 else
                 {

@@ -108,6 +108,14 @@ public static class BlastZoneFactory
     public static Land Create(Player owner) =>
         Create(owner, eventBus: null);
 
+    /// <summary>#3981 — the build a real game uses (<see cref="CardBuildContext"/>):
+    /// the self-sacrifice and the sweep publish on the game's event bus.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return Create(ctx.Owner, eventBus: ctx.Services.EventBus);
+    }
+
     /// <summary>
     /// Effects-aware overload the <b>production</b> <c>GameFacade</c> routed
     /// build dispatches to (the source generator recognises
@@ -117,7 +125,7 @@ public static class BlastZoneFactory
     /// <see cref="PermanentSacrificedEvent"/> (CR 701.16a) crediting the
     /// cost-payer — the seam aristocrat payoffs read.
     /// </summary>
-    public static Land Create(Player owner, ContinuousEffectsService? effects) =>
+    internal static Land Create(Player owner, ContinuousEffectsService? effects) =>
         Create(owner, eventBus: effects?.EventBus);
 
     /// <summary>
@@ -137,7 +145,7 @@ public static class BlastZoneFactory
     /// previously left both captured Funcs null and the effect bodies inert).
     /// </para>
     /// </summary>
-    public static Land Create(
+    internal static Land Create(
         Player owner,
         IEventBus? eventBus)
     {
@@ -225,6 +233,7 @@ public static class BlastZoneFactory
             $"{CardName}: destroy each nonland permanent with mv = charge counters",
             ctx =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                 // Snapshot the charge count BEFORE the sacrifice — once
                 // Blast Zone is in the graveyard its Counters bag is
                 // gone-on-paper (counters cease to exist on zone change,
@@ -243,9 +252,9 @@ public static class BlastZoneFactory
                 // no-ops there (single publish either way).
                 if (land.Zone == ZoneType.Battlefield)
                 {
-                    if (eventBus != null)
+                    if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(land, land.Controller ?? owner, eventBus);
+                        Fx.Sacrifice(land, land.Controller ?? owner, eventBusInPlay);
                     }
                     else
                     {

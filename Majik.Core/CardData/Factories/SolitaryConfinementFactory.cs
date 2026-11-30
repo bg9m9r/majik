@@ -113,9 +113,9 @@ public static class SolitaryConfinementFactory
 
         // ── Upkeep: "sacrifice this enchantment unless you discard a card."
         //    (CR 603.1 / 701.16) ──────────────────────────────────────────────
-        var upkeepEffect = new Effect(
+        var upkeepEffect = Effect.WithContext(
             $"{CardName}: discard a card or sacrifice",
-            () => ResolveUpkeep(card, eventBus));
+            rc => ResolveUpkeep(card, ResolvingGame.EventBus(rc, eventBus)));
 
         var trigger = new TriggeredAbility(
             source: card,
@@ -157,9 +157,9 @@ public static class SolitaryConfinementFactory
         if (agent != null)
         {
             willDiscard = agent
-                .ChooseYesNoAsync(
+                .ChooseOptionalAsync(
                     $"{CardName}: discard a card to keep it? (otherwise it is sacrificed)",
-                    BotIntent.Discard)
+                    BotIntent.Discard, CardName)
                 .GetAwaiter().GetResult();
 
             if (willDiscard)

@@ -214,23 +214,24 @@ public static class WerewolfPackLeaderFactory
         // CR 602 — ordinary activated ability (uses the stack). Cost = {3}{G},
         // no tap. Resolution registers three EOT-expirable continuous effects.
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: base P/T {AnimatedPower}/{AnimatedToughness}, gains trample, "
             + "isn't a Human until EOT",
-            () =>
+            rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // Layer 7b — set base P/T 5/3 (CR 613.7b).
-                effects.Register(new BecomesPTUntilEndOfTurnEffect(
+                effectsInPlay.Register(new BecomesPTUntilEndOfTurnEffect(
                     card, AnimatedPower, AnimatedToughness));
 
                 // Layer 6 — gains trample (CR 702.19).
-                effects.Register(new GrantKeywordUntilEndOfTurnEffect(card, "Trample"));
+                effectsInPlay.Register(new GrantKeywordUntilEndOfTurnEffect(card, "Trample"));
 
                 // Layer 4 — isn't a Human (CR 613.1d / CR 205.3). Werewolf
                 // subtype is left intact.
-                effects.Register(new RemoveSubtypeUntilEndOfTurnEffect(
+                effectsInPlay.Register(new RemoveSubtypeUntilEndOfTurnEffect(
                     card, CardSubtype.Human));
             });
 

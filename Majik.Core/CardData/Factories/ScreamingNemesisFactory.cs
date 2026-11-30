@@ -121,9 +121,9 @@ public static class ScreamingNemesisFactory
         // ----------------------------------------------------------------
         int capturedAmount = 0;
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             "Screaming Nemesis: deal captured damage to redirect target; lock life gain if a player",
-            () =>
+            rc =>
             {
                 if (capturedAmount <= 0) return;
 
@@ -143,7 +143,7 @@ public static class ScreamingNemesisFactory
                 ICard? targetCard = target as ICard;
 
                 // Deal the damage (Player / Creature / Planeswalker).
-                Majik.Core.Effects.DamageFunnel.Deal(target, amount, card, events: eventBus);
+                Majik.Core.Effects.DamageFunnel.Deal(target, amount, card, events: ResolvingGame.EventBus(rc, eventBus));
 
                 // CR 614 / CR 119.6 — "If a player is dealt damage this way,
                 // they can't gain life for the rest of the game." Register a

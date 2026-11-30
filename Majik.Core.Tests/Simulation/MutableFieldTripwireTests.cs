@@ -47,7 +47,8 @@ public sealed class MutableFieldTripwireTests
             "_backFaceLoyaltyAbilities",            // COPIED (AddRange — back-face loyalty DETACH LEDGER; sub-refs of _abilities, shared refs so a flip-back in sim detaches exactly these). Pairs with _mdfcState SKIPPED-DEFER.
             "_cardTypes",                           // COPIED (AddRange — definition)
             "_controller",                          // COPIED (set null; re-linked via RelinkReferences)
-            "_castFace",                            // COPIED (_castFace = src._castFace — immutable SpellFace record, CR 709.3a / 715.3b)
+            "_pendingBehaviour",                    // NOT COPIED: set on a copy by GameStateCloner pass 2d (#4148), the copy's own rebinder until first use
+            "_castFace",                          // COPIED (_castFace = src._castFace — immutable SpellFace record, CR 709.3a / 715.3b)
             "_splitCombinedCost",                   // COPIED (immutable value tuple — CR 709.4b combined split cost)
             "_printedManaCost",                     // SHARED-IMMUT (definition string)
             "_printedManaCostValue",                // SHARED-IMMUT (immutable value object)
@@ -188,6 +189,7 @@ public sealed class MutableFieldTripwireTests
             "Commander",                // SKIPPED-DEFER: CommanderState ref — commander format deferred for sim
             "CompanionUsedThisGame",    // COPIED (clone.CompanionUsedThisGame = CompanionUsedThisGame)
             "EnergyCounters",           // COPIED (clone.EnergyCounters = EnergyCounters)
+            "Game",                     // SET BY THE SANDBOX: SandboxGame seats each cloned player in its own services (#4001)
             "HasNoMaximumHandSizeForRestOfGame", // COPIED (clone.HasNoMaximumHandSizeForRestOfGame = ...)
             "Id",                       // COPIED (clone.Id = Id — stable identity)
             "LifeLostThisTurn",         // COPIED (clone.LifeLostThisTurn = LifeLostThisTurn)

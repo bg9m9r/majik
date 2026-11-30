@@ -47,7 +47,7 @@ Autochthon Wurm	2	Keyword:Trample	present	on the creature in play	Trample
 Badgermole Cub	1	Triggered	present	triggered ability	When this creature enters, earthbend 1.
 Badgermole Cub	2	Triggered	present	triggered ability	Whenever you tap a creature for mana, add an additional {G}.
 Barbarian Ring	1	Mana	present	mana ability	{T}: Add {R}. This land deals 1 damage to you.
-Barbarian Ring	2	Activated	present	activated: resolved and changed the game	Threshold — {R}, {T}, Sacrifice this land: It deals 2 damage to any target. Activate only if there are seven or more cards in your graveyard.
+Barbarian Ring	2	Activated	cannot tell	activated: not offered, even with mana for its cost in Alice's pool	Threshold — {R}, {T}, Sacrifice this land: It deals 2 damage to any target. Activate only if there are seven or more cards in your graveyard.
 Basking Broodscale	1	Keyword:Devoid	present	colourless	Devoid
 Basking Broodscale	2	Activated	present	activated: resolved and changed the game	{1}{G}: Adapt 1.
 Basking Broodscale	3	Triggered	present	triggered ability	Whenever one or more +1/+1 counters are put on this creature, you may create a 0/1 colorless Eldrazi Spawn creature token with "Sacrifice this token: Add {C}."
@@ -139,7 +139,7 @@ Deflecting Palm	1	SpellText	judged by the cast	spell text: judged by the cast	Th
 Delighted Halfling	1	Mana	present	mana ability	{T}: Add {C}.
 Delighted Halfling	2	Mana	present	mana ability	{T}: Add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered.
 Demolition Field	1	Mana	present	mana ability	{T}: Add {C}.
-Demolition Field	2	Activated	present	activated: resolved and changed the game	{2}, {T}, Sacrifice this land: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
+Demolition Field	2	Activated	cannot tell	activated: not offered, even with mana for its cost in Alice's pool	{2}, {T}, Sacrifice this land: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.
 Desperate Ritual	1	SpellText	judged by the cast	spell text: judged by the cast	Add {R}{R}{R}.
 Desperate Ritual	2	Keyword:Splice	absent	Splice: a player seat is never offered this way to cast	Splice onto Arcane {1}{R}
 Devourer of Destiny	1	Static	cannot tell	no object of its shape; left over: 2 event handlers	You may reveal this card from your opening hand. If you do, at the beginning of your first upkeep, look at the top four cards of your library. You may put one of those cards back on top of your library. Exile the rest.
@@ -369,7 +369,7 @@ Monastery Swiftspear	1	Keyword:Haste	present	on the creature in play	Haste
 Monastery Swiftspear	2	Keyword:Prowess	present	keyword enforced by keyword trigger	Prowess
 Monumental Henge	1	Static	present	entered untapped (the condition holds)	This land enters tapped unless you control a Plains.
 Monumental Henge	2	Mana	present	mana ability	{T}: Add {W}.
-Monumental Henge	3	Activated	cannot tell	no object of its shape; left over: 3 event handlers	{2}{W}{W}, {T}: Look at the top five cards of your library. You may reveal a historic card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.
+Monumental Henge	3	Activated	present	activated: resolved and changed the game	{2}{W}{W}, {T}: Look at the top five cards of your library. You may reveal a historic card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.
 Mox Opal	1	Mana	present	mana ability	Metalcraft — {T}: Add one mana of any color. Activate only if you control three or more artifacts.
 Mutable Explorer	1	Keyword:Changeling	cannot tell	keyword marker the factory typed; no proven mechanism enforces it	Changeling
 Mutable Explorer	2	Triggered	present	triggered ability	When this creature enters, create a tapped Mutavault token.
@@ -431,8 +431,8 @@ Pinnacle Monk	1	Static	cannot tell	multi-faced card: the card data has no oracle
 Pithing Needle	1	Static	cannot tell	no object of its shape; left over: 3 event handlers	As this artifact enters, choose a card name.
 Pithing Needle	2	Static	cannot tell	no object of its shape; left over: 3 event handlers	Activated abilities of sources with the chosen name can't be activated unless they're mana abilities.
 Plague Engineer	1	Keyword:Deathtouch	present	on the creature in play	Deathtouch
-Plague Engineer	2	Static	cannot tell	no object of its shape; left over: 2 event handlers	As this creature enters, choose a creature type.
-Plague Engineer	3	Static	cannot tell	no object of its shape; left over: 2 event handlers	Creatures of the chosen type your opponents control get -1/-1.
+Plague Engineer	2	Static	present	static ability or continuous effect	As this creature enters, choose a creature type.
+Plague Engineer	3	Static	cannot tell	no object of its shape; left over: 3 event handlers	Creatures of the chosen type your opponents control get -1/-1.
 Polluted Delta	1	Activated	present	activated: resolved and changed the game	{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle.
 Preordain	1	SpellText	judged by the cast	spell text: judged by the cast	Scry 2, then draw a card.
 Prismari Charm	1	SpellText	judged by the cast	spell text: judged by the cast	Choose one —
@@ -509,7 +509,7 @@ Sheoldred, the Apocalypse	2	Triggered	present	triggered ability	Whenever you dra
 Sheoldred, the Apocalypse	3	Triggered	cannot tell	no object of its shape; left over: 2 event handlers	Whenever an opponent draws a card, they lose 2 life.
 Shifting Woodland	1	Static	present	entered untapped (the condition holds)	This land enters tapped unless you control a Forest.
 Shifting Woodland	2	Mana	present	mana ability	{T}: Add {G}.
-Shifting Woodland	3	Activated	cannot tell	no object of its shape; left over: 3 event handlers	Delirium — {2}{G}{G}: This land becomes a copy of target permanent card in your graveyard until end of turn. Activate only if there are four or more card types among cards in your graveyard.
+Shifting Woodland	3	Activated	present	activated: resolved and changed the game	Delirium — {2}{G}{G}: This land becomes a copy of target permanent card in your graveyard until end of turn. Activate only if there are four or more card types among cards in your graveyard.
 Sink into Stupor	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
 Sink into Stupor // Soporific Springs	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
 Sire of Seven Deaths	1	Keyword:First strike	present	on the creature in play	First strike, vigilance
@@ -553,7 +553,7 @@ Spirebluff Canal	2	Mana	present	mana ability	{T}: Add {U} or {R}.
 Springleaf Drum	1	Mana	present	mana ability	{T}, Tap an untapped creature you control: Add one mana of any color.
 Spymaster's Vault	1	Static	present	entered untapped (the condition holds)	This land enters tapped unless you control a Swamp.
 Spymaster's Vault	2	Mana	present	mana ability	{T}: Add {B}.
-Spymaster's Vault	3	Activated	cannot tell	no object of its shape; left over: 3 event handlers	{B}, {T}: Target creature you control connives X, where X is the number of creatures that died this turn.
+Spymaster's Vault	3	Activated	absent	activated: resolved with no change	{B}, {T}: Target creature you control connives X, where X is the number of creatures that died this turn.
 Static Prison	1	Triggered	present	triggered ability	When this enchantment enters, exile target nonland permanent an opponent controls until this enchantment leaves the battlefield. You get {E}{E} .
 Static Prison	2	Triggered	present	triggered ability	At the beginning of your first main phase, sacrifice this enchantment unless you pay {E}.
 Steam Vents	1	Static	present	2 life paid, entered untapped	As this land enters, you may pay 2 life. If you don't, it enters tapped.
@@ -631,9 +631,9 @@ Toxic Deluge	2	SpellText	judged by the cast	spell text: judged by the cast	All c
 Tribal Flames	1	SpellText	judged by the cast	spell text: judged by the cast	Domain — Tribal Flames deals X damage to any target, where X is the number of basic land types among lands you control.
 Troll of Khazad-dûm	1	Static	cannot tell	no object of its shape; left over: 2 event handlers	This creature can't be blocked except by three or more creatures.
 Troll of Khazad-dûm	2	Keyword:Cycling	present	activated: resolved and changed the game	Swampcycling {1}
-Ugin's Labyrinth	1	Triggered	cannot tell	no object of its shape; left over: 2 event handlers	Imprint — When this land enters, you may exile a colorless card with mana value 7 or greater from your hand.
+Ugin's Labyrinth	1	Triggered	present	triggered ability	Imprint — When this land enters, you may exile a colorless card with mana value 7 or greater from your hand.
 Ugin's Labyrinth	2	Mana	present	mana ability	{T}: Add {C}. If a card is exiled with this land, add {C}{C} instead.
-Ugin's Labyrinth	3	Activated	cannot tell	no object of its shape; left over: 2 event handlers	{T}: Return the exiled card to its owner's hand.
+Ugin's Labyrinth	3	Activated	absent	activated: resolved with no change	{T}: Return the exiled card to its owner's hand.
 Ugin, Eye of the Storms	1	Triggered	present	triggered ability	When you cast this spell, exile up to one target permanent that's one or more colors.
 Ugin, Eye of the Storms	2	Triggered	present	triggered ability	Whenever you cast a colorless spell, exile up to one target permanent that's one or more colors.
 Ugin, Eye of the Storms	3	Loyalty	present	loyalty ability	+2: You gain 3 life and draw a card.

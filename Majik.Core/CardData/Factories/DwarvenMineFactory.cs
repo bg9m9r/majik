@@ -102,6 +102,16 @@ public static class DwarvenMineFactory
     private static readonly CardDefinition Definition =
         CardDefinitionLoader.FromEmbeddedResource(Slug);
 
+    /// <summary>#3981 — the build a real game uses (<see cref="CardBuildContext"/>):
+    /// the land is built against the game's live services, so its triggers,
+    /// replacements and effects are wired, not only its shape.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, replacements: s.Replacements, triggers: s.Triggers, zones: s.Zones);
+    }
+
     /// <summary>Construct Dwarven Mine owned and controlled by
     /// <paramref name="owner"/> (shape-only path — no ETB-tapped replacement
     /// and no token-trigger registration wired). This is the overload
@@ -113,7 +123,7 @@ public static class DwarvenMineFactory
     /// <see cref="ReplacementBus"/> for the count-conditional enters-tapped
     /// replacement (CR 614.1c). The token trigger is built + attached but not
     /// registered (no <see cref="TriggerManager"/>).</summary>
-    public static Land Create(Player owner, ReplacementBus? replacements) =>
+    internal static Land Create(Player owner, ReplacementBus? replacements) =>
         Create(owner, replacements, triggers: null, zones: null);
 
     /// <summary>Construct a fully-wired Dwarven Mine.</summary>
@@ -128,7 +138,7 @@ public static class DwarvenMineFactory
     /// <see cref="CardMovedEvent"/> fires (Soul Warden etc.). May be null —
     /// <see cref="TokenFactory"/> then falls back to direct battlefield
     /// placement (CR 111.6).</param>
-    public static Land Create(
+    internal static Land Create(
         Player owner,
         ReplacementBus? replacements,
         TriggerManager? triggers,
@@ -187,9 +197,9 @@ public static class DwarvenMineFactory
             // enters-tapped replacement by the time CardMovedEvent fires.
             && !land.IsTapped);
 
-        var mintEffect = new Effect(
+        var mintEffect = Effect.WithContext(
             $"{CardName}: create a {TokenPower}/{TokenToughness} red Dwarf creature token",
-            () =>
+            rc =>
             {
                 var bfController = land.Controller ?? controller;
 
@@ -202,7 +212,7 @@ public static class DwarvenMineFactory
                     Keywords: null,
                     Colors: new[] { ManaColor.Red });
 
-                TokenFactory.CreateOnBattlefield(spec, bfController, zones);
+                TokenFactory.CreateOnBattlefield(spec, bfController, ResolvingGame.Zones(rc, zones));
             });
 
         return new TriggeredAbility(

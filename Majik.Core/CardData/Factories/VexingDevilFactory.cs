@@ -158,6 +158,8 @@ public static class VexingDevilFactory
             $"{CardName}: any opponent may take {EtbDamageAmount} damage; if one does, sacrifice this creature",
             async ctx =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
+                var zoneServiceInPlay = ResolvingGame.Zones(ctx, zoneService);
                 // "Each opponent" is read from the LIVE resolution context —
                 // NOT a captured resolver, which was null on the routed prod
                 // build and made the ETB body INERT in real games (resolver-null
@@ -169,11 +171,11 @@ public static class VexingDevilFactory
                     // 601-style "may" choice made by the opponent. Downside
                     // for the chooser (lose 4 life), so the default heuristic
                     // agent declines (BotIntent.LoseLife | CostToDecline).
-                    var agent = ctx.Agent ?? AgentRegistry.Get(opp);
+                    var agent = ctx.AgentFor(opp);
                     var accepts = agent?
-                        .ChooseYesNoAsync(
+                        .ChooseOptionalAsync(
                             $"Have {CardName} deal {EtbDamageAmount} damage to you?",
-                            BotIntent.LoseLife | BotIntent.CostToDecline)
+                            BotIntent.LoseLife | BotIntent.CostToDecline, CardName)
                         .GetAwaiter().GetResult()
                         ?? false; // No agent → decline (keep the 4/3).
 
@@ -191,13 +193,13 @@ public static class VexingDevilFactory
                     // perm, player, bus) so a PermanentSacrificedEvent fires
                     // (CR 701.16a) crediting the controller as the sacrificing
                     // player.
-                    if (eventBus != null)
+                    if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(card, controller, eventBus);
+                        Fx.Sacrifice(card, controller, eventBusInPlay);
                     }
-                    else if (zoneService != null)
+                    else if (zoneServiceInPlay != null)
                     {
-                        zoneService.MoveCard(
+                        zoneServiceInPlay.MoveCard(
                             card, ZoneType.Battlefield, ZoneType.Graveyard, owner);
                     }
                     else

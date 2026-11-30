@@ -121,9 +121,9 @@ public static class FestivalCrasherFactory
         {
             card.ActiveEffects = effects;
 
-            var pump = new Effect(
+            var pump = Effect.WithContext(
                 $"{CardName}: +2/+0 until end of turn (cast instant or sorcery)",
-                () => effects.Register(new PumpUntilEndOfTurnEffect(card, 2, 0)));
+                rc => ResolvingGame.Effects(rc, effects).Register(new PumpUntilEndOfTurnEffect(card, 2, 0)));
 
             var trigger = new TriggeredAbility(
                 source: card,

@@ -471,6 +471,25 @@ public class Player
         Replacements = bus;
     }
 
+    /// <summary>
+    /// #4001 — the services of the game this player is seated in. A card's
+    /// abilities are shared with the bot's simulated copies of the game, so an
+    /// effect resolving there finds that copy's services through its players
+    /// (<see cref="Majik.Core.Abilities.ResolvingGame"/>), never the services
+    /// captured when the card was built. Null outside a game.
+    /// Not copied by <see cref="CloneEmpty"/>: the sandbox attaches its own.
+    /// </summary>
+    public Majik.Core.CardData.GameServices? Game { get; private set; }
+
+    /// <summary>Seat this player in a game: its services, and its
+    /// replacement bus for life and counter intents.</summary>
+    public void AttachGame(Majik.Core.CardData.GameServices services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        Game = services;
+        AttachReplacementBus(services.Replacements);
+    }
+
     // ── CR 702.131 — Ascend / city's blessing ───────────────────────────────
 
     private bool _hasCitysBlessing;
@@ -1141,6 +1160,19 @@ public class Player
         // Ring / Replacements: later task (reference-bearing)
 
         return clone;
+    }
+
+    /// <summary>
+    /// #4148 — simulation pass 2d: this copy's mana provenance (the abilities
+    /// that made the mana in its pool, with their spend reactions) and its
+    /// emblems are the copy's own, bound to the copy's cards and players.
+    /// </summary>
+    internal void RebindBehaviour(Simulation.SimRebinder rebinder)
+    {
+        for (var i = 0; i < _manaProvenance.Count; i++)
+            _manaProvenance[i] = (Mana.ManaProvenanceSlot)rebinder.Rebind(_manaProvenance[i])!;
+        for (var i = 0; i < _emblems.Count; i++)
+            _emblems[i] = (Majik.Core.Cards.Emblem)rebinder.Rebind(_emblems[i])!;
     }
 
     /// <summary>

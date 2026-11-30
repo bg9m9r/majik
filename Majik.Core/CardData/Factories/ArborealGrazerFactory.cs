@@ -99,7 +99,7 @@ public static class ArborealGrazerFactory
             async ctx =>
             {
                 var controller = card.Controller ?? owner;
-                await PutLandFromHandTappedAsync(controller, ctx, zoneService).ConfigureAwait(false);
+                await PutLandFromHandTappedAsync(controller, ctx, ResolvingGame.Zones(ctx, zoneService)).ConfigureAwait(false);
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -133,15 +133,15 @@ public static class ArborealGrazerFactory
             .ToList();
         if (candidates.Count == 0) return; // No lands → "may" no-op.
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(player);
+        var agent = ctx.AgentFor(player);
 
         // "You may" — CR 117.1a optional gesture. Agent path via
         // ChooseYesNoAsync(BotIntent.Ramp); no-agent fallback auto-accepts.
         if (agent != null)
         {
-            var optIn = await agent.ChooseYesNoAsync(
+            var optIn = await agent.ChooseOptionalAsync(
                     "Put a land card from your hand onto the battlefield tapped?",
-                    BotIntent.Ramp).ConfigureAwait(false);
+                    BotIntent.Ramp, CardName).ConfigureAwait(false);
             if (!optIn) return;
         }
 

@@ -185,9 +185,9 @@ public static class SanguineEvangelistFactory
         // bodies are identical. CR 111.4 — token colour (BLACK) is declared by
         // the creating effect, not inherited from the white Evangelist.
         // ----------------------------------------------------------------
-        IEffect MakeTokenEffect(string when) => new Effect(
+        IEffect MakeTokenEffect(string when) => Effect.WithContext(
             $"{CardName} ({when}): create 1/1 black Bat token with flying",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
                 var spec = new TokenFactory.TokenSpec(
@@ -197,7 +197,7 @@ public static class SanguineEvangelistFactory
                     Subtypes: new[] { CardSubtype.Bat },
                     Keywords: new[] { "Flying" },
                     Colors: new[] { ManaColor.Black });
-                TokenFactory.CreateOnBattlefield(spec, controller, zoneService);
+                TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(rc, zoneService));
             });
 
         // CR 603.6a — ETB trigger. "When this creature enters" matches a

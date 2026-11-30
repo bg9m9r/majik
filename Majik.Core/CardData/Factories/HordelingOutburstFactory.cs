@@ -82,9 +82,9 @@ public static class HordelingOutburstFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 $"{CardName}: create three 1/1 red Goblin creature tokens.",
-                () =>
+                rc =>
                 {
                     var spec = new TokenFactory.TokenSpec(
                         Name: "Goblin",
@@ -98,7 +98,7 @@ public static class HordelingOutburstFactory
                     // Create three tokens (CR 111 — one token per "create").
                     for (var i = 0; i < TokenCount; i++)
                     {
-                        TokenFactory.CreateOnBattlefield(spec, caster, zones);
+                        TokenFactory.CreateOnBattlefield(spec, caster, ResolvingGame.Zones(rc, zones));
                     }
                 }),
         };

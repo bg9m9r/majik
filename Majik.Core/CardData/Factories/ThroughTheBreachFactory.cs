@@ -151,7 +151,7 @@ public static class ThroughTheBreachFactory
         {
             new Effect(
                 "Through the Breach: put creature from hand → battlefield, haste EOT, sac next end step.",
-                ctx => ResolveBodyAsync(caster, zoneService, triggers, agent, ctx)),
+                ctx => ResolveBodyAsync(caster, ResolvingGame.Zones(ctx, zoneService), ResolvingGame.Triggers(ctx, triggers), agent, ctx)),
         };
     }
 
@@ -169,7 +169,7 @@ public static class ThroughTheBreachFactory
         IPlayerAgent? agent,
         ResolutionContext ctx)
     {
-        agent = ctx.Agent ?? agent ?? AgentRegistry.Get(caster);
+        agent = ctx.AgentFor(caster) ?? agent;
         // -------------------------------------------------------------------
         // "You may put a creature card from your hand onto the battlefield."
         // With an agent supplied: ChooseYesNoAsync(CheatIntoPlay) +
@@ -185,9 +185,9 @@ public static class ThroughTheBreachFactory
         Creature? pick;
         if (agent != null)
         {
-            var yes = await agent.ChooseYesNoAsync(
+            var yes = await agent.ChooseOptionalAsync(
                 "Put a creature card from your hand onto the battlefield?",
-                BotIntent.CheatIntoPlay).ConfigureAwait(false);
+                BotIntent.CheatIntoPlay, CardName).ConfigureAwait(false);
             if (!yes) return;
             var chosen = await agent.ChooseFromHandAsync(
                 caster, creatures, BotIntent.CheatIntoPlay)
@@ -249,10 +249,11 @@ public static class ThroughTheBreachFactory
         if (triggers == null) return;
 
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var sacEffect = new Effect(
+        var sacEffect = Effect.WithContext(
             $"Through the Breach: sacrifice {pick.Name} at next end step",
-            () =>
+            rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 if (pick.Zone != ZoneType.Battlefield) return;
                 var battlefield = pick.Controller?.Zones.Battlefield;
                 if (battlefield == null) return;
@@ -262,9 +263,9 @@ public static class ThroughTheBreachFactory
                 // graveyard. ZoneService routes the publish when supplied.
                 var bfPlayer = pick.Controller!;
                 var graveyardOwner = pick.Owner ?? caster;
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
-                    zoneService.MoveCard(
+                    zoneServiceInPlay.MoveCard(
                         pick, ZoneType.Battlefield, ZoneType.Graveyard, bfPlayer);
                 }
                 else

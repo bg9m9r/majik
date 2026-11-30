@@ -68,6 +68,16 @@ public static class CastleEmberethFactory
     /// <summary>+T pump magnitude. Castle Embereth prints +1/+0.</summary>
     public const int PumpToughness = 0;
 
+    /// <summary>#3981 — the build a real game uses (<see cref="CardBuildContext"/>):
+    /// the land is built against the game's live services, so its triggers,
+    /// replacements and effects are wired, not only its shape.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, replacements: s.Replacements);
+    }
+
     /// <summary>
     /// Construct Castle Embereth without a <see cref="ReplacementBus"/>
     /// wired. The ETB-tapped-unless-Mountain predicate is omitted (shape-only
@@ -83,7 +93,7 @@ public static class CastleEmberethFactory
     /// <param name="replacements">When supplied, the
     /// "enters tapped unless you control a Mountain" replacement is registered
     /// (CR 614.1c). May be null.</param>
-    public static Land Create(Player owner, ReplacementBus? replacements)
+    internal static Land Create(Player owner, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 

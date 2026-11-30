@@ -119,9 +119,9 @@ public static class ShowAndTellFactory
                 var agent = agentSelector(pl);
                 if (agent == null) return cands.FirstOrDefault();
                 if (cands.Count == 0) return null;
-                var yes = agent.ChooseYesNoAsync(
+                var yes = agent.ChooseOptionalAsync(
                     "Put a permanent card from your hand onto the battlefield?",
-                    BotIntent.CheatIntoPlay).GetAwaiter().GetResult();
+                    BotIntent.CheatIntoPlay, CardName).GetAwaiter().GetResult();
                 if (!yes) return null;
                 var chosen = agent.ChooseFromHandAsync(
                     pl, cands.Cast<ICard>().ToList(), BotIntent.CheatIntoPlay)
@@ -134,10 +134,11 @@ public static class ShowAndTellFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 "Show and Tell: each player may put a permanent card from their hand onto the battlefield.",
-                () =>
+                rc =>
                 {
+                    var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                     foreach (var pl in allPlayers)
                     {
                         // CR 117.1a — choose the card to put in at resolution
@@ -166,9 +167,9 @@ public static class ShowAndTellFactory
                         // triggers / replacements on the permanent fire
                         // (CR 603.6a, CR 614). Fall back to raw zone
                         // manipulation when no service is wired (test path).
-                        if (zoneService != null)
+                        if (zoneServiceInPlay != null)
                         {
-                            zoneService.MoveCard(pick, ZoneType.Hand, ZoneType.Battlefield, pl);
+                            zoneServiceInPlay.MoveCard(pick, ZoneType.Hand, ZoneType.Battlefield, pl);
                         }
                         else
                         {

@@ -188,18 +188,18 @@ public static class BaskingBroodscaleFactory
                 // agent. v1 falls back to "auto-create" (yes) when no agent
                 // is registered, since the token is a pure-upside option
                 // with no cost (Animation Module's auto-pay posture).
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 bool create = agent == null
-                    || (await agent.ChooseYesNoAsync(
+                    || (await agent.ChooseOptionalAsync(
                         "Create a 0/1 colorless Eldrazi Spawn creature token?",
-                        BotIntent.Token).ConfigureAwait(false));
+                        BotIntent.Token, CardName).ConfigureAwait(false));
 
                 if (!create) return;
 
                 // CR 111.10 — 0/1 colourless Eldrazi Spawn with its
                 // "Sacrifice this creature: Add {C}." (sacrifice-cost) mana
                 // ability via the shared helper.
-                TokenFactory.CreateEldraziSpawn(controller, zones);
+                TokenFactory.CreateEldraziSpawn(controller, ResolvingGame.Zones(ctx, zones));
             });
 
         var tokenTrigger = new TriggeredAbility(

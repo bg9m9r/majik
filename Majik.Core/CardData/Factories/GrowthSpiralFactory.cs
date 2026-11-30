@@ -108,7 +108,7 @@ public static class GrowthSpiralFactory
                     // CR 113.6c — "You may put a land card from your hand
                     // onto the battlefield." The draw above runs first, so a
                     // land just drawn is a legal candidate here.
-                    await PutLandFromHandAsync(caster, zoneService, ctx).ConfigureAwait(false);
+                    await PutLandFromHandAsync(caster, ResolvingGame.Zones(ctx, zoneService), ctx).ConfigureAwait(false);
                 }),
         };
     }
@@ -130,15 +130,15 @@ public static class GrowthSpiralFactory
             .ToList();
         if (candidates.Count == 0) return; // No lands → "may" no-op.
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
 
         ICard? land;
         if (agent != null)
         {
             // CR 117.1a — optional "you may" gesture, resolved by the agent.
-            var optIn = await agent.ChooseYesNoAsync(
+            var optIn = await agent.ChooseOptionalAsync(
                     "Put a land card from your hand onto the battlefield?",
-                    BotIntent.Ramp)
+                    BotIntent.Ramp, CardName)
                 .ConfigureAwait(false);
             if (!optIn) return;
 

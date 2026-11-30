@@ -63,6 +63,16 @@ public static class FountainportFactory
 {
     public const string CardName = "Fountainport";
 
+    /// <summary>#3981 — the build a real game uses (<see cref="CardBuildContext"/>):
+    /// the land is built against the game's live services, so its triggers,
+    /// replacements and effects are wired, not only its shape.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, zoneService: s.Zones);
+    }
+
     /// <summary>
     /// Construct Fountainport with no live <see cref="ZoneService"/> wiring.
     /// All four abilities are attached for shape inspection; spawned tokens
@@ -76,7 +86,7 @@ public static class FountainportFactory
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="zoneService">Zone service used so spawned tokens publish
     /// <see cref="CardMovedEvent"/> on battlefield entry. May be null.</param>
-    public static Land Create(Player owner, ZoneService? zoneService)
+    internal static Land Create(Player owner, ZoneService? zoneService)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -120,9 +130,9 @@ public static class FountainportFactory
         // {3}, {T}, Pay 1 life: Create a 1/1 blue Fish creature token.
         // (CR 602 / CR 119.4 — paying life as a cost.)
         // ----------------------------------------------------------------
-        var fishEffect = new Effect(
+        var fishEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 blue Fish creature token",
-            () => CreateFishToken(land.Controller ?? owner, zoneService));
+            rc => CreateFishToken(land.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
 
         land.AddAbility(new ActivatedAbility(
             source: land,
@@ -138,9 +148,9 @@ public static class FountainportFactory
         // ----------------------------------------------------------------
         // {4}, {T}: Create a Treasure token. (CR 602 / CR 111.10.)
         // ----------------------------------------------------------------
-        var treasureEffect = new Effect(
+        var treasureEffect = Effect.WithContext(
             $"{CardName}: create a Treasure token",
-            () => TokenFactory.CreateTreasure(land.Controller ?? owner, zoneService));
+            ctx => TokenFactory.CreateTreasure(land.Controller ?? owner, ResolvingGame.Zones(ctx, zoneService)));
 
         land.AddAbility(new ActivatedAbility(
             source: land,
