@@ -43,6 +43,6 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 | Rhinos | 31 | 26 | 1 | 4 | no |
 | Ruby Storm | 33 | 24 | 5 | 4 | no |
 | Sultai Midrange | 27 | 22 | 1 | 4 | no |
-| Yawgmoth | 30 | 25 | 1 | 4 | no |
+| Yawgmoth | 30 | 26 | 1 | 3 | no |
 
 Counts are distinct cards (main deck and sideboard together), not copies.
