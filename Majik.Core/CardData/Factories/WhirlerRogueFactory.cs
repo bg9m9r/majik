@@ -139,7 +139,7 @@ public static class WhirlerRogueFactory
             () =>
             {
                 var controller = card.Controller ?? owner;
-                if (card.Zone != ZoneType.Battlefield) return; // CR 603.6c
+                // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
 
                 for (var i = 0; i < ThopterCount; i++)
                 {

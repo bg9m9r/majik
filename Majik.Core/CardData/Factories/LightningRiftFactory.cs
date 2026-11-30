@@ -110,11 +110,7 @@ public static class LightningRiftFactory
             async ctx =>
             {
                 if (trigger is null) return;
-                // Source must still be on the battlefield to deal damage
-                // (CR 603.6c — leaves-the-battlefield triggers exempt;
-                // this trigger doesn't, so if Rift left the battlefield
-                // between event and resolve it no-ops).
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                 // "You may pay {1}" — consult the controller's agent. v1
                 // falls back to "auto-pay if able" (Daze / Mana Leak
