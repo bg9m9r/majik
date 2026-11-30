@@ -145,23 +145,23 @@ public static class RestlessBivouacFactory
         // {1}{R}{W}, no tap rider. Resolution registers Layer 4 + Layer 7b
         // continuous effects flagged ExpiresAtEndOfTurn (CR 514.2).
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes {AnimatedPower}/{AnimatedToughness} red and white Ox creature until EOT (still a land)",
-            () =>
+            rc =>
             {
                 if (effects == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature type + Ox subtype. No printed
                 // keywords on the animated body. Printed Land type stays
                 // ("it's still a land", CR 613.1c).
-                effects.Register(new ManlandCycleAnimateEffect(
+                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleAnimateEffect(
                     land,
                     keywords: Array.Empty<string>(),
                     subtypes: new[] { CardSubtype.Ox },
                     extraTypes: null));
 
                 // Layer 7b — set base P/T 2/2.
-                effects.Register(new ManlandCycleBecomesPTEffect(
+                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleBecomesPTEffect(
                     land, AnimatedPower, AnimatedToughness));
             });
 

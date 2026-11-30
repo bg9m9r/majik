@@ -118,9 +118,9 @@ public static class KembaKhaRegentFactory
         // own Upkeep step. On resolution we count Equipment attached to Kemba
         // (CR 301.5) and mint that many 2/2 white Cat tokens (CR 111.4).
         // --------------------------------------------------------------------
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{CardName}: create a 2/2 white Cat token for each Equipment attached to Kemba",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
 
@@ -140,7 +140,7 @@ public static class KembaKhaRegentFactory
                 // Bus-aware overload — token doublers (Doubling Season,
                 // Parallel Lives, Anointed Procession; CR 616.1c) rewrite the
                 // count before minting when a ReplacementBus is supplied.
-                TokenFactory.CreateOnBattlefield(spec, controller, count, zones, replacements);
+                TokenFactory.CreateOnBattlefield(spec, controller, count, zones, ResolvingGame.Replacements(rc, replacements));
             });
 
         var upkeepTrigger = new TriggeredAbility(

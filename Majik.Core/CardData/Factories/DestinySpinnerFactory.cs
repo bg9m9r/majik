@@ -135,9 +135,9 @@ public static class DestinySpinnerFactory
         // returned by the resolver (no agent target prompt yet — mirrors
         // Koth of the Hammer's +1).
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: target land you control becomes an X/X Elemental with trample + haste until EOT (X = enchantments you control; still a land)",
-            () =>
+            rc =>
             {
                 if (continuousEffects == null) return; // shape-only path
                 var candidates = targetLandResolver?.Invoke();
@@ -159,14 +159,14 @@ public static class DestinySpinnerFactory
 
                     // Layer 4 — add Creature + Elemental subtype + Trample +
                     // Haste. Printed Land type stays ("It's still a land").
-                    continuousEffects.Register(new ManlandCycleAnimateEffect(
+                    ResolvingGame.Effects(rc, continuousEffects).Register(new ManlandCycleAnimateEffect(
                         land,
                         keywords: new[] { "Trample", "Haste" },
                         subtypes: new[] { CardSubtype.Elemental },
                         extraTypes: null));
 
                     // Layer 7b — set base P/T to X/X.
-                    continuousEffects.Register(new ManlandCycleBecomesPTEffect(
+                    ResolvingGame.Effects(rc, continuousEffects).Register(new ManlandCycleBecomesPTEffect(
                         land, x, x));
 
                     return; // "target land" — a single permanent.

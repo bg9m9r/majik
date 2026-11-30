@@ -144,9 +144,9 @@ public static class SeaGateStormcallerFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: register delayed 'copy next instant/sorcery (MV≤{MaxCopyableManaValue}) you cast this turn' trigger",
-            () =>
+            rc =>
             {
                 if (triggers == null || stack == null) return;
 
@@ -156,7 +156,7 @@ public static class SeaGateStormcallerFactory
                 // spell twice; otherwise once. Snapshot now (ETB resolution).
                 var copyCount = card.WasKicked ? 2 : 1;
 
-                RegisterDelayedCopy(triggers, stack, controller, copyCount);
+                RegisterDelayedCopy(ResolvingGame.Triggers(rc, triggers), stack, controller, copyCount);
             });
 
         var etbTrigger = new TriggeredAbility(

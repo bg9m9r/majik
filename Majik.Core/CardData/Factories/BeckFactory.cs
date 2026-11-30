@@ -127,9 +127,9 @@ public static class BeckFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 $"{CardName}: register 'whenever a creature enters this turn, you may draw a card' (CR 603.7e)",
-                () =>
+                rc =>
                 {
                     if (triggers == null)
                     {
@@ -160,7 +160,7 @@ public static class BeckFactory
                         condition: Triggers.OnAnyCreatureEntersBattlefield(),
                         effects: new IEffect[] { drawEffect });
 
-                    triggers.RegisterDelayed(delayed);
+                    ResolvingGame.Triggers(rc, triggers).RegisterDelayed(delayed);
                 }),
         };
     }

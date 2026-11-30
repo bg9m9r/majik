@@ -107,9 +107,9 @@ public static class LlanowarLoamspeakerFactory
         // "activate only as a sorcery" timing restriction is enforced by the
         // sorcerySpeed flag on the ActivatedAbility (set below).
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"Llanowar Loamspeaker: target land you control becomes a 3/3 Elemental with haste until EOT (still a land)",
-            () =>
+            rc =>
             {
                 if (continuousEffects == null) return; // shape-only path
                 var candidates = targetLandResolver?.Invoke();
@@ -126,14 +126,14 @@ public static class LlanowarLoamspeakerFactory
 
                     // Layer 4 — add Creature + Elemental subtype + Haste.
                     // Printed Land type stays ("It's still a land").
-                    continuousEffects.Register(new ManlandCycleAnimateEffect(
+                    ResolvingGame.Effects(rc, continuousEffects).Register(new ManlandCycleAnimateEffect(
                         land,
                         keywords: new[] { "Haste" },
                         subtypes: new[] { CardSubtype.Elemental },
                         extraTypes: null));
 
                     // Layer 7b — set base P/T to 3/3.
-                    continuousEffects.Register(new ManlandCycleBecomesPTEffect(
+                    ResolvingGame.Effects(rc, continuousEffects).Register(new ManlandCycleBecomesPTEffect(
                         land, AnimatedPower, AnimatedToughness));
 
                     return; // "target land" — a single permanent.

@@ -91,12 +91,12 @@ public static class RestlessApparitionFactory
         // ExpiresAtEndOfTurn (CR 514.2 cleanup). Self-targeted — the pump
         // applies to this creature, no target selection (CR 602.2).
         // ----------------------------------------------------------------
-        var pumpEffect = new Effect(
+        var pumpEffect = Effect.WithContext(
             $"{CardName}: this creature gets +{PumpAmount}/+{PumpAmount} until end of turn",
-            () =>
+            rc =>
             {
                 if (effects == null) return; // no service wired — shape-only path
-                effects.Register(new PumpUntilEndOfTurnEffect(card, PumpAmount, PumpAmount));
+                ResolvingGame.Effects(rc, effects).Register(new PumpUntilEndOfTurnEffect(card, PumpAmount, PumpAmount));
             });
 
         card.AddAbility(new ActivatedAbility(

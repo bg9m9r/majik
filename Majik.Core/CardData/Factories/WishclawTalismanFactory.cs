@@ -137,9 +137,9 @@ public static class WishclawTalismanFactory
                 Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(owner, "wishclaw-talisman");
             });
 
-        var giveAwayEffect = new Effect(
+        var giveAwayEffect = Effect.WithContext(
             "Wishclaw Talisman: an opponent gains control of this",
-            () =>
+            rc =>
             {
                 if (effects == null || opponentChooser == null) return;
                 if (card.Zone != ZoneType.Battlefield) return;
@@ -151,7 +151,7 @@ public static class WishclawTalismanFactory
                 // CR 613.2 — Layer 2 control-changing effect. Permanent.Controller
                 // is left untouched; ContinuousEffectsService.EffectiveController
                 // returns the new controller while the effect is active.
-                effects.Register(new ControlChangeEffect(card, newController));
+                ResolvingGame.Effects(rc, effects).Register(new ControlChangeEffect(card, newController));
             });
 
         var activated = new ActivatedAbility(

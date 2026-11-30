@@ -150,22 +150,22 @@ public static class RestlessVinestalkFactory
         // continuous effects flagged ExpiresAtEndOfTurn. Same posture as
         // LumberingFallsFactory.
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes {AnimatedPower}/{AnimatedToughness} green and blue Plant creature with trample until EOT (still a land)",
-            () =>
+            rc =>
             {
                 if (effects == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature type + Plant subtype + Trample.
                 // Printed Land type stays ("it's still a land", CR 613.1c).
-                effects.Register(new ManlandCycleAnimateEffect(
+                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleAnimateEffect(
                     land,
                     keywords: new[] { "Trample" },
                     subtypes: new[] { CardSubtype.Plant },
                     extraTypes: null));
 
                 // Layer 7b — set base P/T 5/5.
-                effects.Register(new ManlandCycleBecomesPTEffect(
+                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleBecomesPTEffect(
                     land, AnimatedPower, AnimatedToughness));
             });
 
@@ -197,9 +197,9 @@ public static class RestlessVinestalkFactory
             LegalCandidates: Array.Empty<object>(),
             CandidateGatherer: ctx => GatherOtherCreatures(land));
 
-        var pumpEffect = new Effect(
+        var pumpEffect = Effect.WithContext(
             $"{CardName}: up to one OTHER target creature has base P/T {TargetBasePower}/{TargetBaseToughness} until EOT (CR 613.7b)",
-            () =>
+            resolving =>
             {
                 if (effects == null) return; // no service wired — shape-only path
 
@@ -212,7 +212,7 @@ public static class RestlessVinestalkFactory
                 // the Creature row (unlike ManlandCycleBecomesPTEffect, which
                 // pairs with a Layer-4 type-add on the manland itself and
                 // no-ops on the PermanentCharacteristics path).
-                effects.Register(new BecomesPTUntilEndOfTurnEffect(
+                ResolvingGame.Effects(resolving, effects).Register(new BecomesPTUntilEndOfTurnEffect(
                     target, TargetBasePower, TargetBaseToughness));
             });
 

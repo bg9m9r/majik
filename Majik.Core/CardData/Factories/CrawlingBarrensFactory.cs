@@ -113,12 +113,12 @@ public static class CrawlingBarrensFactory
                         BotIntent.Buff).ConfigureAwait(false);
                 if (!animate) return;
 
-                effects.Register(new ManlandCycleAnimateEffect(
+                ResolvingGame.Effects(ctx, effects).Register(new ManlandCycleAnimateEffect(
                     land,
                     keywords: Array.Empty<string>(),
                     subtypes: new[] { CardSubtype.Elemental },
                     extraTypes: null));
-                effects.Register(new ManlandCycleBecomesPTEffect(
+                ResolvingGame.Effects(ctx, effects).Register(new ManlandCycleBecomesPTEffect(
                     land, AnimatedPower, AnimatedToughness));
             });
 

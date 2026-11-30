@@ -118,18 +118,18 @@ public static class FacelessHavenFactory
         // class xmldoc). No tap rider. Resolution registers Layer 4 +
         // Layer 7b continuous effects flagged ExpiresAtEndOfTurn.
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes a 4/3 every-creature-type creature with vigilance until EOT (still a land)",
-            () =>
+            rc =>
             {
                 if (effects == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature type, every creature subtype,
                 // Vigilance. Printed Land type stays ("it's still a land").
-                effects.Register(new FacelessHavenAnimateEffect(land));
+                ResolvingGame.Effects(rc, effects).Register(new FacelessHavenAnimateEffect(land));
 
                 // Layer 7b — set base P/T 4/3.
-                effects.Register(new FacelessHavenBecomesPTEffect(land, Power, Toughness));
+                ResolvingGame.Effects(rc, effects).Register(new FacelessHavenBecomesPTEffect(land, Power, Toughness));
             });
 
         land.AddAbility(new ActivatedAbility(

@@ -257,8 +257,8 @@ public static class TezzeretAgentOfBolasFactory
                     // Creature grant + Layer-7b 5/5 surface at GetPower /
                     // GetToughness.
                     target.ActiveEffects = effects;
-                    effects.Register(new TezzeretAnimateArtifactEffect(target));
-                    effects.Register(new TezzeretSetBasePTEffect(
+                    ResolvingGame.Effects(rc, effects).Register(new TezzeretAnimateArtifactEffect(target));
+                    ResolvingGame.Effects(rc, effects).Register(new TezzeretSetBasePTEffect(
                         target, AnimateBasePower, AnimateBaseToughness));
                     return default;
                 }),

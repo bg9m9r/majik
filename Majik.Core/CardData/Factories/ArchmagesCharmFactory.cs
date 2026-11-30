@@ -198,7 +198,7 @@ public static class ArchmagesCharmFactory
         ChosenSpellParams p,
         Func<object, object> resolver,
         ContinuousEffectsService? effects) =>
-        new Effect("Archmage's Charm — gain control of target nonland permanent with mv ≤ 1", () =>
+        Effect.WithContext("Archmage's Charm — gain control of target nonland permanent with mv ≤ 1", rc =>
         {
             if (p.Targets.Count <= ModeGainControl) return;
             var slot = p.Targets[ModeGainControl];
@@ -219,6 +219,6 @@ public static class ArchmagesCharmFactory
             // single-arg dispatcher behaviour.
             if (effects == null) return;
             if (ReferenceEquals(perm.Controller, caster)) return;
-            effects.Register(new ControlChangeEffect(perm, caster));
+            ResolvingGame.Effects(rc, effects).Register(new ControlChangeEffect(perm, caster));
         });
 }

@@ -197,14 +197,14 @@ public static class PeltCollectorFactory
             return true;
         });
 
-        var counterEffect = new Effect(
+        var counterEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on self",
-            () =>
+            rc =>
             {
                 // CR 614 — route through CountersService.Add so Hardened
                 // Scales / Doubling Season rewrite the count and the
                 // post-commit CounterAddedEvent fires.
-                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, replacements, eventBus);
+                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements), eventBus);
             });
 
         var trigger = new TriggeredAbility(

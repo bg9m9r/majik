@@ -186,9 +186,9 @@ public static class HellsparkElementalFactory
         // (engine zone-scoping deferred — same caveat as Priest of Fell
         // Rites / Squee, Dubious Monarch).
         // ----------------------------------------------------------------
-        var unearthEffect = new Effect(
+        var unearthEffect = Effect.WithContext(
             $"{CardName}: unearth — return from graveyard, gain haste, exile next end step",
-            () => ResolveUnearth(card, owner, zoneService, triggers));
+            rc => ResolveUnearth(card, owner, zoneService, ResolvingGame.Triggers(rc, triggers)));
 
         var unearthAbility = new ActivatedAbility(
             source: card,

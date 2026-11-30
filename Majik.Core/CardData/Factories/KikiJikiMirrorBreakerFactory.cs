@@ -239,7 +239,7 @@ public static class KikiJikiMirrorBreakerFactory
                                       && e.Timestamp > resolvedAt),
                         effects: new IEffect[] { exileEffect });
 
-                    triggers.RegisterDelayed(delayed);
+                    ResolvingGame.Triggers(ctx, triggers).RegisterDelayed(delayed);
                 }
 
                 return ValueTask.CompletedTask;

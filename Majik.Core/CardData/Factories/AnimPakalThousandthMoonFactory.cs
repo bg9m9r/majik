@@ -167,9 +167,9 @@ public static class AnimPakalThousandthMoonFactory
             // ... "with one or more non-Gnome creatures" (CR 205.3 subtype gate).
             AttackIncludesNonGnomeCreature(e.Combat));
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{CardName}: +1/+1 counter, then create X tapped & attacking 1/1 Gnome artifact creatures",
-            () => ResolveAttackTrigger(card, owner, combat, eventBus, replacements));
+            rc => ResolveAttackTrigger(card, owner, combat, eventBus, ResolvingGame.Replacements(rc, replacements)));
 
         var trigger = new TriggeredAbility(
             source: card,

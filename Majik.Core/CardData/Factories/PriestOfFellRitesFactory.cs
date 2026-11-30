@@ -234,9 +234,9 @@ public static class PriestOfFellRitesFactory
     private static void AddUnearthAbility(
         Creature card, Player owner, ZoneService? zoneService, TriggerManager? triggers)
     {
-        var unearthEffect = new Effect(
+        var unearthEffect = Effect.WithContext(
             $"{CardName}: unearth — return from graveyard, gain haste, exile next end step",
-            () => ResolveUnearth(card, owner, zoneService, triggers));
+            rc => ResolveUnearth(card, owner, zoneService, ResolvingGame.Triggers(rc, triggers)));
 
         card.AddAbility(new ActivatedAbility(
             source: card,

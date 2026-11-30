@@ -155,10 +155,10 @@ public static class SengirVampireFactory
                 && damagedThisTurn.Contains(e.Card.InstanceId)),
             effects: new IEffect[]
             {
-                new Effect(
+                Effect.WithContext(
                     $"{CardName}: put a +1/+1 counter on it (a creature it damaged died)",
-                    () => CountersService.Add(
-                        card, CounterType.PlusOnePlusOne, CountersPerDeath, replacements, eventBus)),
+                    rc => CountersService.Add(
+                        card, CounterType.PlusOnePlusOne, CountersPerDeath, ResolvingGame.Replacements(rc, replacements), eventBus)),
             },
             activeZones: new[] { ZoneType.Battlefield });
 

@@ -156,9 +156,9 @@ public static class ShiftingWoodlandFactory
         // (expiresAtEndOfTurn: true, CR 707.2 / 514.2).
         // ----------------------------------------------------------------
         ActivatedAbility? copyAbility = null;
-        var copyEffect = new Effect(
+        var copyEffect = Effect.WithContext(
             $"{CardName}: becomes a copy of target permanent card in your graveyard until EOT (delirium)",
-            () =>
+            rc =>
             {
                 if (copyAbility == null) return;
 
@@ -196,7 +196,7 @@ public static class ShiftingWoodlandFactory
                 // just its keyword markers (CR 707.2). The grants share the
                 // until-EOT lifetime and drop at the cleanup step.
                 CopyCharacteristicsEffect.RegisterCopy(
-                    effects,
+                    ResolvingGame.Effects(rc, effects),
                     land,
                     source,
                     abilityRebind: CopyCharacteristicsEffect.DefaultAbilityRebind,

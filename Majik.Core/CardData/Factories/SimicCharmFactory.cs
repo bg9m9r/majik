@@ -207,7 +207,7 @@ public static class SimicCharmFactory
     private static IEffect BuildHexproofEffect(
         Player caster,
         ContinuousEffectsService? continuousEffects) =>
-        new Effect("Simic Charm — permanents you control gain hexproof until end of turn", () =>
+        Effect.WithContext("Simic Charm — permanents you control gain hexproof until end of turn", rc =>
         {
             if (continuousEffects == null) return;
 
@@ -222,7 +222,7 @@ public static class SimicCharmFactory
                 .OfType<Creature>()
                 .ToList())
             {
-                continuousEffects.Register(
+                ResolvingGame.Effects(rc, continuousEffects).Register(
                     new GrantKeywordUntilEndOfTurnEffect(creature, GrantedHexproof));
             }
         });

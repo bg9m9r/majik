@@ -249,15 +249,15 @@ public static class HiredClawFactory
         // Season — CR 614) rewrite the count and the post-commit
         // CounterAddedEvent publishes. The resolve body also flips the
         // once-per-turn lock (CR 602.5e).
-        var counterEffect = new Effect(
+        var counterEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on this creature",
-            () =>
+            rc =>
             {
                 CountersService.Add(
                     card,
                     CounterType.PlusOnePlusOne,
                     CounterAmount,
-                    replacements,
+                    ResolvingGame.Replacements(rc, replacements),
                     eventBus);
 
                 // CR 602.5e — record this turn's single permitted activation.

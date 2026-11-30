@@ -85,9 +85,9 @@ public static class LiquimetalCoatingFactory
         // CR 602 — ordinary activated ability. CR 613.1d — Layer 4 type-add.
         // ----------------------------------------------------------------
         ActivatedAbility? typeAddAbility = null;
-        var typeAddEffect = new Effect(
+        var typeAddEffect = Effect.WithContext(
             $"{CardName}: target permanent becomes an artifact until EOT",
-            () =>
+            rc =>
             {
                 if (coating.Zone != ZoneType.Battlefield) return;
                 if (effects == null) return; // shape-only path
@@ -101,7 +101,7 @@ public static class LiquimetalCoatingFactory
                 if (target.Zone != ZoneType.Battlefield)
                     return; // target left battlefield in response
 
-                effects.Register(new LiquimetalCoatingAddArtifactEffect(target));
+                ResolvingGame.Effects(rc, effects).Register(new LiquimetalCoatingAddArtifactEffect(target));
             });
 
         typeAddAbility = new ActivatedAbility(

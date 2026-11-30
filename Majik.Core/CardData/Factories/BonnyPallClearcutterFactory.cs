@@ -146,7 +146,7 @@ public static class BonnyPallClearcutterFactory
             ctx =>
             {
                 var controller = card.Controller ?? owner;
-                CreateBeauToken(controller, zoneService, effects);
+                CreateBeauToken(controller, zoneService, ResolvingGame.Effects(ctx, effects));
                 return ValueTask.CompletedTask;
             });
 

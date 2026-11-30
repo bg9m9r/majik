@@ -423,8 +423,11 @@ public sealed class GameFacade : IDisposable
         // replacement bus (CR 614.1): "can't gain life" (CR 119.6), "can't get
         // counters", doublers. Without it those effects register on a bus
         // that no player reads.
-        alice.AttachReplacementBus(Replacements);
-        bob.AttachReplacementBus(Replacements);
+        // #4001 — and every effect resolving in this game finds its services
+        // through its players (ResolvingGame), never a service captured when
+        // the card was built.
+        alice.AttachGame(_services);
+        bob.AttachGame(_services);
 
         _aliceAgent = new RemoteAgent(alice, LookupCard, LookupPlayer) { Layers = ContinuousEffects };
         _bobAgent = new RemoteAgent(bob, LookupCard, LookupPlayer) { Layers = ContinuousEffects };

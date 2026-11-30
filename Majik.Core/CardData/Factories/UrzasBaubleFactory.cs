@@ -108,9 +108,9 @@ public static class UrzasBaubleFactory
         bauble.SetOwner(owner);
         bauble.SetController(owner);
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{CardName}: look at random hand card, register upkeep draw",
-            () =>
+            rc =>
             {
                 // ----------------------------------------------------------
                 // "Look at a random card in target player's hand."
@@ -162,7 +162,7 @@ public static class UrzasBaubleFactory
                                   && e.Timestamp > activatedAt),
                     effects: new IEffect[] { drawEffect });
 
-                triggerManager.RegisterDelayed(delayed);
+                ResolvingGame.Triggers(rc, triggerManager).RegisterDelayed(delayed);
             });
 
         var ability = new ActivatedAbility(

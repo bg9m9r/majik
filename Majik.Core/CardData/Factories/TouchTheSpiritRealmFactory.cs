@@ -190,9 +190,9 @@ public static class TouchTheSpiritRealmFactory
     {
         ActivatedAbility? channel = null;
 
-        var channelEffect = new Effect(
+        var channelEffect = Effect.WithContext(
             $"{CardName} (Channel): exile target artifact/creature; return at next end step",
-            () =>
+            rc =>
             {
                 var ability = channel!;
                 if (ability.ChosenTargets.Count == 0 || ability.ChosenTargets[0].Count == 0) return;
@@ -241,7 +241,7 @@ public static class TouchTheSpiritRealmFactory
                         }
                     });
 
-                triggers.RegisterDelayed(new DelayedTriggeredAbility(
+                ResolvingGame.Triggers(rc, triggers).RegisterDelayed(new DelayedTriggeredAbility(
                     source: card,
                     controller: controller,
                     condition: new EventTriggerCondition<StepStartedEvent>(

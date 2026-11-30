@@ -160,10 +160,10 @@ public static class SandstormSalvagerFactory
         // operates on a snapshot of every creature token the controller
         // controls at resolution (CR 608.2 / CR 111).
         // ----------------------------------------------------------------
-        var pumpEffect = new Effect(
+        var pumpEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on each creature token you control; " +
             "they gain trample until end of turn",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
 
@@ -181,12 +181,12 @@ public static class SandstormSalvagerFactory
                     // Hardened Scales / Doubling Season rewrite the count.
                     CountersService.Add(
                         token, CounterType.PlusOnePlusOne, CounterAmount,
-                        replacements, eventBus);
+                        ResolvingGame.Replacements(rc, replacements), eventBus);
 
                     // CR 702.19 / 613.1c Layer 6 — grant trample until end of
                     // turn (CR 514.2). One effect per token; no-op when no
                     // continuous-effects service is wired.
-                    continuousEffects?.Register(
+                    ResolvingGame.Effects(rc, continuousEffects)?.Register(
                         new GrantKeywordUntilEndOfTurnEffect(token, GrantedKeyword));
                 }
             });

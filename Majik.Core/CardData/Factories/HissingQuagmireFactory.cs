@@ -47,14 +47,14 @@ public static class HissingQuagmireFactory
         land.AddAbility(new ManaAbility(land, owner, ManaCost.Parse("B")));
         land.AddAbility(new ManaAbility(land, owner, ManaCost.Parse("G")));
 
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes 2/2 black and green Elemental creature with deathtouch until EOT (still a land)",
-            () =>
+            rc =>
             {
                 if (effects == null) return;
-                effects.Register(new ManlandCycleAnimateEffect(
+                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleAnimateEffect(
                     land, new[] { "Deathtouch" }));
-                effects.Register(new ManlandCycleBecomesPTEffect(land, 2, 2));
+                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleBecomesPTEffect(land, 2, 2));
             });
 
         land.AddAbility(new ActivatedAbility(

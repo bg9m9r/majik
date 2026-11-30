@@ -278,7 +278,7 @@ public static class JeskaiCharmFactory
     private static IEffect BuildPumpLifelinkEffect(
         Player caster,
         ContinuousEffectsService? continuousEffects) =>
-        new Effect($"{CardName} — creatures you control get +1/+1 and gain lifelink until end of turn", () =>
+        Effect.WithContext($"{CardName} — creatures you control get +1/+1 and gain lifelink until end of turn", rc =>
         {
             if (continuousEffects == null) return;
 
@@ -290,8 +290,8 @@ public static class JeskaiCharmFactory
                 .OfType<Creature>()
                 .ToList())
             {
-                continuousEffects.Register(new PumpUntilEndOfTurnEffect(creature, 1, 1));
-                continuousEffects.Register(
+                ResolvingGame.Effects(rc, continuousEffects).Register(new PumpUntilEndOfTurnEffect(creature, 1, 1));
+                ResolvingGame.Effects(rc, continuousEffects).Register(
                     new GrantKeywordUntilEndOfTurnEffect(creature, "Lifelink"));
             }
         });

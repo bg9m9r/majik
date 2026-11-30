@@ -116,9 +116,9 @@ public static class ThespiansStageFactory
         // CopyCharacteristicsEffect (expiresAtEndOfTurn: false, CR 707.2).
         // ----------------------------------------------------------------
         ActivatedAbility? copyAbility = null;
-        var copyEffect = new Effect(
+        var copyEffect = Effect.WithContext(
             $"{CardName}: becomes a copy of target land",
-            () =>
+            rc =>
             {
                 if (copyAbility == null) return;
 
@@ -142,7 +142,7 @@ public static class ThespiansStageFactory
                 // has this ability" needs no special handling — the copy effect
                 // rewrites only the characteristics row, never land.Abilities,
                 // so the copy ability instance survives.
-                effects.Register(new CopyCharacteristicsEffect(
+                ResolvingGame.Effects(rc, effects).Register(new CopyCharacteristicsEffect(
                     land, source, expiresAtEndOfTurn: false));
             });
 

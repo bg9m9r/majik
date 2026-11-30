@@ -163,7 +163,7 @@ public static class WardenOfTheInnerSkyFactory
                 // / Doubling Season rewrite the count, the post-commit
                 // CounterAddedEvent fires, and the Flying/Vigilance static's
                 // live threshold read picks up the new total.
-                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, replacements, eventBus);
+                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(ctx, replacements), eventBus);
 
                 // CR 701.20 — scry 1. Standard ScryAction pipeline, agent-driven
                 // when an agent is registered, all-bottom default otherwise

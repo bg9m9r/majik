@@ -115,23 +115,23 @@ public static class GhituEncampmentFactory
         // registers Layer 4 + Layer 7b continuous effects flagged
         // ExpiresAtEndOfTurn (CR 514.2).
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes {AnimatedPower}/{AnimatedToughness} red Warrior creature with first strike until EOT (still a land)",
-            () =>
+            rc =>
             {
                 if (effects == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature type + Warrior subtype + First
                 // Strike keyword. Printed Land type stays ("it's still a
                 // land", CR 613.1c).
-                effects.Register(new ManlandCycleAnimateEffect(
+                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleAnimateEffect(
                     land,
                     keywords: new[] { "First Strike" },
                     subtypes: new[] { CardSubtype.Warrior },
                     extraTypes: null));
 
                 // Layer 7b — set base P/T 2/1.
-                effects.Register(new ManlandCycleBecomesPTEffect(
+                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleBecomesPTEffect(
                     land, AnimatedPower, AnimatedToughness));
             });
 

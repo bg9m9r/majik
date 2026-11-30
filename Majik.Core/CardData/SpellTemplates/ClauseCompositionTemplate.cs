@@ -447,9 +447,9 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
         public static ComposedSub OfDefinition(SpellDefinition d) => new(d, null);
 
         public static ComposedSub AnaphoricPump(int p, int t, Majik.Core.Effects.ContinuousEffectsService? effects) =>
-            new(null, _params => new Abilities.Effect(
+            new(null, _params => Abilities.Effect.WithContext(
                 $"anaphoric pump {p:+#;-#;0}/{t:+#;-#;0} EOT",
-                () =>
+                rc =>
                 {
                     // No effects service → silently skip (lossy v1 fallback).
                     if (effects == null) return;
@@ -459,16 +459,16 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
                         {
                             if (obj is Cards.Creature c)
                             {
-                                effects.Register(new Majik.Core.Effects.PumpUntilEndOfTurnEffect(c, p, t));
+                                Majik.Core.Abilities.ResolvingGame.Effects(rc, effects).Register(new Majik.Core.Effects.PumpUntilEndOfTurnEffect(c, p, t));
                             }
                         }
                     }
                 }));
 
         public static ComposedSub AnaphoricKeyword(string kwPhrase, Majik.Core.Effects.ContinuousEffectsService? effects) =>
-            new(null, _params => new Abilities.Effect(
+            new(null, _params => Abilities.Effect.WithContext(
                 $"anaphoric grant {kwPhrase} EOT",
-                () =>
+                rc =>
                 {
                     if (effects == null) return;
                     var kw = ExtractFirstKeyword(kwPhrase);
@@ -479,7 +479,7 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
                         {
                             if (obj is Cards.Creature c)
                             {
-                                effects.Register(new Majik.Core.Effects.GrantKeywordUntilEndOfTurnEffect(c, kw));
+                                Majik.Core.Abilities.ResolvingGame.Effects(rc, effects).Register(new Majik.Core.Effects.GrantKeywordUntilEndOfTurnEffect(c, kw));
                             }
                         }
                     }

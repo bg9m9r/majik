@@ -150,9 +150,9 @@ public static class ScrapworkMuttFactory
         // grants Haste, and registers a delayed end-step EXILE (CR 702.84c).
         // Same shape as Hellspark Elemental.
         // ----------------------------------------------------------------
-        var unearthEffect = new Effect(
+        var unearthEffect = Effect.WithContext(
             $"{CardName}: unearth — return from graveyard, gain haste, exile next end step",
-            () => ResolveUnearth(card, owner, zoneService, triggers));
+            rc => ResolveUnearth(card, owner, zoneService, ResolvingGame.Triggers(rc, triggers)));
 
         var unearthAbility = new ActivatedAbility(
             source: card,

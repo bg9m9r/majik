@@ -204,7 +204,7 @@ public static class BoromirWardenOfTheTowerFactory
                         .OfType<Creature>()
                         .ToList())
                     {
-                        continuousEffects.Register(
+                        ResolvingGame.Effects(ctx, continuousEffects).Register(
                             new GrantKeywordUntilEndOfTurnEffect(creature, "Indestructible"));
                     }
                 }
@@ -238,7 +238,7 @@ public static class BoromirWardenOfTheTowerFactory
                     ?? controller.Zones.Battlefield.GetCards()
                         .OfType<Creature>()
                         .FirstOrDefault();
-                controller.TheRingTemptsYou(chosen, eventBus, triggers, allPlayersResolver);
+                controller.TheRingTemptsYou(chosen, eventBus, ResolvingGame.Triggers(ctx, triggers), allPlayersResolver);
                 return ValueTask.CompletedTask;
             });
 

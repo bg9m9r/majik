@@ -141,9 +141,9 @@ public static class PrizedAmalgamFactory
             && !ReferenceEquals(e.Card, card)
             && Triggers.EnteredFromYourGraveyardOrCastFromIt(e, owner));
 
-        var registerDelayedEffect = new Effect(
+        var registerDelayedEffect = Effect.WithContext(
             $"{CardName}: register delayed end-step return (tapped)",
-            () =>
+            rc =>
             {
                 if (triggers == null) return;
                 // CR 603.7 — capture the registration moment so the
@@ -198,7 +198,7 @@ public static class PrizedAmalgamFactory
                                   && e.Timestamp > registeredAt),
                     effects: new IEffect[] { returnTappedEffect });
 
-                triggers.RegisterDelayed(delayed);
+                ResolvingGame.Triggers(rc, triggers).RegisterDelayed(delayed);
             });
 
         var etbTrigger = new TriggeredAbility(

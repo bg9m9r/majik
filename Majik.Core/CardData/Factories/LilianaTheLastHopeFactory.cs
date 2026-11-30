@@ -170,7 +170,7 @@ public static class LilianaTheLastHopeFactory
         // on StepStartedEvent (CR 514 — end step) gated on the
         // controller's own end step. Structural-only on the no-triggers
         // path (matches Wrenn -7).
-        liliana.AddAbility(new LoyaltyAbility(liliana, -7, () =>
+        liliana.AddAbility(new LoyaltyAbility(liliana, -7, rc =>
         {
             var controller = liliana.Controller ?? owner;
 
@@ -221,7 +221,7 @@ public static class LilianaTheLastHopeFactory
                     effects: new IEffect[] { spawnEffect });
 
                 emblemAbilities.Add(endStepAbility);
-                endStepTrigger.RegisterTriggeredAbility(endStepAbility);
+                ResolvingGame.Triggers(rc, endStepTrigger).RegisterTriggeredAbility(endStepAbility);
             }
         }));
 

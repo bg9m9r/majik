@@ -135,9 +135,9 @@ public static class FelidarSaviorFactory
                 .Cast<object>()
                 .ToList());
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName} — put a +1/+1 counter on each of up to two other target creatures you control",
-            () => ResolveCounterTrigger(etbTrigger, card, replacements, eventBus));
+            rc => ResolveCounterTrigger(etbTrigger, card, ResolvingGame.Replacements(rc, replacements), eventBus));
 
         etbTrigger = new TriggeredAbility(
             source: card,

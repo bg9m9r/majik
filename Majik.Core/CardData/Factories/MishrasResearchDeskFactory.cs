@@ -259,9 +259,9 @@ public static class MishrasResearchDeskFactory
     private static void AddUnearthAbility(
         Artifact card, Player owner, ZoneService? zoneService, TriggerManager? triggers)
     {
-        var unearthEffect = new Effect(
+        var unearthEffect = Effect.WithContext(
             $"{CardName}: unearth — return from graveyard, exile next end step",
-            () => ResolveUnearth(card, owner, zoneService, triggers));
+            rc => ResolveUnearth(card, owner, zoneService, ResolvingGame.Triggers(rc, triggers)));
 
         var unearthAbility = new ActivatedAbility(
             source: card,

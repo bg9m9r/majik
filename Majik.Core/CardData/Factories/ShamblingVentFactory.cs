@@ -47,14 +47,14 @@ public static class ShamblingVentFactory
         land.AddAbility(new ManaAbility(land, owner, ManaCost.Parse("W")));
         land.AddAbility(new ManaAbility(land, owner, ManaCost.Parse("B")));
 
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes 2/3 white and black Elemental creature with lifelink until EOT (still a land)",
-            () =>
+            rc =>
             {
                 if (effects == null) return;
-                effects.Register(new ManlandCycleAnimateEffect(
+                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleAnimateEffect(
                     land, new[] { "Lifelink" }));
-                effects.Register(new ManlandCycleBecomesPTEffect(land, 2, 3));
+                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleBecomesPTEffect(land, 2, 3));
             });
 
         land.AddAbility(new ActivatedAbility(

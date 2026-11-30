@@ -136,7 +136,7 @@ public static class ReflectionOfKikiJikiFactory
         ActivatedAbility? tapAbility = null;
         var tapEffect = new Effect(
             $"{CardName}: create a haste token copy of another target nonlegendary creature you control, sacrifice EOT",
-            ctx => ResolveCopyTokenActivation(ctx, tapAbility, card, owner, zoneService, triggers));
+            ctx => ResolveCopyTokenActivation(ctx, tapAbility, card, owner, zoneService, ResolvingGame.Triggers(ctx, triggers)));
 
         tapAbility = new ActivatedAbility(
             source: card,

@@ -114,7 +114,7 @@ public static class YawgmothsWillFactory
 
         return new IEffect[]
         {
-            new Effect("Yawgmoth's Will: grant grave-cast + grave→exile replacement until EOT.", () =>
+            Effect.WithContext("Yawgmoth's Will: grant grave-cast + grave→exile replacement until EOT.", rc =>
             {
                 // -----------------------------------------------------------
                 // CR 118.9 — "you may play cards from your graveyard". Stamp
@@ -140,7 +140,7 @@ public static class YawgmothsWillFactory
                 // -----------------------------------------------------------
                 if (replacements != null)
                 {
-                    replacements.Register<ZoneMoveIntent>(
+                    ResolvingGame.Replacements(rc, replacements).Register<ZoneMoveIntent>(
                         new YawgmothsWillGraveToExileReplacement(caster));
                 }
             }),

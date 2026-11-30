@@ -161,9 +161,9 @@ public static class GoryosVengeanceFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 $"{CardName}: reanimate legendary creature from graveyard, haste, exile next end step.",
-                () => ResolveBody(caster, zoneService, triggers)),
+                rc => ResolveBody(caster, zoneService, ResolvingGame.Triggers(rc, triggers))),
         };
     }
 

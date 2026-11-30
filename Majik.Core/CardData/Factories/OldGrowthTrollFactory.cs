@@ -134,9 +134,9 @@ public static class OldGrowthTrollFactory
         // trigger must stay observable in both zones (Rancor / Doomed
         // Traveler / Wurmcoil posture).
         // ----------------------------------------------------------------
-        var diesEffect = new Effect(
+        var diesEffect = Effect.WithContext(
             $"{CardName}: return to the battlefield as an Aura enchanting a Forest you control",
-            () =>
+            rc =>
             {
                 ReturnAsAuraOnDeathEffect.Apply(
                     deadPermanent: card,
@@ -150,7 +150,7 @@ public static class OldGrowthTrollFactory
                         BuildGrantedManaAbility,
                         host => BuildGrantedTokenAbility(host, zones),
                     },
-                    continuousEffects: continuousEffects,
+                    continuousEffects: ResolvingGame.Effects(rc, continuousEffects),
                     zones: zones);
             });
 

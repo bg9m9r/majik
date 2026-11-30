@@ -266,12 +266,12 @@ public static class HangarbackWalkerFactory
         // Hardened Scales bumps + post-commit CounterAddedEvent both
         // observe the placement (Animation Module chain compatibility).
         // ----------------------------------------------------------------
-        var activatedEffect = new Effect(
+        var activatedEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on self",
-            () =>
+            rc =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
-                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, replacements, eventBus);
+                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements), eventBus);
             });
 
         var activatedAbility = new ActivatedAbility(

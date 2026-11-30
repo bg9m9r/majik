@@ -186,7 +186,7 @@ public static class JoragaTreespeakerFactory
             {
                 var self = (ctx.Source as Permanent) ?? card;
                 Majik.Core.Services.CountersService.Add(
-                    self, CounterType.Level, 1, replacements, eventBus);
+                    self, CounterType.Level, 1, ResolvingGame.Replacements(ctx, replacements), eventBus);
                 return ValueTask.CompletedTask;
             });
 

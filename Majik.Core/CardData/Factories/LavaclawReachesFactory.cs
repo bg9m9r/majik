@@ -137,9 +137,9 @@ public static class LavaclawReachesFactory
         // animated body is (X + X) / X = 2X/X. v1 collapses both clauses
         // into a single set-base PT effect at resolution.
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes X/X black and red Elemental creature with +X/+0 until EOT (still a land)",
-            () =>
+            rc =>
             {
                 if (effects == null) return; // no service wired — shape-only path
 
@@ -147,11 +147,11 @@ public static class LavaclawReachesFactory
 
                 // Layer 4 — add Creature + Elemental subtype. Printed
                 // Land + Mountain + Swamp stay.
-                effects.Register(new LavaclawReachesAnimateEffect(land));
+                ResolvingGame.Effects(rc, effects).Register(new LavaclawReachesAnimateEffect(land));
 
                 // Layer 7b — set base P/T to 2X/X (X/X body + X/+0
                 // rider, see CR 107.3 note above).
-                effects.Register(new LavaclawReachesBecomesPTEffect(land, x));
+                ResolvingGame.Effects(rc, effects).Register(new LavaclawReachesBecomesPTEffect(land, x));
             });
 
         land.AddAbility(new ActivatedAbility(

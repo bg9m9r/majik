@@ -138,7 +138,7 @@ public static class VivienChampionOfTheWildsFactory
         // 602.2b); the resolver is the legacy direct-activation fallback.
         vivien.AddAbility(TargetedLoyalty.Create(vivien, Plus1Loyalty,
             LoyaltyTarget.Creature("Until your next turn, up to one target creature gains vigilance and reach", BotIntent.Buff, upToOne: true),
-            (_, targets) =>
+            (rc, targets) =>
         {
             foreach (var creature in targets.OfType<Creature>())
             {
@@ -154,7 +154,7 @@ public static class VivienChampionOfTheWildsFactory
                 if (continuousEffects != null)
                 {
                     if (creature.ActiveEffects == null) creature.ActiveEffects = continuousEffects;
-                    continuousEffects.Register(
+                    ResolvingGame.Effects(rc, continuousEffects).Register(
                         new GrantKeywordsUntilControllersNextTurnEffect(
                             creature, controller, Vigilance, Reach));
                 }

@@ -113,9 +113,9 @@ public static class RestlessBonesFactory
         // (Layer 6 ability addition) + CR 514.2 (cleanup expiry).
         // ----------------------------------------------------------------
         ActivatedAbility? swampwalkAbility = null;
-        var swampwalkEffect = new Effect(
+        var swampwalkEffect = Effect.WithContext(
             $"{CardName}: target creature gains swampwalk until EOT",
-            () =>
+            rc =>
             {
                 if (swampwalkAbility == null) return;
                 if (continuousEffects == null) return; // shape-only path
@@ -128,7 +128,7 @@ public static class RestlessBonesFactory
                 // zone here for defence in depth.
                 if (creature.Zone != ZoneType.Battlefield) return;
 
-                continuousEffects.Register(
+                ResolvingGame.Effects(rc, continuousEffects).Register(
                     new GrantKeywordUntilEndOfTurnEffect(creature, "Swampwalk"));
             });
 

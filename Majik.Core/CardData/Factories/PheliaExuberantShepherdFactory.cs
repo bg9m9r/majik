@@ -139,9 +139,9 @@ public static class PheliaExuberantShepherdFactory
         TriggeredAbility? attackTrigger = null;
         var attackCondition = Triggers.OnAttackSelf(card);
 
-        var attackEffect = new Effect(
+        var attackEffect = Effect.WithContext(
             $"{CardName}: exile another target nonland permanent; return at next end step",
-            () =>
+            rc =>
             {
                 if (attackTrigger == null) return;
                 var chosen = attackTrigger.ChosenTargets;
@@ -213,7 +213,7 @@ public static class PheliaExuberantShepherdFactory
                                   && e.Timestamp > resolvedAt),
                     effects: new IEffect[] { returnEffect });
 
-                triggers.RegisterDelayed(delayed);
+                ResolvingGame.Triggers(rc, triggers).RegisterDelayed(delayed);
             });
 
         attackTrigger = new TriggeredAbility(

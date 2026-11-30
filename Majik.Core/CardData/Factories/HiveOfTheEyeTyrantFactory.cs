@@ -161,18 +161,18 @@ public static class HiveOfTheEyeTyrantFactory
         // {3}{B}, no tap rider. Resolution registers Layer 4 + Layer 7b
         // continuous effects flagged ExpiresAtEndOfTurn.
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes 3/3 black Beholder creature with menace + attack-exile-graveyard trigger until EOT (still a land)",
-            () =>
+            rc =>
             {
                 if (effects == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature type and Beholder subtype.
                 // Printed Land type stays ("it's still a land").
-                effects.Register(new HiveOfTheEyeTyrantAnimateEffect(land));
+                ResolvingGame.Effects(rc, effects).Register(new HiveOfTheEyeTyrantAnimateEffect(land));
 
                 // Layer 7b — set base P/T 3/3.
-                effects.Register(new HiveOfTheEyeTyrantBecomesPTEffect(land, 3, 3));
+                ResolvingGame.Effects(rc, effects).Register(new HiveOfTheEyeTyrantBecomesPTEffect(land, 3, 3));
             });
 
         land.AddAbility(new ActivatedAbility(

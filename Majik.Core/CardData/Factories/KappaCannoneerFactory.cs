@@ -233,16 +233,16 @@ public static class KappaCannoneerFactory
             && e.Card.HasType(CardType.Artifact)
             && ReferenceEquals(e.Card.Controller, card.Controller ?? owner));
 
-        var counterAndUnblockableEffect = new Effect(
+        var counterAndUnblockableEffect = Effect.WithContext(
             $"{CardName}: +1/+1 counter + can't be blocked this turn",
-            () =>
+            rc =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
 
                 // CR 122.1c — counter placement (routed through
                 // CountersService so Hardened Scales / Doubling Season
                 // replacements observe the intent — CR 614).
-                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, replacements);
+                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements));
 
                 // CR 702.x — "can't be blocked this turn" registered as a
                 // per-turn combat restriction. Consulted by the combat
@@ -251,7 +251,7 @@ public static class KappaCannoneerFactory
                 // expiresAtEndOfTurn pipeline (CR 514.2).
                 if (continuousEffects != null)
                 {
-                    continuousEffects.Register(new CombatRestrictionEffect(
+                    ResolvingGame.Effects(rc, continuousEffects).Register(new CombatRestrictionEffect(
                         CombatRestriction.CannotBeBlocked,
                         target: card,
                         expiresAtEndOfTurn: true));

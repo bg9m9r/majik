@@ -140,13 +140,13 @@ public static class UrzaLordHighArtificerFactory
         // Karn, Scion of Urza / Urza's Saga). The token tracks the
         // controller's artifact count dynamically via the CDA P/T rider.
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create 0/0 Construct artifact-creature token (+1/+1 per artifact)",
-            () =>
+            rc =>
             {
                 if (card.Zone != ZoneType.Battlefield) return; // CR 603.6c
                 var controller = card.Controller ?? owner;
-                KarnScionOfUrzaFactory.CreateConstructToken(controller, zoneService, effects);
+                KarnScionOfUrzaFactory.CreateConstructToken(controller, zoneService, ResolvingGame.Effects(rc, effects));
             });
 
         var etbTrigger = new TriggeredAbility(

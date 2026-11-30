@@ -183,9 +183,9 @@ public static class SplinterTwinFactory
             AdditionalCost.Tap(bearer),
         };
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{CardName}: create a token copy of {bearer.Name} with haste, exile EOT",
-            () =>
+            rc =>
             {
                 // CR 706.2 — snapshot copiable values: name, P/T, subtypes,
                 // keyword names. v1 lossy: doesn't track later changes to
@@ -236,7 +236,7 @@ public static class SplinterTwinFactory
                     token,
                     controller,
                     zones,
-                    triggers,
+                    ResolvingGame.Triggers(rc, triggers),
                     eventBus);
                 token.AddAbility(tokenAbility);
 
@@ -273,7 +273,7 @@ public static class SplinterTwinFactory
                                       && e.Timestamp > resolvedAt),
                         effects: new IEffect[] { exileEffect });
 
-                    triggers.RegisterDelayed(delayed);
+                    ResolvingGame.Triggers(rc, triggers).RegisterDelayed(delayed);
                 }
             });
 

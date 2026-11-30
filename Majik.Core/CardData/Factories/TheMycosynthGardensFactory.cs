@@ -132,9 +132,9 @@ public static class TheMycosynthGardensFactory
         // false, CR 707.2 / 613.2 Layer 1).
         // ----------------------------------------------------------------
         ActivatedAbility? copyAbility = null;
-        var copyEffect = new Effect(
+        var copyEffect = Effect.WithContext(
             $"{CardName}: becomes a copy of target nontoken artifact you control with mv X",
-            () =>
+            rc =>
             {
                 if (copyAbility == null) return;
 
@@ -158,7 +158,7 @@ public static class TheMycosynthGardensFactory
                 // the battlefield (expiresAtEndOfTurn: false). The copy effect
                 // rewrites only the characteristics row, never land.Abilities,
                 // so this land keeps its own mana + copy ability instances.
-                effects.Register(new CopyCharacteristicsEffect(
+                ResolvingGame.Effects(rc, effects).Register(new CopyCharacteristicsEffect(
                     land, source, expiresAtEndOfTurn: false));
             });
 

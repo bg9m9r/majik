@@ -141,18 +141,18 @@ public static class CaveOfTheFrostDragonFactory
         // {4}{W}, no tap rider. Resolution registers Layer 4 + Layer 7b
         // continuous effects flagged ExpiresAtEndOfTurn.
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes 3/4 white Dragon creature with flying until EOT (still a land)",
-            () =>
+            rc =>
             {
                 if (effects == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature type, Dragon subtype, Flying.
                 // Printed Land type stays ("it's still a land").
-                effects.Register(new CaveOfTheFrostDragonAnimateEffect(land));
+                ResolvingGame.Effects(rc, effects).Register(new CaveOfTheFrostDragonAnimateEffect(land));
 
                 // Layer 7b — set base P/T 3/4.
-                effects.Register(new CaveOfTheFrostDragonBecomesPTEffect(land, Power, Toughness));
+                ResolvingGame.Effects(rc, effects).Register(new CaveOfTheFrostDragonBecomesPTEffect(land, Power, Toughness));
             });
 
         land.AddAbility(new ActivatedAbility(

@@ -184,9 +184,9 @@ public static class NecropotenceFactory
             },
             effects: new IEffect[]
             {
-                new Effect(
+                Effect.WithContext(
                     "Necropotence: exile top of library + queue delayed end-step return-to-hand",
-                    () =>
+                    rc =>
                     {
                         // Necropotence only functions while on the battlefield
                         // (CR 113.6). Guard the effect body too — the cost
@@ -238,7 +238,7 @@ public static class NecropotenceFactory
                                           && e.Timestamp > activatedAt),
                             effects: new IEffect[] { returnEffect });
 
-                        triggerManager.RegisterDelayed(delayed);
+                        ResolvingGame.Triggers(rc, triggerManager).RegisterDelayed(delayed);
                     }),
             });
 

@@ -98,9 +98,9 @@ public static class MishrasBaubleFactory
         bauble.SetOwner(owner);
         bauble.SetController(owner);
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             "Mishra's Bauble: look at top of library, register upkeep draw",
-            () =>
+            rc =>
             {
                 // ----------------------------------------------------------
                 // "Look at the top card of target player's library."
@@ -170,7 +170,7 @@ public static class MishrasBaubleFactory
                                   && e.Timestamp > activatedAt),
                     effects: new IEffect[] { drawEffect });
 
-                triggerManager.RegisterDelayed(delayed);
+                ResolvingGame.Triggers(rc, triggerManager).RegisterDelayed(delayed);
             });
 
         var ability = new ActivatedAbility(

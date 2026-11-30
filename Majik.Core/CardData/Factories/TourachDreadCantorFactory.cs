@@ -144,9 +144,9 @@ public static class TourachDreadCantorFactory
             return !ReferenceEquals(discarder, card.Controller ?? owner);
         });
 
-        var counterEffect = new Effect(
+        var counterEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on it (an opponent discarded a card)",
-            () => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, replacements));
+            rc => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements)));
 
         var discardTrigger = new TriggeredAbility(
             source: card,

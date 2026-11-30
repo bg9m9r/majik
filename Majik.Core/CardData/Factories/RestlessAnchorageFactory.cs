@@ -137,22 +137,22 @@ public static class RestlessAnchorageFactory
         // {1}{W}{U}, no tap rider. Resolution registers Layer 4 + Layer 7b
         // continuous effects flagged ExpiresAtEndOfTurn.
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes {Power}/{Toughness} white and blue Bird creature with flying until EOT (still a land)",
-            () =>
+            rc =>
             {
                 if (effects == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature type, Bird subtype, Flying.
                 // Printed Land type stays ("it's still a land").
-                effects.Register(new ManlandCycleAnimateEffect(
+                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleAnimateEffect(
                     land,
                     keywords: new[] { "Flying" },
                     subtypes: new[] { CardSubtype.Bird },
                     extraTypes: null));
 
                 // Layer 7b — set base P/T 2/3.
-                effects.Register(new ManlandCycleBecomesPTEffect(land, Power, Toughness));
+                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleBecomesPTEffect(land, Power, Toughness));
             });
 
         land.AddAbility(new ActivatedAbility(

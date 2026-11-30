@@ -112,9 +112,9 @@ public static class AngerOfTheGodsFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 $"Anger of the Gods: deal {Damage} damage to each creature; tagged dies → exile until EOT.",
-                () =>
+                rc =>
                 {
                     // ---------------------------------------------------------
                     // Step 1 — sweep. Track every creature the sweep actually
@@ -138,7 +138,7 @@ public static class AngerOfTheGodsFactory
                     // ---------------------------------------------------------
                     if (replacements != null)
                     {
-                        replacements.Register<ZoneMoveIntent>(
+                        ResolvingGame.Replacements(rc, replacements).Register<ZoneMoveIntent>(
                             new AngerOfTheGodsExileInsteadReplacement(damaged));
                     }
                 }),

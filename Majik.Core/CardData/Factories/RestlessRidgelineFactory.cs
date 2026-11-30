@@ -151,23 +151,23 @@ public static class RestlessRidgelineFactory
         // {2}{R}{G}, no tap rider. Resolution registers Layer 4 + Layer 7b
         // continuous effects flagged ExpiresAtEndOfTurn (CR 514.2).
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes {AnimatedPower}/{AnimatedToughness} red and green Dinosaur creature until EOT (still a land)",
-            () =>
+            rc =>
             {
                 if (effects == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature type + Dinosaur subtype. No printed
                 // keywords on the animated body. Printed Land type stays
                 // ("it's still a land", CR 613.1c).
-                effects.Register(new ManlandCycleAnimateEffect(
+                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleAnimateEffect(
                     land,
                     keywords: Array.Empty<string>(),
                     subtypes: new[] { CardSubtype.Dinosaur },
                     extraTypes: null));
 
                 // Layer 7b — set base P/T 3/4.
-                effects.Register(new ManlandCycleBecomesPTEffect(
+                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleBecomesPTEffect(
                     land, AnimatedPower, AnimatedToughness));
             });
 
@@ -199,15 +199,15 @@ public static class RestlessRidgelineFactory
             Intent: BotIntent.Buff,
             CandidateGatherer: _ => GatherOtherCreatures(land));
 
-        var pumpEffect = new Effect(
+        var pumpEffect = Effect.WithContext(
             $"{CardName}: another target attacking creature gets +{PumpPower}/+{PumpToughness} until EOT; untap it",
-            () =>
+            ctx =>
             {
                 var target = ResolveTargetCreature(attackTrigger, land);
                 if (target == null) return; // no legal target → no-op
 
                 // CR 613.7c — +2/+0 with CR 514.2 end-of-turn expiry.
-                effects?.Register(new PumpUntilEndOfTurnEffect(
+                ResolvingGame.Effects(ctx, effects)?.Register(new PumpUntilEndOfTurnEffect(
                     target, PumpPower, PumpToughness));
 
                 // CR 701.21 — "Untap that creature." Untap is one-shot (not a

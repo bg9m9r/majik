@@ -148,23 +148,23 @@ public static class RestlessCottageFactory
         // ExpiresAtEndOfTurn (CR 514.2). See class doc for the black/green
         // colour v1 posture.
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes {AnimatedPower}/{AnimatedToughness} black and green Horror creature until EOT (still a land)",
-            () =>
+            rc =>
             {
                 if (effects == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature type + Horror subtype. No granted
                 // keywords (the body is a vanilla 4/4). Printed Land type
                 // stays ("It's still a land", CR 613.1c).
-                effects.Register(new ManlandCycleAnimateEffect(
+                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleAnimateEffect(
                     land,
                     keywords: Array.Empty<string>(),
                     subtypes: new[] { CardSubtype.Horror },
                     extraTypes: null));
 
                 // Layer 7b — set base P/T 4/4.
-                effects.Register(new ManlandCycleBecomesPTEffect(
+                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleBecomesPTEffect(
                     land, AnimatedPower, AnimatedToughness));
             });
 

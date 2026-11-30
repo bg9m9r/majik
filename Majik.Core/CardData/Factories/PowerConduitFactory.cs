@@ -154,9 +154,9 @@ public static class PowerConduitFactory
         // ----------------------------------------------------------------
         ActivatedAbility? activated = null;
 
-        var activatedEffect = new Effect(
+        var activatedEffect = Effect.WithContext(
             $"{CardName}: move a counter from one permanent you control to another",
-            () =>
+            rc =>
             {
                 if (activated is null) return;
                 if (activated.ChosenTargets.Count < 2) return;
@@ -187,7 +187,7 @@ public static class PowerConduitFactory
                 if (picked == null) return;
 
                 source.Counters.Remove(picked, 1);
-                CountersService.Add(target, picked, 1, replacements, eventBus);
+                CountersService.Add(target, picked, 1, ResolvingGame.Replacements(rc, replacements), eventBus);
             });
 
         activated = new ActivatedAbility(

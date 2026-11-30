@@ -177,14 +177,14 @@ public static class LairOfTheHydraFactory
                 // Layer 4 — add Creature type + Hydra subtype. No printed
                 // keywords on the animated body. Printed Land type stays
                 // ("it's still a land", CR 613.1c).
-                effects.Register(new ManlandCycleAnimateEffect(
+                ResolvingGame.Effects(ctx, effects).Register(new ManlandCycleAnimateEffect(
                     land,
                     keywords: Array.Empty<string>(),
                     subtypes: new[] { CardSubtype.Hydra },
                     extraTypes: null));
 
                 // Layer 7b — set base P/T to X/X (CR 613.7b).
-                effects.Register(new ManlandCycleBecomesPTEffect(land, x, x));
+                ResolvingGame.Effects(ctx, effects).Register(new ManlandCycleBecomesPTEffect(land, x, x));
                 return ValueTask.CompletedTask;
             });
 

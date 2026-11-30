@@ -183,9 +183,9 @@ public sealed class BurrentonForgeTenderAbility : ActivatedAbility
         stateOut = state;
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 "Burrenton Forge-Tender: prevent red damage to target creature EOT (CR 615)",
-                () =>
+                rc =>
                 {
                     var target = state.Target;
                     if (target == null)
@@ -204,7 +204,7 @@ public sealed class BurrentonForgeTenderAbility : ActivatedAbility
 
                     if (replacementBus != null)
                     {
-                        replacementBus.Register(shield);
+                        ResolvingGame.Replacements(rc, replacementBus).Register(shield);
                         state.LastResolution = new BurrentonForgeTenderResolution(
                             Target: target, Shield: shield, Registered: true);
                     }

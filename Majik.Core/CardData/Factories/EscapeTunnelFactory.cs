@@ -160,9 +160,9 @@ public static class EscapeTunnelFactory
         Land land, Player owner, ContinuousEffectsService? effects)
     {
         ActivatedAbility? unblockableAbility = null;
-        var unblockableEffect = new Effect(
+        var unblockableEffect = Effect.WithContext(
             $"{CardName}: target creature (power <= 2) can't be blocked this turn",
-            () =>
+            rc =>
             {
                 if (unblockableAbility == null) return;
 
@@ -183,7 +183,7 @@ public static class EscapeTunnelFactory
                     return; // CR 608.2b — "power 2 or less" restriction failed
 
                 // expiresAtEndOfTurn defaults to true → "this turn".
-                effects.Register(new CombatRestrictionEffect(
+                ResolvingGame.Effects(rc, effects).Register(new CombatRestrictionEffect(
                     CombatRestriction.CannotBeBlocked,
                     target: target));
             });

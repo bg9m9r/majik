@@ -2672,9 +2672,9 @@ public static class CardDefRuntime
                 var resolvedAt = LogicalClockScope.Current.NextTimestamp();
                 var batch = exiled; // captured by the return closure
 
-                var returnEffect = new Effect(
+                var returnEffect = Effect.WithContext(
                     $"{card.Name}: return exiled card(s) to the battlefield under their owner's control (CR 603.7 / 614)",
-                    () =>
+                    rc =>
                     {
                         foreach (var (returnedCard, returnedOwner) in batch)
                         {
@@ -2702,7 +2702,7 @@ public static class CardDefRuntime
                             // battlefield (CR 122.3); route through the
                             // ReplacementBus so Hardened Scales / Doubling
                             // Season can rewrite the count.
-                            ApplyCounterOnReturn(def.CounterOnReturn, returnedCard, replacements);
+                            ApplyCounterOnReturn(def.CounterOnReturn, returnedCard, ResolvingGame.Replacements(rc, replacements));
                         }
                     });
 
@@ -2958,7 +2958,7 @@ public static class CardDefRuntime
                     Func<bool>? until = whileSourceOnBattlefield
                         ? () => sourceCard.Zone == ZoneType.Battlefield
                         : null;
-                    continuous.Register(new TemporaryControlChangeEffect(permanent, controller, until));
+                    ResolvingGame.Effects(ctx, continuous).Register(new TemporaryControlChangeEffect(permanent, controller, until));
                 }
 
                 // CR 701.21 — "Untap that permanent."
@@ -2974,7 +2974,7 @@ public static class CardDefRuntime
                 // with), so the rider is creature-gated.
                 if (gainsHaste && permanent is Creature creature)
                 {
-                    continuous.Register(new GrantKeywordUntilEndOfTurnEffect(creature, "Haste"));
+                    ResolvingGame.Effects(ctx, continuous).Register(new GrantKeywordUntilEndOfTurnEffect(creature, "Haste"));
                 }
 
                 // "It gets +N/+M until end of turn." (Layer 7c +P/+T, CR 613.1g;
@@ -2983,7 +2983,7 @@ public static class CardDefRuntime
                 // non-creature ignores the rider. Malevolent Whispers's +2/+0.
                 if ((powerBonus != 0 || toughnessBonus != 0) && permanent is Creature pumped)
                 {
-                    continuous.Register(
+                    ResolvingGame.Effects(ctx, continuous).Register(
                         new PumpUntilEndOfTurnEffect(pumped, powerBonus, toughnessBonus));
                 }
             });
@@ -3093,7 +3093,7 @@ public static class CardDefRuntime
                     && ChosenTargetAt(ctx, targetRequestIndex) is Creature creature
                     && creature.Zone == ZoneType.Battlefield)
                 {
-                    replacements.Register(
+                    ResolvingGame.Replacements(ctx, replacements).Register(
                         new PreventNextNDamageToCreatureShield(creature, amount));
                 }
                 return ValueTask.CompletedTask;
@@ -3215,7 +3215,7 @@ public static class CardDefRuntime
                     {
                         if (counterType == CounterType.PlusOnePlusOne)
                         {
-                            CountersService.Add(target, counterType, amount, replacements);
+                            CountersService.Add(target, counterType, amount, ResolvingGame.Replacements(ctx, replacements));
                         }
                         else
                         {
@@ -3226,15 +3226,15 @@ public static class CardDefRuntime
                 });
         }
 
-        return new Effect(
+        return Effect.WithContext(
             $"{card.Name}: put {amount} {def.Counter} counter(s) on self",
-            () =>
+            rc =>
             {
                 if (card is Permanent permanent)
                 {
                     if (counterType == CounterType.PlusOnePlusOne)
                     {
-                        CountersService.Add(permanent, counterType, amount, replacements);
+                        CountersService.Add(permanent, counterType, amount, ResolvingGame.Replacements(rc, replacements));
                     }
                     else
                     {

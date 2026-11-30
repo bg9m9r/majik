@@ -114,9 +114,9 @@ public static class GlimpseTheImpossibleFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 "Glimpse the Impossible: exile top 3 + cast-this-turn grant + end-step graveyard/Spawn rider",
-                () =>
+                rc =>
                 {
                     // ----------------------------------------------------------
                     // Phase 1: exile top 3 and grant exile-cast for this turn.
@@ -205,7 +205,7 @@ public static class GlimpseTheImpossibleFactory
                                       && e.Timestamp > resolvedAt),
                         effects: new IEffect[] { endStepEffect });
 
-                    triggers.RegisterDelayed(delayed);
+                    ResolvingGame.Triggers(rc, triggers).RegisterDelayed(delayed);
                 }),
         };
     }

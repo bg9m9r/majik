@@ -134,9 +134,9 @@ public static class SaffiEriksdotterFactory
         // of the chosen card triggers the reanimation.
         // ----------------------------------------------------------------
         ActivatedAbility? sacAbility = null;
-        var sacEffect = new Effect(
+        var sacEffect = Effect.WithContext(
             $"{CardName}: sacrifice → arm reanimate-on-death delayed trigger",
-            () =>
+            rc =>
             {
                 if (sacAbility == null) return;
 
@@ -195,7 +195,7 @@ public static class SaffiEriksdotterFactory
                                   && e.Timestamp > resolvedAt),
                     effects: new IEffect[] { reanimateEffect });
 
-                triggers.RegisterDelayed(delayed);
+                ResolvingGame.Triggers(rc, triggers).RegisterDelayed(delayed);
             });
 
         sacAbility = new ActivatedAbility(

@@ -157,9 +157,9 @@ public static class CacklingProwlerFactory
         // controller) via TurnState.CreaturesDiedThisTurn. Null resolver →
         // gate false → no-op (shape / dispatcher path).
         // ----------------------------------------------------------------
-        var counterEffect = new Effect(
+        var counterEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on this creature if a creature died this turn (Morbid)",
-            () =>
+            rc =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
                 if (!IsMorbidActive(turnStateResolver)) return;
@@ -168,7 +168,7 @@ public static class CacklingProwlerFactory
                     card,
                     CounterType.PlusOnePlusOne,
                     CounterAmount,
-                    replacements,
+                    ResolvingGame.Replacements(rc, replacements),
                     eventBus);
             });
 

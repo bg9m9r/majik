@@ -151,7 +151,7 @@ public static class ThroughTheBreachFactory
         {
             new Effect(
                 "Through the Breach: put creature from hand → battlefield, haste EOT, sac next end step.",
-                ctx => ResolveBodyAsync(caster, zoneService, triggers, agent, ctx)),
+                ctx => ResolveBodyAsync(caster, zoneService, ResolvingGame.Triggers(ctx, triggers), agent, ctx)),
         };
     }
 

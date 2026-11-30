@@ -184,9 +184,9 @@ public static class NikoLightOfHopeFactory
         //    the next end step."
         // ----------------------------------------------------------------
         ActivatedAbility? exileAbility = null;
-        var exileEffect = new Effect(
+        var exileEffect = Effect.WithContext(
             $"{CardName}: exile target nonlegendary creature, Shards copy it, return at next end step",
-            () =>
+            rc =>
             {
                 if (exileAbility == null) return;
 
@@ -202,7 +202,7 @@ public static class NikoLightOfHopeFactory
                 if (!ReferenceEquals(target.Controller, controller)) return;
                 if (target.HasEffectiveSupertype(CardSupertype.Legendary)) return;
 
-                ExecuteExileCopyReturn(target, controller, effects, triggers, zones);
+                ExecuteExileCopyReturn(target, controller, ResolvingGame.Effects(rc, effects), ResolvingGame.Triggers(rc, triggers), zones);
             });
 
         exileAbility = new ActivatedAbility(

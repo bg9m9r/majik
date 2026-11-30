@@ -140,9 +140,9 @@ public static class RattlechainsFactory
         TriggeredAbility? etbTrigger = null;
         var condition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName} — grant target Spirit hexproof EOT",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -159,7 +159,7 @@ public static class RattlechainsFactory
 
                 if (continuousEffects == null) return;
 
-                continuousEffects.Register(
+                ResolvingGame.Effects(rc, continuousEffects).Register(
                     new GrantKeywordUntilEndOfTurnEffect(target, "Hexproof"));
             });
 

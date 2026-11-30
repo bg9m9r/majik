@@ -226,11 +226,11 @@ public static class EmperorOfBonesFactory
         // CounterAddedEvent — fires on every CountersService.Add call
         // targeting this Emperor with +1/+1 counters.
         // ----------------------------------------------------------------
-        var returnEffect = new Effect(
+        var returnEffect = Effect.WithContext(
             $"{CardName}: return creature card exiled with this creature " +
             "(finality counter + haste + delayed sac next end step)",
-            () => ResolveCounterReturn(
-                card, owner, state, zoneService, triggers, replacements, eventBus));
+            rc => ResolveCounterReturn(
+                card, owner, state, zoneService, ResolvingGame.Triggers(rc, triggers), ResolvingGame.Replacements(rc, replacements), eventBus));
 
         var counterTrigger = new TriggeredAbility(
             source: card,

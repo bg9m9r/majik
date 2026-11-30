@@ -102,7 +102,7 @@ public static class SerrasEmissaryFactory
 
         var etbEffect = new Effect(
             $"{CardName}: choose a card type; you and creatures you control gain protection from it",
-            ctx => ChooseAndGrantAsync(card, token, ctx, continuousEffects, replacements, eventBus));
+            ctx => ChooseAndGrantAsync(card, token, ctx, ResolvingGame.Effects(ctx, continuousEffects), ResolvingGame.Replacements(ctx, replacements), eventBus));
 
         var etbTrigger = new TriggeredAbility(
             source: card,

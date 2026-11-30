@@ -218,9 +218,9 @@ public static class AvatarRokuFactory
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(owner);
 
-        var makeDragon = new Effect(
+        var makeDragon = Effect.WithContext(
             "Avatar Roku: create a 4/4 red Dragon token with flying + firebending 4",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
                 var dragon = TokenFactory.CreateOnBattlefield(
@@ -235,7 +235,7 @@ public static class AvatarRokuFactory
                     zoneService);
 
                 // The token also has firebending 4.
-                AttachFirebending(dragon, controller, FirebendingAmount, eventBus, triggers);
+                AttachFirebending(dragon, controller, FirebendingAmount, eventBus, ResolvingGame.Triggers(rc, triggers));
             });
 
         var ability = new ActivatedAbility(

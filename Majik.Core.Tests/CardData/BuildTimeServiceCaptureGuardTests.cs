@@ -169,7 +169,7 @@ public sealed class BuildTimeServiceCaptureGuardTests(ITestOutputHelper output)
             if (services.Count == 0) continue;
             foreach (var inv in method.DescendantNodes().OfType<InvocationExpressionSyntax>())
             {
-                if (!inv.Ancestors().TakeWhile(a => a != method).Any(a => a is AnonymousFunctionExpressionSyntax)) continue;
+                if (!InAnEffectBody(inv, method)) continue;
                 var (receiver, name) = inv.Expression switch
                 {
                     MemberAccessExpressionSyntax m => (m.Expression, m.Name.Identifier.ValueText),
@@ -177,11 +177,36 @@ public sealed class BuildTimeServiceCaptureGuardTests(ITestOutputHelper output)
                         => (c.Expression, b.Name.Identifier.ValueText),
                     _ => ((ExpressionSyntax?)null, ""),
                 };
-                if (receiver is not IdentifierNameSyntax id || !services.TryGetValue(id.Identifier.ValueText, out var type)) continue;
-                if (!name.StartsWith("Register", StringComparison.Ordinal) && !name.StartsWith("Add", StringComparison.Ordinal)) continue;
-                yield return new Site(file, inv.GetLocation().GetLineSpan().StartLinePosition.Line + 1, type, name);
+                if (receiver is IdentifierNameSyntax id && services.TryGetValue(id.Identifier.ValueText, out var type)
+                    && (name.StartsWith("Register", StringComparison.Ordinal) || name.StartsWith("Add", StringComparison.Ordinal)))
+                    yield return new Site(file, inv.GetLocation().GetLineSpan().StartLinePosition.Line + 1, type, name);
+
+                // The service handed on from an effect body to a helper that
+                // registers through it (ManlandBinder's granted abilities).
+                foreach (var arg in inv.ArgumentList.Arguments)
+                {
+                    if (arg.Expression is not IdentifierNameSyntax passed || !services.TryGetValue(passed.Identifier.ValueText, out var passedType)) continue;
+                    if (IsResolvingGame(inv)) continue;
+                    yield return new Site(file, arg.GetLocation().GetLineSpan().StartLinePosition.Line + 1, passedType, "passed to " + inv.Expression);
+                }
             }
         }
+    }
+
+    private static bool IsResolvingGame(InvocationExpressionSyntax inv) =>
+        inv.Expression is MemberAccessExpressionSyntax { Expression: var on } && on.ToString().EndsWith("ResolvingGame", StringComparison.Ordinal);
+
+    /// <summary>Inside a lambda of the method: an effect body, run at
+    /// resolution. A battlefield registration (<c>WhileOnBattlefield</c>) is
+    /// not one: the card makes it from its own zone, and a simulated copy of
+    /// the card has none (it carries the live game's over, #4029).</summary>
+    private static bool InAnEffectBody(SyntaxNode node, SyntaxNode method)
+    {
+        var lambda = node.Ancestors().TakeWhile(a => a != method).OfType<AnonymousFunctionExpressionSyntax>().FirstOrDefault();
+        if (lambda is null) return false;
+        return lambda.Parent is not ArgumentSyntax { Parent: ArgumentListSyntax { Parent: InvocationExpressionSyntax host } }
+            || !(host.Expression.ToString().EndsWith("AddBattlefieldRegistration", StringComparison.Ordinal)
+                 || host.Expression.ToString().EndsWith("WhileOnBattlefield", StringComparison.Ordinal));
     }
 
     private static string RepoRoot()

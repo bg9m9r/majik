@@ -1286,9 +1286,9 @@ public static class LandActivatedAbilityBinder
             effectText, @"Activate\s+only\s+as\s+a\s+sorcery", RegexOptions.IgnoreCase);
 
         ActivatedAbility? ability = null;
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{land.Name}: Earthbend {n} (animate target land you control)",
-            () =>
+            rc =>
             {
                 if (FirstChosen(ability) is not Land target) return;
                 // CR 608.2b — resolve-time legality recheck: the chosen land must
@@ -1302,14 +1302,14 @@ public static class LandActivatedAbilityBinder
                 // Snapshot the target's abilities so we can register ONLY the
                 // return-tapped delayed trigger EarthbendAction newly attaches.
                 var before = target.Abilities.OfType<TriggeredAbility>().ToHashSet();
-                Majik.Core.Keywords.EarthbendAction.Apply(target, you, n, effects);
+                Majik.Core.Keywords.EarthbendAction.Apply(target, you, n, ResolvingGame.Effects(rc, effects));
                 if (triggers != null)
                 {
                     foreach (var trig in target.Abilities.OfType<TriggeredAbility>())
                     {
                         if (!before.Contains(trig))
                         {
-                            triggers.RegisterTriggeredAbility(trig);
+                            ResolvingGame.Triggers(rc, triggers).RegisterTriggeredAbility(trig);
                         }
                     }
                 }
@@ -1412,12 +1412,12 @@ public static class LandActivatedAbilityBinder
                 // Land ("It's still a land"); CR 613.7b — set-base P/T. Both lift
                 // at end of turn (CR 514.2). The counters bump the body's P/T via
                 // the standard CounterCollection bookkeeping after the set-base.
-                effects.Register(new ManlandCycleAnimateEffect(
+                ResolvingGame.Effects(ctx, effects).Register(new ManlandCycleAnimateEffect(
                     land,
                     keywords: Array.Empty<string>(),
                     subtypes: new[] { subtype },
                     extraTypes: null));
-                effects.Register(new ManlandCycleBecomesPTEffect(
+                ResolvingGame.Effects(ctx, effects).Register(new ManlandCycleBecomesPTEffect(
                     land, basePower, baseToughness));
             });
 
@@ -1755,9 +1755,9 @@ public static class LandActivatedAbilityBinder
             Keywords: null,
             Colors: new[] { color });
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{land.Name}: install this-turn attack trigger → {count} {power}/{toughness} {color} {subtype} tokens per attack",
-            () =>
+            rc =>
             {
                 if (triggers == null) return;
                 var ctrl = land.Controller ?? controller;
@@ -1790,7 +1790,7 @@ public static class LandActivatedAbilityBinder
                     effects: new IEffect[] { tokenEffect },
                     activeZones: new[] { ZoneType.Battlefield });
 
-                triggers.RegisterTriggeredAbility(attackTrigger);
+                ResolvingGame.Triggers(rc, triggers).RegisterTriggeredAbility(attackTrigger);
 
                 // CR 603.7 — unregister the attack trigger at the next end step,
                 // modelling the printed "this turn" duration.
@@ -1807,7 +1807,7 @@ public static class LandActivatedAbilityBinder
                             $"{land.Name}: unregister attack-token trigger (EOT cleanup)",
                             () => triggers.UnregisterTriggeredAbility(attackTrigger)),
                     });
-                triggers.RegisterDelayed(cleanup);
+                ResolvingGame.Triggers(rc, triggers).RegisterDelayed(cleanup);
             });
 
         land.AddAbility(new ActivatedAbility(

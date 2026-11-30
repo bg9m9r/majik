@@ -164,20 +164,20 @@ public static class KothOfTheHammerFactory
                     if (continuousEffects != null)
                     {
                         // Layer 4 — add Creature type + Elemental subtype.
-                        continuousEffects.Register(new ManlandCycleAnimateEffect(
+                        ResolvingGame.Effects(rc, continuousEffects).Register(new ManlandCycleAnimateEffect(
                             mountain,
                             keywords: Array.Empty<string>(),
                             subtypes: new[] { CardSubtype.Elemental },
                             extraTypes: null));
 
                         // Layer 5 — set colour to red (CR 613.1e).
-                        continuousEffects.Register(new SetColorsEffect(
+                        ResolvingGame.Effects(rc, continuousEffects).Register(new SetColorsEffect(
                             mountain,
                             scope: p => ReferenceEquals(p, mountain),
                             colors: new[] { ManaColor.Red }));
 
                         // Layer 7b — set base P/T to 4/4 (CR 613.7b).
-                        continuousEffects.Register(new ManlandCycleBecomesPTEffect(
+                        ResolvingGame.Effects(rc, continuousEffects).Register(new ManlandCycleBecomesPTEffect(
                             mountain, AnimatedPower, AnimatedToughness));
                     }
 

@@ -227,7 +227,7 @@ public static class TeferiHeroOfDominariaFactory
                             targetRequests: new[] { landRequest });
 
                         teferi.AddAbility(delayed);
-                        triggers.RegisterDelayed(delayed);
+                        ResolvingGame.Triggers(rc, triggers).RegisterDelayed(delayed);
                         return default;
                     }),
             }));
@@ -293,7 +293,7 @@ public static class TeferiHeroOfDominariaFactory
     // resolver. Structural-only on the no-triggers path (matches Liliana −7).
     private static void AddUltimate(Planeswalker teferi, Player owner, TriggerManager? triggers)
     {
-        teferi.AddAbility(new LoyaltyAbility(teferi, UltimateLoyaltyCost, () =>
+        teferi.AddAbility(new LoyaltyAbility(teferi, UltimateLoyaltyCost, ctx =>
         {
             var controller = teferi.Controller ?? owner;
 
@@ -354,7 +354,7 @@ public static class TeferiHeroOfDominariaFactory
                     targetRequests: new[] { exileRequest });
 
                 emblemAbilities.Add(drawAbility);
-                triggers.RegisterTriggeredAbility(drawAbility);
+                ResolvingGame.Triggers(ctx, triggers).RegisterTriggeredAbility(drawAbility);
             }
 
             // Mint the emblem (CR 114) with its abilities now populated.

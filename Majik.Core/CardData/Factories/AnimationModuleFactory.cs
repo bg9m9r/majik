@@ -265,9 +265,9 @@ public static class AnimationModuleFactory
         // ----------------------------------------------------------------
         ActivatedAbility? activated = null;
 
-        var activatedEffect = new Effect(
+        var activatedEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on target creature",
-            () =>
+            rc =>
             {
                 if (activated is null) return;
                 if (activated.ChosenTargets.Count == 0) return;
@@ -283,7 +283,7 @@ public static class AnimationModuleFactory
                     target,
                     CounterType.PlusOnePlusOne,
                     1,
-                    replacements,
+                    ResolvingGame.Replacements(rc, replacements),
                     eventBus);
             });
 

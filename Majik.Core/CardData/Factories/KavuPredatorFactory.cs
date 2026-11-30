@@ -150,14 +150,14 @@ public static class KavuPredatorFactory
         // slot.Amount +1/+1 counters on this creature, then reset the slot so a
         // stale value can't replay on a later trigger fired by a different path.
         // ----------------------------------------------------------------
-        var counterEffect = new Effect(
+        var counterEffect = Effect.WithContext(
             $"{CardName}: put that many +1/+1 counters on this creature",
-            () =>
+            rc =>
             {
                 var amount = slot.Amount;
                 slot.Amount = 0;
                 if (amount <= 0) return;
-                CountersService.Add(card, CounterType.PlusOnePlusOne, amount, replacements, eventBus);
+                CountersService.Add(card, CounterType.PlusOnePlusOne, amount, ResolvingGame.Replacements(rc, replacements), eventBus);
             });
 
         var punishTrigger = new TriggeredAbility(

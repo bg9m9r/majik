@@ -205,7 +205,7 @@ public static class ZoralineCosmosCallerFactory
             "when you do, return target nonland permanent card with mana value 3 or " +
             "less from your graveyard with a finality counter",
             async ctx => await ResolveReanimate(
-                    zoraline, owner, zoneService, replacements, eventBus, ctx)
+                    zoraline, owner, zoneService, ResolvingGame.Replacements(ctx, replacements), eventBus, ctx)
                 .ConfigureAwait(false));
 
         return new TriggeredAbility(

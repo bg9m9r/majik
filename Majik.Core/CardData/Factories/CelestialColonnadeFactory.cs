@@ -59,14 +59,14 @@ public static class CelestialColonnadeFactory
         land.AddAbility(new ManaAbility(land, owner, ManaCost.Parse("U")));
 
         // {3}{W}{U}: animate to 4/4 W/U Elemental with Flying + Vigilance EOT.
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes 4/4 white and blue Elemental creature with flying and vigilance until EOT (still a land)",
-            () =>
+            rc =>
             {
                 if (effects == null) return;
-                effects.Register(new ManlandCycleAnimateEffect(
+                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleAnimateEffect(
                     land, new[] { "Flying", "Vigilance" }));
-                effects.Register(new ManlandCycleBecomesPTEffect(land, 4, 4));
+                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleBecomesPTEffect(land, 4, 4));
             });
 
         land.AddAbility(new ActivatedAbility(

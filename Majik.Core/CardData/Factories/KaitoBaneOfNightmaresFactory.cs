@@ -216,7 +216,7 @@ public static class KaitoBaneOfNightmaresFactory
         // the Layer-7c boost surfaces through Compute + combat in a real match
         // (not merely structural). The effect object is held by the emblem
         // (CR 114 — emblems last the rest of the game; no teardown).
-        kaito.AddAbility(new LoyaltyAbility(kaito, Plus1Loyalty, () =>
+        kaito.AddAbility(new LoyaltyAbility(kaito, Plus1Loyalty, ctx =>
         {
             var controller = kaito.Controller ?? owner;
             var emblem = new Emblem(
@@ -232,7 +232,7 @@ public static class KaitoBaneOfNightmaresFactory
                     matchingSubtype: CardSubtype.Ninja,
                     power: 1,
                     toughness: 1);
-                effects.Register(anthem);
+                ResolvingGame.Effects(ctx, effects).Register(anthem);
                 emblem.AddEffect(anthem);
             }
         }));

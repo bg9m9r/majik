@@ -141,9 +141,9 @@ public static class TirelessTrackerFactory
     {
         var sacCost = new SacrificeAClueCost();
 
-        var counterEffect = new Effect(
+        var counterEffect = Effect.WithContext(
             "Tireless Tracker — put a +1/+1 counter on itself",
-            () => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, replacements));
+            rc => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements)));
 
         var ability = new TirelessTrackerActivatedAbility(
             source: card,

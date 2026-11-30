@@ -184,9 +184,9 @@ public static class KarnScionOfUrzaFactory
         // counting artifacts on the controller's battlefield at
         // compute time.
         // -----------------------------------------------------------------
-        karn.AddAbility(new LoyaltyAbility(karn, -2, () =>
+        karn.AddAbility(new LoyaltyAbility(karn, -2, rc =>
         {
-            CreateConstructToken(owner, zoneService, effects);
+            CreateConstructToken(owner, zoneService, ResolvingGame.Effects(rc, effects));
         }));
 
         return karn;

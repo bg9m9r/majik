@@ -120,9 +120,9 @@ public static class LifesparkSpellbombFactory
         // ExpiresAtEndOfTurn (CR 514.2).
         // ----------------------------------------------------------------
         ActivatedAbility? animateAbility = null;
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: target land becomes a {AnimatedPower}/{AnimatedToughness} creature until EOT (still a land) + sac self",
-            () =>
+            rc =>
             {
                 if (effects != null
                     && animateAbility != null
@@ -135,7 +135,7 @@ public static class LifesparkSpellbombFactory
                     // ("still a land"). No creature subtype (typeless 3/3),
                     // no Haste. Until-EOT (CR 514.2).
                     AnimateLandEffect.Register(
-                        effects,
+                        ResolvingGame.Effects(rc, effects),
                         target: land,
                         subtype: null,
                         basePower: AnimatedPower,

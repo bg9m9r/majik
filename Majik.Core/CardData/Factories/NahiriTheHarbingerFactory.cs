@@ -226,7 +226,7 @@ public static class NahiriTheHarbingerFactory
         //    it to your hand at the beginning of the next end step. ---------
         // CR 606 + CR 701.19a (search) + CR 400.7 (shuffle) + CR 702.10
         // (haste) + CR 603.7 (delayed trigger).
-        nahiri.AddAbility(new LoyaltyAbility(nahiri, UltimateLoyalty, () =>
+        nahiri.AddAbility(new LoyaltyAbility(nahiri, UltimateLoyalty, ctx =>
         {
             var controller = nahiri.Controller ?? owner;
 
@@ -274,7 +274,7 @@ public static class NahiriTheHarbingerFactory
             // Otherworldly Journey).
             if (triggers != null)
             {
-                RegisterDelayedReturnToHand(pick, controller, triggers, zoneService);
+                RegisterDelayedReturnToHand(pick, controller, ResolvingGame.Triggers(ctx, triggers), zoneService);
             }
         }));
 

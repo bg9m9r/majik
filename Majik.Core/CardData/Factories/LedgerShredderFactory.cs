@@ -100,9 +100,9 @@ public static class LedgerShredderFactory
         // in real time. Surveil event fires for any of the controller's
         // surveils (CR 701.42); since Ledger Shredder's own surveil
         // trigger surveils for `owner`, this condition catches it.
-        var counterEffect = new Effect(
+        var counterEffect = Effect.WithContext(
             "Ledger Shredder: put a +1/+1 counter on it (whenever it surveils)",
-            () => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, replacements));
+            rc => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements)));
 
         var surveilSelfTrigger = new TriggeredAbility(
             source: card,

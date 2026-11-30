@@ -102,9 +102,9 @@ public static class SelflessSpiritFactory
         // a per-creature Layer-6 "Indestructible" grant that expires at
         // cleanup (CR 514.2 / CR 702.12).
         // ----------------------------------------------------------------
-        var sacEffect = new Effect(
+        var sacEffect = Effect.WithContext(
             $"{CardName}: sacrifice self + grant team indestructible EOT",
-            () =>
+            rc =>
             {
                 SacrificeSelf(card, owner, continuousEffects?.EventBus);
 
@@ -115,7 +115,7 @@ public static class SelflessSpiritFactory
                     .OfType<Creature>()
                     .ToList())
                 {
-                    continuousEffects.Register(
+                    ResolvingGame.Effects(rc, continuousEffects).Register(
                         new GrantKeywordUntilEndOfTurnEffect(creature, "Indestructible"));
                 }
             });

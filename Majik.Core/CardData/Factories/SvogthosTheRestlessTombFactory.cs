@@ -70,13 +70,13 @@ public static class SvogthosTheRestlessTombFactory
 
         // {3}{B}{G}: Until end of turn, this land becomes a black and green
         // Plant Zombie creature with the graveyard-creature CDA. Still a land.
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes a */* black and green Plant Zombie creature until EOT (still a land)",
-            () =>
+            rc =>
             {
                 if (effects == null) return; // shape-only path
 
-                effects.Register(new ManlandCycleAnimateEffect(
+                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleAnimateEffect(
                     land,
                     keywords: Array.Empty<string>(),
                     subtypes: new[] { CardSubtype.Plant, CardSubtype.Zombie },
@@ -84,14 +84,14 @@ public static class SvogthosTheRestlessTombFactory
                     expiresAtEndOfTurn: true));
 
                 // CR 604.3 / 613.2 Layer 7a — P/T = creature cards in graveyard.
-                effects.Register(new CdaPowerToughnessEffect(
+                ResolvingGame.Effects(rc, effects).Register(new CdaPowerToughnessEffect(
                     source: land,
                     powerOf: GraveyardCreatureCount,
                     toughnessOf: GraveyardCreatureCount,
                     expiresAtEndOfTurn: true));
 
                 // CR 613.1e Layer 5 — black and green body.
-                effects.Register(new SetColorsEffect(
+                ResolvingGame.Effects(rc, effects).Register(new SetColorsEffect(
                     source: land,
                     scope: pm => ReferenceEquals(pm, land),
                     colors: new[] { ManaColor.Black, ManaColor.Green },

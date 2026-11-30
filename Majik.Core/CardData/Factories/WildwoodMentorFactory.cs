@@ -173,9 +173,9 @@ public static class WildwoodMentorFactory
             // registry reports as attacking right now ("another ... attacking").
             CandidateGatherer: _ => GatherOtherAttackingCreatures(card).Cast<object>().ToList());
 
-        var pumpEffect = new Effect(
+        var pumpEffect = Effect.WithContext(
             $"{CardName}: another target attacking creature gets +X/+X until end of turn (X = this creature's power)",
-            () =>
+            rc =>
             {
                 if (effects == null) return; // no layers service — shape-only path
 
@@ -186,7 +186,7 @@ public static class WildwoodMentorFactory
                 // (includes accrued +1/+1 counters). CR 613.7c / 514.2 —
                 // +X/+X expiring at end of turn.
                 int x = card.Power;
-                effects.Register(new PumpUntilEndOfTurnEffect(target, x, x));
+                ResolvingGame.Effects(rc, effects).Register(new PumpUntilEndOfTurnEffect(target, x, x));
             });
 
         attackTrigger = new TriggeredAbility(

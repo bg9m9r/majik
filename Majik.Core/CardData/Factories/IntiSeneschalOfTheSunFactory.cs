@@ -200,7 +200,7 @@ public static class IntiSeneschalOfTheSunFactory
             {
                 var combat = capturedCombat;
                 capturedCombat = null;
-                await ResolveAttackTriggerAsync(rc, combat, card, owner, effects, attackTargetResolver, mayDiscard)
+                await ResolveAttackTriggerAsync(rc, combat, card, owner, ResolvingGame.Effects(rc, effects), attackTargetResolver, mayDiscard)
                     .ConfigureAwait(false);
             });
 

@@ -178,9 +178,9 @@ public static class WhirlerRogueFactory
         // CR 514.2 — "this turn" wears off at the cleanup step.
         // ----------------------------------------------------------------
         ActivatedAbility? unblockableAbility = null;
-        var unblockableEffect = new Effect(
+        var unblockableEffect = Effect.WithContext(
             $"{CardName}: target creature can't be blocked this turn",
-            () =>
+            rc =>
             {
                 if (effects == null) return; // shape-only path
 
@@ -194,7 +194,7 @@ public static class WhirlerRogueFactory
                     return; // target left the battlefield in response
 
                 // expiresAtEndOfTurn defaults to true → "this turn".
-                effects.Register(new CombatRestrictionEffect(
+                ResolvingGame.Effects(rc, effects).Register(new CombatRestrictionEffect(
                     CombatRestriction.CannotBeBlocked,
                     target: target));
             });

@@ -167,9 +167,9 @@ public static class EldraziMimicFactory
             return lastEntered != null;
         });
 
-        var copyEffect = new Effect(
+        var copyEffect = Effect.WithContext(
             $"{CardName}: base P/T becomes that creature's P/T until end of turn",
-            () =>
+            rc =>
             {
                 var src = lastEntered;
                 lastEntered = null; // consume — next trigger captures afresh
@@ -189,7 +189,7 @@ public static class EldraziMimicFactory
                 var p = src.Power;
                 var t = src.Toughness;
 
-                effects.Register(new BecomesPTUntilEndOfTurnEffect(card, p, t));
+                ResolvingGame.Effects(rc, effects).Register(new BecomesPTUntilEndOfTurnEffect(card, p, t));
             });
 
         var etbTrigger = new TriggeredAbility(

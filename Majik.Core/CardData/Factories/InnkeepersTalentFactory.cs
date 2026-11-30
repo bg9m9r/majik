@@ -183,9 +183,9 @@ public static class InnkeepersTalentFactory
         // ----------------------------------------------------------------
         TriggeredAbility? combatTrigger = null;
 
-        var counterEffect = new Effect(
+        var counterEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on target creature you control",
-            () =>
+            rc =>
             {
                 if (combatTrigger == null) return;
                 if (combatTrigger.ChosenTargets.Count == 0) return;
@@ -203,7 +203,7 @@ public static class InnkeepersTalentFactory
                 // Route through CountersService so the Level-3 doubler (and any
                 // other CR 614 counter replacement) can rewrite the amount.
                 CountersService.Add(
-                    target, CounterType.PlusOnePlusOne, 1, replacements, eventBus);
+                    target, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements), eventBus);
             });
 
         combatTrigger = new TriggeredAbility(

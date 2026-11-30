@@ -119,9 +119,9 @@ public static class GalvanicIterationFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 $"{CardName}: register delayed 'copy next instant/sorcery you cast' trigger",
-                () =>
+                rc =>
                 {
                     if (triggers == null || stack == null) return;
 
@@ -158,7 +158,7 @@ public static class GalvanicIterationFactory
                         controller: caster,
                         condition: condition,
                         effects: new IEffect[] { copyEffect });
-                    triggers.RegisterDelayed(delayed);
+                    ResolvingGame.Triggers(rc, triggers).RegisterDelayed(delayed);
                 }),
         };
     }

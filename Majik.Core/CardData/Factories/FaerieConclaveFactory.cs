@@ -119,18 +119,18 @@ public static class FaerieConclaveFactory
         // {1}{U}, no tap rider. Resolution registers Layer 4 + Layer 7b
         // continuous effects flagged ExpiresAtEndOfTurn.
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes 1/1 blue Faerie creature with flying until EOT (still a land)",
-            () =>
+            rc =>
             {
                 if (effects == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature type + Faerie subtype + Flying
                 // keyword. Printed Land type stays.
-                effects.Register(new FaerieConclaveAnimateEffect(land));
+                ResolvingGame.Effects(rc, effects).Register(new FaerieConclaveAnimateEffect(land));
 
                 // Layer 7b — set base P/T 1/1.
-                effects.Register(new FaerieConclaveBecomesPTEffect(land, 1, 1));
+                ResolvingGame.Effects(rc, effects).Register(new FaerieConclaveBecomesPTEffect(land, 1, 1));
             });
 
         land.AddAbility(new ActivatedAbility(

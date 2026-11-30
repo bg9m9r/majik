@@ -163,9 +163,9 @@ public static class EnduringCourageFactory
             return true;
         });
 
-        var pumpEffect = new Effect(
+        var pumpEffect = Effect.WithContext(
             $"{CardName}: the entering creature gets +{PowerBonus}/+{ToughnessBonus} and gains haste until end of turn",
-            () =>
+            rc =>
             {
                 if (continuousEffects == null) return; // shape-only path
                 var target = pendingCreature;
@@ -179,14 +179,14 @@ public static class EnduringCourageFactory
                 target.ActiveEffects ??= continuousEffects;
 
                 // CR 613.7c (Layer 7c) — +2/+0 until end of turn.
-                continuousEffects.Register(
+                ResolvingGame.Effects(rc, continuousEffects).Register(
                     new PumpUntilEndOfTurnEffect(target, PowerBonus, ToughnessBonus));
 
                 // CR 613.1c (Layer 6) — gains Haste until end of turn, and
                 // CR 702.10b — Haste lifts summoning sickness so the entering
                 // creature can attack / tap this turn. HasHaste reads the
                 // computed keyword set off this service.
-                continuousEffects.Register(
+                ResolvingGame.Effects(rc, continuousEffects).Register(
                     new GrantKeywordUntilEndOfTurnEffect(target, "Haste"));
                 target.HasSummoningSickness = false;
             });

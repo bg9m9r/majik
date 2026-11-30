@@ -193,7 +193,7 @@ public static class BorosCharmFactory
     private static IEffect BuildIndestructibleEffect(
         Player caster,
         ContinuousEffectsService? continuousEffects) =>
-        new Effect("Boros Charm — permanents you control gain indestructible until end of turn", () =>
+        Effect.WithContext("Boros Charm — permanents you control gain indestructible until end of turn", rc =>
         {
             if (continuousEffects == null) return;
 
@@ -208,7 +208,7 @@ public static class BorosCharmFactory
                 .OfType<Creature>()
                 .ToList())
             {
-                continuousEffects.Register(
+                ResolvingGame.Effects(rc, continuousEffects).Register(
                     new GrantKeywordUntilEndOfTurnEffect(creature, "Indestructible"));
             }
         });

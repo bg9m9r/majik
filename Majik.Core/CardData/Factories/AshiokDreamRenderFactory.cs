@@ -124,7 +124,7 @@ public static class AshiokDreamRenderFactory
         // (CR 602.2b, 606.3), not at resolution.
         ashiok.AddAbility(TargetedLoyalty.Create(ashiok, -1,
             LoyaltyTarget.Player("Target player mills four cards", BotIntent.Mill),
-                (_, targets) =>
+                (rc, targets) =>
                 {
                     // ------------- Mill half (CR 701.13b) ---------------------
                     if (targets[0] is Player target)
@@ -138,7 +138,7 @@ public static class AshiokDreamRenderFactory
                     // it during cleanup (CR 514.2).
                     if (replacements != null)
                     {
-                        replacements.Register<ZoneMoveIntent>(
+                        ResolvingGame.Replacements(rc, replacements).Register<ZoneMoveIntent>(
                             new GraveyardToExileReplacement());
                     }
                 }));

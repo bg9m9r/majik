@@ -130,20 +130,20 @@ public static class RagingRavineFactory
         // registers Layer 4 + Layer 7b continuous effects flagged
         // ExpiresAtEndOfTurn (CR 514.2), and grants the attack trigger.
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes 3/3 red and green Elemental creature with " +
             "\"Whenever this creature attacks, put a +1/+1 counter on it.\" until EOT (still a land)",
-            () =>
+            rc =>
             {
                 if (effects == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature type + Elemental subtype. Printed
                 // Land type stays ("it's still a land", CR 613.1c).
-                effects.Register(new ManlandCycleAnimateEffect(
+                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleAnimateEffect(
                     land, keywords: Array.Empty<string>()));
 
                 // Layer 7b — set base P/T 3/3.
-                effects.Register(new ManlandCycleBecomesPTEffect(land, 3, 3));
+                ResolvingGame.Effects(rc, effects).Register(new ManlandCycleBecomesPTEffect(land, 3, 3));
 
                 // CR 508.1f — granted attack trigger: "Whenever this
                 // creature attacks, put a +1/+1 counter on it." Same shape
@@ -164,7 +164,7 @@ public static class RagingRavineFactory
                     activeZones: new[] { ZoneType.Battlefield });
 
                 land.AddAbility(attackTrigger);
-                triggers?.RegisterTriggeredAbility(attackTrigger);
+                ResolvingGame.Triggers(rc, triggers)?.RegisterTriggeredAbility(attackTrigger);
             });
 
         land.AddAbility(new ActivatedAbility(

@@ -163,9 +163,9 @@ public static class WickTheWhorledMindFactory
             && entering.HasSubtype(CardSubtype.Rat)
             && ReferenceEquals(e.Card.Controller, card.Controller ?? owner));
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{CardName}: create a Snail token, or +1/+1 a Snail you control",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
 
@@ -181,7 +181,7 @@ public static class WickTheWhorledMindFactory
                     // CR 122.1c — "Otherwise, put a +1/+1 counter on a Snail you
                     // control." Routed through CountersService so Hardened
                     // Scales / Doubling Season replacements observe it (CR 614).
-                    CountersService.Add(snail, CounterType.PlusOnePlusOne, 1, replacements);
+                    CountersService.Add(snail, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements));
                 }
             });
 

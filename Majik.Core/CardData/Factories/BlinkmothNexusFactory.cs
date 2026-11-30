@@ -114,12 +114,12 @@ public static class BlinkmothNexusFactory
         // flying. It's still a land. (CR 613.1d Layer 4 type-add; CR 514.2
         // cleanup expiry.)
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: become a 1/1 Blinkmoth artifact creature with flying until end of turn",
-            () =>
+            rc =>
             {
                 if (effects == null) return; // no service wired — shape-only path
-                effects.Register(new BlinkmothAnimateLandEffect(land));
+                ResolvingGame.Effects(rc, effects).Register(new BlinkmothAnimateLandEffect(land));
             });
 
         land.AddAbility(new ActivatedAbility(

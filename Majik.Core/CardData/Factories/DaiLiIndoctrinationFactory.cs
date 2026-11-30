@@ -260,9 +260,9 @@ public static class DaiLiIndoctrinationFactory
         ChosenSpellParams p,
         Func<object, object> resolver,
         ContinuousEffectsService? continuousEffects) =>
-        new Effect(
+        Effect.WithContext(
             $"{CardName} — Earthbend {EarthbendAmount} (animate target land you control)",
-            () =>
+            rc =>
             {
                 if (p.Targets.Count <= ModeEarthbend) return;
                 var slot = p.Targets[ModeEarthbend];
@@ -275,6 +275,6 @@ public static class DaiLiIndoctrinationFactory
                 // CR 701.59 — Earthbend 2. The live CES drives the animate
                 // continuous effect; EarthbendAction falls back to the land's
                 // ActiveEffects when continuousEffects is null.
-                EarthbendAction.Apply(land, caster, EarthbendAmount, continuousEffects);
+                EarthbendAction.Apply(land, caster, EarthbendAmount, ResolvingGame.Effects(rc, continuousEffects));
             });
 }
