@@ -19,11 +19,13 @@ public sealed class BotNeverPaysItsLastLifeForManaInAGameTests
 {
     private static Task<(LiveTable T, ICard Bolt)> BotTurn(int life, params string[] lands) => BotTurn(life, "Lightning Bolt", lands);
 
-    private static async Task<(LiveTable T, ICard Bolt)> BotTurn(int life, string spell, string[] lands)
+    private static async Task<(LiveTable T, ICard Bolt)> BotTurn(int life, string spell, string[] lands,
+        Action<Majik.Core.Game.GameContext>? atPriority = null)
     {
         var t = LiveTable.Create(new Seat(Hand: [spell], Battlefield: lands), new Seat());
         if (life < t.Alice.LifeTotal) t.Alice.LoseLife(t.Alice.LifeTotal - life);
         var keeper = DispatchProxy.Create<IPlayerAgent, KeepsItsHand>();
+        ((KeepsItsHand)(object)keeper).AtPriority = atPriority;
         ((KeepsItsHand)(object)keeper).Inner = new BotPlayerAgent(t.Alice, new BotConfig("Burn", Strategy: "heuristic", RandomSeed: 1));
         t.Facade.ReplaceAliceAgent(keeper);
         var bolt = t.In(t.Alice, ZoneType.Hand, spell);
@@ -37,8 +39,11 @@ public sealed class BotNeverPaysItsLastLifeForManaInAGameTests
     public class KeepsItsHand : DispatchProxy
     {
         public IPlayerAgent Inner = null!;
+        public Action<Majik.Core.Game.GameContext>? AtPriority;
         protected override object? Invoke(MethodInfo? m, object?[]? args)
         {
+            if (m!.Name == nameof(IPlayerAgent.ChoosePriorityActionAsync) && args?.FirstOrDefault(a => a is Majik.Core.Game.GameContext) is Majik.Core.Game.GameContext ctx)
+                AtPriority?.Invoke(ctx);
             if (m!.Name == nameof(IPlayerAgent.ChooseMulliganAsync)) return Task.FromResult(MulliganDecision.Keep);
             try { return m.Invoke(Inner, args); }
             catch (TargetInvocationException e) when (e.InnerException != null)
@@ -87,6 +92,35 @@ public sealed class BotNeverPaysItsLastLifeForManaInAGameTests
         bolt.Zone.Should().Be(ZoneType.Hand);
         t.Alice.LifeTotal.Should().Be(1);
         On(t, costly).IsTapped.Should().BeFalse();
+    }
+
+    /// <summary>#4105 review (mutations M5–M7: the bot's two flags covered for
+    /// each other) — the castable list itself: at 1 life with only Sunbaked
+    /// Canyon, Bolt is not castable for the bot, and it is for a person, who
+    /// may choose to pay their last life.</summary>
+    [Fact]
+    public async Task AtOneLife_OnlyCanyon_BoltIsNotCastableForTheBot_ButIsForAPerson()
+    {
+        var botOffers = new List<bool>();
+        var (_, bolt) = await BotTurn(1, "Lightning Bolt", ["Sunbaked Canyon"], ctx =>
+        {
+            var hand = ctx.Self.Zones.Hand.GetCards().FirstOrDefault(c => c.Name == "Lightning Bolt");
+            if (hand != null && ctx.Self.Zones.Battlefield.GetCards().Any())
+                botOffers.Add(Majik.Core.Api.PriorityLegalActions.Build(ctx).CastableCardIds.Contains(hand.InstanceId));
+        });
+        botOffers.Should().NotBeEmpty().And.OnlyContain(offered => !offered, "the bot never pays its last life for mana");
+        bolt.Zone.Should().Be(ZoneType.Hand);
+
+        var t = LiveTable.Create(new Seat(Hand: ["Lightning Bolt"], Battlefield: ["Sunbaked Canyon"]), new Seat());
+        t.Alice.LoseLife(19);
+        var personBolt = t.In(t.Alice, ZoneType.Hand, "Lightning Bolt");
+        var personOffers = new List<bool>();
+        await t.RunAsync(p =>
+        {
+            if (t.AliceTurn && t.IsMain && p.LegalActions is { } legal) personOffers.Add(legal.CastableCardIds.Contains(personBolt.InstanceId));
+            return null;
+        });
+        personOffers.Should().Contain(true, "a person may pay their last life; only the bot refuses");
     }
 
     [Theory]

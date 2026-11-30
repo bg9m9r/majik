@@ -79,6 +79,26 @@ public sealed class AutoPayPrefersFreeSourcesInAGameTests(ITestOutputHelper outp
         notice.Should().ContainSingle("the prompt announces the one cost it pays");
     }
 
+    /// <summary>#4105 review D2 — a source with a free ability is ranked by its
+    /// cheapest COSTED ability: Talisman of Indulgence (free {C}, and {B} or
+    /// {R} for 1 damage) used to sort as free, ahead of every life source. For
+    /// {R}{R} with one Mountain, Sunbaked Canyon's 1 life (CostRank 101) is
+    /// used before the Talisman's 1 damage (201).</summary>
+    [Theory]
+    [InlineData("Talisman of Indulgence|Sunbaked Canyon|Mountain")]
+    [InlineData("Sunbaked Canyon|Talisman of Indulgence|Mountain")]
+    [InlineData("Mountain|Talisman of Indulgence|Sunbaked Canyon")]
+    public async Task AshZealot_RR_OneMountain_PaysCanyonsLife_NotTheTalismansDamage(string lands)
+    {
+        var (t, _, notice) = await Cast("Ash Zealot", lands.Split('|'), ZoneType.Battlefield);
+
+        t.Alice.LifeTotal.Should().Be(19);
+        Tapped(t, "Mountain").Should().BeTrue();
+        Tapped(t, "Sunbaked Canyon").Should().BeTrue("1 life ranks before 1 damage");
+        Tapped(t, "Talisman of Indulgence").Should().BeFalse("its free {C} does not make it a free source of {R}");
+        notice.Should().ContainSingle();
+    }
+
     // Barbarian Ring and the painlands deal no damage in a game yet (#4073:
     // lands are built by the oracle binders, which drop the rider), so their
     // mana abilities are free today. Once #4073 declares the damage

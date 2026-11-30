@@ -476,7 +476,10 @@ public sealed partial class ManaPaymentResolver
         // with Canyon, Mana Confluence and a Mountain paid 2 life, not 1.)
         var everyCandidate = candidates;
         var costed = everyCandidate.Where(c => c.Abilities.Any(a => !IsFree(a)))
-            .OrderBy(c => c.Abilities.Min(CostRank)).ToList();
+            // Ranked by its cheapest COSTED ability: a source's free ability ({C}
+            // from a painland or Talisman) is already in every pass, so it says
+            // nothing about what adding the source costs.
+            .OrderBy(c => c.Abilities.Where(a => !IsFree(a)).Min(CostRank)).ToList();
         List<ICard>? best = null;
         for (var k = 0; k <= costed.Count && best is null; k++)
         {
