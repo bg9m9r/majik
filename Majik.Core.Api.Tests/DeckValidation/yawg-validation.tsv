@@ -28,7 +28,7 @@ Endurance	4	-	Evoke—Exile a green card from your hand.
 Forest	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Basic Land — Forest
 Green Sun's Zenith	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{X}{G} Sorcery
 Green Sun's Zenith	1	FactorySpellsInAGameTests.GreenSunsZenith_FindsAGreenCreatureWithManaValueXOrLess_ThenShufflesItselfIn	Search your library for a green creature card with mana value X or less, put it onto the battlefield, then shuffle. Shuffle Green Sun's Zenith into its owner's library.
-Grist, the Hunger Tide	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B}{G} Legendary Planeswalker — Grist loyalty 3
+Grist, the Hunger Tide	0	-	{1}{B}{G} Legendary Planeswalker — Grist loyalty 3
 Grist, the Hunger Tide	1	-	As long as Grist isn't on the battlefield, it's a 1/1 Insect creature in addition to its other types.
 Grist, the Hunger Tide	2	-	+1: Create a 1/1 black and green Insect creature token, then mill a card. If an Insect card was milled this way, put a loyalty counter on Grist and repeat this process.
 Grist, the Hunger Tide	3	FactorySpellsInAGameTests.Grist_MinusTwo_BobKillsTheTargetInResponse_TheTriggerDoesNothing, FactorySpellsInAGameTests.Grist_MinusTwo_Declined_SacrificesAndDestroysNothing, FactorySpellsInAGameTests.Grist_MinusTwo_SacrificeThenDestroyTargetCreature, FactorySpellsInAGameTests.Grist_MinusTwo_SacrificeThenDestroyTargetPlaneswalker, FactorySpellsInAGameTests.Grist_MinusTwo_TheSacrificedCreatureIsNotOffered	−2: You may sacrifice a creature. When you do, destroy target creature or planeswalker.
@@ -60,7 +60,7 @@ Windswept Heath	1	-	{T}, Pay 1 life, Sacrifice this land: Search your library fo
 Yawgmoth, Thran Physician	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B}{B} Legendary Creature — Human Cleric 2/4
 Yawgmoth, Thran Physician	1	ProtectionInAGameTests.Yawgmoth_ProtectionFromHumans_AHumanAttachmentFallsOff_DEBT	Protection from Humans
 Yawgmoth, Thran Physician	2	LifePaymentBoundaryInAGameTests.Yawgmoth_AtOneLife_IsActivatable_AndPayingLosesTheGame, YawgmothAndShockLandLinesInAGameTests.Yawgmoth_PaysLife_SacrificesAnother_PutsTheCounter_AndDraws, YawgmothAndShockLandLinesInAGameTests.Yawgmoth_WithNoOtherCreatureOfYours_IsNotActivatable, YawgmothAndShockLandLinesInAGameTests.Yawgmoth_WithNoTargetChosen_StillPaysSacrificesAndDraws	Pay 1 life, Sacrifice another creature: Put a -1/-1 counter on up to one target creature and draw a card.
-Yawgmoth, Thran Physician	3	-	{B}{B}, Discard a card: Proliferate.
+Yawgmoth, Thran Physician	3	ProliferateInAGameTests.Yawgmoth_BBDiscard_ProliferatesWhatThePlayerChooses, ProliferateInAGameTests.Yawgmoth_Proliferate_IsOfferedOnlyWithBBAndACardInHand	{B}{B}, Discard a card: Proliferate.
 Young Wolf	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Wolf 1/1
 Young Wolf	1	GraveyardFunnelInAGameTests.VisceraSeer_SacrificingYoungWolfTwice_ItReturnsOnce_ThenStaysDead, GraveyardFunnelInAGameTests.VisceraSeer_SacrificingYoungWolf_ItReturnsWithAPlusOneCounter	Undying
 Fatal Push	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B} Instant

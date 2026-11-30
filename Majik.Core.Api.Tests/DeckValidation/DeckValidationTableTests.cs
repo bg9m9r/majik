@@ -26,9 +26,10 @@ public class DeckValidationTableTests(ITestOutputHelper output)
         // 18 newly; Wear // Tear's line 0 listed under #4137 (43, -18, +1).
         ["Burn"] = 26,
         // #3961: Assaultron Invader lines 0-3 proved (71, -4); #3538: seven
-        // spell lines proved (67, -7); #3991: Yawgmoth line 1, protection from Humans (60, -1).
+        // spell lines proved (67, -7); #3991: Yawgmoth line 1, protection from Humans (60, -1);
+        // #3962: Yawgmoth line 3, proliferate (59, -1).
         // #4118: line 0 of every deck card by the characteristics proof,
-        // 22 newly; Badgermole Cub listed under #4128 (59, -22).
+        // 21 newly; Badgermole Cub (#4128) and Grist (#4171) listed (58, -21).
         ["Yawg"] = 37,
     };
 
