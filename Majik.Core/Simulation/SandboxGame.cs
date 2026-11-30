@@ -146,6 +146,17 @@ public sealed class SandboxGame
         // A brand-new EventBus: no BridgeEvent subscription, no SignalR wiring.
         var bus = new EventBus();
         var replacements = new ReplacementBus();
+        // The sandbox's players carry the sandbox's bus, so an effect resolving
+        // here registers on it (ResolvingGame), never on the live game's.
+        foreach (var clonePlayer in cloned.Players) clonePlayer.AttachReplacementBus(replacements);
+        // The live game's life-gain replacements ("players can't gain life"
+        // from a permanent, "your opponents can't gain life this turn") hold in
+        // the copy too: the copy's permanents don't make their own (their
+        // while-on-battlefield registrations close over the live game), so the
+        // live ones are carried over. They match players by id or cover all.
+        if (livePlayers.Select(p => p.Replacements).FirstOrDefault(b => b is not null) is { } liveBus)
+            foreach (var effect in liveBus.Registered<LifeGainIntent>())
+                replacements.Register(effect);
 
         var stack = new Majik.Core.Stack.Stack(bus);
         var triggers = new TriggerManager(stack, bus);
