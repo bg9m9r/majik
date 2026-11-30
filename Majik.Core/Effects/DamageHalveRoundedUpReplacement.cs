@@ -29,7 +29,7 @@ namespace Majik.Core.Effects;
 /// registration. CR 616 ordering (player-choice when multiple
 /// replacements apply) is deferred — registration order wins.
 /// </summary>
-public sealed class DamageHalveRoundedUpReplacement : IReplacementEffect<DamageIntent>
+public sealed class DamageHalveRoundedUpReplacement : IDamagePrevention
 {
     private readonly Func<DamageIntent, bool> _predicate;
 
