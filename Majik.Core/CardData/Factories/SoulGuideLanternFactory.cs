@@ -160,7 +160,7 @@ public static class SoulGuideLanternFactory
                 AdditionalCost.Tap(lantern),
                 AdditionalCost.Sacrifice(lantern), // self-sac; zone move in closure
             },
-            effects: new IEffect[] { sweepEffect });
+            effects: new IEffect[] { sweepEffect }) { ExilesGraveyardCards = true };
 
         lantern.AddAbility(sweepAbility);
 

@@ -115,7 +115,7 @@ public static class ScavengerGroundsFactory
                 AdditionalCost.Tap(land),
                 Primitives.Costs.SacrificeASubtype(CardSubtype.Desert),
             },
-            effects: new IEffect[] { sweepEffect });
+            effects: new IEffect[] { sweepEffect }) { ExilesGraveyardCards = true };
 
         land.AddAbility(sweepAbility);
 

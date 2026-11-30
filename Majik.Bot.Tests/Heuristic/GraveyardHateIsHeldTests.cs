@@ -27,7 +27,7 @@ public sealed class GraveyardHateIsHeldTests
 {
     public static TheoryData<string> Archetypes => new() { "AzoriusControl", "Burn", "Prowess", "BorosEnergy", "Default" };
 
-    public static TheoryData<string> HateCards => new() { "Relic of Progenitus", "Tormod's Crypt", "Nihil Spellbomb", "Soul-Guide Lantern" };
+    public static TheoryData<string> HateCards => new() { "Relic of Progenitus", "Tormod's Crypt", "Nihil Spellbomb", "Soul-Guide Lantern", "Sentinel Totem" };
 
     [Theory]
     [MemberData(nameof(Archetypes))]
@@ -58,22 +58,46 @@ public sealed class GraveyardHateIsHeldTests
         LegalActionEnumerator.ForPriority(ctx, s.Self).Should().Contain(a => IsHate(a), "a reanimation target is in the opponent's graveyard");
     }
 
-    [Fact]
-    public void AReanimationSpellOnTheStack_IsAThreat_EvenWithASmallTarget()
+    /// <summary>A graveyard card with an ability that works there is a threat:
+    /// unearth (activated from the graveyard, CR 702.84a), Squee's cast from
+    /// the graveyard, and the triggers that work from the graveyard. Spells and
+    /// abilities on the stack are judged in real games
+    /// (<c>GraveyardThreatsInAGameTests</c>).</summary>
+    [Theory]
+    [InlineData("Hellspark Elemental")]
+    [InlineData("Scrapwork Mutt")]
+    [InlineData("Priest of Fell Rites")]
+    [InlineData("Mishra's Research Desk")]
+    [InlineData("Squee, Dubious Monarch")]
+    [InlineData("Bloodghast")]
+    [InlineData("Arclight Phoenix")]
+    [InlineData("Vengevine")]
+    [InlineData("Narcomoeba")]
+    [InlineData("Sword of the Meek")]
+    public void ACardThatWorksFromTheGraveyard_IsAThreat_InTheOpponentsGraveyard(string name)
     {
         var (s, ctx) = OpponentsMainPhase();
-        var small = new Creature("Small Thing", "{1}{B}", 2, 2);
-        small.ChangeOwner(s.Opponent);
-        AddToGraveyard(s.Opponent, small);
-        GraveyardHateActivationPolicy.ThreatExists(s.Self, ctx.AllPlayers, ctx.Stack).Should().BeFalse("a 2/2 alone is not worth answering");
-
-        var rites = NamedCardFactory.Create("Unburial Rites", s.Opponent);
-        var spell = new Majik.Core.Spells.Spell(rites, s.Opponent);
-        spell.ChosenTargets.Add(small);
-        ctx.Stack.Push(spell);
-
-        GraveyardHateActivationPolicy.ThreatExists(s.Self, ctx.AllPlayers, ctx.Stack).Should().BeTrue("a spell targeting a graveyard card is answered in response");
+        AddToGraveyard(s.Opponent, Build(name, s.Opponent));
+        GraveyardHateActivationPolicy.ThreatExists(s.Self, ctx.AllPlayers, ctx.Stack).Should().BeTrue($"{name} works from the graveyard");
     }
+
+    [Theory]
+    [InlineData("Grizzly Bears")]
+    [InlineData("Goblin Engineer")]
+    [InlineData("Lightning Bolt")]
+    public void ACardThatDoesNothingFromTheGraveyard_IsNotAThreat(string name)
+    {
+        var (s, ctx) = OpponentsMainPhase();
+        AddToGraveyard(s.Opponent, Build(name, s.Opponent));
+        GraveyardHateActivationPolicy.ThreatExists(s.Self, ctx.AllPlayers, ctx.Stack).Should().BeFalse();
+    }
+
+    private static readonly EmbeddedCardRepository Repo = new();
+
+    /// <summary>As a game builds a deck card: its context factory, with the game's services.</summary>
+    private static ICard Build(string name, Player p) =>
+        NamedCardFactory.TryCreate(name, new CardBuildContext(p, Repo.GetByName(name), GameServices.Scratch()))
+        ?? NamedCardFactory.Create(name, p);
 
     [Fact]
     public void AFlashbackCard_InTheOpponentsGraveyard_IsAThreat_ButNotInTheBotsOwn()

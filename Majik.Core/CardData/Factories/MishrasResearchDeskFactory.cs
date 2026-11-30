@@ -270,7 +270,7 @@ public static class MishrasResearchDeskFactory
             effects: new IEffect[] { unearthEffect },
             // CR 702.85a — "Unearth only as a sorcery." ActionValidator gates
             // activation on the controller's main phase + empty stack.
-            sorcerySpeed: true);
+            sorcerySpeed: true) { ActivatesFrom = Majik.Core.Zones.ZoneType.Graveyard };
 
         card.AddAbility(unearthAbility);
     }

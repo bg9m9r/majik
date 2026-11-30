@@ -127,7 +127,7 @@ public static class TormodsCryptFactory
                     MinTargets: 1,
                     MaxTargets: 1,
                     LegalCandidates: Array.Empty<object>()),
-            });
+            }) { ExilesGraveyardCards = true };
 
         crypt.AddAbility(ability);
 

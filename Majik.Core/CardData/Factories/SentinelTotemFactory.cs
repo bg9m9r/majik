@@ -124,7 +124,7 @@ public static class SentinelTotemFactory
                 AdditionalCost.Tap(totem),
                 AdditionalCost.Sacrifice(totem), // models the self-exile cost; zone move in effect closure
             },
-            effects: new IEffect[] { sweepEffect });
+            effects: new IEffect[] { sweepEffect }) { ExilesGraveyardCards = true };
 
         totem.AddAbility(sweepAbility);
 
