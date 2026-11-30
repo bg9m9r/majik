@@ -141,7 +141,7 @@ public static class GibberingDescentFactory
             $"{CardName}: the active upkeep player loses {LifeLoss} life and discards a card",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 var target = upkeepPlayer;
                 upkeepPlayer = null;
                 if (target == null) return;

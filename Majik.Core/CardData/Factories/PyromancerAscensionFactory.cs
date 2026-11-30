@@ -130,8 +130,7 @@ public static class PyromancerAscensionFactory
             $"{CardName}: put a quest counter on this enchantment",
             () =>
             {
-                // CR 603.6c — leaves-the-battlefield safety: only place
-                // the counter while still on the battlefield.
+                // The counter goes on this enchantment: none once it has left.
                 if (card.Zone != ZoneType.Battlefield) return;
                 Majik.Core.Primitives.Fx.PlaceCounter(card, CounterType.Quest, 1);
             });

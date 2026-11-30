@@ -2337,7 +2337,6 @@ public static class OracleActivatedAbilityBinder
                     {
                         searcher.Zones.Library.RemoveCard(pick);
                         searcher.Zones.Battlefield.AddCard(pick);
-                        pick.SetZone(ZoneType.Battlefield);
                         if (pick is Permanent perm) perm.SetController(searcher);
                     }
                 }

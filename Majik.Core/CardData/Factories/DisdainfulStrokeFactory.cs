@@ -76,11 +76,7 @@ public static class DisdainfulStrokeFactory
                         // CR 202.3 — sample mana value at resolution time
                         // (printed mv + chosen X). Mirrors Spell Snare.
                         var castCard = spell.Card;
-                        var printed = castCard is Card concrete
-                            ? concrete.ManaCostValue.TotalValue
-                            : Majik.Core.ValueObjects.ManaCost.Parse(castCard.ManaCost).TotalValue;
-                        var x = (castCard as Card)?.PendingCastX ?? 0;
-                        var manaValue = printed + x;
+                        var manaValue = Majik.Core.Rules.SpellManaValue.Of(castCard);
 
                         // CR 608.2b — illegal target at resolution (mv < 4) →
                         // effect does nothing for that target.

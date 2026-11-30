@@ -146,8 +146,7 @@ public static class YawgmothsBargainFactory
                     "Yawgmoth's Bargain: draw a card",
                     () =>
                     {
-                        // Functions only from the battlefield (CR 113.6).
-                        if (card.Zone != ZoneType.Battlefield) return;
+                        // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                         var top = owner.Zones.Library.GetCards().FirstOrDefault();
                         if (top == null)

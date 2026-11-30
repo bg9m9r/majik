@@ -109,7 +109,7 @@ public static class StensiaMasqueradeFactory
             $"{CardName}: put a +1/+1 counter on the Vampire that dealt combat damage",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 var vampire = lastDamagingVampire;
                 if (vampire == null) return;
                 if (vampire.Zone != ZoneType.Battlefield) return; // gone since the trigger fired

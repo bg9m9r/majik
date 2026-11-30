@@ -212,12 +212,7 @@ public static class NecrodominanceFactory
                     "Necrodominance: exile top of library + grant cast-from-exile until EOT",
                     () =>
                     {
-                        // Necrodominance only functions while on the battlefield
-                        // (CR 113.6). Guard the effect body too — the cost
-                        // payment has already happened by the time we reach
-                        // here, but a destroyed Necrodominance shouldn't be
-                        // able to keep dredging cards in response.
-                        if (card.Zone != ZoneType.Battlefield) return;
+                        // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                         var top = owner.Zones.Library.GetCards().FirstOrDefault();
                         if (top == null)
@@ -288,7 +283,7 @@ public static class NecrodominanceFactory
             "Necrodominance: you may pay any amount of life, then draw that many cards",
             async (ResolutionContext ctx) =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 var controller = card.Controller;
                 if (controller == null) return;
 

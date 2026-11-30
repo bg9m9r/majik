@@ -31,7 +31,7 @@ namespace Majik.Core.Costs;
 ///   pay {5}?") shares a queue with <see cref="DiscardACardCost"/>'s
 ///   deferred discard-target prompt.
 /// </summary>
-public sealed class DiscardACardOrPayManaAdditionalCost : IAdditionalCost
+public sealed class DiscardACardOrPayManaAdditionalCost : IAddsManaToTotalCost
 {
     /// <summary>The mana required by the pay-mana mode (Lightning Axe: {5}).</summary>
     public static readonly ManaCost ManaAmount = ManaCost.Parse("{5}");
@@ -56,12 +56,12 @@ public sealed class DiscardACardOrPayManaAdditionalCost : IAdditionalCost
     /// after mana abilities are activated; the cast flow gives the caster
     /// the chance to float mana before this check).
     /// </remarks>
-    public bool CanPay(Player caster)
+    public bool CanPay(Player caster) => CanPayToCast(caster, null);
+
+    public bool CanPayToCast(Player caster, ICard? spell)
     {
-        if (caster == null) return false;
-        var hasHandCard = caster.Zones.Hand.GetCards().Any();
-        var hasEnoughMana = caster.ManaPool.Pay(ManaAmount).Success;
-        return hasHandCard || hasEnoughMana;
+        // CR 601.2f — a card to discard, or else the mana joins the total cost.
+        return caster != null;
     }
 
     /// <inheritdoc/>
@@ -89,8 +89,14 @@ public sealed class DiscardACardOrPayManaAdditionalCost : IAdditionalCost
         }
 
         // Mode 2: pay {5}.
-        if (!caster.PayMana(ManaAmount)) return false;
+        // CR 601.2f — the mana joined the total cost (ManaAddedToTotal) and
+        // is paid with it, from lands as well as the pool.
         PaidMana = true;
         return true;
     }
+
+    /// <summary>CR 601.2f — the mana, added to the total cost, when the
+    /// other option cannot be paid.</summary>
+    public ManaCost? ManaAddedToTotal(Player caster, ICard? spell) =>
+        caster != null && !AdditionalCostHand.Without(caster, spell).Any() ? ManaAmount : null;
 }
