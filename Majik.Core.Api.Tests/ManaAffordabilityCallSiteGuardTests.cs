@@ -26,6 +26,7 @@ public sealed class ManaAffordabilityCallSiteGuardTests
         [("Majik.Core/Costs/ActivationMana.cs", "TryAutoSelectSources")] = (4, AutoPay),
         [("Majik.Core/Costs/ActivationMana.cs", "TrySelectSourcesAllowing")] = (3, AnySource),     // prompt or no prompt; CanProduce; an empty answer when only a sacrifice source pays (#3916)
         [("Majik.Core/Costs/ManaPaymentOptions.cs", "TrySelectSourcesAllowing")] = (4, AnySource), // #3916: why auto-pay is unavailable (a sacrifice source, the last life #4023, restricted mana, the source the cost spends)
+        [("Majik.Core/Costs/ManaPaymentOptions.cs", "TryAutoSelectSources")] = (1, AutoPay),                // #4075: what auto-pay will pay beyond tapping, said before paying
         [("Majik.Core/Costs/ManaPaymentCostedSources.cs", "TryAutoSelectSources")] = (1, AutoPay),          // #4023: does auto-pay decline only for the last life?
         [("Majik.Core/Costs/ManaPaymentCostedSources.cs", "TrySelectSourcesAllowing")] = (1, AnySource),   // #4023: ... and do the last-life sources pay?
         [("Majik.Core/Game/SpellCastFlow.cs", "CanPayWithAnySource")] = (1, AnySource),            // escalate pre-check
