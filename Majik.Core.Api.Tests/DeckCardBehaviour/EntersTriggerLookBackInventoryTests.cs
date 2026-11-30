@@ -43,8 +43,6 @@ public sealed class EntersTriggerLookBackInventoryTests
     /// permanent leaves at once. Shrink-only; each names its item.</summary>
     private static readonly Dictionary<string, string> LostAllowed = new(StringComparer.Ordinal)
     {
-        ["Bedlam Reveler"] = "the factory gates the ability on the cast stamp, cleared when it left (#4077)",
-        ["Bringer of the Last Gift"] = "\"if you cast it\" reads the cast stamp, cleared when it left (#4077)",
         ["Gray Merchant of Asphodel"] = "correct: devotion is counted as it resolves, without the Merchant (CR 608.2h); the table has no other black permanent",
         ["Kessig Malcontents"] = "correct: the Humans you control are counted as it resolves (CR 608.2h)",
         ["Munitions Expert"] = "correct: the Goblins you control are counted as it resolves (CR 608.2h)",
@@ -57,6 +55,8 @@ public sealed class EntersTriggerLookBackInventoryTests
         "Plains", "Plains", "Plains", "Plains", "Island", "Island", "Island", "Island",
         "Swamp", "Swamp", "Swamp", "Swamp", "Mountain", "Mountain", "Mountain", "Mountain",
         "Forest", "Forest", "Forest", "Forest", "Wastes", "Wastes", "Wastes", "Wastes",
+        // Room for an eight-mana card and Boomerang.
+        "Island", "Island", "Wastes", "Wastes", "Wastes", "Wastes",
     ];
 
     /// <summary>Something on each side for an enters ability to act on.</summary>
@@ -98,7 +98,7 @@ public sealed class EntersTriggerLookBackInventoryTests
     private static bool IsDuration(string name)
     {
         var text = new EmbeddedCardRepository().GetByName(name)?.OracleText ?? "";
-        return Regex.IsMatch(SelfAsTilde(name, text), @"until\s+~\s+leaves\s+the\s+battlefield", RegexOptions.IgnoreCase);
+        return Regex.IsMatch(SelfAsTilde(name, text), @"until\s+(?:~|this\s+[a-z]+)\s+leaves\s+the\s+battlefield", RegexOptions.IgnoreCase);
     }
 
     /// <summary>Everything a resolving ability can change, except the
@@ -149,7 +149,7 @@ public sealed class EntersTriggerLookBackInventoryTests
         }
 
         await t.RunAsync(Alice);
-        var left = !leaveAtOnce || (moved && bounce.Zone == ZoneType.Graveyard && card.Zone != ZoneType.Battlefield);
+        var left = !leaveAtOnce || (moved && bounce.Zone is not (ZoneType.Hand or ZoneType.Stack) && card.Zone != ZoneType.Battlefield);
         var cast = (leaveAtOnce || card.Zone != ZoneType.Hand) && after != null && left;
         return (cast, before ?? "", after ?? "", string.Join(" / ", t.Problems).Replace('\t', ' ').Replace('\n', ' '));
     }

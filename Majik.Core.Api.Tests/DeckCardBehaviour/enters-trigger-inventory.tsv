@@ -4,39 +4,39 @@ Acidic Slime	kept
 Aether Adept	kept
 Aether Channeler	kept
 Aftermath Analyst	kept
-Arboreal Grazer	no-effect
+Arboreal Grazer	kept
 Architects of Will	no-effect
 Archon of Cruelty	kept
 Asmoranomardicadaistinaculdacar	no-effect
 Atraxa, Grand Unifier	kept
-Augur of Bolas	no-effect
+Augur of Bolas	kept
 Badgermole Cub	kept
-Bandit's Talent	no-effect
-Banishing Light	kept
+Bandit's Talent	kept
+Banishing Light	duration
 Bastion of Remembrance	kept
 Beastbond Outcaster	no-effect
-Bedlam Reveler	lost
+Bedlam Reveler	kept
 Bellowing Crier	kept
 Beza, the Bounding Spring	no-effect
 Big Game Hunter	no-effect
 Blade Splicer	kept
-Bloodhall Priest	kept
+Bloodhall Priest	unmeasured
 Bloodthirsty Adversary	no-effect
 Bloodtithe Harvester	kept
 Boggart Harbinger	no-effect
 Bonny Pall, Clearcutter	no-effect
 Borderland Ranger	kept
-Borrowed Time	kept
-Brain Maggot	no-effect
+Borrowed Time	duration
+Brain Maggot	duration
 Brightglass Gearhulk	no-effect
-Bringer of the Last Gift	lost
+Bringer of the Last Gift	no-effect
 Bristlebud Farmer	kept
-Burglar Rat	no-effect
+Burglar Rat	kept
 Burning-Tree Emissary	no-effect
-Cadaver Imp	not-cast
+Cadaver Imp	kept
 Carrot Cake	kept
-Cartouche of Solidarity	not-cast
-Cast Out	kept
+Cartouche of Solidarity	unmeasured
+Cast Out	duration
 Cauldron Familiar	kept
 Cenote Scout	kept
 Charming Prince	no-effect
@@ -44,20 +44,20 @@ Civic Wayfinder	kept
 Cloudkin Seer	kept
 Cogwork Wrestler	no-effect
 Coiling Oracle	kept
-Conclave Tribunal	kept
+Conclave Tribunal	duration
 Conquering Manticore	no-effect
 Crackling Drake	kept
 Craterhoof Behemoth	no-effect
 Cryptic Coat	kept
-Cultivator Colossus	not-cast
+Cultivator Colossus	unmeasured
 Daring Waverider	no-effect
 Deadshot Minotaur	no-effect
 Deathcap Marionette	kept
 Deceiver Exarch	no-effect
-Deep-Cavern Bat	no-effect
+Deep-Cavern Bat	duration
 Detention Sphere	kept
 Disturbing Mirth	kept
-Dominator Drone	not-cast
+Dominator Drone	unmeasured
 Dredger's Insight	kept
 Dress Down	kept
 Dusk Legion Zealot	kept
@@ -67,45 +67,45 @@ Eldrazi Skyspawner	kept
 Elvish Visionary	kept
 Emrakul's Hatcher	kept
 Emry, Lurker of the Loch	kept
-Endurance	no-effect
+Endurance	kept
 Energy Refractor	kept
 Esika's Chariot	kept
-Eternal Witness	not-cast
-Experimental Synthesizer	differs
+Eternal Witness	kept
+Experimental Synthesizer	kept
 Faerie Seer	no-effect
-Fanatic of the Harrowing	no-effect
+Fanatic of the Harrowing	kept
 Farhaven Elf	kept
-Fblthp, the Lost	kept
-Fear of Missing Out	kept
+Fblthp, the Lost	differs
+Fear of Missing Out	differs
 Felidar Guardian	no-effect
 Felidar Savior	kept
 Felothar, Dawn of the Abzan	kept
 Fierce Empath	no-effect
-Filigree Familiar	differs
+Filigree Familiar	kept
 Flickerwisp	kept
 Floodpits Drowner	kept
 Foundation Breaker	kept
 Frilled Mystic	no-effect
 Frost Lynx	no-effect
-Garruk's Uprising	not-cast
+Garruk's Uprising	unmeasured
 Generous Ent	kept
 Generous Stray	kept
-Geralf's Messenger	differs
+Geralf's Messenger	kept
 Gilded Goose	kept
-Glass Casket	kept
+Glass Casket	duration
 Glimmerlight	kept
 Glint Hawk	kept
 Glint-Nest Crane	no-effect
 Glint-Sleeve Siphoner	no-effect
-Goblin Bushwhacker	not-cast
+Goblin Bushwhacker	unmeasured
 Goblin Dark-Dwellers	no-effect
-Goblin Engineer	no-effect
+Goblin Engineer	kept
 Goblin Instigator	kept
 Goblin Matron	no-effect
 Goblin Ringleader	no-effect
-Grave Scrabbler	not-cast
+Grave Scrabbler	unmeasured
 Grave Titan	kept
-Gravedigger	not-cast
+Gravedigger	kept
 Gray Merchant of Asphodel	lost
 Harbinger of the Tides	no-effect
 Healer of the Glade	kept
@@ -114,36 +114,36 @@ Heliod's Pilgrim	no-effect
 Helpful Hunter	kept
 Hivespine Wolverine	kept
 Hollow Marauder	kept
-Honest Rutstein	not-cast
-Hostile Investigator	no-effect
-Hugs, Grisly Guardian	no-effect
+Honest Rutstein	kept
+Hostile Investigator	differs
+Hugs, Grisly Guardian	kept
 Ice-Fang Coatl	kept
-Ichor Wellspring	differs
-Imperial Recruiter	no-effect
+Ichor Wellspring	kept
+Imperial Recruiter	kept
 Inferno Titan	kept
 Ingot Chewer	kept
 Jadelight Ranger	kept
 Journey to Nowhere	kept
-Keldon Marauders	differs
+Keldon Marauders	kept
 Kessig Malcontents	lost
 Khalni Gem	kept
-Kitchen Finks	differs
-Kitesail Freebooter	no-effect
+Kitchen Finks	kept
+Kitesail Freebooter	duration
 Knight of Autumn	no-effect
 Knight of the White Orchid	no-effect
 Knight-Errant of Eos	no-effect
 Kor Outfitter	no-effect
 Kor Skyfisher	kept
 Kozilek's Predator	kept
-Krang, Master Mind	kept
+Krang, Master Mind	unmeasured
 Kroxa, Titan of Death's Hunger	kept
 Kutzil's Flanker	no-effect
-Lembas	differs
+Lembas	kept
 Leonin Relic-Warder	kept
-Leyline Binding	kept
+Leyline Binding	duration
 Llanowar Visionary	kept
 Lumbering Worldwagon	kept
-Lumra, Bellow of the Woods	not-cast
+Lumra, Bellow of the Woods	unmeasured
 Mabel, Heir to Cragflame	kept
 Mage's Attendant	kept
 Magmatic Hellkite	no-effect
@@ -157,13 +157,13 @@ Merfolk Branchwalker	kept
 Merfolk Trickster	no-effect
 Meteor Golem	kept
 Mob Lookout	kept
-Mogg War Marshal	differs
+Mogg War Marshal	kept
 Moonshaker Cavalry	no-effect
 Muck Drubb	no-effect
 Mulldrifter	kept
 Munitions Expert	lost
 Murasa Sproutling	no-effect
-Murderous Redcap	differs
+Murderous Redcap	kept
 Mutable Explorer	kept
 Myr Battlesphere	kept
 Mystic Snake	no-effect
@@ -182,7 +182,7 @@ Outcaster Greenblade	kept
 Outcaster Trailblazer	no-effect
 Overlord of the Balemurk	kept
 Overlord of the Boilerbilges	kept
-Overlord of the Floodpits	kept
+Overlord of the Floodpits	differs
 Overlord of the Hauntwoods	kept
 Overlord of the Mistmoors	kept
 Patient Naturalist	kept
@@ -193,7 +193,7 @@ Pia and Kiran Nalaar	kept
 Pilgrim's Eye	kept
 Plaguecrafter	kept
 Plumecreed Escort	no-effect
-Portable Hole	kept
+Portable Hole	duration
 Primeval Titan	kept
 Prophetic Prism	kept
 Quantum Riddler	kept
@@ -203,23 +203,23 @@ Rattlechains	no-effect
 Ravenous Chupacabra	kept
 Reckless Bushwhacker	no-effect
 Reclamation Sage	kept
-Recruiter of the Guard	no-effect
+Recruiter of the Guard	kept
 Reflector Mage	kept
 Resolute Reinforcements	kept
-Rest in Peace	no-effect
+Rest in Peace	kept
 Restoration Angel	no-effect
-Revolutionist	no-effect
+Revolutionist	kept
 Riftwing Cloudskate	kept
-Roiling Dragonstorm	kept
+Roiling Dragonstorm	differs
 Roxanne, Starfall Savant	kept
 Rumbling Sentry	no-effect
 Rune-Scarred Demon	kept
 Salt Road Packbeast	kept
-Sanctifier en-Vec	no-effect
+Sanctifier en-Vec	kept
 Sandstorm Salvager	kept
-Sanguine Evangelist	differs
+Sanguine Evangelist	kept
 Satyr Wayfinder	kept
-Scrapwork Mutt	no-effect
+Scrapwork Mutt	kept
 Sea Gate Oracle	kept
 Sea Gate Stormcaller	no-effect
 Seal Away	no-effect
@@ -227,26 +227,26 @@ Seasoned Pyromancer	kept
 Seekers' Squire	kept
 Sentinel Totem	no-effect
 Sentinel of the Nameless City	kept
-Servo Schematic	differs
-Severance Priest	no-effect
+Servo Schematic	kept
+Severance Priest	kept
 Shaman of Spring	kept
 Shaman of the Pack	lost
-Sheltered by Ghosts	not-cast
+Sheltered by Ghosts	unmeasured
 Shriekmaw	kept
 Siege-Gang Commander	kept
 Silvergill Adept	kept
 Simulacrum Synthesizer	no-effect
 Skateboard	no-effect
-Skullcap Snail	no-effect
+Skullcap Snail	kept
 Skyclave Apparition	kept
 Skyscanner	kept
 Slickshot Lockpicker	no-effect
 Sling-Gang Lieutenant	kept
 Snapcaster Mage	no-effect
-Solemn Simulacrum	differs
+Solemn Simulacrum	kept
 Solitary Sanctuary	differs
 Solitude	kept
-Soul-Guide Lantern	no-effect
+Soul-Guide Lantern	kept
 Sower of Temptation	no-effect
 Spell Queller	no-effect
 Spellstutter Sprite	no-effect
@@ -256,47 +256,47 @@ Spinewoods Paladin	kept
 Spirited Companion	kept
 Splash Lasher	kept
 Splitskin Doll	kept
-Spreading Seas	not-cast
+Spreading Seas	unmeasured
 Springbloom Druid	kept
 Spyglass Siren	kept
 Static Prison	no-effect
-Steamcore Scholar	kept
-Stitcher's Supplier	differs
+Steamcore Scholar	differs
+Stitcher's Supplier	kept
 Stockpiling Celebrant	kept
 Stoneforge Mystic	no-effect
 Stormchaser's Talent	kept
 Stormwing Entity	no-effect
 Subtlety	kept
-Sun Titan	no-effect
+Sun Titan	kept
 Suncleanser	no-effect
-Sundering Titan	differs
-Sungold Sentinel	no-effect
+Sundering Titan	kept
+Sungold Sentinel	kept
 Sunpearl Kirin	kept
 Sunspine Lynx	no-effect
-Tersa Lightshatter	no-effect
+Tersa Lightshatter	kept
 Thalia's Lancers	no-effect
 Thalia's Lieutenant	no-effect
-The Goose Mother	no-effect
+The Goose Mother	kept
 The Meathook Massacre	no-effect
 Thought Monitor	kept
-Thought-Knot Seer	no-effect
+Thought-Knot Seer	kept
 Thraben Inspector	kept
-Thragtusk	differs
+Thragtusk	kept
 Thundermaw Hellkite	no-effect
-Thundertrap Trainer	no-effect
+Thundertrap Trainer	kept
 Tidebinder Mage	no-effect
-Tidehollow Sculler	no-effect
+Tidehollow Sculler	kept
 Tinker's Tote	kept
-Tinybones Joins Up	no-effect
+Tinybones Joins Up	kept
 Tishana's Tidebinder	no-effect
 Topiary Stomper	kept
-Touch the Spirit Realm	kept
-Tourach, Dread Cantor	not-cast
-Tribute Mage	no-effect
+Touch the Spirit Realm	duration
+Tourach, Dread Cantor	unmeasured
+Tribute Mage	kept
 Trinket Mage	no-effect
 Twin-Silk Spider	kept
 Urza, Lord High Artificer	no-effect
-Vendilion Clique	no-effect
+Vendilion Clique	kept
 Venser, Shaper Savant	kept
 Vexing Devil	no-effect
 Viashino Pyromancer	kept
@@ -309,7 +309,7 @@ Wall of Omens	kept
 Wary Thespian	no-effect
 Wary Watchdog	no-effect
 Wedding Invitation	kept
-Werefox Bodyguard	kept
+Werefox Bodyguard	duration
 Whirler Rogue	kept
 Whirler Virtuoso	no-effect
 Wicked Wolf	lost
@@ -319,4 +319,4 @@ Witchbane Orb	no-effect
 Witching Well	no-effect
 Wood Elves	no-effect
 Zealous Conscripts	no-effect
-Zoraline, Cosmos Caller	no-effect
+Zoraline, Cosmos Caller	kept
