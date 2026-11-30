@@ -44,8 +44,9 @@ namespace Majik.Core.Keywords;
 ///    (<see cref="Triggers.OnDies"/>):
 ///    <list type="bullet">
 ///    <item>"target artifact creature" (any player's) is a target request,
-///    chosen as the ability is put on the stack (CR 603.3d); with none, the
-///    ability is removed from the stack.</item>
+///    chosen as the ability is put on the stack (CR 603.3d). With no legal
+///    target CR 603.3d removes the ability from the stack; the engine does
+///    not do that for every trigger yet (a class item is filed).</item>
 ///    <item>"you may" is the ability's <see cref="OptionalTriggerPrompt"/>
 ///    (CR 603.5): its controller is asked as it resolves; no does
 ///    nothing.</item>

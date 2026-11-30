@@ -3,6 +3,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Api.Commands;
 using Majik.Core.Cards;
 using Majik.Core.Counters;
+using Majik.Core.Events;
 using Majik.Core.Zones;
 using Xunit;
 
@@ -114,5 +115,36 @@ public sealed class BuildTimeTriggersInAGameTests
         worker.Zone.Should().Be(ZoneType.Graveyard);
         ((Permanent)theirs).Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1, "the chosen target gets the counter");
         ((Permanent)mine).Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
+    }
+
+    /// <summary>CR 702.43a / 122.6 — the counters modular moves are put on the
+    /// target through the game's event bus, so "whenever one or more +1/+1
+    /// counters are put on" abilities see them: one CounterAddedEvent for the
+    /// target, with the amount moved.</summary>
+    [Fact]
+    public async Task ArcboundWorker_Dies_TheMovedCounterIsAnnounced_AsPutOnTheTarget()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Arcbound Worker", "Lightning Bolt"], Battlefield: [.. Lands, "Ornithopter"]),
+            new Seat());
+        var worker = t.In(t.Alice, ZoneType.Hand, "Arcbound Worker");
+        var thopter = t.In(t.Alice, ZoneType.Battlefield, "Ornithopter");
+        var announced = new List<int>();
+        t.Facade.EventBus.Subscribe<CounterAddedEvent>(e =>
+        {
+            if (ReferenceEquals(e.Target, thopter) && e.CounterType == CounterType.PlusOnePlusOne)
+                lock (announced) announced.Add(e.Amount);
+        });
+        t.YesNoAnswer = true;
+        t.PreferTargets.Add(worker.InstanceId);
+        t.PreferTargets.Add(thopter.InstanceId);
+
+        await t.RunAsync(t.InMain(
+            () => LiveTable.Cast(worker),
+            () => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Lightning Bolt"))));
+
+        t.Problems.Should().BeEmpty();
+        ((Permanent)thopter).Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1);
+        lock (announced) announced.Should().Equal(new[] { 1 }, "the moved counter is put on the target through the game's event bus");
     }
 }
