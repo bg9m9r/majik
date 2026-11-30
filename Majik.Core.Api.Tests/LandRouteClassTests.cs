@@ -41,9 +41,6 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
     /// <summary>Shrink-only: lands printing an unconditional "enters tapped" that enter untapped.</summary>
     private static readonly Dictionary<string, string> EntersUntappedDespiteText = new(StringComparer.Ordinal)
     {
-        ["Gateway Plaza"] = "the enters-tapped binder ignores the land because another sentence says \"unless\" (#4031)",
-        ["Rupture Spire"] = "the enters-tapped binder ignores the land because another sentence says \"unless\" (#4031)",
-        ["Transguild Promenade"] = "the enters-tapped binder ignores the land because another sentence says \"unless\" (#4031)",
     };
 
     public enum LineKind { Mana, Activated, Triggered, AsItEnters, Keyword, Static }
