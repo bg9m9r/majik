@@ -136,10 +136,7 @@ public static class MentorOfTheMeekFactory
             $"{CardName}: may pay {{{OptionalManaCost}}} → draw a card",
             async ctx =>
             {
-                // CR 603.6c — Mentor must still be on the battlefield to
-                // fire. activeZones gates the event match; the in-effect
-                // check is defence-in-depth for manual Execute() calls.
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                 var triggerController = card.Controller ?? owner;
 
@@ -147,24 +144,11 @@ public static class MentorOfTheMeekFactory
                 // Agent-less fallback: auto-pay if able (Animation
                 // Module / Lightning Rift posture).
                 var oneGeneric = ManaCost.Zero.AddGenericCost(OptionalManaCost);
-                var agent = ctx.Agent ?? AgentRegistry.Get(triggerController);
-                bool pay;
-                if (agent != null)
-                {
-                    pay = (await agent.ChooseYesNoAsync(
-                        $"Pay {{{OptionalManaCost}}} to draw a card?",
-                        BotIntent.Draw).ConfigureAwait(false));
-                }
-                else
-                {
-                    pay = true;
-                }
-
-                if (!pay) return;
-
-                // CR 117.5 — optional may-pay; trigger fizzles when the
-                // mana isn't available.
-                if (!triggerController.PayMana(oneGeneric)) return;
+                // "You may pay": asked through the one resolution payment (#3952,
+                // CR 605.3a): only when it can be paid, from the pool and untapped sources.
+                if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
+                        PaymentOffer.MayPay(triggerController, oneGeneric, card, "draw a card", BotIntent.Draw), ctx)
+                    .ConfigureAwait(false)) return;
 
                 // CR 121.1 — draw a card. Top of library → hand; empty
                 // library flags SBA loss (CR 704.5b / CR 120.3). Same

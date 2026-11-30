@@ -238,10 +238,11 @@ public static class BedlamRevelerFactory
         // returns false). Active zone is Battlefield — ETB triggers
         // resolve after the permanent has entered (CR 603.6a).
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: discard your hand, then draw {DrawCount} cards (if cast from hand)",
-            () =>
+            rc =>
             {
+                var zonesInPlay = ResolvingGame.Zones(rc, zones);
                 var controller = card.Controller ?? owner;
 
                 // CR 603.6e — re-check the intervening-if at resolve
@@ -261,18 +262,14 @@ public static class BedlamRevelerFactory
                 var hand = controller.Zones.Hand.GetCards().ToList();
                 foreach (var c in hand)
                 {
-                    if (zones != null)
+                    if (zonesInPlay != null)
                     {
-                        zones.MoveCard(c, ZoneType.Hand, ZoneType.Graveyard);
+                        zonesInPlay.MoveCard(c, ZoneType.Hand, ZoneType.Graveyard);
                     }
                     else
                     {
                         controller.Zones.Hand.RemoveCard(c);
                         controller.Zones.Graveyard.AddCard(c);
-                        if (c is Card concreteHandCard)
-                        {
-                            concreteHandCard.SetZone(ZoneType.Graveyard);
-                        }
                     }
                 }
 

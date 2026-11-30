@@ -47,6 +47,12 @@ public class TriggeredAbility : ITriggeredAbility
     private IReadOnlyList<Game.DamageAllocation>? _chosenDamageDivision;
 
     public Guid Id { get; }
+
+    /// <summary>The keyword ability whose trigger this is (CR 702.108 Prowess,
+    /// 702.93 Undying, 702.74 Evoke), set by the keyword's builder, so the
+    /// keyword binder never wires it twice (#3839). Null for other triggers.</summary>
+    public string? KeywordName { get; set; }
+
     public Player Controller { get; }
     public DateTime Timestamp { get; }
     public object Source { get; }
@@ -118,6 +124,14 @@ public class TriggeredAbility : ITriggeredAbility
     public OptionalTriggerPrompt? OptionalPrompt { get; }
 
     /// <summary>
+    /// CR 603.12 — a reflexive trigger, fired by an action taken while another
+    /// ability resolved (<see cref="ReflexiveTrigger"/>). It is removed rather
+    /// than put on the stack when it needs a target and none can be chosen
+    /// (CR 603.3d).
+    /// </summary>
+    public bool IsReflexive { get; init; }
+
+    /// <summary>
     /// The mode index(es) chosen by the controller's agent for this modal
     /// trigger (CR 700.2d). Populated by <see cref="SetChosenModes"/> before
     /// the ability is pushed onto the stack; threaded into
@@ -178,6 +192,78 @@ public class TriggeredAbility : ITriggeredAbility
     /// read it at resolution off <see cref="ResolutionContext.TriggeringPlayer"/>.
     /// </summary>
     public void SetTriggeringPlayer(Player? player) => TriggeringPlayer = player;
+
+    /// <summary>
+    /// CR 400.7 — the zone-change count of the ability's source card at the
+    /// moment the ability triggered (stamped by
+    /// <see cref="TriggerManager.EvaluateTriggers"/>). A source that has left
+    /// its zone since is a new object, even if it is back on the battlefield
+    /// (flickered in response), and an effect that acts for "this permanent"
+    /// can tell (<see cref="ResolutionContext.SourceIsTheObjectThatTriggered"/>).
+    /// Null when the source is not a card or the ability was resolved without
+    /// triggering (a unit test resolving it directly).
+    /// <para>CR 603.3 — the engine puts the same ability object on the stack
+    /// once per firing, so the stamp is kept per firing: each firing's stamp
+    /// waits in order until that firing is put on the stack, is then held for
+    /// its stack entry, and is made current again as that entry is popped to
+    /// resolve. A flickered source's old firing therefore still sees the old
+    /// object even after the new object's firing re-stamped the ability.</para>
+    /// </summary>
+    public int? SourceZoneChangesWhenTriggered { get; private set; }
+
+    private readonly Queue<int?> _firingStamps = new();
+    private readonly Dictionary<Guid, int?> _entryStamps = new();
+
+    /// <summary>Stamp <see cref="SourceZoneChangesWhenTriggered"/> as the
+    /// ability triggers; <paramref name="waitsForTheStack"/> when this firing
+    /// is queued to be put on the stack.</summary>
+    internal void NoteSourceWhenTriggered(bool waitsForTheStack)
+    {
+        SourceZoneChangesWhenTriggered = (Source as Cards.Card)?.ZoneChangeCount;
+        if (waitsForTheStack) lock (_firingStamps) _firingStamps.Enqueue(SourceZoneChangesWhenTriggered);
+    }
+
+    /// <summary>The queued firings were dropped without reaching the stack.</summary>
+    internal void ForgetQueuedFirings()
+    {
+        lock (_firingStamps) _firingStamps.Clear();
+    }
+
+    /// <summary>A firing was put on the stack as entry <paramref name="entryId"/>.</summary>
+    internal void OnPutOnStack(Guid entryId)
+    {
+        lock (_firingStamps)
+        {
+            if (_firingStamps.Count > 0) _entryStamps[entryId] = _firingStamps.Dequeue();
+        }
+    }
+
+    /// <summary>Stack entry <paramref name="entryId"/> was removed without
+    /// resolving (countered): its firing's stamp is dropped.</summary>
+    internal void ForgetStackEntry(Guid entryId)
+    {
+        lock (_firingStamps) _entryStamps.Remove(entryId);
+    }
+
+    /// <summary>Stack entry <paramref name="entryId"/> left the stack (to
+    /// resolve): its firing's stamp is the current one.</summary>
+    internal void OnTakenFromStack(Guid entryId)
+    {
+        lock (_firingStamps)
+        {
+            if (_entryStamps.Remove(entryId, out var stamp)) SourceZoneChangesWhenTriggered = stamp;
+        }
+    }
+
+    /// <summary>
+    /// CR 610.3 — not a triggered ability in the rules' sense: the one-shot
+    /// effect an "until" duration creates, performed immediately after its event
+    /// (the return of a card exiled "until this leaves the battlefield"). It
+    /// never goes on the stack, so no player can respond to it:
+    /// <see cref="TriggerManager.EvaluateTriggers"/> resolves it as the event
+    /// happens. Built by <see cref="Primitives.ExileUntilSourceLeaves"/>.
+    /// </summary>
+    public bool ResolvesAtOnce { get; init; }
 
     public TriggeredAbility(
         object source,
@@ -262,7 +348,7 @@ public class TriggeredAbility : ITriggeredAbility
             activeWhen: ActiveWhen,
             modeRequest: ModeRequest,
             damageDivision: DamageDivision,
-            optionalPrompt: OptionalPrompt);
+            optionalPrompt: OptionalPrompt) { IsReflexive = IsReflexive, ResolvesAtOnce = ResolvesAtOnce };
 
     /// <summary>
     /// Store the targets chosen by the controller's agent. Called by
@@ -303,7 +389,7 @@ public class TriggeredAbility : ITriggeredAbility
             return false;
         }
 
-        if (Source is ICard card && !ActiveZones.Contains(card.Zone))
+        if (Source is ICard card && !ActiveZones.Contains(card.Zone) && !LooksBackAtItsOwnLeave(e, card))
         {
             return false;
         }
@@ -319,6 +405,18 @@ public class TriggeredAbility : ITriggeredAbility
     }
 
     public bool CanBePutOnStack() => InterveningIf?.Invoke() ?? true;
+
+    /// <summary>
+    /// CR 603.10a — a leaves-the-battlefield ability "looks back in time": it
+    /// triggers on its own source leaving the battlefield, though the source
+    /// is no longer there when the move is announced ("When this creature
+    /// leaves the battlefield", "When this creature dies"). #3929.
+    /// </summary>
+    private bool LooksBackAtItsOwnLeave(GameEvent e, ICard card) =>
+        e is CardMovedEvent { FromZone: ZoneType.Battlefield } left
+        && left.ToZone != ZoneType.Battlefield
+        && ReferenceEquals(left.Card, card)
+        && ActiveZones.Contains(ZoneType.Battlefield);
 
     public void Resolve() => ResolveAsync(null, null).GetAwaiter().GetResult();
 
@@ -350,6 +448,7 @@ public class TriggeredAbility : ITriggeredAbility
             with
             {
                 TriggeringPlayer = TriggeringPlayer,
+                SourceZoneChangesWhenTriggered = SourceZoneChangesWhenTriggered,
                 ChosenModes = _chosenModes,
                 DamageDivision = _chosenDamageDivision,
             };

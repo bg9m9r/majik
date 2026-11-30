@@ -108,13 +108,14 @@ public static class InkmothNexusFactory
         // {1}: Until EOT, becomes 1/1 Phyrexian Insect artifact creature
         // with flying and infect. It's still a land.
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: become a 1/1 Phyrexian Insect artifact creature " +
             "with flying and infect until end of turn",
-            () =>
+            rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
-                effects.Register(new InkmothAnimateLandEffect(land));
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
+                effectsInPlay.Register(new InkmothAnimateLandEffect(land));
             });
 
         land.AddAbility(new ActivatedAbility(
@@ -164,6 +165,7 @@ public sealed class InkmothAnimateLandEffect : ContinuousEffect
     public InkmothAnimateLandEffect(Land target)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
     }
 
     /// <summary>The animated land.</summary>

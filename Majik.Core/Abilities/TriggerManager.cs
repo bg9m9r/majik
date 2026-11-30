@@ -194,7 +194,49 @@ public class TriggerManager
             throw new ArgumentNullException(nameof(ability));
         }
 
+        Queue(ability);
+    }
+
+    /// <summary>
+    /// Queue a triggered ability that has just triggered. CR 400.7 — its
+    /// source's current object is stamped first, so the ability can tell at
+    /// resolution whether that object is still the one it triggered for. CR
+    /// 610.3 — an "until" duration's return (<see cref="TriggeredAbility.ResolvesAtOnce"/>)
+    /// is not queued: it happens at once, without the stack. If the event
+    /// happened while a spell or ability is resolving, it happens right after
+    /// that object finishes resolving, before anyone gets priority (an Oblivion
+    /// Stone destroying a Banishing Light does not return the exiled card into
+    /// its own unfinished "destroy each nonland permanent"). Returns whether
+    /// the ability was queued.
+    /// </summary>
+    private bool Queue(ITriggeredAbility ability)
+    {
+        if (ability is TriggeredAbility stamped)
+        {
+            stamped.NoteSourceWhenTriggered(waitsForTheStack: !stamped.ResolvesAtOnce);
+            if (stamped.ResolvesAtOnce)
+            {
+                if (_stack.CurrentlyResolving != null) _atOnceAfterResolution.Add(stamped);
+                else stamped.Resolve();
+                return false;
+            }
+        }
         _pending.Add(ability);
+        return true;
+    }
+
+    // CR 610.3 — "until" returns whose event happened during a resolution;
+    // made once that object has finished resolving.
+    private readonly List<TriggeredAbility> _atOnceAfterResolution = new();
+
+    private void MakeReturnsAfterResolution()
+    {
+        while (_atOnceAfterResolution.Count > 0 && _stack.CurrentlyResolving == null)
+        {
+            var next = _atOnceAfterResolution[0];
+            _atOnceAfterResolution.RemoveAt(0);
+            next.Resolve();
+        }
     }
 
     public void UnregisterTriggeredAbility(ITriggeredAbility ability)
@@ -206,6 +248,7 @@ public class TriggerManager
 
         RemoveAbility(ability);
         _pending.RemoveAll(t => ReferenceEquals(t, ability));
+        (ability as TriggeredAbility)?.ForgetQueuedFirings();
     }
 
     /// <summary>
@@ -279,7 +322,7 @@ public class TriggerManager
                 continue;
             }
 
-            _pending.Add(ability);
+            if (!Queue(ability)) continue;
 
             // CR 603.7 — a one-shot delayed trigger fires exactly once, so it
             // auto-unregisters here. A turn-scoped REPEATING delayed trigger
@@ -351,7 +394,7 @@ public class TriggerManager
                 continue;
             }
 
-            _pending.Add(ability);
+            if (!Queue(ability)) continue;
         }
     }
 
@@ -490,6 +533,15 @@ public class TriggerManager
                     }
                     ta.SetChosenTargets(collected);
 
+                    // CR 603.3d — a reflexive trigger (CR 603.12) that needs a
+                    // target and has no legal one is removed from the stack.
+                    if (ta.IsReflexive && Enumerable.Range(0, ta.TargetRequests.Count)
+                            .Any(i => ta.TargetRequests[i].MinTargets > 0
+                                && (i >= collected.Count || collected[i].Count < ta.TargetRequests[i].MinTargets)))
+                    {
+                        continue;
+                    }
+
                     // CR 601.2d / CR 119.4 — for a "deals N damage divided as
                     // you choose among …" TRIGGERED ability (Inferno Titan's
                     // enters-or-attacks trigger, Fury's ETB), prompt the
@@ -580,7 +632,9 @@ public class TriggerManager
     {
         if (_abilities.Count > 0) _abilitiesDirty = true;
         _abilities.Clear();
+        foreach (var dropped in _pending.OfType<TriggeredAbility>()) dropped.ForgetQueuedFirings();
         _pending.Clear();
+        _atOnceAfterResolution.Clear();
         _boundCards.Clear();
     }
 
@@ -591,6 +645,10 @@ public class TriggerManager
         {
             return;
         }
+
+        // CR 610.3 — the resolving object has finished (StackObjectResolvedEvent
+        // is announced after it): make the "until" returns it caused.
+        if (_atOnceAfterResolution.Count > 0 && _stack.CurrentlyResolving == null) MakeReturnsAfterResolution();
 
         if (e is CardMovedEvent moved)
         {
@@ -606,25 +664,47 @@ public class TriggerManager
             }
             if (_boundCards.Contains(moved.Card))
             {
-                SyncCardRegistration(moved.Card);
+                // CR 603.10a — a card leaving the battlefield keeps its
+                // battlefield abilities registered for this one event, so its
+                // own leaves-the-battlefield and dies abilities look back
+                // (TriggeredAbility.IsTriggered); they go right after.
+                var lookBack = moved.FromZone == ZoneType.Battlefield && moved.ToZone != ZoneType.Battlefield;
+                var leaving = SyncCardRegistration(moved.Card, deferRemoval: lookBack);
+                EvaluateTriggers(e);
+                // A handler may have put it back already (undying, a flicker):
+                // keep what is active in the zone it is in now.
+                foreach (var ability in leaving)
+                    if (!ability.ActiveZones.Contains(moved.Card.Zone)) RemoveAbility(ability);
+                return;
             }
         }
 
         EvaluateTriggers(e);
     }
 
-    private void SyncCardRegistration(ICard card)
+    private void SyncCardRegistration(ICard card) => SyncCardRegistration(card, deferRemoval: false);
+
+    /// <summary>Register the card's triggered abilities for the zone it is
+    /// in; returns the ones to unregister when <paramref name="deferRemoval"/>
+    /// (otherwise unregisters them).</summary>
+    private List<ITriggeredAbility> SyncCardRegistration(ICard card, bool deferRemoval)
     {
+        var deferred = new List<ITriggeredAbility>();
         foreach (var ability in card.Abilities.OfType<ITriggeredAbility>())
         {
             if (ability.ActiveZones.Contains(card.Zone))
             {
                 AddAbility(ability);
             }
+            else if (deferRemoval)
+            {
+                deferred.Add(ability);
+            }
             else
             {
                 RemoveAbility(ability);
             }
         }
+        return deferred;
     }
 }

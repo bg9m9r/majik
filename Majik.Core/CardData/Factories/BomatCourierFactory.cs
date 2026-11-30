@@ -158,9 +158,9 @@ public static class BomatCourierFactory
         // CreatureAttacksEvent for this card. Active zone is Battlefield —
         // a creature only attacks from the battlefield.
         // ----------------------------------------------------------------
-        var attackEffect = new Effect(
+        var attackEffect = Effect.WithContext(
             $"{CardName}: exile the top card of your library face down",
-            () => ResolveAttackExile(card, owner, state, zones));
+            rc => ResolveAttackExile(card, owner, state, ResolvingGame.Zones(rc, zones)));
 
         var attackTrigger = new TriggeredAbility(
             source: card,
@@ -176,9 +176,9 @@ public static class BomatCourierFactory
         // CR 602.1 — "{R}, Discard your hand, Sacrifice this creature: Put
         // all cards exiled with this creature into their owners' hands."
         // ----------------------------------------------------------------
-        var returnEffect = new Effect(
+        var returnEffect = Effect.WithContext(
             $"{CardName}: put all cards exiled with this creature into their owners' hands",
-            () => ResolveReturnExiled(state, zones));
+            ctx => ResolveReturnExiled(state, ResolvingGame.Zones(ctx, zones)));
 
         var ability = new ActivatedAbility(
             source: card,
@@ -226,7 +226,6 @@ public static class BomatCourierFactory
         {
             controller.Zones.Library.RemoveCard(top);
             controller.Zones.Exile.AddCard(top);
-            top.SetZone(ZoneType.Exile);
             (top as Card)?.MarkExiledFaceDown(System.Array.Empty<Player>());
         }
 
@@ -339,7 +338,6 @@ internal sealed class DiscardYourHandCost : ICost
             {
                 player.Zones.Hand.RemoveCard(c);
                 player.Zones.Graveyard.AddCard(c);
-                if (c is Card concrete) concrete.SetZone(ZoneType.Graveyard);
             }
         }
     }

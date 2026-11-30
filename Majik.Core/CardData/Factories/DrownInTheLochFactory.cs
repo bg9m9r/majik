@@ -13,40 +13,28 @@ namespace Majik.Core.CardData.Factories;
 /// <summary>
 /// Named-card factory for Drown in the Loch (Throne of Eldraine, {U}{B}).
 ///
-/// Instant. Oracle text (as specified by the implementation brief —
-/// the printed Eldraine card uses a fixed mv-3 gate; this engine spec
-/// models it as a graveyard-derived X so the cap scales with the
-/// opponent's graveyard depth):
-///   "Choose one. X is the largest mana value among cards in opponents'
-///    graveyards.
-///     • Counter target spell with mana value X or less.
-///     • Destroy target creature with mana value X or less."
+/// Instant. Oracle text:
+///   "Choose one —
+///     • Counter target spell with mana value less than or equal to the
+///       number of cards in its controller's graveyard.
+///     • Destroy target creature with mana value less than or equal to the
+///       number of cards in its controller's graveyard."
 ///
-/// CR 700.2d — modal "Choose one" spell. Both modes take a single
-/// target; <see cref="TargetRequest.MinTargets"/> is 0 so the unchosen
-/// mode's slot doesn't gate the cast (mirrors
-/// <see cref="ArchmagesCharmFactory"/> / <see cref="CrypticCommandFactory"/>).
+/// CR 700.2d — modal "Choose one" spell. Each mode's target request carries
+/// its <see cref="TargetRequest.ModeIndex"/>, so only the chosen mode's
+/// target is asked for, and a mode with no legal target can't be chosen
+/// (CR 700.2a, 601.2c).
 ///
-/// X is computed at resolution time from
-/// <see cref="ChosenSpellParams.AllPlayers"/> — the largest
-/// <see cref="ICard.ManaCostValue"/>.<see cref="ValueObjects.ManaCost.TotalValue"/>
-/// across every card in any opponent's graveyard. If
-/// <see cref="ChosenSpellParams.AllPlayers"/> isn't supplied (shape-only
-/// callers) X defaults to 0 and both modes' gates collapse to "mv ≤ 0",
-/// which means only zero-cost targets are affected — lossy but matches
-/// the dispatcher posture used by Cryptic Command / Archmage's Charm.
+/// CR 115.1 / 601.2c — the mana value limit is part of the target
+/// description: only a spell or creature whose mana value is at most the
+/// number of cards in its controller's graveyard is offered. CR 608.2b —
+/// the limit is checked again on resolution; a target that no longer meets
+/// it is illegal and the spell does nothing.
 ///
-/// CR 608.2b — illegal-target check at resolution. The mv-≤-X gate is
-/// enforced inside the resolve closure (the engine's target prompt
-/// doesn't yet support "mana value ≤ X" filters), so an over-cost
-/// target picked at cast time no-ops cleanly.
-///
-/// CR 701.5 — counter via <see cref="OracleSpellBinder.RemoveFromStack"/>
-/// + zone move to graveyard. CR 701.7 — destroy via
+/// CR 701.6 — counter via <see cref="Fx.Counter"/>. CR 701.7 — destroy via
 /// <see cref="OracleSpellBinder.MoveToGraveyard(ICard, ZoneMoveReason)"/>
-/// with <see cref="Majik.Core.Zones.ZoneMoveReason.Destroy"/>, which
-/// honours Indestructible (CR 702.12) and any active regeneration shield
-/// (CR 701.15).
+/// with <see cref="ZoneMoveReason.Destroy"/>, which honours indestructible
+/// (CR 702.12) and regeneration (CR 701.15).
 /// </summary>
 [CardName("Drown in the Loch")]
 public static class DrownInTheLochFactory
@@ -76,38 +64,25 @@ public static class DrownInTheLochFactory
     /// <summary>Printed mode labels, in oracle order.</summary>
     public static IReadOnlyList<string> Modes => new[]
     {
-        "Counter target spell with mana value X or less.",
-        "Destroy target creature with mana value X or less.",
+        "Counter target spell with mana value less than or equal to the number of cards in its controller's graveyard.",
+        "Destroy target creature with mana value less than or equal to the number of cards in its controller's graveyard.",
     };
 
-    /// <summary>
-    /// Compute X — the largest mana value among cards in any
-    /// opponent's graveyard. Returns 0 when no opponents are visible or
-    /// every opponent graveyard is empty.
-    /// </summary>
-    public static int ComputeX(Player caster, IReadOnlyList<Player>? allPlayers)
+    /// <summary>Whether <paramref name="card"/>'s mana value is at most the
+    /// number of cards in its controller's graveyard.</summary>
+    public static bool WithinItsControllersGraveyard(ICard card)
     {
-        if (allPlayers == null) return 0;
-
-        var max = 0;
-        foreach (var p in allPlayers)
-        {
-            if (ReferenceEquals(p, caster)) continue;
-            foreach (var card in p.Zones.Graveyard.GetCards())
-            {
-                if (card is not Card concrete) continue;
-                var mv = concrete.ManaCostValue.TotalValue;
-                if (mv > max) max = mv;
-            }
-        }
-        return max;
+        ArgumentNullException.ThrowIfNull(card);
+        var controller = card.Controller ?? card.Owner;
+        var limit = controller?.Zones.Graveyard.Count ?? 0;
+        var manaValue = card is Card concrete ? concrete.ManaCostValue.TotalValue : 0;
+        return manaValue <= limit;
     }
 
     /// <summary>
     /// Build the SpellDefinition for Drown in the Loch. The caller
     /// resolves targets through <paramref name="targetResolver"/>
-    /// (typically a <c>StackResolver</c>) and supplies the live
-    /// <paramref name="stack"/> for the counter mode.
+    /// (chosen target → live game object).
     /// </summary>
     public static SpellDefinition BuildDefinition(
         Player caster,
@@ -117,38 +92,32 @@ public static class DrownInTheLochFactory
         ArgumentNullException.ThrowIfNull(caster);
         ArgumentNullException.ThrowIfNull(targetResolver);
 
-        // CR 601.2c — emit a target request per mode that takes a
-        // target. MinTargets=0 so unchosen modes don't gate the cast.
         var targetRequests = new[]
         {
-            // Mode 0 — counter target spell (mv ≤ X resolution gate).
-            // Agent-prompt MVP: gatherer enumerates the live stack so the
-            // agent ranks among the actual spells in flight (Counter intent
-            // picks the most-expensive entry).
             new TargetRequest(
-                "target spell",
-                MinTargets: 0,
+                "target spell with mana value less than or equal to the number of cards in its controller's graveyard",
+                MinTargets: 1,
                 MaxTargets: 1,
                 LegalCandidates: Array.Empty<object>(),
                 Intent: BotIntent.Counter,
                 CandidateGatherer: ctx => ctx.Stack.GetAll()
-                    .OfType<Majik.Core.Spells.ISpell>()
+                    .OfType<ISpell>()
+                    .Where(s => WithinItsControllersGraveyard(s.Card))
                     .Cast<object>()
-                    .ToList()),
-            // Mode 1 — destroy target creature (mv ≤ X resolution gate).
-            // Agent-prompt MVP: enumerate every creature on the battlefield;
-            // Removal intent ranks opponent's biggest threat first.
+                    .ToList(),
+                ModeIndex: ModeCounter),
             new TargetRequest(
-                "target creature",
-                MinTargets: 0,
+                "target creature with mana value less than or equal to the number of cards in its controller's graveyard",
+                MinTargets: 1,
                 MaxTargets: 1,
                 LegalCandidates: Array.Empty<object>(),
                 Intent: BotIntent.Removal,
                 CandidateGatherer: ctx => ctx.AllPlayers
                     .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .OfType<Creature>()
+                    .Where(c => c.HasType(CardType.Creature) && WithinItsControllersGraveyard(c))
                     .Cast<object>()
-                    .ToList()),
+                    .ToList(),
+                ModeIndex: ModeDestroy),
         };
 
         return new SpellDefinition(
@@ -162,8 +131,6 @@ public static class DrownInTheLochFactory
             },
             EffectFactory: p =>
             {
-                // Honour either the multi-pick list (first entry wins
-                // for Choose-one) or the legacy scalar ModeIndex.
                 var indices = p.ModeIndexes is { Count: > 0 } list
                     ? list
                     : (p.ModeIndex.HasValue ? new[] { p.ModeIndex.Value } : Array.Empty<int>());
@@ -179,10 +146,10 @@ public static class DrownInTheLochFactory
                     switch (raw)
                     {
                         case ModeCounter:
-                            effectsOut.Add(BuildCounterEffect(caster, p, targetResolver, stack));
+                            effectsOut.Add(BuildCounterEffect(p, targetResolver, stack));
                             break;
                         case ModeDestroy:
-                            effectsOut.Add(BuildDestroyEffect(caster, p, targetResolver));
+                            effectsOut.Add(BuildDestroyEffect(p, targetResolver));
                             break;
                     }
                 }
@@ -190,50 +157,36 @@ public static class DrownInTheLochFactory
             });
     }
 
+    private static object? Target(ChosenSpellParams p, int mode, Func<object, object> resolver)
+    {
+        if (p.Targets.Count <= mode) return null;
+        var slot = p.Targets[mode];
+        return slot.Count == 0 ? null : resolver(slot[0]);
+    }
+
     private static IEffect BuildCounterEffect(
-        Player caster,
         ChosenSpellParams p,
         Func<object, object> resolver,
         Majik.Core.Stack.Stack? stack) =>
-        Fx.Inline("Drown in the Loch — counter target spell with mv ≤ X", () =>
+        Majik.Core.Abilities.Effect.WithContext("Drown in the Loch — counter target spell", rc =>
         {
-            if (stack == null) return;
-            if (p.Targets.Count <= ModeCounter) return;
-            var slot = p.Targets[ModeCounter];
-            if (slot.Count == 0) return;
-            var resolved = resolver(slot[0]);
-            if (resolved is not ISpell spell) return;
-            if (spell.Card is not Card spellCard) return;
-
-            // CR 608.2b — mv-≤-X gate at resolution. X comes from the
-            // current opponent-graveyard scan (CR 700.2g — modes evaluate
-            // against game state at resolution, not declaration).
-            var x = ComputeX(caster, p.AllPlayers);
-            if (spellCard.ManaCostValue.TotalValue > x) return;
-
-            // CR 701.5 — counter → top of graveyard via the shared facade.
-            Fx.Counter(stack, spell);
+            var stackInPlay = ResolvingGame.Stack(rc, stack);
+            if (stackInPlay == null) return;
+            if (Target(p, ModeCounter, resolver) is not ISpell spell) return;
+            // CR 608.2b — the limit is checked again on resolution.
+            if (!WithinItsControllersGraveyard(spell.Card)) return;
+            Fx.Counter(stackInPlay, spell);
         });
 
     private static IEffect BuildDestroyEffect(
-        Player caster,
         ChosenSpellParams p,
         Func<object, object> resolver) =>
-        Fx.Inline("Drown in the Loch — destroy target creature with mv ≤ X", () =>
+        Fx.Inline("Drown in the Loch — destroy target creature", () =>
         {
-            if (p.Targets.Count <= ModeDestroy) return;
-            var slot = p.Targets[ModeDestroy];
-            if (slot.Count == 0) return;
-            var resolved = resolver(slot[0]);
-            if (resolved is not Creature creature) return;
-
-            // CR 608.2b — mv-≤-X gate at resolution.
-            var x = ComputeX(caster, p.AllPlayers);
-            if (creature.ManaCostValue.TotalValue > x) return;
-
-            // CR 701.7 — destroy → owner's graveyard. Indestructible
-            // (CR 702.12) and regeneration (CR 701.15) handled via the
-            // Destroy-reason gate in OracleSpellBinder.MoveToGraveyard.
-            OracleSpellBinder.MoveToGraveyard(creature, Majik.Core.Zones.ZoneMoveReason.Destroy);
+            if (Target(p, ModeDestroy, resolver) is not ICard creature) return;
+            if (creature.Zone != ZoneType.Battlefield || !creature.HasType(CardType.Creature)) return;
+            // CR 608.2b — the limit is checked again on resolution.
+            if (!WithinItsControllersGraveyard(creature)) return;
+            OracleSpellBinder.MoveToGraveyard(creature, ZoneMoveReason.Destroy);
         });
 }

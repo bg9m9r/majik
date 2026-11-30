@@ -190,9 +190,9 @@ public static class DaiLiIndoctrinationFactory
         Func<object, object> resolver,
         IPlayerAgent? agent,
         IEventBus? eventBus) =>
-        new Effect(
+        Effect.WithContext(
             $"{CardName} — reveal hand → caster picks a nonland permanent → discard",
-            () =>
+            rc =>
             {
                 if (p.Targets.Count <= ModeDiscard) return;
                 var slot = p.Targets[ModeDiscard];
@@ -202,7 +202,7 @@ public static class DaiLiIndoctrinationFactory
                 if (resolver(slot[0]) is not Player victim) return;
 
                 // CR 701.16 — reveal the hand.
-                using var revealedHand = RevealHelper.RevealHand(eventBus, victim, CardName);
+                using var revealedHand = RevealHelper.RevealHand(ResolvingGame.EventBus(rc, eventBus), victim, CardName);
 
                 // CR 700.2 — "You choose a nonland permanent card from it."
                 // Permanent types (CR 110.4): artifact, battle, creature,
@@ -260,9 +260,9 @@ public static class DaiLiIndoctrinationFactory
         ChosenSpellParams p,
         Func<object, object> resolver,
         ContinuousEffectsService? continuousEffects) =>
-        new Effect(
+        Effect.WithContext(
             $"{CardName} — Earthbend {EarthbendAmount} (animate target land you control)",
-            () =>
+            rc =>
             {
                 if (p.Targets.Count <= ModeEarthbend) return;
                 var slot = p.Targets[ModeEarthbend];
@@ -275,6 +275,6 @@ public static class DaiLiIndoctrinationFactory
                 // CR 701.59 — Earthbend 2. The live CES drives the animate
                 // continuous effect; EarthbendAction falls back to the land's
                 // ActiveEffects when continuousEffects is null.
-                EarthbendAction.Apply(land, caster, EarthbendAmount, continuousEffects);
+                EarthbendAction.Apply(land, caster, EarthbendAmount, ResolvingGame.Effects(rc, continuousEffects));
             });
 }

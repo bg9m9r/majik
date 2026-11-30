@@ -129,13 +129,13 @@ public static class OriginSpellbombFactory
         // sacrifice is performed by the effect closure (AdditionalCost.Pay
         // is a stub — same posture as Nihil / Aether Spellbomb).
         // ----------------------------------------------------------------
-        var tokenEffect = new Effect(
+        var tokenEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 colorless Myr artifact creature token + sac self",
-            () =>
+            rc =>
             {
                 // Sacrifice payment stub: move spellbomb Battlefield → Graveyard.
                 SacrificeSelf(spellbomb, owner);
-                CreateMyrToken(spellbomb, owner, zones);
+                CreateMyrToken(spellbomb, owner, ResolvingGame.Zones(rc, zones));
             });
 
         var tokenAbility = new ActivatedAbility(
@@ -165,14 +165,15 @@ public static class OriginSpellbombFactory
         // ----------------------------------------------------------------
         var diesEffect = new Effect(
             $"{CardName}: may pay {{W}} to draw a card",
-            () =>
+            async ctx =>
             {
                 // "You may pay {W}. If you do, draw a card."
                 // v1 auto-accepts when the pool has the mana.
                 var cost = ManaCost.Parse("{W}");
-                if (!owner.ManaPool.CanPay(cost)) return;
-
-                owner.PayMana(cost);
+                // "You may pay": through the one resolution payment (#3952, CR 605.3a).
+                if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
+                        Majik.Core.Players.Agents.PaymentOffer.MayPay(owner, cost, spellbomb, "draw a card", Majik.Core.Cards.BotIntent.Draw), ctx)
+                    .ConfigureAwait(false)) return;
 
                 var top = owner.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null)

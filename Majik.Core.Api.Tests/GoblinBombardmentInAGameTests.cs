@@ -8,6 +8,8 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
 
+using Majik.Core.Api.Tests.DeckCardBehaviour;
+
 namespace Majik.Core.Api.Tests;
 
 /// <summary>
@@ -32,9 +34,9 @@ public sealed class GoblinBombardmentInAGameTests
             cardRepo: Repo);
         var alice = facade.Alice;
         var bob = facade.Bob;
-        var bombardment = OntoBattlefield(alice, "Goblin Bombardment");
-        var fodder = OntoBattlefield(alice, "Memnite");
-        var bears = (Creature)OntoBattlefield(bob, "Grizzly Bears");
+        var bombardment = OntoBattlefield(facade, alice, "Goblin Bombardment");
+        var fodder = OntoBattlefield(facade, alice, "Memnite");
+        var bears = (Creature)OntoBattlefield(facade, bob, "Grizzly Bears");
 
         await facade.StartAsync();
         facade.GetState().Phase.Should().Be(StepStateType.PreCombatMain.ToString());
@@ -67,8 +69,8 @@ public sealed class GoblinBombardmentInAGameTests
             cardRepo: Repo);
         var alice = facade.Alice;
         var bob = facade.Bob;
-        var bombardment = OntoBattlefield(alice, "Goblin Bombardment");
-        OntoBattlefield(alice, "Memnite");
+        var bombardment = OntoBattlefield(facade, alice, "Goblin Bombardment");
+        OntoBattlefield(facade, alice, "Memnite");
 
         await facade.StartAsync();
         var life = bob.LifeTotal;
@@ -90,9 +92,9 @@ public sealed class GoblinBombardmentInAGameTests
             cardRepo: Repo);
         var alice = facade.Alice;
         var bob = facade.Bob;
-        var bombardment = OntoBattlefield(alice, "Goblin Bombardment");
-        OntoBattlefield(alice, "Memnite");
-        var teferi = (Planeswalker)OntoBattlefield(bob, "Teferi, Time Raveler");
+        var bombardment = OntoBattlefield(facade, alice, "Goblin Bombardment");
+        OntoBattlefield(facade, alice, "Memnite");
+        var teferi = (Planeswalker)OntoBattlefield(facade, bob, "Teferi, Time Raveler");
         teferi.AddLoyalty(4 - teferi.Loyalty);
 
         await facade.StartAsync();
@@ -114,9 +116,9 @@ public sealed class GoblinBombardmentInAGameTests
             cardRepo: Repo);
         var alice = facade.Alice;
         var bob = facade.Bob;
-        var bombardment = OntoBattlefield(alice, "Goblin Bombardment");
-        var memnite = OntoBattlefield(alice, "Memnite");
-        var ornithopter = (Creature)OntoBattlefield(alice, "Ornithopter");
+        var bombardment = OntoBattlefield(facade, alice, "Goblin Bombardment");
+        var memnite = OntoBattlefield(facade, alice, "Memnite");
+        var ornithopter = (Creature)OntoBattlefield(facade, alice, "Ornithopter");
         var prompts = new List<PromptDto>();
         facade.SubscribePrompts(prompts.Add);
         await facade.StartAsync();
@@ -160,7 +162,7 @@ public sealed class GoblinBombardmentInAGameTests
 
     /// <summary>Move the deck-built card from wherever setup put it onto its
     /// owner's battlefield, without summoning sickness.</summary>
-    private static Permanent OntoBattlefield(Majik.Core.Players.Player owner, string name)
+    private static Permanent OntoBattlefield(GameFacade facade, Majik.Core.Players.Player owner, string name)
     {
         foreach (var zone in new[] { ZoneType.Hand, ZoneType.Library })
         {
@@ -168,9 +170,7 @@ public sealed class GoblinBombardmentInAGameTests
             if (z.GetCards().FirstOrDefault(c => c.Name == name) is Permanent p)
             {
                 z.RemoveCard(p);
-                owner.Zones.Battlefield.AddCard(p);
-                p.SetZone(ZoneType.Battlefield);
-                if (p is Creature c) c.ClearSummoningSickness();
+                StartingPosition.Put(facade, owner, p, ZoneType.Battlefield);
                 return p;
             }
         }

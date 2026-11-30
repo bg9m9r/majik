@@ -113,7 +113,7 @@ public static class KonaRescueBeastieFactory
         // ----------------------------------------------------------------
         var survivalEffect = new Effect(
             $"{CardName}: Survival — may put a permanent card from your hand onto the battlefield",
-            ctx => ResolveSurvivalAsync(card, owner, zoneService, ctx));
+            ctx => ResolveSurvivalAsync(card, owner, ResolvingGame.Zones(ctx, zoneService), ctx));
 
         var survivalTrigger = new TriggeredAbility(
             source: card,
@@ -147,7 +147,9 @@ public static class KonaRescueBeastieFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         // CR 603.4 — the intervening-if is re-checked on resolution too.
-        if (card.Zone != ZoneType.Battlefield || !card.IsTapped) return;
+        // CR 603.4 intervening "if": rechecked by last known information when it
+        // has left (CR 608.2h), so a source that has left still resolves.
+        if (card.Zone == ZoneType.Battlefield && !card.IsTapped) return;
 
         var controller = card.Controller ?? owner;
 

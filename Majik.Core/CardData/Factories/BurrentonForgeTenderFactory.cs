@@ -20,10 +20,10 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1)
 ///
 /// - 1/1 Kithkin Wizard at {W}, owner / controller wired.
-/// - <b>Protection from red</b> as a <see cref="ProtectionAbility"/>
-///   ("red"). CR 702.16 — DEBT-A (damage / enchant + equip / block /
-///   target restrictions). Same wiring shape as Goblin Piledriver's
-///   protection-from-blue.
+/// - <b>Protection from red</b> (CR 702.16): bound from the card data by
+///   <see cref="Majik.Core.CardData.KeywordBinder"/> (#3892) and read by
+///   <see cref="Majik.Core.Rules.Protection.IsProtectedFrom"/>. This factory
+///   adds nothing.
 /// - <b>Activated sacrifice ability</b> (CR 602.1) with one cost +
 ///   one effect:
 ///     * Cost: <see cref="SacrificeCreatureCost"/> targeting Burrenton
@@ -83,7 +83,7 @@ public static class BurrentonForgeTenderFactory
 
     /// <summary>
     /// Construct Burrenton Forge-Tender with no live replacement bus.
-    /// Protection from red is wired; the activated ability is attached
+    /// The activated ability is attached
     /// but its effect body will skip the bus-register step (the
     /// sac-self cost still pays). Suitable for shape / dispatcher tests.
     /// </summary>
@@ -109,10 +109,8 @@ public static class BurrentonForgeTenderFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        // CR 702.16 — Protection from red. Quality stored as "red"; the
-        // Rules.Protection / TargetLegality / CombatAbilities helpers
-        // interpret it (DEBT-A). Same shape as Goblin Piledriver.
-        card.AddAbility(new ProtectionAbility("red"));
+        // CR 702.16 — Protection from red is bound from the card data by
+        // KeywordBinder (#3892); nothing to add here.
 
         // CR 602.1 — activated ability: sac-self → prevent red damage.
         // Cost: "Sacrifice Burrenton Forge-Tender" — SacrificeSelfCost
@@ -183,10 +181,11 @@ public sealed class BurrentonForgeTenderAbility : ActivatedAbility
         stateOut = state;
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 "Burrenton Forge-Tender: prevent red damage to target creature EOT (CR 615)",
-                () =>
+                rc =>
                 {
+                    var replacementBusInPlay = ResolvingGame.Replacements(rc, replacementBus);
                     var target = state.Target;
                     if (target == null)
                     {
@@ -202,9 +201,9 @@ public sealed class BurrentonForgeTenderAbility : ActivatedAbility
                     var shield = new PreventAllDamageFromColoredSourcesToCreatureShield(
                         target, ManaColor.Red);
 
-                    if (replacementBus != null)
+                    if (replacementBusInPlay != null)
                     {
-                        replacementBus.Register(shield);
+                        replacementBusInPlay.Register(shield);
                         state.LastResolution = new BurrentonForgeTenderResolution(
                             Target: target, Shield: shield, Registered: true);
                     }

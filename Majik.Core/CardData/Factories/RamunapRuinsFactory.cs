@@ -119,8 +119,8 @@ public static class RamunapRuinsFactory
             source: land,
             controller: owner,
             manaGenerated: ManaCost.Parse("R"),
-            canActivateCheck: () => !land.IsTapped && owner.LifeTotal > 1,
-            additionalCostPayer: p => p.LoseLife(1)));
+            canActivateCheck: () => !land.IsTapped && Majik.Core.Rules.LifePayment.CanPay(owner, 1),
+            additionalCostPayer: ManaAbilityCosts.PayLife(1)));
 
         // ----------------------------------------------------------------
         // {2}{R}{R}, {T}, Sacrifice a Desert:

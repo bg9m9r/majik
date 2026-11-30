@@ -101,35 +101,18 @@ public static class SeersSundialFactory
             $"{CardName}: landfall — may pay {{{OptionalManaCost}}} → draw a card",
             async ctx =>
             {
-                // CR 603.6c — the Sundial must still be on the battlefield.
-                // activeZones gates the event match; this is defence-in-depth
-                // for manual Execute() calls.
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                 var controller = card.Controller ?? owner;
 
                 // "You may pay {2}" — consult the controller's agent.
                 // Agent-less fallback: auto-pay if able (Mentor of the Meek
                 // / Animation Module posture).
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
-                bool pay;
-                if (agent != null)
-                {
-                    pay = await agent.ChooseYesNoAsync(
-                        $"Pay {{{OptionalManaCost}}} to draw a card?",
-                        BotIntent.Draw).ConfigureAwait(false);
-                }
-                else
-                {
-                    pay = true;
-                }
-
-                if (!pay) return;
-
-                // CR 117.5 — optional may-pay; the trigger fizzles when the
-                // mana isn't available.
-                var cost = ManaCost.Zero.AddGenericCost(OptionalManaCost);
-                if (!controller.PayMana(cost)) return;
+                // "You may pay": asked through the one resolution payment (#3952,
+                // CR 605.3a): only when it can be paid, from the pool and untapped sources.
+                if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
+                        Majik.Core.Players.Agents.PaymentOffer.MayPay(controller, ManaCost.Zero.AddGenericCost(OptionalManaCost), card, "draw a card", BotIntent.Draw), ctx)
+                    .ConfigureAwait(false)) return;
 
                 // CR 120 — "If you do, draw a card." An empty library is a
                 // no-op here; the draw-from-empty SBA loss (CR 704.5c) is

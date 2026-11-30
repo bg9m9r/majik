@@ -193,9 +193,9 @@ public static class SowingMycospawnFactory
         var exileCondition = new EventTriggerCondition<SpellCastEvent>(
             (e, _) => ReferenceEquals(e.Spell.Card, card));
 
-        var exileEffect = new Effect(
+        var exileEffect = Effect.WithContext(
             $"{CardName}: exile target land (kicked cast trigger)",
-            () => ResolveExileLand(exileTrigger, owner, zones));
+            rc => ResolveExileLand(exileTrigger, owner, ResolvingGame.Zones(rc, zones)));
 
         exileTrigger = new TriggeredAbility(
             source: card,
@@ -317,6 +317,5 @@ public static class SowingMycospawnFactory
         permController?.Zones.Battlefield.RemoveCard((Card)permCard);
         var exileOwner = permCard.Owner ?? owner;
         exileOwner.Zones.Exile.AddCard((Card)permCard);
-        if (permCard is Card c) c.SetZone(ZoneType.Exile);
     }
 }

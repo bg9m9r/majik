@@ -139,7 +139,7 @@ public static class WhirlerRogueFactory
             () =>
             {
                 var controller = card.Controller ?? owner;
-                if (card.Zone != ZoneType.Battlefield) return; // CR 603.6c
+                // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
 
                 for (var i = 0; i < ThopterCount; i++)
                 {
@@ -178,11 +178,12 @@ public static class WhirlerRogueFactory
         // CR 514.2 — "this turn" wears off at the cleanup step.
         // ----------------------------------------------------------------
         ActivatedAbility? unblockableAbility = null;
-        var unblockableEffect = new Effect(
+        var unblockableEffect = Effect.WithContext(
             $"{CardName}: target creature can't be blocked this turn",
-            () =>
+            rc =>
             {
-                if (effects == null) return; // shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // shape-only path
 
                 if (unblockableAbility == null) return;
                 if (unblockableAbility.ChosenTargets.Count == 0) return;
@@ -194,7 +195,7 @@ public static class WhirlerRogueFactory
                     return; // target left the battlefield in response
 
                 // expiresAtEndOfTurn defaults to true → "this turn".
-                effects.Register(new CombatRestrictionEffect(
+                effectsInPlay.Register(new CombatRestrictionEffect(
                     CombatRestriction.CannotBeBlocked,
                     target: target));
             });

@@ -17,9 +17,10 @@ public sealed class CounterCreatureTemplate : ISpellTemplate
         SpellTemplateBindHelper.DefaultTryBind(this, ctx);
 
     public IReadOnlyDictionary<string, string>? TryExtractParams(string oracleText) =>
-        Pattern.IsMatch(oracleText) ? CounterSpellFactory.DestinationParams(oracleText) : null;
+        !CounterSpellFactory.CountersUnlessPaid(oracleText) && Pattern.IsMatch(oracleText) ? CounterSpellFactory.CounterParams(oracleText) : null;
 
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
         CounterSpellFactory.CounterTypedSpell(ctx.Resolver, ctx.Stack, requireCreature: true,
-            destination: CounterSpellFactory.Destination(@params));
+            destination: CounterSpellFactory.Destination(@params),
+            targetDescription: CounterSpellFactory.TargetDescription(@params));
 }

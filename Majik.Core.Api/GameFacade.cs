@@ -354,6 +354,9 @@ public sealed class GameFacade : IDisposable
     /// <summary>Read-only access to the trigger manager (used by fuzz/diagnostic observers).</summary>
     public TriggerManager Triggers => _triggers;
 
+    /// <summary>The game's zone service (diagnostics for real-game tests).</summary>
+    internal ZoneService Zones => _zones;
+
     /// <summary>Read-only access to the event bus (used by fuzz/diagnostic observers).
     /// <para>This is the engine's own bus: its handlers run synchronously ON
     /// THE ENGINE FLOW, as engine callees (unlike <see cref="Subscribe"/> /
@@ -415,6 +418,16 @@ public sealed class GameFacade : IDisposable
         {
             AttackRestrictions = attackRestrictions,
         };
+
+        // #3887 — every player's life gain and counters consult the game's
+        // replacement bus (CR 614.1): "can't gain life" (CR 119.6), "can't get
+        // counters", doublers. Without it those effects register on a bus
+        // that no player reads.
+        // #4001 — and every effect resolving in this game finds its services
+        // through its players (ResolvingGame), never a service captured when
+        // the card was built.
+        alice.AttachGame(_services);
+        bob.AttachGame(_services);
 
         _aliceAgent = new RemoteAgent(alice, LookupCard, LookupPlayer) { Layers = ContinuousEffects };
         _bobAgent = new RemoteAgent(bob, LookupCard, LookupPlayer) { Layers = ContinuousEffects };
@@ -535,8 +548,10 @@ public sealed class GameFacade : IDisposable
             // three-arg overload folds in SpellCostIncreaseAbility riders
             // (Sphere of Resistance, Trinisphere, Thalia, Damping Sphere)
             // at cast-time, matching TurnDriver.PriorityRound.
-            var cost = cast.AlternativeCost?.AlternativeManaCost
-                ?? Majik.Core.Costs.KickerAdditionalCost.TotalCost(cast.Card, actor, ctx.AllPlayers, cast.AdditionalCosts);
+            // CR 601.2f — the same single calculation as TurnDriver.DispatchCast:
+            // an alternative cost is taxed and reduced like the mana cost (issue 3779).
+            var cost = Majik.Core.Costs.CostReduction.TotalCost(
+                cast.Card, actor, ctx.AllPlayers, cast.AlternativeCost, cast.AdditionalCosts);
 
             // CR 601.2b / 601.2e / 601.2f — variable-X permanent spell (Walking
             // Ballista, Hangarback Walker, Endless One): announce X NOW, BEFORE
@@ -552,21 +567,20 @@ public sealed class GameFacade : IDisposable
             // Vanilla def). The chosen X is forwarded to CastAsync (preChosenX) so
             // the flow reuses it (no double-prompt) and threads it into the
             // resolving effect (ChosenSpellParams.X) + ETB-with-X (PendingCastX).
+            // One rule for every cast (SpellX, CR 107.3): asked when the cost
+            // being paid has {X}; each {X} symbol is paid with X.
             int? chosenX = null;
-            if (cast.AlternativeCost == null && cost.HasX)
+            if (Majik.Core.Game.SpellX.IsAnnounced(definition: null, cost))
             {
                 // A CastCancelledException here propagates to PriorityLoop,
                 // which treats the cancel as a no-op (nothing moved or paid).
                 chosenX = await agent.ChooseXAsync(ctx, cast.Card, CancellationToken.None);
-                if (chosenX is { } xv && xv > 0)
-                {
-                    cost = cost.AddGenericCost(xv);
-                }
+                // CR 601.2f — X is part of the one calculation (issue 3803).
+                cost = Majik.Core.Costs.CostReduction.TotalCost(
+                    cast.Card, actor, ctx.AllPlayers, cast.AlternativeCost, cast.AdditionalCosts,
+                    xValue: chosenX);
             }
-            // CR 601.2f / 702.33a — announced kicker mana joins the total cost
-            // (mirrors TurnDriver.DispatchCast).
-            // (A kicker on the mana cost is already in TotalCost above.)
-            if (cast.AlternativeCost != null) cost = Majik.Core.Costs.KickerAdditionalCost.AddManaPaidWithSpell(cost, cast.AdditionalCosts);
+
 
             // CR 609.4b — a cast from exile under a "spend mana as though it were
             // mana of any color" grant (Robber of the Rich). Mirrors TurnDriver.
@@ -583,8 +597,7 @@ public sealed class GameFacade : IDisposable
             // ActivateManaAbilityCommand, then cast silently). Mirrors
             // TurnDriver.DispatchCast — see comment there for rationale
             // and the hybrid/Phyrexian guardrail.
-            var canAutoPayFromPool = cost.HybridPips.Count == 0
-                && cost.PhyrexianPips.Count == 0
+            var canAutoPayFromPool = cost.PhyrexianPips.Count == 0
                 && actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor)).CanPay(payableCost);
 
             ManaPayment payment;
@@ -594,19 +607,23 @@ public sealed class GameFacade : IDisposable
             }
             else
             {
+                var auto = manaResolver.CanAfford(actor, payableCost, cast.Card);
+                var castSpend = Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor);
                 var subject = new ManaPaymentSubject(
-                    cast.Card, castFlow.PeekNextCastId(cast.Card),
-                    manaResolver.CanAfford(actor, payableCost, cast.Card))
+                    cast.Card, castFlow.PeekNextCastId(cast.Card), auto)
                 {
+                    Options = Majik.Core.Costs.ActivationMana.OptionsFor(actor, payableCost, exclude: null, castSpend, manaResolver, auto),
                     // CR 601.2g / 106.4 — the same rule as an ability's mana: an
                     // answer naming sources that cannot pay is refused and the
                     // prompt stays open.
                     Refusal = answer => Majik.Core.Costs.ActivationMana.RefusalFor(
                         actor, payableCost, answer, exclude: null,
                         Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor), manaResolver,
-                        // An empty answer goes on to payment, which fails and
-                        // reverses the cast when nothing can pay (CR 732.1).
-                        autoAvailable: true, cast.Card.Name),
+                        // An empty answer goes on to payment when auto-pay
+                        // works or nothing can pay (the cast then fails and is
+                        // reversed, CR 732.1); otherwise it is refused with why.
+                        Majik.Core.Costs.ActivationMana.EmptyAnswerGoesToPayment(actor, payableCost, castSpend, manaResolver, auto),
+                        cast.Card.Name),
                 };
                 payment = await agent.ChooseManaSourcesForAsync(ctx, cost, subject, CancellationToken.None);
                 // CR 601.2 / CR 727 — CancelCastCommand surfaces as the
@@ -625,7 +642,7 @@ public sealed class GameFacade : IDisposable
                 // Mirrors TurnDriver.DispatchCast.
                 if (payment.Sources.Count == 0
                     && !actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor)).CanPay(payableCost)
-                    && manaResolver.TryAutoSelectSources(actor, payableCost, out var autoPayment, exclude: null,
+                    && manaResolver.TryAutoSelectSources(actor, payableCost, payment, out var autoPayment, exclude: null,
                         spend: Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor)))
                 {
                     payment = autoPayment;
@@ -1077,7 +1094,7 @@ public sealed class GameFacade : IDisposable
     /// live-deck cards. The logic was extracted verbatim from this class; see
     /// the builder for the full routed-vs-binder-chain documentation.
     /// </summary>
-    private static ICard BuildDeckCard(
+    internal static ICard BuildDeckCard(
         ICard shell,
         Player owner,
         ICardRepository? cardRepo,

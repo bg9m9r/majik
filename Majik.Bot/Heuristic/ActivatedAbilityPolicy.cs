@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Game;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 
 namespace Majik.Bot.Heuristic;
@@ -65,6 +66,14 @@ public static class ActivatedAbilityPolicy
         if (IsLandFetch(ability, out var fetchText))
         {
             return LandFetchDelta(ability, self, fetchText, weights);
+        }
+
+        // CR 701.21a — a cost that sacrifices a permanent the bot chooses is
+        // not paid for a trivial gain (Claws of Gix's 1 life): the shared
+        // trade policy weighs what would be given up. Pass wins.
+        if (!SacrificeTradePolicy.WorthActivating(ability, self))
+        {
+            return -(weights.ManaSources + weights.KeyCardInPlay);
         }
 
         var costDelta = CostDelta(ability, self, weights);
@@ -217,6 +226,10 @@ public static class ActivatedAbilityPolicy
         // Effect payoff — removal is the high-value case the spec calls out.
         if (Mentions(combined, "destroy", "exile target", "return target", "sacrifice"))
         {
+            // Removal with nothing of the opponent's to remove (or, for "you
+            // may sacrifice a creature. When you do, ...", nothing of ours to
+            // sacrifice) is worth nothing: only the loyalty spent counts.
+            if (!RemovalHasWork(combined, opp, self)) return delta;
             delta += oppHasBigThreat
                 ? weights.OpponentThreats * -2 + weights.Tempo
                 : weights.OpponentThreats * -1 + weights.Tempo * 0.5;
@@ -239,6 +252,24 @@ public static class ActivatedAbilityPolicy
         }
 
         return delta;
+    }
+
+    /// <summary>Whether a removal-shaped loyalty ability has something to do:
+    /// the opponent controls a creature or planeswalker (any nonland
+    /// permanent when the text names neither), and, when its removal is
+    /// bought by sacrificing a creature of ours, we control one.</summary>
+    private static bool RemovalHasWork(string text, Player? opp, Player self)
+    {
+        if (opp is null) return false;
+        var namesCreatureOrWalker = Mentions(text, "creature", "planeswalker");
+        var oppHasTarget = opp.Zones.Battlefield.GetCards().Any(c => namesCreatureOrWalker
+            ? c.HasType(Majik.Core.Cards.Types.CardType.Creature) || c.HasType(Majik.Core.Cards.Types.CardType.Planeswalker)
+            : !c.HasType(Majik.Core.Cards.Types.CardType.Land));
+        if (!oppHasTarget) return false;
+        if (Mentions(text, "you may sacrifice a creature")
+            && !self.Zones.Battlefield.GetCards().Any(c => c.HasType(Majik.Core.Cards.Types.CardType.Creature)))
+            return false;
+        return true;
     }
 
     // ----- Cost side -----

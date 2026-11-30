@@ -131,9 +131,9 @@ public static class BonecrusherGiantFactory
             return true;
         });
 
-        var pingEffect = new Effect(
+        var pingEffect = Effect.WithContext(
             "Bonecrusher Giant: deal 2 damage to that spell's controller",
-            () =>
+            rc =>
             {
                 var target = capturedSpellController;
                 if (target == null)
@@ -141,15 +141,8 @@ public static class BonecrusherGiantFactory
                     return;
                 }
 
-                eventBus?.Publish(new DamageDealtEvent(
-                    sourceCard: card,
-                    sourcePlayer: null,
-                    targetCard: null,
-                    targetPlayer: target,
-                    amount: 2,
-                    damageType: DamageType.Ability));
 
-                target.LoseLife(2);
+                Majik.Core.Effects.DamageFunnel.Deal(target, 2, card, events: ResolvingGame.EventBus(rc, eventBus)); // #3991: the trigger's source, one damage event
 
                 capturedSpellController = null;
             });
@@ -248,6 +241,9 @@ public static class BonecrusherGiantFactory
                         // face (CR 711, IsEffectivePlaneswalker) → transient
                         // loyalty removal (CR 306.7 / 120.3), and a plain
                         // Creature → marked damage (lethal SBA picks up).
+                        // "Damage can't be prevented this turn." (CR 615.12) comes
+                        // first, so it covers Stomp's own damage.
+                        Majik.Core.Effects.DamageFunnel.DamageCantBePreventedThisTurn();
                         Fx.DealDamageAny(resolved, StompDamage);
                     }),
                 };

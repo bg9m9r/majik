@@ -148,7 +148,8 @@ public sealed class SpellCastFlow
         Majik.Core.Players.Agents.ManaPayment? preChosenMana = null,
         DelveCost? delveCost = null,
         Func<ManaCost, bool>? payManaCost = null,
-        int? preChosenX = null)
+        int? preChosenX = null,
+        Func<ManaCost, CancellationToken, Task<bool>>? payManaCostAsync = null)
     {
         if (caster == null) throw new ArgumentNullException(nameof(caster));
         if (card == null) throw new ArgumentNullException(nameof(card));
@@ -164,6 +165,40 @@ public sealed class SpellCastFlow
                 ?? throw new InvalidOperationException(
                     $"{face.FaceName} is not supported yet: the engine has no rules for this spell, so it can't be cast.");
         }
+
+        // CR 709.3a / 709.4d / 715.3b — from here the spell has only the
+        // characteristics of the face cast (a split card's half, both halves
+        // fused, an adventure): its name, mana cost, colours and types are
+        // that face's while it is on the stack. Cleared when it leaves the
+        // stack, and below when the cast is abandoned before it got there.
+        var concreteCard = card as Card;
+        concreteCard?.SetCastFace(CastFaces.For(card, alternativeCost));
+        try
+        {
+            return await CastAsFaceAsync(caster, card, definition, agent, ctx, ct,
+                additionalCosts, alternativeCost, preChosenMana, delveCost, payManaCost, preChosenX, payManaCostAsync);
+        }
+        finally
+        {
+            if (concreteCard is not null && concreteCard.Zone != ZoneType.Stack) concreteCard.SetCastFace(null);
+        }
+    }
+
+    private async Task<Spells.Spell> CastAsFaceAsync(
+        Player caster,
+        ICard card,
+        SpellDefinition definition,
+        IPlayerAgent agent,
+        GameContext ctx,
+        CancellationToken ct,
+        IReadOnlyList<IAdditionalCost>? additionalCosts,
+        IAlternativeCost? alternativeCost,
+        Majik.Core.Players.Agents.ManaPayment? preChosenMana,
+        DelveCost? delveCost,
+        Func<ManaCost, bool>? payManaCost,
+        int? preChosenX,
+        Func<ManaCost, CancellationToken, Task<bool>>? payManaCostAsync)
+    {
 
         // CR 601.2a — verify casting permission + alt-cost legality BEFORE any
         // mutation (sorcery-speed gate, alt-cost CanCastFor, Pitch/Surge/
@@ -225,7 +260,7 @@ public sealed class SpellCastFlow
             return await ProposeAndPushAsync(
                 caster, card, definition, agent, ctx, ct,
                 additionalCosts, alternativeCost, preChosenMana, delveCost,
-                payManaCost, preChosenX, sourceZoneAtCast);
+                payManaCost, preChosenX, sourceZoneAtCast, payManaCostAsync);
         }
         catch when (ForgetKickerOfReversedCast(card))
         {
@@ -346,7 +381,8 @@ public sealed class SpellCastFlow
         DelveCost? delveCost,
         Func<ManaCost, bool>? payManaCost,
         int? preChosenX,
-        ZoneType sourceZoneAtCast)
+        ZoneType sourceZoneAtCast,
+        Func<ManaCost, CancellationToken, Task<bool>>? payManaCostAsync)
     {
         // CR 601.2f — merge caller-supplied additional costs with the ones the
         // SpellDefinition itself declares and pre-check legality (CR 601.2g —
@@ -395,11 +431,11 @@ public sealed class SpellCastFlow
             // base plus the escalate mana, with the same affordability check
             // the dispatcher uses for the base cost.
             var baseManaCost = ManaCost.Zero;
-            if (payManaCost != null)
+            if (payManaCost != null || payManaCostAsync != null)
             {
-                baseManaCost = alternativeCost?.AlternativeManaCost
-                    ?? Majik.Core.Costs.CostReduction.GetEffectiveCost(card, caster, ctx.AllPlayers);
-                if (preChosenX is { } px && px > 0) baseManaCost = baseManaCost.AddGenericCost(px);
+                baseManaCost = Majik.Core.Costs.CostReduction.TotalCost(
+                    card, caster, ctx.AllPlayers, alternativeCost, mergedAdditional,
+                    xValue: definition.XInManaCost ? preChosenX : null);
             }
             BuildAndPrecheckEscalateCosts(escalate, card, caster, modeChoice.Count - 1, mergedAdditional, baseManaCost);
         }
@@ -412,11 +448,27 @@ public sealed class SpellCastFlow
         // reuse that pre-chosen value here instead of re-prompting (CR 601.2g:
         // one X announcement per cast). Still stamp PendingCastX so ETB-with-X
         // effects read it even on the dispatch path.
+        // CR 107.3 / 107.3m — one rule for every spell (SpellX): X is asked
+        // when the cost being paid has {X}, permanents included, and the
+        // value is stamped on the card so the permanent knows X as it enters.
         int? xValue = preChosenX
-            ?? await PromptForXAsync(definition, card, ctx, agent, ct);
-        if (preChosenX is { } && definition.HasVariableX && card is Card concretePreX)
+            ?? await PromptForXAsync(definition, card, caster, ctx, agent, alternativeCost, mergedAdditional, ct);
+        if (xValue is { } stampedX && card is Card concretePreX)
         {
-            concretePreX.SetPendingCastX(preChosenX.Value);
+            concretePreX.SetPendingCastX(stampedX);
+        }
+
+        // CR 601.2b / 601.2f — an additional cost sized by X ("pay X life")
+        // learns X now. One it can't pay makes the cast illegal (CR 601.2h,
+        // 119.4), and the cast is rewound before anything is paid.
+        foreach (var variable in mergedAdditional.OfType<IVariableXAdditionalCost>())
+        {
+            variable.SetX(xValue ?? 0);
+            if (!variable.CanPay(caster))
+            {
+                throw new InvalidOperationException(
+                    $"Cannot cast {card.Name}: {variable.Description} can't be paid (CR 119.4).");
+            }
         }
 
         // CR 601.2c — collect targets in declaration order. For a multi-mode
@@ -449,7 +501,7 @@ public sealed class SpellCastFlow
         // alt cost; + X; − cost reductions; − Delve, Improvise, Convoke
         // reductions). Delve pays its exile portion here per CR 702.66b.
         var totalCost = ComputeAndApplyTotalCost(
-            card, caster, ctx, alternativeCost, xValue, delveCost, mergedAdditional);
+            card, caster, ctx, alternativeCost, definition.XInManaCost ? xValue : null, delveCost, mergedAdditional);
 
         // CR 601.2g / CR 605.1 — mana sourcing. Reuse pre-chosen mana when the
         // caller (TurnDriver) already prompted, otherwise prompt the agent.
@@ -514,7 +566,8 @@ public sealed class SpellCastFlow
         // up front and a targeting failure stranded the payment: the live
         // bot repeatedly tapped lands for casts that never happened. A false
         // return (payment failed) makes the cast illegal too.
-        if (payManaCost != null && !payManaCost(totalCost))
+        if ((payManaCost != null && !payManaCost(totalCost))
+            || (payManaCostAsync != null && !await payManaCostAsync(totalCost, ct).ConfigureAwait(false)))
         {
             throw new InvalidOperationException(
                 $"Cannot cast {card.Name}: mana payment failed (CR 601.2h).");
@@ -522,7 +575,7 @@ public sealed class SpellCastFlow
 
         // CR 601.2h / CR 702.121a — the escalate mana, paid after the base
         // cost so it never takes a source chosen for the base cost.
-        PayEscalateMana(mergedAdditional, card, caster);
+        await PayEscalateManaAsync(mergedAdditional, card, caster, agent, ctx, ct).ConfigureAwait(false);
 
         // CR 601.2h — pay the alternative cost's non-mana part now, as the
         // spell is cast (CR 118.9: it is paid "rather than" the mana cost, so
@@ -1208,7 +1261,7 @@ public sealed class SpellCastFlow
         // escalate mana must be affordable, by the cast path's check (floating
         // pool, else untapped sources), not by the floating pool alone.
         if (!escalateMana.IsZero
-            && !ManaResolverFor(caster, null).CanAfford(caster, baseManaCost.Combine(escalateMana)))
+            && !ManaResolverFor(caster, null).CanPayWithAnySource(caster, baseManaCost.Combine(escalateMana)))
         {
             throw new InvalidOperationException(
                 $"Cannot pay Escalate cost ({escalate.Description}) for {card.Name}: " +
@@ -1224,9 +1277,11 @@ public sealed class SpellCastFlow
 
     /// <summary>CR 601.2h / CR 702.121a — pay the escalate mana for the
     /// extra modes: from the floating pool when it covers it, else from
-    /// auto-selected untapped sources. Throws (an illegal cast) when it
-    /// cannot be paid.</summary>
-    private void PayEscalateMana(IReadOnlyList<IAdditionalCost> mergedAdditional, ICard card, Player caster)
+    /// auto-selected untapped sources, else from the sources the player names
+    /// (a Treasure auto-pay does not use, #3683). Throws (an illegal cast)
+    /// when it cannot be paid.</summary>
+    private async Task PayEscalateManaAsync(IReadOnlyList<IAdditionalCost> mergedAdditional, ICard card, Player caster,
+        IPlayerAgent agent, GameContext ctx, CancellationToken ct)
     {
         var total = ManaCost.Zero;
         foreach (var c in mergedAdditional.OfType<EscalateManaAdditionalCost>())
@@ -1234,10 +1289,9 @@ public sealed class SpellCastFlow
         if (total.IsZero) return;
 
         var resolver = ManaResolverFor(caster, _eventBus);
-        var payment = Majik.Core.Players.Agents.ManaPayment.Empty;
-        var paid = caster.ManaPool.CanPay(total)
-            || resolver.TryAutoSelectSources(caster, total, out payment);
-        if (!paid || !resolver.Pay(caster, total, payment))
+        var paid = await Majik.Core.Costs.ActivationMana.PayNowAsync(caster, total, card, agent, ctx, resolver,
+            payment => resolver.Pay(caster, total, payment), ct).ConfigureAwait(false);
+        if (!paid)
         {
             throw new InvalidOperationException(
                 $"Cannot pay Escalate cost ({total}) for {card.Name} (CR 601.2h).");
@@ -1248,15 +1302,16 @@ public sealed class SpellCastFlow
     /// ETB-with-X-counters effects (Chalice of the Void, Walking Ballista)
     /// can read it without threading ChosenSpellParams.</summary>
     private static async Task<int?> PromptForXAsync(
-        SpellDefinition definition, ICard card, GameContext ctx, IPlayerAgent agent, CancellationToken ct)
+        SpellDefinition definition, ICard card, Player caster, GameContext ctx, IPlayerAgent agent,
+        IAlternativeCost? alternativeCost, IReadOnlyList<IAdditionalCost> mergedAdditional, CancellationToken ct)
     {
-        if (!definition.HasVariableX) return null;
-        var xValue = await agent.ChooseXAsync(ctx, card, ct);
-        if (card is Card concreteForX)
-        {
-            concreteForX.SetPendingCastX(xValue);
-        }
-        return xValue;
+        // CR 601.2b / 107.3b — asked when the cost being paid has {X} (or the
+        // definition's X sizes a non-mana cost); a spell that reads X but is
+        // cast for a cost with no {X} has X = 0.
+        var costBeingPaid = Majik.Core.Costs.CostReduction.TotalCost(
+            card, caster, ctx.AllPlayers, alternativeCost, mergedAdditional);
+        if (!SpellX.IsAnnounced(definition, costBeingPaid)) return SpellX.Unannounced(definition, card, alternativeCost);
+        return await agent.ChooseXAsync(ctx, card, ct);
     }
 
     /// <summary>CR 601.2c — collect targets in declaration order, lazy-
@@ -1441,12 +1496,13 @@ public sealed class SpellCastFlow
         DelveCost? delveCost,
         IReadOnlyList<IAdditionalCost> mergedAdditional)
     {
-        var totalCost = alternativeCost?.AlternativeManaCost
-            ?? Majik.Core.Costs.CostReduction.GetEffectiveCost(card, caster, ctx.AllPlayers);
-        if (xValue is { } xv && xv > 0)
-        {
-            totalCost = totalCost.AddGenericCost(xv);
-        }
+        // CR 601.2f — the single calculation (issue 3779): an alternative cost,
+        // including a cast without paying the mana cost ({0}), is taxed,
+        // reduced and held to a minimum like the mana cost.
+        // The chosen X is part of the total (issue 3803), and so is a March's
+        // reduction (IReducesTotalCost), before the minimum.
+        var totalCost = Majik.Core.Costs.CostReduction.TotalCost(
+            card, caster, ctx.AllPlayers, alternativeCost, mergedAdditional, xValue: xValue);
 
         if (delveCost != null)
         {
@@ -1488,17 +1544,6 @@ public sealed class SpellCastFlow
             }
         }
 
-        // CR 601.2f + CR 117.7c — March cycle generic reduction (cards
-        // exiled from hand in the additional-cost loop above). {2} per
-        // exiled card, floored at zero. Applied AFTER X is folded into
-        // Generic so the reduction can eat the X portion uniformly.
-        foreach (var addCost in mergedAdditional)
-        {
-            if (addCost is MarchAdditionalCost march && march.ReductionAmount > 0)
-            {
-                totalCost = march.ApplyTo(totalCost);
-            }
-        }
 
         return totalCost;
     }
@@ -1804,6 +1849,12 @@ public sealed class SpellCastFlow
         if (sourceZoneAtCast == ZoneType.Graveyard)
         {
             spell.WasCastFromGraveyard = true;
+        }
+        // #3929 — and on the card, for "if you cast it from your graveyard"
+        // enters triggers (Prized Amalgam): every cast restamps it.
+        if (card is Card concreteForGraveyardCast)
+        {
+            concreteForGraveyardCast.SetWasCastFromGraveyard(sourceZoneAtCast == ZoneType.Graveyard);
         }
     }
 

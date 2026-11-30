@@ -1,0 +1,244 @@
+using FluentAssertions;
+using Majik.Core.Cards;
+using Majik.Core.Counters;
+using Majik.Core.Domain.DomainEvents;
+using Majik.Core.Api.Commands;
+using Majik.Core.Api.Dtos;
+using Majik.Core.Zones;
+using Xunit;
+
+namespace Majik.Core.Api.Tests.DeckCardBehaviour;
+
+/// <summary>
+/// #4125 — combat damage in real games (CR 510.1, 510.2). A blocked creature
+/// assigns all its combat damage among the creatures blocking it: a lone
+/// blocker gets all of it, not just lethal damage. All combat damage in a
+/// step is assigned first and dealt at once, so a blocker's damage is its
+/// power before any combat damage of the step (wither counters it is dealt do
+/// not lower it). Alice attacks in her turn; Bob blocks.
+/// </summary>
+[Trait("Category", "DeckCardBehaviour")]
+public sealed class CombatDamageAssignmentInAGameTests
+{
+    private sealed record Seen(string Source, string Target, int Amount);
+
+    private static async Task<(LiveTable T, List<Seen> Damage)> Fight(string[] attackers, string[] blockers, Func<LiveTable, IEnumerable<(Guid Blocker, Guid Attacker)>> blocks,
+        Action<LiveTable>? setUp = null, Func<LiveTable, Func<PromptDto, GameCommand?>>? alice = null, string[]? aliceHand = null, string[]? aliceLands = null)
+    {
+        var t = LiveTable.Create(new Seat(Hand: aliceHand ?? Array.Empty<string>(), Battlefield: attackers.Concat(aliceLands ?? Array.Empty<string>()).ToArray()), new Seat(Battlefield: blockers));
+        foreach (var name in attackers.Distinct())
+            foreach (var c in t.Alice.Zones.Battlefield.GetCards().Where(c => c.Name == name))
+                t.Attack.Add(c.InstanceId);
+        t.Blocks.AddRange(blocks(t));
+        var seen = new List<Seen>();
+        t.Facade.EventBus.Subscribe<CombatDamageDealtEvent>(e =>
+        {
+            lock (seen) seen.Add(new Seen(e.SourceCard?.Name ?? "?", e.TargetCard?.Name ?? e.TargetPlayer?.Name ?? "?", e.Amount));
+        });
+
+        setUp?.Invoke(t);
+        await t.RunAsync(alice?.Invoke(t) ?? (_ => null), maxTurns: 1);
+
+        t.Problems.Should().BeEmpty();
+        lock (seen) return (t, seen.ToList());
+    }
+
+    private static Func<LiveTable, IEnumerable<(Guid, Guid)>> OneBlock(string blocker, string attacker) =>
+        t => new[] { (t.In(t.Bob, ZoneType.Battlefield, blocker).InstanceId, t.In(t.Alice, ZoneType.Battlefield, attacker).InstanceId) };
+
+    /// <summary>A lone blocker is assigned all the attacker's damage (CR
+    /// 510.1c): Goblin Guide and Kor Firewalker (Burn) deal 2 to a Memnite,
+    /// Plague Engineer (Yawgmoth; deathtouch, for which 1 is lethal) deals 2
+    /// to Grizzly Bears.</summary>
+    [Theory]
+    [InlineData("Goblin Guide", "Memnite", 2)]
+    [InlineData("Kor Firewalker", "Memnite", 2)]
+    [InlineData("Plague Engineer", "Grizzly Bears", 2)]
+    [InlineData("Orcish Bowmasters", "Memnite", 1)]
+    public async Task ALoneBlocker_IsAssignedAllTheAttackersDamage(string attacker, string blocker, int damage)
+    {
+        var (t, seen) = await Fight(new[] { attacker }, new[] { blocker }, OneBlock(blocker, attacker));
+
+        seen.Where(s => s.Source == attacker).Should().ContainSingle()
+            .Which.Should().Be(new Seen(attacker, blocker, damage), $"{attacker} assigns all its damage to its lone blocker (CR 510.1c)");
+        t.Bob.LifeTotal.Should().Be(20);
+    }
+
+    /// <summary>A lifelinker blocked by a smaller creature gains its full
+    /// power: Vampire Nighthawk (2/3, deathtouch, lifelink) blocked by a
+    /// Ornithopter (0/2, flying) deals 2 and Alice gains 2 (CR 702.15b).</summary>
+    [Fact]
+    public async Task ALifelinker_GainsAllItsDamage_OnALoneBlocker()
+    {
+        var (t, seen) = await Fight(new[] { "Vampire Nighthawk" }, new[] { "Ornithopter" }, OneBlock("Ornithopter", "Vampire Nighthawk"));
+
+        seen.Should().Contain(new Seen("Vampire Nighthawk", "Ornithopter", 2));
+        t.Alice.LifeTotal.Should().Be(22, "lifelink gains the 2 damage Vampire Nighthawk dealt");
+    }
+
+    /// <summary>All combat damage in a step is dealt at once (CR 510.2).
+    /// Boggart Ram-Gang (3/3, wither) blocked by Kitchen Finks (3/2): Finks
+    /// gets three -1/-1 counters and deals 3, its power before the damage;
+    /// Ram-Gang dies. Finks had -1/-1 counters, so persist does not return it.</summary>
+    [Fact]
+    public async Task CombatDamage_IsDealtSimultaneously_WitherDoesNotShrinkTheBlockersDamage()
+    {
+        var (t, seen) = await Fight(new[] { "Boggart Ram-Gang" }, new[] { "Kitchen Finks" }, OneBlock("Kitchen Finks", "Boggart Ram-Gang"));
+        var ramGang = t.Alice.Zones.Graveyard.GetCards().Concat(t.Alice.Zones.Battlefield.GetCards()).Single(c => c.Name == "Boggart Ram-Gang");
+
+        seen.Should().BeEquivalentTo(new[]
+        {
+            new Seen("Boggart Ram-Gang", "Kitchen Finks", 3),
+            new Seen("Kitchen Finks", "Boggart Ram-Gang", 3),
+        }, "each deals all its damage, its power as the step began");
+        ramGang.Zone.Should().Be(ZoneType.Graveyard, "Kitchen Finks dealt it 3");
+        t.Bob.Zones.Battlefield.GetCards().Should().NotContain(c => c.Name == "Kitchen Finks", "three -1/-1 counters on a 3/2");
+    }
+
+    private static Func<LiveTable, IEnumerable<(Guid, Guid)>> Blocks(string attacker, params string[] blockers) =>
+        t =>
+        {
+            var a = t.In(t.Alice, ZoneType.Battlefield, attacker).InstanceId;
+            return t.Bob.Zones.Battlefield.GetCards()
+                .Where(c => blockers.Contains(c.Name))
+                .OrderBy(c => Array.IndexOf(blockers, c.Name))
+                .Select(c => (c.InstanceId, a)).ToList();
+        };
+
+    /// <summary>A person's combat division: amounts by target name, matched
+    /// in the prompt's order; the player attacked is named "Bob".</summary>
+    private static Func<PromptDto, GameCommand?> Divide(List<PromptDto> asked, params (string Target, int Amount)[] amounts) => p =>
+    {
+        if (p.DamageDivisionView is not { Combat: true } view) return null;
+        lock (asked) asked.Add(p);
+        var left = amounts.ToList();
+        return new ChooseDamageDivisionCommand(view.Targets.Select(row =>
+        {
+            var i = left.FindIndex(a => a.Target == row.Name);
+            var amount = i >= 0 ? left[i].Amount : 0;
+            if (i >= 0) left.RemoveAt(i);
+            return new DamageDivisionAllocationDto(row.TargetId, amount);
+        }).ToList());
+    };
+
+    /// <summary>Two blockers, no trample: the attacking player is asked (CR
+    /// 510.1c; there is no damage assignment order) and the suggested default
+    /// is lethal to each in the order declared, the rest to the last. Craw
+    /// Wurm (6/4) blocked by Memnite then Grizzly Bears: the suggested 1 and
+    /// 5 is dealt.</summary>
+    [Fact]
+    public async Task TwoBlockers_ThePersonIsAsked_TheSuggestedDefaultIsLethalInOrder()
+    {
+        var (t, seen) = await Fight(new[] { "Craw Wurm" }, new[] { "Memnite", "Grizzly Bears" }, Blocks("Craw Wurm", "Memnite", "Grizzly Bears"));
+
+        var view = t.CombatDivisions.Should().ContainSingle("one creature with two blockers: one choice").Which.DamageDivisionView!;
+        view.Combat.Should().BeTrue();
+        view.Trample.Should().BeFalse();
+        view.MinimumPerTarget.Should().Be(0);
+        view.TotalDamage.Should().Be(6);
+        view.Targets.Select(r => (r.Name, r.LethalDamage, r.SuggestedAmount))
+            .Should().Equal(("Memnite", (int?)1, (int?)1), ("Grizzly Bears", (int?)2, (int?)5));
+        seen.Where(s => s.Source == "Craw Wurm").Sum(s => s.Amount).Should().Be(6, "a blocked creature assigns all its damage");
+        seen.Should().Contain(new Seen("Craw Wurm", "Memnite", 1)).And.Contain(new Seen("Craw Wurm", "Grizzly Bears", 5));
+        t.Bob.LifeTotal.Should().Be(20, "no trample");
+    }
+
+    /// <summary>A lone blocker without trample is no choice: no prompt
+    /// (Goblin Guide blocked by Memnite).</summary>
+    [Fact]
+    public async Task ALoneBlocker_WithoutTrample_AsksNothing()
+    {
+        var (t, _) = await Fight(new[] { "Goblin Guide" }, new[] { "Memnite" }, OneBlock("Memnite", "Goblin Guide"));
+
+        t.CombatDivisions.Should().BeEmpty();
+    }
+
+    /// <summary>The division is the attacking player's choice (CR 510.1c):
+    /// Gurmag Angler (5/5) blocked by two Grizzly Bears; the person assigns 1
+    /// to the first and 4 to the second. Only the second dies.</summary>
+    [Fact]
+    public async Task APerson_DividesFive_AsOneAndFour_AmongTwoBears()
+    {
+        var asked = new List<PromptDto>();
+        var (t, seen) = await Fight(new[] { "Gurmag Angler" }, new[] { "Grizzly Bears", "Grizzly Bears" }, Blocks("Gurmag Angler", "Grizzly Bears"),
+            setUp: t => t.DivisionAnswer = Divide(asked, ("Grizzly Bears", 1), ("Grizzly Bears", 4)));
+
+        asked.Should().ContainSingle();
+        seen.Where(s => s.Source == "Gurmag Angler").Select(s => s.Amount).Should().BeEquivalentTo(new[] { 1, 4 });
+        t.Bob.Zones.Battlefield.GetCards().Where(c => c.Name == "Grizzly Bears").Should().ContainSingle("the one dealt 4 dies, the one dealt 1 lives");
+        t.Bob.Zones.Graveyard.GetCards().Count(c => c.Name == "Grizzly Bears").Should().Be(1);
+    }
+
+    /// <summary>Trample (CR 702.19b): Ghor-Clan Rampager (4/4) blocked by
+    /// Memnite and Grizzly Bears. The person may keep all 4 on the blockers
+    /// (1 and 3, nothing to Bob). An answer giving Bob damage before the
+    /// Bears has lethal (0, 2, 2) is illegal, and the default 1, 2, 1 is
+    /// dealt instead.</summary>
+    [Theory]
+    [InlineData(1, 3, 0, 1, 3, 20)]
+    [InlineData(0, 2, 2, 1, 2, 19)]
+    public async Task Trample_ReachesThePlayer_OnlyAfterLethalOnEveryBlocker(int toMemnite, int toBears, int toBob, int dealtMemnite, int dealtBears, int bobLife)
+    {
+        var asked = new List<PromptDto>();
+        var (t, seen) = await Fight(new[] { "Ghor-Clan Rampager" }, new[] { "Memnite", "Grizzly Bears" }, Blocks("Ghor-Clan Rampager", "Memnite", "Grizzly Bears"),
+            setUp: t => t.DivisionAnswer = Divide(asked, ("Memnite", toMemnite), ("Grizzly Bears", toBears), ("Bob", toBob)));
+
+        var view = asked.Should().ContainSingle().Which.DamageDivisionView!;
+        view.Trample.Should().BeTrue();
+        view.Targets.Select(r => (r.Name, r.LethalDamage)).Should().Equal(("Memnite", (int?)1), ("Grizzly Bears", (int?)2), ("Bob", (int?)null));
+        seen.Where(s => s.Source == "Ghor-Clan Rampager" && s.Target == "Memnite").Sum(s => s.Amount).Should().Be(dealtMemnite);
+        seen.Where(s => s.Source == "Ghor-Clan Rampager" && s.Target == "Grizzly Bears").Sum(s => s.Amount).Should().Be(dealtBears);
+        t.Bob.LifeTotal.Should().Be(bobLife);
+    }
+
+    /// <summary>Deathtouch makes 1 lethal (CR 702.2c, 702.19b): Plague
+    /// Engineer (2/2 deathtouch) blocked by Memnite and Grizzly Bears. The
+    /// prompt shows lethal 1 for each, and the person's 1 and 1 kills both.
+    /// (Deathtouch with trample in a real game waits on #4191, Rancor not
+    /// staying attached; the unit tests cover it.)</summary>
+    [Fact]
+    public async Task Deathtouch_OneIsLethal_ToEachBlocker()
+    {
+        var asked = new List<PromptDto>();
+        var (t, seen) = await Fight(new[] { "Plague Engineer" }, new[] { "Memnite", "Grizzly Bears" }, Blocks("Plague Engineer", "Memnite", "Grizzly Bears"),
+            setUp: t => t.DivisionAnswer = Divide(asked, ("Memnite", 1), ("Grizzly Bears", 1)));
+
+        var view = asked.Should().ContainSingle().Which.DamageDivisionView!;
+        view.Targets.Select(r => (r.Name, r.LethalDamage, r.SuggestedAmount))
+            .Should().Equal(("Memnite", (int?)1, (int?)1), ("Grizzly Bears", (int?)1, (int?)1));
+        seen.Should().Contain(new Seen("Plague Engineer", "Memnite", 1)).And.Contain(new Seen("Plague Engineer", "Grizzly Bears", 1));
+        t.Bob.Zones.Battlefield.GetCards().Should().NotContain(c => c.Name == "Memnite" || c.Name == "Grizzly Bears", "1 deathtouch damage is lethal");
+    }
+
+    /// <summary>A blocker removed after blocks (CR 509.1h, 510.1c, 702.19d):
+    /// Alice, holding priority in the declare-blockers step, Bolts the
+    /// Memnite blocking her attacker. Grizzly Bears stays blocked and deals
+    /// nothing; Ghor-Clan Rampager (trample) deals all 4 to Bob.</summary>
+    [Theory]
+    [InlineData("Grizzly Bears", 20)]
+    [InlineData("Ghor-Clan Rampager", 16)]
+    public async Task ABlockerRemovedAfterBlocks_StaysBlocked_OnlyTrampleReachesThePlayer(string attacker, int bobLife)
+    {
+        var (t, seen) = await Fight(new[] { attacker }, new[] { "Memnite" }, OneBlock("Memnite", attacker),
+            setUp: t => t.PreferTargets.Add(t.In(t.Bob, ZoneType.Battlefield, "Memnite").InstanceId),
+            alice: t => t.InStep(Majik.Core.StateMachine.StepStateType.DeclareBlockers,
+                () => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Lightning Bolt"))),
+            aliceHand: new[] { "Lightning Bolt" },
+            aliceLands: new[] { "Mountain" });
+
+        t.Alice.Zones.Graveyard.GetCards().Should().Contain(c => c.Name == "Lightning Bolt", "Alice cast it after blocks");
+        seen.Should().NotContain(s => s.Target == "Memnite", "Memnite was gone before combat damage");
+        t.Bob.LifeTotal.Should().Be(bobLife);
+    }
+
+    /// <summary>Control: with trample, lethal to the blocker and the rest to
+    /// the player (CR 702.19b). Ghor-Clan Rampager (4/4) blocked by Memnite.</summary>
+    [Fact]
+    public async Task Trample_LethalToTheBlocker_TheRestToThePlayer()
+    {
+        var (t, seen) = await Fight(new[] { "Ghor-Clan Rampager" }, new[] { "Memnite" }, OneBlock("Memnite", "Ghor-Clan Rampager"));
+
+        seen.Should().Contain(new Seen("Ghor-Clan Rampager", "Memnite", 1));
+        t.Bob.LifeTotal.Should().Be(17);
+    }
+}

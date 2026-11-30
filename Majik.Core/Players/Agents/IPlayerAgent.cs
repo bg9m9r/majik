@@ -248,6 +248,24 @@ public interface IPlayerAgent
     }
 
     /// <summary>
+    /// CR 510.1c-d, 702.19b — how a creature this player controls divides its
+    /// combat damage: blocked by two or more creatures, blocking two or more,
+    /// or trampling with damage past lethal. Asked only when more than one
+    /// division is legal. Returns one amount per
+    /// <see cref="Majik.Core.Combat.CombatDamageChoice.Recipients"/> entry, in
+    /// order; an illegal answer is replaced by the default. The default (the
+    /// bot's policy): lethal to each blocker in declaration order, the excess
+    /// to what a trampler attacks, otherwise to the last blocker.
+    /// </summary>
+    Task<IReadOnlyList<int>> ChooseCombatDamageAssignmentAsync(
+        GameContext? ctx,
+        Majik.Core.Combat.CombatDamageChoice choice,
+        CancellationToken ct = default)
+    {
+        return Task.FromResult(Majik.Core.Combat.CombatDamageAssignment.DefaultDivision(choice));
+    }
+
+    /// <summary>
     /// CR 614.12 / CR 601.2c — "as this enters / as you cast this, choose a
     /// color" (Sunken Citadel, Temple of the Dragon Queen, Coldsteel Heart,
     /// Utopia Sprawl, …). Picks one of the five mana colours — colourless is
@@ -828,6 +846,31 @@ public interface IPlayerAgent
         // (Sneak Attack / Through the Breach / Arclight Phoenix / Aether
         // Vial / Bloodghast etc.).
         return Task.FromResult(true);
+    }
+
+    /// <summary>
+    /// CR 118.3, 605.3a — "will you pay this cost?", asked while a spell or
+    /// ability resolves (Mana Leak's target's controller, a Pact's caster at
+    /// their upkeep, echo). Asked only when the payer can pay; on "yes" the
+    /// engine then asks for mana sources through
+    /// <see cref="ChooseManaSourcesForAsync"/> (Cancel there means "not paid").
+    /// <para>
+    /// Default: a declarative Yes/No through <see cref="ChooseAsync"/> carrying
+    /// the question and <see cref="PaymentOffer.Intent"/> (whose own default is
+    /// the intent heuristic). A remote seat asks its person; the bots answer on
+    /// the merits (<see cref="PaymentOfferPolicy"/>). <paramref name="ctx"/> is
+    /// null when an effect is resolved with no game (unit tests).
+    /// </para>
+    /// </summary>
+    async Task<bool> ChooseToPayAsync(GameContext? ctx, PaymentOffer offer, CancellationToken ct = default)
+    {
+        var req = new ChoiceRequest(
+            ChoiceKind.YesNo, offer.Question, Min: 0, Max: 1,
+            Candidates: Array.Empty<object>(),
+            Intent: offer.Intent,
+            Optional: true);
+        var chosen = await ChooseAsync(ctx!, req, ct).ConfigureAwait(false);
+        return chosen.Count > 0;
     }
 
     /// <summary>

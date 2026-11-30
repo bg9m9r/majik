@@ -49,11 +49,13 @@ public sealed class DiscardACardOrPayLifeAdditionalCost : IAdditionalCost
     /// CR 117.1 — payable if EITHER mode can be paid: at least one card in
     /// the caster's hand (discard mode) OR life total ≥ 3 (pay-life mode).
     /// </remarks>
-    public bool CanPay(Player caster)
+    public bool CanPay(Player caster) => CanPayToCast(caster, null);
+
+    public bool CanPayToCast(Player caster, ICard? spell)
     {
         if (caster == null) return false;
-        var hasHandCard = caster.Zones.Hand.GetCards().Any();
-        var hasEnoughLife = caster.LifeTotal >= LifeAmount;
+        var hasHandCard = AdditionalCostHand.Without(caster, spell).Any();
+        var hasEnoughLife = Majik.Core.Rules.LifePayment.CanPay(caster, LifeAmount);
         return hasHandCard || hasEnoughLife;
     }
 
@@ -81,7 +83,7 @@ public sealed class DiscardACardOrPayLifeAdditionalCost : IAdditionalCost
         }
 
         // Mode 2: pay 3 life.
-        if (caster.LifeTotal < LifeAmount) return false;
+        if (!Majik.Core.Rules.LifePayment.CanPay(caster, LifeAmount)) return false;
 
         caster.LoseLife(LifeAmount);
         PaidLife = true;

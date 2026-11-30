@@ -20,14 +20,10 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - 2/2 <see cref="Creature"/> at {W} with subtypes Kor, Soldier,
 ///   owner / controller wired.
-/// - <b>Protection from red (CR 702.16)</b>: a single
-///   <see cref="ProtectionAbility"/> ("red"). The
-///   <see cref="Majik.Core.Rules.Protection"/> /
-///   <see cref="Majik.Core.Combat.CombatAbilities"/> / target-legality
-///   helpers interpret the quality (DEBT-A: damage / enchant+equip /
-///   block / target). Same always-on, no-IsActive-gate shape as
-///   <see cref="BurrentonForgeTenderFactory"/> /
-///   <see cref="PhyrexianCrusaderFactory"/>.
+/// - <b>Protection from red (CR 702.16)</b>: bound from the card data by
+///   <see cref="Majik.Core.CardData.KeywordBinder"/> (#3892) and read by
+///   <see cref="Majik.Core.Rules.Protection.IsProtectedFrom"/>. This factory
+///   adds nothing.
 /// - <b>Red-spell-cast lifegain trigger (CR 603.1)</b> over
 ///   <see cref="SpellCastEvent"/>:
 ///     * Fires for ANY player's spell (controller's own included —
@@ -101,10 +97,8 @@ public static class KorFirewalkerFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        // CR 702.16 — Protection from red. Quality "red"; Rules.Protection
-        // / CombatAbilities / TargetLegality interpret it (DEBT-A). Single
-        // always-on quality, same shape as Burrenton Forge-Tender.
-        card.AddAbility(new ProtectionAbility("red"));
+        // CR 702.16 — Protection from red is bound from the card data by
+        // KeywordBinder (#3892); nothing to add here.
 
         // CR 603.1 — "Whenever a player casts a red spell, you may gain 1
         // life." Predicate fires for any player's spell whose colours
@@ -124,7 +118,7 @@ public static class KorFirewalkerFactory
             $"{CardName}: gain 1 life (controller)",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 var you = card.Controller ?? owner;
                 if (you.HasLost) return;
 

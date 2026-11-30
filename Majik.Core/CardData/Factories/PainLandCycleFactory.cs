@@ -147,6 +147,6 @@ public static class PainLandCycleFactory
             controller: controller,
             manaGenerated: mana,
             canActivateCheck: () => !land.IsTapped,
-            additionalCostPayer: p => p.LoseLife(1)));
+            additionalCostPayer: ManaAbilityCosts.DealsDamage(1)));
     }
 }

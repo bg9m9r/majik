@@ -129,13 +129,13 @@ public static class BattleScreechFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 $"{CardName}: create {TokensCreated} 1/1 white Bird tokens with flying",
-                () =>
+                rc =>
                 {
                     for (var i = 0; i < TokensCreated; i++)
                     {
-                        CreateBirdToken(caster, zoneService);
+                        CreateBirdToken(caster, ResolvingGame.Zones(rc, zoneService));
                     }
                 }),
         };

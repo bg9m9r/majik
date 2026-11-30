@@ -39,8 +39,49 @@ public sealed class LiveTable
     /// <summary>Ids tried first when a targets or choice prompt offers them.</summary>
     public List<Guid> PreferTargets { get; } = new();
 
+    /// <summary>Targets answered in order, one per target prompt, before
+    /// <see cref="PreferTargets"/> (for a spell with two target slots that
+    /// must name different objects).</summary>
+    public Queue<Guid> TargetOrder { get; } = new();
+
     /// <summary>Names tried first when a choice offers named options.</summary>
     public List<string> PreferNames { get; } = new();
+
+    /// <summary>How many options a choice prompt takes when its range allows
+    /// it (escalate's modes); null = the minimum, at least one.</summary>
+    public int? ChoiceTake { get; set; }
+
+    /// <summary>Blocks the defending seat declares: each blocker it controls
+    /// blocks the given attacker. Empty: no blocks.</summary>
+    public List<(Guid Blocker, Guid Attacker)> Blocks { get; } = new();
+
+    /// <summary>Asked first at a choice prompt; a command answers it, null
+    /// leaves the default answer.</summary>
+    public Func<PromptDto, GameCommand?>? ChoiceAnswer { get; set; }
+
+    /// <summary>#4125 — answers a divide-damage prompt (a spell's or a
+    /// combat division) before the default; null falls through.</summary>
+    public Func<PromptDto, GameCommand?>? DivisionAnswer { get; set; }
+
+    /// <summary>#4125 — every combat division prompt answered by default.</summary>
+    public List<PromptDto> CombatDivisions { get; } = new();
+
+    /// <summary>Choose no target at a target prompt ("up to one"); off by default.</summary>
+    public bool DeclineTargets { get; set; }
+
+    /// <summary>The answer to a yes/no ("you may") prompt; yes by default.</summary>
+    public bool YesNoAnswer { get; set; } = true;
+
+    /// <summary>The answer to an X prompt; null answers 1 (within the prompt's range).</summary>
+    public int? XAnswer { get; set; }
+
+    /// <summary>The mode (by printed index) a "choose one" prompt answers;
+    /// null answers the first choosable mode.</summary>
+    public int? ModeAnswer { get; set; }
+
+    /// <summary>A surveil puts every card it looks at into the graveyard
+    /// (default: back on top).</summary>
+    public bool SurveilToGraveyard { get; set; }
 
     /// <summary>Alice's attackers when she is asked to declare them.</summary>
     public List<Guid> Attack { get; } = new();
@@ -54,9 +95,14 @@ public sealed class LiveTable
     public HashSet<StepStateType> StepsSeen { get; } = new();
     public bool BobHadATurn { get; private set; }
 
-    /// <summary>A seat's answer to a mana prompt; null uses auto-pay (no sources).
-    /// After a refused mana answer the table answers auto-pay.</summary>
-    public Func<PromptDto, ChooseManaCommand?>? ManaAnswer { get; set; }
+    /// <summary>A seat's answer to a mana prompt (a <see cref="ChooseManaCommand"/>,
+    /// or a <see cref="CancelCastCommand"/> to cancel); null uses auto-pay (no
+    /// sources). After a refused mana answer the table answers auto-pay.</summary>
+    public Func<PromptDto, GameCommand?>? ManaAnswer { get; set; }
+
+    /// <summary>The answer to a mana prompt whose first answer was refused
+    /// (the prompt stays open); null falls back to auto-pay.</summary>
+    public Func<PromptDto, GameCommand?>? ManaAnswerAfterRefusal { get; set; }
 
     /// <summary>
     /// Put a card built outside the deck path (a factory-built card) on
@@ -64,16 +110,78 @@ public sealed class LiveTable
     /// </summary>
     public void PlaceBuilt(Player p, ICard card)
     {
-        card.SetController(p);
-        if (card is Creature creature) creature.ClearSummoningSickness();
-        else if (card is Permanent perm) perm.HasSummoningSickness = false;
-        Move(p, card, ZoneType.Battlefield);
+        StartingPosition.Put(Facade, p, card, ZoneType.Battlefield);
     }
 
     private readonly HashSet<Guid> _placedHand = new();
     private readonly HashSet<Guid> _tidied = new();
 
-    private LiveTable(GameFacade facade) => Facade = facade;
+    private readonly HashSet<(Guid, int)> _announced = new();
+
+    /// <summary>#3888 — every zone change is announced exactly once: a card
+    /// announced twice for the same zone change is a problem in every game
+    /// the table plays (a doubled "dies" or "put into a graveyard" trigger).</summary>
+    private LiveTable(GameFacade facade)
+    {
+        Facade = facade;
+        facade.EventBus.Subscribe<Majik.Core.Events.CardMovedEvent>(e =>
+        {
+            if (e.Card is not Card moved) return;
+            lock (_announced)
+            {
+                if (!_announced.Add((moved.InstanceId, moved.ZoneChangeCount)))
+                    Problems.Add($"{moved.Name}'s move {e.FromZone} -> {e.ToZone} was announced twice");
+            }
+        });
+        facade.Zones.ZoneChangedOutsideCommit += (card, from, to) =>
+        {
+            lock (Problems)
+            {
+                if (UnfunnelledDestinations.Contains(to)) UnannouncedChanges.Add($"{card.Name}: {from} -> {to}");
+                else if (FunnelledDestinations.Contains(to))
+                    Problems.Add($"{card.Name}'s move {from} -> {to} was made outside the zone service: not replaced, not announced (#3929)");
+            }
+        };
+        facade.Zones.ChoiceReplacementSkipped += (card, replacement) =>
+        {
+            lock (Problems) ChoiceSkips.Add($"{card.Name}: {replacement.GetType().Name}");
+        };
+        // #3991 — all damage goes through the one damage funnel, with a source.
+        facade.EventBus.Subscribe<Majik.Core.Effects.DamageWithoutSourceEvent>(e =>
+        {
+            lock (Problems) Problems.Add($"{e.Amount} damage to {Describe(e.Target)} had no source");
+        });
+        facade.EventBus.Subscribe<Majik.Core.Effects.DamageOutsideFunnelEvent>(e =>
+        {
+            lock (Problems) Problems.Add($"{e.Amount} damage to {Describe(e.Target)} went around the damage funnel");
+        });
+    }
+
+    private static string Describe(object o) => o switch
+    {
+        ICard c => c.Name,
+        Player p => p.Name,
+        _ => o.ToString() ?? "?",
+    };
+
+    /// <summary>#3929 — destinations every move into which goes through the
+    /// zone service in a live game.</summary>
+    public static readonly IReadOnlySet<ZoneType> FunnelledDestinations =
+        new HashSet<ZoneType> { ZoneType.Graveyard, ZoneType.Exile, ZoneType.Battlefield };
+
+    /// <summary>Destinations not yet funnelled (hand #3932, library #3933):
+    /// their unannounced moves are recorded in <see cref="UnannouncedChanges"/>,
+    /// not failed. Shrink-only. Stack and command moves are not zone-service
+    /// moves (a cast is announced as a cast).</summary>
+    public static readonly IReadOnlySet<ZoneType> UnfunnelledDestinations =
+        new HashSet<ZoneType> { ZoneType.Hand, ZoneType.Library };
+
+    /// <summary>Replacements that needed a choice and met a direct add, so
+    /// were not applied (#3929; see <c>ZoneService.CommitDirectMove</c>).</summary>
+    public List<string> ChoiceSkips { get; } = new();
+
+    /// <summary>Unannounced moves into a destination not yet funnelled.</summary>
+    public List<string> UnannouncedChanges { get; } = new();
 
     /// <summary>
     /// The opening hand is drawn on top of the placed hand. At a seat's first
@@ -111,7 +219,9 @@ public sealed class LiveTable
     {
         ICard Take(string name)
         {
-            var built = p.Zones.Library.GetCards().First(c => c.Name == name);
+            // A deck may name a reprint (Assaultron Invader); the card is built
+            // under the canonical name the alias resolves to.
+            var built = p.Zones.Library.GetCards().First(c => c.Name == CardNameAliases.Resolve(name));
             p.Zones.Library.RemoveCard(built);
             return built;
         }
@@ -119,28 +229,15 @@ public sealed class LiveTable
         {
             var c = Take(name);
             _placedHand.Add(c.InstanceId);
-            Move(p, c, ZoneType.Hand);
+            StartingPosition.Put(Facade, p, c, ZoneType.Hand);
         }
-        foreach (var name in s.Graveyard ?? []) Move(p, Take(name), ZoneType.Graveyard);
-        foreach (var name in s.Battlefield ?? [])
-        {
-            // Placed, not entered: the permanents a position starts with.
-            var c = Take(name);
-            c.SetController(p);
-            if (c is Creature creature) creature.ClearSummoningSickness();
-            else if (c is Permanent perm) perm.HasSummoningSickness = false;
-            Move(p, c, ZoneType.Battlefield);
-        }
-    }
-
-    private static void Move(Player p, ICard c, ZoneType to)
-    {
-        p.Zones.GetZone(to).AddCard(c);
-        c.SetZone(to);
+        foreach (var name in s.Graveyard ?? []) StartingPosition.Put(Facade, p, Take(name), ZoneType.Graveyard);
+        // Placed, not entered: the permanents a position starts with.
+        foreach (var name in s.Battlefield ?? []) StartingPosition.Put(Facade, p, Take(name), ZoneType.Battlefield);
     }
 
     public ICard In(Player p, ZoneType zone, string name) =>
-        p.Zones.GetZone(zone).GetCards().First(c => c.Name == name);
+        p.Zones.GetZone(zone).GetCards().First(c => c.Name == CardNameAliases.Resolve(name));
 
     public bool IsMain => Facade.CurrentPhase is StepStateType.PreCombatMain or StepStateType.PostCombatMain;
     public bool AliceTurn => Facade.ActivePlayerId == Alice.Id;
@@ -171,12 +268,22 @@ public sealed class LiveTable
                 // A refused command leaves the prompt open: pass it.
                 if (sent is not PassPriorityCommand && p.ExpectedKinds.Contains(nameof(PassPriorityCommand)))
                     _ = Facade.SubmitAsync(new PassPriorityCommand { PlayerId = p.PlayerId }).ContinueWith(_ => { });
-                // A refused mana answer leaves the mana prompt open: auto-pay it.
+                // A refused mana answer leaves the mana prompt open: answer it
+                // with ManaAnswerAfterRefusal when set, else auto-pay it.
+                else if (sent is ChooseManaCommand && ManaAnswerAfterRefusal?.Invoke(p) is { } again)
+                    _ = Facade.SubmitAsync(again with { PlayerId = p.PlayerId }).ContinueWith(_ => { });
                 else if (sent is ChooseManaCommand { SourceInstanceIds.Count: > 0 })
-                    _ = Facade.SubmitAsync(new ChooseManaCommand(Array.Empty<Guid>()) { PlayerId = p.PlayerId }).ContinueWith(_ => { });
+                    _ = Facade.SubmitAsync(new ChooseManaCommand(Array.Empty<Guid>()) { PlayerId = p.PlayerId }).ContinueWith(r2 =>
+                    {
+                        // Auto-pay refused too (#3916: only a source it does not use can pay): back out.
+                        if (r2.IsFaulted) _ = Facade.SubmitAsync(new CancelCastCommand { PlayerId = p.PlayerId }).ContinueWith(_ => { });
+                    });
+                // A refused auto-pay answer (#3916): back out of the payment.
+                else if (sent is ChooseManaCommand)
+                    _ = Facade.SubmitAsync(new CancelCastCommand { PlayerId = p.PlayerId }).ContinueWith(_ => { });
             }, TaskContinuationOptions.OnlyOnFaulted);
         });
-        await Facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: maxTurns, rng: new GameRandom(1));
+        await Facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: maxTurns, rng: new GameRandom(1), logicalClock: StartingPosition.ClockFor(Facade));
         var game = Facade.FullGameTask!;
         if (await Task.WhenAny(game, Task.Delay(TimeSpan.FromSeconds(20))) != game)
         {
@@ -204,30 +311,34 @@ public sealed class LiveTable
         }
         if (Expects(nameof(ChooseTargetsCommand)))
         {
+            if (DeclineTargets) return new ChooseTargetsCommand(Array.Empty<Guid>());
             var ids = (p.Candidates ?? Array.Empty<CardSnapshotDto>()).Select(c => c.InstanceId)
                 .Concat((p.PlayerCandidates ?? Array.Empty<PlayerCandidateDto>()).Select(c => c.Id))
                 .Concat((p.StackCandidates ?? Array.Empty<StackCandidateDto>()).Select(c => c.Id)).ToList();
+            if (TargetOrder.TryPeek(out var next) && ids.Contains(next))
+                return new ChooseTargetsCommand(new[] { TargetOrder.Dequeue() });
             Guid? pick = PreferTargets.FirstOrDefault(ids.Contains) is var pref && pref != Guid.Empty ? pref
                 : p.PlayerCandidates?.FirstOrDefault(c => c.Id == them.Id)?.Id
                 ?? ids.Cast<Guid?>().FirstOrDefault();
             return new ChooseTargetsCommand(pick is { } id ? new[] { id } : Array.Empty<Guid>());
         }
         if (Expects(nameof(ChooseManaCommand))) return ManaAnswer?.Invoke(p) ?? new ChooseManaCommand(Array.Empty<Guid>());
-        if (Expects(nameof(ChooseXCommand))) return new ChooseXCommand(Math.Clamp(1, p.MinX ?? 0, p.MaxX ?? 1));
+        if (Expects(nameof(ChooseXCommand))) return new ChooseXCommand(XAnswer ?? Math.Clamp(1, p.MinX ?? 0, p.MaxX ?? 1));
         if (Expects(nameof(ChooseModeCommand)))
-            return new ChooseModeCommand(p.ModeOptions?.FirstOrDefault(m => m.IsChoosable)?.Index ?? 0);
-        if (Expects(nameof(ChooseYesNoCommand))) return new ChooseYesNoCommand(true);
+            return new ChooseModeCommand(ModeAnswer ?? p.ModeOptions?.FirstOrDefault(m => m.IsChoosable)?.Index ?? 0);
+        if (Expects(nameof(ChooseYesNoCommand))) return new ChooseYesNoCommand(YesNoAnswer);
         if (Expects(nameof(ChoiceCommand)))
         {
+            if (ChoiceAnswer?.Invoke(p) is { } scripted) return scripted;
             var view = p.ChoiceView!;
-            if (view.Kind == "YesNo") return new ChoiceCommand(view.Kind, Array.Empty<Guid>(), YesNo: true);
+            if (view.Kind == "YesNo") return new ChoiceCommand(view.Kind, Array.Empty<Guid>(), YesNo: YesNoAnswer);
             var options = p.ChoiceOptions?.Select(o => (o.Id, o.Label)).ToList()
                 ?? (p.Candidates ?? Array.Empty<CardSnapshotDto>()).Select(c => (c.InstanceId, c.Name)).ToList();
             var ordered = options
                 .OrderBy(o => PreferTargets.Contains(o.Item1) ? 0 : 1)
                 .ThenBy(o => PreferNames.FindIndex(n => string.Equals(n, o.Item2, StringComparison.OrdinalIgnoreCase)) is var i and >= 0 ? i : int.MaxValue)
                 .Select(o => o.Item1).ToList();
-            var n = Math.Min(view.Max, Math.Max(view.Min, 1));
+            var n = Math.Min(view.Max, Math.Max(view.Min, ChoiceTake ?? 1));
             return new ChoiceCommand(view.Kind, ordered.Take(n).ToList());
         }
         if (Expects(nameof(ChooseLibraryPickCommand)))
@@ -237,12 +348,25 @@ public sealed class LiveTable
         if (Expects(nameof(ChooseScryCommand)))
             return new ChooseScryCommand(Array.Empty<Guid>(), (p.ScryView ?? Array.Empty<CardSnapshotDto>()).Select(c => c.InstanceId).ToList());
         if (Expects(nameof(ChooseSurveilCommand)))
-            return new ChooseSurveilCommand(Array.Empty<Guid>(), (p.SurveilView ?? Array.Empty<CardSnapshotDto>()).Select(c => c.InstanceId).ToList());
+        {
+            var looked = (p.SurveilView ?? Array.Empty<CardSnapshotDto>()).Select(c => c.InstanceId).ToList();
+            return SurveilToGraveyard
+                ? new ChooseSurveilCommand(looked, Array.Empty<Guid>())
+                : new ChooseSurveilCommand(Array.Empty<Guid>(), looked);
+        }
         if (Expects(nameof(ChooseCardsToBottomCommand)))
             return new ChooseCardsToBottomCommand(me.Zones.Hand.GetCards().Take(p.BottomCount ?? 0).Select(c => c.InstanceId).ToList());
         if (Expects(nameof(ChooseDamageDivisionCommand)))
         {
+            if (DivisionAnswer?.Invoke(p) is { } divided) return divided;
             var view = p.DamageDivisionView!;
+            // #4125 — a combat division: take the engine's suggested default.
+            if (view.Combat)
+            {
+                lock (Problems) CombatDivisions.Add(p);
+                return new ChooseDamageDivisionCommand(view.Targets
+                    .Select(t => new DamageDivisionAllocationDto(t.TargetId, t.SuggestedAmount ?? 0)).ToList());
+            }
             return new ChooseDamageDivisionCommand(view.Targets.Select((t, i) =>
                 new DamageDivisionAllocationDto(t.TargetId, i == 0 ? view.TotalDamage - (view.Targets.Count - 1) : 1)).ToList());
         }
@@ -252,7 +376,10 @@ public sealed class LiveTable
             return new DeclareAttackersCommand(isAlice
                 ? Attack.Select(id => new AttackerDeclarationDto(id, them.Id)).ToList()
                 : BobAttacks.Select(a => new AttackerDeclarationDto(a.Attacker, a.Defender())).ToList());
-        if (Expects(nameof(DeclareBlockersCommand))) return new DeclareBlockersCommand(Array.Empty<BlockerDeclarationDto>());
+        if (Expects(nameof(DeclareBlockersCommand)))
+            return new DeclareBlockersCommand(Blocks
+                .Where(b => me.Zones.Battlefield.GetCards().Any(c => c.InstanceId == b.Blocker))
+                .Select(b => new BlockerDeclarationDto(b.Blocker, b.Attacker)).ToList());
         lock (Problems) Problems.Add("a prompt the table cannot answer: " + string.Join("/", p.ExpectedKinds));
         return null;
     }
@@ -265,6 +392,20 @@ public sealed class LiveTable
         return p =>
         {
             if (next >= steps.Length || !AliceTurn || !IsMain || StackCount > 0) return null;
+            return steps[next++]();
+        };
+    }
+
+    /// <summary>#4125 — a script that sends each command once, in order, at
+    /// Alice's priority prompts in <paramref name="step"/> of her turn with
+    /// an empty stack (e.g. the declare-blockers step, after blocks).</summary>
+    public Func<PromptDto, GameCommand?> InStep(StepStateType step, params Func<GameCommand?>[] steps)
+    {
+        var next = 0;
+        return p =>
+        {
+            if (next >= steps.Length || !AliceTurn || Facade.CurrentPhase != step || StackCount > 0
+                || !p.ExpectedKinds.Contains(nameof(PassPriorityCommand))) return null;
             return steps[next++]();
         };
     }

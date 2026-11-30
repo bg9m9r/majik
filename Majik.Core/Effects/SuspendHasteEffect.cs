@@ -36,6 +36,9 @@ public sealed class SuspendHasteEffect : ContinuousEffect
     public SuspendHasteEffect(Creature target, Players.Player? caster = null)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        // CR 702.62a / 611.2 — created as the suspended card is cast (on the
+        // stack): it applies to the permanent the card becomes as it resolves.
+        Tracks(_target, ObjectTracking.NextBattlefieldObject);
         _caster = caster;
     }
 

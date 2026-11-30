@@ -166,34 +166,14 @@ public static class GoblinEngineerFactory
         //   Return target artifact card from your graveyard to the
         //   battlefield. CR 113.3b / 608.
         //
-        // The sacrifice cost is recorded for shape inspection via
-        // AdditionalCost.Sacrifice(picked) on a deterministically-chosen
-        // battlefield artifact (first artifact the controller controls
-        // that is not the source). Because AdditionalCost.Sacrifice's
-        // Pay() is a TODO stub, the effect body also performs the
-        // sacrificed-artifact zone move (mirrors EngineeredExplosives /
-        // MishrasBauble / PerniciousDeed).
+        // The sacrifice is a cost (SacrificeFilteredCost below): the
+        // controller chooses the artifact as the ability is activated.
         // ----------------------------------------------------------------
-        var activatedEffect = new Effect(
+        var activatedEffect = Effect.WithContext(
             "Goblin Engineer: sacrifice an artifact, reanimate target artifact card from your graveyard",
-            () =>
+            rc =>
             {
-                // Re-resolve the sacrifice pick at resolution time so the
-                // closure observes current battlefield state (CR 608.2b
-                // re-check). The activated-ability path doesn't yet plumb
-                // the picked permanent through; sample fresh here.
-                var sacArtifact = owner.Zones.Battlefield.GetCards()
-                    .OfType<Permanent>()
-                    .FirstOrDefault(c =>
-                        !ReferenceEquals(c, card)
-                        && (c is Artifact || c.HasType(CardType.Artifact))
-                        && ReferenceEquals(c.Controller, owner));
-
-                // No artifact to sacrifice → the activation should never
-                // have been legal. Bail without reanimating (the cost
-                // wasn't paid).
-                if (sacArtifact == null) return;
-
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 // Reanimation pick — first artifact card in the
                 // controller's graveyard. Permanent-only is not required
                 // here; CR 110.4 — every artifact card is a permanent
@@ -202,34 +182,9 @@ public static class GoblinEngineerFactory
                     .FirstOrDefault(c => c is Artifact || c.HasType(CardType.Artifact));
                 if (graveyardArtifact == null) return; // CR 117.x — no-op.
 
-                var sacOwner = sacArtifact.Owner ?? owner;
-                if (eventBus != null)
+                if (zoneServiceInPlay != null)
                 {
-                    // CR 701.16a — "Sacrifice an artifact" cost; the cost-payer
-                    // (Goblin Engineer's controller) is the sacrificing player.
-                    // Fx.Sacrifice routes the battlefield -> graveyard move AND
-                    // publishes a PermanentSacrificedEvent so aristocrat payoffs
-                    // observe the cost sacrifice.
-                    Fx.Sacrifice(sacArtifact, sacArtifact.Controller ?? owner, eventBus);
-                }
-                else if (zoneService != null)
-                {
-                    zoneService.MoveCard(
-                        sacArtifact,
-                        ZoneType.Battlefield,
-                        ZoneType.Graveyard,
-                        sacOwner);
-                }
-                else
-                {
-                    owner.Zones.Battlefield.RemoveCard(sacArtifact);
-                    sacOwner.Zones.Graveyard.AddCard(sacArtifact);
-                    sacArtifact.SetZone(ZoneType.Graveyard);
-                }
-
-                if (zoneService != null)
-                {
-                    zoneService.MoveCard(
+                    zoneServiceInPlay.MoveCard(
                         graveyardArtifact,
                         ZoneType.Graveyard,
                         ZoneType.Battlefield,
@@ -244,9 +199,7 @@ public static class GoblinEngineerFactory
                 }
             });
 
-        // Structural costs: {R} mana + {T} tap. The "Sacrifice an
-        // artifact" cost is not represented as a structural cost — see
-        // class xmldoc; the sacrifice is performed by the effect body.
+        // Costs: {R}, {T}, sacrifice an artifact (CR 602.2b).
         var activatedAbility = new ActivatedAbility(
             source: card,
             controller: owner,
@@ -254,6 +207,9 @@ public static class GoblinEngineerFactory
             {
                 new ManaCostCost("{R}"),
                 AdditionalCost.Tap(card),
+                // CR 602.2b / 701.21a — the artifact is chosen and sacrificed
+                // as the ability is activated (the shared sacrifice choice).
+                new SacrificeFilteredCost(p => p.HasType(CardType.Artifact), "sacrifice an artifact", eventBus),
             },
             effects: new IEffect[] { activatedEffect });
 

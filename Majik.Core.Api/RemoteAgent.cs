@@ -121,7 +121,10 @@ public sealed class RemoteAgent : IPlayerAgent
 
     // Why a ChooseMana answer cannot pay, for the open mana prompt (an activated
     // ability's, #3708); null when the engine checks the payment itself.
-    private Func<ManaPayment, string?>? _pendingManaRefusal;
+    private Func<ManaPayment, Majik.Core.Costs.ManaPaymentProblem?>? _pendingManaRefusal;
+    // CR 107.4f — the Phyrexian pips of the open mana prompt's cost, which a
+    // ChooseManaCommand names by index to pay with life.
+    private IReadOnlyList<Majik.Core.ValueObjects.ManaColor> _pendingPhyrexianPips = Array.Empty<Majik.Core.ValueObjects.ManaColor>();
 
     public RemoteAgent(
         Player player,
@@ -130,6 +133,8 @@ public sealed class RemoteAgent : IPlayerAgent
     {
         ArgumentNullException.ThrowIfNull(player);
         _player = player;
+        // #4023 — a person's auto-pay does not pay their last life.
+        _player.AutoPayKeepsLastLife = true;
         _cardLookup = cardLookup;
         _playerLookup = playerLookup;
     }
@@ -359,12 +364,18 @@ public sealed class RemoteAgent : IPlayerAgent
                 break;
             case ChooseManaCommand mp:
             {
-                var answer = new ManaPayment(mp.SourceInstanceIds.Select(ResolveCard).ToList());
+                var answer = new ManaPayment(mp.SourceInstanceIds.Select(ResolveCard).ToList())
+                {
+                    // #3885 — CR 601.2b: pips not named are paid with mana;
+                    // the engine never spends a person's life unasked.
+                    PhyrexianLife = PhyrexianLifeColors(mp.PhyrexianLifePips)
+                        ?? (_pendingPhyrexianPips.Count > 0 ? Array.Empty<Majik.Core.ValueObjects.ManaColor>() : null),
+                };
                 // CR 601.2g — an answer that cannot pay is refused with the
                 // reason and the mana prompt stays open (nothing is tapped).
                 if (_pendingManaRefusal?.Invoke(answer) is { } why)
                 {
-                    throw new InvalidOperationException(why);
+                    throw new ManaPaymentRefusedException(ToDto(why));
                 }
                 _pendingManaRefusal = null;
                 complete = Done<ManaPayment>(tcs, answer);
@@ -1255,7 +1266,7 @@ public sealed class RemoteAgent : IPlayerAgent
     /// </summary>
     public Task<IReadOnlyList<object>> ChooseAsync(
         GameContext ctx, ChoiceRequest req, CancellationToken ct = default)
-        => ChooseCoreAsync(ctx, req, ct, label: null, decorate: null);
+        => ChooseCoreAsync(ctx, req, ct, label: null, decorate: null, cancellable: req?.Cancellable == true);
 
     // The interface's "pick zero or one card" shims (ChooseFromHand /
     // ChooseFromBattlefield / ChooseFromPile) document null as a decline the
@@ -1382,12 +1393,14 @@ public sealed class RemoteAgent : IPlayerAgent
 
     /// <summary>
     /// Upper bound on X for a spell being cast with {X} in its mana cost
-    /// (CR 601.2b / 601.2f): (floating mana + one activation of every untapped
-    /// mana source − the rest of the effective cost with X = 0) ÷ number of {X}
-    /// symbols. Null when the source has no {X} mana cost or is already on the
-    /// battlefield (X chosen during resolution or for an activated ability —
-    /// the engine knows no bound there). A hint only: it can under-count
-    /// variable-output mana abilities, so it is never enforced.
+    /// (CR 601.2b / 601.2f): the largest X whose total cost (X for each {X}
+    /// symbol, then every tax, reduction and minimum such as Trinisphere's)
+    /// the floating mana plus one activation of every untapped mana source
+    /// covers, by <see cref="Majik.Core.Costs.CostReduction.LargestAffordableX"/>,
+    /// the rule the bots use. Null when the source has no {X} mana cost or is
+    /// already on the battlefield (X chosen during resolution or for an
+    /// activated ability: the engine knows no bound there). A hint only: it
+    /// can under-count variable-output mana abilities, so it is never enforced.
     /// </summary>
     private int? AffordableMaxX(GameContext? ctx, ICard? source)
     {
@@ -1397,10 +1410,9 @@ public sealed class RemoteAgent : IPlayerAgent
         }
         try
         {
-            var xSymbols = Math.Max(1, card.ManaCost.Count(ch => ch == 'X' || ch == 'x'));
-            var rest = Majik.Core.Costs.CostReduction.GetEffectiveCost(card, _player, ctx?.AllPlayers).TotalValue;
             var available = PriorityLegalActions.PotentialMana(_player, Layers);
-            return Math.Max(0, (available - rest) / xSymbols);
+            return Majik.Core.Costs.CostReduction.LargestAffordableX(
+                card, _player, ctx?.AllPlayers, total => total.CheapestTotal <= available, upTo: available) ?? 0;
         }
         catch (InvalidOperationException)
         {
@@ -1636,10 +1648,29 @@ public sealed class RemoteAgent : IPlayerAgent
         ArgumentNullException.ThrowIfNull(subject);
         if (_pending != null) throw new InvalidOperationException("A prompt is already pending.");
         _pendingManaRefusal = subject.Refusal;
+        // #3916 — built here, for the seat that shows the prompt; a bot never
+        // builds it.
+        var options = subject.Options?.Invoke();
+        _pendingPhyrexianPips = cost.PhyrexianPips;
+        var phyrexian = cost.PhyrexianPips.Count == 0 ? null
+            : cost.PhyrexianPips.Select(c => "{" + c switch
+            {
+                Majik.Core.ValueObjects.ManaColor.White => "W",
+                Majik.Core.ValueObjects.ManaColor.Blue => "U",
+                Majik.Core.ValueObjects.ManaColor.Black => "B",
+                Majik.Core.ValueObjects.ManaColor.Red => "R",
+                _ => "G",
+            } + "/P}").ToList();
         _pendingPayload = new PromptPayload(ManaPayment: new ManaPaymentViewDto(
             subject.StackEntryId, subject.Source.InstanceId,
             StateSnapshotter.DisplayName(subject.Source, _player),
-            cost.ToBraceString(), cost.RemainingAfter(_player.ManaPool), subject.AutoPayAvailable));
+            cost.ToBraceString(), cost.RemainingAfter(_player.ManaPool), subject.AutoPayAvailable && options?.AutoPayUnavailable is null,
+            options?.Sources.Select(o => new ManaSourceOptionDto(
+                o.Source.InstanceId, StateSnapshotter.DisplayName(o.Source, _player),
+                o.Produces, o.SpendsPermanent, o.CostNote)).ToList(),
+            options?.AutoPayUnavailable is { } why ? ToDto(why) : null,
+            phyrexian, phyrexian is null ? null : _player.LifeTotal,
+            options?.AutoPayCosts));
         try
         {
             return ChooseManaSourcesAsync(ctx, cost, ct);
@@ -1650,6 +1681,23 @@ public sealed class RemoteAgent : IPlayerAgent
             throw;
         }
     }
+
+    /// <summary>CR 107.4f — the colours of the open prompt's Phyrexian pips that
+    /// <paramref name="indexes"/> names; null when it names none (the payment
+    /// chooses). An index out of range, or named twice, is refused.</summary>
+    private IReadOnlyList<Majik.Core.ValueObjects.ManaColor>? PhyrexianLifeColors(IReadOnlyList<int>? indexes)
+    {
+        if (indexes is null) return null;
+        if (indexes.Distinct().Count() != indexes.Count)
+            throw new InvalidOperationException("A Phyrexian pip can be paid with life only once (CR 107.4f).");
+        if (indexes.Any(i => i < 0 || i >= _pendingPhyrexianPips.Count))
+            throw new InvalidOperationException(
+                $"This cost has {_pendingPhyrexianPips.Count} Phyrexian pip(s); PhyrexianLifePips names one it does not have (CR 107.4f).");
+        return indexes.Select(i => _pendingPhyrexianPips[i]).ToList();
+    }
+
+    private static ManaPaymentProblemDto ToDto(Majik.Core.Costs.ManaPaymentProblem problem) =>
+        new(problem.Kind.ToString(), problem.Sources.Select(s => s.InstanceId).ToList(), problem.Text);
 
     public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
         // CR 601.2 / CR 727 — CancelCastCommand is offered alongside
@@ -2081,6 +2129,15 @@ public sealed class RemoteAgent : IPlayerAgent
     }
 
     /// <summary>
+    /// CR 118.3, 605.3a — a cost asked while a spell or ability resolves
+    /// (Mana Leak's tax, a Pact, echo): the person sees the same Yes/No prompt
+    /// (<see cref="YesNoViewDto"/>, answered with <see cref="ChooseYesNoCommand"/>)
+    /// as for an attack tax; on yes the engine follows with the mana prompt.
+    /// </summary>
+    public Task<bool> ChooseToPayAsync(GameContext? ctx, PaymentOffer offer, CancellationToken ct = default)
+        => ChooseYesNoAsync(ctx, offer.Question, offer.SourceName, ct);
+
+    /// <summary>
     /// CR 117.x / 605.1 — wire-shaped Yes/No prompt. Default in
     /// <see cref="IPlayerAgent"/> delegates to the legacy intent-driven
     /// overload which is fine for bot agents but auto-decides for remote
@@ -2179,6 +2236,61 @@ public sealed class RemoteAgent : IPlayerAgent
                 SourceCardName: source.Name,
                 TotalDamage: totalDamage,
                 Targets: targetRows));
+        try
+        {
+            return Prompt<IReadOnlyList<int>>(ct, typeof(ChooseDamageDivisionCommand));
+        }
+        catch
+        {
+            _pendingDamageDivisionTargets = null;
+            _pendingPayload = null;
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// #4125 — CR 510.1c-d, 702.19b: a person divides a creature's combat
+    /// damage. Surfaced as the divide-damage prompt
+    /// (<see cref="PromptDto.DamageDivisionView"/> with
+    /// <see cref="DamageDivisionViewDto.Combat"/> true) and answered with a
+    /// <see cref="ChooseDamageDivisionCommand"/>. The engine asks only when
+    /// more than one division is legal, and replaces an illegal answer with
+    /// the default (each target's <see cref="DamageDivisionTargetDto.SuggestedAmount"/>).
+    /// </summary>
+    public Task<IReadOnlyList<int>> ChooseCombatDamageAssignmentAsync(
+        GameContext? ctx,
+        Majik.Core.Combat.CombatDamageChoice choice,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(choice);
+        if (choice.Recipients.Count == 0)
+        {
+            return Task.FromResult<IReadOnlyList<int>>(Array.Empty<int>());
+        }
+        if (_pending != null)
+        {
+            throw new InvalidOperationException("A prompt is already pending.");
+        }
+        var suggested = Majik.Core.Combat.CombatDamageAssignment.DefaultDivision(choice);
+        var targets = choice.Recipients.Select(r => r.Target).ToList();
+        var targetRows = choice.Recipients
+            .Select((r, i) => new DamageDivisionTargetDto(
+                DamageDivisionTargetId(r.Target),
+                DamageDivisionTargetName(r.Target, _player),
+                LethalDamage: r.Lethal,
+                SuggestedAmount: suggested[i]))
+            .ToList();
+        _pendingDamageDivisionTargets = targets;
+        _pendingPayload = new PromptPayload(
+            Candidates: null,
+            Label: $"Assign {StateSnapshotter.DisplayName(choice.Source, _player)}'s {choice.Total} combat damage",
+            DamageDivisionView: new DamageDivisionViewDto(
+                SourceCardName: StateSnapshotter.DisplayName(choice.Source, _player),
+                TotalDamage: choice.Total,
+                Targets: targetRows,
+                Combat: true,
+                Trample: choice.Trample,
+                MinimumPerTarget: 0));
         try
         {
             return Prompt<IReadOnlyList<int>>(ct, typeof(ChooseDamageDivisionCommand));

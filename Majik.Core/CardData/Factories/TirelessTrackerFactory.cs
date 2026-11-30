@@ -119,9 +119,9 @@ public static class TirelessTrackerFactory
             return ReferenceEquals(e.Card.Controller, owner);
         });
 
-        var clueEffect = new Effect(
+        var clueEffect = Effect.WithContext(
             "Tireless Tracker — create a Clue token",
-            () => TokenFactory.CreateClue(owner, zoneService));
+            rc => TokenFactory.CreateClue(owner, ResolvingGame.Zones(rc, zoneService)));
 
         var trigger = new TriggeredAbility(
             source: card,
@@ -141,9 +141,9 @@ public static class TirelessTrackerFactory
     {
         var sacCost = new SacrificeAClueCost();
 
-        var counterEffect = new Effect(
+        var counterEffect = Effect.WithContext(
             "Tireless Tracker — put a +1/+1 counter on itself",
-            () => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, replacements));
+            rc => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements)));
 
         var ability = new TirelessTrackerActivatedAbility(
             source: card,
@@ -200,41 +200,7 @@ public sealed class TirelessTrackerActivatedAbility : ActivatedAbility
 /// picks the first eligible Clue deterministically (same v1 pattern as
 /// <see cref="SacrificeAnotherCreatureCost"/>).
 /// </summary>
-public sealed class SacrificeAClueCost : ICost
+public sealed class SacrificeAClueCost : SacrificeFilteredCost
 {
-    /// <summary>
-    /// Optionally set by the agent / caller to indicate which Clue to
-    /// sacrifice. When null the cost falls back to the first Clue on
-    /// the controller's battlefield.
-    /// </summary>
-    public Cards.Permanent? Target { get; set; }
-
-    public string Description => "sacrifice a Clue";
-
-    /// <inheritdoc/>
-    public bool CanPay(Player player)
-    {
-        if (player == null) return false;
-        return player.Zones.Battlefield.GetCards()
-            .OfType<Cards.Permanent>()
-            .Any(p => p.HasSubtype(CardSubtype.Clue));
-    }
-
-    /// <inheritdoc/>
-    public void Pay(Player player)
-    {
-        if (player == null) throw new ArgumentNullException(nameof(player));
-
-        var pick = Target ?? player.Zones.Battlefield.GetCards()
-            .OfType<Cards.Permanent>()
-            .FirstOrDefault(p => p.HasSubtype(CardSubtype.Clue));
-
-        if (pick == null)
-            throw new InvalidOperationException(
-                $"Cannot pay {Description}: no Clue on the controller's battlefield.");
-
-        player.Zones.Battlefield.RemoveCard(pick);
-        player.Zones.Graveyard.AddCard(pick);
-        pick.SetZone(ZoneType.Graveyard);
-    }
+    public SacrificeAClueCost() : base(p => p.HasSubtype(CardSubtype.Clue), "sacrifice a Clue") { }
 }

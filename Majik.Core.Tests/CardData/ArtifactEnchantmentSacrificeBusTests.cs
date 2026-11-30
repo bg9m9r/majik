@@ -60,7 +60,6 @@ public class ArtifactEnchantmentSacrificeBusTests
         new object[] { "Aura of Silence",         (Func<Player, ContinuousEffectsService, Permanent>)((o, e) => AuraOfSilenceFactory.Create(o, e)) },
         new object[] { "Seal of Cleansing",       (Func<Player, ContinuousEffectsService, Permanent>)((o, e) => SealOfCleansingFactory.Create(o, e)) },
         new object[] { "Cindervines",             (Func<Player, ContinuousEffectsService, Permanent>)((o, e) => CindervinesFactory.Create(o, e)) },
-        new object[] { "Roiling Vortex",          (Func<Player, ContinuousEffectsService, Permanent>)((o, e) => RoilingVortexFactory.Create(o, e)) },
         new object[] { "Omen of the Sea",         (Func<Player, ContinuousEffectsService, Permanent>)((o, e) => OmenOfTheSeaFactory.Create(o, e)) },
         new object[] { "The Underworld Cookbook", (Func<Player, ContinuousEffectsService, Permanent>)((o, e) => TheUnderworldCookbookFactory.Create(o, e)) },
         new object[] { "Mindslaver",              (Func<Player, ContinuousEffectsService, Permanent>)((o, e) => MindslaverFactory.Create(o, e)) },
@@ -178,6 +177,8 @@ public class ArtifactEnchantmentSacrificeBusTests
             Agent: null,
             Game: null,
             ChosenTargets: Array.Empty<IReadOnlyList<object>>());
+        // CR 602.2b — the sacrifice is a cost, paid as the ability is activated.
+        foreach (var cost in ability.Costs.OfType<Majik.Core.Costs.SacrificeFilteredCost>()) cost.Pay(alice);
         foreach (var effect in ability.Effects)
         {
             await effect.ExecuteAsync(ctx);

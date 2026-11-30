@@ -119,18 +119,19 @@ public static class FaerieConclaveFactory
         // {1}{U}, no tap rider. Resolution registers Layer 4 + Layer 7b
         // continuous effects flagged ExpiresAtEndOfTurn.
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes 1/1 blue Faerie creature with flying until EOT (still a land)",
-            () =>
+            rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature type + Faerie subtype + Flying
                 // keyword. Printed Land type stays.
-                effects.Register(new FaerieConclaveAnimateEffect(land));
+                effectsInPlay.Register(new FaerieConclaveAnimateEffect(land));
 
                 // Layer 7b — set base P/T 1/1.
-                effects.Register(new FaerieConclaveBecomesPTEffect(land, 1, 1));
+                effectsInPlay.Register(new FaerieConclaveBecomesPTEffect(land, 1, 1));
             });
 
         land.AddAbility(new ActivatedAbility(
@@ -160,6 +161,7 @@ public sealed class FaerieConclaveAnimateEffect : ContinuousEffect
     public FaerieConclaveAnimateEffect(Permanent target)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
     }
 
     /// <summary>The permanent being animated.</summary>
@@ -216,6 +218,7 @@ public sealed class FaerieConclaveBecomesPTEffect : ContinuousEffect
     public FaerieConclaveBecomesPTEffect(Permanent target, int power, int toughness)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
         NewPower = power;
         NewToughness = toughness;
     }

@@ -179,7 +179,8 @@ public static class FelotharDawnOfTheAbzanFactory
     {
         var effect = new Effect(label, async ctx =>
         {
-            if (card.Zone != ZoneType.Battlefield) return;
+            var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
+            // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
             var controller = card.Controller ?? owner;
 
             var agent = ctx.Agent ?? AgentRegistry.Get(controller);
@@ -190,10 +191,9 @@ public static class FelotharDawnOfTheAbzanFactory
             //    305.1 — a Land card is not a legal sacrifice for "nonland
             //    permanent"; the controller's tokens / nonland cards qualify
             //    (CR 109.5 — "you control"), including Felothar itself.
-            var fodder = controller.Zones.Battlefield.GetCards()
-                .Where(c => !c.HasType(CardType.Land))
-                .OfType<ICard>()
-                .ToList();
+            //    CR 701.21a — every nonland permanent the controller controls,
+            //    whoever owns it.
+            var fodder = SacrificeChoice.Eligible(controller, c => !c.HasType(CardType.Land));
             if (fodder.Count == 0) return; // nothing to sacrifice → the "may" can't be taken.
 
             var wantsTo = await agent
@@ -201,35 +201,40 @@ public static class FelotharDawnOfTheAbzanFactory
                 .ConfigureAwait(false);
             if (!wantsTo) return;
 
-            var chosen = await agent
-                .ChooseFromBattlefieldAsync(controller, fodder, BotIntent.None, ctx.Ct)
-                .ConfigureAwait(false);
-            if (chosen is not Permanent sacrificed) return;
+            await ReflexiveTrigger.WhenYouDoAsync(ctx, controller, may: false,
+                question: "", intent: BotIntent.None,
+                action: async () =>
+                {
+                    var sacrificed = await SacrificeChoice.ChooseAsync(ctx, controller,
+                        c => !c.HasType(CardType.Land),
+                        "Choose a nonland permanent to sacrifice").ConfigureAwait(false);
+                    if (sacrificed is null || sacrificed.Zone != ZoneType.Battlefield) return false;
 
-            // CR 701.16 — sacrifice the chosen permanent. Use the
-            // event-publishing overload when a bus is present so the
-            // PermanentSacrificedEvent fires (aristocrat payoffs observe it).
-            if (eventBus != null)
-            {
-                Fx.Sacrifice(sacrificed, controller, eventBus);
-            }
-            else
-            {
-                Fx.Sacrifice(sacrificed);
-            }
-
-            // 2. "When you do, put a +1/+1 counter on each creature you control."
-            //    CR 603.2.2 — only runs because a permanent was actually
-            //    sacrificed. CR 608.2 — scan the CURRENT battlefield (a creature
-            //    used as the sacrifice fodder is already gone), each gets one
-            //    +1/+1 counter via CountersService.Add (CR 614 / CR 121.2).
-            foreach (var creature in controller.Zones.Battlefield.GetCards().OfType<Creature>())
-            {
-                CountersService.Add(
-                    creature, CounterType.PlusOnePlusOne, 1, replacements, eventBus);
-            }
+                    // CR 701.21 — sacrifice the chosen permanent. The
+                    // event-publishing overload when a bus is present so the
+                    // PermanentSacrificedEvent fires (aristocrat payoffs observe it).
+                    if (eventBusInPlay != null) Fx.Sacrifice(sacrificed, controller, eventBusInPlay);
+                    else Fx.Sacrifice(sacrificed);
+                    return true;
+                },
+                // 2. "When you do, put a +1/+1 counter on each creature you
+                //    control." CR 603.12 — a reflexive trigger, put on the stack
+                //    after the sacrifice; it targets nothing. CR 608.2h — it
+                //    reads the battlefield as it resolves (the sacrificed
+                //    creature is gone), each creature getting one counter via
+                //    CountersService.Add (CR 614 / CR 122).
+                trigger: () => ReflexiveTrigger.Create(card, controller,
+                    "Put a +1/+1 counter on each creature you control",
+                    new IEffect[]
+                    {
+                        new Effect("Put a +1/+1 counter on each creature you control", rc =>
+                        {
+                            foreach (var creature in controller.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
+                                CountersService.Add(creature, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements), eventBusInPlay);
+                            return ValueTask.CompletedTask;
+                        }),
+                    })).ConfigureAwait(false);
         });
-
         return new TriggeredAbility(
             source: card,
             controller: owner,

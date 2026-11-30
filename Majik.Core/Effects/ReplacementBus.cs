@@ -16,10 +16,32 @@ namespace Majik.Core.Effects;
 public sealed class ReplacementBus
 {
     private readonly List<object> _effects = new();
+    private readonly List<IDamagePreventionSuppressor> _suppressors = new();
+
+    /// <summary>CR 615.12 — register a "damage can't be prevented" effect.
+    /// While it covers a damage event, prevention effects are skipped for it.</summary>
+    public void RegisterSuppressor(IDamagePreventionSuppressor suppressor)
+    {
+        ArgumentNullException.ThrowIfNull(suppressor);
+        if (!_suppressors.Contains(suppressor)) _suppressors.Add(suppressor);
+    }
+
+    /// <summary>Remove a "damage can't be prevented" effect.</summary>
+    public void UnregisterSuppressor(IDamagePreventionSuppressor suppressor) => _suppressors.Remove(suppressor);
+
+    /// <summary>CR 615.12 — whether the damage of <paramref name="intent"/>
+    /// can't be prevented.</summary>
+    public bool CantBePrevented(DamageIntent intent) =>
+        intent.CantBePrevented || _suppressors.ToList().Any(s => s.Suppresses(intent));
 
     /// <summary>Registered replacement effects (the double-registration
     /// guard and the card-build path compare counts, #3654 stage 1).</summary>
     public int Count => _effects.Count;
+
+    /// <summary>The registered replacements for <typeparamref name="TIntent"/>
+    /// (guard tests inspect what a card registered).</summary>
+    public IReadOnlyList<IReplacementEffect<TIntent>> Registered<TIntent>() where TIntent : class =>
+        _effects.OfType<IReplacementEffect<TIntent>>().ToList();
 
     public void Register<TIntent>(IReplacementEffect<TIntent> effect) where TIntent : class
     {
@@ -60,30 +82,64 @@ public sealed class ReplacementBus
     public void ExpireEndOfTurn()
     {
         _effects.RemoveAll(e => e is IEndOfTurnExpirable eot && eot.ExpiresAtEndOfTurn);
+        _suppressors.RemoveAll(s => s is IEndOfTurnExpirable eot && eot.ExpiresAtEndOfTurn);
     }
+
+    /// <summary>#3892 — replacement effects that are rules of the game, not
+    /// registered by a card: protection's damage prevention (CR 702.16e)
+    /// applies on every bus, before the registered effects.</summary>
+    private static IEnumerable<object> RuleEffects<TIntent>() where TIntent : class =>
+        typeof(TIntent) == typeof(DamageIntent)
+            ? new object[] { ProtectionDamagePrevention.Instance }
+            : Array.Empty<object>();
 
     /// <summary>
     /// Push an intent through the bus. Returns transformed intent, or null
     /// if any replacement cancelled it. Each registered effect fires at
     /// most once per Apply call (CR 616.1c — self-replacement).
     /// </summary>
-    public TIntent? Apply<TIntent>(TIntent intent) where TIntent : class
+    public TIntent? Apply<TIntent>(TIntent intent) where TIntent : class =>
+        Apply(intent, skipChoices: false, onSkipped: null);
+
+    /// <summary>
+    /// #3929 — <see cref="Apply{TIntent}"/> for a move that cannot ask a
+    /// player (a synchronous direct add): replacements that need a choice
+    /// (<see cref="IReplacementEffect{TIntent}.RequiresChoice"/>) are not
+    /// applied and are reported to <paramref name="onSkipped"/>; the rest
+    /// apply in the same order (CR 616.1).
+    /// </summary>
+    public TIntent? ApplyWithoutChoices<TIntent>(TIntent intent, Action<object>? onSkipped = null)
+        where TIntent : class =>
+        Apply(intent, skipChoices: true, onSkipped);
+
+    private TIntent? Apply<TIntent>(TIntent intent, bool skipChoices, Action<object>? onSkipped)
+        where TIntent : class
     {
         if (intent == null) return null;
 
         var history = new List<object>();
         var current = intent;
+        // CR 615.12 — where damage can't be prevented, prevention effects are
+        // skipped; other replacement effects still apply.
+        var unpreventable = intent is DamageIntent damage && CantBePrevented(damage);
         var oneShotFired = new List<object>();
 
         while (true)
         {
             var fired = false;
-            foreach (var raw in _effects.ToList())
+            foreach (var raw in RuleEffects<TIntent>().Concat(_effects.ToList()))
             {
                 if (raw is not IReplacementEffect<TIntent> eff) continue;
                 // Each effect fires at most once per intent (CR 616.1c).
                 if (history.Contains((object?)eff.Tag ?? eff)) continue;
+                if (unpreventable && eff is IDamagePrevention) continue;
                 if (!eff.Applies(current, history)) continue;
+                if (skipChoices && eff.RequiresChoice)
+                {
+                    history.Add(eff.Tag ?? eff);
+                    onSkipped?.Invoke(eff);
+                    continue;
+                }
 
                 var next = eff.Replace(current, history);
                 history.Add(eff.Tag ?? eff);
@@ -128,16 +184,20 @@ public sealed class ReplacementBus
 
         var history = new List<object>();
         var current = intent;
+        // CR 615.12 — where damage can't be prevented, prevention effects are
+        // skipped; other replacement effects still apply.
+        var unpreventable = intent is DamageIntent damage && CantBePrevented(damage);
         var oneShotFired = new List<object>();
 
         while (true)
         {
             var fired = false;
-            foreach (var raw in _effects.ToList())
+            foreach (var raw in RuleEffects<TIntent>().Concat(_effects.ToList()))
             {
                 if (raw is not IReplacementEffect<TIntent> eff) continue;
                 // Each effect fires at most once per intent (CR 616.1c).
                 if (history.Contains((object?)eff.Tag ?? eff)) continue;
+                if (unpreventable && eff is IDamagePrevention) continue;
                 if (!eff.Applies(current, history)) continue;
 
                 var next = await eff.ReplaceAsync(current, history, ctx).ConfigureAwait(false);

@@ -100,7 +100,7 @@ public static class WayfarersBaubleFactory
             async ctx =>
             {
                 var controller = bauble.Controller ?? owner;
-                SacrificeSelf(bauble, owner, eventBus);
+                SacrificeSelf(bauble, owner, ResolvingGame.EventBus(ctx, eventBus));
                 await TutorBasicLandToBattlefieldTappedAsync(controller, ctx).ConfigureAwait(false);
             });
 
@@ -194,7 +194,7 @@ public static class WayfarersBaubleFactory
             pick.SetZone(ZoneType.Battlefield);
             pick.SetController(player);
             if (pick is Permanent perm)
-                perm.Tap();
+                if (!perm.IsTapped) perm.Tap();
         }
 
         LibraryShuffle.ShuffleLibrary(player, "wayfarers-bauble");

@@ -149,11 +149,7 @@ public static class ChaliceOfTheVoidFactory
             // set on the card at SpellCastEvent time (the card is on the
             // stack, hasn't resolved → no ETB has consumed it yet).
             var castCard = e.Spell.Card;
-            var printed = castCard is Card concrete
-                ? concrete.ManaCostValue.TotalValue
-                : Majik.Core.ValueObjects.ManaCost.Parse(castCard.ManaCost).TotalValue;
-            var x = (castCard as Card)?.PendingCastX ?? 0;
-            var manaValue = printed + x;
+            var manaValue = Majik.Core.Rules.SpellManaValue.Of(castCard);
 
             if (manaValue != card.Counters.Count(CounterType.Charge))
             {
@@ -178,7 +174,7 @@ public static class ChaliceOfTheVoidFactory
                 // the graveyard but left the spell on the stack, where it
                 // still resolved, and left the card in the Stack zone).
                 // CR 608.2b: a spell already gone from the stack is left alone.
-                var liveStack = OracleSpellBinder.LiveStack(stack, ctx, "Chalice of the Void");
+                var liveStack = OracleSpellBinder.LiveStack(ResolvingGame.Stack(ctx, stack), ctx, "Chalice of the Void");
                 if (liveStack != null) OracleSpellBinder.CounterSpell(liveStack, spell);
                 return ValueTask.CompletedTask;
             });

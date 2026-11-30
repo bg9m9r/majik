@@ -165,7 +165,7 @@ public static class UroTitanFactory
         // alt-zone). Sequenced exactly as printed.
         // ----------------------------------------------------------------
         IEffect BuildGainDrawPlayLandEffect(string label) =>
-            new Effect(label, ctx => GainDrawPlayLandAsync(owner, zoneService, ctx));
+            new Effect(label, ctx => GainDrawPlayLandAsync(owner, ResolvingGame.Zones(ctx, zoneService), ctx));
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.1.

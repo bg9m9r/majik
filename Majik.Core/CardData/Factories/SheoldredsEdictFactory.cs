@@ -37,7 +37,7 @@ namespace Majik.Core.CardData.Factories;
 ///     - Mode 2 (<see cref="ModePlaneswalker"/>): a planeswalker.
 /// - "Of their choice": the affected player's agent drives the pick (via
 ///   <see cref="IPlayerAgent.ChooseFromBattlefieldAsync"/>, intent
-///   <see cref="BotIntent.Removal"/>), exactly as
+///   <see cref="BotIntent.Sacrifice"/>), exactly as
 ///   <see cref="DiabolicEdictFactory"/>. Deterministic fallback (no agent, or
 ///   an illegal pick) = first matching permanent in battlefield order.
 /// - CR 701.16 — "sacrifice" moves the permanent from the battlefield to its
@@ -187,8 +187,9 @@ public static class SheoldredsEdictFactory
             _ => ("(unknown)", (Func<ICard, bool>)(_ => false)),
         };
 
-        return new Effect($"{CardName}: each opponent sacrifices a {label} of their choice", () =>
+        return Effect.WithContext($"{CardName}: each opponent sacrifices a {label} of their choice", rc =>
         {
+            var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
             // Prefer the resolution-time player list when the runtime supplies
             // it; otherwise use the list captured at cast time.
             var players = p.AllPlayers is { Count: > 0 } fresh ? fresh : allPlayers;
@@ -199,10 +200,10 @@ public static class SheoldredsEdictFactory
                 // "Each opponent" — exclude the caster (CR 102.1).
                 if (ReferenceEquals(pl, caster)) continue;
 
-                // Pre-filter this player's battlefield to legal picks for the
-                // chosen mode.
-                var candidates = pl.Zones.Battlefield.GetCards()
-                    .Where(filter)
+                // Pre-filter to legal picks for the chosen mode. CR 701.21a —
+                // every matching permanent this player controls, whoever owns it.
+                var candidates = SacrificeChoice.Eligible(pl, c => filter(c))
+                    .Cast<ICard>()
                     .ToList();
 
                 // No matching permanent → this player sacrifices nothing
@@ -210,13 +211,13 @@ public static class SheoldredsEdictFactory
                 if (candidates.Count == 0) continue;
 
                 // "Of their choice" — the affected player's agent drives the
-                // pick (BotIntent.Removal) with a deterministic fallback to
+                // pick (BotIntent.Sacrifice) with a deterministic fallback to
                 // the first matching permanent in battlefield order.
                 ICard pick;
                 if (agent != null)
                 {
                     var chosen = agent
-                        .ChooseFromBattlefieldAsync(pl, candidates, BotIntent.Removal)
+                        .ChooseFromBattlefieldAsync(pl, candidates, BotIntent.Sacrifice)
                         .GetAwaiter().GetResult();
 
                     // Validate the agent pick: must still be on this player's
@@ -238,9 +239,9 @@ public static class SheoldredsEdictFactory
                 // its owner's graveyard. Bypasses Indestructible / regen.
                 // With a bus, publish a PermanentSacrificedEvent crediting the
                 // affected opponent (CR 701.16a) so aristocrat payoffs fire.
-                if (eventBus != null)
+                if (eventBusInPlay != null)
                 {
-                    Fx.Sacrifice(pick, pl, eventBus);
+                    Fx.Sacrifice(pick, pl, eventBusInPlay);
                 }
                 else
                 {

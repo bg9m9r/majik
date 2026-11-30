@@ -8,7 +8,6 @@
   "abilities": [
     {
       "kind": "activated",
-      "sorcerySpeed": true,
       "costs": [
         { "type": "mana", "amount": "4" }
       ],

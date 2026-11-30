@@ -31,4 +31,7 @@
     <ProjectReference Include="..\Majik.Console\Majik.Console.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="CardData/SpellTemplates/NotCastableSpells.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

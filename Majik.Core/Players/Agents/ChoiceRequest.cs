@@ -78,8 +78,35 @@ public sealed record ChoiceRequest(
     IReadOnlyList<object> Candidates,
     BotIntent Intent = BotIntent.None,
     bool Optional = false,
-    Func<GameContext, IReadOnlyList<object>>? CandidateGatherer = null)
+    Func<GameContext, IReadOnlyList<object>>? CandidateGatherer = null,
+    ReflexiveTrade? Trade = null,
+    PickForAnother? ForAnother = null)
 {
+    // ForAnother: a pick made for another player (#3880, CR 113.3), so a bot
+    // picks against them (PickForAnotherPlayer.TryChoose). Null elsewhere.
+
+    // Trade: on a reflexive "you may" (CR 603.12), what saying yes gives up and
+    // what the trigger would target, for a bot to weigh
+    // (SacrificeTradePolicy). Not shown to a person; null elsewhere.
+
+    /// <summary>
+    /// The player making the choice, for a decision-maker whose answer depends
+    /// on whose objects the candidates are (proliferate, CR 701.34:
+    /// <see cref="ProliferatePolicy"/>). Not shown to a person; null where the
+    /// request does not need it.
+    /// </summary>
+    public Majik.Core.Players.Player? Chooser { get; init; }
+
+    /// <summary>
+    /// The choice is made while announcing an activation, before anything is
+    /// paid (a cost's choice: the card to discard, CR 602.2b), so the player
+    /// may back out (CR 732.1): a person's prompt offers
+    /// <c>CancelCastCommand</c>, and cancelling throws
+    /// <see cref="CastCancelledException"/>, which the dispatcher treats as an
+    /// activation that never happened.
+    /// </summary>
+    public bool Cancellable { get; init; }
+
     /// <summary>
     /// Materialize the live candidate pool — the union of <see cref="Candidates"/>
     /// and any objects produced by <see cref="CandidateGatherer"/> (deduped by

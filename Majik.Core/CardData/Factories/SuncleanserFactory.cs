@@ -141,20 +141,20 @@ public static class SuncleanserFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: choose one — wipe + lock target creature; or target player",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
 
                 if (mode == ModeCreature)
                 {
-                    ExecuteCreatureMode(etbTrigger, card, replacements);
+                    ExecuteCreatureMode(etbTrigger, card, ResolvingGame.Replacements(rc, replacements));
                 }
                 else
                 {
-                    ExecutePlayerMode(etbTrigger, card, replacements);
+                    ExecutePlayerMode(etbTrigger, card, ResolvingGame.Replacements(rc, replacements));
                 }
             });
 

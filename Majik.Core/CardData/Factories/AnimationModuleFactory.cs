@@ -188,12 +188,7 @@ public static class AnimationModuleFactory
             async ctx =>
             {
                 if (trigger is null) return;
-                // CR 603.6c — source must still be on the battlefield to
-                // create the token (leaves-the-battlefield triggers
-                // exempt; this is "Whenever counters are put on …" which
-                // is NOT a LTB trigger, so if Animation Module left the
-                // battlefield between event and resolve, no-op).
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                 var triggerController = card.Controller ?? owner;
 
@@ -201,24 +196,11 @@ public static class AnimationModuleFactory
                 // v1 falls back to "auto-pay if able" (Daze / Lightning
                 // Rift posture) when no agent is registered.
                 var oneGeneric = ManaCost.Zero.AddGenericCost(TriggerOptionalManaCost);
-                var agent = ctx.Agent ?? AgentRegistry.Get(triggerController);
-                bool pay;
-                if (agent != null)
-                {
-                    pay = (await agent.ChooseYesNoAsync(
-                        $"Pay {{{TriggerOptionalManaCost}}} to create a 1/1 Servo token?",
-                        BotIntent.Token).ConfigureAwait(false));
-                }
-                else
-                {
-                    pay = true;
-                }
-
-                if (!pay) return;
-
-                // CR 117.5 — optional may-pay; trigger fizzles harmlessly
-                // when the mana isn't available.
-                if (!triggerController.PayMana(oneGeneric)) return;
+                // "You may pay": asked through the one resolution payment (#3952,
+                // CR 605.3a): only when it can be paid, from the pool and untapped sources.
+                if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
+                        Majik.Core.Players.Agents.PaymentOffer.MayPay(triggerController, oneGeneric, card, "create a 1/1 Servo artifact creature token", BotIntent.Token), ctx)
+                    .ConfigureAwait(false)) return;
 
                 // CR 111.1 / CR 111.4 — create a 1/1 colourless Servo
                 // artifact creature token. TokenFactory.CreateOnBattlefield
@@ -233,7 +215,7 @@ public static class AnimationModuleFactory
                     Keywords: null,
                     Colors: Array.Empty<ManaColor>());
 
-                var token = TokenFactory.CreateOnBattlefield(spec, triggerController, zones);
+                var token = TokenFactory.CreateOnBattlefield(spec, triggerController, ResolvingGame.Zones(ctx, zones));
 
                 // CR 111.1 — Servo tokens are artifact creatures. The
                 // Artifact type is layered on AFTER mint so the token
@@ -265,9 +247,9 @@ public static class AnimationModuleFactory
         // ----------------------------------------------------------------
         ActivatedAbility? activated = null;
 
-        var activatedEffect = new Effect(
+        var activatedEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on target creature",
-            () =>
+            rc =>
             {
                 if (activated is null) return;
                 if (activated.ChosenTargets.Count == 0) return;
@@ -283,8 +265,8 @@ public static class AnimationModuleFactory
                     target,
                     CounterType.PlusOnePlusOne,
                     1,
-                    replacements,
-                    eventBus);
+                    ResolvingGame.Replacements(rc, replacements),
+                    ResolvingGame.EventBus(rc, eventBus));
             });
 
         activated = new ActivatedAbility(

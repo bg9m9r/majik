@@ -127,18 +127,19 @@ public static class ForbiddingWatchtowerFactory
         // {1}{W}, no tap rider. Resolution registers Layer 4 + Layer 7b
         // continuous effects flagged ExpiresAtEndOfTurn.
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes 1/5 white Soldier creature until EOT (still a land)",
-            () =>
+            rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature type + Soldier subtype. Printed
                 // Land type stays ("it's still a land").
-                effects.Register(new ForbiddingWatchtowerAnimateEffect(land));
+                effectsInPlay.Register(new ForbiddingWatchtowerAnimateEffect(land));
 
                 // Layer 7b — set base P/T 1/5.
-                effects.Register(new ForbiddingWatchtowerBecomesPTEffect(land, Power, Toughness));
+                effectsInPlay.Register(new ForbiddingWatchtowerBecomesPTEffect(land, Power, Toughness));
             });
 
         land.AddAbility(new ActivatedAbility(
@@ -169,6 +170,7 @@ public sealed class ForbiddingWatchtowerAnimateEffect : ContinuousEffect
     public ForbiddingWatchtowerAnimateEffect(Permanent target)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
     }
 
     /// <summary>The permanent being animated.</summary>
@@ -223,6 +225,7 @@ public sealed class ForbiddingWatchtowerBecomesPTEffect : ContinuousEffect
     public ForbiddingWatchtowerBecomesPTEffect(Permanent target, int power, int toughness)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
         NewPower = power;
         NewToughness = toughness;
     }

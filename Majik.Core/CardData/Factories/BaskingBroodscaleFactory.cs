@@ -199,7 +199,7 @@ public static class BaskingBroodscaleFactory
                 // CR 111.10 — 0/1 colourless Eldrazi Spawn with its
                 // "Sacrifice this creature: Add {C}." (sacrifice-cost) mana
                 // ability via the shared helper.
-                TokenFactory.CreateEldraziSpawn(controller, zones);
+                TokenFactory.CreateEldraziSpawn(controller, ResolvingGame.Zones(ctx, zones));
             });
 
         var tokenTrigger = new TriggeredAbility(

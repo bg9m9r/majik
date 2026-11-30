@@ -122,9 +122,9 @@ public static class PhyrexianObliteratorFactory
         int capturedAmount = 0;
         Player? sourceController = null;
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{CardName}: source's controller sacrifices captured-amount permanents of their choice",
-            () =>
+            rc =>
             {
                 var amount = capturedAmount;
                 var chooser = sourceController;
@@ -134,7 +134,7 @@ public static class PhyrexianObliteratorFactory
                 sourceController = null;
 
                 if (amount <= 0 || chooser is null) return;
-                Sacrifice(chooser, amount, eventBus);
+                Sacrifice(chooser, amount, ResolvingGame.EventBus(rc, eventBus));
             });
 
         var trigger = new TriggeredAbility(
@@ -180,7 +180,8 @@ public static class PhyrexianObliteratorFactory
         {
             // Re-snapshot each iteration — the previous sacrifice removed a
             // permanent, so the candidate list shrinks.
-            var candidates = chooser.Zones.Battlefield.GetCards()
+            // CR 701.21a — every permanent the chooser controls, whoever owns it.
+            var candidates = SacrificeChoice.Eligible(chooser, _ => true)
                 .Cast<ICard>()
                 .ToList();
             if (candidates.Count == 0) return; // CR 701.16e — nothing left.
@@ -207,7 +208,7 @@ public static class PhyrexianObliteratorFactory
         if (agent is null) return candidates[0];
 
         var pick = agent
-            .ChooseFromBattlefieldAsync(chooser, candidates, BotIntent.None)
+            .ChooseFromBattlefieldAsync(chooser, candidates, BotIntent.Sacrifice)
             .GetAwaiter().GetResult();
 
         // Validate the agent's pick is a live permanent the chooser still

@@ -130,8 +130,7 @@ public static class PyromancerAscensionFactory
             $"{CardName}: put a quest counter on this enchantment",
             () =>
             {
-                // CR 603.6c — leaves-the-battlefield safety: only place
-                // the counter while still on the battlefield.
+                // The counter goes on this enchantment: none once it has left.
                 if (card.Zone != ZoneType.Battlefield) return;
                 Majik.Core.Primitives.Fx.PlaceCounter(card, CounterType.Quest, 1);
             });
@@ -167,13 +166,14 @@ public static class PyromancerAscensionFactory
             return matched;
         });
 
-        var copyEffect = new Effect(
+        var copyEffect = Effect.WithContext(
             $"{CardName}: copy the just-cast instant or sorcery (CR 707.10)",
-            () =>
+            rc =>
             {
+                var stackInPlay = ResolvingGame.Stack(rc, stack);
                 if (capturedSpell is null) return;
-                if (stack is null) return;
-                SpellCopier.PushCopyOfTopSpell(stack, capturedSpell);
+                if (stackInPlay is null) return;
+                SpellCopier.PushCopyOfTopSpell(stackInPlay, capturedSpell);
             });
 
         var copyTrigger = new TriggeredAbility(

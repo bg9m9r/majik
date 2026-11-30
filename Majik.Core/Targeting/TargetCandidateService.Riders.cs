@@ -76,12 +76,27 @@ public static partial class TargetCandidateService
     {
         var m = SpellTypeList.Match((description ?? string.Empty).ToLowerInvariant());
         if (!m.Success) return null;
-        var types = Regex.Split(m.Groups[1].Value, @",\s*or\s+|,\s*|\s+or\s+")
-            .Where(w => w.Length > 0)
+        var words = Regex.Split(m.Groups[1].Value, @",\s*or\s+|,\s*|\s+or\s+")
+            .Where(w => w.Length > 0).ToList();
+        var types = words
             .Select(w => Enum.TryParse<CardType>(w, ignoreCase: true, out var t) ? t : (CardType?)null)
             .OfType<CardType>()
             .ToList();
-        return types.Count > 1 ? types : null;
+        // "creature or battle spell": the engine has no battle type, so no
+        // battle spell can exist and the list is its known types.
+        return types.Count > 1 || (types.Count == 1 && words.Count > 1) ? types : null;
+    }
+
+    private static readonly Regex NonSpellTypeRx = new(
+        @"\bnon-?(artifact|enchantment|instant|sorcery|planeswalker|battle|land)\s+spell\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>"target nonartifact spell" (Revolutionary Rebuff): a spell
+    /// without that card type. "noncreature spell" has its own category.</summary>
+    internal static CardType? NonSpellType(string? description)
+    {
+        var m = NonSpellTypeRx.Match(description ?? string.Empty);
+        return m.Success && Enum.TryParse<CardType>(m.Groups[1].Value, ignoreCase: true, out var t) ? t : null;
     }
 
     private static readonly Regex SpellOrPermanentRx = new(
@@ -146,7 +161,5 @@ public static partial class TargetCandidateService
 
     /// <summary>CR 202.3 — a spell's mana value: its mana cost, with X as
     /// announced (CR 202.3e).</summary>
-    private static int SpellManaValue(ISpell spell) => spell.Card is Card c
-        ? c.ManaCostValue.TotalValue + (c.PendingCastX ?? 0)
-        : Majik.Core.ValueObjects.ManaCost.Parse(spell.Card.ManaCost).TotalValue;
+    private static int SpellManaValue(ISpell spell) => Majik.Core.Rules.SpellManaValue.Of(spell.Card);
 }

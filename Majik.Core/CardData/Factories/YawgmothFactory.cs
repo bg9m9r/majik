@@ -1,8 +1,10 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Effects;
 using Majik.Core.Costs;
 using Majik.Core.Counters;
+using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
@@ -81,14 +83,24 @@ namespace Majik.Core.CardData.Factories;
 /// counter-bearing creature (CR 707.2 / 613.1f).
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>Protection from Humans (CR 702.16)</b>: no protection-from-subtype
-///   infrastructure exists yet. The keyword does not affect gameplay.
-/// - <b>"{B}{B}, Discard a card: Proliferate."</b>: the second activated
-///   ability is not modelled — no Proliferate primitive exists in the engine
-///   today (CR 701.27). Deferred alongside the other counter-manipulation gaps.
+/// - <b>Protection from Humans (CR 702.16)</b>: bound from the card data by
+///   <see cref="Majik.Core.CardData.KeywordBinder"/> (#3892) and read by
+///   <see cref="Majik.Core.Rules.Protection.IsProtectedFrom"/>. Blocking,
+///   targeting, attachment and combat damage work. Noncombat ability damage is
+///   prevented only once bg9m9r/majik#3991 routes it through the replacement
+///   bus.
+///
+/// ## "{B}{B}, Discard a card: Proliferate."
+/// - The second activated ability: {B}{B} and a discard as costs (the player
+///   chooses the card, <see cref="Majik.Core.Game.SacrificeCostPrompt"/>; the
+///   discard goes through <see cref="Fx.DiscardCard"/>, so madness applies),
+///   and the engine's one proliferate primitive,
+///   <see cref="Majik.Core.Primitives.Proliferate"/> (CR 701.34), on
+///   resolution. Its effect reads the controller off the resolution context,
+///   so it is rebind-safe like the first ability.
 /// ## Sacrifice cost — prompted (the fix)
 /// - The "Sacrifice another creature" cost now implements
-///   <see cref="Costs.IChooseCreatureToSacrificeCost"/>, so the activation
+///   <see cref="Costs.ISacrificeChoiceCost"/>, so the activation
 ///   dispatch (<c>GameFacade.DispatchActivate</c> / <c>TurnDriver.DispatchActivate</c>)
 ///   prompts the controller — via the existing <c>ChooseAsync</c> sink the
 ///   portal renders as a <c>ChoiceCommand</c> — to choose WHICH creature to
@@ -102,8 +114,21 @@ public static class YawgmothFactory
     public const string CardName = "Yawgmoth, Thran Physician";
     public const string PrintedManaCost = "{2}{B}{B}";
 
+    /// <summary>
+    /// The live game's build (#3683): the sacrifice cost publishes
+    /// <see cref="PermanentSacrificedEvent"/> on the game's event bus (CR
+    /// 701.16a), so "whenever a player sacrifices" payoffs see this outlet.
+    /// </summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return Build(ctx.Owner, ctx.Services.EventBus, ctx.Services.Replacements);
+    }
+
     /// <summary>Canonical build — see class xmldoc.</summary>
-    public static Creature Create(Player owner)
+    public static Creature Create(Player owner) => Build(owner, eventBus: null, replacements: null);
+
+    private static Creature Build(Player owner, IEventBus? eventBus, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -125,7 +150,7 @@ public static class YawgmothFactory
         //           (CR 115.1b — optional target), then draw a card.
         // ----------------------------------------------------------------
 
-        var sacrificeCost = new SacrificeAnotherCreatureCost(card);
+        var sacrificeCost = new SacrificeAnotherCreatureCost(card, eventBus);
 
         // Holds the constructed ability so it can be attached at the end. The
         // effects read their chosen targets / controller off the live
@@ -227,6 +252,24 @@ public static class YawgmothFactory
             });
 
         card.AddAbility(ability);
+
+        // ----------------------------------------------------------------
+        // "{B}{B}, Discard a card: Proliferate." (CR 602, 701.34). No target.
+        // ----------------------------------------------------------------
+        var proliferateEffect = new Majik.Core.Primitives.ProliferateEffect(
+            $"{CardName}: proliferate",
+            () => owner, replacements, eventBus);
+
+        card.AddAbility(new ActivatedAbility(
+            source: card,
+            controller: owner,
+            costs: new ICost[]
+            {
+                new ManaCostCost("{B}{B}"),
+                new DiscardACardCost(),
+            },
+            effects: new IEffect[] { proliferateEffect },
+            rebindSafe: true));
         return card;
     }
 

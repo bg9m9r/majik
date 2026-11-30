@@ -140,9 +140,9 @@ public static class ImperiousPerfectFactory
         // activated ability; CR 111 / 111.4 — token creation). Cost shape =
         // ManaCostCost("{G}") + AdditionalCost.Tap (mirrors Agna, Qela).
         // ----------------------------------------------------------------
-        var tokenEffect = new Effect(
+        var tokenEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 green Elf Warrior creature token",
-            () => CreateElfWarriorToken(card.Controller ?? owner, zoneService));
+            rc => CreateElfWarriorToken(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
 
         var tokenAbility = new ActivatedAbility(
             source: card,

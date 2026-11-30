@@ -127,6 +127,9 @@ public sealed class EntersAsCopyReplacement : IReplacementEffect<ZoneMoveIntent>
     public bool OneShot => false;
     public object? Tag => this;
 
+    /// <summary>#3929 — "you may have it enter as a copy": a player's choice.</summary>
+    public bool RequiresChoice => true;
+
     public bool Applies(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
         ReferenceEquals(intent.Card, _card)
         && intent.ToZone == ZoneType.Battlefield
@@ -143,7 +146,9 @@ public sealed class EntersAsCopyReplacement : IReplacementEffect<ZoneMoveIntent>
             var creatureSource = PickCreatureSource(controller);
             if (creatureSource != null)
             {
-                _effects.Register(new CopyEffect(copier, creatureSource));
+                // CR 707.9 / 400.7 — the copy applies to the permanent the card
+                // becomes as it enters (the card is entering now).
+                _effects.Register(new CopyEffect(copier, creatureSource, ObjectTracking.NextBattlefieldObject));
             }
             return intent;
         }
@@ -169,18 +174,20 @@ public sealed class EntersAsCopyReplacement : IReplacementEffect<ZoneMoveIntent>
             target,
             source,
             abilityRebind: CopyCharacteristicsEffect.DefaultAbilityRebind,
-            expiresAtEndOfTurn: false);
+            expiresAtEndOfTurn: false,
+            // The entering permanent (CR 707.9, 400.7).
+            tracking: ObjectTracking.NextBattlefieldObject);
 
         // CR 706.9c / 613.1d — "it's an [type] in addition to its other types".
         if (_options.AddTypeOnCopy is { } addType)
         {
-            _effects.Register(new AddCardTypeEffect(target, addType));
+            _effects.Register(new AddCardTypeEffect(target, addType, tracking: ObjectTracking.NextBattlefieldObject));
         }
 
         // CR 706.2 — "it's not legendary if that permanent is legendary".
         if (_options.StripLegendary)
         {
-            _effects.Register(new RemoveSupertypeEffect(target, CardSupertype.Legendary));
+            _effects.Register(new RemoveSupertypeEffect(target, CardSupertype.Legendary, ObjectTracking.NextBattlefieldObject));
         }
 
         // Plumb the layer service into the card so P/T / type / subtype reads

@@ -26,26 +26,18 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Haste (CR 702.10)</b>: <see cref="KeywordAbility"/>("Haste")
 ///   marker — overrides summoning-sickness per CR 302.6 so Akroma can
 ///   attack the turn she enters.
-/// - <b>Protection from black (CR 702.16)</b>: two-arg
-///   <see cref="ProtectionAbility"/>("black") — quality string surface
-///   consumed by <see cref="Majik.Core.Rules.Protection.HasProtectionFromColor"/>
-///   for DEBT-A enforcement (Damage / Enchant / Block / Target,
-///   CR 702.16e).
-/// - <b>Protection from red (CR 702.16)</b>: second
-///   <see cref="ProtectionAbility"/>("red") — same string-only surface
-///   as the black clause. Stacks naturally with the black entry; each
-///   colour is its own ability per CR 702.16b.
+/// - <b>Protection from black and from red (CR 702.16)</b>: bound from the
+///   card data by <see cref="Majik.Core.CardData.KeywordBinder"/> (#3892), one
+///   ability per quality, and read by
+///   <see cref="Majik.Core.Rules.Protection.IsProtectedFrom"/> for targeting,
+///   blocking, attachment and damage prevention. This factory adds nothing.
 ///
 /// ## Notes
 /// Vanilla five-keyword + double-protection creature — no activated,
 /// triggered, or static effects beyond the printed keyword set. Combat
 /// helpers read the keyword markers directly (same wiring as Gisela,
 /// Blade of Goldnight / Mantis Rider / every other named-factory
-/// creature). Multi-coloured protection ships as two independent
-/// <see cref="ProtectionAbility"/> instances rather than a combined
-/// "black or red" predicate so the existing colour-string surface in
-/// <see cref="Majik.Core.Rules.Protection"/> works unchanged (matches
-/// the pattern Sword of Fire and Ice uses for "red" + "blue").
+/// creature).
 ///
 /// CR rule references: 205.2 (Legendary), 205.3m (Angel subtype),
 /// 702.7 (First strike), 702.9 (Flying), 702.10 (Haste), 702.16
@@ -90,14 +82,8 @@ public static class AkromaAngelOfWrathFactory
         card.AddAbility(new KeywordAbility("Haste", card, owner));
 
         // ----------------------------------------------------------------
-        // CR 702.16 — Protection from black and from red. Each colour is
-        // its own ability (CR 702.16b) so we register two independent
-        // ProtectionAbility instances. Rules.Protection.HasProtectionFromColor
-        // sums across all attached ProtectionAbility markers to enforce
-        // DEBT-A (Damage / Enchant / Block / Target — CR 702.16e).
-        // ----------------------------------------------------------------
-        card.AddAbility(new ProtectionAbility("black"));
-        card.AddAbility(new ProtectionAbility("red"));
+        // CR 702.16 — Protection from black and from red is bound from the
+        // card data by KeywordBinder (#3892); nothing to add here.
 
         return card;
     }

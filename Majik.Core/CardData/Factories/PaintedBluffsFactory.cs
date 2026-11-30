@@ -132,7 +132,7 @@ public sealed class PaintedBluffsManaAbility : ManaAbility
                 && controller.ManaPool.CanPay(ManaCost.Parse(AdditionalCost)),
             // CR 602.2 — pay the {1} additional cost from the mana pool,
             // concurrently with the self-{T} (CR 605.1, no stack).
-            additionalCostPayer: p => p.PayMana(ManaCost.Parse(AdditionalCost)))
+            additionalCostPayer: ManaAbilityCosts.PayMana(ManaCost.Parse(AdditionalCost)))
     {
         ColorPip = colorPip;
     }

@@ -48,6 +48,9 @@ public sealed class ChooseColorReplacement : IReplacementEffect<ZoneMoveIntent>
     public bool OneShot => false;
     public object? Tag => this;
 
+    /// <summary>#3929 — "as it enters, choose a color": a player's choice.</summary>
+    public bool RequiresChoice => true;
+
     public bool Applies(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
         ReferenceEquals(intent.Card, _card)
         && intent.ToZone == ZoneType.Battlefield

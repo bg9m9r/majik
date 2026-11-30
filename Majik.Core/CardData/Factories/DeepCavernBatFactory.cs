@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 
@@ -89,9 +90,11 @@ public static class DeepCavernBatFactory
         card.AddAbility(new KeywordAbility("Flying", card, owner));
         card.AddAbility(new KeywordAbility("Lifelink", card, owner));
 
-        // Shared closure: ETB writes (the exiled card + its owner), LTB reads.
-        ICard? exiled = null;
-        Player? exiledOwner = null;
+        // #4120 — "exile a nonland card from it until this creature leaves
+        // the battlefield": the shared mechanism exiles only while the Bat is
+        // still the object its ability triggered for (CR 610.3c, 400.7) and
+        // returns the card to its owner's hand at once when it leaves (CR 610.3).
+        var until = ExileUntilSourceLeaves.For(card, owner);
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a / CR 701.18 / CR 701.21.
@@ -123,6 +126,10 @@ public static class DeepCavernBatFactory
                 using var looked = Majik.Core.CardData.SpellTemplates.Templates.Bespoke.RevealHelper
                     .LookAtHand(EventBusRegistry.Get(targetOpponent), looker, targetOpponent, CardName);
 
+                // CR 610.3c — once the Bat is gone (or back as a new object)
+                // nothing can be exiled: the hand is looked at, no card chosen.
+                if (!until.CanExile(ctx)) return;
+
                 // "You may exile a nonland card from it": the controller
                 // chooses while looking and may decline (CR 608.2d).
                 var nonland = targetOpponent.Zones.Hand.GetCards()
@@ -133,14 +140,8 @@ public static class DeepCavernBatFactory
 
                 if (pick == null) return; // declined, or an empty / land-only hand → no exile.
 
-                // CR 701.21 — exile from hand. Routed through the target's own
-                // zones (the card's owner is the target).
-                targetOpponent.Zones.Hand.RemoveCard(pick);
-                targetOpponent.Zones.Exile.AddCard(pick);
-                pick.SetZone(ZoneType.Exile);
-
-                exiled = pick;
-                exiledOwner = targetOpponent;
+                // CR 701.21 — exile from hand until the Bat leaves.
+                until.Exile(ctx, pick);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -160,40 +161,6 @@ public static class DeepCavernBatFactory
             });
 
         card.AddAbility(etbTrigger);
-
-        // ----------------------------------------------------------------
-        // LTB triggered ability — CR 603.6c / CR 603.10c.
-        //   "… until this creature leaves the battlefield."
-        // Fires whenever the Bat moves OUT of the battlefield (any
-        // destination — dies + bounce + flicker + exile).
-        // ----------------------------------------------------------------
-        var ltbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card)
-                      && e.FromZone == ZoneType.Battlefield);
-
-        var ltbEffect = new Effect(
-            $"{CardName}: return the exiled card to its owner's hand",
-            () =>
-            {
-                if (exiled == null || exiledOwner == null) return;
-                // CR 400.7 — if the exiled card has since left exile, skip.
-                if (exiled.Zone != ZoneType.Exile) return;
-
-                exiledOwner.Zones.Exile.RemoveCard(exiled);
-                exiledOwner.Zones.Hand.AddCard(exiled);
-                exiled.SetZone(ZoneType.Hand);
-            });
-
-        var ltbTrigger = new TriggeredAbility(
-            source: card,
-            controller: owner,
-            condition: ltbCondition,
-            effects: new IEffect[] { ltbEffect },
-            // CR 603.6d — LTB triggers see the permanent as it last existed on
-            // the battlefield (same "looks back" semantics as Brain Maggot).
-            activeZones: new[] { ZoneType.Battlefield });
-
-        card.AddAbility(ltbTrigger);
 
         return card;
     }

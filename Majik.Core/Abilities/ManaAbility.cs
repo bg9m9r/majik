@@ -62,6 +62,27 @@ public class ManaAbility : IManaAbility
     /// </summary>
     public SpendRestriction? SpendRestriction { get; }
 
+    /// <inheritdoc/>
+    public ManaAbilityCost? ExtraCost { get; init; }
+
+    /// <inheritdoc/>
+    public bool HasAdditionalCost => _additionalCostPayer is not null;
+
+    /// <inheritdoc/>
+    public bool CostSacrificesOrDiscards { get; init; }
+
+    /// <summary>
+    /// CR 605.3a / 701.21a — the cost that sacrifices a permanent the player
+    /// chooses ("Sacrifice a creature: Add {B}"), when there is one. The
+    /// priority loop asks which permanent before the ability is activated
+    /// (<c>SacrificeCostPrompt</c>); null for a mana ability without such a
+    /// cost or one that sacrifices only its source.
+    /// </summary>
+    public Majik.Core.Costs.ISacrificeChoiceCost? SacrificeChoiceCost { get; init; }
+
+    /// <inheritdoc/>
+    public bool CostSacrificesOnlyItsSource { get; init; }
+
     /// <summary>
     /// Optional slot-level provenance reaction (CR 106.4 — deferral #1). When
     /// non-null, the <see cref="Majik.Core.Services.ManaAbilityActivator"/>
@@ -202,6 +223,7 @@ public class ManaAbility : IManaAbility
         _manaGenerator = manaGenerator ?? throw new ArgumentNullException(nameof(manaGenerator));
         _canActivateCheck = canActivateCheck ?? throw new ArgumentNullException(nameof(canActivateCheck));
         _additionalCostPayer = additionalCostPayer ?? throw new ArgumentNullException(nameof(additionalCostPayer));
+        ExtraCost = ManaAbilityCosts.DeclaredFor(additionalCostPayer);
         // Inspection seed (printed amount) when provided so pre-activation
         // readers (bot mana picker / UI mana-source hints) see the produced
         // colour; else Zero until the generator runs at Activate time. The
@@ -236,6 +258,7 @@ public class ManaAbility : IManaAbility
         ManaGenerated = manaGenerated ?? throw new ArgumentNullException(nameof(manaGenerated));
         _canActivateCheck = canActivateCheck ?? throw new ArgumentNullException(nameof(canActivateCheck));
         _additionalCostPayer = additionalCostPayer ?? throw new ArgumentNullException(nameof(additionalCostPayer));
+        ExtraCost = ManaAbilityCosts.DeclaredFor(additionalCostPayer);
         _manaGenerator = () => manaGenerated;
         _tapsAsCost = true;
     }
@@ -271,6 +294,7 @@ public class ManaAbility : IManaAbility
         ManaGenerated = manaGenerated ?? throw new ArgumentNullException(nameof(manaGenerated));
         _canActivateCheck = canActivateCheck ?? throw new ArgumentNullException(nameof(canActivateCheck));
         _additionalCostPayer = additionalCostPayer ?? throw new ArgumentNullException(nameof(additionalCostPayer));
+        ExtraCost = ManaAbilityCosts.DeclaredFor(additionalCostPayer);
         _manaGenerator = () => manaGenerated;
         _tapsAsCost = tapsAsCost;
     }
@@ -296,6 +320,15 @@ public class ManaAbility : IManaAbility
         // Checked here so every path that offers, pays with or activates a
         // mana ability sees it.
         if (Majik.Core.Rules.ActivatedAbilityRestrictions.IsManaAbilityRestricted(this))
+        {
+            return false;
+        }
+
+        // #4094 — CR 106.4, 106.6: a cost in mana is payable only from mana
+        // that may be spent on this ability (Cavern of Souls' coloured mana,
+        // restricted to a creature spell, cannot pay a Signet's {1}).
+        if (ExtraCost?.Mana is { IsZero: false } manaCost
+            && !Controller.SpendablePool(Mana.ManaSpendContext.ForAbilityCost(Source as Cards.ICard)).CanPay(manaCost))
         {
             return false;
         }
@@ -340,7 +373,13 @@ public class ManaAbility : IManaAbility
         // …). Runs after tapping so the failure mode (no-op for legal
         // activations) matches the rules-engine assumption that
         // CanActivate gated legality up front.
-        _additionalCostPayer?.Invoke(Controller);
+        // #4094 — CR 106.4, 106.6: the cost is paid only with mana that may
+        // be spent on this ability, never with mana restricted to a spell.
+        if (_additionalCostPayer is not null)
+        {
+            using (Controller.PayingManaAbilityCost(Source as Cards.ICard))
+                _additionalCostPayer(Controller);
+        }
 
         return mana;
     }

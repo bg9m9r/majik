@@ -121,12 +121,13 @@ public static class GingerbruteFactory
         // continuous-effects service; without one the resolution no-ops
         // (shape-only path).
         // ----------------------------------------------------------------
-        var evasionEffect = new Effect(
+        var evasionEffect = Effect.WithContext(
             $"{CardName}: can't be blocked this turn except by creatures with haste (CR 509.1b)",
-            () =>
+            rc =>
             {
-                if (effects == null) return;
-                effects.Register(new HasteOnlyBlockableUntilEndOfTurnEffect(card));
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return;
+                effectsInPlay.Register(new HasteOnlyBlockableUntilEndOfTurnEffect(card));
             });
 
         var evasionAbility = new ActivatedAbility(

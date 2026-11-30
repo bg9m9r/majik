@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Players.Agents;
 using Majik.Core.Random;
 using Majik.Core.Services;
@@ -144,7 +145,7 @@ public static class BirthingRitualFactory
             $"{CardName}: end-step look at top 7, may-sac → may-put creature card with mv ≤ X+1, bottom rest randomly",
             async ctx =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                 // CR 603.4 second-pass: re-check the intervening-if at
                 // resolution. If the controller no longer controls a
@@ -153,7 +154,7 @@ public static class BirthingRitualFactory
                 var controller = card.Controller ?? owner;
                 if (!ControllerHasCreature(controller)) return;
 
-                await ResolveAsync(controller, ctx, zoneService).ConfigureAwait(false);
+                await ResolveAsync(controller, ctx, ResolvingGame.Zones(ctx, zoneService)).ConfigureAwait(false);
             });
 
         var endStepTrigger = new TriggeredAbility(
@@ -218,31 +219,16 @@ public static class BirthingRitualFactory
         //    rest of the body — we still bottom the peek randomly.
         agent = ctx.Agent ?? agent ?? AgentRegistry.Get(controller);
 
-        var sacCandidates = controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
-            .Cast<ICard>()
-            .ToList();
-
-        ICard? sacrificed = null;
-        if (sacCandidates.Count > 0 && agent != null)
-        {
-            // BotIntent.CheatIntoPlay — the upside of the sac is getting
-            // a (usually larger) creature onto the battlefield without
-            // paying its mana cost. Heuristic / EV agents score the
-            // tradeoff via the live agent.
-            var pick = await agent.ChooseFromBattlefieldAsync(
-                chooser: controller,
-                candidates: sacCandidates,
-                intent: BotIntent.CheatIntoPlay)
+        // CR 701.21a — "you may sacrifice a creature": the shared choice
+        // over every creature the controller controls, whoever owns it, or
+        // none. With no agent at all the controller declines (conservative).
+        // BotIntent.CheatIntoPlay — the sacrifice buys a creature from the peek.
+        ICard? sacrificed = agent is null
+            ? null
+            : await SacrificeChoice.ChooseAsync(ctx, controller, p => p is Creature,
+                    "Choose a creature to sacrifice (you may; if you do, put a creature card with mana value X or less onto the battlefield)",
+                    BotIntent.CheatIntoPlay, resolver: () => null, optional: true, agent: agent)
                 .ConfigureAwait(false);
-
-            // CR 117 — "may" allows null. Defensive: only accept picks
-            // from the offered candidates.
-            if (pick != null && sacCandidates.Contains(pick))
-            {
-                sacrificed = pick;
-            }
-        }
 
         // 3. If a sacrifice happened, route it to the graveyard and
         //    compute X = 1 + sac.MV.

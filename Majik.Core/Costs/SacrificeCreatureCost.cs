@@ -2,6 +2,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Costs;
@@ -59,41 +60,15 @@ public sealed class SacrificeCreatureCost : IAdditionalCost
 /// <see cref="Sacrificed"/> exposes the creature for downstream effects
 /// that reference "the sacrificed creature's power" (Fling, Thud, …).
 /// </summary>
-public sealed class SacrificeACreatureAdditionalCost : IAdditionalCost
+public sealed class SacrificeACreatureAdditionalCost : SacrificeOneAdditionalCost
 {
-    private readonly IEventBus? _eventBus;
+    public SacrificeACreatureAdditionalCost(IEventBus? eventBus = null) : base(eventBus) { }
 
-    /// <param name="eventBus">Optional event bus — publishes a
-    /// <see cref="PermanentSacrificedEvent"/> (CR 701.16a) on payment so
-    /// aristocrat payoffs fire. Null preserves the legacy posture.</param>
-    public SacrificeACreatureAdditionalCost(IEventBus? eventBus = null)
-    {
-        _eventBus = eventBus;
-    }
+    public Creature? Sacrificed => SacrificedPermanent as Creature;
 
-    public Creature? Sacrificed { get; private set; }
+    public override string Description => "sacrifice a creature";
 
-    public string Description => "sacrifice a creature";
-
-    public bool CanPay(Player caster)
-    {
-        if (caster == null) return false;
-        return caster.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
-            .Any();
-    }
-
-    public bool Pay(Player caster)
-    {
-        if (caster == null) return false;
-        var pick = caster.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
-            .FirstOrDefault();
-        if (pick == null) return false;
-        SacrificeCostHelper.Sacrifice(caster, pick, _eventBus);
-        Sacrificed = pick;
-        return true;
-    }
+    protected override bool IsKind(Permanent p) => p.IsEffectivelyCreature();
 }
 
 /// <summary>
@@ -102,41 +77,15 @@ public sealed class SacrificeACreatureAdditionalCost : IAdditionalCost
 /// artifacts. <see cref="Sacrificed"/> exposes the chosen artifact after
 /// payment so effects can reference its mana value.
 /// </summary>
-public sealed class SacrificeAnArtifactAdditionalCost : IAdditionalCost
+public sealed class SacrificeAnArtifactAdditionalCost : SacrificeOneAdditionalCost
 {
-    private readonly IEventBus? _eventBus;
+    public SacrificeAnArtifactAdditionalCost(IEventBus? eventBus = null) : base(eventBus) { }
 
-    /// <param name="eventBus">Optional event bus — publishes a
-    /// <see cref="PermanentSacrificedEvent"/> (CR 701.16a) on payment so
-    /// aristocrat payoffs fire. Null preserves the legacy posture.</param>
-    public SacrificeAnArtifactAdditionalCost(IEventBus? eventBus = null)
-    {
-        _eventBus = eventBus;
-    }
+    public Permanent? Sacrificed => SacrificedPermanent as Permanent;
 
-    public Permanent? Sacrificed { get; private set; }
+    public override string Description => "sacrifice an artifact";
 
-    public string Description => "sacrifice an artifact";
-
-    public bool CanPay(Player caster)
-    {
-        if (caster == null) return false;
-        return caster.Zones.Battlefield.GetCards()
-            .OfType<Permanent>()
-            .Any(p => p.HasType(CardType.Artifact));
-    }
-
-    public bool Pay(Player caster)
-    {
-        if (caster == null) return false;
-        var pick = caster.Zones.Battlefield.GetCards()
-            .OfType<Permanent>()
-            .FirstOrDefault(p => p.HasType(CardType.Artifact));
-        if (pick == null) return false;
-        SacrificeCostHelper.Sacrifice(caster, pick, _eventBus);
-        Sacrificed = pick;
-        return true;
-    }
+    protected override bool IsKind(Permanent p) => p.HasType(CardType.Artifact);
 }
 
 /// <summary>
@@ -160,7 +109,7 @@ public sealed class PayLifeAdditionalCost : IAdditionalCost
 
     public string Description => $"pay {_amount} life";
 
-    public bool CanPay(Player caster) => caster != null && caster.LifeTotal >= _amount;
+    public bool CanPay(Player caster) => Majik.Core.Rules.LifePayment.CanPay(caster, _amount);
 
     public bool Pay(Player caster)
     {
@@ -184,42 +133,15 @@ public sealed class PayLifeAdditionalCost : IAdditionalCost
 /// Grenade itself doesn't read the sacrificed creature's stats — the
 /// 5 damage is a flat amount independent of the sacrificed Goblin.</para>
 /// </summary>
-public sealed class SacrificeAGoblinAdditionalCost : IAdditionalCost
+public sealed class SacrificeAGoblinAdditionalCost : SacrificeOneAdditionalCost
 {
-    private readonly IEventBus? _eventBus;
+    public SacrificeAGoblinAdditionalCost(IEventBus? eventBus = null) : base(eventBus) { }
 
-    /// <param name="eventBus">Optional event bus — publishes a
-    /// <see cref="PermanentSacrificedEvent"/> (CR 701.16a) on payment so
-    /// aristocrat payoffs fire. Null preserves the legacy posture.</param>
-    public SacrificeAGoblinAdditionalCost(IEventBus? eventBus = null)
-    {
-        _eventBus = eventBus;
-    }
+    public Creature? Sacrificed => SacrificedPermanent as Creature;
 
-    /// <summary>The Goblin that was sacrificed (null before <see cref="Pay"/>).</summary>
-    public Creature? Sacrificed { get; private set; }
+    public override string Description => "sacrifice a Goblin";
 
-    public string Description => "sacrifice a Goblin";
-
-    public bool CanPay(Player caster)
-    {
-        if (caster == null) return false;
-        return caster.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
-            .Any(c => c.HasSubtype(CardSubtype.Goblin));
-    }
-
-    public bool Pay(Player caster)
-    {
-        if (caster == null) return false;
-        var pick = caster.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
-            .FirstOrDefault(c => c.HasSubtype(CardSubtype.Goblin));
-        if (pick == null) return false;
-        SacrificeCostHelper.Sacrifice(caster, pick, _eventBus);
-        Sacrificed = pick;
-        return true;
-    }
+    protected override bool IsKind(Permanent p) => p.IsEffectivelyCreature() && p.HasSubtype(CardSubtype.Goblin);
 }
 
 /// <summary>
@@ -239,40 +161,59 @@ public sealed class SacrificeAGoblinAdditionalCost : IAdditionalCost
 /// Shard Volley doesn't read it (the 3 damage is a flat amount independent
 /// of the land), but the property mirrors the other costs' shape.</para>
 /// </summary>
-public sealed class SacrificeALandAdditionalCost : IAdditionalCost
+public sealed class SacrificeALandAdditionalCost : SacrificeOneAdditionalCost
+{
+    public SacrificeALandAdditionalCost(IEventBus? eventBus = null) : base(eventBus) { }
+
+    public Permanent? Sacrificed => SacrificedPermanent as Permanent;
+
+    public override string Description => "sacrifice a land";
+
+    protected override bool IsKind(Permanent p) => p.HasType(CardType.Land);
+}
+
+/// <summary>
+/// CR 601.2b / 601.2h — "As an additional cost to cast this spell, sacrifice a
+/// [kind]": the caster chooses which permanent of the kind they control to
+/// sacrifice, whoever owns it (<see cref="ISacrificeChoiceCost"/>; asked by the
+/// cast flow through <c>SacrificeChoice.ChooseForCostAsync</c>). Without a
+/// choice (a direct unit-test cast) the least valuable eligible permanent is
+/// sacrificed.
+/// </summary>
+public abstract class SacrificeOneAdditionalCost : IAdditionalCost, ISacrificeChoiceCost
 {
     private readonly IEventBus? _eventBus;
+    private Permanent? _chosen;
 
-    /// <param name="eventBus">Optional event bus — publishes a
-    /// <see cref="PermanentSacrificedEvent"/> (CR 701.16a) on payment so
-    /// aristocrat payoffs fire. Null preserves the legacy posture.</param>
-    public SacrificeALandAdditionalCost(IEventBus? eventBus = null)
-    {
-        _eventBus = eventBus;
-    }
+    protected SacrificeOneAdditionalCost(IEventBus? eventBus) => _eventBus = eventBus;
 
-    /// <summary>The land that was sacrificed (null before <see cref="Pay"/>).</summary>
-    public Permanent? Sacrificed { get; private set; }
+    public abstract string Description { get; }
 
-    public string Description => "sacrifice a land";
+    /// <summary>The kind of permanent the text names.</summary>
+    protected abstract bool IsKind(Permanent p);
 
-    public bool CanPay(Player caster)
-    {
-        if (caster == null) return false;
-        return caster.Zones.Battlefield.GetCards()
-            .OfType<Permanent>()
-            .Any(p => p.HasType(CardType.Land));
-    }
+    /// <summary>The permanent this cost sacrificed, once paid.</summary>
+    public Permanent? SacrificedPermanent { get; private set; }
+
+    public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
+        player == null ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, IsKind);
+
+    public void ChoosePermanents(IReadOnlyList<Permanent> chosen) =>
+        _chosen = chosen.Count > 0 ? chosen[0] : null;
+
+    public bool CanPay(Player caster) => caster != null && EligiblePermanents(caster).Count > 0;
 
     public bool Pay(Player caster)
     {
         if (caster == null) return false;
-        var pick = caster.Zones.Battlefield.GetCards()
-            .OfType<Permanent>()
-            .FirstOrDefault(p => p.HasType(CardType.Land));
+        var eligible = EligiblePermanents(caster);
+        // CR 400.7 — a choice counts only while it is still eligible.
+        var pick = _chosen is { } c && eligible.Contains(c)
+            ? c
+            : Majik.Core.Players.Agents.SacrificeTradePolicy.LeastValuableFirst(eligible).FirstOrDefault();
         if (pick == null) return false;
         SacrificeCostHelper.Sacrifice(caster, pick, _eventBus);
-        Sacrificed = pick;
+        SacrificedPermanent = pick;
         return true;
     }
 }

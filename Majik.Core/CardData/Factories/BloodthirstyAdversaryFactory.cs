@@ -174,9 +174,9 @@ public static class BloodthirstyAdversaryFactory
                 // No live decision surface (shape-only resolve) ⇒ N == 0.
                 var n = await RepeatableManaPayment
                     .PromptAsync(
-                        controller, ctx.Agent, ctx.Game, PayCost,
-                        promptText: $"{CardName}: pay {PayCostText} again?",
-                        ct: ctx.Ct)
+                        controller, card, PayCost,
+                        benefit: "put a +1/+1 counter on it and copy an instant or sorcery from your graveyard (once per payment)",
+                        ctx)
                     .ConfigureAwait(false);
 
                 // CR 603.2 — the reflexive "when you pay this cost one or more
@@ -203,7 +203,8 @@ public static class BloodthirstyAdversaryFactory
                     Description: $"up to {n} target instant and/or sorcery card(s) with mana value {MaxTargetManaValue} or less from your graveyard",
                     MinTargets: 0,
                     MaxTargets: n,
-                    LegalCandidates: legal.Cast<object>().ToList(),
+                    // #3982 — the shared targetability filter (graveyard cards have no hexproof, CR 115.4).
+                    LegalCandidates: Majik.Core.Targeting.TargetCollection.TargetableOnly(legal.Cast<object>().ToList(), controller, null),
                     Intent: BotIntent.Reanimate);
 
                 var chosen = await ctx.Agent
@@ -229,7 +230,7 @@ public static class BloodthirstyAdversaryFactory
 
                     // CR 514.2 — clear the grant at the next Cleanup step so
                     // the free cast is bounded to this turn (matches Snapcaster).
-                    ScheduleEndOfTurnClear(eventBus, target);
+                    ScheduleEndOfTurnClear(ResolvingGame.EventBus(ctx, eventBus), target);
                 }
             });
 

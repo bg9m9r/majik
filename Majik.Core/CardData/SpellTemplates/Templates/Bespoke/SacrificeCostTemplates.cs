@@ -41,6 +41,10 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 /// </summary>
 internal static class SacrificeCostHelpers
 {
+    /// <summary>#3538 — the additional-cost sentence these templates pay.</summary>
+    public static IReadOnlyList<Regex> CostSentences => _costSentences ??= new[] { SacCreaturePrefix, SacArtifactPrefix, PayXLifePrefix };
+    private static IReadOnlyList<Regex>? _costSentences;
+
     public static readonly Regex SacCreaturePrefix = new(
         @"^\s*as\s+an\s+additional\s+cost\s+to\s+cast\s+this\s+spell,\s+sacrifice\s+a\s+creature\.\s*",
         RegexOptions.IgnoreCase);
@@ -79,6 +83,7 @@ public sealed class BloodForBonesTemplate : ISpellTemplate
 {
     public int Priority => 95;
     public string Name => "BloodForBones";
+    public IReadOnlyList<Regex> ImpliedText => SacrificeCostHelpers.CostSentences;
     public BotIntent Intent => BotIntent.Reanimate;
 
     private static bool Detect(string raw, string text) =>
@@ -137,6 +142,7 @@ public sealed class InfernalPlungeTemplate : ISpellTemplate
 {
     public int Priority => 95;
     public string Name => "InfernalPlunge";
+    public IReadOnlyList<Regex> ImpliedText => SacrificeCostHelpers.CostSentences;
     public BotIntent Intent => BotIntent.Ramp;
 
     // Strict "Add {R}{R}{R}." match — Infernal Plunge is uniquely 3 red.
@@ -187,6 +193,7 @@ public sealed class FlingLikeTemplate : ISpellTemplate
 
     public int Priority => 95;
     public string Name => "FlingLike";
+    public IReadOnlyList<Regex> ImpliedText => SacrificeCostHelpers.CostSentences;
     public BotIntent Intent => BotIntent.Burn | BotIntent.Reach;
 
     private static bool Detect(string raw, string text) =>
@@ -246,6 +253,7 @@ public sealed class IchorExplosionTemplate : ISpellTemplate
 {
     public int Priority => 95;
     public string Name => "IchorExplosion";
+    public IReadOnlyList<Regex> ImpliedText => SacrificeCostHelpers.CostSentences;
     public BotIntent Intent => BotIntent.Removal;
 
     // NOTE: Detect intentionally does NOT require ctx.Effects (offline
@@ -314,6 +322,7 @@ public sealed class LifesLegacyTemplate : ISpellTemplate
 {
     public int Priority => 95;
     public string Name => "LifesLegacy";
+    public IReadOnlyList<Regex> ImpliedText => SacrificeCostHelpers.CostSentences;
     public BotIntent Intent => BotIntent.Draw;
 
     private static (bool drawOnly, bool drawAndGain) Detect(string raw, string text)
@@ -380,6 +389,7 @@ public sealed class TormentedThoughtsTemplate : ISpellTemplate
 {
     public int Priority => 95;
     public string Name => "TormentedThoughts";
+    public IReadOnlyList<Regex> ImpliedText => SacrificeCostHelpers.CostSentences;
     public BotIntent Intent => BotIntent.Discard;
 
     private static bool Detect(string raw, string text) =>
@@ -439,6 +449,7 @@ public sealed class HatredTemplate : ISpellTemplate
 {
     public int Priority => 95;
     public string Name => "Hatred";
+    public IReadOnlyList<Regex> ImpliedText => SacrificeCostHelpers.CostSentences;
     public BotIntent Intent => BotIntent.Buff;
 
     // Detect doesn't require ctx.Effects so the offline compile can
@@ -520,6 +531,7 @@ public sealed class KuldothaRebirthTemplate : ISpellTemplate
 
     public int Priority => 95;
     public string Name => "KuldothaRebirth";
+    public IReadOnlyList<Regex> ImpliedText => SacrificeCostHelpers.CostSentences;
     public BotIntent Intent => BotIntent.Token;
 
     // Anchor on the sac-artifact prefix (RawText, pre-strip) + the three-Goblin

@@ -545,8 +545,7 @@ public class Permanent : Card
         if (_enteredBattlefieldTimestamp == null)
         {
             // Determinism (PLAN 08 prerequisite): the ETB timestamp that
-            // decides WHICH legendary survives (LegendRuleCheck) / which
-            // planeswalker survives (PlaneswalkerUniquenessCheck) — a true
+            // breaks the legend rule's default-keep tie (LegendRuleCheck) — a
             // game-decision divergence on replay — comes from the per-game
             // logical clock, not wall-clock. Assigned in ETB order.
             _enteredBattlefieldTimestamp = LogicalClockScope.Current.NextTimestamp();
@@ -635,6 +634,34 @@ public class Permanent : Card
     ///   that paid them, CR 702.74a / 702.152a).</item>
     /// </list>
     /// </summary>
+    /// <summary>
+    /// CR 708.8 — a face-down permanent turned face up is the same permanent:
+    /// the card it represented takes over its status (tapped, counters,
+    /// summoning sickness, timestamp, regeneration shields, the deathtouch
+    /// mark; a creature's marked damage). Called by
+    /// <see cref="Services.ZoneService.TurnFaceUpInPlace"/> only.
+    /// </summary>
+    internal virtual void TakeOverStatusFrom(Permanent faceDown)
+    {
+        _isTapped = faceDown._isTapped;
+        Counters.Clear();
+        foreach (var (type, n) in faceDown.Counters.All)
+            if (n > 0) Counters.Add(type, n);
+        _hasSummoningSickness = faceDown._hasSummoningSickness;
+        _enteredBattlefieldTimestamp = faceDown._enteredBattlefieldTimestamp;
+        _regenerationShields = faceDown._regenerationShields;
+        MarkedForDestructionByDeathtouch = faceDown.MarkedForDestructionByDeathtouch;
+        // Still the same permanent: what was attached to it stays attached
+        // (Cryptic Coat on the creature it cloaked), and so does it.
+        foreach (var attached in faceDown._attachments.ToList()) attached.AttachTo(this);
+        if (faceDown.AttachedTo is { } host)
+        {
+            faceDown.Unattach();
+            AttachTo(host);
+        }
+        ActiveEffects?.BumpGeneration();
+    }
+
     internal virtual void ResetOnEnterBattlefield(ZoneType from)
     {
         if (from == ZoneType.Battlefield) return;
@@ -952,10 +979,10 @@ public class Permanent : Card
     // <see cref="Majik.Core.CardData.OracleSpellBinder.MoveToGraveyard(Majik.Core.Cards.ICard, Majik.Core.Zones.ZoneMoveReason)"/>
     // can consume shields without needing a Replacements reference (the
     // many destroy-spell factories that route through MoveToGraveyard are
-    // called from effect closures that don't capture the bus). State-based
-    // destroys still go through the bus-driven
-    // <see cref="Majik.Core.Effects.RegenerationShieldEffect"/> so the
-    // existing SBA-side flow is unchanged.
+    // called from effect closures that don't capture the bus). The
+    // lethal-damage state-based destroy (CR 704.5g / 704.5h) consumes them
+    // too, in CreatureDeathCheck; a toughness-0 death (CR 704.5f) is not a
+    // destruction and does not (#4045).
     // -----------------------------------------------------------------------
 
     private int _regenerationShields;

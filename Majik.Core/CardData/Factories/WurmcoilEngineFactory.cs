@@ -107,9 +107,9 @@ public static class WurmcoilEngineFactory
         // Fires once on a Battlefield → Graveyard CardMovedEvent. Both
         // tokens are created — the oracle text has no "may".
         // ----------------------------------------------------------------
-        var diesEffect = new Effect(
+        var diesEffect = Effect.WithContext(
             "Wurmcoil Engine: create deathtouch + lifelink Wurm tokens",
-            () => CreateWurmTokens(owner, zoneService));
+            rc => CreateWurmTokens(owner, ResolvingGame.Zones(rc, zoneService)));
 
         var diesTrigger = new TriggeredAbility(
             source: card,

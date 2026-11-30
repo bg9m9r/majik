@@ -70,6 +70,20 @@ public static class OracleManaBinder
         "\\bhave\\s+\"[^\"]*\"",
         RegexOptions.Singleline | RegexOptions.IgnoreCase);
 
+    // #3949 — a mana ability whose cost is mana and {T}: "{R/G}, {T}: Add
+    // {R}{R}, {R}{G}, or {G}{G}." (the filter lands), "{1}, {T}: Add one mana
+    // of any color." The cost is read from the card's text (CR 605.1, 107.4e)
+    // and declared on the ability (ManaAbilityCosts.PayMana), so the payment
+    // charges it. Anchored at a line start: without it the bare-{T} regexes
+    // below matched the "{T}: Add {R}{R}" inside such a line and bound the
+    // ability free.
+    private static readonly Regex ManaAndTapManaRegex = new(
+        @"^(?<cost>(?:\{(?:\d+|[WUBRGC](?:/[WUBRGCP])?)\})+)\s*,\s*\{T\}\s*:\s*Add\s+(?<out>[^.\r\n]+)\.",
+        RegexOptions.IgnoreCase | RegexOptions.Multiline);
+
+    // One option of such a line's output list: "{R}{G}".
+    private static readonly Regex ManaOptionRegex = new(@"^(?:\{[WUBRGC]\})+$", RegexOptions.IgnoreCase);
+
     // {T}: Add {R}.  or  {T}: Add {R}{R}.  or  {T}: Add one {G}.
     private static readonly Regex TapForManaRegex = new(
         @"\{T\}\s*:\s*Add\s+((?:\{[WUBRGC]\}\s*)+)",
@@ -283,6 +297,9 @@ public static class OracleManaBinder
         // \"{T}: Add {G}.\")" — Dryad Arbor) uses singular "has" and is KEPT.
         oracleText = StripQuotedGrants(oracleText);
 
+        // #3949 — a line whose cost is mana and {T} is never a free ability.
+        oracleText = ManaAndTapManaRegex.Replace(oracleText, string.Empty);
+
         // Any-colour mana sources (Mox Opal, City of Brass, command tower).
         if (TapForAnyColorRegex.IsMatch(oracleText))
         {
@@ -333,6 +350,12 @@ public static class OracleManaBinder
     {
         var text = entity.OracleText;
         if (string.IsNullOrWhiteSpace(text)) return;
+
+        // #3949 — "{R/G}, {T}: Add {R}{R}, {R}{G}, or {G}{G}." and the like:
+        // one ability per option, each costing the line's mana. Then the line
+        // is removed, so no regex below binds part of it free.
+        BindManaAndTapAbilities(card, text, controller);
+        text = ManaAndTapManaRegex.Replace(text, string.Empty);
 
         // Horizon Canopy painless-dual cycle: "{T}, Pay 1 life: Add {A} or {B}."
         // Checked before the bare-{T} regexes because the pay-life prefix is a
@@ -417,9 +440,9 @@ public static class OracleManaBinder
                     {
                         if (payLifeLand.IsTapped) return false;
                         var c = payLifeLand.Controller ?? controller;
-                        return c.LifeTotal > 2;
+                        return Majik.Core.Rules.LifePayment.CanPay(c, 2);
                     },
-                    additionalCostPayer: p => p.LoseLife(2));
+                    additionalCostPayer: ManaAbilityCosts.PayLife(2));
                 boseiju.ProvenanceReaction = MarkUncounterableIfInstantOrSorcery;
                 payLifeLand.AddAbility(boseiju);
                 return;
@@ -466,9 +489,9 @@ public static class OracleManaBinder
                         {
                             if (payLifeLand.IsTapped) return false;
                             var c = payLifeLand.Controller ?? controller;
-                            return c.LifeTotal >= 1;
+                            return Majik.Core.Rules.LifePayment.CanPay(c, 1);
                         },
-                        additionalCostPayer: c => c.LoseLife(1)));
+                        additionalCostPayer: ManaAbilityCosts.PayLife(1)));
                 }
                 return;
             }
@@ -495,6 +518,52 @@ public static class OracleManaBinder
     }
 
     /// <summary>
+    /// #3949 — the mana abilities of <paramref name="text"/>'s lines whose cost
+    /// is mana and {T} (CR 605.1): one per option ("{R}{R}, {R}{G}, or {G}{G}";
+    /// "one mana of any color" is five), each declaring the line's mana cost
+    /// (<see cref="ManaAbilityCosts.PayMana"/>) so the payment charges it. A
+    /// line whose output is not a plain list of options ("{B} for each Swamp")
+    /// is left unbound here.
+    /// </summary>
+    internal static void BindManaAndTapAbilities(ICard card, string text, Player controller)
+    {
+        if (card is not Permanent permanent) return;
+        foreach (Match m in ManaAndTapManaRegex.Matches(text))
+        {
+            if (ManaAndTapOutputs(m.Groups["out"].Value) is not { } outputs) continue;
+            var cost = ManaCost.Parse(m.Groups["cost"].Value);
+            foreach (var produced in outputs)
+            {
+                card.AddAbility(new ManaAbility(
+                    source: permanent,
+                    controller: controller,
+                    manaGenerated: produced,
+                    canActivateCheck: () => !permanent.IsTapped
+                        && (permanent.Controller ?? controller).ManaPool.CanPay(cost),
+                    additionalCostPayer: ManaAbilityCosts.PayMana(cost)));
+            }
+        }
+    }
+
+    /// <summary>The options of a mana-and-{T} line's output, or null when it is
+    /// not a plain list of them.</summary>
+    internal static IReadOnlyList<ManaCost>? ManaAndTapOutputs(string output)
+    {
+        output = output.Trim();
+        if (Regex.IsMatch(output, @"^one\s+mana\s+of\s+any\s+color$", RegexOptions.IgnoreCase))
+            return new[] { "W", "U", "B", "R", "G" }.Select(ManaCost.Parse).ToList();
+        var parts = Regex.Split(output, @"\s*,\s*or\s+|\s*,\s*|\s+or\s+", RegexOptions.IgnoreCase);
+        if (parts.Length == 0 || !parts.All(p => ManaOptionRegex.IsMatch(p))) return null;
+        return parts.Select(p => ManaCost.Parse(p)).ToList();
+    }
+
+    /// <summary>The lines of <paramref name="oracleText"/> whose cost is mana
+    /// and {T} and that add mana: (cost, output text). For the inventory.</summary>
+    internal static IEnumerable<(string Cost, string Output)> ManaAndTapLines(string? oracleText) =>
+        string.IsNullOrEmpty(oracleText) ? Enumerable.Empty<(string, string)>()
+            : ManaAndTapManaRegex.Matches(oracleText).Select(m => (m.Groups["cost"].Value, m.Groups["out"].Value));
+
+    /// <summary>
     /// Attach a Grove-of-the-Burnwillows coloured mode:
     /// <c>{T}: Add &lt;color&gt;. Each opponent gains 1 life.</c>
     ///
@@ -519,7 +588,7 @@ public static class OracleManaBinder
             controller: controller,
             manaGenerated: ManaCost.Parse(color),
             canActivateCheck: () => !land.IsTapped,
-            additionalCostPayer: activator =>
+            additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Each opponent gains 1 life"), activator =>
             {
                 // CR 102.4 — "each opponent" of the ability's controller, read
                 // from the live player set at activation. The controller passed
@@ -528,7 +597,7 @@ public static class OracleManaBinder
                 {
                     opp.GainLife(lifeGainPerOpponent);
                 }
-            }));
+            })));
     }
 
     /// <summary>
@@ -589,7 +658,7 @@ public static class OracleManaBinder
                     !land.IsTapped
                     && land.Zone == Majik.Core.Zones.ZoneType.Battlefield
                     && land.Counters.Count(Majik.Core.Counters.CounterType.Mining) >= 1,
-                additionalCostPayer: _ => RemoveMiningCounterAndMaybeSacrifice(land, controller)));
+                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Removes a mining counter"), _ => RemoveMiningCounterAndMaybeSacrifice(land, controller))));
         }
     }
 

@@ -137,29 +137,24 @@ public static class TheWanderingEmperorFactory
         // CR 606 (loyalty) + CR 122 (counters) + CR 702.7 (first strike).
         // "up to one target" — picking zero is legal; with no creature
         // candidate the clause no-ops (loyalty change still applies).
-        emperor.AddAbility(new LoyaltyAbility(emperor, Plus1Loyalty, () =>
-        {
-            var candidates = targetResolver?.Invoke();
-            if (candidates == null) return;
-            foreach (var p in candidates)
+        // #3919 — targets are chosen as each ability is activated (CR 602.2b);
+        // the resolver is the legacy direct-activation fallback.
+        emperor.AddAbility(TargetedLoyalty.Create(emperor, Plus1Loyalty,
+            LoyaltyTarget.Creature("Put a +1/+1 counter on up to one target creature. It gains first strike until end of turn", BotIntent.Buff, upToOne: true),
+            (_, targets) =>
             {
-                if (p == null) continue;
-                if (p.Zone != ZoneType.Battlefield) continue;
-                if (!p.HasType(CardType.Creature)) continue;
-
+                if (targets.Count == 0 || targets[0] is not Permanent p) return;
                 Fx.PlaceCounter(p, CounterType.PlusOnePlusOne, 1);
 
                 // "It gains first strike until end of turn." — CR 702.7.
                 // v1 ships a permanent keyword marker (end-of-turn cleanup
                 // deferred — same posture as Nahiri's −8 haste grant).
                 p.AddAbility(new KeywordAbility("First Strike", p, p.Controller ?? owner));
-                return; // "up to one target" — a single creature.
-            }
-        }));
-
+            },
+            () => targetResolver?.Invoke()));
         // -- −1: Create a 2/2 white Samurai creature token with vigilance. ---
         // CR 606 + CR 111 (token creation) + CR 702.20 (vigilance).
-        emperor.AddAbility(new LoyaltyAbility(emperor, Minus1Loyalty, () =>
+        emperor.AddAbility(new LoyaltyAbility(emperor, Minus1Loyalty, rc =>
         {
             var controller = emperor.Controller ?? owner;
             var spec = new TokenFactory.TokenSpec(
@@ -170,40 +165,31 @@ public static class TheWanderingEmperorFactory
                 Keywords: new[] { "Vigilance" },
                 // CR 105.2a / CR 111.4 — "2/2 white Samurai creature token".
                 Colors: new[] { ManaColor.White });
-            TokenFactory.CreateOnBattlefield(spec, controller, zoneService);
+            TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(rc, zoneService));
         }));
 
         // -- −2: Exile target tapped creature. You gain 2 life. --------------
         // CR 606 + CR 701.21 (exile) + CR 701.27 (tapped) + CR 119.3 (life
         // gain). v1 deterministic first-legal pick from the supplied resolver.
-        emperor.AddAbility(new LoyaltyAbility(emperor, Minus2Loyalty, () =>
-        {
-            var controller = emperor.Controller ?? owner;
-
-            var candidates = targetResolver?.Invoke();
-            if (candidates != null)
+        emperor.AddAbility(TargetedLoyalty.Create(emperor, Minus2Loyalty,
+            LoyaltyTarget.TappedCreature("Exile target tapped creature. You gain 2 life", BotIntent.Removal),
+            (_, targets) =>
             {
-                foreach (var p in candidates)
+                var controller = emperor.Controller ?? owner;
+                if (targets[0] is Permanent p)
                 {
-                    if (p == null) continue;
-                    if (p.Zone != ZoneType.Battlefield) continue;
-                    if (!p.HasType(CardType.Creature)) continue;
-                    if (!p.IsTapped) continue;
-
                     // Raw-zone, owner-routed exile (same posture as Nahiri).
                     var holder = p.Controller ?? p.Owner;
                     holder?.Zones.Battlefield.RemoveCard(p);
                     var exileOwner = p.Owner ?? owner;
                     exileOwner.Zones.Exile.AddCard(p);
                     p.SetZone(ZoneType.Exile);
-                    break; // "target" — a single creature.
                 }
-            }
 
-            // "You gain 2 life." — CR 119.3.
-            Fx.GainLife(controller, 2);
-        }));
-
+                // "You gain 2 life." — CR 119.3.
+                Fx.GainLife(controller, 2);
+            },
+            () => targetResolver?.Invoke()));
         return emperor;
     }
 }

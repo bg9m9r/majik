@@ -270,10 +270,10 @@ public static class SagaBinder
         // token." Attached to the token itself (same shape as Goblin
         // Rabblemaster's attack trigger), so when this specific Goblin
         // attacks the Treasure is minted.
-        var treasureEffect = new Effect(
+        var treasureEffect = Effect.WithContext(
             "Fable Goblin: create a Treasure token on attack",
-            () => Majik.Core.Tokens.TokenFactory.CreateTreasure(
-                goblin.Controller ?? controller, zones));
+            rc => Majik.Core.Tokens.TokenFactory.CreateTreasure(
+                goblin.Controller ?? controller, ResolvingGame.Zones(rc, zones)));
 
         var attackTrigger = new Majik.Core.Abilities.TriggeredAbility(
             source: goblin,
@@ -698,7 +698,7 @@ public static class SagaBinder
         }
 
         // CR 110.5 — "returns to the battlefield tapped."
-        perm.Tap();
+        if (!perm.IsTapped) perm.Tap();
     }
 
     /// <summary>Eiganjo chapter III — CR 714.4 / 712.4. "Exile this Saga, then

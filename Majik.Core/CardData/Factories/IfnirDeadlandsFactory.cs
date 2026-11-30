@@ -123,8 +123,8 @@ public static class IfnirDeadlandsFactory
             source: land,
             controller: owner,
             manaGenerated: ManaCost.Parse("B"),
-            canActivateCheck: () => !land.IsTapped && owner.LifeTotal > 1,
-            additionalCostPayer: p => p.LoseLife(1)));
+            canActivateCheck: () => !land.IsTapped && Majik.Core.Rules.LifePayment.CanPay(owner, 1),
+            additionalCostPayer: ManaAbilityCosts.PayLife(1)));
 
         // ----------------------------------------------------------------
         // {2}{B}{B}, {T}, Sacrifice a Desert:

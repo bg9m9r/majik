@@ -157,11 +157,11 @@ public static class YavimayaElderFactory
         // {2}, Sacrifice this creature: Draw a card.
         // CR 602 — activated ability with mana + sac costs, NO {T} pip.
         // ----------------------------------------------------------------
-        var drawEffect = new Effect(
+        var drawEffect = Effect.WithContext(
             $"{CardName}: sac self + draw a card",
-            () =>
+            rc =>
             {
-                SacrificeSelf(card, owner, eventBus);
+                SacrificeSelf(card, owner, ResolvingGame.EventBus(rc, eventBus));
                 Fx.DrawCards(owner, 1);
             });
 

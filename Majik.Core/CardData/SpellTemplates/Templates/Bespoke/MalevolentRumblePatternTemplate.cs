@@ -13,11 +13,17 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
 public sealed class MalevolentRumblePatternTemplate : ISpellTemplate
 {
+    /// <summary>#3538 — the reveal, the optional pick into hand and the rest
+    /// into the graveyard, which the pattern spans with wildcards
+    /// (RevealAndChoose.RevealTopAndChooseAsync).</summary>
+    public IReadOnlyList<System.Text.RegularExpressions.Regex> ImpliedText { get; } = SpellTemplateCoverage.Implied(
+        @"reveal\s+the\s+top\s+four\s+cards\s+of\s+your\s+library\.\s+you\s+may\s+put\s+a\s+permanent\s+card\s+from\s+among\s+them\s+into\s+your\s+hand\.\s+put\s+the\s+rest\s+into\s+your\s+graveyard\.");
+
     // Malevolent Rumble: "Reveal the top four cards of your library. You may put
     // a permanent card from among them into your hand. Put the rest into your
     // graveyard. Create a 0/1 colorless Eldrazi Spawn creature token…"
     private static readonly Regex Pattern = new(
-        @"reveal\s+the\s+top\s+four\s+cards.*permanent\s+card.*into\s+your\s+hand.*create\s+a\s+0/1\s+colorless\s+eldrazi\s+spawn",
+        @"reveal\s+the\s+top\s+four\s+cards.*permanent\s+card.*into\s+your\s+hand.*create\s+a\s+0/1\s+colorless\s+eldrazi\s+spawn\s+creature\s+token\s+with\s+""sacrifice\s+this\s+(?:token|creature):\s+add\s+\{c\}\.""",
         RegexOptions.IgnoreCase | RegexOptions.Singleline);
 
     public int Priority => 100;

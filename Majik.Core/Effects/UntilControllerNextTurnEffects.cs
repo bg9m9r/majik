@@ -22,6 +22,7 @@ public sealed class UntilControllerNextTurnPumpEffect : ContinuousEffect
         Creature target, int p, int t, Func<bool> isActive)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
         _p = p;
         _t = t;
         _isActive = isActive ?? throw new ArgumentNullException(nameof(isActive));
@@ -66,6 +67,7 @@ public sealed class UntilControllerNextTurnLoseKeywordEffect : ContinuousEffect
         Creature target, string keyword, Func<bool> isActive)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
         if (string.IsNullOrWhiteSpace(keyword))
             throw new ArgumentException("Keyword required", nameof(keyword));
         _kw = keyword;

@@ -169,10 +169,7 @@ public static class MishrasSelfReplicatorFactory
             $"{CardName}: may pay {{{OptionalManaCost}}} → create a token copy of this creature",
             async ctx =>
             {
-                // CR 603.6c — the source must still be on the battlefield to
-                // resolve. activeZones gates the event match; the in-effect
-                // check is defence-in-depth for manual Execute() calls.
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                 var controller = card.Controller ?? owner;
 
@@ -180,23 +177,17 @@ public static class MishrasSelfReplicatorFactory
                 // Agent-less fallback: auto-pay if able (Mentor of the Meek
                 // posture).
                 var oneGeneric = ManaCost.Zero.AddGenericCost(OptionalManaCost);
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
-                bool pay = agent == null
-                    || await agent.ChooseYesNoAsync(
-                        $"Pay {{{OptionalManaCost}}} to copy {CardName}?",
-                        BotIntent.Token).ConfigureAwait(false);
-
-                if (!pay) return;
-
-                // CR 117.5 — optional may-pay; trigger fizzles when the mana
-                // isn't available.
-                if (!controller.PayMana(oneGeneric)) return;
+                // "You may pay": asked through the one resolution payment (#3952,
+                // CR 605.3a): only when it can be paid, from the pool and untapped sources.
+                if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
+                        Majik.Core.Players.Agents.PaymentOffer.MayPay(controller, oneGeneric, card, "create a token copy of Mishra's Self-Replicator", BotIntent.Token), ctx)
+                    .ConfigureAwait(false)) return;
 
                 // CR 706 / 707.2 — create a token that's a copy of this
                 // creature. The copy snapshots the source's copiable values
                 // and carries the same cast trigger (the self-replicating
                 // snowball).
-                BuildSelfCopyToken(card, controller, triggers, zoneService);
+                BuildSelfCopyToken(card, controller, ResolvingGame.Triggers(ctx, triggers), ResolvingGame.Zones(ctx, zoneService));
             });
 
         var castTrigger = new TriggeredAbility(

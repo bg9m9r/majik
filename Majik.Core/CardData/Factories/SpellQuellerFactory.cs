@@ -164,9 +164,7 @@ public static class SpellQuellerFactory
 
                 // CR 202.3b — mana value = printed + chosen X. Spell Snare
                 // / Chalice of the Void use the same shape.
-                var printed = targetCard.ManaCostValue.TotalValue;
-                var x = targetCard.PendingCastX ?? 0;
-                var manaValue = printed + x;
+                var manaValue = Majik.Core.Rules.SpellManaValue.Of(targetCard);
                 if (manaValue > MaxTargetManaValue) return;
 
                 // CR 701.21 — exile is a zone change: the spell leaves the
@@ -174,7 +172,7 @@ public static class SpellQuellerFactory
                 // goes to its owner's exile. The dispatcher builds this card
                 // without a stack, so the live game's comes off the
                 // resolution context (issue 3585).
-                var liveStack = OracleSpellBinder.LiveStack(stack, ctx, CardName);
+                var liveStack = OracleSpellBinder.LiveStack(ResolvingGame.Stack(ctx, stack), ctx, CardName);
                 if (liveStack == null) return;
                 if (!OracleSpellBinder.CounterSpell(liveStack, spell, ZoneType.Exile)) return;
 

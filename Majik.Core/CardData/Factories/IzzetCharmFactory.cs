@@ -151,9 +151,10 @@ public static class IzzetCharmFactory
         ChosenSpellParams p,
         Func<object, object> resolver,
         Majik.Core.Stack.Stack? stack) =>
-        new Effect("Izzet Charm — counter noncreature spell unless its controller pays {2}", () =>
+        new Effect("Izzet Charm — counter noncreature spell unless its controller pays {2}", async rc =>
         {
-            if (stack == null) return;
+            var stackInPlay = ResolvingGame.Stack(rc, stack);
+            if (stackInPlay == null) return;
             if (p.Targets.Count <= ModeCounter) return;
             var slot = p.Targets[ModeCounter];
             if (slot.Count == 0) return;
@@ -167,13 +168,12 @@ public static class IzzetCharmFactory
             // CR 118.4 — "unless its controller pays {2}": v1 auto-resolves.
             // If the target's controller has {2} in pool they pay and
             // the counter no-ops (same posture as DazeFactory / Mana Leak).
-            if (spell.Controller is not null
-                && spell.Controller.PayMana(ManaCost.Zero.AddGenericCost(2)))
+            if (await Majik.Core.Primitives.PayUnlessCounterRider.TryPayUnlessAsync(spell, ManaCost.Zero.AddGenericCost(Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterUnlessPayTemplate.PrintedAmountOf(CardName)), rc))
             {
                 return;
             }
 
-            OracleSpellBinder.CounterSpell(stack, spell);
+            OracleSpellBinder.CounterSpell(stackInPlay, spell);
         });
 
     private static IEffect BuildDamageEffect(
@@ -221,4 +221,13 @@ public static class IzzetCharmFactory
                 pick.SetZone(ZoneType.Graveyard);
             }
         });
+
+    /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// definition-first, so no counter template binds this card in part (#3952).
+    /// The target's controller is asked to pay through the shared resolution
+    /// payment (CR 118.3, 605.3a).
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildDefinition(ctx.Caster, ctx.Resolver, ctx.Players ?? new[] { ctx.Caster }, ctx.Stack);
 }

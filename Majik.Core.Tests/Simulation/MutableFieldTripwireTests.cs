@@ -39,11 +39,20 @@ public sealed class MutableFieldTripwireTests
             "_cardTypesView",                       // DERIVED-CACHE: lazy AsReadOnly wrapper over _cardTypes; not copied — clone re-creates lazily
             "_supertypesView",                      // DERIVED-CACHE: lazy AsReadOnly wrapper over _supertypes; not copied — clone re-creates lazily
             "_subtypesView",                        // DERIVED-CACHE: lazy AsReadOnly wrapper over _subtypes; not copied — clone re-creates lazily
+            "_commitDepth",                         // NOT COPIED: nonzero only inside one ZoneService commit of this card (#3929); a clone is taken between actions, never inside one
+            "HeldBy",                               // NOT COPIED: the live zone list holding the card (#3929); GameStateCloner adds each clone to its cloned zone, which sets it
+            "_keepsIdentity",                       // NOT COPIED: true only inside one ZoneService face-up swap of this card (CR 708.8, #3929); never between actions
             "_exiledFaceDown",                      // COPIED (CR 406.3 face-down exile flag; FaceDownExileTests.ASimulationClone_KeepsTheFlag_WithItsLookersRemapped).
             "_faceDownLookers",                     // COPIED + RELINKED (players remapped in Card.RelinkReferences).
             "_backFaceLoyaltyAbilities",            // COPIED (AddRange — back-face loyalty DETACH LEDGER; sub-refs of _abilities, shared refs so a flip-back in sim detaches exactly these). Pairs with _mdfcState SKIPPED-DEFER.
             "_cardTypes",                           // COPIED (AddRange — definition)
             "_controller",                          // COPIED (set null; re-linked via RelinkReferences)
+            "_castFace",                            // COPIED (_castFace = src._castFace — immutable SpellFace record, CR 709.3a / 715.3b)
+            "_splitCombinedCost",                   // COPIED (immutable value tuple — CR 709.4b combined split cost)
+            "_printedManaCost",                     // SHARED-IMMUT (definition string)
+            "_printedManaCostValue",                // SHARED-IMMUT (immutable value object)
+            "PrintedName",                          // SHARED-IMMUT (definition string)
+            "SplitSpec",                            // COPIED (immutable SplitCardSpec record)
             "_mdfcState",                           // SKIPPED-DEFER: complex, has lambda callbacks — see Task 8 concern
             "_offBattlefieldTypes",                 // SHARED-IMMUT (off-battlefield CDA def — shared by ref in copy-ctor)
             "_offBattlefieldSubtypes",              // SHARED-IMMUT (off-battlefield CDA def — shared by ref in copy-ctor)
@@ -80,6 +89,7 @@ public sealed class MutableFieldTripwireTests
             "MadnessCastX",                         // COPIED (MadnessCastX = src.MadnessCastX — madness {X} pay-time stamp)
             "PendingDelveExiledCount",              // COPIED (PendingDelveExiledCount = src.PendingDelveExiledCount)
             "ReturnToHandOnResolution",             // COPIED (ReturnToHandOnResolution = src.ReturnToHandOnResolution)
+            "ShuffleIntoLibraryOnResolution",       // COPIED (ShuffleIntoLibraryOnResolution = src.ShuffleIntoLibraryOnResolution)
             "SelfManagesEntersWithCounters",        // COPIED (SelfManagesEntersWithCounters = src.SelfManagesEntersWithCounters — factory self-manages X counters)
             "RuntimeEscapeCost",                    // COPIED (immutable value-object ref)
             "RuntimeEscapeExileCount",              // COPIED (RuntimeEscapeExileCount = src.RuntimeEscapeExileCount)
@@ -109,6 +119,7 @@ public sealed class MutableFieldTripwireTests
             "WasCastForSurge",                      // COPIED (cast sentinel)
             "WasCastFromHand",                      // COPIED (cast sentinel)
             "WasCastFromLibrary",                   // COPIED (cast sentinel)
+            "WasCastFromGraveyard",                 // COPIED (cast sentinel, #3929)
             "WasCastFromSuspend",                   // COPIED (cast sentinel)
             "WasKicked",                            // COPIED (cast sentinel)
             "WasOffspringPaid",                     // COPIED (cast sentinel)
@@ -166,20 +177,25 @@ public sealed class MutableFieldTripwireTests
             "_hasCitysBlessing",        // COPIED (clone._hasCitysBlessing = _hasCitysBlessing)
             "_hasLost",                 // COPIED (clone._hasLost = _hasLost)
             "_lifeTotal",               // COPIED (via startingLife ctor arg → _lifeTotal)
+            "_manaAbilityCostSpend",    // SKIPPED-TRANSIENT: set only while a mana ability's cost is paid (#4094); null between actions
             "_manaPool",                // COPIED (clone._manaPool = _manaPool)
             "_manaProvenance",          // COPIED (clone._manaProvenance.AddRange(_manaProvenance))
             "_otherCounters",           // COPIED (foreach loop copies all entries)
 
             // ── auto-property backing fields (normalized) ────────────────────
+            "AutoPayKeepsLastLife",     // COPIED (clone.AutoPayKeepsLastLife = AutoPayKeepsLastLife, #4023)
+            "NeverPaysLastLifeForMana", // COPIED (clone.NeverPaysLastLifeForMana = NeverPaysLastLifeForMana, #4115)
             "Commander",                // SKIPPED-DEFER: CommanderState ref — commander format deferred for sim
             "CompanionUsedThisGame",    // COPIED (clone.CompanionUsedThisGame = CompanionUsedThisGame)
             "EnergyCounters",           // COPIED (clone.EnergyCounters = EnergyCounters)
+            "Game",                     // SET BY THE SANDBOX: SandboxGame seats each cloned player in its own services (#4001)
             "HasNoMaximumHandSizeForRestOfGame", // COPIED (clone.HasNoMaximumHandSizeForRestOfGame = ...)
             "Id",                       // COPIED (clone.Id = Id — stable identity)
             "LifeLostThisTurn",         // COPIED (clone.LifeLostThisTurn = LifeLostThisTurn)
             "Name",                     // SHARED-IMMUT (passed as ctor arg)
             "PoisonCounters",           // COPIED (clone.PoisonCounters = PoisonCounters)
-            "Replacements",             // SKIPPED-DEFER: ReplacementBus ref — not needed in sim (no live effects)
+            "SpellsCastThisTurn",       // COPIED (clone.SpellsCastThisTurn = SpellsCastThisTurn)
+            "Replacements",             // SET BY THE SANDBOX: SandboxGame attaches its own bus to each cloned player
             "Ring",                     // SKIPPED-DEFER: RingState ref-bearing — deferred per CloneEmpty comment
             "TriedToDrawFromEmptyLibrary", // COPIED (clone.TriedToDrawFromEmptyLibrary = TriedToDrawFromEmptyLibrary)
             "WasDealtDamageThisTurn",   // COPIED (clone.WasDealtDamageThisTurn = WasDealtDamageThisTurn)

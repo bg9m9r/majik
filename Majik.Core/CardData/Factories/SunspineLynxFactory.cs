@@ -85,6 +85,27 @@ public static class SunspineLynxFactory
     /// is attached for shape observability; nothing is registered on a trigger
     /// manager or replacement bus.
     /// </summary>
+    /// <summary>
+    /// The live game's build (#3887): "Players can't gain life" (CR 119.6)
+    /// is on the game's replacement bus while this is on the battlefield
+    /// (CR 611.3a), and off it as it leaves.
+    /// </summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var card = Create(ctx.Owner, triggers: null, replacements: null);
+        ctx.WhileOnBattlefield(card, () => CantGainLife.WhileOnBattlefield(ctx.Services.Replacements, card));
+        // CR 615.12 — "Damage can't be prevented.", while on the battlefield.
+        ctx.WhileOnBattlefield(card, () =>
+        {
+            var bus = ctx.Services.Replacements;
+            var suppressor = new DamageCantBePreventedWhileOnBattlefield(card, _ => true);
+            bus.RegisterSuppressor(suppressor);
+            return () => bus.UnregisterSuppressor(suppressor);
+        });
+        return card;
+    }
+
     public static Creature Create(Player owner) =>
         Create(owner, triggers: null, replacements: null);
 
@@ -100,7 +121,7 @@ public static class SunspineLynxFactory
     /// <see cref="LifeGainIntent"/> replacement (CR 119.6 / 614.1) that
     /// rewrites every gain to zero. Without a bus the static silently
     /// no-ops.</param>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         TriggerManager? triggers,
         ReplacementBus? replacements)
@@ -134,7 +155,7 @@ public static class SunspineLynxFactory
             $"{CardName}: deal damage to each player = their nonbasic lands",
             ctx =>
             {
-                if (card.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
+                // CR 603.6a, 113.7a — the ability resolves even if the Lynx has left; it is still the damage's source (#3998).
 
                 var players = ctx.Game?.AllPlayers
                     ?? (IReadOnlyList<Player>)new[] { owner };
@@ -172,16 +193,13 @@ public static class SunspineLynxFactory
         // ----------------------------------------------------------------
         if (replacements != null)
         {
-            replacements.Register(new LambdaReplacement<LifeGainIntent>(
-                applies: (_, _) => true,
-                replace: (intent, _) => intent with { Amount = 0 },
-                oneShot: false,
-                tag: card));
+            // CR 611.3a — only while it is on the battlefield.
+            CantGainLife.WhileOnBattlefield(replacements, card);
         }
 
-        // CR 615 — "Damage can't be prevented" is a documented no-op: the
-        // engine has no prevention-suppression surface (same posture as
-        // Questing Beast / Skullcrack). Nothing to wire.
+        // CR 615.12 — "Damage can't be prevented.", while it is on the
+        // battlefield (CR 611.3a).
+        replacements?.RegisterSuppressor(new DamageCantBePreventedWhileOnBattlefield(card, _ => true));
 
         return card;
     }

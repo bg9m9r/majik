@@ -94,7 +94,7 @@ public static class MetallicRebukeFactory
         new(card, tappedArtifacts);
 
     /// <summary>
-    /// Build the "counter target spell unless its controller pays {3}"
+    /// Build the "counter target spell unless its controller pays {N}" (the printed amount)
     /// SpellDefinition. Mirrors <see cref="DazeFactory.BuildDefinition"/> with
     /// the unless-pay amount raised to 3 generic mana. At resolution time the
     /// engine auto-consults the target's controller's mana pool; if {3} is
@@ -108,8 +108,11 @@ public static class MetallicRebukeFactory
     /// May be null in shape-only tests — the effect becomes a no-op.</param>
     public static SpellDefinition BuildSpellDefinition(
         Func<object, object> targetResolver,
-        Majik.Core.Stack.Stack? stack)
+        Majik.Core.Stack.Stack? stack,
+        int? unlessPay = null)
     {
+        // The amount is the printed one (CR 118.12), read from the text (#3952).
+        var amount = unlessPay ?? Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterUnlessPayTemplate.PrintedAmountOf(CardName);
         ArgumentNullException.ThrowIfNull(targetResolver);
 
         return new SpellDefinition(
@@ -128,11 +131,20 @@ public static class MetallicRebukeFactory
                     // pay {3} to keep it on the stack; counter on no / can't
                     // afford (CR 701.5). See PayUnlessCounterRider.
                     Majik.Core.Primitives.PayUnlessCounterRider.Build(
-                        "Metallic Rebuke — counter target spell unless its controller pays {3}",
+                        $"Metallic Rebuke — counter target spell unless its controller pays {{{amount}}}",
                         stack,
                         () => targetResolver(raw) as ISpell,
-                        unlessPayN: 3),
+                        unlessPayN: amount),
                 };
             });
     }
+
+    /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// definition-first, so no counter template binds this card in part (#3952).
+    /// The target's controller is asked to pay through the shared resolution
+    /// payment (CR 118.3, 605.3a).
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Resolver, ctx.Stack, Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterUnlessPayTemplate.PrintedAmount(ctx.Text));
 }

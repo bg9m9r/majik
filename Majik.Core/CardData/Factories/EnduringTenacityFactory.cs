@@ -209,9 +209,9 @@ public static class EnduringTenacityFactory
             condition: Triggers.OnDies(card),
             effects: new IEffect[]
             {
-                Fx.Inline(
+                Majik.Core.Abilities.Effect.WithContext(
                     $"{CardName}: dies — if it was a creature, return it as a (non-creature) enchantment",
-                    () => ReturnAsEnchantment(card, zoneService, ref hasReturned)),
+                    rc => ReturnAsEnchantment(card, ResolvingGame.Zones(rc, zoneService), ref hasReturned)),
             },
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
         card.AddAbility(diesTrigger);
@@ -248,7 +248,7 @@ public static class EnduringTenacityFactory
     {
         ArgumentNullException.ThrowIfNull(card);
 
-        // CR 603.6c — intervening "if": only return if it was still a creature
+        // CR 603.4 — intervening "if": only return if it was still a creature
         // when it died. Once it has already returned as a (non-creature)
         // enchantment, a subsequent death fails this check, so it stays put.
         if (hasReturned) return;

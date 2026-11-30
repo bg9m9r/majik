@@ -321,10 +321,12 @@ public static class PriorityLegalActions
         if (!Validator.ValidateAction(action).IsValid) return false;
 
         // CR 601.2f — effective cost after reductions / increases; X chosen as 0.
+        // A printed "or pay {N}" cost paid with mana is in the total (#4014).
         ManaCost cost;
         try
         {
-            cost = CostReduction.GetEffectiveCost(card, self, ctx.AllPlayers);
+            cost = CostReduction.TotalCost(card, self, ctx.AllPlayers, alternative: null,
+                PrintedCostMana.With(null, ctx.SpellDefinitions?.Invoke(card, self)?.AdditionalCosts));
         }
         catch (InvalidOperationException)
         {
@@ -337,8 +339,9 @@ public static class PriorityLegalActions
         // The definition is the one the cast dispatcher resolves (memoized by
         // the priority loop); without a resolver the check is skipped.
         // CR 608.2 — an instant or sorcery the dispatcher has no definition
-        // for would do nothing; it is not offered.
-        if (SpellSupport.IsUnsupported(card, self, ctx.SpellDefinitions)) return false;
+        // for would do nothing; it is not offered. Nor is one whose printed
+        // additional cost cannot be paid (CR 601.2g, #4014).
+        if (SpellSupport.CannotBeCast(card, self, ctx.SpellDefinitions)) return false;
         var definition = ctx.SpellDefinitions?.Invoke(card, self);
         return definition is null || Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
     }
@@ -372,7 +375,7 @@ public static class PriorityLegalActions
         if (!CanAfford(card, self, cost, sources)) return false;
         if (option.Additional is { } additional && !additional.All(c => c.CanPay(self))) return false;
 
-        if (SpellSupport.IsUnsupported(card, self, ctx.SpellDefinitions)) return false;
+        if (SpellSupport.CannotBeCast(card, self, ctx.SpellDefinitions)) return false;
         var definition = ctx.SpellDefinitions?.Invoke(card, self);
         return definition is null || Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
     }
@@ -425,7 +428,18 @@ public static class PriorityLegalActions
             card, self, face.IsSorcerySpeed ? sorceryWindow : sorceryWindow || !card.HasType(CardType.Instant),
             option.Zone, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase);
         if (!Validator.ValidateAction(action).IsValid) return false;
-        if (!CanAfford(card, self, option.ManaCost, sources)) return false;
+        // CR 601.2f — cost increases and reductions apply to the spell cast.
+        ManaCost cost;
+        try
+        {
+            cost = CostReduction.TotalCost(card, self, ctx.AllPlayers, face,
+                PrintedCostMana.With(option.Additional, face.Definition(card, self, ctx)?.AdditionalCosts));
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+        if (!CanAfford(card, self, cost, sources)) return false;
         if (face.Definition(card, self, ctx) is not { } definition) return false;
         return Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
     }
@@ -446,8 +460,9 @@ public static class PriorityLegalActions
     /// <summary>One untapped permanent's mana capability (each source taps once).</summary>
     private sealed record ManaSource(Permanent Permanent, IReadOnlyList<IManaAbility> Abilities)
     {
-        public IReadOnlyList<ManaCost> Outputs { get; } = Abilities.Select(a => a.ManaGenerated).ToList();
-        public int MaxTotal => Outputs.Count == 0 ? 0 : Outputs.Max(o => o.TotalValue);
+        // #3949 — net of what an ability costs in mana (a Signet adds one).
+        public int MaxTotal => Abilities.Count == 0 ? 0
+            : Abilities.Max(a => a.ManaGenerated.TotalValue - (a.ExtraCost?.Mana?.CheapestTotal ?? 0));
 
         /// <summary>CR 106.4 — this source with only the abilities whose mana
         /// <paramref name="spend"/> may spend; null when none is left.</summary>
@@ -467,7 +482,9 @@ public static class PriorityLegalActions
         {
             if (card is not Permanent perm || perm.IsTapped) continue;
             var abilities = Guard<IReadOnlyList<IManaAbility>>(perm, "mana source", () => EffectiveManaAbilities.For(perm, layers)
-                .Where(SafeCanActivate)
+                .Where(ManaPaymentResolver.CouldActivate)
+                // #4115 — a bot does not count a source that costs its last life.
+                .Where(a => !self.DeclinesLastLifeFor(a))
                 .ToList(), fallback: Array.Empty<IManaAbility>());
             if (abilities.Count > 0) list.Add(new ManaSource(perm, abilities));
         }
@@ -479,7 +496,7 @@ public static class PriorityLegalActions
     /// floating pool plus one activation (largest output) of every untapped mana
     /// source — the same candidate set auto-pay uses. Used for the X hint.
     /// </summary>
-    internal static int PotentialMana(Player player, ContinuousEffectsService? layers) =>
+    public static int PotentialMana(Player player, ContinuousEffectsService? layers) =>
         player.ManaPool.Total + ManaSources(player, layers).Sum(s => s.MaxTotal);
 
 
@@ -489,12 +506,13 @@ public static class PriorityLegalActions
     /// Coloured and {C} pips are matched exactly by the bounded search auto-pay
     /// uses (<see cref="ManaPaymentResolver.CanPayFrom"/>), so a dual land is
     /// not "spent" on the wrong colour; generic takes any leftover output
-    /// (CR 106.1c / 107.4b). Approximations: hybrid / Phyrexian costs get a
-    /// colour-blind total check with Phyrexian pips payable by 2 life
-    /// (CR 107.4f); spend restrictions on
+    /// (CR 106.1c / 107.4b). A Phyrexian pip is paid
+    /// with its colour or 2 life (CR 107.4f): each split is checked.
+    /// Approximations: spend restrictions on
     /// floating mana and the "spend as any
-    /// colour" permission are ignored; sources whose abilities have extra
-    /// costs (filter lands, painlands' life) count as their printed output.
+    /// colour" permission are ignored. An ability that costs mana (a filter
+    /// land, a Signet) is charged its cost (#3949); one that costs life counts
+    /// as its output.
     /// </summary>
     // CR 106.4 — casting reads the sources and the floating pool under the
     // spell's spend, as the payment does: Ancient Ziggurat's coloured mana
@@ -510,14 +528,20 @@ public static class PriorityLegalActions
     private static bool CanAfford(ICard card, ManaPool pool, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources)
     {
         if (pool.CanPay(cost)) return true;
-        if (pool.Total + sources.Sum(s => s.MaxTotal) < cost.TotalValue - cost.PhyrexianPips.Count) return false;
+        // The least mana that can pay it (a {2/W} pip as one {W}); a Phyrexian pip may be life.
+        if (pool.Total + sources.Sum(s => s.MaxTotal) < cost.CheapestTotal - cost.PhyrexianPips.Count) return false;
 
-        if (cost.HybridPips.Count > 0 || cost.PhyrexianPips.Count > 0)
+        // CR 107.4f / 119.4 — each Phyrexian pip is paid with mana of its
+        // colour or 2 life (#3885): the cost is payable when some split of its
+        // pips has life the player can pay (losing the game is legal) and the
+        // rest is payable as a plain cost by the same search. A hybrid pip
+        // (CR 107.4e) goes through the payment search, which pays each with
+        // one of its halves.
+        if (cost.PhyrexianPips.Count > 0)
         {
-            var units = cost.Generic + cost.White + cost.Blue + cost.Black + cost.Red + cost.Green
-                + cost.HybridPips.Count + cost.PhyrexianPips.Count;
-            var lifePayable = Math.Min(cost.PhyrexianPips.Count, Math.Max(0, self.LifeTotal) / 2);
-            return pool.Total + sources.Sum(s => s.MaxTotal) >= units - lifePayable;
+            return cost.PhyrexianSplits().Any(split =>
+                Majik.Core.Rules.LifePayment.CanPay(self, 2 * split.Count)
+                && CanAfford(card, pool, self, cost.PayPhyrexian(split), sources));
         }
 
         // The same bounded search auto-pay uses (issue 3608): its work is
@@ -525,7 +549,8 @@ public static class PriorityLegalActions
         // unaffordable cards on a large board stays cheap.
         // A search over its budget has not shown the cost is unpayable
         // (issue 3611): the card stays offered, and the miss is reported.
-        var check = ManaPaymentResolver.CheckPayFrom(pool, sources.Select(s => s.Outputs).ToList(), cost);
+        var check = ManaPaymentResolver.CheckPayFromAbilities(pool, sources.Select(s => s.Abilities).ToList(), cost,
+            self.SpendablePool(Majik.Core.Mana.ManaSpendContext.None));
         if (check != PaymentCheck.Unknown) return check == PaymentCheck.Pays;
         GameFacade.ReportContainedFaultOnce(card, "PriorityLegalActions:payment-budget",
             new PaymentSearchBudgetExceededException(

@@ -10,7 +10,7 @@ using Majik.Core.Random;
 
 namespace Majik.Bot.Tests.FullGameGate;
 
-/// <summary>One full game of the gate: heuristic bot on both seats.</summary>
+/// <summary>One full game of the gate: the client's bot (<see cref="Majik.Bot.BotSeat"/>) on both seats.</summary>
 public sealed record GateGame(string DeckA, string DeckB, int Seed)
 {
     public override string ToString() => $"{DeckA} vs {DeckB} seed {Seed}";
@@ -26,6 +26,10 @@ public sealed record GateGameResult(GateGame Game, IReadOnlyDictionary<string, s
     /// <summary>"A" (the first deck's seat), "B", "draw" (no winner, e.g. the
     /// turn cap), or "none" when the game did not finish.</summary>
     public string Winner { get; init; } = "none";
+
+    /// <summary>Events the game published: with the winner and turns, the
+    /// game's fingerprint for replay checks.</summary>
+    public long Events { get; init; }
 }
 
 /// <summary>
@@ -148,6 +152,7 @@ public static class FullGameGateRunner
         var sw = Stopwatch.StartNew();
         int turns = 0;
         var winner = "none";
+        long eventCount = 0;
         NoChangeDetector? noChange = null;
         try
         {
@@ -155,8 +160,12 @@ public static class FullGameGateRunner
             var facade = GameFacade.Create(
                 $"{game.DeckA}-A", $"{game.DeckB}-B",
                 Deck(game.DeckA), Deck(game.DeckB), cardRepo: Repo);
-            facade.ReplaceAliceAgent(new HeuristicBotAgent(cardRepository: Repo));
-            facade.ReplaceBobAgent(new HeuristicBotAgent(cardRepository: Repo));
+            // As the desktop client starts a game: each seat's sideboard
+            // (wishboard) is filled from its deck list.
+            facade.PopulateSideboard(facade.Alice, Cards(Majik.Bot.Decks.BotDeckCatalog.GetSideboard(game.DeckA)));
+            facade.PopulateSideboard(facade.Bob, Cards(Majik.Bot.Decks.BotDeckCatalog.GetSideboard(game.DeckB)));
+            facade.ReplaceAliceAgent(CreateAgent(facade.Alice, game.DeckA, game.Seed));
+            facade.ReplaceBobAgent(CreateAgent(facade.Bob, game.DeckB, game.Seed));
             var players = new[] { facade.Alice, facade.Bob };
             noChange = new NoChangeDetector(facade);
             configure?.Invoke(facade);
@@ -170,7 +179,6 @@ public static class FullGameGateRunner
             // (b) CR 400.1 at every step boundary. A read-only walk of the zones.
             string lastEvent = "";
             int lastTurn = 0;
-            long eventCount = 0;
             string lastDetail = "";
             facade.EventBus.SubscribeAll(e =>
             {
@@ -186,7 +194,7 @@ public static class FullGameGateRunner
             using var cts = new CancellationTokenSource(timeout);
             try
             {
-                await facade.StartFullGameAsync(firstPlayerSlot: game.Seed % 2, maxTurns: maxTurns,
+                await facade.StartFullGameAsync(firstPlayerSlot: Majik.Bot.BotSeat.FirstPlayerSlot(game.Seed), maxTurns: maxTurns,
                     ct: cts.Token, rng: new GameRandom(game.Seed)).ConfigureAwait(false);
                 var result = await facade.FullGameTask!.ConfigureAwait(false);
                 turns = result.TurnsPlayed;
@@ -221,12 +229,19 @@ public static class FullGameGateRunner
         {
             NoChange = noChange?.Counts ?? new Dictionary<string, int>(),
             Winner = winner,
+            Events = eventCount,
         };
     }
 
-    private static List<ICard> Deck(string archetype) =>
-        Majik.Bot.Decks.BotDeckCatalog.Get(archetype)
-            .Select(n => DeckCardShellBuilder.Build(Repo.GetByName(n)
+    /// <summary>The gate's bot for one seat: the bot a player meets in the
+    /// desktop client (<see cref="Majik.Bot.BotSeat"/>, #3849).</summary>
+    public static Majik.Bot.BotPlayerAgent CreateAgent(Majik.Core.Players.Player player, string deck, int seed) =>
+        Majik.Bot.BotSeat.Create(player, deck, seed);
+
+    private static List<ICard> Deck(string archetype) => Cards(Majik.Bot.Decks.BotDeckCatalog.Get(archetype));
+
+    private static List<ICard> Cards(IReadOnlyList<string> names) =>
+        names.Select(n => DeckCardShellBuilder.Build(Repo.GetByName(n)
                 ?? throw new InvalidOperationException($"not in seed: {n}")))
             .ToList();
 
@@ -243,7 +258,7 @@ public static class FullGameGateRunner
     /// with async state machines and closures folded back to their method.</summary>
     public static string TopEngineFrame(Exception ex)
     {
-        foreach (var frame in new StackTrace(ex, false).GetFrames())
+        foreach (var frame in Majik.Core.Game.EngineDiagnostics.Origin(ex).GetFrames())
         {
             var method = frame.GetMethod();
             var type = method?.DeclaringType;

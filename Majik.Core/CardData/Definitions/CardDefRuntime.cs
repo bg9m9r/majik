@@ -782,9 +782,9 @@ public static class CardDefRuntime
                     });
 
             case ResolveEffectKind.ReturnToHand:
-                return new Effect(
+                return Effect.WithContext(
                     $"{def.Name}: return {step.Target} to its owner's hand",
-                    () =>
+                    ctx =>
                     {
                         // CR 701.20 — "return ... to its owner's hand"
                         // (Unsummon / Disperse / Repeal shape). Routes through
@@ -799,7 +799,7 @@ public static class CardDefRuntime
                         var live = targetResolver(chosenTarget);
                         if (live is not Permanent permanent) return;
                         if (permanent.Zone != ZoneType.Battlefield) return;
-                        Fx.BounceToHand(permanent, zones);
+                        Fx.BounceToHand(permanent, ResolvingGame.Zones(ctx, zones));
                     });
 
             case ResolveEffectKind.Mill:
@@ -831,10 +831,11 @@ public static class CardDefRuntime
                     () => controller.LoseLife(step.IntArg));
 
             case ResolveEffectKind.Counter:
-                return new Effect(
+                return Effect.WithContext(
                     $"{def.Name}: counter target {step.Target}",
-                    () =>
+                    rc =>
                     {
+                        var stackInPlay = ResolvingGame.Stack(rc, stack);
                         // CR 701.5 — counter target spell. Requires the live
                         // stack reference (passed by callers wiring real
                         // gameplay); shape-only tests pass null and the
@@ -842,12 +843,12 @@ public static class CardDefRuntime
                         // check at resolution: target must still be a spell
                         // on the stack, and the NoncreatureSpell filter
                         // gates creature spells out.
-                        if (stack is null) { _ = targetResolver(chosenTarget); return; }
+                        if (stackInPlay is null) { _ = targetResolver(chosenTarget); return; }
                         var live = targetResolver(chosenTarget);
                         if (live is not ISpell spell) return;
                         if (step.Target == TargetKind.NoncreatureSpell
                             && spell.Card.HasType(CardType.Creature)) return;
-                        Fx.Counter(stack, spell);
+                        Fx.Counter(stackInPlay, spell);
                     });
 
             case ResolveEffectKind.AddMana:
@@ -856,9 +857,9 @@ public static class CardDefRuntime
                     () => controller.AddManaToPool(ManaCost.Parse(step.StringArg ?? "")));
 
             case ResolveEffectKind.CreateToken:
-                return new Effect(
+                return Effect.WithContext(
                     $"{def.Name}: create token",
-                    () =>
+                    resolving =>
                     {
                         // CR 111 / CR 111.4 — token shape (name, P/T,
                         // subtypes, keywords, colour identity) lives on the
@@ -874,7 +875,7 @@ public static class CardDefRuntime
                             blueprint.Subtypes,
                             blueprint.Keywords,
                             blueprint.Colors);
-                        TokenFactory.CreateOnBattlefield(spec, controller, zones);
+                        TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(resolving, zones));
                     });
 
             default:
@@ -919,7 +920,7 @@ public static class CardDefRuntime
             controller: controller,
             manaGenerated: produced,
             canActivateCheck: () => !permanent.IsTapped && controller.ManaPool.CanPay(extra),
-            additionalCostPayer: p => p.PayMana(extra));
+            additionalCostPayer: ManaAbilityCosts.PayMana(extra));
     }
 
     internal static ITriggerCondition BuildJsonTrigger(TriggerDefinition definition, ICard card) =>
@@ -999,12 +1000,7 @@ public static class CardDefRuntime
             // Eidolon predicate).
             if (maxManaValue is int cap)
             {
-                var mv = 0;
-                if (e.Spell.Card is Card concrete)
-                {
-                    mv = concrete.ManaCostValue.TotalValue;
-                    if (concrete.PendingCastX is int x) mv += x;
-                }
+                var mv = Majik.Core.Rules.SpellManaValue.Of(e.Spell.Card);
                 if (mv > cap) return false;
             }
 
@@ -1676,7 +1672,7 @@ public static class CardDefRuntime
                 // (re-resolved live; a control change since the ability went on
                 // the stack carries). For a sacrifice-self panorama the source is
                 // already in the graveyard, so we lean on the controller capture.
-                var searcher = (card as Permanent)?.Controller ?? controller;
+                var searcher = (ctx.Source ?? card as Permanent)?.Controller ?? controller;
 
                 await RunLibrarySearchAsync(
                         ctx, searcher, subtypes, requireBasic, includeBasicLands, cardType,
@@ -1888,7 +1884,7 @@ public static class CardDefRuntime
             $"{card.Name}: each opponent loses {amount} life",
             ctx =>
             {
-                var controller = (card as Permanent)?.Controller ?? ctx.Controller;
+                var controller = (ctx.Source ?? card as Permanent)?.Controller ?? ctx.Controller;
                 if (controller == null || ctx.Game == null) return ValueTask.CompletedTask;
 
                 foreach (var player in ctx.Game.AllPlayers)
@@ -1914,10 +1910,10 @@ public static class CardDefRuntime
             $"{card.Name}: deal {amount} damage to each opponent",
             ctx =>
             {
-                var controller = (card as Permanent)?.Controller ?? ctx.Controller;
+                var controller = (ctx.Source ?? card as Permanent)?.Controller ?? ctx.Controller;
                 if (controller == null || ctx.Game == null) return ValueTask.CompletedTask;
 
-                var source = card as Creature;
+                var source = ctx.Source as Creature ?? card as Creature;
                 foreach (var player in ctx.Game.AllPlayers)
                 {
                     if (ReferenceEquals(player, controller)) continue;
@@ -2475,6 +2471,7 @@ public static class CardDefRuntime
         var excludeSelf = def.ExcludeSelf;
         var maxMv = def.MaxManaValue;
         var sameNameGroup = def.SameNameGroup;
+        var untilThisLeaves = def.UntilThisLeaves;
 
         // CR 608.2b — the composed resolution-time legality re-check. Mirrors
         // the hand-rolled factories (BanishingLight / GlassCasket / PortableHole
@@ -2510,6 +2507,30 @@ public static class CardDefRuntime
         }
 
         // ----------------------------------------------------------------
+        // #4120 — one ability, "exile … until this leaves the battlefield"
+        // (Banishing Light): the shared mechanism. Nothing is exiled when the
+        // source is no longer the object the ability triggered for (CR 610.3c,
+        // 400.7), and the exiled card returns at once when the source leaves
+        // (CR 610.3), without the stack.
+        // ----------------------------------------------------------------
+        if (untilThisLeaves)
+        {
+            var until = ExileUntilSourceLeaves.For(card, controller);
+            return new Effect(
+                def.BuildEffectDescription(card.Name),
+                ctx =>
+                {
+                    // CR 603.5 — a declined "you may" (no target) does nothing.
+                    if (ChosenTargetAt(ctx, targetRequestIndex) is Permanent target && IsLegalTarget(target))
+                        until.Exile(ctx, target);
+                    return ValueTask.CompletedTask;
+                });
+        }
+
+        // ----------------------------------------------------------------
+        // Two abilities ("When this enters, exile … When this leaves, return
+        // …": Oblivion Ring, Detention Sphere). The exile happens even if the
+        // source has left, and then the card stays exiled.
         // LTB triggered ability — CR 603.6e / CR 610.3. Fires whenever the
         // source moves OUT of the battlefield (any destination — covers dies +
         // bounce + flicker, matching "leaves the battlefield" wording, same
@@ -2672,9 +2693,9 @@ public static class CardDefRuntime
                 var resolvedAt = LogicalClockScope.Current.NextTimestamp();
                 var batch = exiled; // captured by the return closure
 
-                var returnEffect = new Effect(
+                var returnEffect = Effect.WithContext(
                     $"{card.Name}: return exiled card(s) to the battlefield under their owner's control (CR 603.7 / 614)",
-                    () =>
+                    rc =>
                     {
                         foreach (var (returnedCard, returnedOwner) in batch)
                         {
@@ -2702,7 +2723,7 @@ public static class CardDefRuntime
                             // battlefield (CR 122.3); route through the
                             // ReplacementBus so Hardened Scales / Doubling
                             // Season can rewrite the count.
-                            ApplyCounterOnReturn(def.CounterOnReturn, returnedCard, replacements);
+                            ApplyCounterOnReturn(def.CounterOnReturn, returnedCard, ResolvingGame.Replacements(rc, replacements));
                         }
                     });
 
@@ -2918,7 +2939,8 @@ public static class CardDefRuntime
                 + (optionalCost != null ? $" (may pay {def.OptionalManaCost})" : ""),
             async ctx =>
             {
-                if (continuous == null) return;
+                var continuousInPlay = ResolvingGame.Effects(ctx, continuous);
+                if (continuousInPlay == null) return;
                 if (ChosenTargetAt(ctx, targetRequestIndex) is not Permanent permanent
                     || permanent.Zone != ZoneType.Battlefield)
                 {
@@ -2932,18 +2954,11 @@ public static class CardDefRuntime
                 // CR 601.2b, an optional cost that can't be paid isn't paid.
                 if (optionalCost != null)
                 {
-                    var agent = ctx.Agent
-                        ?? Majik.Core.Players.Agents.AgentRegistry.Get(controller);
-                    var wantsToPay = agent != null
-                        && await agent.ChooseYesNoAsync(
-                                ctx.Game,
-                                $"Pay {optionalCost} to gain control of {permanent.Name}?",
-                                cardName,
-                                ctx.Ct)
-                            .ConfigureAwait(false);
-                    if (!wantsToPay) return;
-                    if (!controller.ManaPool.CanPay(optionalCost)) return;
-                    if (!controller.PayMana(optionalCost)) return;
+                    // Through the one resolution payment (#3952, CR 605.3a).
+                    if (Majik.Core.Primitives.ResolutionPayment.AgentFor(controller, ctx) == null) return; // no seat: not paid
+                    var offer = Majik.Core.Players.Agents.PaymentOffer.MayPay(controller, optionalCost, sourceCard,
+                        $"gain control of {permanent.Name}", BotIntent.Removal);
+                    if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(offer, ctx).ConfigureAwait(false)) return;
                 }
 
                 // CR 613.2 — only swap if we don't already control it.
@@ -2958,7 +2973,7 @@ public static class CardDefRuntime
                     Func<bool>? until = whileSourceOnBattlefield
                         ? () => sourceCard.Zone == ZoneType.Battlefield
                         : null;
-                    continuous.Register(new TemporaryControlChangeEffect(permanent, controller, until));
+                    continuousInPlay.Register(new TemporaryControlChangeEffect(permanent, controller, until));
                 }
 
                 // CR 701.21 — "Untap that permanent."
@@ -2974,7 +2989,7 @@ public static class CardDefRuntime
                 // with), so the rider is creature-gated.
                 if (gainsHaste && permanent is Creature creature)
                 {
-                    continuous.Register(new GrantKeywordUntilEndOfTurnEffect(creature, "Haste"));
+                    continuousInPlay.Register(new GrantKeywordUntilEndOfTurnEffect(creature, "Haste"));
                 }
 
                 // "It gets +N/+M until end of turn." (Layer 7c +P/+T, CR 613.1g;
@@ -2983,7 +2998,7 @@ public static class CardDefRuntime
                 // non-creature ignores the rider. Malevolent Whispers's +2/+0.
                 if ((powerBonus != 0 || toughnessBonus != 0) && permanent is Creature pumped)
                 {
-                    continuous.Register(
+                    continuousInPlay.Register(
                         new PumpUntilEndOfTurnEffect(pumped, powerBonus, toughnessBonus));
                 }
             });
@@ -3040,10 +3055,10 @@ public static class CardDefRuntime
             {
                 // Resolve the controller live so a control change carries the
                 // ability (CR 109.5); fall back to the resolution controller.
-                var controller = (card as Permanent)?.Controller ?? ctx.Controller;
+                var controller = (ctx.Source ?? card as Permanent)?.Controller ?? ctx.Controller;
                 if (controller == null || ctx.Game == null) return ValueTask.CompletedTask;
 
-                var source = card as Creature;
+                var source = ctx.Source as Creature ?? card as Creature;
 
                 // Step 1 — snapshot the set (opponents' battlefield flyers).
                 var flyers = new List<Creature>();
@@ -3089,11 +3104,12 @@ public static class CardDefRuntime
             $"{card.Name}: prevent next {amount} damage to target {def.TargetFilter} this turn",
             ctx =>
             {
-                if (replacements != null
+                var replacementsInPlay = ResolvingGame.Replacements(ctx, replacements);
+                if (replacementsInPlay != null
                     && ChosenTargetAt(ctx, targetRequestIndex) is Creature creature
                     && creature.Zone == ZoneType.Battlefield)
                 {
-                    replacements.Register(
+                    replacementsInPlay.Register(
                         new PreventNextNDamageToCreatureShield(creature, amount));
                 }
                 return ValueTask.CompletedTask;
@@ -3215,7 +3231,7 @@ public static class CardDefRuntime
                     {
                         if (counterType == CounterType.PlusOnePlusOne)
                         {
-                            CountersService.Add(target, counterType, amount, replacements);
+                            CountersService.Add(target, counterType, amount, ResolvingGame.Replacements(ctx, replacements));
                         }
                         else
                         {
@@ -3226,21 +3242,26 @@ public static class CardDefRuntime
                 });
         }
 
+        // CR 113.7 / 707.2 — "this creature" is the ability's source at
+        // resolution (ResolutionContext.Source): an ability granted to another
+        // creature (Agatha's Soul Cauldron re-homes it, RebindTo) puts the
+        // counter on that creature, not on the exiled card it came from (#4017).
         return new Effect(
             $"{card.Name}: put {amount} {def.Counter} counter(s) on self",
-            () =>
+            ctx =>
             {
-                if (card is Permanent permanent)
+                if ((ctx.Source ?? card as Permanent) is { } permanent)
                 {
                     if (counterType == CounterType.PlusOnePlusOne)
                     {
-                        CountersService.Add(permanent, counterType, amount, replacements);
+                        CountersService.Add(permanent, counterType, amount, ResolvingGame.Replacements(ctx, replacements));
                     }
                     else
                     {
                         permanent.Counters.Add(counterType, amount);
                     }
                 }
+                return ValueTask.CompletedTask;
             });
     }
 
@@ -3325,7 +3346,7 @@ public static class CardDefRuntime
                 {
                     // self-source: the fighter is this card; it must still be a
                     // creature on the battlefield (CR 701.12c).
-                    fighter = card is Creature self
+                    fighter = (ctx.Source ?? card as Permanent) is Creature self
                               && self.Zone == ZoneType.Battlefield
                         ? self
                         : null;

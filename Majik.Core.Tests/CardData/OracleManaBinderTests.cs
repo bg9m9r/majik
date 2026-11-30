@@ -97,9 +97,9 @@ public class OracleManaBinderTests
     }
 
     [Fact]
-    public void HorizonLand_PayLifeMana_RequiresLifeAboveOne()
+    public void HorizonLand_PayLifeMana_RequiresAtLeastOneLife()
     {
-        var dying = new Player("Dying", 1);
+        var dying = new Player("Dying", 0);
         var land = new Land("Fiery Islet") { Owner = dying, Controller = dying };
         var entity = new CardEntity
         {
@@ -110,7 +110,7 @@ public class OracleManaBinderTests
 
         OracleManaBinder.Bind(land, entity, dying);
 
-        // CR 119.4 — can't pay 1 life when you only have 1.
+        // CR 119.4 — can't pay 1 life with 0 life (#3925: 1 life is enough).
         land.Abilities.OfType<IManaAbility>()
             .Should().OnlyContain(m => m.CanActivate() == false);
     }

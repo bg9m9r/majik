@@ -155,7 +155,7 @@ public static class CounterbalanceFactory
                 // a spell that already left the stack is left alone). The
                 // dispatcher builds this card without a stack, so the live
                 // game's comes off the resolution context (issue 3585).
-                var liveStack = OracleSpellBinder.LiveStack(stack, ctx, CardName);
+                var liveStack = OracleSpellBinder.LiveStack(ResolvingGame.Stack(ctx, stack), ctx, CardName);
                 if (liveStack != null) OracleSpellBinder.CounterSpell(liveStack, spell);
             });
 
@@ -177,12 +177,5 @@ public static class CounterbalanceFactory
     /// stack: printed mana value plus any chosen X stamped by SpellCastFlow
     /// (<see cref="Card.PendingCastX"/>, still live while on the stack).
     /// </summary>
-    private static int ManaValueOf(ICard card)
-    {
-        int printed = card is Card concrete
-            ? concrete.ManaCostValue.TotalValue
-            : Majik.Core.ValueObjects.ManaCost.Parse(card.ManaCost).TotalValue;
-        int x = (card as Card)?.PendingCastX ?? 0;
-        return printed + x;
-    }
+    private static int ManaValueOf(ICard card) => Majik.Core.Rules.SpellManaValue.Of(card);
 }

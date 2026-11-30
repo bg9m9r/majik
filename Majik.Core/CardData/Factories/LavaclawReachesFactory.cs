@@ -137,21 +137,22 @@ public static class LavaclawReachesFactory
         // animated body is (X + X) / X = 2X/X. v1 collapses both clauses
         // into a single set-base PT effect at resolution.
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes X/X black and red Elemental creature with +X/+0 until EOT (still a land)",
-            () =>
+            rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 var x = xValueProvider?.Invoke() ?? 0;
 
                 // Layer 4 — add Creature + Elemental subtype. Printed
                 // Land + Mountain + Swamp stay.
-                effects.Register(new LavaclawReachesAnimateEffect(land));
+                effectsInPlay.Register(new LavaclawReachesAnimateEffect(land));
 
                 // Layer 7b — set base P/T to 2X/X (X/X body + X/+0
                 // rider, see CR 107.3 note above).
-                effects.Register(new LavaclawReachesBecomesPTEffect(land, x));
+                effectsInPlay.Register(new LavaclawReachesBecomesPTEffect(land, x));
             });
 
         land.AddAbility(new ActivatedAbility(
@@ -180,6 +181,7 @@ public sealed class LavaclawReachesAnimateEffect : ContinuousEffect
     public LavaclawReachesAnimateEffect(Permanent target)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
     }
 
     /// <summary>The permanent being animated.</summary>
@@ -240,6 +242,7 @@ public sealed class LavaclawReachesBecomesPTEffect : ContinuousEffect
     public LavaclawReachesBecomesPTEffect(Permanent target, int x)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
         X = x;
     }
 

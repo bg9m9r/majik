@@ -161,10 +161,11 @@ public static class KroxaTitanFactory
         // Hardcast Kroxa lacks the WasCastForEscape stamp → sacrificed;
         // escaped Kroxa skips the sacrifice and stays on the battlefield.
         // ----------------------------------------------------------------
-        var sacEffect = new Effect(
+        var sacEffect = Effect.WithContext(
             $"{CardName}: sacrifice unless escaped",
-            () =>
+            rc =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 if (card.Zone != ZoneType.Battlefield) return;
                 if (card.WasCastForEscape) return; // CR 702.138b — escaped gate.
                 // CR 701.16 — sacrifice bypasses Indestructible / regeneration.
@@ -172,9 +173,9 @@ public static class KroxaTitanFactory
                 // through Fx.Sacrifice(perm, player, bus) so a
                 // PermanentSacrificedEvent fires (CR 701.16a) crediting the
                 // controller as the sacrificing player.
-                if (eventBus != null)
+                if (eventBusInPlay != null)
                 {
-                    Fx.Sacrifice(card, card.Controller ?? owner, eventBus);
+                    Fx.Sacrifice(card, card.Controller ?? owner, eventBusInPlay);
                 }
                 else
                 {

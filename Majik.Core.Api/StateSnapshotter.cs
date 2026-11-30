@@ -211,6 +211,7 @@ public static class StateSnapshotter
     private static CardSnapshotDto SnapshotFaceUp(ICard card, bool includeImprints, Player? viewer)
     {
         var f = BuildPermanentFields(card);
+        var chars = CharacteristicsOf(card);
 
         // CR 702.49 — imprinted cards are exiled face up: visible to all.
         IReadOnlyList<CardSnapshotDto> imprinted = System.Array.Empty<CardSnapshotDto>();
@@ -224,6 +225,7 @@ public static class StateSnapshotter
         if (card is Permanent { IsFaceDown: true, Zone: ZoneType.Battlefield } faceDown)
             return SnapshotFaceDown(faceDown, f, imprinted, viewer);
 
+        var keywords = SplitKeywords(card);
         return new CardSnapshotDto(
             InstanceId: card.InstanceId,
             Name: card.Name,
@@ -237,7 +239,40 @@ public static class StateSnapshotter
             ProducedManaColors: f.ProducedManaColors,
             Counters: f.Counters,
             ImprintedCards: imprinted,
-            Keywords: SnapshotKeywords(card));
+            Keywords: keywords.Enforced,
+            UnprovenKeywords: keywords.Unproven,
+            Colors: chars.Colors,
+            Supertypes: chars.Supertypes,
+            Subtypes: chars.Subtypes,
+            ManaValue: chars.ManaValue,
+            Loyalty: chars.Loyalty);
+    }
+
+    /// <summary>#4118 — a card's colours, supertypes, subtypes, mana value and
+    /// loyalty: through the layers on the battlefield (CR 613), as printed
+    /// elsewhere.</summary>
+    internal sealed record Characteristics(
+        IReadOnlyList<string> Colors, IReadOnlyList<string> Supertypes, IReadOnlyList<string> Subtypes,
+        int ManaValue, int? Loyalty);
+
+    private static readonly ManaColor[] ColorOrder = { ManaColor.White, ManaColor.Blue, ManaColor.Black, ManaColor.Red, ManaColor.Green };
+
+    internal static Characteristics CharacteristicsOf(ICard card)
+    {
+        var layered = card is Permanent { ActiveEffects: { } fx, Zone: ZoneType.Battlefield } perm ? fx.Compute(perm) : null;
+        IEnumerable<ManaColor> colors = layered?.Colors ?? (IEnumerable<ManaColor>)Majik.Core.Cards.CardColors.GetColors(card);
+        var colorSet = colors.ToHashSet();
+        var supertypes = layered?.Supertypes.AsEnumerable() ?? card.Supertypes;
+        var subtypes = layered?.Subtypes.AsEnumerable() ?? card.Subtypes;
+        int? loyalty = card is Planeswalker pw
+            ? (card.Zone == ZoneType.Battlefield ? pw.Loyalty : pw.StartingLoyalty)
+            : null;
+        return new Characteristics(
+            ColorOrder.Where(colorSet.Contains).Select(c => c.ToString()).ToList(),
+            supertypes.Select(s => s.ToString()).ToList(),
+            subtypes.Select(s => s.ToString()).ToList(),
+            card.Zone == ZoneType.Stack ? Majik.Core.Rules.SpellManaValue.Of(card) : card is Card c ? c.ManaCostValue.TotalValue : 0,
+            loyalty);
     }
 
     /// <summary>
@@ -257,6 +292,7 @@ public static class StateSnapshotter
     {
         var looks = MayLookAt(perm, viewer);
         var represented = RepresentedCard(perm);
+        var keywords = SplitKeywords(perm);
         return new CardSnapshotDto(
             InstanceId: perm.InstanceId,
             Name: looks ? represented.Name : FaceDownName,
@@ -273,7 +309,8 @@ public static class StateSnapshotter
             Counters: f.Counters,
             ImprintedCards: imprinted,
             IsFaceDown: true,
-            Keywords: SnapshotKeywords(perm),
+            Keywords: keywords.Enforced,
+            UnprovenKeywords: keywords.Unproven,
             FaceDownCard: looks && !ReferenceEquals(represented, perm)
                 ? SnapshotCard(represented, includeImprints: false, viewer: null)
                 : null);
@@ -462,9 +499,21 @@ public static class StateSnapshotter
     /// carries it ("Ward 2"); protection from a quality is listed as
     /// "Protection from …" (CR 702.16). Engine marker keywords are left out.
     /// </summary>
-    internal static IReadOnlyList<string> SnapshotKeywords(ICard card)
+    internal static IReadOnlyList<string> SnapshotKeywords(ICard card) => SplitKeywords(card).Enforced;
+
+    /// <summary>
+    /// #3963 — <paramref name="card"/>'s keywords split in two: those an
+    /// engine mechanism is proven to enforce for this card
+    /// (<see cref="KeywordEnforcement.EnforcedBy"/>, each mechanism with a
+    /// real-game test per keyword), and the rest: no proof that the engine
+    /// enforces them; they may work. A client shows the second list as text,
+    /// not as a proven keyword.
+    /// </summary>
+    internal static (IReadOnlyList<string> Enforced, IReadOnlyList<string> Unproven) SplitKeywords(ICard card)
     {
         var printed = card.Abilities.OfType<KeywordAbility>().ToList();
+        var unproven = new List<string>();
+        bool LabelOnly(string name) => KeywordEnforcement.EnforcedBy(card, name) is null;
         IEnumerable<string> names = card is Permanent { ActiveEffects: { } fx, Zone: ZoneType.Battlefield } perm
             ? fx.Compute(perm).Keywords
             : printed.Select(k => k.Keyword);
@@ -478,13 +527,23 @@ public static class StateSnapshotter
             if (!KeywordNames.TryCanonical(name, out var shown)) continue;
             var arg = printed.FirstOrDefault(k => k.Arg is not null
                 && string.Equals(k.Keyword, name, StringComparison.OrdinalIgnoreCase))?.Arg;
-            Add(arg is int n ? $"{shown} {n}" : shown);
+            var display = arg is int n ? $"{shown} {n}" : shown;
+            if (LabelOnly(name))
+            {
+                if (!unproven.Contains(display, StringComparer.OrdinalIgnoreCase)) unproven.Add(display);
+            }
+            else Add(display);
         }
         foreach (var p in card.Abilities.OfType<ProtectionAbility>().Where(p => p.IsCurrentlyActive))
         {
+            // A printed "Protection from black and from red" (#3839) already
+            // names the qualities its protection abilities carry.
+            if (result.Any(r => r.StartsWith("Protection from ", StringComparison.OrdinalIgnoreCase)
+                    && r.Contains(p.Quality, StringComparison.OrdinalIgnoreCase))) continue;
             if (KeywordNames.TryCanonical("Protection from " + p.Quality, out var shown)) Add(shown);
         }
-        return result;
+        unproven.RemoveAll(n => result.Contains(n, StringComparer.OrdinalIgnoreCase));
+        return (result, unproven);
     }
 
     private static AbilityDto SnapshotAbility(IAbility ability) => ability switch
@@ -653,7 +712,9 @@ public static class StateSnapshotter
             Id: spell.Id,
             Kind: "Spell",
             ControllerId: spell.Controller.Id,
-            Description: spell.Card.Name),
+            Description: spell.Card.Name,
+            // #4118 — the spell's card, with its characteristics on the stack.
+            Card: HidesFaceDownSource(spell.Card, viewer) ? null : SnapshotCard(spell.Card, includeImprints: false, viewer)),
         ITriggeredAbility t => new StackObjectDto(
             Id: t.Id,
             Kind: "TriggeredAbility",

@@ -125,7 +125,7 @@ public static class OblivionStoneFactory
             $"{CardName}: put a fate counter on each nonland permanent",
             ctx =>
             {
-                if (stone.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                 // "Each nonland permanent" — across every player's battlefield,
                 // read from the LIVE game at resolution (ctx.Game.AllPlayers).
@@ -177,6 +177,7 @@ public static class OblivionStoneFactory
             $"{CardName}: destroy each nonland permanent without a fate counter; remove all fate counters",
             ctx =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                 // Self-sac stub — perform the zone move so visible state
                 // matches CR 701.16 BEFORE the sweep scans the battlefield.
                 // When a bus is wired (prod effects-aware build) route through
@@ -186,9 +187,9 @@ public static class OblivionStoneFactory
                 // so this no-ops there (single publish either way).
                 if (stone.Zone == ZoneType.Battlefield)
                 {
-                    if (eventBus != null)
+                    if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(stone, stone.Controller ?? owner, eventBus);
+                        Fx.Sacrifice(stone, stone.Controller ?? owner, eventBusInPlay);
                     }
                     else
                     {

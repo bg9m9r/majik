@@ -88,15 +88,18 @@ public static class PersistFactory
             var cardOwner = source.Owner;
             if (cardOwner == null) return;
 
-            // Move from graveyard to battlefield (CR 702.79b). Raw zone-move
-            // mirrors UndyingFactory — does NOT republish a CardMovedEvent
-            // (so we don't auto-fire other ETB triggers from inside the
-            // Persist effect). Callers that want full ETB-routed return
-            // should swap to ZoneService.MoveCard at that layer.
+            // Move from graveyard to battlefield under its owner's control
+            // (CR 702.79b). In a live game the add is a move the game sees
+            // (#3929, Zones.Zone): replacements apply and the move is
+            // announced once, so enters triggers (Kitchen Finks's own) and
+            // "entered from your graveyard" see it.
             cardOwner.Zones.Graveyard.RemoveCard(source);
             cardOwner.Zones.Battlefield.AddCard(source);
             source.SetZone(ZoneType.Battlefield);
             source.SetController(cardOwner);
+            // A replacement may send it elsewhere (CR 614.1); Containment Priest does
+            // not apply to this return yet; that class is tracked separately.
+            if (source.Zone != ZoneType.Battlefield) return;
 
             // CR 121.2 — counters left the battlefield when the creature
             // died. Clear the bag so the second death after a Persist
@@ -110,7 +113,10 @@ public static class PersistFactory
             // Persist grant: one -1/-1 counter (CR 702.79b). Routed via
             // CountersService for replacement-bus symmetry with Undying /
             // Modular (Hardened-Scales-equivalent infra placeholder).
-            CountersService.Add(source, CounterType.MinusOneMinusOne, 1, replacements);
+            // The live game's bus when the card was built without one (the
+            // deck build), so counter replacements apply in a real game (#3929).
+            CountersService.Add(source, CounterType.MinusOneMinusOne, 1,
+                replacements ?? ZoneServiceRegistry.Get(cardOwner)?.Replacements);
 
             // Permanent ETB bookkeeping — re-stamp summoning-sickness /
             // entry timestamp (same as UndyingFactory).
@@ -123,7 +129,7 @@ public static class PersistFactory
             condition: Triggers.OnDies(source),
             effects: new IEffect[] { effect },
             interveningIf: () => source.Counters.Count(CounterType.MinusOneMinusOne) == 0,
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard }) { KeywordName = "Persist" };
 
         source.AddAbility(deathTrigger);
         return deathTrigger;

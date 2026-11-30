@@ -79,11 +79,6 @@ public static class SunderingEruptionFactory
     public const string BackName = "Volcanic Fissure";
     public const string PrintedManaCost = "{2}{R}";
 
-    // CR 305.6 — basic land names used by the compensation search.
-    private static readonly HashSet<string> BasicLandNames =
-        new(StringComparer.OrdinalIgnoreCase)
-        { "Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes" };
-
     /// <summary>
     /// Construct the front face of Sundering Eruption as a Sorcery with
     /// owner / controller wired and the <see cref="MdfcState"/> face tracker
@@ -250,7 +245,7 @@ public static class SunderingEruptionFactory
 
         // Find basic land candidates in the controller's library.
         var candidates = landController.Zones.Library.GetCards()
-            .Where(c => c.HasType(CardType.Land) && BasicLandNames.Contains(c.Name))
+            .Where(c => Majik.Core.Cards.BasicLand.Is(c))
             .ToList();
 
         if (candidates.Count == 0)
@@ -289,7 +284,7 @@ public static class SunderingEruptionFactory
                 landController.Zones.Library.RemoveCard(pick);
                 landController.Zones.Battlefield.AddCard(pick);
                 pick.SetZone(ZoneType.Battlefield);
-                if (pick is Permanent permRaw) permRaw.Tap();
+                if (pick is Permanent { IsTapped: false } permRaw) permRaw.Tap();
             }
         }
 

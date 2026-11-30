@@ -120,12 +120,12 @@ public static class OcelotPrideFactory
         // Player.HasCitysBlessing at resolution — latched true once the
         // controller has had 10+ permanents at any point in the game.
         // ----------------------------------------------------------------
-        var attackEffect = new Effect(
+        var attackEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 white Cat creature token on attack (two with the city's blessing)",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
-                CreateCatTokens(controller, count: controller.HasCitysBlessing ? 2 : 1, zoneService);
+                CreateCatTokens(controller, count: controller.HasCitysBlessing ? 2 : 1, ResolvingGame.Zones(rc, zoneService));
             });
 
         var attackTrigger = new TriggeredAbility(
@@ -166,14 +166,14 @@ public static class OcelotPrideFactory
             eventBus.Subscribe<TurnStartedEvent>(_ => damagedAPlayerThisTurn[0] = false);
         }
 
-        var flickerEffect = new Effect(
+        var flickerEffect = Effect.WithContext(
             $"{CardName}: end-step exile-and-return if a creature you controlled dealt combat damage to a player",
-            () =>
+            ctx =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
                 if (!damagedAPlayerThisTurn[0]) return;
 
-                FlickerToOwner(card, zoneService);
+                FlickerToOwner(card, ResolvingGame.Zones(ctx, zoneService));
             });
 
         var flickerTrigger = new TriggeredAbility(

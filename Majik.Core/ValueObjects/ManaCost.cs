@@ -54,9 +54,16 @@ public class ManaCost : IEquatable<ManaCost>
     public int Colorless { get; }
 
     /// <summary>
+    /// CR 107.3 — how many {X} symbols this cost has ({X}{X} has two). Each
+    /// symbol is paid with the announced value of X (CR 107.3, 601.2f), so
+    /// {X}{X} with X = 2 is four generic mana.
+    /// </summary>
+    public int XSymbols { get; }
+
+    /// <summary>
     /// Whether this mana cost contains X (variable cost).
     /// </summary>
-    public bool HasX { get; }
+    public bool HasX => XSymbols > 0;
 
     /// <summary>
     /// CR 107.4e — hybrid pips like {R/G} or {2/W}. Each pip contributes 1
@@ -73,6 +80,22 @@ public class ManaCost : IEquatable<ManaCost>
     public IReadOnlyList<ManaColor> PhyrexianPips { get; } = Array.Empty<ManaColor>();
 
     /// <summary>
+    /// CR 601.2b, 601.2f — a minimum the total cost was raised to (Trinisphere:
+    /// "costs at least three mana"), kept on a cost with Phyrexian pips so the
+    /// total is determined after the Phyrexian choice is announced:
+    /// <see cref="PayPhyrexian"/> raises the mana it leaves back to this
+    /// minimum, since a pip paid with life is not mana. 0 when none applies.
+    /// </summary>
+    public int MinimumTotal { get; private init; }
+
+    /// <summary>This cost, with the minimum its total was raised to kept for
+    /// <see cref="PayPhyrexian"/> (#3885). Only a cost with Phyrexian pips
+    /// keeps it; any other cost is returned unchanged.</summary>
+    public ManaCost WithMinimumTotal(int minimum) =>
+        PhyrexianPips.Count == 0 || minimum <= 0 ? this
+            : new ManaCost(Generic, White, Blue, Black, Red, Green, XSymbols, HybridPips, PhyrexianPips, Colorless) { MinimumTotal = minimum };
+
+    /// <summary>
     /// Total mana value (generic + colored + hybrid + phyrexian).
     /// For {2/W} hybrids, uses the generic alternative (higher value).
     /// </summary>
@@ -87,7 +110,60 @@ public class ManaCost : IEquatable<ManaCost>
     /// </summary>
     public bool IsZero => TotalValue == 0 && !HasX;
 
-    private ManaCost(int generic, int white, int blue, int black, int red, int green, bool hasX,
+    private IReadOnlyList<ManaCost>? _hybridResolutions;
+
+    /// <summary>
+    /// CR 107.4e / 601.2g-h — the plain costs this cost can be paid as: every
+    /// hybrid pip becomes one of its halves ({R/G} a {R} or a {G}; {2/W} a {W}
+    /// or {2}; a {C} half a colorless pip). The cost itself when it has no
+    /// hybrid pip. Every mana payment (the floating pool, auto-pay, named
+    /// sources, the legal-action offer) pays one of these, so each hybrid pip
+    /// is paid by one mana of a matching half.
+    /// <para>Distinct and in a fixed order: coloured halves before a generic
+    /// alternative, so a payer who can pay {2/W} with {W} does. X and the
+    /// Phyrexian pips are kept as they are (Phyrexian pips are paid with their
+    /// colour or 2 life, CR 107.4f, by the payment, #3885).</para>
+    /// </summary>
+    public IReadOnlyList<ManaCost> HybridResolutions() =>
+        _hybridResolutions ??= ResolveHybrid();
+
+    private IReadOnlyList<ManaCost> ResolveHybrid()
+    {
+        if (HybridPips.Count == 0) return new[] { this };
+        var results = new List<ManaCost>();
+        var seen = new HashSet<ManaCost>();
+        Walk(0, Generic, White, Blue, Black, Red, Green, Colorless);
+        return results;
+
+        void Walk(int i, int generic, int w, int u, int b, int r, int g, int c)
+        {
+            if (i == HybridPips.Count)
+            {
+                var plain = new ManaCost(generic, w, u, b, r, g, XSymbols,
+                    Array.Empty<HybridPip>(), PhyrexianPips, c);
+                if (seen.Add(plain)) results.Add(plain);
+                return;
+            }
+            var pip = HybridPips[i];
+            // Coloured halves first, then the generic alternative ({2/W}'s {2}).
+            foreach (var half in new[] { pip.Color1, pip.Color2 }.OrderBy(h => h == ManaColor.Generic ? 1 : 0))
+            {
+                switch (half)
+                {
+                    case ManaColor.White: Walk(i + 1, generic, w + 1, u, b, r, g, c); break;
+                    case ManaColor.Blue: Walk(i + 1, generic, w, u + 1, b, r, g, c); break;
+                    case ManaColor.Black: Walk(i + 1, generic, w, u, b + 1, r, g, c); break;
+                    case ManaColor.Red: Walk(i + 1, generic, w, u, b, r + 1, g, c); break;
+                    case ManaColor.Green: Walk(i + 1, generic, w, u, b, r, g + 1, c); break;
+                    // CR 107.4c — a {C} half is paid only with colorless mana.
+                    case ManaColor.Colorless: Walk(i + 1, generic + 1, w, u, b, r, g, c + 1); break;
+                    default: Walk(i + 1, generic + Math.Max(1, pip.GenericAlternative), w, u, b, r, g, c); break;
+                }
+            }
+        }
+    }
+
+    private ManaCost(int generic, int white, int blue, int black, int red, int green, int xSymbols,
         int colorless = 0)
     {
         Generic = generic;
@@ -97,12 +173,12 @@ public class ManaCost : IEquatable<ManaCost>
         Red = red;
         Green = green;
         Colorless = colorless;
-        HasX = hasX;
+        XSymbols = xSymbols;
     }
 
-    private ManaCost(int generic, int white, int blue, int black, int red, int green, bool hasX,
+    private ManaCost(int generic, int white, int blue, int black, int red, int green, int xSymbols,
         IReadOnlyList<HybridPip> hybrid, IReadOnlyList<ManaColor> phyrexian, int colorless = 0)
-        : this(generic, white, blue, black, red, green, hasX, colorless)
+        : this(generic, white, blue, black, red, green, xSymbols, colorless)
     {
         HybridPips = hybrid;
         PhyrexianPips = phyrexian;
@@ -161,7 +237,7 @@ public class ManaCost : IEquatable<ManaCost>
     private static ManaCost ParseUncached(string manaCost)
     {
         int generic = 0, white = 0, blue = 0, black = 0, red = 0, green = 0, colorless = 0;
-        bool hasX = false;
+        int xSymbols = 0;
         var hybrid = new List<HybridPip>();
         var phyrexian = new List<ManaColor>();
 
@@ -191,10 +267,13 @@ public class ManaCost : IEquatable<ManaCost>
 
         var upper = stripped.ToUpperInvariant();
 
-        // Check for X
-        if (upper.Contains('X'))
+        // CR 107.3 — count the X symbols: {X}{X} is paid with X twice.
+        foreach (var ch in upper)
         {
-            hasX = true;
+            if (ch == 'X') xSymbols++;
+        }
+        if (xSymbols > 0)
+        {
             upper = upper.Replace("X", "");
         }
 
@@ -237,7 +316,7 @@ public class ManaCost : IEquatable<ManaCost>
             }
         }
 
-        return new ManaCost(generic, white, blue, black, red, green, hasX, hybrid, phyrexian, colorless);
+        return new ManaCost(generic, white, blue, black, red, green, xSymbols, hybrid, phyrexian, colorless);
     }
 
     private static ManaColor ParseColor(char c) => c switch
@@ -262,7 +341,7 @@ public class ManaCost : IEquatable<ManaCost>
     /// shared instance is indistinguishable from a fresh one (Zero is on the
     /// Parse hot path via the empty-string short-circuit).
     /// </summary>
-    public static ManaCost Zero { get; } = new(0, 0, 0, 0, 0, 0, false);
+    public static ManaCost Zero { get; } = new(0, 0, 0, 0, 0, 0, 0);
 
     /// <summary>
     /// Add N generic mana to this cost (e.g. paying X as part of a spell cost).
@@ -270,7 +349,40 @@ public class ManaCost : IEquatable<ManaCost>
     public ManaCost AddGenericCost(int amount)
     {
         if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount));
-        return new ManaCost(Generic + amount, White, Blue, Black, Red, Green, HasX,
+        return new ManaCost(Generic + amount, White, Blue, Black, Red, Green, XSymbols,
+            HybridPips, PhyrexianPips, Colorless);
+    }
+
+    /// <summary>
+    /// CR 107.3 / 601.2f — this cost with the announced value of X paid: each
+    /// {X} symbol adds <paramref name="x"/> generic mana, so {X}{X} with X = 2
+    /// adds four. The result has no {X} left: X is now a number (CR 601.2f
+    /// locks the total cost), so {X}{X}{B} with X = 2 reads {4}{B} and with
+    /// X = 0 reads {B}. A cost with no {X} symbol is returned unchanged
+    /// (CR 107.3b: a cost being paid that has no X, such as a free cast, pays
+    /// nothing for X).
+    /// </summary>
+    public ManaCost WithX(int x)
+    {
+        if (x < 0) throw new ArgumentOutOfRangeException(nameof(x));
+        if (XSymbols == 0) return this;
+        return new ManaCost(Generic + x * XSymbols, White, Blue, Black, Red, Green, xSymbols: 0,
+            HybridPips, PhyrexianPips, Colorless);
+    }
+
+    /// <summary>
+    /// CR 601.2f / 107.3 — the cost with its X replaced by the chosen value:
+    /// <paramref name="x"/> generic is added and the cost no longer carries an
+    /// unchosen {X}, so it prints as the amount to pay ({X}{R} with X = 2 is
+    /// {2}{R}) and a minimum (Trinisphere) applies to it.
+    /// </summary>
+    public ManaCost WithXPaid(int x)
+    {
+        if (x < 0) throw new ArgumentOutOfRangeException(nameof(x));
+        // CR 107.3 — each {X} is paid with X. A cost string that omits the
+        // {X} its spell reads (an engine-built card) adds X once, as before.
+        if (XSymbols > 0) return WithX(x);
+        return new ManaCost(Generic + x, White, Blue, Black, Red, Green, xSymbols: 0,
             HybridPips, PhyrexianPips, Colorless);
     }
 
@@ -284,7 +396,7 @@ public class ManaCost : IEquatable<ManaCost>
     /// <para>Every component adds: generic, each color, colorless ({C}) pips,
     /// and the hybrid / Phyrexian pip lists concatenate (a fused
     /// {1}{W/B} // {4}{B/R}{B/R} demands {5} generic plus all three hybrid
-    /// pips). <see cref="HasX"/> is OR-ed — a fused cost with an X half still
+    /// pips). The {X} symbols add up — a fused cost with an X half still
     /// carries an X to announce (CR 601.2b).</para>
     ///
     /// <para>Pure — neither operand is mutated (CR 712 — the combined cost is a
@@ -316,11 +428,64 @@ public class ManaCost : IEquatable<ManaCost>
             Black + other.Black,
             Red + other.Red,
             Green + other.Green,
-            HasX || other.HasX,
+            XSymbols + other.XSymbols,
             hybrid,
             phyrexian,
             Colorless + other.Colorless);
     }
+
+    /// <summary>
+    /// #3949 — what is left of this plain cost (no hybrid pips) once
+    /// <paramref name="produced"/> mana is spent on it: each colour pays its
+    /// own pips, colourless mana pays {C} pips, and what remains of it pays
+    /// generic (CR 106.1c, 107.4c). Spending produced mana on a matching pip
+    /// before generic is never worse, so this is the most the mana can pay.
+    /// Phyrexian pips and X are kept.
+    /// </summary>
+    /// <summary>#4094 — the mana in <paramref name="pool"/> as an amount, to
+    /// spend with <see cref="RemainingAfterSpending"/>: each colour, its
+    /// colorless mana as {C}, the rest generic.</summary>
+    internal static ManaCost FromPool(ManaPool pool)
+    {
+        ArgumentNullException.ThrowIfNull(pool);
+        return new ManaCost(pool.Generic, pool.White, pool.Blue, pool.Black, pool.Red, pool.Green, 0, pool.Colorless);
+    }
+
+    internal ManaCost RemainingAfterSpending(ManaCost produced)
+    {
+        ArgumentNullException.ThrowIfNull(produced);
+        if (HybridPips.Count > 0) throw new InvalidOperationException("Resolve the hybrid pips first (HybridResolutions).");
+        int w = Math.Max(0, White - produced.White), u = Math.Max(0, Blue - produced.Blue),
+            b = Math.Max(0, Black - produced.Black), r = Math.Max(0, Red - produced.Red),
+            g = Math.Max(0, Green - produced.Green);
+        int c = Math.Max(0, Colorless - produced.Colorless);
+        int spare = Math.Max(0, produced.White - White) + Math.Max(0, produced.Blue - Blue)
+            + Math.Max(0, produced.Black - Black) + Math.Max(0, produced.Red - Red)
+            + Math.Max(0, produced.Green - Green) + Math.Max(0, produced.Colorless - Colorless)
+            + Math.Max(0, produced.Generic - produced.Colorless);
+        int generic = Math.Max(0, Generic - Colorless - spare);
+        return new ManaCost(generic + c, w, u, b, r, g, XSymbols, Array.Empty<HybridPip>(), PhyrexianPips, c);
+    }
+
+    /// <summary>
+    /// CR 107.4e — the least mana that can pay this cost: a hybrid pip paid by
+    /// the cheaper of its halves (a {2/W} pip by one {W}, not two). The
+    /// affordability bound; <see cref="TotalValue"/> is the mana value (CR
+    /// 202.3f counts {2/W} as 2) and over-counts what paying needs.
+    /// </summary>
+    public int CheapestTotal => HybridResolutions().Min(r => r.TotalValue);
+
+    /// <summary>
+    /// This cost with new generic and coloured amounts, keeping its hybrid,
+    /// Phyrexian and {C} pips and its X (#3718). For an effect that reduces
+    /// only the plain pips (convoke, CR 702.51b): rebuilding the cost from
+    /// those amounts alone would drop the other pips, and the spell would be
+    /// cast without paying them. {C} pips are a subset of generic, so they
+    /// are kept only up to the new generic amount.
+    /// </summary>
+    public ManaCost WithPlainPips(int generic, int white, int blue, int black, int red, int green)
+        => new(Math.Max(0, generic), Math.Max(0, white), Math.Max(0, blue), Math.Max(0, black), Math.Max(0, red),
+            Math.Max(0, green), XSymbols, HybridPips, PhyrexianPips, Math.Min(Colorless, Math.Max(0, generic)));
 
     /// <summary>Construct a new ManaCost with a different generic component
     /// (other components preserved). Used by cost-reduction effects. Generic
@@ -330,7 +495,7 @@ public class ManaCost : IEquatable<ManaCost>
     public ManaCost WithGeneric(int newGeneric)
     {
         if (newGeneric < Colorless) newGeneric = Colorless;
-        return new ManaCost(newGeneric, White, Blue, Black, Red, Green, HasX,
+        return new ManaCost(newGeneric, White, Blue, Black, Red, Green, XSymbols,
             HybridPips, PhyrexianPips, Colorless);
     }
 
@@ -348,14 +513,89 @@ public class ManaCost : IEquatable<ManaCost>
     /// demand, only the color the colored alternative accepts (out of scope for
     /// this folded-cost shortcut; the colored pips it folds are the ones the
     /// bucketed <see cref="Majik.Core.ValueObjects.ManaPool"/> color-matches).
+    /// <para>A hybrid pip folds too (CR 107.4e): with any mana able to pay its
+    /// coloured half, it is one generic mana ({2/W} included, paid as its {W}).
+    /// A hybrid pip with a {C} half keeps that half's choice and is not folded.</para>
     /// </summary>
+    /// <summary>
+    /// CR 107.4f / 601.2h — this cost with its Phyrexian pips paid: each pip in
+    /// <paramref name="lifePips"/> (by colour, one entry per pip) is paid with 2
+    /// life and leaves the mana cost; every other Phyrexian pip becomes a
+    /// coloured pip of its colour. The result has no Phyrexian pip. The life is
+    /// paid by the caller (<c>2 * lifePips.Count</c>).
+    /// </summary>
+    public ManaCost PayPhyrexian(IReadOnlyList<ManaColor> lifePips)
+    {
+        ArgumentNullException.ThrowIfNull(lifePips);
+        if (PhyrexianPips.Count == 0) return this;
+        if (!HasPhyrexianPips(lifePips))
+            throw new ArgumentException("Every pip paid with life must be one of the cost's Phyrexian pips.", nameof(lifePips));
+        var life = lifePips.GroupBy(c => c).ToDictionary(g => g.Key, g => g.Count());
+        int w = White, u = Blue, b = Black, r = Red, g = Green;
+        foreach (var pip in PhyrexianPips)
+        {
+            if (life.TryGetValue(pip, out var n) && n > 0) { life[pip] = n - 1; continue; }
+            switch (pip)
+            {
+                case ManaColor.White: w++; break;
+                case ManaColor.Blue: u++; break;
+                case ManaColor.Black: b++; break;
+                case ManaColor.Red: r++; break;
+                case ManaColor.Green: g++; break;
+                default: throw new InvalidOperationException($"A Phyrexian pip of colour {pip} is not a coloured pip.");
+            }
+        }
+        var paid = new ManaCost(Generic, w, u, b, r, g, XSymbols, HybridPips, Array.Empty<ManaColor>(), Colorless);
+        // CR 601.2b then 601.2f — the pips paid with life were announced before
+        // the total was determined, so a minimum applies to the mana left:
+        // Gut Shot under Trinisphere with its pip paid with life costs {3}.
+        var manaLeft = paid.TotalValue;
+        if (MinimumTotal > manaLeft)
+            paid = paid.WithGeneric(paid.Generic + MinimumTotal - manaLeft);
+        return paid;
+    }
+
+    /// <summary>
+    /// CR 107.4f — whether <paramref name="lifePips"/> names only Phyrexian pips
+    /// of this cost (each colour at most as often as the cost has it).
+    /// </summary>
+    public bool HasPhyrexianPips(IReadOnlyList<ManaColor> lifePips) =>
+        lifePips.GroupBy(c => c).All(g => PhyrexianPips.Count(p => p == g.Key) >= g.Count());
+
+    /// <summary>
+    /// CR 107.4f — every way to split this cost's Phyrexian pips between mana
+    /// and life, as the colours paid with life, fewest life first (all mana
+    /// first). Pips of one colour are interchangeable, so each split appears
+    /// once. A cost with no Phyrexian pip has one split, the empty one.
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<ManaColor>> PhyrexianSplits()
+    {
+        var byColor = PhyrexianPips.GroupBy(c => c).Select(g => (Color: g.Key, Count: g.Count())).ToList();
+        var splits = new List<IReadOnlyList<ManaColor>>();
+        Walk(0, new List<ManaColor>());
+        return splits.OrderBy(s => s.Count).ToList();
+
+        void Walk(int i, List<ManaColor> chosen)
+        {
+            if (i == byColor.Count) { splits.Add(chosen.ToList()); return; }
+            for (var n = 0; n <= byColor[i].Count; n++)
+            {
+                var next = new List<ManaColor>(chosen);
+                next.AddRange(Enumerable.Repeat(byColor[i].Color, n));
+                Walk(i + 1, next);
+            }
+        }
+    }
+
     public ManaCost WithColoredFoldedToGeneric()
     {
-        var coloredPips = White + Blue + Black + Red + Green;
+        var foldable = HybridPips.Where(h => h.Color1 != ManaColor.Colorless && h.Color2 != ManaColor.Colorless).ToList();
+        var coloredPips = White + Blue + Black + Red + Green + foldable.Count;
         if (coloredPips == 0)
         {
             return this;
         }
+        var keptHybrid = foldable.Count == 0 ? HybridPips : HybridPips.Except(foldable).ToList();
 
         // CR 107.4c — colorless ({C}) pips are NOT folded: "spend mana as
         // though it were any color" widens which COLOR satisfies a colored pip;
@@ -364,7 +604,7 @@ public class ManaCost : IEquatable<ManaCost>
         return new ManaCost(
             Generic + coloredPips,
             white: 0, blue: 0, black: 0, red: 0, green: 0,
-            HasX, HybridPips, PhyrexianPips, Colorless);
+            XSymbols, keptHybrid, PhyrexianPips, Colorless);
     }
 
     /// <summary>
@@ -374,10 +614,7 @@ public class ManaCost : IEquatable<ManaCost>
     {
         var parts = new List<string>();
 
-        if (HasX)
-        {
-            parts.Add("X");
-        }
+        parts.AddRange(Enumerable.Repeat("X", XSymbols));
 
         // Colorless is a subset of Generic; the non-colorless remainder prints
         // as the generic number, the colorless portion as "C" pips (CR 107.4c).
@@ -404,7 +641,7 @@ public class ManaCost : IEquatable<ManaCost>
     /// brace-less shape for logs and existing callers.
     /// </summary>
     public string ToBraceString() =>
-        Brace(HasX, Generic - Colorless, Colorless, HybridPips, PhyrexianPips, White, Blue, Black, Red, Green);
+        Brace(XSymbols, Generic - Colorless, Colorless, HybridPips, PhyrexianPips, White, Blue, Black, Red, Green);
 
     /// <summary>
     /// CR 601.2g-h — what is still unpaid once <paramref name="pool"/>'s floating
@@ -421,14 +658,14 @@ public class ManaCost : IEquatable<ManaCost>
             g = Math.Max(0, Green - pool.Green), c = Math.Max(0, Colorless - pool.Colorless);
         var spent = (White - w) + (Blue - u) + (Black - b) + (Red - r) + (Green - g) + (Colorless - c);
         var generic = Math.Max(0, (Generic - Colorless) - (pool.Total - spent));
-        return Brace(false, generic, c, HybridPips, PhyrexianPips, w, u, b, r, g);
+        return Brace(0, generic, c, HybridPips, PhyrexianPips, w, u, b, r, g);
     }
 
-    private static string Brace(bool x, int generic, int colorless, IReadOnlyList<HybridPip> hybrid,
+    private static string Brace(int xSymbols, int generic, int colorless, IReadOnlyList<HybridPip> hybrid,
         IReadOnlyList<ManaColor> phyrexian, int w, int u, int b, int r, int g)
     {
         var s = new System.Text.StringBuilder();
-        if (x) s.Append("{X}");
+        for (var i = 0; i < xSymbols; i++) s.Append("{X}");
         if (generic > 0) s.Append('{').Append(generic).Append('}');
         Repeat("C", colorless);
         foreach (var h in hybrid)
@@ -460,7 +697,7 @@ public class ManaCost : IEquatable<ManaCost>
                Red == other.Red &&
                Green == other.Green &&
                Colorless == other.Colorless &&
-               HasX == other.HasX;
+               XSymbols == other.XSymbols;
     }
 
     public override bool Equals(object? obj)
@@ -470,7 +707,7 @@ public class ManaCost : IEquatable<ManaCost>
 
     public override int GetHashCode()
     {
-        return HashCode.Combine(Generic, White, Blue, Black, Red, Green, Colorless, HasX);
+        return HashCode.Combine(Generic, White, Blue, Black, Red, Green, Colorless, XSymbols);
     }
 
     public static bool operator ==(ManaCost? left, ManaCost? right)

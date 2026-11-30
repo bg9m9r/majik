@@ -170,7 +170,7 @@ public static class ArenaOfGloryFactory
                 var controller = land.Controller ?? owner;
                 return controller.ManaPool.Red >= 1;
             },
-            additionalCostPayer: controller =>
+            additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: ManaCost.Parse("R"), Other: "Costs {R} from your mana pool; exerts it"), controller =>
             {
                 // CR 601.2g — pay the printed {R} portion of the cost.
                 controller.PayMana(ManaCost.Parse("R"));
@@ -197,7 +197,7 @@ public static class ArenaOfGloryFactory
                     };
                     eventBus.Subscribe(cleanup);
                 }
-            });
+            }));
 
         // CR 702.10 — "If that mana is spent on a creature spell, it gains
         // haste until end of turn." Fired by the payment resolver for each
@@ -240,6 +240,9 @@ public static class ArenaOfGloryFactory
             ? new ContinuousEffectsService(eventBus)
             : new ContinuousEffectsService();
         creature.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(creature, "Haste"));
+            new GrantKeywordUntilEndOfTurnEffect(creature, "Haste",
+                // Created for the creature spell as it is cast: the permanent
+                // it becomes as it resolves (CR 611.2, 400.7).
+                ObjectTracking.NextBattlefieldObject));
     }
 }

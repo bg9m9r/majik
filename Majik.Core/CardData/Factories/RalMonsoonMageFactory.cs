@@ -206,22 +206,23 @@ public static class RalMonsoonMageFactory
             $"{FrontName}: cast instant/sorcery → coin flip (lose: 1 damage; win: transform)",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 if (card.MdfcState == null || card.MdfcState.IsBackFace) return;
 
                 var controller = card.Controller ?? owner;
                 if (flipLoses())
                 {
                     // "If you lose the flip, Ral deals 1 damage to you."
-                    controller.LoseLife(1);
+                    Majik.Core.Primitives.Fx.DealDamageFrom(card, controller, 1); // #3991
                 }
                 else
                 {
                     // "If you win the flip, you may exile Ral. If you do, return
                     // him transformed." v1 auto-accepts the may + flips the face
                     // in place (Ajani / Tamiyo posture); exile/return round-trip
-                    // deferred. CR 701.28.
-                    card.MdfcState.Transform();
+                    // deferred. CR 701.28. Only a Ral still on the battlefield
+                    // can be exiled and returned.
+                    if (card.Zone == ZoneType.Battlefield) card.MdfcState.Transform();
                 }
             });
 

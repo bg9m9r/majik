@@ -51,6 +51,25 @@ public static class Triggers
     }
 
     /// <summary>
+    /// #3929 — "if it entered from your graveyard or you cast it from your
+    /// graveyard" (Prized Amalgam, Archfiend's Vessel, Breathless Knight): the
+    /// permanent in <paramref name="e"/> entered the battlefield straight out
+    /// of <paramref name="you"/>'s graveyard (undying, persist, reanimation:
+    /// every such move is announced, see <see cref="Zones.Zone"/>), or
+    /// resolved from a spell <paramref name="you"/> cast from your graveyard
+    /// (CR 601.2; flashback, escape, unearth-style permissions).
+    /// </summary>
+    public static bool EnteredFromYourGraveyardOrCastFromIt(CardMovedEvent e, Player you)
+    {
+        if (e.ToZone != ZoneType.Battlefield) return false;
+        if (e.FromZone == ZoneType.Graveyard) return ReferenceEquals(e.Card.Owner, you);
+        return e.FromZone == ZoneType.Stack
+            && e.Card is Card { WasCastFromGraveyard: true }
+            && ReferenceEquals(e.Card.Owner, you)
+            && ReferenceEquals(e.Card.Controller, you);
+    }
+
+    /// <summary>
     /// "Whenever another creature you control enters" — fires on a creature
     /// other than <paramref name="self"/> entering the battlefield under
     /// <paramref name="controller"/>. Models the Soul Warden / Guide of

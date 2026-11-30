@@ -101,8 +101,15 @@ public static class ChromaticStarFactory
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
                 canActivateCheck: () => !star.IsTapped
-                                        && star.Zone == ZoneType.Battlefield,
-                additionalCostPayer: _ => SacrificeSelf(star, owner)));
+                                        && star.Zone == ZoneType.Battlefield
+                                        && (star.Controller ?? owner).ManaPool.CanPay(OneGeneric),
+                // #3949 — "{1}, {T}, Sacrifice this artifact": the {1} is paid
+                // from the pool before the sacrifice (CR 602.2b, 601.2h).
+                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: OneGeneric), payer =>
+                {
+                    payer.PayMana(OneGeneric);
+                    SacrificeSelf(star, owner);
+                })) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
 
         // ----------------------------------------------------------------
@@ -138,6 +145,8 @@ public static class ChromaticStarFactory
     /// pay the cost in the same step (the canActivateCheck gate makes
     /// this unreachable in practice).
     /// </summary>
+    private static readonly ManaCost OneGeneric = ManaCost.Parse("1");
+
     private static void SacrificeSelf(Artifact star, Player owner)
     {
         if (star.Zone != ZoneType.Battlefield) return;

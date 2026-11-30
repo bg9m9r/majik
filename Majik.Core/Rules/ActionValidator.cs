@@ -187,7 +187,7 @@ public class ActionValidator
             && action.Player != null
             && CastingRestrictions.CannotCastEvenManaValueSpell(action.Player))
         {
-            var manaValue = evenMvCard.ManaCostValue.TotalValue + (evenMvCard.PendingCastX ?? 0);
+            var manaValue = SpellManaValue.Of(evenMvCard);
             if (manaValue % 2 == 0)
             {
                 return ValidationResult.Invalid(
@@ -217,7 +217,7 @@ public class ActionValidator
         if (action.Card is Card mvCard
             && !mvCard.HasType(Cards.Types.CardType.Creature))
         {
-            var manaValue = mvCard.ManaCostValue.TotalValue + (mvCard.PendingCastX ?? 0);
+            var manaValue = SpellManaValue.Of(mvCard);
             if (CastingRestrictions.IsNoncreatureManaValueBlocked(manaValue))
             {
                 return ValidationResult.Invalid(
@@ -336,21 +336,13 @@ public class ActionValidator
                     new RuleViolation("702.11", "player-hexproof"));
             }
 
-            // CR 702.16 — protection from the source's card type, from any
-            // controller (Serra's Emissary's player half). A source that is
-            // (say) an Instant can't target a player with "protection from
-            // instants".
-            if (source != null)
+            // CR 702.16b — protection from a quality of the source (Serra's
+            // Emissary's player half), read by the one predicate (#3892).
+            if (source != null && Protection.IsProtectedFrom(targetPlayer, source))
             {
-                foreach (var type in source.CardTypes)
-                {
-                    if (targetPlayer.HasProtectionFromCardType(type))
-                    {
-                        return ValidationResult.Invalid(
-                            $"{targetPlayer.Name} has protection from {type}",
-                            new RuleViolation("702.16", "player-protection-from-card-type"));
-                    }
-                }
+                return ValidationResult.Invalid(
+                    $"{targetPlayer.Name} has protection from {source.Name}",
+                    new RuleViolation("702.16", "player-protection"));
             }
         }
         return null;

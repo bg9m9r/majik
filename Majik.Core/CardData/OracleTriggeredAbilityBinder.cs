@@ -578,14 +578,15 @@ public static class OracleTriggeredAbilityBinder
         foreach (Match _fb in CombatDamageToCreatureTapNoUntap.Matches(text))
         {
             Creature? capturedVictim = null;
-            var riderEffect = new Effect(
+            var riderEffect = Effect.WithContext(
                 "~: tap the damaged creature; it skips its next untap step",
-                () =>
+                rc =>
                 {
+                    var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                     var victim = capturedVictim;
-                    if (victim == null || eventBus == null) return;
+                    if (victim == null || eventBusInPlay == null) return;
                     Majik.Core.CardData.Factories.FrostwalkBastionFactory
-                        .ApplyCombatRider(victim, eventBus);
+                        .ApplyCombatRider(victim, eventBusInPlay);
                 });
 
             yield return new TriggeredAbility(
@@ -641,7 +642,7 @@ public static class OracleTriggeredAbilityBinder
                         foreach (var pl in allPlayers)
                         {
                             if (ReferenceEquals(pl, ctrl)) continue;
-                            pl.LoseLife(dmg);
+                            Majik.Core.Primitives.Fx.DealDamageFrom(source, pl, dmg); // #3991
                         }
                     }),
                 });
@@ -879,7 +880,7 @@ public static class OracleTriggeredAbilityBinder
                     new Effect($"~ deals {n} damage to its controller", () =>
                     {
                         var youController = (source as Permanent)?.Controller ?? ctrl;
-                        youController.LoseLife(n);
+                        Majik.Core.Primitives.Fx.DealDamageFrom(source, youController, n); // #3991
                     }),
                 },
                 activeZones: new[] { ZoneType.Battlefield });
@@ -1383,10 +1384,14 @@ public static class OracleTriggeredAbilityBinder
         if (m.Success && source is Permanent sacSelf)
         {
             var costStr = m.Groups["cost"].Value;
-            yield return new Effect($"sacrifice it unless you pay {{{costStr}}}", () =>
+            yield return new Effect($"sacrifice it unless you pay {{{costStr}}}", async ctx =>
             {
                 var cost = Majik.Core.ValueObjects.ManaCost.Parse(costStr);
-                if (controller.PayMana(cost)) return; // paid — land stays
+                // Asked through the one resolution payment (#3952, CR 605.3a).
+                var payer = sacSelf.Controller ?? controller;
+                if (await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
+                        Majik.Core.Players.Agents.PaymentOffer.SacrificeUnless(payer, cost, sacSelf), ctx)
+                        .ConfigureAwait(false)) return; // paid — land stays
                 // Failed to pay → sacrifice the source land (CR 701.17).
                 if (sacSelf.Zone != ZoneType.Battlefield) return;
                 var owner = sacSelf.Owner;

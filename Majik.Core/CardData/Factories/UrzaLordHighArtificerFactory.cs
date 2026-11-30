@@ -140,13 +140,13 @@ public static class UrzaLordHighArtificerFactory
         // Karn, Scion of Urza / Urza's Saga). The token tracks the
         // controller's artifact count dynamically via the CDA P/T rider.
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create 0/0 Construct artifact-creature token (+1/+1 per artifact)",
-            () =>
+            rc =>
             {
-                if (card.Zone != ZoneType.Battlefield) return; // CR 603.6c
+                // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
                 var controller = card.Controller ?? owner;
-                KarnScionOfUrzaFactory.CreateConstructToken(controller, zoneService, effects);
+                KarnScionOfUrzaFactory.CreateConstructToken(controller, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Effects(rc, effects));
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -172,7 +172,7 @@ public static class UrzaLordHighArtificerFactory
             controller: owner,
             manaGenerated: ManaCost.Parse("U"),
             canActivateCheck: () => tapArtifact.CanPay(card.Controller ?? owner),
-            additionalCostPayer: p => tapArtifact.Pay(p),
+            additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Taps an untapped artifact you control"), p => tapArtifact.Pay(p)),
             tapsAsCost: false);
         card.AddAbility(manaAbility);
 
@@ -181,9 +181,9 @@ public static class UrzaLordHighArtificerFactory
         //   "{5}: Shuffle your library, then exile the top card. Until end
         //    of turn, you may play that card without paying its mana cost."
         // ----------------------------------------------------------------
-        var impulseEffect = new Effect(
+        var impulseEffect = Effect.WithContext(
             $"{CardName}: shuffle library, exile top, may play it (free) until EOT",
-            () => ResolveImpulse(card, owner, eventBus));
+            ctx => ResolveImpulse(card, owner, ResolvingGame.EventBus(ctx, eventBus)));
 
         var impulseAbility = new ActivatedAbility(
             source: card,

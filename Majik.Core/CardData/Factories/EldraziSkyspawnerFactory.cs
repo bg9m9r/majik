@@ -113,12 +113,12 @@ public static class EldraziSkyspawnerFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 colourless Eldrazi Scion creature token with \"Sacrifice this creature: Add {{C}}.\"",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
-                CreateEldraziScionToken(controller, zones);
+                CreateEldraziScionToken(controller, ResolvingGame.Zones(rc, zones));
             });
 
         var etb = new TriggeredAbility(
@@ -176,7 +176,7 @@ public static class EldraziSkyspawnerFactory
             manaGenerated: ManaCost.Parse("C"),
             canActivateCheck: () => scion.Zone == ZoneType.Battlefield,
             additionalCostPayer: _ => TokenFactory.SacrificeToken(scion),
-            tapsAsCost: false));
+            tapsAsCost: false) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
 
         return scion;
     }

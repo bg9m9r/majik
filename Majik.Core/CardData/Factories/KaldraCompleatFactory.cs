@@ -229,11 +229,11 @@ public static class KaldraCompleatFactory
         // (and granted Indestructible keeps it alive past lethal), so it
         // survives SBAs (CR 704.5f).
         // --------------------------------------------------------------
-        var livingWeaponEffect = new Effect(
+        var livingWeaponEffect = Effect.WithContext(
             $"{CardName}: living weapon — create 0/0 black Phyrexian Germ + attach",
-            () =>
+            rc =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 var ctrl = card.Controller ?? owner;
 
                 var spec = new TokenFactory.TokenSpec(
@@ -243,8 +243,10 @@ public static class KaldraCompleatFactory
                     Subtypes: new[] { CardSubtype.Phyrexian, CardSubtype.Germ },
                     Colors: new[] { ManaColor.Black });
 
-                var germ = TokenFactory.CreateOnBattlefield(spec, ctrl, zoneService);
-                card.AttachTo(germ);
+                var germ = TokenFactory.CreateOnBattlefield(spec, ctrl, ResolvingGame.Zones(rc, zoneService));
+                // CR 702.92a — the Germ is created even if the Equipment has left; it
+                // is attached only if the Equipment is still on the battlefield.
+                if (card.Zone == ZoneType.Battlefield) card.AttachTo(germ);
             });
 
         var livingWeaponTrigger = new TriggeredAbility(

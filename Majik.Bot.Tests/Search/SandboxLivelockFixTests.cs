@@ -103,7 +103,7 @@ public sealed class SandboxLivelockFixTests
     {
         // One card proposed → memo blocks THAT card's InstanceId, not others.
         var s = new BotTestScenario();
-        for (int i = 0; i < 3; i++) s.AddLandToBattlefield(s.Self, $"F{i}");
+        for (int i = 0; i < 3; i++) s.AddLandToBattlefield(s.Self, $"Forest{i}");
         var card1 = new Creature("Bear A", manaCost: "{1}{G}", power: 2, toughness: 2);
         var card2 = new Creature("Bear B", manaCost: "{1}{G}", power: 2, toughness: 2);
         s.AddCardToHand(s.Self, card1);
@@ -223,7 +223,7 @@ public sealed class SandboxLivelockFixTests
         var sandbox = SandboxGame.From(
             new[] { alice, bob },
             new GameRandom(1),
-            p => new BotPlayerAgent(p, new BotConfig("Burn", Strategy: "heuristic", SimCombatBudgetMs: 20)));
+            p => new BotPlayerAgent(p, new BotConfig("Burn", Strategy: "heuristic", SimCombatWorkBudget: 600)));
 
         var sw = Stopwatch.StartNew();
         await sandbox.ResumeAsync(

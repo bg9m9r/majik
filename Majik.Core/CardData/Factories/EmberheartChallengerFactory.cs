@@ -41,8 +41,9 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ProwessFactory.Build"/>: an on-cast trigger over
 ///   <see cref="SpellCastEvent"/> filtered to (controller + non-Creature
 ///   spell) that registers a +1/+1-until-end-of-turn pump on the
-///   <see cref="ContinuousEffectsService"/> (Layer 7c, CR 514.2). Only wired
-///   when a layers service is supplied.
+///   <see cref="ContinuousEffectsService"/> (Layer 7c, CR 514.2). Built here
+///   only when a layers service is supplied; otherwise the keyword binder
+///   builds it on the game's service (#3871).
 /// - <b>Valiant (CR 603.6c / 115.6 / 603.2-3)</b> — a
 ///   <see cref="TargetsChosenEvent"/> trigger that fires the FIRST time each
 ///   turn Emberheart becomes the target of a spell or ability ITS CONTROLLER
@@ -124,29 +125,15 @@ public static class EmberheartChallengerFactory
         // CR 702.10 — Haste keyword marker.
         card.AddAbility(new KeywordAbility("Haste", card, owner));
 
-        // CR 702.108 — Prowess. The trigger is ALWAYS attached for shape
-        // observability (same posture as Slickshot Show-Off's cast-pump
-        // trigger). ProwessFactory.Build needs a non-null layers service to
-        // register its +1/+1 pump (Layer 7c); when the caller supplies one we
-        // bind it onto the card and register the pump live, otherwise we hand
-        // the builder a throwaway service so the trigger shape still attaches
-        // but the pump silently no-ops on execute (no service bound onto the
-        // card's ActiveEffects).
-        // The busless fallback here is a THROWAWAY: it is handed to
-        // ProwessFactory.Build only to satisfy its non-null layers requirement
-        // and is NEVER bound onto card.ActiveEffects (only the bus-wired live
-        // `effects` is, line below). So no CDA ever reads through this instance
-        // — no stale-cache exposure, no bus wiring needed. The pump simply
-        // no-ops in the no-service path.
-        var prowessEffects = effects ?? new ContinuousEffectsService();
+        // CR 702.108 — Prowess. Built only on the game's live layers service:
+        // a prowess trigger on a throwaway service pumps nothing the game
+        // reads (#3871). Without one, the keyword binder builds it live
+        // from the card data's Prowess.
         if (effects != null)
         {
             card.ActiveEffects = effects;
-        }
-        var prowess = ProwessFactory.Build(card, prowessEffects);
-        card.AddAbility(prowess);
-        if (effects != null)
-        {
+            var prowess = ProwessFactory.Build(card, effects);
+            card.AddAbility(prowess);
             triggers?.RegisterTriggeredAbility(prowess);
         }
 
@@ -201,9 +188,9 @@ public static class EmberheartChallengerFactory
             return false;
         });
 
-        var exileEffect = new Effect(
+        var exileEffect = Effect.WithContext(
             "Valiant — exile the top card of your library; until end of turn you may play that card",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
 
@@ -230,7 +217,7 @@ public static class EmberheartChallengerFactory
                 // at the current turn's cleanup regardless of whose turn it
                 // is.) The bus is the live game's when none was captured (#3613).
                 ExilePlayPermission.ScheduleRevocation(
-                    controller, ExilePlayExpiry.EndOfTurn, eventBus, concrete.ClearRuntimeExileCast);
+                    controller, ExilePlayExpiry.EndOfTurn, ResolvingGame.EventBus(rc, eventBus), concrete.ClearRuntimeExileCast);
             });
 
         var valiant = new TriggeredAbility(

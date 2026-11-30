@@ -42,6 +42,15 @@ public interface ISpellTemplate
     SpellDefinition? TryBind(SpellBindContext ctx);
 
     /// <summary>
+    /// #3538 — printed text this template implements without its pattern
+    /// matching it (a library search's "then shuffle", a copy's "you may
+    /// choose new targets for the copy"). <see cref="SpellTemplateCoverage"/>
+    /// counts it as accounted for. Declare only what the definition really
+    /// does; anything else left over keeps the template from binding.
+    /// </summary>
+    IReadOnlyList<System.Text.RegularExpressions.Regex> ImpliedText => SpellTemplateCoverage.NoImpliedText;
+
+    /// <summary>
     /// Whether the template's <see cref="Rehydrate"/> can produce a valid
     /// <see cref="SpellDefinition"/> with the supplied
     /// <see cref="SpellBindContext"/>. Used by the live <c>TryBind</c>
@@ -56,6 +65,17 @@ public interface ISpellTemplate
     /// moves on to the next candidate.
     /// </summary>
     bool CanBind(SpellBindContext ctx) => true;
+
+    /// <summary>
+    /// #4005 — whether this template recognises its effect in
+    /// <paramref name="oracleText"/> but cannot read all of it (a sweep whose
+    /// description has a word the selector does not read). The search for a
+    /// template then ends with nothing bound, whatever the priorities: any
+    /// other template would bind only part of the text (Martial Coup's
+    /// tokens without its wrath).
+    /// Default: <c>false</c>.
+    /// </summary>
+    bool Refuses(string oracleText) => false;
 
     // --------------------------------------------------------------------
     // Phase 2 seam: split parsing (oracle text → params) from construction

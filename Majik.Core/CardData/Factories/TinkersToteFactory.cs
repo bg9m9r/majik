@@ -126,13 +126,13 @@ public static class TinkersToteFactory
         //    artifact creature tokens."
         // No targets — pure token-creation (two creates → two tokens, CR 111).
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create two 1/1 colorless Gnome artifact creature tokens",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
-                CreateGnomeToken(controller, zones);
-                CreateGnomeToken(controller, zones);
+                CreateGnomeToken(controller, ResolvingGame.Zones(rc, zones));
+                CreateGnomeToken(controller, ResolvingGame.Zones(rc, zones));
             });
 
         var etb = new TriggeredAbility(

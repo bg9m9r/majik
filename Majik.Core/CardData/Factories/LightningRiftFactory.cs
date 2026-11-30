@@ -110,37 +110,18 @@ public static class LightningRiftFactory
             async ctx =>
             {
                 if (trigger is null) return;
-                // Source must still be on the battlefield to deal damage
-                // (CR 603.6c — leaves-the-battlefield triggers exempt;
-                // this trigger doesn't, so if Rift left the battlefield
-                // between event and resolve it no-ops).
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                 // "You may pay {1}" — consult the controller's agent. v1
                 // falls back to "auto-pay if able" (Daze / Mana Leak
                 // posture) when no agent is registered.
                 var oneGeneric = ManaCost.Zero.AddGenericCost(OptionalManaCost);
                 var rifController = card.Controller ?? owner;
-                var agent = ctx.Agent ?? AgentRegistry.Get(rifController);
-                bool pay;
-                if (agent != null)
-                {
-                    pay = (await agent.ChooseYesNoAsync(
-                        $"Pay {{{OptionalManaCost}}} for {CardName} to deal {DamageAmount} damage?",
-                        BotIntent.Burn).ConfigureAwait(false));
-                }
-                else
-                {
-                    // No agent: auto-pay if able (v1 posture).
-                    pay = true;
-                }
-
-                if (!pay) return;
-
-                // CR 117.5 — optional may-pay; trigger fizzles if the
-                // mana isn't available. PayMana returns false when the
-                // pool can't satisfy {1}.
-                if (!rifController.PayMana(oneGeneric)) return;
+                // "You may pay": asked through the one resolution payment (#3952,
+                // CR 605.3a): only when it can be paid, from the pool and untapped sources.
+                if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
+                        PaymentOffer.MayPay(rifController, oneGeneric, card, "deal 2 damage to any target", BotIntent.Burn), ctx)
+                    .ConfigureAwait(false)) return;
 
                 // Resolve target → 2 damage. v1 deterministic-no-op when
                 // the agent didn't pre-supply a target (CR 608.2b).

@@ -149,7 +149,7 @@ public static class CynicalLonerFactory
         // ----------------------------------------------------------------
         var survivalEffect = new Effect(
             $"{CardName}: Survival — may search library for a card → graveyard, then shuffle",
-            ctx => ResolveSurvivalAsync(card, owner, zoneService, ctx));
+            ctx => ResolveSurvivalAsync(card, owner, ResolvingGame.Zones(ctx, zoneService), ctx));
 
         var survivalTrigger = new TriggeredAbility(
             source: card,
@@ -183,7 +183,9 @@ public static class CynicalLonerFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         // CR 603.4 — the intervening-if is re-checked on resolution too.
-        if (card.Zone != ZoneType.Battlefield || !card.IsTapped) return;
+        // CR 603.4 intervening "if": rechecked by last known information when it
+        // has left (CR 608.2h), so a source that has left still resolves.
+        if (card.Zone == ZoneType.Battlefield && !card.IsTapped) return;
 
         var controller = card.Controller ?? owner;
         var effectiveZones = zoneService ?? ZoneServiceRegistry.Get(controller);

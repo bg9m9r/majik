@@ -28,6 +28,17 @@ public sealed class KeywordAbility : IStaticAbility
     /// </summary>
     public int? Arg { get; }
 
+    /// <summary>The printed parameter after the keyword's name, as the card
+    /// prints it ("{2}" for Ward {2}, "—Pay 3 life", "for artifacts"), when
+    /// the marker was bound from the card data (#3839). Null otherwise.</summary>
+    public string? Parameter { get; init; }
+
+    /// <summary>True when the keyword binder added this marker from the card
+    /// data (#3839) and no factory typed it. Such a marker only says the card
+    /// prints the keyword; it does not say anything builds the keyword's
+    /// behaviour (<see cref="KeywordMarkers"/>).</summary>
+    public bool FromCardData { get; init; }
+
     public KeywordAbility(string keyword, object? source = null, Player? controller = null, int? arg = null)
     {
         if (string.IsNullOrWhiteSpace(keyword))

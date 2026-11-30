@@ -136,7 +136,7 @@ public static class GoblinWelderFactory
                 // the routed prod build; no game → no-op.
                 var players = ctx.Game?.AllPlayers;
                 if (players == null) return ValueTask.CompletedTask;
-                WeldResolve(players, zoneService);
+                WeldResolve(players, ResolvingGame.Zones(ctx, zoneService));
                 return ValueTask.CompletedTask;
             });
 

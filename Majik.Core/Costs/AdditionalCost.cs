@@ -42,6 +42,9 @@ public class AdditionalCost : ICost, IBusAwareCost
     /// </summary>
     public int CounterAmount => _counterAmount;
 
+    /// <summary>The life a <see cref="AdditionalCostType.PayLife"/> cost pays; 0 for any other cost.</summary>
+    public int LifeAmount => CostType == AdditionalCostType.PayLife && _costParameter is int amount ? amount : 0;
+
     /// <summary>
     /// The permanent this cost taps or sacrifices, when the parameter is a
     /// permanent (CR 602.2 cost analysis). Null for non-permanent costs (life,
@@ -226,7 +229,7 @@ public class AdditionalCost : ICost, IBusAwareCost
                 && !permanent.IsTapped
                 && Abilities.SummoningSicknessTapGate.CanTapForAbility(permanent),
             AdditionalCostType.Sacrifice => _costParameter is Cards.Permanent permanent && permanent.Controller == player,
-            AdditionalCostType.PayLife => _costParameter is int amount && player.LifeTotal > amount,
+            AdditionalCostType.PayLife => _costParameter is int amount && Rules.LifePayment.CanPay(player, amount),
 
             // CR 118.3 / CR 602.2 — the bearer must hold at least the required
             // number of counters of the named type for the cost to be payable.
@@ -253,18 +256,21 @@ public class AdditionalCost : ICost, IBusAwareCost
     /// a <see cref="PermanentSacrificedEvent"/> on the central cost-payment path
     /// WITHOUT each factory needing a bespoke bus-bearing Create overload (the
     /// per-factory Festival-Crasher thread is now obsolete for the class-(b)
-    /// sac-cost tail). A bus threaded at construction (<see cref="_eventBus"/>)
-    /// takes precedence and publishes exactly once — so a factory that already
-    /// wired its own bus keeps identical behaviour and never double-fires; only
-    /// when no construction bus was set does the seam bus carry the publish.
+    /// sac-cost tail). The seam's bus, the paying game's, carries the publish,
+    /// exactly once; a bus threaded at construction (<see cref="_eventBus"/>)
+    /// is used only on the bus-less <see cref="Pay(Player)"/> path (#4001:
+    /// in a simulated copy of the game it would be the live game's).
     /// State effects are identical to <see cref="Pay(Player)"/>; the bus only
     /// adds the observable event.
     /// </summary>
     public void Pay(Player player, IEventBus eventBus)
     {
         if (eventBus == null) throw new ArgumentNullException(nameof(eventBus));
-        // Construction bus wins (back-compat); otherwise use the seam bus.
-        PayCore(player, _eventBus ?? eventBus);
+        // #4001 — the seam's bus is the bus of the game paying the cost. A
+        // bus threaded at construction is the game the card was BUILT in:
+        // costs are shared with the bot's simulated copies, so publishing
+        // there would announce a simulated sacrifice on the live game.
+        PayCore(player, eventBus);
     }
 
     private void PayCore(Player player, IEventBus? eventBus)
@@ -326,7 +332,7 @@ public class AdditionalCost : ICost, IBusAwareCost
                     // is the sacrificing player. Publish AFTER the move so a
                     // payoff that reads the sacrificed card finds it in the
                     // graveyard (mirrors Fx.Sacrifice's bus-aware overload).
-                    eventBus?.Publish(new PermanentSacrificedEvent(sac, player, wasToken));
+                    (eventBus ?? EventBusRegistry.Get(player))?.Publish(new PermanentSacrificedEvent(sac, player, wasToken));
                 }
                 break;
 

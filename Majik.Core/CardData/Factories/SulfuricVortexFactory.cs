@@ -123,12 +123,12 @@ public static class SulfuricVortexFactory
             $"{CardName}: deal {UpkeepDamage} damage to the active player at upkeep",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 var target = upkeepPlayer;
                 upkeepPlayer = null;
                 if (target == null) return;
                 if (target.HasLost) return;
-                target.LoseLife(UpkeepDamage);
+                Majik.Core.Primitives.Fx.DealDamageFrom(card, target, UpkeepDamage); // #3991
             });
 
         var upkeepTrigger = new TriggeredAbility(
@@ -148,11 +148,8 @@ public static class SulfuricVortexFactory
         // ----------------------------------------------------------------
         if (replacements != null)
         {
-            replacements.Register(new LambdaReplacement<LifeGainIntent>(
-                applies: (_, _) => true,
-                replace: (intent, _) => intent with { Amount = 0 },
-                oneShot: false,
-                tag: card));
+            // CR 611.3a — only while it is on the battlefield.
+            CantGainLife.WhileOnBattlefield(replacements, card);
         }
 
         return card;

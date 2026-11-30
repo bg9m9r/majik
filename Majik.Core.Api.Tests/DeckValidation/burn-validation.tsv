@@ -1,75 +1,75 @@
 card	line	proved by	text
-Arid Mesa	0	-	(no mana cost) Land
+Arid Mesa	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Arid Mesa	1	-	{T}, Pay 1 life, Sacrifice this land: Search your library for a Mountain or Plains card, put it onto the battlefield, then shuffle.
-Barbarian Ring	0	-	(no mana cost) Land
+Barbarian Ring	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Barbarian Ring	1	-	{T}: Add {R}. This land deals 1 damage to you.
 Barbarian Ring	2	-	Threshold — {R}, {T}, Sacrifice this land: It deals 2 damage to any target. Activate only if there are seven or more cards in your graveyard.
-Bloodstained Mire	0	-	(no mana cost) Land
+Bloodstained Mire	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Bloodstained Mire	1	-	{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle.
-Boltwave	0	-	{R} Sorcery
+Boltwave	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Sorcery
 Boltwave	1	-	Boltwave deals 3 damage to each opponent.
-Boros Charm	0	-	{R}{W} Instant
-Boros Charm	1	-	Choose one —
-Boros Charm	2	-	• Boros Charm deals 4 damage to target player or planeswalker.
-Boros Charm	3	-	• Permanents you control gain indestructible until end of turn.
-Boros Charm	4	-	• Target creature gains double strike until end of turn.
-Eidolon of the Great Revel	0	-	{R}{R} Enchantment Creature — Spirit 2/2
+Boros Charm	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R}{W} Instant
+Boros Charm	1	FactorySpellsInAGameTests.BorosCharm_FirstMode_DealsFourToAPlayer_NotACreature, FactorySpellsInAGameTests.BorosCharm_SecondMode_EveryPermanentAliceControlsIsIndestructible_UntilEndOfTurn, FactorySpellsInAGameTests.BorosCharm_ThirdMode_OnlyTheTargetCreatureGainsDoubleStrike_UntilEndOfTurn	Choose one —
+Boros Charm	2	FactorySpellsInAGameTests.BorosCharm_FirstMode_DealsFourToAPlaneswalker, FactorySpellsInAGameTests.BorosCharm_FirstMode_DealsFourToAPlayer_NotACreature	• Boros Charm deals 4 damage to target player or planeswalker.
+Boros Charm	3	FactorySpellsInAGameTests.BorosCharm_SecondMode_EveryPermanentAliceControlsIsIndestructible_UntilEndOfTurn	• Permanents you control gain indestructible until end of turn.
+Boros Charm	4	FactorySpellsInAGameTests.BorosCharm_ThirdMode_OnlyTheTargetCreatureGainsDoubleStrike_UntilEndOfTurn	• Target creature gains double strike until end of turn.
+Eidolon of the Great Revel	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R}{R} Enchantment Creature — Spirit 2/2
 Eidolon of the Great Revel	1	-	Whenever a player casts a spell with mana value 3 or less, this creature deals 2 damage to that player.
-Elegant Parlor	0	-	(no mana cost) Land — Mountain Plains
+Elegant Parlor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Mountain Plains
 Elegant Parlor	1	-	This land enters tapped.
 Elegant Parlor	2	-	When this land enters, surveil 1.
-Goblin Guide	0	-	{R} Creature — Goblin Scout 2/2
-Goblin Guide	1	-	Haste
-Goblin Guide	2	-	Whenever this creature attacks, defending player reveals the top card of their library. If it's a land card, that player puts it into their hand.
-Inspiring Vantage	0	-	(no mana cost) Land
+Goblin Guide	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Creature — Goblin Scout 2/2
+Goblin Guide	1	FactorySpellsInAGameTests.GoblinGuide_Haste_AttacksTheTurnItIsCast_TheBearsDoNot	Haste
+Goblin Guide	2	FactorySpellsInAGameTests.GoblinGuide_Attacks_TheDefendersTopCard_ToHandOnlyIfALand	Whenever this creature attacks, defending player reveals the top card of their library. If it's a land card, that player puts it into their hand.
+Inspiring Vantage	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Inspiring Vantage	1	-	This land enters tapped unless you control two or fewer other lands.
 Inspiring Vantage	2	-	{T}: Add {R} or {W}.
-Lava Spike	0	-	{R} Sorcery — Arcane
-Lava Spike	1	-	Lava Spike deals 3 damage to target player or planeswalker.
-Lightning Bolt	0	-	{R} Instant
+Lava Spike	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Sorcery — Arcane
+Lava Spike	1	FactorySpellsInAGameTests.LavaSpike_DealsThreeToAPlaneswalker, FactorySpellsInAGameTests.LavaSpike_DealsThreeToAPlayer_NotACreature	Lava Spike deals 3 damage to target player or planeswalker.
+Lightning Bolt	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Instant
 Lightning Bolt	1	-	Lightning Bolt deals 3 damage to any target.
-Monastery Swiftspear	0	-	{R} Creature — Human Monk 1/2
-Monastery Swiftspear	1	-	Haste
-Monastery Swiftspear	2	-	Prowess
-Mountain	0	-	(no mana cost) Basic Land — Mountain
-Sacred Foundry	0	-	(no mana cost) Land — Mountain Plains
+Monastery Swiftspear	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Creature — Human Monk 1/2
+Monastery Swiftspear	1	FactorySpellsInAGameTests.MonasterySwiftspear_Haste_AttacksTheTurnItIsCast	Haste
+Monastery Swiftspear	2	FactorySpellsInAGameTests.MonasterySwiftspear_Prowess_ANoncreatureSpellPumps_ACreatureSpellDoesNot, FactorySpellsInAGameTests.MonasterySwiftspear_Prowess_AnOpponentsNoncreatureSpell_DoesNotPump	Prowess
+Mountain	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Basic Land — Mountain
+Sacred Foundry	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Mountain Plains
 Sacred Foundry	1	-	As this land enters, you may pay 2 life. If you don't, it enters tapped.
-Scalding Tarn	0	-	(no mana cost) Land
+Scalding Tarn	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Scalding Tarn	1	-	{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle.
-Searing Blaze	0	-	{R}{R} Instant
-Searing Blaze	1	-	Searing Blaze deals 1 damage to target player or planeswalker and 1 damage to target creature that player or that planeswalker's controller controls.
-Searing Blaze	2	-	Landfall — If you had a land enter the battlefield under your control this turn, Searing Blaze deals 3 damage to that player or planeswalker and 3 damage to that creature instead.
-Skewer the Critics	0	-	{2}{R} Sorcery
-Skewer the Critics	1	-	Spectacle {R}
-Skewer the Critics	2	-	Skewer the Critics deals 3 damage to any target.
-Skullcrack	0	-	{1}{R} Instant
-Skullcrack	1	-	Players can't gain life this turn. Damage can't be prevented this turn. Skullcrack deals 3 damage to target player or planeswalker.
-Sunbaked Canyon	0	-	(no mana cost) Land
+Searing Blaze	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R}{R} Instant
+Searing Blaze	1	FactorySpellsInAGameTests.SearingBlaze_DamagesAPlaneswalkerAndACreatureItsControllerControls, FactorySpellsInAGameTests.SearingBlaze_DamagesAPlayerAndACreatureTheyControl_ThreeEachWithLandfall	Searing Blaze deals 1 damage to target player or planeswalker and 1 damage to target creature that player or that planeswalker's controller controls.
+Searing Blaze	2	FactorySpellsInAGameTests.SearingBlaze_DamagesAPlaneswalkerAndACreatureItsControllerControls, FactorySpellsInAGameTests.SearingBlaze_DamagesAPlayerAndACreatureTheyControl_ThreeEachWithLandfall, FactorySpellsInAGameTests.SearingBlaze_Landfall_CountsOnlyALandThatEnteredUnderHerControl	Landfall — If you had a land enter the battlefield under your control this turn, Searing Blaze deals 3 damage to that player or planeswalker and 3 damage to that creature instead.
+Skewer the Critics	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Sorcery
+Skewer the Critics	1	FactorySpellsInAGameTests.SkewerTheCritics_AfterBobLostLife_IsCastForItsSpectacleCost, FactorySpellsInAGameTests.SkewerTheCritics_SpectacleIsNotOffered_BeforeAnOpponentLosesLife, FactorySpellsInAGameTests.SkewerTheCritics_SpectacleIsNotOffered_OnTheNextTurn, FactorySpellsInAGameTests.SkewerTheCritics_SpectacleIsNotOffered_WhenOnlyTheCasterLostLife	Spectacle {R}
+Skewer the Critics	2	FactorySpellsInAGameTests.SkewerTheCritics_AfterBobLostLife_IsCastForItsSpectacleCost, SkewerTheCriticsValidationTests.ForItsManaCost_PlainsPlainsMountain_CastIt_AndThreeDamageKillsAThreeToughnessCreature, SkewerTheCriticsValidationTests.ForItsManaCost_ThreeMountains_CastItInAliceMainPhase_AndItDealsThree	Skewer the Critics deals 3 damage to any target.
+Skullcrack	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Instant
+Skullcrack	1	CantBePreventedInAGameTests.Skullcrack_ThisTurn_NoPreventionNoLifeGain_NextTurn_Both	Players can't gain life this turn. Damage can't be prevented this turn. Skullcrack deals 3 damage to target player or planeswalker.
+Sunbaked Canyon	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Sunbaked Canyon	1	-	{T}, Pay 1 life: Add {R} or {W}.
 Sunbaked Canyon	2	-	{1}, {T}, Sacrifice this land: Draw a card.
-Wooded Foothills	0	-	(no mana cost) Land
+Wooded Foothills	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Wooded Foothills	1	-	{T}, Pay 1 life, Sacrifice this land: Search your library for a Mountain or Forest card, put it onto the battlefield, then shuffle.
-Brotherhood's End	0	-	{1}{R}{R} Sorcery
-Brotherhood's End	1	-	Choose one —
-Brotherhood's End	2	-	• Brotherhood's End deals 3 damage to each creature and each planeswalker.
-Brotherhood's End	3	-	• Destroy all artifacts with mana value 3 or less.
-Deflecting Palm	0	-	{R}{W} Instant
+Brotherhood's End	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R}{R} Sorcery
+Brotherhood's End	1	BoardWipesInAGameTests.Burn_BrotherhoodsEnd_FirstMode_DealsThreeToEachCreatureAndPlaneswalker_AndDestroysNoArtifact, BoardWipesInAGameTests.Burn_BrotherhoodsEnd_SecondMode_DestroysOnlyArtifactsWithManaValueThreeOrLess_OnBothSides, FactorySpellsInAGameTests.BrotherhoodsEnd_FirstMode_ThreeDamageToEachCreatureAndPlaneswalker_NotPlayers, FactorySpellsInAGameTests.BrotherhoodsEnd_SecondMode_DestroysEachArtifactWithManaValueThreeOrLess	Choose one —
+Brotherhood's End	2	BoardWipesInAGameTests.Burn_BrotherhoodsEnd_FirstMode_DealsThreeToEachCreatureAndPlaneswalker_AndDestroysNoArtifact, FactorySpellsInAGameTests.BrotherhoodsEnd_FirstMode_ThreeDamageToEachCreatureAndPlaneswalker_NotPlayers	• Brotherhood's End deals 3 damage to each creature and each planeswalker.
+Brotherhood's End	3	BoardWipesInAGameTests.Burn_BrotherhoodsEnd_SecondMode_DestroysOnlyArtifactsWithManaValueThreeOrLess_OnBothSides, FactorySpellsInAGameTests.BrotherhoodsEnd_SecondMode_DestroysEachArtifactWithManaValueThreeOrLess	• Destroy all artifacts with mana value 3 or less.
+Deflecting Palm	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R}{W} Instant
 Deflecting Palm	1	-	The next time a source of your choice would deal damage to you this turn, prevent that damage. If damage is prevented this way, Deflecting Palm deals that much damage to that source's controller.
-Kor Firewalker	0	-	{W}{W} Creature — Kor Soldier 2/2
-Kor Firewalker	1	-	Protection from red
+Kor Firewalker	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W}{W} Creature — Kor Soldier 2/2
+Kor Firewalker	1	FactorySpellsInAGameTests.KorFirewalker_IsNotOfferedToARedBolt, FactorySpellsInAGameTests.KorFirewalker_ProtectionFromRed_CannotBeEquippedByRedEquipment, FactorySpellsInAGameTests.KorFirewalker_ProtectionFromRed_NotBlockedByRed_NoDamageFromRed	Protection from red
 Kor Firewalker	2	-	Whenever a player casts a red spell, you may gain 1 life.
-Path to Exile	0	-	{W} Instant
-Path to Exile	1	-	Exile target creature. Its controller may search their library for a basic land card, put that card onto the battlefield tapped, then shuffle.
-Rest in Peace	0	-	{1}{W} Enchantment
-Rest in Peace	1	-	When this enchantment enters, exile all graveyards.
-Rest in Peace	2	-	If a card or token would be put into a graveyard from anywhere, exile it instead.
-Roiling Vortex	0	PrintedCharacteristicsInAGameTests.RoilingVortex_CostsOneRed_AndIsAnEnchantment	{1}{R} Enchantment
-Roiling Vortex	1	-	At the beginning of each player's upkeep, this enchantment deals 1 damage to them.
-Roiling Vortex	2	-	Whenever a player casts a spell, if no mana was spent to cast that spell, this enchantment deals 5 damage to that player.
-Roiling Vortex	3	-	{R}: Your opponents can't gain life this turn.
-Smash to Smithereens	0	-	{1}{R} Instant
-Smash to Smithereens	1	-	Destroy target artifact. Smash to Smithereens deals 3 damage to that artifact's controller.
+Path to Exile	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Instant
+Path to Exile	1	FactorySpellsInAGameTests.PathToExile_ExilesACreature_ItsControllerMaySearchForABasicLandTapped	Exile target creature. Its controller may search their library for a basic land card, put that card onto the battlefield tapped, then shuffle.
+Rest in Peace	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Enchantment
+Rest in Peace	1	GraveyardExileInAGameTests.RestInPeace_WhenItEnters_EveryGraveyardIsExiled	When this enchantment enters, exile all graveyards.
+Rest in Peace	2	GraveyardFunnelInAGameTests.RestInPeace_ACardDiscardedToHandSize_IsExiled, GraveyardFunnelInAGameTests.RestInPeace_ASacrificedCreature_IsExiled_AndDidNotDie, GraveyardFunnelInAGameTests.RestInPeace_ASacrificedFetchLand_IsExiled, GraveyardFunnelInAGameTests.RestInPeace_ASacrificedToken_IsExiled, GraveyardFunnelInAGameTests.RestInPeace_AnEvokedMulldrifter_IsExiled, GraveyardFunnelInAGameTests.RestInPeace_AndLeylineOfTheVoid_ApplyToOneMove_ItIsExiledOnce, GraveyardFunnelInAGameTests.RestInPeace_ConsidersSurveiledCard_IsExiled, GraveyardFunnelInAGameTests.RestInPeace_ThoughtScour_MilledCardsAndTheSpell_AreExiled	If a card or token would be put into a graveyard from anywhere, exile it instead.
+Roiling Vortex	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Enchantment
+Roiling Vortex	1	FactorySpellsInAGameTests.RoilingVortex_EachPlayersUpkeep_OneDamageToThem	At the beginning of each player's upkeep, this enchantment deals 1 damage to them.
+Roiling Vortex	2	FactorySpellsInAGameTests.RoilingVortex_ASpellCastWithNoMana_FiveToItsCaster_OnePaidWithMana_None	Whenever a player casts a spell, if no mana was spent to cast that spell, this enchantment deals 5 damage to that player.
+Roiling Vortex	3	FactorySpellsInAGameTests.RoilingVortex_R_OpponentsCantGainLifeThisTurn_ItsControllerCan	{R}: Your opponents can't gain life this turn.
+Smash to Smithereens	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Instant
+Smash to Smithereens	1	FactorySpellsInAGameTests.SmashToSmithereens_DestroysAnArtifact_AndDealsThreeToItsController	Destroy target artifact. Smash to Smithereens deals 3 damage to that artifact's controller.
 Wear // Tear	0	-	{1}{R} // {W} Instant // Instant
-Wear // Tear	1	-	Wear: Destroy target artifact.
-Wear // Tear	2	-	Tear: Destroy target enchantment.
-Wear // Tear	3	-	Fuse
+Wear // Tear	1	WearTearValidationTests.EachHalf_NeedsALegalTarget_ToBeOffered, WearTearValidationTests.Wear_DestroysTheTargetArtifact_AndNotTheEnchantment	Wear: Destroy target artifact.
+Wear // Tear	2	WearTearValidationTests.EachHalf_NeedsALegalTarget_ToBeOffered, WearTearValidationTests.Tear_DestroysTheTargetEnchantment_AndNotTheArtifact	Tear: Destroy target enchantment.
+Wear // Tear	3	WearTearValidationTests.Fuse_CastsBothHalvesForTheTotalCost, WearTearValidationTests.Fuse_IsNotOffered_WithoutTheTotalCost	Fuse

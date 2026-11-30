@@ -208,7 +208,7 @@ public sealed class CombatFlow
         }
 
         await RunCombatFromBlocksAsync(
-            attacker, defender, defenderAgent, attackPlan, blockers, ctx, ct, grantStepPriority);
+            attacker, defender, defenderAgent, attackPlan, blockers, ctx, ct, grantStepPriority, attackerAgent);
     }
 
     /// <summary>
@@ -229,7 +229,8 @@ public sealed class CombatFlow
         IReadOnlyList<Permanent> blockers,
         GameContext ctx,
         CancellationToken ct = default,
-        Func<Majik.Core.StateMachine.StepStateType, CancellationToken, Task>? grantStepPriority = null)
+        Func<Majik.Core.StateMachine.StepStateType, CancellationToken, Task>? grantStepPriority = null,
+        IPlayerAgent? attackerAgent = null)
     {
         // CR 508 — the sim-resume entry calls this method directly with an
         // attack plan whose declaration already happened live; (re)record the
@@ -296,14 +297,14 @@ public sealed class CombatFlow
 
         if (hasFirstOrDoubleStrike)
         {
-            AssignAndDealDamage(attackPlan, blockersByAttacker, defender, DamageStep.FirstStrike);
+            await AssignAndDealDamage(attackPlan, blockersByAttacker, defender, DamageStep.FirstStrike, attackerAgent, defenderAgent, ctx, ct);
             CleanupAfterDamage(attacker, defender);
-            AssignAndDealDamage(attackPlan, blockersByAttacker, defender, DamageStep.Regular);
+            await AssignAndDealDamage(attackPlan, blockersByAttacker, defender, DamageStep.Regular, attackerAgent, defenderAgent, ctx, ct);
             CleanupAfterDamage(attacker, defender);
         }
         else
         {
-            AssignAndDealDamage(attackPlan, blockersByAttacker, defender, DamageStep.SingleStep);
+            await AssignAndDealDamage(attackPlan, blockersByAttacker, defender, DamageStep.SingleStep, attackerAgent, defenderAgent, ctx, ct);
             CleanupAfterDamage(attacker, defender);
         }
 
@@ -430,42 +431,56 @@ public sealed class CombatFlow
 
     private enum DamageStep { SingleStep, FirstStrike, Regular }
 
-    private void AssignAndDealDamage(
+    /// <summary>
+    /// #4125 — CR 510.1, 510.2: every attacking and blocking creature's
+    /// combat damage for the step is assigned first, from the creatures as
+    /// they are now (<see cref="CombatDamageAssignment"/>), then all of it is
+    /// dealt, each through the damage funnel.
+    /// </summary>
+    private async Task AssignAndDealDamage(
         CombatPlan attackPlan,
         Dictionary<Permanent, List<Majik.Core.Players.Agents.BlockerDeclaration>> blockersByAttacker,
         Player defender,
-        DamageStep step)
+        DamageStep step,
+        IPlayerAgent? attackerAgent,
+        IPlayerAgent defenderAgent,
+        GameContext ctx,
+        CancellationToken ct)
     {
-        foreach (var decl in attackPlan.Attackers)
+        var attackers = attackPlan.Attackers
+            .Select(decl =>
+            {
+                var blocked = blockersByAttacker.TryGetValue(decl.Attacker, out var blocks) && blocks.Count > 0;
+                return new CombatDamageAssignment.AttackingCreature(
+                    decl.Attacker,
+                    decl.DefendingPlayerOrPlaneswalker,
+                    blocked ? blocks!.Select(b => b.Blocker).ToList() : Array.Empty<Permanent>(),
+                    blocked);
+            })
+            .ToList();
+
+        // CR 510.1c-d — a division among two or more creatures (or a
+        // trampler's excess) is its controller's choice: the attacking
+        // player's for attackers, the defending player's for blockers.
+        CombatDamageChooser? attackingChooses = attackerAgent is null ? null
+            : (choice, c) => attackerAgent.ChooseCombatDamageAssignmentAsync(ctx, choice, c);
+        CombatDamageChooser defendingChooses = (choice, c) => defenderAgent.ChooseCombatDamageAssignmentAsync(ctx, choice, c);
+        var assigned = await CombatDamageAssignment.AssignAsync(
+            attackers, c => CreatureDealsDamageThisStep(c, step), attackingChooses, defendingChooses, ct).ConfigureAwait(false);
+
+        foreach (var damage in assigned)
         {
-            var attacker = decl.Attacker;
-            if (!CreatureDealsDamageThisStep(attacker, step)) continue;
-            if (attacker.Zone != ZoneType.Battlefield) continue;
-
-            if (blockersByAttacker.TryGetValue(attacker, out var blocks) && blocks.Count > 0)
+            switch (damage.Target)
             {
-                DealBlockedDamage(attacker, blocks, defender);
-            }
-            else if (decl.DefendingPlayerOrPlaneswalker is Player p)
-            {
-                DealDamageToPlayer(attacker, p, attacker.GetEffectivePower());
-            }
-            else if (decl.DefendingPlayerOrPlaneswalker is Permanent pw && pw.IsEffectivePlaneswalker())
-            {
-                DealDamageToPlaneswalker(attacker, pw, attacker.GetEffectivePower());
-            }
-        }
-
-        // Blockers deal damage back to their assigned attackers.
-        foreach (var (attacker, blocks) in blockersByAttacker)
-        {
-            foreach (var b in blocks)
-            {
-                if (!CreatureDealsDamageThisStep(b.Blocker, step)) continue;
-                if (b.Blocker.Zone != ZoneType.Battlefield) continue;
-                if (attacker.Zone != ZoneType.Battlefield) continue;
-
-                DealDamageToCreature(b.Blocker, attacker, b.Blocker.GetEffectivePower());
+                case Player p:
+                    DealDamageToPlayer(damage.Source, p, damage.Amount);
+                    break;
+                case Permanent pw when pw.IsEffectivePlaneswalker() && !pw.IsEffectivelyCreature():
+                    DealDamageToPlaneswalker(damage.Source, pw, damage.Amount);
+                    break;
+                case Permanent creature:
+                    DealDamageToCreature(damage.Source, creature, damage.Amount);
+                    break;
             }
         }
     }
@@ -478,168 +493,33 @@ public sealed class CombatFlow
         _ => true,
     };
 
-    private void DealBlockedDamage(Permanent attacker, List<Majik.Core.Players.Agents.BlockerDeclaration> blocks, Player defender)
-    {
-        var remaining = attacker.GetEffectivePower();
-        var deathtouch = CombatAbilities.HasDeathtouch(attacker);
-        var trample = CombatAbilities.HasTrample(attacker);
-
-        for (var idx = 0; idx < blocks.Count; idx++)
-        {
-            var b = blocks[idx];
-            if (remaining <= 0) break;
-            if (b.Blocker.Zone != ZoneType.Battlefield) continue;
-
-            var lethal = deathtouch
-                ? 1
-                : Math.Max(1, b.Blocker.GetEffectiveToughness() - b.Blocker.MarkedDamage);
-
-            if (remaining < lethal)
-            {
-                // CR 510.1c — the attacking player must assign at least lethal
-                // damage to a blocker before assigning damage to the NEXT one,
-                // but is never forced to "waste" the remainder on a later
-                // blocker. The auto-assigner keeps the "rest is lost" semantics
-                // once it has already assigned lethal to a PRIOR blocker (the
-                // attacker is allowed to stop). But a creature whose power is
-                // less than its lone blocker's toughness still deals all its
-                // damage to that blocker (a 3-power attacker vs a lone 4/4
-                // deals 3 — marked, or as -1/-1 counters under wither). Detect
-                // that case: nothing has been assigned yet (remaining ==
-                // attacker.Power) and there is no later battlefield blocker.
-                var nothingAssignedYet = remaining == attacker.GetEffectivePower();
-                var hasLaterBlocker = false;
-                for (var j = idx + 1; j < blocks.Count; j++)
-                {
-                    if (blocks[j].Blocker.Zone == ZoneType.Battlefield) { hasLaterBlocker = true; break; }
-                }
-
-                if (trample)
-                {
-                    DealDamageToPlayer(attacker, defender, remaining);
-                    remaining = 0;
-                }
-                else if (nothingAssignedYet && !hasLaterBlocker)
-                {
-                    DealDamageToCreature(attacker, b.Blocker, remaining);
-                    remaining = 0;
-                }
-                break;
-            }
-
-            DealDamageToCreature(attacker, b.Blocker, lethal);
-            remaining -= lethal;
-        }
-
-        if (trample && remaining > 0)
-        {
-            DealDamageToPlayer(attacker, defender, remaining);
-        }
-    }
-
     private void DealDamageToCreature(Permanent source, Permanent target, int amount)
     {
-        // CR 702.16e — protection-from-X prevents damage from any source
-        // matching the quality. Check colour-quality before mutating state.
-        if (HasProtectionFromSource(target, source)) return;
-
-        // CR 614/615 — the replacement pipeline keys creature-damage replacements
-        // off a real Creature target. An animated NON-creature combatant (a
-        // manland) carries no Creature instance, so it is passed null here and
-        // takes the raw amount (creature-targeted replacements — e.g. "prevent
-        // all combat damage to creatures you control" — are a rare edge over an
-        // animated land in v1; the deathtouch / lethal SBA below still apply
-        // through the lifted Permanent surface).
-        var intent = new Majik.Core.Effects.DamageIntent(
-            source, amount, TargetCreature: target as Creature)
-        { IsCombatDamage = true };
-        intent = _replacements?.Apply(intent) ?? intent;
-        if (intent == null || intent.Amount <= 0) return;
-
-        // CR 702.90b — a source with wither (or infect) deals its damage to a
-        // CREATURE in the form of that many -1/-1 counters instead of marked
-        // damage. Mirrors the deathtouch branch below: wither changes the FORM
-        // of the damage, not the timing — first-strike ordering, lifelink, and
-        // the combat-damage event are unchanged. Lethal-via-counters is left to
-        // the Layer 7c P/T mod + CR 704.5g state-based action.
-        if (CombatAbilities.DealsCreatureDamageAsMinusCounters(source))
-        {
-            // CR 702.90b — wither changes the FORM (counters, not marked
-            // damage), but the creature WAS still dealt damage this turn
-            // (CR 120.3). MarkDamage's stamp is bypassed here, so record it.
-            target.RecordDamageDealt(intent.Amount);
-            target.Counters.Add(Majik.Core.Counters.CounterType.MinusOneMinusOne, intent.Amount);
-        }
-        else
-        {
-            // CR 119.3 — mark damage through the Permanent-level surface so an
-            // animated land (no Creature.Damage field) accumulates marked damage;
-            // a real Creature's MarkDamage override routes to its authoritative
-            // Damage field (single source of truth).
-            target.MarkDamage(intent.Amount);
-        }
-        if (CombatAbilities.HasDeathtouch(source))
-        {
-            target.MarkedForDestructionByDeathtouch = true;
-        }
-        if (CombatAbilities.HasLifelink(source) && source.Controller != null)
-        {
-            source.Controller.GainLife(intent.Amount);
-        }
-        _bus.Publish(new CombatDamageDealtEvent(source, target, intent.Amount));
+        // CR 702.16e — protection's prevention is a rule effect on the bus
+        // (ProtectionDamagePrevention, #3892), applied inside the funnel.
+        // #3991 — the one damage funnel: the bus applies once (a creature
+        // target keys creature replacements; an animated non-creature land is
+        // dealt the raw amount), then wither / infect counters, deathtouch and
+        // lifelink are read from the source.
+        var dealt = Majik.Core.Effects.DamageFunnel.Deal(target, amount, source, combat: true, bus: _replacements, events: _bus);
+        if (dealt <= 0) return;
     }
 
     private void DealDamageToPlaneswalker(Permanent source, Permanent target, int amount)
     {
-        var intent = new Majik.Core.Effects.DamageIntent(
-            source, amount, TargetPlaneswalker: target)
-        { IsCombatDamage = true };
-        intent = _replacements?.Apply(intent) ?? intent;
-        if (intent == null || intent.Amount <= 0) return;
-
-        // CR 120.3 — a planeswalker dealt damage (loyalty removal) "was dealt
-        // damage this turn" too. RemoveTransientLoyalty is shared with
-        // loyalty-ability costs (NOT damage), so the flag is stamped here at
-        // the damage seam. The removal routes to a real Planeswalker's own
-        // loyalty field OR the transient body of a flipped creature-front DFC
-        // (CR 711) — both via the Permanent-level surface.
-        target.RecordDamageDealt(intent.Amount);
-        target.RemoveTransientLoyalty(intent.Amount);
-        if (CombatAbilities.HasLifelink(source) && source.Controller != null)
-        {
-            source.Controller.GainLife(intent.Amount);
-        }
-        _bus.Publish(new CombatDamageDealtEvent(source, target, intent.Amount));
+        // #3991 — through the funnel (CR 120.3c loyalty removal, lifelink).
+        var dealt = Majik.Core.Effects.DamageFunnel.Deal(target, amount, source, combat: true, bus: _replacements, events: _bus);
+        if (dealt <= 0) return;
     }
 
     private void DealDamageToPlayer(Permanent source, Player target, int amount)
     {
         if (target.HasLost) return; // CR 104.2 — game over for this player
 
-        var intent = new Majik.Core.Effects.DamageIntent(
-            source, amount, TargetPlayer: target)
-        { IsCombatDamage = true };
-        intent = _replacements?.Apply(intent) ?? intent;
-        if (intent == null || intent.Amount <= 0) return;
-
-        // CR 120.3 — record damage (Bloodthirst etc.) before applying it.
-        target.RecordDamageDealt(intent.Amount);
-
-        // CR 702.90c — a source with infect deals its damage to a PLAYER as
-        // that many poison counters instead of life loss. The 10-poison loss
-        // is a state-based action (CR 704.5c) picked up on the next SBA pass.
-        // Lifelink (below) still gains life equal to the damage dealt, because
-        // damage was still dealt — only its life-loss FORM is replaced
-        // (CR 702.15g / 119.3).
-        if (CombatAbilities.DealsPlayerDamageAsPoison(source))
-        {
-            target.AddPoisonCounters(intent.Amount);
-        }
-        else
-        {
-            target.LoseLife(intent.Amount);
-        }
-
+        // #3991 — through the funnel: life loss or infect poison (CR 702.90c),
+        // and lifelink (CR 702.15b).
+        var dealt = Majik.Core.Effects.DamageFunnel.Deal(target, amount, source, combat: true, bus: _replacements, events: _bus);
+        if (dealt <= 0) return;
         // CR 702.180b — Toxic N. A creature with toxic N that deals combat
         // damage to a player causes that player to ALSO get N poison counters,
         // in addition to (not instead of) the normal effect of the damage. This
@@ -653,11 +533,6 @@ public sealed class CombatFlow
             target.AddPoisonCounters(toxic);
         }
 
-        if (CombatAbilities.HasLifelink(source) && source.Controller != null)
-        {
-            source.Controller.GainLife(intent.Amount);
-        }
-
         // CR 903.10a — track commander damage per-attacker on the defender.
         // The loss itself is NOT flipped here: it is a DEFERRED state-based
         // action (CR 704.5j) handled by CommanderDamageCheck, consistent with
@@ -667,35 +542,9 @@ public sealed class CombatFlow
         // loss on the next SBA sweep).
         if (source is Creature { IsCommander: true } && target.Commander != null)
         {
-            target.Commander.TakeCommanderDamage(source, intent.Amount);
+            target.Commander.TakeCommanderDamage(source, dealt);
         }
 
-        _bus.Publish(new CombatDamageDealtEvent(source, target, intent.Amount));
-    }
-
-    private static bool HasProtectionFromSource(ICard target, ICard source)
-    {
-        // CR 105.3 / 702.16e — a battlefield source's colour can be changed
-        // by a Layer-5 effect; use its effective colour. Non-permanent
-        // sources (instants/sorceries) have no Layer-5 colour effect, so the
-        // printed/static colour applies.
-        var sourceColors = source is Permanent perm
-            ? perm.GetEffectiveColors()
-            : Majik.Core.Cards.CardColors.GetColors(source);
-        foreach (var c in sourceColors)
-        {
-            if (Majik.Core.Rules.Protection.HasProtectionFromColor(target, c))
-                return true;
-        }
-
-        // CR 702.16e / 205.3 — protection from a creature SUBTYPE prevents
-        // combat damage from a matching source (Baneslayer Angel takes no
-        // damage from a Demon or Dragon). Reads the source's effective
-        // subtypes (Layer-4).
-        if (Majik.Core.Rules.Protection.HasProtectionFromSubtype(target, source))
-            return true;
-
-        return false;
     }
 
     private void CleanupAfterDamage(Player attacker, Player defender)

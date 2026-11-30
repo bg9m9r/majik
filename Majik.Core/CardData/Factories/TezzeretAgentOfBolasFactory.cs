@@ -240,7 +240,8 @@ public static class TezzeretAgentOfBolasFactory
             {
                 Fx.Inline("Target artifact becomes a 5/5 artifact creature", rc =>
                 {
-                    if (effects == null) return default;
+                    var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                    if (effectsInPlay == null) return default;
                     var target = (rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
                         ? rc.ChosenTargets[0][0] as Permanent
                         : null)
@@ -256,9 +257,9 @@ public static class TezzeretAgentOfBolasFactory
                     // Wire the target to consult the layer system so the Layer-4
                     // Creature grant + Layer-7b 5/5 surface at GetPower /
                     // GetToughness.
-                    target.ActiveEffects = effects;
-                    effects.Register(new TezzeretAnimateArtifactEffect(target));
-                    effects.Register(new TezzeretSetBasePTEffect(
+                    target.ActiveEffects = effectsInPlay;
+                    effectsInPlay.Register(new TezzeretAnimateArtifactEffect(target));
+                    effectsInPlay.Register(new TezzeretSetBasePTEffect(
                         target, AnimateBasePower, AnimateBaseToughness));
                     return default;
                 }),
@@ -351,6 +352,7 @@ public sealed class TezzeretAnimateArtifactEffect : ContinuousEffect
     public TezzeretAnimateArtifactEffect(Permanent target)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
     }
 
     /// <summary>The artifact being animated.</summary>
@@ -399,6 +401,7 @@ public sealed class TezzeretSetBasePTEffect : ContinuousEffect
     public TezzeretSetBasePTEffect(Permanent target, int power, int toughness)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
         NewPower = power;
         NewToughness = toughness;
     }

@@ -208,16 +208,12 @@ public static class NecrodominanceFactory
             },
             effects: new IEffect[]
             {
-                new Effect(
+                Effect.WithContext(
                     "Necrodominance: exile top of library + grant cast-from-exile until EOT",
-                    () =>
+                    rc =>
                     {
-                        // Necrodominance only functions while on the battlefield
-                        // (CR 113.6). Guard the effect body too — the cost
-                        // payment has already happened by the time we reach
-                        // here, but a destroyed Necrodominance shouldn't be
-                        // able to keep dredging cards in response.
-                        if (card.Zone != ZoneType.Battlefield) return;
+                        var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
+                        // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                         var top = owner.Zones.Library.GetCards().FirstOrDefault();
                         if (top == null)
@@ -242,7 +238,7 @@ public static class NecrodominanceFactory
                         // next Cleanup step. No bus → no auto-revocation
                         // (factory was built shape-only; callers manage EOT
                         // manually).
-                        if (eventBus == null) return;
+                        if (eventBusInPlay == null) return;
 
                         Action<StepStartedEvent>? handler = null;
                         handler = (e) =>
@@ -250,9 +246,9 @@ public static class NecrodominanceFactory
                             if (e.StepType != StepStateType.Cleanup) return;
                             permission.Revoke();
                             activeCasts.Remove(permission);
-                            if (handler != null) eventBus.Unsubscribe(handler);
+                            if (handler != null) eventBusInPlay.Unsubscribe(handler);
                         };
-                        eventBus.Subscribe(handler);
+                        eventBusInPlay.Subscribe(handler);
                     }),
             });
 
@@ -288,7 +284,7 @@ public static class NecrodominanceFactory
             "Necrodominance: you may pay any amount of life, then draw that many cards",
             async (ResolutionContext ctx) =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 var controller = card.Controller;
                 if (controller == null) return;
 

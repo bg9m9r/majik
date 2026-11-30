@@ -84,7 +84,7 @@ public sealed class PhyrexianManaAlternativeCost : IAlternativeCost
         // below zero before SBAs run; this is the spell-cast-time check.
         // (CR 118.4 allows paying life that would make total ≤0 only via
         // replacement effects; we keep the conservative gate.)
-        if (LifeCost > 0 && caster.LifeTotal < LifeCost) return false;
+        if (!Majik.Core.Rules.LifePayment.CanPay(caster, LifeCost)) return false;
         return true;
     }
 
@@ -109,7 +109,7 @@ public sealed class PhyrexianManaAlternativeCost : IAlternativeCost
         // Re-emit the cost as a string with phyrexian pips dropped, then
         // re-parse — avoids depending on ManaCost's internal ctor.
         var sb = new System.Text.StringBuilder();
-        if (printed.HasX) sb.Append("{X}");
+        sb.Append(Repeat("{X}", printed.XSymbols));
         if (printed.Generic > 0) sb.Append('{').Append(printed.Generic).Append('}');
         sb.Append(Repeat("{W}", printed.White));
         sb.Append(Repeat("{U}", printed.Blue));

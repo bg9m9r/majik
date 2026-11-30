@@ -229,11 +229,7 @@ public static class MausoleumWandererFactory
         // ----------------------------------------------------------------
         var counterEffect = new Effect(
             "Mausoleum Wanderer — sac self, then counter target instant or sorcery unless its controller pays {X}",
-            ctx =>
-            {
-                ResolveCounterActivation(ctx, card, owner, stack, eventBus);
-                return ValueTask.CompletedTask;
-            });
+            ctx => ResolveCounterActivationAsync(ctx, card, owner, ResolvingGame.Stack(ctx, stack), ResolvingGame.EventBus(ctx, eventBus)));
 
         var ability = new ActivatedAbility(
             source: card,
@@ -272,7 +268,7 @@ public static class MausoleumWandererFactory
 
     // --- Sac + counter-unless-pay-X (CR 113.3b / 701.5 / 202.3b) ---------
 
-    private static void ResolveCounterActivation(
+    private static async ValueTask ResolveCounterActivationAsync(
         ResolutionContext ctx,
         Creature card,
         Player owner,
@@ -296,7 +292,7 @@ public static class MausoleumWandererFactory
         var spell = ResolveTargetSpell(ctx);
         if (spell == null) return;
 
-        if (ControllerPaidX(spell, x))
+        if (await ControllerPaidXAsync(spell, x, ctx).ConfigureAwait(false))
         {
             // Controller paid — spell is NOT countered.
             return;
@@ -332,12 +328,11 @@ public static class MausoleumWandererFactory
         return spell;
     }
 
-    private static bool ControllerPaidX(ISpell spell, int x)
+    private static ValueTask<bool> ControllerPaidXAsync(ISpell spell, int x, ResolutionContext ctx)
     {
-        // CR 118.4 — controller may pay {X}. v1 auto-pays when mana is
-        // available (same posture as Cursecatcher / Daze / Mana Leak).
-        if (x <= 0) return false;
-        if (spell.Controller is null) return false;
-        return spell.Controller.PayMana(ManaCost.Zero.AddGenericCost(x));
+        // CR 118.4 — the controller may pay {X}, through the one resolution
+        // payment (#3952). X = 0 (a 0-power bearer) is "pay {0}": paid.
+        return Majik.Core.Primitives.PayUnlessCounterRider.TryPayUnlessAsync(
+            spell, ManaCost.Zero.AddGenericCost(Math.Max(0, x)), ctx);
     }
 }

@@ -116,9 +116,9 @@ public static class BastionOfRemembranceFactory
         //   "When this enchantment enters, create a 1/1 white Human
         //    Soldier creature token."
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 white Human Soldier creature token",
-            () => CreateHumanSoldierToken(card.Controller ?? owner, zoneService));
+            rc => CreateHumanSoldierToken(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,

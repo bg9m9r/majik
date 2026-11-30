@@ -141,12 +141,12 @@ public static class SaheeliSublimeArtificerFactory
             ReferenceEquals(e.Spell.Controller, saheeli.Controller ?? owner)
             && !e.Spell.Card.HasType(CardType.Creature));
 
-        var servoEffect = new Effect(
+        var servoEffect = Effect.WithContext(
             $"{CardName}: create 1/1 colourless Servo artifact creature token (whenever you cast a noncreature spell)",
-            () =>
+            ctx =>
             {
                 var controller = saheeli.Controller ?? owner;
-                CreateServoToken(controller, zones);
+                CreateServoToken(controller, ResolvingGame.Zones(ctx, zones));
             });
 
         var servoTrigger = new TriggeredAbility(
@@ -168,22 +168,32 @@ public static class SaheeliSublimeArtificerFactory
         // Shifting Woodland, with an extra Artifact stamp so a copy of a
         // non-artifact creature stays an artifact.
         // ----------------------------------------------------------------
-        saheeli.AddAbility(new LoyaltyAbility(saheeli, -2, () =>
+        // #3919 — both targets are chosen as the ability is activated (CR
+        // 602.2b), the second distinct from the first; the resolvers are the
+        // legacy direct-activation fallback.
+        saheeli.AddAbility(TargetedLoyalty.Create(saheeli, -2,
+            new[]
+            {
+                LoyaltyTarget.Permanent("Target artifact you control", BotIntent.None,
+                    (p, you) => p.HasType(CardType.Artifact) && ReferenceEquals(p.Controller, you)),
+                LoyaltyTarget.Permanent("becomes a copy of another target artifact or creature you control", BotIntent.None,
+                    (p, you) => (p.HasType(CardType.Artifact) || p.HasType(CardType.Creature)) && ReferenceEquals(p.Controller, you)),
+            },
+            (rc, slots) =>
         {
-            var target = copyTargetResolver?.Invoke();
-            var copySource = copySourceResolver?.Invoke();
-            if (target == null || copySource == null) return;
+            if (slots[0].Count == 0 || slots[1].Count == 0) return;
+            var target = (Permanent)slots[0][0];
+            var copySource = (Permanent)slots[1][0];
             if (ReferenceEquals(target, copySource)) return; // "another target"
-            if (target.Zone != ZoneType.Battlefield) return;
-            if (copySource.Zone != ZoneType.Battlefield) return;
-            if (effects == null) return;
+            var layers = effects ?? target.ActiveEffects;
+            if (layers == null) return;
 
             // CR 707.2 — becomes a copy in place until end of turn. RegisterCopy
             // also mirrors the source's printed non-keyword activated/triggered
             // abilities onto the target (re-instantiated bound to it; CR 707.2),
             // dropped at the cleanup step alongside the copy.
             CopyCharacteristicsEffect.RegisterCopy(
-                effects,
+                layers,
                 target,
                 copySource,
                 abilityRebind: CopyCharacteristicsEffect.DefaultAbilityRebind,
@@ -197,9 +207,15 @@ public static class SaheeliSublimeArtificerFactory
             // its identical rider — here paired with expiresAtEndOfTurn so the
             // Artifact stamp drops at the same cleanup step as the copy
             // (CR 514.2).
-            effects.Register(new AddCardTypeEffect(
+            layers.Register(new AddCardTypeEffect(
                 target, CardType.Artifact, expiresAtEndOfTurn: true));
-        }));
+        },
+            () => new IEnumerable<object>?[]
+            {
+                copyTargetResolver?.Invoke() is { } t ? new object[] { t } : null,
+                copySourceResolver?.Invoke() is { } s ? new object[] { s } : null,
+            },
+            distinct: true));
 
         return saheeli;
     }

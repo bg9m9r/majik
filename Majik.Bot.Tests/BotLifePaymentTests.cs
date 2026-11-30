@@ -1,0 +1,163 @@
+using FluentAssertions;
+using Majik.Bot;
+using Majik.Core.Players;
+using Majik.Core.Players.Agents;
+using Xunit;
+
+namespace Majik.Bot.Tests;
+
+/// <summary>
+/// #3925 — CR 119.4 lets a player pay their last life, and they then lose
+/// (CR 704.5a). The bot accepts a "pay N life" offer only when it survives it.
+/// </summary>
+public sealed class BotLifePaymentTests
+{
+    [Theory]
+    [InlineData(20, true)]
+    [InlineData(3, true)]
+    [InlineData(2, false)] // paying 2 at 2 life loses the game
+    [InlineData(1, false)]
+    public async Task ShockLandOffer_IsDeclined_WhenPayingWouldLose(int life, bool pays)
+    {
+        var self = new Player("Bot", startingLife: life);
+        var agent = new BotPlayerAgent(self, new BotConfig("Burn"));
+
+        var answer = await agent.ChooseYesNoAsync(null, "Pay 2 life for Sacred Foundry to enter untapped?", "Sacred Foundry");
+
+        answer.Should().Be(pays);
+    }
+
+    [Fact]
+    public async Task AYesNoThatIsNotAPayment_IsStillAccepted()
+    {
+        var agent = new BotPlayerAgent(new Player("Bot", startingLife: 1), new BotConfig("Burn"));
+        (await agent.ChooseYesNoAsync(null, "Search your library for a basic land card?", null)).Should().BeTrue();
+    }
+
+    /// <summary>The rule is the same for every seat (CR 119.4); the bot's
+    /// refusal is its own policy over the engine's offers.</summary>
+    [Theory]
+    [InlineData(20, false)]
+    [InlineData(8, false)]
+    [InlineData(7, true)]  // paying 7 at 7 life loses the game
+    public void Griselbrand_PayingSevenLife_IsLegal_TheBotRefusesItOnlyWhenLethal(int life, bool refuses)
+    {
+        var self = new Player("Bot", startingLife: life);
+        var griselbrand = Majik.Core.CardData.Factories.GriselbrandFactory.Create(self);
+        var ability = griselbrand.Abilities.OfType<Majik.Core.Abilities.ActivatedAbility>().Single();
+        var action = new Majik.Core.Players.Agents.PriorityAction.ActivateAbility(ability, Array.Empty<object>());
+
+        Majik.Core.Rules.LifePayment.CanPay(self, 7).Should().BeTrue("CR 119.4: the rule does not depend on who is seated");
+        Majik.Core.Players.Agents.BotLifePolicy.LifePaidBy(action).Should().Be(7);
+        Majik.Core.Players.Agents.BotLifePolicy.Refuses(action, self).Should().Be(refuses);
+    }
+
+    private static Majik.Core.Cards.Land Basic(Player p, string name)
+    {
+        var land = (Majik.Core.Cards.Land)Majik.Core.CardData.NamedCardFactory.Create(name, p);
+        land.ChangeController(p);
+        p.Zones.Battlefield.AddCard(land);
+        return land;
+    }
+
+    private static Majik.Core.Players.Agents.PriorityAction.CastSpell Cast(Player p, string name)
+    {
+        var card = Majik.Core.CardData.NamedCardFactory.Create(name, p);
+        p.Zones.Hand.AddCard(card);
+        return new Majik.Core.Players.Agents.PriorityAction.CastSpell(card, Array.Empty<object>());
+    }
+
+    /// <summary>
+    /// #3885 review — the bot's life policy counts the Phyrexian life its
+    /// payment would need (CR 107.4f, 119.4): the fewest pips its mana cannot
+    /// pay, 2 life each. At exactly that life the cast is refused before it is
+    /// tried; the payment itself never pays a lethal split left to it, so the
+    /// cast was reversed before (Prowess seed 30 at 2 life, Rhinos seed 25 at 4).
+    /// </summary>
+    [Theory]
+    [InlineData("Gut Shot", 2, 0, true)]      // {R/P}: 2 life at 2
+    [InlineData("Gut Shot", 3, 0, false)]
+    [InlineData("Gut Shot", 2, 1, false)]     // a Mountain pays {R}
+    [InlineData("Dismember", 4, 1, true)]     // {1}{B/P}{B/P}: 4 life at 4
+    [InlineData("Dismember", 5, 1, false)]
+    public void PhyrexianCast_AtExactlyTheLifeNeeded_IsRefused(string spell, int life, int mountains, bool refuses)
+    {
+        var self = new Player("Bot", startingLife: life);
+        var opponent = new Player("Human", 20);
+        for (var i = 0; i < mountains; i++) Basic(self, "Mountain");
+        var cast = Cast(self, spell);
+
+        var needed = Majik.Core.Players.Agents.BotLifePolicy.PhyrexianLifeNeeded(cast, self, new[] { self, opponent });
+        Majik.Core.Players.Agents.BotLifePolicy.Refuses(cast, self, new[] { self, opponent }).Should().Be(refuses,
+            $"the payment would need {needed} life at {life} life");
+    }
+
+    [Fact]
+    public void PhyrexianCast_LifeNeeded_IsTheFewestPipsTheManaCannotPay()
+    {
+        var self = new Player("Bot", startingLife: 20);
+        Basic(self, "Swamp");
+        Basic(self, "Mountain");
+        var cast = Cast(self, "Dismember");
+
+        Majik.Core.Players.Agents.BotLifePolicy.PhyrexianLifeNeeded(cast, self, new[] { self })
+            .Should().Be(2, "the Mountain pays {1}, the Swamp one {B/P}, life the other");
+    }
+
+    /// <summary>
+    /// #3885 review — the bot's chosen sources for a Phyrexian cost are
+    /// checked by the engine's resolver: sources that cannot pay are replaced
+    /// by auto-pay (here the Mountain pays {R/P}), never sent as they are.
+    /// </summary>
+    [Fact]
+    public async Task BotSources_ThatCannotPayAPhyrexianCost_AreReplacedByAutoPay()
+    {
+        var scenario = new Helpers.BotTestScenario();
+        var forest = Basic(scenario.Self, "Forest");
+        Basic(scenario.Self, "Mountain");
+        var agent = new BotPlayerAgent(scenario.Self, new PickStrategy([forest]));
+
+        var answer = await agent.ChooseManaSourcesAsync(scenario.Context, Majik.Core.ValueObjects.ManaCost.Parse("{R/P}"));
+
+        answer.Sources.Should().BeEmpty("a Forest cannot pay {R/P}; auto-pay pays it with the Mountain");
+        // An empty answer is auto-pay: the engine picks the sources.
+        var resolver = new Majik.Core.Costs.ManaPaymentResolver();
+        resolver.TryAutoSelectSources(scenario.Self, Majik.Core.ValueObjects.ManaCost.Parse("{R/P}"), out var paid).Should().BeTrue();
+        resolver.Pay(scenario.Self, Majik.Core.ValueObjects.ManaCost.Parse("{R/P}"), paid).Should().BeTrue();
+        scenario.Self.LifeTotal.Should().Be(20, "mana pays the pip when the sources can");
+    }
+
+    [Fact]
+    public async Task BotSources_ThatPay_AreKept()
+    {
+        var scenario = new Helpers.BotTestScenario();
+        var mountain = Basic(scenario.Self, "Mountain");
+        Basic(scenario.Self, "Mountain");
+        var agent = new BotPlayerAgent(scenario.Self, new PickStrategy([mountain]));
+
+        var answer = await agent.ChooseManaSourcesAsync(scenario.Context, Majik.Core.ValueObjects.ManaCost.Parse("{R/P}"));
+
+        answer.Sources.Should().Equal(mountain);
+    }
+
+    /// <summary>The live heuristic, except that it names
+    /// <paramref name="sources"/> for every mana payment.</summary>
+    private sealed class PickStrategy(IReadOnlyList<Majik.Core.Cards.ICard> sources) : IBotStrategy
+    {
+        private readonly Majik.Bot.Heuristic.HeuristicStrategy _h = new(new BotConfig(ArchetypeName: "Burn"));
+
+        public Majik.Core.Players.Agents.PriorityAction PickPriorityAction(Majik.Core.Game.GameContext ctx, Player self) => _h.PickPriorityAction(ctx, self);
+        public MulliganDecision PickMulligan(IReadOnlyList<Majik.Core.Cards.ICard> hand, int mulligansTaken) => _h.PickMulligan(hand, mulligansTaken);
+        public IReadOnlyList<Majik.Core.Cards.ICard> PickCardsToBottom(IReadOnlyList<Majik.Core.Cards.ICard> hand, int countToBottom) => _h.PickCardsToBottom(hand, countToBottom);
+        public IReadOnlyList<object> PickTargets(Majik.Core.Game.GameContext ctx, Player self, TargetRequest request) => _h.PickTargets(ctx, self, request);
+        public int PickX(Majik.Core.Game.GameContext ctx, Player self) => _h.PickX(ctx, self);
+        public int PickMode(Majik.Core.Game.GameContext ctx, Player self, IReadOnlyList<string> modes) => _h.PickMode(ctx, self, modes);
+        public Majik.Core.Players.Agents.ManaPayment PickMana(Majik.Core.Game.GameContext ctx, Player self, Majik.Core.ValueObjects.ManaCost cost) => new(sources);
+        public CombatPlan PickAttackers(Majik.Core.Game.GameContext ctx, Player self, IReadOnlyList<Majik.Core.Cards.Creature> eligible) => _h.PickAttackers(ctx, self, eligible);
+        public BlockPlan PickBlockers(Majik.Core.Game.GameContext ctx, Player self, IReadOnlyList<Majik.Core.Cards.Creature> attackers, IReadOnlyList<Majik.Core.Cards.Creature> eligible) => _h.PickBlockers(ctx, self, attackers, eligible);
+        public IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility> OrderTriggers(Majik.Core.Game.GameContext ctx, IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility> mine) => _h.OrderTriggers(ctx, mine);
+        public Majik.Core.Keywords.ScryAction.ScryDecision PickScry(Majik.Core.Game.GameContext? ctx, Player self, IReadOnlyList<Majik.Core.Cards.ICard> peeked) => _h.PickScry(ctx, self, peeked);
+        public Majik.Core.Keywords.SurveilAction.SurveilDecision PickSurveil(Majik.Core.Game.GameContext? ctx, Player self, IReadOnlyList<Majik.Core.Cards.ICard> peeked) => _h.PickSurveil(ctx, self, peeked);
+        public Majik.Core.Cards.ICard? PickLibraryCard(Majik.Core.Game.GameContext? ctx, Player self, IReadOnlyList<Majik.Core.Cards.ICard> candidates, string kindLabel) => _h.PickLibraryCard(ctx, self, candidates, kindLabel);
+    }
+}

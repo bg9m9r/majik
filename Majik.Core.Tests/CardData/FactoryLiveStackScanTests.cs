@@ -25,11 +25,12 @@ public class FactoryLiveStackScanTests
     // Issue 3594: effects that need the stack and capture a null one.
     private static readonly string[] KnownCapturedNullStack =
     {
-        "BoromirWardenOfTheTowerFactory", "CursecatcherFactory", "GlenElendraArchmageFactory",
-        "HydroelectricSpecimenFactory", "KozilekTheGreatDistortionFactory", "MagesAttendantFactory",
-        "MuckDrubbFactory", "NimbleObstructionistFactory", "PyromancerAscensionFactory",
-        "SeaGateStormcallerFactory", "UnsettledMarinerFactory", "VenserShaperSavantFactory",
-        "VexingBaubleFactory", "VoiceOfResurgenceFactory",
+        // #3952 fixed Cursecatcher, Mage's Attendant and Unsettled Mariner.
+        // #4001 fixed Boromir, Glen Elendra Archmage, Kozilek, Muck Drubb,
+        // Nimble Obstructionist, Pyromancer Ascension, Sea Gate Stormcaller and
+        // Vexing Bauble: their effects read the resolving game's stack.
+        "HydroelectricSpecimenFactory", "VenserShaperSavantFactory",
+        "VoiceOfResurgenceFactory",
     };
 
     // Issue 3593: storm and other turn-state readers that capture a null one.

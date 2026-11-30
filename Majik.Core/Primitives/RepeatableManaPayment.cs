@@ -30,79 +30,38 @@ namespace Majik.Core.Primitives;
 /// </para>
 ///
 /// <para>
-/// On each iteration it asks the controller's agent whether to pay the cost
-/// again (<see cref="IPlayerAgent.ChooseYesNoAsync(string,BotIntent,System.Threading.CancellationToken)"/>),
-/// then — only if they say yes AND can actually afford it — drains the mana via
-/// <see cref="Player.PayMana"/>. Affordability is pre-checked against a
-/// non-destructive copy of the pool (CR 601.2g — no half-payment leaks) before
-/// the prompt, so a "yes" that can't be paid simply ends the loop rather than
-/// leaving the pool inconsistent. The accumulated count N is returned for the
-/// resolving effect to scale on.
+/// Each payment is <see cref="ResolutionPayment"/> (#3952): the controller is
+/// asked again while they can pay from their pool and untapped mana sources
+/// (CR 605.3a), and each "yes" is followed by the mana prompt. The count of
+/// payments is returned for the resolving effect to scale on.
 /// </para>
 /// </summary>
 public static class RepeatableManaPayment
 {
     /// <summary>
-    /// Prompt the controller's agent to pay <paramref name="perPaymentCost"/>
-    /// any number of times and return how many times it was actually paid.
-    ///
-    /// <para>Returns 0 when no agent / game context is wired (shape-only
-    /// resolution), when the controller can't afford a single payment, or when
-    /// the agent declines the first prompt.</para>
+    /// Ask <paramref name="controller"/> to pay <paramref name="perPaymentCost"/>
+    /// any number of times; returns how many times it was paid. 0 with no live
+    /// game or seat (shape-only resolution).
     /// </summary>
-    /// <param name="controller">The player who pays (CR 117.1 — the resolving
-    /// ability's controller). Their <see cref="Player.ManaPool"/> is drained.</param>
-    /// <param name="agent">The deciding agent. Null ⇒ the optional payment is
-    /// declined by default (0 — no count, no mana spent).</param>
-    /// <param name="game">Live game context handed to the agent's prompt. Null
-    /// ⇒ no live decision surface ⇒ 0.</param>
-    /// <param name="perPaymentCost">The mana cost of a single payment
-    /// (Bloodthirsty Adversary — {2}{R}).</param>
-    /// <param name="promptText">The yes/no question shown to the agent each
-    /// iteration ("Pay {2}{R} again?").</param>
-    /// <param name="intent">Heuristic intent the default bot uses to answer the
-    /// yes/no. Defaults to <see cref="BotIntent.Reanimate"/> | <see cref="BotIntent.Buff"/>
-    /// — paying scales an upside (graveyard recursion + counters), so the
-    /// no-policy bot opts in while it can afford to.</param>
-    /// <param name="maxPayments">Safety ceiling on the loop (default 64) so a
-    /// pathological always-yes agent against an unbounded pool can't spin
-    /// forever. Real games are bounded by available mana long before this.</param>
+    /// <param name="benefit">What each payment does, for the question
+    /// ("put a +1/+1 counter on Bloodthirsty Adversary").</param>
     public static async System.Threading.Tasks.ValueTask<int> PromptAsync(
         Player controller,
-        IPlayerAgent? agent,
-        Majik.Core.Game.GameContext? game,
+        ICard source,
         ManaCost perPaymentCost,
-        string promptText,
+        string benefit,
+        Majik.Core.Abilities.ResolutionContext ctx,
         BotIntent intent = BotIntent.Reanimate | BotIntent.Buff,
-        int maxPayments = 64,
-        System.Threading.CancellationToken ct = default)
+        int maxPayments = 64)
     {
         ArgumentNullException.ThrowIfNull(controller);
         ArgumentNullException.ThrowIfNull(perPaymentCost);
-        ArgumentNullException.ThrowIfNull(promptText);
+        ArgumentNullException.ThrowIfNull(ctx);
 
         // No live decision surface ⇒ the optional payment is declined (0).
-        if (agent == null || game == null) return 0;
+        if (ctx.Game == null || ResolutionPayment.AgentFor(controller, ctx) == null) return 0;
 
-        var count = 0;
-        while (count < maxPayments)
-        {
-            // CR 601.2g — only offer the payment when it can actually be made.
-            // Non-destructive affordability probe against a copy of the pool.
-            var (_, affordable) = controller.ManaPool.Pay(perPaymentCost);
-            if (!affordable) break;
-
-            var again = await agent
-                .ChooseYesNoAsync(promptText, intent, ct)
-                .ConfigureAwait(false);
-            if (!again) break;
-
-            // Commit the payment. PayMana re-checks affordability and only
-            // drains on success; the probe above means it succeeds here.
-            if (!controller.PayMana(perPaymentCost)) break;
-            count++;
-        }
-
-        return count;
+        var offer = PaymentOffer.MayPay(controller, perPaymentCost, source, benefit, intent);
+        return await ResolutionPayment.PayRepeatedlyAsync(offer, ctx, maxPayments).ConfigureAwait(false);
     }
 }

@@ -126,9 +126,9 @@ public static class ArchonOfCrueltyFactory
         TriggeredAbility? attackTrigger = null;
 
         IEffect BuildEffect(Func<TriggeredAbility?> getTrigger, string label) =>
-            new Effect(
+            Effect.WithContext(
                 $"{CardName}: {label} — target opponent sacs creature/planeswalker, discards, loses {LifeSwing}; you draw, gain {LifeSwing}",
-                () => ResolveTriggerBody(getTrigger(), card, owner, targetAgent, eventBus));
+                rc => ResolveTriggerBody(getTrigger(), card, owner, targetAgent, ResolvingGame.EventBus(rc, eventBus)));
 
         // ----------------------------------------------------------------
         // ETB trigger — "Whenever this creature enters, …"
@@ -218,8 +218,9 @@ public static class ArchonOfCrueltyFactory
     {
         // CR 101.1 / 305.1 — "creature or planeswalker" = battlefield permanents
         // with CardType.Creature OR CardType.Planeswalker controlled by opponent.
-        var sacCandidates = opponent.Zones.Battlefield.GetCards()
-            .Where(c => c.HasType(CardType.Creature) || c.HasType(CardType.Planeswalker))
+        // CR 701.21a — every such permanent the opponent controls, whoever owns it.
+        var sacCandidates = SacrificeChoice.Eligible(opponent,
+                c => c.HasType(CardType.Creature) || c.HasType(CardType.Planeswalker))
             .Cast<ICard>()
             .ToList();
         if (sacCandidates.Count == 0) return; // no-op for this step only.
@@ -249,7 +250,7 @@ public static class ArchonOfCrueltyFactory
         if (targetAgent == null) return sacCandidates[0];
 
         var pick = targetAgent
-            .ChooseFromBattlefieldAsync(opponent, sacCandidates, BotIntent.Removal)
+            .ChooseFromBattlefieldAsync(opponent, sacCandidates, BotIntent.Sacrifice)
             .GetAwaiter().GetResult();
 
         if (pick == null

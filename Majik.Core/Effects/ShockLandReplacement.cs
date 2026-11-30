@@ -38,6 +38,9 @@ public sealed class ShockLandReplacement : IReplacementEffect<ZoneMoveIntent>
     public bool OneShot => false;
     public object? Tag => this;
 
+    /// <summary>#3929 — "you may pay 2 life": a player's choice.</summary>
+    public bool RequiresChoice => true;
+
     public bool Applies(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
         ReferenceEquals(intent.Card, _land)
         && intent.ToZone == ZoneType.Battlefield
@@ -90,7 +93,7 @@ public sealed class ShockLandReplacement : IReplacementEffect<ZoneMoveIntent>
 
         // CR 119.4 deferral — refuse the auto-suicide. At low life the
         // production replacement never prompts and always enters tapped.
-        if (controller.LifeTotal <= 2)
+        if (!Majik.Core.Rules.LifePayment.CanPay(controller, 2))
         {
             return intent with { EntersTapped = true };
         }

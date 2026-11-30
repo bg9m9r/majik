@@ -121,13 +121,19 @@ public class ManaPaymentSearchBoundTests
     }
 
     [Fact]
-    public void HybridAndPhyrexianCosts_AreNotAutoPaid_ThePlayerChoosesAtThePrompt()
+    public void HybridCosts_AreAutoPaidByAHalf_PhyrexianCostsWithManaFirst()
     {
         TwentyFiveLandBoard();
         var resolver = new ManaPaymentResolver();
 
-        resolver.TryAutoSelectSources(_alice, ManaCost.Parse("{W/U}"), out _).Should().BeFalse();
-        resolver.TryAutoSelectSources(_alice, ManaCost.Parse("{W/P}"), out _).Should().BeFalse();
+        // CR 107.4e (#3718): one source of either colour.
+        resolver.TryAutoSelectSources(_alice, ManaCost.Parse("{W/U}"), out var hybrid).Should().BeTrue();
+        hybrid.Sources.Should().HaveCount(1);
+        // CR 107.4f (#3885): auto-pay pays a Phyrexian pip with mana when it
+        // can; the player can still choose life at the prompt.
+        resolver.TryAutoSelectSources(_alice, ManaCost.Parse("{W/P}"), out var phyrexian).Should().BeTrue();
+        phyrexian.Sources.Should().HaveCount(1);
+        phyrexian.PhyrexianLife.Should().BeEmpty("mana pays the pip, so no life");
     }
 
     [Fact]

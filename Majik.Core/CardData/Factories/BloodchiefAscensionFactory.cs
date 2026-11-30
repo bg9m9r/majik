@@ -161,13 +161,16 @@ public static class BloodchiefAscensionFactory
         // and the controller gains the paired 2 life.
         // ----------------------------------------------------------------
         Player? lastDrainOpponent = null;
+        var questsLastSeen = 0;
 
         var drainEffect = new Effect(
             $"{CardName}: opponent loses 2 life; if so, you gain 2 life (paired CR 117.6)",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
-                if (card.Counters.Count(CounterType.Quest) < QuestThreshold) return; // recheck
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
+                // CR 603.4 recheck, by last known information when it has left (CR 608.2h).
+                var quests = card.Zone == ZoneType.Battlefield ? card.Counters.Count(CounterType.Quest) : questsLastSeen;
+                if (quests < QuestThreshold) return;
                 var opponent = lastDrainOpponent;
                 if (opponent == null) return;
 
@@ -184,6 +187,7 @@ public static class BloodchiefAscensionFactory
                 var graveOwner = TryGetOpponentGraveyardMove(e, card, owner);
                 if (graveOwner == null) return false;
                 lastDrainOpponent = graveOwner;
+                questsLastSeen = card.Counters.Count(CounterType.Quest);
                 return true;
             }),
             effects: new IEffect[] { drainEffect },

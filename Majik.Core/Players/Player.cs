@@ -67,6 +67,7 @@ public class Player
     /// Idempotent.</summary>
     public void MarkLost() => _hasLost = true;
 
+
     /// <summary>
     /// CR 704.5b — sticky flag: true whenever the player attempted to draw
     /// a card from an empty library. Set via
@@ -87,6 +88,29 @@ public class Player
     /// automatically.
     /// </summary>
     public int LifeLostThisTurn { get; private set; }
+
+    /// <summary>
+    /// #4023 — this player's auto-pay never chooses a mana ability that costs
+    /// their last life (Mana Confluence, a horizon land or a painland at 1
+    /// life): paying it is legal (CR 119.4) but theirs to choose, by naming
+    /// the source. Set for a seat that shows the mana prompt (a person); an
+    /// engine bot's auto-pay is unchanged and its own policy decides.
+    /// </summary>
+    public bool AutoPayKeepsLastLife { get; set; }
+
+    /// <summary>
+    /// #4115 — this player never pays its last life (or takes lethal damage)
+    /// from a mana source: such a source is not counted when the casts and
+    /// activations it can afford are offered, and it is never named. Set for
+    /// an engine bot (its policy, CR 119.4 allows the payment); a person is
+    /// offered the cast and may name the source.
+    /// </summary>
+    public bool NeverPaysLastLifeForMana { get; set; }
+
+    /// <summary>Whether <paramref name="ability"/>'s life or damage cost is
+    /// one this player declines (<see cref="NeverPaysLastLifeForMana"/>).</summary>
+    public bool DeclinesLastLifeFor(Abilities.IManaAbility ability) =>
+        NeverPaysLastLifeForMana && Abilities.ManaAbilityCosts.LifeCost(ability) is var life && life > 0 && life >= LifeTotal;
 
     /// <summary>
     /// CR 120.3 — true once this player has been dealt damage at least once
@@ -119,7 +143,22 @@ public class Player
     {
         LifeLostThisTurn = 0;
         WasDealtDamageThisTurn = false;
+        SpellsCastThisTurn = 0;
     }
+
+    /// <summary>
+    /// CR 601.2i — the number of spells this player has cast this turn. Reset
+    /// at turn start by <see cref="ResetTurnTrackers"/>, incremented by
+    /// <see cref="Game.TurnState.RecordSpellCast"/> as each cast completes.
+    /// Read where no game context is threaded: a cost rider such as Damping
+    /// Sphere's "costs {1} more for each other spell that player has cast
+    /// this turn" (CR 601.2f), which the total cost reads before the spell
+    /// being cast is counted.
+    /// </summary>
+    public int SpellsCastThisTurn { get; private set; }
+
+    /// <summary>Count one spell cast by this player this turn.</summary>
+    public void RecordSpellCast() => SpellsCastThisTurn++;
 
     /// <summary>
     /// CR 702.11 — player-hexproof query. True iff at least one active
@@ -149,16 +188,6 @@ public class Player
     public bool HasShroud =>
         Majik.Core.Rules.PlayerStaticAbilities.HasShroud(this);
 
-    /// <summary>
-    /// CR 702.16 — player-level protection from a card type. True iff at least
-    /// one active grant gives this player protection from
-    /// <paramref name="type"/> (Serra's Emissary's "You ... have protection
-    /// from the chosen card type"). A spell or ability whose source is of that
-    /// card type can't target this player, and combat/spell damage from such a
-    /// source to this player is prevented (CR 702.16e).
-    /// </summary>
-    public bool HasProtectionFromCardType(Cards.Types.CardType type) =>
-        Majik.Core.Rules.PlayerStaticAbilities.HasProtectionFromCardType(this, type);
 
     // ── CR 122 — counters on PLAYERS (poison / energy / experience / …) ──────
     //
@@ -442,10 +471,34 @@ public class Player
         Replacements = bus;
     }
 
+    /// <summary>
+    /// #4001 — the services of the game this player is seated in. A card's
+    /// abilities are shared with the bot's simulated copies of the game, so an
+    /// effect resolving there finds that copy's services through its players
+    /// (<see cref="Majik.Core.Abilities.ResolvingGame"/>), never the services
+    /// captured when the card was built. Null outside a game.
+    /// Not copied by <see cref="CloneEmpty"/>: the sandbox attaches its own.
+    /// </summary>
+    public Majik.Core.CardData.GameServices? Game { get; private set; }
+
+    /// <summary>Seat this player in a game: its services, and its
+    /// replacement bus for life and counter intents.</summary>
+    public void AttachGame(Majik.Core.CardData.GameServices services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        Game = services;
+        AttachReplacementBus(services.Replacements);
+    }
+
     // ── CR 702.131 — Ascend / city's blessing ───────────────────────────────
 
     private bool _hasCitysBlessing;
     private IEventBus? _citysBlessingBus;
+
+    /// <summary>The game's event bus attached by <see cref="AttachEventBus"/>,
+    /// for an effect that has no other handle on it (proliferate's
+    /// <see cref="CounterAddedEvent"/>, CR 603.6).</summary>
+    internal IEventBus? AttachedEventBus => _citysBlessingBus;
 
     /// <summary>
     /// CR 702.131c — once the player has had 10 or more permanents at the
@@ -767,8 +820,35 @@ public class Player
         return consumed;
     }
 
+    /// <summary>The spend a mana ability's cost is paid under while it is
+    /// being paid (<see cref="PayingManaAbilityCost"/>); null otherwise.</summary>
+    private Mana.ManaSpendContext? _manaAbilityCostSpend;
+
     /// <summary>
-    /// Pay mana from the player's mana pool.
+    /// #4094 — CR 106.4, 106.6, 605.3a: while a mana ability's cost is paid,
+    /// <see cref="PayMana"/> spends only mana that may be spent on an ability
+    /// of <paramref name="source"/>: mana restricted to a spell (Cavern of
+    /// Souls' coloured mana for a creature spell) stays in the pool. Every
+    /// mana ability's cost payer runs inside this scope
+    /// (<see cref="Abilities.ManaAbility.Activate"/>), so no card's payer has
+    /// to know about restrictions.
+    /// </summary>
+    internal IDisposable PayingManaAbilityCost(Cards.ICard? source)
+    {
+        var previous = _manaAbilityCostSpend;
+        _manaAbilityCostSpend = Mana.ManaSpendContext.ForAbilityCost(source);
+        return new RestoreManaAbilityCostSpend(this, previous);
+    }
+
+    private sealed class RestoreManaAbilityCostSpend(Player player, Mana.ManaSpendContext? previous) : IDisposable
+    {
+        public void Dispose() => player._manaAbilityCostSpend = previous;
+    }
+
+    /// <summary>
+    /// Pay mana from the player's mana pool. While a mana ability's cost is
+    /// paid (<see cref="PayingManaAbilityCost"/>), only mana that may be spent
+    /// on that ability pays (CR 106.4).
     /// </summary>
     public bool PayMana(ValueObjects.ManaCost cost)
     {
@@ -780,6 +860,11 @@ public class Player
         if (_hasLost)
         {
             return false;
+        }
+
+        if (_manaAbilityCostSpend is { } abilitySpend)
+        {
+            return PayManaUnderSpendContext(cost, abilitySpend);
         }
 
         var (newPool, success) = _manaPool.Pay(cost);
@@ -1060,8 +1145,11 @@ public class Player
         clone._hasLost = _hasLost;
         clone.TriedToDrawFromEmptyLibrary = TriedToDrawFromEmptyLibrary;
         clone.LifeLostThisTurn = LifeLostThisTurn;
+        clone.SpellsCastThisTurn = SpellsCastThisTurn;
         clone.WasDealtDamageThisTurn = WasDealtDamageThisTurn;
         clone.CompanionUsedThisGame = CompanionUsedThisGame;
+        clone.AutoPayKeepsLastLife = AutoPayKeepsLastLife;
+        clone.NeverPaysLastLifeForMana = NeverPaysLastLifeForMana;
         clone.HasNoMaximumHandSizeForRestOfGame = HasNoMaximumHandSizeForRestOfGame;
         clone._hasCitysBlessing = _hasCitysBlessing;
 

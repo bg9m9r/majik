@@ -152,10 +152,11 @@ public static class ForceOfRageFactory
         // (CR 701.16 — controller's battlefield → owner's graveyard, then
         // SBA 704.5d removes the token).
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var sacEffect = new Effect(
+        var sacEffect = Effect.WithContext(
             $"{CardName} — sacrifice the three Elemental tokens at next end step",
-            () =>
+            rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 foreach (var tok in spawned)
                 {
                     if (tok.Zone != ZoneType.Battlefield) continue;
@@ -165,9 +166,9 @@ public static class ForceOfRageFactory
 
                     var bfPlayer = tok.Controller!;
                     var graveyardOwner = tok.Owner ?? caster;
-                    if (zoneService != null)
+                    if (zoneServiceInPlay != null)
                     {
-                        zoneService.MoveCard(
+                        zoneServiceInPlay.MoveCard(
                             tok, ZoneType.Battlefield, ZoneType.Graveyard, bfPlayer);
                     }
                     else

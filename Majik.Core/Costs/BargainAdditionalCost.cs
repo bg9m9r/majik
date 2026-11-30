@@ -64,12 +64,10 @@ public sealed class BargainAdditionalCost : IAdditionalCost
             .FirstOrDefault(IsBargainable);
         if (pick == null) return false;
 
-        caster.Zones.Battlefield.RemoveCard(pick);
-        // CR 111.7 — a token ceases to exist as an SBA after the sacrifice;
-        // routing it to the graveyard first matches the engine's other
-        // sacrifice paths (the SBA pass removes the token afterwards).
-        caster.Zones.Graveyard.AddCard(pick);
-        pick.SetZone(ZoneType.Graveyard);
+        // CR 701.21 / 111.7 — through the one sacrifice helper: to the
+        // graveyard (a token then ceases to exist as an SBA), and the
+        // PermanentSacrificedEvent is published (#4014 review).
+        SacrificeCostHelper.Sacrifice(caster, pick, null);
         Sacrificed = pick;
 
         if (_card is Card concrete) concrete.SetWasBargained(true);

@@ -29,7 +29,7 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="CardDefinitionLoader.FromEmbeddedResource"/> +
 /// <see cref="CardDefinitionFactory.Build"/>. The printed behaviours are
 /// layered on here — the JSON <c>AbilityDefinition</c> schema doesn't
-/// express cost reduction, protection, or cast triggers, so they live in the
+/// express cost reduction or cast triggers, so they live in the
 /// factory (same posture as <see cref="KozilekButcherOfTruthFactory"/> /
 /// <see cref="EmrakulTheAeonsTornFactory"/>).
 ///
@@ -54,15 +54,10 @@ namespace Majik.Core.CardData.Factories;
 ///   every other named factory).
 /// - <b>Trample (CR 702.19)</b>: <see cref="KeywordAbility"/>("Trample")
 ///   marker.
-/// - <b>Protection from instants (CR 702.16)</b>: shipped as a
-///   <see cref="ProtectionAbility"/> carrying a
-///   <see cref="ProtectionAbility.SpellPredicate"/> closure
-///   <c>spell =&gt; spell.Card.HasType(CardType.Instant)</c> — same surface
-///   as <see cref="EmrakulTheAeonsTornFactory"/>'s "protection from coloured
-///   spells". Targeting / damage / blocking gates that hold a live spell
-///   handle consult
-///   <see cref="Majik.Core.Rules.Protection.HasProtectionFromSpell"/>. The
-///   quality string "instants" is the discoverability / marker label.
+/// - <b>Protection from instants (CR 702.16)</b>: bound from the card data by
+///   <see cref="Majik.Core.CardData.KeywordBinder"/> (#3892) and read by
+///   <see cref="Majik.Core.Rules.Protection.IsProtectedFrom"/>. This factory
+///   adds nothing.
 ///
 /// - <b>Cast trigger — "When you cast this spell, you gain control of target
 ///   opponent during that player's next turn. After that turn, that player
@@ -114,8 +109,7 @@ public static class EmrakulThePromisedEndFactory
     /// <summary>
     /// Construct Emrakul, the Promised End owned and controlled by
     /// <paramref name="owner"/>. The graveyard-card-type cost reducer, the
-    /// Flying + Trample keyword markers, and the protection-from-instants
-    /// predicate are attached. The on-cast take-control trigger is deferred
+    /// Flying + Trample keyword markers are attached. The on-cast take-control trigger is deferred
     /// (see class xmldoc — no CR 720 ControlPlayer primitive exists yet).
     /// </summary>
     public static Creature Create(Player owner)
@@ -124,7 +118,7 @@ public static class EmrakulThePromisedEndFactory
 
         // Base shape from the embedded JSON definition (name, Legendary
         // Creature, Eldrazi subtype, {13}, 13/13). The JSON carries no
-        // abilities — the cost reducer / keywords / protection are layered
+        // abilities — the cost reducer / keywords are layered
         // on below (same posture as KozilekButcherOfTruthFactory).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
@@ -172,9 +166,6 @@ public static class EmrakulThePromisedEndFactory
         // continuous effects; we read off the card at gate time). The
         // quality string "instants" is the discoverability marker. Same
         // SpellPredicate surface as Emrakul, the Aeons Torn.
-        card.AddAbility(new ProtectionAbility(
-            "instants",
-            spellPredicate: spell => spell.Card.HasType(CardType.Instant)));
 
         // ----------------------------------------------------------------
         // Cast trigger (CR 603.1 / CR 720.1 / CR 500.7):

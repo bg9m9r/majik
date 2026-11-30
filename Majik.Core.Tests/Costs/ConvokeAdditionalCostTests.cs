@@ -114,6 +114,25 @@ public class ConvokeAdditionalCostTests
         cost.Chosen.Should().BeEquivalentTo(new[] { bear1, bear2 });
     }
 
+    [Theory]
+    // #3718 — convoke reduces generic and coloured pips; it must not drop the
+    // pips it does not reduce, or the spell is cast without paying them.
+    [InlineData("{2}{G/W}", 2, "{G/W}")]
+    [InlineData("{1}{B/R}{B/R}", 1, "{B/R}{B/R}")]
+    [InlineData("{3}{W/P}", 2, "{1}{W/P}")]
+    [InlineData("{2}{C}", 1, "{1}{C}")]
+    public void ApplyTo_KeepsHybridPhyrexianAndColorlessPips(string printed, int creatures, string expected)
+    {
+        var chord = ChordOfCallingFactory.Create(_alice);
+        var chosen = Enumerable.Range(0, creatures)
+            .Select(i => SeedCreatureOnBattlefield(_alice, $"Bear{i}", "{1}{G}")).ToArray();
+
+        var reduced = new ConvokeAdditionalCost(chord, chosen).ApplyTo(ManaCost.Parse(printed));
+
+        reduced.ToBraceString().Should().Be(ManaCost.Parse(expected).ToBraceString());
+        reduced.TotalValue.Should().Be(ManaCost.Parse(printed).TotalValue - creatures);
+    }
+
     [Fact]
     public void CanPay_AllUntappedCreaturesControlled_True()
     {

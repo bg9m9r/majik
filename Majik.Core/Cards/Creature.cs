@@ -77,6 +77,13 @@ public class Creature : Permanent
         }
     }
 
+    /// <inheritdoc/>
+    internal override void TakeOverStatusFrom(Permanent faceDown)
+    {
+        base.TakeOverStatusFrom(faceDown);
+        _damage = faceDown is Creature c ? c._damage : 0;
+    }
+
     public Creature(string name, string manaCost, int power, int toughness, IEnumerable<CardSupertype>? supertypes = null, IEnumerable<CardSubtype>? subtypes = null)
         : base(name, manaCost, new[] { CardType.Creature }, supertypes, subtypes)
     {
@@ -183,6 +190,15 @@ public class Creature : Permanent
         // filtered by RecordDamageDealt.
         RecordDamageDealt(amount);
         Damage += amount;
+
+        // #3991 — damage reaches a creature through the one damage funnel. A
+        // mark made outside it skipped the replacement bus and the source
+        // rules; it is reported so a real game flags it.
+        if (amount > 0 && Zone == Majik.Core.Zones.ZoneType.Battlefield && !Majik.Core.Effects.DamageFunnel.Dealing)
+        {
+            (Majik.Core.Events.EventBusRegistry.Get(Controller) ?? Majik.Core.Events.EventBusRegistry.Default)?.Publish(
+                new Majik.Core.Effects.DamageOutsideFunnelEvent(this, amount, Name));
+        }
     }
 
     /// <summary>

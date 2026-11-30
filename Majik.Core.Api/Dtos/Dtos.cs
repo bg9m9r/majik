@@ -127,7 +127,29 @@ public sealed record CardSnapshotDto(
     // keywords. Empty for a card with none, for a face-down permanent to a
     // player who may not look at it beyond what its face-down state grants,
     // and null only from constructions predating this field.
-    IReadOnlyList<string>? Keywords = null);
+    // #3963 — only the keywords a real-game test proves the engine enforces;
+    // the card's other printed keywords are in UnprovenKeywords instead.
+    IReadOnlyList<string>? Keywords = null,
+    // #3963 — keywords the card prints with no proof that the engine
+    // enforces them; they may work (Ward, Rebound, Living weapon, Exalted).
+    // A client shows them as printed text, not as proven keywords. Empty when
+    // every printed keyword is proven; null only from constructions
+    // predating this field.
+    IReadOnlyList<string>? UnprovenKeywords = null,
+    // #4118 — the rest of the card's characteristics (CR 109.3), as the
+    // layers currently have them on the battlefield (CR 613) and as printed
+    // elsewhere: its colours ("White", "Blue", "Black", "Red", "Green"; empty
+    // when colourless, CR 105.2c), its supertypes ("Legendary", "Basic", ...)
+    // and subtypes ("Human", "Cleric", "Forest", ...), its mana value (CR
+    // 202.3) and, for a planeswalker, its loyalty (CR 306.5b: the loyalty
+    // counters on the battlefield, the printed loyalty elsewhere). Null only
+    // from constructions predating these fields, and for a face-down
+    // permanent to a player who may not look at it (CR 708.2).
+    IReadOnlyList<string>? Colors = null,
+    IReadOnlyList<string>? Supertypes = null,
+    IReadOnlyList<string>? Subtypes = null,
+    int? ManaValue = null,
+    int? Loyalty = null);
 
 public sealed record AbilityDto(string Kind, string Description, Guid? Id = null);
 
@@ -175,7 +197,11 @@ public sealed record StackObjectDto(
     // CR 603.3, so it cannot carry the entry id; this field is the link).
     // Activated: the activated ability's id as listed on its card
     // (AbilityDto.Id), not the stack copy's. Null for a spell.
-    Guid? AbilityId = null);
+    Guid? AbilityId = null,
+    // #4118 — a spell's card (CR 112.1, 601.2a): its characteristics on the
+    // stack, as for any card. Null for an ability, and for a spell of a
+    // face-down card to a player who may not look at it.
+    CardSnapshotDto? Card = null);
 
 /// <summary>A reference to a chosen target. <see cref="Kind"/> is "Card"
 /// (<see cref="Id"/> = the card's InstanceId), "Player" (the player id) or
@@ -598,13 +624,85 @@ public sealed record AttackerBlockRuleDto(
 /// form; <c>{0}</c> when it covers everything.</param>
 /// <param name="AutoPayAvailable">Whether a <c>ChooseManaCommand</c> with no
 /// sources (auto-pay) pays the cost.</param>
+/// <param name="PayableSources">#3916 — the permanents a <c>ChooseManaCommand</c>
+/// may name: each makes mana this cost still needs through an ability whose
+/// mana may be spent on it, and naming listed sources that pay together is
+/// accepted. Naming any other permanent is refused with
+/// <see cref="Majik.Core.Api.ManaPaymentRefusedException"/>. Light only these. Empty when no
+/// named answer can pay. Null when the seat was not given the list.</param>
+/// <param name="AutoPayUnavailableReason">#3916 — when <paramref name="AutoPayAvailable"/>
+/// is false, why; null otherwise. An empty answer is then refused with it,
+/// unless no source can pay at all (the cast is then reversed).</param>
+/// <param name="PhyrexianPips">CR 107.4f — the cost's Phyrexian pips in brace
+/// form (<c>{B/P}</c>), each payable with one mana of its colour or 2 life. A
+/// <c>ChooseManaCommand</c> names the ones paid with life by index in
+/// <c>PhyrexianLifePips</c>. Null when the cost has none.</param>
+/// <param name="LifeTotal">The paying player's life total, for the life choice
+/// (CR 119.4: N life can be paid only with N or more). Null when the cost has
+/// no Phyrexian pip.</param>
+/// <param name="AutoPayCosts">#4075 — when auto-pay is available but must use a
+/// source with a cost beyond tapping (life, damage, mana), one line per such
+/// source ("Auto-pay will pay 1 life for Sunbaked Canyon"), to show before the
+/// player answers; empty when auto-pay uses only free sources. Null when the
+/// seat was not given the list, and when auto-pay is unavailable.
+/// <para>The principle behind it and <paramref name="AutoPayUnavailableReason"/>:
+/// auto-pay never spends a person's life silently. Where the person has a real
+/// choice between mana and life (a Phyrexian pip, #4042), auto-pay is
+/// unavailable and the person chooses (<c>NeedsChoice</c>); where the only
+/// alternative to paying a cost is not to pay (Sunbaked Canyon when nothing
+/// else makes {R}), auto-pay is available and announces the cost here first.
+/// When both apply, unavailable wins: this list is then null.</para></param>
 public sealed record ManaPaymentViewDto(
     Guid? StackEntryId,
     Guid SourceCardId,
     string SourceName,
     string TotalCost,
     string RemainingCost,
-    bool AutoPayAvailable);
+    bool AutoPayAvailable,
+    IReadOnlyList<ManaSourceOptionDto>? PayableSources = null,
+    ManaPaymentProblemDto? AutoPayUnavailableReason = null,
+    IReadOnlyList<string>? PhyrexianPips = null,
+    int? LifeTotal = null,
+    IReadOnlyList<string>? AutoPayCosts = null);
+
+
+/// <summary>#3916 — a permanent a mana prompt accepts as a source
+/// (<see cref="ManaPaymentViewDto.PayableSources"/>).</summary>
+/// <param name="PermanentId">The id a <c>ChooseManaCommand</c> names.</param>
+/// <param name="Name">The permanent's name.</param>
+/// <param name="Produces">What each of its mana abilities that can help makes,
+/// brace form (<c>{B}</c>, <c>{C}</c>); <c>{?}</c> for an ability whose amount
+/// is known only when it is activated.</param>
+/// <param name="SpendsPermanent">Paying with it sacrifices it (an Eldrazi
+/// Spawn, a Treasure): mark it apart from a land.</param>
+/// <param name="CostNote">What using it costs beyond tapping it, to show as it
+/// is ("Sacrifices Eldrazi Spawn"); null when nothing more.</param>
+public sealed record ManaSourceOptionDto(
+    Guid PermanentId,
+    string Name,
+    IReadOnlyList<string> Produces,
+    bool SpendsPermanent,
+    string? CostNote);
+
+/// <summary>#3916 — why auto-pay is unavailable, or why named sources were
+/// refused (<see cref="Majik.Core.Api.ManaPaymentRefusedException.Problem"/>).</summary>
+/// <param name="Kind">One of: <c>WouldSacrifice</c> (only a source that
+/// sacrifices itself can pay), <c>WouldSacrificeOrDiscard</c> (only a source
+/// whose ability sacrifices or discards something else), <c>RestrictedMana</c>
+/// (the mana may not be spent on this, CR 106.4), <c>NeedsChoice</c> (a
+/// Phyrexian pip: mana or 2 life, CR 107.4f), <c>SourceSpentByCost</c> (the
+/// permanent the cost itself taps or sacrifices, CR 602.2b),
+/// <c>TooFewSources</c>, <c>SourceCannotPay</c> (a named source cannot pay any
+/// of this), <c>SourcesDoNotPay</c> (the named sources do not pay it all),
+/// <c>LifeNotPayable</c> (the pips named to pay with life are not this cost's,
+/// or that much life cannot be paid, CR 107.4f, 119.4).
+/// New kinds may be added; show <paramref name="Text"/> for any kind.</param>
+/// <param name="PermanentIds">The permanents it is about, to highlight; may be empty.</param>
+/// <param name="Text">To show as it is.</param>
+public sealed record ManaPaymentProblemDto(
+    string Kind,
+    IReadOnlyList<Guid> PermanentIds,
+    string Text);
 
 /// <summary>One mode on <see cref="PromptDto.ModeOptions"/>.</summary>
 /// <param name="Index">Zero-based printed index; the value <c>ChooseModeCommand.ModeIndex</c> accepts.</param>
@@ -717,10 +815,26 @@ public sealed record AbilityRefDto(Guid PermanentInstanceId, Guid AbilityId, str
 /// <c>ChooseDamageDivisionCommand</c> so the engine maps the amounts to the
 /// right slot regardless of UI row order.
 /// </summary>
+/// <para>
+/// #4125 — also the combat damage division prompt (CR 510.1c-d, 702.19b),
+/// with <see cref="Combat"/> true: a creature blocked by two or more
+/// creatures, blocking two or more, or trampling past lethal. There each
+/// amount may be 0 (<see cref="MinimumPerTarget"/> is 0), the amounts sum to
+/// <see cref="TotalDamage"/>, and with <see cref="Trample"/> the last target
+/// (the player, planeswalker or battle attacked) may get damage only when
+/// every other target has at least its
+/// <see cref="DamageDivisionTargetDto.LethalDamage"/>. Each target's
+/// <see cref="DamageDivisionTargetDto.SuggestedAmount"/> is the engine's
+/// default division, a ready answer. An illegal answer is replaced by that
+/// default.
+/// </para>
 public sealed record DamageDivisionViewDto(
     string SourceCardName,
     int TotalDamage,
-    IReadOnlyList<DamageDivisionTargetDto> Targets);
+    IReadOnlyList<DamageDivisionTargetDto> Targets,
+    bool Combat = false,
+    bool Trample = false,
+    int MinimumPerTarget = 1);
 
 /// <summary>
 /// One chosen damage-division target surfaced on
@@ -729,9 +843,16 @@ public sealed record DamageDivisionViewDto(
 /// target, the <c>Player.Id</c>. <see cref="Name"/> is the human-readable
 /// label the portal renders next to the numeric input.
 /// </summary>
+/// On a combat prompt (#4125) <see cref="LethalDamage"/> is the damage lethal
+/// to a creature target (CR 702.19b; deathtouch makes it 1), null for the
+/// player, planeswalker or battle attacked, and <see cref="SuggestedAmount"/>
+/// is the engine's default amount for this target. Both are null on a
+/// spell's division prompt.
 public sealed record DamageDivisionTargetDto(
     Guid TargetId,
-    string Name);
+    string Name,
+    int? LethalDamage = null,
+    int? SuggestedAmount = null);
 
 /// <summary>
 /// CR 700.6 / 701.x — per-prompt body for a generic declarative choice

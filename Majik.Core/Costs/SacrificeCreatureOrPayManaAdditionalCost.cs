@@ -1,6 +1,7 @@
 using Majik.Core.Cards;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Core.Costs;
@@ -42,7 +43,7 @@ namespace Majik.Core.Costs;
 ///   (CR 608.2b) makes the destroy a no-op if the sacrificed creature was
 ///   also the chosen target (it has moved to the graveyard first).
 /// </summary>
-public sealed class SacrificeCreatureOrPayManaAdditionalCost : IAdditionalCost
+public sealed class SacrificeCreatureOrPayManaAdditionalCost : IAddsManaToTotalCost
 {
     private readonly IEventBus? _eventBus;
 
@@ -84,12 +85,8 @@ public sealed class SacrificeCreatureOrPayManaAdditionalCost : IAdditionalCost
     /// </remarks>
     public bool CanPay(Player caster)
     {
-        if (caster == null) return false;
-        var hasCreature = caster.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
-            .Any();
-        var hasEnoughMana = caster.ManaPool.Pay(ManaAmount).Success;
-        return hasCreature || hasEnoughMana;
+        // CR 601.2f — a creature to sacrifice, or else the mana joins the total cost.
+        return caster != null;
     }
 
     /// <inheritdoc/>
@@ -108,7 +105,7 @@ public sealed class SacrificeCreatureOrPayManaAdditionalCost : IAdditionalCost
         // Mode 1: sacrifice a creature. Same picker as
         // SacrificeACreatureAdditionalCost — first eligible on the
         // caster's battlefield.
-        var sacPick = caster.Zones.Battlefield.GetCards()
+        var sacPick = SacrificeChoice.Controlled(caster)
             .OfType<Creature>()
             .FirstOrDefault();
         if (sacPick != null)
@@ -119,8 +116,14 @@ public sealed class SacrificeCreatureOrPayManaAdditionalCost : IAdditionalCost
         }
 
         // Mode 2: pay the additional mana ({3}{B}).
-        if (!caster.PayMana(ManaAmount)) return false;
+        // CR 601.2f — the mana joined the total cost (ManaAddedToTotal) and
+        // is paid with it, from lands as well as the pool.
         PaidMana = true;
         return true;
     }
+
+    /// <summary>CR 601.2f — the mana, added to the total cost, when the
+    /// other option cannot be paid.</summary>
+    public ManaCost? ManaAddedToTotal(Player caster, ICard? spell) =>
+        caster != null && !Majik.Core.Primitives.SacrificeChoice.Controlled(caster).OfType<Creature>().Any() ? ManaAmount : null;
 }

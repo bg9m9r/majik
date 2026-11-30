@@ -192,9 +192,7 @@ public static class KrenkoBaronOfTinStreetFactory
             $"{CardName}: may pay {{R}} → create a 1/1 red Goblin token with haste",
             async ctx =>
             {
-                // CR 603.6c — defence-in-depth; activeZones already gates the
-                // event match to the battlefield.
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                 var controller = card.Controller ?? owner;
 
@@ -202,26 +200,13 @@ public static class KrenkoBaronOfTinStreetFactory
                 // Agent-less fallback: auto-pay if able (Mentor of the Meek /
                 // Lightning Rift posture; CR 117.5).
                 var redCost = ManaCost.Parse("{R}");
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
-                bool pay;
-                if (agent != null)
-                {
-                    pay = await agent.ChooseYesNoAsync(
-                        "Pay {R} to create a 1/1 red Goblin token with haste?",
-                        BotIntent.Token).ConfigureAwait(false);
-                }
-                else
-                {
-                    pay = true;
-                }
+                // "You may pay": asked through the one resolution payment (#3952,
+                // CR 605.3a): only when it can be paid, from the pool and untapped sources.
+                if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
+                        PaymentOffer.MayPay(controller, redCost, card, "create a 1/1 red Goblin token with haste", BotIntent.Token), ctx)
+                    .ConfigureAwait(false)) return;
 
-                if (!pay) return;
-
-                // CR 117.5 — optional may-pay; the trigger fizzles when the
-                // mana isn't available.
-                if (!controller.PayMana(redCost)) return;
-
-                CreateHastyGoblinToken(controller, zoneService);
+                CreateHastyGoblinToken(controller, ResolvingGame.Zones(ctx, zoneService));
             });
 
         var artifactDiesTrigger = new TriggeredAbility(

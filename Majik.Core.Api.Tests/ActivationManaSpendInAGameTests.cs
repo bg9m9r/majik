@@ -89,7 +89,7 @@ public sealed class ActivationManaSpendInAGameTests
         });
 
         sent.Should().BeTrue();
-        t.Problems.Should().ContainSingle(s => s.StartsWith("ChooseManaCommand rejected") && s.Contains("cannot pay {R}"));
+        t.Problems.Should().ContainSingle(s => s.StartsWith("ChooseManaCommand rejected") && s.Contains("Ancient Ziggurat's mana can be spent only on a creature spell"));
         ((Permanent)ziggurat).IsTapped.Should().BeFalse("the refused answer tapped nothing");
         mountain.IsTapped.Should().BeTrue("auto-pay paid {R} with the Mountain");
         t.Bob.LifeTotal.Should().Be(18, "Lavamancer deals 2 damage to Bob");
@@ -394,11 +394,12 @@ public sealed class ActivationManaSpendInAGameTests
     }
 
     private static async Task<(LiveTable Table, bool Offered, bool Resolved, int PoolAfter)> ActivateWhileReady(
-        string[] battlefield, string source, string mana)
+        string[] battlefield, string source, string mana, bool nameSource = false)
     {
         var t = LiveTable.Create(new Seat(Hand: None, Battlefield: battlefield), new Seat());
         var host = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
         var src = (Permanent)t.In(t.Alice, ZoneType.Battlefield, source);
+        if (nameSource) t.ManaAnswer = _ => new ChooseManaCommand(new[] { src.InstanceId });
         var resolved = false;
         var ability = new ActivatedAbility(host, t.Alice, costs: new ICost[]
         {
@@ -445,8 +446,9 @@ public sealed class ActivationManaSpendInAGameTests
     {
         // Wild Cantor: "Sacrifice this creature: Add one mana of any color."
         // Not reversed today (#3759): the Cantor stays in the graveyard and its
-        // mana stays in the pool.
-        var (t, offered, resolved, poolAfter) = await ActivateWhileReady(new[] { "Grizzly Bears", "Wild Cantor" }, "Wild Cantor", "{G}");
+        // mana stays in the pool. The seat names the Cantor: auto-pay never
+        // sacrifices it (#3683).
+        var (t, offered, resolved, poolAfter) = await ActivateWhileReady(new[] { "Grizzly Bears", "Wild Cantor" }, "Wild Cantor", "{G}", nameSource: true);
 
         offered.Should().BeTrue();
         resolved.Should().BeFalse();

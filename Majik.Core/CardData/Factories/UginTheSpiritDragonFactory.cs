@@ -120,17 +120,12 @@ public static class UginTheSpiritDragonFactory
         // CR 119 + CR 306.7 (planeswalker damage = loyalty removal).
         // v1 auto-pick: first candidate from the resolver. With no resolver
         // wired the clause is silent; the +2 loyalty change still applies.
-        ugin.AddAbility(new LoyaltyAbility(ugin, +2, () =>
-        {
-            var targets = anyTargetResolver?.Invoke();
-            if (targets == null) return;
-            foreach (var t in targets)
-            {
-                if (t == null) continue;
-                Fx.DealDamageAny(t, Plus2DamageAmount);
-                return; // single any-target — CR 700.6
-            }
-        }));
+        // #3919 — the target is chosen as the ability is activated (CR
+        // 602.2b); the resolver is the legacy direct-activation fallback.
+        ugin.AddAbility(TargetedLoyalty.Create(ugin, +2,
+            LoyaltyTarget.AnyTarget("Ugin deals 3 damage to any target"),
+            (_, targets) => Fx.DealDamageAny(targets[0], Plus2DamageAmount),
+            () => anyTargetResolver?.Invoke()));
 
         // -- -X: Exile each permanent with mana value X or less that's
         //    one or more colors. -------------------------------------------

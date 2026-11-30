@@ -179,9 +179,9 @@ public static class SeverancePriestFactory
             (e, _) => ReferenceEquals(e.Card, card)
                       && e.FromZone == ZoneType.Battlefield);
 
-        var ltbEffect = new Effect(
+        var ltbEffect = Effect.WithContext(
             $"{CardName}: exiled card's owner creates an X/X white Spirit token",
-            () =>
+            rc =>
             {
                 if (exiled == null || exiledOwner == null) return;
 
@@ -202,7 +202,7 @@ public static class SeverancePriestFactory
                     Subtypes: new[] { CardSubtype.Spirit },
                     Colors: new[] { ManaColor.White });
 
-                TokenFactory.CreateOnBattlefield(spec, exiledOwner, zoneService);
+                TokenFactory.CreateOnBattlefield(spec, exiledOwner, ResolvingGame.Zones(rc, zoneService));
             });
 
         var ltbTrigger = new TriggeredAbility(

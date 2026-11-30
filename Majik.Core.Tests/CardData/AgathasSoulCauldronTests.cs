@@ -111,17 +111,16 @@ public class AgathasSoulCauldronTests
     }
 
     [Fact]
-    public void AgathasSoulCauldron_TapAbility_DeclaresGraveyardAndCreatureTargets()
+    public void AgathasSoulCauldron_TapAbility_TargetsOnlyTheGraveyardCard()
     {
         var c = AgathasSoulCauldronFactory.Create(_alice);
         var ability = TapAbility(c);
 
-        ability.TargetRequests.Should().HaveCount(2);
+        // CR 603.12 — the counter's "target creature you control" belongs to
+        // the reflexive trigger, chosen only once a creature card was exiled.
+        ability.TargetRequests.Should().ContainSingle();
         ability.TargetRequests[0].Description.Should().Contain("graveyard");
         ability.TargetRequests[0].MinTargets.Should().Be(1, "must exile a card");
-        ability.TargetRequests[1].Description.Should().Contain("creature you control");
-        ability.TargetRequests[1].MinTargets.Should().Be(0,
-            "the counter recipient is optional — non-creature exile / no creatures");
     }
 
     // -----------------------------------------------------------------------
@@ -5680,7 +5679,7 @@ public class AgathasSoulCauldronTests
         // the oracle-rebuild fallback cannot reconstruct.
         var yawg = YawgmothFactory.Create(alice);
         var realAbility = yawg.Abilities.OfType<ActivatedAbility>()
-            .Single(a => a is not IManaAbility);
+            .Single(a => a.Costs.Any(c => c is Majik.Core.Costs.SacrificeAnotherCreatureCost));
         realAbility.RebindSafe.Should().BeTrue(
             "the migrated Yawgmoth ability reads ResolutionContext.Source / Controller and is RebindSafe");
         alice.Zones.Graveyard.AddCard(yawg);
@@ -5699,9 +5698,11 @@ public class AgathasSoulCauldronTests
         Resolve(TapAbility(cauldron), yawg);
 
         var granted = GrantedActivated(bearer);
-        granted.Should().HaveCount(1,
-            "Yawgmoth's real activated ability is re-homed via RebindTo");
-        var rehomed = granted[0];
+        granted.Should().HaveCount(2,
+            "both of Yawgmoth's real activated abilities are re-homed via RebindTo "
+            + "(the sacrifice ability and {B}{B}, Discard a card: Proliferate)");
+        granted.Should().OnlyContain(a => ReferenceEquals(a.Source, bearer));
+        var rehomed = granted.Single(a => a.Costs.Any(c => c is Majik.Core.Costs.SacrificeAnotherCreatureCost));
         rehomed.Source.Should().BeSameAs(bearer,
             "the re-homed ability is sourced on the BEARER (CR 707.2)");
         rehomed.RebindSafe.Should().BeTrue("RebindTo preserves the re-source provenance");
@@ -5709,7 +5710,7 @@ public class AgathasSoulCauldronTests
         // The sacrifice-another cost was re-homed: it now excludes the BEARER
         // (the new source), not the exiled Yawgmoth.
         var sac = rehomed.Costs.OfType<Majik.Core.Costs.SacrificeAnotherCreatureCost>().Single();
-        sac.EligibleSacrifices(alice).Should().NotContain(bearer,
+        sac.EligiblePermanents(alice).Should().NotContain(bearer,
             "the re-homed sacrifice-another cost excludes the BEARER (its new source)");
 
         // The pay-life leg survives.
@@ -7572,6 +7573,8 @@ public class AgathasSoulCauldronTests
         // Resolve the re-homed tutor through the ability path so
         // ResolutionContext.Source = the bearer → controller = bearer's
         // controller drives both "your library" and the Forest/Plains sacrifice.
+        // CR 602.2b — the sacrifice is a cost, paid as the ability is activated.
+        foreach (var cost in tutor.Costs.OfType<Majik.Core.Costs.SacrificeFilteredCost>()) cost.Pay(alice);
         await tutor.ResolveAsync(agent: null, game: null);
 
         forest.Zone.Should().Be(ZoneType.Graveyard,

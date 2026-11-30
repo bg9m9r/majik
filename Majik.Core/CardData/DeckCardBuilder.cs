@@ -95,6 +95,13 @@ public static class DeckCardBuilder
         var built = BuildFromShellCore(shell, owner, cardRepo, replacements, effects,
             routeThroughNamedFactories, triggers, zones, eventBus, services);
         AddNoMaximumHandSize(built, cardRepo);
+        // CR 709.4b — a split card's mana cost off the stack is both halves'
+        // combined (so its mana value and colours are too).
+        if (built is Majik.Core.Cards.Card { SplitSpec: null } concrete
+            && Majik.Core.Game.SplitCards.For(concrete) is { } split)
+        {
+            concrete.SetSplitCard(split);
+        }
         return built;
     }
 
@@ -359,17 +366,12 @@ public static class DeckCardBuilder
             }
         }
 
-        // Snapshot the keyword + mana abilities the factory already attached
-        // so the binders' additions can be deduped.
-        var existingKeywords = card.Abilities.OfType<KeywordAbility>()
-            .Select(k => k.Keyword)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var hadManaAbility = card.Abilities.OfType<Majik.Core.Abilities.IManaAbility>().Any();
 
-        // KeywordBinder — dedup any keyword the factory already added.
-        var beforeKeyword = card.Abilities.OfType<KeywordAbility>().Count();
+        // KeywordBinder — the printed keywords from the card data (#3839). It
+        // keeps a keyword the factory already attached and replaces one whose
+        // parameter differs from the data's.
         KeywordBinder.Bind(card, entity, controller, effects);
-        DedupKeywordAbilities(card, existingKeywords, beforeKeyword);
 
         // OracleManaBinder — if the factory already gave the card a mana
         // ability, skip the binder entirely (it cannot know the factory's
@@ -405,27 +407,10 @@ public static class DeckCardBuilder
         // trigger reads that pick (the land members use ChooseColorLandBinder from
         // the binder chain). No-op when no holder was stashed.
         ChooseColorPermanentBinder.Bind(card, replacements);
-    }
 
-    /// <summary>
-    /// Remove any <see cref="KeywordAbility"/> the binder just added whose
-    /// keyword the factory had already attached (snapshot in
-    /// <paramref name="preexisting"/>). <paramref name="boundBefore"/> is the
-    /// keyword-ability count before the binder ran, so we only inspect the
-    /// abilities the binder appended.
-    /// </summary>
-    private static void DedupKeywordAbilities(
-        ICard card, HashSet<string> preexisting, int boundBefore)
-    {
-        if (card is not Card concrete) return;
-        var keywordAbilities = card.Abilities.OfType<KeywordAbility>().ToList();
-        for (var i = keywordAbilities.Count - 1; i >= boundBefore; i--)
-        {
-            if (preexisting.Contains(keywordAbilities[i].Keyword))
-            {
-                concrete.RemoveAbility(keywordAbilities[i]);
-            }
-        }
+        // CR 614.1a — "If a(n) ... would be put into a graveyard ..., exile it
+        // instead." for every permanent with the wording (bound once).
+        GraveyardExileBinder.Bind(card, entity.OracleText, replacements);
     }
 
     /// <summary>
@@ -505,6 +490,7 @@ public static class DeckCardBuilder
                 }
                 EntersWithCountersBinder.Bind(card, entity, replacements);
                 EntersAsCopyBinder.Bind(card, entity, replacements, effects);
+                GraveyardExileBinder.Bind(card, entity.OracleText, replacements);
                 OracleLandActivatedAbilityBinder.Bind(card, entity, controller, eventBus);
                 // Generic utility-land activated abilities (scry / draw / +1/+1
                 // counter / token / damage / gain-life / return-from-graveyard /

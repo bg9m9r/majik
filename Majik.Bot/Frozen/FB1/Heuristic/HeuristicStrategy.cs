@@ -54,10 +54,10 @@ internal sealed class HeuristicStrategy : IBotStrategy
         _sink = config.DecisionSink ?? NullBotDecisionSink.Instance;
         _vanillaTracker = config.VanillaShellTracker;
         _priority = new PriorityPolicy(_weights, _sink, _vanillaTracker);
-        // SimCombatBudgetMs caps the CombatPolicy stopwatch budget for sandbox
-        // opponent agents inside MCTS. The production default (~800 ms) is used
-        // when the field is null (live agent or test without an explicit cap).
-        var combatBudgetMs = config.SimCombatBudgetMs ?? 800;
+        // Frozen baseline: its own stopwatch-bounded combat search, unchanged.
+        // A config with a work cap (a sandbox opponent) gets the 20 ms it had;
+        // otherwise the ~800 ms production default.
+        var combatBudgetMs = config.SimCombatWorkBudget is null ? 800 : 20;
         _combat = new CombatPolicy(_weights, budgetMs: combatBudgetMs, sink: _sink);
     }
 

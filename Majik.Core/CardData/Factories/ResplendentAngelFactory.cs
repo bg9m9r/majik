@@ -208,18 +208,18 @@ public static class ResplendentAngelFactory
         // intervening-if is checked at resolution against the life-gained
         // latch.
         // ----------------------------------------------------------------
-        var tokenEffect = new Effect(
+        var tokenEffect = Effect.WithContext(
             $"{CardName}: create a 4/4 white Angel token with flying and vigilance " +
             "if you gained 5 or more life this turn",
-            () =>
+            rc =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 if (lifeGainedThisTurn[0] < LifeGainThreshold) return;
 
                 // CR 110.2 — read controller at resolve so the token enters
                 // under the current controller.
                 var controller = card.Controller ?? owner;
-                CreateAngelToken(controller, zoneService);
+                CreateAngelToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
         var endStepTrigger = new TriggeredAbility(

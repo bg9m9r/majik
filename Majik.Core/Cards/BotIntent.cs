@@ -94,6 +94,17 @@ public enum BotIntent : ulong
     /// Heuristic bots accept by default (classified under the upside-tag
     /// branch alongside <see cref="CheatIntoPlay"/>).</summary>
     OpeningHandLeyline = 1UL << 25,
+
+    /// <summary>CR 701.21 — the chooser picks which of their own permanents
+    /// to sacrifice ("sacrifice a creature"). Bots give up the least valuable
+    /// (<see cref="Majik.Core.Players.Agents.SacrificeTradePolicy"/>).</summary>
+    Sacrifice = 1UL << 26,
+
+    /// <summary>CR 701.34 — the chooser picks any number of permanents and
+    /// players that have counters to proliferate. Bots add counters that help
+    /// their holder to their own objects and harmful ones to opponents'
+    /// (<see cref="Majik.Core.Players.Agents.ProliferatePolicy"/>).</summary>
+    Proliferate = 1UL << 27,
 }
 
 public static class BotIntentExtensions

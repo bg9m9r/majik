@@ -134,13 +134,15 @@ public static class VivienChampionOfTheWildsFactory
 
         // -- +1: Until your next turn, up to one target creature gains vigilance
         //    and reach. (CR 606 + CR 611) -------------------------------------
-        vivien.AddAbility(new LoyaltyAbility(vivien, Plus1Loyalty, () =>
+        // #3919 — the target is chosen as the ability is activated (CR
+        // 602.2b); the resolver is the legacy direct-activation fallback.
+        vivien.AddAbility(TargetedLoyalty.Create(vivien, Plus1Loyalty,
+            LoyaltyTarget.Creature("Until your next turn, up to one target creature gains vigilance and reach", BotIntent.Buff, upToOne: true),
+            (rc, targets) =>
         {
-            var candidates = targetResolver?.Invoke();
-            if (candidates == null) return;
-            foreach (var creature in candidates)
+            var continuousEffectsInPlay = ResolvingGame.Effects(rc, continuousEffects);
+            foreach (var creature in targets.OfType<Creature>())
             {
-                if (creature == null || creature.Zone != ZoneType.Battlefield) continue;
 
                 // CR 514.2 — "until your next turn": when the continuous-effects
                 // service is wired, model the duration precisely via the
@@ -150,10 +152,10 @@ public static class VivienChampionOfTheWildsFactory
                 // (pure card-shape tests) — the markers persist, matching the
                 // pre-duration posture.
                 var controller = vivien.Controller ?? owner;
-                if (continuousEffects != null)
+                if (continuousEffectsInPlay != null)
                 {
-                    if (creature.ActiveEffects == null) creature.ActiveEffects = continuousEffects;
-                    continuousEffects.Register(
+                    if (creature.ActiveEffects == null) creature.ActiveEffects = continuousEffectsInPlay;
+                    continuousEffectsInPlay.Register(
                         new GrantKeywordsUntilControllersNextTurnEffect(
                             creature, controller, Vigilance, Reach));
                 }
@@ -164,7 +166,8 @@ public static class VivienChampionOfTheWildsFactory
                 }
                 return; // "up to one target".
             }
-        }));
+        },
+            () => targetResolver?.Invoke()));
 
         // -- −2: Look at the top three cards of your library. Exile one face
         //    down and put the rest on the bottom. For as long as it remains

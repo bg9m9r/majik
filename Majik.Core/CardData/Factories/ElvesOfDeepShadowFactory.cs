@@ -81,7 +81,7 @@ public static class ElvesOfDeepShadowFactory
             controller: owner,
             manaGenerated: ManaCost.Parse("B"),
             canActivateCheck: () => !card.IsTapped,
-            additionalCostPayer: p => p.LoseLife(1)));
+            additionalCostPayer: ManaAbilityCosts.DealsDamage(1)));
 
         return card;
     }

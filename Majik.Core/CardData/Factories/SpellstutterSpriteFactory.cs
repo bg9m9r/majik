@@ -129,9 +129,7 @@ public static class SpellstutterSpriteFactory
                 if (targetCard.Zone != ZoneType.Stack) return;
 
                 // CR 202.3b — mana value = printed + chosen X.
-                var printed = targetCard.ManaCostValue.TotalValue;
-                var x = targetCard.PendingCastX ?? 0;
-                var manaValue = printed + x;
+                var manaValue = Majik.Core.Rules.SpellManaValue.Of(targetCard);
 
                 // CR 109.5 — "you" = the ability's controller. Count
                 // Faeries the Sprite's controller controls at resolution.
@@ -144,7 +142,7 @@ public static class SpellstutterSpriteFactory
                 // place the card in its owner's graveyard.
                 // The dispatcher builds this card without a stack, so the
                 // live game's comes off the resolution context (issue 3585).
-                var liveStack = OracleSpellBinder.LiveStack(stack, ctx, CardName);
+                var liveStack = OracleSpellBinder.LiveStack(ResolvingGame.Stack(ctx, stack), ctx, CardName);
                 if (liveStack != null) OracleSpellBinder.CounterSpell(liveStack, spell);
             });
 

@@ -89,11 +89,6 @@ public static class SojournersCompanionFactory
 
     // Basic land names per CR 305.6 — local copy keeps the factory free
     // of an internal-template dependency (SearchSpellFactory exposes its
-    // BasicLandNames as `private`).
-    private static readonly HashSet<string> BasicLandNames =
-        new(StringComparer.OrdinalIgnoreCase)
-        { "Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes" };
-
     /// <summary>
     /// Construct Sojourner's Companion owned and controlled by
     /// <paramref name="owner"/>. Wires the Affinity-for-artifacts cost
@@ -157,10 +152,10 @@ public static class SojournersCompanionFactory
             $"{CardName}: tutor a basic land -> battlefield tapped + sac self",
             async ctx =>
             {
-                SacrificeSelf(card, owner, eventBus);
+                SacrificeSelf(card, owner, ResolvingGame.EventBus(ctx, eventBus));
 
                 var candidates = owner.Zones.Library.GetCards()
-                    .Where(c => c.HasType(CardType.Land) && BasicLandNames.Contains(c.Name))
+                    .Where(c => Majik.Core.Cards.BasicLand.Is(c))
                     .ToList();
 
                 if (candidates.Count == 0)
@@ -197,7 +192,7 @@ public static class SojournersCompanionFactory
                         owner.Zones.Library.RemoveCard(pick);
                         owner.Zones.Battlefield.AddCard(pick);
                         pick.SetZone(ZoneType.Battlefield);
-                        if (pick is Permanent perm) perm.Tap();
+                        if (pick is Permanent { IsTapped: false } perm) perm.Tap();
                     }
                 }
 

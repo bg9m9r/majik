@@ -33,11 +33,10 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1)
 /// - 2/1 Creature — Merfolk Wizard at printed cost {3}{U}, owner / controller
 ///   wired.
-/// - <b>Protection from red (CR 702.16)</b> — a single
-///   <see cref="ProtectionAbility"/> with quality "red". The DEBT/target/
-///   damage/attach gates consult
-///   <see cref="Majik.Core.Rules.Protection.HasProtectionFromColor"/> (same
-///   marker shape as <see cref="PhyrexianCrusaderFactory"/>).
+/// - <b>Protection from red (CR 702.16)</b> — bound from the card data by
+///   <see cref="Majik.Core.CardData.KeywordBinder"/> (#3892) and read by
+///   <see cref="Majik.Core.Rules.Protection.IsProtectedFrom"/>. This factory
+///   adds nothing.
 /// - <b>"Elemental creatures you control get +1/+1" (CR 613.7c)</b> — a
 ///   <see cref="LordStaticEffect"/> gated on
 ///   <see cref="CardSubtype.Elemental"/> with <c>power: 1, toughness: 1</c>.
@@ -63,8 +62,8 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ContinuousEffectsService"/> is wired (see below).
 ///
 /// ## Single-arg dispatcher path
-/// The <see cref="Create(Player)"/> overload attaches the ETB trigger and the
-/// protection marker structurally (correct card shape for factory-shape /
+/// The <see cref="Create(Player)"/> overload attaches the ETB trigger
+/// structurally (correct card shape for factory-shape /
 /// dispatch tests). The trigger is NOT registered with a
 /// <see cref="TriggerManager"/>, no <see cref="ContinuousEffectsService"/> is
 /// supplied (so the anthem is dormant), and no <see cref="ZoneService"/> is
@@ -101,8 +100,8 @@ public static class MasterOfWavesFactory
     public const int TokenToughness = 0;
 
     /// <summary>
-    /// Construct Master of Waves with no live wiring. The protection marker and
-    /// the ETB token-minting trigger attach structurally; the trigger is NOT
+    /// Construct Master of Waves with no live wiring. The ETB token-minting
+    /// trigger attaches structurally; the trigger is NOT
     /// registered with a <see cref="TriggerManager"/>, and no
     /// <see cref="ContinuousEffectsService"/> is supplied, so the Elemental
     /// anthem is dormant and the ETB token mint no-ops at resolution (no live
@@ -139,9 +138,8 @@ public static class MasterOfWavesFactory
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
 
-        // CR 702.16 — Protection from red. Marker; Rules.Protection reads the
-        // "red" quality for combat / damage / target / attach gates.
-        card.AddAbility(new ProtectionAbility("red"));
+        // CR 702.16 — Protection from red is bound from the card data by
+        // KeywordBinder (#3892); nothing to add here.
 
         // CR 613.7c — "Elemental creatures you control get +1/+1." Scoped to the
         // controller ("you control" ⇒ allPlayers: false, opponentsOnly: false).
@@ -183,10 +181,11 @@ public static class MasterOfWavesFactory
             // CR 105 / 111.4 — printed "1/0 blue Elemental creature token".
             Colors: new[] { ManaColor.Blue });
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create devotion-to-blue many 1/0 blue Elemental tokens",
-            () =>
+            rc =>
             {
+                var continuousEffectsInPlay = ResolvingGame.Effects(rc, continuousEffects);
                 var controller = card.Controller ?? owner;
                 var n = NykthosShrineToNyxFactory.ComputeDevotionToColor(
                     controller, ManaColor.Blue);
@@ -195,11 +194,11 @@ public static class MasterOfWavesFactory
                 for (var i = 0; i < n; i++)
                 {
                     var token = TokenFactory.CreateOnBattlefield(
-                        tokenSpec, controller, zoneService);
+                        tokenSpec, controller, ResolvingGame.Zones(rc, zoneService));
                     // Wire the anthem service into the token so the +1/+1
                     // Elemental anthem (Layer 7c) applies — 1/0 → 2/1, so the
                     // token survives SBA 704.5f.
-                    if (continuousEffects != null) token.ActiveEffects = continuousEffects;
+                    if (continuousEffectsInPlay != null) token.ActiveEffects = continuousEffectsInPlay;
                 }
             });
 
