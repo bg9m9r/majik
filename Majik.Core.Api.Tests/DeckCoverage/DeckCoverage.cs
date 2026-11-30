@@ -208,6 +208,9 @@ public static class DeckCoverage
         var printed = TypesOf(front);
         var wrongObject = !printed.Where(t => t != "Kindred" && t != "Tribal").All(builtTypes.Contains)
             ? $"built as {string.Join(" ", subject.CardTypes)}, printed {front}" : null;
+        // #4156 — a card the engine does not implement is not offered: say why.
+        if (!o.Offered && Majik.Core.Api.CardPlayability.Of(subject) is { IsPlayable: false, Reason: { } notPlayable })
+            wrongObject ??= "not playable: " + notPlayable;
 
         if (isLand)
         {

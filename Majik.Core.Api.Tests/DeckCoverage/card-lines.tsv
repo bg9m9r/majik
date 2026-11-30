@@ -1,7 +1,7 @@
 card	line	kind	verdict	why	text
-Abhorrent Oculus	1	CastCost	absent	cast without paying it	As an additional cost to cast this spell, exile six cards from your graveyard.
-Abhorrent Oculus	2	Keyword:Flying	present	on the creature in play	Flying
-Abhorrent Oculus	3	Triggered	present	triggered ability	At the beginning of each opponent's upkeep, manifest dread.
+Abhorrent Oculus	1	CastCost	cannot tell	a cost written in text: not visible as an object	As an additional cost to cast this spell, exile six cards from your graveyard.
+Abhorrent Oculus	2	Keyword:Flying	present	keyword enforced by combat	Flying
+Abhorrent Oculus	3	Triggered	cannot tell	the permanent never reached the battlefield	At the beginning of each opponent's upkeep, manifest dread.
 Abrade	1	SpellText	judged by the cast	spell text: judged by the cast	Choose one —
 Abrade	2	SpellText	judged by the cast	spell text: judged by the cast	• Abrade deals 3 damage to target creature.
 Abrade	3	SpellText	judged by the cast	spell text: judged by the cast	• Destroy target artifact.
@@ -317,8 +317,8 @@ Kozilek's Return	1	Keyword:Devoid	present	colourless	Devoid
 Kozilek's Return	2	SpellText	judged by the cast	spell text: judged by the cast	Kozilek's Return deals 2 damage to each creature.
 Kozilek's Return	3	Triggered	present	triggered ability	Whenever you cast an Eldrazi creature spell with mana value 7 or greater, you may exile this card from your graveyard. If you do, this card deals 5 damage to each creature.
 Krang, Master Mind	1	Keyword:Affinity	present	keyword enforced by cost reduction	Affinity for artifacts
-Krang, Master Mind	2	Triggered	present	triggered ability	When Krang enters, if you have fewer than four cards in hand, draw cards equal to the difference.
-Krang, Master Mind	3	Static	absent	its condition holds but it is 1/4, its printed size	Krang gets +1/+0 for each other artifact you control.
+Krang, Master Mind	2	Triggered	cannot tell	the permanent never reached the battlefield	When Krang enters, if you have fewer than four cards in hand, draw cards equal to the difference.
+Krang, Master Mind	3	Static	cannot tell	the permanent never reached the battlefield	Krang gets +1/+0 for each other artifact you control.
 Laboratory Maniac	1	Static	cannot tell	no object of its shape; left over: 2 event handlers	If you would draw a card while your library has no cards in it, you win the game instead.
 Lava Dart	1	SpellText	judged by the cast	spell text: judged by the cast	Lava Dart deals 1 damage to any target.
 Lava Dart	2	Keyword:Flashback	present	flashback cast option	Flashback—Sacrifice a Mountain.
@@ -351,7 +351,7 @@ March of Otherworldly Light	1	CastCost	cannot tell	optional cost, not paid	As an
 March of Otherworldly Light	2	SpellText	judged by the cast	spell text: judged by the cast	Exile target artifact, creature, or enchantment with mana value X or less.
 March of Reckless Joy	1	CastCost	cannot tell	optional cost, not paid	As an additional cost to cast this spell, you may exile any number of red cards from your hand. This spell costs {2} less to cast for each card exiled this way.
 March of Reckless Joy	2	SpellText	judged by the cast	spell text: judged by the cast	Exile the top X cards of your library. You may play up to two of those cards until the end of your next turn.
-March of Wretched Sorrow	1	CastCost	cannot tell	optional cost, not paid	As an additional cost to cast this spell, you may exile any number of black cards from your hand. This spell costs {2} less to cast for each card exiled this way.
+March of Wretched Sorrow	1	CastCost	cannot tell	a cost written in text: not visible as an object	As an additional cost to cast this spell, you may exile any number of black cards from your hand. This spell costs {2} less to cast for each card exiled this way.
 March of Wretched Sorrow	2	SpellText	judged by the cast	spell text: judged by the cast	March of Wretched Sorrow deals X damage to target creature or planeswalker and you gain X life.
 Marsh Flats	1	Activated	present	activated: resolved and changed the game	{T}, Pay 1 life, Sacrifice this land: Search your library for a Plains or Swamp card, put it onto the battlefield, then shuffle.
 Matter Reshaper	1	Triggered	present	triggered ability	When this creature dies, reveal the top card of your library. You may put that card onto the battlefield if it's a permanent card with mana value 3 or less. Otherwise, put that card into your hand.
@@ -392,8 +392,8 @@ Necrodominance	3	Static	present	static ability or continuous effect	Your maximum
 Necrodominance	4	Static	cannot tell	no object of its shape; left over: 1 unmatched activated, 3 event handlers	If a card or token would be put into your graveyard from anywhere, exile it instead.
 Neoform	1	CastCost	present	paid as it was cast	As an additional cost to cast this spell, sacrifice a creature.
 Neoform	2	SpellText	judged by the cast	spell text: judged by the cast	Search your library for a creature card with mana value equal to 1 plus the sacrificed creature's mana value, put that card onto the battlefield with an additional +1/+1 counter on it, then shuffle.
-Nishoba Brawler	1	Keyword:Trample	present	on the creature in play	Trample
-Nishoba Brawler	2	Static	absent	its condition holds but it is 0/3, its printed size	Domain — Nishoba Brawler's power is equal to the number of basic land types among lands you control.
+Nishoba Brawler	1	Keyword:Trample	present	keyword enforced by combat	Trample
+Nishoba Brawler	2	Static	cannot tell	the permanent never reached the battlefield	Domain — Nishoba Brawler's power is equal to the number of basic land types among lands you control.
 Nourishing Shoal	1	CastCost	absent	this alternative cost is never offered to a player seat	You may exile a green card with mana value X from your hand rather than pay this spell's mana cost.
 Nourishing Shoal	2	SpellText	judged by the cast	spell text: judged by the cast	You gain X life.
 Ocelot Pride	1	Keyword:First strike	present	on the creature in play	First strike, lifelink
@@ -604,10 +604,10 @@ Teferi, Time Raveler	1	Static	cannot tell	no object of its shape; left over: 2 e
 Teferi, Time Raveler	2	Loyalty	present	loyalty ability	+1: Until your next turn, you may cast sorcery spells as though they had flash.
 Teferi, Time Raveler	3	Loyalty	present	loyalty ability	−3: Return up to one target artifact, creature, or enchantment to its owner's hand. Draw a card.
 Temple Garden	1	Static	present	2 life paid, entered untapped	As this land enters, you may pay 2 life. If you don't, it enters tapped.
-Territorial Kavu	1	Static	absent	its condition holds but it is 2/2, its printed size	Domain — Territorial Kavu's power and toughness are each equal to the number of basic land types among lands you control.
-Territorial Kavu	2	Triggered	present	triggered ability	Whenever this creature attacks, choose one —
-Territorial Kavu	3	Static	cannot tell	no object of its shape; left over: 2 event handlers	• Discard a card. If you do, draw a card.
-Territorial Kavu	4	Static	cannot tell	no object of its shape; left over: 2 event handlers	• Exile up to one target card from a graveyard.
+Territorial Kavu	1	Static	cannot tell	the permanent never reached the battlefield	Domain — Territorial Kavu's power and toughness are each equal to the number of basic land types among lands you control.
+Territorial Kavu	2	Triggered	cannot tell	the permanent never reached the battlefield	Whenever this creature attacks, choose one —
+Territorial Kavu	3	Static	cannot tell	the permanent never reached the battlefield	• Discard a card. If you do, draw a card.
+Territorial Kavu	4	Static	cannot tell	the permanent never reached the battlefield	• Exile up to one target card from a graveyard.
 Thalia, Guardian of Thraben	1	Keyword:First strike	present	on the creature in play	First strike
 Thalia, Guardian of Thraben	2	Static	cannot tell	no object of its shape; left over: 1 other, 2 event handlers	Noncreature spells cost {1} more to cast.
 The Legend of Roku	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
@@ -714,8 +714,8 @@ Witherbloom Charm	3	SpellText	judged by the cast	spell text: judged by the cast	
 Witherbloom Charm	4	SpellText	judged by the cast	spell text: judged by the cast	• Destroy target nonland permanent with mana value 2 or less.
 Wooded Foothills	1	Activated	present	activated: resolved and changed the game	{T}, Pay 1 life, Sacrifice this land: Search your library for a Mountain or Forest card, put it onto the battlefield, then shuffle.
 World Breaker	1	Keyword:Devoid	present	colourless	Devoid
-World Breaker	2	Triggered	present	triggered ability	When you cast this spell, exile target artifact, enchantment, or land.
-World Breaker	3	Keyword:Reach	present	on the creature in play	Reach
+World Breaker	2	Triggered	cannot tell	the permanent never reached the battlefield	When you cast this spell, exile target artifact, enchantment, or land.
+World Breaker	3	Keyword:Reach	present	keyword enforced by combat	Reach
 World Breaker	4	Activated	absent	activated: no activated ability for it that works from the hand or a graveyard	{2}{C}, Sacrifice a land: Return this card from your graveyard to your hand.
 Wrath of God	1	SpellText	judged by the cast	spell text: judged by the cast	Destroy all creatures. They can't be regenerated.
 Wrath of the Skies	1	SpellText	judged by the cast	spell text: judged by the cast	You get X {E} , then you may pay any amount of {E}. Destroy each artifact, creature, and enchantment with mana value less than or equal to the amount of {E} paid this way.

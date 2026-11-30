@@ -156,6 +156,18 @@ public sealed class SpellCastFlow
         if (definition == null) throw new ArgumentNullException(nameof(definition));
         if (agent == null) throw new ArgumentNullException(nameof(agent));
 
+        // #4156 — a card the engine does not implement is not cast in a real
+        // game, whoever casts it: a player, or an effect that lets one cast it
+        // (cascade, "cast without paying its mana cost"). CR 601.2 — refused
+        // before anything moves. A modal double-faced card's face is chosen
+        // as the cast begins (CR 712.3): the cast offer refuses its front face.
+        if (ctx is { RefusesUnimplementedCards: true }
+            && card is not Card { MdfcState.CanCastEitherFace: true }
+            && !Majik.Core.CardData.CardImplementation.IsPlayable(card, out var notPlayable))
+        {
+            throw new InvalidOperationException(notPlayable);
+        }
+
         // CR 709.3 / 702.102 / 715.3 — a cast of a split card's right half, a
         // fused split card or an adventure casts that spell, not the card's
         // printed one: its definition replaces the one passed in.

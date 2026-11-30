@@ -712,6 +712,10 @@
             "default": false,
             "type": "boolean"
           },
+          "isPlayable": {
+            "default": true,
+            "type": "boolean"
+          },
           "isRevealed": {
             "default": false,
             "type": "boolean"
@@ -730,6 +734,12 @@
           },
           "name": {
             "type": "string"
+          },
+          "notPlayableReason": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "power": {
             "format": "int32",

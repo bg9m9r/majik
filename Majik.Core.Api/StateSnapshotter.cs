@@ -225,7 +225,10 @@ public static class StateSnapshotter
             return SnapshotFaceDown(faceDown, f, imprinted, viewer);
 
         var keywords = SplitKeywords(card);
+        var playable = CardPlayability.Of(card);
         return new CardSnapshotDto(
+            IsPlayable: playable.IsPlayable,
+            NotPlayableReason: playable.Reason,
             InstanceId: card.InstanceId,
             Name: card.Name,
             ManaCost: WireMana.Cost(card.ManaCost),

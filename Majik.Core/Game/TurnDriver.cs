@@ -1352,6 +1352,14 @@ public sealed class TurnDriver
         async Task<bool> CastWithoutPayingManaCost(
             Player actor, ICard card, GameContext ctx, CancellationToken ct)
         {
+            // #4156 — the effect skips a card the engine does not implement:
+            // it is not cast, and stays where the effect left it.
+            if (ctx.RefusesUnimplementedCards
+                && card is not Majik.Core.Cards.Card { MdfcState.CanCastEitherFace: true }
+                && !Majik.Core.CardData.CardImplementation.IsPlayable(card, out _))
+            {
+                return false;
+            }
             var resolved = _spellDefResolver?.Invoke(card, actor, _stack);
             var isPermanent = card.HasType(Majik.Core.Cards.Types.CardType.Creature)
                 || card.HasType(Majik.Core.Cards.Types.CardType.Artifact)

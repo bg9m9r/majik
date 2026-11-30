@@ -77,12 +77,12 @@ public sealed class ManaAbilityCostsInAGameTests
     }
 
     [Fact]
-    public async Task FireLitThicketAlone_CannotPayManamorphose()
+    public async Task FireLitThicketAlone_CannotPayBurningTreeEmissary()
     {
-        // {1}{R/G}: the Thicket makes {C} with {T}, or two mana for {R/G} and
+        // {R/G}{R/G}: the Thicket makes {C} with {T}, or two mana for {R/G} and
         // {T}; alone it adds one mana net, so it cannot pay two.
-        var t = LiveTable.Create(new Seat(Hand: new[] { "Manamorphose" }, Battlefield: new[] { "Fire-Lit Thicket" }), new Seat());
-        var morph = t.In(t.Alice, ZoneType.Hand, "Manamorphose");
+        var t = LiveTable.Create(new Seat(Hand: new[] { "Burning-Tree Emissary" }, Battlefield: new[] { "Fire-Lit Thicket" }), new Seat());
+        var morph = t.In(t.Alice, ZoneType.Hand, "Burning-Tree Emissary");
         bool? offered = null;
         var sent = false;
 
@@ -94,18 +94,18 @@ public sealed class ManaAbilityCostsInAGameTests
             return null;
         }, maxTurns: 1);
 
-        offered.Should().BeFalse("one land makes one mana net, and Manamorphose costs two");
+        offered.Should().BeFalse("one land makes one mana net, and Burning-Tree Emissary costs two");
         morph.Zone.Should().Be(ZoneType.Hand);
     }
 
     [Fact]
-    public async Task FireLitThicket_WithAMountain_PaysManamorphose_ThroughItsFilter()
+    public async Task FireLitThicket_WithAMountain_PaysBurningTreeEmissary_ThroughItsFilter()
     {
         // The Mountain's {R} pays the Thicket's {R/G}; the Thicket adds {R}{G},
-        // which pays {1}{R/G}. Listed with its cost.
-        var t = LiveTable.Create(new Seat(Hand: new[] { "Manamorphose" }, Battlefield: new[] { "Fire-Lit Thicket", "Mountain" },
+        // which pays {R/G}{R/G}. Listed with its cost.
+        var t = LiveTable.Create(new Seat(Hand: new[] { "Burning-Tree Emissary" }, Battlefield: new[] { "Fire-Lit Thicket", "Mountain" },
             Library: new[] { "Wastes", "Wastes", "Wastes" }), new Seat());
-        var morph = t.In(t.Alice, ZoneType.Hand, "Manamorphose");
+        var morph = t.In(t.Alice, ZoneType.Hand, "Burning-Tree Emissary");
         var thicket = t.In(t.Alice, ZoneType.Battlefield, "Fire-Lit Thicket");
         var mountain = t.In(t.Alice, ZoneType.Battlefield, "Mountain");
         t.ManaAnswer = p => new ChooseManaCommand(p.ManaPayment!.PayableSources!.Select(s => s.PermanentId).ToList());
@@ -114,7 +114,7 @@ public sealed class ManaAbilityCostsInAGameTests
 
         var view = ManaPrompt(t);
         view.PayableSources!.Select(s => s.PermanentId).Should().BeEquivalentTo(new[] { thicket.InstanceId, mountain.InstanceId });
-        morph.Zone.Should().Be(ZoneType.Graveyard, "Manamorphose was cast and resolved: " + string.Join("; ", t.Problems));
+        morph.Zone.Should().Be(ZoneType.Battlefield, "Burning-Tree Emissary was cast and resolved: " + string.Join("; ", t.Problems));
     }
 
     [Fact]

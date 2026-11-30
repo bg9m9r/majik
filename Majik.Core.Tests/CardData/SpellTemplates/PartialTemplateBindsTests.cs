@@ -73,11 +73,15 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
         PartialTemplateBinds.ImplementedCards.Count.Should().Be(ImplementedCount, "lower the count when a card leaves");
         PartialTemplateBinds.BuiltInDeckCards.Count.Should().Be(BuiltInDeckCount, "lower the count when a card leaves");
 
-        PartialTemplateBinds.UnimplementedNames.Where(Repo.IsImplemented)
+        // "Implemented" here is having a factory: since #4156 a card on this
+        // list is not playable, so the pool's IsImplemented is false for all.
+        static bool HasAFactory(string n) => Majik.Core.CardData.Factories.ImplementedCardNames.Contains(n)
+            || (n.IndexOf(" // ", StringComparison.Ordinal) is var i and >= 0
+                && Majik.Core.CardData.Factories.ImplementedCardNames.Contains(n[..i]));
+        PartialTemplateBinds.UnimplementedNames.Where(HasAFactory)
             .Should().BeEmpty("group (a) holds template-only spells");
         PartialTemplateBinds.ImplementedCards.Keys.Concat(PartialTemplateBinds.BuiltInDeckCards.Keys)
-            .Where(n => !Repo.IsImplemented(n)).Should().BeEmpty("groups (b) and (c) hold implemented cards");
-        PartialTemplateBinds.ImplementedCards.Values.Concat(PartialTemplateBinds.BuiltInDeckCards.Values)
+            .Where(n => !HasAFactory(n)).Should().BeEmpty("groups (b) and (c) hold implemented cards");        PartialTemplateBinds.ImplementedCards.Values.Concat(PartialTemplateBinds.BuiltInDeckCards.Values)
             .Should().OnlyContain(b => b.Issue > 0 && b.DroppedText.Length > 0, "each names its dropped text and item");
     }
 

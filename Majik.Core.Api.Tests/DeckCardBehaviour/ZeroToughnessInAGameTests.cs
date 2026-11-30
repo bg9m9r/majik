@@ -85,8 +85,8 @@ public sealed class ZeroToughnessInAGameTests
     [Fact]
     public async Task LethalDamage_DoesNotDestroyAnIndestructibleCreature()
     {
-        var (zone, _) = await Play(["Anger of the Gods", "Pyroclasm"], ["Hazoret the Fervent"], "Hazoret the Fervent");
+        var (zone, _) = await Play(["Pyroclasm", "Pyroclasm"], ["Hazoret the Fervent"], "Hazoret the Fervent");
 
-        zone.Should().Be(ZoneType.Battlefield, "5 damage on a 5/4 is lethal damage, which is destruction (CR 704.5g, 702.12b)");
+        zone.Should().Be(ZoneType.Battlefield, "4 damage on a 5/4 is lethal damage, which is destruction (CR 704.5g, 702.12b)");
     }
 }

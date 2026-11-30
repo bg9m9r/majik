@@ -135,7 +135,16 @@ public sealed record CardSnapshotDto(
     // A client shows them as printed text, not as proven keywords. Empty when
     // every printed keyword is proven; null only from constructions
     // predating this field.
-    IReadOnlyList<string>? UnprovenKeywords = null);
+    IReadOnlyList<string>? UnprovenKeywords = null,
+    // #4156 — false when the engine does not implement the card, so it can't
+    // be cast or played (a client greys it out). True for every other card.
+    bool IsPlayable = true,
+    // #4156 — why: when IsPlayable is false, the reason it is refused
+    // ("Faithless Looting is not implemented in full: ..."); when IsPlayable is
+    // true, information about a way to cast the engine does not offer ("Dash
+    // is not implemented (#4163); the card can be cast for its mana cost").
+    // Null when there is nothing to say.
+    string? NotPlayableReason = null);
 
 public sealed record AbilityDto(string Kind, string Description, Guid? Id = null);
 

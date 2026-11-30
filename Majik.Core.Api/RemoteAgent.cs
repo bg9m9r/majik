@@ -250,6 +250,14 @@ public sealed class RemoteAgent : IPlayerAgent
                 break;
             case PlayLandCommand pl:
                 var land = ResolveCard(pl.LandInstanceId);
+                // #4156 — CR 305.1: a land the engine does not implement is
+                // not played; refused with the reason (a modal double-faced
+                // card plays its land face).
+                if (land is not Card { MdfcState: not null }
+                    && !Majik.Core.CardData.CardImplementation.IsPlayable(land, out var landNotPlayable))
+                {
+                    throw new InvalidOperationException(landNotPlayable);
+                }
                 complete = Done<PriorityAction>(tcs, new PriorityAction.PlayLand(land));
                 break;
             case CastSpellCommand cs:
@@ -271,6 +279,15 @@ public sealed class RemoteAgent : IPlayerAgent
                     && SpellSupport.IsUnsupported(card, _player, castCtx.SpellDefinitions))
                 {
                     throw new InvalidOperationException(SpellSupport.NotSupportedMessage(card));
+                }
+                // #4156 — a card the engine does not implement is not cast:
+                // refused with the reason. A named cast option was offered,
+                // so it already passed the same check.
+                if (cs.CastOptionId is null
+                    && card is not Card { MdfcState.CanCastEitherFace: true }
+                    && !Majik.Core.CardData.CardImplementation.IsPlayable(card, out var castNotPlayable))
+                {
+                    throw new InvalidOperationException(castNotPlayable);
                 }
                 var resolvedTargets = cs.TargetInstanceIds.Count == 0
                     ? (IReadOnlyList<object>)Array.Empty<object>()

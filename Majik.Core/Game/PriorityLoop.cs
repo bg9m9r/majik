@@ -459,6 +459,16 @@ public sealed class PriorityLoop
                             $"PriorityLoop: rejected PlayLand({land.Land.Name}) by {actor.Name}: {reason}");
                         return false;
                     }
+                    // #4156 — a land the engine does not implement is not
+                    // played (CR 305.1); a modal double-faced card plays its
+                    // land face, which the cast offer judges separately.
+                    if (land.Land is not Majik.Core.Cards.Card { MdfcState: not null }
+                        && !Majik.Core.CardData.CardImplementation.IsPlayable(land.Land, out var notPlayable))
+                    {
+                        System.Console.Error.WriteLine(
+                            $"PriorityLoop: rejected PlayLand({land.Land.Name}) by {actor.Name}: {notPlayable}");
+                        return false;
+                    }
                     // PLAN 08 — play the land on the async zone-move path so a
                     // prompting ETB replacement on the land (shock-land "pay 2
                     // life") awaits the actor's agent off the resolution context
@@ -642,6 +652,8 @@ public sealed class PriorityLoop
             CastWithoutPayingManaCost = _castWithoutPayingManaCost is { } cast
                 ? (player, card, ct) => cast(player, card, MakeContext(player, activePlayer), ct)
                 : null,
+            // #4156 — a card the engine does not implement is not cast.
+            RefusesUnimplementedCards = true,
         };
     }
 

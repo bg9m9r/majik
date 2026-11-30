@@ -93,16 +93,16 @@ public sealed class BotCastsWhatTheEngineOffersTests
     [InlineData(7)]
     public async Task OffColourSpells_AreNotProposed_AndOnColourOnesAreCast(int seed)
     {
-        // Only Islands: Fatal Push {B}, Faithless Looting {R} and Ancient
-        // Stirrings {G} can never be paid; Snapcaster Mage {1}{U} can.
+        // Only Islands: Fatal Push {B}, Lightning Bolt {R} and Llanowar
+        // Elves {G} can never be paid; Snapcaster Mage {1}{U} can.
         var (reversed, cast) = await Play(
-            Deck(("Island", 20), ("Fatal Push", 5), ("Faithless Looting", 5), ("Ancient Stirrings", 5), ("Snapcaster Mage", 15)),
+            Deck(("Island", 20), ("Fatal Push", 5), ("Lightning Bolt", 5), ("Llanowar Elves", 5), ("Snapcaster Mage", 15)),
             Deck(("Forest", 20), ("Grizzly Bears", 20)),
             seed);
 
         reversed.Should().NotContain(r => r.Contains("mana payment failed"),
             "the bot proposes only casts the engine offers, which it can pay (CR 601.2g-h)");
-        cast.Should().NotContain(new[] { "Fatal Push", "Faithless Looting", "Ancient Stirrings" });
+        cast.Should().NotContain(new[] { "Fatal Push", "Lightning Bolt", "Llanowar Elves" });
         cast.Should().Contain("Snapcaster Mage", "an on-colour spell the engine offers is still cast");
     }
 
@@ -111,9 +111,9 @@ public sealed class BotCastsWhatTheEngineOffersTests
     {
         // Glaring Fleshraker {2}{C}: needs a colourless source for {C}; with
         // only Forests and Eldrazi Temple it is castable only with the Temple
-        // untapped. Ancient Stirrings {G} needs a Forest.
+        // untapped. Llanowar Elves {G} needs a Forest.
         var (reversed, cast) = await Play(
-            Deck(("Forest", 12), ("Eldrazi Temple", 8), ("Glaring Fleshraker", 10), ("Ancient Stirrings", 10)),
+            Deck(("Forest", 12), ("Eldrazi Temple", 8), ("Glaring Fleshraker", 10), ("Llanowar Elves", 10)),
             Deck(("Forest", 20), ("Grizzly Bears", 20)),
             seed: 5);
 
@@ -131,7 +131,7 @@ public sealed class BotCastsWhatTheEngineOffersTests
     [Theory]
     [InlineData("Kitchen Finks", "Plains", "Forest")]
     [InlineData("Fulminator Mage", "Mountain", "Swamp")]
-    [InlineData("Manamorphose", "Mountain", "Forest")]
+    [InlineData("Burning-Tree Emissary", "Mountain", "Forest")]
     public async Task HybridCosts_AreCastWithTheSourcesTheBotNames(string spell, string land1, string land2)
     {
         var paid = new List<(string Name, int Paid)>();
@@ -177,12 +177,13 @@ public sealed class BotCastsWhatTheEngineOffersTests
     /// X spells: the bot's X was its land count, tapped lands included, so
     /// every X spell was reversed at payment. X is now the largest the cost
     /// can be paid with (CR 107.3a). Wrath of the Skies {X}{W}{W}, Green
-    /// Sun's Zenith {X}{G}, March of Wretched Sorrow {X}{B}.
+    /// Sun's Zenith {X}{G}, Blaze {X}{R} (March of Wretched Sorrow {X}{B} is not
+    /// playable until #3991, #4156).
     /// </summary>
     [Theory]
     [InlineData("Green Sun's Zenith", "Forest", "Grizzly Bears")]
     [InlineData("Wrath of the Skies", "Plains", "Grizzly Bears")]
-    [InlineData("March of Wretched Sorrow", "Swamp", "Grizzly Bears")]
+    [InlineData("Blaze", "Mountain", "Grizzly Bears")]
     public async Task XSpells_AreCastWithAnXTheBotCanPay(string spell, string land, string filler)
     {
         var (reversed, cast) = await Play(
