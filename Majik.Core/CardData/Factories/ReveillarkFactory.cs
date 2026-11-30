@@ -165,9 +165,9 @@ public static class ReveillarkFactory
         // ----------------------------------------------------------------
         TriggeredAbility? ltb = null;
 
-        var ltbEffect = new Effect(
+        var ltbEffect = Effect.WithContext(
             $"{CardName}: return up to two target creature cards with power 2 or less from your graveyard to the battlefield",
-            () => ResolveReanimate(card, owner, ltb, zones));
+            rc => ResolveReanimate(card, owner, ltb, ResolvingGame.Zones(rc, zones)));
 
         ltb = new TriggeredAbility(
             source: card,

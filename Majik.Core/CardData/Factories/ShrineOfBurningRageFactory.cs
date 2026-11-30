@@ -193,10 +193,11 @@ public static class ShrineOfBurningRageFactory
         // chosen "any target" (CR 119.3 / CR 306.7).
         // ----------------------------------------------------------------
         ActivatedAbility? burnAbility = null;
-        var burnEffect = new Effect(
+        var burnEffect = Effect.WithContext(
             $"{CardName}: deal damage = charge counters to any target",
-            () =>
+            rc =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 // Snapshot BEFORE the sacrifice — once the Shrine is in the
                 // graveyard its Counters bag is gone (CR 121.2).
                 var damage = shrine.Counters.Count(CounterType.Charge);
@@ -216,9 +217,9 @@ public static class ShrineOfBurningRageFactory
                 // (CR 701.16a); otherwise do the raw zone move.
                 if (shrine.Zone == ZoneType.Battlefield)
                 {
-                    if (eventBus != null)
+                    if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(shrine, shrine.Controller ?? owner, eventBus);
+                        Fx.Sacrifice(shrine, shrine.Controller ?? owner, eventBusInPlay);
                     }
                     else
                     {

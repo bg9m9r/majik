@@ -147,12 +147,12 @@ public static class SedgemoorWitchFactory
             && (e.Spell.Card.HasType(CardType.Instant)
                 || e.Spell.Card.HasType(CardType.Sorcery)));
 
-        var tokenEffect = new Effect(
+        var tokenEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 black-and-green Pest token (magecraft — whenever you cast an instant or sorcery spell)",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
-                CreatePestToken(controller, triggers, zoneService);
+                CreatePestToken(controller, ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService));
             });
 
         var tokenTrigger = new TriggeredAbility(

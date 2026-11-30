@@ -117,12 +117,12 @@ public static class AkroanCrusaderFactory
             return FavoredHopliteFactory.SpellTargetsCreature(e.Spell.Targets, card);
         });
 
-        var tokenEffect = new Effect(
+        var tokenEffect = Effect.WithContext(
             $"{CardName}: heroic — create a 1/1 red Soldier creature token with haste",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
-                CreateSoldierToken(controller, zoneService);
+                CreateSoldierToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
         var heroicTrigger = new TriggeredAbility(

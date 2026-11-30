@@ -101,9 +101,10 @@ public static class CrawlingBarrensFactory
             "0/0 Elemental creature until EOT (still a land)",
             async ctx =>
             {
+                var effectsInPlay = ResolvingGame.Effects(ctx, effects);
                 Fx.PlaceCounter(land, CounterType.PlusOnePlusOne, CounterPumpAmount);
 
-                if (effects == null) return; // no service wired — counters-only path
+                if (effectsInPlay == null) return; // no service wired — counters-only path
 
                 var ctrl = land.Controller ?? owner;
                 var agent = ctx.Agent ?? AgentRegistry.Get(ctrl);
@@ -113,12 +114,12 @@ public static class CrawlingBarrensFactory
                         BotIntent.Buff).ConfigureAwait(false);
                 if (!animate) return;
 
-                effects.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land,
                     keywords: Array.Empty<string>(),
                     subtypes: new[] { CardSubtype.Elemental },
                     extraTypes: null));
-                effects.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
                     land, AnimatedPower, AnimatedToughness));
             });
 

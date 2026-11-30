@@ -97,9 +97,9 @@ public static class DoomedTravelerFactory
         // "Dies" = Battlefield → Graveyard (CR 700.4). Active zones include
         // Graveyard so the trigger is still observable after ZoneService
         // stamps card.Zone = Graveyard before publishing the CardMovedEvent.
-        var diesEffect = new Effect(
+        var diesEffect = Effect.WithContext(
             $"{CardName} dies: create a 1/1 white Spirit creature token with flying",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
                 // CR 111 / 111.4 / CR 702.9 — create one 1/1 white Spirit
@@ -107,7 +107,7 @@ public static class DoomedTravelerFactory
                 // to MidnightHauntingFactory.CreateSpiritToken so Spirit-
                 // token minting stays uniform across all white sources
                 // (Midnight Haunting, Spectral Procession, Doomed Traveler).
-                MidnightHauntingFactory.CreateSpiritToken(controller, zoneService);
+                MidnightHauntingFactory.CreateSpiritToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
         var diesTrigger = new TriggeredAbility(

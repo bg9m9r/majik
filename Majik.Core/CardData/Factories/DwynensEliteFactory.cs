@@ -111,9 +111,9 @@ public static class DwynensEliteFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: if you control another Elf, create a 1/1 green Elf Warrior token",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
 
@@ -121,7 +121,7 @@ public static class DwynensEliteFactory
                 // controller control ANOTHER Elf (one that isn't this card)?
                 if (!ControlsAnotherElf(controller, card)) return;
 
-                CreateElfWarriorToken(controller, zones);
+                CreateElfWarriorToken(controller, ResolvingGame.Zones(rc, zones));
             });
 
         var etb = new TriggeredAbility(

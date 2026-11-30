@@ -143,11 +143,12 @@ public static class FallenShinobiFactory
         // ----------------------------------------------------------------
         Player? capturedDamaged = null;
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             "Fallen Shinobi: damaged player exiles top two of their library + "
             + "play-without-paying EOT grant",
-            () =>
+            rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 var victim = capturedDamaged;
                 if (victim == null) return;
 
@@ -161,9 +162,9 @@ public static class FallenShinobiFactory
 
                 foreach (var top in topCards)
                 {
-                    if (zoneService != null)
+                    if (zoneServiceInPlay != null)
                     {
-                        zoneService.MoveCard(top, ZoneType.Library, ZoneType.Exile);
+                        zoneServiceInPlay.MoveCard(top, ZoneType.Library, ZoneType.Exile);
                     }
                     else
                     {
@@ -187,7 +188,7 @@ public static class FallenShinobiFactory
                 // when none was captured (#3613).
                 if (topCards.Count > 0)
                 {
-                    ExilePlayPermission.ScheduleRevocation(owner, ExilePlayExpiry.EndOfTurn, eventBus, () =>
+                    ExilePlayPermission.ScheduleRevocation(owner, ExilePlayExpiry.EndOfTurn, ResolvingGame.EventBus(rc, eventBus), () =>
                     {
                         foreach (var top in topCards)
                         {

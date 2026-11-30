@@ -18,7 +18,8 @@ namespace Majik.Core.Tests.Abilities;
 /// it builds, or one named as an ability's <c>source:</c>) that stops the code
 /// that follows is counted per file. Each file with such checks is listed in
 /// <c>source-zone-checks.tsv</c> with the reason (the effect acts only on the
-/// permanent itself, or exiles until it leaves, CR 610.3c); the list is
+/// permanent itself; an "until this leaves" exile asks the shared
+/// mechanism instead, #4120); the list is
 /// shrink-only. A predicate (<c>return false</c>) is not counted. No such check
 /// may cite CR 603.6c on its line or in the comment above it (603.6c is about
 /// leaves-the-battlefield abilities).</para>

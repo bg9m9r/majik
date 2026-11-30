@@ -110,6 +110,7 @@ public static class NarcomoebaFactory
             $"{CardName}: put onto the battlefield from graveyard (mill trigger)",
             async ctx =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(ctx, zoneService);
                 // CR 608.2b — re-check the zone at resolution. If the
                 // card has already left the graveyard, the effect no-ops.
                 if (card.Zone != ZoneType.Graveyard) return;
@@ -124,10 +125,10 @@ public static class NarcomoebaFactory
                     if (!yes) return;
                 }
 
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
                     // CR 603.6a — ETB triggers + replacements fire.
-                    zoneService.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
+                    zoneServiceInPlay.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
                 }
                 else
                 {

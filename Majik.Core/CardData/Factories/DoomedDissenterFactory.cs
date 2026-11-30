@@ -103,14 +103,14 @@ public static class DoomedDissenterFactory
         // "Dies" = Battlefield → Graveyard (CR 700.4). Active zones include
         // Graveyard so the trigger is still observable after ZoneService
         // stamps card.Zone = Graveyard before publishing the CardMovedEvent.
-        var diesEffect = new Effect(
+        var diesEffect = Effect.WithContext(
             $"{CardName} dies: create a 2/2 black Zombie creature token",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
                 // CR 111 / 111.4 — create one 2/2 black Zombie creature token
                 // for the controller. No keywords on the token.
-                TokenFactory.CreateOnBattlefield(ZombieTokenSpec, controller, zoneService);
+                TokenFactory.CreateOnBattlefield(ZombieTokenSpec, controller, ResolvingGame.Zones(rc, zoneService));
             });
 
         var diesTrigger = new TriggeredAbility(

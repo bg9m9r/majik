@@ -182,10 +182,10 @@ public static class ElvishWarmasterFactory
             return true;
         });
 
-        var tokenEffect = new Effect(
+        var tokenEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 green Elf Warrior creature token (once each turn)",
-            () => ImperiousPerfectFactory.CreateElfWarriorToken(
-                card.Controller ?? owner, zoneService));
+            rc => ImperiousPerfectFactory.CreateElfWarriorToken(
+                card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
 
         var tokenTrigger = new TriggeredAbility(
             source: card,

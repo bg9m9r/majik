@@ -175,12 +175,12 @@ public static class MirrorpoolFactory
         // under Mirrorpool's controller.
         // ----------------------------------------------------------------
         ActivatedAbility? copyCreatureAbility = null;
-        var copyCreatureEffect = new Effect(
+        var copyCreatureEffect = Effect.WithContext(
             $"{CardName}: create a token that's a copy of target creature you control",
-            () =>
+            rc =>
             {
                 if (copyCreatureAbility == null) return;
-                CreateTokenCopyOfTarget(land, owner, copyCreatureAbility, zones);
+                CreateTokenCopyOfTarget(land, owner, copyCreatureAbility, ResolvingGame.Zones(rc, zones));
             });
 
         copyCreatureAbility = new ActivatedAbility(

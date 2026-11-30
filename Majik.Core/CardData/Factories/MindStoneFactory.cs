@@ -92,11 +92,11 @@ public static class MindStoneFactory
         // Empty library marks the loss flag via Fx.DrawCards (CR 120.3 /
         // 704.5b) without throwing.
         // ----------------------------------------------------------------
-        var drawEffect = new Effect(
+        var drawEffect = Effect.WithContext(
             "Mind Stone: draw a card + sac self",
-            () =>
+            rc =>
             {
-                SacrificeSelf(stone, owner, eventBus);
+                SacrificeSelf(stone, owner, ResolvingGame.EventBus(rc, eventBus));
                 Fx.DrawCards(owner, 1);
             });
 

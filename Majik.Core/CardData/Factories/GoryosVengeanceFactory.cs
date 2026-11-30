@@ -161,9 +161,9 @@ public static class GoryosVengeanceFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 $"{CardName}: reanimate legendary creature from graveyard, haste, exile next end step.",
-                () => ResolveBody(caster, zoneService, triggers)),
+                rc => ResolveBody(caster, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Triggers(rc, triggers))),
         };
     }
 
@@ -269,10 +269,11 @@ public static class GoryosVengeanceFactory
         // CR 400.7 — "it" is the object that entered: one that left and came
         // back since is a new object, and the delayed exile does not follow it.
         var enteredAs = (pick as Majik.Core.Cards.Card)?.ZoneChangeCount;
-        var exileEffect = new Effect(
+        var exileEffect = Effect.WithContext(
             $"{CardName}: exile {pick.Name} at next end step",
-            () =>
+            rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 if (pick.Zone != ZoneType.Battlefield) return;
                 if ((pick as Majik.Core.Cards.Card)?.ZoneChangeCount != enteredAs) return;
                 var battlefield = pick.Controller?.Zones.Battlefield;
@@ -283,9 +284,9 @@ public static class GoryosVengeanceFactory
                 // exile. ZoneService routes the publish when supplied.
                 var bfPlayer = pick.Controller!;
                 var exileOwner = pick.Owner ?? caster;
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
-                    zoneService.MoveCard(
+                    zoneServiceInPlay.MoveCard(
                         pick, ZoneType.Battlefield, ZoneType.Exile, exileOwner);
                 }
                 else

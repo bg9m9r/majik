@@ -216,7 +216,7 @@ public static class ZoralineCosmosCallerFactory
             "when you do, return target nonland permanent card with mana value 3 or " +
             "less from your graveyard with a finality counter",
             async ctx => await ResolveReanimate(
-                    zoraline, owner, zoneService, replacements, eventBus, ctx)
+                    zoraline, owner, ResolvingGame.Zones(ctx, zoneService), ResolvingGame.Replacements(ctx, replacements), ResolvingGame.EventBus(ctx, eventBus), ctx)
                 .ConfigureAwait(false));
 
         return new TriggeredAbility(
@@ -286,7 +286,7 @@ public static class ZoralineCosmosCallerFactory
                         // Graveyard → battlefield under the controller. Route
                         // through ZoneService when wired so ETB triggers fire
                         // (CR 603.6a).
-                        Fx.ReturnFromGraveyardToBattlefield(pick, controller, zoneService);
+                        Fx.ReturnFromGraveyardToBattlefield(pick, controller, ResolvingGame.Zones(returnRc, zoneService));
 
                         // "With a finality counter on it" — CR 122.1m. Route
                         // through CountersService.Add so the placement publishes
@@ -294,7 +294,7 @@ public static class ZoralineCosmosCallerFactory
                         if (pick is Permanent finalityTarget)
                         {
                             CountersService.Add(
-                                finalityTarget, CounterType.Finality, 1, replacements, eventBus);
+                                finalityTarget, CounterType.Finality, 1, ResolvingGame.Replacements(returnRc, replacements), ResolvingGame.EventBus(returnRc, eventBus));
                         }
                     }),
                 },

@@ -187,9 +187,9 @@ public static class LathlissDragonQueenFactory
             return ReferenceEquals(e.Card.Controller, card.Controller ?? controller);
         });
 
-        var tokenEffect = new Effect(
+        var tokenEffect = Effect.WithContext(
             $"{CardName}: create a {TokenPower}/{TokenToughness} red Dragon creature token with flying (CR 111)",
-            () =>
+            rc =>
             {
                 var bfController = card.Controller ?? controller;
 
@@ -206,7 +206,7 @@ public static class LathlissDragonQueenFactory
                 // its own battlefield entry does NOT re-fire this trigger
                 // (nontoken gate above) even when threaded through a live
                 // ZoneService that publishes CardMovedEvent.
-                TokenFactory.CreateOnBattlefield(spec, bfController, zones);
+                TokenFactory.CreateOnBattlefield(spec, bfController, ResolvingGame.Zones(rc, zones));
             });
 
         return new TriggeredAbility(

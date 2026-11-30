@@ -93,11 +93,11 @@ public static class HedronArchiveFactory
         // Empty library marks the loss flag via Fx.DrawCards (CR 120.3 /
         // 704.5b) without throwing.
         // ----------------------------------------------------------------
-        var drawEffect = new Effect(
+        var drawEffect = Effect.WithContext(
             "Hedron Archive: draw two cards + sac self",
-            () =>
+            rc =>
             {
-                SacrificeSelf(archive, owner, eventBus);
+                SacrificeSelf(archive, owner, ResolvingGame.EventBus(rc, eventBus));
                 Fx.DrawCards(owner, 2);
             });
 

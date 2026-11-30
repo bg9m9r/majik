@@ -101,22 +101,23 @@ public static class DreadStatuaryFactory
         // + Layer 7b (set base P/T 4/2, CR 613.7b) continuous effects
         // flagged ExpiresAtEndOfTurn (CR 514.2 cleanup step).
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes {AnimatedPower}/{AnimatedToughness} Golem artifact creature until EOT (still a land)",
-            () =>
+            rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature + Artifact types and the Golem
                 // subtype. Printed Land type stays ("it's still a land").
-                effects.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land,
                     keywords: Array.Empty<string>(),
                     subtypes: new[] { CardSubtype.Golem },
                     extraTypes: new[] { CardType.Artifact }));
 
                 // Layer 7b — set base P/T 4/2.
-                effects.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
                     land, AnimatedPower, AnimatedToughness));
             });
 

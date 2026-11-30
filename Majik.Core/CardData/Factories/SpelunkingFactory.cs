@@ -156,7 +156,7 @@ public static class SpelunkingFactory
                 // CR 113.6c — "then you may put a land card from your hand onto
                 // the battlefield." CR 119.3 — "If you put a Cave onto the
                 // battlefield this way, you gain 4 life."
-                await PutLandThenMaybeGainLifeAsync(controller, zoneService, ctx)
+                await PutLandThenMaybeGainLifeAsync(controller, ResolvingGame.Zones(ctx, zoneService), ctx)
                     .ConfigureAwait(false);
             });
 

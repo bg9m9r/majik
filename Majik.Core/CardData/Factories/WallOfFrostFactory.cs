@@ -153,13 +153,13 @@ public static class WallOfFrostFactory
             }),
             effects: new IEffect[]
             {
-                new Effect(
+                Effect.WithContext(
                     $"{CardName}: blocked creature(s) skip their controller's next untap step",
-                    () =>
+                    rc =>
                     {
                         var combat = capturedCombat[0];
                         capturedCombat[0] = null; // consume
-                        ResolveBlocksTrigger(combat, card, eventBus);
+                        ResolveBlocksTrigger(combat, card, ResolvingGame.EventBus(rc, eventBus));
                     }),
             },
             activeZones: new[] { ZoneType.Battlefield });

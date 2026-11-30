@@ -211,8 +211,8 @@ public static class KnightOfTheEbonLegionFactory
                     card,
                     CounterType.PlusOnePlusOne,
                     CounterAmount,
-                    replacements,
-                    eventBus);
+                    ResolvingGame.Replacements(ctx, replacements),
+                    ResolvingGame.EventBus(ctx, eventBus));
 
                 return ValueTask.CompletedTask;
             });

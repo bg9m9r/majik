@@ -144,11 +144,13 @@ public static class SeaGateStormcallerFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: register delayed 'copy next instant/sorcery (MV≤{MaxCopyableManaValue}) you cast this turn' trigger",
-            () =>
+            rc =>
             {
-                if (triggers == null || stack == null) return;
+                var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
+                var stackInPlay = ResolvingGame.Stack(rc, stack);
+                if (triggersInPlay == null || stackInPlay == null) return;
 
                 var controller = card.Controller ?? owner;
 
@@ -156,7 +158,7 @@ public static class SeaGateStormcallerFactory
                 // spell twice; otherwise once. Snapshot now (ETB resolution).
                 var copyCount = card.WasKicked ? 2 : 1;
 
-                RegisterDelayedCopy(triggers, stack, controller, copyCount);
+                RegisterDelayedCopy(triggersInPlay, stackInPlay, controller, copyCount);
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -219,9 +221,9 @@ public static class SeaGateStormcallerFactory
             return true;
         });
 
-        var copyEffect = new Effect(
+        var copyEffect = Effect.WithContext(
             $"{CardName}: copy captured spell {copyCount}x (CR 707.10)",
-            () =>
+            rc =>
             {
                 if (captured is null) return;
 
@@ -230,7 +232,7 @@ public static class SeaGateStormcallerFactory
                 // effects (v1 SpellCopier stub).
                 for (var i = 0; i < copyCount; i++)
                 {
-                    SpellCopier.PushCopyOfTopSpell(stack, captured);
+                    SpellCopier.PushCopyOfTopSpell(ResolvingGame.Stack(rc, stack), captured);
                 }
             });
 
