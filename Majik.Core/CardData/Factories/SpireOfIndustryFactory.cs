@@ -114,7 +114,7 @@ public static class SpireOfIndustryFactory
                     !land.IsTapped
                     && Majik.Core.Rules.LifePayment.CanPay(owner, 1)
                     && ControllerControlsAnArtifact(land, owner),
-                additionalCostPayer: p => p.LoseLife(1)));
+                additionalCostPayer: ManaAbilityCosts.PayLife(1)));
         }
 
         return land;

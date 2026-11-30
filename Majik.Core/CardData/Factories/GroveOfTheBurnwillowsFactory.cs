@@ -124,7 +124,7 @@ public static class GroveOfTheBurnwillowsFactory
             controller: controller,
             manaGenerated: mana,
             canActivateCheck: () => !land.IsTapped,
-            additionalCostPayer: _ =>
+            additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Each opponent gains 1 life"), _ =>
             {
                 // Explicit resolver wins (legacy tests); else read the live
                 // opponents off the ambient registry at activation.
@@ -137,6 +137,6 @@ public static class GroveOfTheBurnwillowsFactory
                     if (ReferenceEquals(opp, controller)) continue;
                     opp.GainLife(LifeGainPerOpponent);
                 }
-            }));
+            })));
     }
 }

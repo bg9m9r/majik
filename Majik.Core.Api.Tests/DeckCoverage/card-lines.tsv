@@ -22,7 +22,7 @@ Allosaurus Rider	2	Static	cannot tell	the permanent never reached the battlefiel
 Ancient Stirrings	1	SpellText	judged by the cast	spell text: judged by the cast	Look at the top five cards of your library. You may reveal a colorless card from among them and put it into your hand. Then put the rest on the bottom of your library in any order.
 Anger of the Gods	1	SpellText	judged by the cast	spell text: judged by the cast	Anger of the Gods deals 3 damage to each creature. If a creature dealt damage this way would die this turn, exile it instead.
 Arcbound Ravager	1	Activated	present	activated: resolved and changed the game	Sacrifice an artifact: Put a +1/+1 counter on this creature.
-Arcbound Ravager	2	Keyword:Modular	present	keyword marker	Modular 1
+Arcbound Ravager	2	Keyword:Modular	present	keyword enforced by keyword trigger	Modular 1
 Archon of Cruelty	1	Keyword:Flying	present	on the creature in play	Flying
 Archon of Cruelty	2	Triggered	present	triggered ability	Whenever this creature enters or attacks, target opponent sacrifices a creature or planeswalker of their choice, discards a card, and loses 3 life. You draw a card and gain 3 life.
 Arena of Glory	1	Static	present	entered untapped (the condition holds)	This land enters tapped unless you control a Mountain.
@@ -42,7 +42,7 @@ Atraxa, Grand Unifier	1	Keyword:Vigilance	present	on the creature in play	Flying
 Atraxa, Grand Unifier	1	Keyword:Deathtouch	present	on the creature in play	Flying, vigilance, deathtouch, lifelink
 Atraxa, Grand Unifier	1	Keyword:Lifelink	present	on the creature in play	Flying, vigilance, deathtouch, lifelink
 Atraxa, Grand Unifier	2	Triggered	present	triggered ability	When Atraxa enters, reveal the top ten cards of your library. For each card type, you may put a card of that type from among the revealed cards into your hand. Put the rest on the bottom of your library in a random order.
-Autochthon Wurm	1	Keyword:Convoke	present	keyword marker	Convoke
+Autochthon Wurm	1	Keyword:Convoke	cannot tell	keyword marker the factory typed; no proven mechanism enforces it	Convoke
 Autochthon Wurm	2	Keyword:Trample	present	on the creature in play	Trample
 Badgermole Cub	1	Triggered	present	triggered ability	When this creature enters, earthbend 1.
 Badgermole Cub	2	Triggered	present	triggered ability	Whenever you tap a creature for mana, add an additional {G}.
@@ -103,7 +103,7 @@ Cling to Dust	1	SpellText	judged by the cast	spell text: judged by the cast	Exil
 Cling to Dust	2	SpellText	judged by the cast	spell text: judged by the cast	Escape—{3}{B}, Exile five other cards from your graveyard.
 Coiling Oracle	1	Triggered	present	triggered ability	When this creature enters, reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, put that card into your hand.
 Colossal Skyturtle	1	Keyword:Flying	present	on the creature in play	Flying, ward {2}
-Colossal Skyturtle	1	Keyword:Ward	present	keyword marker	Flying, ward {2}
+Colossal Skyturtle	1	Keyword:Ward	cannot tell	keyword marker the factory typed; no proven mechanism enforces it	Flying, ward {2}
 Colossal Skyturtle	2	Keyword:Channel	present	activated: resolved and changed the game	Channel — {2}{G}, Discard this card: Return target card from your graveyard to your hand.
 Colossal Skyturtle	3	Keyword:Channel	present	activated: resolved and changed the game	Channel — {1}{U}, Discard this card: Return target creature to its owner's hand.
 Commercial District	1	Static	present	entered tapped	This land enters tapped.
@@ -174,13 +174,13 @@ Emperor of Bones	1	Triggered	present	triggered ability	At the beginning of comba
 Emperor of Bones	2	Activated	present	activated: resolved and changed the game	{1}{B}: Adapt 2.
 Emperor of Bones	3	Triggered	present	triggered ability	Whenever one or more +1/+1 counters are put on this creature, put a creature card exiled with this creature onto the battlefield under your control with a finality counter on it. It gains haste. Sacrifice it at the beginning of the next end step.
 Empty the Warrens	1	SpellText	judged by the cast	spell text: judged by the cast	Create two 1/1 red Goblin creature tokens.
-Empty the Warrens	2	Keyword:Storm	present	keyword marker	Storm
+Empty the Warrens	2	Keyword:Storm	cannot tell	marker from the card data only; the factory's wiring is not judged here	Storm
 Emrakul, the Promised End	1	CastCost	cannot tell	a cost written in text: not visible as an object	This spell costs {1} less to cast for each card type among cards in your graveyard.
 Emrakul, the Promised End	2	Triggered	present	triggered ability	When you cast this spell, you gain control of target opponent during that player's next turn. After that turn, that player takes an extra turn.
 Emrakul, the Promised End	3	Keyword:Flying	present	on the creature in play	Flying, trample, protection from instants
 Emrakul, the Promised End	3	Keyword:Trample	present	on the creature in play	Flying, trample, protection from instants
 Emrakul, the Promised End	3	Keyword:Protection	present	protection ability	Flying, trample, protection from instants
-Emry, Lurker of the Loch	1	Keyword:Affinity	present	keyword marker	Affinity for artifacts
+Emry, Lurker of the Loch	1	Keyword:Affinity	present	keyword enforced by cost reduction	Affinity for artifacts
 Emry, Lurker of the Loch	2	Triggered	present	triggered ability	When Emry enters, mill four cards.
 Emry, Lurker of the Loch	3	Activated	present	activated: resolved and changed the game	{T}: Choose target artifact card in your graveyard. You may cast that card this turn.
 Endurance	1	Keyword:Flash	present	offered as a response	Flash
@@ -190,7 +190,7 @@ Endurance	4	Keyword:Evoke	present	evoke cast option	Evoke—Exile a green card f
 Engineered Explosives	1	Keyword:Sunburst	cannot tell	marker from the card data only; the factory's wiring is not judged here	Sunburst
 Engineered Explosives	2	Activated	present	activated: resolved and changed the game	{2}, Sacrifice this artifact: Destroy each nonland permanent with mana value equal to the number of charge counters on this artifact.
 Ephemerate	1	SpellText	judged by the cast	spell text: judged by the cast	Exile target creature you control, then return it to the battlefield under its owner's control.
-Ephemerate	2	Keyword:Rebound	present	keyword marker	Rebound
+Ephemerate	2	Keyword:Rebound	cannot tell	keyword marker the factory typed; no proven mechanism enforces it	Rebound
 Expedition Map	1	Activated	present	activated: resolved and changed the game	{2}, {T}, Sacrifice this artifact: Search your library for a land card, reveal it, put it into your hand, then shuffle.
 Expressive Iteration	1	SpellText	judged by the cast	spell text: judged by the cast	Look at the top three cards of your library. Put one of them into your hand, put one of them on the bottom of your library, and exile one of them. You may play the exiled card this turn.
 Fable of the Mirror-Breaker	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
@@ -215,7 +215,7 @@ Flickerwisp	1	Keyword:Flying	present	on the creature in play	Flying
 Flickerwisp	2	Triggered	present	triggered ability	When this creature enters, exile another target permanent. Return that card to the battlefield under its owner's control at the beginning of the next end step.
 Flooded Strand	1	Activated	present	activated: resolved and changed the game	{T}, Pay 1 life, Sacrifice this land: Search your library for a Plains or Island card, put it onto the battlefield, then shuffle.
 Flusterstorm	1	SpellText	judged by the cast	spell text: judged by the cast	Counter target instant or sorcery spell unless its controller pays {1}.
-Flusterstorm	2	Keyword:Storm	present	keyword marker	Storm
+Flusterstorm	2	Keyword:Storm	cannot tell	marker from the card data only; the factory's wiring is not judged here	Storm
 Force of Despair	1	CastCost	present	pitch cost known to the cast options	If it's not your turn, you may exile a black card from your hand rather than pay this spell's mana cost.
 Force of Despair	2	SpellText	judged by the cast	spell text: judged by the cast	Destroy all creatures that entered this turn.
 Force of Negation	1	CastCost	present	offered as a pitch cast	If it's not your turn, you may exile a blue card from your hand rather than pay this spell's mana cost.
@@ -252,7 +252,7 @@ Godless Shrine	1	Static	present	2 life paid, entered untapped	As this land enter
 Goryo's Vengeance	1	SpellText	judged by the cast	spell text: judged by the cast	Return target legendary creature card from your graveyard to the battlefield. That creature gains haste. Exile it at the beginning of the next end step.
 Goryo's Vengeance	2	Keyword:Splice	absent	Splice: a player seat is never offered this way to cast	Splice onto Arcane {2}{B}
 Grapeshot	1	SpellText	judged by the cast	spell text: judged by the cast	Grapeshot deals 1 damage to any target.
-Grapeshot	2	Keyword:Storm	present	keyword marker	Storm
+Grapeshot	2	Keyword:Storm	cannot tell	marker from the card data only; the factory's wiring is not judged here	Storm
 Graveyard Trespasser	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
 Green Sun's Zenith	1	SpellText	judged by the cast	spell text: judged by the cast	Search your library for a green creature card with mana value X or less, put it onto the battlefield, then shuffle. Shuffle Green Sun's Zenith into its owner's library.
 Griselbrand	1	Keyword:Flying	present	on the creature in play	Flying, lifelink
@@ -295,8 +295,8 @@ Kaito, Bane of Nightmares	2	Static	present	static ability or continuous effect	D
 Kaito, Bane of Nightmares	3	Loyalty	present	loyalty ability	+1: You get an emblem with "Ninjas you control get +1/+1."
 Kaito, Bane of Nightmares	4	Loyalty	present	loyalty ability	0: Surveil 2. Then draw a card for each opponent who lost life this turn.
 Kaito, Bane of Nightmares	5	Loyalty	present	loyalty ability	−2: Tap target creature. Put two stun counters on it.
-Kappa Cannoneer	1	Keyword:Improvise	present	keyword marker	Improvise
-Kappa Cannoneer	2	Keyword:Ward	present	keyword marker	Ward {4}
+Kappa Cannoneer	1	Keyword:Improvise	cannot tell	keyword marker the factory typed; no proven mechanism enforces it	Improvise
+Kappa Cannoneer	2	Keyword:Ward	cannot tell	keyword marker the factory typed; no proven mechanism enforces it	Ward {4}
 Kappa Cannoneer	3	Triggered	present	triggered ability	Whenever this creature or another artifact you control enters, put a +1/+1 counter on this creature. It can't be blocked this turn.
 Karn, the Great Creator	1	Static	cannot tell	no object of its shape; left over: 2 event handlers	Activated abilities of artifacts your opponents control can't be activated.
 Karn, the Great Creator	2	Loyalty	present	loyalty ability	+1: Until your next turn, up to one target noncreature artifact becomes an artifact creature with power and toughness each equal to its mana value.
@@ -305,7 +305,7 @@ Kataki, War's Wage	1	Static	present	static ability or continuous effect	All arti
 Ketria Triome	1	Static	present	entered tapped	This land enters tapped.
 Ketria Triome	2	Keyword:Cycling	present	activated: resolved and changed the game	Cycling {3}
 Kitchen Finks	1	Triggered	present	triggered ability	When this creature enters, you gain 2 life.
-Kitchen Finks	2	Keyword:Persist	present	keyword marker	Persist
+Kitchen Finks	2	Keyword:Persist	present	keyword enforced by keyword trigger	Persist
 Kor Firewalker	1	Keyword:Protection	present	protection ability	Protection from red
 Kor Firewalker	2	Triggered	present	triggered ability	Whenever a player casts a red spell, you may gain 1 life.
 Kozilek's Command	1	SpellText	judged by the cast	spell text: judged by the cast	Choose two —
@@ -316,7 +316,7 @@ Kozilek's Command	5	SpellText	judged by the cast	spell text: judged by the cast	
 Kozilek's Return	1	Keyword:Devoid	present	colourless	Devoid
 Kozilek's Return	2	SpellText	judged by the cast	spell text: judged by the cast	Kozilek's Return deals 2 damage to each creature.
 Kozilek's Return	3	Triggered	present	triggered ability	Whenever you cast an Eldrazi creature spell with mana value 7 or greater, you may exile this card from your graveyard. If you do, this card deals 5 damage to each creature.
-Krang, Master Mind	1	Keyword:Affinity	present	keyword marker	Affinity for artifacts
+Krang, Master Mind	1	Keyword:Affinity	present	keyword enforced by cost reduction	Affinity for artifacts
 Krang, Master Mind	2	Triggered	present	triggered ability	When Krang enters, if you have fewer than four cards in hand, draw cards equal to the difference.
 Krang, Master Mind	3	Static	absent	its condition holds but it is 1/4, its printed size	Krang gets +1/+0 for each other artifact you control.
 Laboratory Maniac	1	Static	cannot tell	no object of its shape; left over: 2 event handlers	If you would draw a card while your library has no cards in it, you win the game instead.
@@ -355,7 +355,7 @@ March of Wretched Sorrow	1	CastCost	cannot tell	optional cost, not paid	As an ad
 March of Wretched Sorrow	2	SpellText	judged by the cast	spell text: judged by the cast	March of Wretched Sorrow deals X damage to target creature or planeswalker and you gain X life.
 Marsh Flats	1	Activated	present	activated: resolved and changed the game	{T}, Pay 1 life, Sacrifice this land: Search your library for a Plains or Swamp card, put it onto the battlefield, then shuffle.
 Matter Reshaper	1	Triggered	present	triggered ability	When this creature dies, reveal the top card of your library. You may put that card onto the battlefield if it's a permanent card with mana value 3 or less. Otherwise, put that card into your hand.
-Metallic Rebuke	1	Keyword:Improvise	present	keyword marker	Improvise
+Metallic Rebuke	1	Keyword:Improvise	cannot tell	keyword marker the factory typed; no proven mechanism enforces it	Improvise
 Metallic Rebuke	2	SpellText	judged by the cast	spell text: judged by the cast	Counter target spell unless its controller pays {3}.
 Meticulous Archive	1	Static	present	entered tapped	This land enters tapped.
 Meticulous Archive	2	Triggered	present	triggered ability	When this land enters, surveil 1.
@@ -366,12 +366,12 @@ Mistrise Village	3	Activated	absent	activated: resolved with no change	{U}, {T}:
 Misty Rainforest	1	Activated	present	activated: resolved and changed the game	{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle.
 Molten Rain	1	SpellText	judged by the cast	spell text: judged by the cast	Destroy target land. If that land was nonbasic, Molten Rain deals 2 damage to the land's controller.
 Monastery Swiftspear	1	Keyword:Haste	present	on the creature in play	Haste
-Monastery Swiftspear	2	Keyword:Prowess	present	keyword marker	Prowess
+Monastery Swiftspear	2	Keyword:Prowess	present	keyword enforced by keyword trigger	Prowess
 Monumental Henge	1	Static	present	entered untapped (the condition holds)	This land enters tapped unless you control a Plains.
 Monumental Henge	2	Mana	present	mana ability	{T}: Add {W}.
 Monumental Henge	3	Activated	cannot tell	no object of its shape; left over: 3 event handlers	{2}{W}{W}, {T}: Look at the top five cards of your library. You may reveal a historic card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.
 Mox Opal	1	Mana	present	mana ability	Metalcraft — {T}: Add one mana of any color. Activate only if you control three or more artifacts.
-Mutable Explorer	1	Keyword:Changeling	present	keyword marker	Changeling
+Mutable Explorer	1	Keyword:Changeling	cannot tell	keyword marker the factory typed; no proven mechanism enforces it	Changeling
 Mutable Explorer	2	Triggered	present	triggered ability	When this creature enters, create a tapped Mutavault token.
 Mutagenic Growth	1	SpellText	judged by the cast	spell text: judged by the cast	Target creature gets +2/+2 until end of turn.
 Mutavault	1	Mana	present	mana ability	{T}: Add {C}.
@@ -518,7 +518,7 @@ Sire of Seven Deaths	2	Keyword:Menace	present	on the creature in play	Menace, tr
 Sire of Seven Deaths	2	Keyword:Trample	present	on the creature in play	Menace, trample
 Sire of Seven Deaths	3	Keyword:Reach	present	on the creature in play	Reach, lifelink
 Sire of Seven Deaths	3	Keyword:Lifelink	present	on the creature in play	Reach, lifelink
-Sire of Seven Deaths	4	Keyword:Ward	present	keyword marker	Ward—Pay 7 life.
+Sire of Seven Deaths	4	Keyword:Ward	cannot tell	keyword marker the factory typed; no proven mechanism enforces it	Ward—Pay 7 life.
 Skateboard	1	Triggered	present	triggered ability	When this Equipment enters, tap target permanent.
 Skateboard	2	Static	cannot tell	no object of its shape; left over: 2 event handlers	Equipped creature gets +1/+0 and has haste.
 Skateboard	3	Keyword:Equip	present	activated: resolved and changed the game	Equip {1}
@@ -564,7 +564,7 @@ Stone Rain	1	SpellText	judged by the cast	spell text: judged by the cast	Destroy
 Stormscale Scion	1	Keyword:Flying	present	on the creature in play	Flying
 Stormscale Scion	2	Static	present	static ability or continuous effect	Other Dragons you control get +1/+1.
 Stormscale Scion	3	Keyword:Storm	cannot tell	marker from the card data only; the factory's wiring is not judged here	Storm
-Street Wraith	1	Keyword:Swampwalk	present	keyword marker	Swampwalk
+Street Wraith	1	Keyword:Swampwalk	present	keyword enforced by combat	Swampwalk
 Street Wraith	2	Keyword:Cycling	present	activated: resolved and changed the game	Cycling—Pay 2 life.
 Strike It Rich	1	SpellText	judged by the cast	spell text: judged by the cast	Create a Treasure token.
 Strike It Rich	2	Keyword:Flashback	present	flashback cast option	Flashback {2}{R}
@@ -593,7 +593,7 @@ Talisman of Resilience	2	Mana	present	mana ability	{T}: Add {B} or {G}. This art
 Tameshi, Reality Architect	1	Triggered	present	triggered ability	Whenever one or more noncreature permanents are returned to hand, draw a card. This ability triggers only once each turn.
 Tameshi, Reality Architect	2	Activated	present	activated: resolved and changed the game	{X}{W}, Return a land you control to its owner's hand: Return target artifact or enchantment card with mana value X or less from your graveyard to the battlefield. Activate only as a sorcery.
 Tamiyo, Inquisitive Student	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
-Tasigur, the Golden Fang	1	Keyword:Delve	present	keyword marker	Delve
+Tasigur, the Golden Fang	1	Keyword:Delve	cannot tell	keyword marker the factory typed; no proven mechanism enforces it	Delve
 Tasigur, the Golden Fang	2	Activated	present	activated: resolved and changed the game	{2}{G/U}{G/U}: Mill two cards, then return a nonland card of an opponent's choice from your graveyard to your hand.
 Tear Asunder	1	Keyword:Kicker	present	kicked cast option	Kicker {1}{B}
 Tear Asunder	2	SpellText	judged by the cast	spell text: judged by the cast	Exile target artifact or enchantment. If this spell was kicked, exile target nonland permanent instead.
@@ -677,7 +677,7 @@ Violent Outburst	1	Keyword:Cascade	present	cascade asked to cast the card it fou
 Violent Outburst	2	SpellText	judged by the cast	spell text: judged by the cast	Creatures you control get +1/+0 until end of turn.
 Violent Urge	1	SpellText	judged by the cast	spell text: judged by the cast	Target creature gets +1/+0 and gains first strike until end of turn.
 Violent Urge	2	SpellText	judged by the cast	spell text: judged by the cast	Delirium — If there are four or more card types among cards in your graveyard, that creature gains double strike until end of turn.
-Voice of Victory	1	Keyword:Mobilize	present	keyword marker	Mobilize 2
+Voice of Victory	1	Keyword:Mobilize	cannot tell	marker from the card data only; the factory's wiring is not judged here	Mobilize 2
 Voice of Victory	2	Static	cannot tell	no object of its shape; left over: 1 unmatched triggered, 2 event handlers	Your opponents can't cast spells during your turn.
 Waker of Waves	1	Static	present	static ability or continuous effect	Creatures your opponents control get -1/-0.
 Waker of Waves	2	Activated	present	activated: resolved and changed the game	{1}{U}, Discard this card: Look at the top two cards of your library. Put one of them into your hand and the other into your graveyard.
@@ -698,7 +698,7 @@ Watery Grave	1	Static	present	2 life paid, entered untapped	As this land enters,
 Weapons Manufacturing	1	Triggered	present	triggered ability	Whenever a nontoken artifact you control enters, create a colorless artifact token named Munitions with "When this token leaves the battlefield, it deals 2 damage to any target."
 Wear // Tear	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
 Welding Jar	1	Activated	absent	activated: resolved with no change	Sacrifice this artifact: Regenerate target artifact.
-Whir of Invention	1	Keyword:Improvise	present	keyword marker	Improvise
+Whir of Invention	1	Keyword:Improvise	cannot tell	keyword marker the factory typed; no proven mechanism enforces it	Improvise
 Whir of Invention	2	SpellText	judged by the cast	spell text: judged by the cast	Search your library for an artifact card with mana value X or less, put it onto the battlefield, then shuffle.
 Wild Nacatl	1	Static	present	applied (3/3)	This creature gets +1/+1 as long as you control a Mountain.
 Wild Nacatl	2	Static	present	applied (3/3)	This creature gets +1/+1 as long as you control a Plains.
@@ -734,5 +734,5 @@ Xander's Lounge	1	Static	present	entered tapped	This land enters tapped.
 Xander's Lounge	2	Keyword:Cycling	present	activated: resolved and changed the game	Cycling {3}
 Yawgmoth, Thran Physician	1	Keyword:Protection	present	protection ability	Protection from Humans
 Yawgmoth, Thran Physician	2	Activated	present	activated: resolved and changed the game	Pay 1 life, Sacrifice another creature: Put a -1/-1 counter on up to one target creature and draw a card.
-Yawgmoth, Thran Physician	3	Activated	present	activated: resolved and changed the game	{B}{B}, Discard a card: Proliferate.
-Young Wolf	1	Keyword:Undying	present	keyword marker	Undying
+Yawgmoth, Thran Physician	3	Activated	cannot tell	no object of its shape; left over: 2 event handlers	{B}{B}, Discard a card: Proliferate.
+Young Wolf	1	Keyword:Undying	present	keyword enforced by keyword trigger	Undying

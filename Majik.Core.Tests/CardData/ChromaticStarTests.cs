@@ -1,3 +1,4 @@
+using Majik.Core.ValueObjects;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -103,10 +104,12 @@ public class ChromaticStarTests
         star.SetZone(ZoneType.Battlefield);
 
         var mas = star.Abilities.OfType<ManaAbility>().ToList();
+        mas.Should().OnlyContain(ma => !ma.CanActivate(), "#3949: its {1} is not in the pool yet");
+        _alice.AddManaToPool(ManaCost.Parse("1"));
         foreach (var ma in mas)
         {
             ma.CanActivate().Should().BeTrue(
-                "star is untapped and on the battlefield");
+                "star is untapped and on the battlefield, and {1} is floating");
         }
 
         // Activate the green option.
@@ -115,6 +118,7 @@ public class ChromaticStarTests
 
         produced.Green.Should().Be(1);
         produced.TotalValue.Should().Be(1);
+        _alice.ManaPool.Total.Should().Be(0, "the floating {1} paid its cost (Activate returns the {G}; the activator adds it)");
 
         star.IsTapped.Should().BeFalse(
             "CR 400.7 — the sacrificed star is a new object in the graveyard and no longer tapped");
