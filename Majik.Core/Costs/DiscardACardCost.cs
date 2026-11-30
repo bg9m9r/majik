@@ -16,22 +16,19 @@ namespace Majik.Core.Costs;
 /// mana costs (e.g. Psychic Frog's "Discard a card: Put a +1/+1 counter on
 /// Psychic Frog.", or any "{X}, discard a card:" composite cost).
 ///
-/// ## v1 chooser
+/// ## The choice of card
 ///
-/// <see cref="Target"/> may be set by the agent to nominate which card to
-/// discard. When null, <see cref="Pay"/> deterministically picks the first
-/// card in <see cref="Player.Zones.Hand"/> (matches the v1 picker policy
-/// used by <see cref="SacrificeAnotherCreatureCost"/> and the rest of the
-/// cost surface). Full agent-driven discard prompting is deferred behind
-/// the same queue as Liliana of the Veil + Faithless Looting.
+/// The activation dispatch (<c>SacrificeCostPrompt.ChooseSacrificesAsync</c>)
+/// asks the controller which card to discard before the costs are paid and
+/// sets <see cref="Target"/> (CR 602.2b, 601.2h). <see cref="Pay"/> falls back to the
+/// first card in hand only when nothing was chosen (a path with no agent).
 /// </summary>
 public sealed class DiscardACardCost : ICost
 {
     /// <summary>
-    /// Optionally set by the agent to nominate which card to discard. When
-    /// null the cost falls back to the first card in the controller's hand
-    /// (deterministic v1 behaviour). Tests / bots may set this before the
-    /// ability resolves to make the discard deterministic.
+    /// The card the controller chose to discard, set by the activation
+    /// dispatch. When null, or no longer in hand, the cost discards the first
+    /// card in the controller's hand.
     /// </summary>
     public ICard? Target { get; set; }
 

@@ -24,25 +24,11 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="MutavaultFactory"/>'s mana ability.
 /// - <b>{4}, {T}: Proliferate</b> — wired as an
 ///   <see cref="ActivatedAbility"/> with a <see cref="ManaCostCost"/> of
-///   <c>{4}</c> plus a tap <see cref="AdditionalCost"/>. Resolution
-///   invokes the shared proliferate primitive
-///   <see cref="SwordOfTruthAndJusticeFactory.Proliferate"/> — CR 701.27
-///   — which walks every known player's battlefield and adds one more
-///   counter of an existing kind to each permanent that already has at
-///   least one counter.
-///
-/// ## v1 simplifications (shared with SwordOfTruthAndJustice's proliferate)
-/// - <b>"Any number" → "all of them"</b>: agent-driven subset selection
-///   is deferred; v1 deterministically proliferates every eligible
-///   permanent.
-/// - <b>Counter-kind picker</b> falls back to the first kind enumerated
-///   by <see cref="Majik.Core.Counters.CounterCollection"/> for multi-kind
-///   permanents.
-/// - <b>Player counters</b> (poison, energy, experience) — Karn's Bastion
-///   inherits the same gap as Sword of Truth and Justice:
-///   <see cref="SwordOfTruthAndJusticeFactory.Proliferate"/> walks only
-///   the source's controller's battlefield (no opponent or player
-///   counters) until a <c>Game</c> reference is plumbed through.
+///   <c>{4}</c> plus a tap <see cref="AdditionalCost"/>. Resolution runs
+///   the engine's one proliferate primitive,
+///   <see cref="Majik.Core.Primitives.Proliferate"/> (CR 701.34): the
+///   controller chooses any number of permanents and players with counters,
+///   and each gets one more counter of each kind it has.
 /// </summary>
 [CardName("Karn's Bastion")]
 public static class KarnsBastionFactory
@@ -75,12 +61,12 @@ public static class KarnsBastionFactory
         // ----------------------------------------------------------------
         // {4}, {T}: Proliferate.
         // CR 602 — ordinary activated ability (uses the stack); the cost
-        // is {4} mana plus the tap symbol. Resolution invokes the shared
-        // proliferate primitive — CR 701.27.
+        // is {4} mana plus the tap symbol. Resolution runs the proliferate
+        // primitive (CR 701.34).
         // ----------------------------------------------------------------
         var proliferateEffect = new Effect(
-            $"{CardName}: proliferate (CR 701.27)",
-            () => SwordOfTruthAndJusticeFactory.Proliferate(owner));
+            $"{CardName}: proliferate (CR 701.34)",
+            async ctx => await Majik.Core.Primitives.Proliferate.RunAsync(ctx, land.Controller ?? owner));
 
         land.AddAbility(new ActivatedAbility(
             source: land,

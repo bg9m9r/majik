@@ -32,6 +32,11 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class YawgmothTests
 {
+    // The first printed ability: Pay 1 life, Sacrifice another creature.
+    private static ActivatedAbility SacrificeAbility(Permanent yawg) =>
+        yawg.Abilities.OfType<ActivatedAbility>()
+            .Single(a => a.Costs.Any(c => c is SacrificeAnotherCreatureCost));
+
     private readonly Player _alice = new("Alice", 20);
 
     // -----------------------------------------------------------------------
@@ -82,11 +87,16 @@ public class YawgmothTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void Yawgmoth_HasExactlyOneActivatedAbility()
+    public void Yawgmoth_HasItsTwoActivatedAbilities()
     {
         var yawg = YawgmothFactory.Create(_alice);
 
-        yawg.Abilities.OfType<ActivatedAbility>().Should().HaveCount(1);
+        // Pay 1 life, Sacrifice another creature: ...; {B}{B}, Discard a card: Proliferate.
+        yawg.Abilities.OfType<ActivatedAbility>().Should().HaveCount(2);
+        var proliferate = yawg.Abilities.OfType<ActivatedAbility>()
+            .Single(a => a.Costs.Any(c => c is DiscardACardCost));
+        proliferate.Costs.OfType<ManaCostCost>().Should().ContainSingle();
+        proliferate.RebindSafe.Should().BeTrue();
     }
 
     // -----------------------------------------------------------------------
@@ -97,7 +107,7 @@ public class YawgmothTests
     public void Yawgmoth_AbilityCosts_IncludePayOneLife()
     {
         var yawg = YawgmothFactory.Create(_alice);
-        var ab = yawg.Abilities.OfType<ActivatedAbility>().Single();
+        var ab = SacrificeAbility(yawg);
 
         ab.Costs.OfType<AdditionalCost>()
             .Should().Contain(
@@ -109,7 +119,7 @@ public class YawgmothTests
     public void Yawgmoth_AbilityCosts_IncludeSacrificeAnotherCreature()
     {
         var yawg = YawgmothFactory.Create(_alice);
-        var ab = yawg.Abilities.OfType<ActivatedAbility>().Single();
+        var ab = SacrificeAbility(yawg);
 
         ab.Costs.OfType<SacrificeAnotherCreatureCost>()
             .Should().HaveCount(1, "the cost must include a SacrificeAnotherCreatureCost");
@@ -120,7 +130,7 @@ public class YawgmothTests
     {
         var yawg = YawgmothFactory.Create(_alice);
         // Yawgmoth is NOT yet on battlefield; alice has no creatures.
-        var ab = yawg.Abilities.OfType<ActivatedAbility>().Single();
+        var ab = SacrificeAbility(yawg);
         var cost = ab.Costs.OfType<SacrificeAnotherCreatureCost>().Single();
 
         cost.CanPay(_alice).Should().BeFalse("no other creature on the battlefield");
@@ -135,7 +145,7 @@ public class YawgmothTests
         fodder.SetController(_alice);
         _alice.Zones.Battlefield.AddCard(fodder);
 
-        var ab = yawg.Abilities.OfType<ActivatedAbility>().Single();
+        var ab = SacrificeAbility(yawg);
         var cost = ab.Costs.OfType<SacrificeAnotherCreatureCost>().Single();
 
         cost.CanPay(_alice).Should().BeTrue();
@@ -150,7 +160,7 @@ public class YawgmothTests
         fodder.SetController(_alice);
         _alice.Zones.Battlefield.AddCard(fodder);
 
-        var ab = yawg.Abilities.OfType<ActivatedAbility>().Single();
+        var ab = SacrificeAbility(yawg);
         var cost = ab.Costs.OfType<SacrificeAnotherCreatureCost>().Single();
         cost.Pay(_alice);
 
@@ -173,7 +183,7 @@ public class YawgmothTests
 
         var yawg = YawgmothFactory.Create(_alice);
 
-        var ab = yawg.Abilities.OfType<ActivatedAbility>().Single();
+        var ab = SacrificeAbility(yawg);
         ab.Resolve();
 
         _alice.Zones.Hand.GetCards().Should().Contain(topCard, "the drawn card should be in Alice's hand");
@@ -186,7 +196,7 @@ public class YawgmothTests
         // Alice's library is empty — draw should flag TriedToDrawFromEmptyLibrary.
         var yawg = YawgmothFactory.Create(_alice);
 
-        var ab = yawg.Abilities.OfType<ActivatedAbility>().Single();
+        var ab = SacrificeAbility(yawg);
         ab.Resolve();
 
         _alice.TriedToDrawFromEmptyLibrary.Should().BeTrue(
@@ -207,7 +217,7 @@ public class YawgmothTests
 
         var yawg = YawgmothFactory.Create(_alice);
 
-        var ab = yawg.Abilities.OfType<ActivatedAbility>().Single();
+        var ab = SacrificeAbility(yawg);
         ab.Resolve();
 
         bob.LifeTotal.Should().Be(20, "the current oracle has no each-opponent life loss");
@@ -226,7 +236,7 @@ public class YawgmothTests
     public void Yawgmoth_Ability_IsRebindSafe()
     {
         var yawg = YawgmothFactory.Create(_alice);
-        var ab = yawg.Abilities.OfType<ActivatedAbility>().Single();
+        var ab = SacrificeAbility(yawg);
 
         ab.RebindSafe.Should().BeTrue(
             "every effect reads ResolutionContext.Source / Controller, so the "
@@ -242,7 +252,7 @@ public class YawgmothTests
         // NEW source, not the original Yawgmoth.
         var bob = new Player("Bob", 20);
         var yawg = YawgmothFactory.Create(_alice);
-        var ab = yawg.Abilities.OfType<ActivatedAbility>().Single();
+        var ab = SacrificeAbility(yawg);
 
         var bearer = new Creature("Counter Bear", "1G", 2, 2);
         bearer.SetOwner(bob);
@@ -284,7 +294,7 @@ public class YawgmothTests
 
         built.Should().BeOfType<Creature>();
         built.Name.Should().Be("Yawgmoth, Thran Physician");
-        built.Abilities.OfType<ActivatedAbility>().Should().HaveCount(1,
+        built.Abilities.OfType<ActivatedAbility>().Should().HaveCount(2,
             "the prod effects-aware dispatch must route through the "
             + "Create(Player, ContinuousEffectsService) overload");
 
@@ -293,7 +303,7 @@ public class YawgmothTests
         top.SetOwner(_alice);
         _alice.Zones.Library.AddCard(top);
 
-        var ab = ((Creature)built).Abilities.OfType<ActivatedAbility>().Single();
+        var ab = SacrificeAbility((Creature)built);
         ab.Resolve();
 
         _alice.Zones.Hand.GetCards().Should().Contain(top,

@@ -1550,6 +1550,9 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // CR 603.12 / 701.21 — the policy shared with the client's bot.
         if (SacrificeTradePolicy.TryChoose(ctx, req, out var policyAnswer))
             return Task.FromResult(policyAnswer);
+        // CR 701.34 — proliferate: the policy shared with the client's bot.
+        if (ProliferatePolicy.TryChoose(req, out var proliferateAnswer))
+            return Task.FromResult(proliferateAnswer);
         if (req.Kind == ChoiceKind.YesNo)
         {
             var yes = ChooseYesNoAsync(req.Description, req.Intent, ct).GetAwaiter().GetResult();

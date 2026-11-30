@@ -34,22 +34,14 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Resolve (CR 121.1)</b>: the caster draws two cards via
 ///   <see cref="Fx.DrawCards"/> (each draw routes through the replacement bus;
 ///   an empty library stamps the SBA loss flag — CR 704.5b).
-/// - <b>then proliferate (CR 701.27)</b>: after the draw, the shared
-///   proliferate primitive
-///   <see cref="SwordOfTruthAndJusticeFactory.Proliferate"/> walks every known
-///   player's battlefield and adds one more counter of an existing kind to each
-///   permanent that already has at least one counter. The word "then" sequences
-///   the two parts of one resolution (CR 608.2c) — modeled as two ordered
-///   effects in <see cref="BuildResolveEffect"/>.
+/// - <b>then proliferate (CR 701.34)</b>: after the draw, the engine's one
+///   proliferate primitive, <see cref="Majik.Core.Primitives.Proliferate"/>:
+///   the caster chooses any number of permanents and players with counters,
+///   and each gets one more counter of each kind it has. The word "then"
+///   sequences the two parts of one resolution (CR 608.2c) — modeled as two
+///   ordered effects in <see cref="BuildResolveEffect"/>.
 ///
-/// ## Deferred (v1 gaps — shared with the proliferate primitive)
-/// - <b>"Any number" → "all of them"</b>: agent-driven subset selection is
-///   deferred; v1 deterministically proliferates every eligible permanent.
-/// - <b>Player counters</b> (poison, energy, experience) and opponent
-///   battlefields: <see cref="SwordOfTruthAndJusticeFactory.Proliferate"/>
-///   walks only the source controller's battlefield until a <c>Game</c>
-///   reference is plumbed through — engine-wide proliferate gap, not
-///   card-specific.
+/// ## Notes
 /// - <b>Replacement-effect draws</b>: covered to the extent
 ///   <see cref="Fx.DrawCards"/> routes through the per-player replacement bus
 ///   (same posture as Wild Guess / Concentrate).
@@ -58,7 +50,7 @@ namespace Majik.Core.CardData.Factories;
 /// - CR 107.4f — {U/P} is payable with {U} or 2 life (Phyrexian mana).
 /// - CR 121.1 — "Draw two cards."
 /// - CR 608.2c — "then" sequences the parts of a single resolution.
-/// - CR 701.27 — proliferate.
+/// - CR 701.34 — proliferate.
 /// - CR 704.5b — drawing from an empty library flags the SBA loss.
 /// </summary>
 [CardName("Tezzeret's Gambit")]
@@ -83,7 +75,7 @@ public static class TezzeretsGambitFactory
     /// Build the <see cref="SpellDefinition"/> for Tezzeret's Gambit. No modes,
     /// no X, no target requests, no additional costs — the Phyrexian {U/P}
     /// symbol is a cost-payment option (CR 107.4f), not an additional cost. The
-    /// resolve body draws two cards then proliferates (CR 121.1 / CR 701.27).
+    /// resolve body draws two cards then proliferates (CR 121.1 / CR 701.34).
     /// </summary>
     /// <param name="caster">The player who cast Tezzeret's Gambit; draws the two
     /// cards and is the proliferate source.</param>
@@ -100,11 +92,11 @@ public static class TezzeretsGambitFactory
 
     /// <summary>
     /// Build the ordered resolve effects: (1) the caster draws two cards
-    /// (CR 121.1), then (2) proliferate (CR 701.27). The "then" wording
+    /// (CR 121.1), then (2) proliferate (CR 701.34). The "then" wording
     /// (CR 608.2c) sequences the two parts of the single resolution — the draw
     /// happens fully before the proliferate, so freshly-drawn counter-related
     /// state is already in place. Proliferate delegates to the shared primitive
-    /// <see cref="SwordOfTruthAndJusticeFactory.Proliferate"/>.
+    /// <see cref="Majik.Core.Primitives.Proliferate"/>.
     /// </summary>
     public static IReadOnlyList<IEffect> BuildResolveEffect(Player caster)
     {
@@ -121,8 +113,8 @@ public static class TezzeretsGambitFactory
                     Fx.DrawCards(caster, DrawAmount);
                 }),
             new Effect(
-                $"{CardName}: proliferate (CR 701.27).",
-                () => SwordOfTruthAndJusticeFactory.Proliferate(caster)),
+                $"{CardName}: proliferate (CR 701.34).",
+                async ctx => await Majik.Core.Primitives.Proliferate.RunAsync(ctx, caster)),
         };
     }
 }

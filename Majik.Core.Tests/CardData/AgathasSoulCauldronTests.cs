@@ -5679,7 +5679,7 @@ public class AgathasSoulCauldronTests
         // the oracle-rebuild fallback cannot reconstruct.
         var yawg = YawgmothFactory.Create(alice);
         var realAbility = yawg.Abilities.OfType<ActivatedAbility>()
-            .Single(a => a is not IManaAbility);
+            .Single(a => a.Costs.Any(c => c is Majik.Core.Costs.SacrificeAnotherCreatureCost));
         realAbility.RebindSafe.Should().BeTrue(
             "the migrated Yawgmoth ability reads ResolutionContext.Source / Controller and is RebindSafe");
         alice.Zones.Graveyard.AddCard(yawg);
@@ -5698,9 +5698,11 @@ public class AgathasSoulCauldronTests
         Resolve(TapAbility(cauldron), yawg);
 
         var granted = GrantedActivated(bearer);
-        granted.Should().HaveCount(1,
-            "Yawgmoth's real activated ability is re-homed via RebindTo");
-        var rehomed = granted[0];
+        granted.Should().HaveCount(2,
+            "both of Yawgmoth's real activated abilities are re-homed via RebindTo "
+            + "(the sacrifice ability and {B}{B}, Discard a card: Proliferate)");
+        granted.Should().OnlyContain(a => ReferenceEquals(a.Source, bearer));
+        var rehomed = granted.Single(a => a.Costs.Any(c => c is Majik.Core.Costs.SacrificeAnotherCreatureCost));
         rehomed.Source.Should().BeSameAs(bearer,
             "the re-homed ability is sourced on the BEARER (CR 707.2)");
         rehomed.RebindSafe.Should().BeTrue("RebindTo preserves the re-source provenance");

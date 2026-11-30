@@ -408,6 +408,9 @@ public sealed class BotPlayerAgent : IPlayerAgent
             // valuable permanent).
             if (SacrificeTradePolicy.TryChoose(ctx, req, out var policyAnswer))
                 return policyAnswer;
+            // CR 701.34 — proliferate: the policy shared with the engine's bot.
+            if (ProliferatePolicy.TryChoose(req, out var proliferateAnswer))
+                return proliferateAnswer;
 
             // CR 712.3 — MDFC face prompt: route the face choice through
             // MdfcFacePolicy (deliberate land-vs-spell pick) instead of the
