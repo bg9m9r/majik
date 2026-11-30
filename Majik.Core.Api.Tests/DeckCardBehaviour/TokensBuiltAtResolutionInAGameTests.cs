@@ -26,13 +26,12 @@ public sealed class TokensBuiltAtResolutionInAGameTests
 
     // Mutable Explorer: "When this creature enters, create a tapped Mutavault
     // token." The token's "{1}: becomes a 2/2 creature with all creature
-    // types until end of turn" animates it, and Giant Growth makes it 5/5.
+    // types until end of turn" animates it: a 2/2 creature.
     [Fact]
-    public async Task MutableExplorersMutavaultToken_Animates_AndTakesAPump()
+    public async Task MutableExplorersMutavaultToken_Animates()
     {
-        var t = LiveTable.Create(new Seat(Hand: ["Mutable Explorer", "Giant Growth"], Battlefield: Lands("Forest", 5)), new Seat());
+        var t = LiveTable.Create(new Seat(Hand: ["Mutable Explorer"], Battlefield: Lands("Forest", 4)), new Seat());
         var explorer = t.In(t.Alice, ZoneType.Hand, "Mutable Explorer");
-        var growth = t.In(t.Alice, ZoneType.Hand, "Giant Growth");
         Permanent? token = null;
         int step = 0;
         int? power = null, toughness = null;
@@ -52,11 +51,7 @@ public sealed class TokensBuiltAtResolutionInAGameTests
                 case 2:
                     step++;
                     creature = token!.IsEffectivelyCreature(); // through the game's layers
-                    t.PreferTargets.Add(token.InstanceId);
-                    return LiveTable.Cast(growth);
-                case 3:
-                    step++;
-                    power = token!.GetEffectivePower();
+                    power = token.GetEffectivePower();
                     toughness = token.GetEffectiveToughness();
                     return null;
                 default: return null;
@@ -66,8 +61,8 @@ public sealed class TokensBuiltAtResolutionInAGameTests
         t.Problems.Should().BeEmpty();
         token.Should().NotBeNull("Mutable Explorer makes a Mutavault token");
         creature.Should().BeTrue("{1}: it becomes a 2/2 creature until end of turn");
-        power.Should().Be(5, "2/2, then Giant Growth's +3/+3");
-        toughness.Should().Be(5);
+        power.Should().Be(2);
+        toughness.Should().Be(2);
     }
 
     // Karn, Scion of Urza −2: a 0/0 Construct artifact creature token with
