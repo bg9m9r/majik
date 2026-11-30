@@ -38,21 +38,16 @@ namespace Majik.Core.CardData.Factories;
 ///   it binds the parent <see cref="DamageDealtEvent"/> rather than
 ///   <see cref="CombatDamageDealtEvent"/>. The condition matches when:
 ///     (1) the damage source is the currently-enchanted creature
-///         (<see cref="Permanent.AttachedTo"/>, read dynamically so a
-///         control-change of the creature redirects the trigger), AND
+///         (<see cref="Permanent.AttachedTo"/>, read dynamically), AND
 ///     (2) the damage target is a <b>player</b> who is an <b>opponent</b> of
-///         the enchanted creature's controller — i.e. a non-null
+///         Curiosity's controller, i.e. a non-null
 ///         <see cref="DamageDealtEvent.TargetPlayer"/> who is not that
 ///         controller (CR 109.1 / "opponent" = any other player; same opponent
 ///         check shape <see cref="AngrathsMaraudersFactory"/> uses).
-///   On resolution it draws one card for the enchanted creature's controller
-///   (CR 603.3c — the granted ability's controller is the controller of the
-///   permanent it's on when it triggers).
-/// - <b>"You may" (CR 603.5 / 601.3e modal-of-one optional)</b>: the draw is
-///   optional. The <c>mayDraw</c> closure supplied at construction time models
-///   the controller's yes/no choice on resolution; it defaults to drawing
-///   (the common engine-wide degrade-to-yes posture for unattended/test runs).
-///   Returning false skips the draw entirely.
+///   The trigger is Curiosity's own (not granted), so "you" and "an
+///   opponent" mean Curiosity's controller (CR 109.5).
+/// - <b>"You may" (CR 603.5)</b>: the controller's agent is asked yes/no as
+///   the trigger resolves (<see cref="TriggeredAbility.OptionalPrompt"/>).
 ///
 /// ## Deferred (v1 gaps)
 /// - None. Curiosity is fully expressible: the only departures from Combat
@@ -73,21 +68,19 @@ public static class CuriosityFactory
     private static readonly CardDefinition Definition =
         CardDefinitionLoader.FromEmbeddedResource("curiosity");
 
-    /// <summary>
-    /// Construct Curiosity with the granted damage trigger attached. The
-    /// optional draw defaults to drawing (CR 603.5 — degrade-to-yes for
-    /// unattended runs). Suitable for shape / dispatcher / trigger-gating tests.
-    /// </summary>
-    public static Enchantment Create(Player owner) =>
-        Create(owner, mayDraw: null);
+    /// <summary>"You may draw a card" (CR 603.5): asked of Curiosity's
+    /// controller as the trigger resolves.</summary>
+    private static readonly OptionalTriggerPrompt DrawPrompt =
+        new("Curiosity: draw a card?", BotIntent.Draw);
 
     /// <summary>
-    /// Construct Curiosity. <paramref name="mayDraw"/> models the controller's
-    /// "you may draw a card" yes/no choice (CR 603.5); when null it defaults to
-    /// drawing. The granted damage-to-an-opponent trigger is always attached to
-    /// the aura's <see cref="Card.Abilities"/>.
+    /// Construct Curiosity with its trigger. The trigger is Curiosity's own,
+    /// not granted to the creature, so "you" and "an opponent" are read from
+    /// Curiosity's controller (CR 109.5, 603.3a), whoever controls the
+    /// enchanted creature: Curiosity on an opponent's creature triggers when
+    /// that creature damages one of your opponents, and you draw.
     /// </summary>
-    public static Enchantment Create(Player owner, Func<bool>? mayDraw)
+    public static Enchantment Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -95,54 +88,29 @@ public static class CuriosityFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        // ----------------------------------------------------------------
-        // Granted trigger — "Whenever enchanted creature deals damage to an
-        // opponent, you may draw a card." (CR 603.1)
-        //
-        // Binds the parent DamageDealtEvent (combat / spell / ability — CR
-        // 119.1) rather than CombatDamageDealtEvent: the printed text says
-        // "deals damage", not "combat damage". Matches when the source is the
-        // enchanted creature AND the target is an opponent (a non-null
-        // TargetPlayer who is not the enchanted creature's controller —
-        // CR 109.1).
-        // ----------------------------------------------------------------
-        var drawEffect = new Effect(
-            $"{CardName}: enchanted creature dealt damage to an opponent — you may draw a card",
-            () =>
-            {
-                // CR 603.5 — optional draw. Default to drawing when no choice
-                // closure is wired (unattended / test runs).
-                if (mayDraw != null && !mayDraw()) return;
+        Player You() => card.Controller ?? owner;
 
-                // CR 603.3c — the granted ability's controller is the
-                // controller of the enchanted creature. Fall back to the
-                // aura's controller if (somehow) detached at resolution.
-                var drawFor = card.AttachedTo?.Controller ?? card.Controller ?? owner;
-                DrawOne(drawFor);
-            });
+        // CR 119.1: "deals damage", not "combat damage", so the parent
+        // DamageDealtEvent.
+        var drawEffect = new Effect(
+            $"{CardName}: enchanted creature dealt damage to an opponent; you may draw a card",
+            () => DrawOne(You()));
 
         var damageTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<DamageDealtEvent>((e, _) =>
             {
-                // (2) target is an opponent player (CR 109.1).
                 var targetPlayer = e.TargetPlayer;
                 if (targetPlayer == null) return false;
-
                 var enchanted = card.AttachedTo;
-                if (enchanted == null) return false;
-
-                // (1) source is the currently-enchanted creature.
-                if (!ReferenceEquals(e.SourceCard, enchanted)) return false;
-
-                // "opponent" = any player other than the enchanted creature's
-                // controller (fall back to the aura's controller).
-                var controller = enchanted.Controller ?? card.Controller ?? owner;
-                return !ReferenceEquals(targetPlayer, controller);
+                if (enchanted == null || !ReferenceEquals(e.SourceCard, enchanted)) return false;
+                // CR 102.2: an opponent of Curiosity's controller.
+                return !ReferenceEquals(targetPlayer, You());
             }),
             effects: new IEffect[] { drawEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield },
+            optionalPrompt: DrawPrompt);
 
         card.AddAbility(damageTrigger);
 

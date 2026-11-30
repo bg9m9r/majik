@@ -155,33 +155,57 @@ public sealed class AuraSpellsInAGameTests
     }
 
     /// <summary>Curiosity on Alice's Grizzly Bears, which attack Bob
-    /// unblocked: "Whenever enchanted creature deals damage to an opponent,
-    /// you may draw a card." Alice draws one card from the damage.</summary>
-    [Fact]
-    public async Task Curiosity_DrawsWhenTheCreatureDamagesAnOpponent()
+    /// unblocked on her first turn: "Whenever enchanted creature deals damage
+    /// to an opponent, you may draw a card." Alice is asked (CR 603.5); on
+    /// yes she draws one card, on no none. (She has no draw step on the
+    /// first turn, so her hand is what Curiosity drew.)</summary>
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public async Task Curiosity_AsksYouMay_AndDrawsOnYes(bool yes, int draws)
     {
-        var drawsAfterCast = 0;
-        var entered = false;
         var t = await CastAura(
             new Seat(Hand: new[] { "Curiosity" }, Battlefield: new[] { "Grizzly Bears", "Island" }),
             new Seat(),
             "Curiosity", t => t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears").InstanceId,
             setUp: t =>
             {
+                t.YesNoAnswer = yes;
                 t.Attack.Add(t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears").InstanceId);
-                t.Facade.EventBus.Subscribe<Majik.Core.Events.CardMovedEvent>(e =>
-                {
-                    if (e.Card.Name == "Curiosity" && e.ToZone == ZoneType.Battlefield) entered = true;
-                });
-                t.Facade.EventBus.Subscribe<Majik.Core.Events.CardDrawnEvent>(_ =>
-                {
-                    if (entered) drawsAfterCast++;
-                });
             });
 
         t.Bob.LifeTotal.Should().Be(18);
-        drawsAfterCast.Should().Be(1, "the Bears dealt combat damage to Bob");
+        CuriosityPrompts(t, t.Alice).Should().Be(1, "\"you may\" is asked of Curiosity's controller");
+        t.Alice.Zones.Hand.GetCards().Should().HaveCount(draws);
     }
+
+    /// <summary>CR 109.5: Curiosity's trigger is its own, so "an opponent"
+    /// means an opponent of Curiosity's controller. Alice's Curiosity on
+    /// Bob's Grizzly Bears: when the Bears hit Alice on Bob's turn, nothing
+    /// triggers and nobody draws (Bob draws only in his draw step).</summary>
+    [Fact]
+    public async Task Curiosity_OnAnOpponentsCreature_DoesNotTriggerWhenItDamagesYou()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: new[] { "Curiosity" }, Battlefield: new[] { "Island" }),
+            new Seat(Battlefield: new[] { "Grizzly Bears" }));
+        var bears = t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears").InstanceId;
+        t.PreferTargets.Add(bears);
+        t.BobAttacks.Add((bears, () => t.Alice.Id));
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Curiosity"))), maxTurns: 2);
+
+        t.Problems.Should().BeEmpty();
+        ((Permanent)t.In(t.Alice, ZoneType.Battlefield, "Curiosity")).AttachedTo!.InstanceId.Should().Be(bears);
+        t.Alice.LifeTotal.Should().Be(18, "Bob's enchanted Bears hit Alice");
+        CuriosityPrompts(t, t.Alice).Should().Be(0);
+        CuriosityPrompts(t, t.Bob).Should().Be(0);
+        t.Alice.Zones.Hand.GetCards().Should().BeEmpty("Alice is not an opponent of Curiosity's controller");
+        t.Bob.Zones.Hand.GetCards().Should().HaveCount(1, "Bob's draw step only");
+    }
+
+    private static int CuriosityPrompts(LiveTable t, Majik.Core.Players.Player p) =>
+        t.Prompts.Count(x => x.PlayerId == p.Id
+            && (x.YesNoView?.Question ?? (x.ChoiceView?.Kind == "YesNo" ? x.Label : null))?.Contains("Curiosity") == true);
 
     /// <summary>Alice casts <paramref name="aura"/> at Bob's or her own
     /// <paramref name="target"/>; while it is on the stack Bob casts

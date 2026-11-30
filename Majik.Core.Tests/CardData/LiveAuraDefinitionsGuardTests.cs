@@ -114,7 +114,7 @@ public class LiveAuraDefinitionsGuardTests
     private static readonly Dictionary<string, string> ProvenInARealGame = new(StringComparer.Ordinal)
     {
         ["All That Glitters"] = "AllThatGlitters_PumpsPerArtifactAndEnchantment",
-        ["Curiosity"] = "Curiosity_DrawsWhenTheCreatureDamagesAnOpponent",
+        ["Curiosity"] = "Curiosity_AsksYouMay_AndDrawsOnYes + Curiosity_OnAnOpponentsCreature_DoesNotTriggerWhenItDamagesYou",
         ["Dead Weight"] = "DeadWeight_KillsATwoTwo",
         ["Ethereal Armor"] = "EtherealArmor_PumpsPerEnchantment_AndGrantsFirstStrike",
         ["Madcap Skills"] = "MadcapSkills_PumpsAndGrantsMenace",

@@ -466,9 +466,21 @@ public class TriggeredAbility : ITriggeredAbility
                 ?? Players.Agents.AgentRegistry.Get(Controller);
             if (promptAgent != null)
             {
-                var perform = await promptAgent
-                    .ChooseYesNoAsync(may.Question, may.Intent, ct)
-                    .ConfigureAwait(false);
+                // In a game the question is a yes/no choice: a person is
+                // asked, a bot answers by the intent. The intent-only
+                // overload never reaches a person (its default answers
+                // "yes" for an upside), so a "you may" was never asked
+                // (#4191 review: Curiosity).
+                var perform = game is null
+                    ? await promptAgent.ChooseYesNoAsync(may.Question, may.Intent, ct).ConfigureAwait(false)
+                    : (await promptAgent.ChooseAsync(game, new Players.Agents.ChoiceRequest(
+                        Kind: Players.Agents.ChoiceKind.YesNo,
+                        Description: may.Question,
+                        Min: 0,
+                        Max: 1,
+                        Candidates: Array.Empty<object>(),
+                        Intent: may.Intent,
+                        Optional: true), ct).ConfigureAwait(false)).Count > 0;
                 if (!perform)
                 {
                     _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
