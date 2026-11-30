@@ -1,0 +1,169 @@
+using System.Collections;
+using System.Runtime.CompilerServices;
+using FluentAssertions;
+using Majik.Core.Api.Tests.DeckCardBehaviour;
+using Majik.Core.CardData;
+using Majik.Core.Cards;
+using Majik.Core.Players;
+using Majik.Core.Random;
+using Majik.Core.Simulation;
+using Majik.Core.Zones;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Majik.Core.Api.Tests.Simulation;
+
+/// <summary>
+/// #4148 guard: a simulated copy of a game shares no behaviour with the live
+/// game. For every bot deck (each distinct permanent of the deck on both
+/// battlefields, each other card in both hands, the rest in the libraries),
+/// a copy is made the way the bot makes it (<see cref="SandboxGame.From"/>)
+/// and the object graph of every copied card and player is walked: through
+/// abilities, costs, effects, delegates, the closures behind them,
+/// collections and arrays, stopping at the shared services and immutable
+/// values (<see cref="SimRebinder.Classify"/>).
+///
+/// <list type="bullet">
+/// <item>No live card and no live player is reachable from the copy: a
+/// cost or effect that captured the card it was built for, its controller
+/// or another card acts on the copy's object, never the live one.</item>
+/// <item>No mutable object (an ability, a cost, an effect, a closure, a
+/// collection) is reachable from both the copy and the live game: a
+/// closure's runtime state ("activated this turn", a chosen colour) changed
+/// in the copy is the copy's own.</item>
+/// </list>
+/// The walk is generic: a new card shape, a new ability class, a new field
+/// on a card is covered without being listed.
+/// </summary>
+public sealed class SimulatedGamesShareNothingWithTheLiveGameTests(ITestOutputHelper output)
+{
+    private static readonly ICardRepository Repo = new EmbeddedCardRepository();
+
+    public static IEnumerable<object[]> Decks() =>
+        Majik.Bot.Decks.BotDeckCatalog.Archetypes.OrderBy(d => d, StringComparer.Ordinal).Select(d => new object[] { d });
+
+    [Theory]
+    [MemberData(nameof(Decks))]
+    public void ACopyOfTheGame_ReachesNoLiveCardPlayerOrBehaviourObject(string deck)
+    {
+        var f = GameFacade.Create("Alice", "Bob", Cards(deck), Cards(deck), cardRepo: Repo);
+        foreach (var p in new[] { f.Alice, f.Bob }) Lay(f, p);
+        var live = new[] { f.Alice, f.Bob };
+
+        var sandbox = SandboxGame.From(live, new GameRandom(1),
+            p => new Majik.Bot.BotPlayerAgent(p, new Majik.Bot.BotConfig(deck, RandomSeed: 1)), cardRepo: Repo);
+        var copy = sandbox.State.Players;
+
+        var liveWalk = Walk(live);
+        var copyWalk = Walk(copy);
+
+        // The copy's own cards are the cards in its zones; any other card or
+        // player reached (a live one, or one in no zone) is not the copy's.
+        var copyCards = copyWalk.Cards; var copyPlayers = copy.ToHashSet();
+        var leaks = new List<string>();
+        foreach (var (obj, path) in copyWalk.Paths)
+        {
+            if (obj is Card c && !copyCards.Contains(c)) leaks.Add($"{(liveWalk.Cards.Contains(c) ? "live" : "outside")} card {c.Name}: {path}");
+            else if (obj is Player p && !copyPlayers.Contains(p)) leaks.Add($"live player {p.Name}: {path}");
+            else if (obj is not Card && obj is not Player && liveWalk.Objects.Contains(obj))
+                leaks.Add($"shared {obj.GetType().Name}: {path}");
+        }
+        var distinct = leaks.Select(l => l.Split(':')[0] + ": " + Shape(l)).Distinct().OrderBy(l => l, StringComparer.Ordinal).ToList();
+        output.WriteLine($"{deck}: {copyWalk.Objects.Count} objects walked in the copy, {leaks.Count} reach the live game");
+        foreach (var l in distinct.Take(60)) output.WriteLine($"SHARE {deck} {l}");
+        leaks.Should().BeEmpty($"a copy of the game owns its behaviour ({deck})");
+    }
+
+    /// <summary>The path's shape without ids, for a short report.</summary>
+    private static string Shape(string leak) => leak[(leak.IndexOf(':') + 1)..].Trim();
+
+    private static List<ICard> Cards(string deck) =>
+        Majik.Bot.Decks.BotDeckCatalog.Get(deck).Select(n => DeckCardShellBuilder.Build(Repo.GetByName(n)!)).ToList();
+
+    /// <summary>One of each permanent on the battlefield, one of each other card in hand.</summary>
+    private static void Lay(GameFacade f, Player p)
+    {
+        foreach (var name in p.Zones.Library.GetCards().Select(c => c.Name).Distinct().ToList())
+        {
+            var card = p.Zones.Library.GetCards().First(c => c.Name == name);
+            p.Zones.Library.RemoveCard(card);
+            StartingPosition.Put(f, p, card, card is Permanent ? ZoneType.Battlefield : ZoneType.Hand);
+        }
+    }
+
+    internal sealed class GraphWalk
+    {
+        public HashSet<object> Objects { get; } = new(ReferenceEqualityComparer.Instance);
+        public HashSet<Card> Cards { get; } = new(ReferenceEqualityComparer.Instance);
+        public List<(object Obj, string Path)> Paths { get; } = [];
+    }
+
+    /// <summary>
+    /// Every card and player reachable from <paramref name="players"/>' cards
+    /// and the players themselves, and every non-shared object reachable from
+    /// them, with the first path that reached it.
+    /// </summary>
+    internal static GraphWalk Walk(IReadOnlyList<Player> players)
+    {
+        var w = new GraphWalk();
+        var queue = new Queue<(object Obj, string Path)>();
+        foreach (var p in players)
+        {
+            foreach (var zone in Enum.GetValues<ZoneType>())
+                foreach (var c in p.Zones.GetZone(zone).GetCards())
+                    if (c is Card card && w.Cards.Add(card))
+                        foreach (var fi in SimRebinder.Fields(card.GetType()))
+                            Enqueue(fi.GetValue(card), $"{card.Name}.{fi.Name}");
+            foreach (var fi in SimRebinder.Fields(p.GetType()))
+            {
+                if (fi.Name.Contains("Zones", StringComparison.Ordinal) || fi.Name.Contains("zones", StringComparison.Ordinal)) continue;
+                Enqueue(fi.GetValue(p), $"player {p.Name}.{fi.Name}");
+            }
+        }
+        while (queue.Count > 0)
+        {
+            var (o, path) = queue.Dequeue();
+            var t = o.GetType();
+            switch (SimRebinder.Classify(t))
+            {
+                case SimRebinder.Kind.Shared:
+                    continue;
+                case SimRebinder.Kind.Card:
+                case SimRebinder.Kind.Player:
+                    w.Paths.Add((o, path));
+                    continue;
+            }
+            if (o is Array { Length: 0 }) continue; // an empty array cannot change
+            // A delegate cannot change; what it closes over can (its target, walked).
+            var record = !t.IsValueType && o is not Delegate;
+            if (!t.IsValueType && !w.Objects.Add(o)) continue;
+            if (record) w.Paths.Add((o, path));
+            switch (o)
+            {
+                case Delegate d:
+                    foreach (var part in d.GetInvocationList())
+                        if (part.Target is { } target) Enqueue(target, $"{path} -> {part.Method.DeclaringType?.Name}.{part.Method.Name}");
+                    continue;
+                case Array a:
+                    var i = 0;
+                    foreach (var e in a) Enqueue(e, $"{path}[{i++}]");
+                    continue;
+            }
+            if (SimRebinder.Classify(t) == SimRebinder.Kind.Hashed)
+            {
+                foreach (var e in (IEnumerable)o) Enqueue(e, $"{path}{{}}");
+                continue;
+            }
+            foreach (var fi in SimRebinder.Fields(t)) Enqueue(fi.GetValue(o), $"{path}.{Short(fi.Name)}");
+        }
+        return w;
+
+        void Enqueue(object? o, string path)
+        {
+            if (o is not null) queue.Enqueue((o, path));
+        }
+    }
+
+    private static string Short(string field) =>
+        field.StartsWith('<') && field.Contains(">k__BackingField", StringComparison.Ordinal) ? field[1..field.IndexOf('>')] : field;
+}

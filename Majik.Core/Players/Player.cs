@@ -1092,6 +1092,19 @@ public class Player
     }
 
     /// <summary>
+    /// #4148 — simulation pass 2d: this copy's mana provenance (the abilities
+    /// that made the mana in its pool, with their spend reactions) and its
+    /// emblems are the copy's own, bound to the copy's cards and players.
+    /// </summary>
+    internal void RebindBehaviour(Simulation.SimRebinder rebinder)
+    {
+        for (var i = 0; i < _manaProvenance.Count; i++)
+            _manaProvenance[i] = (Mana.ManaProvenanceSlot)rebinder.Rebind(_manaProvenance[i])!;
+        for (var i = 0; i < _emblems.Count; i++)
+            _emblems[i] = (Majik.Core.Cards.Emblem)rebinder.Rebind(_emblems[i])!;
+    }
+
+    /// <summary>
     /// Sim/test-only: set the life total directly, bypassing event
     /// publication. Use <see cref="GainLife"/> / <see cref="LoseLife"/>
     /// for in-game changes.

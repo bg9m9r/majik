@@ -102,6 +102,16 @@ public static class GameStateCloner
             ((Card)clonedCard).RelinkReferences(src, cardMap, playerMap);
         }
 
+        // Pass 2d (#4148): every copied card and player gets its own
+        // behaviour — abilities, costs, effects and the closures inside them —
+        // bound to the copy's cards and players. One rebinder for the whole
+        // copy so objects shared between cards stay shared within the copy.
+        var rebinder = new SimRebinder(cardMap, playerMap);
+        foreach (var clonedCard in cardMap.Values)
+            ((Card)clonedCard).RebindBehaviour(rebinder);
+        foreach (var p in players)
+            playerMap[p].RebindBehaviour(rebinder);
+
         // Pass 3 (optional): clone the stack (Spell objects only).
         Majik.Core.Stack.Stack? clonedStack = null;
         if (liveStack != null)

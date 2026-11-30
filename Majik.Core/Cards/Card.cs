@@ -197,6 +197,28 @@ public class Card : ICard
     }
 
     /// <summary>
+    /// #4148 — simulation pass 2d: this copy gets its own abilities (and the
+    /// costs, effects and closures inside them), bound to the copy's cards
+    /// and players, so paying a cost or resolving an effect in a simulated
+    /// game acts on the simulated game only. Every field of the copy, at every
+    /// level of the card hierarchy and in every factory's card subclass, is
+    /// rebound (<see cref="Majik.Core.Simulation.SimRebinder"/>): the copy
+    /// constructors share definition objects and ability lists' contents with
+    /// the live card, and a field added later is covered without being listed.
+    /// Fields are set directly (no <see cref="AddAbility"/> side effects).
+    /// </summary>
+    internal void RebindBehaviour(Majik.Core.Simulation.SimRebinder rebinder)
+    {
+        foreach (var f in Majik.Core.Simulation.SimRebinder.Fields(GetType()))
+        {
+            var v = f.GetValue(this);
+            if (v is null) continue;
+            var r = rebinder.Rebind(v);
+            if (!ReferenceEquals(r, v) || f.FieldType.IsValueType) f.SetValue(this, r);
+        }
+    }
+
+    /// <summary>
     /// Simulation pass-2c: re-link reference fields (Owner, Controller, and
     /// runtime cast-grant caster pointers) through the remap tables produced by
     /// <see cref="GameStateCloner"/>. Called on every cloned card after all cards
