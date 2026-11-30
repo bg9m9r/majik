@@ -19,18 +19,23 @@ namespace Majik.Core.Costs;
 /// ## The choice of card
 ///
 /// The activation dispatch (<c>SacrificeCostPrompt.ChooseSacrificesAsync</c>)
-/// asks the controller which card to discard before the costs are paid and
-/// sets <see cref="Target"/> (CR 602.2b, 601.2h). <see cref="Pay"/> falls back to the
-/// first card in hand only when nothing was chosen (a path with no agent).
+/// asks the controller which eligible card to discard before the costs are
+/// paid (a cancellable pick of one, CR 602.2b, 601.2h) and sets
+/// <see cref="Target"/>. <see cref="Pay"/> never picks for the player
+/// (<see cref="ChosenDiscard.Resolve"/>): with no valid choice it pays only
+/// when exactly one card is eligible.
 /// </summary>
-public sealed class DiscardACardCost : ICost
+public sealed class DiscardACardCost : IChooseCardToDiscardCost
 {
     /// <summary>
     /// The card the controller chose to discard, set by the activation
-    /// dispatch. When null, or no longer in hand, the cost discards the first
-    /// card in the controller's hand.
+    /// dispatch (<see cref="IChooseCardToDiscardCost"/>).
     /// </summary>
     public ICard? Target { get; set; }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ICard> EligibleDiscards(Player player) =>
+        player?.Zones.Hand.GetCards().ToList() ?? new List<ICard>();
 
     /// <inheritdoc/>
     public string Description => "discard a card";
@@ -60,14 +65,9 @@ public sealed class DiscardACardCost : ICost
     {
         if (player == null) throw new ArgumentNullException(nameof(player));
 
-        // CR 400.7 — a nominee counts only while it is in this player's
-        // hand; a stale one (discarded or moved since) is ignored.
-        var pick = Target is { } nominee && player.Zones.Hand.ContainsCard(nominee)
-            ? nominee
-            : player.Zones.Hand.GetCards().FirstOrDefault();
-        if (pick == null)
-            throw new InvalidPlayerActionException(
-                $"Cannot pay {Description}: {player.Name}'s hand is empty.");
+        // CR 602.2b — the player's choice (stamped by SacrificeCostPrompt);
+        // never the first card in hand.
+        var pick = ChosenDiscard.Resolve(this, player);
 
         // CR 701.8 — route through the central discard chokepoint so a
         // DiscardedEvent fires (wasCost: true) and "Whenever you discard a

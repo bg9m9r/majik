@@ -44,10 +44,12 @@ public static class ProliferateActivationPolicy
         if (!OnlyProliferates(ability)) return true;
         var chosen = ProliferatePolicy.Choose(self, Majik.Core.Primitives.Proliferate.Candidates(players));
         if (chosen.Count == 0) return false;
-        if (!ability.Costs.Any(c => c is DiscardACardCost)) return true;
+        var discardCost = ability.Costs.OfType<IChooseCardToDiscardCost>().FirstOrDefault();
+        if (discardCost == null) return true;
         if (chosen.Any(c => DoesRealWork(self, c))) return true;
-        var hand = self.Zones.Hand.GetCards().ToList();
-        return hand.Count > 0 && IsSurplusLand(self, DiscardCostPolicy.Choose(self, hand), hand);
+        var eligible = discardCost.EligibleDiscards(self);
+        return eligible.Count > 0
+            && DiscardCostPolicy.IsSurplusLand(self, DiscardCostPolicy.Choose(self, eligible));
     }
 
     private static bool DoesRealWork(Player self, object candidate) => candidate switch
@@ -58,11 +60,4 @@ public static class ProliferateActivationPolicy
         Player opponent when !ReferenceEquals(opponent, self) => opponent.GetCounters(CounterType.Poison) > 0,
         _ => false,
     };
-
-    private static bool IsSurplusLand(Player self, ICard discard, IReadOnlyList<ICard> hand)
-    {
-        if (!discard.HasType(CardType.Land)) return false;
-        var landsInPlay = self.Zones.Battlefield.GetCards().Count(c => c.HasType(CardType.Land));
-        return landsInPlay >= 4 || hand.Count(c => c.HasType(CardType.Land)) >= 2;
-    }
 }
