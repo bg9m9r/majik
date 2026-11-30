@@ -28,7 +28,7 @@ namespace Majik.Core.Tests.Game;
 /// wiring already shipped (#2735); but the cost only implemented
 /// <see cref="ICost"/>, so the live dispatch's
 /// <see cref="SacrificeCostPrompt.ChooseSacrificesAsync"/> — which prompted only
-/// <see cref="IChooseCreatureToSacrificeCost"/> — never offered the controller a
+/// <see cref="IChoosePermanentToSacrificeCost"/> — never offered the controller a
 /// choice. With multiple Deserts on the battlefield the cost silently auto-picked
 /// the first eligible one (CR 700.6 violated). It now implements
 /// <see cref="IChoosePermanentToSacrificeCost"/> and the shared prompt seam asks

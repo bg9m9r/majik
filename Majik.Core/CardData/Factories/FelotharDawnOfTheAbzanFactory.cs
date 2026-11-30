@@ -179,7 +179,7 @@ public static class FelotharDawnOfTheAbzanFactory
     {
         var effect = new Effect(label, async ctx =>
         {
-            if (card.Zone != ZoneType.Battlefield) return;
+            // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
             var controller = card.Controller ?? owner;
 
             var agent = ctx.Agent ?? AgentRegistry.Get(controller);
@@ -190,10 +190,9 @@ public static class FelotharDawnOfTheAbzanFactory
             //    305.1 — a Land card is not a legal sacrifice for "nonland
             //    permanent"; the controller's tokens / nonland cards qualify
             //    (CR 109.5 — "you control"), including Felothar itself.
-            var fodder = controller.Zones.Battlefield.GetCards()
-                .Where(c => !c.HasType(CardType.Land))
-                .OfType<ICard>()
-                .ToList();
+            //    CR 701.21a — every nonland permanent the controller controls,
+            //    whoever owns it.
+            var fodder = SacrificeChoice.Eligible(controller, c => !c.HasType(CardType.Land));
             if (fodder.Count == 0) return; // nothing to sacrifice → the "may" can't be taken.
 
             var wantsTo = await agent
@@ -205,10 +204,10 @@ public static class FelotharDawnOfTheAbzanFactory
                 question: "", intent: BotIntent.None,
                 action: async () =>
                 {
-                    var chosen = await agent
-                        .ChooseFromBattlefieldAsync(controller, fodder, BotIntent.None, ctx.Ct)
-                        .ConfigureAwait(false);
-                    if (chosen is not Permanent sacrificed || sacrificed.Zone != ZoneType.Battlefield) return false;
+                    var sacrificed = await SacrificeChoice.ChooseAsync(ctx, controller,
+                        c => !c.HasType(CardType.Land),
+                        "Choose a nonland permanent to sacrifice").ConfigureAwait(false);
+                    if (sacrificed is null || sacrificed.Zone != ZoneType.Battlefield) return false;
 
                     // CR 701.21 — sacrifice the chosen permanent. The
                     // event-publishing overload when a bus is present so the

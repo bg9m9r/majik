@@ -178,12 +178,14 @@ public sealed class MutableFieldTripwireTests
             "_hasCitysBlessing",        // COPIED (clone._hasCitysBlessing = _hasCitysBlessing)
             "_hasLost",                 // COPIED (clone._hasLost = _hasLost)
             "_lifeTotal",               // COPIED (via startingLife ctor arg → _lifeTotal)
+            "_manaAbilityCostSpend",    // SKIPPED-TRANSIENT: set only while a mana ability's cost is paid (#4094); null between actions
             "_manaPool",                // COPIED (clone._manaPool = _manaPool)
             "_manaProvenance",          // COPIED (clone._manaProvenance.AddRange(_manaProvenance))
             "_otherCounters",           // COPIED (foreach loop copies all entries)
 
             // ── auto-property backing fields (normalized) ────────────────────
             "AutoPayKeepsLastLife",     // COPIED (clone.AutoPayKeepsLastLife = AutoPayKeepsLastLife, #4023)
+            "NeverPaysLastLifeForMana", // COPIED (clone.NeverPaysLastLifeForMana = NeverPaysLastLifeForMana, #4115)
             "Commander",                // SKIPPED-DEFER: CommanderState ref — commander format deferred for sim
             "CompanionUsedThisGame",    // COPIED (clone.CompanionUsedThisGame = CompanionUsedThisGame)
             "EnergyCounters",           // COPIED (clone.EnergyCounters = EnergyCounters)

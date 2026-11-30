@@ -100,7 +100,7 @@ namespace Majik.Core.CardData.Factories;
 ///   so it is rebind-safe like the first ability.
 /// ## Sacrifice cost — prompted (the fix)
 /// - The "Sacrifice another creature" cost now implements
-///   <see cref="Costs.IChooseCreatureToSacrificeCost"/>, so the activation
+///   <see cref="Costs.ISacrificeChoiceCost"/>, so the activation
 ///   dispatch (<c>GameFacade.DispatchActivate</c> / <c>TurnDriver.DispatchActivate</c>)
 ///   prompts the controller — via the existing <c>ChooseAsync</c> sink the
 ///   portal renders as a <c>ChoiceCommand</c> — to choose WHICH creature to

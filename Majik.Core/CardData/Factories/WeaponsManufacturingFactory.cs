@@ -157,7 +157,7 @@ public static class WeaponsManufacturingFactory
             $"{CardName}: create a Munitions token (nontoken artifact entered under controller)",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a — the ability resolves even if this enchantment has left (#3998).
                 var controller = card.Controller ?? owner;
                 CreateMunitionsToken(controller, triggers, zoneService);
             });

@@ -99,7 +99,7 @@ public static class ManaCryptFactory
             "Mana Crypt: at upkeep, flip a coin; on loss deal 3 damage to you",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                 var controller = card.Controller ?? owner;
                 if (flipLoses())

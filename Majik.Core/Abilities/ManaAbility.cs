@@ -71,6 +71,15 @@ public class ManaAbility : IManaAbility
     /// <inheritdoc/>
     public bool CostSacrificesOrDiscards { get; init; }
 
+    /// <summary>
+    /// CR 605.3a / 701.21a — the cost that sacrifices a permanent the player
+    /// chooses ("Sacrifice a creature: Add {B}"), when there is one. The
+    /// priority loop asks which permanent before the ability is activated
+    /// (<c>SacrificeCostPrompt</c>); null for a mana ability without such a
+    /// cost or one that sacrifices only its source.
+    /// </summary>
+    public Majik.Core.Costs.ISacrificeChoiceCost? SacrificeChoiceCost { get; init; }
+
     /// <inheritdoc/>
     public bool CostSacrificesOnlyItsSource { get; init; }
 
@@ -315,6 +324,15 @@ public class ManaAbility : IManaAbility
             return false;
         }
 
+        // #4094 — CR 106.4, 106.6: a cost in mana is payable only from mana
+        // that may be spent on this ability (Cavern of Souls' coloured mana,
+        // restricted to a creature spell, cannot pay a Signet's {1}).
+        if (ExtraCost?.Mana is { IsZero: false } manaCost
+            && !Controller.SpendablePool(Mana.ManaSpendContext.ForAbilityCost(Source as Cards.ICard)).CanPay(manaCost))
+        {
+            return false;
+        }
+
         if (_canActivateCheck != null)
         {
             return _canActivateCheck();
@@ -355,7 +373,13 @@ public class ManaAbility : IManaAbility
         // …). Runs after tapping so the failure mode (no-op for legal
         // activations) matches the rules-engine assumption that
         // CanActivate gated legality up front.
-        _additionalCostPayer?.Invoke(Controller);
+        // #4094 — CR 106.4, 106.6: the cost is paid only with mana that may
+        // be spent on this ability, never with mana restricted to a spell.
+        if (_additionalCostPayer is not null)
+        {
+            using (Controller.PayingManaAbilityCost(Source as Cards.ICard))
+                _additionalCostPayer(Controller);
+        }
 
         return mana;
     }

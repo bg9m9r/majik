@@ -145,7 +145,7 @@ public static class SwordOfSinewAndSteelFactory
             $"{CardName}: destroy up to one planeswalker + up to one artifact",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 if (combatTrigger == null) return;
 
                 // Slot 0 — planeswalker. Slot 1 — artifact. Either slot
