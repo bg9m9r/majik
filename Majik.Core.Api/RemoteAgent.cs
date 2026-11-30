@@ -2145,6 +2145,29 @@ public sealed class RemoteAgent : IPlayerAgent
     /// <see cref="YesNoViewDto"/> on the prompt payload and awaits a
     /// <see cref="ChooseYesNoCommand"/> back from the client.
     /// </summary>
+    /// <summary>
+    /// CR 117.x / 605.1 / 603.5 — a person's own "you may" choice is theirs
+    /// (#4134): the intent is a bot's classification and is ignored here; the
+    /// person sees the question, named after the source card.
+    /// </summary>
+    public Task<bool> ChooseOptionalAsync(
+        string question,
+        BotIntent intent,
+        string? sourceCardName,
+        CancellationToken ct = default)
+        => ChooseYesNoAsync(null, question, sourceCardName, ct);
+
+    /// <summary>
+    /// #4134 — the intent-only overload has no source card; the interface
+    /// default would answer it by the bot heuristic, deciding the person's
+    /// optional choice for them. A person is always asked.
+    /// </summary>
+    public Task<bool> ChooseYesNoAsync(
+        string question,
+        BotIntent intent,
+        CancellationToken ct = default)
+        => ChooseYesNoAsync(null, question, sourceCardName: null, ct);
+
     public Task<bool> ChooseYesNoAsync(
         GameContext? ctx,
         string question,

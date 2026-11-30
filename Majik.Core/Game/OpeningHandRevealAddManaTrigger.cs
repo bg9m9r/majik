@@ -120,9 +120,9 @@ public sealed class OpeningHandRevealAddManaTrigger
             // Defensive: skip if the card somehow left the hand mid-loop.
             if (card.Zone != ZoneType.Hand) continue;
 
-            var answer = await agent.ChooseYesNoAsync(
+            var answer = await agent.ChooseOptionalAsync(
                 $"Reveal {card.Name} from your opening hand?",
-                BotIntent.Ramp);
+                BotIntent.Ramp, card.Name);
 
             if (!answer) continue;
 

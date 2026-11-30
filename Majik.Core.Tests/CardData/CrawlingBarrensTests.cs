@@ -34,6 +34,9 @@ public class CrawlingBarrensTests : System.IDisposable
         agent.Setup(a => a.ChooseYesNoAsync(
                 It.IsAny<string>(), It.IsAny<BotIntent>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(yes);
+        agent.Setup(a => a.ChooseOptionalAsync(
+                It.IsAny<string>(), It.IsAny<BotIntent>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(yes);
         AgentRegistry.Set(_alice, agent.Object);
     }
 

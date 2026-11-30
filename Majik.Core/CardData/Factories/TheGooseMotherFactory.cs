@@ -255,11 +255,11 @@ public static class TheGooseMotherFactory
                 // chooses which Food they control (whoever owns it), or none.
                 // No Food → nothing sacrificed → no draw (CR 608.2c).
                 if (SacrificeChoice.Eligible(controller, p => p.HasSubtype(CardSubtype.Food)).Count == 0) return;
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 bool sac = agent == null
-                    || await agent.ChooseYesNoAsync(
+                    || await agent.ChooseOptionalAsync(
                         "Sacrifice a Food to draw a card?",
-                        BotIntent.Draw | BotIntent.CardAdvantage).ConfigureAwait(false);
+                        BotIntent.Draw | BotIntent.CardAdvantage, CardName).ConfigureAwait(false);
                 if (!sac) return;
 
                 var food = await SacrificeChoice.ChooseAsync(ctx, controller, p => p.HasSubtype(CardSubtype.Food),
