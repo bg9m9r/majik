@@ -99,6 +99,10 @@ public static class GameStateCloner
                 for (var i = 0; i < zoneCards.Count; i++)
                 {
                     var src = (Card)zoneCards[i];
+                    // A copy's library card that was never needed is bound
+                    // before it is copied again, so the new copy is made from
+                    // the copy's objects, not the live ones (#4148).
+                    src.MaterializeBehaviour();
                     originalById[src.InstanceId] = src;
                     var cc = src.CloneForSim();
                     cardMap[cc.InstanceId] = cc;
@@ -122,8 +126,15 @@ public static class GameStateCloner
         // copy so objects shared between cards stay shared within the copy.
         // Services reached become the copy's own when the copy will run.
         var rebinder = new SimRebinder(cardMap, playerMap, services);
+        // A card in a library is bound when first needed (see
+        // Card.RebindBehaviourWhenNeeded): most of a copy's cards are in
+        // libraries, and a simulation draws few of them.
         foreach (var clonedCard in cardMap.Values)
-            ((Card)clonedCard).RebindBehaviour(rebinder);
+        {
+            var card = (Card)clonedCard;
+            if (card.Zone == ZoneType.Library) card.RebindBehaviourWhenNeeded(rebinder);
+            else card.RebindBehaviour(rebinder);
+        }
         foreach (var p in players)
             playerMap[p].RebindBehaviour(rebinder);
 

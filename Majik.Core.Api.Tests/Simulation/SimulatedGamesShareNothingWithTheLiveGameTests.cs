@@ -53,6 +53,10 @@ public sealed class SimulatedGamesShareNothingWithTheLiveGameTests(ITestOutputHe
         var sandbox = SandboxGame.From(live, new GameRandom(1),
             p => new Majik.Bot.BotPlayerAgent(p, new Majik.Bot.BotConfig(deck, RandomSeed: 1)), cardRepo: Repo);
         var copy = sandbox.State.Players;
+        // A library card is bound when first needed (Card.RebindBehaviourWhenNeeded);
+        // bind them all, as the copy would on first use, and check the result.
+        foreach (var p in copy)
+            foreach (var c in p.Zones.Library.GetCards()) ((Card)c).MaterializeBehaviour();
 
         var liveWalk = Walk(live);
         var copyWalk = Walk(copy);

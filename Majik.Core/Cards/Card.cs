@@ -209,6 +209,7 @@ public class Card : ICard
     /// </summary>
     internal void RebindBehaviour(Majik.Core.Simulation.SimRebinder rebinder)
     {
+        _pendingBehaviour = null;
         foreach (var f in Majik.Core.Simulation.SimRebinder.Fields(GetType()))
         {
             var v = f.GetValue(this);
@@ -216,6 +217,29 @@ public class Card : ICard
             var r = rebinder.Rebind(v);
             if (!ReferenceEquals(r, v) || f.FieldType.IsValueType) f.SetValue(this, r);
         }
+    }
+
+    /// <summary>
+    /// #4148 — a copied card in a library gets its own behaviour when it is
+    /// first needed rather than when the game is copied: most of a copy's
+    /// cards are in libraries, and a simulation draws few of them. Until then
+    /// its behaviour fields still hold the live card's objects, so it is bound
+    /// before anything can reach them: when it leaves the library
+    /// (<see cref="Zone"/>), when its abilities are read or changed
+    /// (<see cref="Abilities"/>, <see cref="AddAbility"/>,
+    /// <see cref="RemoveAbility"/>), and before it is copied again
+    /// (<see cref="Majik.Core.Simulation.GameStateCloner"/>). The rebinder is
+    /// the copy's own, so the card is bound exactly as it would have been.
+    /// </summary>
+    private Majik.Core.Simulation.SimRebinder? _pendingBehaviour;
+
+    /// <summary>Bind this copy's behaviour later (#4148; see <see cref="_pendingBehaviour"/>).</summary>
+    internal void RebindBehaviourWhenNeeded(Majik.Core.Simulation.SimRebinder rebinder) => _pendingBehaviour = rebinder;
+
+    /// <summary>Bind this copy's behaviour now if it was deferred (#4148).</summary>
+    internal void MaterializeBehaviour()
+    {
+        if (_pendingBehaviour is { } r) RebindBehaviour(r);
     }
 
     /// <summary>
@@ -303,6 +327,7 @@ public class Card : ICard
         internal set
         {
             var previousZone = _zone;
+            if (_pendingBehaviour is not null && previousZone != value) MaterializeBehaviour();
             if (previousZone != value && _commitDepth == 0 && Owner is { } liveOwner
                 && Services.ZoneServiceRegistry.Get(liveOwner) is { } live)
             {
@@ -2350,7 +2375,14 @@ public class Card : ICard
     /// Teferi) — those are keyed by player or card name; this one is baked onto
     /// the card and keyed off the live turn step.</para>
     /// </summary>
-    public Func<StepStateType, bool>? CastTimingRestriction => _castTimingRestriction;
+    public Func<StepStateType, bool>? CastTimingRestriction
+    {
+        get
+        {
+            if (_pendingBehaviour is not null) MaterializeBehaviour();
+            return _castTimingRestriction;
+        }
+    }
 
     /// <summary>
     /// Bake a SELF cast-timing restriction onto this card (CR 601.3). The
@@ -2372,7 +2404,14 @@ public class Card : ICard
     /// <summary>
     /// Abilities attached to this card (activated, triggered, static, mana).
     /// </summary>
-    public IReadOnlyList<IAbility> Abilities => _abilitiesView ??= _abilities.AsReadOnly();
+    public IReadOnlyList<IAbility> Abilities
+    {
+        get
+        {
+            if (_pendingBehaviour is not null) MaterializeBehaviour();
+            return _abilitiesView ??= _abilities.AsReadOnly();
+        }
+    }
 
     /// <summary>
     /// Attach an ability to this card. Used during card construction or by effects
@@ -2385,6 +2424,7 @@ public class Card : ICard
             throw new ArgumentNullException(nameof(ability));
         }
 
+        if (_pendingBehaviour is not null) MaterializeBehaviour();
         _abilities.Add(ability);
         // CR 613 — the layer pipeline seeds chars.Keywords from this card's
         // KeywordAbility markers, and Layer-6 ability grants attach markers
@@ -2406,6 +2446,7 @@ public class Card : ICard
             throw new ArgumentNullException(nameof(ability));
         }
 
+        if (_pendingBehaviour is not null) MaterializeBehaviour();
         var removed = _abilities.Remove(ability);
         // CR 613 — see AddAbility: revoking a granted marker must re-seed.
         if (removed && this is Permanent p) p.ActiveEffects?.BumpGeneration();

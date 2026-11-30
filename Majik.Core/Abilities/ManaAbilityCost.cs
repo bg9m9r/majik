@@ -91,6 +91,12 @@ public static class ManaAbilityCosts
     /// <summary>The life <paramref name="ability"/> costs; 0 when none.</summary>
     public static int LifeCost(IManaAbility ability) => ability.ExtraCost?.Life ?? 0;
 
+    /// <summary>#4148 — a simulated copy's payer declares what the live one declared.</summary>
+    internal static void CarryOver(Action<Player> original, Action<Player> copy)
+    {
+        if (Declarations.TryGetValue(original, out var cost)) Declarations.AddOrUpdate(copy, cost);
+    }
+
     private static Action<Player> Declare(Action<Player> pay, ManaAbilityCost cost)
     {
         Declarations.AddOrUpdate(pay, cost);

@@ -93,6 +93,73 @@ public sealed class SimRebinderTests
         livePlayer.LifeTotal.Should().Be(20, "and the live player's life");
     }
 
+    [Theory]
+    [InlineData("leaves the library")]
+    [InlineData("abilities read")]
+    [InlineData("copied again")]
+    public void ALibraryCardsCopy_IsBoundBeforeAnythingCanReachItsBehaviour(string when)
+    {
+        var alice = new Player("Alice");
+        var land = new Land("Sunbaked Canyon");
+        land.AddAbility(new ManaAbility(land, alice, Majik.Core.ValueObjects.ManaCost.Parse("{R}"),
+            canActivateCheck: () => !land.IsTapped, additionalCostPayer: p => p.LoseLife(1)));
+        alice.Zones.Library.AddCard(land);
+
+        var copy = GameStateCloner.Clone([alice]);
+        var copyAlice = copy.Players.Single();
+        var copyLand = (Land)copyAlice.Zones.Library.GetCards().Single();
+
+        ManaAbility ability;
+        switch (when)
+        {
+            case "leaves the library":
+                copyAlice.Zones.Library.RemoveCard(copyLand);
+                copyAlice.Zones.Hand.AddCard(copyLand);
+                ability = (ManaAbility)copyLand.Abilities.Single();
+                break;
+            case "abilities read":
+                ability = (ManaAbility)copyLand.Abilities.Single();
+                break;
+            default:
+                var again = GameStateCloner.Clone(copy.Players);
+                copyAlice = again.Players.Single();
+                copyLand = (Land)copyAlice.Zones.Library.GetCards().Single();
+                ability = (ManaAbility)copyLand.Abilities.Single();
+                break;
+        }
+
+        ability.Source.Should().BeSameAs(copyLand);
+        ability.Controller.Should().BeSameAs(copyAlice);
+        ability.Activate();
+        copyAlice.LifeTotal.Should().Be(19);
+        alice.LifeTotal.Should().Be(20);
+        land.IsTapped.Should().BeFalse();
+    }
+
+    [Fact]
+    public void ASideTableEntryKeyedByACopiedObject_IsCarriedToTheCopy()
+    {
+        var (live, copy, livePlayer, copyPlayer, services, rebinder) = World();
+        Action<Player> pay = ManaAbilityCosts.Declared(ManaAbilityCosts.DeclaredFor(ManaAbilityCosts.PayLife(2))!,
+            p => { if (live.IsTapped) p.LoseLife(2); });
+        var copiedPay = (Action<Player>)rebinder.Rebind(pay)!;
+        copiedPay.Should().NotBeSameAs(pay);
+        ManaAbilityCosts.DeclaredFor(copiedPay).Should().NotBeNull("the copy's payer declares the life it costs");
+        ManaAbilityCosts.DeclaredFor(copiedPay)!.Life.Should().Be(2);
+
+        var liveEffects = new Majik.Core.Effects.ContinuousEffectsService(new EventBus());
+        var creature = new Creature("Monastery Swiftspear", "{R}", 1, 2) { Controller = livePlayer, Owner = livePlayer };
+        var prowess = Majik.Core.Keywords.ProwessFactory.Build(creature, liveEffects);
+        var copyServices = new SimServices(GameServices.Scratch(), null!);
+        var rebinder2 = new SimRebinder(new Dictionary<Guid, ICard>(), new Dictionary<Player, Player> { [livePlayer] = copyPlayer },
+            copyServices);
+        var copiedProwess = (TriggeredAbility)rebinder2.Rebind(prowess)!;
+        copiedProwess.Should().NotBeSameAs(prowess);
+        Majik.Core.Keywords.ProwessFactory.PumpsOn(copiedProwess, liveEffects).Should().BeFalse();
+        Majik.Core.Keywords.ProwessFactory.PumpsOn(copiedProwess, copyServices.Services.Effects).Should().BeTrue(
+            "the copy's prowess pumps on the copy's layers service");
+    }
+
     [Fact]
     public void ATypeNoOneClassified_IsUnknown_SoTheGuardFails()
     {

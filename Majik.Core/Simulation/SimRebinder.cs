@@ -132,7 +132,7 @@ internal sealed class SimRebinder
 
         var ns = t.Namespace ?? "";
         if (ns.StartsWith("Majik.", StringComparison.Ordinal) || t.Assembly == typeof(SimRebinder).Assembly)
-            return Kind.Copy;
+            return IsDeeplyImmutable(t) ? Kind.Leaf : Kind.Copy;
         if (t == typeof(object)) return Kind.Copy; // a lock object
         if (t.IsGenericType)
         {
@@ -158,6 +158,36 @@ internal sealed class SimRebinder
                 if (MayHoldReference(f.FieldType)) list.Add(f);
         return list.ToArray();
     });
+
+    [ThreadStatic] private static HashSet<Type>? _judging;
+
+    /// <summary>
+    /// A type whose every instance field (at every level) is readonly and of a
+    /// type that is itself a leaf, with no room for a subclass to differ (a
+    /// sealed type or a struct): nothing reachable from it can change or be a
+    /// card, a player or a service, so every copy can share it. Definition
+    /// records (a printed kicker cost, a split half's characteristics) are
+    /// such types. A type that refers to itself is not judged immutable.
+    /// </summary>
+    private static bool IsDeeplyImmutable(Type t)
+    {
+        _judging ??= new HashSet<Type>();
+        if (!_judging.Add(t)) return false;
+        try
+        {
+            for (var c = t; c != null && c != typeof(object) && c != typeof(ValueType); c = c.BaseType)
+                foreach (var f in c.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                {
+                    if (!f.IsInitOnly) return false;
+                    var ft = f.FieldType;
+                    if (!MayHoldReference(ft)) continue;
+                    if (!ft.IsValueType && !ft.IsSealed) return false;
+                    if (Classify(ft) != Kind.Leaf) return false;
+                }
+            return true;
+        }
+        finally { _judging.Remove(t); }
+    }
 
     private static bool HasInstanceFields(Type t)
     {
@@ -214,24 +244,71 @@ internal sealed class SimRebinder
                 return RebindHashed(o, t);
         }
 
-        // A boxed struct is copied the same way; a box has no identity to keep.
         var copy = MemberwiseCloneOf(o);
-        if (!t.IsValueType) _memo[o] = copy;
-        foreach (var f in Fields(t))
+        if (t.IsValueType)
         {
-            var v = f.GetValue(o);
-            if (v is null) continue;
-            var r = Rebind(v);
-            if (!ReferenceEquals(r, v) || f.FieldType.IsValueType) f.SetValue(copy, r);
+            // A boxed struct (rare): a box has no identity to keep; reflection.
+            foreach (var f in Fields(t))
+            {
+                var v = f.GetValue(o);
+                if (v is not null) f.SetValue(copy, Rebind(v));
+            }
+            return copy;
         }
+        _memo[o] = copy;
+        FixupPlans.GetOrAdd(t, BuildFixup)(copy, this);
+        foreach (var carry in SimSideTables.For(t)) carry(o, copy, this);
         return copy;
+    }
+
+    private static readonly ConcurrentDictionary<Type, Action<object, SimRebinder>> FixupPlans = new();
+
+    /// <summary>
+    /// The per-type copy plan, compiled once: for every field of a class that
+    /// can hold a reference, <c>copy.f = (T)rebinder.Rebind(copy.f)</c> (the
+    /// copy starts as a memberwise clone of the original). A field of a struct
+    /// type that holds references goes through reflection.
+    /// </summary>
+    private static Action<object, SimRebinder> BuildFixup(Type t)
+    {
+        var fields = Fields(t);
+        var classFields = fields.Where(f => !f.FieldType.IsValueType).ToArray();
+        var structFields = fields.Where(f => f.FieldType.IsValueType).ToArray();
+        var rebind = typeof(SimRebinder).GetMethod(nameof(Rebind), BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var dm = new System.Reflection.Emit.DynamicMethod($"Fixup_{t.Name}", null, [typeof(object), typeof(SimRebinder)],
+            typeof(SimRebinder).Module, skipVisibility: true);
+        var il = dm.GetILGenerator();
+        foreach (var f in classFields)
+        {
+            il.Emit(System.Reflection.Emit.OpCodes.Ldarg_0);
+            il.Emit(System.Reflection.Emit.OpCodes.Castclass, t);
+            il.Emit(System.Reflection.Emit.OpCodes.Ldarg_1);
+            il.Emit(System.Reflection.Emit.OpCodes.Ldarg_0);
+            il.Emit(System.Reflection.Emit.OpCodes.Castclass, t);
+            il.Emit(System.Reflection.Emit.OpCodes.Ldfld, f);
+            il.Emit(System.Reflection.Emit.OpCodes.Call, rebind);
+            il.Emit(System.Reflection.Emit.OpCodes.Castclass, f.FieldType);
+            il.Emit(System.Reflection.Emit.OpCodes.Stfld, f);
+        }
+        il.Emit(System.Reflection.Emit.OpCodes.Ret);
+        var compiled = (Action<object, SimRebinder>)dm.CreateDelegate(typeof(Action<object, SimRebinder>));
+        if (structFields.Length == 0) return compiled;
+        return (copy, r) =>
+        {
+            compiled(copy, r);
+            foreach (var f in structFields)
+            {
+                var v = f.GetValue(copy);
+                if (v is not null) f.SetValue(copy, r.Rebind(v));
+            }
+        };
     }
 
     private Delegate RebindDelegate(Delegate d)
     {
-        var list = d.GetInvocationList();
-        if (list.Length > 1)
+        if (!d.HasSingleTarget)
         {
+            var list = d.GetInvocationList();
             var parts = new Delegate[list.Length];
             var changed = false;
             for (var i = 0; i < list.Length; i++)
@@ -254,16 +331,53 @@ internal sealed class SimRebinder
         // players provider, captured when the card was built): in the copy it
         // is the copy's players. Recognised by what it returns now — exactly
         // the game's players — not by who made it.
-        if (AllPlayersProvider(d) is { } players)
+        if (MayProvidePlayers(d.GetType()) && AllPlayersProvider(d) is { } players)
         {
             _memo[d] = players;
             return players;
         }
 
         var target = Rebind(d.Target);
-        var result = ReferenceEquals(target, d.Target) ? d : Delegate.CreateDelegate(d.GetType(), target, d.Method);
+        Delegate result;
+        if (ReferenceEquals(target, d.Target)) result = d;
+        else if (SetTarget is { } set)
+        {
+            // The same delegate (method, invoke stub) over the copied target.
+            result = (Delegate)MemberwiseCloneOf(d);
+            set(result, target!);
+        }
+        else result = Delegate.CreateDelegate(d.GetType(), target, d.Method);
         _memo[d] = result;
+        if (!ReferenceEquals(result, d))
+            foreach (var carry in SimSideTables.For(d.GetType())) carry(d, result, this);
         return result;
+    }
+
+    private static readonly ConcurrentDictionary<Type, bool> PlayersProviderTypes = new();
+
+    /// <summary>A delegate type that takes nothing and returns a players collection.</summary>
+    private static bool MayProvidePlayers(Type delegateType) => PlayersProviderTypes.GetOrAdd(delegateType, static t =>
+    {
+        var invoke = t.GetMethod("Invoke");
+        return invoke is not null && invoke.GetParameters().Length == 0
+            && typeof(IEnumerable<Player>).IsAssignableFrom(invoke.ReturnType);
+    });
+
+    /// <summary>Sets a single-target delegate's target (its <c>_target</c> field), compiled once; null when the runtime has no such field.</summary>
+    private static readonly Action<Delegate, object>? SetTarget = BuildSetTarget();
+
+    private static Action<Delegate, object>? BuildSetTarget()
+    {
+        var field = typeof(Delegate).GetField("_target", BindingFlags.Instance | BindingFlags.NonPublic);
+        if (field is null || field.FieldType != typeof(object)) return null;
+        var dm = new System.Reflection.Emit.DynamicMethod("SetDelegateTarget", null, [typeof(Delegate), typeof(object)],
+            typeof(SimRebinder).Module, skipVisibility: true);
+        var il = dm.GetILGenerator();
+        il.Emit(System.Reflection.Emit.OpCodes.Ldarg_0);
+        il.Emit(System.Reflection.Emit.OpCodes.Ldarg_1);
+        il.Emit(System.Reflection.Emit.OpCodes.Stfld, field);
+        il.Emit(System.Reflection.Emit.OpCodes.Ret);
+        return (Action<Delegate, object>)dm.CreateDelegate(typeof(Action<Delegate, object>));
     }
 
     /// <summary>
@@ -300,6 +414,12 @@ internal sealed class SimRebinder
         if (a.Length == 0) return a;
         var copy = (Array)a.Clone();
         _memo[a] = copy;
+        if (copy is object?[] refs)
+        {
+            for (var i = 0; i < refs.Length; i++)
+                if (refs[i] is { } e) refs[i] = Rebind(e);
+            return copy;
+        }
         var et = a.GetType().GetElementType()!;
         if (!MayHoldReference(et)) return copy;
         for (var i = 0; i < copy.Length; i++)

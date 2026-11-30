@@ -178,7 +178,10 @@ public sealed class SandboxGame
 
         var resolver = new StackResolver(bus, zones, sba);
         var priority = new PriorityManager(cloned.Players.ToList(), stack, bus, triggers);
-        var combatFlow = new CombatFlow(bus, sba, replacements, effects: continuousEffects);
+        // One attack-restriction registry per copy, as GameFacade has: the one
+        // its services carry, which the copied behaviour is bound to.
+        var combatFlow = new CombatFlow(bus, sba, replacements, attackRestrictions: services.AttackRestrictions,
+            effects: continuousEffects);
 
         // Build agent map keyed on the CLONED players.
         var agents = new Dictionary<Player, IPlayerAgent>(cloned.Players.Count);
