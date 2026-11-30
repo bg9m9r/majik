@@ -548,7 +548,6 @@ set-after-add	CardData/Factories/SpringbloomDruidFactory.cs	1
 set-after-add	CardData/Factories/SqueeDubiousMonarchFactory.cs	2
 set-after-add	CardData/Factories/StargazeFactory.cs	1
 set-after-add	CardData/Factories/StasisFactory.cs	1
-set-after-add	CardData/Factories/StaticPrisonFactory.cs	1
 set-after-add	CardData/Factories/SteelHellkiteFactory.cs	1
 set-after-add	CardData/Factories/SterlingGroveFactory.cs	1
 set-after-add	CardData/Factories/StoneforgeMysticFactory.cs	1

@@ -185,9 +185,9 @@ public static class BloodghastFactory
                 if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
                 if (agent != null)
                 {
-                    var yes = (await agent.ChooseYesNoAsync(
+                    var yes = (await agent.ChooseOptionalAsync(
                         "Return Bloodghast from graveyard to battlefield?",
-                        BotIntent.Reanimate).ConfigureAwait(false));
+                        BotIntent.Reanimate, CardName).ConfigureAwait(false));
                     if (!yes) return;
                 }
 

@@ -99,8 +99,7 @@ public static class BarbarianRingFactory
         // Threshold — {R}, {T}, Sacrifice Barbarian Ring:
         //   It deals 2 damage to any target.
         // CR 602 — activated ability with a single any-target request.
-        // Resolve-time guard enforces ≥7 graveyard cards (CR 702.57 /
-        // CR 602.5b). Sacrifice performed inside the effect closure
+        // Threshold gates activation only (CR 702.57 / CR 602.5b). Sacrifice performed inside the effect closure
         // (generic AdditionalCost.Sacrifice is a no-op stub — mirrors
         // Pyrite Spellbomb / Mogg Fanatic). Damage routes through
         // Fx.DealDamageAny so planeswalker loyalty removal (CR 306.7)
@@ -111,13 +110,10 @@ public static class BarbarianRingFactory
             $"{CardName} (Threshold): sacrifice self + deal 2 damage to any target",
             () =>
             {
-                // CR 602.5b / CR 702.57 — resolve-time threshold gate.
-                // The bot policy and action validator should also gate at
-                // activation time via IsThresholdActive(); this guard is
-                // the authoritative safety net until IActivatedAbility
-                // ships a CanActivate hook.
-                var controller = land.Controller ?? owner;
-                if (!IsThresholdActive(controller)) return;
+                // CR 602.5b — "Activate only if ..." restricts activation
+                // only (the canActivateCheck below); once activated, the
+                // ability resolves even if the graveyard has dropped below
+                // seven cards since.
 
                 // Sacrifice — battlefield → owner's graveyard.
                 // Performed before damage for rules fidelity (CR 117.1c —
@@ -153,7 +149,11 @@ public static class BarbarianRingFactory
                     MinTargets: 1,
                     MaxTargets: 1,
                     LegalCandidates: Array.Empty<object>()),
-            });
+            },
+            // "Activate only if there are seven or more cards in your
+            // graveyard" (CR 702.57, 602.5b): not offered and not activatable
+            // without threshold, not only a no-op at resolution.
+            canActivateCheck: () => IsThresholdActive(land.Controller ?? owner));
 
         land.AddAbility(sacAbility);
 

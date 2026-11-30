@@ -139,13 +139,35 @@ public sealed class SandboxGame
         Majik.Core.CardData.ICardRepository? cardRepo = null,
         IReadOnlyDictionary<Guid, int>? landDropsUsed = null)
     {
-        // --- Clone -----------------------------------------------------------
-        var cloned = GameStateCloner.Clone(livePlayers, liveStack, liveTurnState);
-
         // --- Fresh subsystems (mirrors GameFacade's subsystem-construction block) ---
+        // Built BEFORE the clone (#4148): every service the copied cards'
+        // behaviour captured (bus, continuous effects, replacement bus,
+        // triggers, zones, stack) becomes the copy's own, so registrations,
+        // moves and events made in the copy stay in the copy.
         // A brand-new EventBus: no BridgeEvent subscription, no SignalR wiring.
         var bus = new EventBus();
         var replacements = new ReplacementBus();
+        var stack = new Majik.Core.Stack.Stack(bus);
+        var triggers = new TriggerManager(stack, bus);
+        var zones = new ZoneService(bus, replacements);
+        stack.ZoneService = zones;
+        var sba = new StateBasedActions(bus, zones, triggers, replacements);
+        // Fresh ContinuousEffectsService scoped to the sandbox players.
+        var continuousEffects = new ContinuousEffectsService(bus);
+        ClonedGame? clonedRef = null;
+        IReadOnlyList<Player> ClonedPlayers() => clonedRef?.Players ?? [];
+        continuousEffects.PlayersProvider = ClonedPlayers;
+        var services = new Majik.Core.CardData.GameServices(continuousEffects, replacements, triggers, bus, zones, stack,
+            () => ClonedPlayers().ToList());
+
+        // --- Clone -----------------------------------------------------------
+        var cloned = GameStateCloner.Clone(livePlayers, liveStack, liveTurnState, new SimServices(services, sba));
+        clonedRef = cloned;
+
+        // #4001 — the sandbox's players are seated in the sandbox's services
+        // (one GameServices per game), so an effect resolving here reads them
+        // (ResolvingGame), never the live game's.
+        foreach (var clonePlayer in cloned.Players) clonePlayer.AttachGame(services);
         // The live game's life-gain replacements ("players can't gain life"
         // from a permanent, "your opponents can't gain life this turn") hold in
         // the copy too: the copy's permanents don't make their own (their
@@ -155,24 +177,12 @@ public sealed class SandboxGame
             foreach (var effect in liveBus.Registered<LifeGainIntent>())
                 replacements.Register(effect);
 
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var zones = new ZoneService(bus, replacements);
-        stack.ZoneService = zones;
-        var sba = new StateBasedActions(bus, zones, triggers, replacements);
         var resolver = new StackResolver(bus, zones, sba);
         var priority = new PriorityManager(cloned.Players.ToList(), stack, bus, triggers);
-        // Fresh ContinuousEffectsService scoped to the sandbox players.
-        var continuousEffects = new ContinuousEffectsService(bus);
-        continuousEffects.PlayersProvider = () => cloned.Players;
-        var combatFlow = new CombatFlow(bus, sba, replacements, effects: continuousEffects);
-
-        // #4001 — the sandbox's players are seated in the sandbox's services,
-        // so an effect resolving here registers on them (ResolvingGame), never
-        // on the live game's, whose services the card captured when it was built.
-        var services = new Majik.Core.CardData.GameServices(continuousEffects, replacements, triggers, bus, zones, stack,
-            () => cloned.Players.ToList());
-        foreach (var clonePlayer in cloned.Players) clonePlayer.AttachGame(services);
+        // One attack-restriction registry per copy, as GameFacade has: the one
+        // its services carry, which the copied behaviour is bound to.
+        var combatFlow = new CombatFlow(bus, sba, replacements, attackRestrictions: services.AttackRestrictions,
+            effects: continuousEffects);
 
         // Build agent map keyed on the CLONED players.
         var agents = new Dictionary<Player, IPlayerAgent>(cloned.Players.Count);
@@ -220,8 +230,11 @@ public sealed class SandboxGame
             continuousEffects: continuousEffects,
             landDropTracker: landDropTracker);
 
-        return new SandboxGame(bus, driver, cloned, landDropTracker);
+        return new SandboxGame(bus, driver, cloned, landDropTracker) { Services = new SimServices(services, sba) };
     }
+
+    /// <summary>The copy's own services (#4148): every service its cards' behaviour reaches is one of these.</summary>
+    internal SimServices Services { get; private init; } = null!;
 
     /// <summary>
     /// Resume this sandbox from a cloned mid-game position at

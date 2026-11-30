@@ -207,7 +207,10 @@ public static class DeckCardBuilder
         }
 
         if (routeThroughNamedFactories
-            && !shell.HasType(Majik.Core.Cards.Types.CardType.Land)
+            // #3981 — a land is built from its text by the binder chain below,
+            // unless its text alone would leave a printed line unbound: then its
+            // definition builds it (LandsBuiltByDefinition).
+            && (!shell.HasType(Majik.Core.Cards.Types.CardType.Land) || LandsBuiltByDefinition.Contains(shell.Name))
             && Majik.Core.CardData.Factories.ImplementedCardNames.HasRealFactory(shell.Name))
         {
             // APPROACH B — instance swap. Build the card through its factory

@@ -40,18 +40,18 @@ public class BlastZoneTests
     [Fact]
     public void SacSelf_OnProdPath_PublishesPermanentSacrificedEvent()
     {
-        // class-(b) sac-bus pay-down: the effects-aware
-        // Create(Player, ContinuousEffectsService) overload the source-gen
-        // routes on the prod GameFacade build threads effects.EventBus so the
-        // {3},{T},Sac sweep ability publishes PermanentSacrificedEvent
+        // class-(b) sac-bus pay-down: the build a real game uses
+        // (Create(CardBuildContext), #3981) threads the game's event bus so
+        // the {3},{T},Sac sweep ability publishes PermanentSacrificedEvent
         // (CR 701.16a).
-        var bus = new global::Majik.Core.Events.EventBus();
-        var effects = new global::Majik.Core.Effects.ContinuousEffectsService(bus);
+        var services = global::Majik.Core.CardData.GameServices.Scratch(() => new[] { _alice, _bob });
+        var bus = services.EventBus;
 
         var captured = new List<global::Majik.Core.Events.PermanentSacrificedEvent>();
         bus.Subscribe<global::Majik.Core.Events.PermanentSacrificedEvent>(captured.Add);
 
-        var built = NamedCardFactory.Create("Blast Zone", _alice, effects);
+        var built = NamedCardFactory.TryCreate("Blast Zone",
+            new global::Majik.Core.CardData.CardBuildContext(_alice, null, services));
         built.Should().BeOfType<Land>();
         var land = (Land)built;
         _alice.Zones.Battlefield.AddCard(land);
