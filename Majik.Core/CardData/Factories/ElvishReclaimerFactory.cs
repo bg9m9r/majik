@@ -146,7 +146,6 @@ public static class ElvishReclaimerFactory
                 // CR 117 — sacrifice cost payment (effect-closure stand-in
                 // until AdditionalCost.Sacrifice runs the move itself). v1
                 // picker: first land on the controller's battlefield.
-                if (!PaySacrificeCost(controller)) return;
 
                 // CR 701.19a — search for a land card in the library.
                 var candidates = controller.Zones.Library.GetCards()
@@ -206,35 +205,15 @@ public static class ElvishReclaimerFactory
             {
                 new ManaCostCost("{2}"),
                 AdditionalCost.Tap(card),
+                // CR 602.2b / 701.21a — the land is chosen and sacrificed as
+                // the ability is activated (the shared sacrifice choice).
+                new SacrificeFilteredCost(p => p.HasType(CardType.Land), "sacrifice a land", eventBus),
             },
             effects: new IEffect[] { tutorEffect });
 
         card.AddAbility(tutorAbility);
 
         return card;
-    }
-
-    /// <summary>
-    /// Pay the printed sacrifice cost: sacrifice a land the controller
-    /// controls. v1 deterministic — first land on the battlefield. Returns
-    /// false when no land exists (the activation should already have been
-    /// gated by the engine's cost-payability check, but the closure
-    /// double-guards). Elvish Reclaimer itself is a creature, never a land, so
-    /// the scan never self-sacrifices.
-    /// </summary>
-    private static bool PaySacrificeCost(Player controller)
-    {
-        var pick = controller.Zones.Battlefield.GetCards()
-            .OfType<Land>()
-            .FirstOrDefault(l => ReferenceEquals(l.Controller, controller));
-        if (pick == null) return false;
-
-        // CR 701.16 — sacrifice = move battlefield → owner's graveyard.
-        var sacOwner = pick.Owner ?? controller;
-        controller.Zones.Battlefield.RemoveCard(pick);
-        sacOwner.Zones.Graveyard.AddCard(pick);
-        pick.SetZone(ZoneType.Graveyard);
-        return true;
     }
 
     /// <summary>

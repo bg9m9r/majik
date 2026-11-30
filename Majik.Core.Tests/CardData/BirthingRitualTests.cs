@@ -386,6 +386,13 @@ public class BirthingRitualTests
                     ? _sacrificePick
                     : null);
 
+        // The sacrifice is asked through the shared choice (SacrificeChoice).
+        public Task<IReadOnlyList<object>> ChooseAsync(GameContext ctx, ChoiceRequest req, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<object>>(
+                _sacrificePick != null && req.Candidates.Contains(_sacrificePick)
+                    ? new object[] { _sacrificePick }
+                    : Array.Empty<object>());
+
         public Task<ICard?> ChooseLibraryPickAsync(
             GameContext? ctx,
             IReadOnlyList<ICard> candidates,

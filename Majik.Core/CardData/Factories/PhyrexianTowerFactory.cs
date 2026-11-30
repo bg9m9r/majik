@@ -110,5 +110,6 @@ public sealed class PhyrexianTowerManaAbility : ManaAbility
     {
         SacrificeChoice = sacrificeCost;
         CostSacrificesOrDiscards = true;
+        SacrificeChoiceCost = sacrificeCost;
     }
 }
