@@ -235,7 +235,6 @@ public static class MabelHeirToCragflameFactory
         else
         {
             controller.Zones.MoveCard(token, ZoneType.Library, ZoneType.Battlefield);
-            token.SetZone(ZoneType.Battlefield);
         }
 
         return token;

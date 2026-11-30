@@ -317,6 +317,5 @@ public static class SowingMycospawnFactory
         permController?.Zones.Battlefield.RemoveCard((Card)permCard);
         var exileOwner = permCard.Owner ?? owner;
         exileOwner.Zones.Exile.AddCard((Card)permCard);
-        if (permCard is Card c) c.SetZone(ZoneType.Exile);
     }
 }

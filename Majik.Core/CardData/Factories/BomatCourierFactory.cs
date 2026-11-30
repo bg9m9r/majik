@@ -226,7 +226,6 @@ public static class BomatCourierFactory
         {
             controller.Zones.Library.RemoveCard(top);
             controller.Zones.Exile.AddCard(top);
-            top.SetZone(ZoneType.Exile);
             (top as Card)?.MarkExiledFaceDown(System.Array.Empty<Player>());
         }
 
@@ -339,7 +338,6 @@ internal sealed class DiscardYourHandCost : ICost
             {
                 player.Zones.Hand.RemoveCard(c);
                 player.Zones.Graveyard.AddCard(c);
-                if (c is Card concrete) concrete.SetZone(ZoneType.Graveyard);
             }
         }
     }

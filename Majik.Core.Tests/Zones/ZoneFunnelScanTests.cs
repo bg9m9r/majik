@@ -63,7 +63,29 @@ public sealed class ZoneFunnelScanTests
         var stale = listed.Where(kv => found.GetValueOrDefault(kv.Key) < kv.Value)
             .Select(kv => $"{kv.Key.Kind} {kv.Key.File} ({found.GetValueOrDefault(kv.Key)} of {kv.Value})").ToList();
         stale.Should().BeEmpty("a listed site is gone: lower or remove its entry");
+
+        // #4039 — every remaining unpaired set has its verdict: each runs only
+        // with no zone service (a shape test's game), where the zone service's
+        // move it falls back from is the live one.
+        var unpaired = listed.Keys.Where(k => k.Kind == "set-unpaired").Select(k => k.File).ToList();
+        unpaired.Where(f => !UnpairedOnlyWithoutAZoneService.ContainsKey(f)).Should().BeEmpty(
+            "a set-unpaired site is live: route it through the zone service, or say why it runs only with none");
+        UnpairedOnlyWithoutAZoneService.Keys.Where(f => !unpaired.Contains(f)).Should().BeEmpty(
+            "a justified site is gone: remove its verdict");
     }
+
+    /// <summary>#4039 — the set-unpaired sites, each the fallback branch of a
+    /// zone-service move (<c>if (zones != null) … else …</c>).</summary>
+    private static readonly Dictionary<string, string> UnpairedOnlyWithoutAZoneService = new(StringComparer.Ordinal)
+    {
+        ["CardData/OracleActivatedAbilityBinder.cs"] = "end-step token sacrifice; live: ZoneService.MoveCard",
+        ["Rules/Sba/Checks/AttachmentLegalityCheck.cs"] = "CR 704.5m; live: SbaContext.ZoneService.MoveCardTo",
+        ["Rules/Sba/Checks/BattleDestroyedCheck.cs"] = "CR 704.5v; live: SbaContext.ZoneService.MoveCardTo",
+        ["Rules/Sba/Checks/CreatureDeathCheck.cs"] = "CR 704.5f-h; live: SbaContext.ZoneService.MoveCardTo",
+        ["Rules/Sba/Checks/LegendRuleCheck.cs"] = "CR 704.5j; live: SbaContext.ZoneService.MoveCardTo",
+        ["Rules/Sba/Checks/PlaneswalkerDeathCheck.cs"] = "CR 704.5i; live: SbaContext.ZoneService.MoveCardTo",
+        ["Rules/Sba/Checks/SagaSacrificedCheck.cs"] = "CR 714.4; live: SbaContext.ZoneService.MoveCardTo",
+    };
 
     [Fact]
     public void OnlyTheZoneServiceMarksACardAsCommitted()
