@@ -21,18 +21,28 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// on this creature". The target is chosen (any artifact creature, not the
 /// first one found) and its controller may decline.</item>
 /// </list>
+/// Each "you may" is asked of the controller's seat, named after its card
+/// (#4134), and no does nothing.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 public sealed class BuildTimeTriggersInAGameTests
 {
     private static readonly string[] Lands = ["Forest", "Forest", "Forest", "Mountain", "Mountain", "Mountain"];
 
+    /// <summary>The yes/no prompts Alice got for <paramref name="source"/>'s
+    /// "you may" (CR 603.5), named after the card (#4134).</summary>
+    private static int AskedOf(LiveTable t, string source)
+    {
+        lock (t.Prompts)
+            return t.Prompts.Count(p => p.PlayerId == t.Alice.Id && p.YesNoView?.SourceCardName == source);
+    }
+
     private static ActivateAbilityCommand Activate(ICard card) =>
         new(card.InstanceId, ((Permanent)card).EffectiveAbilities.OfType<IActivatedAbility>().First(a => a is not IManaAbility).Id);
 
     [Theory]
     [InlineData(true)]
-    [InlineData(false, Skip = "A seat's own \"you may\" reaches that seat with #4134 (PR #4190); until then the bot answers it")]
+    [InlineData(false)]
     public async Task BaskingBroodscale_Adapts_YesCreatesOneSpawn_NoCreatesNone(bool yes)
     {
         var t = LiveTable.Create(new Seat(Hand: ["Basking Broodscale"], Battlefield: Lands), new Seat());
@@ -42,6 +52,7 @@ public sealed class BuildTimeTriggersInAGameTests
         await t.RunAsync(t.InMain(() => LiveTable.Cast(broodscale), () => Activate(broodscale)));
 
         t.Problems.Should().BeEmpty();
+        AskedOf(t, "Basking Broodscale").Should().Be(1, "its controller is asked");
         ((Permanent)broodscale).Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1, "Adapt 1");
         t.Alice.Zones.Battlefield.GetCards().Count(c => c.Name == "Eldrazi Spawn").Should().Be(yes ? 1 : 0,
             "the counter Adapt puts on it triggers \"you may create\" (CR 603.5)");
@@ -49,7 +60,7 @@ public sealed class BuildTimeTriggersInAGameTests
 
     [Theory]
     [InlineData(true)]
-    [InlineData(false, Skip = "A seat's own \"you may\" reaches that seat with #4134 (PR #4190); until then the bot answers it")]
+    [InlineData(false)]
     public async Task ArcboundWorker_Dies_YesMovesTheCounter_NoDoesNot(bool yes)
     {
         var t = LiveTable.Create(
@@ -73,6 +84,7 @@ public sealed class BuildTimeTriggersInAGameTests
         t.Problems.Should().BeEmpty();
         countersAsItEntered.Should().Be(1, "modular 1: it enters with a counter");
         worker.Zone.Should().Be(ZoneType.Graveyard);
+        AskedOf(t, "Arcbound Worker").Should().Be(1, "its controller is asked");
         ((Permanent)thopter).Counters.Count(CounterType.PlusOnePlusOne).Should().Be(yes ? 1 : 0);
         ((Permanent)worker).Counters.Count(CounterType.PlusOnePlusOne).Should().Be(yes ? 0 : 1,
             "declined, the counter stays recorded on the card");
