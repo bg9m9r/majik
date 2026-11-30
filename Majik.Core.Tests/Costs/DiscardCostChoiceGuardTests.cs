@@ -30,6 +30,8 @@ public sealed class DiscardCostChoiceGuardTests(ITestOutputHelper output)
         ["DiscardACardOrPayLifeAdditionalCost"] = "spell additional cost, pending #4133",
         ["DiscardACardOrPayManaAdditionalCost"] = "spell additional cost, pending #4133",
         ["DiscardACreatureCardAdditionalCost"] = "spell additional cost, pending #4133",
+        ["DiscardCardsAdditionalCost"] = "spell additional cost, pending #4133",
+        ["DiscardTypedCardAdditionalCost"] = "spell additional cost, pending #4133",
         ["EscalateDiscardAdditionalCost"] = "spell additional cost, pending #4133",
         ["SacrificeAnArtifactOrDiscardCardAdditionalCost"] = "spell additional cost, pending #4133",
         ["SacrificeCreatureOrDiscardCardAdditionalCost"] = "spell additional cost, pending #4133",

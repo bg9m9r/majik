@@ -1,7 +1,7 @@
 card	line	kind	verdict	why	text
-Abhorrent Oculus	1	CastCost	absent	cast without paying it	As an additional cost to cast this spell, exile six cards from your graveyard.
-Abhorrent Oculus	2	Keyword:Flying	present	on the creature in play	Flying
-Abhorrent Oculus	3	Triggered	present	triggered ability	At the beginning of each opponent's upkeep, manifest dread.
+Abhorrent Oculus	1	CastCost	cannot tell	a cost written in text: not visible as an object	As an additional cost to cast this spell, exile six cards from your graveyard.
+Abhorrent Oculus	2	Keyword:Flying	present	keyword enforced by combat	Flying
+Abhorrent Oculus	3	Triggered	cannot tell	the permanent never reached the battlefield	At the beginning of each opponent's upkeep, manifest dread.
 Abrade	1	SpellText	judged by the cast	spell text: judged by the cast	Choose one —
 Abrade	2	SpellText	judged by the cast	spell text: judged by the cast	• Abrade deals 3 damage to target creature.
 Abrade	3	SpellText	judged by the cast	spell text: judged by the cast	• Destroy target artifact.

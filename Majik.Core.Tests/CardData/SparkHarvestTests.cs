@@ -193,13 +193,13 @@ public class SparkHarvestTests
     }
 
     [Fact]
-    public void Cost_CanPay_FalseWhenNoCreatureAndNoMana()
+    public void Cost_WithNoCreature_AddsTheManaToTheTotalCost()
     {
         var alice = new Player("Alice", 20); // empty board, empty pool
 
         var cost = new SacrificeCreatureOrPayManaAdditionalCost(ManaCost.Parse("{3}{B}"));
-        cost.CanPay(alice).Should().BeFalse(
-            "neither sacrifice (no creature) nor pay-mana (empty pool) is payable (CR 117.1)");
+        cost.CanPay(alice).Should().BeTrue("the {3}{B} joins the total cost (CR 601.2f)");
+        cost.ManaAddedToTotal(alice, null).Should().Be(ManaCost.Parse("{3}{B}"));
     }
 
     // -----------------------------------------------------------------------
