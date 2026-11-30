@@ -9,6 +9,11 @@ on:
 
 jobs:
   build-test:
+    # Read-only token: it is in the environment of the step that runs the
+    # pull request's test code (the gate reads item states with it, #4199).
+    permissions:
+      contents: read
+      issues: read
     # Always GitHub-hosted. The former dual-pool routing sent every even-numbered run to
     # self-hosted runners; when those are offline the job is never picked up and is
     # cancelled after 24 hours, which blocks merging (#3567). Hosted runners are free for
@@ -91,4 +96,90 @@ jobs:
         # that no longer occurs (the detector adds about 3 s: ~10 s on 16
         # cores, ~12 s with 4 shards). Its own step so the signature table
         # (detailed logger) is readable in the log.
+        # #4199: in CI (pull requests, the merge queue, main pushes) a listed
+        # entry (either list) that no longer occurs fails only when its item is
+        # closed, and otherwise is a warning (step summary and an annotation
+        # below), since which seeded games reach an open defect moves with bot
+        # play. A main push also lists every such entry on one rolling item
+        # (job gate-allow-list-item). Local and verifier runs stay strict. The
+        # token reads item states.
+        env:
+          MAJIK_GATE_MODE: ci
+          MAJIK_GATE_WARNINGS: ${{ runner.temp }}/gate-warnings.txt
+          MAJIK_GATE_GONE: ${{ runner.temp }}/gate-gone.txt
+          GITHUB_TOKEN: ${{ github.token }}
         run: dotnet test Majik.Bot.Tests/Majik.Bot.Tests.csproj --no-build --configuration Release --filter "Category=FullGameGate" --logger "console;verbosity=detailed"
+
+      - name: Full-game gate warnings
+        # Turn the gate's warnings (allow-list entries not reached on a pull
+        # request, #4199) into annotations shown on the pull request's checks.
+        if: always()
+        env:
+          WARNINGS: ${{ runner.temp }}/gate-warnings.txt
+        run: |
+          if [ -s "$WARNINGS" ]; then
+            while IFS= read -r line; do echo "::warning title=Full-game gate allow-list::$line"; done < "$WARNINGS"
+          fi
+
+      - name: Full-game gate allow-list entries not reached (for main)
+        # The gate's list of entries that no longer occur, handed to
+        # gate-allow-list-item, which keeps the rolling item on main pushes.
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-gone
+          path: ${{ runner.temp }}/gate-gone.txt
+          if-no-files-found: ignore
+          retention-days: 7
+
+  gate-allow-list-item:
+    # #4199: on a main push, one rolling item lists every full-game gate
+    # allow-list entry that no longer occurs, so the lists do not go stale
+    # unseen while CI only warns about them. Found by title (open or closed):
+    # created, reopened and updated while entries are listed; closed when none
+    # is. Its own job, so only it has a token that can write items. When the
+    # gate did not run (an earlier step failed), it changes nothing.
+    needs: build-test
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build-test.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Fetch the gate's list
+        id: gone
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: gate-gone
+          path: gate
+
+      - name: Create, update or close the rolling item
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TITLE="Full-game gate: allow-list entries no longer reached"
+          if [ ! -f gate/gate-gone.txt ]; then echo "The gate did not report; nothing changed."; exit 0; fi
+          NUM=$(gh issue list -R "$GITHUB_REPOSITORY" --state all --limit 100 --search "in:title \"$TITLE\"" --json number,title             --jq "map(select(.title == \"$TITLE\")) | sort_by(.number) | .[0].number // empty")
+          if [ -s gate/gate-gone.txt ]; then
+            {
+              echo "The full-game gate on main no longer reaches these allow-list entries (list | entry | item)."
+              echo "CI only warns about them (#4199). For each: if its item is fixed, close the item and remove the entry;"
+              echo "if it is still open, remove the entry or leave it for the games to reach again."
+              echo
+              sed 's/^/- /' gate/gate-gone.txt
+              echo
+              echo "Last updated by $RUN_URL (commit $GITHUB_SHA). This item is closed automatically when none is listed."
+            } > body.md
+            if [ -z "$NUM" ]; then
+              gh issue create -R "$GITHUB_REPOSITORY" --title "$TITLE" --body-file body.md
+            else
+              if [ "$(gh issue view "$NUM" -R "$GITHUB_REPOSITORY" --json state --jq .state)" = "CLOSED" ]; then
+                gh issue reopen "$NUM" -R "$GITHUB_REPOSITORY"
+              fi
+              gh issue edit "$NUM" -R "$GITHUB_REPOSITORY" --body-file body.md
+            fi
+          elif [ -n "$NUM" ] && [ "$(gh issue view "$NUM" -R "$GITHUB_REPOSITORY" --json state --jq .state)" = "OPEN" ]; then
+            gh issue close "$NUM" -R "$GITHUB_REPOSITORY" --comment "Every allow-list entry is reached again or removed ($RUN_URL)."
+          fi

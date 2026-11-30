@@ -16,10 +16,10 @@ namespace Majik.Core.CardData.Factories;
 
 /// <summary>
 /// Named-card factory for Mosswood Dreadknight // Dread Whispers (Wilds
-/// of Eldraine, {B/G}{B/G}).
+/// of Eldraine, {1}{G}).
 ///
 /// ## Card text
-/// - Mosswood Dreadknight — Creature — Human Knight {B/G}{B/G}, 3/2.
+/// - Mosswood Dreadknight — Creature — Human Knight {1}{G}, 3/2.
 ///     "Trample
 ///      When this creature dies, return it to its owner's hand."
 /// - Dread Whispers (Adventure) — Sorcery — Adventure {1}{B}.
@@ -28,10 +28,8 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implemented (v1)
 ///
-/// - 3/2 Human Knight at {B/G}{B/G}. Hybrid pip format follows the same
-///   shape <see cref="FulminatorMageFactory"/> uses ({B/R}{B/R}) — the
-///   engine's <see cref="ManaCost"/> parser derives colour identity
-///   (black + green) from the pip set.
+/// - 3/2 Human Knight at {1}{G}; the engine derives its colour (green)
+///   from the mana cost (CR 202.2).
 /// - <b>Trample</b> keyword marker via <see cref="KeywordAbility"/>
 ///   (CR 702.19) — same wiring as
 ///   <see cref="AmpedRaptorFactory"/>.
@@ -101,7 +99,7 @@ namespace Majik.Core.CardData.Factories;
 public static class MosswoodDreadknightFactory
 {
     public const string CardName = "Mosswood Dreadknight";
-    public const string PrintedManaCost = "{B/G}{B/G}";
+    public const string PrintedManaCost = "{1}{G}";
     public const int Power = 3;
     public const int Toughness = 2;
 

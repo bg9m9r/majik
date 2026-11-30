@@ -32,7 +32,8 @@ public class DeckValidationTableTests(ITestOutputHelper output)
         // #4118: line 0 of every deck card by the characteristics proof,
         // 21 newly; Badgermole Cub (#4128) and Grist (#4171) listed (58, -21).
         // #4132: Endurance 1-3, Plague Engineer 1, Thoughtseize 1, Grist 4 proved (37, -6).
-        ["Yawg"] = 31,
+        // #4142: Plague Engineer lines 2 and 3 proved (31, -2).
+        ["Yawg"] = 29,
     };
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
