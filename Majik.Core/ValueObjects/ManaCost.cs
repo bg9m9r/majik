@@ -439,7 +439,7 @@ public class ManaCost : IEquatable<ManaCost>
             + Math.Max(0, produced.Green - Green) + Math.Max(0, produced.Colorless - Colorless)
             + Math.Max(0, produced.Generic - produced.Colorless);
         int generic = Math.Max(0, Generic - Colorless - spare);
-        return new ManaCost(generic + c, w, u, b, r, g, HasX, Array.Empty<HybridPip>(), PhyrexianPips, c);
+        return new ManaCost(generic + c, w, u, b, r, g, XSymbols, Array.Empty<HybridPip>(), PhyrexianPips, c);
     }
 
     /// <summary>

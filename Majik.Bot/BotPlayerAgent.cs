@@ -254,7 +254,7 @@ public sealed class BotPlayerAgent : IPlayerAgent
     private ManaPayment NameSourcesWhenAutoPayCannot(ManaPayment picked, ManaCost cost)
     {
         if (picked.Sources.Count > 0 || picked.IsCancelled) return picked;
-        if (cost.PhyrexianPips.Count == 0 && !Resolver().AutoPayDeclinesOnlyForLastLife(_self, cost)) return picked;
+        if (cost.PhyrexianPips.Count == 0 && !Resolver(_self).AutoPayDeclinesOnlyForLastLife(_self, cost)) return picked;
         if (_self.ManaPool.CanPay(cost)) return picked;
         return SourcesThatPay(_self, cost) is { } named ? named : picked;
     }
