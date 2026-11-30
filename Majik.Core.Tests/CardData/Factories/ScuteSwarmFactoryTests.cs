@@ -43,14 +43,14 @@ public class ScuteSwarmFactoryTests
     private readonly Player _bob = new("Bob", 20);
 
     [Fact]
-    public void ScuteSwarm_Identity_CreatureInsect_1_1_Green1G()
+    public void ScuteSwarm_Identity_CreatureInsect_1_1_Green2G()
     {
         var swarm = ScuteSwarmFactory.Create(_alice);
 
         swarm.Name.Should().Be("Scute Swarm");
         swarm.HasType(CardType.Creature).Should().BeTrue();
-        swarm.ManaCost.Should().Be("{1}{G}");
-        swarm.ManaCostValue.TotalValue.Should().Be(2);
+        swarm.ManaCost.Should().Be("{2}{G}");
+        swarm.ManaCostValue.TotalValue.Should().Be(3);
         CardColors.GetColors(swarm).Should().Contain(ManaColor.Green);
         swarm.Power.Should().Be(1);
         swarm.Toughness.Should().Be(1);

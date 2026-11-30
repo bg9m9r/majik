@@ -46,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 public static class MurderousRedcapFactory
 {
     public const string CardName = "Murderous Redcap";
-    public const string PrintedManaCost = "{2}{B}{R}";
+    public const string PrintedManaCost = "{2}{B/R}{B/R}";
     public const int Power = 2;
     public const int Toughness = 2;
     public const int EtbDamage = 2;

@@ -50,7 +50,7 @@ public static class DistemperOfTheBloodFactory
 {
     public const string CardName = "Distemper of the Blood";
     public const string Slug = "distemper-of-the-blood";
-    public const string PrintedManaCost = "{R}";
+    public const string PrintedManaCost = "{1}{R}";
 
     /// <summary>Layer 7c +P/+T magnitude (CR 613.1g).</summary>
     public const int PumpAmount = 2;

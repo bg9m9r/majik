@@ -84,6 +84,14 @@ public static class PlagueEngineerFactory
         System.Runtime.CompilerServices.ConditionalWeakTable<Creature, CreatureTypeChoice>
         _liveChoice = new();
 
+    /// <summary>#4148 — a simulated copy of a Plague Engineer knows the type it
+    /// named: the copy's own choice object (rebound to the copy's card).</summary>
+    internal static void CarryOver(Card original, Card copy, Majik.Core.Simulation.SimRebinder rebinder)
+    {
+        if (original is Creature o && copy is Creature c && _liveChoice.TryGetValue(o, out var choice))
+            _liveChoice.AddOrUpdate(c, (CreatureTypeChoice)rebinder.Rebind(choice)!);
+    }
+
     /// <summary>
     /// #4142 — the live game's Plague Engineer. CR 614.12: as it enters, its
     /// controller is asked for a creature type

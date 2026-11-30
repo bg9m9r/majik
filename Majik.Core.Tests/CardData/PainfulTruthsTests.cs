@@ -32,12 +32,12 @@ public class PainfulTruthsTests
     // ── Identity / dispatch ─────────────────────────────────────────────
 
     [Fact]
-    public void PainfulTruths_IsSorcery_At1BB()
+    public void PainfulTruths_IsSorcery_At2B()
     {
         var s = PainfulTruthsFactory.Create(_alice);
 
         s.Name.Should().Be("Painful Truths");
-        s.ManaCost.Should().Be("{1}{B}{B}");
+        s.ManaCost.Should().Be("{2}{B}");
         s.HasType(CardType.Sorcery).Should().BeTrue();
         s.Owner.Should().BeSameAs(_alice);
         s.Controller.Should().BeSameAs(_alice);
@@ -51,7 +51,7 @@ public class PainfulTruthsTests
         card.Should().BeOfType<Sorcery>();
         card.Name.Should().Be("Painful Truths");
         card.HasType(CardType.Sorcery).Should().BeTrue();
-        card.ManaCost.Should().Be("{1}{B}{B}");
+        card.ManaCost.Should().Be("{2}{B}");
     }
 
     [Fact]

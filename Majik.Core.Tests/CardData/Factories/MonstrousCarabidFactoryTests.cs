@@ -40,7 +40,7 @@ public class MonstrousCarabidFactoryTests
         var card = MonstrousCarabidFactory.Create(_alice);
 
         card.Name.Should().Be("Monstrous Carabid");
-        card.ManaCost.ToString().Should().Be("{4}{B}");
+        card.ManaCost.ToString().Should().Be("{3}{B}{R}");
         card.BasePower.Should().Be(4);
         card.BaseToughness.Should().Be(4);
         card.HasType(CardType.Creature).Should().BeTrue();

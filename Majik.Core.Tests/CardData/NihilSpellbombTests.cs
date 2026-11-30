@@ -38,13 +38,13 @@ public class NihilSpellbombTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void NihilSpellbomb_IsArtifact_WithBlackManaCost()
+    public void NihilSpellbomb_IsArtifact_AtCost1()
     {
         var spellbomb = NihilSpellbombFactory.Create(_alice);
 
         spellbomb.HasType(CardType.Artifact).Should().BeTrue();
         spellbomb.Name.Should().Be("Nihil Spellbomb");
-        spellbomb.ManaCost.Should().Be("{B}");
+        spellbomb.ManaCost.Should().Be("{1}");
         spellbomb.Owner.Should().BeSameAs(_alice);
         spellbomb.Controller.Should().BeSameAs(_alice);
     }
