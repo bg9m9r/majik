@@ -104,7 +104,7 @@ public class OrcishBowmastersFactoryTests
         etb.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { _bob } });
 
         var bobLifeBefore = _bob.LifeTotal;
-        foreach (var effect in etb.Effects) effect.Execute();
+        etb.Resolve(); // #4130: the resolve body reads the targets off its own resolution
 
         _bob.LifeTotal.Should().Be(bobLifeBefore - 1, "Bowmasters deals 1 damage to Bob");
 
@@ -139,7 +139,7 @@ public class OrcishBowmastersFactoryTests
             .Single(t => t.Condition is EventTriggerCondition<CardMovedEvent>);
         etb.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { wall } });
 
-        foreach (var effect in etb.Effects) effect.Execute();
+        etb.Resolve(); // #4130: the resolve body reads the targets off its own resolution
 
         wall.Damage.Should().Be(1, "Bowmasters' ETB deals 1 damage to target creature");
     }

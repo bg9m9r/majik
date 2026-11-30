@@ -188,6 +188,37 @@ public class TriggeredAbilityTests
     }
 
     [Fact]
+    public void NewFiring_HasItsOwnSourceStamps_NotTheRegisteredAbilitys()
+    {
+        // #4130 / #4179 — a second firing is its own stack object (CR 603.3,
+        // 113.7a): its source stamp (CR 400.7) is queued and held on its own,
+        // never in the registered ability's collections.
+        var registered = NewAbility(AlwaysFires());
+        var source = (Card)registered.Source!;
+        registered.NoteSourceWhenTriggered(waitsForTheStack: true);
+        var first = source.ZoneChangeCount;
+
+        source.SetZone(ZoneType.Exile);           // flickered: a new object
+        source.SetZone(ZoneType.Battlefield);
+        var firing = registered.NewFiring();
+        firing.NoteSourceWhenTriggered(waitsForTheStack: true);
+        var second = source.ZoneChangeCount;
+        second.Should().NotBe(first);
+
+        // The new object's firing goes on the stack first, then resolves.
+        var firingEntry = Guid.NewGuid();
+        firing.OnPutOnStack(firingEntry);
+        firing.OnTakenFromStack(firingEntry);
+        firing.SourceZoneChangesWhenTriggered.Should().Be(second,
+            "the firing holds its own stamp, not the registered ability's earlier one");
+
+        var entry = Guid.NewGuid();
+        registered.OnPutOnStack(entry);
+        registered.OnTakenFromStack(entry);
+        registered.SourceZoneChangesWhenTriggered.Should().Be(first);
+    }
+
+    [Fact]
     public void Constructor_NullCondition_Throws()
     {
         var source = new Creature("Bear", "1G", 2, 2) { Owner = _player, Zone = ZoneType.Battlefield };

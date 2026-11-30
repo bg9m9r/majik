@@ -123,6 +123,11 @@ public static class OrcishBowmastersFactory
         card.SetController(owner);
 
         // CR 702.8 — Flash. KeywordAbility marker; TimingRules reads.
+        // #4130: in a game this marker is the one used. KeywordBinder skips a
+        // keyword the factory already attached; without this line it binds the
+        // same Flash from the card data, so the two are redundant, not two
+        // Flashes. The marker stays so the factory-only build (unit tests,
+        // the dispatcher shape) has Flash too.
         card.AddAbility(new KeywordAbility("Flash", card, owner));
 
         // CR 504.1 — the one free card: the first card the active player
@@ -150,27 +155,16 @@ public static class OrcishBowmastersFactory
         // agent-set ChosenTargets if present, else the captured
         // pendingTarget fallback. 1 damage + Amass Orcs 1.
         // ----------------------------------------------------------------
-        TriggeredAbility? etbTrigger = null;
-        TriggeredAbility? drawTrigger = null;
-
         IEffect BuildResolveEffect() => Effect.WithContext(
             $"{CardName}: 1 damage to any target, then Amass Orcs 1",
             rc =>
             {
-                // Agent-set target wins. Probe both triggers so the
-                // resolve body is generic (whichever trigger surfaced
-                // the prompt populated its ChosenTargets).
-                object? target = null;
-                foreach (var t in new[] { etbTrigger, drawTrigger })
-                {
-                    if (t != null
-                        && t.ChosenTargets.Count > 0
-                        && t.ChosenTargets[0].Count > 0)
-                    {
-                        target = t.ChosenTargets[0][0];
-                        break;
-                    }
-                }
+                // #4130 — the resolving trigger's own target, from its stack
+                // object (CR 608.2b), never a sibling trigger's: the enters
+                // trigger's target must not be reused by a later draw trigger.
+                object? target = rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
+                    ? rc.ChosenTargets[0][0]
+                    : null;
 
                 target ??= pendingTarget[0];
                 pendingTarget[0] = null;
@@ -201,7 +195,7 @@ public static class OrcishBowmastersFactory
             return true;
         });
 
-        etbTrigger = new TriggeredAbility(
+        var etbTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: etbCondition,
@@ -240,7 +234,7 @@ public static class OrcishBowmastersFactory
             return true;
         });
 
-        drawTrigger = new TriggeredAbility(
+        var drawTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: drawCondition,
