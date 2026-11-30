@@ -80,6 +80,22 @@ public class ManaCost : IEquatable<ManaCost>
     public IReadOnlyList<ManaColor> PhyrexianPips { get; } = Array.Empty<ManaColor>();
 
     /// <summary>
+    /// CR 601.2b, 601.2f — a minimum the total cost was raised to (Trinisphere:
+    /// "costs at least three mana"), kept on a cost with Phyrexian pips so the
+    /// total is determined after the Phyrexian choice is announced:
+    /// <see cref="PayPhyrexian"/> raises the mana it leaves back to this
+    /// minimum, since a pip paid with life is not mana. 0 when none applies.
+    /// </summary>
+    public int MinimumTotal { get; private init; }
+
+    /// <summary>This cost, with the minimum its total was raised to kept for
+    /// <see cref="PayPhyrexian"/> (#3885). Only a cost with Phyrexian pips
+    /// keeps it; any other cost is returned unchanged.</summary>
+    public ManaCost WithMinimumTotal(int minimum) =>
+        PhyrexianPips.Count == 0 || minimum <= 0 ? this
+            : new ManaCost(Generic, White, Blue, Black, Red, Green, XSymbols, HybridPips, PhyrexianPips, Colorless) { MinimumTotal = minimum };
+
+    /// <summary>
     /// Total mana value (generic + colored + hybrid + phyrexian).
     /// For {2/W} hybrids, uses the generic alternative (higher value).
     /// </summary>
@@ -496,7 +512,14 @@ public class ManaCost : IEquatable<ManaCost>
                 default: throw new InvalidOperationException($"A Phyrexian pip of colour {pip} is not a coloured pip.");
             }
         }
-        return new ManaCost(Generic, w, u, b, r, g, HasX, HybridPips, Array.Empty<ManaColor>(), Colorless);
+        var paid = new ManaCost(Generic, w, u, b, r, g, XSymbols, HybridPips, Array.Empty<ManaColor>(), Colorless);
+        // CR 601.2b then 601.2f — the pips paid with life were announced before
+        // the total was determined, so a minimum applies to the mana left:
+        // Gut Shot under Trinisphere with its pip paid with life costs {3}.
+        var manaLeft = paid.TotalValue;
+        if (MinimumTotal > manaLeft)
+            paid = paid.WithGeneric(paid.Generic + MinimumTotal - manaLeft);
+        return paid;
     }
 
     /// <summary>

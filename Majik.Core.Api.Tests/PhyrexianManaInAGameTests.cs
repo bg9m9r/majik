@@ -13,15 +13,16 @@ namespace Majik.Core.Api.Tests;
 /// #3885 — Phyrexian mana (CR 107.4f) in real games through
 /// <see cref="GameFacade"/>. Each Phyrexian pip is paid with one mana of its
 /// colour or 2 life (CR 601.2h, 119.4). The player chooses on the mana prompt
-/// (<c>ChooseManaCommand.PhyrexianLifePips</c>). Auto-pay uses mana when the
-/// sources can pay and life otherwise, never life that would lose the game.
+/// (<c>ChooseManaCommand.PhyrexianLifePips</c>, CR 601.2b). A pip the player
+/// does not name is paid with mana: the engine never spends a person's life
+/// unasked.
 /// </summary>
 public partial class FactorySpellsInAGameTests
 {
     [Fact]
     public async Task Dismember_FromOneMountain_PaysBothPhyrexianPipsWithLife()
     {
-        var alice = new Seat { Hand = ["Dismember"], Lands = [CardSubtype.Mountain] };
+        var alice = new Seat { Hand = ["Dismember"], Lands = [CardSubtype.Mountain], PhyrexianLifePips = [0, 1] };
         var bob = new Seat { Battlefield = ["Craw Wurm"] };
         var t = Build(alice, bob);
         var wurm = t.Find(t.Bob, "Craw Wurm", ZoneType.Battlefield)!;
@@ -37,7 +38,7 @@ public partial class FactorySpellsInAGameTests
     [Fact]
     public async Task GutShot_WithNoLand_PaysTwoLife()
     {
-        var alice = new Seat { Hand = ["Gut Shot"] };
+        var alice = new Seat { Hand = ["Gut Shot"], PhyrexianLifePips = [0] };
         var bob = new Seat();
         var t = Build(alice, bob);
 
@@ -177,7 +178,8 @@ public partial class FactorySpellsInAGameTests
     /// <summary>
     /// #3885 guard harness — Alice casts <paramref name="name"/> on turn 1 with
     /// lands for only the non-Phyrexian part of <paramref name="cost"/> (generic
-    /// paid by a colour none of its Phyrexian pips has), naming all her lands.
+    /// paid by a colour none of its Phyrexian pips has), naming every Phyrexian
+    /// pip to pay with life (auto-pay pays the rest).
     /// Creatures and graveyard cards are on both sides as targets. Returns the
     /// life Alice paid as a cost, or null when the spell was not cast.
     /// </summary>
@@ -195,7 +197,8 @@ public partial class FactorySpellsInAGameTests
             .Concat(Enumerable.Repeat(CardSubtype.Plains, cost.White)).Concat(Enumerable.Repeat(CardSubtype.Island, cost.Blue))
             .Concat(Enumerable.Repeat(CardSubtype.Swamp, cost.Black)).Concat(Enumerable.Repeat(CardSubtype.Mountain, cost.Red))
             .Concat(Enumerable.Repeat(CardSubtype.Forest, cost.Green)).ToArray();
-        var alice = new Seat { Hand = [name], Battlefield = ["Grizzly Bears"], Graveyard = ["Llanowar Elves"], Lands = lands };
+        var alice = new Seat { Hand = [name], Battlefield = ["Grizzly Bears"], Graveyard = ["Llanowar Elves"], Lands = lands,
+            PhyrexianLifePips = Enumerable.Range(0, cost.PhyrexianPips.Count).ToArray() };
         var bob = new Seat { Battlefield = ["Grizzly Bears"], Graveyard = ["Llanowar Elves"] };
         var t = Build(alice, bob);
         var life = 0;

@@ -25,6 +25,8 @@ public sealed class ManaAffordabilityCallSiteGuardTests
         [("Majik.Core/Combat/CombatFlow.cs", "CanProduce")] = (1, AnySource),                       // attack tax: ask the question
         [("Majik.Core/Costs/ActivationMana.cs", "TryAutoSelectSources")] = (6, AutoPay),  // incl. an empty answer that names Phyrexian pips to pay with life (#3885)
         [("Majik.Core/Costs/ActivationMana.cs", "TrySelectSourcesAllowing")] = (3, AnySource),     // prompt or no prompt; CanProduce; an empty answer when only a sacrifice source pays (#3916)
+        [("Majik.Core/Costs/ManaPaymentOptions.cs", "TryAutoSelectSources")] = (1, AutoPay),      // #3885: whether auto-pay pays a Phyrexian cost with no life (a person names life pips)
+        [("Majik.Core/Players/Agents/BotLifePolicy.cs", "TryAutoSelectSources")] = (1, AutoPay),  // #3885: the Phyrexian life the bot's payment would need
         [("Majik.Core/Costs/ManaPaymentOptions.cs", "TrySelectSourcesAllowing")] = (3, AnySource), // #3916: why auto-pay is unavailable (a sacrifice source, restricted mana, the source the cost spends)
         [("Majik.Core/Game/SpellCastFlow.cs", "CanPayWithAnySource")] = (1, AnySource),            // escalate pre-check
         [("Majik.Core/Game/TurnDriver.cs", "CanAfford")] = (1, AutoPay),

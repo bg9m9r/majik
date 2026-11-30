@@ -110,6 +110,11 @@ public sealed partial class ManaPaymentResolver
         // Naming sources is accepted only when they pay together; when all of
         // them cannot, no answer can, and none is offered.
         if (listed.Count > 0 && !CanProduceFor(payer, cost, new ManaPayment(candidates), spend)) listed.Clear();
+        // #3885 — CR 601.2b: the player announces which Phyrexian pips to pay
+        // with life. Auto-pay for a person pays them only with mana; when it
+        // would need life, the player must name the pips.
+        if (autoAvailable && !AutoPaysWithoutLife(payer, cost, exclude, spend))
+            return new ManaPaymentOptions(listed, PhyrexianChoiceNeeded(cost, Array.Empty<ManaColor>()));
         return new ManaPaymentOptions(listed, autoAvailable ? null : WhyNoAutoPay(payer, cost, spend, exclude));
     }
 
@@ -189,13 +194,36 @@ public sealed partial class ManaPaymentResolver
             || (needC > 0 && output.Colorless > 0) || needGeneric > 0;
     }
 
+    /// <summary>#3885 — whether auto-pay pays <paramref name="cost"/> with no
+    /// life: the floating mana or the sources pay every Phyrexian pip with its
+    /// colour. True for a cost with no Phyrexian pip.</summary>
+    public bool AutoPaysWithoutLife(Player payer, ManaCost cost, ICard? exclude, ManaSpendContext? spend)
+    {
+        if (cost.PhyrexianPips.Count == 0) return true;
+        var noLife = new ManaPayment(Array.Empty<ICard>()) { PhyrexianLife = Array.Empty<ManaColor>() };
+        var pool = spend is { } sc ? payer.SpendablePool(sc) : payer.ManaPool;
+        return pool.CanPay(cost.PayPhyrexian(Array.Empty<ManaColor>()))
+            || TryAutoSelectSources(payer, cost, noLife, out _, exclude, spend);
+    }
+
+    /// <summary>
+    /// CR 107.4f, 601.2b — a person's answer pays the Phyrexian pips it does
+    /// not name with mana, and that cannot pay: the player names the pips to
+    /// pay with 2 life each (the engine never spends life unasked).
+    /// </summary>
+    public static ManaPaymentProblem PhyrexianChoiceNeeded(ManaCost cost, IReadOnlyList<ManaColor> namedLife)
+    {
+        var pips = string.Concat(cost.PhyrexianPips.Select(c => "{" + Letter(c) + "/P}"));
+        var named = namedLife.Count == 0 ? "no pip" : string.Concat(namedLife.Select(c => "{" + Letter(c) + "/P}"));
+        return new(ManaPaymentProblemKind.NeedsChoice, Array.Empty<ICard>(),
+            $"Your mana cannot pay {pips} of {cost.ToBraceString()} with {named} paid with life. Name the Phyrexian pips to pay with 2 life each (PhyrexianLifePips) and the sources for the rest, or cancel (CR 107.4f, 601.2b).");
+    }
+
     private ManaPaymentProblem WhyNoAutoPay(Player payer, ManaCost cost, ManaSpendContext? spend, ICard? exclude)
     {
         if (cost.PhyrexianPips.Count > 0)
         {
-            var pips = string.Concat(cost.PhyrexianPips.Select(c => "{" + Letter(c) + "/P}"));
-            return new(ManaPaymentProblemKind.NeedsChoice, Array.Empty<ICard>(),
-                $"Auto-pay cannot pay {pips} with mana, or with life you can pay without losing; name the pips to pay with life and the sources to pay with (CR 107.4f, 119.4).");
+            return PhyrexianChoiceNeeded(cost, Array.Empty<ManaColor>());
         }
         // A source auto-pay does not use: one whose ability sacrifices or discards.
         if (TrySelectSourcesAllowing(payer, cost, a => a.CostSacrificesOrDiscards, out var withSacrifice, exclude, spend))

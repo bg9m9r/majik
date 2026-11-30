@@ -254,7 +254,10 @@ public sealed class BotPlayerAgent : IPlayerAgent
     {
         if (picked.IsCancelled || cost.PhyrexianPips.Count == 0) return picked;
         var resolver = Resolver(_self);
-        if (picked.Sources.Count > 0 && resolver.CanProduceFor(_self, cost, picked)) return picked;
+        // Kept only when they pay every pip with mana: sources that leave a pip
+        // to life while auto-pay could pay it with mana (a Forest named for
+        // {R/P} beside a Mountain) would spend life for nothing (#3885 review).
+        if (picked.Sources.Count > 0 && resolver.CanProduceFor(_self, cost, picked with { PhyrexianLife = Array.Empty<ManaColor>() })) return picked;
         if (resolver.TryAutoSelectSources(_self, cost, out _)) return ManaPayment.Empty;
         return SourcesThatPay(_self, cost) is { } named ? named : picked;
     }

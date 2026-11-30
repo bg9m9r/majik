@@ -364,7 +364,10 @@ public sealed class RemoteAgent : IPlayerAgent
             {
                 var answer = new ManaPayment(mp.SourceInstanceIds.Select(ResolveCard).ToList())
                 {
-                    PhyrexianLife = PhyrexianLifeColors(mp.PhyrexianLifePips),
+                    // #3885 — CR 601.2b: pips not named are paid with mana;
+                    // the engine never spends a person's life unasked.
+                    PhyrexianLife = PhyrexianLifeColors(mp.PhyrexianLifePips)
+                        ?? (_pendingPhyrexianPips.Count > 0 ? Array.Empty<Majik.Core.ValueObjects.ManaColor>() : null),
                 };
                 // CR 601.2g — an answer that cannot pay is refused with the
                 // reason and the mana prompt stays open (nothing is tapped).
@@ -1659,7 +1662,7 @@ public sealed class RemoteAgent : IPlayerAgent
         _pendingPayload = new PromptPayload(ManaPayment: new ManaPaymentViewDto(
             subject.StackEntryId, subject.Source.InstanceId,
             StateSnapshotter.DisplayName(subject.Source, _player),
-            cost.ToBraceString(), cost.RemainingAfter(_player.ManaPool), subject.AutoPayAvailable,
+            cost.ToBraceString(), cost.RemainingAfter(_player.ManaPool), subject.AutoPayAvailable && options?.AutoPayUnavailable is null,
             options?.Sources.Select(o => new ManaSourceOptionDto(
                 o.Source.InstanceId, StateSnapshotter.DisplayName(o.Source, _player),
                 o.Produces, o.SpendsPermanent, o.CostNote)).ToList(),
