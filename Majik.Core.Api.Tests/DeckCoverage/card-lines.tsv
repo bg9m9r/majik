@@ -509,7 +509,7 @@ Sheoldred, the Apocalypse	2	Triggered	present	triggered ability	Whenever you dra
 Sheoldred, the Apocalypse	3	Triggered	cannot tell	no object of its shape; left over: 2 event handlers	Whenever an opponent draws a card, they lose 2 life.
 Shifting Woodland	1	Static	present	entered untapped (the condition holds)	This land enters tapped unless you control a Forest.
 Shifting Woodland	2	Mana	present	mana ability	{T}: Add {G}.
-Shifting Woodland	3	Activated	absent	activated: resolved with no change	Delirium — {2}{G}{G}: This land becomes a copy of target permanent card in your graveyard until end of turn. Activate only if there are four or more card types among cards in your graveyard.
+Shifting Woodland	3	Activated	present	activated: resolved and changed the game	Delirium — {2}{G}{G}: This land becomes a copy of target permanent card in your graveyard until end of turn. Activate only if there are four or more card types among cards in your graveyard.
 Sink into Stupor	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
 Sink into Stupor // Soporific Springs	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
 Sire of Seven Deaths	1	Keyword:First strike	present	on the creature in play	First strike, vigilance
