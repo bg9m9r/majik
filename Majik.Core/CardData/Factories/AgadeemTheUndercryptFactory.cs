@@ -137,7 +137,7 @@ public static class AgadeemTheUndercryptFactory
 
         // CR 119.4 — a payment bringing the total to 0 is legal; below 3
         // the payment is impossible.
-        if (controller.LifeTotal < 3) return false;
+        if (!Majik.Core.Rules.LifePayment.CanPay(controller, 3)) return false;
 
         var agent = AgentRegistry.Get(controller);
         if (agent == null)

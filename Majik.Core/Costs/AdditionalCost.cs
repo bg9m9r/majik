@@ -42,6 +42,9 @@ public class AdditionalCost : ICost, IBusAwareCost
     /// </summary>
     public int CounterAmount => _counterAmount;
 
+    /// <summary>The life a <see cref="AdditionalCostType.PayLife"/> cost pays; 0 for any other cost.</summary>
+    public int LifeAmount => CostType == AdditionalCostType.PayLife && _costParameter is int amount ? amount : 0;
+
     /// <summary>
     /// The permanent this cost taps or sacrifices, when the parameter is a
     /// permanent (CR 602.2 cost analysis). Null for non-permanent costs (life,
@@ -226,7 +229,7 @@ public class AdditionalCost : ICost, IBusAwareCost
                 && !permanent.IsTapped
                 && Abilities.SummoningSicknessTapGate.CanTapForAbility(permanent),
             AdditionalCostType.Sacrifice => _costParameter is Cards.Permanent permanent && permanent.Controller == player,
-            AdditionalCostType.PayLife => _costParameter is int amount && player.LifeTotal > amount,
+            AdditionalCostType.PayLife => _costParameter is int amount && Rules.LifePayment.CanPay(player, amount),
 
             // CR 118.3 / CR 602.2 — the bearer must hold at least the required
             // number of counters of the named type for the cost to be payable.

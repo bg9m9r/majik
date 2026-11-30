@@ -91,14 +91,14 @@ public class WaterloggedGroveTests
     }
 
     [Fact]
-    public void WaterloggedGrove_CannotActivateManaAt1Life()
+    public void WaterloggedGrove_CannotActivateManaAt0Life()
     {
-        var alice = new Player("Alice", 1);
+        var alice = new Player("Alice", 0);
         var land = Grove(alice);
         var green = land.Abilities.OfType<ManaAbility>().Single(m => m.ManaGenerated.Green == 1);
 
         green.CanActivate().Should().BeFalse(
-            "CR 119.4 — can't pay 1 life from 1 life total");
+            "CR 119.4 — life equal to the cost can be paid (#3925); with less life it cannot");
     }
 
     [Fact]
