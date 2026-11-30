@@ -134,46 +134,43 @@ internal static class DamageSpellFactory
             }) };
         });
 
-    // #4005 — each creature on the battlefield that the text names, whoever
-    // controls it. The damage itself is dealt as before.
-    internal static SpellDefinition DealsXDamageEachCreatureSpell(Player caster, SweepDescription? who = null)
-    {
-        var named = who ?? SweepDescription.Every;
-        return new(
-            Modes: Array.Empty<string>(), HasVariableX: true,
-            TargetRequests: Array.Empty<TargetRequest>(),
-            EffectFactory: p =>
+    internal static SpellDefinition DealsXDamageEachCreatureSpell(Player caster) => new(
+        Modes: Array.Empty<string>(), HasVariableX: true,
+        TargetRequests: Array.Empty<TargetRequest>(),
+        EffectFactory: p =>
+        {
+            var x = p.X ?? 0;
+            return new IEffect[] { new Effect($"deal X={x} to each creature", () =>
             {
-                var x = p.X ?? 0;
-                return new IEffect[] { Effect.WithContext($"deal X={x} to each {named.Text}", ctx =>
+                var seen = new HashSet<Creature>();
+                foreach (var c in caster.Zones.Battlefield.GetCards().OfType<Creature>())
                 {
-                    // "... and each player" / "and each planeswalker" too.
-                    foreach (var damaged in named.SelectDamaged(caster, p, ctx.Game?.TurnState))
-                    {
-                        Majik.Core.Primitives.Fx.DealDamageAny(damaged, x);
-                    }
-                }) };
-            });
-    }
-
-    internal static SpellDefinition DealsDamageEachCreatureSpell(int n, Player caster, SweepDescription? who = null)
-    {
-        var named = who ?? SweepDescription.Every;
-        return new(
-            Modes: Array.Empty<string>(), HasVariableX: false,
-            TargetRequests: Array.Empty<TargetRequest>(),
-            EffectFactory: p => new IEffect[] { Effect.WithContext($"deal {n} to each {named.Text}", ctx =>
-            {
-                // #4005 — each creature on the battlefield that the text names,
-                // whoever controls it (the cast flow stamps every player on
-                // ChosenSpellParams).
-                // "... and each player" / "and each planeswalker" too.
-                foreach (var damaged in named.SelectDamaged(caster, p, ctx.Game?.TurnState))
-                {
-                    Majik.Core.Primitives.Fx.DealDamageAny(damaged, n);
+                    if (seen.Add(c)) Majik.Core.Primitives.Fx.DealDamage(c, x);
                 }
-            }) });
-    }
+            }) };
+        });
+
+    internal static SpellDefinition DealsDamageEachCreatureSpell(int n, Player caster) => new(
+        Modes: Array.Empty<string>(), HasVariableX: false,
+        TargetRequests: Array.Empty<TargetRequest>(),
+        EffectFactory: _ => new IEffect[] { new Effect($"deal {n} to each creature", () =>
+        {
+            // CR 109 — sweep enumerates every creature on the battlefield.
+            // Reach via the caster's GameContext.AllPlayers in production;
+            // here we look at every player accessible from the caster's
+            // perspective. Each player tracks their own battlefield.
+            var seen = new HashSet<Creature>();
+            foreach (var c in caster.Zones.Battlefield.GetCards().OfType<Creature>())
+            {
+                if (seen.Add(c)) Majik.Core.Primitives.Fx.DealDamage(c, n);
+            }
+            // To cover opponent creatures, the binder needs a way to
+            // enumerate them. MVP: walk Permanent.Controller from caster's
+            // creatures' controllers — but if no shared registry exists,
+            // opponent creatures are unreachable here. The sweep effect
+            // signature accepts ChosenSpellParams which can carry an
+            // AllPlayers reference once SpellCastFlow is updated.
+        }) });
 
     internal static SpellDefinition EachOpponentLosesLifeSpell(int n, Player caster, bool damage = false) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,

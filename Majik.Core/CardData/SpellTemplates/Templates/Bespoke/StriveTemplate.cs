@@ -144,9 +144,13 @@ public sealed class StriveTemplate : ISpellTemplate
     /// </summary>
     private SpellDefinition? BindInner(SpellBindContext ctx)
     {
-        return _registry!.FirstBinding(ctx, t => t is StriveTemplate) is { } hit
-            ? hit.Definition.WithIntentStamp(hit.Template.Intent)
-            : null;
+        foreach (var t in _registry!.OrderedTemplates)
+        {
+            if (t is StriveTemplate) continue; // skip self
+            var def = t.TryBind(ctx);
+            if (def is not null) return def.WithIntentStamp(t.Intent);
+        }
+        return null;
     }
 
     /// <summary>

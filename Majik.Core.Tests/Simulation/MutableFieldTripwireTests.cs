@@ -183,7 +183,6 @@ public sealed class MutableFieldTripwireTests
 
             // ── auto-property backing fields (normalized) ────────────────────
             "AutoPayKeepsLastLife",     // COPIED (clone.AutoPayKeepsLastLife = AutoPayKeepsLastLife, #4023)
-            "NeverPaysLastLifeForMana", // COPIED (clone.NeverPaysLastLifeForMana = NeverPaysLastLifeForMana, #4115)
             "Commander",                // SKIPPED-DEFER: CommanderState ref — commander format deferred for sim
             "CompanionUsedThisGame",    // COPIED (clone.CompanionUsedThisGame = CompanionUsedThisGame)
             "EnergyCounters",           // COPIED (clone.EnergyCounters = EnergyCounters)

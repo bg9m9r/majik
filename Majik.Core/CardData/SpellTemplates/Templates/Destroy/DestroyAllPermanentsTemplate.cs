@@ -1,32 +1,37 @@
 using System.Text.RegularExpressions;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Game;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Destroy;
 
 /// <summary>
-/// "Destroy all &lt;permanents&gt;" sweep template — Armageddon (lands), Back
-/// to Nature (enchantments), Creeping Corrosion (artifacts), Purify
-/// (artifacts and enchantments), Planar Cleansing (nonland permanents),
-/// Jokulhaups (artifacts, creatures, and lands), Brotherhood's End
-/// (artifacts with mana value 3 or less), "nonland permanents your
-/// opponents control".
+/// "Destroy all <kind>" sweep template — Armageddon (lands), Back to
+/// Nature (enchantments), Creeping Corrosion (artifacts), Purify
+/// (artifacts and enchantments), Planar Cleansing (nonland
+/// permanents), Jokulhaups (artifacts, creatures, and lands), etc.
 ///
-/// The description is read by <see cref="SweepDescription.ParsePermanents"/>
-/// (#4005): its kinds, modifier words ("nonland"), mana value and
-/// controller words. A description of creatures alone is left to
-/// <see cref="DestroyAllCreaturesTemplate"/>. A description with a word the
-/// selector cannot read ("of the chosen type", "target player controls",
-/// "named Wirefly") is refused (<see cref="Refuses"/>), so no lower template
-/// binds part of the card.
+/// Distinct from <see cref="DestroyAllCreaturesTemplate"/> which has
+/// higher priority and handles the bare "creatures" sweep first. This
+/// template only fires when the noun isn't a plain "creatures".
+///
+/// The kind chain is collapsed to a CardType-set predicate:
+/// - "artifacts"           → Artifact
+/// - "enchantments"        → Enchantment
+/// - "lands"               → Land
+/// - "nonland permanents"  → !Land
+/// - "permanents"          → any
+/// - multi-noun unions     → union of the above (Jokulhaups, Purify)
+///
+/// Modifier clauses (color, control, etc) and "can't be regenerated"
+/// riders are lossy at v1.
 /// </summary>
 public sealed class DestroyAllPermanentsTemplate : ISpellTemplate
 {
-    private static readonly Regex Pattern = new(@"\bdestroy\s+all\s+", RegexOptions.IgnoreCase);
-
-    private static readonly Regex CantBeRegenerated = new(
-        @"can'?t\s+be\s+regenerated", RegexOptions.IgnoreCase);
+    private static readonly Regex Pattern = new(
+        @"destroy\s+all\s+(?<kind>(?:artifacts|enchantments|lands|permanents|nonland\s+permanents)(?:(?:\s*,\s*|\s+and\s+|\s+or\s+)(?:artifacts|enchantments|lands|creatures|nonland\s+permanents))*)\b",
+        RegexOptions.IgnoreCase);
 
     public int Priority => 80;
     public string Name => "DestroyAllPermanents";
@@ -37,41 +42,35 @@ public sealed class DestroyAllPermanentsTemplate : ISpellTemplate
 
     public IReadOnlyDictionary<string, string>? TryExtractParams(string oracleText)
     {
-        if (Description(oracleText) is not { } who) return null;
-        return SweepDescription.ParsePermanents(who) is null
-            ? null
-            : new Dictionary<string, string>
-            {
-                ["who"] = who,
-                // CR 701.15 — "They can't be regenerated." (Jokulhaups, Obliterate).
-                ["cantBeRegenerated"] = CantBeRegenerated.IsMatch(oracleText) ? "true" : "false",
-            };
-    }
-
-    /// <inheritdoc/>
-    public bool Refuses(string oracleText) =>
-        Pattern.Matches(oracleText).Any(m =>
-            Description(oracleText, m) is { } who && SweepDescription.ParsePermanents(who) is null);
-
-    // The words after the first "destroy all" when they name permanents
-    // other than creatures alone; null otherwise.
-    private static string? Description(string oracleText) =>
-        Pattern.Match(oracleText) is { Success: true } m ? Description(oracleText, m) : null;
-
-    private static string? Description(string oracleText, Match m)
-    {
-        var who = SweepDescription.DescriptionAt(oracleText, m.Index);
-        if (who is null) return null;
-        var kinds = SweepDescription.KindsOf(who);
-        if (kinds is null || kinds.All(k => k == "creature")) return null;
-        return who;
+        var m = Pattern.Match(oracleText);
+        return m.Success
+            ? new Dictionary<string, string> { ["kind"] = m.Groups["kind"].Value.ToLowerInvariant() }
+            : null;
     }
 
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx)
     {
-        var who = SweepDescription.ParsePermanents(@params["who"])
-            ?? throw new NotSupportedException($"destroy all {@params["who"]}: not a description this template reads");
+        var kind = @params["kind"];
         return DestroySpellFactory.DestroyAllPermanentsSpell(
-            ctx.Caster, who, @params.GetValueOrDefault("cantBeRegenerated") == "true");
+            ctx.Caster, BuildPredicate(kind), kind);
+    }
+
+    private static Func<ICard, bool> BuildPredicate(string kind)
+    {
+        // "nonland permanents" is the inverse of Land — pick that off first.
+        if (kind.Contains("nonland permanent"))
+            return card => !card.HasType(CardType.Land);
+        if (kind == "permanents")
+            return _ => true;
+
+        var wantArtifact = kind.Contains("artifact");
+        var wantEnchantment = kind.Contains("enchantment");
+        var wantLand = kind.Contains("land");
+        var wantCreature = kind.Contains("creature");
+        return card =>
+            (wantArtifact && card.HasType(CardType.Artifact)) ||
+            (wantEnchantment && card.HasType(CardType.Enchantment)) ||
+            (wantLand && card.HasType(CardType.Land)) ||
+            (wantCreature && card.HasType(CardType.Creature));
     }
 }

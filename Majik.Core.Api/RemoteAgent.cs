@@ -1669,8 +1669,8 @@ public sealed class RemoteAgent : IPlayerAgent
                 o.Source.InstanceId, StateSnapshotter.DisplayName(o.Source, _player),
                 o.Produces, o.SpendsPermanent, o.CostNote)).ToList(),
             options?.AutoPayUnavailable is { } why ? ToDto(why) : null,
-            phyrexian, phyrexian is null ? null : _player.LifeTotal,
-            options?.AutoPayCosts));
+            phyrexian, phyrexian is null ? null : _player.LifeTotal));
+
         try
         {
             return ChooseManaSourcesAsync(ctx, cost, ct);

@@ -479,8 +479,6 @@ public static class PriorityLegalActions
             if (card is not Permanent perm || perm.IsTapped) continue;
             var abilities = Guard<IReadOnlyList<IManaAbility>>(perm, "mana source", () => EffectiveManaAbilities.For(perm, layers)
                 .Where(ManaPaymentResolver.CouldActivate)
-                // #4115 — a bot does not count a source that costs its last life.
-                .Where(a => !self.DeclinesLastLifeFor(a))
                 .ToList(), fallback: Array.Empty<IManaAbility>());
             if (abilities.Count > 0) list.Add(new ManaSource(perm, abilities));
         }
