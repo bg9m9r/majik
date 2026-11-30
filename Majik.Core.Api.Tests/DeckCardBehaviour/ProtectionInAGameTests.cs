@@ -14,10 +14,10 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// matching source and a control that lacks the quality.
 /// <para>
 /// Yawgmoth's "Protection from Humans" is bound from the card data, and block,
-/// target and combat damage are proven here. It does not carry
-/// <c>[Validates]</c> yet: noncombat damage from an ability (a Human's ping)
-/// does not reach the replacement bus until #3991, so the line still fails at
-/// that boundary.
+/// target, combat damage and noncombat (fight) damage are proven here. It does
+/// not carry <c>[Validates]</c>: "can't be enchanted or equipped by a Human"
+/// has no implemented card that could show it (no implemented Aura, Equipment
+/// or Fortification can be a Human).
 /// </para>
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
@@ -114,6 +114,44 @@ public sealed class ProtectionInAGameTests
         damageSeen.Should().Be(damage, damage == 0
             ? "protection from Humans: damage from a Human is prevented (CR 702.16e)"
             : "a Cat's combat damage is dealt");
+    }
+
+    /// <summary>CR 702.16e, noncombat — in Bob's turn he casts Prey Upon: his
+    /// creature fights Alice's Yawgmoth. A Human's fight damage (Elite
+    /// Vanguard) is prevented; a Cat's (Savannah Lions) is dealt. Fight damage
+    /// is dealt by the fighting creature (CR 701.12a) through the one damage
+    /// funnel, so protection's prevention reaches it (#3991).</summary>
+    [Theory]
+    [InlineData("Elite Vanguard", 0)]
+    [InlineData("Savannah Lions", 2)]
+    public async Task Yawgmoth_FightDamageFromAHuman_IsPrevented(string fighterName, int damage)
+    {
+        var t = LiveTable.Create(
+            new Seat(Battlefield: new[] { Yawgmoth }),
+            new Seat(Hand: new[] { "Prey Upon" }, Battlefield: new[] { "Forest", fighterName }));
+        var yawgmoth = (Creature)t.In(t.Alice, ZoneType.Battlefield, Yawgmoth);
+        var fighter = t.In(t.Bob, ZoneType.Battlefield, fighterName);
+        var prey = t.In(t.Bob, ZoneType.Hand, "Prey Upon");
+        t.TargetOrder.Enqueue(fighter.InstanceId);
+        t.TargetOrder.Enqueue(yawgmoth.InstanceId);
+        var damageSeen = -1;
+
+        GameCommand? Bob(PromptDto p)
+        {
+            if (t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            if (prey.Zone == ZoneType.Hand) return LiveTable.Cast(prey);
+            if (damageSeen < 0) damageSeen = yawgmoth.Damage;
+            return null;
+        }
+
+        await t.RunAsync(_ => null, Bob, maxTurns: 2);
+
+        t.Problems.Should().BeEmpty();
+        prey.Zone.Should().Be(ZoneType.Graveyard, "Prey Upon resolved");
+        fighter.Zone.Should().Be(ZoneType.Graveyard, "Yawgmoth's 2 fight damage kills the 2/1");
+        damageSeen.Should().Be(damage, damage == 0
+            ? "protection from Humans: a Human's noncombat damage is prevented (CR 702.16e)"
+            : "a Cat's fight damage is dealt");
     }
 
     // ── Attach (CR 702.16c-d, 704.5n) ───────────────────────────────────
