@@ -121,9 +121,9 @@ public static class TreasureVaultFactory
         // engine level, so the effect moves the land to the graveyard so
         // visible state matches), then mint X Treasures.
         // ----------------------------------------------------------------
-        var mintEffect = new Effect(
+        var mintEffect = Effect.WithContext(
             $"{CardName}: create X Treasure tokens ({{X}}{{X}}, {{T}}, Sacrifice)",
-            () =>
+            rc =>
             {
                 var controller = land.Controller ?? owner;
                 var x = treasureXValueProvider?.Invoke() ?? 0;
@@ -145,7 +145,7 @@ public static class TreasureVaultFactory
                 // color." TokenFactory.CreateTreasure handles the full spec.
                 for (var i = 0; i < x; i++)
                 {
-                    TokenFactory.CreateTreasure(controller, zoneService);
+                    TokenFactory.CreateTreasure(controller, ResolvingGame.Zones(rc, zoneService));
                 }
             });
 

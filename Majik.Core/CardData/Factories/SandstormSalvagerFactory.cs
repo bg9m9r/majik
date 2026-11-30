@@ -136,12 +136,12 @@ public static class SandstormSalvagerFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create a 3/3 colourless Golem artifact creature token",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
-                CreateGolemToken(controller, zones);
+                CreateGolemToken(controller, ResolvingGame.Zones(rc, zones));
             });
 
         var etb = new TriggeredAbility(
@@ -160,10 +160,10 @@ public static class SandstormSalvagerFactory
         // operates on a snapshot of every creature token the controller
         // controls at resolution (CR 608.2 / CR 111).
         // ----------------------------------------------------------------
-        var pumpEffect = new Effect(
+        var pumpEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on each creature token you control; " +
             "they gain trample until end of turn",
-            () =>
+            ctx =>
             {
                 var controller = card.Controller ?? owner;
 
@@ -181,12 +181,12 @@ public static class SandstormSalvagerFactory
                     // Hardened Scales / Doubling Season rewrite the count.
                     CountersService.Add(
                         token, CounterType.PlusOnePlusOne, CounterAmount,
-                        replacements, eventBus);
+                        ResolvingGame.Replacements(ctx, replacements), ResolvingGame.EventBus(ctx, eventBus));
 
                     // CR 702.19 / 613.1c Layer 6 — grant trample until end of
                     // turn (CR 514.2). One effect per token; no-op when no
                     // continuous-effects service is wired.
-                    continuousEffects?.Register(
+                    ResolvingGame.Effects(ctx, continuousEffects)?.Register(
                         new GrantKeywordUntilEndOfTurnEffect(token, GrantedKeyword));
                 }
             });

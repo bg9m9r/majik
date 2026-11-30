@@ -93,7 +93,7 @@ public static class HibernationFactory
 
         return new IEffect[]
         {
-            new Effect($"{CardName}: return all green creatures to their owners' hands.", () =>
+            Effect.WithContext($"{CardName}: return all green creatures to their owners' hands.", rc =>
             {
                 // Snapshot every battlefield up front — BounceToHand mutates
                 // the source zone in place, and we want a deterministic
@@ -111,7 +111,7 @@ public static class HibernationFactory
                         // through ZoneService when supplied so the move
                         // fires LTB / zone-change events and replacement
                         // effects can rewrite it.
-                        Fx.BounceToHand(creature, zoneService);
+                        Fx.BounceToHand(creature, ResolvingGame.Zones(rc, zoneService));
                     }
                 }
             }),

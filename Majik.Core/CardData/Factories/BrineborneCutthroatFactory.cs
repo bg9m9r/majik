@@ -150,9 +150,9 @@ public static class BrineborneCutthroatFactory
         // Effect: one +1/+1 counter (CR 122.1c), identical body to Sprite
         // Dragon's cast-noncreature accumulator.
         // ----------------------------------------------------------------
-        var counterEffect = new Effect(
+        var counterEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on it (cast a spell during an opponent's turn)",
-            () => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, replacements));
+            rc => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements)));
 
         var trigger = new TriggeredAbility(
             source: card,

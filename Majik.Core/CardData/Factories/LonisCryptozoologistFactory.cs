@@ -114,13 +114,13 @@ public static class LonisCryptozoologistFactory
             && ReferenceEquals(e.Card.Controller, owner)
             && !ReferenceEquals(e.Card, card));
 
-        var investigateEffect = new Effect(
+        var investigateEffect = Effect.WithContext(
             $"{CardName}: investigate (create a Clue) — another nontoken creature you control entered",
-            () =>
+            rc =>
             {
                 // CR 701.30 — Clue token under Lonis's controller.
                 var controller = card.Controller ?? owner;
-                TokenFactory.CreateClue(controller, zoneService);
+                TokenFactory.CreateClue(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
         var investigateTrigger = new TriggeredAbility(

@@ -106,9 +106,9 @@ public static class ServoSchematicFactory
         // activeZones={Battlefield}: the ability resolves while the artifact
         // sits on the battlefield.
         // ----------------------------------------------------------------
-        var etbToken = new Effect(
+        var etbToken = Effect.WithContext(
             $"{CardName}: create a Servo token on enter-the-battlefield",
-            () => CreateServoToken(schematic, owner, zones));
+            rc => CreateServoToken(schematic, owner, ResolvingGame.Zones(rc, zones)));
 
         var etbTrigger = new TriggeredAbility(
             source: schematic,
@@ -129,9 +129,9 @@ public static class ServoSchematicFactory
         // the engine evaluates pre- or post-move (CR 603.10c — mirrors Ichor
         // Wellspring's LTB trigger).
         // ----------------------------------------------------------------
-        var ltbToken = new Effect(
+        var ltbToken = Effect.WithContext(
             $"{CardName}: create a Servo token on LTB battlefield->graveyard",
-            () => CreateServoToken(schematic, owner, zones));
+            ctx => CreateServoToken(schematic, owner, ResolvingGame.Zones(ctx, zones)));
 
         var ltbTrigger = new TriggeredAbility(
             source: schematic,

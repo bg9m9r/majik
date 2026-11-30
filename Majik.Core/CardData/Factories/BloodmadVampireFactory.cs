@@ -103,10 +103,10 @@ public static class BloodmadVampireFactory
         // (TargetPlayer != null); damage to a creature does not match
         // (mirrors PsychicFrogFactory).
         // ----------------------------------------------------------------
-        var pumpEffect = new Effect(
+        var pumpEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on it (dealt combat damage to a player)",
-            () => CountersService.Add(
-                card, CounterType.PlusOnePlusOne, CountersPerHit, replacements));
+            rc => CountersService.Add(
+                card, CounterType.PlusOnePlusOne, CountersPerHit, ResolvingGame.Replacements(rc, replacements)));
 
         var trigger = new TriggeredAbility(
             source: card,

@@ -199,12 +199,12 @@ public static class BerserkFactory
         // creature attacked this turn, destroy it (CR 701.7 — honours
         // indestructible/regeneration via OracleSpellBinder.MoveToGraveyard).
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var destroyEffect = new Effect(
+        var destroyEffect = Effect.WithContext(
             $"{CardName}: destroy {target.Name} at next end step if attacked",
-            () =>
+            rc =>
             {
                 // Unsubscribe so the listener doesn't outlive the spell.
-                bus.Unsubscribe(onAttack);
+                ResolvingGame.EventBus(rc, bus).Unsubscribe(onAttack);
 
                 if (!attacked[0]) return;
                 if (target.Zone != ZoneType.Battlefield) return;

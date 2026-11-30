@@ -136,19 +136,19 @@ public static class FavoredHopliteFactory
             return SpellTargetsCreature(e.Spell.Targets, card);
         });
 
-        var heroicEffect = new Effect(
+        var heroicEffect = Effect.WithContext(
             $"{CardName}: heroic — prevent all damage to it this turn and " +
             "put a +1/+1 counter on it",
-            () =>
+            rc =>
             {
                 // CR 615 — register a per-turn damage-prevention shield
                 // for Hoplite. Drops at cleanup via IEndOfTurnExpirable.
-                replacements?.Register(new PreventAllDamageToCreatureShield(card));
+                ResolvingGame.Replacements(rc, replacements)?.Register(new PreventAllDamageToCreatureShield(card));
 
                 // CR 122.1c — place a +1/+1 counter. Route through the
                 // replacement bus so Hardened Scales / Doubling Season can
                 // rewrite the amount (CR 614).
-                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, replacements);
+                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements));
             });
 
         var heroicTrigger = new TriggeredAbility(

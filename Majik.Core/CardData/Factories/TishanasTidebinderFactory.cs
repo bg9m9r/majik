@@ -113,12 +113,13 @@ public static class TishanasTidebinderFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName} — counter up to one target activated or triggered ability",
-            () =>
+            rc =>
             {
+                var stackInPlay = ResolvingGame.Stack(rc, stack);
                 if (etbTrigger == null) return;
-                if (stack == null) return;
+                if (stackInPlay == null) return;
 
                 var chosen = etbTrigger.ChosenTargets;
                 if (chosen.Count == 0 || chosen[0].Count == 0)
@@ -138,14 +139,14 @@ public static class TishanasTidebinderFactory
                 switch (Majik.Core.Stack.StackEntry.Unwrap(raw))
                 {
                     case ITriggeredAbility:
-                        if (!stack.Contains((Majik.Core.Stack.IStackObject)raw)) return;
-                        OracleSpellBinder.RemoveFromStack(stack, (Majik.Core.Stack.IStackObject)raw);
+                        if (!stackInPlay.Contains((Majik.Core.Stack.IStackObject)raw)) return;
+                        OracleSpellBinder.RemoveFromStack(stackInPlay, (Majik.Core.Stack.IStackObject)raw);
                         // CR 701.5b — countered ability ceases to exist.
                         return;
 
                     case IActivatedAbility:
-                        if (!stack.Contains((Majik.Core.Stack.IStackObject)raw)) return;
-                        OracleSpellBinder.RemoveFromStack(stack, (Majik.Core.Stack.IStackObject)raw);
+                        if (!stackInPlay.Contains((Majik.Core.Stack.IStackObject)raw)) return;
+                        OracleSpellBinder.RemoveFromStack(stackInPlay, (Majik.Core.Stack.IStackObject)raw);
                         return;
 
                     // Any other shape (spell, off-stack object) is

@@ -154,9 +154,9 @@ public static class AnimateDeadFactory
             (e, _) => ReferenceEquals(e.Card, card)
                       && e.FromZone == ZoneType.Battlefield);
 
-        var ltbEffect = new Effect(
+        var ltbEffect = Effect.WithContext(
             $"{CardName} — sacrifice attached creature on LTB (CR 701.16)",
-            () => SacrificeAttached(card, zoneService));
+            rc => SacrificeAttached(card, ResolvingGame.Zones(rc, zoneService)));
 
         var ltbAbility = new TriggeredAbility(
             source: card,

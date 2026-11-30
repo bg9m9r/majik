@@ -215,9 +215,9 @@ public static class LegionWarbossFactory
         // Restricted to the controller's own turns via
         // Triggers.OnStepBegin(owner, BeginningOfCombat).
         // ----------------------------------------------------------------
-        var beginCombatEffect = new Effect(
+        var beginCombatEffect = Effect.WithContext(
             $"{CardName}: at beginning of combat, create a 1/1 red Goblin token with haste (attacks if able)",
-            () => CreateGoblinToken(card.Controller ?? owner, zoneService));
+            rc => CreateGoblinToken(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
 
         var beginCombatTrigger = new TriggeredAbility(
             source: card,

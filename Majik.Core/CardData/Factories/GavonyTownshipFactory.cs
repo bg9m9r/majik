@@ -98,14 +98,14 @@ public static class GavonyTownshipFactory
         // via CountersService.Add so Hardened Scales / Doubling Season can
         // intercept.
         // ----------------------------------------------------------------
-        var pumpEffect = new Effect(
+        var pumpEffect = Effect.WithContext(
             $"{CardName}: +1/+1 counter on each creature you control",
-            () =>
+            rc =>
             {
                 var controller = land.Controller ?? owner;
                 foreach (var creature in FindCreaturesControlled(controller))
                 {
-                    CountersService.Add(creature, CounterType.PlusOnePlusOne, 1, replacements);
+                    CountersService.Add(creature, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements));
                 }
             });
 

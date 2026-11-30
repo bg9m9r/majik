@@ -141,13 +141,13 @@ public static class MarshalOfTheLostFactory
             return true;
         });
 
-        var attackEffect = new Effect(
+        var attackEffect = Effect.WithContext(
             $"{CardName}: on attack, target creature gets +X/+X until end of turn (X = number of attacking creatures)",
-            () =>
+            rc =>
             {
                 var combat = capturedCombat;
                 capturedCombat = null;
-                ResolveAttackTrigger(combat, card, owner, effects, targetResolver);
+                ResolveAttackTrigger(combat, card, owner, ResolvingGame.Effects(rc, effects), targetResolver);
             });
 
         var attackTrigger = new TriggeredAbility(

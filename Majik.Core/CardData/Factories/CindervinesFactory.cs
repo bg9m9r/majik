@@ -178,11 +178,11 @@ public static class CindervinesFactory
         //  permanent's controller." (CR 602)
         // ----------------------------------------------------------------
         ActivatedAbility? sacAbility = null;
-        var sacEffect = new Effect(
+        var sacEffect = Effect.WithContext(
             $"{CardName}: sacrifice self + destroy target artifact/enchantment + 2 to its controller",
-            () =>
+            rc =>
             {
-                SacrificeSelf(card, owner, eventBus);
+                SacrificeSelf(card, owner, ResolvingGame.EventBus(rc, eventBus));
 
                 if (sacAbility == null
                     || sacAbility.ChosenTargets.Count == 0

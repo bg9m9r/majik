@@ -152,23 +152,24 @@ public static class HallOfStormGiantsFactory
         // {5}{U}, no tap rider. Resolution registers Layer 4 + Layer 7b
         // continuous effects flagged ExpiresAtEndOfTurn (CR 514.2).
         // ----------------------------------------------------------------
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes 7/7 blue Giant creature with ward {WardCost} until EOT (still a land)",
-            () =>
+            rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature type + Giant subtype + Ward
                 // keyword marker. Printed Land type stays ("it's still a
                 // land", CR 613.1c).
-                effects.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land,
                     keywords: new[] { "Ward" },
                     subtypes: new[] { CardSubtype.Giant },
                     extraTypes: null));
 
                 // Layer 7b — set base P/T 7/7.
-                effects.Register(new ManlandCycleBecomesPTEffect(land, 7, 7));
+                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, 7, 7));
             });
 
         land.AddAbility(new ActivatedAbility(

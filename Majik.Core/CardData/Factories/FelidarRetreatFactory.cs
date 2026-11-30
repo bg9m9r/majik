@@ -153,7 +153,7 @@ public static class FelidarRetreatFactory
                 else
                 {
                     // Default / mode 0: a 2/2 white Cat Beast token.
-                    CreateCatBeastToken(controller, zoneService);
+                    CreateCatBeastToken(controller, ResolvingGame.Zones(ctx, zoneService));
                 }
             });
 

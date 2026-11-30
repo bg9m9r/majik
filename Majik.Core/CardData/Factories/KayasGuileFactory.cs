@@ -222,8 +222,9 @@ public static class KayasGuileFactory
         IPlayerAgent? agent,
         ChosenSpellParams p,
         IEventBus? eventBus) =>
-        new Effect($"{CardName}: each opponent sacrifices a creature of their choice", () =>
+        Effect.WithContext($"{CardName}: each opponent sacrifices a creature of their choice", rc =>
         {
+            var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
             var players = p.AllPlayers is { Count: > 0 } fresh ? fresh : allPlayers;
             if (players == null) return;
 
@@ -267,7 +268,7 @@ public static class KayasGuileFactory
                 // bypassing Indestructible / regeneration. With a bus, publish
                 // a PermanentSacrificedEvent crediting the affected opponent
                 // (CR 701.16a) for aristocrat payoffs.
-                if (eventBus != null) Fx.Sacrifice(pick, pl, eventBus);
+                if (eventBusInPlay != null) Fx.Sacrifice(pick, pl, eventBusInPlay);
                 else Fx.Sacrifice(pick);
             }
         });
@@ -309,7 +310,7 @@ public static class KayasGuileFactory
     /// <see cref="KrenkosCommandFactory"/>.
     /// </summary>
     private static IEffect BuildCreateSpiritEffect(Player caster, ZoneService? zoneService) =>
-        new Effect($"{CardName}: create a 1/1 white and black Spirit with flying", () =>
+        Effect.WithContext($"{CardName}: create a 1/1 white and black Spirit with flying", rc =>
         {
             var spec = new TokenFactory.TokenSpec(
                 Name: "Spirit",
@@ -318,7 +319,7 @@ public static class KayasGuileFactory
                 Subtypes: new[] { CardSubtype.Spirit },
                 Keywords: new[] { "Flying" },
                 Colors: new[] { ManaColor.White, ManaColor.Black });
-            TokenFactory.CreateOnBattlefield(spec, caster, zoneService);
+            TokenFactory.CreateOnBattlefield(spec, caster, ResolvingGame.Zones(rc, zoneService));
         });
 
     /// <summary>Mode 3 — "You gain 4 life." CR 119.3.</summary>
