@@ -30,7 +30,7 @@ public sealed class AbilityResolvesWithoutItsSourceInAGameTests
     /// Bob casts <paramref name="response"/> (when given) at that permanent.</summary>
     private static async Task<(LiveTable T, bool Responded)> Play(
         string source, string? response, string? spell = null,
-        string[]? aliceHand = null, string[]? aliceBf = null, string[]? bobHand = null)
+        string[]? aliceHand = null, string[]? aliceBf = null, string[]? bobHand = null, Action<LiveTable>? setup = null)
     {
         var t = LiveTable.Create(
             new Seat(Hand: [.. spell is null ? [] : new[] { spell }, .. aliceHand ?? []], Battlefield: [.. Lands, .. aliceBf ?? []]),
@@ -38,6 +38,7 @@ public sealed class AbilityResolvesWithoutItsSourceInAGameTests
         var card = spell is null ? null : t.In(t.Alice, ZoneType.Hand, spell);
         var cast = spell is null;
         var responded = false;
+        setup?.Invoke(t);
 
         GameCommand? Alice(PromptDto p)
         {
@@ -79,6 +80,28 @@ public sealed class AbilityResolvesWithoutItsSourceInAGameTests
         responded.Should().BeTrue();
         t.Alice.Zones.Graveyard.GetCards().Select(c => c.Name).Should().Contain("Rampaging Ferocidon");
         t.Alice.LifeTotal.Should().Be(19, "Ferocidon deals the damage as it last existed (CR 113.7a, 608.2h)");
+    }
+
+    /// <summary>CR 603.4 — an intervening "if" is checked again as the ability
+    /// resolves; a source that has left is read as it last existed (CR 608.2h).
+    /// Bloodchief Ascension with three quest counters: Alice's Bolt kills Bob's
+    /// Grizzly Bears, and Bob destroys the Ascension in response to its
+    /// trigger. Bob still loses 2 and Alice gains 2.</summary>
+    [Fact]
+    public async Task BloodchiefAscension_DestroyedInResponse_StillDrainsByItsLastCounters()
+    {
+        var (t, responded) = await Play("Bloodchief Ascension", "Disenchant", spell: "Lightning Bolt", aliceBf: ["Bloodchief Ascension"],
+            setup: t =>
+            {
+                ((Permanent)t.In(t.Alice, ZoneType.Battlefield, "Bloodchief Ascension")).Counters.Add(Majik.Core.Counters.CounterType.Quest, 3);
+                t.PreferTargets.Add(t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears").InstanceId);
+            });
+
+        responded.Should().BeTrue();
+        t.Bob.Zones.Graveyard.GetCards().Select(c => c.Name).Should().Contain("Grizzly Bears");
+        t.Alice.Zones.Graveyard.GetCards().Select(c => c.Name).Should().Contain("Bloodchief Ascension");
+        t.Bob.LifeTotal.Should().Be(18, "the Ascension had three quest counters as it last existed");
+        t.Alice.LifeTotal.Should().Be(22);
     }
 
     /// <summary>CR 610.3c — the "until" exile does nothing once its source has
