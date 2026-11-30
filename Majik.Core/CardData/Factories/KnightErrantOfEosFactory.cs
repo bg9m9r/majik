@@ -86,7 +86,7 @@ namespace Majik.Core.CardData.Factories;
 public static class KnightErrantOfEosFactory
 {
     public const string CardName = "Knight-Errant of Eos";
-    public const string PrintedManaCost = "{3}{G}{W}";
+    public const string PrintedManaCost = "{4}{W}";
     public const int Power = 4;
     public const int Toughness = 4;
     public const int PeekCount = 6;
