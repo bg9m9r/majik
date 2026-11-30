@@ -251,6 +251,32 @@ public sealed class ReplacementsInAGameTests
         t.Alice.HasLost.Should().BeFalse();
     }
 
+    [Fact]
+    public async Task Worship_CastInTheGame_ThenBoltAtOneLife_LeavesItsControllerAtOne()
+    {
+        // #4217: Worship cast from hand registers its replacement on the
+        // game's bus (before #4006 the game built it without one).
+        var t = LiveTable.Create(new Seat(Hand: ["Worship", "Lightning Bolt"],
+            Battlefield: ["Plains", "Plains", "Plains", "Plains", "Mountain", "Hill Giant"]), new Seat());
+        var worship = t.In(t.Alice, ZoneType.Hand, "Worship");
+        var bolt = t.In(t.Alice, ZoneType.Hand, "Lightning Bolt");
+        t.Alice.LoseLife(17);
+        t.PreferTargets.Add(t.Alice.Id);
+        var step = 0;
+        await t.RunAsync(p =>
+        {
+            if (!t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            if (step == 0) { step = 1; return LiveTable.Cast(worship); }
+            if (step == 1 && worship.Zone == ZoneType.Battlefield) { step = 2; return LiveTable.Cast(bolt); }
+            return null;
+        });
+        t.Problems.Should().BeEmpty();
+        worship.Zone.Should().Be(ZoneType.Battlefield);
+        bolt.Zone.Should().Be(ZoneType.Graveyard);
+        t.Alice.LifeTotal.Should().Be(1, "damage that would reduce Alice's life below 1 reduces it to 1 instead");
+        t.Alice.HasLost.Should().BeFalse();
+    }
+
     // =====================================================================
     // draws, life gain, tokens
     // =====================================================================
