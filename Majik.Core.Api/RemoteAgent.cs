@@ -1266,7 +1266,7 @@ public sealed class RemoteAgent : IPlayerAgent
     /// </summary>
     public Task<IReadOnlyList<object>> ChooseAsync(
         GameContext ctx, ChoiceRequest req, CancellationToken ct = default)
-        => ChooseCoreAsync(ctx, req, ct, label: null, decorate: null);
+        => ChooseCoreAsync(ctx, req, ct, label: null, decorate: null, cancellable: req?.Cancellable == true);
 
     // The interface's "pick zero or one card" shims (ChooseFromHand /
     // ChooseFromBattlefield / ChooseFromPile) document null as a decline the

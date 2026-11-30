@@ -40,17 +40,11 @@ namespace Majik.Core.CardData.Factories;
 ///     <see cref="Permanent.AttachedTo"/> at resolution time, so if the
 ///     Sword has been detached between trigger and resolution the counter
 ///     no-ops rather than landing on a stale target (CR 608.2b).</item>
-///   <item>Proliferates (CR 701.27) — "you may proliferate." Proliferate
-///     chooses any number of permanents and players that already have
-///     counters, then puts another counter of an existing kind on each
-///     chosen permanent / player. v1 deterministic policy: iterate every
-///     permanent in every player's battlefield zone plus both players,
-///     and for each one that already has at least one counter of any
-///     kind, add one more of an arbitrary existing kind. This implements
-///     the "you may" wording as "always proliferate everything" — agent
-///     prompt deferred behind the same selection queue used for
-///     <c>Karn Liberated</c> / <c>Tezzeret, Agent of Bolas</c> when those
-///     factories grow proliferate hooks.</item>
+///   <item>Proliferates (CR 701.34) — "you may proliferate." The engine's
+///     one primitive, <see cref="Majik.Core.Primitives.Proliferate"/>: the
+///     controller chooses any number of permanents and players with
+///     counters, none included, which is how "you may" is answered (no
+///     implemented card triggers on proliferating).</item>
 /// </list>
 ///
 /// ## Lifecycle
@@ -71,10 +65,6 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - <b>Attach-target prompt</b> for Equip — v1 picks the first
 ///   controller-side creature deterministically.
-/// - <b>"You may" prompt</b> on proliferate — v1 always proliferates.
-/// - <b>Counter-kind picker</b> when a permanent has multiple counter
-///   kinds — v1 picks the first kind enumerated by
-///   <see cref="CounterCollection"/>.
 /// </summary>
 [CardName("Sword of Truth and Justice")]
 public static class SwordOfTruthAndJusticeFactory
@@ -158,7 +148,7 @@ public static class SwordOfTruthAndJusticeFactory
         // --------------------------------------------------------------
         var combatEffect = new Effect(
             $"{CardName}: +1/+1 counter on equipped creature + may proliferate",
-            () =>
+            async ctx =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
 
@@ -169,11 +159,9 @@ public static class SwordOfTruthAndJusticeFactory
                     equipped.Counters.Add(CounterType.PlusOnePlusOne, 1);
                 }
 
-                // 2) "You may proliferate." (CR 701.27). v1 deterministic:
-                //    always proliferate, adding one counter of an arbitrary
-                //    existing kind to every permanent (and both players)
-                //    that already has at least one counter.
-                Proliferate(owner);
+                // 2) "You may proliferate." (CR 701.34): choosing nothing is
+                //    the "may".
+                await Majik.Core.Primitives.Proliferate.RunAsync(ctx, card.Controller ?? owner);
             });
 
         var combatTrigger = new TriggeredAbility(
@@ -203,65 +191,5 @@ public static class SwordOfTruthAndJusticeFactory
         card.AddAbility(equipAbility);
 
         return card;
-    }
-
-    /// <summary>
-    /// CR 701.27 — proliferate. Iterate every permanent currently on the
-    /// battlefield (across all known players) plus the players
-    /// themselves; for each one that already has at least one counter of
-    /// any kind, add one more counter of an existing kind.
-    ///
-    /// v1 deterministic policy:
-    /// <list type="bullet">
-    ///   <item>"Any number" is always "all of them" — the agent-driven
-    ///     subset selection is deferred.</item>
-    ///   <item>Counter-kind picker for multi-kind permanents falls back
-    ///     to the first kind reported by
-    ///     <see cref="CounterCollection.GetAllTypes"/>.</item>
-    ///   <item>Players' poison / energy / experience counters are
-    ///     proliferated through the same generic
-    ///     <see cref="Player.AddCounter"/> path when available; absent
-    ///     such a path the player-side proliferate no-ops (player
-    ///     counters are not yet first-class).</item>
-    /// </list>
-    /// </summary>
-    internal static void Proliferate(Player owner)
-    {
-        // Permanents on every player's battlefield.
-        foreach (var player in EnumerateKnownPlayers(owner))
-        {
-            foreach (var card in player.Zones.Battlefield.GetCards())
-            {
-                if (card is not Permanent perm) continue;
-                ProliferateOne(perm);
-            }
-        }
-    }
-
-    private static void ProliferateOne(Permanent perm)
-    {
-        // CR 122.2 — counters on a permanent. Pick the first kind that
-        // already exists and add 1 more.
-        var first = perm.Counters.All
-            .Where(kvp => kvp.Value > 0)
-            .Select(kvp => kvp.Key)
-            .FirstOrDefault();
-        if (first == null) return;
-        perm.Counters.Add(first, 1);
-    }
-
-    /// <summary>
-    /// Enumerate the players whose battlefields we walk for proliferate.
-    /// v1 covers only the Sword's controller — without a <c>Game</c>
-    /// reference we have no direct opponent handle. Upstream Game wiring
-    /// is the future fix; for v1 the trigger fires when the equipped
-    /// creature deals combat damage to a player so the most-common
-    /// proliferate target (the equipped creature's own +1/+1 counters,
-    /// our own planeswalkers, our own poison-counter recipients on the
-    /// rare poison-on-self cases) is already covered.
-    /// </summary>
-    private static IEnumerable<Player> EnumerateKnownPlayers(Player owner)
-    {
-        yield return owner;
     }
 }

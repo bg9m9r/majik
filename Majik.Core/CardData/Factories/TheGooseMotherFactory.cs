@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
@@ -250,22 +251,23 @@ public static class TheGooseMotherFactory
             async ctx =>
             {
                 var controller = card.Controller ?? owner;
-                var sacCost = new GildedGooseFactory.SacrificeAFoodCost();
-
-                // "If you do" hinges on actually being able to sacrifice a
-                // Food. No Food → nothing to pay → no draw (CR 120.2).
-                if (!sacCost.CanPay(controller)) return;
-
+                // CR 701.21a — "you may sacrifice a Food": the controller
+                // chooses which Food they control (whoever owns it), or none.
+                // No Food → nothing sacrificed → no draw (CR 608.2c).
+                if (SacrificeChoice.Eligible(controller, p => p.HasSubtype(CardSubtype.Food)).Count == 0) return;
                 var agent = ctx.Agent ?? AgentRegistry.Get(controller);
                 bool sac = agent == null
                     || await agent.ChooseOptionalAsync(
                         "Sacrifice a Food to draw a card?",
                         BotIntent.Draw | BotIntent.CardAdvantage, CardName).ConfigureAwait(false);
-
                 if (!sac) return;
 
-                // Pay the optional cost, then draw (CR 120.2 — "If you do").
-                sacCost.Pay(controller);
+                var food = await SacrificeChoice.ChooseAsync(ctx, controller, p => p.HasSubtype(CardSubtype.Food),
+                        $"Choose a Food to sacrifice ({CardName})", BotIntent.Draw, agent: agent)
+                    .ConfigureAwait(false);
+                if (food is null) return;
+                Fx.Sacrifice(food);
+                if (food.Zone == ZoneType.Battlefield) return;
                 Fx.DrawCards(controller, 1);
             });
 

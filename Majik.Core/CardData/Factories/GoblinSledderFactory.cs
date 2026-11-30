@@ -128,94 +128,27 @@ public static class GoblinSledderFactory
 /// the only candidate. Mirrors the deterministic v1 picker used by
 /// <see cref="SkirkProspectorFactory"/>'s mana-ability cost.
 /// </summary>
-public sealed class SacrificeAGoblinCost : ICost, IRebindableCost
+public sealed class SacrificeAGoblinCost : SacrificeFilteredCost, IRebindableCost
 {
     private readonly Creature _self;
     private readonly Player _controller;
 
-    /// <summary>The source creature this cost is rooted at (the ability's
-    /// own permanent). Exposed so a re-home (Agatha's Soul Cauldron via
-    /// <see cref="ActivatedAbility.RebindTo"/>) can be verified to have
-    /// swapped the captured source onto the new bearer (CR 707.2 / 613.1f);
-    /// mirrors <see cref="Majik.Core.Costs.SacrificeSelfCost.Self"/>.</summary>
     public Creature Self => _self;
 
-    /// <summary>The Goblin actually sacrificed once <see cref="Pay"/>
-    /// succeeded. Null before payment. Exposed for downstream effects /
-    /// tests that want to inspect the chosen sacrifice.</summary>
-    public Creature? Sacrificed { get; private set; }
+    public new Creature? Sacrificed => base.Sacrificed as Creature;
 
     public SacrificeAGoblinCost(Creature self, Player controller)
+        : base(p => p.IsEffectivelyCreature() && p.HasSubtype(CardSubtype.Goblin), "Sacrifice a Goblin")
     {
         _self = self ?? throw new ArgumentNullException(nameof(self));
         _controller = controller ?? throw new ArgumentNullException(nameof(controller));
+        Source = self;
     }
 
-    public string Description => "Sacrifice a Goblin";
-
-    public bool CanPay(Player player)
-    {
-        if (player == null) return false;
-        if (!ReferenceEquals(player, _controller) &&
-            !ReferenceEquals(player, _self.Controller))
-        {
-            return false;
-        }
-
-        var ctrl = _self.Controller ?? _controller;
-        return ctrl.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
-            .Any(c => c.HasSubtype(CardSubtype.Goblin));
-    }
-
-    public void Pay(Player player)
-    {
-        if (!CanPay(player))
-        {
-            throw new InvalidOperationException(
-                "Cannot pay Sacrifice a Goblin: no Goblin on the battlefield.");
-        }
-
-        var ctrl = _self.Controller ?? _controller;
-
-        // Deterministic v1: prefer another Goblin first; fall back to self.
-        Creature? pick = ctrl.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
-            .FirstOrDefault(c =>
-                c.HasSubtype(CardSubtype.Goblin) && !ReferenceEquals(c, _self))
-            ?? ctrl.Zones.Battlefield.GetCards()
-                .OfType<Creature>()
-                .FirstOrDefault(c => c.HasSubtype(CardSubtype.Goblin));
-
-        if (pick == null)
-        {
-            throw new InvalidOperationException(
-                "Sacrifice a Goblin: no Goblin found at payment time.");
-        }
-
-        ctrl.Zones.Battlefield.RemoveCard(pick);
-        ctrl.Zones.Graveyard.AddCard(pick);
-        pick.SetZone(ZoneType.Graveyard);
-        Sacrificed = pick;
-    }
-
-    /// <summary>
-    /// CR 707.2 / 613.1f — re-home this "Sacrifice a Goblin" cost onto a new
-    /// source permanent (e.g. Agatha's Soul Cauldron granting a re-sourced
-    /// activated ability via <see cref="ActivatedAbility.RebindTo"/>). When
-    /// the captured source matches <paramref name="oldSource"/>, return an
-    /// equivalent cost rooted at <paramref name="newSource"/> (the bearer) and
-    /// the bearer's controller, so the rebound ability sacrifices a Goblin the
-    /// BEARER's controller controls — never the original card's controller.
-    /// Self-eligibility ("no 'another' qualifier") follows because the new
-    /// <c>_self</c> is the bearer. Pure — the original instance is unchanged.
-    /// </summary>
-    public ICost RebindTo(object oldSource, object newSource)
+    ICost IRebindableCost.RebindTo(object oldSource, object newSource)
     {
         if (!ReferenceEquals(oldSource, _self)) return this;
         if (newSource is not Creature newSelf) return this;
-
-        var newController = newSelf.Controller ?? _controller;
-        return new SacrificeAGoblinCost(newSelf, newController);
+        return new SacrificeAGoblinCost(newSelf, newSelf.Controller ?? _controller);
     }
 }

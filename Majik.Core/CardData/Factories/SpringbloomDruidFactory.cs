@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
@@ -135,13 +136,9 @@ public static class SpringbloomDruidFactory
     {
         var agent = ctx.Agent ?? AgentRegistry.Get(player);
 
-        // Lands the controller controls and could sacrifice (CR 701.16 —
-        // "sacrifice a land" lets the controller choose which one). No land =>
-        // the "may" can't be paid, so the search never happens.
-        var sacrificeable = player.Zones.Battlefield.GetCards()
-            .Where(c => c.HasType(CardType.Land))
-            .ToList();
-        if (sacrificeable.Count == 0) return;
+        // CR 701.21a — every land the controller controls, whoever owns it.
+        // No land => the "may" can't be paid, so the search never happens.
+        if (SacrificeChoice.Eligible(player, c => c.HasType(CardType.Land)).Count == 0) return;
 
         // "you may sacrifice a land" — optional. Net +1 land is an upside so
         // the default bot accepts (BotIntent.Ramp). A remote agent overrides
@@ -154,20 +151,14 @@ public static class SpringbloomDruidFactory
             : true;
         if (!wantsToSac) return;
 
-        // Pick WHICH land to sacrifice (CR 701.16 — controller's choice).
-        ICard? sac = agent != null
-            ? await agent.ChooseFromBattlefieldAsync(player, sacrificeable, BotIntent.Ramp)
-                .ConfigureAwait(false)
-            : sacrificeable[0];
+        // Which land (CR 701.21a — the controller's choice, the shared prompt).
+        var sac = await SacrificeChoice.ChooseAsync(ctx, player, c => c.HasType(CardType.Land),
+                "Choose a land to sacrifice (search for up to two basic lands)", BotIntent.Ramp, agent: agent)
+            .ConfigureAwait(false);
         if (sac == null) return;
 
-        // CR 701.16 — move the sacrificed land Battlefield → owner's graveyard.
-        // Done directly: the generic sacrifice-cost payment is a no-op stub
-        // (same posture as Burnished Hart / Sakura-Tribe Elder).
-        var sacController = sac.Controller ?? player;
-        sacController.Zones.Battlefield.RemoveCard(sac);
-        sac.Owner!.Zones.Graveyard.AddCard(sac);
-        sac.SetZone(ZoneType.Graveyard);
+        // CR 701.16 — sacrifice (to its owner's graveyard).
+        Fx.Sacrifice(sac);
 
         // "If you do" — a land WAS sacrificed, so run the search.
         await TutorUpToTwoBasicsToBattlefieldTappedAsync(player, ctx).ConfigureAwait(false);

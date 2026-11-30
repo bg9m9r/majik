@@ -147,11 +147,8 @@ public static class BrainGorgersFactory
 
                     // "a creature of their choice" — only creatures the
                     // prompted player controls on the battlefield are legal.
-                    var creatures = player.Zones.Battlefield.GetCards()
-                        .OfType<Creature>()
-                        .Where(c => c.Zone == ZoneType.Battlefield)
-                        .Cast<ICard>()
-                        .ToList();
+                    // CR 701.21a — every creature the player controls, whoever owns it.
+                    var creatures = SacrificeChoice.Eligible(player, c => c is Creature);
 
                     if (creatures.Count == 0) continue;
 
@@ -178,17 +175,12 @@ public static class BrainGorgersFactory
                     if (!accepts) continue;
 
                     // "… a creature of their choice."
-                    var pick = await agent.ChooseFromBattlefieldAsync(
-                        player, creatures, BotIntent.None, rc.Ct).ConfigureAwait(false);
-
-                    // Validate the pick is a creature the chooser still controls;
-                    // otherwise fall back deterministically (CR 701.16).
-                    if (pick is not Creature
-                        || pick.Zone != ZoneType.Battlefield
-                        || !ReferenceEquals(pick.Controller, player))
-                    {
-                        pick = creatures[0];
-                    }
+                    // The shared sacrifice choice validates the pick; a null
+                    // answer falls back to the first eligible creature.
+                    var pick = await SacrificeChoice.ChooseAsync(
+                        rc, player, c => c is Creature,
+                        "Choose a creature to sacrifice").ConfigureAwait(false)
+                        ?? creatures[0];
 
                     // CR 701.16 — sacrifice. The sacrificing player is the
                     // permanent's controller (the prompted player).

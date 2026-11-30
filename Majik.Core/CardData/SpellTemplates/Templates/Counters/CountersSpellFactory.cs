@@ -79,23 +79,26 @@ internal static class CountersSpellFactory
 
     // "All creatures get +P/+T (or -P/-T) until end of turn" — symmetrical
     // pump/debuff. v1 stub registers per-creature PumpUntilEndOfTurnEffect
-    // for every creature on the caster's view of the battlefield. Sign-agnostic.
-    // Opponents' creatures are out of reach until SpellCastFlow exposes
-    // AllPlayers (same TODO as the wrath templates).
+    // for every creature on the battlefield, whoever controls it (#4005).
+    // Sign-agnostic.
     internal static SpellDefinition AllCreaturesPumpSpell(
-        int p, int t, Player caster) => new(
-        Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect($"all creatures {p:+#;-#;0}/{t:+#;-#;0} EOT", () =>
-        {
-            foreach (var c in caster.Zones.Battlefield.GetCards().OfType<Creature>())
+        int p, int t, Player caster, SweepDescription? who = null)
+    {
+        var named = who ?? SweepDescription.Every;
+        return new(
+            Modes: Array.Empty<string>(), HasVariableX: false,
+            TargetRequests: Array.Empty<TargetRequest>(),
+            EffectFactory: chosen => new IEffect[] { Effect.WithContext($"each {named.Text} {p:+#;-#;0}/{t:+#;-#;0} EOT", ctx =>
             {
-                if (c.ActiveEffects != null)
+                foreach (var c in named.Select(caster, chosen, ctx.Game?.TurnState))
                 {
-                    c.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(c, p, t));
+                    if (c.ActiveEffects != null)
+                    {
+                        c.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(c, p, t));
+                    }
                 }
-            }
-        }) });
+            }) });
+    }
 
     internal static SpellDefinition CreaturesYouControlPumpSpell(
         int p, int t, Player caster,
