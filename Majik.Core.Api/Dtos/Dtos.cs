@@ -127,7 +127,15 @@ public sealed record CardSnapshotDto(
     // keywords. Empty for a card with none, for a face-down permanent to a
     // player who may not look at it beyond what its face-down state grants,
     // and null only from constructions predating this field.
-    IReadOnlyList<string>? Keywords = null);
+    // #3963 — only the keywords a real-game test proves the engine enforces;
+    // the card's other printed keywords are in UnprovenKeywords instead.
+    IReadOnlyList<string>? Keywords = null,
+    // #3963 — keywords the card prints with no proof that the engine
+    // enforces them; they may work (Ward, Rebound, Living weapon, Exalted).
+    // A client shows them as printed text, not as proven keywords. Empty when
+    // every printed keyword is proven; null only from constructions
+    // predating this field.
+    IReadOnlyList<string>? UnprovenKeywords = null);
 
 public sealed record AbilityDto(string Kind, string Description, Guid? Id = null);
 

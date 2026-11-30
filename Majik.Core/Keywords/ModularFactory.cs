@@ -165,7 +165,7 @@ public static class ModularFactory
             controller: controller,
             condition: Triggers.OnDies(source),
             effects: new IEffect[] { deathEffect },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard }) { KeywordName = "Modular" };
 
         source.AddAbility(deathTrigger);
         triggers?.RegisterTriggeredAbility(deathTrigger);

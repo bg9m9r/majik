@@ -764,6 +764,15 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "unprovenKeywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
           }
         },
         "required": [
