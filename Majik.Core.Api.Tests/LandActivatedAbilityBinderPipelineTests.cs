@@ -684,8 +684,11 @@ public class LandActivatedAbilityBinderPipelineTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { bobNonbasic });
-        // Each player picks the first basic in their library (PromptOnlyAsync
-        // default). Drive the effect through the prod resolution path.
+        // Each player searches their own library, so Bob's seat answers his
+        // search (CR 701.23a; #4195): a scripted seat, not the waiting
+        // remote one. Each picks the first basic (PromptOnlyAsync default).
+        // Drive the effect through the prod resolution path.
+        facade.ReplaceBobAgent(new ScriptedAgent());
         var collected = await TargetCollection.CollectAsync(
             ability.TargetRequests, ability.Source as ICard, Ctx(facade), agent);
         ability.SetChosenTargets(collected);
