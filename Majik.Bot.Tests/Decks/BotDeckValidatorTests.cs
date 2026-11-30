@@ -21,7 +21,7 @@ namespace Majik.Bot.Tests.Decks;
 public class BotDeckValidatorTests
 {
     [Fact]
-    public async Task ExecuteAsync_AllCardsImplemented_LogsValidatedNoWarnings()
+    public async Task ExecuteAsync_AllCardsImplemented_ReportsNoMissingName()
     {
         var repo = new StubRepo(implementedAll: true);
         var logger = new CapturingLogger();
@@ -31,10 +31,33 @@ public class BotDeckValidatorTests
 
         repo.CallCount.Should().BeGreaterThan(0,
             "validator should have looked up every catalog card");
-        logger.Entries.Should().NotContain(e => e.Level == LogLevel.Warning,
-            "no card is missing, so no warning should be logged");
-        logger.Entries.Should().Contain(e =>
-            e.Level == LogLevel.Information && e.Message.Contains("validated"));
+        // #4156 — every name exists and is implemented, so nothing is reported
+        // as missing; a card the game refuses as built (this stub's entities
+        // carry no text) is reported with the game's reason, in parentheses.
+        var warning = logger.Entries.SingleOrDefault(e => e.Level == LogLevel.Warning);
+        if (warning is null)
+        {
+            logger.Entries.Should().Contain(e =>
+                e.Level == LogLevel.Information && e.Message.Contains("validated"));
+            return;
+        }
+        var details = warning.Message[(warning.Message.IndexOf("Details=", StringComparison.Ordinal) + "Details=".Length)..];
+        details.Split("; ").Should().OnlyContain(d => d.EndsWith(")", StringComparison.Ordinal),
+            "only cards the game refuses, with the reason, are reported");
+    }
+
+    /// <summary>#4156 — with the real card pool, a catalog card whose name is
+    /// implemented but which the game refuses is reported with the reason.</summary>
+    [Fact]
+    public async Task ExecuteAsync_RealPool_ReportsACardTheGameRefuses_WithTheReason()
+    {
+        var logger = new CapturingLogger();
+        var sut = new TestValidator(new EmbeddedCardRepository(), logger);
+
+        await sut.RunOnce(CancellationToken.None);
+
+        logger.Entries.Should().Contain(e => e.Level == LogLevel.Warning
+            && e.Message.Contains("Utopia Sprawl (Utopia Sprawl is not implemented in full", StringComparison.Ordinal));
     }
 
     [Fact]
