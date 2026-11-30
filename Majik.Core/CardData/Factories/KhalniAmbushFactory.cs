@@ -175,8 +175,8 @@ public static class KhalniAmbushFactory
         // CR 701.13a — read both powers up front, then apply simultaneously.
         var aPower = ca.Power;
         var bPower = cb.Power;
-        if (aPower > 0) cb.TakeDamage(aPower);
-        if (bPower > 0) ca.TakeDamage(bPower);
+        if (aPower > 0) Majik.Core.Primitives.Fx.DealDamageFrom(ca, cb, aPower);
+        if (bPower > 0) Majik.Core.Primitives.Fx.DealDamageFrom(cb, ca, bPower);
     }
 
     /// <summary>

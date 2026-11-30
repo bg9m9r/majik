@@ -44,11 +44,12 @@ public static class DismemberFactory
     public const string CardName = "Dismember";
 
     /// <summary>
-    /// Printed mana cost (the {B}{B} pips of the two phyrexian {B/P}
-    /// symbols, plus the generic {1}). The 4-life alternative (both pips
-    /// paid as life) reduces this to {1}; see <see cref="PhyrexianAlternativeCost"/>.
+    /// The printed mana cost, Phyrexian pips kept (CR 107.4f): each is paid with
+    /// mana of its colour or 2 life when the spell is cast (ManaPaymentResolver,
+    /// #3885). <see cref="PhyrexianAlternativeCost"/> is the all-life payment
+    /// as a separate cost, used only by unit tests.
     /// </summary>
-    public const string PrintedManaCost = "{1}{B}{B}";
+    public const string PrintedManaCost = "{1}{B/P}{B/P}";
 
     /// <summary>CardDef DSL — card shape only. CR 107.4f Phyrexian marker
     /// (the two {B/P} pips) is wired via <see cref="CardDefBuilder.WithKeyword"/>;

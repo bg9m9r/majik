@@ -21,10 +21,13 @@ public class DeckValidationTableTests(ITestOutputHelper output)
     /// <summary>Unproved lines per deck. Must equal the table's gap; shrink-only.</summary>
     private static readonly Dictionary<string, int> GapAllowance = new(StringComparer.Ordinal)
     {
-        // #3981: every land line in both lists proved (Burn 63 -> 40, Yawg 71 -> 48).
-        ["Burn"] = 40,
-        // #3961: Assaultron Invader lines 0-3 proved (-4).
-        ["Yawg"] = 44,
+        // #3538: binding-path proofs (main 63, -19); #3991: Skullcrack line 1 (44, -1).
+        // #3981: every land line in both lists proved in a real game (43 -> 20, -23).
+        ["Burn"] = 20,
+        // #3961: Assaultron Invader lines 0-3 proved (71, -4); #3538: seven
+        // spell lines proved (67, -7); #3991: Yawgmoth line 1, protection from Humans (60, -1).
+        // #3981: every land line proved (59 -> 36, -23).
+        ["Yawg"] = 36,
     };
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;

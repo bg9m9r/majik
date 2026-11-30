@@ -83,6 +83,11 @@ public class EventPayloadCoverageTests
     private static readonly HashSet<string> KnownEmptyPayload = new()
     {
         "AllPlayersPassedEvent",
+        // #3991 — engine-defect diagnostics (damage with no source / damage
+        // marked outside the damage funnel); raised only by an engine bug and
+        // surfaced by the test harness, so no client payload.
+        "DamageOutsideFunnelEvent",
+        "DamageWithoutSourceEvent",
         "ClassLevelUpEvent",
         "CreatureExploredEvent",
         "DayNightChangedEvent",

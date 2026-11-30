@@ -67,7 +67,7 @@ public static class SkullcrackFactory
     /// replacement bus, which every player's life gain consults (CR 119.6).
     /// </summary>
     public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
-        BuildSpellDefinition(ctx.Resolver, ctx.Replacements);
+        BuildSpellDefinition(ctx.Resolver, ctx.Replacements, ctx.Caster, ctx.Stack, ctx.EventBus);
 
     /// <summary>
     /// Build the <see cref="SpellDefinition"/> used when Skullcrack is
@@ -92,7 +92,10 @@ public static class SkullcrackFactory
     /// lifegain-prevention clause is a no-op (shape tests).</param>
     public static SpellDefinition BuildSpellDefinition(
         Func<object, object> resolver,
-        ReplacementBus? replacements = null)
+        ReplacementBus? replacements = null,
+        Player? caster = null,
+        Majik.Core.Stack.Stack? stack = null,
+        Majik.Core.Events.IEventBus? eventBus = null)
     {
         ArgumentNullException.ThrowIfNull(resolver);
 
@@ -117,15 +120,16 @@ public static class SkullcrackFactory
                             replacements.Register(new SkullcrackLifeGainBlocker());
                         }
 
-                        // "Damage can't be prevented this turn" — DEFERRED v1 no-op.
-                        // No global prevention-suppression infrastructure exists;
-                        // see XML doc comment above for the future wiring point.
+                        // "Damage can't be prevented this turn" — CR 615.12:
+                        // prevention effects are skipped for the rest of the
+                        // turn, this spell's own damage included.
+                        Majik.Core.Effects.DamageFunnel.DamageCantBePreventedThisTurn(replacements);
 
                         // 3 damage to target player or planeswalker (CR 608.2b:
                         // no-op for creature targets — only these two types are legal).
                         if (target is Player || target is Planeswalker)
                         {
-                            Fx.DealDamageAny(target, Damage);
+                            Majik.Core.CardData.SpellTemplates.Templates.Damage.DamageSpellFactory.Deal(replacements, stack, eventBus, caster, target, Damage);
                         }
                     }),
                 };

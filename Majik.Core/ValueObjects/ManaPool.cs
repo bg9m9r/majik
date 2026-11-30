@@ -193,6 +193,10 @@ public class ManaPool : IEquatable<ManaPool>
             throw new ArgumentNullException(nameof(cost));
         }
 
+        // CR 107.4f — the pool pays a Phyrexian pip with mana of its colour;
+        // paying one with life is the payment's choice, made before the pool is
+        // asked (ManaPaymentResolver: ManaCost.PayPhyrexian).
+        cost = cost.PayPhyrexian(Array.Empty<ManaColor>());
         foreach (var plain in cost.HybridResolutions())
         {
             if (CanPayPlain(plain)) return (PayPlain(plain), true);
@@ -257,6 +261,7 @@ public class ManaPool : IEquatable<ManaPool>
         {
             return false;
         }
+        cost = cost.PayPhyrexian(Array.Empty<ManaColor>()); // CR 107.4f — as Pay
         foreach (var plain in cost.HybridResolutions())
         {
             if (CanPayPlain(plain)) return true;
@@ -265,7 +270,7 @@ public class ManaPool : IEquatable<ManaPool>
     }
 
     /// <summary>Whether the pool pays a cost's plain pips (its hybrid pips are
-    /// resolved by the caller; Phyrexian pips are not charged here, #3885).</summary>
+    /// resolved by the caller; its Phyrexian pips were made coloured pips).</summary>
     private bool CanPayPlain(ManaCost cost)
     {
 

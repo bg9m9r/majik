@@ -125,16 +125,9 @@ public static class BorosReckonerFactory
                 // CR 119.2c — non-combat damage from a triggered ability.
                 Player? targetPlayer = target as Player;
                 ICard? targetCard = target as ICard;
-                eventBus?.Publish(new DamageDealtEvent(
-                    sourceCard: card,
-                    sourcePlayer: null,
-                    targetCard: targetCard,
-                    targetPlayer: targetPlayer,
-                    amount: capturedAmount,
-                    damageType: DamageType.Ability));
 
                 // Mutate state through the shared damage primitive.
-                OracleSpellBinder.DealDamage(target, capturedAmount);
+                Majik.Core.Effects.DamageFunnel.Deal(target, capturedAmount, card, events: eventBus);
 
                 // Clear captured amount so a future fire doesn't reuse it.
                 capturedAmount = 0;

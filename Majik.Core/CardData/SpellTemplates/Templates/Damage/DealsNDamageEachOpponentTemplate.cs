@@ -37,5 +37,5 @@ public sealed class DealsNDamageEachOpponentTemplate : ISpellTemplate
 
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
         DamageSpellFactory.EachOpponentLosesLifeSpell(
-            SpellTemplateHelpers.WordToInt(@params["n"]), ctx.Caster);
+            SpellTemplateHelpers.WordToInt(@params["n"]), ctx.Caster, damage: true);
 }

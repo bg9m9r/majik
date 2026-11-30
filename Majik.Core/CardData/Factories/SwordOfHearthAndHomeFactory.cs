@@ -82,11 +82,6 @@ public static class SwordOfHearthAndHomeFactory
     public const string Cost = "{3}";
     public const string EquipCost = "{2}";
 
-    private static readonly HashSet<string> BasicLandNames = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes",
-    };
-
     /// <summary>
     /// Constructs Sword of Hearth and Home with no live runtime wiring
     /// (shape / dispatcher path). Protection markers are present on the
@@ -286,7 +281,7 @@ public static class SwordOfHearthAndHomeFactory
     private static async ValueTask TutorBasicLandTappedAsync(Player player, ResolutionContext ctx)
     {
         var candidates = player.Zones.Library.GetCards()
-            .Where(c => c.HasType(CardType.Land) && BasicLandNames.Contains(c.Name))
+            .Where(c => Majik.Core.Cards.BasicLand.Is(c))
             .ToList();
 
         // CR 701.19a — prompt agent even on zero candidates so the human
