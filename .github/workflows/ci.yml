@@ -19,11 +19,13 @@ jobs:
   # never picked up and is cancelled after 24 hours, which blocks merging
   # (#3567). Reintroduce a self-hosted pool only with an availability check.
   # Timeouts: no wall-clock limits in tests (#4176); a job limit only catches a
-  # hang, set at about 1.5x the job's measured time on hosted runners.
+  # hang, set at about 1.5x the job's measured time on hosted runners
+  # (2026-11-30, run 46519605752: core-tests 6.0 min, api-tests 4.5 min,
+  # bot-server-gate 3.9 min; the whole run 6.2 min, against about 11 before).
 
   core-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 9
     permissions:
       contents: read
     steps:
@@ -52,8 +54,9 @@ jobs:
         run: dotnet test Majik.Core.Tests/Majik.Core.Tests.csproj --no-build --configuration Release --filter "Category=Scanner" --logger "console;verbosity=detailed"
 
   api-tests:
+    # 8 rather than 7: the search-bot tests of #4186 add to this job.
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 8
     permissions:
       contents: read
     steps:
@@ -88,7 +91,7 @@ jobs:
       contents: read
       issues: read
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v7
 
