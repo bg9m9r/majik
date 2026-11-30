@@ -24,7 +24,7 @@ namespace Majik.Core.Tests.CardData;
 ///
 /// Coverage:
 ///   * Identity + dispatch through <see cref="NamedCardFactory"/>.
-///   * Land-mana cap: Tron-assembled Urza's Tower normally produces {2};
+///   * Land-mana cap: Tron-assembled Urza's Tower normally produces {C}{C}{C};
 ///     with Damping Sphere on the battlefield it produces {C} (one
 ///     colourless).
 ///   * Land-mana cap: a {C}-producing basic land is unchanged when
@@ -94,16 +94,16 @@ public class DampingSphereTests
         sphere.SetZone(ZoneType.Battlefield);
 
         // Sanity baseline: WITHOUT the all-players list, Tron tower still
-        // produces {2} via the printed Func<ManaCost> ability.
+        // produces {C}{C}{C} via the printed Func<ManaCost> ability.
         var baselineAbilities =
             EffectiveManaAbilities.For(tower, layers: null, controller: _alice);
         var baseline = baselineAbilities.Single().Activate();
-        baseline.Generic.Should().Be(2, "no Damping Sphere awareness when allPlayers is null");
+        baseline.Colorless.Should().Be(3, "no Damping Sphere awareness when allPlayers is null");
 
         // Reset tap state — Tron tower is now tapped from the baseline call.
         tower.Untap();
 
-        // WITH the all-players list, the wrapper caps the {2} output to {C}.
+        // WITH the all-players list, the wrapper caps the {C}{C}{C} output to {C}.
         var cappedAbilities = EffectiveManaAbilities.For(
             tower,
             layers: null,
@@ -148,7 +148,7 @@ public class DampingSphereTests
     }
 
     [Fact]
-    public void TronTower_WithoutDampingSphere_StillTapsForTwo()
+    public void TronTower_WithoutDampingSphere_StillTapsForThree()
     {
         // Regression — when Damping Sphere is NOT in play (anywhere), the
         // cap path is inert even when allPlayers is supplied.
@@ -168,7 +168,7 @@ public class DampingSphereTests
             allPlayers: new[] { _alice, _bob });
         var produced = abilities.Single().Activate();
 
-        produced.Generic.Should().Be(2, "Tron assembled — printed {2} stands");
+        produced.Colorless.Should().Be(3, "Tron assembled — the Tower's printed {C}{C}{C} stands");
     }
 
     // ---------------------------------------------------------------------

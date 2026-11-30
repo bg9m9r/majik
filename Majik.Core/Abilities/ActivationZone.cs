@@ -10,7 +10,7 @@ namespace Majik.Core.Abilities;
 /// this card" (cycling, typecycling, channel, Faerie Macabre; CR 702.29a,
 /// 207.2c) works from its owner's hand, and "Exile this card from your
 /// graveyard" works from its owner's graveyard; an ability whose cost does not
-/// say so declares its zone (<see cref="ActivatedAbility.ActivatesFrom"/>:
+/// say so declares its zone (<see cref="ActivatedAbility.ActivatedFrom"/>:
 /// unearth, CR 702.84a). The costs themselves can only
 /// be paid from that zone; this names the zone so the priority offer and the
 /// command translation look in the right place.
@@ -21,7 +21,7 @@ public static class ActivationZone
     public static ZoneType Of(IActivatedAbility ability)
     {
         ArgumentNullException.ThrowIfNull(ability);
-        if (ability is ActivatedAbility { ActivatesFrom: { } declared }) return declared;
+        if (ability is ActivatedAbility { ActivatedFrom: { } printed }) return printed;
         foreach (var cost in ability.Costs)
         {
             if (cost is DiscardSelfCost) return ZoneType.Hand;

@@ -218,6 +218,14 @@ public class ActivatedAbility : IActivatedAbility
     public bool RebindSafe { get; init; }
 
     /// <summary>
+    /// CR 113.6 / 602.1 — the zone the ability is activated from when its text
+    /// says so but no cost names the zone ("Return this card from your
+    /// graveyard to the battlefield": Scrapheap Scrounger). Null: the zone a
+    /// cost names, else the battlefield (<see cref="ActivationZone.Of"/>).
+    /// </summary>
+    public Majik.Core.Zones.ZoneType? ActivatedFrom { get; init; }
+
+    /// <summary>
     /// #3981 — what the ability's resolution acts on, for a player choosing
     /// whether to activate it: false when resolving it now would change
     /// nothing (Ugin's Labyrinth's "return the exiled card" with nothing
@@ -237,15 +245,6 @@ public class ActivatedAbility : IActivatedAbility
     /// Preserved across <see cref="RebindTo"/>.
     /// </summary>
     public bool ExilesGraveyardCards { get; init; }
-
-    /// <summary>
-    /// CR 113.6 / 602.1 — the zone the ability is activated from when its costs
-    /// do not say so: unearth ("Return this card from your graveyard to the
-    /// battlefield", CR 702.84a) is activated from the graveyard though its
-    /// cost is only mana. Null: the zone follows from the costs
-    /// (<see cref="ActivationZone.Of"/>). Preserved across <see cref="RebindTo"/>.
-    /// </summary>
-    public Majik.Core.Zones.ZoneType? ActivatesFrom { get; init; }
 
     public ActivatedAbility(
         object source,
@@ -373,7 +372,7 @@ public class ActivatedAbility : IActivatedAbility
             damageDivision: DamageDivision)
         {
             ExilesGraveyardCards = ExilesGraveyardCards,
-            ActivatesFrom = ActivatesFrom,
+            ActivatedFrom = ActivatedFrom,
         };
 
     /// <summary>

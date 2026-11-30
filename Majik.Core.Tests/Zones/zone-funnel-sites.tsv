@@ -386,14 +386,12 @@ set-after-add	CardData/Factories/GoryosVengeanceFactory.cs	1
 set-after-add	CardData/Factories/GraspingDunesFactory.cs	1
 set-after-add	CardData/Factories/GreenSunsZenithFactory.cs	1
 set-after-add	CardData/Factories/GriefFactory.cs	1
-set-after-add	CardData/Factories/GrimLavamancerFactory.cs	1
 set-after-add	CardData/Factories/GrowthSpiralFactory.cs	1
 set-after-add	CardData/Factories/HarshScrutinyFactory.cs	1
 set-after-add	CardData/Factories/HeapedHarvestFactory.cs	1
 set-after-add	CardData/Factories/HedronArchiveFactory.cs	1
 set-after-add	CardData/Factories/HellsparkElementalFactory.cs	3
 set-after-add	CardData/Factories/HighwayRobberyFactory.cs	2
-set-after-add	CardData/Factories/HogaakFactory.cs	1
 set-after-add	CardData/Factories/HollowMarauderFactory.cs	1
 set-after-add	CardData/Factories/HopeOfGhirapurFactory.cs	1
 set-after-add	CardData/Factories/HorizonSpellbombFactory.cs	1
@@ -518,7 +516,6 @@ set-after-add	CardData/Factories/SanctumOfUginFactory.cs	1
 set-after-add	CardData/Factories/ScapeshiftFactory.cs	2
 set-after-add	CardData/Factories/ScavengerGroundsFactory.cs	1
 set-after-add	CardData/Factories/ScavengingOozeFactory.cs	1
-set-after-add	CardData/Factories/ScrapheapScroungerFactory.cs	2
 set-after-add	CardData/Factories/ScrapworkMuttFactory.cs	3
 set-after-add	CardData/Factories/SealOfCleansingFactory.cs	1
 set-after-add	CardData/Factories/SealOfFireFactory.cs	1
@@ -645,7 +642,6 @@ set-after-add	Costs/DelveAlternativeCost.cs	1
 set-after-add	Costs/DelveCost.cs	1
 set-after-add	Costs/EscapeAlternativeCost.cs	1
 set-after-add	Costs/EvokeAlternativeCost.cs	1
-set-after-add	Costs/ExileCardsFromGraveyardAdditionalCost.cs	1
 set-after-add	Costs/ExileColoredCardAlternativeCost.cs	1
 set-after-add	Costs/ExileGreenMVXAlternativeCost.cs	1
 set-after-add	Costs/ExileSelfFromGraveyardCost.cs	1

@@ -161,7 +161,7 @@ public static class ScrapworkMuttFactory
             effects: new IEffect[] { unearthEffect },
             // CR 702.84a — "Unearth only as a sorcery." ActionValidator gates
             // activation on the controller's main phase + empty stack.
-            sorcerySpeed: true) { ActivatesFrom = Majik.Core.Zones.ZoneType.Graveyard };
+            sorcerySpeed: true) { ActivatedFrom = Majik.Core.Zones.ZoneType.Graveyard };
 
         card.AddAbility(unearthAbility);
 

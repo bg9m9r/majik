@@ -244,7 +244,7 @@ public static class PriestOfFellRitesFactory
             costs: new ICost[] { new ManaCostCost(UnearthCost) },
             effects: new IEffect[] { unearthEffect },
             // CR 702.84a — "Unearth only as a sorcery."
-            sorcerySpeed: true) { ActivatesFrom = Majik.Core.Zones.ZoneType.Graveyard });
+            sorcerySpeed: true) { ActivatedFrom = Majik.Core.Zones.ZoneType.Graveyard });
     }
 
     /// <summary>

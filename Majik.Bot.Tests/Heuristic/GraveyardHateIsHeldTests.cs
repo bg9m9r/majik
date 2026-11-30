@@ -69,6 +69,7 @@ public sealed class GraveyardHateIsHeldTests
     [InlineData("Priest of Fell Rites")]
     [InlineData("Mishra's Research Desk")]
     [InlineData("Squee, Dubious Monarch")]
+    [InlineData("Scrapheap Scrounger")]
     [InlineData("Bloodghast")]
     [InlineData("Arclight Phoenix")]
     [InlineData("Vengevine")]

@@ -612,6 +612,7 @@ public sealed class GameFacade : IDisposable
                 var subject = new ManaPaymentSubject(
                     cast.Card, castFlow.PeekNextCastId(cast.Card), auto)
                 {
+                    Spend = castSpend,
                     Options = Majik.Core.Costs.ActivationMana.OptionsFor(actor, payableCost, exclude: null, castSpend, manaResolver, auto),
                     // CR 601.2g / 106.4 — the same rule as an ability's mana: an
                     // answer naming sources that cannot pay is refused and the
