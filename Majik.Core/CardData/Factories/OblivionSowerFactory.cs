@@ -217,7 +217,6 @@ public static class OblivionSowerFactory
 
             library.RemoveCard(top);
             exile.AddCard(top);
-            top.SetZone(ZoneType.Exile);
             exiled.Add(top);
         }
 
@@ -253,7 +252,6 @@ public static class OblivionSowerFactory
             {
                 exile.RemoveCard(land);
                 controller.Zones.Battlefield.AddCard(land);
-                land.SetZone(ZoneType.Battlefield);
                 land.SetController(controller);
             }
 

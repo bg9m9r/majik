@@ -281,7 +281,6 @@ set-after-add	CardData/Factories/BloodsoakedChampionFactory.cs	1
 set-after-add	CardData/Factories/BloodtitheHarvesterFactory.cs	1
 set-after-add	CardData/Factories/BoggartTrawlerFactory.cs	1
 set-after-add	CardData/Factories/BojukaBogFactory.cs	1
-set-after-add	CardData/Factories/BomatCourierFactory.cs	1
 set-after-add	CardData/Factories/BonehoardDracosaurFactory.cs	1
 set-after-add	CardData/Factories/BonnyPallClearcutterFactory.cs	1
 set-after-add	CardData/Factories/BountifulLandscapeFactory.cs	2
@@ -471,7 +470,6 @@ set-after-add	CardData/Factories/NecropotenceFactory.cs	1
 set-after-add	CardData/Factories/NeoformFactory.cs	1
 set-after-add	CardData/Factories/NihilSpellbombFactory.cs	2
 set-after-add	CardData/Factories/NikoLightOfHopeFactory.cs	3
-set-after-add	CardData/Factories/OblivionSowerFactory.cs	1
 set-after-add	CardData/Factories/OblivionStoneFactory.cs	2
 set-after-add	CardData/Factories/ObscuraStorefrontFactory.cs	2
 set-after-add	CardData/Factories/OcelotPrideFactory.cs	2
@@ -639,7 +637,6 @@ set-after-add	CardData/Factories/WrennAndSevenFactory.cs	2
 set-after-add	CardData/Factories/WrennsResolveFactory.cs	1
 set-after-add	CardData/Factories/YorionSkyNomadFactory.cs	2
 set-after-add	CardData/LandActivatedAbilityBinder.cs	5
-set-after-add	CardData/OracleActivatedAbilityBinder.cs	1
 set-after-add	CardData/OracleLandActivatedAbilityBinder.cs	4
 set-after-add	CardData/OracleLoyaltyAbilityBinder.cs	1
 set-after-add	CardData/OracleSpellBinder.cs	2
@@ -683,7 +680,6 @@ set-after-add	Keywords/PersistFactory.cs	1
 set-after-add	Keywords/SurveilAction.cs	1
 set-after-add	Keywords/UndyingFactory.cs	1
 set-after-add	Primitives/Fx.cs	2
-set-after-add	Tokens/TokenFactory.cs	3
 set-before-add	CardData/Factories/MutavaultFactory.cs	1
 set-before-add	CardData/Factories/NikoLightOfHopeFactory.cs	1
 set-before-add	CardData/Factories/RoxanneStarfallSavantFactory.cs	1
@@ -693,22 +689,10 @@ set-before-add	CardData/Factories/WeaponsManufacturingFactory.cs	1
 set-before-add	CardData/SagaBinder.cs	3
 set-before-add	Effects/ManifestEffect.cs	1
 set-before-add	Effects/ReturnAsAuraOnDeathEffect.cs	1
-set-before-add	Tokens/TokenFactory.cs	3
-set-unpaired	CardData/Factories/AmpedRaptorFactory.cs	1
-set-unpaired	CardData/Factories/BedlamRevelerFactory.cs	1
-set-unpaired	CardData/Factories/BomatCourierFactory.cs	1
-set-unpaired	CardData/Factories/MabelHeirToCragflameFactory.cs	1
-set-unpaired	CardData/Factories/OblivionSowerFactory.cs	1
-set-unpaired	CardData/Factories/PsychicFrogFactory.cs	1
-set-unpaired	CardData/Factories/SowingMycospawnFactory.cs	1
-set-unpaired	CardData/Factories/TibaltsTrickeryFactory.cs	1
 set-unpaired	CardData/OracleActivatedAbilityBinder.cs	1
-set-unpaired	Keywords/CascadeAction.cs	1
-set-unpaired	Keywords/MillAction.cs	1
 set-unpaired	Rules/Sba/Checks/AttachmentLegalityCheck.cs	1
 set-unpaired	Rules/Sba/Checks/BattleDestroyedCheck.cs	1
 set-unpaired	Rules/Sba/Checks/CreatureDeathCheck.cs	1
 set-unpaired	Rules/Sba/Checks/LegendRuleCheck.cs	1
 set-unpaired	Rules/Sba/Checks/PlaneswalkerDeathCheck.cs	1
 set-unpaired	Rules/Sba/Checks/SagaSacrificedCheck.cs	1
-set-unpaired	Tokens/TokenFactory.cs	1

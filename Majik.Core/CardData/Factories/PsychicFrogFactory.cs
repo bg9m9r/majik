@@ -222,7 +222,6 @@ public static class PsychicFrogFactory
                     var toExile = graveyard[i];
                     controller.Zones.Graveyard.RemoveCard(toExile);
                     controller.Zones.Exile.AddCard(toExile);
-                    if (toExile is Card concrete) concrete.SetZone(ZoneType.Exile);
                 }
 
                 // CR 514.2 — "gains flying until end of turn": a Layer-6 grant
