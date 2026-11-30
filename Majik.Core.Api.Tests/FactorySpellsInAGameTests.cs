@@ -110,6 +110,10 @@ public partial class FactorySpellsInAGameTests
         /// <summary>With <see cref="Activate"/>: a planeswalker's loyalty
         /// ability (CR 606), activated with <see cref="ActivateLoyaltyAbilityCommand"/>.</summary>
         public bool Loyalty { get; init; }
+        /// <summary>Activate the permanent's mana ability that adds this
+        /// colour ("B"), with priority (CR 605.3a), instead of casting it; set
+        /// <see cref="From"/> to the battlefield.</summary>
+        public string? ManaColor { get; init; }
     }
 
     private sealed class Table
@@ -325,7 +329,10 @@ public partial class FactorySpellsInAGameTests
                     answer = new ChoiceCommand(view.Kind, ordered.Take(view.Min).Select(c => c.InstanceId).ToList());
                 }
                 else if (seat.DeclineChoices)
-                    answer = new ChoiceCommand(view.Kind, Array.Empty<Guid>());
+                    // A choice made while paying a cost offers Cancel (CR 732.1).
+                    answer = Expects(nameof(CancelCastCommand))
+                        ? new CancelCastCommand { PlayerId = me.Id }
+                        : new ChoiceCommand(view.Kind, Array.Empty<Guid>());
                 else
                 {
                     var pool = p.Candidates ?? Array.Empty<CardSnapshotDto>();
@@ -335,6 +342,9 @@ public partial class FactorySpellsInAGameTests
                     answer = new ChoiceCommand(view.Kind, chosen);
                 }
             }
+            else if (Expects(nameof(ChooseScryCommand)))
+                // CR 701.22 — scry: keep every card on top.
+                answer = new ChooseScryCommand((p.ScryView ?? Array.Empty<CardSnapshotDto>()).Select(c => c.InstanceId).ToList(), Array.Empty<Guid>());
             else if (Expects(nameof(ChooseLibraryPickCommand)))
             {
                 var pool = p.Candidates ?? p.LibraryView ?? Array.Empty<CardSnapshotDto>();
@@ -373,6 +383,13 @@ public partial class FactorySpellsInAGameTests
                             step = s;
                             done.Add(s);
                             answer = new PlayLandCommand(card.InstanceId);
+                            break;
+                        }
+                        if (s.ManaColor is { } manaColor)
+                        {
+                            step = s;
+                            done.Add(s);
+                            answer = new ActivateManaAbilityCommand(card.InstanceId, manaColor);
                             break;
                         }
                         if (s.Activate)
@@ -454,7 +471,7 @@ public partial class FactorySpellsInAGameTests
         foreach (var s in steps.Where(s => s.Expected))
         {
             done.Should().Contain(s, $"the script cast {s.Card} (prompts: {string.Join(" | ", seen.TakeLast(10))})");
-            if (!s.PlayLand && !s.Activate) t.Cast.Should().Contain(s.CastName ?? s.Card, $"{s.CastName ?? s.Card} was cast (SpellCastEvent)");
+            if (!s.PlayLand && !s.Activate && s.ManaColor is null) t.Cast.Should().Contain(s.CastName ?? s.Card, $"{s.CastName ?? s.Card} was cast (SpellCastEvent)");
         }
         return done;
     }

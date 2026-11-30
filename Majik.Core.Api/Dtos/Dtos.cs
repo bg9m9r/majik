@@ -135,7 +135,21 @@ public sealed record CardSnapshotDto(
     // A client shows them as printed text, not as proven keywords. Empty when
     // every printed keyword is proven; null only from constructions
     // predating this field.
-    IReadOnlyList<string>? UnprovenKeywords = null);
+    IReadOnlyList<string>? UnprovenKeywords = null,
+    // #4118 — the rest of the card's characteristics (CR 109.3), as the
+    // layers currently have them on the battlefield (CR 613) and as printed
+    // elsewhere: its colours ("White", "Blue", "Black", "Red", "Green"; empty
+    // when colourless, CR 105.2c), its supertypes ("Legendary", "Basic", ...)
+    // and subtypes ("Human", "Cleric", "Forest", ...), its mana value (CR
+    // 202.3) and, for a planeswalker, its loyalty (CR 306.5b: the loyalty
+    // counters on the battlefield, the printed loyalty elsewhere). Null only
+    // from constructions predating these fields, and for a face-down
+    // permanent to a player who may not look at it (CR 708.2).
+    IReadOnlyList<string>? Colors = null,
+    IReadOnlyList<string>? Supertypes = null,
+    IReadOnlyList<string>? Subtypes = null,
+    int? ManaValue = null,
+    int? Loyalty = null);
 
 public sealed record AbilityDto(string Kind, string Description, Guid? Id = null);
 
@@ -183,7 +197,11 @@ public sealed record StackObjectDto(
     // CR 603.3, so it cannot carry the entry id; this field is the link).
     // Activated: the activated ability's id as listed on its card
     // (AbilityDto.Id), not the stack copy's. Null for a spell.
-    Guid? AbilityId = null);
+    Guid? AbilityId = null,
+    // #4118 — a spell's card (CR 112.1, 601.2a): its characteristics on the
+    // stack, as for any card. Null for an ability, and for a spell of a
+    // face-down card to a player who may not look at it.
+    CardSnapshotDto? Card = null);
 
 /// <summary>A reference to a chosen target. <see cref="Kind"/> is "Card"
 /// (<see cref="Id"/> = the card's InstanceId), "Player" (the player id) or
@@ -622,6 +640,18 @@ public sealed record AttackerBlockRuleDto(
 /// <param name="LifeTotal">The paying player's life total, for the life choice
 /// (CR 119.4: N life can be paid only with N or more). Null when the cost has
 /// no Phyrexian pip.</param>
+/// <param name="AutoPayCosts">#4075 — when auto-pay is available but must use a
+/// source with a cost beyond tapping (life, damage, mana), one line per such
+/// source ("Auto-pay will pay 1 life for Sunbaked Canyon"), to show before the
+/// player answers; empty when auto-pay uses only free sources. Null when the
+/// seat was not given the list, and when auto-pay is unavailable.
+/// <para>The principle behind it and <paramref name="AutoPayUnavailableReason"/>:
+/// auto-pay never spends a person's life silently. Where the person has a real
+/// choice between mana and life (a Phyrexian pip, #4042), auto-pay is
+/// unavailable and the person chooses (<c>NeedsChoice</c>); where the only
+/// alternative to paying a cost is not to pay (Sunbaked Canyon when nothing
+/// else makes {R}), auto-pay is available and announces the cost here first.
+/// When both apply, unavailable wins: this list is then null.</para></param>
 public sealed record ManaPaymentViewDto(
     Guid? StackEntryId,
     Guid SourceCardId,
@@ -632,7 +662,8 @@ public sealed record ManaPaymentViewDto(
     IReadOnlyList<ManaSourceOptionDto>? PayableSources = null,
     ManaPaymentProblemDto? AutoPayUnavailableReason = null,
     IReadOnlyList<string>? PhyrexianPips = null,
-    int? LifeTotal = null);
+    int? LifeTotal = null,
+    IReadOnlyList<string>? AutoPayCosts = null);
 
 
 /// <summary>#3916 — a permanent a mana prompt accepts as a source
