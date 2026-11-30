@@ -465,7 +465,7 @@ GoryoVengeance	sideboard	Force of Negation	2	works
 GoryoVengeance	sideboard	Prismatic Ending	2	works	
 GoryoVengeance	sideboard	Surgical Extraction	2	works	
 GoryoVengeance	sideboard	Thoughtseize	2	works	
-GrixisReanimator	main	Abhorrent Oculus	3	missing ability	line 1 As an additional cost to cast this spell, exile six cards...
+GrixisReanimator	main	Abhorrent Oculus	3	cannot be cast	not offered as a cast with mana and targets available
 GrixisReanimator	main	Archon of Cruelty	4	works	
 GrixisReanimator	main	Bitter Triumph	1	works	
 GrixisReanimator	main	Blood Crypt	1	works	
@@ -706,7 +706,7 @@ RubyStorm	sideboard	Grapeshot	1	cannot tell	line 2 Storm
 RubyStorm	sideboard	Pyroclasm	2	works	
 RubyStorm	sideboard	Pyromancer Ascension	1	works	
 RubyStorm	sideboard	Roiling Vortex	2	works	
-SultaiMidrange	main	Abhorrent Oculus	4	missing ability	line 1 As an additional cost to cast this spell, exile six cards...
+SultaiMidrange	main	Abhorrent Oculus	4	cannot be cast	not offered as a cast with mana and targets available
 SultaiMidrange	main	Birthing Ritual	4	works	
 SultaiMidrange	main	Boseiju, Who Endures	1	works	
 SultaiMidrange	main	Breeding Pool	1	works	

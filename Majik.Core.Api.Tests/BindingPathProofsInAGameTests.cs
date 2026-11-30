@@ -13,7 +13,9 @@ namespace Majik.Core.Api.Tests;
 /// template matched only part of their text, so they now bind by their own
 /// factory definition. Each printed line is proved in a real game: every
 /// target kind of "target player or planeswalker", each mode, each
-/// condition with its negative case, and the cost and timing (line 0).
+/// condition with its negative case, and the cost and timing. Line 0 is
+/// claimed only by <see cref="Majik.Core.Api.Tests.DeckValidation.CharacteristicsInAGameTests"/>
+/// (#4118); the characteristics tests here check the timing on top of it.
 /// </summary>
 public partial class FactorySpellsInAGameTests
 {
@@ -60,7 +62,6 @@ public partial class FactorySpellsInAGameTests
     // ---------------------------------------------------------------- Boros Charm
 
     [Fact]
-    [Validates("Boros Charm", 0)]
     public Task BorosCharm_Characteristics_RedAndWhite_AnInstant() =>
         ProveCost("Boros Charm", [CardSubtype.Mountain, CardSubtype.Plains],
             [[CardSubtype.Mountain, CardSubtype.Mountain], [CardSubtype.Plains, CardSubtype.Plains], [CardSubtype.Mountain]],
@@ -157,7 +158,6 @@ public partial class FactorySpellsInAGameTests
     // ---------------------------------------------------------------- Brotherhood's End
 
     [Fact]
-    [Validates("Brotherhood's End", 0)]
     public Task BrotherhoodsEnd_Characteristics_OneAndTwoRed_ASorcery() =>
         ProveCost("Brotherhood's End", [CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Plains],
             [[CardSubtype.Mountain, CardSubtype.Plains, CardSubtype.Plains], [CardSubtype.Mountain, CardSubtype.Mountain]],
@@ -200,7 +200,6 @@ public partial class FactorySpellsInAGameTests
     // ---------------------------------------------------------------- Fatal Push
 
     [Fact]
-    [Validates("Fatal Push", 0)]
     public Task FatalPush_Characteristics_OneBlack_AnInstant() =>
         ProveSpellCharacteristics("Fatal Push", CardSubtype.Swamp, CardSubtype.Forest, 1, instant: true, ["Grizzly Bears"]);
 
@@ -263,7 +262,6 @@ public partial class FactorySpellsInAGameTests
     // ---------------------------------------------------------------- Green Sun's Zenith
 
     [Fact]
-    [Validates("Green Sun's Zenith", 0)]
     public Task GreenSunsZenith_Characteristics_XAndGreen_ASorcery() =>
         ProveSpellCharacteristics("Green Sun's Zenith", CardSubtype.Forest, CardSubtype.Swamp, 1, instant: false, []);
 
@@ -302,7 +300,6 @@ public partial class FactorySpellsInAGameTests
     // ---------------------------------------------------------------- Lava Spike
 
     [Fact]
-    [Validates("Lava Spike", 0)]
     public Task LavaSpike_Characteristics_OneRed_ASorcery() =>
         ProveSpellCharacteristics("Lava Spike", CardSubtype.Mountain, CardSubtype.Island, 1, instant: false, []);
 
@@ -336,7 +333,6 @@ public partial class FactorySpellsInAGameTests
     // ---------------------------------------------------------------- Nature's Claim
 
     [Fact]
-    [Validates("Nature's Claim", 0)]
     public Task NaturesClaim_Characteristics_OneGreen_AnInstant() =>
         ProveSpellCharacteristics("Nature's Claim", CardSubtype.Forest, CardSubtype.Swamp, 1, instant: true, ["Mind Stone"]);
 
@@ -361,7 +357,6 @@ public partial class FactorySpellsInAGameTests
     // ---------------------------------------------------------------- Path to Exile
 
     [Fact]
-    [Validates("Path to Exile", 0)]
     public Task PathToExile_Characteristics_OneWhite_AnInstant() =>
         ProveSpellCharacteristics("Path to Exile", CardSubtype.Plains, CardSubtype.Island, 1, instant: true, ["Grizzly Bears"]);
 
@@ -416,7 +411,6 @@ public partial class FactorySpellsInAGameTests
     // ---------------------------------------------------------------- Searing Blaze
 
     [Fact]
-    [Validates("Searing Blaze", 0)]
     public Task SearingBlaze_Characteristics_TwoRed_AnInstant() =>
         ProveCost("Searing Blaze", [CardSubtype.Mountain, CardSubtype.Mountain],
             [[CardSubtype.Mountain, CardSubtype.Plains]], instant: true, ["Grizzly Bears"]);
@@ -595,7 +589,6 @@ public partial class FactorySpellsInAGameTests
     // ---------------------------------------------------------------- Skullcrack
 
     [Fact]
-    [Validates("Skullcrack", 0)]
     public Task Skullcrack_Characteristics_OneAndRed_AnInstant() =>
         ProveSpellCharacteristics("Skullcrack", CardSubtype.Mountain, CardSubtype.Island, 2, instant: true, []);
 
@@ -629,7 +622,6 @@ public partial class FactorySpellsInAGameTests
     // ---------------------------------------------------------------- Smash to Smithereens
 
     [Fact]
-    [Validates("Smash to Smithereens", 0)]
     public Task SmashToSmithereens_Characteristics_OneAndRed_AnInstant() =>
         ProveSpellCharacteristics("Smash to Smithereens", CardSubtype.Mountain, CardSubtype.Island, 2, instant: true, ["Mind Stone"]);
 

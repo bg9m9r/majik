@@ -193,7 +193,7 @@ public class YawgmothsBargainTests : IDisposable
     }
 
     [Fact]
-    public void Activation_DoesNothing_WhenBargainHasLeftTheBattlefield()
+    public void Activation_StillDraws_WhenBargainHasLeftTheBattlefield()
     {
         var top = new Card("Top", "");
         _alice.Zones.Library.AddCard(top);
@@ -205,10 +205,9 @@ public class YawgmothsBargainTests : IDisposable
 
         foreach (var e in ability.Effects) e.Execute();
 
-        _alice.Zones.Hand.GetCards().Should().BeEmpty(
-            "the effect guards on the source being on the battlefield (CR 113.6)");
-        _alice.Zones.Library.GetCards().Should().Contain(top);
-        top.Zone.Should().Be(ZoneType.Library);
+        // #4089 — an activated ability resolves without its source (CR 113.7a).
+        _alice.Zones.Hand.GetCards().Should().Contain(top, "the ability resolves even if its source has left (CR 113.7a)");
+        top.Zone.Should().Be(ZoneType.Hand);
     }
 
     [Fact]

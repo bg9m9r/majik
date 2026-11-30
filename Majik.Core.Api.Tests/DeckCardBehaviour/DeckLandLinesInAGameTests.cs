@@ -11,9 +11,10 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 
 /// <summary>
 /// #3981 — every printed line of the lands in the Yawgmoth and Burn lists, in
-/// real games with the deck-built card played from the hand (CR 305.1): what
-/// it is (line 0: a land, its types, no mana cost), how it enters, and each
-/// ability, with the case where it must not work.
+/// real games with the deck-built card played from the hand (CR 305.1): how
+/// it enters and each ability, with the case where it must not work. Line 0
+/// (what it is) is the characteristics proof's (#4118); these tests still
+/// check it in passing.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 public sealed class DeckLandLinesInAGameTests
@@ -118,9 +119,6 @@ public sealed class DeckLandLinesInAGameTests
     // ------------------------------------------------------------------
 
     [Theory]
-    [Validates("Forest", 0)]
-    [Validates("Swamp", 0)]
-    [Validates("Mountain", 0)]
     [InlineData("Forest", "Llanowar Elves")]
     [InlineData("Swamp", "Duress")]
     [InlineData("Mountain", "Lightning Bolt")]
@@ -137,9 +135,6 @@ public sealed class DeckLandLinesInAGameTests
     }
 
     [Theory]
-    [Validates("Forest", 0)]
-    [Validates("Swamp", 0)]
-    [Validates("Mountain", 0)]
     [InlineData("Forest", "Duress")]
     [InlineData("Swamp", "Llanowar Elves")]
     [InlineData("Mountain", "Llanowar Elves")]
@@ -165,13 +160,13 @@ public sealed class DeckLandLinesInAGameTests
     };
 
     [Theory]
-    [Validates("Misty Rainforest", 0)][Validates("Misty Rainforest", 1)]
-    [Validates("Verdant Catacombs", 0)][Validates("Verdant Catacombs", 1)]
-    [Validates("Windswept Heath", 0)][Validates("Windswept Heath", 1)]
-    [Validates("Arid Mesa", 0)][Validates("Arid Mesa", 1)]
-    [Validates("Bloodstained Mire", 0)][Validates("Bloodstained Mire", 1)]
-    [Validates("Scalding Tarn", 0)][Validates("Scalding Tarn", 1)]
-    [Validates("Wooded Foothills", 0)][Validates("Wooded Foothills", 1)]
+    [Validates("Misty Rainforest", 1)]
+    [Validates("Verdant Catacombs", 1)]
+    [Validates("Windswept Heath", 1)]
+    [Validates("Arid Mesa", 1)]
+    [Validates("Bloodstained Mire", 1)]
+    [Validates("Scalding Tarn", 1)]
+    [Validates("Wooded Foothills", 1)]
     [MemberData(nameof(Fetches))]
     public async Task AFetchLand_PaysOneLife_SacrificesItself_AndPutsALandOfItsTypesOntoTheBattlefieldUntapped(
         string fetch, string finds, string _)
@@ -216,8 +211,6 @@ public sealed class DeckLandLinesInAGameTests
     // ------------------------------------------------------------------
 
     [Theory]
-    [Validates("Overgrown Tomb", 0)]
-    [Validates("Sacred Foundry", 0)]
     [Validates("Sacred Foundry", 1)]
     [InlineData("Overgrown Tomb", "Llanowar Elves", CardSubtype.Swamp, CardSubtype.Forest)]
     [InlineData("Overgrown Tomb", "Duress", CardSubtype.Swamp, CardSubtype.Forest)]
@@ -268,8 +261,6 @@ public sealed class DeckLandLinesInAGameTests
     }
 
     [Theory]
-    [Validates("Underground Mortuary", 0)]
-    [Validates("Elegant Parlor", 0)]
     [InlineData("Underground Mortuary", "Llanowar Elves", CardSubtype.Swamp, CardSubtype.Forest)]
     [InlineData("Underground Mortuary", "Duress", CardSubtype.Swamp, CardSubtype.Forest)]
     [InlineData("Elegant Parlor", "Lightning Bolt", CardSubtype.Mountain, CardSubtype.Plains)]
@@ -300,7 +291,6 @@ public sealed class DeckLandLinesInAGameTests
     }
 
     [Theory]
-    [Validates("Inspiring Vantage", 0)]
     [Validates("Inspiring Vantage", 2)]
     [InlineData("Lightning Bolt")]
     [InlineData("Savannah Lions")]
@@ -325,7 +315,6 @@ public sealed class DeckLandLinesInAGameTests
     // ------------------------------------------------------------------
 
     [Fact]
-    [Validates("Boseiju, Who Endures", 0)]
     [Validates("Boseiju, Who Endures", 1)]
     public async Task Boseiju_IsALegendaryLand_ThatTapsForGreen()
     {
@@ -375,7 +364,6 @@ public sealed class DeckLandLinesInAGameTests
     // ------------------------------------------------------------------
 
     [Fact]
-    [Validates("Dryad Arbor", 0)]
     public async Task DryadArbor_IsAGreenOneOneLandCreature_PlayedAsALand_WithSummoningSickness()
     {
         var r = await PlayThenCast("Dryad Arbor", "Llanowar Elves", turns: 3);
@@ -395,7 +383,6 @@ public sealed class DeckLandLinesInAGameTests
     // ------------------------------------------------------------------
 
     [Theory]
-    [Validates("Spymaster's Vault", 0)]
     [Validates("Spymaster's Vault", 1)]
     [InlineData(new string[0], true)]
     [InlineData(new[] { "Forest" }, true)]
@@ -511,7 +498,6 @@ public sealed class DeckLandLinesInAGameTests
     // ------------------------------------------------------------------
 
     [Fact]
-    [Validates("Wastewood Verge", 0)]
     [Validates("Wastewood Verge", 1)]
     public async Task WastewoodVerge_TapsForGreen()
     {
@@ -543,7 +529,6 @@ public sealed class DeckLandLinesInAGameTests
     // ------------------------------------------------------------------
 
     [Fact]
-    [Validates("Barbarian Ring", 0)]
     [Validates("Barbarian Ring", 1)]
     public async Task BarbarianRing_TapsForRed_AndDealsOneDamageToAlice()
     {
@@ -584,7 +569,6 @@ public sealed class DeckLandLinesInAGameTests
     // ------------------------------------------------------------------
 
     [Fact]
-    [Validates("Sunbaked Canyon", 0)]
     [Validates("Sunbaked Canyon", 2)]
     public async Task SunbakedCanyon_SacrificesToDrawACard()
     {

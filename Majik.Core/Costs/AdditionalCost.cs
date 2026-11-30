@@ -329,7 +329,7 @@ public class AdditionalCost : ICost, IBusAwareCost
                     // is the sacrificing player. Publish AFTER the move so a
                     // payoff that reads the sacrificed card finds it in the
                     // graveyard (mirrors Fx.Sacrifice's bus-aware overload).
-                    eventBus?.Publish(new PermanentSacrificedEvent(sac, player, wasToken));
+                    (eventBus ?? EventBusRegistry.Get(player))?.Publish(new PermanentSacrificedEvent(sac, player, wasToken));
                 }
                 break;
 

@@ -54,6 +54,8 @@ public static partial class PartialTemplateBinds
     public static string? Reason(string? name)
     {
         if (name is null) return null;
+        // #4014 — a spell bound without its printed additional cost (#4147).
+        if (UnchargedAdditionalCosts.Reason(name) is { } uncharged) return uncharged;
         if (Implemented.TryGetValue(name, out var b) || BuiltInDeck.TryGetValue(name, out b))
             return $"bound by a template that drops \"{b.DroppedText}\" (#{b.Issue})";
         return UnimplementedNames.Contains(name) ? "bound by a template that drops part of its text (#3538)" : null;

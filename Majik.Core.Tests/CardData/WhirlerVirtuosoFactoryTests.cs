@@ -176,11 +176,9 @@ public class WhirlerVirtuosoFactoryTests
     }
 
     [Fact]
-    public void WhirlerVirtuoso_Activation_NoOpWhenNotOnBattlefield()
+    public void WhirlerVirtuoso_Activation_StillResolvesWhenTheSourceHasLeft()
     {
-        // CR 603.6c — leaves-the-battlefield exception: Whirler's
-        // activated ability requires the source on the battlefield to
-        // mint the token. v1 closure short-circuits when zone != BF.
+        // CR 113.7a, 603.6a — the ability resolves even if its source has left (#3998).
         var alice = new Player("Alice", 20);
         var card = WhirlerVirtuosoFactory.Create(alice);
         // Card not on battlefield (still in hand sentinel).
@@ -192,6 +190,6 @@ public class WhirlerVirtuosoFactoryTests
         alice.Zones.Battlefield.GetCards()
             .OfType<Creature>()
             .Where(c => c.Name == "Thopter")
-            .Should().BeEmpty("no token when Whirler isn't on the battlefield");
+            .Should().HaveCount(1, "the ability still resolves (CR 113.7a)");
     }
 }

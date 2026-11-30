@@ -258,7 +258,7 @@ public static class FullGameGateRunner
     /// with async state machines and closures folded back to their method.</summary>
     public static string TopEngineFrame(Exception ex)
     {
-        foreach (var frame in new StackTrace(ex, false).GetFrames())
+        foreach (var frame in Majik.Core.Game.EngineDiagnostics.Origin(ex).GetFrames())
         {
             var method = frame.GetMethod();
             var type = method?.DeclaringType;
