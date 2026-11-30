@@ -123,6 +123,9 @@ public static class SublimeArchangelFactory
         TriggerManager? triggers,
         Func<IReadOnlyList<Creature>>? attackingCreaturesSource)
     {
+        // #4218 — attackers are read from the game's combat as the trigger
+        // resolves (CR 508.1); the dispatcher builds the card with no source.
+        attackingCreaturesSource ??= Majik.Core.Combat.LiveCombat.AttackingCreatures;
         ArgumentNullException.ThrowIfNull(owner);
 
         // Stats, Angel subtype, and Flying come from the JSON definition.
@@ -177,6 +180,9 @@ public static class SublimeArchangelFactory
         Player controller,
         Func<IReadOnlyList<Creature>>? attackingCreaturesSource)
     {
+        // #4218 — attackers are read from the game's combat as the trigger
+        // resolves (CR 508.1); the dispatcher builds the card with no source.
+        attackingCreaturesSource ??= Majik.Core.Combat.LiveCombat.AttackingCreatures;
         var exaltedEffect = new Effect(
             "Sublime Archangel Exalted: +1/+1 EOT when a creature attacks alone",
             () =>
