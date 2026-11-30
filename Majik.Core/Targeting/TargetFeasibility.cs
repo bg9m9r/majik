@@ -61,6 +61,17 @@ public static class TargetFeasibility
                 var distinct = mine.Concat(theirs).Distinct(ReferenceEqualityComparer.Instance).Count();
                 if (distinct < requests[i].MinTargets + requests[other].MinTargets) return false;
             }
+            // CR 601.2c — "target creature that player controls": some legal
+            // pick for the earlier request controls enough of this one's.
+            if (requests[i].ControlledByRequest is { } by && by >= 0 && by < i && requests[i].MinTargets > 0)
+            {
+                var mine = TargetCollection.ResolveLivePool(requests[i], ctx, synthesizeWhenEmpty: true);
+                var theirs = TargetCollection.ResolveLivePool(requests[by], ctx, synthesizeWhenEmpty: true);
+                var any = theirs.Select(TargetCollection.ControllerNamedBy).Where(p => p != null).Any(p =>
+                    mine.Count(c => c is Majik.Core.Cards.Permanent perm
+                        && ReferenceEquals(perm.Controller ?? perm.Owner, p)) >= requests[i].MinTargets);
+                if (!any) return false;
+            }
         }
         return true;
     }

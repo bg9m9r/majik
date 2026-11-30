@@ -70,11 +70,6 @@ public static class VeteranExplorerFactory
     public const int Toughness = 2;
     public const int MaxLandsPerPlayer = 2;
 
-    /// <summary>Basic land names per CR 305.6.</summary>
-    private static readonly HashSet<string> BasicLandNames =
-        new(StringComparer.OrdinalIgnoreCase)
-        { "Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes" };
-
     /// <summary>
     /// Shape-only overload — attaches the dies trigger to the card without
     /// registering with a <see cref="TriggerManager"/>. The trigger's
@@ -174,7 +169,7 @@ public static class VeteranExplorerFactory
         for (var i = 0; i < MaxLandsPerPlayer; i++)
         {
             var candidates = player.Zones.Library.GetCards()
-                .Where(c => c.HasType(CardType.Land) && BasicLandNames.Contains(c.Name))
+                .Where(c => Majik.Core.Cards.BasicLand.Is(c))
                 .ToList();
             if (candidates.Count == 0) break;
 
