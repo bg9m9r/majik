@@ -17,38 +17,73 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 [Trait("Category", "DeckCardBehaviour")]
 public sealed class DamageFunnelInAGameTests
 {
-    /// <summary>Alice casts Surge of Salvation ("prevent all damage that black
-    /// and/or red sources would deal to ... permanents you control this
-    /// turn"). Bob then casts Fiery Cannonade (red, 2 damage to each creature
-    /// that isn't a Pirate): Alice's Grizzly Bears takes none, Bob's Savannah
-    /// Lions dies. The sweeper's source is Fiery Cannonade.</summary>
+    /// <summary>In Bob's main phase Alice casts Endure ("Prevent all damage
+    /// that would be dealt to you and permanents you control this turn"), an
+    /// instant. Bob then casts Prey Upon:
+    /// his Grizzly Bears fights Alice's Savannah Lions. The Bears' 2 damage to
+    /// the Lions is prevented; the Lions' 2 damage to the Bears is dealt (the
+    /// control). Fight damage's source is the fighting creature (CR 701.12a).</summary>
     [Fact]
-    public async Task ASweepersDamage_ToACreature_IsPreventedByAShield()
+    public async Task AFightsDamage_ToACreature_IsPreventedByAShield()
     {
         var t = LiveTable.Create(
-            new Seat(Hand: new[] { "Surge of Salvation" }, Battlefield: new[] { "Plains", "Grizzly Bears" }),
-            new Seat(Hand: new[] { "Fiery Cannonade" }, Battlefield: new[] { "Mountain", "Mountain", "Mountain", "Savannah Lions" }));
-        var surge = t.In(t.Alice, ZoneType.Hand, "Surge of Salvation");
-        var cannonade = t.In(t.Bob, ZoneType.Hand, "Fiery Cannonade");
-        var bears = (Creature)t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
-        var lions = t.In(t.Bob, ZoneType.Battlefield, "Savannah Lions");
-        var cannonadeCast = false;
+            new Seat(Hand: new[] { "Endure" }, Battlefield: new[] { "Plains", "Plains", "Plains", "Plains", "Plains", "Savannah Lions" }),
+            new Seat(Hand: new[] { "Prey Upon" }, Battlefield: new[] { "Forest", "Grizzly Bears" }));
+        var endure = t.In(t.Alice, ZoneType.Hand, "Endure");
+        var prey = t.In(t.Bob, ZoneType.Hand, "Prey Upon");
+        var lions = (Creature)t.In(t.Alice, ZoneType.Battlefield, "Savannah Lions");
+        var bears = t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears");
+        t.TargetOrder.Enqueue(bears.InstanceId);
+        t.TargetOrder.Enqueue(lions.InstanceId);
+        var endureCast = false;
+        var preyCast = false;
+
+        GameCommand? Alice(PromptDto p)
+        {
+            if (endureCast || t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            endureCast = true;
+            return LiveTable.Cast(endure);
+        }
 
         GameCommand? Bob(PromptDto p)
         {
-            if (cannonadeCast || !t.AliceTurn || !t.IsMain || t.StackCount > 0 || surge.Zone != ZoneType.Graveyard) return null;
-            cannonadeCast = true;
-            return LiveTable.Cast(cannonade);
+            if (preyCast || t.AliceTurn || !t.IsMain || t.StackCount > 0 || endure.Zone != ZoneType.Graveyard) return null;
+            preyCast = true;
+            return LiveTable.Cast(prey);
         }
 
-        await t.RunAsync(t.InMain(() => LiveTable.Cast(surge)), Bob);
+        await t.RunAsync(Alice, Bob, maxTurns: 2);
 
         t.Problems.Should().BeEmpty();
-        cannonadeCast.Should().BeTrue();
-        cannonade.Zone.Should().Be(ZoneType.Graveyard, "Fiery Cannonade resolved");
-        lions.Zone.Should().Be(ZoneType.Graveyard, "the shield covers only Alice's permanents");
-        bears.Zone.Should().Be(ZoneType.Battlefield);
-        bears.Damage.Should().Be(0, "a red source's damage to Alice's creature is prevented (CR 615)");
+        preyCast.Should().BeTrue();
+        t.TargetOrder.Should().BeEmpty("Prey Upon's two targets were Bob's Bears and Alice's Lions");
+        prey.Zone.Should().Be(ZoneType.Graveyard, "Prey Upon resolved");
+        bears.Zone.Should().Be(ZoneType.Graveyard, "the Lions' fight damage to Bob's Bears is dealt");
+        lions.Zone.Should().Be(ZoneType.Battlefield, "the Bears' fight damage to Alice's Lions is prevented (CR 615)");
+        lions.Damage.Should().Be(0);
+    }
+
+    /// <summary>Alice casts Endure, then Lightning Bolt at Bob's Bonecrusher
+    /// Giant. Bonecrusher's "becomes the target of a spell" trigger deals 2
+    /// damage to Alice, which is prevented. Bolt's 3 damage kills Bonecrusher
+    /// (the control).</summary>
+    [Fact]
+    public async Task ABecomesTargetTriggersDamage_ToAPlayer_IsPreventedByAShield()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: new[] { "Endure", "Lightning Bolt" }, Battlefield: new[] { "Plains", "Plains", "Plains", "Plains", "Plains", "Mountain" }),
+            new Seat(Battlefield: new[] { "Bonecrusher Giant" }));
+        var endure = t.In(t.Alice, ZoneType.Hand, "Endure");
+        var bolt = t.In(t.Alice, ZoneType.Hand, "Lightning Bolt");
+        var giant = t.In(t.Bob, ZoneType.Battlefield, "Bonecrusher Giant");
+        t.PreferTargets.Add(giant.InstanceId);
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(endure), () => LiveTable.Cast(bolt)));
+
+        t.Problems.Should().BeEmpty();
+        bolt.Zone.Should().Be(ZoneType.Graveyard, "Lightning Bolt resolved");
+        giant.Zone.Should().Be(ZoneType.Graveyard, "Bolt's 3 damage to the Giant is dealt");
+        t.Alice.LifeTotal.Should().Be(20, "the Giant's 2 damage to Alice is prevented (CR 615)");
     }
 
     /// <summary>Alice casts Endure ("Prevent all damage that would be dealt

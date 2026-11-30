@@ -39,6 +39,11 @@ public sealed class LiveTable
     /// <summary>Ids tried first when a targets or choice prompt offers them.</summary>
     public List<Guid> PreferTargets { get; } = new();
 
+    /// <summary>Targets answered in order, one per target prompt, before
+    /// <see cref="PreferTargets"/> (for a spell with two target slots that
+    /// must name different objects).</summary>
+    public Queue<Guid> TargetOrder { get; } = new();
+
     /// <summary>Names tried first when a choice offers named options.</summary>
     public List<string> PreferNames { get; } = new();
 
@@ -239,6 +244,8 @@ public sealed class LiveTable
             var ids = (p.Candidates ?? Array.Empty<CardSnapshotDto>()).Select(c => c.InstanceId)
                 .Concat((p.PlayerCandidates ?? Array.Empty<PlayerCandidateDto>()).Select(c => c.Id))
                 .Concat((p.StackCandidates ?? Array.Empty<StackCandidateDto>()).Select(c => c.Id)).ToList();
+            if (TargetOrder.TryPeek(out var next) && ids.Contains(next))
+                return new ChooseTargetsCommand(new[] { TargetOrder.Dequeue() });
             Guid? pick = PreferTargets.FirstOrDefault(ids.Contains) is var pref && pref != Guid.Empty ? pref
                 : p.PlayerCandidates?.FirstOrDefault(c => c.Id == them.Id)?.Id
                 ?? ids.Cast<Guid?>().FirstOrDefault();
