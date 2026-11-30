@@ -65,7 +65,7 @@ Young Wolf	0	-	{G} Creature — Wolf 1/1
 Young Wolf	1	GraveyardFunnelInAGameTests.VisceraSeer_SacrificingYoungWolfTwice_ItReturnsOnce_ThenStaysDead, GraveyardFunnelInAGameTests.VisceraSeer_SacrificingYoungWolf_ItReturnsWithAPlusOneCounter	Undying
 Fatal Push	0	FactorySpellsInAGameTests.FatalPush_Characteristics_OneBlack_AnInstant	{B} Instant
 Fatal Push	1	FactorySpellsInAGameTests.FatalPush_WithoutRevolt_DestroysOnlyManaValueTwoOrLess	Destroy target creature if it has mana value 2 or less.
-Fatal Push	2	FactorySpellsInAGameTests.FatalPush_WithRevolt_DestroysManaValueFourOrLess	Revolt — Destroy that creature if it has mana value 4 or less instead if a permanent left the battlefield under your control this turn.
+Fatal Push	2	FactorySpellsInAGameTests.FatalPush_Revolt_CountsOnlyHerPermanents_ThisTurn, FactorySpellsInAGameTests.FatalPush_WithRevolt_DestroysManaValueFourOrLess	Revolt — Destroy that creature if it has mana value 4 or less instead if a permanent left the battlefield under your control this turn.
 Nature's Claim	0	FactorySpellsInAGameTests.NaturesClaim_Characteristics_OneGreen_AnInstant	{G} Instant
 Nature's Claim	1	FactorySpellsInAGameTests.NaturesClaim_DestroysAnArtifactOrEnchantment_AndItsControllerGainsFour	Destroy target artifact or enchantment. Its controller gains 4 life.
 Pick Your Poison	0	FactorySpellsInAGameTests.PickYourPoison_Characteristics_OneGreen_ASorcery	{G} Sorcery

@@ -98,37 +98,60 @@ public partial class FactorySpellsInAGameTests
     [Fact]
     [Validates("Boros Charm", 1)]
     [Validates("Boros Charm", 3)]
-    public async Task BorosCharm_SecondMode_EveryPermanentAliceControlsIsIndestructible()
+    public async Task BorosCharm_SecondMode_EveryPermanentAliceControlsIsIndestructible_UntilEndOfTurn()
     {
         var alice = new Seat
         {
-            Hand = ["Boros Charm", "Lightning Bolt", "Smash to Smithereens"], Battlefield = ["Grizzly Bears", "Mind Stone"],
-            Lands = [CardSubtype.Mountain, CardSubtype.Plains, CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Mountain],
+            Hand = ["Boros Charm", "Lightning Bolt", "Lightning Bolt", "Lightning Bolt", "Smash to Smithereens"],
+            Battlefield = ["Centaur Courser", "Mind Stone"],
+            Lands = [CardSubtype.Mountain, CardSubtype.Plains, .. Lands(CardSubtype.Mountain, 5)],
+            AutoPay = true,
         };
-        var bob = new Seat();
+        var bob = new Seat { Battlefield = ["Grizzly Bears"] };
         var t = Build(alice, bob);
-        await Play(t, alice, bob, 1, 0,
+        int Bolts() => t.Cast.Count(c => c == "Lightning Bolt");
+        bool Settled() => t.Facade.LiveStack.Count == 0;
+        bool? survivedHerTurn = null;
+        t.Facade.EventBus.Subscribe<Majik.Core.Events.TurnStartedEvent>(e =>
+        {
+            if (e.TurnNumber == 2) survivedHerTurn = t.Find(t.Alice, "Centaur Courser", ZoneType.Battlefield) is not null;
+        });
+        await Play(t, alice, bob, 2, 0,
             new Step(true, "Boros Charm", () => true) { Mode = 1 },
-            new Step(true, "Lightning Bolt", () => t.Cast.Contains("Boros Charm") && t.Facade.LiveStack.Count == 0) { Targets = ["Grizzly Bears"] },
-            new Step(true, "Smash to Smithereens", () => t.Cast.Contains("Lightning Bolt") && t.Facade.LiveStack.Count == 0) { Targets = ["Mind Stone"] });
+            new Step(true, "Lightning Bolt", () => t.Cast.Contains("Boros Charm") && Settled() && Bolts() == 0) { Targets = ["Centaur Courser"] },
+            new Step(true, "Lightning Bolt", () => Bolts() == 1 && Settled() && t.Facade.ActivePlayerId == t.Alice.Id) { Targets = ["Grizzly Bears"] },
+            new Step(true, "Smash to Smithereens", () => Bolts() == 2 && Settled() && t.Facade.ActivePlayerId == t.Alice.Id) { Targets = ["Mind Stone"] },
+            // Next turn (Bob's): the indestructibility has ended (CR 514.2).
+            new Step(true, "Lightning Bolt", () => t.Facade.ActivePlayerId == t.Bob.Id && Settled()) { Targets = ["Centaur Courser"] });
 
-        t.Find(t.Alice, "Grizzly Bears", ZoneType.Battlefield).Should().NotBeNull("a creature she controls is indestructible: lethal damage does not destroy it");
-        t.Find(t.Alice, "Mind Stone", ZoneType.Battlefield).Should().NotBeNull("so is a noncreature permanent: \"Destroy target artifact\" does not destroy it");
+        t.Alice.Zones.Graveyard.GetCards().Count(c => c.Name == "Lightning Bolt").Should().Be(3);
+        survivedHerTurn.Should().BeTrue("a creature she controls is indestructible: lethal damage does not destroy it");
+        t.Find(t.Alice, "Mind Stone", ZoneType.Battlefield).Should().NotBeNull("a noncreature permanent she controls is indestructible: \"Destroy target artifact\" does not destroy it");
         t.Alice.LifeTotal.Should().Be(17, "Smash to Smithereens still deals its 3 damage");
+        t.Find(t.Bob, "Grizzly Bears", ZoneType.Graveyard).Should().NotBeNull("only permanents she controls: the opponent's creature is destroyed by lethal damage");
+        t.Find(t.Alice, "Centaur Courser", ZoneType.Graveyard).Should().NotBeNull(
+            "her creature survived lethal damage this turn, and a Bolt on the next turn destroys it: it lasts until end of turn");
     }
 
     [Fact]
     [Validates("Boros Charm", 1)]
     [Validates("Boros Charm", 4)]
-    public async Task BorosCharm_ThirdMode_TargetCreatureGainsDoubleStrike()
+    public async Task BorosCharm_ThirdMode_OnlyTheTargetCreatureGainsDoubleStrike_UntilEndOfTurn()
     {
-        var alice = new Seat { Hand = ["Boros Charm"], Battlefield = ["Grizzly Bears"], Lands = [CardSubtype.Mountain, CardSubtype.Plains], Attackers = ["Grizzly Bears"] };
+        var alice = new Seat
+        {
+            Hand = ["Boros Charm"], Battlefield = ["Grizzly Bears", "Centaur Courser"], Lands = [CardSubtype.Mountain, CardSubtype.Plains],
+            Attackers = ["Grizzly Bears", "Centaur Courser"],
+        };
         var bob = new Seat();
         var t = Build(alice, bob);
-        await Play(t, alice, bob, 1, 0,
+        var lifeAfterTurn = new Dictionary<int, int>();
+        t.Facade.EventBus.Subscribe<Majik.Core.Events.TurnStartedEvent>(e => { lock (lifeAfterTurn) lifeAfterTurn[e.TurnNumber - 1] = t.Bob.LifeTotal; });
+        await Play(t, alice, bob, 3, 0,
             new Step(true, "Boros Charm", () => t.Facade.CurrentPhase == Majik.Core.StateMachine.StepStateType.PreCombatMain) { Mode = 2, Targets = ["Grizzly Bears"] });
 
-        t.Bob.LifeTotal.Should().Be(16, "a 2/2 with double strike deals combat damage twice (CR 702.4b)");
+        lifeAfterTurn[1].Should().Be(13, "the 2/2 target deals combat damage twice (CR 702.4b), the other attacker (3/3) once");
+        t.Bob.LifeTotal.Should().Be(8, "on her next turn the double strike has ended: 2 + 3");
     }
 
     // ---------------------------------------------------------------- Brotherhood's End
@@ -188,11 +211,13 @@ public partial class FactorySpellsInAGameTests
     public async Task FatalPush_WithoutRevolt_DestroysOnlyManaValueTwoOrLess(string creature, bool destroyed)
     {
         var alice = new Seat { Hand = ["Fatal Push"], Lands = [CardSubtype.Swamp] };
-        var bob = new Seat { Battlefield = [creature] };
+        var bob = new Seat { Battlefield = [creature, "Mind Stone"] };
         var t = Build(alice, bob);
+        var offered = RecordTargetPrompts(t);
         await Play(t, alice, bob, 1, 0, new Step(true, "Fatal Push", () => true) { Targets = [creature] });
 
         t.Find(t.Bob, creature, destroyed ? ZoneType.Graveyard : ZoneType.Battlefield).Should().NotBeNull();
+        offered.Should().ContainSingle().Which.Should().Contain(creature).And.NotContain("Mind Stone", "it targets a creature");
     }
 
     [Theory]
@@ -212,6 +237,29 @@ public partial class FactorySpellsInAGameTests
         t.Find(t.Bob, creature, destroyed ? ZoneType.Graveyard : ZoneType.Battlefield).Should().NotBeNull();
     }
 
+    [Theory]
+    [Validates("Fatal Push", 2)]
+    [InlineData("opponent's permanent")]
+    [InlineData("last turn")]
+    public async Task FatalPush_Revolt_CountsOnlyHerPermanents_ThisTurn(string left)
+    {
+        // A mana value 4 creature survives unless revolt holds: the permanent
+        // that left must be hers ("under your control") and have left this turn.
+        var theirs = left == "opponent's permanent";
+        var alice = new Seat { Hand = ["Fatal Push"], Battlefield = theirs ? [] : ["Arid Mesa"], Library = theirs ? [] : ["Mountain"], Lands = [CardSubtype.Swamp] };
+        var bob = new Seat { Battlefield = theirs ? ["Hill Giant", "Arid Mesa"] : ["Hill Giant"], Library = theirs ? ["Mountain"] : [] };
+        var t = Build(alice, bob);
+        var mesaOwner = theirs ? t.Bob : t.Alice;
+        bool Cracked() => t.Find(mesaOwner, "Arid Mesa", ZoneType.Graveyard) is not null && t.Facade.LiveStack.Count == 0;
+        await Play(t, alice, bob, 2, 0,
+            new Step(!theirs, "Arid Mesa", () => t.Facade.ActivePlayerId == t.Alice.Id) { From = ZoneType.Battlefield, Activate = true },
+            new Step(true, "Fatal Push", () => Cracked() && (theirs ? t.Facade.ActivePlayerId == t.Alice.Id : t.Facade.ActivePlayerId == t.Bob.Id)) { Targets = ["Hill Giant"] });
+
+        t.Find(mesaOwner, "Arid Mesa", ZoneType.Graveyard).Should().NotBeNull();
+        t.Find(t.Bob, "Hill Giant", ZoneType.Battlefield).Should().NotBeNull(
+            theirs ? "the permanent that left was the opponent's" : "her permanent left on an earlier turn");
+    }
+
     // ---------------------------------------------------------------- Green Sun's Zenith
 
     [Fact]
@@ -225,19 +273,27 @@ public partial class FactorySpellsInAGameTests
     [InlineData(1, false)]
     public async Task GreenSunsZenith_FindsAGreenCreatureWithManaValueXOrLess_ThenShufflesItselfIn(int x, bool found)
     {
-        var alice = new Seat { Hand = ["Green Sun's Zenith"], LibraryTop = ["Grizzly Bears", "Craw Wurm", "Ornithopter"], Lands = Lands(CardSubtype.Forest, x + 1) };
+        // Nature's Claim: green, mana value 1, not a creature. Ornithopter: a
+        // creature, mana value 0, not green. Craw Wurm: green creature, 6.
+        var alice = new Seat { Hand = ["Green Sun's Zenith"], LibraryTop = ["Grizzly Bears", "Craw Wurm", "Ornithopter", "Nature's Claim"], Lands = Lands(CardSubtype.Forest, x + 1) };
         var bob = new Seat();
         var t = Build(alice, bob);
         var offered = new List<string>();
         t.Observe = p =>
         {
             if (p.ExpectedKinds.Contains(nameof(ChooseLibraryPickCommand)))
-                lock (offered) offered.AddRange((p.Candidates ?? p.LibraryView ?? []).Select(c => c.Name));
+                lock (offered) offered.AddRange((p.Candidates ?? []).Select(c => c.Name));
         };
+        var shuffles = 0;
+        t.Facade.EventBus.Subscribe<Majik.Core.Events.LibraryShuffledEvent>(e =>
+        {
+            if (ReferenceEquals(e.Player, t.Alice) && t.Cast.Contains("Green Sun's Zenith")) Interlocked.Increment(ref shuffles);
+        });
         await Play(t, alice, bob, 1, 0, new Step(true, "Green Sun's Zenith", () => true) { Xs = [x] });
 
         offered.Distinct().Should().BeEquivalentTo(found ? ["Grizzly Bears"] : Array.Empty<string>(),
             "only a green creature card with mana value X or less is found");
+        shuffles.Should().BeGreaterThanOrEqualTo(2, "the search ends with a shuffle, then the spell is shuffled into the library");
         (t.Find(t.Alice, "Grizzly Bears", ZoneType.Battlefield) is not null).Should().Be(found);
         t.Find(t.Alice, "Green Sun's Zenith", ZoneType.Library).Should().NotBeNull("it is shuffled into its owner's library, not put into the graveyard");
         t.Find(t.Alice, "Green Sun's Zenith", ZoneType.Graveyard).Should().BeNull();
@@ -317,17 +373,41 @@ public partial class FactorySpellsInAGameTests
     public async Task PathToExile_ExilesACreature_ItsControllerMaySearchForABasicLandTapped(bool search, string basic)
     {
         var alice = new Seat { Hand = ["Path to Exile"], Lands = [CardSubtype.Plains] };
-        var bob = new Seat { Battlefield = ["Grizzly Bears"], LibraryTop = [basic, "Arid Mesa"], Picks = [basic], No = search ? [] : [""], DeclineSearch = !search };
+        var bob = new Seat { Battlefield = ["Grizzly Bears", "Mind Stone"], LibraryTop = [basic, "Arid Mesa", "Ornithopter"], Picks = [basic], No = search ? [] : [""], DeclineSearch = !search };
         var t = Build(alice, bob);
+        var targets = RecordTargetPrompts(t);
+        var offered = new List<string>();
+        var asked = new List<bool>();
+        var t0 = t.Observe;
+        t.Observe = p =>
+        {
+            t0?.Invoke(p);
+            if (!p.ExpectedKinds.Contains(nameof(ChooseLibraryPickCommand))) return;
+            lock (offered)
+            {
+                asked.Add(p.PlayerId == t.Bob.Id);
+                offered.AddRange((p.Candidates ?? []).Select(c => c.Name));
+            }
+        };
+        var shuffled = 0;
+        t.Facade.EventBus.Subscribe<Majik.Core.Events.LibraryShuffledEvent>(e =>
+        {
+            if (ReferenceEquals(e.Player, t.Bob) && t.Cast.Contains("Path to Exile")) Interlocked.Increment(ref shuffled);
+        });
         await Play(t, alice, bob, 1, 0, new Step(true, "Path to Exile", () => true) { Targets = ["Grizzly Bears"] });
 
+        targets.Should().ContainSingle().Which.Should().Contain("Grizzly Bears").And.NotContain("Mind Stone", "it targets a creature");
         t.Find(t.Bob, "Grizzly Bears", ZoneType.Exile).Should().NotBeNull();
         var plains = t.Find(t.Bob, basic, ZoneType.Battlefield);
         if (search)
         {
+            asked.Should().Equal([true], "its controller searches, not the caster");
+            offered.Should().Contain(basic).And.NotContain("Arid Mesa", "a nonbasic land is not a basic land card")
+                .And.NotContain("Ornithopter", "not a land card")
+                .And.OnlyContain(n => n == basic || n == "Wastes", "every card offered is a basic land (CR 205.4c)");
             plains.Should().NotBeNull("its controller searched for a basic land card (by supertype, CR 205.4c)");
             ((Permanent)plains!).IsTapped.Should().BeTrue("it is put onto the battlefield tapped");
-            t.Find(t.Bob, "Arid Mesa", ZoneType.Battlefield).Should().BeNull("not a basic land");
+            shuffled.Should().BeGreaterThanOrEqualTo(1, "then its controller shuffles");
         }
         else plains.Should().BeNull("the search is optional");
         t.Alice.Zones.Battlefield.GetCards().OfType<Land>().Should().HaveCount(1, "the caster gets nothing");
@@ -365,6 +445,53 @@ public partial class FactorySpellsInAGameTests
         offered.Should().HaveCount(2);
         offered[1].Should().Contain("Hill Giant").And.NotContain("Centaur Courser",
             "the creature must be controlled by the player (or planeswalker's controller) chosen first");
+    }
+
+    [Theory]
+    [Validates("Searing Blaze", 1)]
+    [Validates("Searing Blaze", 2)]
+    [InlineData(false, 1)]
+    [InlineData(true, 3)]
+    public async Task SearingBlaze_DamagesAPlaneswalkerAndACreatureItsControllerControls(bool landfall, int damage)
+    {
+        var alice = new Seat { Hand = landfall ? ["Searing Blaze", "Mountain"] : ["Searing Blaze"], Battlefield = ["Centaur Courser"], Lands = Lands(CardSubtype.Mountain, 2) };
+        var bob = new Seat { Battlefield = ["Hill Giant", Walker] };
+        var t = Build(alice, bob);
+        var offered = RecordTargetPrompts(t);
+        var dealt = new List<(string, int)>();
+        t.Facade.EventBus.Subscribe<Majik.Core.Domain.DomainEvents.DamageDealtEvent>(e =>
+        {
+            if (e.TargetCard is { } c) lock (dealt) dealt.Add((c.Name, e.Amount));
+        });
+        var steps = new List<Step>();
+        if (landfall) steps.Add(new Step(true, "Mountain", () => true) { PlayLand = true });
+        steps.Add(new Step(true, "Searing Blaze", () => !landfall || t.Alice.Zones.Battlefield.GetCards().Count(c => c.Name == "Mountain") == 3) { Targets = [Walker, "Hill Giant"] });
+        await Play(t, alice, bob, 1, 0, steps.ToArray());
+
+        dealt.Should().BeEquivalentTo([(Walker, damage), ("Hill Giant", damage)], "the planeswalker and the creature are each dealt the amount");
+        t.Bob.LifeTotal.Should().Be(20, "the planeswalker was the target, not its controller");
+        (t.Find(t.Bob, Walker, ZoneType.Graveyard) is not null).Should().Be(damage >= 3, "loyalty 3");
+        offered.Should().HaveCount(2);
+        offered[0].Should().Contain(Walker).And.NotContain("Hill Giant", "the first target is a player or planeswalker");
+        offered[1].Should().Contain("Hill Giant").And.NotContain("Centaur Courser",
+            "the creature must be controlled by that planeswalker's controller");
+    }
+
+    [Fact]
+    [Validates("Searing Blaze", 2)]
+    public async Task SearingBlaze_Landfall_CountsOnlyALandThatEnteredUnderHerControl()
+    {
+        // Bob plays a land on his turn; Alice casts Searing Blaze in it, with
+        // no land of hers entering that turn: 1 damage each, not 3.
+        var alice = new Seat { Hand = ["Searing Blaze"], Lands = Lands(CardSubtype.Mountain, 2) };
+        var bob = new Seat { Hand = ["Mountain"], Battlefield = ["Hill Giant"] };
+        var t = Build(alice, bob);
+        await Play(t, alice, bob, 2, 0,
+            new Step(false, "Mountain", () => t.Facade.ActivePlayerId == t.Bob.Id) { PlayLand = true },
+            new Step(true, "Searing Blaze", () => t.Facade.ActivePlayerId == t.Bob.Id && t.Find(t.Bob, "Mountain", ZoneType.Battlefield) is not null) { Targets = ["Bob", "Hill Giant"] });
+
+        t.Bob.LifeTotal.Should().Be(19, "a land entered under the opponent's control: no landfall");
+        t.Find(t.Bob, "Hill Giant", ZoneType.Battlefield).Should().NotBeNull("1 damage to a 3/3");
     }
 
     // ---------------------------------------------------------------- "... and you gain N life" (#4002)
