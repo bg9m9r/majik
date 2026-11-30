@@ -166,12 +166,24 @@ public sealed class NamedSpellDefinitionGenerator : IIncrementalGenerator
                 live = true;
                 return "() => live.TurnState";
         }
+        // A player's choice the bind context cannot supply: an agent, or a
+        // picker for a colour or quality. Left unbound, the builder makes the
+        // choice itself (the first creature, white), not the player who makes
+        // it (CR 701.16a, 608.2d), so it is not adapted.
+        if (IsChoice(p, t)) return null;
         if (p.HasExplicitDefaultValue) return "";
-        // An agent is chosen at resolution when none is bound (the hand-written
-        // definitions pass null too).
-        if (t == "global::Majik.Core.Players.Agents.IPlayerAgent" && p.Type.NullableAnnotation == NullableAnnotation.Annotated) return "null";
         return null;
     }
+
+    /// <summary>Whether <paramref name="p"/> is a player's choice: an agent
+    /// (<c>IPlayerAgent</c>) or a picker delegate (<c>ColorPicker</c>,
+    /// <c>QualityPicker</c>, a <c>colorPicker</c> function).</summary>
+    private static bool IsChoice(IParameterSymbol p, string type) =>
+        type == "global::Majik.Core.Players.Agents.IPlayerAgent"
+        || p.Type.Name.EndsWith("Picker", System.StringComparison.Ordinal)
+        || p.Name.EndsWith("Picker", System.StringComparison.Ordinal)
+        || p.Name.EndsWith("Agent", System.StringComparison.Ordinal)
+        || p.Name.EndsWith("Chooser", System.StringComparison.Ordinal);
 
     private static void Emit(SourceProductionContext spc, ImmutableArray<Entry> entries)
     {

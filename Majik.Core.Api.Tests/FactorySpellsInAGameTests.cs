@@ -147,7 +147,9 @@ public partial class FactorySpellsInAGameTests
                 .Select(n => DeckCardShellBuilder.Build(Repo.GetByName(n)
                     ?? throw new InvalidOperationException($"no card named {n}"))))
             .ToList();
-        static ICard Wastes() => new Land("Wastes");
+        // Wastes is a basic land (it has the Basic supertype): a search for a
+        // basic land finds it, as Settle the Wreckage's does.
+        static ICard Wastes() => new Land("Wastes", supertypes: new[] { CardSupertype.Basic });
         var facade = GameFacade.Create("Alice", "Bob", Deck(alice), Deck(bob), cardRepo: Repo);
         void Place(Player p, Seat s)
         {
@@ -958,7 +960,8 @@ public partial class FactorySpellsInAGameTests
 
         await Play(t, alice, bob, 1, 0, new Step(true, cascader, () => true)
         {
-            Targets = cascader == "Bituminous Blast" ? ["Grizzly Bears", "Bob"] : ["Bob"],
+            // Demonic Dread and Bituminous Blast target a creature themselves.
+            Targets = cascader is "Bituminous Blast" or "Demonic Dread" ? ["Grizzly Bears", "Bob"] : ["Bob"],
         });
 
         t.Cast.Should().Contain("Lightning Bolt", $"{cascader} cascades into Lightning Bolt and casts it");
