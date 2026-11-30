@@ -92,6 +92,42 @@ public sealed class CostModifierInventoryTests
             "KnownUnregistered is shrink-only: remove a card once it is registered");
     }
 
+    /// <summary>
+    /// The other direction: every implemented card whose deck-built card
+    /// carries a cost ability the single calculation reads is in the
+    /// inventory, so a cost change whose printed wording the inventory does
+    /// not match is noticed (its wording is then added to the inventory's
+    /// patterns, or the card is listed here with the reason).
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, string> RegisteredWithOtherWording = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        // #3989: the inventory reads one face's text; these are double-faced.
+        ["Ghalta, Primal Hunger // Ghalta, Primal Hunger"] = "double-faced: the wording is on a face (#3989)",
+        ["Hagra Mauling // Hagra Broodpit"] = "double-faced: the wording is on a face (#3989)",
+        ["Ral, Monsoon Mage // Ral, Leyline Prodigy"] = "double-faced: the wording is on a face (#3989)",
+        // #3989: keyword-only affinity ("Affinity for artifacts") has no "costs less" wording.
+        ["Sojourner's Companion"] = "affinity keyword (#3989)",
+        ["Vault Skirge"] = "affinity keyword (#3989)",
+    };
+
+    [Fact]
+    public void EveryImplementedCardWithACostAbility_IsInTheInventory()
+    {
+        var inInventory = Inventory().Select(r => r.Name).ToHashSet(StringComparer.Ordinal);
+        var missing = new List<string>();
+        var built = 0;
+        foreach (var entity in Repo.Search(null, false, 100000).Where(e => Repo.IsImplemented(e.Name)))
+        {
+            if (inInventory.Contains(entity.Name)) continue;
+            built++;
+            if (Registered(entity.Name) == "yes") missing.Add(entity.Name);
+        }
+        built.Should().BeGreaterThan(1000, "every implemented card is built");
+        missing.Except(RegisteredWithOtherWording.Keys).Should().BeEmpty(
+            "a card that gives a cost ability is in the cost-modifier inventory (CR 601.2f, issue 3779)");
+        RegisteredWithOtherWording.Keys.Except(missing).Should().BeEmpty("the list is exact");
+    }
+
     internal static IReadOnlyList<Row> Inventory()
     {
         var rows = new List<Row>();

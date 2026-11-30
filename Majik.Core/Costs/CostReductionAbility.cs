@@ -296,6 +296,28 @@ public sealed class SpellCostReductionAbility : IAbility
 public static class CostReduction
 {
     /// <summary>
+    /// CR 107.3a / 601.2f — the largest X, from <paramref name="upTo"/> down
+    /// to 0, whose TOTAL cost (<see cref="TotalCost"/> with that X: every tax,
+    /// reduction and minimum applied) <paramref name="canPay"/> accepts; null
+    /// when not even X = 0 can be paid. The one way a player who chooses X by
+    /// rule (the bot) sizes it, so the X chosen is never reversed at payment.
+    /// </summary>
+    public static int? LargestAffordableX(
+        ICard card,
+        Player caster,
+        IEnumerable<Player>? allPlayers,
+        Func<ManaCost, bool> canPay,
+        int upTo,
+        IAlternativeCost? alternative = null,
+        IReadOnlyList<IAdditionalCost>? additional = null)
+    {
+        ArgumentNullException.ThrowIfNull(canPay);
+        for (var x = Math.Max(0, upTo); x >= 0; x--)
+            if (canPay(TotalCost(card, caster, allPlayers, alternative, additional, xValue: x))) return x;
+        return null;
+    }
+
+    /// <summary>
     /// CR 601.2f — the total cost of one way of casting <paramref name="card"/>,
     /// the single calculation every cast path uses (the offer, the mana
     /// prompt, the refusal of a named answer and the payment):
@@ -515,10 +537,12 @@ public static class CostReduction
         var result = cost.WithGeneric(newGeneric);
 
         // CR 601.2f — a minimum (Trinisphere) applies to the total last, after
-        // every increase and reduction. A cost whose X is not yet chosen (an
-        // affordability probe) is skipped; once X is chosen it has been
-        // folded in by TotalCost and the minimum applies (issue 3803).
-        if (minimumTotal > 0 && !cost.HasX && result.TotalValue < minimumTotal)
+        // every increase and reduction. Once X is chosen it has been folded in
+        // by TotalCost (issue 3803). While X is not yet chosen (the offer, the
+        // castability check, the bot's probe) the cost is read with X = 0, the
+        // cheapest X, and the minimum applies to it too: Wrath of the Skies
+        // under Trinisphere is {X}{1}{W}{W}, not castable with two Plains.
+        if (minimumTotal > 0 && result.TotalValue < minimumTotal)
             result = result.WithGeneric(newGeneric + minimumTotal - result.TotalValue);
         return result;
     }
