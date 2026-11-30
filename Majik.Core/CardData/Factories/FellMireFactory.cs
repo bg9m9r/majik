@@ -147,9 +147,9 @@ public static class FellMireFactory
         bool wantsToPay;
         try
         {
-            wantsToPay = agent.ChooseYesNoAsync(
+            wantsToPay = agent.ChooseOptionalAsync(
                 question: "Pay 3 life so Fell Mire enters untapped?",
-                intent: BotIntent.LoseLife | BotIntent.CostToDecline,
+                intent: BotIntent.LoseLife | BotIntent.CostToDecline, CardName,
                 ct: default)
                 .GetAwaiter().GetResult();
         }

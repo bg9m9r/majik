@@ -166,9 +166,9 @@ public static class KonaRescueBeastieFactory
         // Sakura-Tribe Scout / Cultivator Colossus / Stoneforge Mystic).
         if (agent != null)
         {
-            var optIn = await agent.ChooseYesNoAsync(
+            var optIn = await agent.ChooseOptionalAsync(
                     "Survival — put a permanent card from your hand onto the battlefield?",
-                    BotIntent.CheatIntoPlay, ctx.Ct).ConfigureAwait(false);
+                    BotIntent.CheatIntoPlay, CardName, ctx.Ct).ConfigureAwait(false);
             if (!optIn) return;
         }
 

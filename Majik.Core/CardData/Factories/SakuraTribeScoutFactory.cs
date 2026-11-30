@@ -134,9 +134,9 @@ public static class SakuraTribeScoutFactory
                 // Stoneforge Mystic).
                 if (agent != null)
                 {
-                    var optIn = (await agent.ChooseYesNoAsync(
+                    var optIn = (await agent.ChooseOptionalAsync(
                             "Put a land card from your hand onto the battlefield?",
-                            BotIntent.Ramp).ConfigureAwait(false));
+                            BotIntent.Ramp, CardName).ConfigureAwait(false));
                     if (!optIn) return;
                 }
 

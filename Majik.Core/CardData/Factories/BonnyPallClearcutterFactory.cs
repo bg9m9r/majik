@@ -282,9 +282,9 @@ public static class BonnyPallClearcutterFactory
         if (agent != null)
         {
             // CR 117.1a — optional "you may", resolved by the agent.
-            var optIn = await agent.ChooseYesNoAsync(
+            var optIn = await agent.ChooseOptionalAsync(
                     "Put a land card from your hand or graveyard onto the battlefield?",
-                    BotIntent.Ramp)
+                    BotIntent.Ramp, CardName)
                 .ConfigureAwait(false);
             if (!optIn) return;
 

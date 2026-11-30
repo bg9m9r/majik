@@ -258,9 +258,9 @@ public static class TheGooseMotherFactory
 
                 var agent = ctx.Agent ?? AgentRegistry.Get(controller);
                 bool sac = agent == null
-                    || await agent.ChooseYesNoAsync(
+                    || await agent.ChooseOptionalAsync(
                         "Sacrifice a Food to draw a card?",
-                        BotIntent.Draw | BotIntent.CardAdvantage).ConfigureAwait(false);
+                        BotIntent.Draw | BotIntent.CardAdvantage, CardName).ConfigureAwait(false);
 
                 if (!sac) return;
 

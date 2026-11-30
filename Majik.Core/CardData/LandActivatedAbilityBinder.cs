@@ -1403,9 +1403,9 @@ public static class LandActivatedAbilityBinder
                 var ctrl = land.Controller ?? controller;
                 var agent = ctx.Agent ?? AgentRegistry.Get(ctrl);
                 var animate = agent == null
-                    || await agent.ChooseYesNoAsync(
+                    || await agent.ChooseOptionalAsync(
                         $"Have {land.Name} become a {basePower}/{baseToughness} {subtype} creature until end of turn?",
-                        BotIntent.Buff).ConfigureAwait(false);
+                        BotIntent.Buff, land.Name).ConfigureAwait(false);
                 if (!animate) return;
 
                 // CR 613.1c — additive Creature + Elemental on top of the printed

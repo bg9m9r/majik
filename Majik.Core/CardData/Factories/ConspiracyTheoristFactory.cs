@@ -282,9 +282,9 @@ public static class ConspiracyTheoristFactory
         // CR 603.1 may-clause. Default auto-accept (BotIntent.CardAdvantage) so
         // tests with no agent registered take the upside branch.
         if (agent == null) return true;
-        return await agent.ChooseYesNoAsync(
+        return await agent.ChooseOptionalAsync(
             $"Exile {discarded.Name} from {controller.Name}'s graveyard to cast it this turn?",
-            BotIntent.CardAdvantage).ConfigureAwait(false);
+            BotIntent.CardAdvantage, CardName).ConfigureAwait(false);
     }
 
     private static bool MoveDiscardToExile(ICard discarded)

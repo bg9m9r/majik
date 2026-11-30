@@ -188,9 +188,9 @@ public static class ScrapworkMuttFactory
         // is card-neutral (net 0 hand size) and digs one card deep, so the
         // upside branch is the deterministic v1 default.
         bool wantsToLoot = agent == null
-            || await agent.ChooseYesNoAsync(
+            || await agent.ChooseOptionalAsync(
                     $"{CardName}: discard a card to draw a card?",
-                    BotIntent.Discard | BotIntent.Draw)
+                    BotIntent.Discard | BotIntent.Draw, CardName)
                 .ConfigureAwait(false);
 
         if (!wantsToLoot) return;

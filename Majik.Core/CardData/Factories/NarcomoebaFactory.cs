@@ -118,9 +118,9 @@ public static class NarcomoebaFactory
                 // "You may" — consult agent when wired; else auto-accept.
                 if (agent != null)
                 {
-                    var yes = (await agent.ChooseYesNoAsync(
+                    var yes = (await agent.ChooseOptionalAsync(
                         "Put Narcomoeba onto the battlefield?",
-                        BotIntent.Reanimate).ConfigureAwait(false));
+                        BotIntent.Reanimate, CardName).ConfigureAwait(false));
                     if (!yes) return;
                 }
 

@@ -177,9 +177,9 @@ public static class WickerfolkThresherFactory
             // BotIntent.CheatIntoPlay (default heuristic accepts).
             var agent = ctx.Agent ?? AgentRegistry.Get(player);
             putOntoBattlefield = agent != null
-                ? await agent.ChooseYesNoAsync(
+                ? await agent.ChooseOptionalAsync(
                         $"{CardName}: put the looked-at land onto the battlefield?",
-                        BotIntent.CheatIntoPlay,
+                        BotIntent.CheatIntoPlay, CardName,
                         ctx.Ct).ConfigureAwait(false)
                 : true; // no agent — default to the beneficial ramp.
         }

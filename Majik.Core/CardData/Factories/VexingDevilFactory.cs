@@ -171,9 +171,9 @@ public static class VexingDevilFactory
                     // agent declines (BotIntent.LoseLife | CostToDecline).
                     var agent = ctx.Agent ?? AgentRegistry.Get(opp);
                     var accepts = agent?
-                        .ChooseYesNoAsync(
+                        .ChooseOptionalAsync(
                             $"Have {CardName} deal {EtbDamageAmount} damage to you?",
-                            BotIntent.LoseLife | BotIntent.CostToDecline)
+                            BotIntent.LoseLife | BotIntent.CostToDecline, CardName)
                         .GetAwaiter().GetResult()
                         ?? false; // No agent → decline (keep the 4/3).
 

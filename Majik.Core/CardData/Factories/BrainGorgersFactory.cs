@@ -170,9 +170,9 @@ public static class BrainGorgersFactory
                     // so folding "whether" into the pick would force every player
                     // with a creature to always sacrifice.
                     var accepts = await agent
-                        .ChooseYesNoAsync(
+                        .ChooseOptionalAsync(
                             $"Sacrifice a creature to counter {CardName}?",
-                            BotIntent.CostToDecline,
+                            BotIntent.CostToDecline, CardName,
                             rc.Ct)
                         .ConfigureAwait(false);
                     if (!accepts) continue;

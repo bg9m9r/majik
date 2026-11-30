@@ -695,9 +695,9 @@ public static class OracleTriggeredAbilityBinder
 
                     var sacrifice = agent == null
                         ? true
-                        : (await agent.ChooseYesNoAsync(
+                        : (await agent.ChooseOptionalAsync(
                             "Sacrifice this land to search for a colorless creature?",
-                            Majik.Core.Cards.BotIntent.Tutor).ConfigureAwait(false));
+                            Majik.Core.Cards.BotIntent.Tutor, self.Name).ConfigureAwait(false));
                     if (!sacrifice) return;
 
                     // Sacrifice (CR 701.16) — only if still on the battlefield.

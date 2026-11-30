@@ -177,9 +177,9 @@ public static class DredgeFactory
                 var agent = ctx.Agent ?? AgentRegistry.Get(owner);
                 if (agent is null) return intent;
 
-                var yes = await agent.ChooseYesNoAsync(
+                var yes = await agent.ChooseOptionalAsync(
                         question: DredgeQuestion(source, n),
-                        intent: Majik.Core.Cards.BotIntent.CardAdvantage,
+                        intent: Majik.Core.Cards.BotIntent.CardAdvantage, sourceCardName: source.Name,
                         ct: ctx.Ct)
                     .ConfigureAwait(false);
                 return yes ? RunDredge(owner, source, n) : intent;

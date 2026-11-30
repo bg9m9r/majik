@@ -139,9 +139,9 @@ public static class GhostQuarterFactory
                 var agent = ctx.Agent ?? AgentRegistry.Get(destroyedController);
                 if (agent != null)
                 {
-                    var yes = (await agent.ChooseYesNoAsync(
+                    var yes = (await agent.ChooseOptionalAsync(
                         "Search your library for a basic land card?",
-                        BotIntent.Tutor).ConfigureAwait(false));
+                        BotIntent.Tutor, CardName).ConfigureAwait(false));
                     if (!yes)
                     {
                         // CR 701.20a — even when the player declines the

@@ -190,9 +190,9 @@ public static class BaskingBroodscaleFactory
                 // with no cost (Animation Module's auto-pay posture).
                 var agent = ctx.Agent ?? AgentRegistry.Get(controller);
                 bool create = agent == null
-                    || (await agent.ChooseYesNoAsync(
+                    || (await agent.ChooseOptionalAsync(
                         "Create a 0/1 colorless Eldrazi Spawn creature token?",
-                        BotIntent.Token).ConfigureAwait(false));
+                        BotIntent.Token, CardName).ConfigureAwait(false));
 
                 if (!create) return;
 

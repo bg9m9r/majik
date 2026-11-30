@@ -150,8 +150,8 @@ public static class MistbreathElderFactory
         if (agent != null)
         {
             bounceSelf = agent
-                .ChooseYesNoAsync(
-                    $"{CardName}: return it to your hand?", BotIntent.Bounce)
+                .ChooseOptionalAsync(
+                    $"{CardName}: return it to your hand?", BotIntent.Bounce, CardName)
                 .GetAwaiter().GetResult();
         }
 

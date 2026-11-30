@@ -183,9 +183,9 @@ public static class UginsLabyrinthFactory
                 // mana upside is strictly beneficial).
                 bool wantsToExile = agent == null
                     ? true
-                    : (await agent.ChooseYesNoAsync(
+                    : (await agent.ChooseOptionalAsync(
                         $"Exile a colorless card (MV 7+) from your hand to imprint on {CardName}?",
-                        BotIntent.CheatIntoPlay).ConfigureAwait(false));
+                        BotIntent.CheatIntoPlay, CardName).ConfigureAwait(false));
 
                 if (!wantsToExile) return;
 

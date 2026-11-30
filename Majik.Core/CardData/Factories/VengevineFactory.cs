@@ -155,9 +155,9 @@ public static class VengevineFactory
                 // (same posture as Bloodghast / Narcomoeba).
                 if (agent != null)
                 {
-                    var yes = (await agent.ChooseYesNoAsync(
+                    var yes = (await agent.ChooseOptionalAsync(
                         "Return Vengevine from graveyard to the battlefield?",
-                        BotIntent.Reanimate).ConfigureAwait(false));
+                        BotIntent.Reanimate, CardName).ConfigureAwait(false));
                     if (!yes) return;
                 }
 

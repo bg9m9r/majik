@@ -218,7 +218,7 @@ public sealed class MoxDiamondEntersReplacementEffect
         var agent = AgentFor(chooser, ctx);
         if (agent == null) return false;
 
-        return await agent.ChooseYesNoAsync(DiscardQuestion, BotIntent.DiscardCost, ctx.Ct)
+        return await agent.ChooseOptionalAsync(DiscardQuestion, BotIntent.DiscardCost, "Mox Diamond", ctx.Ct)
             .ConfigureAwait(false);
     }
 

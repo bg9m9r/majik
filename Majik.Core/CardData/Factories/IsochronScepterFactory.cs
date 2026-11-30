@@ -162,9 +162,9 @@ public static class IsochronScepterFactory
                 // (imprinting an instant is the card's whole purpose).
                 bool wantsToExile = agent == null
                     ? true
-                    : (await agent.ChooseYesNoAsync(
+                    : (await agent.ChooseOptionalAsync(
                         $"Exile an instant (MV 2 or less) from your hand to imprint on {CardName}?",
-                        BotIntent.CheatIntoPlay).ConfigureAwait(false));
+                        BotIntent.CheatIntoPlay, CardName).ConfigureAwait(false));
 
                 if (!wantsToExile) return;
 

@@ -139,9 +139,9 @@ public static class ArborealGrazerFactory
         // ChooseYesNoAsync(BotIntent.Ramp); no-agent fallback auto-accepts.
         if (agent != null)
         {
-            var optIn = await agent.ChooseYesNoAsync(
+            var optIn = await agent.ChooseOptionalAsync(
                     "Put a land card from your hand onto the battlefield tapped?",
-                    BotIntent.Ramp).ConfigureAwait(false);
+                    BotIntent.Ramp, CardName).ConfigureAwait(false);
             if (!optIn) return;
         }
 

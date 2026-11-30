@@ -226,9 +226,9 @@ public static class CultivatorColossusFactory
             if (agent != null)
             {
                 // CR 117.1a — optional "you may", resolved by the agent.
-                var optIn = await agent.ChooseYesNoAsync(
+                var optIn = await agent.ChooseOptionalAsync(
                         "Put a land card from your hand onto the battlefield tapped?",
-                        BotIntent.Ramp)
+                        BotIntent.Ramp, CardName)
                     .ConfigureAwait(false);
                 if (!optIn) return; // Declining stops the loop (CR 603.1).
 

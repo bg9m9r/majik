@@ -147,9 +147,9 @@ public static class SpringbloomDruidFactory
         // the default bot accepts (BotIntent.Ramp). A remote agent overrides
         // ChooseYesNoAsync to prompt the UI.
         bool wantsToSac = agent != null
-            ? await agent.ChooseYesNoAsync(
+            ? await agent.ChooseOptionalAsync(
                     "Sacrifice a land to search for up to two basic lands?",
-                    BotIntent.Ramp)
+                    BotIntent.Ramp, CardName)
                 .ConfigureAwait(false)
             : true;
         if (!wantsToSac) return;

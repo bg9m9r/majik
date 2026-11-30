@@ -123,9 +123,9 @@ public static class SqueeGoblinNabobFactory
                 // (legacy posture, same as the Bloodghast landfall return).
                 if (agent != null)
                 {
-                    var yes = await agent.ChooseYesNoAsync(
+                    var yes = await agent.ChooseOptionalAsync(
                         "Return Squee, Goblin Nabob from your graveyard to your hand?",
-                        BotIntent.Reanimate | BotIntent.CardAdvantage).ConfigureAwait(false);
+                        BotIntent.Reanimate | BotIntent.CardAdvantage, CardName).ConfigureAwait(false);
                     if (!yes) return;
                 }
 

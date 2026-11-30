@@ -165,9 +165,9 @@ public static class SanctumOfUginFactory
                 // (same auto-accept posture as MentorOfTheMeek).
                 bool sacrifice = agent == null
                     ? true
-                    : (await agent.ChooseYesNoAsync(
+                    : (await agent.ChooseOptionalAsync(
                         $"Sacrifice {CardName} to search for a colorless creature?",
-                        BotIntent.Tutor).ConfigureAwait(false));
+                        BotIntent.Tutor, CardName).ConfigureAwait(false));
 
                 if (!sacrifice) return;
 

@@ -122,9 +122,9 @@ public static class PonderFactory
                 if (shuffleAgent != null)
                 {
                     // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                    var shouldShuffle = (await shuffleAgent.ChooseYesNoAsync(
+                    var shouldShuffle = (await shuffleAgent.ChooseOptionalAsync(
                         "Shuffle your library?",
-                        BotIntent.LibraryReorder).ConfigureAwait(false));
+                        BotIntent.LibraryReorder, CardName).ConfigureAwait(false));
                     if (shouldShuffle)
                     {
                         Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(caster, "ponder");
