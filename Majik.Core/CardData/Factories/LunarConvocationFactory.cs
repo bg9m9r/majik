@@ -179,7 +179,7 @@ public static class LunarConvocationFactory
             $"{CardName}: each opponent loses {DrainAmount} life if you gained life this turn",
             ctx =>
             {
-                if (card.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 // CR 603.4 — intervening-if checked at resolution.
                 if (lifeGainedThisTurn[0] <= 0) return ValueTask.CompletedTask;
 
@@ -212,7 +212,7 @@ public static class LunarConvocationFactory
             "if you gained and lost life this turn",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 var controller = card.Controller ?? owner;
                 // CR 603.4 — intervening-if checked at resolution: gained AND
                 // lost life this turn.

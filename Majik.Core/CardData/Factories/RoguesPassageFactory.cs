@@ -106,7 +106,7 @@ public static class RoguesPassageFactory
             $"{CardName}: target creature can't be blocked this turn",
             () =>
             {
-                if (passage.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 if (effects == null) return; // shape-only path
 
                 if (unblockableAbility == null) return;

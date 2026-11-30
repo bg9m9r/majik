@@ -19,8 +19,8 @@ Elegant Parlor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacterist
 Elegant Parlor	1	-	This land enters tapped.
 Elegant Parlor	2	-	When this land enters, surveil 1.
 Goblin Guide	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Creature — Goblin Scout 2/2
-Goblin Guide	1	-	Haste
-Goblin Guide	2	-	Whenever this creature attacks, defending player reveals the top card of their library. If it's a land card, that player puts it into their hand.
+Goblin Guide	1	FactorySpellsInAGameTests.GoblinGuide_Haste_AttacksTheTurnItIsCast_TheBearsDoNot	Haste
+Goblin Guide	2	FactorySpellsInAGameTests.GoblinGuide_Attacks_TheDefendersTopCard_ToHandOnlyIfALand	Whenever this creature attacks, defending player reveals the top card of their library. If it's a land card, that player puts it into their hand.
 Inspiring Vantage	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Inspiring Vantage	1	-	This land enters tapped unless you control two or fewer other lands.
 Inspiring Vantage	2	-	{T}: Add {R} or {W}.
@@ -29,8 +29,8 @@ Lava Spike	1	FactorySpellsInAGameTests.LavaSpike_DealsThreeToAPlaneswalker, Fact
 Lightning Bolt	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Instant
 Lightning Bolt	1	-	Lightning Bolt deals 3 damage to any target.
 Monastery Swiftspear	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Creature — Human Monk 1/2
-Monastery Swiftspear	1	-	Haste
-Monastery Swiftspear	2	-	Prowess
+Monastery Swiftspear	1	FactorySpellsInAGameTests.MonasterySwiftspear_Haste_AttacksTheTurnItIsCast	Haste
+Monastery Swiftspear	2	FactorySpellsInAGameTests.MonasterySwiftspear_Prowess_ANoncreatureSpellPumps_ACreatureSpellDoesNot, FactorySpellsInAGameTests.MonasterySwiftspear_Prowess_AnOpponentsNoncreatureSpell_DoesNotPump	Prowess
 Mountain	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Basic Land — Mountain
 Sacred Foundry	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Mountain Plains
 Sacred Foundry	1	-	As this land enters, you may pay 2 life. If you don't, it enters tapped.
@@ -56,7 +56,7 @@ Brotherhood's End	3	BoardWipesInAGameTests.Burn_BrotherhoodsEnd_SecondMode_Destr
 Deflecting Palm	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R}{W} Instant
 Deflecting Palm	1	-	The next time a source of your choice would deal damage to you this turn, prevent that damage. If damage is prevented this way, Deflecting Palm deals that much damage to that source's controller.
 Kor Firewalker	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W}{W} Creature — Kor Soldier 2/2
-Kor Firewalker	1	-	Protection from red
+Kor Firewalker	1	FactorySpellsInAGameTests.KorFirewalker_IsNotOfferedToARedBolt, FactorySpellsInAGameTests.KorFirewalker_ProtectionFromRed_CannotBeEquippedByRedEquipment, FactorySpellsInAGameTests.KorFirewalker_ProtectionFromRed_NotBlockedByRed_NoDamageFromRed	Protection from red
 Kor Firewalker	2	-	Whenever a player casts a red spell, you may gain 1 life.
 Path to Exile	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Instant
 Path to Exile	1	FactorySpellsInAGameTests.PathToExile_ExilesACreature_ItsControllerMaySearchForABasicLandTapped	Exile target creature. Its controller may search their library for a basic land card, put that card onto the battlefield tapped, then shuffle.
@@ -64,8 +64,8 @@ Rest in Peace	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristi
 Rest in Peace	1	GraveyardExileInAGameTests.RestInPeace_WhenItEnters_EveryGraveyardIsExiled	When this enchantment enters, exile all graveyards.
 Rest in Peace	2	GraveyardFunnelInAGameTests.RestInPeace_ACardDiscardedToHandSize_IsExiled, GraveyardFunnelInAGameTests.RestInPeace_ASacrificedCreature_IsExiled_AndDidNotDie, GraveyardFunnelInAGameTests.RestInPeace_ASacrificedFetchLand_IsExiled, GraveyardFunnelInAGameTests.RestInPeace_ASacrificedToken_IsExiled, GraveyardFunnelInAGameTests.RestInPeace_AnEvokedMulldrifter_IsExiled, GraveyardFunnelInAGameTests.RestInPeace_AndLeylineOfTheVoid_ApplyToOneMove_ItIsExiledOnce, GraveyardFunnelInAGameTests.RestInPeace_ConsidersSurveiledCard_IsExiled, GraveyardFunnelInAGameTests.RestInPeace_ThoughtScour_MilledCardsAndTheSpell_AreExiled	If a card or token would be put into a graveyard from anywhere, exile it instead.
 Roiling Vortex	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Enchantment
-Roiling Vortex	1	-	At the beginning of each player's upkeep, this enchantment deals 1 damage to them.
-Roiling Vortex	2	-	Whenever a player casts a spell, if no mana was spent to cast that spell, this enchantment deals 5 damage to that player.
+Roiling Vortex	1	FactorySpellsInAGameTests.RoilingVortex_EachPlayersUpkeep_OneDamageToThem	At the beginning of each player's upkeep, this enchantment deals 1 damage to them.
+Roiling Vortex	2	FactorySpellsInAGameTests.RoilingVortex_ASpellCastWithNoMana_FiveToItsCaster_OnePaidWithMana_None	Whenever a player casts a spell, if no mana was spent to cast that spell, this enchantment deals 5 damage to that player.
 Roiling Vortex	3	FactorySpellsInAGameTests.RoilingVortex_R_OpponentsCantGainLifeThisTurn_ItsControllerCan	{R}: Your opponents can't gain life this turn.
 Smash to Smithereens	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Instant
 Smash to Smithereens	1	FactorySpellsInAGameTests.SmashToSmithereens_DestroysAnArtifact_AndDealsThreeToItsController	Destroy target artifact. Smash to Smithereens deals 3 damage to that artifact's controller.
