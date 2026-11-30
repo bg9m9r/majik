@@ -216,7 +216,7 @@ public static class StockpilingCelebrantFactory
         var peeked = ScryAction.Peek(controller, ScryAmount);
         if (peeked.Count == 0) return;
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
         ScryAction.ScryDecision decision;
         if (agent != null)
         {

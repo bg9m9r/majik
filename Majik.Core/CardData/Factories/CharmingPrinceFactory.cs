@@ -253,7 +253,7 @@ public static class CharmingPrinceFactory
             return recorded;
         }
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
         if (agent == null) return defaultMode;
 
         try
@@ -285,7 +285,7 @@ public static class CharmingPrinceFactory
         var peeked = ScryAction.Peek(controller, ScryAmount);
         if (peeked.Count == 0) return;
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
         ScryAction.ScryDecision decision;
         if (agent != null)
         {

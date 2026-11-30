@@ -163,7 +163,7 @@ public static class TirelessProvisionerFactory
     /// </summary>
     private static async ValueTask<int> PickModeAsync(Player controller, ResolutionContext ctx)
     {
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
         if (agent == null) return ModeTreasure;
 
         int pick;

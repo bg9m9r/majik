@@ -177,7 +177,7 @@ public static class ConsultTheStarChartsFactory
     /// </summary>
     private static async ValueTask<List<ICard>> SelectForHandAsync(Player caster, List<ICard> peeked, int take, ResolutionContext ctx)
     {
-        var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+        var agent = ctx.AgentFor(caster);
         var remaining = new List<ICard>(peeked);
         var chosen = new List<ICard>(take);
 

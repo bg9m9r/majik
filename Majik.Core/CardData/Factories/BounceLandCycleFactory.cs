@@ -206,7 +206,7 @@ public static class BounceLandCycleFactory
                 if (candidates.Count == 0) return; // CR 608.2b — no legal pick.
 
                 ICard? pick;
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 if (agent != null)
                 {
                     pick = (await agent.ChooseFromBattlefieldAsync(

@@ -109,7 +109,10 @@ public static class BrowbeatFactory
     /// live <see cref="Player"/> (pass <c>o =&gt; o</c> in tests that supply
     /// direct references).</param>
     public static SpellDefinition BuildSpellDefinition(
-        Func<object, object> targetResolver)
+        Func<object, object> targetResolver,
+        Player? caster = null, Majik.Core.Effects.ReplacementBus? replacements = null,
+        Majik.Core.Stack.Stack? stack = null, Majik.Core.Events.IEventBus? eventBus = null,
+        IReadOnlyList<Player>? players = null)
     {
         ArgumentNullException.ThrowIfNull(targetResolver);
 
@@ -132,7 +135,10 @@ public static class BrowbeatFactory
                         {
                             // "Any player" = every player in the game, sourced
                             // from the cast-time AllPlayers snapshot.
-                            var players = chosen.AllPlayers
+                            // #4195: the bind context's players when the
+                            // cast supplied no snapshot (the adapted path).
+                            var everyone = chosen.AllPlayers
+                                ?? players
                                 ?? Array.Empty<Player>();
 
                             // "Any player may have Browbeat deal 5 damage to
@@ -140,22 +146,26 @@ public static class BrowbeatFactory
                             // order. Multiple players may accept; each that
                             // does takes 5 (CR 119). Track whether ANY did.
                             var anyAccepted = false;
-                            foreach (var p in players)
+                            foreach (var p in everyone)
                             {
                                 var agent = ctx.AgentFor(p);
-                                var accepts = agent?
-                                    .ChooseOptionalAsync(
+                                // #4195: awaited, so a person's seat is asked
+                                // without blocking the game.
+                                var accepts = agent is not null
+                                    && await agent.ChooseOptionalAsync(
                                         $"Have {CardName} deal {DamageAmount} damage to you?",
-                                        BotIntent.LoseLife | BotIntent.CostToDecline, CardName)
-                                    .GetAwaiter().GetResult()
-                                    ?? false; // No agent → decline.
+                                        BotIntent.LoseLife | BotIntent.CostToDecline, CardName, ctx.Ct)
+                                        .ConfigureAwait(false); // No agent → decline.
 
                                 if (!accepts) continue;
 
                                 anyAccepted = true;
                                 // CR 119 — Browbeat deals 5 damage to the
                                 // accepting player (player → life loss).
-                                Fx.DealDamage(p, DamageAmount);
+                                // through the damage funnel with Browbeat as
+                                // its source (CR 609.7, 615).
+                                Majik.Core.CardData.SpellTemplates.Templates.Damage.DamageSpellFactory.Deal(
+                                    replacements, stack, eventBus, caster ?? ctx.Controller, p, DamageAmount);
                             }
 
                             // "If no one does, target player draws three

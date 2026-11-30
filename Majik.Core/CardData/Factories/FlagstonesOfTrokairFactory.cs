@@ -137,7 +137,7 @@ public static class FlagstonesOfTrokairFactory
         bool IsPlainsCard(ICard c) =>
             c.HasType(CardType.Land) && c.HasSubtype(CardSubtype.Plains);
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(player);
+        var agent = ctx.AgentFor(player);
 
         var candidates = player.Zones.Library.GetCards().Where(IsPlainsCard).ToList();
         ICard? pick = null;

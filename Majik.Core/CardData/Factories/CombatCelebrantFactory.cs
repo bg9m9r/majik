@@ -145,7 +145,7 @@ public static class CombatCelebrantFactory
                 // "You may exert it as it attacks." CR 702.139a. A supplied
                 // chooser is the decision; otherwise the agent is asked; with
                 // neither, decline.
-                if (mayExert is null && (rc.Agent ?? AgentRegistry.Get(controller)) is null) return;
+                if (mayExert is null && (rc.AgentFor(controller)) is null) return;
 
                 await ReflexiveTrigger.WhenYouDoAsync(rc, controller, may: mayExert is null,
                     question: "Exert Combat Celebrant? When you do, untap all other creatures you control and after this phase, there is an additional combat phase",

@@ -164,7 +164,7 @@ public static class TersaLightshatterFactory
     private static async ValueTask ResolveEtbTriggerAsync(Creature card, Player owner, ResolutionContext ctx)
     {
         var controller = card.Controller ?? owner;
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
 
         // "discard up to two cards" — CR 701.16. Discard as many as available,
         // capped at two (the upside branch; the agent chooses WHICH cards).

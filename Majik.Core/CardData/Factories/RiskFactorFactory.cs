@@ -122,7 +122,9 @@ public static class RiskFactorFactory
     /// direct references).</param>
     public static SpellDefinition BuildSpellDefinition(
         Player caster,
-        Func<object, object> targetResolver)
+        Func<object, object> targetResolver,
+        Majik.Core.Effects.ReplacementBus? replacements = null,
+        Majik.Core.Stack.Stack? stack = null, Majik.Core.Events.IEventBus? eventBus = null)
     {
         ArgumentNullException.ThrowIfNull(caster);
         ArgumentNullException.ThrowIfNull(targetResolver);
@@ -142,7 +144,7 @@ public static class RiskFactorFactory
                 {
                     new Effect(
                         "Risk Factor — target opponent may take 4 damage; if they don't, you draw three",
-                        () =>
+                        async ctx =>
                         {
                             if (resolved is not Player opponent) return;
 
@@ -150,19 +152,22 @@ public static class RiskFactorFactory
                             // damage to them." CR 601-style "may" choice,
                             // offered only to the targeted opponent. Default
                             // agent declines (downside life loss).
-                            var agent = AgentRegistry.Get(opponent);
-                            var accepts = agent?
-                                .ChooseOptionalAsync(
+                            // #4195: the opponent's own seat, awaited.
+                            var agent = ctx.AgentFor(opponent);
+                            var accepts = agent is not null
+                                && await agent.ChooseOptionalAsync(
                                     $"Have {CardName} deal {DamageAmount} damage to you?",
-                                    BotIntent.LoseLife | BotIntent.CostToDecline, CardName)
-                                .GetAwaiter().GetResult()
-                                ?? false; // No agent → decline.
+                                    BotIntent.LoseLife | BotIntent.CostToDecline, CardName, ctx.Ct)
+                                    .ConfigureAwait(false); // No agent → decline.
 
                             if (accepts)
                             {
                                 // CR 119 — Risk Factor deals 4 damage to the
                                 // accepting opponent. The caster draws nothing.
-                                Fx.DealDamage(opponent, DamageAmount);
+                                // Through the damage funnel with Risk Factor
+                                // as its source (CR 609.7, 615).
+                                Majik.Core.CardData.SpellTemplates.Templates.Damage.DamageSpellFactory.Deal(
+                                    replacements, stack, eventBus, caster, opponent, DamageAmount);
                                 return;
                             }
 

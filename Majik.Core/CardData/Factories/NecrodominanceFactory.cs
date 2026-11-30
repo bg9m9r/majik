@@ -287,7 +287,7 @@ public static class NecrodominanceFactory
                 var controller = card.Controller;
                 if (controller == null) return;
 
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 if (agent == null) return; // No decider → pay nothing (CR 119.1 — optional).
 
                 var requested = await agent

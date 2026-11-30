@@ -189,7 +189,7 @@ public static class KnightErrantOfEosFactory
             .ToList();
 
         var picks = new List<ICard>(MaxPicks);
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
 
         // Up to MaxPicks sequential prompts. "Up to two" — the agent may
         // decline at any iteration by returning null; once eligible is

@@ -141,7 +141,7 @@ public static class FadingHopeFactory
             var peeked = ScryAction.Peek(caster, 1);
             if (peeked.Count > 0)
             {
-                var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+                var agent = ctx.AgentFor(caster);
                 ScryAction.ScryDecision decision;
                 if (agent != null)
                 {

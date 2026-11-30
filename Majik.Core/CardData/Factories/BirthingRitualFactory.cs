@@ -217,7 +217,7 @@ public static class BirthingRitualFactory
         // 2. "Then you may sacrifice a creature." Prompt the controller's
         //    agent. Empty candidate list (no creatures) is a no-op for the
         //    rest of the body — we still bottom the peek randomly.
-        agent = ctx.Agent ?? agent ?? AgentRegistry.Get(controller);
+        agent = ctx.AgentFor(controller) ?? agent;
 
         // CR 701.21a — "you may sacrifice a creature": the shared choice
         // over every creature the controller controls, whoever owns it, or

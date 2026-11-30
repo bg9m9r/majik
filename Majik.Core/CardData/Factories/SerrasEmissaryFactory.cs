@@ -187,7 +187,7 @@ public static class SerrasEmissaryFactory
     private static async System.Threading.Tasks.ValueTask<CardType> ChooseTypeAsync(
         Player controller, ResolutionContext ctx)
     {
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
         if (agent == null || ctx.Game == null) return CardType.Creature;
 
         var req = new ChoiceRequest(

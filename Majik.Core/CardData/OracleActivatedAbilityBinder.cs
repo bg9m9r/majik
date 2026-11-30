@@ -2109,8 +2109,7 @@ public static class OracleActivatedAbilityBinder
                 // Prompt the live agent off the resolution context; fall back to
                 // the registry, then to the deterministic all-to-bottom default
                 // (the SAME posture as the declarative scry_self verb).
-                var agent = ctx.Agent
-                    ?? Majik.Core.Players.Agents.AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 Majik.Core.Keywords.ScryAction.ScryDecision decision;
                 if (agent != null)
                 {
@@ -2174,7 +2173,7 @@ public static class OracleActivatedAbilityBinder
                 // Prompt the live agent off the resolution context; fall back to
                 // the registry, then the all-to-graveyard default — the SAME
                 // posture as CardDefRuntime.BuildSurveilSelfEffect.
-                var agent = rc.Agent ?? AgentRegistry.Get(surveiller);
+                var agent = rc.AgentFor(surveiller);
                 Keywords.SurveilAction.SurveilDecision decision;
                 if (agent != null)
                 {
@@ -2311,7 +2310,7 @@ public static class OracleActivatedAbilityBinder
                 ICard? pick = null;
                 if (candidates.Count > 0)
                 {
-                    var agent = rc.Agent ?? AgentRegistry.Get(searcher);
+                    var agent = rc.AgentFor(searcher);
                     pick = agent != null
                         ? await agent.ChooseLibraryPickAsync(
                                 rc.Game, candidates,

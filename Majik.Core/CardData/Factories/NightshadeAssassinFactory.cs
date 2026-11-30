@@ -230,7 +230,7 @@ public static class NightshadeAssassinFactory
     {
         if (blackInHand.Count == 0) return Array.Empty<ICard>();
 
-        var agent = rc.Agent ?? AgentRegistry.Get(controller);
+        var agent = rc.AgentFor(controller);
         if (agent == null)
         {
             // Deterministic fallback — reveal every black card (max X).

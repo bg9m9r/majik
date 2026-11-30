@@ -305,7 +305,7 @@ public static class MimeoplasmReveredOneFactory
 
         var cap = Math.Min(max, pool.Count);
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
         if (agent == null) return Array.Empty<Creature>();
 
         var req = new ChoiceRequest(

@@ -182,7 +182,7 @@ public static class FelotharDawnOfTheAbzanFactory
             // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
             var controller = card.Controller ?? owner;
 
-            var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+            var agent = ctx.AgentFor(controller);
             if (agent == null) return; // no decision-maker → "you may" defaults to declining.
 
             // 1. "you may sacrifice a nonland permanent" (CR 601.2b — optional;

@@ -193,7 +193,7 @@ public static class MagmaticChannelerFactory
                 // ChooseLibraryPickAsync; deterministic first-exiled fallback
                 // pre-agent (matches every other look-and-pick factory).
                 ICard chosen = exiled[0];
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 if (agent != null)
                 {
                     var pick = await agent.ChooseLibraryPickAsync(
