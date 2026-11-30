@@ -1,6 +1,7 @@
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Costs;
@@ -66,7 +67,7 @@ public sealed class SacrificeCreatureOrDiscardCardAdditionalCost : IAdditionalCo
     public bool CanPayToCast(Player caster, ICard? spell)
     {
         if (caster == null) return false;
-        var hasCreature = caster.Zones.Battlefield.GetCards()
+        var hasCreature = SacrificeChoice.Controlled(caster)
             .OfType<Creature>()
             .Any();
         var hasHandCard = AdditionalCostHand.Without(caster, spell).Any();
@@ -87,13 +88,11 @@ public sealed class SacrificeCreatureOrDiscardCardAdditionalCost : IAdditionalCo
         // Mode 1: sacrifice a creature. Same picker as
         // SacrificeACreatureAdditionalCost — first eligible on the
         // caster's battlefield.
-        var sacPick = caster.Zones.Battlefield.GetCards()
+        var sacPick = SacrificeChoice.Controlled(caster)
             .OfType<Creature>()
             .FirstOrDefault();
         if (sacPick != null)
         {
-            // CR 701.21 — through the one sacrifice helper, so the
-            // PermanentSacrificedEvent is published (#4014 review).
             SacrificeCostHelper.Sacrifice(caster, sacPick, null);
             Sacrificed = sacPick;
             return true;

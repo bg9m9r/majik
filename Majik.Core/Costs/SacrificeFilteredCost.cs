@@ -2,6 +2,8 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Costs;
@@ -45,7 +47,7 @@ namespace Majik.Core.Costs;
 /// deterministic posture, used by factory-direct tests / bot convenience
 /// wiring).</para>
 /// </summary>
-public sealed class SacrificeFilteredCost : ICost, IChoosePermanentToSacrificeCost, IRebindableCost
+public class SacrificeFilteredCost : ICost, IChoosePermanentToSacrificeCost, IRebindableCost
 {
     private readonly Func<Permanent, bool> _filter;
     private readonly IEventBus? _eventBus;
@@ -135,7 +137,9 @@ public sealed class SacrificeFilteredCost : ICost, IChoosePermanentToSacrificeCo
     /// </remarks>
     public ICost RebindTo(object oldSource, object newSource)
     {
-        if (_excludeSelf is null || !ReferenceEquals(_excludeSelf, oldSource))
+        var rehomeExclusion = _excludeSelf is not null && ReferenceEquals(_excludeSelf, oldSource);
+        var rehomeSource = Source is not null && ReferenceEquals(Source, oldSource);
+        if (!rehomeExclusion && !rehomeSource)
         {
             return this;
         }
@@ -144,17 +148,23 @@ public sealed class SacrificeFilteredCost : ICost, IChoosePermanentToSacrificeCo
             _filter,
             Description,
             _eventBus,
-            excludeSelf: newSource as Permanent);
+            excludeSelf: rehomeExclusion ? newSource as Permanent : _excludeSelf)
+        {
+            Source = rehomeSource ? newSource as Permanent : Source,
+        };
     }
+
+    /// <summary>The ability's own source when it may pay for itself ("Sacrifice
+    /// a Goblin" on a Goblin): offered last, and given up last when no choice
+    /// was made (<see cref="SacrificeTradePolicy.LeastValuableFirst{T}"/>).</summary>
+    public Permanent? Source { get; init; }
 
     /// <inheritdoc/>
     public IReadOnlyList<Permanent> EligiblePermanents(Player player)
     {
         if (player == null) return Array.Empty<Permanent>();
-        return player.Zones.Battlefield.GetCards()
-            .OfType<Permanent>()
-            .Where(IsEligible)
-            .ToList();
+        return SacrificeTradePolicy.LeastValuableFirst(
+            SacrificeChoice.Controlled(player).OfType<Permanent>().Where(IsEligible), Source);
     }
 
     /// <inheritdoc/>
@@ -164,7 +174,7 @@ public sealed class SacrificeFilteredCost : ICost, IChoosePermanentToSacrificeCo
     public bool CanPay(Player player)
     {
         if (player == null) return false;
-        return player.Zones.Battlefield.GetCards()
+        return SacrificeChoice.Controlled(player)
             .OfType<Permanent>()
             .Any(IsEligible);
     }
@@ -176,9 +186,7 @@ public sealed class SacrificeFilteredCost : ICost, IChoosePermanentToSacrificeCo
 
         var pick = (Target != null && IsEligible(Target) && ReferenceEquals(Target.Controller, player))
             ? Target
-            : player.Zones.Battlefield.GetCards()
-                .OfType<Permanent>()
-                .FirstOrDefault(IsEligible);
+            : EligiblePermanents(player).FirstOrDefault();
 
         if (pick == null)
             throw new InvalidOperationException(
@@ -186,5 +194,9 @@ public sealed class SacrificeFilteredCost : ICost, IChoosePermanentToSacrificeCo
 
         SacrificeCostHelper.Sacrifice(player, pick, _eventBus);
         Target = pick;
+        Sacrificed = pick;
     }
+
+    /// <summary>The permanent this cost sacrificed, once paid.</summary>
+    public Permanent? Sacrificed { get; private set; }
 }

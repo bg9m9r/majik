@@ -267,55 +267,9 @@ public static class UnderworldCookbookFactory
     /// first eligible Food deterministically (same posture as the rest of
     /// the sacrifice-cost surface).
     /// </summary>
-    public sealed class SacrificeAFoodCost : ICost
+    public sealed class SacrificeAFoodCost : SacrificeFilteredCost
     {
-        /// <summary>Optionally set by the agent to nominate which Food
-        /// to sacrifice. When null the first eligible Food is chosen
-        /// deterministically (v1 picker policy).</summary>
-        public Permanent? Target { get; set; }
-
-        /// <summary>The Food actually sacrificed after a successful
-        /// <see cref="Pay"/>. Null before payment.</summary>
-        public Permanent? Sacrificed { get; private set; }
-
-        /// <inheritdoc/>
-        public string Description => "sacrifice a Food";
-
-        /// <inheritdoc/>
-        public bool CanPay(Player player)
-        {
-            if (player == null) return false;
-            if (Target != null)
-            {
-                return ReferenceEquals(Target.Controller, player)
-                    && Target.Zone == ZoneType.Battlefield
-                    && Target.HasType(CardType.Artifact)
-                    && Target.HasSubtype(CardSubtype.Food);
-            }
-            return player.Zones.Battlefield.GetCards()
-                .OfType<Permanent>()
-                .Any(p => p.HasType(CardType.Artifact)
-                       && p.HasSubtype(CardSubtype.Food));
-        }
-
-        /// <inheritdoc/>
-        public void Pay(Player player)
-        {
-            if (player == null) throw new ArgumentNullException(nameof(player));
-
-            var pick = Target ?? player.Zones.Battlefield.GetCards()
-                .OfType<Permanent>()
-                .FirstOrDefault(p => p.HasType(CardType.Artifact)
-                                  && p.HasSubtype(CardSubtype.Food));
-
-            if (pick == null)
-                throw new InvalidPlayerActionException(
-                    $"Cannot pay {Description}: no Food to sacrifice.");
-
-            player.Zones.Battlefield.RemoveCard(pick);
-            player.Zones.Graveyard.AddCard(pick);
-            pick.SetZone(ZoneType.Graveyard);
-            Sacrificed = pick;
-        }
+        public SacrificeAFoodCost()
+            : base(p => p.HasType(CardType.Artifact) && p.HasSubtype(CardSubtype.Food), "sacrifice a Food") { }
     }
 }

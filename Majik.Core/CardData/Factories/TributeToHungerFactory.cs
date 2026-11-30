@@ -86,15 +86,16 @@ public static class TributeToHungerFactory
                 {
                     new Effect(
                         $"{CardName}: opponent sacrifices a creature; you gain life equal to its toughness",
-                        () =>
+                        async rc =>
                         {
                             if (raw is not Player opponent) return;
 
-                            // Pick deterministically — v1 auto-selects the first
-                            // creature the opponent controls (player "choice" deferred).
-                            var pick = opponent.Zones.Battlefield.GetCards()
-                                .OfType<Creature>()
-                                .FirstOrDefault();
+                            // CR 701.21a — the opponent chooses among every creature
+                            // they control, whoever owns it (the shared sacrifice
+                            // choice; the first eligible one with no agent).
+                            var pick = await SacrificeChoice.ChooseAsync(rc, opponent,
+                                c => c is Creature, "Choose a creature to sacrifice")
+                                .ConfigureAwait(false) as Creature;
 
                             if (pick == null) return; // no creatures → no-op
 

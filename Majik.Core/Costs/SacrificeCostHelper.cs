@@ -20,8 +20,8 @@ namespace Majik.Core.Costs;
 ///
 /// <para>This consolidates the previously-duplicated raw
 /// <c>RemoveCard / AddCard / SetZone</c> triplet each sacrifice cost class
-/// inlined (which published nothing). Passing a null bus preserves the legacy
-/// publish-nothing posture for unit-test / no-live-game shapes.</para>
+/// inlined (which published nothing). A null bus publishes on the game's bus
+/// for the payer (<see cref="EventBusRegistry"/>); outside a game, nothing.</para>
 /// </summary>
 internal static class SacrificeCostHelper
 {
@@ -55,16 +55,21 @@ internal static class SacrificeCostHelper
             throw new InvalidOperationException(
                 $"Cannot sacrifice {permanent.Name}: it is in the {permanent.Zone}, not on the battlefield (CR 701.16a).");
 
-        // CR 400.3 — a card goes to its owner's graveyard (a stolen
-        // permanent sacrificed as a cost goes to its owner's).
-        payer.Zones.Battlefield.RemoveCard(permanent);
-        (permanent.Owner ?? payer).Zones.Graveyard.AddCard(permanent);
+        // CR 400.3 / 701.21a — the card goes to its OWNER's graveyard. A
+        // permanent the payer controls but does not own (stolen) is held in
+        // its owner's battlefield collection (control does not move it), so
+        // it leaves the collection that holds it.
+        var owner = permanent.Owner ?? payer;
+        var holder = owner.Zones.Battlefield.ContainsCard(permanent) ? owner : payer;
+        holder.Zones.Battlefield.RemoveCard(permanent);
+        owner.Zones.Graveyard.AddCard(permanent);
         permanent.SetZone(ZoneType.Graveyard);
 
         // CR 701.16a — publish AFTER the zone move so a payoff that reads the
         // sacrificed card (It That Betrays) finds it in the graveyard.
-        // A cost built without a bus (a factory's `new Sacrifice…Cost()`)
-        // publishes on the paying game's bus (#4014 review).
-        (eventBus ?? Majik.Core.Events.EventBusRegistry.Get(payer))?.Publish(new PermanentSacrificedEvent(permanent, payer, wasToken));
+        // A cost built without a bus (Claws of Gix's, Lava Dart's flashback)
+        // publishes on the game's bus for the payer, so every sacrifice paid
+        // as a cost is seen (Mayhem Devil). Outside a game there is none.
+        (eventBus ?? EventBusRegistry.Get(payer))?.Publish(new PermanentSacrificedEvent(permanent, payer, wasToken));
     }
 }

@@ -1,6 +1,7 @@
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Costs;
@@ -66,7 +67,7 @@ public sealed class SacrificeAnArtifactOrDiscardCardAdditionalCost : IAdditional
     public bool CanPayToCast(Player caster, ICard? spell)
     {
         if (caster == null) return false;
-        var hasArtifact = caster.Zones.Battlefield.GetCards()
+        var hasArtifact = SacrificeChoice.Controlled(caster)
             .OfType<Permanent>()
             .Any(p => p.HasType(CardType.Artifact));
         var hasHandCard = AdditionalCostHand.Without(caster, spell).Any();
@@ -87,7 +88,7 @@ public sealed class SacrificeAnArtifactOrDiscardCardAdditionalCost : IAdditional
         // Mode 1: sacrifice an artifact. Same picker as
         // SacrificeAnArtifactCost — first eligible artifact on the
         // caster's battlefield.
-        var sacPick = caster.Zones.Battlefield.GetCards()
+        var sacPick = SacrificeChoice.Controlled(caster)
             .OfType<Permanent>()
             .FirstOrDefault(p => p.HasType(CardType.Artifact));
         if (sacPick != null)
@@ -95,8 +96,6 @@ public sealed class SacrificeAnArtifactOrDiscardCardAdditionalCost : IAdditional
             // CR 701.16 — sacrifice: owner-routed move to the graveyard,
             // bypassing Indestructible / regeneration (a sacrifice is not
             // a "destroy" effect).
-            // CR 701.21 — through the one sacrifice helper, so the
-            // PermanentSacrificedEvent is published (#4014 review).
             SacrificeCostHelper.Sacrifice(caster, sacPick, null);
             Sacrificed = sacPick;
             return true;

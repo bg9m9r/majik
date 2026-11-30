@@ -9,16 +9,18 @@ using Majik.Core.Zones;
 namespace Majik.Core.Costs;
 
 // #4014 — CR 601.2f-h: the cost classes behind the printed wordings
-// AdditionalCostSentence reads, beyond the older single-wording classes. Each
-// pays the first eligible object; the caster's choice is #4133.
+// AdditionalCostSentence reads, beyond the older single-wording classes. A
+// sacrifice asks which permanents (ISacrificeChoiceCost, #4041); the others
+// pay the first eligible object until #4133 makes them ask.
 
 /// <summary>"Sacrifice a permanent", "sacrifice a nonland permanent",
 /// "sacrifice a creature or enchantment", "sacrifice two creatures" (CR 701.21).</summary>
-public sealed class SacrificePermanentsAdditionalCost : IAdditionalCost
+public sealed class SacrificePermanentsAdditionalCost : IAdditionalCost, ISacrificeChoiceCost
 {
     private readonly Func<Permanent, bool> _eligible;
     private readonly IEventBus? _eventBus;
     private readonly List<Permanent> _sacrificed = new();
+    private IReadOnlyList<Permanent>? _chosen;
 
     public SacrificePermanentsAdditionalCost(int count, string noun, Func<Permanent, bool> eligible, IEventBus? eventBus = null)
     {
@@ -34,16 +36,30 @@ public sealed class SacrificePermanentsAdditionalCost : IAdditionalCost
     public IReadOnlyList<Permanent> Sacrificed => _sacrificed;
 
     public List<Permanent> Eligible(Player caster) =>
-        caster.Zones.Battlefield.GetCards().OfType<Permanent>()
+        Majik.Core.Primitives.SacrificeChoice.Controlled(caster).OfType<Permanent>()
             .Where(p => p.Zone == ZoneType.Battlefield && ReferenceEquals(p.Controller ?? caster, caster) && _eligible(p))
             .ToList();
 
     public bool CanPay(Player caster) => caster != null && Eligible(caster).Count >= Count;
 
+    int ISacrificeChoiceCost.SacrificeCount => Count;
+
+    IReadOnlyList<Permanent> ISacrificeChoiceCost.EligiblePermanents(Player player) => Eligible(player);
+
+    /// <summary>CR 601.2h — the permanents the player chose, stamped before payment.</summary>
+    void ISacrificeChoiceCost.ChoosePermanents(IReadOnlyList<Permanent> chosen) => _chosen = chosen;
+
     public bool Pay(Player caster)
     {
         if (!CanPay(caster)) return false;
-        foreach (var p in Eligible(caster).Take(Count))
+        var eligible = Eligible(caster);
+        // The chosen permanents when the choice was asked and is still legal;
+        // otherwise (no agent asked: a test or an engine-made cast) the first eligible.
+        var picks = _chosen is { } chosen && chosen.Count == Count && chosen.All(eligible.Contains)
+            ? chosen
+            : eligible.Take(Count).ToList();
+        _chosen = null;
+        foreach (var p in picks)
         {
             SacrificeCostHelper.Sacrifice(caster, p, _eventBus);
             _sacrificed.Add(p);
@@ -135,7 +151,7 @@ public sealed class BeholdAdditionalCost : IAdditionalCost
     public ICard? Beheld { get; private set; }
 
     private ICard? Candidate(Player caster, ICard? spell) =>
-        (ICard?)caster.Zones.Battlefield.GetCards().OfType<Permanent>()
+        (ICard?)Majik.Core.Primitives.SacrificeChoice.Controlled(caster).OfType<Permanent>()
             .FirstOrDefault(p => ReferenceEquals(p.Controller ?? caster, caster) && p.HasSubtype(Subtype))
         ?? AdditionalCostHand.Without(caster, spell).FirstOrDefault(c => c.HasSubtype(Subtype));
 
@@ -196,7 +212,7 @@ public sealed class ReturnPermanentYouControlAdditionalCost : IAdditionalCost
     public Permanent? Returned { get; private set; }
 
     private List<Permanent> Eligible(Player caster) =>
-        caster.Zones.Battlefield.GetCards().OfType<Permanent>()
+        Majik.Core.Primitives.SacrificeChoice.Controlled(caster).OfType<Permanent>()
             .Where(p => p.Zone == ZoneType.Battlefield && ReferenceEquals(p.Controller ?? caster, caster) && _eligible(p))
             .ToList();
 
@@ -231,7 +247,7 @@ public sealed class TapUntappedPermanentsAdditionalCost : IAdditionalCost
     public string Description { get; }
 
     private List<Permanent> Eligible(Player caster) =>
-        caster.Zones.Battlefield.GetCards().OfType<Permanent>()
+        Majik.Core.Primitives.SacrificeChoice.Controlled(caster).OfType<Permanent>()
             .Where(p => p.Zone == ZoneType.Battlefield && !p.IsTapped
                         && ReferenceEquals(p.Controller ?? caster, caster) && _eligible(p))
             .ToList();
@@ -253,7 +269,7 @@ public sealed class MinusCounterOnCreatureAdditionalCost : IAdditionalCost
     public Creature? Countered { get; private set; }
 
     private static Creature? Candidate(Player caster) =>
-        caster.Zones.Battlefield.GetCards().OfType<Creature>()
+        Majik.Core.Primitives.SacrificeChoice.Controlled(caster).OfType<Creature>()
             .FirstOrDefault(c => c.Zone == ZoneType.Battlefield && ReferenceEquals(c.Controller ?? caster, caster));
 
     public bool CanPay(Player caster) => caster != null && Candidate(caster) != null;
