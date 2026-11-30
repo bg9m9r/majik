@@ -358,6 +358,48 @@ public class TriggeredAbility : ITriggeredAbility
     public void SetChosenTargets(IReadOnlyList<IReadOnlyList<object>> chosen)
     {
         _chosenTargets = chosen ?? Array.Empty<IReadOnlyList<object>>();
+        // CR 400.7 — a card that changes zones is a new object: remember each
+        // chosen card's zone-change count, for the CR 608.2b check.
+        _targetZoneChanges = new Dictionary<object, int>(ReferenceEqualityComparer.Instance);
+        foreach (var slot in _chosenTargets)
+            foreach (var t in slot)
+                if (t is Majik.Core.Cards.Card card) _targetZoneChanges[card] = card.ZoneChangeCount;
+    }
+
+    private Dictionary<object, int> _targetZoneChanges = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    /// CR 608.2b — every target this ability chose has become illegal: it
+    /// does not resolve. A target is illegal when it is a card that has
+    /// changed zones since it was chosen (CR 400.7), or when its request's
+    /// candidates no longer include it. A player, a spell or ability on the
+    /// stack, or a target whose request has no candidate gatherer is only
+    /// judged by the first rule. With no target chosen, nothing is judged.
+    /// </summary>
+    public bool EveryChosenTargetIsIllegal(GameContext? game)
+    {
+        if (TargetRequests.Count == 0) return false;
+        var anyChosen = false;
+        for (var i = 0; i < _chosenTargets.Count; i++)
+        {
+            var chosen = _chosenTargets[i];
+            if (chosen.Count == 0) continue;
+            anyChosen = true;
+            IReadOnlyList<object>? legal = null;
+            var gather = i < TargetRequests.Count ? TargetRequests[i].CandidateGatherer : null;
+            foreach (var t in chosen)
+            {
+                if (t is Majik.Core.Cards.Card card && _targetZoneChanges.TryGetValue(card, out var zc)
+                    && card.ZoneChangeCount != zc) continue;
+                if (gather != null && game != null && t is Majik.Core.Cards.ICard)
+                {
+                    legal ??= gather(game);
+                    if (!legal.Contains(t)) continue;
+                }
+                return false;
+            }
+        }
+        return anyChosen;
     }
 
     /// <summary>
@@ -452,6 +494,14 @@ public class TriggeredAbility : ITriggeredAbility
                 ChosenModes = _chosenModes,
                 DamageDivision = _chosenDamageDivision,
             };
+
+        // CR 608.2b — every target illegal: the ability does not resolve, and
+        // none of it happens (its "you may" is not asked).
+        if (EveryChosenTargetIsIllegal(game))
+        {
+            _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
+            return;
+        }
 
         // CR 603.5 / CR 117.x — an OPTIONAL ("you may") trigger asks its
         // controller at resolution whether to perform the instruction. On a NO
