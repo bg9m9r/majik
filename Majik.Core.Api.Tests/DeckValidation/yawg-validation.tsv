@@ -1,89 +1,89 @@
 card	line	proved by	text
-Agatha's Soul Cauldron	0	-	{2} Legendary Artifact
+Agatha's Soul Cauldron	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Legendary Artifact
 Agatha's Soul Cauldron	1	-	You may spend mana as though it were mana of any color to activate abilities of creatures you control.
 Agatha's Soul Cauldron	2	-	Creatures you control with +1/+1 counters on them have all activated abilities of all creature cards exiled with Agatha's Soul Cauldron.
 Agatha's Soul Cauldron	3	-	{T}: Exile target card from a graveyard. When a creature card is exiled this way, put a +1/+1 counter on target creature you control.
-Assaultron Invader	0	XCostsInAGameTests.XX_Creature_AsksX_PaysTwoManaPerX_AndEntersWithXCounters, XCostsInAGameTests.XX_Creature_GenericCost_IsPaidWithAnyMana, XCostsInAGameTests.XX_Creature_IsCastOnlyAtSorceryTiming, XCostsInAGameTests.XX_Creature_OneManaShort_IsNotCast, XCostsInAGameTests.XX_Creature_UnderTrinisphere_PaysAtLeastThree	{X}{X} Artifact Creature — Construct 0/0
+Assaultron Invader	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{X}{X} Artifact Creature — Construct 0/0
 Assaultron Invader	1	XCostsInAGameTests.XX_Creature_AsksX_PaysTwoManaPerX_AndEntersWithXCounters	This creature enters with X +1/+1 counters on it.
 Assaultron Invader	2	XCostsInAGameTests.PutACounter_ForFourGenericMana_AtInstantSpeed_OnTheOpponentsTurn, XCostsInAGameTests.PutACounter_ThreeManaIsOneShort	{4}: Put a +1/+1 counter on this creature.
 Assaultron Invader	3	XCostsInAGameTests.RemoveACounter_DealsOneDamage_ToAnyTarget, XCostsInAGameTests.RemoveACounter_IsNotOfferedWithoutACounter_AndTheLastOneKillsIt	Remove a +1/+1 counter from this creature: It deals 1 damage to any target.
 Badgermole Cub	0	-	{1}{G} Creature — Badger Mole 2/2
 Badgermole Cub	1	-	When this creature enters, earthbend 1.
 Badgermole Cub	2	-	Whenever you tap a creature for mana, add an additional {G}.
-Boseiju, Who Endures	0	-	(no mana cost) Legendary Land
+Boseiju, Who Endures	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Legendary Land
 Boseiju, Who Endures	1	-	{T}: Add {G}.
 Boseiju, Who Endures	2	-	Channel — {1}{G}, Discard this card: Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. This ability costs {1} less to activate for each legendary creature you control.
-Delighted Halfling	0	-	{G} Creature — Halfling Citizen 1/2
+Delighted Halfling	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Halfling Citizen 1/2
 Delighted Halfling	1	-	{T}: Add {C}.
 Delighted Halfling	2	-	{T}: Add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered.
-Dredger's Insight	0	-	{1}{G} Enchantment
+Dredger's Insight	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Enchantment
 Dredger's Insight	1	-	Whenever one or more artifact and/or creature cards leave your graveyard, you gain 1 life.
 Dredger's Insight	2	-	When this enchantment enters, mill four cards. You may put an artifact, creature, or land card from among the milled cards into your hand.
-Dryad Arbor	0	-	(no mana cost) Land Creature — Forest Dryad 1/1
-Endurance	0	-	{1}{G}{G} Creature — Elemental Incarnation 3/4
-Endurance	1	-	Flash
-Endurance	2	-	Reach
-Endurance	3	-	When this creature enters, up to one target player puts all the cards from their graveyard on the bottom of their library in a random order.
+Dryad Arbor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land Creature — Forest Dryad 1/1
+Endurance	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G}{G} Creature — Elemental Incarnation 3/4
+Endurance	1	FactorySpellsInAGameTests.Endurance_Flash_IsCastOnTheOpponentsTurn	Flash
+Endurance	2	FactorySpellsInAGameTests.Endurance_Reach_CanBlockAFlyer_TheBearsCannot	Reach
+Endurance	3	FactorySpellsInAGameTests.Endurance_Enters_TheTargetPlayersGraveyard_GoesToTheBottomOfTheirLibrary, FactorySpellsInAGameTests.Endurance_Enters_UpToOne_NoTarget_MovesNothing	When this creature enters, up to one target player puts all the cards from their graveyard on the bottom of their library in a random order.
 Endurance	4	-	Evoke—Exile a green card from your hand.
-Forest	0	-	(no mana cost) Basic Land — Forest
-Green Sun's Zenith	0	FactorySpellsInAGameTests.GreenSunsZenith_Characteristics_XAndGreen_ASorcery	{X}{G} Sorcery
+Forest	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Basic Land — Forest
+Green Sun's Zenith	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{X}{G} Sorcery
 Green Sun's Zenith	1	FactorySpellsInAGameTests.GreenSunsZenith_FindsAGreenCreatureWithManaValueXOrLess_ThenShufflesItselfIn	Search your library for a green creature card with mana value X or less, put it onto the battlefield, then shuffle. Shuffle Green Sun's Zenith into its owner's library.
 Grist, the Hunger Tide	0	-	{1}{B}{G} Legendary Planeswalker — Grist loyalty 3
 Grist, the Hunger Tide	1	-	As long as Grist isn't on the battlefield, it's a 1/1 Insect creature in addition to its other types.
 Grist, the Hunger Tide	2	-	+1: Create a 1/1 black and green Insect creature token, then mill a card. If an Insect card was milled this way, put a loyalty counter on Grist and repeat this process.
 Grist, the Hunger Tide	3	FactorySpellsInAGameTests.Grist_MinusTwo_BobKillsTheTargetInResponse_TheTriggerDoesNothing, FactorySpellsInAGameTests.Grist_MinusTwo_Declined_SacrificesAndDestroysNothing, FactorySpellsInAGameTests.Grist_MinusTwo_SacrificeThenDestroyTargetCreature, FactorySpellsInAGameTests.Grist_MinusTwo_SacrificeThenDestroyTargetPlaneswalker, FactorySpellsInAGameTests.Grist_MinusTwo_TheSacrificedCreatureIsNotOffered	−2: You may sacrifice a creature. When you do, destroy target creature or planeswalker.
-Grist, the Hunger Tide	4	-	−5: Each opponent loses life equal to the number of creature cards in your graveyard.
-Malevolent Rumble	0	-	{1}{G} Sorcery
+Grist, the Hunger Tide	4	FactorySpellsInAGameTests.Grist_MinusFive_CountsCreatureCards_AGristInTheGraveyardIsOne	−5: Each opponent loses life equal to the number of creature cards in your graveyard.
+Malevolent Rumble	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Sorcery
 Malevolent Rumble	1	-	Reveal the top four cards of your library. You may put a permanent card from among them into your hand. Put the rest into your graveyard. Create a 0/1 colorless Eldrazi Spawn creature token with "Sacrifice this token: Add {C}."
-Misty Rainforest	0	-	(no mana cost) Land
+Misty Rainforest	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Misty Rainforest	1	-	{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle.
-Orcish Bowmasters	0	-	{1}{B} Creature — Orc Archer 1/1
+Orcish Bowmasters	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Orc Archer 1/1
 Orcish Bowmasters	1	-	Flash
 Orcish Bowmasters	2	-	When this creature enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, this creature deals 1 damage to any target. Then amass Orcs 1.
-Overgrown Tomb	0	-	(no mana cost) Land — Swamp Forest
+Overgrown Tomb	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Swamp Forest
 Overgrown Tomb	1	LifePaymentBoundaryInAGameTests.OvergrownTomb_AtOneLife_IsNotAsked_AndEntersTapped, LifePaymentBoundaryInAGameTests.OvergrownTomb_AtTwoLife_Paid_EntersUntapped_AndLoses, YawgmothAndShockLandLinesInAGameTests.OvergrownTomb_Played_AsksToPay2Life_OrEntersTapped	As this land enters, you may pay 2 life. If you don't, it enters tapped.
-Spymaster's Vault	0	-	(no mana cost) Land
+Spymaster's Vault	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Spymaster's Vault	1	ReplacementsInAGameTests.SpymastersVault_ControllingASwamp_EntersUntapped, ReplacementsInAGameTests.SpymastersVault_WithoutASwamp_EntersTapped	This land enters tapped unless you control a Swamp.
 Spymaster's Vault	2	-	{T}: Add {B}.
 Spymaster's Vault	3	-	{B}, {T}: Target creature you control connives X, where X is the number of creatures that died this turn.
-Swamp	0	-	(no mana cost) Basic Land — Swamp
-Underground Mortuary	0	-	(no mana cost) Land — Swamp Forest
+Swamp	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Basic Land — Swamp
+Underground Mortuary	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Swamp Forest
 Underground Mortuary	1	ReplacementsInAGameTests.UndergroundMortuary_EntersTapped	This land enters tapped.
 Underground Mortuary	2	-	When this land enters, surveil 1.
-Verdant Catacombs	0	-	(no mana cost) Land
+Verdant Catacombs	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Verdant Catacombs	1	-	{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle.
-Wastewood Verge	0	-	(no mana cost) Land
+Wastewood Verge	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Wastewood Verge	1	-	{T}: Add {G}.
 Wastewood Verge	2	-	{T}: Add {B}. Activate only if you control a Swamp or a Forest.
-Windswept Heath	0	-	(no mana cost) Land
+Windswept Heath	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Windswept Heath	1	-	{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle.
-Yawgmoth, Thran Physician	0	-	{2}{B}{B} Legendary Creature — Human Cleric 2/4
+Yawgmoth, Thran Physician	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B}{B} Legendary Creature — Human Cleric 2/4
 Yawgmoth, Thran Physician	1	ProtectionInAGameTests.Yawgmoth_ProtectionFromHumans_AHumanAttachmentFallsOff_DEBT	Protection from Humans
 Yawgmoth, Thran Physician	2	LifePaymentBoundaryInAGameTests.Yawgmoth_AtOneLife_IsActivatable_AndPayingLosesTheGame, YawgmothAndShockLandLinesInAGameTests.Yawgmoth_PaysLife_SacrificesAnother_PutsTheCounter_AndDraws, YawgmothAndShockLandLinesInAGameTests.Yawgmoth_WithNoOtherCreatureOfYours_IsNotActivatable, YawgmothAndShockLandLinesInAGameTests.Yawgmoth_WithNoTargetChosen_StillPaysSacrificesAndDraws	Pay 1 life, Sacrifice another creature: Put a -1/-1 counter on up to one target creature and draw a card.
 Yawgmoth, Thran Physician	3	ProliferateInAGameTests.Yawgmoth_BBDiscard_ProliferatesWhatThePlayerChooses, ProliferateInAGameTests.Yawgmoth_Proliferate_IsOfferedOnlyWithBBAndACardInHand	{B}{B}, Discard a card: Proliferate.
-Young Wolf	0	-	{G} Creature — Wolf 1/1
+Young Wolf	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Wolf 1/1
 Young Wolf	1	GraveyardFunnelInAGameTests.VisceraSeer_SacrificingYoungWolfTwice_ItReturnsOnce_ThenStaysDead, GraveyardFunnelInAGameTests.VisceraSeer_SacrificingYoungWolf_ItReturnsWithAPlusOneCounter	Undying
-Fatal Push	0	FactorySpellsInAGameTests.FatalPush_Characteristics_OneBlack_AnInstant	{B} Instant
+Fatal Push	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B} Instant
 Fatal Push	1	FactorySpellsInAGameTests.FatalPush_WithoutRevolt_DestroysOnlyManaValueTwoOrLess	Destroy target creature if it has mana value 2 or less.
 Fatal Push	2	FactorySpellsInAGameTests.FatalPush_Revolt_CountsOnlyHerPermanents_ThisTurn, FactorySpellsInAGameTests.FatalPush_WithRevolt_DestroysManaValueFourOrLess	Revolt — Destroy that creature if it has mana value 4 or less instead if a permanent left the battlefield under your control this turn.
-Nature's Claim	0	FactorySpellsInAGameTests.NaturesClaim_Characteristics_OneGreen_AnInstant	{G} Instant
+Nature's Claim	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Instant
 Nature's Claim	1	FactorySpellsInAGameTests.NaturesClaim_DestroysAnArtifactOrEnchantment_AndItsControllerGainsFour	Destroy target artifact or enchantment. Its controller gains 4 life.
-Pick Your Poison	0	FactorySpellsInAGameTests.PickYourPoison_Characteristics_OneGreen_ASorcery	{G} Sorcery
+Pick Your Poison	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Sorcery
 Pick Your Poison	1	FactorySpellsInAGameTests.PickYourPoison_ArtifactMode_BobSacrificesTheArtifactHeChooses, FactorySpellsInAGameTests.PickYourPoison_EnchantmentMode_BobSacrificesTheEnchantmentHeChooses, FactorySpellsInAGameTests.PickYourPoison_FlyingMode_BobSacrificesTheFlyerHeChooses	Choose one —
 Pick Your Poison	2	FactorySpellsInAGameTests.PickYourPoison_ArtifactMode_BobSacrificesTheArtifactHeChooses	• Each opponent sacrifices an artifact of their choice.
 Pick Your Poison	3	FactorySpellsInAGameTests.PickYourPoison_EnchantmentMode_BobSacrificesTheEnchantmentHeChooses	• Each opponent sacrifices an enchantment of their choice.
 Pick Your Poison	4	FactorySpellsInAGameTests.PickYourPoison_FlyingMode_BobSacrificesTheFlyerHeChooses	• Each opponent sacrifices a creature with flying of their choice.
-Plague Engineer	0	-	{2}{B} Creature — Phyrexian Carrier 2/2
-Plague Engineer	1	-	Deathtouch
+Plague Engineer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Creature — Phyrexian Carrier 2/2
+Plague Engineer	1	FactorySpellsInAGameTests.PlagueEngineer_Control_TheBearsDoesNotKillTheWurm, FactorySpellsInAGameTests.PlagueEngineer_Deathtouch_TheWurmThatBlocksItDies	Deathtouch
 Plague Engineer	2	-	As this creature enters, choose a creature type.
 Plague Engineer	3	-	Creatures of the chosen type your opponents control get -1/-1.
-Sheoldred's Edict	0	FactorySpellsInAGameTests.SheoldredsEdict_Characteristics_TwoManaOneBlack_AnInstant	{1}{B} Instant
+Sheoldred's Edict	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Instant
 Sheoldred's Edict	1	FactorySpellsInAGameTests.SheoldredsEdict_CreatureTokenMode_SacrificesATokenAndSparesTheCard, FactorySpellsInAGameTests.SheoldredsEdict_NontokenCreatureMode_BobChoosesAmongHisNontokenCreaturesOnly, FactorySpellsInAGameTests.SheoldredsEdict_PlaneswalkerMode_BobSacrificesThePlaneswalkerHeChooses	Choose one —
 Sheoldred's Edict	2	FactorySpellsInAGameTests.SheoldredsEdict_NontokenCreatureMode_BobChoosesAmongHisNontokenCreaturesOnly	• Each opponent sacrifices a nontoken creature of their choice.
 Sheoldred's Edict	3	FactorySpellsInAGameTests.SheoldredsEdict_CreatureTokenMode_SacrificesATokenAndSparesTheCard	• Each opponent sacrifices a creature token of their choice.
 Sheoldred's Edict	4	FactorySpellsInAGameTests.SheoldredsEdict_PlaneswalkerMode_BobSacrificesThePlaneswalkerHeChooses	• Each opponent sacrifices a planeswalker of their choice.
-Thoughtseize	0	-	{B} Sorcery
-Thoughtseize	1	-	Target player reveals their hand. You choose a nonland card from it. That player discards that card. You lose 2 life.
-Toxic Deluge	0	FactorySpellsInAGameTests.ToxicDeluge_Characteristics_ThreeManaOneBlack_ASorcery	{2}{B} Sorcery
+Thoughtseize	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B} Sorcery
+Thoughtseize	1	FactorySpellsInAGameTests.Thoughtseize_DiscardsTheChosenNonland_LandsAreNotOffered_AndTwoLife	Target player reveals their hand. You choose a nonland card from it. That player discards that card. You lose 2 life.
+Toxic Deluge	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Sorcery
 Toxic Deluge	1	FactorySpellsInAGameTests.ToxicDeluge_CannotPayMoreLifeThanItsCasterHas, FactorySpellsInAGameTests.ToxicDeluge_PaysXLife_NotMana_AndGivesEveryCreatureMinusX, FactorySpellsInAGameTests.ToxicDeluge_XEqualToLife_IsPaid_AndTheCasterLoses	As an additional cost to cast this spell, pay X life.
 Toxic Deluge	2	FactorySpellsInAGameTests.ToxicDeluge_PaysXLife_NotMana_AndGivesEveryCreatureMinusX	All creatures get -X/-X until end of turn.

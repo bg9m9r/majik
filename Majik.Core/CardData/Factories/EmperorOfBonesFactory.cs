@@ -273,8 +273,7 @@ public static class EmperorOfBonesFactory
         Card emperor, Player controller,
         EmperorOfBonesState state, TriggeredAbility? trigger)
     {
-        // Emperor must still be on the battlefield to fire ability 1.
-        if (emperor.Zone != ZoneType.Battlefield) return;
+        // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
         ICard? target = null;
         if (trigger != null

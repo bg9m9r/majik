@@ -16,8 +16,8 @@ namespace Majik.Core.CardData.Factories;
 /// Creature — Elemental Incarnation 3/4. Oracle text:
 ///   "Flash
 ///    Reach
-///    When this creature enters, target player shuffles their graveyard into
-///    their library.
+///    When this creature enters, up to one target player puts all the cards
+///    from their graveyard on the bottom of their library in a random order.
 ///    Evoke—Exile a green card from your hand."
 ///
 /// ## Implemented (v1)
@@ -31,16 +31,9 @@ namespace Majik.Core.CardData.Factories;
 /// - Evoke sacrifice trigger (<see cref="EvokeFactory"/>): "When this creature
 ///   enters, if its evoke cost was paid, sacrifice it" (CR 702.74b).
 /// - ETB graveyard-to-library trigger: when Endurance enters the battlefield,
-///   prompts for a target player (any player, including the controller) and
-///   shuffles that player's graveyard into their library (CR 701.19c).
-///
-/// ## Deferred (v1 gaps)
-/// - <b>True random shuffle hook</b>: <see cref="IZone"/> doesn't yet expose a
-///   <c>Shuffle</c> entry point, so we mirror the Surgical Extraction /
-///   GameDriver pattern (remove all → Fisher-Yates with a fresh
-///   <see cref="Random"/> → re-add). Deterministic-shuffle tests can inject
-///   their own RNG at engine boot. The observable contract — graveyard ends
-///   empty, those cards end in the library — is preserved.
+///   prompts for up to one target player (any player, including the
+///   controller) and puts that player's graveyard on the bottom of their
+///   library in a random order (#4132).
 /// </summary>
 [CardName("Endurance")]
 public static class EnduranceFactory
@@ -93,28 +86,28 @@ public static class EnduranceFactory
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
         var shuffleEffect = new Effect(
-            "Endurance — target player shuffles their graveyard into their library",
+            "Endurance — up to one target player puts their graveyard on the bottom of their library in a random order",
             () =>
             {
                 if (shuffleTrigger == null) return;
                 var chosen = shuffleTrigger.ChosenTargets;
+                // "Up to one": no target chosen, nothing happens.
                 if (chosen.Count == 0 || chosen[0].Count == 0) return;
 
                 if (chosen[0][0] is not Player targetPlayer) return;
 
-                // CR 701.19c — move all graveyard cards to library, then
-                // shuffle. We snapshot the list first because mutating the
-                // zone while iterating its underlying collection would
-                // invalidate the enumerator.
+                // #4132 — the current Oracle text: every card from the target
+                // player's graveyard goes on the bottom of their library in a
+                // random order (CR 401.4); the rest of the library is not
+                // shuffled. Snapshot the list before mutating the zone.
                 var graveyardCards = targetPlayer.Zones.Graveyard.GetCards().ToList();
+                Majik.Core.Random.GameRandomRegistry.Get(targetPlayer).Shuffle(graveyardCards);
                 foreach (var c in graveyardCards)
                 {
                     targetPlayer.Zones.Graveyard.RemoveCard(c);
-                    targetPlayer.Zones.Library.AddCard(c);
+                    targetPlayer.Zones.Library.AddCard(c); // AddCard appends to the bottom.
                     c.SetZone(ZoneType.Library);
                 }
-
-                ShuffleLibrary(targetPlayer);
             });
 
         shuffleTrigger = new TriggeredAbility(
@@ -127,8 +120,8 @@ public static class EnduranceFactory
             targetRequests: new[]
             {
                 new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
+                    Description: "up to one target player",
+                    MinTargets: 0,
                     MaxTargets: 1,
                     LegalCandidates: Array.Empty<object>()),
             });
@@ -136,23 +129,5 @@ public static class EnduranceFactory
         card.AddAbility(shuffleTrigger);
 
         return card;
-    }
-
-    /// <summary>
-    /// CR 701.19c — shuffle. <see cref="IZone"/> doesn't expose a shuffle
-    /// entry point yet (tracked alongside Surgical Extraction's identical
-    /// helper), so mirror GameDriver's "remove all → Fisher-Yates → re-add"
-    /// pattern with the game's seeded RNG, so same-seed games shuffle alike
-    /// (issue 3546).
-    /// </summary>
-    private static void ShuffleLibrary(Player player)
-    {
-        var lib = player.Zones.Library.GetCards().ToList();
-        foreach (var c in lib) player.Zones.Library.RemoveCard(c);
-
-        // The game's seeded RNG (issue 3546).
-        Majik.Core.Random.GameRandomRegistry.Get(player).Shuffle(lib);
-
-        foreach (var c in lib) player.Zones.Library.AddCard(c);
     }
 }

@@ -101,10 +101,7 @@ public static class SeersSundialFactory
             $"{CardName}: landfall — may pay {{{OptionalManaCost}}} → draw a card",
             async ctx =>
             {
-                // CR 603.6c — the Sundial must still be on the battlefield.
-                // activeZones gates the event match; this is defence-in-depth
-                // for manual Execute() calls.
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                 var controller = card.Controller ?? owner;
 
