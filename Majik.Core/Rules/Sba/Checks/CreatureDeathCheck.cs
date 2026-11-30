@@ -90,11 +90,7 @@ public sealed class CreatureDeathCheck : IStateBasedActionCheck
             }
         }
 
-        if (ctx.ZoneService != null) ctx.ZoneService.MoveCardTo(perm, ZoneType.Graveyard);
-        else perm.SetZone(ZoneType.Graveyard);
-
-        ctx.EventBus?.Publish(new StateBasedActionExecutedEvent($"Creature {perm.Name} died"));
-        return true;
+        return PutIntoGraveyard(perm, ctx);
     }
 
     /// <summary>CR 704.5f / 702.12 / 613.1f — destroy <paramref name="creature"/>
@@ -135,11 +131,7 @@ public sealed class CreatureDeathCheck : IStateBasedActionCheck
             }
         }
 
-        if (ctx.ZoneService != null) ctx.ZoneService.MoveCardTo(creature, ZoneType.Graveyard);
-        else creature.SetZone(ZoneType.Graveyard);
-
-        ctx.EventBus?.Publish(new StateBasedActionExecutedEvent($"Creature {creature.Name} died"));
-        return true;
+        return PutIntoGraveyard(creature, ctx);
     }
 
     /// <summary>CR 701.15c — use one of the permanent's regeneration shields
@@ -153,10 +145,10 @@ public sealed class CreatureDeathCheck : IStateBasedActionCheck
         return true;
     }
 
-    /// <summary>CR 704.5f — put a creature with toughness 0 or less into its
-    /// owner's graveyard. No destroy replacement applies; a replacement of the
-    /// zone move itself (Rest in Peace, CR 614) still does, through the zone
-    /// service.</summary>
+    /// <summary>Put the creature into its owner's graveyard: the toughness-0
+    /// case (CR 704.5f), where no destroy replacement applies, or a
+    /// destruction nothing replaced. A replacement of the zone move itself
+    /// (Rest in Peace, CR 614) applies through the zone service.</summary>
     private static bool PutIntoGraveyard(Permanent perm, SbaContext ctx)
     {
         if (ctx.ZoneService != null) ctx.ZoneService.MoveCardTo(perm, ZoneType.Graveyard);
