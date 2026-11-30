@@ -50,12 +50,12 @@ public static class SurgicalExtractionFactory
     public const string CardName = "Surgical Extraction";
 
     /// <summary>
-    /// Printed mana cost. The {B/P} symbol is parsed into a phyrexian pip
-    /// on the ManaCost value object; for runtime payment in the v1 engine
-    /// we treat the cost as <c>{B}</c> (mana-pay) and the 2-life option
-    /// via <see cref="PhyrexianAlternativeCost"/>.
+    /// The printed mana cost, Phyrexian pips kept (CR 107.4f): each is paid with
+    /// mana of its colour or 2 life when the spell is cast (ManaPaymentResolver,
+    /// #3885). <see cref="PhyrexianAlternativeCost"/> is the all-life payment
+    /// as a separate cost, used only by unit tests.
     /// </summary>
-    public const string PrintedManaCost = "{B}";
+    public const string PrintedManaCost = "{B/P}";
 
     /// <summary>Construct the printed instant card.</summary>
     public static Instant Create(Player owner)

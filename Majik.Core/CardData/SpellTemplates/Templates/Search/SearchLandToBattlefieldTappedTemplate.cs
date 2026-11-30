@@ -7,6 +7,10 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Search;
 
 public sealed class SearchLandToBattlefieldTappedTemplate : ISpellTemplate
 {
+    /// <summary>#3538 — the search shuffles (SearchSpellFactory.SearchLandToBattlefieldSpell).</summary>
+    public IReadOnlyList<System.Text.RegularExpressions.Regex> ImpliedText { get; } = SpellTemplateCoverage.Implied(
+        @"(?:then\s+)?shuffle(?:\s+your\s+library)?\.");
+
     // Accepts: "a basic land/land card ... put it/that card onto the
     // battlefield tapped" AND "[up to N | up to X | N] basic land cards
     // [or Gate cards / with different names]? ... put them/those cards

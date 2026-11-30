@@ -722,7 +722,7 @@ set-unpaired	Keywords/CascadeAction.cs	1
 set-unpaired	Keywords/MillAction.cs	1
 set-unpaired	Rules/Sba/Checks/AttachmentLegalityCheck.cs	1
 set-unpaired	Rules/Sba/Checks/BattleDestroyedCheck.cs	1
-set-unpaired	Rules/Sba/Checks/CreatureDeathCheck.cs	2
+set-unpaired	Rules/Sba/Checks/CreatureDeathCheck.cs	1
 set-unpaired	Rules/Sba/Checks/LegendRuleCheck.cs	1
 set-unpaired	Rules/Sba/Checks/PlaneswalkerDeathCheck.cs	1
 set-unpaired	Rules/Sba/Checks/SagaSacrificedCheck.cs	1

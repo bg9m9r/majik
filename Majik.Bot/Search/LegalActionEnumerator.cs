@@ -76,7 +76,7 @@ internal static class LegalActionEnumerator
         foreach (var action in offered)
         {
             // #3925 — the bot does not pay its last life (CR 119.4 allows it).
-            if (Majik.Core.Players.Agents.BotLifePolicy.Refuses(action, self)) continue;
+            if (Majik.Core.Players.Agents.BotLifePolicy.Refuses(action, self, ctx.AllPlayers)) continue;
             switch (action)
             {
                 case PriorityAction.PlayLand:

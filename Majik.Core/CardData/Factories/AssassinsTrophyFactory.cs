@@ -50,11 +50,6 @@ public static class AssassinsTrophyFactory
     public const string CardName = "Assassin's Trophy";
     public const string PrintedManaCost = "{B}{G}";
 
-    /// <summary>Basic land names per CR 305.6.</summary>
-    private static readonly HashSet<string> BasicLandNames =
-        new(StringComparer.OrdinalIgnoreCase)
-        { "Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes" };
-
     /// <summary>
     /// Construct the Assassin's Trophy card shape (Instant, {B}{G}).
     /// Resolve behaviour is built on demand via
@@ -164,7 +159,7 @@ public static class AssassinsTrophyFactory
     private static async ValueTask TutorBasicLandUntappedAsync(Player player, ResolutionContext ctx)
     {
         var candidates = player.Zones.Library.GetCards()
-            .Where(c => c.HasType(CardType.Land) && BasicLandNames.Contains(c.Name))
+            .Where(c => Majik.Core.Cards.BasicLand.Is(c))
             .ToList();
 
         // CR 701.19a — prompt agent even on zero candidates so the human

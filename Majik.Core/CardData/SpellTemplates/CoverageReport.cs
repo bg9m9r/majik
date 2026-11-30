@@ -15,6 +15,11 @@ public sealed record CoverageReport(
     IReadOnlyDictionary<string, int> PerTemplateHits,
     IReadOnlyList<string> UnmatchedNames)
 {
+    /// <summary>#3538 — spells a template matches only in part (text left
+    /// over): counted in <see cref="Matched"/> by the first template that
+    /// matches, listed here as partial so they are not taken as covered.</summary>
+    public IReadOnlyList<string> PartialNames { get; init; } = Array.Empty<string>();
+
     /// <summary>
     /// Walks every entity, filters to instants/sorceries, runs the
     /// registry against each, and tallies the result. Uses
@@ -34,6 +39,7 @@ public sealed record CoverageReport(
 
         var perTemplate = new Dictionary<string, int>(StringComparer.Ordinal);
         var unmatched = new List<string>();
+        var partial = new List<string>();
         int total = 0, matched = 0;
 
         foreach (var entity in entities.Where(IsInstantOrSorcery))
@@ -50,12 +56,14 @@ public sealed record CoverageReport(
             else
             {
                 matched++;
+                if (SpellTemplateCoverage.Unaccounted(hitTemplate, ctx).Length > 0) partial.Add(entity.Name);
                 perTemplate[hitTemplate.Name] = perTemplate.GetValueOrDefault(hitTemplate.Name) + 1;
             }
         }
 
         unmatched.Sort(StringComparer.Ordinal);
-        return new CoverageReport(total, matched, perTemplate, unmatched);
+        partial.Sort(StringComparer.Ordinal);
+        return new CoverageReport(total, matched, perTemplate, unmatched) { PartialNames = partial };
     }
 
     private static bool IsInstantOrSorcery(CardEntity entity) =>

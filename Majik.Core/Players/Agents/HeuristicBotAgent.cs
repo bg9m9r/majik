@@ -111,7 +111,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
 
         // 2. Highest-priority affordable spell across hand+graveyard.
         if (PickHighestPriorityCast(ctx, sorceryWindow) is { } castAction
-            && !BotLifePolicy.Refuses(castAction, ctx.Self))
+            && !BotLifePolicy.Refuses(castAction, ctx.Self, ctx.AllPlayers))
         {
             return Task.FromResult<PriorityAction>(castAction);
         }
