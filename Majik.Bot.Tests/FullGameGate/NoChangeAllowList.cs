@@ -23,7 +23,6 @@ public static class NoChangeAllowList
 
     public static readonly IReadOnlyDictionary<string, NoChangeEntry> Entries = new Dictionary<string, NoChangeEntry>(StringComparer.Ordinal)
     {
-        ["NoChange|Activation|(face-down manifested creature)"] = Defect(3914, "turning face up uses the stack, so a second activation finds it face up; a special action (CR 116.2b)"),
         ["NoChange|Activation|Aether Vial"] = Undiagnosed(),
         ["NoChange|Activation|Agatha's Soul Cauldron"] = Defect(3682, "its target card was exiled in response (Psychic Frog's cost), and the ability resolved with no legal target instead of not resolving (CR 608.2b)"),
         ["NoChange|Activation|Artist's Talent"] = Undiagnosed(),
@@ -49,6 +48,7 @@ public static class NoChangeAllowList
         ["NoChange|Activation|World Breaker"] = Undiagnosed(),
         ["NoChange|Cast|Disrupting Shoal"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
         ["NoChange|Cast|Fatal Push"] = Defect(3899, "the bot aims it at a creature with mana value above the limit (its own Archon of Cruelty), so it does nothing on resolution (CR 608.2b)"),
+        ["NoChange|Cast|Flare of Denial"] = Defect(4107, "the bot counters a spell that can't be countered (Cavern of Souls, CR 701.5b)"),
         ["NoChange|Cast|Flashback"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
         ["NoChange|Cast|Force of Despair"] = Undiagnosed(),
         ["NoChange|Cast|Force of Negation"] = Defect(3553, "the spell template binds 'target spell' for 'target noncreature spell', so the bot aims it at a creature spell and the effect does nothing (the factory definition is unused, #3617)"),
@@ -69,7 +69,6 @@ public static class NoChangeAllowList
         ["NoChange|Cast|Violent Outburst"] = Undiagnosed(),
         ["NoChange|Cast|Wrath of the Skies"] = Undiagnosed(),
         ["NoChange|Reversed|Drown in the Loch"] = Defect(3900, "the bot chooses a mode with no legal target; the cast is reversed (CR 601.2c)"),
-        ["NoChange|Reversed|Eldritch Evolution"] = Defect(3900, "the bot starts the cast without a sacrifice or a search it can complete; the cast is reversed; to diagnose"),
         ["NoChange|Reversed|Kappa Cannoneer"] = Defect(3902, "improvise taps a source that also pays the mana; reversed with 'Cannot activate mana ability'"),
         ["NoChange|Reversed|Kozilek's Command"] = Defect(3900, "the bot chooses a mode or target the engine did not offer"),
         ["NoChange|Reversed|Searing Blaze"] = Defect(3900, "the bot targets a player who controls no creature, so the second target can't be chosen and the cast is reversed (CR 601.2c)"),

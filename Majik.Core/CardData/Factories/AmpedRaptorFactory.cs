@@ -210,7 +210,6 @@ public static class AmpedRaptorFactory
 
             library.RemoveCard(top);
             exile.AddCard(top);
-            top.SetZone(ZoneType.Exile);
             exiled.Add(top);
         }
 
