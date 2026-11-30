@@ -224,6 +224,7 @@ public static class StateSnapshotter
         if (card is Permanent { IsFaceDown: true, Zone: ZoneType.Battlefield } faceDown)
             return SnapshotFaceDown(faceDown, f, imprinted, viewer);
 
+        var keywords = SplitKeywords(card);
         return new CardSnapshotDto(
             InstanceId: card.InstanceId,
             Name: card.Name,
@@ -237,7 +238,8 @@ public static class StateSnapshotter
             ProducedManaColors: f.ProducedManaColors,
             Counters: f.Counters,
             ImprintedCards: imprinted,
-            Keywords: SnapshotKeywords(card));
+            Keywords: keywords.Enforced,
+            NotEnforcedKeywords: keywords.NotEnforced);
     }
 
     /// <summary>
@@ -257,6 +259,7 @@ public static class StateSnapshotter
     {
         var looks = MayLookAt(perm, viewer);
         var represented = RepresentedCard(perm);
+        var keywords = SplitKeywords(perm);
         return new CardSnapshotDto(
             InstanceId: perm.InstanceId,
             Name: looks ? represented.Name : FaceDownName,
@@ -273,7 +276,8 @@ public static class StateSnapshotter
             Counters: f.Counters,
             ImprintedCards: imprinted,
             IsFaceDown: true,
-            Keywords: SnapshotKeywords(perm),
+            Keywords: keywords.Enforced,
+            NotEnforcedKeywords: keywords.NotEnforced,
             FaceDownCard: looks && !ReferenceEquals(represented, perm)
                 ? SnapshotCard(represented, includeImprints: false, viewer: null)
                 : null);
@@ -462,9 +466,24 @@ public static class StateSnapshotter
     /// carries it ("Ward 2"); protection from a quality is listed as
     /// "Protection from …" (CR 702.16). Engine marker keywords are left out.
     /// </summary>
-    internal static IReadOnlyList<string> SnapshotKeywords(ICard card)
+    internal static IReadOnlyList<string> SnapshotKeywords(ICard card) => SplitKeywords(card).Enforced;
+
+    /// <summary>
+    /// #3963 — <paramref name="card"/>'s keywords split in two: those the
+    /// engine acts on, and those it prints but does not enforce
+    /// (<see cref="KeywordMarkers.IsLabelOnly"/>: a marker bound from the card
+    /// data that no reader enforces and nothing on the card builds). A client
+    /// shows the second list as text, not as a working keyword.
+    /// </summary>
+    internal static (IReadOnlyList<string> Enforced, IReadOnlyList<string> NotEnforced) SplitKeywords(ICard card)
     {
         var printed = card.Abilities.OfType<KeywordAbility>().ToList();
+        var notEnforced = new List<string>();
+        bool LabelOnly(string name)
+        {
+            var same = printed.Where(k => string.Equals(k.Keyword, name, StringComparison.OrdinalIgnoreCase)).ToList();
+            return same.Count > 0 && same.All(k => KeywordMarkers.IsLabelOnly(card, k));
+        }
         IEnumerable<string> names = card is Permanent { ActiveEffects: { } fx, Zone: ZoneType.Battlefield } perm
             ? fx.Compute(perm).Keywords
             : printed.Select(k => k.Keyword);
@@ -478,7 +497,12 @@ public static class StateSnapshotter
             if (!KeywordNames.TryCanonical(name, out var shown)) continue;
             var arg = printed.FirstOrDefault(k => k.Arg is not null
                 && string.Equals(k.Keyword, name, StringComparison.OrdinalIgnoreCase))?.Arg;
-            Add(arg is int n ? $"{shown} {n}" : shown);
+            var display = arg is int n ? $"{shown} {n}" : shown;
+            if (LabelOnly(name))
+            {
+                if (!notEnforced.Contains(display, StringComparer.OrdinalIgnoreCase)) notEnforced.Add(display);
+            }
+            else Add(display);
         }
         foreach (var p in card.Abilities.OfType<ProtectionAbility>().Where(p => p.IsCurrentlyActive))
         {
@@ -488,7 +512,8 @@ public static class StateSnapshotter
                     && r.Contains(p.Quality, StringComparison.OrdinalIgnoreCase))) continue;
             if (KeywordNames.TryCanonical("Protection from " + p.Quality, out var shown)) Add(shown);
         }
-        return result;
+        notEnforced.RemoveAll(n => result.Contains(n, StringComparer.OrdinalIgnoreCase));
+        return (result, notEnforced);
     }
 
     private static AbilityDto SnapshotAbility(IAbility ability) => ability switch

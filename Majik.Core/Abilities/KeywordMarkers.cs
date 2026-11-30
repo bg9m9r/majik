@@ -1,4 +1,7 @@
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
+using Majik.Core.Costs;
+using Majik.Core.Keywords;
 
 namespace Majik.Core.Abilities;
 
@@ -61,9 +64,10 @@ public static class KeywordMarkers
     /// <summary>
     /// True when <paramref name="marker"/> on <paramref name="card"/> is only a
     /// label: the binder added it from the card data, no reader enforces the
-    /// keyword from a marker, and the card has no triggered ability built for
-    /// that keyword. A factory's own marker is never a label: the factory
-    /// that typed it is taken to wire the keyword.
+    /// keyword from a marker, the card has no ability built for that keyword,
+    /// and the card definition did not build its behaviour another way
+    /// (<see cref="IsBuiltByDefinition"/>). A factory's own marker is never a
+    /// label: the factory that typed it is taken to wire the keyword.
     /// </summary>
     public static bool IsLabelOnly(ICard card, KeywordAbility marker)
     {
@@ -71,7 +75,92 @@ public static class KeywordMarkers
         ArgumentNullException.ThrowIfNull(marker);
         if (!marker.FromCardData) return false;
         if (IsReadFromMarker(marker.Keyword)) return false;
+        if (IsBuiltByDefinition(card, marker.Keyword)) return false;
         return !card.Abilities.Any(a => IsBuiltFor(a, marker.Keyword));
+    }
+
+    /// <summary>
+    /// #3963 — the implemented cards whose escalate cost (CR 702.121) their
+    /// spell definition charges. The definition is built per cast, so the
+    /// card object carries nothing to read; a guard pins this list to the
+    /// implemented cards that print escalate.
+    /// </summary>
+    public static readonly IReadOnlySet<string> EscalateBySpellDefinition =
+        new HashSet<string>(StringComparer.Ordinal) { "Collective Brutality", "Collective Defiance" };
+
+    /// <summary>
+    /// #3963 — keywords whose behaviour the card definition builds as
+    /// something other than a marker or a tagged trigger, each read where the
+    /// engine acts on it:
+    /// <list type="bullet">
+    /// <item>Protection — a <see cref="ProtectionAbility"/> (CR 702.16;
+    /// Rules/Protection).</item>
+    /// <item>Equip — an <see cref="EquipActivatedAbility"/> (CR 702.6).</item>
+    /// <item>Cycling and typecycling — an activated ability with a cycling
+    /// <see cref="DiscardSelfCost"/>, offered from hand (CR 702.29;
+    /// ActivationZone).</item>
+    /// <item>Madness — <see cref="MadnessCatalog"/> (CR 702.35; the discard
+    /// funnel).</item>
+    /// <item>Enchant — an Aura: the attachment-legality state-based action
+    /// reads its restriction (CR 702.5, 704.5m).</item>
+    /// <item>Flashback, suspend, spectacle — the printed costs the cast
+    /// options offer (CR 702.34, 702.62, 702.137; set when the deck card is
+    /// built for a game). A flashback cost with a part the engine cannot pay
+    /// is not offered, so it stays a label.</item>
+    /// <item>Devoid — <c>Card.IsDevoid</c>, read by the colour rules
+    /// (CR 702.114).</item>
+    /// <item>Escalate — <see cref="EscalateBySpellDefinition"/>.</item>
+    /// <item>Cascade, living weapon, evolve, ingest, outlast, vanishing,
+    /// storm, modular, sunburst, equip, level up, ascend — a triggered or
+    /// activated ability the factory built whose effect names the keyword
+    /// ("level counter" for level up, "city's blessing" for ascend).</item>
+    /// </list>
+    /// </summary>
+    public static bool IsBuiltByDefinition(ICard card, string keyword)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(keyword);
+        // The factory words a protection's quality its own way ("coloured
+        // spells" for "spells that are one or more colors"), so any built
+        // protection ability stands for the printed protection line.
+        if (keyword.StartsWith("Protection from ", StringComparison.OrdinalIgnoreCase))
+            return card.Abilities.OfType<ProtectionAbility>().Any();
+        if (keyword.EndsWith("cycling", StringComparison.OrdinalIgnoreCase))
+            return card.Abilities.OfType<ActivatedAbility>()
+                .Any(a => a.Costs.OfType<DiscardSelfCost>().Any(c => c.Cycling));
+        if (keyword.StartsWith("Enchant", StringComparison.OrdinalIgnoreCase))
+            return card.HasSubtype(CardSubtype.Aura);
+        return keyword.ToLowerInvariant() switch
+        {
+            "equip" => card.Abilities.OfType<EquipActivatedAbility>().Any() || AnEffectNames(card, "equip"),
+            "madness" => MadnessCatalog.HasMadness(card),
+            "flashback" => card is Card { PrintedFlashback: { UnsupportedCost: null } },
+            "suspend" => card is Card { PrintedSuspend: not null },
+            "spectacle" => card is Card { PrintedSpectacleCost: not null },
+            "devoid" => card is Card { IsDevoid: true },
+            "escalate" => EscalateBySpellDefinition.Contains(card.Name),
+            "cascade" or "living weapon" or "evolve" or "ingest" or "outlast" or "vanishing" or "storm"
+                or "modular" or "sunburst" => AnEffectNames(card, keyword),
+            "level up" => AnEffectNames(card, "level counter"),
+            // CR 702.131 — the factory's trigger reads the city's blessing.
+            "ascend" => AnEffectNames(card, "city's blessing"),
+            _ => false,
+        };
+    }
+
+    /// <summary>A triggered or activated ability on <paramref name="card"/>
+    /// one of whose effects names <paramref name="words"/> as words.</summary>
+    private static bool AnEffectNames(ICard card, string words)
+    {
+        var pattern = new System.Text.RegularExpressions.Regex(
+            $@"(?<![A-Za-z]){System.Text.RegularExpressions.Regex.Escape(words)}(?![A-Za-z])",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return card.Abilities.Any(a => a switch
+        {
+            TriggeredAbility t => t.Effects.Any(e => e.Description is { } d && pattern.IsMatch(d)),
+            ActivatedAbility x => x.Effects.Any(e => e.Description is { } d && pattern.IsMatch(d)),
+            _ => false,
+        });
     }
 
     /// <summary>

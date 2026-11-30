@@ -1075,7 +1075,7 @@ public sealed class GameFacade : IDisposable
     /// live-deck cards. The logic was extracted verbatim from this class; see
     /// the builder for the full routed-vs-binder-chain documentation.
     /// </summary>
-    private static ICard BuildDeckCard(
+    internal static ICard BuildDeckCard(
         ICard shell,
         Player owner,
         ICardRepository? cardRepo,
