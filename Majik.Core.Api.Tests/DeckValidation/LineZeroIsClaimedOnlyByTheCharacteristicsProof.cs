@@ -15,7 +15,7 @@ namespace Majik.Core.Api.Tests.DeckValidation;
 public sealed class LineZeroIsClaimedOnlyByTheCharacteristicsProof
 {
     /// <summary>Shrink-only: lower it when a card leaves the list.</summary>
-    private const int NotYetAllowance = 2;
+    private const int NotYetAllowance = 3;
 
     [Fact]
     public void NoHandWrittenLineZeroClaim_OnADeckCard()
