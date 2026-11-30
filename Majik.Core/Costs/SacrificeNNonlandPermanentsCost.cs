@@ -21,7 +21,7 @@ namespace Majik.Core.Costs;
 /// (first eligible) — full agent-driven which-permanents prompting is the same
 /// deferred MVP the sibling sacrifice-picker costs wait on.
 /// </summary>
-public sealed class SacrificeNNonlandPermanentsCost : ICost
+public sealed class SacrificeNNonlandPermanentsCost : ICost, ISacrificeChoiceCost
 {
     /// <summary>The number of nonland permanents to sacrifice.</summary>
     public int Count { get; }
@@ -63,15 +63,40 @@ public sealed class SacrificeNNonlandPermanentsCost : ICost
             throw new InvalidOperationException(
                 $"Cannot pay {Description}: fewer than {Count} nonland permanents controlled.");
 
-        var toSacrifice = SacrificeChoice.Controlled(player)
-            .OfType<Permanent>()
-            .Where(IsEligible)
-            .Take(Count)
-            .ToList();
+        var toSacrifice = Picks(player);
+        Targets = null;
 
         foreach (var pick in toSacrifice)
         {
             SacrificeCostHelper.Sacrifice(player, pick, _eventBus);
         }
+    }
+
+    /// <summary>The permanents the player chose to sacrifice (null until chosen).</summary>
+    public IReadOnlyList<Permanent>? Targets { get; private set; }
+
+    /// <summary>CR 601.2h / 602.2b — the player chooses which permanents the
+    /// cost sacrifices (asked through the shared sacrifice choice, with Cancel).</summary>
+    int ISacrificeChoiceCost.SacrificeCount => Count;
+
+    /// <summary>CR 701.21a — the permanents of the kind the player controls, least valuable first.</summary>
+    public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
+        player == null ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, IsEligible);
+
+    /// <summary>Stamp the player's choice (CR 601.2h).</summary>
+    public void ChoosePermanents(IReadOnlyList<Permanent> chosen) =>
+        Targets = chosen is { Count: > 0 } ? chosen.ToList() : null;
+
+    /// <summary>The chosen permanents while they are still a legal payment
+    /// (CR 400.7); otherwise (nothing asked: a test or an engine-made
+    /// activation) the least valuable eligible ones.</summary>
+    private List<Permanent> Picks(Player player)
+    {
+        var eligible = EligiblePermanents(player);
+        return Targets is { } chosen && chosen.Count == Count
+               && chosen.Distinct(ReferenceEqualityComparer.Instance).Count() == Count
+               && chosen.All(c => eligible.Contains(c))
+            ? chosen.ToList()
+            : eligible.Take(Count).ToList();
     }
 }

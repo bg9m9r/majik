@@ -1123,6 +1123,15 @@ public sealed class TurnDriver
             // mana cost, so increases, reductions and minimums apply to it
             // too (issue 3779). The offer (CastOptions) uses the same call.
             // CR 601.2f — a printed "or pay {N}" cost paid with mana is in the total (#4014).
+            // CR 601.2b — an "or" cost ("sacrifice a creature or discard a
+            // card", "discard a card or pay {5}") is announced now: which option
+            // is paid, before the total cost (a chosen mana option joins it).
+            // Nothing is moved or paid yet, so Cancel is a no-op like the X
+            // announcement below.
+            await Majik.Core.Game.SacrificeCostPrompt.ChooseCostOptionsAsync(
+                (cast.AdditionalCosts ?? Array.Empty<Majik.Core.Costs.IAdditionalCost>())
+                    .Concat(def.AdditionalCosts ?? Array.Empty<Majik.Core.Costs.IAdditionalCost>()),
+                actor, castCard, _agents[actor], ctx, reask: true, ct);
             var costsForTotal = Majik.Core.Costs.PrintedCostMana.With(cast.AdditionalCosts, def.AdditionalCosts);
             var cost = Majik.Core.Costs.CostReduction.TotalCost(
                 castCard, actor, _players, cast.AlternativeCost, costsForTotal, castFace);
