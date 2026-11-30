@@ -61,7 +61,28 @@ public sealed class ProtectionAbility : IAbility
         Quality = quality.Trim().ToLowerInvariant();
         SpellPredicate = spellPredicate;
         IsActive = isActive;
+        var parsed = Majik.Core.Rules.ProtectionQuality.Parse(Quality).ToList();
+        if (spellPredicate is not null)
+        {
+            // The predicate is the quality: the text is its label.
+            parsed.RemoveAll(q => !q.IsKnown);
+            parsed.Add(new Majik.Core.Rules.ProtectionQuality.SpellPredicate(spellPredicate));
+        }
+        Qualities = parsed;
     }
+
+    /// <summary>
+    /// #3892 — the qualities this protection is from (CR 702.16a), parsed from
+    /// <see cref="Quality"/> ("humans", "black and from red") plus the
+    /// <see cref="SpellPredicate"/> when one is given. Every protection check
+    /// asks <see cref="Majik.Core.Rules.Protection.IsProtectedFrom"/>, which
+    /// reads these.
+    /// </summary>
+    public IReadOnlyList<Majik.Core.Rules.ProtectionQuality> Qualities { get; }
+
+    /// <summary>True when the card data printed this protection (the keyword
+    /// binder added it), not a factory or a granting effect.</summary>
+    public bool FromCardData { get; init; }
 
     /// <summary>
     /// True when this protection clause is currently active — every

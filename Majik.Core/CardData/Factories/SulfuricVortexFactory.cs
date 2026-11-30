@@ -148,11 +148,8 @@ public static class SulfuricVortexFactory
         // ----------------------------------------------------------------
         if (replacements != null)
         {
-            replacements.Register(new LambdaReplacement<LifeGainIntent>(
-                applies: (_, _) => true,
-                replace: (intent, _) => intent with { Amount = 0 },
-                oneShot: false,
-                tag: card));
+            // CR 611.3a — only while it is on the battlefield.
+            CantGainLife.WhileOnBattlefield(replacements, card);
         }
 
         return card;

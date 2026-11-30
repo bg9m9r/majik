@@ -26,7 +26,7 @@ namespace Majik.Core.Effects;
 /// (Solitary Confinement protects only "you"). Damage to creatures /
 /// planeswalkers passes through untouched.
 /// </summary>
-public sealed class PreventAllDamageToPlayerShield : IReplacementEffect<DamageIntent>
+public sealed class PreventAllDamageToPlayerShield : IDamagePrevention
 {
     private readonly Permanent _source;
 

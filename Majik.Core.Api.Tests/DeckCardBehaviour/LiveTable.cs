@@ -51,6 +51,10 @@ public sealed class LiveTable
     /// it (escalate's modes); null = the minimum, at least one.</summary>
     public int? ChoiceTake { get; set; }
 
+    /// <summary>Blocks the defending seat declares: each blocker it controls
+    /// blocks the given attacker. Empty: no blocks.</summary>
+    public List<(Guid Blocker, Guid Attacker)> Blocks { get; } = new();
+
     /// <summary>Choose no target at a target prompt ("up to one"); off by default.</summary>
     public bool DeclineTargets { get; set; }
 
@@ -338,7 +342,10 @@ public sealed class LiveTable
             return new DeclareAttackersCommand(isAlice
                 ? Attack.Select(id => new AttackerDeclarationDto(id, them.Id)).ToList()
                 : BobAttacks.Select(a => new AttackerDeclarationDto(a.Attacker, a.Defender())).ToList());
-        if (Expects(nameof(DeclareBlockersCommand))) return new DeclareBlockersCommand(Array.Empty<BlockerDeclarationDto>());
+        if (Expects(nameof(DeclareBlockersCommand)))
+            return new DeclareBlockersCommand(Blocks
+                .Where(b => me.Zones.Battlefield.GetCards().Any(c => c.InstanceId == b.Blocker))
+                .Select(b => new BlockerDeclarationDto(b.Blocker, b.Attacker)).ToList());
         lock (Problems) Problems.Add("a prompt the table cannot answer: " + string.Join("/", p.ExpectedKinds));
         return null;
     }

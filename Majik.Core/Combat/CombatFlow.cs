@@ -539,10 +539,8 @@ public sealed class CombatFlow
 
     private void DealDamageToCreature(Permanent source, Permanent target, int amount)
     {
-        // CR 702.16e — protection-from-X prevents damage from any source
-        // matching the quality. Check colour-quality before mutating state.
-        if (HasProtectionFromSource(target, source)) return;
-
+        // CR 702.16e — protection's prevention is a rule effect on the bus
+        // (ProtectionDamagePrevention, #3892), applied inside the funnel.
         // #3991 — the one damage funnel: the bus applies once (a creature
         // target keys creature replacements; an animated non-creature land is
         // dealt the raw amount), then wither / infect counters, deathtouch and
@@ -594,31 +592,6 @@ public sealed class CombatFlow
         }
 
         _bus.Publish(new CombatDamageDealtEvent(source, target, dealt));
-    }
-
-    private static bool HasProtectionFromSource(ICard target, ICard source)
-    {
-        // CR 105.3 / 702.16e — a battlefield source's colour can be changed
-        // by a Layer-5 effect; use its effective colour. Non-permanent
-        // sources (instants/sorceries) have no Layer-5 colour effect, so the
-        // printed/static colour applies.
-        var sourceColors = source is Permanent perm
-            ? perm.GetEffectiveColors()
-            : Majik.Core.Cards.CardColors.GetColors(source);
-        foreach (var c in sourceColors)
-        {
-            if (Majik.Core.Rules.Protection.HasProtectionFromColor(target, c))
-                return true;
-        }
-
-        // CR 702.16e / 205.3 — protection from a creature SUBTYPE prevents
-        // combat damage from a matching source (Baneslayer Angel takes no
-        // damage from a Demon or Dragon). Reads the source's effective
-        // subtypes (Layer-4).
-        if (Majik.Core.Rules.Protection.HasProtectionFromSubtype(target, source))
-            return true;
-
-        return false;
     }
 
     private void CleanupAfterDamage(Player attacker, Player defender)
