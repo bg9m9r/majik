@@ -44,11 +44,18 @@ public sealed class LandsBuiltWithGameServicesInAGameTests
         var played = false;
         var sent = false;
         ZoneType? afterPlay = null;
+        string? previewImprinted = null;
+        // #4131 review — the mana ability previews what it makes (its live
+        // preview): {C}, or {C}{C} with a card exiled with the land. Without
+        // the preview it read {0} and the bot under-counted its mana.
+        string Preview() => labyrinth.Abilities.OfType<Majik.Core.Abilities.IManaAbility>().Single().ManaGenerated.ToBraceString();
+        var previewEmpty = Preview();
         await t.RunAsync(p =>
         {
             if (!t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
             if (!played) { played = true; return new PlayLandCommand(labyrinth.InstanceId); }
             afterPlay ??= kozilek.Zone;
+            previewImprinted ??= Preview();
             if (sent) return null;
             var r = p.LegalActions?.ActivatableAbilities.FirstOrDefault(a => a.PermanentInstanceId == labyrinth.InstanceId && a.Kind == "Activated");
             if (r is null) return null;
@@ -59,6 +66,8 @@ public sealed class LandsBuiltWithGameServicesInAGameTests
         afterPlay.Should().Be(ZoneType.Exile, "the imprint trigger fired when the land entered");
         sent.Should().BeTrue();
         kozilek.Zone.Should().Be(ZoneType.Hand, "{T}: Return the exiled card to its owner's hand");
+        previewEmpty.Should().Be("{C}");
+        previewImprinted.Should().Be("{C}{C}", "a card is exiled with the land");
     }
 
     /// <summary>"When this land enters, sacrifice it. When you do, search ..."

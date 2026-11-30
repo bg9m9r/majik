@@ -2,6 +2,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Costs;
@@ -68,7 +69,7 @@ public sealed class SacrificeAnotherCreatureOrBloodTokenCost : ICost, IChoosePer
     /// <remarks>CR 117.1 — the player paying the cost chooses; the activation
     /// asks through <see cref="Majik.Core.Game.SacrificeCostPrompt"/>.</remarks>
     public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
-        player.Zones.Battlefield.GetCards().OfType<Permanent>().Where(IsEligible).ToList();
+        SacrificeChoice.Controlled(player).OfType<Permanent>().Where(IsEligible).ToList();
 
     /// <inheritdoc/>
     public void ChoosePermanent(Permanent? permanent) => Target = permanent;
@@ -76,7 +77,7 @@ public sealed class SacrificeAnotherCreatureOrBloodTokenCost : ICost, IChoosePer
     public bool CanPay(Player player)
     {
         if (player == null) return false;
-        return player.Zones.Battlefield.GetCards()
+        return SacrificeChoice.Controlled(player)
             .OfType<Permanent>()
             .Any(p => IsEligible(p));
     }
@@ -89,16 +90,16 @@ public sealed class SacrificeAnotherCreatureOrBloodTokenCost : ICost, IChoosePer
         // CR 701.16a / 400.7 — a nominee counts only while it is an eligible
         // permanent on this player's battlefield; a stale one is ignored.
         var pick = Target is { } nominee && IsEligible(nominee)
-            && player.Zones.Battlefield.GetCards().Contains(nominee)
+            && SacrificeChoice.Controlled(player).Contains(nominee)
             ? nominee
             : null;
 
         // Deterministic v1 picker: prefer the cheaper resource (Blood token)
         // before sacrificing a creature.
-        pick ??= player.Zones.Battlefield.GetCards()
+        pick ??= SacrificeChoice.Controlled(player)
             .OfType<Permanent>()
             .FirstOrDefault(p => p.HasSubtype(CardSubtype.Blood) && IsEligible(p));
-        pick ??= player.Zones.Battlefield.GetCards()
+        pick ??= SacrificeChoice.Controlled(player)
             .OfType<Creature>()
             .FirstOrDefault(c => !ReferenceEquals(c, _self));
 

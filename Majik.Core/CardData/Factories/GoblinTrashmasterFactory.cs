@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Costs;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -142,8 +143,6 @@ public static class GoblinTrashmasterFactory
             {
                 // CR 602.1b — pay the cost first. No Goblin to sacrifice ⇒
                 // the ability could not have been activated; clean no-op.
-                if (!SacrificeAGoblin(owner)) return;
-
                 if (sacAbility == null
                     || sacAbility.ChosenTargets.Count == 0
                     || sacAbility.ChosenTargets[0].Count == 0)
@@ -166,7 +165,17 @@ public static class GoblinTrashmasterFactory
         sacAbility = new ActivatedAbility(
             source: card,
             controller: owner,
-            costs: null,
+            // CR 602.2b / 701.21a — the Goblin is chosen and sacrificed as the
+            // ability is activated; with no Goblin it cannot be activated.
+            costs: new ICost[]
+            {
+                new SacrificeFilteredCost(
+                    p => p.IsEffectivelyCreature() && p.HasSubtype(CardSubtype.Goblin),
+                    "sacrifice a Goblin", continuousEffects?.EventBus)
+                {
+                    Source = card,
+                },
+            },
             effects: new IEffect[] { sacEffect },
             targetRequests: new[]
             {
@@ -183,25 +192,4 @@ public static class GoblinTrashmasterFactory
         return card;
     }
 
-    /// <summary>
-    /// Pay the "Sacrifice a Goblin" cost: move the first eligible Goblin the
-    /// controller controls from the battlefield to its owner's graveyard
-    /// (CR 701.16). Deterministic v1 — same picker posture as
-    /// <see cref="Costs.SacrificeAGoblinAdditionalCost"/>. Returns false if
-    /// no Goblin is available (cost unpayable).
-    /// </summary>
-    private static bool SacrificeAGoblin(Player controller)
-    {
-        var goblin = controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
-            .FirstOrDefault(c => c.HasSubtype(CardSubtype.Goblin));
-        if (goblin == null) return false;
-
-        // CR 701.16 — a sacrificed permanent goes to its owner's graveyard.
-        var graveOwner = goblin.Owner ?? controller;
-        controller.Zones.Battlefield.RemoveCard(goblin);
-        graveOwner.Zones.Graveyard.AddCard(goblin);
-        goblin.SetZone(ZoneType.Graveyard);
-        return true;
-    }
 }

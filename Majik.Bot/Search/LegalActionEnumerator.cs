@@ -76,7 +76,7 @@ internal static class LegalActionEnumerator
         foreach (var action in offered)
         {
             // #3925 — the bot does not pay its last life (CR 119.4 allows it).
-            if (Majik.Core.Players.Agents.BotLifePolicy.Refuses(action, self)) continue;
+            if (Majik.Core.Players.Agents.BotLifePolicy.Refuses(action, self, ctx.AllPlayers)) continue;
             switch (action)
             {
                 case PriorityAction.PlayLand:
@@ -99,6 +99,13 @@ internal static class LegalActionEnumerator
                 // choosing): the ability declares what it acts on.
                 case PriorityAction.ActivateAbility { Ability: ActivatedAbility idle }
                     when idle.WouldChangeSomething is { } acts && !acts(ctx):
+                    continue;
+                // CR 701.34 — an ability that only proliferates is offered only
+                // when it is worth its cost (ProliferateActivationPolicy): never
+                // a card discarded for a lone +1/+1 counter.
+                case PriorityAction.ActivateAbility { Ability: var proliferating }
+                    when ProliferateActivationPolicy.OnlyProliferates(proliferating)
+                        && !ProliferateActivationPolicy.WorthActivating(proliferating, self, ctx.AllPlayers):
                     continue;
                 // #3699 — not when the only target left is a permanent its
                 // own cost sacrifices (Ghost Quarter aimed at itself).

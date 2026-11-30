@@ -55,6 +55,15 @@ namespace Majik.Core.Players.Agents;
 /// picks from this one's pool, and a repeated pick makes the cast illegal
 /// (CR 601.2c).
 /// </para>
+///
+/// <para>
+/// <see cref="ControlledByRequest"/> (default = null) is the index of an
+/// earlier request whose pick names whose permanent this one must be: "target
+/// creature that player or that planeswalker's controller controls" (Searing
+/// Blaze). <c>TargetCollection.CollectAsync</c> keeps only the candidates
+/// controlled by the earlier pick (a player, or a planeswalker's controller),
+/// CR 115.1 / 601.2c.
+/// </para>
 /// </summary>
 public sealed record TargetRequest(
     string Description,
@@ -66,7 +75,8 @@ public sealed record TargetRequest(
     int? PrintedMinTargets = null,
     int? ModeIndex = null,
     IRebindableGatherer? RebindableGatherer = null,
-    int? DistinctFromRequest = null)
+    int? DistinctFromRequest = null,
+    int? ControlledByRequest = null)
 {
     /// <summary>
     /// agatha-mother-of-runes-style-candidate-gatherer-controller-rebind —
@@ -126,18 +136,27 @@ public sealed record TargetRequest(
         };
     }
 
-    /// <summary>
-    /// CR 601.2c — the PRINTED minimum this request demands when its mode is
-    /// chosen. Defaults to <see cref="MinTargets"/> when not explicitly set,
-    /// so the existing non-modal target requests are unaffected.
-    /// </summary>
     /// <summary>True when <see cref="LegalCandidates"/> is the engine's legal
     /// pool synthesized from the description (the card shipped no pool of its
     /// own). A bot then applies its label defaults within this pool rather
     /// than ranking it as a card-supplied list (#3667).</summary>
     public bool CandidatesSynthesized { get; init; }
 
-    public int EffectiveChosenMinTargets => PrintedMinTargets ?? MinTargets;
+    /// <summary>
+    /// CR 601.2c — the PRINTED minimum this request demands when its mode is
+    /// chosen: <see cref="PrintedMinTargets"/> when set. A modal factory
+    /// definition gives each mode's request a minimum of 0 so an unchosen mode
+    /// does not gate the cast; when that mode is chosen, its "target …" needs
+    /// one target (CR 115.1, 601.2c), unless it reads "up to" or "any number".
+    /// Outside a chosen mode this is not consulted.
+    /// </summary>
+    public int EffectiveChosenMinTargets =>
+        PrintedMinTargets
+        ?? (MinTargets == 0 && MaxTargets > 0 && !OptionalTargetWording.IsMatch(Description) ? 1 : MinTargets);
+
+    private static readonly System.Text.RegularExpressions.Regex OptionalTargetWording = new(
+        @"\b(?:up\s+to|any\s+number)\b",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     /// <summary>
     /// CR 601.2c — return a copy of this request with <see cref="MinTargets"/>

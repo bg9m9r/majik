@@ -124,7 +124,8 @@ public static class BrotherhoodsEndFactory
     /// supplied. Defaults to <see cref="ModeDamageSweep"/>.</param>
     public static SpellDefinition BuildDefinition(
         IReadOnlyList<Player>? allPlayers = null,
-        int defaultMode = ModeDamageSweep)
+        int defaultMode = ModeDamageSweep,
+        Player? caster = null, Majik.Core.Effects.ReplacementBus? replacements = null, Majik.Core.Stack.Stack? stack = null, Majik.Core.Events.IEventBus? eventBus = null)
     {
         return new SpellDefinition(
             Modes: Modes,
@@ -163,7 +164,7 @@ public static class BrotherhoodsEndFactory
                 return mode switch
                 {
                     ModeDestroyArtifacts => BuildDestroyArtifactsEffect(players),
-                    _ => BuildDamageSweepEffect(players),
+                    _ => BuildDamageSweepEffect(players, damage: (perm, n) => Majik.Core.CardData.SpellTemplates.Templates.Damage.DamageSpellFactory.Deal(replacements, stack, eventBus, caster, perm, n)),
                 };
             });
     }
@@ -182,7 +183,8 @@ public static class BrotherhoodsEndFactory
     /// dead permanents on the next priority pass.
     /// </summary>
     public static IReadOnlyList<IEffect> BuildDamageSweepEffect(
-        IReadOnlyList<Player> allPlayers)
+        IReadOnlyList<Player> allPlayers,
+        Action<Permanent, int>? damage = null)
     {
         ArgumentNullException.ThrowIfNull(allPlayers);
 
@@ -203,7 +205,7 @@ public static class BrotherhoodsEndFactory
                             if (!seen.Add(perm)) continue;
                             // CR 119.3 / 306.7 — DealDamageAny removes loyalty
                             // from a planeswalker and deals damage to a creature.
-                            Fx.DealDamageAny(perm, Damage);
+                            if (damage is null) Fx.DealDamageAny(perm, Damage); else damage(perm, Damage);
                         }
                     }
                 }),

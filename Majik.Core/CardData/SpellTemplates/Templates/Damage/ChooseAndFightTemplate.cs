@@ -59,8 +59,8 @@ public sealed class ChooseAndFightTemplate : ISpellTemplate
                     // Read both powers before applying any damage (CR 701.13a).
                     var aPower = ca.Power;
                     var bPower = cb.Power;
-                    if (aPower > 0) cb.TakeDamage(aPower);
-                    if (bPower > 0) ca.TakeDamage(bPower);
+                    if (aPower > 0) Majik.Core.Primitives.Fx.DealDamageFrom(ca, cb, aPower);
+                    if (bPower > 0) Majik.Core.Primitives.Fx.DealDamageFrom(cb, ca, bPower);
                 }) };
             });
     }

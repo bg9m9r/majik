@@ -95,6 +95,14 @@ public static class SunspineLynxFactory
         ArgumentNullException.ThrowIfNull(ctx);
         var card = Create(ctx.Owner, triggers: null, replacements: null);
         ctx.WhileOnBattlefield(card, () => CantGainLife.WhileOnBattlefield(ctx.Services.Replacements, card));
+        // CR 615.12 — "Damage can't be prevented.", while on the battlefield.
+        ctx.WhileOnBattlefield(card, () =>
+        {
+            var bus = ctx.Services.Replacements;
+            var suppressor = new DamageCantBePreventedWhileOnBattlefield(card, _ => true);
+            bus.RegisterSuppressor(suppressor);
+            return () => bus.UnregisterSuppressor(suppressor);
+        });
         return card;
     }
 
@@ -189,9 +197,9 @@ public static class SunspineLynxFactory
             CantGainLife.WhileOnBattlefield(replacements, card);
         }
 
-        // CR 615 — "Damage can't be prevented" is a documented no-op: the
-        // engine has no prevention-suppression surface (same posture as
-        // Questing Beast / Skullcrack). Nothing to wire.
+        // CR 615.12 — "Damage can't be prevented.", while it is on the
+        // battlefield (CR 611.3a).
+        replacements?.RegisterSuppressor(new DamageCantBePreventedWhileOnBattlefield(card, _ => true));
 
         return card;
     }

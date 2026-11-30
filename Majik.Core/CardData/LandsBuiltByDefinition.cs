@@ -8,8 +8,7 @@ namespace Majik.Core.CardData;
 /// are built from their text by the oracle binders (mana, enters tapped, shock,
 /// fetch, utility and creature-land abilities); their factories omit what the
 /// binders add as the card enters. The lands listed here print a line no binder
-/// reads (Cabaretti Courtyard's "when this land enters, sacrifice it ...",
-/// Spymaster's Vault's connive, the surveil lands' activated surveil), or a
+/// reads (Spymaster's Vault's connive, the surveil lands' activated surveil), or a
 /// mana line whose rider the mana binder drops (the pain lands' "This land
 /// deals 1 damage to you."), so their text alone would leave it dead or
 /// partial: they are built by their factory, with the
@@ -36,7 +35,6 @@ public static class LandsBuiltByDefinition
         "Blinkmoth Nexus",
         "Blinkmoth Well",
         "Brushland",
-        "Cabaretti Courtyard",
         "Castle Embereth",
         "Caves of Koilos",
         "Cephalid Coliseum",
@@ -107,5 +105,23 @@ public static class LandsBuiltByDefinition
     };
 
     /// <summary>Whether <paramref name="name"/> is a land built through its definition.</summary>
-    public static bool Contains(string? name) => name is not null && Names.Contains(name);
+    public static bool Contains(string? name) =>
+        name is not null && Names.Contains(name) && !(BuiltFromText.Value?.Contains(name) ?? false);
+
+    private static readonly AsyncLocal<IReadOnlySet<string>?> BuiltFromText = new();
+
+    /// <summary>Test seam: until disposed, the named listed lands are built
+    /// from their text on this flow, so a test can show what a real game
+    /// would lack without their definition (the list's membership proof).</summary>
+    internal static IDisposable BuildFromTextFor(params string[] names)
+    {
+        var previous = BuiltFromText.Value;
+        BuiltFromText.Value = new HashSet<string>(names, StringComparer.Ordinal);
+        return new Restore(previous);
+    }
+
+    private sealed class Restore(IReadOnlySet<string>? previous) : IDisposable
+    {
+        public void Dispose() => BuiltFromText.Value = previous;
+    }
 }
