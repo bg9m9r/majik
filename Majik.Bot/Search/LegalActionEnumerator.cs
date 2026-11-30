@@ -90,6 +90,9 @@ internal static class LegalActionEnumerator
                     break;
                 case PriorityAction.CastSpell cast when cast.MdfcBackFace != true:
                     if (!BotAimsIt(cast.Card, self, ctx)) continue;
+                    // #3961 — not for an X that does nothing (a Walking
+                    // Ballista at X = 0 dies; a Chalice at 0 locks nothing).
+                    if (cast.AlternativeCost is null && XCastRule.WastesTheCard(ctx, self, cast.Card)) continue;
                     break;
                 // CR 701.34 — an ability that only proliferates does nothing
                 // the bot wants when its proliferate policy would choose

@@ -34,9 +34,9 @@ Artist's Talent	2	Activated	absent	activated: resolved with no change	{2}{R}: Le
 Artist's Talent	3	Static	cannot tell	no object of its shape; left over: 1 other, 2 event handlers	Noncreature spells you cast cost {1} less to cast.
 Artist's Talent	4	Activated	absent	activated: resolved with no change	{2}{R}: Level 3
 Artist's Talent	5	Static	cannot tell	no object of its shape; left over: 1 other, 2 event handlers	If a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 2 instead.
-Assaultron Invader	1	Static	cannot tell	the permanent never reached the battlefield	This creature enters with X +1/+1 counters on it.
-Assaultron Invader	2	Activated	cannot tell	the permanent never reached the battlefield	{4}: Put a +1/+1 counter on this creature.
-Assaultron Invader	3	Activated	cannot tell	the permanent never reached the battlefield	Remove a +1/+1 counter from this creature: It deals 1 damage to any target.
+Assaultron Invader	1	Static	cannot tell	no object of its shape; left over: 3 event handlers	This creature enters with X +1/+1 counters on it.
+Assaultron Invader	2	Activated	present	activated: resolved and changed the game	{4}: Put a +1/+1 counter on this creature.
+Assaultron Invader	3	Activated	present	activated: resolved and changed the game	Remove a +1/+1 counter from this creature: It deals 1 damage to any target.
 Atraxa, Grand Unifier	1	Keyword:Flying	present	on the creature in play	Flying, vigilance, deathtouch, lifelink
 Atraxa, Grand Unifier	1	Keyword:Vigilance	present	on the creature in play	Flying, vigilance, deathtouch, lifelink
 Atraxa, Grand Unifier	1	Keyword:Deathtouch	present	on the creature in play	Flying, vigilance, deathtouch, lifelink
@@ -681,9 +681,9 @@ Voice of Victory	1	Keyword:Mobilize	present	keyword marker	Mobilize 2
 Voice of Victory	2	Static	cannot tell	no object of its shape; left over: 1 unmatched triggered, 2 event handlers	Your opponents can't cast spells during your turn.
 Waker of Waves	1	Static	present	static ability or continuous effect	Creatures your opponents control get -1/-0.
 Waker of Waves	2	Activated	present	activated: resolved and changed the game	{1}{U}, Discard this card: Look at the top two cards of your library. Put one of them into your hand and the other into your graveyard.
-Walking Ballista	1	Static	cannot tell	the permanent never reached the battlefield	This creature enters with X +1/+1 counters on it.
-Walking Ballista	2	Activated	cannot tell	the permanent never reached the battlefield	{4}: Put a +1/+1 counter on this creature.
-Walking Ballista	3	Activated	cannot tell	the permanent never reached the battlefield	Remove a +1/+1 counter from this creature: It deals 1 damage to any target.
+Walking Ballista	1	Static	cannot tell	no object of its shape; left over: 3 event handlers	This creature enters with X +1/+1 counters on it.
+Walking Ballista	2	Activated	present	activated: resolved and changed the game	{4}: Put a +1/+1 counter on this creature.
+Walking Ballista	3	Activated	present	activated: resolved and changed the game	Remove a +1/+1 counter from this creature: It deals 1 damage to any target.
 Wall of Omens	1	Keyword:Defender	present	on the creature in play	Defender
 Wall of Omens	2	Triggered	present	triggered ability	When this creature enters, draw a card.
 Warping Wail	1	SpellText	judged by the cast	spell text: judged by the cast	Choose one —

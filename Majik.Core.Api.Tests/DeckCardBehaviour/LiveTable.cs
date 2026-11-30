@@ -178,7 +178,9 @@ public sealed class LiveTable
     {
         ICard Take(string name)
         {
-            var built = p.Zones.Library.GetCards().First(c => c.Name == name);
+            // A deck may name a reprint (Assaultron Invader); the card is built
+            // under the canonical name the alias resolves to.
+            var built = p.Zones.Library.GetCards().First(c => c.Name == CardNameAliases.Resolve(name));
             p.Zones.Library.RemoveCard(built);
             return built;
         }
@@ -194,7 +196,7 @@ public sealed class LiveTable
     }
 
     public ICard In(Player p, ZoneType zone, string name) =>
-        p.Zones.GetZone(zone).GetCards().First(c => c.Name == name);
+        p.Zones.GetZone(zone).GetCards().First(c => c.Name == CardNameAliases.Resolve(name));
 
     public bool IsMain => Facade.CurrentPhase is StepStateType.PreCombatMain or StepStateType.PostCombatMain;
     public bool AliceTurn => Facade.ActivePlayerId == Alice.Id;
