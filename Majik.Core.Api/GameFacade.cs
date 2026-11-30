@@ -419,6 +419,13 @@ public sealed class GameFacade : IDisposable
             AttackRestrictions = attackRestrictions,
         };
 
+        // #3887 — every player's life gain and counters consult the game's
+        // replacement bus (CR 614.1): "can't gain life" (CR 119.6), "can't get
+        // counters", doublers. Without it those effects register on a bus
+        // that no player reads.
+        alice.AttachReplacementBus(Replacements);
+        bob.AttachReplacementBus(Replacements);
+
         _aliceAgent = new RemoteAgent(alice, LookupCard, LookupPlayer) { Layers = ContinuousEffects };
         _bobAgent = new RemoteAgent(bob, LookupCard, LookupPlayer) { Layers = ContinuousEffects };
         _aliceAgent.PromptRaised = (kinds, payload) => OnPromptRaised(_alice, kinds, payload);
@@ -563,10 +570,10 @@ public sealed class GameFacade : IDisposable
                 // A CastCancelledException here propagates to PriorityLoop,
                 // which treats the cancel as a no-op (nothing moved or paid).
                 chosenX = await agent.ChooseXAsync(ctx, cast.Card, CancellationToken.None);
-                if (chosenX is { } xv && xv > 0)
-                {
-                    cost = cost.AddGenericCost(xv);
-                }
+                // CR 601.2f — X is part of the one calculation (issue 3803).
+                cost = Majik.Core.Costs.CostReduction.TotalCost(
+                    cast.Card, actor, ctx.AllPlayers, cast.AlternativeCost, cast.AdditionalCosts,
+                    xValue: chosenX);
             }
 
 

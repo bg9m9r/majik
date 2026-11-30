@@ -328,6 +328,19 @@ public class ManaCost : IEquatable<ManaCost>
     }
 
     /// <summary>
+    /// CR 601.2f / 107.3 — the cost with its X replaced by the chosen value:
+    /// <paramref name="x"/> generic is added and the cost no longer carries an
+    /// unchosen {X}, so it prints as the amount to pay ({X}{R} with X = 2 is
+    /// {2}{R}) and a minimum (Trinisphere) applies to it.
+    /// </summary>
+    public ManaCost WithXPaid(int x)
+    {
+        if (x < 0) throw new ArgumentOutOfRangeException(nameof(x));
+        return new ManaCost(Generic + x, White, Blue, Black, Red, Green, hasX: false,
+            HybridPips, PhyrexianPips, Colorless);
+    }
+
+    /// <summary>
     /// CR 702.102b / CR 712.4 — combine this cost with <paramref name="other"/>
     /// into a single cost that is the SUM of both, component by component. Used
     /// to build a split card's <b>Fuse</b> cost — "the combined mana cost of

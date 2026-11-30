@@ -116,7 +116,7 @@ public static class SolemnityFactory
     /// registered so they fire on every matching intent while Solemnity
     /// is on the battlefield.
     /// </summary>
-    public static Enchantment Create(Player owner, ReplacementBus? replacements)
+    internal static Enchantment Create(Player owner, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -124,18 +124,40 @@ public static class SolemnityFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        if (replacements != null)
-        {
-            replacements.Register<CounterAddIntent>(new SolemnityCounterAddReplacement(card));
-            replacements.Register<ZoneMoveIntent>(new SolemnityEntersWithCountersReplacement(card));
-            // "Players can't get counters" — the player-side clause, now that
-            // PlayerCounterAddIntent exists (CR 614). Global + symmetric:
-            // every player's poison / energy / experience / generic placement
-            // is zeroed while Solemnity is on the battlefield.
-            replacements.Register<PlayerCounterAddIntent>(new SolemnityPlayerCounterAddReplacement(card));
-        }
+        if (replacements != null) Register(replacements, card);
 
         return card;
+    }
+
+    /// <summary>
+    /// The live game's build (#3887): Solemnity's replacements are on the
+    /// game's bus while it is on the battlefield (CR 611.3a).
+    /// </summary>
+    public static Enchantment Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var card = Create(ctx.Owner, replacements: null);
+        ctx.WhileOnBattlefield(card, () => Register(ctx.Services.Replacements, card));
+        return card;
+    }
+
+    private static Action Register(ReplacementBus replacements, Enchantment card)
+    {
+        var counters = new SolemnityCounterAddReplacement(card);
+        var entering = new SolemnityEntersWithCountersReplacement(card);
+        // "Players can't get counters" — the player-side clause (CR 614).
+        // Global + symmetric: every player's poison / energy / experience /
+        // generic placement is zeroed while Solemnity is on the battlefield.
+        var players = new SolemnityPlayerCounterAddReplacement(card);
+        replacements.Register<CounterAddIntent>(counters);
+        replacements.Register<ZoneMoveIntent>(entering);
+        replacements.Register<PlayerCounterAddIntent>(players);
+        return () =>
+        {
+            replacements.Unregister<CounterAddIntent>(counters);
+            replacements.Unregister<ZoneMoveIntent>(entering);
+            replacements.Unregister<PlayerCounterAddIntent>(players);
+        };
     }
 }
 
