@@ -72,7 +72,7 @@ public sealed class PayLifeEqualToManaValueAlternativeCost : IAlternativeCost
     public bool CanCastFor(ICard card, Player caster)
     {
         if (card == null || caster == null) return false;
-        return caster.LifeTotal >= LifeAmountFor(card);
+        return Majik.Core.Rules.LifePayment.CanPay(caster, LifeAmountFor(card));
     }
 
     /// <summary>

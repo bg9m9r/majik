@@ -24,6 +24,7 @@ public sealed class PumpUntilControllersNextTurnEffect : ContinuousEffect
     public PumpUntilControllersNextTurnEffect(Creature target, int p, int t, Player controller)
     {
         _target = target ?? throw new System.ArgumentNullException(nameof(target));
+        Tracks(_target);
         _controller = controller ?? throw new System.ArgumentNullException(nameof(controller));
         _p = p; _t = t;
     }
@@ -81,6 +82,7 @@ public sealed class GrantKeywordsUntilControllersNextTurnEffect : ContinuousEffe
         Creature target, Player controller, params string[] keywords)
     {
         _target = target ?? throw new System.ArgumentNullException(nameof(target));
+        Tracks(_target);
         _controller = controller ?? throw new System.ArgumentNullException(nameof(controller));
         if (keywords == null || keywords.Length == 0)
             throw new System.ArgumentException("At least one keyword required", nameof(keywords));

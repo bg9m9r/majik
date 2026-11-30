@@ -148,7 +148,7 @@ public static class HydroelectricLaboratoryFactory
         // CR 119.4 — you can't pay life you don't have. With life total at or
         // above the cost the payment is legal (dropping to 0 is allowed for a
         // life payment — SBAs handle the loss afterward).
-        if (controller.LifeTotal < LifeCost) return false;
+        if (!Majik.Core.Rules.LifePayment.CanPay(controller, LifeCost)) return false;
 
         var agent = AgentRegistry.Get(controller);
         if (agent == null)

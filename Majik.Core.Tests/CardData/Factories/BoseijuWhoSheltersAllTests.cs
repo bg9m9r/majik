@@ -117,15 +117,14 @@ public class BoseijuWhoSheltersAllTests
     }
 
     [Fact]
-    public void Boseiju_ManaAbility_CannotActivate_WhenLifeIsExactly2()
+    public void Boseiju_ManaAbility_CannotActivate_WhenLifeIsBelow2()
     {
-        var bob = new Player("Bob", 2);
+        var bob = new Player("Bob", 1);
         var bos = BoseijuWhoSheltersAllFactory.Create(bob);
         var mana = bos.Abilities.OfType<ManaAbility>().Single();
 
         mana.CanActivate().Should().BeFalse(
-            "CR 119.4 — you can't pay 2 life with only 2 life (it would not leave you above 0 after the cost? "
-            + "strictly the gate requires life > 2 so the printed 'Pay 2 life' is payable)");
+            "CR 119.4 — life equal to the cost can be paid (#3925); with less life it cannot");
     }
 
     [Fact]

@@ -23,8 +23,7 @@ public class DeckValidationTableTests(ITestOutputHelper output)
     {
         ["Burn"] = 63,
         // #3907: Grist line 3's proof is withdrawn (+1).
-        // #3925: Yawgmoth line 2 and Overgrown Tomb line 1 fail at the life boundary (+2).
-        ["Yawg"] = 74,
+        ["Yawg"] = 72,
     };
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;

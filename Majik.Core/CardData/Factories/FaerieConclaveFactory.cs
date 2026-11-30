@@ -160,6 +160,7 @@ public sealed class FaerieConclaveAnimateEffect : ContinuousEffect
     public FaerieConclaveAnimateEffect(Permanent target)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
     }
 
     /// <summary>The permanent being animated.</summary>
@@ -216,6 +217,7 @@ public sealed class FaerieConclaveBecomesPTEffect : ContinuousEffect
     public FaerieConclaveBecomesPTEffect(Permanent target, int power, int toughness)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
         NewPower = power;
         NewToughness = toughness;
     }

@@ -71,20 +71,25 @@ public partial class FactorySpellsInAGameTests
     }
 
     /// <summary>A placed permanent entered before anything cast in the game
-    /// (CR 613.7d). The engine's legend rule keeps the earliest (it does not
-    /// yet ask, CR 704.5j), so the placed Thalia stays and the cast one goes.</summary>
+    /// (CR 613.7d). The legend rule asks the player which Thalia to keep
+    /// (CR 704.5j, #3920); the default answer, the first offered, is the
+    /// older one (the newer has summoning sickness and a later timestamp),
+    /// so the placed Thalia stays and the cast one goes.</summary>
     [Fact]
     public async Task APlacedLegend_IsOlderThanACastCopy()
     {
         var alice = new Seat { Hand = ["Thalia, Guardian of Thraben"], Battlefield = ["Thalia, Guardian of Thraben"], Lands = Lands(CardSubtype.Plains, 2) };
         var bob = new Seat();
         var t = Build(alice, bob);
+        var asked = WatchLegendRule(t);
         var placed = t.Find(t.Alice, "Thalia, Guardian of Thraben", ZoneType.Battlefield)!;
         var cast = t.Find(t.Alice, "Thalia, Guardian of Thraben", ZoneType.Hand)!;
 
         await Play(t, alice, bob, 1, 0, new Step(true, "Thalia, Guardian of Thraben", () => true));
 
-        placed.Zone.Should().Be(ZoneType.Battlefield, "the placed Thalia has the earlier timestamp");
+        asked.Should().ContainSingle("the player is asked which Thalia to keep")
+            .Which.Candidates![0].InstanceId.Should().Be(placed.InstanceId, "the older Thalia is offered first");
+        placed.Zone.Should().Be(ZoneType.Battlefield, "the default answer keeps the placed Thalia");
         cast.Zone.Should().Be(ZoneType.Graveyard);
     }
 }

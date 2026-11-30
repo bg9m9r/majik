@@ -64,7 +64,7 @@ public sealed class PayLifeIfControlSwampAlternativeCost : IAlternativeCost
     public bool CanCastFor(ICard card, Player caster)
     {
         if (caster == null) return false;
-        if (caster.LifeTotal < LifeAmount) return false;
+        if (!Majik.Core.Rules.LifePayment.CanPay(caster, LifeAmount)) return false;
         return caster.Zones.Battlefield.GetCards()
             .Any(c => c.HasType(CardType.Land) && c.HasSubtype(RequiredSubtype));
     }

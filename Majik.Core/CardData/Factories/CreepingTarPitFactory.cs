@@ -174,6 +174,7 @@ public sealed class CreepingTarPitAnimateEffect : ContinuousEffect
     public CreepingTarPitAnimateEffect(Permanent target)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
     }
 
     /// <summary>The permanent being animated.</summary>
@@ -228,6 +229,7 @@ public sealed class CreepingTarPitBecomesPTEffect : ContinuousEffect
     public CreepingTarPitBecomesPTEffect(Permanent target, int power, int toughness)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
         NewPower = power;
         NewToughness = toughness;
     }
@@ -292,6 +294,7 @@ public sealed class CreepingTarPitShroudEffect : ContinuousEffect
     public CreepingTarPitShroudEffect(Permanent target)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
     }
 
     /// <summary>The permanent receiving Shroud.</summary>
