@@ -168,7 +168,6 @@ public static class TibaltsTrickeryFactory
 
             library.RemoveCard(top);
             exile.AddCard(top);
-            top.SetZone(ZoneType.Exile);
             exiled.Add(top);
 
             if (IsEligible(top, counteredTypes))
