@@ -65,12 +65,12 @@ public sealed class AutoPayPrefersFreeSourcesInAGameTests(ITestOutputHelper outp
     /// Canyon, Mana Confluence and a Mountain taps the Mountain and one of the
     /// two, paying 1 life (it paid 2, tapping both).</summary>
     [Theory]
-    [InlineData(new[] { "Sunbaked Canyon", "Mana Confluence", "Mountain" })]
-    [InlineData(new[] { "Mountain", "Mana Confluence", "Sunbaked Canyon" })]
-    [InlineData(new[] { "Talisman of Indulgence", "Sunbaked Canyon", "Mana Confluence", "Mountain" })]
-    public async Task AshZealot_RR_FreeSourcesShort_PaysOneLife_NotTwo(string[] lands)
+    [InlineData("Sunbaked Canyon|Mana Confluence|Mountain")]
+    [InlineData("Mountain|Mana Confluence|Sunbaked Canyon")]
+    [InlineData("Talisman of Indulgence|Sunbaked Canyon|Mana Confluence|Mountain")]
+    public async Task AshZealot_RR_FreeSourcesShort_PaysOneLife_NotTwo(string lands)
     {
-        var (t, _, notice) = await Cast("Ash Zealot", lands, ZoneType.Battlefield);
+        var (t, _, notice) = await Cast("Ash Zealot", lands.Split('|'), ZoneType.Battlefield);
 
         t.Alice.LifeTotal.Should().Be(19, "the Mountain and one source with a cost pay {R}{R}");
         Tapped(t, "Mountain").Should().BeTrue();
