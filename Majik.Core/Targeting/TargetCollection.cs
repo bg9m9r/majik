@@ -83,9 +83,11 @@ public static class TargetCollection
             var ownPoolEmpty = req.ResolveCandidates(ctx).Count == 0;
             // #3982 — CR 115.4 / 702.11b / 702.18a / 702.16b: the prompt offers
             // only objects this spell or ability can target (hexproof, shroud,
-            // protection from the source's colours), whatever pool the request
+            // protection from any quality of the source), whatever pool the request
             // brought. One filter for every target prompt.
-            live = TargetableOnly(live, chooser ?? ctx.Self, card ?? labelSource as ICard);
+            // The source is the spell's card, or the ability (labelSource)
+            // whose own source protection reads (#3892).
+            live = TargetableOnly(live, chooser ?? ctx.Self, card ?? labelSource);
 
             // CR 115.5 — a spell can't target itself (the cast path: a
             // trigger's source card may legitimately be a spell it targets).
@@ -249,7 +251,7 @@ public static class TargetCollection
     /// The one filter every target prompt's pool passes through; returns
     /// <paramref name="pool"/> itself when nothing is removed.
     /// </summary>
-    public static IReadOnlyList<object> TargetableOnly(IReadOnlyList<object> pool, Majik.Core.Players.Player controller, ICard? source)
+    public static IReadOnlyList<object> TargetableOnly(IReadOnlyList<object> pool, Majik.Core.Players.Player controller, object? source)
     {
         ArgumentNullException.ThrowIfNull(pool);
         ArgumentNullException.ThrowIfNull(controller);

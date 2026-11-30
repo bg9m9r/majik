@@ -27,7 +27,7 @@ public class ProtectionInCombatTests
 
         var bus = new EventBus();
         var sba = new StateBasedActions(bus);
-        var combat = new CombatFlow(bus, sba);
+        var combat = new CombatFlow(bus, sba, new Majik.Core.Effects.ReplacementBus());
 
         var attackerAgent = new ScriptedAgent();
         attackerAgent.QueueAttackers(new CombatPlan(new[]

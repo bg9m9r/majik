@@ -231,34 +231,25 @@ public static partial class TargetCandidateService
     /// controlled by <paramref name="controller"/>, from
     /// <paramref name="source"/>, target <paramref name="o"/> right now?
     /// Applies only untargetability (hexproof, hexproof from a colour,
-    /// shroud, protection from a colour of the source) to permanents on the
+    /// shroud, protection from any quality of the source: a card, a spell,
+    /// or an activated or triggered ability or its source) to permanents on the
     /// battlefield and players. Anything else (a card in a graveyard, a spell)
     /// is always targetable here; whether it is still where its target
     /// request needs it is the request's and CR 400.7's business.
     /// </summary>
-    public static bool IsTargetableBy(object o, Player controller, ICard? source)
+    public static bool IsTargetableBy(object o, Player controller, object? source)
     {
         if (o is not (Permanent { Zone: Majik.Core.Zones.ZoneType.Battlefield } or Player)) return true;
         if (!TargetLegality.IsLegal(PermissiveSpec, o, controller)) return false;
-        // #3982 — CR 702.16b: protection is read where the engine keeps it,
-        // the permanent's ProtectionAbility objects (Rules/Protection), not
-        // only a bare "Protection from {colour}" keyword.
-        var protectedPermanent = o as Permanent;
-        if (protectedPermanent is not null && Majik.Core.Rules.Protection.HasProtectionFromEverything(protectedPermanent))
-            return false;
+        // CR 702.16b — protection: the one predicate (#3892), every quality,
+        // read from the spell's card or the ability's source object.
+        // With no source known, only "protection from everything" can apply.
+        if (Majik.Core.Rules.Protection.IsProtectedFrom(o, source ?? Majik.Core.Rules.Protection.UnknownSource)) return false;
         if (source is null) return true;
-        foreach (var color in Majik.Core.Cards.CardColors.GetColors(source))
-        {
-            if (!TargetLegality.IsLegal(PermissiveSpec, o, controller, color.ToString())) return false;
-            if (protectedPermanent is not null && Majik.Core.Rules.Protection.HasProtectionFromColor(protectedPermanent, color))
-                return false;
-        }
-        if (protectedPermanent is not null)
-        {
-            foreach (var type in source.CardTypes)
-                if (Majik.Core.Rules.Protection.HasProtectionFromCardType(protectedPermanent, type)) return false;
-            if (Majik.Core.Rules.Protection.HasProtectionFromSubtype(protectedPermanent, source)) return false;
-        }
+        // CR 702.11e — hexproof from a colour of the source.
+        if (Majik.Core.Rules.ProtectionQuality.Characteristics.Card(source) is { } sourceCard)
+            foreach (var color in Majik.Core.Cards.CardColors.GetColors(sourceCard))
+                if (!TargetLegality.IsLegal(PermissiveSpec, o, controller, color.ToString())) return false;
         return true;
     }
 

@@ -16,7 +16,7 @@ public sealed class OnePipRuleGuardTests
 {
     private static readonly Dictionary<string, (int Count, string Reason)> Allowed = new()
     {
-        ["Majik.Core/ValueObjects/ManaCost.cs"] = (21, "the cost itself: parsing, mana value, combining, reducing, paying X, display and the resolutions"),
+        ["Majik.Core/ValueObjects/ManaCost.cs"] = (22, "the cost itself: parsing, mana value, combining, reducing, paying X (each {X} symbol), display and the resolutions"),
         ["Majik.Core/Cards/CardColors.cs"] = (1, "a card's colours include its hybrid pips' colours (CR 202.2d)"),
         ["Majik.Core/Costs/PhyrexianManaAlternativeCost.cs"] = (1, "rebuilds the printed cost without its Phyrexian pips"),
         ["Majik.Core.Api/PriorityLegalActions.cs"] = (1, "counts pips for the Phyrexian life estimate (#3885)"),
@@ -70,6 +70,7 @@ public sealed class OnePipRuleGuardTests
         ["Majik.Core/Game/TurnDriver.cs"] = (1, "'is there any mana to pay' (> 0) for suspend"),
         ["Majik.Core/Players/Agents/SacrificeTradePolicy.cs"] = (3, "mana value to order what a bot gives up and to weigh a trade, not a payment bound"),
         ["Majik.Core/Players/Agents/HeuristicBotAgent.cs"] = (19,"mana value for ordering, bids and evaluation; its bounds read CheapestTotal"),
+        ["Majik.Core/Rules/ProtectionQuality.cs"] = (1, "a source's mana value for 'protection from mana value N or greater' (CR 202.3)"),
         ["Majik.Core/Rules/ActionValidator.cs"] = (2, "a spell's mana value for 'even / N or less' checks (CR 202.3)"),
         ["Majik.Core/Combat/CombatFlow.cs"] = (1, "an attack tax total, generic mana only"),
         ["Majik.Core/Effects/DampingSphereCappedManaAbility.cs"] = (1, "a mana ability's output, not a cost"),
@@ -83,6 +84,7 @@ public sealed class OnePipRuleGuardTests
         ["Majik.Bot/Search/DeterminizedSearch.cs"] = (7, "the search's own score sum, not a cost"),
         ["Majik.Bot/Search/Mcts.cs"] = (1, "the search's own score sum, not a cost"),
         ["Majik.Bot/Search/LegalActionEnumerator.cs"] = (2, "a card's mana value, and a mana ability's output"),
+        ["Majik.Bot/Search/ManaValueLockX.cs"] = (1, "a card's mana value, matched against Chalice's X (#4009)"),
     };
 
     private static readonly string[] PaymentCode =
