@@ -9,8 +9,7 @@ namespace Majik.Core.CardData.Factories;
 /// Named-card factory for Urza's Tower (Antiquities — Urza Tron cycle).
 ///
 /// Land — Urza's Tower. Oracle text:
-///   "{T}: Add {C}. If you control an Urza's Mine, an Urza's
-///    Power-Plant, and an Urza's Tower, add {2} instead."
+///   (see TronLandHelper for the current Oracle text)
 ///
 /// Same shape as <see cref="UrzasMineFactory"/>; only the printed
 /// subtype differs (<see cref="CardSubtype.Tower"/>). The shared
@@ -36,7 +35,7 @@ public static class UrzasTowerFactory
         land.AddAbility(new ManaAbility(
             source: land,
             controller: owner,
-            manaGenerator: () => TronLandHelper.ComputeManaAddition(land.Controller ?? owner)));
+            manaGenerator: () => TronLandHelper.ComputeManaAddition(land.Controller ?? owner, CardSubtype.Tower)));
 
         return land;
     }

@@ -103,7 +103,8 @@ public class AbhorrentOculusFactoryTests
     {
         var cost = AbhorrentOculusFactory.BuildExileSixCardsAdditionalCost();
 
-        // Stock graveyard with eight cards — should pay six and leave two.
+        // Stock graveyard with eight cards; the player chooses six (CR 601.2h,
+        // #4133) and the other two stay.
         var cards = new List<Card>();
         for (int i = 0; i < 8; i++)
         {
@@ -114,8 +115,10 @@ public class AbhorrentOculusFactoryTests
             cards.Add(c);
         }
 
+        cost.ChooseCards(cards.Skip(2).ToList());
         cost.Pay(_alice).Should().BeTrue();
-        cost.Exiled.Should().HaveCount(6);
+        cost.Exiled.Should().BeEquivalentTo(cards.Skip(2), "exactly the chosen cards are exiled");
+        _alice.Zones.Graveyard.GetCards().Should().BeEquivalentTo(cards.Take(2));
         _alice.Zones.Graveyard.GetCards().Count().Should().Be(2);
         _alice.Zones.Exile.GetCards().Count().Should().Be(6);
 

@@ -158,7 +158,7 @@ public static class HogaakFactory
 /// them (Hogaak doesn't, but the shape parallels
 /// <see cref="SacrificeCreatureCost.Sacrificed"/>).
 /// </summary>
-public sealed class ExileCreaturesFromGraveyardAdditionalCost : IAdditionalCost
+public sealed class ExileCreaturesFromGraveyardAdditionalCost : IAdditionalCost, IChooseCardsCost
 {
     private readonly int _count;
     private readonly List<ICard> _exiled = new();
@@ -173,38 +173,36 @@ public sealed class ExileCreaturesFromGraveyardAdditionalCost : IAdditionalCost
 
     public string Description => $"exile {_count} creature cards from your graveyard";
 
-    /// <summary>
-    /// CR 601.2f — legality is checked at cast-announcement time. True
-    /// when the caster's graveyard contains at least <c>_count</c>
-    /// creature cards.
-    /// </summary>
+    public int CardCount => _count;
+
+    public BotIntent ChoiceIntent => BotIntent.GraveyardExileCost;
+
+    /// <summary>The creature cards the player chose (CR 601.2h).</summary>
+    public IReadOnlyList<ICard>? ChosenCards { get; private set; }
+
+    public void ChooseCards(IReadOnlyList<ICard>? chosen) => ChosenCards = chosen;
+
+    public IReadOnlyList<ICard> EligibleCards(Player player) =>
+        player == null
+            ? Array.Empty<ICard>()
+            : Majik.Core.Players.Agents.GraveyardExileCostPolicy.LeastValuableFirst(
+                player.Zones.Graveyard.GetCards().Where(c => c.HasType(CardType.Creature)));
+
     public bool CanPay(Player caster)
     {
         if (caster == null) return false;
-        return caster.Zones.Graveyard.GetCards()
-            .Count(c => c.HasType(CardType.Creature)) >= _count;
+        return EligibleCards(caster).Count >= _count;
     }
 
-    /// <summary>
-    /// CR 601.2f payment — picks the first N creature cards from the
-    /// caster's graveyard (deterministic v1, no agent prompt yet) and
-    /// moves them Graveyard → Exile via raw zone mutation (parallels
-    /// <see cref="ScavengingOozeFactory"/>'s exile path).
-    /// </summary>
     public bool Pay(Player caster)
     {
         if (!CanPay(caster)) return false;
 
-        var picks = caster.Zones.Graveyard.GetCards()
-            .Where(c => c.HasType(CardType.Creature))
-            .Take(_count)
-            .ToList();
-
-        foreach (var pick in picks)
+        // CR 601.2h — exactly the cards the player chose (ChosenCards.Resolve).
+        foreach (var pick in Majik.Core.Costs.ChosenCards.Resolve(this, caster).ToList())
         {
             caster.Zones.Graveyard.RemoveCard(pick);
-            caster.Zones.Exile.AddCard(pick);
-            pick.SetZone(ZoneType.Exile);
+            caster.Zones.Exile.AddCard(pick); // Zone.AddCard sets the zone
             _exiled.Add(pick);
         }
 

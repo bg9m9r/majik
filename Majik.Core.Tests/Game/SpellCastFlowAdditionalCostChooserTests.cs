@@ -162,4 +162,42 @@ public class SpellCastFlowAdditionalCostChooserTests
         discardCost.Discarded.Should().BeEquivalentTo(new[] { discardA, discardB });
         _stack.Count.Should().Be(1);
     }
+
+    /// <summary>
+    /// CR 601.2h — a spell's costs share the cards already chosen: two escalate
+    /// discards never name the same card. The second prompt does not offer the
+    /// first pick, so an agent that always answers the first candidate still
+    /// discards two different cards.
+    /// </summary>
+    [Fact]
+    public async Task TwoEscalateDiscards_NeverNameTheSameCard()
+    {
+        var spell = new Sorcery("Collective Brutality", "1B") { Owner = _alice, Zone = ZoneType.Stack };
+        var a = new Instant("Card A", "R") { Owner = _alice, Zone = ZoneType.Hand };
+        var b = new Instant("Card B", "R") { Owner = _alice, Zone = ZoneType.Hand };
+        var c = new Instant("Card C", "R") { Owner = _alice, Zone = ZoneType.Hand };
+        foreach (var card in new ICard[] { a, b, c }) _alice.Zones.Hand.AddCard(card);
+
+        var first = new EscalateDiscardAdditionalCost(spell);
+        var second = new EscalateDiscardAdditionalCost(spell);
+        var offered = new List<IReadOnlyList<object>>();
+        var agent = new ScriptedAgent();
+        for (var i = 0; i < 2; i++)
+        {
+            agent.QueueChoice(candidates =>
+            {
+                offered.Add(candidates);
+                return new[] { candidates[0] };
+            });
+        }
+
+        await AdditionalCostChooserPrompt.PromptForChoicesAsync(
+            new IAdditionalCost[] { first, second }, _alice, agent, NewContext());
+
+        first.Target.Should().NotBeNull();
+        second.Target.Should().NotBeNull();
+        second.Target.Should().NotBeSameAs(first.Target, "a card chosen for one cost is not offered to the next");
+        offered.Should().HaveCount(2);
+        offered[1].Should().NotContain(first.Target!);
+    }
 }

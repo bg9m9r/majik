@@ -32,72 +32,45 @@ namespace Majik.Core.Costs;
 /// before any single discard) is enforced by the caller
 /// (<c>SpellCastFlow.BuildAndPrecheckEscalateCosts</c> via <c>EscalateSpec.CanPayExtraModes</c>).
 /// </summary>
-public sealed class EscalateDiscardAdditionalCost : IAdditionalCost
+public sealed class EscalateDiscardAdditionalCost : IAdditionalCost, IChooseCardToDiscardCost
 {
     private readonly ICard _excluded;
-    private readonly IPlayerAgent? _agent;
 
-    /// <param name="excluded">The spell being cast — never eligible to be
-    /// discarded to pay its own escalate.</param>
-    /// <param name="agent">Optional agent for the discard pick. When null the
-    /// first eligible card is discarded (v1 deterministic picker).</param>
-    public EscalateDiscardAdditionalCost(ICard excluded, IPlayerAgent? agent = null)
+    public EscalateDiscardAdditionalCost(ICard excluded)
     {
         _excluded = excluded ?? throw new ArgumentNullException(nameof(excluded));
-        _agent = agent;
     }
 
-    /// <summary>The card actually discarded by <see cref="Pay"/>. Null until
-    /// payment succeeds.</summary>
+    /// <summary>The card the player chose (CR 601.2h); the cast's card
+    /// choice never offers one an earlier escalate discard already named.</summary>
+    public ICard? Target { get; set; }
+
     public ICard? Discarded { get; private set; }
 
-    /// <inheritdoc/>
     public string Description => "discard a card (Escalate)";
 
-    private List<ICard> Eligible(Player caster) =>
-        caster.Zones.Hand.GetCards()
-            .Where(c => !ReferenceEquals(c, _excluded))
-            .ToList();
+    public IReadOnlyList<ICard> EligibleDiscards(Player player) =>
+        player == null
+            ? Array.Empty<ICard>()
+            : player.Zones.Hand.GetCards().Where(c => !ReferenceEquals(c, _excluded)).ToList();
 
-    /// <inheritdoc/>
-    /// <remarks>CR 117.1 — payable only when the caster has at least one card
-    /// in hand OTHER than the spell being cast.</remarks>
     public bool CanPay(Player caster)
     {
         if (caster == null) return false;
-        return Eligible(caster).Count > 0;
+        return EligibleDiscards(caster).Count > 0;
     }
 
-    /// <inheritdoc/>
-    /// <remarks>CR 701.16 — the chosen card moves Hand → Graveyard.</remarks>
     public bool Pay(Player caster)
     {
-        if (caster == null) return false;
-        var eligible = Eligible(caster);
-        if (eligible.Count == 0) return false;
-
-        ICard? pick = null;
-        if (_agent != null)
-        {
-            pick = _agent
-                .ChooseFromHandAsync(caster, eligible, BotIntent.DiscardCost)
-                .GetAwaiter().GetResult();
-            if (pick == null
-                || !caster.Zones.Hand.ContainsCard(pick)
-                || ReferenceEquals(pick, _excluded))
-            {
-                pick = eligible[0];
-            }
-        }
-        else
-        {
-            pick = eligible[0];
-        }
-
-        // CR 701.8 — route through the central discard chokepoint so a
-        // DiscardedEvent fires (wasCost: true).
-        Majik.Core.Primitives.Fx.DiscardCard(caster, pick, wasCost: true);
+        var pick = ChosenDiscard.DiscardChosen(this, caster);
+        if (pick == null) return false;
         Discarded = pick;
         return true;
+    }
+
+    void ICost.Pay(Player player)
+    {
+        if (!Pay(player))
+            throw new Majik.Core.Domain.Exceptions.InvalidPlayerActionException($"Cannot pay {Description}.");
     }
 }

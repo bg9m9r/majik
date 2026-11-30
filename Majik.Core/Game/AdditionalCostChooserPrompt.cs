@@ -45,16 +45,25 @@ public static class AdditionalCostChooserPrompt
     {
         if (mergedAdditional == null || caster == null || agent == null) return;
 
+        // Cards already chosen by an earlier cost of this spell (two escalate
+        // discards never name the same card).
+        var taken = new HashSet<Majik.Core.Cards.ICard>(ReferenceEqualityComparer.Instance);
         foreach (var cost in mergedAdditional)
         {
             // CR 601.2h — "As an additional cost to cast this spell, sacrifice
             // a [kind]": the shared sacrifice choice, with Cancel.
             if (cost is ISacrificeChoiceCost sacrifice and not IChooseAdditionalCostPayment)
-            {
                 await SacrificeCostPrompt.ChooseAsync(sacrifice, cost.Description, caster, null, agent, ctx, ct)
                     .ConfigureAwait(false);
-                continue;
-            }
+            // CR 601.2h — "discard a card" (and the discard half of an "or"
+            // cost): the same card choice an activation's discard uses.
+            if (cost is IChooseCardToDiscardCost discard)
+                await SacrificeCostPrompt.ChooseDiscardAsync(discard, caster, agent, ctx, taken, ct)
+                    .ConfigureAwait(false);
+            // CR 601.2h — "exile six cards from your graveyard" and the like.
+            if (cost is IChooseCardsCost cards)
+                await SacrificeCostPrompt.ChooseCardsAsync(cards, caster, agent, ctx, taken, ct)
+                    .ConfigureAwait(false);
             if (cost is not IChooseAdditionalCostPayment chooser) continue;
 
             var request = chooser.BuildChoiceRequest(caster);
