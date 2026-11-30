@@ -187,7 +187,7 @@ Endurance	1	Keyword:Flash	present	offered as a response	Flash
 Endurance	2	Keyword:Reach	present	on the creature in play	Reach
 Endurance	3	Triggered	present	triggered ability	When this creature enters, up to one target player puts all the cards from their graveyard on the bottom of their library in a random order.
 Endurance	4	Keyword:Evoke	present	evoke cast option	Evoke—Exile a green card from your hand.
-Engineered Explosives	1	Keyword:Sunburst	cannot tell	marker from the card data only; the factory's wiring is not judged here	Sunburst
+Engineered Explosives	1	Keyword:Sunburst	present	keyword marker	Sunburst
 Engineered Explosives	2	Activated	present	activated: resolved and changed the game	{2}, Sacrifice this artifact: Destroy each nonland permanent with mana value equal to the number of charge counters on this artifact.
 Ephemerate	1	SpellText	judged by the cast	spell text: judged by the cast	Exile target creature you control, then return it to the battlefield under its owner's control.
 Ephemerate	2	Keyword:Rebound	present	keyword marker	Rebound
@@ -563,7 +563,7 @@ Stomping Ground	1	Static	present	2 life paid, entered untapped	As this land ente
 Stone Rain	1	SpellText	judged by the cast	spell text: judged by the cast	Destroy target land.
 Stormscale Scion	1	Keyword:Flying	present	on the creature in play	Flying
 Stormscale Scion	2	Static	present	static ability or continuous effect	Other Dragons you control get +1/+1.
-Stormscale Scion	3	Keyword:Storm	cannot tell	marker from the card data only; the factory's wiring is not judged here	Storm
+Stormscale Scion	3	Keyword:Storm	present	keyword marker	Storm
 Street Wraith	1	Keyword:Swampwalk	present	keyword marker	Swampwalk
 Street Wraith	2	Keyword:Cycling	present	activated: resolved and changed the game	Cycling—Pay 2 life.
 Strike It Rich	1	SpellText	judged by the cast	spell text: judged by the cast	Create a Treasure token.
@@ -657,7 +657,7 @@ Urza's Saga	1	Chapter	cannot tell	no object of its shape; left over: 1 unmatched
 Urza's Saga	2	Chapter	cannot tell	no object of its shape; left over: 1 unmatched mana, 2 event handlers	II — This Saga gains "{2}, {T}: Create a 0/0 colorless Construct artifact creature token with 'This token gets +1/+1 for each artifact you control.'"
 Urza's Saga	3	Chapter	cannot tell	no object of its shape; left over: 1 unmatched mana, 2 event handlers	III — Search your library for an artifact card with mana cost {0} or {1}, put it onto the battlefield, then shuffle.
 Urza's Tower	1	Mana	present	mana ability	{T}: Add {C}. If you control an Urza's Mine and an Urza's Power-Plant, add {C}{C}{C} instead.
-Utopia Sprawl	1	Keyword:Enchant	cannot tell	marker from the card data only; the factory's wiring is not judged here	Enchant Forest
+Utopia Sprawl	1	Keyword:Enchant	present	keyword marker	Enchant Forest
 Utopia Sprawl	2	Static	cannot tell	the permanent never reached the battlefield	As this Aura enters, choose a color.
 Utopia Sprawl	3	Triggered	cannot tell	the permanent never reached the battlefield	Whenever enchanted Forest is tapped for mana, its controller adds an additional one mana of the chosen color.
 Valakut Awakening	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
