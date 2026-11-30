@@ -25,25 +25,26 @@ namespace Majik.Core.Costs;
 /// <see cref="DiscardACreatureCardCost"/> matches creature cards for the
 /// activated-ability cost shape.
 ///
-/// ## v1 chooser
+/// ## The player's choice
 ///
-/// <see cref="Target"/> may be set by the agent to nominate which land
-/// card to discard. When null, <see cref="Pay"/> deterministically picks
-/// the first land card in <see cref="Player.Zones.Hand"/> (the same v1
-/// picker policy used by <see cref="DiscardACardCost"/> and
-/// <see cref="DiscardACreatureCardCost"/>). Full agent-driven discard
-/// prompting is deferred behind the same queue as Liliana of the Veil +
-/// Faithless Looting.
+/// The activation dispatch (<c>SacrificeCostPrompt.ChooseSacrificesAsync</c>)
+/// asks the controller which eligible card to discard before the costs are
+/// paid (a cancellable pick of one, CR 602.2b, 601.2h) and sets
+/// <see cref="Target"/>. <see cref="Pay"/> never picks for the player
+/// (<see cref="ChosenDiscard.Resolve"/>): with no valid choice it pays only
+/// when exactly one card is eligible.
 /// </summary>
-public sealed class DiscardALandCardCost : ICost
+public sealed class DiscardALandCardCost : IChooseCardToDiscardCost
 {
     /// <summary>
-    /// Optionally set by the agent to nominate which land card to discard.
-    /// When null the cost falls back to the first land card in the
-    /// controller's hand (deterministic v1 behaviour). Tests / bots may set
-    /// this before the ability resolves to make the discard deterministic.
+    /// The card the controller chose to discard, set by the activation
+    /// dispatch (<see cref="IChooseCardToDiscardCost"/>).
     /// </summary>
     public ICard? Target { get; set; }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ICard> EligibleDiscards(Player player) =>
+        player?.Zones.Hand.GetCards().Where(c => c.HasType(CardType.Land)).ToList() ?? new List<ICard>();
 
     /// <inheritdoc/>
     public string Description => "discard a land card";
@@ -59,13 +60,9 @@ public sealed class DiscardALandCardCost : ICost
     /// </remarks>
     public bool CanPay(Player player)
     {
-        if (player == null) return false;
-        if (Target != null)
-        {
-            return Target.HasType(CardType.Land)
-                && player.Zones.Hand.ContainsCard(Target);
-        }
-        return player.Zones.Hand.GetCards().Any(c => c.HasType(CardType.Land));
+        // A chosen card no longer in hand is stale and ignored (CR 400.7);
+        // the cost is payable while any eligible card is in hand.
+        return player != null && EligibleDiscards(player).Count > 0;
     }
 
     /// <inheritdoc/>
@@ -79,17 +76,9 @@ public sealed class DiscardALandCardCost : ICost
     {
         if (player == null) throw new ArgumentNullException(nameof(player));
 
-        var pick = Target
-            ?? player.Zones.Hand.GetCards().FirstOrDefault(c => c.HasType(CardType.Land));
-        if (pick == null)
-            throw new InvalidPlayerActionException(
-                $"Cannot pay {Description}: {player.Name} has no land card in hand.");
-        if (!pick.HasType(CardType.Land))
-            throw new InvalidPlayerActionException(
-                $"Cannot pay {Description}: nominated card is not a land card.");
-        if (!player.Zones.Hand.ContainsCard(pick))
-            throw new InvalidPlayerActionException(
-                $"Cannot pay {Description}: nominated card is not in {player.Name}'s hand.");
+        // CR 602.2b — the player's choice among the eligible cards (stamped
+        // by SacrificeCostPrompt); never the first one in hand.
+        var pick = ChosenDiscard.Resolve(this, player);
 
         // CR 701.8 — route through the central discard chokepoint so a
         // DiscardedEvent fires (wasCost: true) and "Whenever you discard a

@@ -69,11 +69,12 @@ public class WitherbloomCharmTests
         def.Modes[WitherbloomCharmFactory.ModeGainLife].Should().Contain("gain");
         def.Modes[WitherbloomCharmFactory.ModeDestroy].Should().Contain("Destroy");
 
-        def.TargetRequests.Should().HaveCount(3);
-        // Only mode 2 (destroy) takes a target; modes 0/1 don't gate the cast.
-        def.TargetRequests[WitherbloomCharmFactory.ModeSacrificeDraw].MinTargets.Should().Be(0);
-        def.TargetRequests[WitherbloomCharmFactory.ModeGainLife].MinTargets.Should().Be(0);
-        def.TargetRequests[WitherbloomCharmFactory.ModeDestroy].MinTargets.Should().Be(0);
+        // Only mode 2 (destroy) takes a target: one request tied to its mode
+        // with a printed minimum of one, so choosing it with no legal target
+        // rewinds the cast (CR 601.2c).
+        def.TargetRequests.Should().ContainSingle();
+        def.TargetRequests[0].ModeIndex.Should().Be(WitherbloomCharmFactory.ModeDestroy);
+        def.TargetRequests[0].PrintedMinTargets.Should().Be(1);
     }
 
     // -----------------------------------------------------------------------

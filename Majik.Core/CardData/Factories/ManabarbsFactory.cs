@@ -28,12 +28,9 @@ namespace Majik.Core.CardData.Factories;
 /// The trigger is symmetric: it fires for any player, including
 /// Manabarbs's controller (oracle: "a player", not "an opponent").
 ///
-/// The effect calls <see cref="Player.LoseLife"/> with 1 on the activator.
-/// This mirrors the established v1 non-combat-damage-to-a-player path
-/// used by Dark Confidant, Yawgmoth, etc. — a full
-/// <see cref="Events.DamageDealtEvent"/> over the bus is not yet plumbed
-/// for ability damage, so subscribers that care about damage prevention
-/// would not see Manabarbs's 1; same scope decision as DarkConfidantFactory.
+/// The effect deals 1 damage from Manabarbs to the activator through the one
+/// damage funnel (#3991): prevention, protection and "can't be prevented"
+/// apply, and the funnel publishes the damage event.
 ///
 /// Non-land mana abilities (Mox Opal, Black Lotus, Cabal Ritual on its
 /// own — though that's a spell, not an ability) do NOT trigger Manabarbs
@@ -105,7 +102,8 @@ public static class ManabarbsFactory
             {
                 var target = pendingActivator;
                 pendingActivator = null;
-                target?.LoseLife(1);
+                // #3991 — damage from Manabarbs, through the one funnel.
+                if (target is not null) Majik.Core.Primitives.Fx.DealDamageFrom(card, target, 1);
             });
 
         var trigger = new TriggeredAbility(

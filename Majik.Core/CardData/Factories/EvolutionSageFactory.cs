@@ -30,21 +30,11 @@ namespace Majik.Core.CardData.Factories;
 ///   "a land entering the battlefield under the controller's control" via the
 ///   shared <see cref="Triggers.OnLandEntersUnderControl"/> predicate (same
 ///   predicate as <see cref="SteppeLynxFactory"/> / <see cref="HedronCrabFactory"/>).
-///   No <see cref="TargetRequest"/>: proliferate self-selects its
-///   permanent/player set (CR 701.27), so there is nothing to target — mirrors
-///   <see cref="KarnsBastionFactory"/>'s proliferate ability.
-/// - <b>Resolve — proliferate</b> (CR 701.27): delegates to the shared
-///   proliferate primitive <see cref="SwordOfTruthAndJusticeFactory.Proliferate"/>,
-///   the same primitive Karn's Bastion / Sword of Truth and Justice /
-///   Tezzeret's Gambit use — it walks every known player's battlefield and adds
-///   one more counter of an existing kind to each permanent that already has at
-///   least one counter.
-///
-/// ## v1 simplifications (inherited from the shared proliferate primitive)
-/// - <b>"Any number" → "all of them"</b>: agent-driven subset selection is
-///   deferred; v1 deterministically proliferates every eligible permanent.
-/// - <b>Player counters</b> (poison, energy, experience) are not yet first-class
-///   in the shared primitive — same gap as Karn's Bastion.
+///   No <see cref="TargetRequest"/>: proliferate does not target (CR 701.34a).
+/// - <b>Resolve — proliferate</b>: the engine's one proliferate primitive,
+///   <see cref="Majik.Core.Primitives.Proliferate"/>. The controller chooses any
+///   number of permanents and players with counters; each gets one more counter
+///   of each kind it has.
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Trigger registration</b>: the shape-only <see cref="Create(Player)"/>
@@ -85,14 +75,12 @@ public static class EvolutionSageFactory
         // Landfall — CR 603.1 / 603.6a / CR 702.142.
         //   "Whenever a land you control enters, proliferate."
         // Predicate is shared with Steppe Lynx / Hedron Crab / Lotus Cobra.
-        // No target: proliferate self-selects its permanent/player set
-        // (CR 701.27). On resolve, delegate to the shared proliferate
-        // primitive (the same one Karn's Bastion / Sword of Truth and
-        // Justice / Tezzeret's Gambit use).
+        // No target (CR 701.34a): the controller chooses what to proliferate
+        // on resolution, through the engine's one primitive.
         // ----------------------------------------------------------------
-        var proliferateEffect = new Effect(
-            $"{CardName}: landfall — proliferate (CR 701.27)",
-            () => SwordOfTruthAndJusticeFactory.Proliferate(card.Controller ?? owner));
+        var proliferateEffect = new Majik.Core.Primitives.ProliferateEffect(
+            $"{CardName}: landfall — proliferate (CR 701.34)",
+            () => card.Controller ?? owner);
 
         var landfallTrigger = new TriggeredAbility(
             source: card,

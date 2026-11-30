@@ -423,6 +423,12 @@ public sealed class BotPlayerAgent : IPlayerAgent
             // valuable permanent).
             if (SacrificeTradePolicy.TryChoose(ctx, req, out var policyAnswer))
                 return policyAnswer;
+            // CR 701.34 — proliferate: the policy shared with the engine's bot.
+            if (ProliferatePolicy.TryChoose(req, out var proliferateAnswer))
+                return proliferateAnswer;
+            // A card discarded as a cost: the policy shared by both bots.
+            if (DiscardCostPolicy.TryChoose(req, out var discardAnswer))
+                return discardAnswer;
 
             // #3880 — a pick made for another player (Tasigur's opponent,
             // Gifts Ungiven's): the shared policy picks against them.

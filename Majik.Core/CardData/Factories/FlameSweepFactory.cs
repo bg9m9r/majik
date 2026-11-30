@@ -101,7 +101,7 @@ public static class FlameSweepFactory
                         bool youControl = ReferenceEquals(c.Controller, you);
                         if (youControl && CombatAbilities.HasFlying(c)) continue;
 
-                        c.TakeDamage(Damage);
+                        Majik.Core.Primitives.Fx.DealDamage(c, Damage);
                     }
                 }
             }),

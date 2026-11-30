@@ -22,9 +22,9 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
 
     // Shrink-only: lower these as spells leave the list; never raise them.
     private const int UnimplementedCount = 2478;
-    private const int ImplementedCount = 93;
+    private const int ImplementedCount = 92; // #3991: Wild Slash binds fully (93, -1).
     private const int BuiltInDeckCount = 20;
-    private const int KeptForTheBusCount = 52;
+    private const int KeptForTheBusCount = 51; // #3991: Wild Slash (52, -1).
 
     [Fact]
     public void EverySpellBoundWithTextLeftOver_IsListed_AndEveryListedSpellStillIs()

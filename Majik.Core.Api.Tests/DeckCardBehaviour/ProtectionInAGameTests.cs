@@ -2,6 +2,7 @@ using FluentAssertions;
 using Majik.Core.Api.Commands;
 using Majik.Core.Api.Dtos;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
 using Majik.Core.Zones;
 using Xunit;
@@ -14,10 +15,11 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// matching source and a control that lacks the quality.
 /// <para>
 /// Yawgmoth's "Protection from Humans" is bound from the card data, and block,
-/// target and combat damage are proven here. It does not carry
-/// <c>[Validates]</c> yet: noncombat damage from an ability (a Human's ping)
-/// does not reach the replacement bus until #3991, so the line still fails at
-/// that boundary.
+/// target, combat damage and noncombat (fight) damage are proven here in real
+/// games. Its <c>[Validates]</c> is on
+/// <see cref="Yawgmoth_ProtectionFromHumans_AHumanAttachmentFallsOff_DEBT"/>,
+/// which also covers "can't be enchanted or equipped by a Human" with a
+/// Human-typed attachment built in the test (no printed card can produce it).
 /// </para>
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
@@ -114,6 +116,103 @@ public sealed class ProtectionInAGameTests
         damageSeen.Should().Be(damage, damage == 0
             ? "protection from Humans: damage from a Human is prevented (CR 702.16e)"
             : "a Cat's combat damage is dealt");
+    }
+
+    /// <summary>CR 702.16e, noncombat — in Bob's turn he casts Prey Upon: his
+    /// creature fights Alice's Yawgmoth. A Human's fight damage (Elite
+    /// Vanguard) is prevented; a Cat's (Savannah Lions) is dealt. Fight damage
+    /// is dealt by the fighting creature (CR 701.12a) through the one damage
+    /// funnel, so protection's prevention reaches it (#3991).</summary>
+    [Theory]
+    [InlineData("Elite Vanguard", 0)]
+    [InlineData("Savannah Lions", 2)]
+    public async Task Yawgmoth_FightDamageFromAHuman_IsPrevented(string fighterName, int damage)
+    {
+        var t = LiveTable.Create(
+            new Seat(Battlefield: new[] { Yawgmoth }),
+            new Seat(Hand: new[] { "Prey Upon" }, Battlefield: new[] { "Forest", fighterName }));
+        var yawgmoth = (Creature)t.In(t.Alice, ZoneType.Battlefield, Yawgmoth);
+        var fighter = t.In(t.Bob, ZoneType.Battlefield, fighterName);
+        var prey = t.In(t.Bob, ZoneType.Hand, "Prey Upon");
+        t.TargetOrder.Enqueue(fighter.InstanceId);
+        t.TargetOrder.Enqueue(yawgmoth.InstanceId);
+        var damageSeen = -1;
+
+        GameCommand? Bob(PromptDto p)
+        {
+            if (t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            if (prey.Zone == ZoneType.Hand) return LiveTable.Cast(prey);
+            if (damageSeen < 0) damageSeen = yawgmoth.Damage;
+            return null;
+        }
+
+        await t.RunAsync(_ => null, Bob, maxTurns: 2);
+
+        t.Problems.Should().BeEmpty();
+        prey.Zone.Should().Be(ZoneType.Graveyard, "Prey Upon resolved");
+        fighter.Zone.Should().Be(ZoneType.Graveyard, "Yawgmoth's 2 fight damage kills the 2/1");
+        damageSeen.Should().Be(damage, damage == 0
+            ? "protection from Humans: a Human's noncombat damage is prevented (CR 702.16e)"
+            : "a Cat's fight damage is dealt");
+    }
+
+    /// <summary>
+    /// Yawgmoth, line 1, "Protection from Humans" (CR 702.16, DEBT), all four
+    /// parts against Humans:
+    /// <list type="bullet">
+    /// <item>D (damage, 702.16e): <see cref="Yawgmoth_CombatDamageFromAHuman_IsPrevented"/>
+    /// and <see cref="Yawgmoth_FightDamageFromAHuman_IsPrevented"/>, real games.</item>
+    /// <item>B (blocking, 702.16f): <see cref="Yawgmoth_AHumanCannotBlockIt_ACatCan"/>, real game.</item>
+    /// <item>T (targeting, 702.16b): <see cref="Yawgmoth_AHumansAbilityCannotTargetIt"/>, real game.</item>
+    /// <item>E (enchanted/equipped, 702.16c-d, 704.5n): asserted here.</item>
+    /// </list>
+    /// This test runs the D, B and T real games itself, then E, so all four
+    /// letters hold for the line to be claimed.
+    /// No printed card can produce E: no implemented Aura, Equipment or
+    /// Fortification can be a Human. So this test builds a Human-typed
+    /// attachment itself: a deck-built Bonesplitter given the Human subtype,
+    /// attached to Yawgmoth, next to an ordinary Bonesplitter as the control.
+    /// It is asserted through the one protection predicate
+    /// (<see cref="Majik.Core.Rules.Protection.IsProtectedFrom"/>) and through
+    /// the state-based unattach in a real game. The printed-card case of the
+    /// same mechanism (a colour or type quality) is
+    /// <see cref="GainingProtectionFromArtifacts_UnattachesEquipment_TheSwordStays"/>.
+    /// </summary>
+    [Fact]
+    [DeckValidation.Validates(Yawgmoth, 1)]
+    public async Task Yawgmoth_ProtectionFromHumans_AHumanAttachmentFallsOff_DEBT()
+    {
+        // D, B and T: the real games, run here too, so the line cannot stay
+        // claimed if any one letter breaks.
+        await Yawgmoth_CombatDamageFromAHuman_IsPrevented("Elite Vanguard", 0);
+        await Yawgmoth_CombatDamageFromAHuman_IsPrevented("Savannah Lions", 2);
+        await Yawgmoth_FightDamageFromAHuman_IsPrevented("Elite Vanguard", 0);
+        await Yawgmoth_FightDamageFromAHuman_IsPrevented("Savannah Lions", 2);
+        await Yawgmoth_AHumanCannotBlockIt_ACatCan();
+        await Yawgmoth_AHumansAbilityCannotTargetIt();
+
+        // E:
+        var t = LiveTable.Create(
+            new Seat(Battlefield: new[] { Yawgmoth, "Bonesplitter", "Bonesplitter" }),
+            new Seat());
+        var yawgmoth = (Permanent)t.In(t.Alice, ZoneType.Battlefield, Yawgmoth);
+        var splitters = t.Alice.Zones.Battlefield.GetCards().Where(c => c.Name == "Bonesplitter").Cast<Permanent>().ToList();
+        var human = splitters[0];
+        var plain = splitters[1];
+        // Not a printed card: no implemented attachment can be a Human.
+        ((Card)human).AddSubtype(CardSubtype.Human);
+        human.AttachTo(yawgmoth);
+        plain.AttachTo(yawgmoth);
+
+        Majik.Core.Rules.Protection.IsProtectedFrom(yawgmoth, human).Should().BeTrue("the Human-typed Bonesplitter is a Human");
+        Majik.Core.Rules.Protection.IsProtectedFrom(yawgmoth, plain).Should().BeFalse("an ordinary Bonesplitter is not a Human");
+
+        await t.RunAsync(_ => null, maxTurns: 1);
+
+        t.Problems.Should().BeEmpty();
+        human.AttachedTo.Should().BeNull("a Human can't equip Yawgmoth: it becomes unattached as a state-based action (CR 702.16d, 704.5n)");
+        human.Zone.Should().Be(ZoneType.Battlefield, "an unattached Equipment stays on the battlefield");
+        plain.AttachedTo.Should().BeSameAs(yawgmoth, "an ordinary Bonesplitter stays attached");
     }
 
     // ── Attach (CR 702.16c-d, 704.5n) ───────────────────────────────────
