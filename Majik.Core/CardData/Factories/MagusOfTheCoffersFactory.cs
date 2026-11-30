@@ -100,7 +100,7 @@ public static class MagusOfTheCoffersFactory
             canActivateCheck: () =>
                 !card.IsTapped
                 && (card.Controller ?? owner).ManaPool.CanPay(TapAdditionalCost),
-            additionalCostPayer: controller => controller.PayMana(TapAdditionalCost)));
+            additionalCostPayer: ManaAbilityCosts.PayMana(TapAdditionalCost)));
 
         return card;
     }

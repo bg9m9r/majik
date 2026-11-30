@@ -25,7 +25,9 @@ public sealed class ManaAffordabilityCallSiteGuardTests
         [("Majik.Core/Combat/CombatFlow.cs", "CanProduce")] = (1, AnySource),                       // attack tax: ask the question
         [("Majik.Core/Costs/ActivationMana.cs", "TryAutoSelectSources")] = (4, AutoPay),
         [("Majik.Core/Costs/ActivationMana.cs", "TrySelectSourcesAllowing")] = (3, AnySource),     // prompt or no prompt; CanProduce; an empty answer when only a sacrifice source pays (#3916)
-        [("Majik.Core/Costs/ManaPaymentOptions.cs", "TrySelectSourcesAllowing")] = (3, AnySource), // #3916: why auto-pay is unavailable (a sacrifice source, restricted mana, the source the cost spends)
+        [("Majik.Core/Costs/ManaPaymentOptions.cs", "TrySelectSourcesAllowing")] = (4, AnySource), // #3916: why auto-pay is unavailable (a sacrifice source, the last life #4023, restricted mana, the source the cost spends)
+        [("Majik.Core/Costs/ManaPaymentCostedSources.cs", "TryAutoSelectSources")] = (1, AutoPay),          // #4023: does auto-pay decline only for the last life?
+        [("Majik.Core/Costs/ManaPaymentCostedSources.cs", "TrySelectSourcesAllowing")] = (1, AnySource),   // #4023: ... and do the last-life sources pay?
         [("Majik.Core/Game/SpellCastFlow.cs", "CanPayWithAnySource")] = (1, AnySource),            // escalate pre-check
         [("Majik.Core/Primitives/ResolutionPayment.cs", "CanPayWithAnySource")] = (1, AnySource),  // a payment during resolution: ask only when payable (#3952)
         [("Majik.Core/Primitives/ResolutionPayment.cs", "TryAutoSelectSources")] = (1, AutoPay),   // no card to name the prompt after: auto-pay

@@ -213,7 +213,7 @@ internal static class CastOptions
 
         // CR 702.62a — suspend: rather than cast it, pay the suspend cost and
         // exile it with N time counters (a special action, CR 116.2f).
-        if (card is Card { PrintedSuspend: { } suspend })
+        if (PrintedCastCosts.Suspend(card) is { } suspend)
         {
             var counters = suspend.TimeCounters == 1 ? "1 time counter" : $"{suspend.TimeCounters} time counters";
             yield return new CastOption(SuspendId, card, ZoneType.Hand, SuspendKind, suspend.AlternativeManaCost,
@@ -245,7 +245,7 @@ internal static class CastOptions
         // rider as an additional cost (Lava Dart).
         // A flashback whose cost has a part the engine cannot charge is never
         // offered (it is reported when the deck is built).
-        if (concrete.PrintedFlashback is { UnsupportedCost: null } printed)
+        if (PrintedCastCosts.Flashback(concrete) is { } printed)
         {
             var additional = new List<IAdditionalCost>();
             var payable = true;

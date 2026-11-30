@@ -80,11 +80,6 @@ public static class FieldOfRuinFactory
 {
     public const string CardName = "Field of Ruin";
 
-    // Basic land names per CR 305.6.
-    private static readonly HashSet<string> BasicLandNames =
-        new(StringComparer.OrdinalIgnoreCase)
-        { "Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes" };
-
     /// <summary>
     /// Construct Field of Ruin. The destroy half runs against the chosen
     /// target; the each-player tutor half reads every player off the LIVE
@@ -196,7 +191,7 @@ public static class FieldOfRuinFactory
         if (player == null) return;
 
         var candidates = player.Zones.Library.GetCards()
-            .Where(c => c.HasType(CardType.Land) && BasicLandNames.Contains(c.Name))
+            .Where(c => Majik.Core.Cards.BasicLand.Is(c))
             .ToList();
 
         ICard? pick = null;
