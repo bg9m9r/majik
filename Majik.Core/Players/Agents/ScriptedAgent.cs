@@ -43,6 +43,7 @@ public sealed class ScriptedAgent : IPlayerAgent
     private readonly Queue<Func<IReadOnlyList<ICard>, IReadOnlyList<ICard>, ICard?>> _fromRevealedChoices = new();
     private readonly Queue<Func<IReadOnlyList<object>, IReadOnlyList<object>>> _choiceSelectors = new();
     private readonly Queue<Func<int, IReadOnlyList<object>, IReadOnlyList<int>>> _damageDivisions = new();
+    private readonly Queue<IReadOnlyList<int>> _combatDivisions = new();
 
     public void QueuePriority(PriorityAction a) => _priorityActions.Enqueue(a);
     public void QueueMulligan(MulliganDecision d) => _mulligans.Enqueue(d);
@@ -182,6 +183,22 @@ public sealed class ScriptedAgent : IPlayerAgent
     /// <summary>Convenience: pre-queue a fixed per-target split.</summary>
     public void QueueDamageDivision(params int[] amounts)
         => _damageDivisions.Enqueue((_, _) => amounts.ToList());
+
+    /// <summary>#4125 — queue a combat damage division (CR 510.1c-d), one
+    /// amount per recipient; with none queued the default is used.</summary>
+    public void QueueCombatDamage(params int[] amounts) => _combatDivisions.Enqueue(amounts);
+
+    /// <summary>#4125 — every combat damage choice this agent was asked.</summary>
+    public List<Majik.Core.Combat.CombatDamageChoice> CombatDamageAsked { get; } = new();
+
+    public Task<IReadOnlyList<int>> ChooseCombatDamageAssignmentAsync(
+        GameContext? ctx, Majik.Core.Combat.CombatDamageChoice choice, CancellationToken ct = default)
+    {
+        CombatDamageAsked.Add(choice);
+        return Task.FromResult(_combatDivisions.Count > 0
+            ? _combatDivisions.Dequeue()
+            : Majik.Core.Combat.CombatDamageAssignment.DefaultDivision(choice));
+    }
 
     public Task<IReadOnlyList<int>> ChooseDamageDivisionAsync(
         GameContext? ctx, ICard source, int totalDamage,

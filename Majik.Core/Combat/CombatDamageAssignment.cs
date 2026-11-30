@@ -1,0 +1,242 @@
+using Majik.Core.Cards;
+using Majik.Core.Players;
+using Majik.Core.Zones;
+
+namespace Majik.Core.Combat;
+
+/// <summary>One assignment of combat damage: <see cref="Amount"/> from
+/// <see cref="Source"/> to <see cref="Target"/> (a creature, a planeswalker or
+/// a player).</summary>
+public sealed record AssignedCombatDamage(Permanent Source, object Target, int Amount);
+
+/// <summary>One recipient a creature may assign combat damage to. A creature
+/// recipient carries <see cref="Lethal"/>: the damage that counts as lethal
+/// for it (CR 702.19b: damage already marked counts; deathtouch makes 1
+/// lethal, CR 702.2c). The player, planeswalker or battle a trampler attacks
+/// has a null <see cref="Lethal"/>.</summary>
+public sealed record CombatDamageRecipient(object Target, int? Lethal);
+
+/// <summary>
+/// A combat damage division its controller chooses (CR 510.1c, 510.1d,
+/// 702.19b): <see cref="Source"/> assigns exactly <see cref="Total"/> among
+/// <see cref="Recipients"/>. Without <see cref="Trample"/> every recipient is
+/// a creature and any division is legal. With trample the last recipient is
+/// what the attacker attacks, and it may be assigned damage only once every
+/// creature recipient is assigned at least lethal.
+/// </summary>
+public sealed record CombatDamageChoice(
+    Permanent Source,
+    int Total,
+    IReadOnlyList<CombatDamageRecipient> Recipients,
+    bool Trample);
+
+/// <summary>Asks a creature's controller for a division (one amount per
+/// recipient, in recipient order).</summary>
+public delegate Task<IReadOnlyList<int>> CombatDamageChooser(CombatDamageChoice choice, CancellationToken ct);
+
+/// <summary>
+/// #4125 — combat damage for one combat damage step, assigned before any of
+/// it is dealt (CR 510.1, 510.2). Every attacking and blocking creature that
+/// deals damage in the step has its damage assigned here, from the creatures
+/// as they are at that moment; then all of it is dealt at once.
+/// <para>
+/// Rules text: the 2025-11-14 Comprehensive Rules file was not on the
+/// machine; checked against the current published text (2026-11-06), whose
+/// CR 510.1c-d and 702.19b match the post-2024 rules. There is no damage
+/// assignment order: a creature blocked by two or more creatures, or blocking
+/// two or more, divides its damage among them as its controller chooses
+/// (CR 510.1c, 510.1d). Only trample constrains the division: lethal to every
+/// blocker before any reaches the player, planeswalker or battle (CR 702.19b).
+/// The active player announces every attacker's division first, then the
+/// defending player every blocker's (CR 510.1). An illegal division is
+/// replaced by the default (CR 510.1e asks for a new one; the engine does not
+/// re-ask).
+/// </para>
+/// </summary>
+public static class CombatDamageAssignment
+{
+    /// <summary>One attacker in the step: the creature, what it attacks (a
+    /// player or a planeswalker), and the creatures blocking it in the order
+    /// they were declared (empty when unblocked).</summary>
+    public sealed record AttackingCreature(Permanent Attacker, object Defending, IReadOnlyList<Permanent> Blockers, bool WasBlocked);
+
+    /// <summary>
+    /// Assigns the step's combat damage. <paramref name="dealsDamage"/> says
+    /// whether a creature deals damage in this step (first strike, double
+    /// strike, CR 510.4).
+    /// <paramref name="attackingPlayerChooses"/> and
+    /// <paramref name="defendingPlayerChooses"/> are asked only when there is
+    /// a real choice (<see cref="HasChoice"/>); null means the default.
+    /// </summary>
+    public static async Task<IReadOnlyList<AssignedCombatDamage>> AssignAsync(
+        IReadOnlyList<AttackingCreature> attackers,
+        Func<Permanent, bool> dealsDamage,
+        CombatDamageChooser? attackingPlayerChooses = null,
+        CombatDamageChooser? defendingPlayerChooses = null,
+        CancellationToken ct = default)
+    {
+        var result = new List<AssignedCombatDamage>();
+
+        // CR 510.1 — the active player announces each attacker's division.
+        foreach (var a in attackers)
+        {
+            var attacker = a.Attacker;
+            if (attacker.Zone != ZoneType.Battlefield || !dealsDamage(attacker)) continue;
+            if (AttackerChoice(a) is { } choice)
+                result.AddRange(await DivideAsync(choice, attackingPlayerChooses, ct).ConfigureAwait(false));
+        }
+
+        // CR 510.1d — then the defending player, each blocker's, among the
+        // attackers it blocks (in attacker order).
+        var blocked = new Dictionary<Permanent, List<Permanent>>(ReferenceEqualityComparer.Instance);
+        var blockerOrder = new List<Permanent>();
+        foreach (var a in attackers)
+        {
+            foreach (var b in a.Blockers)
+            {
+                if (!blocked.TryGetValue(b, out var list))
+                {
+                    blocked[b] = list = new List<Permanent>();
+                    blockerOrder.Add(b);
+                }
+                if (a.Attacker.Zone == ZoneType.Battlefield) list.Add(a.Attacker);
+            }
+        }
+        foreach (var b in blockerOrder)
+        {
+            if (b.Zone != ZoneType.Battlefield || !dealsDamage(b)) continue;
+            var power = b.GetEffectivePower();
+            var targets = blocked[b];
+            if (power <= 0 || targets.Count == 0) continue;
+            var choice = new CombatDamageChoice(b, power,
+                targets.Select(t => new CombatDamageRecipient(t, Lethal(b, t))).ToList(), Trample: false);
+            result.AddRange(await DivideAsync(choice, defendingPlayerChooses, ct).ConfigureAwait(false));
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// CR 510.1a-c, 702.19 — what an attacker's damage may go to, or null
+    /// when it assigns none. Unblocked: all of it to what it attacks. Blocked:
+    /// among the creatures still blocking it, plus, with trample, what it
+    /// attacks. Blocked with no blocker left: none, or all of it with trample
+    /// (CR 702.19e).
+    /// </summary>
+    private static CombatDamageChoice? AttackerChoice(AttackingCreature a)
+    {
+        var attacker = a.Attacker;
+        var power = attacker.GetEffectivePower();
+        if (power <= 0) return null;
+        // What the attacker attacks, while it can still be dealt damage: the
+        // player, or the planeswalker while it is still on the battlefield.
+        // An attacked planeswalker that has left is gone as a recipient:
+        // trample does not redirect to its controller (CR 702.19e; trample
+        // over planeswalkers, CR 702.19f, is not in the engine).
+        object? attacked = a.Defending switch
+        {
+            Player p => p,
+            Permanent pw when pw.Zone == ZoneType.Battlefield && pw.IsEffectivePlaneswalker() => pw,
+            _ => null,
+        };
+
+        if (!a.WasBlocked)
+        {
+            return attacked is null ? null
+                : new CombatDamageChoice(attacker, power, new[] { new CombatDamageRecipient(attacked, null) }, Trample: false);
+        }
+
+        var trample = CombatAbilities.HasTrample(attacker) && attacked is not null;
+        var recipients = a.Blockers
+            .Where(b => b.Zone == ZoneType.Battlefield)
+            .Select(b => new CombatDamageRecipient(b, Lethal(attacker, b)))
+            .ToList();
+        // CR 510.1c — blocked, no blocker left: no damage; CR 702.19d — a
+        // trampler then assigns all of it to what it attacks.
+        if (recipients.Count == 0 && !trample) return null;
+        if (trample) recipients.Add(new CombatDamageRecipient(attacked!, null));
+        return new CombatDamageChoice(attacker, power, recipients, trample);
+    }
+
+    /// <summary>Damage lethal to <paramref name="creature"/> from
+    /// <paramref name="source"/>: its toughness less damage already marked,
+    /// at most 1 from a deathtouch source (CR 702.19b, 702.2c).</summary>
+    public static int Lethal(Permanent source, Permanent creature)
+    {
+        var lethal = Math.Max(0, creature.GetEffectiveToughness() - creature.MarkedDamage);
+        return CombatAbilities.HasDeathtouch(source) ? Math.Min(1, lethal) : lethal;
+    }
+
+    /// <summary>True when more than one division is legal, so the
+    /// controller is asked.</summary>
+    public static bool HasChoice(CombatDamageChoice choice)
+    {
+        var creatures = choice.Recipients.Count(r => r.Lethal is not null);
+        if (choice.Recipients.Count < 2) return false;
+        if (choice.Trample && creatures == 1)
+            return choice.Total > choice.Recipients[0].Lethal!.Value; // excess past lethal
+        return true;
+    }
+
+    /// <summary>
+    /// CR 510.1c-e, 702.19b — the division is legal when it names one amount
+    /// per recipient, none negative, summing to the total, and (trample) what
+    /// the attacker attacks gets damage only when every blocker has lethal.
+    /// </summary>
+    public static bool IsLegal(CombatDamageChoice choice, IReadOnlyList<int>? division)
+    {
+        if (division is null || division.Count != choice.Recipients.Count) return false;
+        if (division.Any(d => d < 0) || division.Sum() != choice.Total) return false;
+        if (!choice.Trample) return true;
+        var last = choice.Recipients.Count - 1;
+        if (division[last] == 0) return true;
+        for (var i = 0; i < last; i++)
+        {
+            if (division[i] < choice.Recipients[i].Lethal!.Value) return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// The default division (the bot's policy, and the answer when there is
+    /// no choice): each creature recipient in order gets lethal, or what is
+    /// left when that is less; the excess goes to what a trampler attacks,
+    /// otherwise to the last creature.
+    /// </summary>
+    public static IReadOnlyList<int> DefaultDivision(CombatDamageChoice choice)
+    {
+        var n = choice.Recipients.Count;
+        var division = new int[n];
+        if (n == 0) return division;
+        var remaining = choice.Total;
+        var lastCreature = -1;
+        for (var i = 0; i < n; i++)
+        {
+            if (choice.Recipients[i].Lethal is not { } lethal) continue;
+            lastCreature = i;
+            var amount = Math.Min(lethal, remaining);
+            division[i] = amount;
+            remaining -= amount;
+        }
+        // The excess: to what a trampler (or an unblocked creature) attacks,
+        // otherwise to the last creature.
+        if (remaining > 0)
+            division[choice.Trample || lastCreature < 0 ? n - 1 : lastCreature] += remaining;
+        return division;
+    }
+
+    private static async Task<IEnumerable<AssignedCombatDamage>> DivideAsync(
+        CombatDamageChoice choice, CombatDamageChooser? chooser, CancellationToken ct)
+    {
+        IReadOnlyList<int> division = DefaultDivision(choice);
+        if (chooser is not null && HasChoice(choice))
+        {
+            var chosen = await chooser(choice, ct).ConfigureAwait(false);
+            if (IsLegal(choice, chosen)) division = chosen;
+        }
+        return choice.Recipients
+            .Select((r, i) => new AssignedCombatDamage(choice.Source, r.Target, division[i]))
+            .Where(d => d.Amount > 0)
+            .ToList();
+    }
+}

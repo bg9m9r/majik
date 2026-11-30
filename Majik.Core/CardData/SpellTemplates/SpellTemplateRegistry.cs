@@ -43,7 +43,9 @@ public sealed class SpellTemplateRegistry
             is not var (t, def)) return null;
         // A lower-priority template would bind only part of the text.
         if (DefinesXInText(ctx.Entity) && def.HasVariableX) return null;
-        return def.WithIntentStamp(t.Intent);
+        // #4014 — the printed additional cost goes with the definition the
+        // template bound (unchanged when the cost is not modelled, #4147).
+        return PrintedAdditionalCost.Attach(def, ctx.Entity, ctx.EventBus)?.WithIntentStamp(t.Intent);
     }
 
     /// <summary>The first template, in order and not skipped, that binds

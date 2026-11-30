@@ -62,13 +62,15 @@ public sealed class SacrificeAnArtifactOrDiscardCardAdditionalCost : IAdditional
     /// artifact on the caster's battlefield OR at least one card in
     /// the caster's hand.
     /// </remarks>
-    public bool CanPay(Player caster)
+    public bool CanPay(Player caster) => CanPayToCast(caster, null);
+
+    public bool CanPayToCast(Player caster, ICard? spell)
     {
         if (caster == null) return false;
         var hasArtifact = SacrificeChoice.Controlled(caster)
             .OfType<Permanent>()
             .Any(p => p.HasType(CardType.Artifact));
-        var hasHandCard = caster.Zones.Hand.GetCards().Any();
+        var hasHandCard = AdditionalCostHand.Without(caster, spell).Any();
         return hasArtifact || hasHandCard;
     }
 
