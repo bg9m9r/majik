@@ -92,15 +92,8 @@ public sealed class ConvokeTemplate : ISpellTemplate
             ctx.Effects, ctx.Stack, ctx.Replacements,
             ctx.Triggers, ctx.EventBus, ctx.Zones);
 
-        foreach (var t in _registry.OrderedTemplates)
-        {
-            if (ReferenceEquals(t, this)) continue;
-            var def = t.TryBind(subCtx);
-            if (def != null)
-            {
-                return def.WithIntentStamp(t.Intent);
-            }
-        }
+        if (_registry.FirstBinding(subCtx, t => ReferenceEquals(t, this)) is { } hit)
+            return hit.Definition.WithIntentStamp(hit.Template.Intent);
 
         // No inner template matched — return a no-op shell so the card
         // still casts (full mana, no effect). Better than returning null,

@@ -488,7 +488,7 @@ GrixisReanimator	main	Undercity Sewers	1	works
 GrixisReanimator	main	Unearth	3	works	
 GrixisReanimator	main	Watery Grave	2	works	
 GrixisReanimator	sideboard	Abrade	2	works	
-GrixisReanimator	sideboard	Anger of the Gods	2	partial	bound by a template that drops "If a creature dealt damage this way would die this turn, exile it instead." (#3940)
+GrixisReanimator	sideboard	Anger of the Gods	2	works	
 GrixisReanimator	sideboard	Blood Moon	1	works	
 GrixisReanimator	sideboard	Brazen Borrower	2	cannot tell	line 1 (no oracle text in the card data)
 GrixisReanimator	sideboard	Counterspell	2	works	
@@ -550,7 +550,7 @@ LivingEnd	main	Thundering Falls	1	works
 LivingEnd	main	Violent Outburst	4	works	
 LivingEnd	main	Waker of Waves	1	works	
 LivingEnd	main	Wistfulness	4	works	
-LivingEnd	sideboard	Anger of the Gods	2	partial	bound by a template that drops "If a creature dealt damage this way would die this turn, exile it instead." (#3940)
+LivingEnd	sideboard	Anger of the Gods	2	works	
 LivingEnd	sideboard	Brazen Borrower	2	cannot tell	line 1 (no oracle text in the card data)
 LivingEnd	sideboard	Endurance	2	works	
 LivingEnd	sideboard	Faerie Macabre	2	works	
@@ -630,7 +630,7 @@ Prowess	main	Thundering Falls	1	works
 Prowess	main	Violent Urge	1	works	
 Prowess	main	Wooded Foothills	2	works	
 Prowess	sideboard	Abrade	2	works	
-Prowess	sideboard	Anger of the Gods	2	partial	bound by a template that drops "If a creature dealt damage this way would die this turn, exile it instead." (#3940)
+Prowess	sideboard	Anger of the Gods	2	works	
 Prowess	sideboard	Blood Moon	1	works	
 Prowess	sideboard	Echoing Truth	2	works	
 Prowess	sideboard	Engineered Explosives	2	cannot tell	line 1 Sunburst
