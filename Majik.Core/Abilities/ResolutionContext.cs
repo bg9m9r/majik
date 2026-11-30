@@ -70,6 +70,24 @@ public sealed record ResolutionContext(
     public Player? TriggeringPlayer { get; init; }
 
     /// <summary>
+    /// CR 400.7 — the zone-change count the resolving TRIGGERED ability's
+    /// source had when it triggered (<see cref="TriggeredAbility.SourceZoneChangesWhenTriggered"/>).
+    /// Null on the spell and activated-ability paths and for an ability
+    /// resolved without triggering.
+    /// </summary>
+    public int? SourceZoneChangesWhenTriggered { get; init; }
+
+    /// <summary>
+    /// CR 400.7 / 610.3c — whether <paramref name="source"/> is still the
+    /// object the resolving ability triggered for: on the battlefield, and not
+    /// moved since (a permanent flickered in response is back as a new object).
+    /// Without a stamp (an ability resolved without triggering) only the zone
+    /// is read.
+    /// </summary>
+    public bool SourceIsTheObjectThatTriggered(Majik.Core.Cards.ICard source) =>
+        Majik.Core.Primitives.ExileUntilSourceLeaves.IsSameObjectOnTheBattlefield(source, SourceZoneChangesWhenTriggered);
+
+    /// <summary>
     /// STAGE 1 (re-sourceable abilities) — the battlefield permanent that is
     /// the SOURCE of the resolving ability (CR 113.7 / 608.2g). Lets an effect
     /// read "its source" generically off the live context instead of capturing

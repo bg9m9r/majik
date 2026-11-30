@@ -143,12 +143,12 @@ public static class RoxanneStarfallSavantFactory
         //  artifact token named Meteorite …" — two triggers, one effect body
         //  (CR 603.6a "enters" + CR 508.1f "attacks").
         // ----------------------------------------------------------------
-        IEffect MakeMeteoriteEffect() => new Effect(
+        IEffect MakeMeteoriteEffect() => Effect.WithContext(
             $"{CardName}: create a tapped colorless Meteorite artifact token",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
-                CreateMeteorite(controller, zoneService, triggers);
+                CreateMeteorite(controller, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Triggers(rc, triggers));
             });
 
         var entersTrigger = new TriggeredAbility(

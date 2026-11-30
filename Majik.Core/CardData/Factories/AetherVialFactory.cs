@@ -118,9 +118,9 @@ public static class AetherVialFactory
         // No mana cost — the only cost is the tap (CR 602.1d implicit
         // "activate as instant").
         // ----------------------------------------------------------------
-        var tapEffect = new Effect(
+        var tapEffect = Effect.WithContext(
             "Aether Vial: put creature with mv = charge counters from hand to battlefield",
-            () => PutCreatureFromHand(card, owner, zoneService));
+            rc => PutCreatureFromHand(card, owner, ResolvingGame.Zones(rc, zoneService)));
 
         var tapAbility = new ActivatedAbility(
             source: card,

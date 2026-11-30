@@ -156,10 +156,10 @@ public static class ExperimentOneFactory
         // the entering card via CardMovedEvent.Card) and place the counter
         // in the effect on resolution (CR 702.100c).
         // ----------------------------------------------------------------
-        var evolveEffect = new Effect(
+        var evolveEffect = Effect.WithContext(
             $"{CardName}: evolve — put a +1/+1 counter on self (CR 702.100c)",
-            () => CountersService.Add(
-                card, CounterType.PlusOnePlusOne, EvolveCounters, replacements, eventBus));
+            rc => CountersService.Add(
+                card, CounterType.PlusOnePlusOne, EvolveCounters, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus)));
 
         var evolveTrigger = new TriggeredAbility(
             source: card,

@@ -137,12 +137,12 @@ public static class TamiyoInquisitiveStudentFactory
         ZoneService? zoneService,
         TriggerManager? triggers)
     {
-        var investigateEffect = new Effect(
+        var investigateEffect = Effect.WithContext(
             $"{FrontName}: attack → investigate (create a Clue)",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
-                TokenFactory.CreateClue(controller, zoneService);
+                TokenFactory.CreateClue(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
         var trigger = new TriggeredAbility(

@@ -97,9 +97,9 @@ public static class EmrakulsHatcherFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create three 0/1 colourless Eldrazi Spawn creature tokens with \"Sacrifice this token: Add {{C}}.\"",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
                 for (var i = 0; i < SpawnCount; i++)
@@ -107,7 +107,7 @@ public static class EmrakulsHatcherFactory
                     // CR 111.10 — Eldrazi Spawn: 0/1 colourless creature token
                     // with "Sacrifice this creature: Add {C}." (sacrifice-cost
                     // mana ability — see TokenFactory.CreateEldraziSpawn).
-                    TokenFactory.CreateEldraziSpawn(controller, zones);
+                    TokenFactory.CreateEldraziSpawn(controller, ResolvingGame.Zones(rc, zones));
                 }
             });
 

@@ -97,7 +97,7 @@ public static class ReanimateFactory
                 $"{CardName}: reanimate target creature card from a graveyard; caster loses life = its mana value",
                 ctx =>
                 {
-                    Resolve(caster, zoneService, ctx.Game?.AllPlayers);
+                    Resolve(caster, ResolvingGame.Zones(ctx, zoneService), ctx.Game?.AllPlayers);
                     return ValueTask.CompletedTask;
                 }),
         };

@@ -116,9 +116,9 @@ public static class GlimmerlightFactory
         //   "When this Equipment enters, create a 1/1 white Glimmer enchantment
         //    creature token."
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 white Glimmer enchantment creature token",
-            () => CreateGlimmerToken(card.Controller ?? owner, zoneService));
+            rc => CreateGlimmerToken(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,

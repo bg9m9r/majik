@@ -171,12 +171,12 @@ public static class SaiMasterThopteristFactory
             return e.Spell.Card.HasType(CardType.Artifact);
         });
 
-        var tokenEffect = new Effect(
+        var tokenEffect = Effect.WithContext(
             $"{CardName}: create 1/1 colourless Thopter token (flying) on artifact cast",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
-                CreateThopterToken(controller, zoneService);
+                CreateThopterToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
         var castTrigger = new TriggeredAbility(

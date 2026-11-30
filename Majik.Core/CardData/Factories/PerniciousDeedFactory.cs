@@ -138,6 +138,7 @@ public static class PerniciousDeedFactory
             "Pernicious Deed: destroy each artifact, creature, and enchantment with mv ≤ X",
             ctx =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                 var x = xValueProvider?.Invoke() ?? 0;
 
                 // Sacrifice payment is a no-op stub — move Pernicious
@@ -150,9 +151,9 @@ public static class PerniciousDeedFactory
                 // no-ops there (single publish either way).
                 if (card.Zone == ZoneType.Battlefield)
                 {
-                    if (eventBus != null)
+                    if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(card, card.Controller ?? owner, eventBus);
+                        Fx.Sacrifice(card, card.Controller ?? owner, eventBusInPlay);
                     }
                     else
                     {

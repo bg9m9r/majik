@@ -136,10 +136,11 @@ public static class MatterReshaperFactory
         // last controller before the dies-event is who owns the trigger
         // per CR 603.6d).
         // ----------------------------------------------------------------
-        var diesEffect = new Effect(
+        var diesEffect = Effect.WithContext(
             $"{CardName}: reveal top, permanent + mv <= 3 → battlefield, else → hand",
-            () =>
+            rc =>
             {
+                var zonesInPlay = ResolvingGame.Zones(rc, zones);
                 // The dying card's controller drives the reveal target;
                 // for v1 we use the configured owner (which is also the
                 // initial controller). Control-change effects on a creature
@@ -162,7 +163,7 @@ public static class MatterReshaperFactory
 
                 // CR 701.16 — public reveal. Library zone (card hasn't
                 // moved yet).
-                eventBus?.Publish(new CardRevealedEvent(
+                ResolvingGame.EventBus(rc, eventBus)?.Publish(new CardRevealedEvent(
                     top, owner, ZoneType.Library, CardName));
 
                 // CR 110.4a — permanent card = a card with one or more of
@@ -184,14 +185,14 @@ public static class MatterReshaperFactory
                     ? ZoneType.Battlefield
                     : ZoneType.Hand;
 
-                if (zones != null)
+                if (zonesInPlay != null)
                 {
                     // CR 110.2a — when the card enters the battlefield, it
                     // does so under Matter Reshaper's controller (the
                     // controller who's resolving this trigger). Pass the
                     // controller through so ZoneService stamps it on the
                     // permanent.
-                    zones.MoveCard(top, ZoneType.Library, destination,
+                    zonesInPlay.MoveCard(top, ZoneType.Library, destination,
                         destination == ZoneType.Battlefield ? owner : null);
                 }
                 else

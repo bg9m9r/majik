@@ -200,7 +200,7 @@ public static class UnexpectedWindfallFactory
                     // ------------------------------------------------------
                     for (var i = 0; i < TreasureCount; i++)
                     {
-                        TokenFactory.CreateTreasure(caster, zoneService);
+                        TokenFactory.CreateTreasure(caster, ResolvingGame.Zones(ctx, zoneService));
                     }
                 }),
         };

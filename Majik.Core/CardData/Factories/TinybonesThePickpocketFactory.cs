@@ -110,10 +110,11 @@ public static class TinybonesThePickpocketFactory
         // ----------------------------------------------------------------
         Player? capturedDamaged = null;
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             "Tinybones: grant non-owner graveyard cast of a nonland permanent card (CR 601.3e)",
-            () =>
+            rc =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 var victim = capturedDamaged;
                 if (victim == null) return;
 
@@ -135,7 +136,7 @@ public static class TinybonesThePickpocketFactory
                 // EOT cleanup — CR 514.2. Schedule a one-shot handler that
                 // clears the grants on the first Cleanup step and unsubscribes.
                 // Skipped when no bus is wired (tests manage EOT manually).
-                if (eventBus != null)
+                if (eventBusInPlay != null)
                 {
                     var captured = victim;
                     Action<StepStartedEvent>? handler = null;
@@ -146,9 +147,9 @@ public static class TinybonesThePickpocketFactory
                         {
                             if (gyCard is Card c) c.ClearRuntimeGraveyardNonOwnerCast();
                         }
-                        if (handler != null) eventBus.Unsubscribe(handler);
+                        if (handler != null) eventBusInPlay.Unsubscribe(handler);
                     };
-                    eventBus.Subscribe(handler);
+                    eventBusInPlay.Subscribe(handler);
                 }
             });
 

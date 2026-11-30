@@ -4,8 +4,10 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// Signatures whose cast or activation changed nothing in a gate game
 /// (<see cref="NoChangeDetector"/>), each with a category and reason
 /// (<see cref="NoChangeEntry"/>). The gate fails on a signature not listed here
-/// (a new card that does nothing when the bot uses it) and on a listed one that
-/// no longer occurs (remove it), so the list only shrinks on purpose.
+/// (a new card that does nothing when the bot uses it). A listed one that no
+/// longer occurs fails in a local run (remove it), so the list only shrinks on
+/// purpose; in CI it warns while its item is open and main pushes list it on one
+/// rolling item (#4199, <see cref="GateAllowListPolicy"/>).
 ///
 /// <para>Regenerate it with one command (Release, as CI runs the gate):
 /// <c>MAJIK_UPDATE_NOCHANGE_ALLOWLIST=1 dotnet test Majik.Bot.Tests -c Release --filter "Category=FullGameGate"</c>.
@@ -34,9 +36,7 @@ public static class NoChangeAllowList
         ["NoChange|Activation|Engineered Explosives"] = Defect(4036, "the bot activates it at 0 charge counters when no nonland permanent has mana value 0"),
         ["NoChange|Activation|Ghost Quarter"] = Defect(3899, "two Ghost Quarters target the same land; the second finds it gone at resolution (CR 608.2b)"),
         ["NoChange|Activation|Grist, the Hunger Tide"] = Defect(3898, "a loyalty or costless activation resolves with no change; to diagnose"),
-        ["NoChange|Activation|Karn, the Great Creator"] = Defect(3898, "a loyalty or costless activation resolves with no change; to diagnose"),
         ["NoChange|Activation|Mistrise Village"] = Defect(3897, "a permission or 'this turn' trigger the gate does not see, or the engine does not register"),
-        ["NoChange|Activation|Mutavault"] = Undiagnosed(),
         ["NoChange|Activation|Nahiri, the Harbinger"] = Defect(3898, "a loyalty or costless activation resolves with no change; to diagnose"),
         ["NoChange|Activation|Psychic Frog"] = Undiagnosed(),
         ["NoChange|Activation|Relic of Progenitus"] = Undiagnosed(),

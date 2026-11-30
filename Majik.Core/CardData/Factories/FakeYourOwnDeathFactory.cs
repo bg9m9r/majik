@@ -239,9 +239,9 @@ public static class FakeYourOwnDeathFactory
         Player caster,
         ZoneService? zoneService)
     {
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{CardName} — return creature tapped under owner's control and you create a Treasure",
-            () =>
+            rc =>
             {
                 // CR 608.2 — creature must still be in the graveyard at
                 // resolution (a later effect could have moved it elsewhere).
@@ -253,7 +253,7 @@ public static class FakeYourOwnDeathFactory
                         // CR 701.20 — graveyard → battlefield under its OWNER's
                         // control. ZoneService-routed when supplied so ETB
                         // triggers fire (CR 603.6a); raw-zone fallback otherwise.
-                        Fx.ReturnFromGraveyardToBattlefield(creature, cardOwner, zoneService);
+                        Fx.ReturnFromGraveyardToBattlefield(creature, cardOwner, ResolvingGame.Zones(rc, zoneService));
 
                         // "tapped" (CR 701.20). Tap after the move so the
                         // permanent is on the battlefield.
@@ -270,7 +270,7 @@ public static class FakeYourOwnDeathFactory
                 // an opponent. This part is NOT contingent on the return (the
                 // printed text creates the Treasure regardless of whether the
                 // creature successfully returned).
-                TokenFactory.CreateTreasure(caster, zoneService);
+                TokenFactory.CreateTreasure(caster, ResolvingGame.Zones(rc, zoneService));
             });
 
         return new TriggeredAbility(

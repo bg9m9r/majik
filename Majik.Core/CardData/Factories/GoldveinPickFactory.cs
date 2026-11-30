@@ -144,14 +144,14 @@ public static class GoldveinPickFactory
         // currently-equipped creature AND TargetPlayer != null (the printed
         // text is "to a player", not the broader "deals combat damage").
         // --------------------------------------------------------------
-        var treasureEffect = new Effect(
+        var treasureEffect = Effect.WithContext(
             $"{CardName}: create a Treasure token",
-            () =>
+            rc =>
             {
                 // CR 111.10 — Treasure token: colourless artifact with
                 // "{T}, Sacrifice this token: Add one mana of any color."
                 // TokenFactory.CreateTreasure handles the full spec.
-                TokenFactory.CreateTreasure(owner, zones);
+                TokenFactory.CreateTreasure(owner, ResolvingGame.Zones(rc, zones));
             });
 
         var combatTrigger = new TriggeredAbility(

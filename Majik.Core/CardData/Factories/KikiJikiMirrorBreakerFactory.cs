@@ -145,6 +145,7 @@ public static class KikiJikiMirrorBreakerFactory
             $"{CardName}: create a haste token copy of another target nonlegendary creature you control, exile EOT",
             ctx =>
             {
+                var triggersInPlay = ResolvingGame.Triggers(ctx, triggers);
                 // RE-SOURCE-SAFE (agatha-kiki-jiki-token-copy-of-target-bespoke-rebind):
                 // read the chosen target, the live SOURCE, and the live CONTROLLER
                 // off the resolving ResolutionContext rather than the captured
@@ -196,7 +197,7 @@ public static class KikiJikiMirrorBreakerFactory
                     Keywords: keywords,
                     Colors: colours);
 
-                var token = TokenFactory.CreateOnBattlefield(spec, controller, zoneService);
+                var token = TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(ctx, zoneService));
 
                 // CR 702.10b — Haste lets the token attack immediately.
                 token.HasSummoningSickness = false;
@@ -205,19 +206,20 @@ public static class KikiJikiMirrorBreakerFactory
                 // spawned token. Closure captures the specific token
                 // minted by this activation; bound at resolve time so
                 // multiple activations register independent triggers.
-                if (triggers != null)
+                if (triggersInPlay != null)
                 {
                     var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-                    var exileEffect = new Effect(
+                    var exileEffect = Effect.WithContext(
                         $"{CardName}: exile token at next end step",
-                        () =>
+                        rc =>
                         {
+                            var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                             if (token.Zone != ZoneType.Battlefield) return;
                             if (!controller.Zones.Battlefield.GetCards().Contains(token)) return;
 
-                            if (zoneService != null)
+                            if (zoneServiceInPlay != null)
                             {
-                                zoneService.MoveCard(token, ZoneType.Battlefield, ZoneType.Exile, controller);
+                                zoneServiceInPlay.MoveCard(token, ZoneType.Battlefield, ZoneType.Exile, controller);
                             }
                             else
                             {
@@ -239,7 +241,7 @@ public static class KikiJikiMirrorBreakerFactory
                                       && e.Timestamp > resolvedAt),
                         effects: new IEffect[] { exileEffect });
 
-                    triggers.RegisterDelayed(delayed);
+                    triggersInPlay.RegisterDelayed(delayed);
                 }
 
                 return ValueTask.CompletedTask;

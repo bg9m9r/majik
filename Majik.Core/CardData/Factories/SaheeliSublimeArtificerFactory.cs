@@ -141,12 +141,12 @@ public static class SaheeliSublimeArtificerFactory
             ReferenceEquals(e.Spell.Controller, saheeli.Controller ?? owner)
             && !e.Spell.Card.HasType(CardType.Creature));
 
-        var servoEffect = new Effect(
+        var servoEffect = Effect.WithContext(
             $"{CardName}: create 1/1 colourless Servo artifact creature token (whenever you cast a noncreature spell)",
-            () =>
+            ctx =>
             {
                 var controller = saheeli.Controller ?? owner;
-                CreateServoToken(controller, zones);
+                CreateServoToken(controller, ResolvingGame.Zones(ctx, zones));
             });
 
         var servoTrigger = new TriggeredAbility(
