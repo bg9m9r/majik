@@ -21,9 +21,13 @@ public class DeckValidationTableTests(ITestOutputHelper output)
     /// <summary>Unproved lines per deck. Must equal the table's gap; shrink-only.</summary>
     private static readonly Dictionary<string, int> GapAllowance = new(StringComparer.Ordinal)
     {
-        ["Burn"] = 63,
+        // #4118: line 0 of every deck card proved by the characteristics
+        // proof, 25 newly; Wear // Tear's line 0 listed under #4137 (63, -25, +1).
+        ["Burn"] = 39,
         // #3961: Assaultron Invader lines 0-3 proved (main 71, -4).
-        ["Yawg"] = 67,
+        // #4118: line 0 of every deck card proved by the characteristics
+        // proof, 25 newly; Badgermole Cub listed under #4128 (67, -25).
+        ["Yawg"] = 42,
     };
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
