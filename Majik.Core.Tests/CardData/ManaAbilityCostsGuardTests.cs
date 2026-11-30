@@ -240,6 +240,19 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
                 var taken = totalBefore - owner.ManaPool.Total;
                 if (taken != cost.CheapestTotal || unrestrictedTaken != taken)
                     wrong.Add($"{entity.Name}: {a.ManaGenerated.ToBraceString()} took {taken} mana, {taken - unrestrictedTaken} of it restricted to a spell");
+
+                // A generic cost, with restricted {W} floating beside unrestricted
+                // {G}: an unscoped payment spends {W} first for generic
+                // (ManaPool.PayPlain's order), so only the scope keeps it.
+                if (!System.Text.RegularExpressions.Regex.IsMatch(cost.ToBraceString(), @"^\{\d+\}$")) continue;
+                Built(entity.Name, index, out card, out a, out owner);
+                var n = cost.CheapestTotal;
+                owner!.AddManaToPool(ManaCost.Parse(string.Concat(Enumerable.Repeat("{W}", n))), provenanceSource: this, restriction: spellOnly);
+                owner.AddManaToPool(ManaCost.Parse(string.Concat(Enumerable.Repeat("{G}", n))));
+                a!.Activate();
+                var restrictedLeft = owner.ManaPool.Total - owner.SpendablePool(Majik.Core.Mana.ManaSpendContext.None).Total;
+                if (restrictedLeft < n)
+                    wrong.Add($"{entity.Name}: {a.ManaGenerated.ToBraceString()} spent {n - restrictedLeft} restricted {{W}} on its generic cost");
             }
         }
         output.WriteLine($"mana abilities with a declared mana cost, activated: {checkedAbilities}");

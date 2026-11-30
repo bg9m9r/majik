@@ -95,6 +95,68 @@ public sealed class RestrictedManaAndCostedSourcesInAGameTests(ITestOutputHelper
     }
 
     [Fact]
+    public async Task CavernsCreatureMana_AlreadyFloating_CannotPayTheThicketsCost_SoTheTuskerIsNotOffered()
+    {
+        // Cavern's {G} is in the pool before the Tusker is considered: the
+        // offer must not count it towards the Thicket's {R/G} (it used to
+        // pass the whole pool to the planner).
+        var t = LiveTable.Create(new Seat(Hand: new[] { "Kalonian Tusker" },
+            Battlefield: new[] { "Cavern of Souls", "Fire-Lit Thicket", "Island" }), new Seat());
+        var tusker = t.In(t.Alice, ZoneType.Hand, "Kalonian Tusker");
+        var cavern = t.In(t.Alice, ZoneType.Battlefield, "Cavern of Souls");
+        bool? offered = null;
+        var floating = 0;
+        var stage = 0;
+
+        await t.RunAsync(p =>
+        {
+            if (!t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            if (stage == 0) { stage = 1; return new ActivateManaAbilityCommand(cavern.InstanceId, "G"); }
+            if (stage == 1)
+            {
+                stage = 2;
+                floating = t.Alice.ManaPool.Green;
+                offered = p.LegalActions?.CastableCardIds.Contains(tusker.InstanceId);
+            }
+            return null;
+        }, maxTurns: 1);
+
+        t.Problems.Should().BeEmpty();
+        floating.Should().Be(1, "Cavern's creature-only {G} is floating");
+        offered.Should().BeFalse("the Thicket's {R/G} cannot be paid with the floating creature-only {G} (CR 106.4)");
+        tusker.Zone.Should().Be(ZoneType.Hand);
+    }
+
+    [Fact]
+    public async Task CavernsCreatureMana_AlreadyFloating_NamingTheThicketAlone_IsRefused()
+    {
+        // Cavern's {G} floats and pays one {G}; naming only the Thicket would
+        // need the floating {G} for the Thicket's {R/G} as well. Refused; the
+        // Forest is what can pay.
+        var t = LiveTable.Create(new Seat(Hand: new[] { "Kalonian Tusker" },
+            Battlefield: new[] { "Cavern of Souls", "Fire-Lit Thicket", "Forest" }), new Seat());
+        var tusker = t.In(t.Alice, ZoneType.Hand, "Kalonian Tusker");
+        var cavern = t.In(t.Alice, ZoneType.Battlefield, "Cavern of Souls");
+        var thicket = t.In(t.Alice, ZoneType.Battlefield, "Fire-Lit Thicket");
+        t.ManaAnswer = _ => new ChooseManaCommand(new[] { thicket.InstanceId });
+        t.ManaAnswerAfterRefusal = _ => new CancelCastCommand();
+        var stage = 0;
+
+        await t.RunAsync(p =>
+        {
+            if (!t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            if (stage == 0) { stage = 1; return new ActivateManaAbilityCommand(cavern.InstanceId, "G"); }
+            if (stage == 1) { stage = 2; return LiveTable.Cast(tusker); }
+            return null;
+        }, maxTurns: 1);
+
+        t.Problems.Should().Contain(p => p.StartsWith("ChooseManaCommand rejected"),
+            "the Thicket's {R/G} cannot be paid with the floating creature-only {G}");
+        ((Permanent)thicket).IsTapped.Should().BeFalse("a refused payment taps nothing");
+        tusker.Zone.Should().Be(ZoneType.Hand);
+    }
+
+    [Fact]
     public async Task CavernsColourless_FeedsASignet_ForLightningBolt()
     {
         // Cavern's {C} has no restriction: it pays the Signet's {1}, the Signet
