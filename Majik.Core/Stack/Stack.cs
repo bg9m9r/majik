@@ -189,6 +189,35 @@ public class Stack
     }
 
     /// <summary>
+    /// Remove every entry of <paramref name="stackObject"/> from the stack (a
+    /// counter, or a spell returned to its owner's hand), in place: every other
+    /// entry keeps its position, its entry id and, for a triggered ability, its
+    /// firing's source stamp (CR 400.7, #4120). Nothing is re-pushed, so nothing
+    /// is announced as put on the stack again. Returns whether an entry was removed.
+    /// </summary>
+    public bool RemoveAll(IStackObject stackObject)
+    {
+        ArgumentNullException.ThrowIfNull(stackObject);
+        var objects = _objects.ToArray();   // top first
+        var ids = _entryIds.ToArray();
+        if (!objects.Any(o => ReferenceEquals(o, stackObject))) return false;
+
+        _objects.Clear();
+        _entryIds.Clear();
+        for (var i = objects.Length - 1; i >= 0; i--)
+        {
+            if (ReferenceEquals(objects[i], stackObject))
+            {
+                (objects[i] as Majik.Core.Abilities.TriggeredAbility)?.ForgetStackEntry(ids[i]);
+                continue;
+            }
+            _objects.Push(objects[i]);
+            _entryIds.Push(ids[i]);
+        }
+        return true;
+    }
+
+    /// <summary>
     /// Clear all objects from the stack.
     /// </summary>
     public void Clear()

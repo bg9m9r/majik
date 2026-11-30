@@ -238,6 +238,13 @@ public class TriggeredAbility : ITriggeredAbility
         }
     }
 
+    /// <summary>Stack entry <paramref name="entryId"/> was removed without
+    /// resolving (countered): its firing's stamp is dropped.</summary>
+    internal void ForgetStackEntry(Guid entryId)
+    {
+        lock (_firingStamps) _entryStamps.Remove(entryId);
+    }
+
     /// <summary>Stack entry <paramref name="entryId"/> left the stack (to
     /// resolve): its firing's stamp is the current one.</summary>
     internal void OnTakenFromStack(Guid entryId)

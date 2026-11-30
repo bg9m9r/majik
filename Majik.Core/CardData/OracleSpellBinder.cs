@@ -530,18 +530,8 @@ public static class OracleSpellBinder
             return false;
         }
 
-        var keep = new List<IStackObject>();
-        var removed = false;
-        while (!stack.IsEmpty)
-        {
-            var top = stack.Pop()!;
-            if (!ReferenceEquals(top, spell)) keep.Add(top);
-            else removed = true;
-        }
-        for (var i = keep.Count - 1; i >= 0; i--)
-        {
-            stack.Push(keep[i]);
-        }
+        // In place: the other entries keep their ids and firing stamps (#4120).
+        var removed = stack.RemoveAll(spell);
 
         // CR 701.5 — the object was actually removed from the stack by this
         // counter. When it's a SPELL (not an activated/triggered ability),

@@ -202,7 +202,11 @@ public class TriggerManager
     /// source's current object is stamped first, so the ability can tell at
     /// resolution whether that object is still the one it triggered for. CR
     /// 610.3 — an "until" duration's return (<see cref="TriggeredAbility.ResolvesAtOnce"/>)
-    /// is not queued: it happens at once, without the stack. Returns whether
+    /// is not queued: it happens at once, without the stack. If the event
+    /// happened while a spell or ability is resolving, it happens right after
+    /// that object finishes resolving, before anyone gets priority (an Oblivion
+    /// Stone destroying a Banishing Light does not return the exiled card into
+    /// its own unfinished "destroy each nonland permanent"). Returns whether
     /// the ability was queued.
     /// </summary>
     private bool Queue(ITriggeredAbility ability)
@@ -212,12 +216,27 @@ public class TriggerManager
             stamped.NoteSourceWhenTriggered(waitsForTheStack: !stamped.ResolvesAtOnce);
             if (stamped.ResolvesAtOnce)
             {
-                stamped.Resolve();
+                if (_stack.CurrentlyResolving != null) _atOnceAfterResolution.Add(stamped);
+                else stamped.Resolve();
                 return false;
             }
         }
         _pending.Add(ability);
         return true;
+    }
+
+    // CR 610.3 — "until" returns whose event happened during a resolution;
+    // made once that object has finished resolving.
+    private readonly List<TriggeredAbility> _atOnceAfterResolution = new();
+
+    private void MakeReturnsAfterResolution()
+    {
+        while (_atOnceAfterResolution.Count > 0 && _stack.CurrentlyResolving == null)
+        {
+            var next = _atOnceAfterResolution[0];
+            _atOnceAfterResolution.RemoveAt(0);
+            next.Resolve();
+        }
     }
 
     public void UnregisterTriggeredAbility(ITriggeredAbility ability)
@@ -615,6 +634,7 @@ public class TriggerManager
         _abilities.Clear();
         foreach (var dropped in _pending.OfType<TriggeredAbility>()) dropped.ForgetQueuedFirings();
         _pending.Clear();
+        _atOnceAfterResolution.Clear();
         _boundCards.Clear();
     }
 
@@ -625,6 +645,10 @@ public class TriggerManager
         {
             return;
         }
+
+        // CR 610.3 — the resolving object has finished (StackObjectResolvedEvent
+        // is announced after it): make the "until" returns it caused.
+        if (_atOnceAfterResolution.Count > 0 && _stack.CurrentlyResolving == null) MakeReturnsAfterResolution();
 
         if (e is CardMovedEvent moved)
         {

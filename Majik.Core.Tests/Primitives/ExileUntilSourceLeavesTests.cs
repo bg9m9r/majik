@@ -1,6 +1,8 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
+using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
@@ -200,6 +202,73 @@ public sealed class ExileUntilSourceLeavesTests
         Leave(source, ZoneType.Graveyard);
 
         bears.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
+    private Enchantment AuraOn(Creature host)
+    {
+        var aura = new Enchantment("Test Aura", "{W}", supertypes: null, subtypes: new[] { CardSubtype.Aura });
+        aura.SetOwner(_bob);
+        aura.SetController(_bob);
+        Put(aura, _bob, ZoneType.Battlefield);
+        aura.AttachTo(host);
+        return aura;
+    }
+
+    /// <summary>CR 610.3 / 303.4g — an exiled Aura returns attached to the
+    /// permanent it enchanted when that is still the same object.</summary>
+    [Fact]
+    public void AnAura_ReturnsAttachedToItsHost_WhenTheHostIsStillTheSameObject()
+    {
+        var (source, enters, until, bears) = Setup();
+        var aura = AuraOn(bears);
+        until.Exile(enters, aura).Should().BeTrue();
+
+        Leave(source, ZoneType.Graveyard);
+
+        aura.Zone.Should().Be(ZoneType.Battlefield);
+        aura.AttachedTo.Should().BeSameAs(bears);
+    }
+
+    /// <summary>CR 400.7 / 303.4g — the host was flickered while the Aura was
+    /// away: the permanent on the battlefield is a new object, not the one the
+    /// Aura enchanted, so the Aura stays in exile (choosing another object to
+    /// enchant, CR 303.4f, is #3577).</summary>
+    [Fact]
+    public void AnAura_StaysInExile_WhenItsHostCameBackAsANewObject()
+    {
+        var (source, enters, until, bears) = Setup();
+        var aura = AuraOn(bears);
+        until.Exile(enters, aura).Should().BeTrue();
+        Put(bears, _bob, ZoneType.Exile);
+        Put(bears, _bob, ZoneType.Battlefield);
+
+        Leave(source, ZoneType.Graveyard);
+
+        aura.Zone.Should().Be(ZoneType.Exile);
+    }
+
+    /// <summary>CR 614 — a replacement sends the card somewhere other than
+    /// exile: it is not exiled with the source, so nothing is held for the
+    /// return and the exile reports false.</summary>
+    [Fact]
+    public void ACardAReplacementSendsElsewhere_IsNotHeldForTheReturn()
+    {
+        var (source, enters, until, bears) = Setup();
+        var replacements = new ReplacementBus();
+        replacements.Register<ZoneMoveIntent>(new LambdaReplacement<ZoneMoveIntent>(
+            (i, _) => ReferenceEquals(i.Card, bears) && i.ToZone == ZoneType.Exile,
+            (i, _) => i with { ToZone = ZoneType.Graveyard }));
+        Majik.Core.Services.ZoneServiceRegistry.Set(_bob, new Majik.Core.Services.ZoneService(_bus, replacements));
+        try
+        {
+            until.Exile(enters, bears).Should().BeFalse("the card went to the graveyard instead");
+            bears.Zone.Should().Be(ZoneType.Graveyard);
+            until.Exiled.Should().BeEmpty();
+        }
+        finally
+        {
+            Majik.Core.Services.ZoneServiceRegistry.Remove(_bob);
+        }
     }
 
     [Fact]

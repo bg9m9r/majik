@@ -158,4 +158,122 @@ public sealed class ExileUntilSourceLeavesInAGameTests
         t.Bob.Zones.Exile.GetCards().Select(c => c.Name).Should().ContainSingle()
             .Which.Should().Be("Grizzly Bears", "the enters ability exiles for good (two abilities, not CR 610.3c)");
     }
+
+    /// <summary>Each step fires once, in order, when its condition holds.</summary>
+    private sealed class Script
+    {
+        private readonly List<(Func<PromptDto, bool> When, Func<PromptDto, GameCommand?> Do)> _steps = new();
+        public int Done { get; private set; }
+        public Script Step(Func<PromptDto, bool> when, Func<PromptDto, GameCommand?> act) { _steps.Add((when, act)); return this; }
+        public GameCommand? Run(PromptDto p)
+        {
+            if (Done >= _steps.Count || !_steps[Done].When(p)) return null;
+            var c = _steps[Done].Do(p);
+            if (c is not null) Done++;
+            return c;
+        }
+    }
+
+    private static bool MainEmpty(LiveTable t) => t.AliceTurn && t.IsMain && t.StackCount == 0;
+
+    private static GameCommand Aimed(LiveTable t, ICard spell, params Guid[] targets)
+    {
+        t.PreferTargets.Clear();
+        t.PreferTargets.AddRange(targets);
+        return LiveTable.Cast(spell);
+    }
+
+    /// <summary>CR 400.7 / 603.3 — Brain Maggot's ability waits; Ephemerate
+    /// flickers it, so the returned Maggot's ability goes above. Alice casts
+    /// Lightning Bolt and Bob counters it. Removing the Bolt from the stack
+    /// leaves the two firings as they were: the newer one still exiles a card,
+    /// the older one none. Bob ends with exactly one card exiled.</summary>
+    [Fact]
+    public async Task BrainMaggot_FlickeredInResponse_ThenASpellAboveIsCountered_TheNewAbilityStillExiles()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Brain Maggot", "Ephemerate", "Lightning Bolt"], Battlefield: Lands),
+            new Seat(Hand: ["Counterspell", "Grizzly Bears", "Shock", "Llanowar Elves"], Battlefield: Lands));
+        var maggot = t.In(t.Alice, ZoneType.Hand, "Brain Maggot");
+        var ephemerate = t.In(t.Alice, ZoneType.Hand, "Ephemerate");
+        var bolt = t.In(t.Alice, ZoneType.Hand, "Lightning Bolt");
+        var counterspell = t.In(t.Bob, ZoneType.Hand, "Counterspell");
+        int Firings() => t.Facade.LiveStack.GetAll().Count(o => o is ITriggeredAbility { Source: var s } && ReferenceEquals(s, maggot));
+        var alice = new Script()
+            .Step(_ => MainEmpty(t), _ => LiveTable.Cast(maggot))
+            .Step(_ => t.AliceTurn && TopIsAbilityOf(t, maggot) && Firings() == 1, _ => Aimed(t, ephemerate, maggot.InstanceId))
+            .Step(_ => t.AliceTurn && TopIsAbilityOf(t, maggot) && Firings() == 2, _ => Aimed(t, bolt, t.Bob.Id));
+        var bob = new Script()
+            .Step(_ => t.Facade.LiveStack.Top is Majik.Core.Spells.ISpell { Card.Name: "Lightning Bolt" },
+                _ => { var bolted = (Majik.Core.Spells.ISpell)t.Facade.LiveStack.Top!; return Aimed(t, counterspell, bolted.Id, bolted.Card.InstanceId); });
+
+        await t.RunAsync(alice.Run, bob.Run);
+
+        t.Problems.Should().BeEmpty();
+        alice.Done.Should().Be(3);
+        bob.Done.Should().Be(1, "Bob countered the Bolt");
+        bolt.Zone.Should().Be(ZoneType.Graveyard);
+        t.Bob.LifeTotal.Should().Be(20);
+        t.Bob.Zones.Exile.GetCards().Should().ContainSingle(
+            "the newer firing keeps its own source stamp across the counter: it exiles; the older one does not (CR 400.7)");
+    }
+
+    /// <summary>CR 610.3 — the return is made after the event, but not in the
+    /// middle of the effect that caused it: Oblivion Stone destroys each
+    /// nonland permanent, Banishing Light among them; the Bears come back after
+    /// the destruction has finished, so they survive it.</summary>
+    [Fact]
+    public async Task OblivionStone_DestroysBanishingLight_TheBearsReturnAfterTheDestruction()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Banishing Light"], Battlefield: [.. Lands, "Oblivion Stone"]),
+            new Seat(Battlefield: [.. Lands, "Grizzly Bears"]));
+        var light = t.In(t.Alice, ZoneType.Hand, "Banishing Light");
+        var stone = t.In(t.Alice, ZoneType.Battlefield, "Oblivion Stone");
+        var bears = t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears");
+        GameCommand? Destroy(PromptDto p)
+        {
+            var abilities = (p.LegalActions?.ActivatableAbilities ?? [])
+                .Where(x => x.PermanentInstanceId == stone.InstanceId && x.Kind == "Activated").ToList();
+            var destroy = abilities.Count > 1 ? abilities[1] : abilities.FirstOrDefault();
+            return destroy is null ? null : new ActivateAbilityCommand(destroy.PermanentInstanceId, destroy.AbilityId);
+        }
+        var alice = new Script()
+            .Step(_ => MainEmpty(t), _ => Aimed(t, light, bears.InstanceId))
+            .Step(_ => MainEmpty(t) && bears.Zone == ZoneType.Exile, Destroy);
+
+        await t.RunAsync(alice.Run);
+
+        t.Problems.Should().BeEmpty();
+        alice.Done.Should().Be(2);
+        light.Zone.Should().Be(ZoneType.Graveyard);
+        t.Bob.Zones.Battlefield.GetCards().Select(c => c.Name).Should().Contain("Grizzly Bears",
+            "the Bears return once the Stone's ability has finished, so it does not destroy them");
+    }
+
+    /// <summary>As the Oblivion Stone case, for a sweeper spell that destroys
+    /// through the graveyard move (Wrath of God) and a creature source
+    /// (Werefox Bodyguard).</summary>
+    [Theory]
+    [InlineData("Wrath of God")]
+    [InlineData("Day of Judgment")]
+    public async Task ASweeper_DestroysWerefoxBodyguard_TheExiledCreatureSurvives(string sweeper)
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Werefox Bodyguard", sweeper], Battlefield: [.. Lands, "Plains", "Plains", "Plains", "Plains"]),
+            new Seat(Battlefield: [.. Lands, "Grizzly Bears"]));
+        var fox = t.In(t.Alice, ZoneType.Hand, "Werefox Bodyguard");
+        var sweep = t.In(t.Alice, ZoneType.Hand, sweeper);
+        var bears = t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears");
+        var alice = new Script()
+            .Step(_ => MainEmpty(t), _ => Aimed(t, fox, bears.InstanceId))
+            .Step(_ => MainEmpty(t) && bears.Zone == ZoneType.Exile, _ => LiveTable.Cast(sweep));
+
+        await t.RunAsync(alice.Run);
+
+        t.Problems.Should().BeEmpty();
+        alice.Done.Should().Be(2, "the Werefox exiled the Bears, then the sweeper was cast");
+        fox.Zone.Should().Be(ZoneType.Graveyard);
+        t.Bob.Zones.Battlefield.GetCards().Select(c => c.Name).Should().Contain("Grizzly Bears");
+    }
 }

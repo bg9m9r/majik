@@ -38,16 +38,38 @@ public sealed class ExileUntilSourceLeavesGuardTests
     private static readonly Regex OwnReturn = new(
         @"ReferenceEquals\(e\.Card,\s*card\)\s*&&\s*e\.FromZone\s*==\s*ZoneType\.Battlefield");
 
+    /// <summary>The class: implemented cards whose printed text exiles "until
+    /// this … leaves the battlefield". A double-faced card has no oracle text
+    /// in the card pool (its faces carry it), so for an implemented card with
+    /// none, the printed text quoted in its factory is read instead (Brutal
+    /// Cathar // Moonrage Brute).</summary>
     public static IReadOnlyList<string> Class()
     {
         var repo = new EmbeddedCardRepository();
-        return repo.Search(null, implementedOnly: true, limit: 100_000)
+        var implemented = repo.Search(null, implementedOnly: true, limit: 100_000);
+        var fromPool = implemented
             .Where(e => e.OracleText is { } text && UntilThisLeaves.IsMatch(SelfAsTilde(e.Name, text)))
-            .Select(e => e.Name)
+            .Select(e => e.Name);
+        var noText = repo.Search(null, implementedOnly: false, limit: 100_000)
+            .Where(e => string.IsNullOrWhiteSpace(e.OracleText))
+            .SelectMany(e => e.Name.Split(" // ").Select(face => (Face: face, e.Name)))
+            .GroupBy(f => f.Face, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.First().Name, StringComparer.Ordinal);
+        var fromFactories = Factories()
+            .Where(f => noText.ContainsKey(f.Key) && UntilThisLeaves.IsMatch(SelfAsTilde(noText[f.Key], f.Value.Text)))
+            .Select(f => noText[f.Key]);
+        return fromPool.Concat(fromFactories)
             .Distinct(StringComparer.Ordinal)
             .OrderBy(n => n, StringComparer.Ordinal)
             .ToList();
     }
+
+    private static Dictionary<string, (string File, string Text)> Factories() =>
+        Directory.EnumerateFiles(Path.Combine(CoreRoot(), "CardData", "Factories"), "*.cs")
+            .Select(f => (File: f, Text: File.ReadAllText(f)))
+            .SelectMany(f => Regex.Matches(f.Text, @"\[CardName\(""([^""]+)""\)\]").Select(m => (Name: m.Groups[1].Value, f.File, f.Text)))
+            .GroupBy(f => f.Name, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => (g.First().File, g.First().Text), StringComparer.Ordinal);
 
     private static string SelfAsTilde(string name, string text)
     {
@@ -61,11 +83,7 @@ public sealed class ExileUntilSourceLeavesGuardTests
     [Fact]
     public void EveryExileUntilThisLeaves_UsesTheOneMechanism()
     {
-        var factories = Directory.EnumerateFiles(Path.Combine(CoreRoot(), "CardData", "Factories"), "*.cs")
-            .Select(f => (File: f, Text: File.ReadAllText(f)))
-            .SelectMany(f => Regex.Matches(f.Text, @"\[CardName\(""([^""]+)""\)\]").Select(m => (Name: m.Groups[1].Value, f.File, f.Text)))
-            .GroupBy(f => f.Name, StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        var factories = Factories();
         var definitions = Directory.EnumerateFiles(Path.Combine(CoreRoot(), "CardData", "Cards"), "*.json")
             .Select(File.ReadAllText)
             .Select(t => (Name: Regex.Match(t, @"""name""\s*:\s*""([^""]+)""").Groups[1].Value, Text: t))
@@ -101,7 +119,7 @@ public sealed class ExileUntilSourceLeavesGuardTests
             }
         }
 
-        cards.Should().Contain(new[] { "Banishing Light", "Brain Maggot", "Glass Casket", "Kitesail Freebooter", "Deep-Cavern Bat" },
+        cards.Should().Contain(new[] { "Banishing Light", "Brain Maggot", "Glass Casket", "Kitesail Freebooter", "Deep-Cavern Bat", "Brutal Cathar // Moonrage Brute" },
             "the class is read from the printed text");
         cards.Should().NotContain(new[] { "Oblivion Ring", "Journey to Nowhere", "Tidehollow Sculler", "Detention Sphere" },
             "the two-ability form exiles for good and is not in the class");
@@ -115,6 +133,25 @@ public sealed class ExileUntilSourceLeavesGuardTests
         var runtime = File.ReadAllText(Path.Combine(CoreRoot(), "CardData", "Definitions", "CardDefRuntime.cs"));
         runtime.Should().NotMatchRegex(@"untilThisLeaves\s*&&\s*card\.Zone");
         runtime.Should().Contain("ExileUntilSourceLeaves.For(card, controller)");
+    }
+
+    /// <summary>
+    /// CR 400.7 / 603.3 — a triggered ability's firing stamp follows its stack
+    /// entry, so code outside the stack never empties the stack and pushes
+    /// entries back to remove one (that gives every re-pushed entry a new
+    /// entry and loses its stamp). It calls <c>Stack.RemoveAll</c>.
+    /// </summary>
+    [Fact]
+    public void NoCodeRebuildsTheStackToRemoveAnObject()
+    {
+        var rebuild = new Regex(@"while\s*\(\s*!\s*\w+\.IsEmpty\s*\)\s*\{[^}]*\.Pop\(\)", RegexOptions.Singleline);
+        var allowed = new[] { Path.Combine("Stack", "Stack.cs"), Path.Combine("Services", "StackResolver.cs") };
+        var sites = Directory.EnumerateFiles(CoreRoot(), "*.cs", SearchOption.AllDirectories)
+            .Where(f => !allowed.Any(a => f.EndsWith(a, StringComparison.Ordinal)))
+            .Where(f => rebuild.IsMatch(File.ReadAllText(f)))
+            .Select(f => Path.GetRelativePath(CoreRoot(), f))
+            .ToList();
+        sites.Should().BeEmpty("remove a stack object in place with Stack.RemoveAll");
     }
 
     private static string CoreRoot()
