@@ -31,23 +31,26 @@ public class NotEnforcedKeywordsGuardTests(ITestOutputHelper output)
         ["Yawgmoth, Thran Physician|Protection from Humans"] = "#3892",
     };
 
-    /// <summary>Across the implemented cards: the keywords that are a label on
-    /// some card. Shrink-only: a keyword whose behaviour is built for every
-    /// card that prints it leaves the list, and a keyword the engine enforces
-    /// can never be added back by accident.</summary>
+    /// <summary>Keywords no implemented card enforces: no reader, or a cost
+    /// no cast option offers a player (#3996; escape, overload, foretell and
+    /// plot are #3606, rebound #3562). Shrink-only.</summary>
     private static readonly HashSet<string> KnownLabelKeywords = new(StringComparer.OrdinalIgnoreCase)
     {
-        // Not enforced for any card: no reader, or a cost no cast option offers.
         "Bargain", "Bestow", "Blitz", "Bloodthirst", "Casualty", "Champion", "Cleave", "Crew",
         "Dash", "Entwine", "Escape", "Eternalize", "Foretell", "Jump-start", "Overload", "Plot",
-        "Replicate", "Splice", "Surge", "Unearth",
-        // Enforced only where a factory typed the marker (CR 702.88 rebound's
-        // reader acts on factory markers only) or built it inline.
-        "Rebound", "Ascend",
-        // Devoid where the factory never set IsDevoid (Eldrazi Skyspawner).
-        "Devoid",
-        // Protection printed with no ProtectionAbility (#3892).
-        "Protection",
+        "Rebound", "Replicate", "Splice", "Surge", "Unearth",
+    };
+
+    /// <summary>"Card|keyword" for a keyword that works on other cards but
+    /// whose behaviour this card's factory does not build (#3996, #3892).
+    /// Shrink-only.</summary>
+    private static readonly HashSet<string> KnownLabelCards = new(StringComparer.Ordinal)
+    {
+        "Cathedral of War|Exalted",
+        "Eldrazi Skyspawner|Devoid",
+        "Hollow One|Cycling",
+        "Ichor Slick|Cycling",
+        "Yawgmoth, Thran Physician|Protection",
     };
 
     internal static ICard BuildLive(string name)
@@ -108,8 +111,11 @@ public class NotEnforcedKeywordsGuardTests(ITestOutputHelper output)
             output.WriteLine($"  {k} {list.Count}: {string.Join(", ", list.Take(8))}");
 
         cards.Should().BeGreaterThan(1000, "the scan must reach the class");
-        byKeyword.Keys.Except(KnownLabelKeywords).Should().BeEmpty(
-            "a keyword the engine builds for these cards (equip, cycling, madness, flashback, ...) must not be flagged as not enforced");
+        var cardLevel = byKeyword.Where(p => !KnownLabelKeywords.Contains(p.Key))
+            .SelectMany(p => p.Value.Select(c => $"{c}|{p.Key}")).ToList();
+        cardLevel.Except(KnownLabelCards).Should().BeEmpty(
+            "a keyword the engine builds (equip, cycling, madness, flashback, ...) is not flagged as not enforced; a card whose factory does not build it is tracked");
+        KnownLabelCards.Except(cardLevel).Should().BeEmpty("a card whose keyword now works leaves the shrink-only list");
         KnownLabelKeywords.Except(byKeyword.Keys).Should().BeEmpty("a keyword that now works on every card leaves the shrink-only list");
     }
 
