@@ -151,26 +151,34 @@ internal static class DestroySpellFactory
             }) };
         });
 
-    // Wrath-style sweep — destroys every creature on the caster's view of
-    // the battlefield. v1 ignores indestructible and "can't be regenerated"
-    // riders; the spell still binds and resolves with the load-bearing
-    // effect (creatures into graveyard).
+    // Wrath-style sweep (CR 701.7) — destroys every creature on the
+    // battlefield that the text names, whoever controls it (#4005).
+    // Indestructible is honoured by MoveToGraveyard (CR 702.12b); a
+    // regeneration shield replaces the destruction (CR 701.15) unless the
+    // text says the creatures can't be regenerated.
     internal static SpellDefinition DestroyAllCreaturesSpell(
-        Majik.Core.Players.Player caster) => new(
-        Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect("destroy all creatures", () =>
-        {
-            // Snapshot the list — we're about to mutate the zone.
-            var creatures = caster.Zones.Battlefield.GetCards().OfType<Creature>().ToList();
-            foreach (var c in creatures)
+        Majik.Core.Players.Player caster,
+        SweepDescription? who = null,
+        bool cantBeRegenerated = false)
+    {
+        var named = who ?? SweepDescription.Every;
+        var reason = cantBeRegenerated
+            ? Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration
+            : Majik.Core.Zones.ZoneMoveReason.Destroy;
+        return new(
+            Modes: Array.Empty<string>(), HasVariableX: false,
+            TargetRequests: Array.Empty<TargetRequest>(),
+            EffectFactory: p => new IEffect[] { Effect.WithContext($"destroy all {named.Text}", ctx =>
             {
-                OracleSpellBinder.MoveToGraveyard(c, Majik.Core.Zones.ZoneMoveReason.Destroy);
-            }
-        }) });
+                foreach (var c in named.Select(caster, p, ctx.Game?.TurnState))
+                {
+                    OracleSpellBinder.MoveToGraveyard(c, reason);
+                }
+            }) });
+    }
 
     // Generic wrath sweep — destroys every permanent matching the supplied
-    // predicate on the caster's view of the battlefield. Used by
+    // predicate on the battlefield (every player's part, #4005). Used by
     // DestroyAllPermanentsTemplate to handle "destroy all artifacts /
     // enchantments / lands / nonland permanents / permanents / [combinations]".
     internal static SpellDefinition DestroyAllPermanentsSpell(
@@ -179,9 +187,10 @@ internal static class DestroySpellFactory
         string label) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect($"destroy all {label}", () =>
+        EffectFactory: p => new IEffect[] { new Effect($"destroy all {label}", () =>
         {
-            var snap = caster.Zones.Battlefield.GetCards().Where(predicate).ToList();
+            // #4005 — every matching permanent, whoever controls it.
+            var snap = EveryBattlefield.Permanents(caster, p).Where(predicate).ToList();
             foreach (var c in snap)
             {
                 OracleSpellBinder.MoveToGraveyard(c, Majik.Core.Zones.ZoneMoveReason.Destroy);

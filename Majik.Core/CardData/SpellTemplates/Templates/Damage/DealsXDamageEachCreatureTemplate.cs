@@ -35,9 +35,20 @@ public sealed class DealsXDamageEachCreatureTemplate : ISpellTemplate
     public SpellDefinition? TryBind(SpellBindContext ctx) =>
         SpellTemplateBindHelper.DefaultTryBind(this, ctx);
 
-    public IReadOnlyDictionary<string, string>? TryExtractParams(string oracleText) =>
-        Pattern.IsMatch(oracleText) ? EmptyParams.Instance : null;
+    public IReadOnlyDictionary<string, string>? TryExtractParams(string oracleText)
+    {
+        var m = Pattern.Match(oracleText);
+        if (!m.Success) return null;
+        // #4005 — the creatures the text names; a description the selector
+        // cannot read is not bound (it would choose the wrong creatures).
+        var who = SweepDescription.DescriptionAt(oracleText, m.Index);
+        if (who is null || SweepDescription.Parse(who) is null) return null;
+        return new Dictionary<string, string>
+        {
+            ["who"] = who,
+        };
+    }
 
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
-        DamageSpellFactory.DealsXDamageEachCreatureSpell(ctx.Caster);
+        DamageSpellFactory.DealsXDamageEachCreatureSpell(ctx.Caster, SweepDescription.Parse(@params["who"]));
 }

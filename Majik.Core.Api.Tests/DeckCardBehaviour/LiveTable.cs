@@ -52,6 +52,10 @@ public sealed class LiveTable
     /// <summary>The answer to a yes/no ("you may") prompt; yes by default.</summary>
     public bool YesNoAnswer { get; set; } = true;
 
+    /// <summary>The value announced for X (CR 601.2b), clamped to what the
+    /// prompt allows; 1 by default.</summary>
+    public int XAnswer { get; set; } = 1;
+
     /// <summary>A surveil puts every card it looks at into the graveyard
     /// (default: back on top).</summary>
     public bool SurveilToGraveyard { get; set; }
@@ -229,7 +233,7 @@ public sealed class LiveTable
             return new ChooseTargetsCommand(pick is { } id ? new[] { id } : Array.Empty<Guid>());
         }
         if (Expects(nameof(ChooseManaCommand))) return ManaAnswer?.Invoke(p) ?? new ChooseManaCommand(Array.Empty<Guid>());
-        if (Expects(nameof(ChooseXCommand))) return new ChooseXCommand(Math.Clamp(1, p.MinX ?? 0, p.MaxX ?? 1));
+        if (Expects(nameof(ChooseXCommand))) return new ChooseXCommand(Math.Clamp(XAnswer, p.MinX ?? 0, Math.Max(p.MinX ?? 0, p.MaxX ?? XAnswer)));
         if (Expects(nameof(ChooseModeCommand)))
             return new ChooseModeCommand(p.ModeOptions?.FirstOrDefault(m => m.IsChoosable)?.Index ?? 0);
         if (Expects(nameof(ChooseYesNoCommand))) return new ChooseYesNoCommand(YesNoAnswer);

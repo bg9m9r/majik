@@ -12,9 +12,8 @@ public sealed class DealsDamageEachCreatureTemplate : ISpellTemplate
     // creature" (Whipflare), "each non-Dragon creature" (Breath Weapon),
     // "each attacking creature" (Rain of Blades), "each white and/or
     // blue creature" (Ember Gale-tail), "each creature your opponents
-    // control" (Disaster Radius). Runtime stub damages every creature
-    // on the caster's view of the battlefield — modifier informational
-    // at v1.
+    // control" (Disaster Radius). The chain is read by SweepDescription
+    // (#4005); a chain it cannot read is not bound.
     private static readonly Regex Pattern = new(
         @"deals?\s+(?<n>\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+damage\s+to\s+each\s+(?:(?:[\w-]+|or|and|and/or)\s*,?\s*){0,4}creature(?:\s+(?:you\s+control|your\s+opponents\s+control|an\s+opponent\s+controls))?",
         RegexOptions.IgnoreCase);
@@ -29,12 +28,20 @@ public sealed class DealsDamageEachCreatureTemplate : ISpellTemplate
     public IReadOnlyDictionary<string, string>? TryExtractParams(string oracleText)
     {
         var m = Pattern.Match(oracleText);
-        return m.Success
-            ? new Dictionary<string, string> { ["n"] = m.Groups["n"].Value }
-            : null;
+        if (!m.Success) return null;
+        // #4005 — the creatures the text names; a description the selector
+        // cannot read is not bound (it would choose the wrong creatures).
+        var who = SweepDescription.DescriptionAt(oracleText, m.Index);
+        if (who is null || SweepDescription.Parse(who) is null) return null;
+        return new Dictionary<string, string>
+        {
+            ["who"] = who,
+            ["n"] = m.Groups["n"].Value,
+        };
     }
 
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
         DamageSpellFactory.DealsDamageEachCreatureSpell(
-            SpellTemplateHelpers.WordToInt(@params["n"]), ctx.Caster);
+            SpellTemplateHelpers.WordToInt(@params["n"]), ctx.Caster,
+            SweepDescription.Parse(@params["who"]));
 }
