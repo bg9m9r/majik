@@ -30,7 +30,10 @@ public sealed class ManaPromptSourcesGuardTests(ITestOutputHelper output)
     [MemberData(nameof(Decks))]
     public async Task AtEveryManaPrompt_ListedSourcesAreAccepted_AndNoOtherIs(string deck)
     {
-        var t = LiveTable.Create(new Seat(Library: BotDeckCatalog.Get(deck).ToArray(), Wastes: 0), new Seat());
+        // One basic of each kind in play from the start, so spells are cast
+        // early and every prompt has sources the cost cannot use.
+        var t = LiveTable.Create(new Seat(Battlefield: new[] { "Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes" },
+            Library: BotDeckCatalog.Get(deck).ToArray(), Wastes: 0), new Seat());
         var wrong = new List<string>();
         var prompts = 0;
         var tried = new HashSet<Guid>();
@@ -64,9 +67,9 @@ public sealed class ManaPromptSourcesGuardTests(ITestOutputHelper output)
         await t.RunAsync(p =>
         {
             if (!t.AliceTurn || !t.IsMain || t.StackCount > 0 || p.LegalActions is not { } legal) return null;
-            if (landTurn != t.Facade.TurnNumber && legal.PlayableLandIds.Count > 0)
+            if (landTurn != t.Facade.CurrentTurn && legal.PlayableLandIds.Count > 0)
             {
-                landTurn = t.Facade.TurnNumber;
+                landTurn = t.Facade.CurrentTurn;
                 return new PlayLandCommand(legal.PlayableLandIds[0]);
             }
             var cast = legal.CastableCardIds.FirstOrDefault(id => !tried.Contains(id));
@@ -75,7 +78,7 @@ public sealed class ManaPromptSourcesGuardTests(ITestOutputHelper output)
             return new CastSpellCommand(cast, Array.Empty<Guid>(), null, null);
         }, maxTurns: 12);
 
-        output.WriteLine($"{prompts} mana prompts");
+        output.WriteLine($"{prompts} mana prompts; tried {tried.Count}; hand {t.Alice.Zones.Hand.Count}; battlefield {string.Join(",", t.Alice.Zones.Battlefield.GetCards().Select(c => c.Name))}; problems: {string.Join(" / ", t.Problems.Take(5))}");
         wrong.Should().BeEmpty();
         t.Problems.Where(s => s.StartsWith("ChooseManaCommand rejected")).Should().BeEmpty("the listed sources pay");
         prompts.Should().BeGreaterThan(0, $"{deck} cast spells that needed mana");
