@@ -51,16 +51,69 @@ public sealed class TasigurInAGameTests
         await facade.SubmitAsync(new PassPriorityCommand { PlayerId = alice.Id });
         await facade.SubmitAsync(new PassPriorityCommand { PlayerId = bob.Id });
 
-        var pick = prompts.LastOrDefault(p => p.PlayerId == bob.Id && p.ExpectedKinds.Contains(nameof(ChooseFromRevealedCommand)));
+        // CR 113.3 — the opponent chooses, through their own seat, by the
+        // shared pick-for-another-player step (#3880).
+        var pick = prompts.LastOrDefault(p => p.PlayerId == bob.Id && p.ExpectedKinds.Contains(nameof(ChoiceCommand)));
         pick.Should().NotBeNull("the opponent chooses, through their own seat (CR 113.3)");
-        var landPick = () => facade.SubmitAsync(new ChooseFromRevealedCommand(forest.InstanceId) { PlayerId = bob.Id });
+        prompts.Any(p => p.PlayerId == alice.Id && p.ExpectedKinds.Contains(nameof(ChoiceCommand)))
+            .Should().BeFalse("Alice does not choose the card returned to her hand");
+        var landPick = () => facade.SubmitAsync(new ChoiceCommand("PickOne", new[] { forest.InstanceId }) { PlayerId = bob.Id });
         await landPick.Should().ThrowAsync<InvalidOperationException>("only a nonland card can be returned: a land pick is refused");
         forest.Zone.Should().Be(ZoneType.Graveyard);
-        await facade.SubmitAsync(new ChooseFromRevealedCommand(memnite.InstanceId) { PlayerId = bob.Id });
+        await facade.SubmitAsync(new ChoiceCommand("PickOne", new[] { memnite.InstanceId }) { PlayerId = bob.Id });
 
         alice.Zones.Library.Count.Should().Be(libraryBefore - 2, "two cards were milled (CR 701.13)");
         memnite.Zone.Should().Be(ZoneType.Hand, "Bob chose Memnite");
         bolt.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
+    /// <summary>
+    /// #3880 — a bot as the choosing opponent picks against Alice: of
+    /// Tarmogoyf, Lightning Bolt and Memnite it returns Memnite, the card worth
+    /// least to her. Tarmogoyf is first in the graveyard, so a first-candidate
+    /// answer would return it.
+    /// </summary>
+    [Fact]
+    public async Task Activated_ABotOpponent_ReturnsTheCardWorthLeastToYou()
+    {
+        var aliceDeck = new[] { "Tasigur, the Golden Fang", "Island", "Island", "Island", "Island", "Tarmogoyf", "Lightning Bolt", "Memnite", "Forest" }
+            .Concat(Enumerable.Repeat("Wastes", 20)).Select(Shell).ToArray();
+        var facade = GameFacade.Create("Alice", "Bob", aliceDeck,
+            Enumerable.Repeat("Wastes", 20).Select(Shell).ToArray(), cardRepo: Repo);
+        var alice = facade.Alice;
+        var bob = facade.Bob;
+        facade.ReplaceBobAgent(new Majik.Bot.BotPlayerAgent(bob, new Majik.Bot.BotConfig("Burn", RandomSeed: 1)));
+        var tasigur = Move(alice, "Tasigur, the Golden Fang", ZoneType.Battlefield);
+        var islands = Enumerable.Range(0, 4).Select(_ => Move(alice, "Island", ZoneType.Battlefield)).ToList();
+        var goyf = Move(alice, "Tarmogoyf", ZoneType.Graveyard);
+        var bolt = Move(alice, "Lightning Bolt", ZoneType.Graveyard);
+        var memnite = Move(alice, "Memnite", ZoneType.Graveyard);
+        Move(alice, "Forest", ZoneType.Graveyard);
+        // The milled cards must not change the choice: mill lands only.
+        foreach (var c in alice.Zones.Library.GetCards().Where(c => c.Name != "Wastes").ToList())
+        {
+            alice.Zones.Library.RemoveCard(c);
+            alice.Zones.Exile.AddCard(c);
+            c.SetZone(ZoneType.Exile);
+        }
+
+        await facade.StartAsync();
+        var ability = tasigur.Abilities.OfType<ActivatedAbility>().Single(a => a is not IManaAbility);
+        await facade.SubmitAsync(new ActivateAbilityCommand(tasigur.InstanceId, ability.Id) { PlayerId = alice.Id });
+        await facade.SubmitAsync(new ChooseManaCommand(islands.Select(i => i.InstanceId).ToList()) { PlayerId = alice.Id });
+        facade.LiveStack.Count.Should().Be(1);
+        await facade.SubmitAsync(new PassPriorityCommand { PlayerId = alice.Id });
+        await WaitUntil(() => facade.LiveStack.Count == 0);
+
+        memnite.Zone.Should().Be(ZoneType.Hand, "the bot opponent returns the card worth least to Alice");
+        goyf.Zone.Should().Be(ZoneType.Graveyard);
+        bolt.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
+    private static async Task WaitUntil(Func<bool> condition)
+    {
+        for (var i = 0; i < 200 && !condition(); i++) await Task.Delay(25);
+        condition().Should().BeTrue("the ability resolves once the bot passes priority");
     }
 
     /// <summary>Move the deck-built card from wherever setup put it to

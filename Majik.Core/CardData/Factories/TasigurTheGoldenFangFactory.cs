@@ -130,19 +130,13 @@ public static class TasigurTheGoldenFangFactory
                     ?? ContextOpponents.Of(ctx, you).FirstOrDefault();
                 if (opponent == null || ReferenceEquals(opponent, you)) return;
 
-                // CR 113.3 — the opponent chooses, through their own seat.
-                var agent = AgentRegistry.Get(opponent);
-                var pick = agent != null
-                    ? await agent.ChooseFromRevealedAsync(ctx.Game,
-                        revealed: you.Zones.Graveyard.GetCards().ToList(),
-                        eligible: candidates,
-                        optional: false,
-                        label: $"Tasigur: choose a nonland card in {you.Name}'s graveyard for them to return to their hand",
-                        ct: ctx.Ct).ConfigureAwait(false)
-                    : null;
-                // A player required to choose must (CR 113.3): an unanswered
-                // or illegal pick falls back to the first candidate.
-                if (pick == null || !candidates.Contains(pick)) pick = candidates[0];
+                // CR 113.3 — the opponent chooses, through their own seat, a
+                // card for you: the shared step (#3880). A bot opponent picks
+                // the card worth least to you.
+                var pick = (await PickForAnotherPlayer.PickAsync(ctx.Game, opponent, you, candidates, 1,
+                    pickedHelpThem: true,
+                    label: $"Tasigur: choose a nonland card in {you.Name}'s graveyard for them to return to their hand",
+                    ct: ctx.Ct).ConfigureAwait(false))[0];
 
                 var zones = Majik.Core.Services.ZoneServiceRegistry.Get(you);
                 if (zones != null)
