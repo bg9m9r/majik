@@ -48,6 +48,11 @@ public sealed class AutoPayPrefersFreeSourcesInAGameTests(ITestOutputHelper outp
     [InlineData("Talisman of Indulgence", false)]
     [InlineData("Fiery Islet", true)]
     [InlineData("Fiery Islet", false)]
+    // #4131 review (6): a source that deals damage to its controller.
+    [InlineData("Battlefield Forge", true)]
+    [InlineData("Battlefield Forge", false)]
+    [InlineData("Barbarian Ring", true)]
+    [InlineData("Barbarian Ring", false)]
     public async Task Burn_LightningBolt_AutoPay_TapsTheMountain_NotTheSourceThatCostsLife(string costly, bool costlyFirst)
     {
         var (t, _, notice) = await Cast("Lightning Bolt", costlyFirst ? [costly, "Mountain"] : ["Mountain", costly]);

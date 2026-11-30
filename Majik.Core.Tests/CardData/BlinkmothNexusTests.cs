@@ -196,9 +196,9 @@ public class BlinkmothNexusTests
 
         // A +1/+1 EOT pump is registered against the target's effects.
         var registered = GetRegisteredEffects(effects)
-            .OfType<PumpUntilEndOfTurnEffect>()
+            .OfType<ManlandCyclePumpEffect>()
             .SingleOrDefault();
-        registered.Should().NotBeNull("the pump registers a +1/+1 EOT effect on the target");
+        registered.Should().NotBeNull("the pump registers a +1/+1 until-end-of-turn effect on the target");
 
         var chars = effects.Compute(target);
         chars.Power.Should().Be(2, "1/1 base + 1/1 from the pump");
