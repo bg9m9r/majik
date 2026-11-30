@@ -33,29 +33,21 @@ namespace Majik.Core.CardData.Factories;
 /// - Land identity (no supertype, no subtypes — produces no mana on its own;
 ///   CR 305.6).
 /// - ETB triggered ability (CR 603.6a): on entering, sacrifice this land
-///   (CR 701.16), then search the controller's library for a basic Island,
-///   Swamp, or Mountain card (CR 205.4a — Basic supertype + the Island/Swamp/
-///   Mountain land subtype, CR 205.3i), put it onto the battlefield tapped
-///   (CR 305 / 614), then shuffle (CR 701.20a) and gain 1 life (CR 119.3).
+///   (CR 701.21; mandatory). "When you do" is a separate reflexive trigger
+///   (CR 603.12, <see cref="ReflexiveTrigger"/>) that triggers only if the land
+///   was actually sacrificed and goes on the stack the next time a player
+///   would receive priority: search the controller's library for a basic
+///   Island, Swamp, or Mountain card (CR 205.4a — Basic supertype + the
+///   Island/Swamp/Mountain land subtype, CR 205.3i), put it onto the
+///   battlefield tapped (CR 305 / 614), then shuffle (CR 701.20a) and gain
+///   1 life (CR 119.3).
 /// - Self-sacrifice inlined in the resolve closure (same trick as
 ///   <see cref="TerramorphicExpanseFactory"/> / <see cref="FabledPassageFactory"/>)
 ///   because the generic <c>AdditionalCost.Sacrifice</c> payment is a no-op
-///   stub. The sacrifice happens before the search so the land is no longer on
-///   the battlefield during the tutor (and does not appear in the library).
+///   stub.
 /// - Library → Battlefield routed through <see cref="ZoneServiceRegistry"/> so
 ///   ETB-tapped replacements + CardMovedEvent subscribers fire on the tutored
 ///   basic; the printed "tapped" rider is then applied per CR 305 / 614.
-///
-/// ## Reflexive-trigger simplification
-/// The printed text is two LINKED reflexive abilities (CR 603.6b — "When this
-/// land enters, sacrifice it. <i>When you do</i>, search …"): the ETB trigger
-/// sacrifices, and the actual sacrifice event spawns the reflexive
-/// search-and-gain trigger. The observable game state is identical whether the
-/// fetch resolves as a second triggered ability or inline within the ETB
-/// resolution (there is no intervening priority window the search depends on,
-/// and Maestros Theater itself is already in the graveyard either way), so the
-/// fetch + lifegain are inlined into the ETB resolve closure — the same
-/// single-resolution posture the activated-ability sibling Esper Panorama uses.
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Sacrifice payment side effects</b>: the closure performs the zone move
@@ -101,20 +93,29 @@ public static class MaestrosTheaterFactory
         land.SetOwner(owner);
         land.SetController(owner);
 
+        // CR 603.6a (ETB trigger) + CR 603.12 (reflexive "when you do"). The
+        // sacrifice is mandatory (no "you may"); the search is a separate
+        // reflexive trigger that triggers only if the land was actually
+        // sacrificed (it is not, if it already left the battlefield).
         var etbEffect = new Effect(
-            $"{CardName}: sacrifice self -> tutor basic Island/Swamp/Mountain to battlefield tapped, shuffle, gain {LifeGain} life",
+            $"{CardName}: sacrifice self; when you do, tutor basic Island/Swamp/Mountain to battlefield tapped, shuffle, gain {LifeGain} life",
             async ctx =>
             {
                 var controller = land.Controller ?? land.Owner;
                 if (controller == null) return;
 
-                // CR 701.16 — sacrifice this land. Must happen before the
-                // search so the land is no longer on the battlefield (and is
-                // never a search candidate from the library).
-                SacrificeToOwnersGraveyard(land);
-
-                await TutorTriBasicTappedThenGainLifeAsync(controller, ctx)
-                    .ConfigureAwait(false);
+                await ReflexiveTrigger.WhenYouDoAsync(ctx, controller, may: false,
+                    question: string.Empty,
+                    intent: BotIntent.None,
+                    // CR 701.21 — sacrifice this land.
+                    action: () => ValueTask.FromResult(SacrificeToOwnersGraveyard(land)),
+                    trigger: () => ReflexiveTrigger.Create(land, controller,
+                        "Search your library for a basic Island, Swamp, or Mountain card, put it onto the battlefield tapped, then shuffle and you gain 1 life",
+                        new IEffect[]
+                        {
+                            new Effect($"{CardName}: tutor basic, gain {LifeGain} life",
+                                rc => TutorTriBasicTappedThenGainLifeAsync(controller, rc)),
+                        })).ConfigureAwait(false);
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -130,16 +131,20 @@ public static class MaestrosTheaterFactory
         return land;
     }
 
-    private static void SacrificeToOwnersGraveyard(Land self)
+    /// <summary>CR 701.21 — sacrifice this land. Returns whether it was
+    /// sacrificed (false when it already left the battlefield), which gates
+    /// the reflexive trigger (CR 603.12).</summary>
+    private static bool SacrificeToOwnersGraveyard(Land self)
     {
         var ownerOfSelf = self.Owner;
-        if (ownerOfSelf == null) return;
-        if (self.Zone != ZoneType.Battlefield) return;
+        if (ownerOfSelf == null) return false;
+        if (self.Zone != ZoneType.Battlefield) return false;
 
         var holder = self.Controller ?? ownerOfSelf;
         holder.Zones.Battlefield.RemoveCard(self);
         ownerOfSelf.Zones.Graveyard.AddCard(self);
         self.SetZone(ZoneType.Graveyard);
+        return true;
     }
 
     /// <summary>

@@ -38,19 +38,17 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Land identity</b> — no supertype, no subtypes; produces no mana on its
 ///   own (CR 305.6).
 /// - <b>ETB trigger</b>: "When this land enters, sacrifice it" (CR 603.6a /
-///   CR 701.16). The reflexive "When you do, search …" sub-trigger (CR 603.2g)
-///   is folded into the same ETB triggered ability — for this non-targeting,
-///   non-optional payoff the sacrifice and the search+lifegain resolve as one
-///   practical unit.
+///   CR 701.21; mandatory). The "When you do, search …" clause is a separate
+///   reflexive trigger (CR 603.12, <see cref="ReflexiveTrigger"/>) that
+///   triggers only if the land was actually sacrificed and goes on the stack
+///   the next time a player would receive priority.
 /// - <b>Search</b>: a basic Swamp / Mountain / Forest card (CR 205.4a — Basic
 ///   supertype + one of those land subtypes), put onto the battlefield tapped
 ///   (CR 701.19a), then shuffle (CR 701.20a — shuffle whether or not a card was
 ///   found).
 /// - <b>"and you gain 1 life"</b> (CR 119.3) — applied after the search/shuffle.
 /// - Self-sacrifice inlined in the resolve closure (same trick as
-///   <see cref="BountifulLandscapeFactory"/> / <see cref="FabledPassageFactory"/>);
-///   it happens before the search so this land is no longer on the battlefield
-///   or in the library during the tutor.
+///   <see cref="BountifulLandscapeFactory"/> / <see cref="FabledPassageFactory"/>).
 /// - Library → Battlefield routed through <see cref="ZoneServiceRegistry"/> when
 ///   a live service is registered so ETB-tapped replacements (e.g. snow basics)
 ///   and CardMovedEvent subscribers (Amulet of Vigor untap, bounce-land ETB
@@ -85,22 +83,35 @@ public static class RiveteersOverlookFactory
         // "When this land enters, sacrifice it. When you do, search your library
         // for a basic Swamp, Mountain, or Forest card, put it onto the
         // battlefield tapped, then shuffle and you gain 1 life."
+        // CR 603.6a (ETB trigger) + CR 603.12 (reflexive "when you do"). The
+        // sacrifice is mandatory (no "you may"); the search is a separate
+        // reflexive trigger that triggers only if the land was actually
+        // sacrificed (it is not, if it already left the battlefield).
         var etbEffect = new Effect(
-            $"{CardName}: ETB sacrifice self + tutor basic Swamp/Mountain/Forest -> battlefield tapped, shuffle, gain 1 life",
+            $"{CardName}: ETB sacrifice self; when you do, tutor basic Swamp/Mountain/Forest -> battlefield tapped, shuffle, gain 1 life",
             async ctx =>
             {
                 var controller = land.Controller ?? land.Owner;
                 if (controller == null) return;
 
-                // Self-sacrifice (CR 701.16) before the search so this land is
-                // no longer on the battlefield / in the library during the tutor.
-                SacrificeToOwnersGraveyard(land);
+                await ReflexiveTrigger.WhenYouDoAsync(ctx, controller, may: false,
+                    question: string.Empty,
+                    intent: BotIntent.None,
+                    // CR 701.21 — self-sacrifice.
+                    action: () => ValueTask.FromResult(SacrificeToOwnersGraveyard(land)),
+                    trigger: () => ReflexiveTrigger.Create(land, controller,
+                        "Search your library for a basic Swamp, Mountain, or Forest card, put it onto the battlefield tapped, then shuffle and you gain 1 life",
+                        new IEffect[]
+                        {
+                            new Effect($"{CardName}: tutor basic, gain {LifeGain} life", async rc =>
+                            {
+                                await TutorBasicSwampMountainForestToBattlefieldTappedAsync(controller, rc)
+                                    .ConfigureAwait(false);
 
-                await TutorBasicSwampMountainForestToBattlefieldTappedAsync(controller, ctx)
-                    .ConfigureAwait(false);
-
-                // "and you gain 1 life" (CR 119.3).
-                controller.GainLife(LifeGain);
+                                // "and you gain 1 life" (CR 119.3).
+                                controller.GainLife(LifeGain);
+                            }),
+                        })).ConfigureAwait(false);
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -113,16 +124,20 @@ public static class RiveteersOverlookFactory
         return land;
     }
 
-    private static void SacrificeToOwnersGraveyard(Land self)
+    /// <summary>CR 701.21 — sacrifice this land. Returns whether it was
+    /// sacrificed (false when it already left the battlefield), which gates
+    /// the reflexive trigger (CR 603.12).</summary>
+    private static bool SacrificeToOwnersGraveyard(Land self)
     {
         var ownerOfSelf = self.Owner;
-        if (ownerOfSelf == null) return;
-        if (self.Zone != ZoneType.Battlefield) return;
+        if (ownerOfSelf == null) return false;
+        if (self.Zone != ZoneType.Battlefield) return false;
 
         var holder = self.Controller ?? ownerOfSelf;
         holder.Zones.Battlefield.RemoveCard(self);
         ownerOfSelf.Zones.Graveyard.AddCard(self);
         self.SetZone(ZoneType.Graveyard);
+        return true;
     }
 
     /// <summary>

@@ -217,6 +217,10 @@ public static class ActivatedAbilityPolicy
         // Effect payoff — removal is the high-value case the spec calls out.
         if (Mentions(combined, "destroy", "exile target", "return target", "sacrifice"))
         {
+            // Removal with nothing of the opponent's to remove (or, for "you
+            // may sacrifice a creature. When you do, ...", nothing of ours to
+            // sacrifice) is worth nothing: only the loyalty spent counts.
+            if (!RemovalHasWork(combined, opp, self)) return delta;
             delta += oppHasBigThreat
                 ? weights.OpponentThreats * -2 + weights.Tempo
                 : weights.OpponentThreats * -1 + weights.Tempo * 0.5;
@@ -239,6 +243,24 @@ public static class ActivatedAbilityPolicy
         }
 
         return delta;
+    }
+
+    /// <summary>Whether a removal-shaped loyalty ability has something to do:
+    /// the opponent controls a creature or planeswalker (any nonland
+    /// permanent when the text names neither), and, when its removal is
+    /// bought by sacrificing a creature of ours, we control one.</summary>
+    private static bool RemovalHasWork(string text, Player? opp, Player self)
+    {
+        if (opp is null) return false;
+        var namesCreatureOrWalker = Mentions(text, "creature", "planeswalker");
+        var oppHasTarget = opp.Zones.Battlefield.GetCards().Any(c => namesCreatureOrWalker
+            ? c.HasType(Majik.Core.Cards.Types.CardType.Creature) || c.HasType(Majik.Core.Cards.Types.CardType.Planeswalker)
+            : !c.HasType(Majik.Core.Cards.Types.CardType.Land));
+        if (!oppHasTarget) return false;
+        if (Mentions(text, "you may sacrifice a creature")
+            && !self.Zones.Battlefield.GetCards().Any(c => c.HasType(Majik.Core.Cards.Types.CardType.Creature)))
+            return false;
+        return true;
     }
 
     // ----- Cost side -----

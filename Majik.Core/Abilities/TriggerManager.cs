@@ -490,6 +490,15 @@ public class TriggerManager
                     }
                     ta.SetChosenTargets(collected);
 
+                    // CR 603.3d — a reflexive trigger (CR 603.12) that needs a
+                    // target and has no legal one is removed from the stack.
+                    if (ta.IsReflexive && Enumerable.Range(0, ta.TargetRequests.Count)
+                            .Any(i => ta.TargetRequests[i].MinTargets > 0
+                                && (i >= collected.Count || collected[i].Count < ta.TargetRequests[i].MinTargets)))
+                    {
+                        continue;
+                    }
+
                     // CR 601.2d / CR 119.4 — for a "deals N damage divided as
                     // you choose among …" TRIGGERED ability (Inferno Titan's
                     // enters-or-attacks trigger, Fury's ETB), prompt the
