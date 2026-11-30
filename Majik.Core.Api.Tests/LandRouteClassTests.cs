@@ -6,6 +6,7 @@ using Majik.Core.Api.Tests.DeckCardBehaviour;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
+using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
 using Xunit.Abstractions;
@@ -44,6 +45,28 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
         ["Gateway Plaza"] = "the enters-tapped binder ignores the land because another sentence says \"unless\" (#4031)",
         ["Rupture Spire"] = "the enters-tapped binder ignores the land because another sentence says \"unless\" (#4031)",
         ["Transguild Promenade"] = "the enters-tapped binder ignores the land because another sentence says \"unless\" (#4031)",
+    };
+
+    /// <summary>Lands whose implementation carries a triggered ability for a
+    /// printed rule that is not a triggered ability, with the rule. Not a
+    /// duplicate of a printed trigger.</summary>
+    private static readonly Dictionary<string, string> TriggersForPrintedRules = new(StringComparer.Ordinal)
+    {
+        ["Blast Zone"] = "\"This land enters with a charge counter on it.\"",
+        ["Gemstone Mine"] = "\"If there are no mining counters on this land, sacrifice it.\" (the mana ability's rider)",
+    };
+
+    /// <summary>Restricted targets the central target service reads from the
+    /// request's description (its characteristic, subtype and supertype
+    /// riders), each proven by
+    /// <see cref="ARestrictionReadFromTheDescription_OffersOnlyWhatItNames"/>.
+    /// A restriction not listed here needs the ability's own gatherer.</summary>
+    public static readonly HashSet<string> RestrictionsReadFromTheDescription = new(StringComparer.Ordinal)
+    {
+        "target creature with power 2 or less",
+        "target Assembly-Worker creature",
+        "target 1/1 creature",
+        "target legendary creature",
     };
 
     public enum LineKind { Mana, Activated, Triggered, AsItEnters, Keyword, Static }
@@ -87,19 +110,51 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
             .OrderBy(x => x.Name, StringComparer.Ordinal)
             .ToList();
 
-    /// <summary>The printed mana, activated and triggered lines missing from <paramref name="card"/>.</summary>
-    private static List<string> Missing(ICard card, string oracle)
+    /// <summary>A target with nothing but its card type: the central target
+    /// service gathers it from the description. Any other words ("target
+    /// attacking creature without flying", "target Blinkmoth creature") are a
+    /// restriction the ability's own request must gather (CR 115.1).</summary>
+    private static readonly Regex PlainTarget = new(
+        @"^target (?:(?:non)?(?:creature|land|artifact|enchantment|planeswalker|instant|sorcery|permanent)(?: or | |, )?)*(?:creature|player|opponent|land|permanent|artifact|enchantment|planeswalker|spell|player or planeswalker)(?: (?:you|an opponent) controls?)?$",
+        RegexOptions.CultureInvariant);
+    private static readonly Regex Quoted = new(@"""[^""]*""", RegexOptions.CultureInvariant);
+    private static readonly Regex TargetPhrase = new(
+        @"\b(?:any target|[Tt]arget [^.,:]*?(?:creature|player|opponent|land|permanent|artifact|enchantment|planeswalker|spell|card)s?(?: (?:you|an opponent) controls?| without flying| with (?:power|toughness|mana value) \d+ or (?:less|greater))?)(?=[ .,]|$)",
+        RegexOptions.CultureInvariant);
+    private static readonly Regex Cycling = new(@"^(?:\w+ )?\w*cycling\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>The restricted targets an activated line prints.</summary>
+    public static IReadOnlyList<string> RestrictedTargets(string line) =>
+        TargetPhrase.Matches(Quoted.Replace(line, "")).Select(m => m.Value.StartsWith('T') ? "t" + m.Value[1..] : m.Value).Where(v => v != "any target" && !PlainTarget.IsMatch(v)).ToList();
+
+    /// <summary>The printed mana, activated and triggered lines missing from
+    /// <paramref name="card"/>, abilities it has more of than it prints, and
+    /// restricted targets no request of its gathers itself.</summary>
+    public static List<string> Missing(ICard card, string oracle)
     {
-        var kinds = Lines(oracle).Select(KindOf).ToList();
+        var lines = Lines(oracle);
+        var kinds = lines.Select(KindOf).ToList();
         var mana = card.Abilities.OfType<IManaAbility>().Count();
-        var activated = card.Abilities.OfType<IActivatedAbility>().Count(a => a is not IManaAbility);
+        var activated = card.Abilities.OfType<IActivatedAbility>().Where(a => a is not IManaAbility).ToList();
         var triggered = card.Abilities.OfType<ITriggeredAbility>().Count();
         var missing = new List<string>();
         if (kinds.Contains(LineKind.Mana) && mana == 0) missing.Add("no mana ability");
         var act = kinds.Count(k => k == LineKind.Activated);
-        if (activated < act) missing.Add($"{activated} activated abilities, prints {act}");
+        // A cycling keyword is an activated ability from the hand (CR 702.29a).
+        var fromKeywords = lines.Count(l => KindOf(l) == LineKind.Keyword && Cycling.IsMatch(AbilityWord.Replace(l, "")));
+        if (activated.Count < act) missing.Add($"{activated.Count} activated abilities, prints {act}");
+        if (activated.Count > act + fromKeywords) missing.Add($"{activated.Count} activated abilities, prints {act + fromKeywords} (a duplicate)");
         var trig = kinds.Count(k => k == LineKind.Triggered);
         if (triggered < trig) missing.Add($"{triggered} triggered abilities, prints {trig}");
+        if (triggered > trig && !TriggersForPrintedRules.ContainsKey(card.Name))
+            missing.Add($"{triggered} triggered abilities, prints {trig} (a duplicate)");
+        var gathering = activated.OfType<ActivatedAbility>()
+            .SelectMany(a => a.TargetRequests)
+            .Count(r => r.CandidateGatherer is not null || r.RebindableGatherer is not null);
+        var restricted = lines.Where(l => KindOf(l) == LineKind.Activated).SelectMany(RestrictedTargets)
+            .Where(r => !RestrictionsReadFromTheDescription.Contains(r)).ToList();
+        if (restricted.Count > gathering)
+            missing.Add($"prints {string.Join(", ", restricted.Select(r => $"\"{r}\""))}; {gathering} target request(s) gather their own candidates");
         return missing;
     }
 
@@ -141,14 +196,43 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
         {
             oracle.Should().ContainKey(name, "a listed land is an implemented land");
             ImplementedCardNames.HasRealFactory(name).Should().BeTrue($"{name} has a definition to build it");
-            var owner = new Majik.Core.Players.Player("Alice");
-            var shell = DeckCardShellBuilder.Build(Repo.GetByName(name)!);
-            var fromText = DeckCardBuilder.BuildFromShell(shell, owner, Repo, new Majik.Core.Effects.ReplacementBus(),
-                new Majik.Core.Effects.ContinuousEffectsService(), routeThroughNamedFactories: false);
-            if (Missing(fromText, oracle[name]).Count == 0 && !Lines(oracle[name]).Any(l => PainRider.IsMatch(l))) stale.Add(name);
+            // #4131 review — in a real game, built from its text.
+            using var _ = LandsBuiltByDefinition.BuildFromTextFor(name);
+            var t = LiveTable.Create(new Seat(Battlefield: [name]), new Seat());
+            var fromText = t.In(t.Alice, ZoneType.Battlefield, name);
+            if (Missing(fromText, oracle[name]).Count == 0 && !Lines(oracle[name]).Any(l => PainRider.IsMatch(l))
+                && !NeedsItsDefinitionBeyondTheLineCount.ContainsKey(name))
+                stale.Add(name);
         }
-        stale.Should().BeEmpty("a land whose text binds every printed line is built from its text: remove it from LandsBuiltByDefinition");
+        stale.Should().BeEmpty("a land whose text binds every printed line in a real game is built from its text: remove it from LandsBuiltByDefinition");
+        NeedsItsDefinitionBeyondTheLineCount.Keys.Should().BeSubsetOf(LandsBuiltByDefinition.Names, "the list only shrinks");
     }
+
+    /// <summary>Listed lands whose text, in a real game, binds an ability for
+    /// every printed line, so the line count cannot show why they are listed.
+    /// Each needs a real-game test of the line that fails when the land is
+    /// built from its text (#4205). Shrink-only.</summary>
+    private static readonly Dictionary<string, string> NeedsItsDefinitionBeyondTheLineCount = new(StringComparer.Ordinal)
+    {
+        ["Blast Zone"] = "#4205",
+        ["Castle Embereth"] = "#4205",
+        ["Cori Mountain Monastery"] = "#4205",
+        ["Dwarven Mine"] = "#4205",
+        ["Emeria, the Sky Ruin"] = "#4205",
+        ["Fields of Strife"] = "#4205",
+        ["Flagstones of Trokair"] = "#4205",
+        ["Fountainport"] = "#4205",
+        ["Gingerbread Cabin"] = "#4205",
+        ["Idyllic Grange"] = "#4205",
+        ["Maestros Theater"] = "#4205",
+        ["Mirrorpool"] = "#4205",
+        ["Monumental Henge"] = "#4205",
+        ["Scrying Sheets"] = "#4205",
+        ["Shifting Woodland"] = "#4205",
+        ["Sinister Hideout"] = "#4205",
+        ["Spectacle Summit"] = "#4205",
+        ["Ugin's Labyrinth"] = "#4205",
+    };
 
     /// <summary>Factories whose fuller overload takes something no game service
     /// supplies. Each is a known gap with its issue; the list only shrinks.</summary>
@@ -410,4 +494,95 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
     [InlineData("This land enters tapped unless you control a Swamp.", false)]
     public void AnUnconditionalEntersTappedLine_IsRecognised(string line, bool unconditional) =>
         UnconditionalEntersTapped.IsMatch(line).Should().Be(unconditional);
+
+    // ---- The guard proves itself on mutants (#4131 review 7) ----
+
+    private static Land Mutant(params IAbility[] abilities)
+    {
+        var owner = new Majik.Core.Players.Player("Alice");
+        var land = new Land("Mutant");
+        land.SetOwner(owner);
+        land.SetController(owner);
+        foreach (var a in abilities) land.AddAbility(a);
+        return land;
+    }
+
+    private static ActivatedAbility SacDraw(Land land, TargetRequest? target = null) =>
+        new(land, land.Owner!,
+            costs: new Majik.Core.Costs.ICost[] { new Majik.Core.Costs.ManaCostCost("1"), Majik.Core.Costs.AdditionalCost.Tap(land) },
+            effects: new IEffect[] { new Effect("x", () => { }) },
+            targetRequests: target is null ? null : new[] { target });
+
+    private const string HorizonText = "{T}, Pay 1 life: Add {R} or {W}.\n{1}, {T}, Sacrifice this land: Draw a card.";
+
+    [Fact]
+    public void TheGuard_CatchesASecondAbilityForOneLine()
+    {
+        var land = Mutant();
+        land.AddAbility(new ManaAbility(land, land.Owner!, Majik.Core.ValueObjects.ManaCost.Parse("R")));
+        land.AddAbility(SacDraw(land));
+        Missing(land, HorizonText).Should().BeEmpty("one printed line, one ability");
+        land.AddAbility(SacDraw(land));
+        Missing(land, HorizonText).Should().ContainSingle().Which.Should().Contain("a duplicate");
+    }
+
+    [Fact]
+    public void TheGuard_CatchesARestrictedTargetGatheredByDescriptionOnly()
+    {
+        const string text = "{T}: Add {C}.\n{T}, Sacrifice this land: Target attacking creature without flying gets -1/-2 until end of turn.";
+        var land = Mutant();
+        land.AddAbility(new ManaAbility(land, land.Owner!, Majik.Core.ValueObjects.ManaCost.Parse("C")));
+        land.AddAbility(SacDraw(land, new TargetRequest("target attacking creature without flying", 1, 1, Array.Empty<object>())));
+        Missing(land, text).Should().ContainSingle().Which.Should().Contain("target attacking creature without flying");
+
+        var gathered = Mutant();
+        gathered.AddAbility(new ManaAbility(gathered, gathered.Owner!, Majik.Core.ValueObjects.ManaCost.Parse("C")));
+        gathered.AddAbility(SacDraw(gathered, new TargetRequest("target attacking creature without flying", 1, 1, Array.Empty<object>(),
+            CandidateGatherer: _ => Array.Empty<object>())));
+        Missing(gathered, text).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("{T}, Sacrifice this land: Target attacking creature without flying gets -1/-2 until end of turn.", "target attacking creature without flying")]
+    [InlineData("{1}: Target Blinkmoth creature gets +1/+1 until end of turn.", "target Blinkmoth creature")]
+    [InlineData("{2}{B}{B}, {T}, Sacrifice a Desert: Put two -1/-1 counters on target creature an opponent controls.", null)]
+    [InlineData("{2}{C}, {T}, Sacrifice this land: Copy target instant or sorcery spell you control.", null)]
+    [InlineData("{T}: This land deals 1 damage to any target.", null)]
+    [InlineData("{3}{B}: Until end of turn, this land becomes a 3/3 creature with \"Whenever this creature attacks, exile target card from defending player's graveyard.\"", null)]
+    public void ARestrictedTarget_IsRead(string line, string? restricted) =>
+        RestrictedTargets(line).Should().Equal(restricted is null ? [] : [restricted]);
+
+    /// <summary>Each restriction in <see cref="RestrictionsReadFromTheDescription"/>
+    /// is read by the live pool of the deck-built land's own request: the
+    /// creature that meets it is offered, the one that does not is not.</summary>
+    [Theory]
+    [InlineData("Escape Tunnel", "target creature with power 2 or less", "Savannah Lions", "Craw Wurm")]
+    [InlineData("Pendelhaven", "target 1/1 creature", "Memnite", "Savannah Lions")]
+    [InlineData("Plaza of Heroes", "target legendary creature", "Isamaru, Hound of Konda", "Savannah Lions")]
+    [InlineData("Shizo, Death's Storehouse", "target legendary creature", "Isamaru, Hound of Konda", "Savannah Lions")]
+    [InlineData("Mishra's Factory", "target Assembly-Worker creature", null, "Savannah Lions")]
+    public void ARestrictionReadFromTheDescription_OffersOnlyWhatItNames(string land, string restriction, string? meets, string fails)
+    {
+        RestrictionsReadFromTheDescription.Should().Contain(restriction);
+        var t = LiveTable.Create(new Seat(Battlefield: [land]), new Seat(Battlefield: meets is null ? [fails] : [meets, fails]));
+        var card = t.In(t.Alice, ZoneType.Battlefield, land);
+        Creature yes;
+        if (meets is null)
+        {
+            yes = new Creature("Worker", "", 2, 2, null, new[] { Majik.Core.Cards.Types.CardSubtype.AssemblyWorker });
+            yes.SetOwner(t.Bob);
+            yes.SetController(t.Bob);
+            t.Bob.Zones.Battlefield.AddCard(yes);
+            yes.SetZone(ZoneType.Battlefield);
+        }
+        else yes = (Creature)t.In(t.Bob, ZoneType.Battlefield, meets);
+        var no = t.In(t.Bob, ZoneType.Battlefield, fails);
+        var request = card.Abilities.OfType<ActivatedAbility>().SelectMany(a => a.TargetRequests)
+            .Single(r => r.Description.Contains(restriction[7..], StringComparison.OrdinalIgnoreCase));
+        var ctx = new Majik.Core.Game.GameContext(t.Alice, [t.Alice, t.Bob], t.Alice, 1,
+            Majik.Core.StateMachine.StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+        var pool = Majik.Core.Targeting.TargetCollection.ResolveLivePool(request, ctx, synthesizeWhenEmpty: true);
+        pool.Should().Contain(yes, $"{yes.Name} meets \"{restriction}\"");
+        pool.Should().NotContain(no, $"{no.Name} does not meet \"{restriction}\"");
+    }
 }
