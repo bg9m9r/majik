@@ -258,6 +258,8 @@ public class UnimplementedCardsTests
         "Mishra's Bauble",       // the draw is at the next upkeep, after the one-turn position
         "Mistrise Village",      // "can't be countered" on the next spell: no change visible
         "Ranger-Captain of Eos", // "can't cast noncreature spells this turn": no change visible
+        "Spymaster's Vault",     // connives X = creatures that died this turn: none did in the position (#4104)
+        "Ugin's Labyrinth",      // returns the imprinted card: nothing imprinted in the position (#4104)
         "Welding Jar",           // a regeneration shield: no change visible
     ];
 

@@ -4,7 +4,7 @@ Affinity	main	Claws of Gix	3	works
 Affinity	main	Emry, Lurker of the Loch	1	works	
 Affinity	main	Engineered Explosives	4	cannot tell	line 1 Sunburst
 Affinity	main	Fiery Islet	4	works	
-Affinity	main	Galvanic Blast	1	cannot be cast	not playable: Galvanic Blast is not implemented in full: bound by a template that drops "~ deals 4 damage instead if you control three or more artifacts." (#3991).
+Affinity	main	Galvanic Blast	1	cannot be cast	not playable: Galvanic Blast is not implemented in full: bound by a template that drops "~ deals 4 damage instead if you control three or more artifacts." (#4232).
 Affinity	main	Island	2	works	
 Affinity	main	Kappa Cannoneer	4	cannot tell	line 1 Improvise; line 2 Ward
 Affinity	main	Krang, Master Mind	1	cannot be cast	not playable: Krang, Master Mind is not implemented in full: "Krang gets +1/+0 for each other artifact you control." is not run (#4161).
@@ -24,7 +24,7 @@ Affinity	main	Weapons Manufacturing	4	works
 Affinity	main	Welding Jar	2	missing ability	line 1 Sacrifice this artifact: Regenerate target artifact.
 Affinity	sideboard	Ceremonious Rejection	2	works	
 Affinity	sideboard	Dispel	1	works	
-Affinity	sideboard	Galvanic Blast	2	cannot be cast	not playable: Galvanic Blast is not implemented in full: bound by a template that drops "~ deals 4 damage instead if you control three or more artifacts." (#3991).
+Affinity	sideboard	Galvanic Blast	2	cannot be cast	not playable: Galvanic Blast is not implemented in full: bound by a template that drops "~ deals 4 damage instead if you control three or more artifacts." (#4232).
 Affinity	sideboard	Hurkyl's Recall	2	works	
 Affinity	sideboard	Metallic Rebuke	2	cannot tell	line 1 Improvise
 Affinity	sideboard	Soul-Guide Lantern	2	cannot tell	line 3 {1}, {T}, Sacrifice this artifact: Draw a card.
@@ -169,7 +169,7 @@ BorosEnergy	main	Seasoned Pyromancer	2	works
 BorosEnergy	main	Solitude	1	works	
 BorosEnergy	main	Static Prison	1	works	
 BorosEnergy	main	The Legend of Roku	1	cannot tell	line 1 (no oracle text in the card data)
-BorosEnergy	main	Thraben Charm	2	cannot be cast	not playable: Thraben Charm is not implemented in full: bound by a template that drops "• ~ deals damage equal to twice the number of creatures you control to target creature … • Exile any number of target players' graveyards" (#3991).
+BorosEnergy	main	Thraben Charm	2	cannot be cast	not playable: Thraben Charm is not implemented in full: bound by a template that drops "• ~ deals damage equal to twice the number of creatures you control to target creature … • Exile any number of target players' graveyards" (#4233).
 BorosEnergy	main	Voice of Victory	2	cannot tell	line 1 Mobilize; line 2 Your opponents can't cast spells during your turn.
 BorosEnergy	main	Windswept Heath	2	works	
 BorosEnergy	sideboard	Brotherhood's End	2	works	
@@ -189,7 +189,7 @@ BorosLandDestruction	main	Goblin Dark-Dwellers	2	works
 BorosLandDestruction	main	Inspiring Vantage	4	works	
 BorosLandDestruction	main	Lightning Bolt	4	works	
 BorosLandDestruction	main	Magus of the Moon	2	cannot tell	line 1 Nonbasic lands are Mountains.
-BorosLandDestruction	main	Molten Rain	4	cannot be cast	not playable: Molten Rain is not implemented in full: bound by a template that drops "If that land was nonbasic, ~ deals 2 damage to the land's controller." (#3991).
+BorosLandDestruction	main	Molten Rain	4	cannot be cast	not playable: Molten Rain is not implemented in full: bound by a template that drops "If that land was nonbasic, ~ deals 2 damage to the land's controller." (#4237).
 BorosLandDestruction	main	Mountain	4	works	
 BorosLandDestruction	main	Nahiri, the Harbinger	2	works	
 BorosLandDestruction	main	Pillage	2	works	
@@ -354,7 +354,7 @@ EldraziRamp	main	Stomping Ground	1	works
 EldraziRamp	main	Talisman of Impulse	4	works	
 EldraziRamp	main	Ugin's Labyrinth	4	missing ability	line 3 {T}: Return the exiled card to its owner's hand.
 EldraziRamp	main	Ugin, Eye of the Storms	1	works	
-EldraziRamp	main	Utopia Sprawl	4	cannot be cast	not playable: Utopia Sprawl is not implemented in full: an Aura cast is not attached to its target (#3851).
+EldraziRamp	main	Utopia Sprawl	4	cannot be cast	not playable: Utopia Sprawl is not implemented in full: an Aura cast is not attached to its target (#4191).
 EldraziRamp	main	Verdant Catacombs	2	works	
 EldraziRamp	main	Wooded Foothills	3	works	
 EldraziRamp	main	World Breaker	2	cannot be cast	not playable: World Breaker is not implemented in full: "{2}{C}, Sacrifice a land: Return this card from your graveyard to your hand." is not run (#4021).
@@ -566,11 +566,11 @@ MonoBlackMidrange	main	Fell the Profane	4	cannot tell	line 1 (no oracle text in 
 MonoBlackMidrange	main	Force of Despair	3	cast changes nothing	resolved with no change to the game
 MonoBlackMidrange	main	Graveyard Trespasser	2	cannot tell	line 1 (no oracle text in the card data)
 MonoBlackMidrange	main	Inquisition of Kozilek	2	works	
-MonoBlackMidrange	main	March of Wretched Sorrow	3	cannot be cast	not playable: March of Wretched Sorrow is not implemented in full: bound by a template that drops "As an additional cost to cast this spell, you may exile any number of black cards from your hand. … This spell costs {2} less to cast for each card exiled this way. ~ … or planeswalker and you gain X life." (#3991).
+MonoBlackMidrange	main	March of Wretched Sorrow	3	cannot be cast	not playable: March of Wretched Sorrow is not implemented in full: bound by a template that drops "As an additional cost to cast this spell, you may exile any number of black cards from your hand. … This spell costs {2} less to cast for each card exiled this way. ~ … or planeswalker and you gain X life." (#4236).
 MonoBlackMidrange	main	Necrodominance	4	cannot tell	line 4 If a card or token would be put into your graveyard from ...
 MonoBlackMidrange	main	Orcish Bowmasters	4	works	
 MonoBlackMidrange	main	Sheoldred, the Apocalypse	4	cannot tell	line 3 Whenever an opponent draws a card, they lose 2 life.
-MonoBlackMidrange	main	Soul Spike	4	cannot be cast	not playable: Soul Spike is not implemented in full: bound by a template that drops "You may exile two black cards from your hand rather than pay this spell's mana cost. ~ … and you gain 4 life." (#3991).
+MonoBlackMidrange	main	Soul Spike	4	cannot be cast	not playable: Soul Spike is not implemented in full: bound by a template that drops "You may exile two black cards from your hand rather than pay this spell's mana cost. ~ … and you gain 4 life." (#4236).
 MonoBlackMidrange	main	Swamp	13	works	
 MonoBlackMidrange	main	Thoughtseize	4	works	
 MonoBlackMidrange	sideboard	Damping Sphere	1	cannot tell	line 1 If a land is tapped for two or more mana, it produces {C}...; line 2 Each spell a player casts costs {1} more to cast for each...
@@ -616,7 +616,7 @@ Prowess	main	Dragon's Rage Channeler	4	works
 Prowess	main	Expressive Iteration	3	cannot be cast	not playable: Expressive Iteration is not implemented in full: bound by a template that drops "You may play the exiled card this turn." (#3942).
 Prowess	main	Faithless Looting	2	cannot be cast	not playable: Faithless Looting is not implemented in full: bound by a template that drops "then discard two cards." (#3936).
 Prowess	main	Fiery Islet	2	works	
-Prowess	main	Lava Dart	4	partial	bound by a template that drops "Flashback—Sacrifice a Mountain." (#3991)
+Prowess	main	Lava Dart	4	partial	bound by a template that drops "Flashback—Sacrifice a Mountain." (#4236)
 Prowess	main	Lightning Bolt	4	works	
 Prowess	main	Mishra's Bauble	4	missing ability	line 1 {T}, Sacrifice this artifact: Look at the top card of tar...
 Prowess	main	Monastery Swiftspear	4	works	

@@ -223,7 +223,7 @@ public sealed class AutoPaySacrificeSourcesInAGameTests
         treasure.Zone.Should().NotBe(ZoneType.Battlefield, "the Treasure paid half of the tax");
     }
 
-    [Fact(Skip = "Not playable until #3991: Collective Defiance's template drops two of its modes (#4156)")]
+    [Fact(Skip = "Not playable until #4233: Collective Defiance's template drops two of its modes (#4156)")]
     public async Task EscalatesExtraMana_PayableOnlyWithATreasure_IsPaid()
     {
         var t = LiveTable.Create(

@@ -178,7 +178,7 @@ public sealed class BotCastsWhatTheEngineOffersTests
     /// every X spell was reversed at payment. X is now the largest the cost
     /// can be paid with (CR 107.3a). Wrath of the Skies {X}{W}{W}, Green
     /// Sun's Zenith {X}{G}, Blaze {X}{R} (March of Wretched Sorrow {X}{B} is not
-    /// playable until #3991, #4156).
+    /// playable until #4236, #4156).
     /// </summary>
     [Theory]
     [InlineData("Green Sun's Zenith", "Forest", "Grizzly Bears")]
