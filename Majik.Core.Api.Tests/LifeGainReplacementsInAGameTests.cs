@@ -170,6 +170,25 @@ public partial class FactorySpellsInAGameTests
         Registered(alice.Replacements).Should().Be(1, "it registered on the simulated game's bus");
     }
 
+    /// <summary>A simulated copy of the game sees the battlefield's "players
+    /// can't gain life" statics through its own bus, so the bot's search plays
+    /// the same rules as the game.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASimulatedGame_SeesTheBattlefieldsCantGainLife(bool ferocidon)
+    {
+        var t = Build(new Seat { Battlefield = ferocidon ? ["Rampaging Ferocidon"] : [] }, new Seat());
+        var sandbox = Majik.Core.Simulation.SandboxGame.From(
+            new[] { t.Alice, t.Bob }, new Majik.Core.Random.GameRandom(1), _ => null!);
+        var bob = sandbox.State.Players.Single(p => p.Id == t.Bob.Id);
+
+        bob.GainLife(3);
+
+        bob.LifeTotal.Should().Be(ferocidon ? 20 : 23);
+        t.Bob.LifeTotal.Should().Be(20, "the live game is untouched");
+    }
+
     // ---------------------------------------------------------------- Boon Reflection
 
     [Theory]
