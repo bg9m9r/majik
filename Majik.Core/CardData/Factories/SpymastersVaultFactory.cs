@@ -192,7 +192,12 @@ public static class SpymastersVaultFactory
                         .OfType<Creature>()
                         .Cast<object>()
                         .ToList()),
-            });
+            })
+        {
+            // CR 701.50 — conniving 0 draws, discards and counts nothing: X
+            // is the number of creatures that died this turn.
+            WouldChangeSomething = g => g.TurnState is not { } turn || turn.CreaturesDiedThisTurn > 0,
+        };
 
         land.AddAbility(ability);
 

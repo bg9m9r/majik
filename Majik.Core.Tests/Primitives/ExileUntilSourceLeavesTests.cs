@@ -126,8 +126,10 @@ public sealed class ExileUntilSourceLeavesTests
         _triggers.PutPendingTriggersOnStack(_alice);
         _stack.Count.Should().Be(2, "both firings are on the stack");
 
-        _stack.Pop().Should().BeSameAs(enters);
-        until.CanExile(enters).Should().BeTrue("the newer firing triggered for the object now on the battlefield");
+        // #4130 — the second firing is its own stack object (CR 603.3, 113.7a).
+        var newer = _stack.Pop().Should().BeOfType<TriggeredAbility>().Subject;
+        newer.Should().NotBeSameAs(enters);
+        until.CanExile(newer).Should().BeTrue("the newer firing triggered for the object now on the battlefield");
         _stack.Pop().Should().BeSameAs(enters);
         until.CanExile(enters).Should().BeFalse("the older firing triggered for the object that left (CR 400.7)");
         until.Exile(enters, bears).Should().BeFalse();
@@ -153,8 +155,11 @@ public sealed class ExileUntilSourceLeavesTests
         _stack.Remove(entries[removed]).Should().BeTrue();
 
         _stack.GetEntryIds().Should().Equal(kept.Id);
-        _stack.Pop().Should().BeSameAs(enters);
-        until.CanExile(enters).Should().Be(otherExiles);
+        // #4130 — each firing is its own stack object (CR 603.3, 113.7a): the
+        // older firing is the registered ability, the newer one its copy.
+        var remaining = _stack.Pop().Should().BeOfType<TriggeredAbility>().Subject;
+        ReferenceEquals(remaining, enters).Should().Be(removed == 1, "removing the newer firing leaves the older one");
+        until.CanExile(remaining).Should().Be(otherExiles);
     }
 
     [Fact]

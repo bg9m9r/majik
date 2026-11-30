@@ -95,7 +95,6 @@ public sealed class SacrificeChoiceCostGuardTests
         ["Sai, Master Thopterist"] = "#4015: sacrifices two artifacts; multi-permanent costs do not ask yet",
         ["Ifnir Deadlands"] = "#4021: the printed Desert-sacrifice ability is not built",
         ["Shefet Dunes"] = "#4021: the printed Desert-sacrifice ability is not built",
-        ["Scavenger Grounds"] = "#4021: the printed Desert-sacrifice ability is not built",
         ["Lonis, Cryptozoologist"] = "#4021: the printed Clue-sacrifice ability is not built",
         ["World Breaker"] = "#4021: the graveyard ability is built with other text, without its land sacrifice",
     };

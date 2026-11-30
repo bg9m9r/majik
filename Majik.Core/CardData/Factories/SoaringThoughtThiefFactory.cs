@@ -67,7 +67,7 @@ namespace Majik.Core.CardData.Factories;
 public static class SoaringThoughtThiefFactory
 {
     public const string CardName = "Soaring Thought-Thief";
-    public const string PrintedManaCost = "{1}{U}";
+    public const string PrintedManaCost = "{U}{B}";
     public const int Power = 1;
     public const int Toughness = 3;
 

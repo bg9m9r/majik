@@ -225,6 +225,18 @@ public class ActivatedAbility : IActivatedAbility
     /// </summary>
     public Majik.Core.Zones.ZoneType? ActivatedFrom { get; init; }
 
+    /// <summary>
+    /// #3981 — what the ability's resolution acts on, for a player choosing
+    /// whether to activate it: false when resolving it now would change
+    /// nothing (Ugin's Labyrinth's "return the exiled card" with nothing
+    /// exiled; Spymaster's Vault's connive X with X = 0). It is not a rule:
+    /// the ability stays legal to activate (CR 602.2), and null means it acts
+    /// on something whenever it is activated. The bot does not propose an
+    /// activation for which it returns false (the full-game gate's no-change
+    /// rule, applied before choosing).
+    /// </summary>
+    public Func<GameContext, bool>? WouldChangeSomething { get; init; }
+
     public ActivatedAbility(
         object source,
         Player controller,

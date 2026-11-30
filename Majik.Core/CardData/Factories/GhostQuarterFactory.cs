@@ -136,12 +136,12 @@ public static class GhostQuarterFactory
                 // accepts Tutor-tagged prompts (free basic land is strict
                 // upside), preserving the auto-accept posture for
                 // agentless test paths.
-                var agent = ctx.Agent ?? AgentRegistry.Get(destroyedController);
+                var agent = ctx.AgentFor(destroyedController);
                 if (agent != null)
                 {
-                    var yes = (await agent.ChooseYesNoAsync(
+                    var yes = (await agent.ChooseOptionalAsync(
                         "Search your library for a basic land card?",
-                        BotIntent.Tutor).ConfigureAwait(false));
+                        BotIntent.Tutor, CardName).ConfigureAwait(false));
                     if (!yes)
                     {
                         // CR 701.20a — even when the player declines the

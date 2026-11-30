@@ -26,11 +26,11 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 | Belcher | 24 | 11 | 3 | 10 | no |
 | Boros Energy | 35 | 21 | 4 | 10 | no |
 | Boros Land Destruction | 28 | 20 | 2 | 6 | no |
-| Burn | 28 | 26 | 0 | 2 | no |
+| Burn | 28 | 25 | 0 | 3 | no |
 | Dimir Midrange | 32 | 23 | 5 | 4 | no |
 | Domain Zoo | 32 | 24 | 5 | 3 | no |
 | Eldrazi Broodscale | 26 | 18 | 1 | 7 | no |
-| Eldrazi Ramp | 33 | 20 | 5 | 8 | no |
+| Eldrazi Ramp | 33 | 21 | 6 | 6 | no |
 | Eldrazi Tron | 29 | 19 | 1 | 9 | no |
 | Esper Blink | 30 | 21 | 3 | 6 | no |
 | Goryo's Vengeance | 31 | 27 | 3 | 1 | no |
@@ -43,6 +43,6 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 | Rhinos | 31 | 25 | 2 | 4 | no |
 | Ruby Storm | 33 | 20 | 7 | 6 | no |
 | Sultai Midrange | 27 | 21 | 2 | 4 | no |
-| Yawgmoth | 30 | 26 | 0 | 4 | no |
+| Yawgmoth | 30 | 26 | 1 | 3 | no |
 
 Counts are distinct cards (main deck and sideboard together), not copies.

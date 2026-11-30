@@ -137,9 +137,9 @@ public static class OvalchaseDaredevilFactory
                 // (legacy posture, same as the Squee / Bloodghast returns).
                 if (agent != null)
                 {
-                    var yes = await agent.ChooseYesNoAsync(
+                    var yes = await agent.ChooseOptionalAsync(
                         "Return Ovalchase Daredevil from your graveyard to your hand?",
-                        BotIntent.Reanimate | BotIntent.CardAdvantage).ConfigureAwait(false);
+                        BotIntent.Reanimate | BotIntent.CardAdvantage, CardName).ConfigureAwait(false);
                     if (!yes) return;
                 }
 

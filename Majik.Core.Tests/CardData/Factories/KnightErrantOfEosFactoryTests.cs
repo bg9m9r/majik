@@ -37,12 +37,12 @@ public class KnightErrantOfEosFactoryTests
         ResolutionContext.For(controller, agent: null, game: null, chosenTargets: null);
 
     [Fact]
-    public void KnightErrant_IsCreature_ElfKnight_4_4_AtCost3GW()
+    public void KnightErrant_IsCreature_ElfKnight_4_4_AtCost4W()
     {
         var c = KnightErrantOfEosFactory.Create(_alice);
 
         c.Name.Should().Be("Knight-Errant of Eos");
-        c.ManaCost.Should().Be("{3}{G}{W}");
+        c.ManaCost.Should().Be("{4}{W}");
         c.HasType(CardType.Creature).Should().BeTrue();
         c.HasSubtype(CardSubtype.Human).Should().BeTrue();
         c.HasSubtype(CardSubtype.Knight).Should().BeTrue();
