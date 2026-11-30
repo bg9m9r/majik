@@ -61,10 +61,6 @@ public static class NoMoreLiesFactory
     public const string CardName = "No More Lies";
     public const string Slug = "no-more-lies";
 
-    /// <summary>Pay-or-counter rider (CR 118.4 — "unless its controller pays
-    /// {3}").</summary>
-    public const int UnlessPayGeneric = 3;
-
     /// <summary>
     /// Construct No More Lies as an Instant card with owner / controller wired.
     /// The resolve-time SpellDefinition (counter-unless-pay-{3}, exile if
@@ -98,11 +94,14 @@ public static class NoMoreLiesFactory
     /// Null in pure-shape tests; the effect becomes a no-op.</param>
     public static SpellDefinition BuildSpellDefinition(
         Func<object, object> targetResolver,
-        Majik.Core.Stack.Stack? stack)
+        Majik.Core.Stack.Stack? stack,
+        int? unlessPay = null)
     {
+        // The amount is the printed one (CR 118.12), read from the text (#3952).
+        var amount = unlessPay ?? Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterUnlessPayTemplate.PrintedAmountOf(CardName);
         ArgumentNullException.ThrowIfNull(targetResolver);
 
-        var unlessCost = ManaCost.Zero.AddGenericCost(UnlessPayGeneric);
+        var unlessCost = ManaCost.Zero.AddGenericCost(amount);
 
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
@@ -148,5 +147,5 @@ public static class NoMoreLiesFactory
     /// payment (CR 118.3, 605.3a).
     /// </summary>
     public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
-        BuildSpellDefinition(ctx.Resolver, ctx.Stack);
+        BuildSpellDefinition(ctx.Resolver, ctx.Stack, Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterUnlessPayTemplate.PrintedAmount(ctx.Text));
 }

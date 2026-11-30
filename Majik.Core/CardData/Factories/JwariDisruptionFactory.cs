@@ -78,7 +78,12 @@ public static class JwariDisruptionFactory
     public const string CardName = "Jwari Disruption";
     public const string BackName = "Jwari Ruins";
 
-    /// <summary>Pay-or-counter rider (CR 118.4 — "unless its controller pays {1}").</summary>
+    /// <summary>Pay-or-counter rider (CR 118.4 — "unless its controller pays {1}").
+    /// The one counter-unless definition that states its amount (#3952): the
+    /// card data holds no printed text for a modal double-faced card's faces
+    /// ("Jwari Disruption // Jwari Ruins" has none), so there is no text to
+    /// read it from. Every other counter-unless definition reads it
+    /// (<see cref="SpellTemplates.Templates.Counter.CounterUnlessPayTemplate.PrintedAmount"/>).</summary>
     public const int UnlessPayGeneric = 1;
 
     /// <summary>

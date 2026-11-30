@@ -167,7 +167,7 @@ public static class IzzetCharmFactory
             // CR 118.4 — "unless its controller pays {2}": v1 auto-resolves.
             // If the target's controller has {2} in pool they pay and
             // the counter no-ops (same posture as DazeFactory / Mana Leak).
-            if (await Majik.Core.Primitives.PayUnlessCounterRider.TryPayUnlessAsync(spell, ManaCost.Zero.AddGenericCost(2), rc))
+            if (await Majik.Core.Primitives.PayUnlessCounterRider.TryPayUnlessAsync(spell, ManaCost.Zero.AddGenericCost(Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterUnlessPayTemplate.PrintedAmountOf(CardName)), rc))
             {
                 return;
             }

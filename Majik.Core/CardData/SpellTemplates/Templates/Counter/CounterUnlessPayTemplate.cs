@@ -14,6 +14,49 @@ public sealed class CounterUnlessPayTemplate : ISpellTemplate
         @"counter\s+target\s+(?<qualifier>noncreature\s+|creature\s+)?spell\s+unless\s+its\s+controller\s+pays\s+\{?(?<n>\d+)\}?",
         RegexOptions.IgnoreCase);
 
+    // "... unless its controller pays {N}": the printed amount. The one reader
+    // of it, shared by this template and every named counter-unless
+    // definition (#3952), so no definition states its own amount.
+    private static readonly Regex Amount = new(
+        @"unless\s+its\s+controller\s+pays\s+\{?(?<n>\d+)\}?",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// The generic amount printed in "... unless its controller pays {N}" in
+    /// <paramref name="text"/> (CR 118.12). Throws when the text states no
+    /// such amount: a definition that asks a payment its text does not print
+    /// is a defect, not a default.
+    /// </summary>
+    public static int PrintedAmount(string? text)
+    {
+        var m = Amount.Match(text ?? string.Empty);
+        if (!m.Success)
+            throw new InvalidOperationException($"the text states no \"unless its controller pays {{N}}\" amount: \"{text}\"");
+        return int.Parse(m.Groups["n"].Value, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// <see cref="PrintedAmount(string?)"/> read from <paramref name="cardName"/>'s
+    /// printed text in the card data: for a definition built outside a cast
+    /// (a unit test calling a factory's builder), so it asks the same amount
+    /// as the one a real game builds from the text.
+    /// </summary>
+    public static int PrintedAmountOf(string cardName) =>
+        PrintedAmount(PrintedCardText.Of(cardName));
+
+    /// <summary>
+    /// Every "... unless its controller pays {N}" amount in <paramref name="cardName"/>'s
+    /// printed text, in printed order (Dazzling Denial: {2}, then {4} with a Bird).
+    /// </summary>
+    public static IReadOnlyList<int> PrintedAmountsOf(string cardName)
+    {
+        var text = PrintedCardText.Of(cardName);
+        var all = Amount.Matches(text)
+            .Select(m => int.Parse(m.Groups["n"].Value, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        if (all.Count == 0) PrintedAmount(text); // throws with the text
+        return all;
+    }
+
     public int Priority => 100;
     public string Name => "CounterUnlessPay";
     public BotIntent Intent => BotIntent.Counter;
@@ -37,7 +80,7 @@ public sealed class CounterUnlessPayTemplate : ISpellTemplate
             : string.Empty;
         var result = new Dictionary<string, string>
         {
-            ["n"] = m.Groups["n"].Value,
+            ["n"] = PrintedAmount(m.Value).ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["q"] = qualifier,
         };
         foreach (var (key, value) in CounterSpellFactory.DestinationParams(oracleText)) result[key] = value;

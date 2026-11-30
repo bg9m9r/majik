@@ -102,7 +102,7 @@ public sealed class ResolutionPaymentClassGuardTests
     };
 
     private static readonly Regex PoolOnly = new(
-        @"\.PayMana\(|ManaPool\.CanPay\(|ManaPool\.Pay\(|new\s+ManaCostCost\([^;]*?\)\.(?:CanPay|Pay)\(|SpendablePool\([^;]*?\)\.(?:CanPay|Pay)\(");
+        @"\.PayMana\(|ManaPool\.CanPay\(|ManaPool\.Pay\(|new\s+(?:[\w.]+\.)?ManaCostCost\([^;]*?\)\.(?:CanPay|Pay)\(|SpendablePool\([^;]*?\)\.(?:CanPay|Pay)\(");
 
     /// <summary>
     /// The class inventory, read from the card data: every implemented card
@@ -145,6 +145,14 @@ public sealed class ResolutionPaymentClassGuardTests
             "a payment asked during resolution goes through ResolutionPayment, never the pool alone (#3952); "
             + "classify any other pool-only site here with its role");
     }
+
+    [Theory]
+    [InlineData("if (!new ManaCostCost(mana).CanPay(payer)) return false;")]
+    [InlineData("if (!new Majik.Core.Costs.ManaCostCost(mana).CanPay(payer)) return false;")]
+    [InlineData("payer.PayMana(cost);")]
+    [InlineData("var ok = Majik.Core.Mana.ManaPool.CanPay(pool, cost);")]
+    public void APoolOnlyPayment_IsRecognised_HoweverItIsQualified(string code) =>
+        PoolOnly.IsMatch(code).Should().BeTrue();
 
     [Fact]
     public void EverySeatThatRendersYesNo_AnswersThePaymentQuestionItself()

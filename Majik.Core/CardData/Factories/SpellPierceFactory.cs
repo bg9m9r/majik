@@ -52,9 +52,6 @@ public static class SpellPierceFactory
     public const string CardName = "Spell Pierce";
     public const string PrintedManaCost = "{U}";
 
-    /// <summary>The {N} the target's controller must pay to avoid the counter.</summary>
-    public const int UnlessPayN = 2;
-
     /// <summary>CardDef DSL — card shape only. Resolve behaviour
     /// (counter target noncreature spell unless pay {2}) is built via
     /// <see cref="BuildDefinition"/>.</summary>
@@ -75,11 +72,14 @@ public static class SpellPierceFactory
     /// spell. Null in pure-shape tests — the effect becomes a no-op.</param>
     public static SpellDefinition BuildDefinition(
         Func<object, object> targetResolver,
-        Majik.Core.Stack.Stack? stack)
+        Majik.Core.Stack.Stack? stack,
+        int? unlessPay = null)
     {
+        // The amount is the printed one (CR 118.12), read from the text (#3952).
+        var amount = unlessPay ?? Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterUnlessPayTemplate.PrintedAmountOf(CardName);
         ArgumentNullException.ThrowIfNull(targetResolver);
 
-        var unlessCost = ManaCost.Zero.AddGenericCost(UnlessPayN);
+        var unlessCost = ManaCost.Zero.AddGenericCost(amount);
 
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
@@ -95,7 +95,7 @@ public static class SpellPierceFactory
                 return new IEffect[]
                 {
                     new Effect(
-                        $"{CardName} — counter target noncreature spell unless its controller pays {{{UnlessPayN}}}",
+                        $"{CardName} — counter target noncreature spell unless its controller pays {{{amount}}}",
                         async rc =>
                         {
                             if (stack == null || resolved is not ISpell spell) return;
@@ -128,5 +128,5 @@ public static class SpellPierceFactory
     /// payment (CR 118.3, 605.3a).
     /// </summary>
     public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
-        BuildDefinition(ctx.Resolver, ctx.Stack);
+        BuildDefinition(ctx.Resolver, ctx.Stack, Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterUnlessPayTemplate.PrintedAmount(ctx.Text));
 }

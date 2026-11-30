@@ -60,7 +60,7 @@ public static class SpellStutterFactory
     /// <summary>The fixed base of the unless-cost, before the per-Faerie
     /// additional {1} (CR — printed "{2} plus an additional {1} for each
     /// Faerie you control").</summary>
-    public const int BaseUnlessPay = 2;
+    public static int BaseUnlessPay => Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterUnlessPayTemplate.PrintedAmountOf(CardName);
 
     /// <summary>Create a Spell Stutter card owned by <paramref name="owner"/>.
     /// Card shape only — call <see cref="BuildSpellDefinition"/> separately to

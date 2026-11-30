@@ -34,11 +34,8 @@ public static class QuenchFactory
     public const string CardName = "Quench";
     public const string PrintedManaCost = "{1}{U}";
 
-    /// <summary>Pay-or-counter rider (CR 118.4 — "unless its controller pays {1}").</summary>
-    public const int UnlessPayGeneric = 1;
-
     /// <summary>CardDef DSL — card shape only. Resolve behaviour
-    /// (counter unless pay {1}) is built via <see cref="BuildSpellDefinition"/>.</summary>
+    /// (counter unless pay the printed {2}) is built via <see cref="BuildSpellDefinition"/>.</summary>
     public static CardDef Define() => CardDef.Instant(CardName, PrintedManaCost);
 
     public static Instant Create(Player owner) =>
@@ -57,8 +54,11 @@ public static class QuenchFactory
     /// <param name="stack">Active stack; required to remove the countered spell.</param>
     public static SpellDefinition BuildSpellDefinition(
         Func<object, object> targetResolver,
-        Majik.Core.Stack.Stack? stack)
+        Majik.Core.Stack.Stack? stack,
+        int? unlessPay = null)
     {
+        // The amount is the printed one (CR 118.12), read from the text (#3952).
+        var amount = unlessPay ?? Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterUnlessPayTemplate.PrintedAmountOf(CardName);
         ArgumentNullException.ThrowIfNull(targetResolver);
 
         return new SpellDefinition(
@@ -74,10 +74,10 @@ public static class QuenchFactory
                     // pay to keep it on the stack; counter on no / can't afford
                     // (CR 701.5). See PayUnlessCounterRider.
                     Majik.Core.Primitives.PayUnlessCounterRider.Build(
-                        $"Quench — counter target spell unless its controller pays {{{UnlessPayGeneric}}}",
+                        $"Quench — counter target spell unless its controller pays {{{amount}}}",
                         stack,
                         () => targetResolver(raw) as ISpell,
-                        unlessPayN: UnlessPayGeneric),
+                        unlessPayN: amount),
                 };
             });
     }
@@ -89,5 +89,5 @@ public static class QuenchFactory
     /// payment (CR 118.3, 605.3a).
     /// </summary>
     public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
-        BuildSpellDefinition(ctx.Resolver, ctx.Stack);
+        BuildSpellDefinition(ctx.Resolver, ctx.Stack, Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterUnlessPayTemplate.PrintedAmount(ctx.Text));
 }

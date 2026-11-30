@@ -164,6 +164,68 @@ public sealed class ResolutionPaymentReachGuardTests
             + $"trace: [{Trace(t)}]");
     }
 
+    // The printed amount, read here independently of the engine's parser.
+    private static readonly System.Text.RegularExpressions.Regex PrintedUnlessPays = new(
+        @"unless its controller pays \{(\d+)\}", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    private static readonly Majik.Core.CardData.EmbeddedCardRepository Printed = new();
+
+    /// <summary>The counter-unless spells with a scenario whose text prints a
+    /// fixed amount ("pays {N}"; Logic Knot's and Spectral Denial's {X} aside).</summary>
+    public static TheoryData<string> CounterUnlessSpells()
+    {
+        var d = new TheoryData<string>();
+        foreach (var c in Scenarios.Keys.OrderBy(k => k, StringComparer.Ordinal))
+        {
+            var text = Printed.GetByName(c)?.OracleText ?? "";
+            if (Printed.GetByName(c)?.TypeLine is { } tl && (tl.Contains("Instant") || tl.Contains("Sorcery"))
+                && PrintedUnlessPays.IsMatch(text))
+                d.Add(c);
+        }
+        return d;
+    }
+
+    /// <summary>
+    /// #3952 — a named counter-unless definition asks exactly the amount its
+    /// card prints (Quench asked {1} for a printed {2}): the payer's question in
+    /// a real game names "pay {N}" with N read from the printed text. In these
+    /// scenarios the caster controls no Faerie or Bird and no creature, so the
+    /// first printed amount is the one that applies.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(CounterUnlessSpells))]
+    public async Task ACounterUnlessSpell_AsksThePrintedAmount_InARealGame(string card)
+    {
+        var printed = int.Parse(PrintedUnlessPays.Match(Printed.GetByName(card)!.OracleText!).Groups[1].Value);
+        var (t, _) = await Scenarios[card]();
+        List<string> asked;
+        lock (t.Prompts)
+            asked = t.Prompts.Where(p => p.PlayerId == t.Alice.Id && p.YesNoView is not null)
+                .Select(p => p.YesNoView!.Question).ToList();
+
+        asked.Should().Contain(q => q.StartsWith($"{card}: pay {{{printed}}} or ", StringComparison.Ordinal),
+            $"{card} prints \"unless its controller pays {{{printed}}}\" (CR 118.12); questions asked: [{string.Join(" | ", asked)}]");
+    }
+
+    /// <summary>An optional payment's question says what the payment buys, as
+    /// printed after "If you do," (not "run its effect").</summary>
+    [Fact]
+    public async Task EldraziObligator_AsksToPay_ForWhatThePaymentBuys()
+    {
+        var (t, _) = await Scenarios["Eldrazi Obligator"]();
+        List<string> asked;
+        lock (t.Prompts)
+            asked = t.Prompts.Where(p => p.PlayerId == t.Alice.Id && p.YesNoView is not null).Select(p => p.YesNoView!.Question).ToList();
+        asked.Should().Contain("Eldrazi Obligator: pay {1}{C} to gain control of target creature until end of turn, untap that creature, and it gains haste until end of turn?");
+    }
+
+    [Fact]
+    public void TheCounterUnlessAmountCheck_CoversEveryFixedAmountSpell()
+    {
+        // Sixteen of the eighteen counter-unless spells print a fixed amount.
+        CounterUnlessSpells().Count.Should().Be(16);
+    }
+
     private static string Trace(LiveTable t)
     {
         List<PromptDto> all;

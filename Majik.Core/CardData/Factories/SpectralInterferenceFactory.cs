@@ -50,9 +50,6 @@ public static class SpectralInterferenceFactory
     public const string Slug = "spectral-interference";
     public const string PrintedManaCost = "{1}{U}";
 
-    /// <summary>Pay-or-counter rider (CR 118.4 — "unless its controller pays {4}").</summary>
-    public const int UnlessPayGeneric = 4;
-
     /// <summary>
     /// Construct Spectral Interference. The card shape (Instant {1}{U}, blue) is
     /// materialized from the embedded JSON definition.
@@ -76,11 +73,14 @@ public static class SpectralInterferenceFactory
     /// <param name="stack">Active stack; required to remove the countered spell.</param>
     public static SpellDefinition BuildSpellDefinition(
         Func<object, object> targetResolver,
-        Majik.Core.Stack.Stack? stack)
+        Majik.Core.Stack.Stack? stack,
+        int? unlessPay = null)
     {
+        // The amount is the printed one (CR 118.12), read from the text (#3952).
+        var amount = unlessPay ?? Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterUnlessPayTemplate.PrintedAmountOf(CardName);
         ArgumentNullException.ThrowIfNull(targetResolver);
 
-        var unlessCost = ManaCost.Zero.AddGenericCost(UnlessPayGeneric);
+        var unlessCost = ManaCost.Zero.AddGenericCost(amount);
 
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
@@ -95,7 +95,7 @@ public static class SpectralInterferenceFactory
                 var resolved = targetResolver(raw);
                 return new IEffect[]
                 {
-                    new Effect("Spectral Interference — counter target artifact or creature spell unless its controller pays {4}", async rc =>
+                    new Effect($"Spectral Interference — counter target artifact or creature spell unless its controller pays {{{amount}}}", async rc =>
                     {
                         if (stack == null || resolved is not ISpell spell) return;
 
@@ -128,5 +128,5 @@ public static class SpectralInterferenceFactory
     /// payment (CR 118.3, 605.3a).
     /// </summary>
     public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
-        BuildSpellDefinition(ctx.Resolver, ctx.Stack);
+        BuildSpellDefinition(ctx.Resolver, ctx.Stack, Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterUnlessPayTemplate.PrintedAmount(ctx.Text));
 }

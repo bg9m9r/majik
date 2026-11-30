@@ -155,7 +155,7 @@ public static class StubbornDenialFactory
                             var paid = willOpponentPay is { } answer
                                 ? answer()
                                 : await Majik.Core.Primitives.PayUnlessCounterRider
-                                    .TryPayUnlessAsync(spell, 1, rc).ConfigureAwait(false);
+                                    .TryPayUnlessAsync(spell, Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterUnlessPayTemplate.PrintedAmountOf(CardName), rc).ConfigureAwait(false);
                             if (paid) return;
                         }
 

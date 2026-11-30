@@ -52,8 +52,11 @@ public static class ManaLeakFactory
     /// <param name="stack">Active stack; required to remove the countered spell.</param>
     public static SpellDefinition BuildDefinition(
         Func<object, object> targetResolver,
-        Majik.Core.Stack.Stack? stack)
+        Majik.Core.Stack.Stack? stack,
+        int? unlessPay = null)
     {
+        // The amount is the printed one (CR 118.12), read from the text (#3952).
+        var amount = unlessPay ?? Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterUnlessPayTemplate.PrintedAmountOf(CardName);
         ArgumentNullException.ThrowIfNull(targetResolver);
 
         return new SpellDefinition(
@@ -69,10 +72,10 @@ public static class ManaLeakFactory
                     // pay {3} to keep it on the stack; counter on no / can't
                     // afford (CR 701.5). See PayUnlessCounterRider.
                     Majik.Core.Primitives.PayUnlessCounterRider.Build(
-                        "Mana Leak — counter target spell unless its controller pays {3}",
+                        $"Mana Leak — counter target spell unless its controller pays {{{amount}}}",
                         stack,
                         () => targetResolver(raw) as ISpell,
-                        unlessPayN: 3),
+                        unlessPayN: amount),
                 };
             });
     }
@@ -84,5 +87,5 @@ public static class ManaLeakFactory
     /// payment (CR 118.3, 605.3a).
     /// </summary>
     public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
-        BuildDefinition(ctx.Resolver, ctx.Stack);
+        BuildDefinition(ctx.Resolver, ctx.Stack, Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterUnlessPayTemplate.PrintedAmount(ctx.Text));
 }
