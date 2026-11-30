@@ -24,14 +24,16 @@ public class DeckValidationTableTests(ITestOutputHelper output)
         // #3538: binding-path proofs (main 63, -19); #3991: Skullcrack line 1 (44, -1).
         // #4118: line 0 of every deck card by the characteristics proof,
         // 18 newly; Wear // Tear's line 0 listed under #4137 (43, -18, +1).
-        ["Burn"] = 26,
+        // #4132: Goblin Guide 1-2, Monastery Swiftspear 1-2, Roiling Vortex 1-2, Kor Firewalker 1 proved (26, -7).
+        ["Burn"] = 19,
         // #3961: Assaultron Invader lines 0-3 proved (71, -4); #3538: seven
         // spell lines proved (67, -7); #3991: Yawgmoth line 1, protection from Humans (60, -1);
         // #3962: Yawgmoth line 3, proliferate (59, -1).
         // #4118: line 0 of every deck card by the characteristics proof,
         // 21 newly; Badgermole Cub (#4128) and Grist (#4171) listed (58, -21).
-        // #4127: Grist line 2, Orcish Bowmasters lines 1 and 2, Malevolent Rumble line 1 proved (37, -4).
-        ["Yawg"] = 33,
+        // #4132: Endurance 1-3, Plague Engineer 1, Thoughtseize 1, Grist 4 proved (37, -6).
+        // #4127: Grist line 2, Orcish Bowmasters lines 1 and 2, Malevolent Rumble line 1 proved (31, -4).
+        ["Yawg"] = 27,
     };
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;

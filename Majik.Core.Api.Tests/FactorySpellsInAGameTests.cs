@@ -366,6 +366,10 @@ public partial class FactorySpellsInAGameTests
                 answer = new ChooseScryCommand(Array.Empty<Guid>(), (p.ScryView ?? Array.Empty<Majik.Core.Api.Dtos.CardSnapshotDto>()).Select(c => c.InstanceId).ToList());
             else if (Expects(nameof(OrderTriggersCommand)))
                 answer = new OrderTriggersCommand(p.TriggerOptions!.Select(o => o.TriggerId).ToList());
+            // #4125 — a combat damage division: the engine's suggestion.
+            else if (Expects(nameof(ChooseDamageDivisionCommand)) && p.DamageDivisionView is { Combat: true } division)
+                answer = new ChooseDamageDivisionCommand(division.Targets
+                    .Select(r => new DamageDivisionAllocationDto(r.TargetId, r.SuggestedAmount ?? 0)).ToList());
             else if (Expects(nameof(PassPriorityCommand)))
             {
                 lock (done)

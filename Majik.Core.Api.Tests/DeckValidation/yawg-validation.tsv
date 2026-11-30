@@ -21,9 +21,9 @@ Dredger's Insight	1	-	Whenever one or more artifact and/or creature cards leave 
 Dredger's Insight	2	-	When this enchantment enters, mill four cards. You may put an artifact, creature, or land card from among the milled cards into your hand.
 Dryad Arbor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land Creature — Forest Dryad 1/1
 Endurance	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G}{G} Creature — Elemental Incarnation 3/4
-Endurance	1	-	Flash
-Endurance	2	-	Reach
-Endurance	3	-	When this creature enters, up to one target player puts all the cards from their graveyard on the bottom of their library in a random order.
+Endurance	1	FactorySpellsInAGameTests.Endurance_Flash_IsCastOnTheOpponentsTurn	Flash
+Endurance	2	FactorySpellsInAGameTests.Endurance_Reach_CanBlockAFlyer_TheBearsCannot	Reach
+Endurance	3	FactorySpellsInAGameTests.Endurance_Enters_TheTargetPlayersGraveyard_GoesToTheBottomOfTheirLibrary, FactorySpellsInAGameTests.Endurance_Enters_UpToOne_NoTarget_MovesNothing	When this creature enters, up to one target player puts all the cards from their graveyard on the bottom of their library in a random order.
 Endurance	4	-	Evoke—Exile a green card from your hand.
 Forest	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Basic Land — Forest
 Green Sun's Zenith	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{X}{G} Sorcery
@@ -32,7 +32,7 @@ Grist, the Hunger Tide	0	-	{1}{B}{G} Legendary Planeswalker — Grist loyalty 3
 Grist, the Hunger Tide	1	-	As long as Grist isn't on the battlefield, it's a 1/1 Insect creature in addition to its other types.
 Grist, the Hunger Tide	2	FactorySpellsInAGameTests.Grist_PlusOne_MillsANonInsect_OneInsect_AndStops, FactorySpellsInAGameTests.Grist_PlusOne_MillsAnInsectCard_GetsACounter_AndRepeats, FactorySpellsInAGameTests.Grist_PlusOne_TwoInsectCardsInARow_RepeatsTwice	+1: Create a 1/1 black and green Insect creature token, then mill a card. If an Insect card was milled this way, put a loyalty counter on Grist and repeat this process.
 Grist, the Hunger Tide	3	FactorySpellsInAGameTests.Grist_MinusTwo_BobKillsTheTargetInResponse_TheTriggerDoesNothing, FactorySpellsInAGameTests.Grist_MinusTwo_Declined_SacrificesAndDestroysNothing, FactorySpellsInAGameTests.Grist_MinusTwo_SacrificeThenDestroyTargetCreature, FactorySpellsInAGameTests.Grist_MinusTwo_SacrificeThenDestroyTargetPlaneswalker, FactorySpellsInAGameTests.Grist_MinusTwo_TheSacrificedCreatureIsNotOffered	−2: You may sacrifice a creature. When you do, destroy target creature or planeswalker.
-Grist, the Hunger Tide	4	-	−5: Each opponent loses life equal to the number of creature cards in your graveyard.
+Grist, the Hunger Tide	4	FactorySpellsInAGameTests.Grist_MinusFive_CountsCreatureCards_AGristInTheGraveyardIsOne	−5: Each opponent loses life equal to the number of creature cards in your graveyard.
 Malevolent Rumble	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Sorcery
 Malevolent Rumble	1	FactorySpellsInAGameTests.MalevolentRumble_Declined_ThePermanentGoesToTheGraveyardToo, FactorySpellsInAGameTests.MalevolentRumble_NoPermanentAmongTheFour_AllGoToTheGraveyard, FactorySpellsInAGameTests.MalevolentRumble_RevealsFour_APermanentToHand_TheRestToTheGraveyard_AndASpawn	Reveal the top four cards of your library. You may put a permanent card from among them into your hand. Put the rest into your graveyard. Create a 0/1 colorless Eldrazi Spawn creature token with "Sacrifice this token: Add {C}."
 Misty Rainforest	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
@@ -74,7 +74,7 @@ Pick Your Poison	2	FactorySpellsInAGameTests.PickYourPoison_ArtifactMode_BobSacr
 Pick Your Poison	3	FactorySpellsInAGameTests.PickYourPoison_EnchantmentMode_BobSacrificesTheEnchantmentHeChooses	• Each opponent sacrifices an enchantment of their choice.
 Pick Your Poison	4	FactorySpellsInAGameTests.PickYourPoison_FlyingMode_BobSacrificesTheFlyerHeChooses	• Each opponent sacrifices a creature with flying of their choice.
 Plague Engineer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Creature — Phyrexian Carrier 2/2
-Plague Engineer	1	-	Deathtouch
+Plague Engineer	1	FactorySpellsInAGameTests.PlagueEngineer_Control_TheBearsDoesNotKillTheWurm, FactorySpellsInAGameTests.PlagueEngineer_Deathtouch_TheWurmThatBlocksItDies	Deathtouch
 Plague Engineer	2	-	As this creature enters, choose a creature type.
 Plague Engineer	3	-	Creatures of the chosen type your opponents control get -1/-1.
 Sheoldred's Edict	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Instant
@@ -83,7 +83,7 @@ Sheoldred's Edict	2	FactorySpellsInAGameTests.SheoldredsEdict_NontokenCreatureMo
 Sheoldred's Edict	3	FactorySpellsInAGameTests.SheoldredsEdict_CreatureTokenMode_SacrificesATokenAndSparesTheCard	• Each opponent sacrifices a creature token of their choice.
 Sheoldred's Edict	4	FactorySpellsInAGameTests.SheoldredsEdict_PlaneswalkerMode_BobSacrificesThePlaneswalkerHeChooses	• Each opponent sacrifices a planeswalker of their choice.
 Thoughtseize	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B} Sorcery
-Thoughtseize	1	-	Target player reveals their hand. You choose a nonland card from it. That player discards that card. You lose 2 life.
+Thoughtseize	1	FactorySpellsInAGameTests.Thoughtseize_DiscardsTheChosenNonland_LandsAreNotOffered_AndTwoLife	Target player reveals their hand. You choose a nonland card from it. That player discards that card. You lose 2 life.
 Toxic Deluge	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Sorcery
 Toxic Deluge	1	FactorySpellsInAGameTests.ToxicDeluge_CannotPayMoreLifeThanItsCasterHas, FactorySpellsInAGameTests.ToxicDeluge_PaysXLife_NotMana_AndGivesEveryCreatureMinusX, FactorySpellsInAGameTests.ToxicDeluge_XEqualToLife_IsPaid_AndTheCasterLoses	As an additional cost to cast this spell, pay X life.
 Toxic Deluge	2	FactorySpellsInAGameTests.ToxicDeluge_PaysXLife_NotMana_AndGivesEveryCreatureMinusX	All creatures get -X/-X until end of turn.
