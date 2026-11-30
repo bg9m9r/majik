@@ -532,19 +532,19 @@ public static class ManlandBinder
             // the animation expires is observationally equivalent to an
             // until-EOT grant (the land can't attack once it's no longer a
             // creature). Mirrors RagingRavineFactory / DenOfTheBugbearFactory.
-            grantedAttackQuote?.Invoke();
+            grantedAttackQuote?.Invoke(ctx);
 
             // CR 613.1f — granted quoted ACTIVATED ability on animate. Same
             // animate-resolution timing as the granted attack trigger; the
             // GrantAbilityEffect attaches the parsed activated ability to the
             // animated body and revokes it when the animation lifts.
-            grantedActivatedQuote?.Invoke();
+            grantedActivatedQuote?.Invoke(ctx);
 
             // CR 603.1 — granted quoted "Whenever you cast an instant or sorcery
             // spell, this creature gets +N/+0 until end of turn." cast-pump
             // trigger (Great Hall). Registered at animate-resolution, attached to
             // the land. Same posture as the granted attack triggers above.
-            grantedCastPumpQuote?.Invoke();
+            grantedCastPumpQuote?.Invoke(ctx);
             return ValueTask.CompletedTask;
         };
 
@@ -1196,7 +1196,7 @@ public static class ManlandBinder
     ///     to any graveyard, matching HiveOfTheEyeTyrantFactory).</item>
     /// </list>
     /// </summary>
-    private static Action? ParseQuotedAttackTrigger(
+    private static Action<ResolutionContext>? ParseQuotedAttackTrigger(
         string rest, Land land, Player controller, TriggerManager? triggers)
     {
         if (string.IsNullOrWhiteSpace(rest)) return null;
@@ -1215,7 +1215,7 @@ public static class ManlandBinder
         {
             var p = int.Parse(tokenM.Groups["p"].Value);
             var t = int.Parse(tokenM.Groups["t"].Value);
-            return () =>
+            return rc =>
             {
                 var tokenEffect = new Effect(
                     $"{land.Name}: create a {p}/{t} {subtype} token (granted attack trigger, CR 508.1f)",
@@ -1246,7 +1246,7 @@ public static class ManlandBinder
         if (Regex.IsMatch(effectText,
                 @"put a \+1/\+1 counter on it", RegexOptions.IgnoreCase))
         {
-            return () =>
+            return rc =>
             {
                 var counterEffect = new Effect(
                     $"{land.Name}: put a +1/+1 counter on itself (granted attack trigger, CR 508.1f)",
@@ -1270,7 +1270,7 @@ public static class ManlandBinder
         if (Regex.IsMatch(effectText,
                 @"exile target card from .*graveyard", RegexOptions.IgnoreCase))
         {
-            return () =>
+            return rc =>
             {
                 TriggeredAbility? trigger = null;
                 var exileEffect = new Effect(
@@ -1346,7 +1346,7 @@ public static class ManlandBinder
     ///     registers a Layer-7d switch keyed to the land permanent.</item>
     /// </list>
     /// </summary>
-    private static Action? ParseQuotedActivatedAbility(
+    private static Action<ResolutionContext>? ParseQuotedActivatedAbility(
         string rest, Land land, Player controller, ContinuousEffectsService effects)
     {
         if (string.IsNullOrWhiteSpace(rest)) return null;
@@ -1362,7 +1362,7 @@ public static class ManlandBinder
         {
             var isXPump = fb.Groups["p"].Value.Equals("x", StringComparison.OrdinalIgnoreCase);
             var fixedPump = isXPump ? 0 : int.Parse(fb.Groups["p"].Value);
-            return () => RegisterGrantedActivated(
+            return rc => RegisterGrantedActivated(
                 land, controller, effects, costText,
                 resolve: ctx =>
                 {
@@ -1380,9 +1380,9 @@ public static class ManlandBinder
         // --- "{0}: Switch this creature's power and toughness until EOT" -----
         if (SwitchPTBody.IsMatch(effectText))
         {
-            return () => RegisterGrantedActivated(
+            return rc => RegisterGrantedActivated(
                 land, controller, effects, costText,
-                resolve: _ =>
+                resolve: ctx =>
                 {
                     if (land.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
                     effects.Register(new Majik.Core.CardData.Factories.ManlandCycleSwitchPTEffect(land));
@@ -1490,7 +1490,7 @@ public static class ManlandBinder
     /// the controller's own instant/sorcery casts, registering a Layer-7c +N/+0
     /// end-of-turn pump on the animated land body.
     /// </summary>
-    private static Action? ParseQuotedCastPumpTrigger(
+    private static Action<ResolutionContext>? ParseQuotedCastPumpTrigger(
         string rest, Land land, Player controller,
         ContinuousEffectsService effects, TriggerManager? triggers)
     {
@@ -1500,7 +1500,7 @@ public static class ManlandBinder
         var p = int.Parse(qm.Groups["p"].Value);
         var t = int.Parse(qm.Groups["t"].Value);
 
-        return () =>
+        return rc =>
         {
             var pump = new Effect(
                 $"{land.Name}: +{p}/+{t} until end of turn (cast instant or sorcery, CR 603.1)",

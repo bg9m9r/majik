@@ -457,6 +457,25 @@ public class Player
         Replacements = bus;
     }
 
+    /// <summary>
+    /// #4001 — the services of the game this player is seated in. A card's
+    /// abilities are shared with the bot's simulated copies of the game, so an
+    /// effect resolving there finds that copy's services through its players
+    /// (<see cref="Majik.Core.Abilities.ResolvingGame"/>), never the services
+    /// captured when the card was built. Null outside a game.
+    /// Not copied by <see cref="CloneEmpty"/>: the sandbox attaches its own.
+    /// </summary>
+    public Majik.Core.CardData.GameServices? Game { get; private set; }
+
+    /// <summary>Seat this player in a game: its services, and its
+    /// replacement bus for life and counter intents.</summary>
+    public void AttachGame(Majik.Core.CardData.GameServices services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        Game = services;
+        AttachReplacementBus(services.Replacements);
+    }
+
     // ── CR 702.131 — Ascend / city's blessing ───────────────────────────────
 
     private bool _hasCitysBlessing;
