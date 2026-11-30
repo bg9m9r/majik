@@ -39,12 +39,12 @@ public class PathOfPerilTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void PathOfPeril_IsSorcery_At2B()
+    public void PathOfPeril_IsSorcery_At1BB()
     {
         var p = PathOfPerilFactory.Create(_alice);
 
         p.Name.Should().Be("Path of Peril");
-        p.ManaCost.Should().Be("{2}{B}");
+        p.ManaCost.Should().Be("{1}{B}{B}");
         p.HasType(CardType.Sorcery).Should().BeTrue();
         p.Owner.Should().BeSameAs(_alice);
         p.Controller.Should().BeSameAs(_alice);
@@ -58,7 +58,7 @@ public class PathOfPerilTests
         card.Should().BeOfType<Sorcery>();
         card.Name.Should().Be("Path of Peril");
         card.HasType(CardType.Sorcery).Should().BeTrue();
-        card.ManaCost.Should().Be("{2}{B}");
+        card.ManaCost.Should().Be("{1}{B}{B}");
         card.Owner.Should().BeSameAs(_alice);
     }
 

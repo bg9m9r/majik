@@ -75,7 +75,7 @@ namespace Majik.Core.CardData.Factories;
 public static class WrennAndSevenFactory
 {
     public const string CardName = "Wrenn and Seven";
-    public const string Cost = "{4}{G}";
+    public const string Cost = "{3}{G}{G}";
     public const int StartingLoyalty = 5;
 
     /// <summary>Token created by the −3 — a green Treefolk with reach.</summary>

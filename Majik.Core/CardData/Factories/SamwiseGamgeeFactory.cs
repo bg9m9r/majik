@@ -83,7 +83,7 @@ public static class SamwiseGamgeeFactory
 {
     public const string CardName = "Samwise Gamgee";
     public const string Slug = "samwise-gamgee";
-    public const string PrintedManaCost = "{1}{W}";
+    public const string PrintedManaCost = "{G}{W}";
     public const int Power = 2;
     public const int Toughness = 2;
 

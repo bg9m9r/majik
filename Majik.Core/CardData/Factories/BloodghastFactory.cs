@@ -118,7 +118,7 @@ public static class BloodghastFactory
 
         var card = new Creature(
             name: CardName,
-            manaCost: "{1}{B}",
+            manaCost: "{B}{B}",
             power: 2,
             toughness: 1,
             subtypes: new[] { CardSubtype.Vampire, CardSubtype.Spirit });

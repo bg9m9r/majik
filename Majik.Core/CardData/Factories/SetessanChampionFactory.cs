@@ -51,7 +51,7 @@ namespace Majik.Core.CardData.Factories;
 public static class SetessanChampionFactory
 {
     public const string CardName = "Setessan Champion";
-    public const string PrintedManaCost = "{1}{G}{G}";
+    public const string PrintedManaCost = "{2}{G}";
     public const int Power = 1;
     public const int Toughness = 3;
 

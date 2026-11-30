@@ -46,12 +46,12 @@ public class BloodtitheHarvesterTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void Bloodtithe_Identity_Vampire_3_2_AtCost1BR()
+    public void Bloodtithe_Identity_Vampire_3_2_AtCostBR()
     {
         var b = BloodtitheHarvesterFactory.Create(_alice);
 
         b.Name.Should().Be("Bloodtithe Harvester");
-        b.ManaCost.Should().Be("{1}{B/R}");
+        b.ManaCost.Should().Be("{B}{R}");
         b.HasType(CardType.Creature).Should().BeTrue();
         b.HasSubtype(CardSubtype.Vampire).Should().BeTrue();
         b.BasePower.Should().Be(3);

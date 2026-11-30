@@ -67,7 +67,7 @@ namespace Majik.Core.CardData.Factories;
 public static class BloodtitheHarvesterFactory
 {
     public const string CardName = "Bloodtithe Harvester";
-    public const string PrintedManaCost = "{1}{B/R}";
+    public const string PrintedManaCost = "{B}{R}";
     public const int Power = 3;
     public const int Toughness = 2;
 
