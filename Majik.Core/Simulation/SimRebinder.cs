@@ -42,6 +42,21 @@ internal sealed class SimRebinder
     private readonly SimServices? _services;
     private readonly Dictionary<object, object> _memo = new(ReferenceEqualityComparer.Instance);
 
+    /// <summary>
+    /// Every zone and zone manager of the live players and of the copy's own
+    /// players, to the copy's: a card's zone pointer (<c>HeldBy</c>), set by
+    /// the cloner to the copy's zone, stays that zone; a closure that captured
+    /// a live player's zone gets the copy player's zone of the same type.
+    /// </summary>
+    private readonly Dictionary<object, object> _zones = new(ReferenceEqualityComparer.Instance);
+
+    private static readonly Majik.Core.Zones.ZoneType[] ZoneTypes =
+    [
+        Majik.Core.Zones.ZoneType.Library, Majik.Core.Zones.ZoneType.Hand, Majik.Core.Zones.ZoneType.Battlefield,
+        Majik.Core.Zones.ZoneType.Graveyard, Majik.Core.Zones.ZoneType.Exile, Majik.Core.Zones.ZoneType.Stack,
+        Majik.Core.Zones.ZoneType.Command, Majik.Core.Zones.ZoneType.Sideboard,
+    ];
+
     /// <param name="services">The copy's own services, which every service the
     /// copy's behaviour reaches becomes. Null (a frozen snapshot that is never
     /// run, only copied again): services are left as they are, and the copy
@@ -52,6 +67,17 @@ internal sealed class SimRebinder
         _cards = cards;
         _players = players;
         _services = services;
+        foreach (var (live, copy) in players)
+        {
+            _zones[live.Zones] = copy.Zones;
+            _zones[copy.Zones] = copy.Zones;
+            foreach (var t in ZoneTypes)
+            {
+                var copyZone = copy.Zones.GetZone(t);
+                _zones[live.Zones.GetZone(t)] = copyZone;
+                _zones[copyZone] = copyZone;
+            }
+        }
     }
 
     /// <summary>How the copy treats an object of a type. Every type falls in
@@ -66,6 +92,8 @@ internal sealed class SimRebinder
         Card,
         /// <summary>A player: replaced by the copy's player.</summary>
         Player,
+        /// <summary>A player's zone or zone manager: replaced by the copy player's, never duplicated.</summary>
+        Zone,
         /// <summary>A game service (<see cref="SimServices"/>): replaced by the copy's own.</summary>
         Service,
         /// <summary>A delegate: re-created over a copy of its target.</summary>
@@ -113,6 +141,7 @@ internal sealed class SimRebinder
             return Kind.Leaf;
         if (typeof(Card).IsAssignableFrom(t)) return Kind.Card;
         if (typeof(Player).IsAssignableFrom(t)) return Kind.Player;
+        if (typeof(Majik.Core.Zones.IZone).IsAssignableFrom(t) || typeof(Majik.Core.Zones.ZoneManager).IsAssignableFrom(t)) return Kind.Zone;
         if (typeof(Delegate).IsAssignableFrom(t)) return Kind.Delegate;
         if (t.IsArray) return Kind.Array;
         if (SimServices.Maps(t)) return Kind.Service;
@@ -169,7 +198,7 @@ internal sealed class SimRebinder
     /// records (a printed kicker cost, a split half's characteristics) are
     /// such types. A type that refers to itself is not judged immutable.
     /// </summary>
-    private static bool IsDeeplyImmutable(Type t)
+    internal static bool IsDeeplyImmutable(Type t)
     {
         _judging ??= new HashSet<Type>();
         if (!_judging.Add(t)) return false;
@@ -230,6 +259,9 @@ internal sealed class SimRebinder
                 return _cards.TryGetValue(((Card)o).InstanceId, out var cc) ? cc : o;
             case Kind.Player:
                 return _players.TryGetValue((Player)o, out var cp) ? cp : o;
+            case Kind.Zone:
+                // A zone of no player in this game is left as it is; the guard fails on it.
+                return _zones.TryGetValue(o, out var cz) ? cz : o;
         }
 
         if (_memo.TryGetValue(o, out var done)) return done;

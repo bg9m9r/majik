@@ -65,21 +65,48 @@ public sealed class SimulatedGamesShareNothingWithTheLiveGameTests(ITestOutputHe
         // player reached (a live one, or one in no zone) is not the copy's.
         var copyCards = copyWalk.Cards; var copyPlayers = copy.ToHashSet();
         var copyServices = sandbox.Services.All().ToHashSet(ReferenceEqualityComparer.Instance);
+        var copyZones = ZonesOf(copy); var liveZones = ZonesOf(live);
         var leaks = new List<string>();
+        // Every copied card is held by the copy's zone it is in, not a duplicate of it.
+        foreach (var p in copy)
+            foreach (var zt in Enum.GetValues<ZoneType>())
+            {
+                var zone = p.Zones.GetZone(zt);
+                foreach (var c in zone.GetCards())
+                    if (c is Card card && !ReferenceEquals(card.HeldBy, zone))
+                        leaks.Add($"{(card.HeldBy is { } h && liveZones.Contains(h) ? "live" : "other")} HeldBy {card.Name}: in {zt}");
+            }
         foreach (var (obj, path) in copyWalk.Paths)
         {
             var kind = SimRebinder.Classify(obj.GetType());
             if (obj is Card c && !copyCards.Contains(c)) leaks.Add($"{(liveWalk.Cards.Contains(c) ? "live" : "outside")} card {c.Name}: {path}");
             else if (obj is Player p && !copyPlayers.Contains(p)) leaks.Add($"live player {p.Name}: {path}");
             else if (kind == SimRebinder.Kind.Service && !copyServices.Contains(obj)) leaks.Add($"live service {obj.GetType().Name}: {path}");
+            else if (kind == SimRebinder.Kind.Zone && !copyZones.Contains(obj)) leaks.Add($"{(liveZones.Contains(obj) ? "live" : "duplicated")} zone {obj.GetType().Name}: {path}");
             else if (kind == SimRebinder.Kind.Unknown) leaks.Add($"unclassified type {obj.GetType().FullName}: {path}");
-            else if (kind is SimRebinder.Kind.Copy or SimRebinder.Kind.Array or SimRebinder.Kind.Hashed && liveWalk.Objects.Contains(obj))
+            // Inside an immutable value, sharing is by design; only what is
+            // checked above (a live card, player, service or zone) counts there.
+            else if (kind is SimRebinder.Kind.Copy or SimRebinder.Kind.Array or SimRebinder.Kind.Hashed
+                     && liveWalk.Objects.Contains(obj) && !copyWalk.InsideImmutable.Contains(obj))
                 leaks.Add($"shared {obj.GetType().Name}: {path}");
         }
         var distinct = leaks.Select(l => l.Split(':')[0] + ": " + Shape(l)).Distinct().OrderBy(l => l, StringComparer.Ordinal).ToList();
         output.WriteLine($"{deck}: {copyWalk.Objects.Count} objects walked in the copy, {leaks.Count} reach the live game");
         foreach (var l in distinct.Take(60)) output.WriteLine($"SHARE {deck} {l}");
         leaks.Should().BeEmpty($"a copy of the game owns its behaviour ({deck})");
+    }
+
+    /// <summary>The players' zone managers and zones.</summary>
+    private static HashSet<object> ZonesOf(IEnumerable<Player> players)
+    {
+        var set = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        foreach (var p in players)
+        {
+            set.Add(p.Zones);
+            foreach (var zt in Enum.GetValues<ZoneType>())
+                try { set.Add(p.Zones.GetZone(zt)); } catch (KeyNotFoundException) { }
+        }
+        return set;
     }
 
     /// <summary>The path's shape without ids, for a short report.</summary>
@@ -104,6 +131,8 @@ public sealed class SimulatedGamesShareNothingWithTheLiveGameTests(ITestOutputHe
         public HashSet<object> Objects { get; } = new(ReferenceEqualityComparer.Instance);
         public HashSet<Card> Cards { get; } = new(ReferenceEqualityComparer.Instance);
         public List<(object Obj, string Path)> Paths { get; } = [];
+        /// <summary>Objects first reached through an object judged immutable.</summary>
+        public HashSet<object> InsideImmutable { get; } = new(ReferenceEqualityComparer.Instance);
     }
 
     /// <summary>
@@ -114,7 +143,7 @@ public sealed class SimulatedGamesShareNothingWithTheLiveGameTests(ITestOutputHe
     internal static GraphWalk Walk(IReadOnlyList<Player> players)
     {
         var w = new GraphWalk();
-        var queue = new Queue<(object Obj, string Path)>();
+        var queue = new Queue<(object Obj, string Path, bool Inside)>();
         foreach (var p in players)
         {
             foreach (var zone in Enum.GetValues<ZoneType>())
@@ -130,15 +159,23 @@ public sealed class SimulatedGamesShareNothingWithTheLiveGameTests(ITestOutputHe
         }
         while (queue.Count > 0)
         {
-            var (o, path) = queue.Dequeue();
+            var (o, path, inside) = queue.Dequeue();
             var t = o.GetType();
+            if (inside && !t.IsValueType && !w.Objects.Contains(o)) w.InsideImmutable.Add(o);
             switch (SimRebinder.Classify(t))
             {
                 case SimRebinder.Kind.Leaf:
+                    // Shared, so never recorded as shared state; but walked
+                    // through: a type wrongly judged immutable that holds a
+                    // live card, player or service is found behind it.
+                    if (!WalkThroughLeaf(o, t)) continue;
+                    if (!w.Objects.Add(o)) continue;
+                    foreach (var fi in SimRebinder.Fields(t)) Enqueue(fi.GetValue(o), $"{path}.{Short(fi.Name)}", true);
                     continue;
                 case SimRebinder.Kind.Card:
                 case SimRebinder.Kind.Player:
                 case SimRebinder.Kind.Service:
+                case SimRebinder.Kind.Zone:
                 case SimRebinder.Kind.Unknown:
                     // Checked by the caller; never walked into (a service holds the whole game).
                     w.Paths.Add((o, path));
@@ -153,27 +190,32 @@ public sealed class SimulatedGamesShareNothingWithTheLiveGameTests(ITestOutputHe
             {
                 case Delegate d:
                     foreach (var part in d.GetInvocationList())
-                        if (part.Target is { } target) Enqueue(target, $"{path} -> {part.Method.DeclaringType?.Name}.{part.Method.Name}");
+                        if (part.Target is { } target) Enqueue(target, $"{path} -> {part.Method.DeclaringType?.Name}.{part.Method.Name}", inside);
                     continue;
                 case Array a:
                     var i = 0;
-                    foreach (var e in a) Enqueue(e, $"{path}[{i++}]");
+                    foreach (var e in a) Enqueue(e, $"{path}[{i++}]", inside);
                     continue;
             }
             if (SimRebinder.Classify(t) == SimRebinder.Kind.Hashed)
             {
-                foreach (var e in (IEnumerable)o) Enqueue(e, $"{path}{{}}");
+                foreach (var e in (IEnumerable)o) Enqueue(e, $"{path}{{}}", inside);
                 continue;
             }
-            foreach (var fi in SimRebinder.Fields(t)) Enqueue(fi.GetValue(o), $"{path}.{Short(fi.Name)}");
+            foreach (var fi in SimRebinder.Fields(t)) Enqueue(fi.GetValue(o), $"{path}.{Short(fi.Name)}", inside);
         }
         return w;
 
-        void Enqueue(object? o, string path)
+        void Enqueue(object? o, string path, bool inside = false)
         {
-            if (o is not null) queue.Enqueue((o, path));
+            if (o is not null) queue.Enqueue((o, path, inside));
         }
     }
+
+    /// <summary>An engine object judged immutable (not the card repository, not a plain value).</summary>
+    private static bool WalkThroughLeaf(object o, Type t) =>
+        !t.IsPrimitive && !t.IsEnum && o is not string && o is not Majik.Core.CardData.ICardRepository
+        && t.Assembly == typeof(SimRebinder).Assembly && SimRebinder.Fields(t).Length > 0;
 
     private static string Short(string field) =>
         field.StartsWith('<') && field.Contains(">k__BackingField", StringComparison.Ordinal) ? field[1..field.IndexOf('>')] : field;

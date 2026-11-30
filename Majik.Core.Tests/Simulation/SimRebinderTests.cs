@@ -161,6 +161,64 @@ public sealed class SimRebinderTests
     }
 
     [Fact]
+    public void AZone_IsTheCopyPlayersZone_NeverADuplicate()
+    {
+        var alice = new Player("Alice");
+        var land = new Land("Sunbaked Canyon");
+        alice.Zones.Battlefield.AddCard(land);
+        var liveHand = alice.Zones.Hand;
+        land.AddAbility(new ManaAbility(land, alice, Majik.Core.ValueObjects.ManaCost.Parse("{R}"),
+            canActivateCheck: () => liveHand.GetCards().Count() >= 0));
+
+        var copy = GameStateCloner.Clone([alice]);
+        var copyAlice = copy.Players.Single();
+        var copyLand = (Land)copyAlice.Zones.Battlefield.GetCards().Single();
+
+        copyLand.HeldBy.Should().BeSameAs(copyAlice.Zones.Battlefield, "a copied card is held by the copy's zone it is in");
+        var rebinder = new SimRebinder(copy.CardMap, copy.PlayerMap);
+        rebinder.Rebind(liveHand).Should().BeSameAs(copyAlice.Zones.Hand, "a captured live zone is the copy player's zone of that type");
+        rebinder.Rebind(alice.Zones).Should().BeSameAs(copyAlice.Zones);
+        rebinder.Rebind(copyAlice.Zones.Exile).Should().BeSameAs(copyAlice.Zones.Exile, "the copy's own zone stays itself");
+    }
+
+    /// <summary>
+    /// Every engine type the rebinder shares as immutable is immutable: it has
+    /// no instance field, or it passes the deep-immutability rule (every field
+    /// readonly, of a sealed or struct immutable type), or it is one of the
+    /// listed value types whose every field, at every level, is readonly. The
+    /// card repository is the one listed exception (read-only after load).
+    /// Marking a mutable type (an effect) immutable fails here.
+    /// </summary>
+    [Fact]
+    public void EveryTypeSharedAsImmutable_IsImmutable()
+    {
+        var wrong = new List<string>();
+        foreach (var t in typeof(SimRebinder).Assembly.GetTypes())
+        {
+            if (t.ContainsGenericParameters || t.IsInterface || t.IsAbstract && t.IsSealed) continue;
+            if (SimRebinder.Classify(t) != SimRebinder.Kind.Leaf) continue;
+            if (SimRebinder.Fields(t).Length == 0) continue;
+            if (typeof(ICardRepository).IsAssignableFrom(t)) continue;
+            if (SimRebinder.IsDeeplyImmutable(t)) continue;
+            if ((t == typeof(Majik.Core.ValueObjects.ManaCost) || t == typeof(Majik.Core.ValueObjects.ManaPool)) && AllReadonly(t)) continue; // values; ManaCost also memoises its hybrid resolutions (derived, the same for every reader)
+            wrong.Add(t.FullName!);
+        }
+        wrong.Should().BeEmpty("a type shared by every copy as immutable must be immutable (#4148)");
+    }
+
+    /// <summary>Writable fields that only memoise a value derived from the readonly ones.</summary>
+    private static readonly HashSet<string> DerivedCaches = ["_hybridResolutions"];
+
+    private static bool AllReadonly(Type t)
+    {
+        for (var c = t; c != null && c != typeof(object); c = c.BaseType)
+            foreach (var f in c.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public
+                         | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly))
+                if (!f.IsInitOnly && !DerivedCaches.Contains(f.Name)) return false;
+        return true;
+    }
+
+    [Fact]
     public void ATypeNoOneClassified_IsUnknown_SoTheGuardFails()
     {
         SimRebinder.Classify(typeof(System.Net.Http.HttpClient)).Should().Be(SimRebinder.Kind.Unknown);
