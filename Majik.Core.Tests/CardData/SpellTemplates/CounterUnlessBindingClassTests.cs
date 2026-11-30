@@ -30,10 +30,9 @@ public sealed class CounterUnlessBindingClassTests(ITestOutputHelper output)
     /// and drops the counter. None is implemented by a definition yet.</summary>
     private static readonly string[] BoundInPart =
     [
-        // Condescend left with #3538: "pays {X}." binds whole (#4011), and its scry with it.
-        "Abstruse Interference", "Anticognition", "Calculated Dismissal", "Countervailing Winds",
-        "Crush Dissent", "Divert Disaster", "Perplex", "Phantom Interference", "Protect the Negotiators",
-        "Spell Contortion", "Thassa's Intervention",
+        // #3538: Condescend binds whole ("pays {X}.", #4011); eight more bind in part
+        // through the counter-unless template, asking the base amount, and are listed.
+        "Phantom Interference", "Thassa's Intervention",
     ];
 
     private static readonly System.Text.RegularExpressions.Regex Sentence = new(
@@ -59,7 +58,7 @@ public sealed class CounterUnlessBindingClassTests(ITestOutputHelper output)
         spells.Should().NotBeEmpty();
 
         var violations = new SortedDictionary<string, string>(StringComparer.Ordinal);
-        var unlistedPartial = new List<string>();
+        var heldOutright = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var card in spells)
         {
             // A game binds the card's own definition first (#3776).
@@ -68,20 +67,27 @@ public sealed class CounterUnlessBindingClassTests(ITestOutputHelper output)
             {
                 if (template.TryExtractParams(card.OracleText!) is null) continue;
                 if (template is CounterUnlessPayTemplate && CounterUnlessPayTemplate.IsWhole(card.OracleText)) break;
-                if (template is CounterUnlessPayTemplate)
+                // In part, asking the base amount: castable and listed (#3538;
+                // PartialTemplateBindsTests holds every partial bind to the list).
+                if (template is CounterUnlessPayTemplate) break;
+                if (template is ModalChooseOneTemplate or ClauseCompositionTemplate && UnlessSentencesWhole(card.OracleText!)) break;
+                // Held by owner decision #4123: a plain counter binds it, counters
+                // outright and never asks; it must be on the partial list.
+                if (template.Intent.HasFlag(Majik.Core.Cards.BotIntent.Counter) && template is not CounterUnlessPayTemplate)
                 {
-                    // In part, asking the base amount: castable and listed (#3538).
-                    if (!PartialTemplateBinds.Contains(card.Name)) unlistedPartial.Add(card.Name);
+                    PartialTemplateBinds.Contains(card.Name).Should().BeTrue(
+                        $"{card.Name} is bound by {template.Name}, which never asks for the payment: it is listed partial (#4123)");
+                    heldOutright.Add(card.Name);
                     break;
                 }
-                if (template is ModalChooseOneTemplate or ClauseCompositionTemplate && UnlessSentencesWhole(card.OracleText!)) break;
                 violations[card.Name] = template.Name;
                 break;
             }
         }
 
         foreach (var (name, template) in violations) output.WriteLine($"BOUND IN PART: {name} by {template}");
-        unlistedPartial.Should().BeEmpty("a counter-unless spell bound in part by the counter-unless template is listed (#3538)");
+        heldOutright.Should().BeEquivalentTo(new[] { "Perplex", "Spell Rupture" },
+            "only the spells held by #4123 are countered outright by a plain counter template (shrink-only)");
         violations.Keys.Except(BoundInPart).Should().BeEmpty(
             "a counter-unless spell binds through its own definition, or a template that reads its whole text");
         BoundInPart.Except(violations.Keys).Should().BeEmpty("the list is shrink-only");
@@ -109,6 +115,11 @@ public sealed class CounterUnlessBindingClassTests(ITestOutputHelper output)
     [InlineData("Counter target noncreature spell unless its controller pays {1}.")]
     [InlineData("Counter target spell unless its controller pays {3}. If that spell is countered this way, exile it instead of putting it into its owner's graveyard.")]
     [InlineData("Counter target spell unless its controller pays {X}.")]
+    [InlineData("Counter target instant or sorcery spell unless its controller pays {3}.")]
+    [InlineData("Counter target artifact or creature spell unless its controller pays {4}.")]
+    [InlineData("Counter target creature or planeswalker spell unless its controller pays {3}. If that spell is countered this way, exile it instead of putting it into its owner's graveyard.")]
+    [InlineData("Counter target nonartifact spell unless its controller pays {2}.")]
+    [InlineData("Counter target spell unless its controller pays {X}, where X is your devotion to blue.")]
     public void TheCounterUnlessTemplate_BindsTheWholeSentence(string text)
     {
         new CounterUnlessPayTemplate().TryExtractParams(text).Should().NotBeNull();
@@ -117,15 +128,14 @@ public sealed class CounterUnlessBindingClassTests(ITestOutputHelper output)
 
     /// <summary>A rider is never read, so the spell binds in part: it asks the
     /// printed base amount (never a default) and is counted partial, never full.
-    /// An amount the text defines ("{X}, where X is ...") or a spell type the
-    /// template does not read is not bound at all.</summary>
+    /// An amount the text defines ("{X}, where X is ...") or a payment that is
+    /// not mana is not bound at all.</summary>
     [Theory]
     [InlineData("Counter target spell unless its controller pays {2} plus an additional {1} for each Faerie you control.", "2")]
     [InlineData("Counter target noncreature spell unless its controller pays {1}.\nFerocious — If you control a creature with power 4 or greater, counter that spell instead.", "1")]
-    [InlineData("Counter target spell unless its controller pays {X}, where X is your devotion to blue.", null)]
     [InlineData("Counter target spell unless its controller pays {X}, where X is the greatest power among creatures you control.", null)]
-    [InlineData("Counter target instant or sorcery spell unless its controller pays {1}.", null)]
-    [InlineData("Counter target artifact or creature spell unless its controller pays {4}.", null)]
+    [InlineData("Counter target creature or battle spell unless its controller pays {4}. If they do, you incubate 2.", "4")]
+    [InlineData("Counter target spell unless its controller discards their hand.", null)]
     public void TheCounterUnlessTemplate_BindsARider_InPart_AskingTheBaseAmount(string text, string? amount)
     {
         var p = new CounterUnlessPayTemplate().TryExtractParams(text);

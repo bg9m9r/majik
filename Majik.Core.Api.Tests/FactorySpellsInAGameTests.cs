@@ -413,7 +413,9 @@ public partial class FactorySpellsInAGameTests
                     .Select(b => (blocker: me.Zones.Battlefield.GetCards().FirstOrDefault(c => c.Name == b.Blocker),
                                   attacker: them.Zones.Battlefield.GetCards().FirstOrDefault(c => c.Name == b.Attacker)))
                     .Where(b => b.blocker is not null && b.attacker is not null
-                        && p.EligibleBlockerIds?.Contains(b.blocker.InstanceId) == true)
+                        && p.EligibleBlockerIds?.Contains(b.blocker.InstanceId) == true
+                        // A block the prompt does not offer (flying, fear, landwalk, shadow) is not declared.
+                        && (p.BlockOptions is null || p.BlockOptions.Any(o => o.BlockerId == b.blocker.InstanceId && o.AttackerIds.Contains(b.attacker.InstanceId))))
                     .Select(b => new BlockerDeclarationDto(b.blocker!.InstanceId, b.attacker!.InstanceId)).ToList());
             else lock (problems) problems.Add("unanswered " + string.Join("/", p.ExpectedKinds));
             if (answer != null)

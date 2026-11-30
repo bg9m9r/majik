@@ -13,7 +13,7 @@ public sealed class CounterUnlessPayTemplate : ISpellTemplate
     private static readonly Regex Pattern = new(
         // "{X}, where X is ..." (Spell Rupture, Thassa's Rebuff) is an amount the
         // text defines, not an X the caster chooses: not this template.
-        @"counter\s+target\s+(?<qualifier>noncreature\s+|creature\s+)?spell\s+unless\s+its\s+controller\s+pays\s+\{?(?<n>\d+|X(?!\}?,?\s*where\s+X\s+is))\}?",
+        @"counter\s+target\s+(?<qualifier>(?:(?:artifact|creature|enchantment|instant|sorcery|planeswalker|battle)(?:,\s*or\s+|,\s*|\s+or\s+))+(?:artifact|creature|enchantment|instant|sorcery|planeswalker|battle)\s+|non(?:creature|artifact|enchantment|instant|sorcery|planeswalker|battle)\s+|creature\s+)?spell\s+unless\s+its\s+controller\s+pays\s+\{?(?<n>\d+|X\}?,\s*where\s+X\s+is\s+your\s+devotion\s+to\s+(?<dev>white|blue|black|red|green)|X(?!\}?,?\s*where\s+X\s+is))\}?",
         RegexOptions.IgnoreCase);
 
     // "... unless its controller pays {N}": the printed amount. The one reader
@@ -86,11 +86,12 @@ public sealed class CounterUnlessPayTemplate : ISpellTemplate
         {
             // {X} is the X the caster chooses (#4011); the pattern refuses
             // "{X}, where X is ..." (Spell Rupture).
-            ["n"] = m.Groups["n"].Value.Equals("X", StringComparison.OrdinalIgnoreCase)
-                ? "X"
+            ["n"] = m.Groups["dev"].Success ? "devotion"
+                : m.Groups["n"].Value.Equals("X", StringComparison.OrdinalIgnoreCase) ? "X"
                 : PrintedAmount(m.Value).ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["q"] = qualifier,
         };
+        if (m.Groups["dev"].Success) result["dev"] = m.Groups["dev"].Value.ToLowerInvariant();
         foreach (var (key, value) in CounterSpellFactory.DestinationParams(oracleText)) result[key] = value;
         return result;
     }
@@ -100,7 +101,7 @@ public sealed class CounterUnlessPayTemplate : ISpellTemplate
     // The sentence through its period: "pays {N}." or "pays {X}." with nothing
     // between, so "{X}, where X is ..." (an amount the text defines) is not it.
     private static readonly Regex WholeSentence = new(
-        @"counter\s+target\s+(?:noncreature\s+|creature\s+)?spell\s+unless\s+its\s+controller\s+pays\s+\{?(?:\d+|X)\}?\s*\.",
+        @"counter\s+target\s+(?:(?:(?:artifact|creature|enchantment|instant|sorcery|planeswalker|battle)(?:,\s*or\s+|,\s*|\s+or\s+))+(?:artifact|creature|enchantment|instant|sorcery|planeswalker|battle)\s+|non(?:creature|artifact|enchantment|instant|sorcery|planeswalker|battle)\s+|creature\s+)?spell\s+unless\s+its\s+controller\s+pays\s+\{?(?:\d+|X|X\}?,\s*where\s+X\s+is\s+your\s+devotion\s+to\s+(?:white|blue|black|red|green))\}?\s*\.",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     // Text that may stand beside it: the exile destination this template
@@ -123,6 +124,11 @@ public sealed class CounterUnlessPayTemplate : ISpellTemplate
 
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx)
     {
+        // CR 700.5 — "{X}, where X is your devotion to blue" (Thassa's Rebuff).
+        if (@params.TryGetValue("dev", out var dev)
+            && Enum.TryParse<Majik.Core.ValueObjects.ManaColor>(dev, ignoreCase: true, out var color))
+            return CounterSpellFactory.CounterTargetSpellUnlessPayDevotion(
+                ctx.Resolver, ctx.Stack, ctx.Caster, color, CounterSpellFactory.Destination(@params));
         // CR 107.3 — "unless its controller pays {X}" (Logic Knot, Spectral
         // Denial): the amount is the X the caster chose (#3961).
         if (@params.TryGetValue("n", out var raw) && raw.Equals("X", StringComparison.OrdinalIgnoreCase))
@@ -132,7 +138,8 @@ public sealed class CounterUnlessPayTemplate : ISpellTemplate
                 ctx.Resolver, ctx.Stack,
                 string.Equals(q, "creature", StringComparison.OrdinalIgnoreCase),
                 string.Equals(q, "noncreature", StringComparison.OrdinalIgnoreCase),
-                CounterSpellFactory.Destination(@params));
+                CounterSpellFactory.Destination(@params),
+                TypeList(q), NotType(q), q);
         }
         var n = int.TryParse(@params.TryGetValue("n", out var nv) ? nv : "0", out var parsed) ? parsed : 0;
         @params.TryGetValue("q", out var qualifier);
@@ -140,6 +147,18 @@ public sealed class CounterUnlessPayTemplate : ISpellTemplate
         var requireNonCreature = string.Equals(qualifier, "noncreature", StringComparison.OrdinalIgnoreCase);
         return CounterSpellFactory.CounterTargetSpellUnlessPay(
             ctx.Resolver, ctx.Stack, n, requireCreature, requireNonCreature,
-            CounterSpellFactory.Destination(@params));
+            CounterSpellFactory.Destination(@params), TypeList(qualifier), NotType(qualifier), qualifier);
     }
+
+    /// <summary>CR 205.2a — the card types of a listed qualifier ("artifact or
+    /// creature", "instant or sorcery"): the spell must have one of them.</summary>
+    /// <summary>"nonartifact spell" (Revolutionary Rebuff): any spell but that
+    /// type. "noncreature" keeps its own flag.</summary>
+    private static Majik.Core.Cards.Types.CardType? NotType(string? qualifier) =>
+        qualifier is { Length: > 3 } q && q.StartsWith("non", StringComparison.OrdinalIgnoreCase)
+        && !q.Equals("noncreature", StringComparison.OrdinalIgnoreCase)
+        && Enum.TryParse<Majik.Core.Cards.Types.CardType>(q[3..], ignoreCase: true, out var t) ? t : null;
+
+    private static IReadOnlyList<Majik.Core.Cards.Types.CardType>? TypeList(string? qualifier) =>
+        Majik.Core.Targeting.TargetCandidateService.SpellTypes((qualifier ?? string.Empty) + " spell");
 }

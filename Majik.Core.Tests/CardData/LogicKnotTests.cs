@@ -213,7 +213,7 @@ public class LogicKnotTests
     [Theory]
     [InlineData("Counter target spell unless its controller pays {X}.", true)]
     [InlineData("Counter target spell unless its controller pays {X}, where X is the greatest power among creatures you control.", false)]
-    [InlineData("Counter target spell unless its controller pays {X}, where X is your devotion to blue.", false)]
+    [InlineData("Counter target spell unless its controller pays {X}, where X is your devotion to blue.", true)]
     [InlineData("Counter target spell unless its controller pays {3}.", true)]
     public void CounterUnlessPay_BindsAChosenX_NotAnXTheTextDefines(string oracle, bool binds)
     {
