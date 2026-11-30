@@ -120,15 +120,14 @@ public static class AshiokDreamRenderFactory
         // whether a mill target was found (matches the printed "Exile each card
         // put into a graveyard from anywhere this turn" — the rider is
         // unconditional on the mill succeeding).
-        ashiok.AddAbility(new LoyaltyAbility(ashiok, -1, new[]
-        {
-            new Effect(
-                $"{CardName}: -1 — target opponent mills four; exile graveyard-bound cards this turn.",
-                async rc =>
+        // #3919 — the target player is chosen as the ability is activated
+        // (CR 602.2b, 606.3), not at resolution.
+        ashiok.AddAbility(TargetedLoyalty.Create(ashiok, -1,
+            LoyaltyTarget.Player("Target player mills four cards", BotIntent.Mill),
+                (_, targets) =>
                 {
                     // ------------- Mill half (CR 701.13b) ---------------------
-                    var target = await ChooseMillTargetAsync(owner, rc).ConfigureAwait(false);
-                    if (target is not null)
+                    if (targets[0] is Player target)
                     {
                         MillAction.Apply(target, MillCount);
                     }
@@ -142,8 +141,7 @@ public static class AshiokDreamRenderFactory
                         replacements.Register<ZoneMoveIntent>(
                             new GraveyardToExileReplacement());
                     }
-                }),
-        }));
+                }));
 
         // -- Static: "Players can't search libraries." --------------------
         // Structural marker on the ContinuousEffectsService — enforcement
@@ -157,32 +155,6 @@ public static class AshiokDreamRenderFactory
         }
 
         return ashiok;
-    }
-
-    /// <summary>
-    /// CR 109.1 / 601.2c — choose the "target opponent" for the -1 mill. The
-    /// activating player's agent picks one opponent from the live
-    /// <see cref="ContextOpponents"/> enumeration (CR 102.1 / 800.4a — every
-    /// in-game opponent of <paramref name="controller"/>), read off the
-    /// resolution context. Routed through
-    /// <see cref="Players.Agents.IPlayerAgent.ChoosePlayerAsync"/> — forced in
-    /// the two-player engine target, a real choice in a 3+ player match.
-    /// Returns <see langword="null"/> when no opponent exists (no live game
-    /// context, or every opponent has left the game) — then the mill no-ops
-    /// while the loyalty change still applies (CR 606.3).
-    /// </summary>
-    private static async Task<Player?> ChooseMillTargetAsync(Player controller, ResolutionContext rc)
-    {
-        if (rc.Game is null) return null;
-        var opponents = ContextOpponents.Of(rc, controller).ToList();
-        if (opponents.Count == 0) return null;
-
-        var agent = rc.Agent ?? AgentRegistry.Get(controller);
-        if (agent is null) return opponents[0];
-
-        return await agent.ChoosePlayerAsync(
-            rc.Game, opponents, $"{CardName}: -1 — choose target opponent to mill",
-            Cards.BotIntent.None, rc.Ct).ConfigureAwait(false);
     }
 }
 

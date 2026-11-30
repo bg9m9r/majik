@@ -116,14 +116,16 @@ public static class LilianaTheLastHopeFactory
         //    turn. -----------------------------------------------------------
         // CR 606 (loyalty) + CR 613.1f Layer 7c (P/T mod). v1 EOT-only.
         // "Up to one" → empty selection / no resolver = legal no-op tail.
-        liliana.AddAbility(new LoyaltyAbility(liliana, +1, () =>
+        // The target is chosen as the ability is activated (CR 602.2b, #3919);
+        // the pump registers on the game's layers service, read off the target
+        // when the factory was built without one.
+        liliana.AddAbility(TargetedLoyalty.Create(liliana, +1,
+            LoyaltyTarget.Creature("Up to one target creature gets -2/-1 until your next turn", BotIntent.Removal, upToOne: true),
+            (_, targets) =>
         {
-            if (effects == null) return;
-            var candidates = targetCreatureResolver?.Invoke();
-            if (candidates == null) return;
-            var target = candidates.FirstOrDefault();
-            if (target == null) return;
-            if (target.Zone != ZoneType.Battlefield) return;
+            if (targets.Count == 0 || targets[0] is not Creature target) return;
+            var layers = effects ?? target.ActiveEffects;
+            if (layers == null) return;
             // PumpUntilEndOfTurnEffect requires Target.ActiveEffects to be
             // bound to the same effects service for the modifier to take
             // hold (the service iterates over registered effects, but
@@ -131,15 +133,16 @@ public static class LilianaTheLastHopeFactory
             // target hasn't been wired yet — matches FoundryStreetDenizen.
             if (target.ActiveEffects == null)
             {
-                target.ActiveEffects = effects;
+                target.ActiveEffects = layers;
             }
             // CR 514.2 — printed duration is "until your next turn": the
             // controller-keyed expiry primitive (drops at Liliana's controller's
             // next untap step, NOT this turn's cleanup).
             var controller = liliana.Controller ?? owner;
-            effects.Register(new PumpUntilControllersNextTurnEffect(
+            layers.Register(new PumpUntilControllersNextTurnEffect(
                 target, Plus1PowerDelta, Plus1ToughnessDelta, controller));
-        }));
+        },
+            () => targetCreatureResolver?.Invoke()));
 
         // -- -2: Return up to two target creature cards from your
         //    graveyard to your hand. ---------------------------------------

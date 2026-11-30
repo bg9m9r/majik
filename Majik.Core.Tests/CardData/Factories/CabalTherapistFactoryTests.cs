@@ -80,11 +80,10 @@ public class CabalTherapistFactoryTests
         return therapist.Abilities.OfType<TriggeredAbility>().Single();
     }
 
-    private async Task ResolveWith(TriggeredAbility ability, Player targetPlayer, IPlayerAgent agent)
-    {
-        ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { targetPlayer } });
-        await ability.ResolveAsync(agent, NewContext(agent));
-    }
+    // The trigger itself targets nothing; the reflexive trigger it creates
+    // asks its agent for the target player (queued with QueueTargets).
+    private async Task ResolveWith(TriggeredAbility ability, IPlayerAgent agent)
+        => await ability.ResolveAsync(agent, NewContext(agent));
 
     [Fact]
     public void Factory_BuildsHorrorWithMenaceAndFirstMainTrigger()
@@ -110,7 +109,7 @@ public class CabalTherapistFactoryTests
         var agent = new ScriptedAgent();
         agent.QueueYesNo(false); // decline the optional sacrifice
 
-        await ResolveWith(trigger, _bob, agent);
+        await ResolveWith(trigger, agent);
 
         sacFodder.Zone.Should().Be(ZoneType.Battlefield, "declining means no creature is sacrificed (CR 603.2.2)");
         bolt.Zone.Should().Be(ZoneType.Hand, "the reflexive 'when you do' clause does not fire when nothing was sacrificed");
@@ -129,9 +128,10 @@ public class CabalTherapistFactoryTests
 
         var agent = new ScriptedAgent();
         agent.QueueYesNo(true);                 // accept the optional sacrifice
-        agent.QueueFromBattlefield(sacFodder);  // choose which creature to sacrifice
+        agent.QueueChoice(_ => new object[] { sacFodder }); // choose which creature to sacrifice
+        agent.QueueTargets(new object[] { _bob }); // the reflexive trigger's target player (CR 603.12)
 
-        await ResolveWith(trigger, _bob, agent);
+        await ResolveWith(trigger, agent);
 
         sacFodder.Zone.Should().Be(ZoneType.Graveyard, "the chosen creature is sacrificed (CR 701.16)");
         bolt1.Zone.Should().Be(ZoneType.Graveyard, "all cards with the named name are discarded (CR 701.16a)");
@@ -150,7 +150,7 @@ public class CabalTherapistFactoryTests
         var agent = new ScriptedAgent();
         agent.QueueYesNo(false);
 
-        await ResolveWith(trigger, _bob, agent);
+        await ResolveWith(trigger, agent);
 
         bolt.Zone.Should().Be(ZoneType.Hand);
     }
