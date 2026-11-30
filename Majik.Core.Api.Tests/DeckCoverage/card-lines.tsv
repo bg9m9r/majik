@@ -732,7 +732,7 @@ Wurmcoil Engine	1	Keyword:Lifelink	present	on the creature in play	Deathtouch, l
 Wurmcoil Engine	2	Triggered	present	triggered ability	When this creature dies, create a 3/3 colorless Phyrexian Wurm artifact creature token with deathtouch and a 3/3 colorless Phyrexian Wurm artifact creature token with lifelink.
 Xander's Lounge	1	Static	present	entered tapped	This land enters tapped.
 Xander's Lounge	2	Keyword:Cycling	present	activated: resolved and changed the game	Cycling {3}
-Yawgmoth, Thran Physician	1	Keyword:Protection	absent	label only: nothing reads or builds this keyword	Protection from Humans
+Yawgmoth, Thran Physician	1	Keyword:Protection	present	protection ability	Protection from Humans
 Yawgmoth, Thran Physician	2	Activated	present	activated: resolved and changed the game	Pay 1 life, Sacrifice another creature: Put a -1/-1 counter on up to one target creature and draw a card.
 Yawgmoth, Thran Physician	3	Activated	cannot tell	no object of its shape; left over: 2 event handlers	{B}{B}, Discard a card: Proliferate.
 Young Wolf	1	Keyword:Undying	present	keyword marker	Undying

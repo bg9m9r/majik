@@ -37,11 +37,10 @@ namespace Majik.Core.CardData.Factories;
 /// The JSON carries no abilities; the four riders below are layered on here.
 ///
 /// ## Implemented (v1)
-/// - <b>Protection from white (CR 702.16)</b> — a single
-///   <see cref="ProtectionAbility"/>("white") marker, read by
-///   <see cref="Majik.Core.Rules.Protection.HasProtectionFromColor"/> on the
-///   combat / damage / target / attach gates (same shape as
-///   <see cref="StormbreathDragonFactory"/>'s white half).
+/// - <b>Protection from white (CR 702.16)</b> — bound from the card data by
+///   <see cref="Majik.Core.CardData.KeywordBinder"/> (#3892) and read by
+///   <see cref="Majik.Core.Rules.Protection.IsProtectedFrom"/>. This factory
+///   adds nothing.
 /// - <b>Kicker {B}{B} (CR 702.33)</b> — a real
 ///   <see cref="KickerAdditionalCost"/> via <see cref="BuildAdditionalCost"/>;
 ///   paying it during the cast flow stamps <see cref="Card.WasKicked"/> = true.
@@ -71,7 +70,7 @@ namespace Majik.Core.CardData.Factories;
 ///   there (CR 701.16a).
 ///
 /// ## Wiring overloads
-/// - <see cref="Create(Player)"/> — card shape + Protection marker only; the
+/// - <see cref="Create(Player)"/> — card shape only; the
 ///   two triggers are attached for shape tests but not registered with a
 ///   <see cref="TriggerManager"/>. This is the overload the dispatcher uses.
 /// - <see cref="Create(Player, TriggerManager?, ReplacementBus?)"/> — fully
@@ -93,7 +92,7 @@ public static class TourachDreadCantorFactory
 
     /// <summary>
     /// Construct Tourach with no live <see cref="TriggerManager"/> wiring.
-    /// The Protection marker + both triggers are attached to the card shape
+    /// Both triggers are attached to the card shape
     /// for structural / dispatch tests. This is the overload
     /// <see cref="NamedCardFactory"/> dispatches to.
     /// </summary>
@@ -120,8 +119,8 @@ public static class TourachDreadCantorFactory
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
 
         // ----------------------------------------------------------------
-        // Protection from white — CR 702.16. Quality marker read by the
-        // Rules.Protection helpers (same shape as Stormbreath Dragon).
+        // Protection from white — CR 702.16. Bound from the card data by
+        // KeywordBinder (#3892); nothing to add here.
         // ----------------------------------------------------------------
 
         // ----------------------------------------------------------------

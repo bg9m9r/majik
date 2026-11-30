@@ -96,6 +96,13 @@ public static class TargetCollection
             var excludeSource = source != null && AnotherRx.IsMatch(req.Description ?? string.Empty);
             if (excludeSource) live = live.Where(o => !ReferenceEquals(o, source)).ToList();
 
+            // CR 702.16b — a permanent or player with protection from a
+            // quality of the spell or ability's source can't be its target
+            // (#3892, the one predicate). Card pools and the central pool are
+            // gathered without the source, so the source is applied here.
+            if (source != null && live.Any(o => ProtectedFromSource(o, source)))
+                live = live.Where(o => !ProtectedFromSource(o, source)).ToList();
+
             // CR 601.2c — "any other target": the earlier request's picks are
             // not candidates. With no pool of its own, the pool is the earlier
             // request's ("any other target" is any target).
@@ -121,7 +128,11 @@ public static class TargetCollection
 
             var promptReq = ReferenceEquals(live, req.LegalCandidates)
                 ? req
-                : req.WithCandidates(live) with { CandidatesSynthesized = ownPoolEmpty && live.Count > 0 };
+                // The pool is final here: an agent that re-resolves the request
+                // (RemoteAgent) must not union the card's gatherer back in and
+                // re-offer what was filtered out above (protection, "another",
+                // an earlier request's picks).
+                : req.WithCandidates(live) with { CandidatesSynthesized = ownPoolEmpty && live.Count > 0, CandidateGatherer = null };
             if (labelSource != null) promptReq = promptReq.WithSourceLabel(labelSource);
 
             // A remote seat's prompt with 0 candidates deadlocks its client
@@ -255,6 +266,13 @@ public static class TargetCollection
     /// <see cref="TargetRequest.CandidatesSynthesized"/> so a bot keeps its
     /// label defaults within it (#3667).
     /// </summary>
+    /// <summary>CR 702.16b — protection applies to targeting of a permanent on
+    /// the battlefield or a player; a card elsewhere has no protection to
+    /// check.</summary>
+    private static bool ProtectedFromSource(object o, object source) =>
+        o is Permanent { Zone: Majik.Core.Zones.ZoneType.Battlefield } or Majik.Core.Players.Player
+        && Majik.Core.Rules.Protection.IsProtectedFrom(o, source);
+
     internal static IReadOnlyList<object> ResolveLivePool(
         TargetRequest req, GameContext ctx, bool synthesizeWhenEmpty = true)
     {

@@ -26,12 +26,10 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Flying (CR 702.9) + Haste (CR 702.10)</b> — keyword markers via
 ///   <see cref="KeywordAbility"/>, read by the combat/block subsystem
 ///   the same way Slickshot Show-Off / Arclight Phoenix wire them.
-/// - <b>Protection from white (CR 702.16)</b> — single
-///   <see cref="ProtectionAbility"/>("white") instance. The Rules.Protection
-///   helpers read the quality string; combat / damage / target / attach
-///   gates all consult <see cref="Majik.Core.Rules.Protection.HasProtectionFromColor"/>
-///   per colour (mirrors <see cref="PhyrexianCrusaderFactory"/>'s "red +
-///   white" pair — Stormbreath ships the white half only).
+/// - <b>Protection from white (CR 702.16)</b> — bound from the card data by
+///   <see cref="Majik.Core.CardData.KeywordBinder"/> (#3892) and read by
+///   <see cref="Majik.Core.Rules.Protection.IsProtectedFrom"/>. This factory
+///   adds nothing.
 /// - <b>Monstrosity 3 (CR 702.95)</b> — no Monstrosity primitive exists
 ///   in the engine today, so the keyword is modelled as a bespoke
 ///   activated ability "{5}{R}{R}: If this creature isn't monstrous,
@@ -112,7 +110,7 @@ public static class StormbreathDragonFactory
     public const int MonstrosityCounters = 3;
 
     /// <summary>
-    /// Canonical build. Wires Flying / Haste / protection-from-white, the
+    /// Canonical build. Wires Flying / Haste, the
     /// Monstrosity 3 activated ability, AND the real becomes-monstrous
     /// <see cref="TriggeredAbility"/> whose damage reads opponents from the
     /// live resolution context.
@@ -135,9 +133,8 @@ public static class StormbreathDragonFactory
         card.AddAbility(new KeywordAbility("Flying", card, owner));
         card.AddAbility(new KeywordAbility("Haste", card, owner));
 
-        // CR 702.16 — Protection from white. Quality string "white" is
-        // read by Rules.Protection.HasProtectionFromColor (same wiring
-        // shape as Phyrexian Crusader's red/white pair).
+        // CR 702.16 — Protection from white is bound from the card data by
+        // KeywordBinder (#3892); nothing to add here.
 
         // ----------------------------------------------------------------
         // CR 603.1 — becomes-monstrous trigger.

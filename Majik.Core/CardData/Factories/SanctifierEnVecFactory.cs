@@ -21,24 +21,24 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// Structurally this is <see cref="RestInPeaceFactory"/> (ETB
 /// exile-all-graveyards + static graveyard→exile replacement) FILTERED to
-/// black-or-red objects, plus the two protection qualities. The base
+/// black-or-red objects. The base
 /// shape (name, Creature, Human/Cleric, {W}{W}, 2/2) is materialised from
 /// the embedded JSON definition (<c>sanctifier-en-vec.json</c>) via
 /// <see cref="CardDefinitionLoader.FromEmbeddedResource"/> +
-/// <see cref="CardDefinitionFactory.Build"/>; the protection / ETB /
-/// replacement behaviours are layered on here because the JSON
-/// <c>AbilityDefinition</c> schema doesn't express protection keywords,
-/// graveyard sweeps, or replacement effects (same posture as
+/// <see cref="CardDefinitionFactory.Build"/>; the ETB / replacement
+/// behaviours are layered on here because the JSON
+/// <c>AbilityDefinition</c> schema doesn't express graveyard sweeps or
+/// replacement effects (the protection is bound from the card data by
+/// <see cref="Majik.Core.CardData.KeywordBinder"/>, #3892) (same posture as
 /// <see cref="StormscaleScionFactory"/>).
 ///
 /// ## Implemented (v1)
 /// - 2/2 <see cref="Creature"/> at {W}{W} with Human + Cleric subtypes.
-/// - <b>Protection from black and from red (CR 702.16)</b>: two separate
-///   <see cref="ProtectionAbility"/> instances (quality "black" and
-///   "red"), mirroring <see cref="PhyrexianCrusaderFactory"/>'s "red +
-///   white" pair. <see cref="Majik.Core.Rules.Protection"/> /
-///   <see cref="Majik.Core.Combat.CombatAbilities"/> / target-legality
-///   helpers read each quality independently (DEBT-A).
+/// - <b>Protection from black and from red (CR 702.16)</b>: bound from the
+///   card data by <see cref="Majik.Core.CardData.KeywordBinder"/> (#3892),
+///   one ability per quality, and read by
+///   <see cref="Majik.Core.Rules.Protection.IsProtectedFrom"/>. This factory
+///   adds nothing.
 /// - <b>ETB exile black-or-red from all graveyards (CR 603.6a /
 ///   CR 701.21)</b>: a <see cref="TriggeredAbility"/> on the creature's
 ///   own ETB; on resolve walks every player supplied via
@@ -80,7 +80,7 @@ public static class SanctifierEnVecFactory
     public const string Slug = "sanctifier-en-vec";
 
     /// <summary>
-    /// Construct Sanctifier en-Vec with card identity + protection only
+    /// Construct Sanctifier en-Vec with card identity only
     /// (no ETB or replacement wiring). The ETB trigger is attached for
     /// shape inspection but not registered with a
     /// <see cref="TriggerManager"/>; the static replacement is omitted.
@@ -116,14 +116,12 @@ public static class SanctifierEnVecFactory
 
         // Base shape from the embedded JSON definition (name, Creature,
         // Human/Cleric, {W}{W}, 2/2). The JSON carries no abilities —
-        // protection / ETB / replacement are layered on below.
+        // ETB / replacement are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
 
-        // CR 702.16 — Protection from black and from red. Two separate
-        // ProtectionAbility instances (one quality each), same shape as
-        // Phyrexian Crusader's "red + white" pair. Rules.Protection reads
-        // each quality independently.
+        // CR 702.16 — Protection from black and from red is bound from the
+        // card data by KeywordBinder (#3892); nothing to add here.
 
         // ----------------------------------------------------------------
         // Static replacement — register up-front. The replacement's

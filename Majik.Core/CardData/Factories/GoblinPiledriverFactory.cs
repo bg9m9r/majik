@@ -18,10 +18,10 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implemented (v1)
 /// - 1/2 Creature — Goblin Warrior, mana cost {1}{R}, owner/controller wired.
-/// - <b>Protection from blue</b> wired as a <see cref="ProtectionAbility"/>
-///   (CR 702.16 — DEBT-A: damage prevention, enchant/equip restriction,
-///   block restriction, target restriction). Same shape as Sword of Fire
-///   and Ice's two protection riders.
+/// - <b>Protection from blue</b> (CR 702.16): bound from the card data by
+///   <see cref="Majik.Core.CardData.KeywordBinder"/> (#3892) and read by
+///   <see cref="Majik.Core.Rules.Protection.IsProtectedFrom"/>. This factory
+///   adds nothing.
 /// - <b>Attack triggered ability (CR 508.1f)</b> wired via
 ///   <see cref="Triggers.OnAttackSelf"/> against
 ///   <see cref="Majik.Core.Domain.DomainEvents.CreatureAttacksEvent"/>.
@@ -71,8 +71,7 @@ public static class GoblinPiledriverFactory
     /// Construct Goblin Piledriver with no live TriggerManager wiring and
     /// no attackers-source. Suitable for card-shape / dispatcher tests —
     /// the attack trigger is attached to the card shape but the pump body
-    /// is a no-op (no source of attackers means zero pump). Protection
-    /// from blue is always wired.
+    /// is a no-op (no source of attackers means zero pump).
     /// </summary>
     public static Creature Create(Player owner)
         => Create(owner, triggers: null, attackingCreaturesSource: null);
@@ -108,10 +107,8 @@ public static class GoblinPiledriverFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        // CR 702.16 — Protection from blue. Quality stored normalised; the
-        // Rules.Protection / TargetLegality / CombatAbilities helpers
-        // interpret it (DEBT-A). Same wiring shape as Sword of Fire and
-        // Ice.
+        // CR 702.16 — Protection from blue is bound from the card data by
+        // KeywordBinder (#3892); nothing to add here.
 
         // CR 508.1f — "Whenever Goblin Piledriver attacks, it gets +2/+0
         // until end of turn for each other attacking Goblin." Triggers
