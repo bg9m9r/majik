@@ -35,7 +35,8 @@ public class DeckValidationTableTests(ITestOutputHelper output)
         // #4132: Endurance 1-3, Plague Engineer 1, Thoughtseize 1, Grist 4 proved (37, -6).
         // #4142: Plague Engineer lines 2 and 3 proved (31, -2).
         // #3981: every land line proved in a real game; line 0 was already proved by #4118 (29 -> 17, -12).
-        ["Yawg"] = 17,
+        // #4127: Grist line 2, Orcish Bowmasters lines 1 and 2, Malevolent Rumble line 1 proved (17, -4).
+        ["Yawg"] = 13,
     };
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;

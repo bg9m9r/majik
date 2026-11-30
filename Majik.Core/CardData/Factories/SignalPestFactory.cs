@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 public static class SignalPestFactory
 {
     public const string CardName = "Signal Pest";
-    public const string PrintedManaCost = "{R}";
+    public const string PrintedManaCost = "{1}";
     public const int Power = 0;
     public const int Toughness = 1;
 

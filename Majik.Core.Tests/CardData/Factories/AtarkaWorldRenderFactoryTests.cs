@@ -64,7 +64,7 @@ public class AtarkaWorldRenderFactoryTests
         var c = AtarkaWorldRenderFactory.Create(_alice);
 
         c.Name.Should().Be("Atarka, World Render");
-        c.ManaCost.Should().Be("{5}{R}{R}");
+        c.ManaCost.Should().Be("{5}{R}{G}");
         c.HasType(CardType.Creature).Should().BeTrue();
         c.HasSupertype(CardSupertype.Legendary).Should().BeTrue();
         c.HasSubtype(CardSubtype.Elder).Should().BeFalse();

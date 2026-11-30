@@ -297,8 +297,16 @@ public class TriggerManager
         var snapshot = AbilitiesSnapshot();
         foreach (var ability in snapshot)
         {
+            // #4130 — an ability that triggers again while an earlier firing
+            // is still pending or on the stack goes on the stack as its own
+            // object (CR 603.3, 113.7a), so the earlier firing keeps its
+            // targets and triggering player.
+            var busy = ability is TriggeredAbility registered && IsUnresolved(registered)
+                ? (TriggeredAbility)ability : null;
+            var earlierPlayer = busy?.TriggeringPlayer;
             if (!ability.IsTriggered(gameEvent))
             {
+                busy?.SetTriggeringPlayer(earlierPlayer);
                 continue;
             }
 
@@ -322,7 +330,14 @@ public class TriggerManager
                 continue;
             }
 
-            if (!Queue(ability)) continue;
+            ITriggeredAbility firing = ability;
+            if (busy is not null)
+            {
+                var copy = busy.NewFiring();
+                busy.SetTriggeringPlayer(earlierPlayer);
+                firing = copy;
+            }
+            if (!Queue(firing)) continue;
 
             // CR 603.7 — a one-shot delayed trigger fires exactly once, so it
             // auto-unregisters here. A turn-scoped REPEATING delayed trigger
@@ -335,9 +350,14 @@ public class TriggerManager
                 RemoveAbility(ability);
             }
 
-            _eventBus?.Publish(new TriggeredAbilityTriggeredEvent(ability, gameEvent));
+            _eventBus?.Publish(new TriggeredAbilityTriggeredEvent(firing, gameEvent));
         }
     }
+
+    /// <summary>#4130 — the ability (or a firing of it) is pending or on the stack.</summary>
+    private bool IsUnresolved(TriggeredAbility ability) =>
+        _pending.Any(p => ReferenceEquals(p, ability))
+        || _stack.GetAll().Any(o => ReferenceEquals(o, ability));
 
     /// <summary>
     /// Drain pending triggers onto the stack in APNAP order (Rule 603.3b).

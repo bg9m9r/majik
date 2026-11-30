@@ -1,5 +1,6 @@
 using Majik.Core.Cards;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Costs;
@@ -22,18 +23,13 @@ namespace Majik.Core.Costs;
 /// them (Oculus doesn't need this hook but it parallels
 /// <see cref="ExileCreaturesFromGraveyardAdditionalCost.Exiled"/>).
 /// </summary>
-public sealed class ExileCardsFromGraveyardAdditionalCost : IAdditionalCost
+public sealed class ExileCardsFromGraveyardAdditionalCost : IAdditionalCost, IChooseCardsCost
 {
     private readonly int _count;
     private readonly List<ICard> _exiled = new();
 
-    /// <summary>
-    /// The cards actually exiled once <see cref="Pay"/> has succeeded.
-    /// Empty before payment.
-    /// </summary>
     public IReadOnlyList<ICard> Exiled => _exiled.AsReadOnly();
 
-    /// <summary>Number of cards required to be exiled.</summary>
     public int Count => _count;
 
     public ExileCardsFromGraveyardAdditionalCost(int count)
@@ -42,45 +38,38 @@ public sealed class ExileCardsFromGraveyardAdditionalCost : IAdditionalCost
         _count = count;
     }
 
-    /// <inheritdoc/>
     public string Description => $"exile {_count} cards from your graveyard";
 
-    /// <inheritdoc/>
-    /// <remarks>
-    /// CR 601.2f — legality is checked at cast-announcement time. True
-    /// when the caster's graveyard contains at least <c>_count</c>
-    /// cards (any card type — distinct from the
-    /// <see cref="ExileCreaturesFromGraveyardAdditionalCost"/> sibling).
-    /// </remarks>
+    public int CardCount => _count;
+
+    public BotIntent ChoiceIntent => BotIntent.GraveyardExileCost;
+
+    /// <summary>The cards the player chose (CR 601.2h).</summary>
+    public IReadOnlyList<ICard>? ChosenCards { get; private set; }
+
+    public void ChooseCards(IReadOnlyList<ICard>? chosen) => ChosenCards = chosen;
+
+    public IReadOnlyList<ICard> EligibleCards(Player player) =>
+        player == null
+            ? Array.Empty<ICard>()
+            : GraveyardExileCostPolicy.LeastValuableFirst(player.Zones.Graveyard.GetCards());
+
     public bool CanPay(Player caster)
     {
         if (caster == null) return false;
         return caster.Zones.Graveyard.GetCards().Count() >= _count;
     }
 
-    /// <inheritdoc/>
-    /// <remarks>
-    /// CR 601.2f payment — picks the first N cards from the caster's
-    /// graveyard (deterministic v1, no agent prompt yet) and moves
-    /// them Graveyard → Exile via raw zone mutation (parallels
-    /// <see cref="ExileCreaturesFromGraveyardAdditionalCost.Pay"/> and
-    /// <see cref="Majik.Core.CardData.Factories.ScavengingOozeFactory"/>'s
-    /// exile path). Returns false (no payment) when the graveyard is
-    /// too small to cover the cost.
-    /// </remarks>
     public bool Pay(Player caster)
     {
         if (!CanPay(caster)) return false;
 
-        var picks = caster.Zones.Graveyard.GetCards()
-            .Take(_count)
-            .ToList();
-
-        foreach (var pick in picks)
+        // CR 601.2h — exactly the cards the player chose; never a pick made
+        // for them (ChosenCards.Resolve).
+        foreach (var pick in Majik.Core.Costs.ChosenCards.Resolve(this, caster).ToList())
         {
             caster.Zones.Graveyard.RemoveCard(pick);
-            caster.Zones.Exile.AddCard(pick);
-            pick.SetZone(ZoneType.Exile);
+            caster.Zones.Exile.AddCard(pick); // Zone.AddCard sets the zone
             _exiled.Add(pick);
         }
 

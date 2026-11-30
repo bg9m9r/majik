@@ -53,7 +53,7 @@ namespace Majik.Core.CardData.Factories;
 public static class ManabarbsFactory
 {
     public const string CardName = "Manabarbs";
-    public const string Cost = "{2}{R}{R}";
+    public const string Cost = "{3}{R}";
 
     /// <summary>
     /// Construct Manabarbs with no live trigger-manager wiring. The
