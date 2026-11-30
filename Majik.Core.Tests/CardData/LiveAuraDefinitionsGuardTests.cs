@@ -86,4 +86,23 @@ public class LiveAuraDefinitionsGuardTests
         missing.Where(n => !NotYet.ContainsKey(n)).Should().BeEmpty("every implemented Aura is cast with its enchant target (CR 303.4a)");
         NotYet.Keys.Should().BeSubsetOf(missing, "an Aura that now has a live definition leaves the list (shrink-only)");
     }
+
+    /// <summary>
+    /// The Aura gap list the playability predicate reads (#4202) names only
+    /// implemented Auras, quotes a line of each one's printed text, and keeps
+    /// the curse that has no live cast (#4207) in step with the list above.
+    /// </summary>
+    [Fact]
+    public void AuraGaps_NameImplementedAuras_ByAPrintedLine()
+    {
+        var auras = ImplementedAuras().ToDictionary(e => e.Name, StringComparer.Ordinal);
+        foreach (var (name, gap) in AuraGaps.Lines)
+        {
+            auras.Should().ContainKey(name, "a gap names an implemented Aura");
+            var quoted = gap.Text.Split('"')[0].Trim().TrimEnd('.');
+            (auras[name].OracleText ?? "").Should().Contain(quoted, $"{name}'s gap quotes its printed text");
+            gap.Issue.Should().BeOneOf(4206, 4207);
+        }
+        NotYet.Keys.Should().BeSubsetOf(AuraGaps.Lines.Keys, "an Aura with no live cast is also refused by name");
+    }
 }
