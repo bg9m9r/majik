@@ -426,6 +426,15 @@ public class ManaCost : IEquatable<ManaCost>
     /// before generic is never worse, so this is the most the mana can pay.
     /// Phyrexian pips and X are kept.
     /// </summary>
+    /// <summary>#4094 — the mana in <paramref name="pool"/> as an amount, to
+    /// spend with <see cref="RemainingAfterSpending"/>: each colour, its
+    /// colorless mana as {C}, the rest generic.</summary>
+    internal static ManaCost FromPool(ManaPool pool)
+    {
+        ArgumentNullException.ThrowIfNull(pool);
+        return new ManaCost(pool.Generic, pool.White, pool.Blue, pool.Black, pool.Red, pool.Green, 0, pool.Colorless);
+    }
+
     internal ManaCost RemainingAfterSpending(ManaCost produced)
     {
         ArgumentNullException.ThrowIfNull(produced);

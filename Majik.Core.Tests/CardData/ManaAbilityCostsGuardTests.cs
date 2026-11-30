@@ -188,4 +188,89 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
         checkedAbilities.Should().BeGreaterThan(20);
         wrong.Should().BeEmpty("a declared mana cost is paid from the pool by the ability that declares it");
     }
+
+    /// <summary>
+    /// #4094 — the class guard for restricted mana: mana that may be spent
+    /// only on a spell never pays a mana ability's cost (CR 106.4, 106.6,
+    /// 605.3a). For every mana ability that declares a mana cost: with only
+    /// such mana floating it cannot be activated; with unrestricted mana
+    /// floating as well, activating it takes its cost from that mana and
+    /// leaves the restricted mana in the pool. A payer that charges the pool
+    /// without the restriction, or a check that counts the spell's mana,
+    /// fails here.
+    /// </summary>
+    [Fact]
+    public void ManaRestrictedToASpell_NeverPaysAManaAbilitysCost()
+    {
+        var spellOnly = new Majik.Core.Mana.SpendRestriction("creature spell", _ => true);
+        var all = ManaCost.Parse("{W}{W}{U}{U}{B}{B}{R}{R}{G}{G}{C}{C}{C}{C}{C}");
+        var wrong = new SortedSet<string>(StringComparer.Ordinal);
+        var checkedAbilities = 0;
+        foreach (var entity in Repo.Search(null, implementedOnly: true, limit: int.MaxValue))
+        {
+            for (var index = 0; ; index++)
+            {
+                using var castingScope = CastingRestrictions.PushScope();
+                using var activatedScope = ActivatedAbilityRestrictions.PushScope();
+                var (card, a, owner) = (default(ICard), default(IManaAbility), default(Player));
+                var built = Built(entity.Name, index, out card, out a, out owner);
+                if (!built) break;
+                var cost = a!.ExtraCost!.Mana!;
+                owner!.AddManaToPool(all, provenanceSource: this, restriction: spellOnly);
+                if (a.CanActivate())
+                {
+                    wrong.Add($"{entity.Name}: {a.ManaGenerated.ToBraceString()} can be activated with only mana restricted to a spell floating");
+                    continue;
+                }
+
+                // A fresh card: the same mana restricted to a spell, and unrestricted mana too.
+                Built(entity.Name, index, out card, out a, out owner);
+                owner!.AddManaToPool(all, provenanceSource: this, restriction: spellOnly);
+                owner.AddManaToPool(all);
+                var restrictedBefore = owner.SpendablePool(Majik.Core.Mana.ManaSpendContext.None);
+                if (!a!.CanActivate())
+                {
+                    wrong.Add($"{entity.Name}: {a.ManaGenerated.ToBraceString()} cannot be activated with unrestricted mana floating");
+                    continue;
+                }
+                var totalBefore = owner.ManaPool.Total;
+                a.Activate();
+                checkedAbilities++;
+                var unrestrictedTaken = restrictedBefore.Total - owner.SpendablePool(Majik.Core.Mana.ManaSpendContext.None).Total;
+                var taken = totalBefore - owner.ManaPool.Total;
+                if (taken != cost.CheapestTotal || unrestrictedTaken != taken)
+                    wrong.Add($"{entity.Name}: {a.ManaGenerated.ToBraceString()} took {taken} mana, {taken - unrestrictedTaken} of it restricted to a spell");
+            }
+        }
+        output.WriteLine($"mana abilities with a declared mana cost, activated: {checkedAbilities}");
+        foreach (var w in wrong) output.WriteLine($"WRONG {w}");
+        checkedAbilities.Should().BeGreaterThan(20);
+        wrong.Should().BeEmpty("mana restricted to a spell may not be spent on a mana ability's cost (CR 106.4)");
+
+        static bool Built(string name, int index, out ICard? card, out IManaAbility? ability, out Player? owner)
+        {
+            card = null; ability = null;
+            owner = new Player("Alice");
+            var o = owner;
+            var s = GameServices.Scratch(() => new[] { o, new Player("Bob") });
+            try
+            {
+                card = DeckCardBuilder.Build(name, owner, Repo, s.Replacements, s.Effects,
+                    s.Triggers, s.Zones, s.EventBus, routeThroughNamedFactories: true, services: s);
+            }
+            catch
+            {
+                return false;
+            }
+            var costed = card.Abilities.OfType<IManaAbility>().Where(a => a.ExtraCost?.Mana is { IsZero: false }).ToList();
+            if (index >= costed.Count || card is not Permanent perm) return false;
+            owner.Zones.Battlefield.AddCard(card);
+            card.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
+            card.SetController(owner);
+            if (perm is Creature creature) creature.ClearSummoningSickness();
+            else perm.HasSummoningSickness = false;
+            ability = costed[index];
+            return true;
+        }
+    }
 }

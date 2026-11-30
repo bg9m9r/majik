@@ -194,7 +194,10 @@ public sealed partial class ManaPaymentResolver
         // #3949 — an ability that costs mana (a filter land, a Signet) is
         // activated after the others, its cost paid from their mana.
         if (AnyCostsMana(optionsPerSource))
-            return PickWithCostedAbilities(optionsPerSource, spend is { } costedSpend ? payer.SpendablePool(costedSpend) : payer.ManaPool, matchCost);
+            // #4094 — their cost is paid only from mana with no restriction
+            // (CR 106.4, 106.6).
+            return PickWithCostedAbilities(optionsPerSource, spend is { } costedSpend ? payer.SpendablePool(costedSpend) : payer.ManaPool,
+                payer.SpendablePool(ManaSpendContext.None), matchCost);
 
         // The first-fit pick above can make a dual land produce the wrong
         // colour when it is listed before a basic (issue 3597); use an
@@ -385,14 +388,19 @@ public sealed partial class ManaPaymentResolver
                 return (IReadOnlyList<IManaAbility>)free.Concat(costs).ToList();
             }).ToList();
             List<ICard>? fewest = null;
-            foreach (var plan in CostedPlans(options, cost, everySource: false))
+            // #4094 — the abilities' costs are paid only from mana with no
+            // restriction; mana restricted to the spell pays the spell.
+            var unrestricted = payer.SpendablePool(ManaSpendContext.None);
+            var spellOnly = ManaCost.FromPool(RestrictedPart(pool, unrestricted));
+            foreach (var plan in CostedPlans(options, cost, everySource: false, spellOnly))
             {
                 if (plan.Costed.Count == 0) continue;
-                if (fewest is not null && plan.Costed.Count >= fewest.Count) continue;
+                if (fewest is not null && plan.Costed.Count + plan.SpellOnly.Count >= fewest.Count) continue;
                 foreach (var target in plan.Targets)
                 {
-                    if (FewestSourcesThatPay(plan.RestOptions, pool, target) is not { } picks) continue;
-                    var chosen = picks.Select(i => cards[plan.Rest[i]]).Concat(plan.Costed.Select(c => cards[c.Source])).ToList();
+                    if (FewestSourcesThatPay(plan.RestOptions, unrestricted, target) is not { } picks) continue;
+                    var chosen = picks.Select(i => cards[plan.Rest[i]]).Concat(plan.SpellOnly.Select(f => cards[f.Source]))
+                        .Concat(plan.Costed.Select(c => cards[c.Source])).ToList();
                     if (fewest is null || chosen.Count < fewest.Count) fewest = chosen;
                 }
             }
@@ -960,7 +968,7 @@ public sealed partial class ManaPaymentResolver
         if (abilities is null) return false;
         var produced = abilities.Select(ab => ab.ManaGenerated).ToList();
         // #3949 — an ability that costs mana pays it from the pool as it is activated.
-        if (PoolAfter(payer.ManaPool, abilities) is not { } simulated) return false;
+        if (PoolAfter(payer.ManaPool, payer.SpendablePool(ManaSpendContext.None), abilities) is not { } simulated) return false;
 
         // CR 106.4 — spend-restriction gate. Some mana carries a "spend this
         // mana only to cast a creature spell" (Ancient Ziggurat), "…of the

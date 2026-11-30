@@ -782,8 +782,35 @@ public class Player
         return consumed;
     }
 
+    /// <summary>The spend a mana ability's cost is paid under while it is
+    /// being paid (<see cref="PayingManaAbilityCost"/>); null otherwise.</summary>
+    private Mana.ManaSpendContext? _manaAbilityCostSpend;
+
     /// <summary>
-    /// Pay mana from the player's mana pool.
+    /// #4094 — CR 106.4, 106.6, 605.3a: while a mana ability's cost is paid,
+    /// <see cref="PayMana"/> spends only mana that may be spent on an ability
+    /// of <paramref name="source"/>: mana restricted to a spell (Cavern of
+    /// Souls' coloured mana for a creature spell) stays in the pool. Every
+    /// mana ability's cost payer runs inside this scope
+    /// (<see cref="Abilities.ManaAbility.Activate"/>), so no card's payer has
+    /// to know about restrictions.
+    /// </summary>
+    internal IDisposable PayingManaAbilityCost(Cards.ICard? source)
+    {
+        var previous = _manaAbilityCostSpend;
+        _manaAbilityCostSpend = Mana.ManaSpendContext.ForAbilityCost(source);
+        return new RestoreManaAbilityCostSpend(this, previous);
+    }
+
+    private sealed class RestoreManaAbilityCostSpend(Player player, Mana.ManaSpendContext? previous) : IDisposable
+    {
+        public void Dispose() => player._manaAbilityCostSpend = previous;
+    }
+
+    /// <summary>
+    /// Pay mana from the player's mana pool. While a mana ability's cost is
+    /// paid (<see cref="PayingManaAbilityCost"/>), only mana that may be spent
+    /// on that ability pays (CR 106.4).
     /// </summary>
     public bool PayMana(ValueObjects.ManaCost cost)
     {
@@ -795,6 +822,11 @@ public class Player
         if (_hasLost)
         {
             return false;
+        }
+
+        if (_manaAbilityCostSpend is { } abilitySpend)
+        {
+            return PayManaUnderSpendContext(cost, abilitySpend);
         }
 
         var (newPool, success) = _manaPool.Pay(cost);

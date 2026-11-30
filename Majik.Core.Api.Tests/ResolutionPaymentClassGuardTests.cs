@@ -58,6 +58,7 @@ public sealed class ResolutionPaymentClassGuardTests
     private static readonly Dictionary<string, (int Count, string Role)> PoolOnlySites = new(StringComparer.Ordinal)
     {
         ["Majik.Core/Abilities/EquipActivatedAbility.cs"] = (3, ItsOwnCost),
+        ["Majik.Core/Abilities/ManaAbility.cs"] = (1, ItsOwnCost),
         ["Majik.Core/CardData/Definitions/CardDefRuntime.cs"] = (2, ItsOwnCost),
         ["Majik.Core/CardData/Factories/ArenaOfGloryFactory.cs"] = (1, ItsOwnCost),
         ["Majik.Core/CardData/Factories/AvatarRokuFactory.cs"] = (1, "removes unspent firebending mana at end of combat (not a payment)"),
