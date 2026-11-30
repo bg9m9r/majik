@@ -245,7 +245,8 @@ public static class StateSnapshotter
             Supertypes: chars.Supertypes,
             Subtypes: chars.Subtypes,
             ManaValue: chars.ManaValue,
-            Loyalty: chars.Loyalty);
+            Loyalty: chars.Loyalty,
+            ChosenCreatureType: card.Zone == ZoneType.Battlefield ? Majik.Core.Effects.CreatureTypes.ChosenFor(card) : null);
     }
 
     /// <summary>#4118 — a card's colours, supertypes, subtypes, mana value and
@@ -658,11 +659,10 @@ public static class StateSnapshotter
         return TargetRefs(raw, viewer, entryIds);
     }
 
-    /// <param name="entryIds">The stack's entry ids per object. A stack-object
-    /// target is referenced by its entry id(s) (StackObjectDto.Id), one ref per
-    /// firing when it is on the stack more than once: the engine's target is the
-    /// shared object, and a counter removes every firing of it
-    /// (OracleSpellBinder.RemoveFromStack). Null, or an object not on the stack:
+    /// <param name="entryIds">The stack's entry ids per object. A target that names
+    /// one entry (a StackEntry: an ability, Stack.TargetableEntries) is referenced by
+    /// that entry's id (StackObjectDto.Id). A bare stack-object target is referenced
+    /// by its entry id(s), one ref per entry. Null, or an object not on the stack:
     /// its own id (the entry id of a first push).</param>
     internal static IReadOnlyList<TargetRefDto> TargetRefs(IEnumerable<object> raw, Player? viewer,
         IReadOnlyDictionary<IStackObject, List<Guid>>? entryIds = null)
@@ -677,6 +677,10 @@ public static class StateSnapshotter
                     break;
                 // CR 115.1d — a spell, or an activated or triggered ability on
                 // the stack (Stifle's target). Same "Spell" kind: a stack-object ref.
+                // One entry of an ability on the stack (Stack.TargetableEntries).
+                case Majik.Core.Stack.StackEntry entry:
+                    refs.Add(new TargetRefDto(entry.EntryId, "Spell"));
+                    break;
                 case IStackObject so:
                     if (entryIds != null && entryIds.TryGetValue(so, out var ids))
                         foreach (var id in ids) refs.Add(new TargetRefDto(id, "Spell"));
@@ -708,6 +712,9 @@ public static class StateSnapshotter
 
     internal static StackObjectDto SnapshotStackObjectCore(IStackObject obj, Player? viewer) => obj switch
     {
+        // CR 113.7 — one entry of an ability on the stack: that ability, under
+        // the entry's id (the id the stack snapshot gives that entry).
+        Majik.Core.Stack.StackEntry entry => SnapshotStackObjectCore(entry.Object, viewer) with { Id = entry.EntryId },
         ISpell spell => new StackObjectDto(
             Id: spell.Id,
             Kind: "Spell",
