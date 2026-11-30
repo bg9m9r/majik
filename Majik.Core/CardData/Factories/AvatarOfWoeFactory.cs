@@ -51,8 +51,9 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - <b>Conditional cost reduction</b>: "If there are ten or more creature cards
 ///   total in all graveyards, this spell costs {6} less to cast." Avatar of Woe
-///   always costs the full {6}{B}{B}; the graveyard-count cost-reduction static
-///   isn't applied. (CR 601.2f — cost reductions; not yet a data-driven static.)
+///   costs {6} less while ten or more creature cards are in all graveyards
+///   (a <see cref="CostReductionAbility"/> read by the single cost
+///   calculation, CR 601.2f).
 ///
 /// - <b>Fear evasion</b>: the Fear keyword is stamped (inspectable / printed)
 ///   but the engine does not yet enforce Fear's block restriction (CR 702.36 —
@@ -141,6 +142,14 @@ public static class AvatarOfWoeFactory
 
         card.AddAbility(ability);
 
+        // CR 601.2f — "If there are ten or more creature cards total in all
+        // graveyards, this spell costs {6} less to cast." Read by the single
+        // cost calculation (CostReduction.TotalCost, issue 3779) with the full
+        // player roster.
+        card.AddAbility(new CostReductionAbility(
+            contextReducer: rc => rc.AllPlayers
+                .Sum(p => p.Zones.Graveyard.GetCards().Count(c => c.HasType(CardType.Creature))) >= 10 ? 6 : 0,
+            "If there are ten or more creature cards total in all graveyards, this spell costs {6} less to cast."));
         return card;
     }
 }

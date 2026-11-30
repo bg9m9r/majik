@@ -189,6 +189,7 @@ public sealed class MutableFieldTripwireTests
             "LifeLostThisTurn",         // COPIED (clone.LifeLostThisTurn = LifeLostThisTurn)
             "Name",                     // SHARED-IMMUT (passed as ctor arg)
             "PoisonCounters",           // COPIED (clone.PoisonCounters = PoisonCounters)
+            "SpellsCastThisTurn",       // COPIED (clone.SpellsCastThisTurn = SpellsCastThisTurn)
             "Replacements",             // SKIPPED-DEFER: ReplacementBus ref — not needed in sim (no live effects)
             "Ring",                     // SKIPPED-DEFER: RingState ref-bearing — deferred per CloneEmpty comment
             "TriedToDrawFromEmptyLibrary", // COPIED (clone.TriedToDrawFromEmptyLibrary = TriedToDrawFromEmptyLibrary)
