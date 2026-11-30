@@ -118,9 +118,9 @@ public class WhirlerRogueFactoryTests
     }
 
     [Fact]
-    public void WhirlerRogue_EtbEffect_NoOpWhenNotOnBattlefield()
+    public void WhirlerRogue_EtbEffect_StillResolvesWhenTheSourceHasLeft()
     {
-        // CR 603.6c — the closure short-circuits when zone != Battlefield.
+        // CR 113.7a, 603.6a — the ability resolves even if its source has left (#3998).
         var alice = new Player("Alice", 20);
         var card = WhirlerRogueFactory.Create(alice);
         card.SetZone(ZoneType.Hand);
@@ -131,7 +131,7 @@ public class WhirlerRogueFactoryTests
         alice.Zones.Battlefield.GetCards()
             .OfType<Creature>()
             .Where(c => c.Name == "Thopter")
-            .Should().BeEmpty("no tokens when Whirler isn't on the battlefield");
+            .Should().HaveCount(2, "the ability still resolves (CR 113.7a)");
     }
 
     // -----------------------------------------------------------------------

@@ -105,12 +105,7 @@ public static class EidolonOfTheGreatRevelFactory
             // cost on the card. X-spells: if the cast flow stamped the
             // chosen X via SetPendingCastX, fold it in; otherwise X = 0.
             var spellCard = e.Spell.Card;
-            int mv = 0;
-            if (spellCard is Card concrete)
-            {
-                mv = concrete.ManaCostValue.TotalValue;
-                if (concrete.PendingCastX is int x) mv += x;
-            }
+            var mv = Majik.Core.Rules.SpellManaValue.Of(spellCard);
 
             if (mv > 3) return false;
 

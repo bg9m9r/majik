@@ -208,7 +208,7 @@ public static class GraveyardTrespasserFactory
         int maxCards,
         bool perCreatureDrain)
     {
-        if (card.Zone != ZoneType.Battlefield) return;
+        // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
         Player controller = card.Controller ?? owner;
 

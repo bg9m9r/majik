@@ -184,7 +184,7 @@ public static class SwordOfForgeAndFrontierFactory
             $"{CardName}: draw 1; v1 decline discard → bump land cap",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                 var controller = card.Controller ?? owner;
 

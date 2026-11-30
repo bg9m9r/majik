@@ -677,6 +677,15 @@
               "string"
             ]
           },
+          "colors": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
           "counters": {
             "additionalProperties": {
               "format": "int32",
@@ -731,8 +740,26 @@
               "array"
             ]
           },
+          "loyalty": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
           "manaCost": {
             "type": "string"
+          },
+          "manaValue": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
           },
           "name": {
             "type": "string"
@@ -750,8 +777,26 @@
             "default": "",
             "type": "string"
           },
+          "subtypes": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
           "summoningSickness": {
             "type": "boolean"
+          },
+          "supertypes": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
           },
           "tapped": {
             "type": "boolean"
@@ -3748,6 +3793,16 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "card": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CardSnapshotDto"
+              }
             ]
           },
           "controllerId": {

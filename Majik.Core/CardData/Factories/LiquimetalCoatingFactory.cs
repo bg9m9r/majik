@@ -89,7 +89,7 @@ public static class LiquimetalCoatingFactory
             $"{CardName}: target permanent becomes an artifact until EOT",
             () =>
             {
-                if (coating.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 if (effects == null) return; // shape-only path
 
                 if (typeAddAbility == null) return;

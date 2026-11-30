@@ -431,8 +431,8 @@ Pinnacle Monk	1	Static	cannot tell	multi-faced card: the card data has no oracle
 Pithing Needle	1	Static	cannot tell	no object of its shape; left over: 3 event handlers	As this artifact enters, choose a card name.
 Pithing Needle	2	Static	cannot tell	no object of its shape; left over: 3 event handlers	Activated abilities of sources with the chosen name can't be activated unless they're mana abilities.
 Plague Engineer	1	Keyword:Deathtouch	present	on the creature in play	Deathtouch
-Plague Engineer	2	Static	cannot tell	no object of its shape; left over: 2 event handlers	As this creature enters, choose a creature type.
-Plague Engineer	3	Static	cannot tell	no object of its shape; left over: 2 event handlers	Creatures of the chosen type your opponents control get -1/-1.
+Plague Engineer	2	Static	present	static ability or continuous effect	As this creature enters, choose a creature type.
+Plague Engineer	3	Static	cannot tell	no object of its shape; left over: 3 event handlers	Creatures of the chosen type your opponents control get -1/-1.
 Polluted Delta	1	Activated	present	activated: resolved and changed the game	{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle.
 Preordain	1	SpellText	judged by the cast	spell text: judged by the cast	Scry 2, then draw a card.
 Prismari Charm	1	SpellText	judged by the cast	spell text: judged by the cast	Choose one —
