@@ -961,7 +961,7 @@ public sealed class TurnDriver
                     payment = await _agents[actor].ChooseManaSourcesForAsync(ctx, cost, subject, ct);
                     if (payment.IsCancelled) throw new Majik.Core.Players.Agents.CastCancelledException();
                     if (payment.Sources.Count == 0
-                        && manaResolver.TryAutoSelectSources(actor, cost, out var autoPayment, exclude: null, spend))
+                        && manaResolver.TryAutoSelectSources(actor, cost, payment, out var autoPayment, exclude: null, spend))
                     {
                         payment = autoPayment;
                     }
@@ -1238,7 +1238,7 @@ public sealed class TurnDriver
                 // hand, same as before.
                 if (payment.Sources.Count == 0
                     && !actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor)).CanPay(payableCost)
-                    && manaResolver.TryAutoSelectSources(actor, payableCost, out var autoPayment, exclude: null,
+                    && manaResolver.TryAutoSelectSources(actor, payableCost, payment, out var autoPayment, exclude: null,
                         spend: Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor)))
                 {
                     payment = autoPayment;
