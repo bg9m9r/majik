@@ -166,6 +166,8 @@ public sealed class ProtectionInAGameTests
     /// <item>T (targeting, 702.16b): <see cref="Yawgmoth_AHumansAbilityCannotTargetIt"/>, real game.</item>
     /// <item>E (enchanted/equipped, 702.16c-d, 704.5n): asserted here.</item>
     /// </list>
+    /// This test runs the D, B and T real games itself, then E, so all four
+    /// letters hold for the line to be claimed.
     /// No printed card can produce E: no implemented Aura, Equipment or
     /// Fortification can be a Human. So this test builds a Human-typed
     /// attachment itself: a deck-built Bonesplitter given the Human subtype,
@@ -180,6 +182,16 @@ public sealed class ProtectionInAGameTests
     [DeckValidation.Validates(Yawgmoth, 1)]
     public async Task Yawgmoth_ProtectionFromHumans_AHumanAttachmentFallsOff_DEBT()
     {
+        // D, B and T: the real games, run here too, so the line cannot stay
+        // claimed if any one letter breaks.
+        await Yawgmoth_CombatDamageFromAHuman_IsPrevented("Elite Vanguard", 0);
+        await Yawgmoth_CombatDamageFromAHuman_IsPrevented("Savannah Lions", 2);
+        await Yawgmoth_FightDamageFromAHuman_IsPrevented("Elite Vanguard", 0);
+        await Yawgmoth_FightDamageFromAHuman_IsPrevented("Savannah Lions", 2);
+        await Yawgmoth_AHumanCannotBlockIt_ACatCan();
+        await Yawgmoth_AHumansAbilityCannotTargetIt();
+
+        // E:
         var t = LiveTable.Create(
             new Seat(Battlefield: new[] { Yawgmoth, "Bonesplitter", "Bonesplitter" }),
             new Seat());

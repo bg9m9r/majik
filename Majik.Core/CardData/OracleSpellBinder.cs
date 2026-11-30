@@ -254,14 +254,17 @@ public static class OracleSpellBinder
         Majik.Core.Effects.ReplacementBus? replacements,
         Majik.Core.Abilities.TriggerManager? triggers,
         Majik.Core.Events.IEventBus? eventBus,
-        Majik.Core.Services.ZoneService? zones)
+        Majik.Core.Services.ZoneService? zones,
+        Majik.Core.Cards.ICard? card = null)
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(caster);
         ArgumentNullException.ThrowIfNull(resolver);
+        // #3991 — the spell's card goes with the context, so a template that
+        // names the spell as a source (Deflecting Palm's return damage) has it.
         return Registry.TryBind(new SpellBindContext(
             entity, caster, resolver, effects, stack, replacements,
-            triggers, eventBus, zones));
+            triggers, eventBus, zones, card));
     }
 
     /// <summary>

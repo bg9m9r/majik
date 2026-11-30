@@ -43,7 +43,7 @@ Skewer the Critics	0	SkewerTheCriticsValidationTests.ForItsManaCost_PlainsPlains
 Skewer the Critics	1	FactorySpellsInAGameTests.SkewerTheCritics_AfterBobLostLife_IsCastForItsSpectacleCost, FactorySpellsInAGameTests.SkewerTheCritics_SpectacleIsNotOffered_BeforeAnOpponentLosesLife, FactorySpellsInAGameTests.SkewerTheCritics_SpectacleIsNotOffered_OnTheNextTurn, FactorySpellsInAGameTests.SkewerTheCritics_SpectacleIsNotOffered_WhenOnlyTheCasterLostLife	Spectacle {R}
 Skewer the Critics	2	FactorySpellsInAGameTests.SkewerTheCritics_AfterBobLostLife_IsCastForItsSpectacleCost, SkewerTheCriticsValidationTests.ForItsManaCost_PlainsPlainsMountain_CastIt_AndThreeDamageKillsAThreeToughnessCreature, SkewerTheCriticsValidationTests.ForItsManaCost_ThreeMountains_CastItInAliceMainPhase_AndItDealsThree	Skewer the Critics deals 3 damage to any target.
 Skullcrack	0	-	{1}{R} Instant
-Skullcrack	1	-	Players can't gain life this turn. Damage can't be prevented this turn. Skullcrack deals 3 damage to target player or planeswalker.
+Skullcrack	1	CantBePreventedInAGameTests.Skullcrack_ThisTurn_NoPreventionNoLifeGain_NextTurn_Both	Players can't gain life this turn. Damage can't be prevented this turn. Skullcrack deals 3 damage to target player or planeswalker.
 Sunbaked Canyon	0	-	(no mana cost) Land
 Sunbaked Canyon	1	-	{T}, Pay 1 life: Add {R} or {W}.
 Sunbaked Canyon	2	-	{1}, {T}, Sacrifice this land: Draw a card.

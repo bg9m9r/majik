@@ -28,6 +28,81 @@ public sealed class CantBePreventedInAGameTests
         t.Bob.LifeTotal.Should().Be(17, "damage can't be prevented this turn, so Endure prevents none of it");
     }
 
+    /// <summary>
+    /// Skullcrack, line 1: "Players can't gain life this turn. Damage can't be
+    /// prevented this turn. Skullcrack deals 3 damage to target player or
+    /// planeswalker." (CR 615.12, 119.7.) In Alice's turn she casts Skullcrack
+    /// at Bob; he answers with Endure. Skullcrack's 3 damage is dealt anyway.
+    /// She then casts Pyroclasm; Bob answers with Revitalize, and gains no
+    /// life. Pyroclasm kills her Kor Firewalker (protection from red): this
+    /// turn nothing prevents damage. (Pyroclasm's damage to the opponent's
+    /// creatures is #4044 / #3886, so Endure's creature part is not shown
+    /// here; its player part is, by Skullcrack.) In
+    /// Bob's turn it all works again: his second Endure prevents her Lightning
+    /// Bolt, and his second Revitalize gains him 3.
+    /// </summary>
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Skullcrack", 1)]
+    public async Task Skullcrack_ThisTurn_NoPreventionNoLifeGain_NextTurn_Both()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: new[] { "Skullcrack", "Pyroclasm", "Lightning Bolt" },
+                Battlefield: new[] { "Mountain", "Mountain", "Mountain", "Mountain", "Mountain", "Kor Firewalker" }),
+            new Seat(Hand: new[] { "Endure", "Endure", "Revitalize", "Revitalize" },
+                Battlefield: new[] { "Plains", "Plains", "Plains", "Plains", "Plains", "Plains", "Plains" }));
+        var skullcrack = t.In(t.Alice, ZoneType.Hand, "Skullcrack");
+        var pyroclasm = t.In(t.Alice, ZoneType.Hand, "Pyroclasm");
+        var bolt = t.In(t.Alice, ZoneType.Hand, "Lightning Bolt");
+        var firewalker = t.In(t.Alice, ZoneType.Battlefield, "Kor Firewalker");
+        var endures = t.Bob.Zones.Hand.GetCards().Where(c => c.Name == "Endure").ToList();
+        var revitalizes = t.Bob.Zones.Hand.GetCards().Where(c => c.Name == "Revitalize").ToList();
+        t.PreferTargets.Add(t.Bob.Id);
+        int? bobAfterTurnOne = null;
+        int? bobAfterBolt = null;
+
+        GameCommand? Alice(PromptDto p)
+        {
+            if (t.AliceTurn && t.IsMain && t.StackCount == 0)
+            {
+                if (skullcrack.Zone == ZoneType.Hand) return LiveTable.Cast(skullcrack);
+                if (pyroclasm.Zone == ZoneType.Hand) return LiveTable.Cast(pyroclasm);
+            }
+            if (!t.AliceTurn && t.StackCount == 0 && endures[1].Zone == ZoneType.Graveyard && bolt.Zone == ZoneType.Hand)
+                return LiveTable.Cast(bolt);
+            return null;
+        }
+
+        GameCommand? Bob(PromptDto p)
+        {
+            if (t.AliceTurn && t.StackCount == 1)
+            {
+                if (skullcrack.Zone == ZoneType.Stack && endures[0].Zone == ZoneType.Hand) return LiveTable.Cast(endures[0]);
+                if (pyroclasm.Zone == ZoneType.Stack && revitalizes[0].Zone == ZoneType.Hand) return LiveTable.Cast(revitalizes[0]);
+            }
+            if (!t.AliceTurn && t.IsMain && t.StackCount == 0)
+            {
+                bobAfterTurnOne ??= t.Bob.LifeTotal;
+                if (endures[1].Zone == ZoneType.Hand) return LiveTable.Cast(endures[1]);
+                if (bolt.Zone == ZoneType.Graveyard && revitalizes[1].Zone == ZoneType.Hand)
+                {
+                    bobAfterBolt = t.Bob.LifeTotal;
+                    return LiveTable.Cast(revitalizes[1]);
+                }
+            }
+            return null;
+        }
+
+        await t.RunAsync(Alice, Bob, maxTurns: 2);
+
+        t.Problems.Should().BeEmpty();
+        endures.Concat(revitalizes).Should().OnlyContain(c => c.Zone == ZoneType.Graveyard, "Bob cast both Endures and both Revitalizes");
+        new[] { skullcrack, pyroclasm, bolt }.Should().OnlyContain(c => c.Zone == ZoneType.Graveyard);
+        bobAfterTurnOne.Should().Be(17, "Skullcrack's 3 damage got past Endure, and Revitalize gained Bob no life that turn");
+        firewalker.Zone.Should().Be(ZoneType.Graveyard, "Pyroclasm's damage to a creature with protection from red was not prevented that turn");
+        bobAfterBolt.Should().Be(17, "next turn Endure prevents the Bolt again");
+        t.Bob.LifeTotal.Should().Be(20, "next turn Revitalize gains Bob 3 again");
+    }
+
     /// <summary>Control: Lightning Bolt into the same shield is prevented.</summary>
     [Fact]
     public async Task LightningBolt_IntoAShield_IsPrevented()

@@ -260,7 +260,7 @@ public sealed class ScryfallCardFactory
         var bound = OracleSpellBinder.Bind(
             entity, caster, targetResolver,
             effects: _effects, stack, replacements: _replacements,
-            triggers: _triggers, eventBus: _eventBus, zones: _zones);
+            triggers: _triggers, eventBus: _eventBus, zones: _zones, card: card);
         return (bound, bound is null ? SpellDefinitionSource.None : SpellDefinitionSource.Template);
     }
 
