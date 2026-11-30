@@ -149,7 +149,7 @@ public static class SphereOfTheSunsFactory
                 canActivateCheck: () => sphere.Zone == ZoneType.Battlefield
                                         && !sphere.IsTapped
                                         && sphere.Counters.Count(CounterType.Charge) > 0,
-                additionalCostPayer: _ => RemoveOneChargeCounter(sphere)));
+                additionalCostPayer: ManaAbilityCosts.Other("Removes a charge counter", _ => RemoveOneChargeCounter(sphere))));
         }
 
         return sphere;

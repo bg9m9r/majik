@@ -189,6 +189,6 @@ public static class TalismanCycleFactory
             controller: controller,
             manaGenerated: mana,
             canActivateCheck: () => !talisman.IsTapped,
-            additionalCostPayer: p => p.LoseLife(1)));
+            additionalCostPayer: ManaAbilityCosts.DealsDamage(1)));
     }
 }
