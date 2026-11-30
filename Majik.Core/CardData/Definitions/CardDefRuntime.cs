@@ -1521,6 +1521,7 @@ public static class CardDefRuntime
             DamageAndTapEachFlyerOpponentsControlEffectDef flyers =>
                 BuildDamageAndTapEachFlyerOpponentsControlEffect(flyers, card),
             GainLifeSelfEffectDef gain => BuildGainLifeSelfEffect(gain, card, controller),
+            GainEnergySelfEffectDef energy => BuildGainEnergySelfEffect(energy, card, controller),
             LoseLifeSelfEffectDef loseSelf => BuildLoseLifeSelfEffect(loseSelf, card, controller),
             LoseLifeTargetEffectDef lose => BuildLoseLifeTargetEffect(lose, card, targetRequestIndex),
             LoseLifeEachOpponentEffectDef loseEach => BuildLoseLifeEachOpponentEffect(loseEach, card),
@@ -1820,6 +1821,16 @@ public static class CardDefRuntime
         return new Effect(
             $"{card.Name}: gain {amount} life",
             () => controller.GainLife(amount));
+    }
+
+    private static IEffect BuildGainEnergySelfEffect(GainEnergySelfEffectDef def, ICard card, Player controller)
+    {
+        // CR 107.14, 122.1 — "you get {E}": the ability's controller (read live,
+        // CR 109.5) gets that many energy counters.
+        var amount = def.Amount;
+        return new Effect(
+            $"{card.Name}: get {amount} energy",
+            () => (card.Controller ?? controller).GainEnergy(amount));
     }
 
     private static IEffect BuildLoseLifeSelfEffect(LoseLifeSelfEffectDef def, ICard card, Player controller)

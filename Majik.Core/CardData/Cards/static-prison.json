@@ -1,0 +1,19 @@
+{
+  "name": "Static Prison",
+  "types": ["Enchantment"],
+  "manaCost": "{W}",
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": { "type": "etb_self" },
+      "effects": [
+        {
+          "type": "exile_until_leaves",
+          "targetFilter": "nonland_permanent",
+          "opponentControlsOnly": true
+        },
+        { "type": "gain_energy_self", "amount": 2 }
+      ]
+    }
+  ]
+}
