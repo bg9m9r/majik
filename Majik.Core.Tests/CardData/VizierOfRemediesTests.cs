@@ -37,7 +37,7 @@ public class VizierOfRemediesTests
         var c = VizierOfRemediesFactory.Create(_alice);
 
         c.Name.Should().Be("Vizier of Remedies");
-        c.ManaCost.Should().Be("{W}{W}");
+        c.ManaCost.Should().Be("{1}{W}");
         c.HasType(CardType.Creature).Should().BeTrue();
         c.BasePower.Should().Be(2);
         c.BaseToughness.Should().Be(1);
