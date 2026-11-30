@@ -211,7 +211,8 @@ public static class IntiSeneschalOfTheSunFactory
             effects: new IEffect[] { attackEffect },
             // CR 113.6 — Inti's attack trigger functions only from the
             // battlefield.
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield },
+            optionalPrompt: new OptionalTriggerPrompt("Inti, Seneschal of the Sun: discard a card?", BotIntent.None));
 
         card.AddAbility(attackTrigger);
         triggers?.RegisterTriggeredAbility(attackTrigger);

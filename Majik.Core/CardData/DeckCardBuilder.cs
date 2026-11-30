@@ -406,6 +406,9 @@ public static class DeckCardBuilder
         // CR 614.1a — "If a(n) ... would be put into a graveyard ..., exile it
         // instead." for every permanent with the wording (bound once).
         GraveyardExileBinder.Bind(card, entity.OracleText, replacements);
+
+        // #4141 / CR 603.5 — a "you may" triggered ability asks its controller.
+        OptionalTriggerBinder.Bind(card, entity.OracleText);
     }
 
     /// <summary>
@@ -512,6 +515,8 @@ public static class DeckCardBuilder
                 // is never reached in prod — this binder wires it against the
                 // live per-game CES + event bus instead.
                 AdditiveLandSubtypeBinder.Bind(card, entity, effects, eventBus);
+                // #4141 / CR 603.5 — a "you may" triggered ability asks its controller.
+                OptionalTriggerBinder.Bind(card, entity.OracleText);
                 return;
             }
         }

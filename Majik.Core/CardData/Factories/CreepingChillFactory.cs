@@ -117,14 +117,8 @@ public static class CreepingChillFactory
                 if (card.Zone != ZoneType.Graveyard) return;
                 if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
 
-                // "You may exile it" — consult agent or auto-accept.
-                if (agent != null)
-                {
-                    var yes = (await agent.ChooseYesNoAsync(
-                        "Exile Creeping Chill to deal 3 to each opponent and gain 3 life?",
-                        BotIntent.LoseLife | BotIntent.Heal).ConfigureAwait(false));
-                    if (!yes) return;
-                }
+                // CR 603.5 — "you may exile it" is asked by the trigger itself
+                // as it resolves (OptionalTriggerBinder, #4141).
 
                 // Exile. ZoneService-routed when supplied so any future
                 // exile-watching trigger (Rest in Peace, Leyline of the

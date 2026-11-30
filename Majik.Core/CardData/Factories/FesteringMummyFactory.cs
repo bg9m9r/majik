@@ -194,15 +194,8 @@ public static class FesteringMummyFactory
         if (picked.Zone != ZoneType.Battlefield) return;
         if (!picked.HasType(CardType.Creature)) return;
 
-        // "You may" — CR 117.x. Default posture is accept on
-        // BotIntent.Removal; null-agent path auto-accepts (legacy).
-        if (agent != null)
-        {
-            var yes = agent.ChooseYesNoAsync(
-                "Put a -1/-1 counter on target creature?",
-                BotIntent.Removal).GetAwaiter().GetResult();
-            if (!yes) return;
-        }
+        // CR 603.5 — "you may" is asked by the trigger itself as it resolves
+        // (OptionalTriggerBinder, #4141); a no never reaches this body.
 
         // CR 122 / CR 614 — counter placement routed through
         // CountersService so any replacement-bus rewrites apply.

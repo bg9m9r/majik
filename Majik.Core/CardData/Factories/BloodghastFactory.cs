@@ -177,18 +177,11 @@ public static class BloodghastFactory
             $"{CardName}: return from graveyard to battlefield (landfall trigger)",
             async ctx =>
             {
-                // CR 603.6d — re-check zone at resolution.
-                // "You may" — when an agent is wired, consult
-                // ChooseYesNoAsync(Reanimate); else legacy auto-accept.
+                // CR 603.6d — re-check zone at resolution. CR 603.5 — "you
+                // may" is asked by the trigger itself as it resolves
+                // (OptionalTriggerBinder, #4141); a no never reaches this body.
                 if (card.Zone != ZoneType.Graveyard) return;
                 if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
-                if (agent != null)
-                {
-                    var yes = (await agent.ChooseYesNoAsync(
-                        "Return Bloodghast from graveyard to battlefield?",
-                        BotIntent.Reanimate).ConfigureAwait(false));
-                    if (!yes) return;
-                }
 
                 if (zoneService != null)
                 {

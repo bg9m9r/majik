@@ -1,4 +1,5 @@
 using Majik.Core.Abilities;
+using Majik.Core.Players.Agents;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -219,7 +220,8 @@ public static class BristlebudFarmerFactory
             controller: owner,
             condition: Triggers.OnAttackSelf(card),
             effects: new IEffect[] { attackEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield },
+            optionalPrompt: new OptionalTriggerPrompt("Bristlebud Farmer: sacrifice a Food and mill three?", BotIntent.None));
 
         card.AddAbility(attackTrigger);
         triggers?.RegisterTriggeredAbility(attackTrigger);

@@ -132,15 +132,8 @@ public static class OvalchaseDaredevilFactory
                 if (card.Zone != ZoneType.Graveyard) return;
                 if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
 
-                // "You may" — consult the agent when wired; else auto-accept
-                // (legacy posture, same as the Squee / Bloodghast returns).
-                if (agent != null)
-                {
-                    var yes = await agent.ChooseYesNoAsync(
-                        "Return Ovalchase Daredevil from your graveyard to your hand?",
-                        BotIntent.Reanimate | BotIntent.CardAdvantage).ConfigureAwait(false);
-                    if (!yes) return;
-                }
+                // CR 603.5 — "you may" is asked by the trigger itself as it resolves
+                // (OptionalTriggerBinder, #4141); a no never reaches this body.
 
                 if (zoneService != null)
                 {

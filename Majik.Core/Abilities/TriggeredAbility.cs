@@ -121,7 +121,12 @@ public class TriggeredAbility : ITriggeredAbility
     /// mandatorily. The triggered-ability analogue of the binder-bound optional
     /// yes/no prompt (#2720) but for bespoke-factory triggers.
     /// </summary>
-    public OptionalTriggerPrompt? OptionalPrompt { get; }
+    public OptionalTriggerPrompt? OptionalPrompt { get; private set; }
+
+    /// <summary>#4141 — make this trigger a "you may" (CR 603.5) when its
+    /// factory did not: <see cref="Majik.Core.CardData.OptionalTriggerBinder"/>.
+    /// A prompt the factory declared is kept.</summary>
+    internal void MakeOptional(OptionalTriggerPrompt prompt) => OptionalPrompt ??= prompt;
 
     /// <summary>
     /// CR 603.12 — a reflexive trigger, fired by an action taken while another
