@@ -145,8 +145,22 @@ public sealed class CharacteristicsInAGameTests
         }
         else
         {
-            card.Zone.Should().Be(ZoneType.Graveyard, $"{printed.Name} is an instant or sorcery and goes to the graveyard (CR 608.2n)");
+            var (zone, why) = AfterResolving(printed);
+            card.Zone.Should().Be(zone, why);
         }
+    }
+
+    /// <summary>Where an instant or sorcery goes as it resolves: its owner's
+    /// graveyard (CR 608.2n), unless its own text puts it elsewhere ("Shuffle
+    /// Green Sun's Zenith into its owner's library").</summary>
+    private static (ZoneType Zone, string Why) AfterResolving(Printed printed)
+    {
+        var text = Repo.GetByName(printed.Name)?.OracleText ?? "";
+        if (text.Contains($"{printed.Name} into its owner's library", StringComparison.Ordinal))
+            return (ZoneType.Library, $"{printed.Name}'s own text shuffles it into its owner's library");
+        if (text.Contains($"Exile {printed.Name}", StringComparison.Ordinal))
+            return (ZoneType.Exile, $"{printed.Name}'s own text exiles it");
+        return (ZoneType.Graveyard, $"{printed.Name} is an instant or sorcery and goes to the graveyard (CR 608.2n)");
     }
 
     private static async Task NotCastable(Printed printed, IReadOnlyList<string> lands, string why)

@@ -77,10 +77,6 @@ internal static class SearchSpellFactory
             LibraryShuffle.ShuffleLibrary(caster, $"search/{kindRaw}");
         }) });
 
-    // Basic land names per CR 305.6.
-    private static readonly HashSet<string> BasicLandNames =
-        new(StringComparer.OrdinalIgnoreCase) { "Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes" };
-
     // The four "Farseek" basic land TYPES (CR 305.6) — note this is a TYPE
     // match (CardSubtype), not a name match, so it catches nonbasic duals /
     // shocks / triomes that carry one of these subtypes, and deliberately
@@ -114,7 +110,7 @@ internal static class SearchSpellFactory
                 // match used by Rampant Growth / Cultivate.
                 if (isFarseekKind) return MatchesFarseekType(c);
                 if (kindRaw.Contains("basic", StringComparison.OrdinalIgnoreCase))
-                    return BasicLandNames.Contains(c.Name);
+                    return Majik.Core.Cards.BasicLand.Is(c);
                 return true;
             }
 
@@ -209,7 +205,7 @@ internal static class SearchSpellFactory
         TargetRequests: Array.Empty<TargetRequest>(),
         EffectFactory: p => new IEffect[] { new Effect($"{effectLabel}: up to two basics -> battlefield-tapped + hand", async ctx =>
         {
-            bool IsBasicLand(ICard c) => c.HasType(CardType.Land) && BasicLandNames.Contains(c.Name);
+            bool IsBasicLand(ICard c) => Majik.Core.Cards.BasicLand.Is(c);
 
             var agent = ctx.Agent ?? AgentRegistry.Get(caster);
             var pickCtx = BuildPickContext(caster, p);
@@ -343,6 +339,11 @@ internal static class SearchSpellFactory
                 // CR 701.20a — shuffle after a search effect, regardless
                 // of whether a card was found.
                 LibraryShuffle.ShuffleLibrary(caster, "green-suns-zenith");
+
+                // "Shuffle this card into its owner's library" (CR 608.2n):
+                // the spell leaves the stack for its owner's library, shuffled.
+                if ((ctx.Game?.Stack.CurrentlyResolving as Majik.Core.Spells.ISpell)?.Card is Card self)
+                    self.MarkShuffleIntoLibraryOnResolution();
             }) };
         });
 

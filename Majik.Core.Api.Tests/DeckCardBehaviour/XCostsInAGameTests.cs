@@ -399,4 +399,60 @@ public sealed class XCostsInAGameTests
         bears.Zone.Should().Be(countered ? ZoneType.Graveyard : ZoneType.Battlefield,
             countered ? $"Alice cannot pay {{{x}}}" : "Alice pays {0} (CR 118.5)");
     }
+    // "Counter target spell unless its controller pays {X}." binds whole
+    // through the counter-unless template (#4011, #3538): Syncopate exiles
+    // what it counters, Clash of Wills does not. Neither has its own
+    // definition, so the template's {X} is what is asked and paid; Alice
+    // tapped out for Grizzly Bears cannot pay X = 1, and pays {0} at X = 0.
+    [Theory]
+    [InlineData("Syncopate", 1, ZoneType.Exile)]
+    [InlineData("Syncopate", 0, ZoneType.Battlefield)]
+    [InlineData("Clash of Wills", 1, ZoneType.Graveyard)]
+    public async Task CounterUnlessPaysX_BoundByTheTemplate_UsesTheChosenX(string counter, int x, ZoneType bearsEnd) =>
+        await CounterUnlessTemplate(counter, x, bearsEnd, tapped: x + 1);
+
+    // A listed spell type (CR 205.2a): Scatter Ray counters an artifact or
+    // creature spell unless its controller pays {4}; Alice tapped out for
+    // Grizzly Bears cannot.
+    [Fact]
+    public async Task CounterUnlessPays_ATypeListedSpell_IsCountered() =>
+        await CounterUnlessTemplate("Scatter Ray", 0, ZoneType.Graveyard, tapped: 2);
+
+    // Thassa's Rebuff: X is Bob's devotion to blue as it resolves (CR 700.5).
+    // With Delver of Secrets ({U}) it is 1 and tapped-out Alice cannot pay;
+    // with no blue permanent it is 0, and {0} is paid (CR 118.5).
+    [Theory]
+    [InlineData(true, ZoneType.Graveyard)]
+    [InlineData(false, ZoneType.Battlefield)]
+    public async Task ThassasRebuff_AsksBobsDevotionToBlue(bool delver, ZoneType bearsEnd) =>
+        await CounterUnlessTemplate("Thassa's Rebuff", 0, bearsEnd, tapped: 2, bobAlso: delver ? ["Delver of Secrets"] : []);
+
+    // "nonartifact spell" (Revolutionary Rebuff): Grizzly Bears is one.
+    [Fact]
+    public async Task RevolutionaryRebuff_CountersANonartifactSpell() =>
+        await CounterUnlessTemplate("Revolutionary Rebuff", 0, ZoneType.Graveyard, tapped: 2);
+
+    private async Task CounterUnlessTemplate(string counter, int x, ZoneType bearsEnd, int tapped, string[]? bobAlso = null)
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Grizzly Bears"], Battlefield: Lands("Forest", 2)),
+            new Seat(Hand: [counter], Battlefield: [.. Lands("Island", 4), .. bobAlso ?? []]));
+        t.XAnswer = x;
+        var bears = t.In(t.Alice, ZoneType.Hand, "Grizzly Bears");
+        var spell = t.In(t.Bob, ZoneType.Hand, counter);
+        var sent = false;
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(bears)), p =>
+        {
+            if (sent || t.StackCount != 1 || bears.Zone != ZoneType.Stack) return null;
+            sent = true;
+            return LiveTable.Cast(spell);
+        }, maxTurns: 1);
+
+        t.Problems.Should().BeEmpty();
+        sent.Should().BeTrue();
+        if (counter is "Syncopate" or "Clash of Wills") XPrompt(t).Should().NotBeNull($"{counter} asks X (CR 601.2b)");
+        spell.Zone.Should().Be(ZoneType.Graveyard, "it was cast and resolved");
+        TappedLands(t.Bob).Should().Be(tapped, "its mana cost");
+        bears.Zone.Should().Be(bearsEnd);
+    }
 }

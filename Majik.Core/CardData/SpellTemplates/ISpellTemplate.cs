@@ -42,6 +42,15 @@ public interface ISpellTemplate
     SpellDefinition? TryBind(SpellBindContext ctx);
 
     /// <summary>
+    /// #3538 — printed text this template implements without its pattern
+    /// matching it (a library search's "then shuffle", a copy's "you may
+    /// choose new targets for the copy"). <see cref="SpellTemplateCoverage"/>
+    /// counts it as accounted for. Declare only what the definition really
+    /// does; anything else left over keeps the template from binding.
+    /// </summary>
+    IReadOnlyList<System.Text.RegularExpressions.Regex> ImpliedText => SpellTemplateCoverage.NoImpliedText;
+
+    /// <summary>
     /// Whether the template's <see cref="Rehydrate"/> can produce a valid
     /// <see cref="SpellDefinition"/> with the supplied
     /// <see cref="SpellBindContext"/>. Used by the live <c>TryBind</c>
