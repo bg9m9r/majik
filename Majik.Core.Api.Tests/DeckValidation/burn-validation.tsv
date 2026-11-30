@@ -30,7 +30,7 @@ Lightning Bolt	0	-	{R} Instant
 Lightning Bolt	1	-	Lightning Bolt deals 3 damage to any target.
 Monastery Swiftspear	0	-	{R} Creature — Human Monk 1/2
 Monastery Swiftspear	1	FactorySpellsInAGameTests.MonasterySwiftspear_Haste_AttacksTheTurnItIsCast	Haste
-Monastery Swiftspear	2	FactorySpellsInAGameTests.MonasterySwiftspear_Prowess_ANoncreatureSpellPumps_ACreatureSpellDoesNot	Prowess
+Monastery Swiftspear	2	FactorySpellsInAGameTests.MonasterySwiftspear_Prowess_ANoncreatureSpellPumps_ACreatureSpellDoesNot, FactorySpellsInAGameTests.MonasterySwiftspear_Prowess_AnOpponentsNoncreatureSpell_DoesNotPump	Prowess
 Mountain	0	-	(no mana cost) Basic Land — Mountain
 Sacred Foundry	0	-	(no mana cost) Land — Mountain Plains
 Sacred Foundry	1	-	As this land enters, you may pay 2 life. If you don't, it enters tapped.
@@ -56,7 +56,7 @@ Brotherhood's End	3	FactorySpellsInAGameTests.BrotherhoodsEnd_SecondMode_Destroy
 Deflecting Palm	0	-	{R}{W} Instant
 Deflecting Palm	1	-	The next time a source of your choice would deal damage to you this turn, prevent that damage. If damage is prevented this way, Deflecting Palm deals that much damage to that source's controller.
 Kor Firewalker	0	-	{W}{W} Creature — Kor Soldier 2/2
-Kor Firewalker	1	FactorySpellsInAGameTests.KorFirewalker_IsNotOfferedToARedBolt, FactorySpellsInAGameTests.KorFirewalker_ProtectionFromRed_NotBlockedByRed_NoDamageFromRed	Protection from red
+Kor Firewalker	1	FactorySpellsInAGameTests.KorFirewalker_IsNotOfferedToARedBolt, FactorySpellsInAGameTests.KorFirewalker_ProtectionFromRed_CannotBeEquippedByRedEquipment, FactorySpellsInAGameTests.KorFirewalker_ProtectionFromRed_NotBlockedByRed_NoDamageFromRed	Protection from red
 Kor Firewalker	2	-	Whenever a player casts a red spell, you may gain 1 life.
 Path to Exile	0	FactorySpellsInAGameTests.PathToExile_Characteristics_OneWhite_AnInstant	{W} Instant
 Path to Exile	1	FactorySpellsInAGameTests.PathToExile_ExilesACreature_ItsControllerMaySearchForABasicLandTapped	Exile target creature. Its controller may search their library for a basic land card, put that card onto the battlefield tapped, then shuffle.

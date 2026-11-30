@@ -24,7 +24,7 @@ public static class NoChangeAllowList
     {
         ["NoChange|Activation|(face-down manifested creature)"] = Defect(3914, "turning face up uses the stack, so a second activation finds it face up; a special action (CR 116.2b)"),
         ["NoChange|Activation|Aether Vial"] = Undiagnosed(),
-        ["NoChange|Activation|Agatha's Soul Cauldron"] = Undiagnosed(),
+        ["NoChange|Activation|Agatha's Soul Cauldron"] = Defect(3682, "its target card was exiled in response (Psychic Frog's cost), and the ability resolved with no legal target instead of not resolving (CR 608.2b)"),
         ["NoChange|Activation|Arcbound Ravager"] = Undiagnosed(),
         ["NoChange|Activation|Artist's Talent"] = Undiagnosed(),
         ["NoChange|Activation|Basking Broodscale"] = Defect(3896, "the bot adapts a creature that already has +1/+1 counters (CR 701.46a)"),
@@ -33,7 +33,7 @@ public static class NoChangeAllowList
         ["NoChange|Activation|Dalkovan Encampment"] = Defect(3897, "a permission or 'this turn' trigger the gate does not see, or the engine does not register"),
         ["NoChange|Activation|Eldrazi Displacer"] = Defect(3860, "a flickered token comes back from exile (CR 111.8), so displacing an untapped token ends where it began"),
         ["NoChange|Activation|Emperor of Bones"] = Defect(3896, "the bot adapts a creature that already has +1/+1 counters (CR 701.46a)"),
-        ["NoChange|Activation|Engineered Explosives"] = Undiagnosed(),
+        ["NoChange|Activation|Engineered Explosives"] = Defect(4036, "the bot activates it with no nonland permanent at its counter count (0 counters here)"),
         ["NoChange|Activation|Ghost Quarter"] = Defect(3899, "two Ghost Quarters target the same land; the second finds it gone at resolution (CR 608.2b)"),
         ["NoChange|Activation|Grist, the Hunger Tide"] = Defect(3898, "a loyalty or costless activation resolves with no change; to diagnose"),
         ["NoChange|Activation|Karn, the Great Creator"] = Defect(3898, "a loyalty or costless activation resolves with no change; to diagnose"),

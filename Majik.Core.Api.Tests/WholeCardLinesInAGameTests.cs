@@ -1,8 +1,10 @@
 using FluentAssertions;
+using Majik.Core.Api.Commands;
 using Majik.Core.Api.Tests.DeckValidation;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Domain.DomainEvents;
+using Majik.Core.Events;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
@@ -113,6 +115,32 @@ public partial class FactorySpellsInAGameTests
         (swiftspear.GetPower(), swiftspear.GetToughness()).Should().Be((1, 2), "the bonus lasts until end of turn");
     }
 
+    // Prowess counts only spells its controller casts (CR 702.108a: "whenever
+    // you cast"). Bob's Bolt at Alice in her precombat main does not pump it:
+    // the Swiftspear attacks for 1 and stays 1/2 through the turn.
+    [Fact]
+    [Validates("Monastery Swiftspear", 2)]
+    public async Task MonasterySwiftspear_Prowess_AnOpponentsNoncreatureSpell_DoesNotPump()
+    {
+        var alice = new Seat { Battlefield = ["Monastery Swiftspear"], Attackers = ["Monastery Swiftspear"] };
+        var bob = new Seat { Hand = ["Lightning Bolt"], Lands = [CardSubtype.Mountain] };
+        var t = Build(alice, bob);
+        var swiftspear = (Creature)t.Find(t.Alice, "Monastery Swiftspear", ZoneType.Battlefield)!;
+        (int, int)? afterBolt = null;
+        t.Facade.EventBus.Subscribe<CardMovedEvent>(e =>
+        {
+            if (e.Card.Name == "Lightning Bolt" && e.ToZone == ZoneType.Graveyard)
+                afterBolt = (swiftspear.GetPower(), swiftspear.GetToughness());
+        });
+
+        await Play(t, alice, bob, 1, 0,
+            new Step(false, "Lightning Bolt", () => t.Facade.CurrentTurn == 1 && t.Facade.CurrentPhase == StepStateType.PreCombatMain) { Targets = ["Alice"] });
+
+        t.Alice.LifeTotal.Should().Be(17, "Bob's Bolt resolved");
+        afterBolt.Should().Be((1, 2), "an opponent's spell does not trigger prowess");
+        t.Bob.LifeTotal.Should().Be(19, "the Swiftspear attacked for 1, not 2");
+    }
+
     // CR 702.16 — protection from red: a red creature cannot block it, and
     // damage from a red source is prevented (the targeting half is proved by
     // KorFirewalker_IsNotOfferedToARedBolt). Controls: a green creature
@@ -144,6 +172,36 @@ public partial class FactorySpellsInAGameTests
         bears.Zone.Should().NotBe(ZoneType.Battlefield, "the Bears took 3 (control)");
         firewalker.Zone.Should().Be(ZoneType.Battlefield);
         firewalker.Damage.Should().Be(0, "damage from a red source is prevented (CR 702.16e)");
+    }
+
+    // CR 702.16c — protection from red: it cannot be equipped by red
+    // Equipment. Equipping Cori-Steel Cutter offers Alice her Bears (control),
+    // not her Kor Firewalker, and the Cutter ends attached to the Bears.
+    [Fact]
+    [Validates("Kor Firewalker", 1)]
+    public async Task KorFirewalker_ProtectionFromRed_CannotBeEquippedByRedEquipment()
+    {
+        var alice = new Seat
+        {
+            Battlefield = ["Kor Firewalker", "Grizzly Bears", "Cori-Steel Cutter"],
+            Lands = Lands(CardSubtype.Mountain, 2),
+        };
+        var bob = new Seat();
+        var t = Build(alice, bob);
+        var offered = new List<string>();
+        t.Observe = p =>
+        {
+            if (p.PlayerId == t.Alice.Id && p.ExpectedKinds.Contains(nameof(ChooseTargetsCommand)) && p.Candidates is { } c)
+                lock (offered) offered.AddRange(c.Select(x => x.Name));
+        };
+
+        await Play(t, alice, bob, 1, 0,
+            new Step(true, "Cori-Steel Cutter", () => true) { Activate = true, From = ZoneType.Battlefield, Targets = ["Grizzly Bears"] });
+
+        offered.Should().Contain("Grizzly Bears", "a green creature can be equipped (control)")
+            .And.NotContain("Kor Firewalker", "red Equipment cannot equip it (CR 702.16c)");
+        var cutter = (Permanent)t.Find(t.Alice, "Cori-Steel Cutter", ZoneType.Battlefield)!;
+        cutter.AttachedTo.Should().BeSameAs(t.Find(t.Alice, "Grizzly Bears", ZoneType.Battlefield));
     }
 
     // At the beginning of each player's upkeep, 1 damage to that player.
@@ -334,6 +392,9 @@ public partial class FactorySpellsInAGameTests
 
         inGraveyard.HasType(CardType.Creature).Should().BeTrue("off the battlefield Grist is a creature card");
         inGraveyard.HasSubtype(CardSubtype.Insect).Should().BeTrue();
+        var gristCard = (Card)inGraveyard;
+        (gristCard.OffBattlefieldPower, gristCard.OffBattlefieldToughness).Should().Be(((int?)1, (int?)1),
+            "off the battlefield Grist is a 1/1 (CR 604.3), not a 0/0");
         onField.HasType(CardType.Creature).Should().BeFalse("on the battlefield it is not a creature");
 
         await Play(t, alice, bob, 1, 0,
