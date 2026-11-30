@@ -161,7 +161,7 @@ public static class NettlecystFactory
             $"{CardName}: living weapon — create 0/0 black Phyrexian Germ + attach",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 var ctrl = card.Controller ?? owner;
 
                 var spec = new TokenFactory.TokenSpec(
@@ -172,7 +172,9 @@ public static class NettlecystFactory
                     Colors: new[] { ManaColor.Black });
 
                 var germ = TokenFactory.CreateOnBattlefield(spec, ctrl, zoneService);
-                card.AttachTo(germ);
+                // CR 702.92a — the Germ is created even if the Equipment has left; it
+                // is attached only if the Equipment is still on the battlefield.
+                if (card.Zone == ZoneType.Battlefield) card.AttachTo(germ);
             });
 
         var livingWeaponTrigger = new TriggeredAbility(

@@ -104,7 +104,7 @@ public static class WildernessReclamationFactory
             $"{CardName}: untap all lands the controller controls",
             () =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                 // CR 110.2 — read controller at resolve time so a control
                 // change (Confiscate / Threaten) routes the untap to the

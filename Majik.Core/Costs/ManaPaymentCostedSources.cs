@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Mana;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Core.Costs;
@@ -17,12 +18,19 @@ namespace Majik.Core.Costs;
 /// <param name="RestOptions">Their abilities that cost no mana, aligned with
 /// <paramref name="Rest"/> (never empty).</param>
 /// <param name="Targets">What the rest must pay with the floating mana: any
-/// one of them.</param>
+/// one of them. When the plan chooses an ability that costs mana, the rest
+/// pays it from the floating mana that is not restricted to a spell.</param>
+/// <param name="SpellOnly">#4094 — rest sources fixed to an ability whose
+/// mana is restricted to a spell (Cavern of Souls' coloured mana): that mana
+/// pays only the spell's cost, never a chosen ability's (CR 106.4, 106.6), so
+/// it is taken off <paramref name="Targets"/> already and is not in
+/// <paramref name="Rest"/>.</param>
 internal sealed record CostedPlan(
     IReadOnlyList<(int Source, IManaAbility Ability)> Costed,
     IReadOnlyList<int> Rest,
     IReadOnlyList<IReadOnlyList<IManaAbility>> RestOptions,
-    IReadOnlyList<ManaCost> Targets);
+    IReadOnlyList<ManaCost> Targets,
+    IReadOnlyList<(int Source, IManaAbility Ability)> SpellOnly);
 
 public sealed partial class ManaPaymentResolver
 {
@@ -54,7 +62,7 @@ public sealed partial class ManaPaymentResolver
     /// <paramref name="everySource"/> plans (named sources) choose them all.
     /// </summary>
     internal static IEnumerable<CostedPlan> CostedPlans(
-        IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaCost cost, bool everySource)
+        IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaCost cost, bool everySource, ManaCost? spellOnlyFloating = null)
     {
         var free = new List<IReadOnlyList<IManaAbility>>(options.Count);
         var costed = new List<(int Source, IReadOnlyList<IManaAbility> Abilities)>();
@@ -71,47 +79,113 @@ public sealed partial class ManaPaymentResolver
         {
             foreach (var chosen in Choose(costed, size))
             {
-                if (++tried > CostedPlanLimit) yield break;
-                if (BuildPlan(chosen) is { } plan) yield return plan;
+                foreach (var plan in BuildPlans(chosen))
+                {
+                    if (++tried > CostedPlanLimit) yield break;
+                    yield return plan;
+                }
             }
         }
 
-        CostedPlan? BuildPlan(IReadOnlyList<(int Source, IManaAbility Ability)> chosen)
+        IEnumerable<CostedPlan> BuildPlans(IReadOnlyList<(int Source, IManaAbility Ability)> chosen)
         {
             var rest = new List<int>();
             var restOptions = new List<IReadOnlyList<IManaAbility>>();
+            // #4094 — a source with an ability whose mana is restricted to a
+            // spell: that mana cannot pay a chosen ability's cost. Each plan
+            // fixes the source to one such ability (its mana pays the spell
+            // only) or keeps it to its other abilities.
+            var restricted = new List<(int Source, IReadOnlyList<IManaAbility> Feeding, IReadOnlyList<IManaAbility> SpellOnly)>();
             for (var i = 0; i < options.Count; i++)
             {
                 if (chosen.Any(c => c.Source == i)) continue;
                 if (free[i].Count == 0)
                 {
-                    if (everySource) return null; // a named source must pay
+                    if (everySource) yield break; // a named source must pay
+                    continue;
+                }
+                var spellOnly = chosen.Count == 0 ? new List<IManaAbility>() : free[i].Where(a => !Feeds(a, chosen)).ToList();
+                if (spellOnly.Count > 0)
+                {
+                    restricted.Add((i, free[i].Where(a => Feeds(a, chosen)).ToList(), spellOnly));
                     continue;
                 }
                 rest.Add(i);
                 restOptions.Add(free[i]);
             }
-            if (chosen.Count == 0) return new CostedPlan(chosen, rest, restOptions, new[] { cost });
-            var produced = ManaCost.Zero;
+            if (chosen.Count == 0)
+            {
+                yield return new CostedPlan(chosen, rest, restOptions, new[] { cost }, Array.Empty<(int, IManaAbility)>());
+                yield break;
+            }
+            var produced = spellOnlyFloating ?? ManaCost.Zero;
             var paid = ManaCost.Zero;
             foreach (var (_, ability) in chosen)
             {
                 produced = produced.Combine(ability.ManaGenerated);
                 paid = paid.Combine(ability.ExtraCost!.Mana!);
             }
-            var targets = new List<ManaCost>();
-            foreach (var plain in cost.HybridResolutions())
+            foreach (var variant in Variants(0, new List<(int, IManaAbility)>(), new List<int>(), new List<IReadOnlyList<IManaAbility>>()))
+                yield return variant;
+
+            IEnumerable<CostedPlan> Variants(int r, List<(int Source, IManaAbility Ability)> fixedSpellOnly,
+                List<int> feeding, List<IReadOnlyList<IManaAbility>> feedingOptions)
             {
-                var remaining = plain.RemainingAfterSpending(produced);
-                foreach (var plainPaid in paid.HybridResolutions())
+                if (r == restricted.Count)
                 {
-                    var target = remaining.Combine(plainPaid);
-                    if (!targets.Contains(target)) targets.Add(target);
+                    var spent = fixedSpellOnly.Aggregate(produced, (m, f) => m.Combine(f.Ability.ManaGenerated));
+                    var targets = new List<ManaCost>();
+                    foreach (var plain in cost.HybridResolutions())
+                    {
+                        var remaining = plain.RemainingAfterSpending(spent);
+                        foreach (var plainPaid in paid.HybridResolutions())
+                        {
+                            var target = remaining.Combine(plainPaid);
+                            if (!targets.Contains(target)) targets.Add(target);
+                        }
+                    }
+                    yield return new CostedPlan(chosen, rest.Concat(feeding).ToList(), restOptions.Concat(feedingOptions).ToList(),
+                        targets, fixedSpellOnly.ToList());
+                    yield break;
+                }
+                var (source, feeds, only) = restricted[r];
+                foreach (var ability in only)
+                {
+                    fixedSpellOnly.Add((source, ability));
+                    foreach (var v in Variants(r + 1, fixedSpellOnly, feeding, feedingOptions)) yield return v;
+                    fixedSpellOnly.RemoveAt(fixedSpellOnly.Count - 1);
+                }
+                if (feeds.Count > 0)
+                {
+                    feeding.Add(source);
+                    feedingOptions.Add(feeds);
+                    foreach (var v in Variants(r + 1, fixedSpellOnly, feeding, feedingOptions)) yield return v;
+                    feeding.RemoveAt(feeding.Count - 1);
+                    feedingOptions.RemoveAt(feedingOptions.Count - 1);
+                }
+                else if (!everySource)
+                {
+                    foreach (var v in Variants(r + 1, fixedSpellOnly, feeding, feedingOptions)) yield return v;
                 }
             }
-            return new CostedPlan(chosen, rest, restOptions, targets);
         }
     }
+
+    /// <summary>#4094 — whether <paramref name="ability"/>'s mana may pay the
+    /// cost of each of <paramref name="chosen"/> (CR 106.4, 106.6): its mana
+    /// is unrestricted, or its restriction permits an ability of each one's
+    /// source. Mana restricted to a spell never does.</summary>
+    private static bool Feeds(IManaAbility ability, IReadOnlyList<(int Source, IManaAbility Ability)> chosen) =>
+        ability is not ManaAbility { SpendRestriction: { } restriction }
+        || chosen.All(c => ManaSpendContext.ForAbilityCost(c.Ability.Source as ICard).Permits(restriction));
+
+    /// <summary>#4094 — the mana in <paramref name="pool"/> that is restricted
+    /// (CR 106.4): what it holds beyond <paramref name="unrestricted"/>, the
+    /// payer's floating mana that carries no restriction.</summary>
+    internal static ManaPool RestrictedPart(ManaPool pool, ManaPool unrestricted) =>
+        pool.RemoveColored(white: unrestricted.White, blue: unrestricted.Blue, black: unrestricted.Black,
+            red: unrestricted.Red, green: unrestricted.Green,
+            generic: unrestricted.Generic - unrestricted.Colorless, colorless: unrestricted.Colorless);
 
     private static IEnumerable<IReadOnlyList<(int Source, IManaAbility Ability)>> Choose(
         IReadOnlyList<(int Source, IReadOnlyList<IManaAbility> Abilities)> costed, int size)
@@ -148,16 +222,21 @@ public sealed partial class ManaPaymentResolver
     /// abilities, charging the mana an ability costs (<see cref="CostedPlans"/>).
     /// The legal-action offer's check.
     /// </summary>
-    internal static PaymentCheck CheckPayFromAbilities(ManaPool pool, IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaCost cost)
+    internal static PaymentCheck CheckPayFromAbilities(ManaPool pool, IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaCost cost,
+        ManaPool? unrestricted = null)
     {
         if (!AnyCostsMana(options)) return CheckPayFrom(pool, Outputs(options), cost);
+        // #4094 — a chosen ability's cost is paid only from floating mana with
+        // no restriction; the rest of the pool pays the spell.
+        var forCosts = unrestricted ?? pool;
+        var spellOnly = ManaCost.FromPool(RestrictedPart(pool, forCosts));
         var unknown = false;
-        foreach (var plan in CostedPlans(options, cost, everySource: false))
+        foreach (var plan in CostedPlans(options, cost, everySource: false, spellOnly))
         {
             var outputs = Outputs(plan.RestOptions);
             foreach (var target in plan.Targets)
             {
-                var check = CheckPayFrom(pool, outputs, target);
+                var check = CheckPayFrom(plan.Costed.Count == 0 ? pool : forCosts, outputs, target);
                 if (check == PaymentCheck.Pays) return PaymentCheck.Pays;
                 unknown |= check == PaymentCheck.Unknown;
             }
@@ -165,18 +244,6 @@ public sealed partial class ManaPaymentResolver
         return unknown ? PaymentCheck.Unknown : PaymentCheck.CannotPay;
     }
 
-    /// <summary>
-    /// #3949 — the pool after activating <paramref name="abilities"/> in order:
-    /// each one's mana cost is paid from the pool first (as its payer does,
-    /// <see cref="ManaAbilityCosts.PayMana"/>), then its mana added. Null when
-    /// a cost cannot be paid then.
-    /// </summary>
-    /// <summary>
-    /// #4023 — auto-pay cannot pay <paramref name="cost"/>, and only because the
-    /// sources that would pay it cost <paramref name="payer"/> their last life
-    /// (<see cref="CostsLastLife"/>): naming them pays it. The question an
-    /// agent asks before naming sources for that reason.
-    /// </summary>
     public bool AutoPayDeclinesOnlyForLastLife(Players.Player payer, ManaCost cost)
     {
         ArgumentNullException.ThrowIfNull(payer);
@@ -187,28 +254,38 @@ public sealed partial class ManaPaymentResolver
             && TrySelectSourcesAllowing(payer, cost, a => CostsLastLife(a, payer) && !a.CostSacrificesOrDiscards, out _);
     }
 
-    internal static ManaPool? PoolAfter(ManaPool pool, IEnumerable<IManaAbility> abilities)
+    internal static ManaPool? PoolAfter(ManaPool pool, IEnumerable<IManaAbility> abilities) =>
+        PoolAfter(pool, pool, abilities);
+
+    /// <summary>
+    /// #3949, #4094 — the pool after activating <paramref name="abilities"/>
+    /// in order, or null when one's mana cost cannot be paid. A cost is paid
+    /// only from mana it may be spent on (CR 106.4, 106.6, 605.3a): the
+    /// floating mana with no restriction (<paramref name="unrestricted"/>)
+    /// and the unrestricted mana the abilities make; mana restricted to a
+    /// spell is kept for the spell.
+    /// </summary>
+    internal static ManaPool? PoolAfter(ManaPool pool, ManaPool unrestricted, IEnumerable<IManaAbility> abilities)
     {
-        foreach (var ability in abilities)
+        var list = abilities as IReadOnlyList<IManaAbility> ?? abilities.ToList();
+        var costedSources = list.Where(a => a.ExtraCost?.Mana is not null).Select(a => (0, a)).ToList();
+        var forCosts = unrestricted;
+        var spellOnly = RestrictedPart(pool, unrestricted);
+        foreach (var ability in list)
         {
             if (ability.ExtraCost?.Mana is { } manaCost)
             {
-                var (after, ok) = pool.Pay(manaCost);
+                var (after, ok) = forCosts.Pay(manaCost);
                 if (!ok) return null;
-                pool = after;
+                forCosts = after;
             }
-            pool = pool.Add(ability.ManaGenerated);
+            if (Feeds(ability, costedSources)) forCosts = forCosts.Add(ability.ManaGenerated);
+            else spellOnly = spellOnly.Add(ability.ManaGenerated);
         }
-        return pool;
+        return forCosts.AddColored(white: spellOnly.White, blue: spellOnly.Blue, black: spellOnly.Black, red: spellOnly.Red,
+            green: spellOnly.Green, generic: spellOnly.Generic - spellOnly.Colorless, colorless: spellOnly.Colorless);
     }
 
-    /// <summary>
-    /// Whether <paramref name="ability"/> may be used by a payment that has not
-    /// made its mana yet: an ability that costs mana is judged by its source
-    /// alone (untapped and on the battlefield), since the mana for its cost is
-    /// made by the payment's other sources first; any other by
-    /// <see cref="IManaAbility.CanActivate"/>.
-    /// </summary>
     internal static bool CouldActivate(IManaAbility ability)
     {
         if (ability.ExtraCost?.Mana is not null)
@@ -233,15 +310,17 @@ public sealed partial class ManaPaymentResolver
     /// activations will pay it (<see cref="PoolAfter"/>). Null when none pays.
     /// </summary>
     private static List<IManaAbility>? PickWithCostedAbilities(
-        IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaPool pool, ManaCost cost)
+        IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaPool pool, ManaPool unrestricted, ManaCost cost)
     {
-        foreach (var plan in CostedPlans(options, cost, everySource: true))
+        var spellOnly = ManaCost.FromPool(RestrictedPart(pool, unrestricted));
+        foreach (var plan in CostedPlans(options, cost, everySource: true, spellOnly))
         {
+            var planPool = plan.Costed.Count == 0 ? pool : unrestricted;
             foreach (var target in plan.Targets)
             {
-                if (AssignAbilities(plan.RestOptions, pool, target) is not { } rest) continue;
-                var ordered = rest.Concat(plan.Costed.Select(c => c.Ability)).ToList();
-                if (PoolAfter(pool, ordered) is { } after && after.CanPay(cost)) return ordered;
+                if (AssignAbilities(plan.RestOptions, planPool, target) is not { } rest) continue;
+                var ordered = rest.Concat(plan.SpellOnly.Select(f => f.Ability)).Concat(plan.Costed.Select(c => c.Ability)).ToList();
+                if (PoolAfter(pool, unrestricted, ordered) is { } after && after.CanPay(cost)) return ordered;
             }
         }
         return null;
