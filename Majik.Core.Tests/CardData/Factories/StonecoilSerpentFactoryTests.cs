@@ -98,11 +98,11 @@ public class StonecoilSerpentFactoryTests
         var mono = MakeSpell("{R}");          // 1 colour
         var colourless = MakeSpell("{2}");    // 0 colours
 
-        Protection.HasProtectionFromSpell(s, multi).Should().BeTrue(
+        Protection.IsProtectedFrom(s, multi).Should().BeTrue(
             "a multicolored spell (2+ colours) can't target a creature with protection from multicolored");
-        Protection.HasProtectionFromSpell(s, mono).Should().BeFalse(
+        Protection.IsProtectedFrom(s, mono).Should().BeFalse(
             "a mono-colour spell is not multicolored");
-        Protection.HasProtectionFromSpell(s, colourless).Should().BeFalse(
+        Protection.IsProtectedFrom(s, colourless).Should().BeFalse(
             "a colourless spell is not multicolored");
     }
 

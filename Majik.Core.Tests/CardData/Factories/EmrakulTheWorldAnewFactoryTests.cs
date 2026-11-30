@@ -114,7 +114,7 @@ public class EmrakulTheWorldAnewFactoryTests : IDisposable
         var bolt = new Instant("Lightning Bolt", "{R}") { Owner = _bob };
         var boltSpell = new Majik.Core.Spells.Spell(bolt, _bob);
         prot.SpellPredicate!(boltSpell).Should().BeTrue();
-        Protection.HasProtectionFromSpell(emrakul, boltSpell).Should().BeTrue();
+        Protection.IsProtectedFrom(emrakul, boltSpell).Should().BeTrue();
 
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob };
         var bearSpell = new Majik.Core.Spells.Spell(bear, _bob);

@@ -88,7 +88,7 @@ public class ProtectionFromSubtypeTests
         var angel = ProtectedFromDemonsAndDragons(_bob);
         var dragonSource = DragonFor(_alice);
         // An ability whose source is a Dragon can't target the protected Angel.
-        TargetLegality.CanBeTargetedBy(angel, dragonSource, _alice).Should().BeFalse();
+        Majik.Core.Targeting.TargetCandidateService.IsTargetableBy(angel, _alice, dragonSource).Should().BeFalse();
     }
 
     [Fact]

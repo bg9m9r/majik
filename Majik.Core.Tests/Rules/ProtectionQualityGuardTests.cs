@@ -69,7 +69,10 @@ public sealed class ProtectionQualityGuardTests
         var offenders = new List<string>();
         foreach (var (names, code) in FactorySources())
         {
-            if (!code.Contains("new ProtectionAbility(", StringComparison.Ordinal)) continue;
+            // Any spelling: qualified, aliased, target-typed into a declared
+            // ProtectionAbility, or through a helper that returns one. A card
+            // that prints protection names no ProtectionAbility in its code.
+            if (!AnyProtectionAbility.IsMatch(StripComments(code))) continue;
             offenders.AddRange(names.Where(printers.Contains));
         }
         offenders.Except(HandWiredPrinted.Keys, StringComparer.OrdinalIgnoreCase).Should().BeEmpty(
@@ -77,6 +80,47 @@ public sealed class ProtectionQualityGuardTests
         HandWiredPrinted.Keys.Except(offenders, StringComparer.OrdinalIgnoreCase).Should().BeEmpty(
             "the list is shrink-only");
     }
+
+    private static readonly Regex AnyProtectionAbility = new(@"\bProtectionAbility\b", RegexOptions.Compiled);
+
+    /// <summary>A protection read: the per-quality helpers, the abilities
+    /// themselves, their qualities, a "Protection from ..." keyword string,
+    /// or a parsed quality.</summary>
+    private static readonly Regex ProtectionRead = new(
+        @"HasProtectionFrom\w*\s*\(|OfType<\s*(?:[\w.]+\.)?ProtectionAbility\s*>|\b(?:is|as)\s+(?:[\w.]+\.)?ProtectionAbility\b|\.Qualities\b|""Protection from |\bProtectionQuality\s*\.\s*Parse",
+        RegexOptions.Compiled);
+
+    /// <summary>The files that may read protection, with why. Exact: a file
+    /// leaves when it no longer reads. Everything else asks
+    /// <see cref="Protection.IsProtectedFrom"/>.</summary>
+    private static readonly Dictionary<string, string> MayReadProtection = new(StringComparer.Ordinal)
+    {
+        ["Rules/Protection.cs"] = "the one predicate",
+        ["Abilities/ProtectionAbility.cs"] = "the ability: its own qualities and description",
+        ["Rules/PlayerStaticAbilities.cs"] = "a player's protection grants, read by the predicate",
+        ["CardData/KeywordBinder.cs"] = "binds printed protection from the card data, skipping qualities already bound",
+        ["Abilities/KeywordNames.cs"] = "keyword-name parsing ('Protection from X' is the Protection keyword)",
+        ["CardData/Parsing/KeywordRegistry.cs"] = "the keyword's reminder text",
+    };
+
+    [Fact]
+    public void ProtectionIsRead_OnlyByTheOnePredicate()
+    {
+        var root = CoreRoot();
+        var readers = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+        {
+            var rel = Path.GetRelativePath(root, file).Replace('\\', '/');
+            if (rel.StartsWith("obj/", StringComparison.Ordinal) || rel.StartsWith("bin/", StringComparison.Ordinal)) continue;
+            if (ProtectionRead.IsMatch(StripComments(File.ReadAllText(file)))) readers.Add(rel);
+        }
+        readers.Except(MayReadProtection.Keys).Should().BeEmpty(
+            "targeting, blocking, attachment and damage ask Protection.IsProtectedFrom; nothing else reads protection (CR 702.16, #3892)");
+        MayReadProtection.Keys.Except(readers).Should().BeEmpty("the list is exact: remove a file that no longer reads");
+    }
+
+    private static string StripComments(string code) =>
+        Regex.Replace(Regex.Replace(code, @"/\*.*?\*/", "", RegexOptions.Singleline), @"//[^\n]*", "");
 
     private static readonly Regex Literal = new(@"new (?:Majik\.Core\.)?(?:Abilities\.)?ProtectionAbility\(\s*""([^""]+)""", RegexOptions.Compiled);
 

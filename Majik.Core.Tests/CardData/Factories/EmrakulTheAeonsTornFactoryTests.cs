@@ -79,7 +79,7 @@ public class EmrakulTheAeonsTornFactoryTests
 
         prot.Qualities.Any(q => q.Matches(boltSpell)).Should().BeTrue(
             "Lightning Bolt has the red colour identity (CR 105.2)");
-        Protection.HasProtectionFromSpell(emrakul, boltSpell).Should().BeTrue();
+        Protection.IsProtectedFrom(emrakul, boltSpell).Should().BeTrue();
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public class EmrakulTheAeonsTornFactoryTests
 
         prot.Qualities.Any(q => q.Matches(karnSpell)).Should().BeFalse(
             "Karn Liberated is colourless — protection from coloured spells does not apply");
-        Protection.HasProtectionFromSpell(emrakul, karnSpell).Should().BeFalse();
+        Protection.IsProtectedFrom(emrakul, karnSpell).Should().BeFalse();
     }
 
     [Fact]

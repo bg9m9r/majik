@@ -96,7 +96,7 @@ public class EmrakulThePromisedEndFactoryTests
 
         prot.Qualities.Any(q => q.Matches(boltSpell)).Should().BeTrue(
             "Lightning Bolt is an instant — protection from instants applies");
-        Protection.HasProtectionFromSpell(emrakul, boltSpell).Should().BeTrue();
+        Protection.IsProtectedFrom(emrakul, boltSpell).Should().BeTrue();
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public class EmrakulThePromisedEndFactoryTests
 
         prot.Qualities.Any(q => q.Matches(bearSpell)).Should().BeFalse(
             "a creature spell is not an instant — protection does not apply");
-        Protection.HasProtectionFromSpell(emrakul, bearSpell).Should().BeFalse();
+        Protection.IsProtectedFrom(emrakul, bearSpell).Should().BeFalse();
     }
 
     // -----------------------------------------------------------------------
