@@ -213,7 +213,7 @@ public static class RalMonsoonMageFactory
                 if (flipLoses())
                 {
                     // "If you lose the flip, Ral deals 1 damage to you."
-                    controller.LoseLife(1);
+                    Majik.Core.Primitives.Fx.DealDamageFrom(card, controller, 1); // #3991
                 }
                 else
                 {

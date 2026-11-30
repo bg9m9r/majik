@@ -13,8 +13,8 @@ namespace Majik.Core.Api.Tests;
 /// #4132 — whole printed lines of Burn (#3827) and Yawgmoth (#3825) cards, in
 /// real games through <see cref="GameFacade"/>, each with a control. Line 0
 /// of every card is #4118's. Blocked combat damage amounts are not asserted
-/// (#4125). Kor Firewalker is not here: its protection's damage half needs
-/// #4049, and its "you may gain" is not asked (#4141).
+/// (#4125). Kor Firewalker line 2 is not here: its "you may gain" is not
+/// asked (#4141).
 /// </summary>
 public partial class FactorySpellsInAGameTests
 {
@@ -111,6 +111,39 @@ public partial class FactorySpellsInAGameTests
 
         t.Bob.LifeTotal.Should().Be(bobLife);
         (swiftspear.GetPower(), swiftspear.GetToughness()).Should().Be((1, 2), "the bonus lasts until end of turn");
+    }
+
+    // CR 702.16 — protection from red: a red creature cannot block it, and
+    // damage from a red source is prevented (the targeting half is proved by
+    // KorFirewalker_IsNotOfferedToARedBolt). Controls: a green creature
+    // can block it, and the Bears beside it take Anger of the Gods' 3.
+    [Fact]
+    [Validates("Kor Firewalker", 1)]
+    public async Task KorFirewalker_ProtectionFromRed_NotBlockedByRed_NoDamageFromRed()
+    {
+        var alice = new Seat { Battlefield = ["Kor Firewalker"], Attackers = ["Kor Firewalker"] };
+        var bob = new Seat { Battlefield = ["Goblin Guide", "Grizzly Bears"], Blocks = [("Goblin Guide", "Kor Firewalker")] };
+        var t = Build(alice, bob);
+        var watch = new CombatWatch(t);
+        t.Observe = watch.Observe;
+
+        await Play(t, alice, bob, 1, 0);
+
+        watch.BlockPromptSeen.Should().BeTrue();
+        watch.BlocksOffered.Should().Contain("Grizzly Bears>Kor Firewalker", "a green creature can block it (control)")
+            .And.NotContain("Goblin Guide>Kor Firewalker", "a red creature cannot block it (CR 702.16e)");
+
+        var alice2 = new Seat { Hand = ["Anger of the Gods"], Battlefield = ["Kor Firewalker", "Grizzly Bears"], Lands = Lands(CardSubtype.Mountain, 3) };
+        var bob2 = new Seat();
+        var t2 = Build(alice2, bob2);
+        var firewalker = (Creature)t2.Find(t2.Alice, "Kor Firewalker", ZoneType.Battlefield)!;
+        var bears = t2.Find(t2.Alice, "Grizzly Bears", ZoneType.Battlefield)!;
+
+        await Play(t2, alice2, bob2, 1, 0, new Step(true, "Anger of the Gods", () => true));
+
+        bears.Zone.Should().NotBe(ZoneType.Battlefield, "the Bears took 3 (control)");
+        firewalker.Zone.Should().Be(ZoneType.Battlefield);
+        firewalker.Damage.Should().Be(0, "damage from a red source is prevented (CR 702.16e)");
     }
 
     // At the beginning of each player's upkeep, 1 damage to that player.

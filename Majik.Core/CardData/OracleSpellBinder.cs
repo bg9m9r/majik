@@ -254,14 +254,18 @@ public static class OracleSpellBinder
         Majik.Core.Effects.ReplacementBus? replacements,
         Majik.Core.Abilities.TriggerManager? triggers,
         Majik.Core.Events.IEventBus? eventBus,
-        Majik.Core.Services.ZoneService? zones)
+        Majik.Core.Services.ZoneService? zones,
+        bool allowPartial = true,
+        Majik.Core.Cards.ICard? card = null)
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(caster);
         ArgumentNullException.ThrowIfNull(resolver);
+        // #3991 — the spell's card goes with the context, so a template that
+        // names the spell as a source (Deflecting Palm's return damage) has it.
         return Registry.TryBind(new SpellBindContext(
             entity, caster, resolver, effects, stack, replacements,
-            triggers, eventBus, zones));
+            triggers, eventBus, zones, card), allowPartial);
     }
 
     /// <summary>
@@ -338,56 +342,16 @@ public static class OracleSpellBinder
         => DealDamage(target, n, source: null);
 
     /// <summary>
-    /// CR 119 — deal <paramref name="n"/> damage to <paramref name="target"/>
-    /// from <paramref name="source"/>. When <paramref name="source"/> is a
-    /// creature with infect (CR 702.90c), damage to a CREATURE is dealt as
-    /// -1/-1 counters and damage to a PLAYER as poison counters instead of
-    /// life loss. A null source behaves like ordinary damage.
+    /// CR 119 / 120 — deal <paramref name="n"/> damage to
+    /// <paramref name="target"/> through the one damage funnel (#3991). A null
+    /// <paramref name="source"/> is the source of the spell or ability
+    /// resolving now; infect, wither, deathtouch and lifelink are read from
+    /// the source, and the game's replacement bus applies once.
     /// </summary>
     internal static void DealDamage(object target, int n, Creature? source)
     {
-        switch (target)
-        {
-            case Player p:
-                // CR 800.4a / 104.3a — a player who has already left the game
-                // (lost) is no longer in the game; damage to them is a no-op.
-                // Without this, a Burn mirror where two burn spells are on the
-                // stack and the first is lethal lets the second resolve and call
-                // LoseLife on the already-lost player, which throws "Cannot lose
-                // life after losing the game". CombatFlow guards the combat-damage
-                // path the same way; this is the spell-damage equivalent.
-                if (p.HasLost) break;
-                // CR 120.3 — record damage (Bloodthirst etc.) before applying.
-                p.RecordDamageDealt(n);
-                // CR 702.90c — an infect source deals damage to a player as
-                // poison counters instead of life loss (CR 119.3). The 10-
-                // poison loss is the CR 704.5c state-based action.
-                if (Combat.CombatAbilities.DealsPlayerDamageAsPoison(source))
-                {
-                    p.AddPoisonCounters(n);
-                }
-                else
-                {
-                    p.LoseLife(n);
-                }
-                break;
-            case Creature c:
-                // CR 702.90b/c — wither / infect deals creature damage as
-                // -1/-1 counters instead of marked damage.
-                if (Combat.CombatAbilities.DealsCreatureDamageAsMinusCounters(source))
-                {
-                    // CR 120.3 — wither redirects damage to counters but the
-                    // creature was still dealt damage this turn; TakeDamage's
-                    // stamp is bypassed here, so record it explicitly.
-                    c.RecordDamageDealt(n);
-                    c.Counters.Add(Counters.CounterType.MinusOneMinusOne, n);
-                }
-                else
-                {
-                    c.TakeDamage(n);
-                }
-                break;
-        }
+        if (n <= 0) return;
+        Majik.Core.Effects.DamageFunnel.Deal(target, n, source);
     }
 
     /// <summary>

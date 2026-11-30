@@ -35,4 +35,15 @@ public sealed record ManaPayment(IReadOnlyList<ICard> Sources)
     /// Defaults to false for any payment that names real sources.
     /// </summary>
     public bool IsCancelled { get; init; }
+
+    /// <summary>
+    /// CR 107.4f / 601.2h — the colours of the cost's Phyrexian pips the player
+    /// pays with 2 life each instead of mana (one entry per pip, so {B/P}{B/P}
+    /// paid entirely with life is two Blacks). The cost's other Phyrexian pips
+    /// are paid with mana of their colour. Null means the player left it to the
+    /// payment: mana where the sources can pay it, else life
+    /// (<see cref="Costs.ManaPaymentResolver"/>). Ignored for a cost with no
+    /// Phyrexian pip.
+    /// </summary>
+    public IReadOnlyList<ValueObjects.ManaColor>? PhyrexianLife { get; init; }
 }

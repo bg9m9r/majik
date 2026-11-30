@@ -27,9 +27,47 @@ public static class BotLifePolicy
     };
 
     /// <summary>True when the bot declines <paramref name="action"/>: its life
-    /// payment would take <paramref name="self"/> to 0 or less.</summary>
-    public static bool Refuses(PriorityAction action, Player self) =>
-        Rules.LifePayment.IsLethal(self, LifePaidBy(action));
+    /// payment would take <paramref name="self"/> to 0 or less. The life
+    /// counts the Phyrexian pips the payment would pay with life
+    /// (<see cref="PhyrexianLifeNeeded"/>, #3885), so a cast the payment
+    /// would refuse is never chosen.</summary>
+    public static bool Refuses(PriorityAction action, Player self, IEnumerable<Player>? allPlayers = null) =>
+        Rules.LifePayment.IsLethal(self, LifePaidBy(action)
+            + (action is PriorityAction.CastSpell c ? PhyrexianLifeNeeded(c, self, allPlayers) : 0));
+
+    /// <summary>
+    /// CR 107.4f, 601.2f-h — the least life the payment of <paramref name="cast"/>'s
+    /// total cost pays for its Phyrexian pips: the fewest pips paid with 2 life
+    /// each such that the floating mana or the bot's sources pay the rest (the
+    /// split auto-pay makes, lethal splits counted). 0 for a cost with no
+    /// Phyrexian pip, or when no split can be paid (the offer is then not
+    /// made).
+    /// </summary>
+    public static int PhyrexianLifeNeeded(PriorityAction.CastSpell cast, Player self, IEnumerable<Player>? allPlayers)
+    {
+        ArgumentNullException.ThrowIfNull(cast);
+        ArgumentNullException.ThrowIfNull(self);
+        ValueObjects.ManaCost total;
+        try
+        {
+            total = CostReduction.TotalCost(cast.Card, self, allPlayers, cast.AlternativeCost, cast.AdditionalCosts);
+        }
+        catch (InvalidOperationException)
+        {
+            return 0;
+        }
+        if (total.PhyrexianPips.Count == 0) return 0;
+        var spend = Mana.ManaSpendContext.ForProspectiveCast(cast.Card, self);
+        var pool = self.SpendablePool(spend);
+        var resolver = new ManaPaymentResolver(Effects.ContinuousEffectsServiceProvider.Get(self));
+        foreach (var split in total.PhyrexianSplits().OrderBy(x => x.Count))
+        {
+            var rest = total.PayPhyrexian(split);
+            if (pool.CanPay(rest) || resolver.TryAutoSelectSources(self, rest, out _, exclude: cast.Card, spend))
+                return 2 * split.Count;
+        }
+        return 0;
+    }
 
     /// <summary>True when the bot declines a yes/no offer to "pay N life" that
     /// would take <paramref name="self"/> to 0 or less (a shock land).</summary>

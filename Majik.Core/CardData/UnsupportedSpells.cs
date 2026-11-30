@@ -64,8 +64,6 @@ public static class UnsupportedSpells
             "Dead of Winter",
             "Desperate Ritual",
             "Engulf the Shore",
-            "Flame of Anor", // #3853: the "Choose one. If ..., choose two instead." header
-            "Footsteps of the Goryo", // #3822: reanimation with a delayed sacrifice
             "Galvanic Relay",
             "Irencrag Feat",
             "Lead the Stampede",
