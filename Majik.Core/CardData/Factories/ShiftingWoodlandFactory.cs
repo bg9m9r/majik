@@ -92,6 +92,16 @@ public static class ShiftingWoodlandFactory
     /// <summary>The Delirium copy ability's {2}{G}{G} activation cost.</summary>
     public const string CopyAbilityCost = "{2}{G}{G}";
 
+    /// <summary>#3981 — the build a real game uses (<see cref="CardBuildContext"/>):
+    /// the land is built against the game's live services, so its triggers,
+    /// replacements and effects are wired, not only its shape.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, effects: s.Effects, replacements: s.Replacements);
+    }
+
     /// <summary>
     /// Construct Shifting Woodland with no runtime services wired. The
     /// {T}: Add {G} mana ability (from JSON) + the Delirium copy ability
@@ -114,7 +124,7 @@ public static class ShiftingWoodlandFactory
     /// <param name="replacements">Replacement bus for the
     /// "enters tapped unless you control a Forest" rider (CR 614.1c). May be
     /// null — the ETB predicate is omitted (shape-only posture).</param>
-    public static Land Create(
+    internal static Land Create(
         Player owner,
         ContinuousEffectsService? effects,
         ReplacementBus? replacements)

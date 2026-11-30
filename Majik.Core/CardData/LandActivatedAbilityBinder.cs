@@ -470,6 +470,10 @@ public static class LandActivatedAbilityBinder
             if (line.Groups["keyword"].Value.Trim()
                     .Equals("Channel", StringComparison.OrdinalIgnoreCase)) continue;
 
+            // A line OracleLandActivatedAbilityBinder builds (the Horizon
+            // sac-to-draw line, a fetch line) is its ability, not a second one.
+            if (OracleLandActivatedAbilityBinder.Claims(line.Value)) continue;
+
             // The bare mana line ("{T}: Add {U}", "{T}: Add one mana of any
             // color") is OracleManaBinder's job — skip it here.
             if (effectText.StartsWith("Add ", StringComparison.OrdinalIgnoreCase)) continue;

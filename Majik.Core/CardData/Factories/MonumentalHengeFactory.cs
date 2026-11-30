@@ -63,6 +63,16 @@ public static class MonumentalHengeFactory
     private static readonly CardDefinition Definition =
         CardDefinitionLoader.FromEmbeddedResource("monumental-henge");
 
+    /// <summary>#3981 — the build a real game uses (<see cref="CardBuildContext"/>):
+    /// the land is built against the game's live services, so its triggers,
+    /// replacements and effects are wired, not only its shape.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, replacements: s.Replacements);
+    }
+
     /// <summary>
     /// Construct Monumental Henge owned and controlled by
     /// <paramref name="owner"/>. Single-arg dispatcher path — no
@@ -79,7 +89,7 @@ public static class MonumentalHengeFactory
     /// supplied, the "enters tapped unless you control a Plains" replacement
     /// is registered (CR 614.1c).
     /// </summary>
-    public static Land Create(Player owner, ReplacementBus? replacements)
+    internal static Land Create(Player owner, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
