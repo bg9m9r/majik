@@ -155,6 +155,7 @@ public static class CabalTherapistFactory
             $"{CardName}: may sacrifice a creature; when you do, name + discard",
             async ctx =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 var controller = card.Controller ?? owner;
                 if (SacrificeChoice.Eligible(controller, p => p is Creature).Count == 0) return;
@@ -171,7 +172,7 @@ public static class CabalTherapistFactory
                         if (sacrificed is null) return false;
                         // CR 701.21 — the event-publishing overload so the
                         // PermanentSacrificedEvent fires (aristocrat payoffs).
-                        if (eventBus != null) Fx.Sacrifice(sacrificed, controller, eventBus);
+                        if (eventBusInPlay != null) Fx.Sacrifice(sacrificed, controller, eventBusInPlay);
                         else Fx.Sacrifice(sacrificed);
                         return true;
                     },

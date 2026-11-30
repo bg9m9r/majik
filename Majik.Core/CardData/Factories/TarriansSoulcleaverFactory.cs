@@ -191,9 +191,9 @@ public static class TarriansSoulcleaverFactory
                 || e.Card.HasType(CardType.Creature);
         });
 
-        var counterEffect = new Effect(
+        var counterEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on equipped creature",
-            () =>
+            rc =>
             {
                 // CR 608.2 — read the equipped creature as the ability
                 // resolves. No equipped creature ⇒ nothing happens (safe
@@ -207,7 +207,7 @@ public static class TarriansSoulcleaverFactory
                     equipped,
                     CounterType.PlusOnePlusOne,
                     CountersPerTrigger,
-                    replacements);
+                    ResolvingGame.Replacements(rc, replacements));
             });
 
         var diesTrigger = new TriggeredAbility(

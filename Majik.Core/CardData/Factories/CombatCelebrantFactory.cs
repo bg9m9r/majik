@@ -132,6 +132,7 @@ public static class CombatCelebrantFactory
             $"{CardName}: may exert as it attacks; when you do, untap all OTHER creatures you control + an additional combat phase",
             async rc =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 var combat = capturedCombat;
                 capturedCombat = null;
                 if (combat == null) return;
@@ -157,7 +158,7 @@ public static class CombatCelebrantFactory
 
                         // CR 702.139c — "won't untap during your next untap step."
                         UntapStepRestrictions.MarkPermanentDoesNotUntap(card, card);
-                        ScheduleNextUntapClear(card, controller, eventBus);
+                        ScheduleNextUntapClear(card, controller, eventBusInPlay);
                         return ValueTask.FromResult(true);
                     },
                     // CR 603.12 — "When you do": a reflexive trigger with

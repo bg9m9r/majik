@@ -208,10 +208,11 @@ public static class NecrodominanceFactory
             },
             effects: new IEffect[]
             {
-                new Effect(
+                Effect.WithContext(
                     "Necrodominance: exile top of library + grant cast-from-exile until EOT",
-                    () =>
+                    rc =>
                     {
+                        var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                         // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                         var top = owner.Zones.Library.GetCards().FirstOrDefault();
@@ -237,7 +238,7 @@ public static class NecrodominanceFactory
                         // next Cleanup step. No bus → no auto-revocation
                         // (factory was built shape-only; callers manage EOT
                         // manually).
-                        if (eventBus == null) return;
+                        if (eventBusInPlay == null) return;
 
                         Action<StepStartedEvent>? handler = null;
                         handler = (e) =>
@@ -245,9 +246,9 @@ public static class NecrodominanceFactory
                             if (e.StepType != StepStateType.Cleanup) return;
                             permission.Revoke();
                             activeCasts.Remove(permission);
-                            if (handler != null) eventBus.Unsubscribe(handler);
+                            if (handler != null) eventBusInPlay.Unsubscribe(handler);
                         };
-                        eventBus.Subscribe(handler);
+                        eventBusInPlay.Subscribe(handler);
                     }),
             });
 

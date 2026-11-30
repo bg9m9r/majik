@@ -100,9 +100,9 @@ public static class LedgerShredderFactory
         // in real time. Surveil event fires for any of the controller's
         // surveils (CR 701.42); since Ledger Shredder's own surveil
         // trigger surveils for `owner`, this condition catches it.
-        var counterEffect = new Effect(
+        var counterEffect = Effect.WithContext(
             "Ledger Shredder: put a +1/+1 counter on it (whenever it surveils)",
-            () => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, replacements));
+            rc => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements)));
 
         var surveilSelfTrigger = new TriggeredAbility(
             source: card,
@@ -133,7 +133,7 @@ public static class LedgerShredderFactory
                     // Empty library — the surveil attempt still counts
                     // as a surveil event per CR 701.42a. Publish so the
                     // self-trigger fires; no library mutation needed.
-                    eventBus?.Publish(new SurveilEvent(owner, 1, Array.Empty<ICard>()));
+                    ResolvingGame.EventBus(ctx, eventBus)?.Publish(new SurveilEvent(owner, 1, Array.Empty<ICard>()));
                     return;
                 }
 
@@ -154,7 +154,7 @@ public static class LedgerShredderFactory
                 // SurveilEvent on the supplied bus — the self-trigger
                 // (Triggers.OnSurveil) picks it up via the trigger
                 // pipeline so the +1/+1 counter chains naturally.
-                Majik.Core.Primitives.Fx.Surveil(owner, 1, decision, eventBus);
+                Majik.Core.Primitives.Fx.Surveil(owner, 1, decision, ResolvingGame.EventBus(ctx, eventBus));
             });
 
         var secondSpellTrigger = new TriggeredAbility(

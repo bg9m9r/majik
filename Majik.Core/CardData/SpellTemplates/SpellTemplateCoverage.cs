@@ -56,7 +56,10 @@ public static class SpellTemplateCoverage
         ArgumentNullException.ThrowIfNull(ctx);
         var rest = template is ModalChooseOneTemplate modal ? modal.Unaccounted(ctx) : Unaccounted(template, ctx.Text);
         var cost = AdditionalCostSentence.Match(ctx.RawText);
-        if (cost.Success && !template.ImpliedText.Any(r => r.IsMatch(cost.Value)))
+        // #4014 — a modelled cost is charged with the definition
+        // (PrintedAdditionalCost.Attach), so its sentence is accounted for.
+        if (cost.Success && !template.ImpliedText.Any(r => r.IsMatch(cost.Value))
+            && !PrintedAdditionalCost.IsModelled(ctx.RawText))
             rest = rest.Length == 0 ? cost.Value : cost.Value + " … " + rest;
         return rest;
     }

@@ -407,8 +407,13 @@ public sealed class ContinuousEffectsService
         if (t_passes.Add((this, permanent, kind))) return true;
         if (ReportedReentry.TryAdd(permanent, new object()))
         {
-            Majik.Core.Game.EngineDiagnostics.Report(
+            // Nothing is thrown: the report carries where it was raised
+            // (new StackTrace()), so a fault signature names the re-entry
+            // (#3890), not "no engine frame".
+            var reentry = Majik.Core.Game.EngineDiagnostics.WithOrigin(
                 new InvalidOperationException($"Layer pass re-entered for {permanent.Name} ({kind})."),
+                new System.Diagnostics.StackTrace());
+            Majik.Core.Game.EngineDiagnostics.Report(reentry,
                 $"{permanent.Name}: a continuous effect's applicability depends on the layer pass it is part of (CR 613); its printed characteristics were used for the inner read");
         }
         return false;

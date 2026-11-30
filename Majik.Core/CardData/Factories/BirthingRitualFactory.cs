@@ -154,7 +154,7 @@ public static class BirthingRitualFactory
                 var controller = card.Controller ?? owner;
                 if (!ControllerHasCreature(controller)) return;
 
-                await ResolveAsync(controller, ctx, zoneService).ConfigureAwait(false);
+                await ResolveAsync(controller, ctx, ResolvingGame.Zones(ctx, zoneService)).ConfigureAwait(false);
             });
 
         var endStepTrigger = new TriggeredAbility(

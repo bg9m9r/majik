@@ -135,7 +135,7 @@ public static class SubterraneanSchoonerFactory
                     agent: ctx.AgentFor(controller),
                     game: ctx.Game,
                     replacements: null,
-                    eventBus: eventBus,
+                    eventBus: ResolvingGame.EventBus(ctx, eventBus),
                     zones: ZoneServiceRegistry.Get(controller),
                     ct: ctx.Ct).ConfigureAwait(false);
             });

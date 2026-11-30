@@ -133,14 +133,14 @@ public static class PainfulQuandaryFactory
             return true;
         });
 
-        var quandaryEffect = new Effect(
+        var quandaryEffect = Effect.WithContext(
             $"{CardName}: that player loses {LifeLoss} life unless they discard a card",
-            () =>
+            rc =>
             {
                 var caster = pendingCaster[0];
                 pendingCaster[0] = null;
                 if (caster is null) return;
-                Resolve(caster, eventBus, agentSelector);
+                Resolve(caster, ResolvingGame.EventBus(rc, eventBus), agentSelector);
             });
 
         var trigger = new TriggeredAbility(

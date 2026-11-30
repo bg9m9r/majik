@@ -275,12 +275,13 @@ public class AdditionalCostTests
     }
 
     [Fact]
-    public void IBusAwareCost_ConstructionBus_TakesPrecedence_OverSeamBus_NoDoublePublish()
+    public void IBusAwareCost_SeamBus_TakesPrecedence_OverConstructionBus_NoDoublePublish()
     {
         // Arrange — a cost built WITH a construction bus, then ALSO paid via
         // the central seam with a DIFFERENT bus. The cost must publish exactly
-        // once (no double-fire). The construction bus wins (back-compat: a
-        // factory that explicitly threaded a bus keeps that exact behaviour).
+        // once (no double-fire), on the seam's bus: the bus of the game paying
+        // the cost. The construction bus is the game the card was built in,
+        // which in a bot's simulated copy is the live game (#4001).
         var player = new Player("Alice", 20);
         var permanent = new Creature("Grizzly Bears", "1G", 2, 2);
         permanent.SetOwner(player);
@@ -302,10 +303,10 @@ public class AdditionalCostTests
         new CostPayment().PayCosts(
             player, new ICost[] { cost }, Majik.Core.Mana.ManaSpendContext.None, seamBus);
 
-        // Assert — exactly one publish, on the construction bus only.
+        // Assert — exactly one publish, on the seam bus only.
         permanent.Zone.Should().Be(ZoneType.Graveyard);
-        ctorSeen.Should().ContainSingle();
-        seamSeen.Should().BeEmpty();
+        seamSeen.Should().ContainSingle();
+        ctorSeen.Should().BeEmpty();
     }
 
     [Fact]

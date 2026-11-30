@@ -225,7 +225,7 @@ public static class CarrotCakeFactory
                         Subtypes: new[] { CardSubtype.Rabbit },
                         Colors: new[] { ManaColor.White }),
                     controller,
-                    zoneService);
+                    ResolvingGame.Zones(ctx, zoneService));
 
                 // CR 701.20 — scry 1.
                 await ScryOneAsync(controller, ctx).ConfigureAwait(false);

@@ -139,9 +139,9 @@ public static class VoiceOfTheBlessedFactory
         // NewLife > PreviousLife (Triggers.OnLifeGainedByPlayer encodes both
         // filters). One counter regardless of gained amount.
         // ----------------------------------------------------------------
-        var counterEffect = new Effect(
+        var counterEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on it (controller gained life)",
-            () => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, replacements, eventBus));
+            rc => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus)));
 
         var lifegainTrigger = new TriggeredAbility(
             source: card,

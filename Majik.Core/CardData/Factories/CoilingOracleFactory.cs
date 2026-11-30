@@ -131,9 +131,9 @@ public static class CoilingOracleFactory
         // ----------------------------------------------------------------
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: reveal top of library; land → battlefield, else → hand",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
                 var library = controller.Zones.Library;
@@ -142,7 +142,7 @@ public static class CoilingOracleFactory
 
                 // CR 701.16 — public reveal. Publish event when bus is
                 // available so portal / log subscribers can flash the card.
-                eventBus?.Publish(new CardRevealedEvent(
+                ResolvingGame.EventBus(rc, eventBus)?.Publish(new CardRevealedEvent(
                     top, controller, ZoneType.Library, CardName));
 
                 library.RemoveCard(top);

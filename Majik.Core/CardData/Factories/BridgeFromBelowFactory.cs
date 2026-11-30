@@ -125,9 +125,9 @@ public static class BridgeFromBelowFactory
                 || ReferenceEquals(e.Card.Controller, owner);
         });
 
-        var zombieEffect = new Effect(
+        var zombieEffect = Effect.WithContext(
             "Bridge from Below: create a 2/2 black Zombie creature token",
-            () => CreateZombieToken(owner, zoneService));
+            rc => CreateZombieToken(owner, ResolvingGame.Zones(rc, zoneService)));
 
         var zombieTrigger = new TriggeredAbility(
             source: card,

@@ -111,10 +111,11 @@ public static class PastInFlamesFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 $"{CardName}: each instant and sorcery in your graveyard gains flashback until end of turn (cost = its mana cost)",
-                () =>
+                rc =>
                 {
+                    var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                     // Snapshot the graveyard at resolution time. The
                     // controller's graveyard is the only legal source
                     // (CR 702.34 — "your graveyard"). Materialize to a
@@ -138,7 +139,7 @@ public static class PastInFlamesFactory
                         granted.Add(target);
                     }
 
-                    if (eventBus == null || granted.Count == 0) return;
+                    if (eventBusInPlay == null || granted.Count == 0) return;
 
                     // CR 514.2 — single one-shot Cleanup-step handler
                     // clears every grant stamped by this resolution.
@@ -148,9 +149,9 @@ public static class PastInFlamesFactory
                     {
                         if (e.StepType != StepStateType.Cleanup) return;
                         foreach (var c in granted) c.ClearRuntimeFlashback();
-                        if (handler != null) eventBus.Unsubscribe(handler);
+                        if (handler != null) eventBusInPlay.Unsubscribe(handler);
                     };
-                    eventBus.Subscribe(handler);
+                    eventBusInPlay.Subscribe(handler);
                 }),
         };
     }

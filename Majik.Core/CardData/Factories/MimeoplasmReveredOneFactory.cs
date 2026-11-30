@@ -167,7 +167,7 @@ public static class MimeoplasmReveredOneFactory
             $"{CardName}: exile up to X creature cards from your graveyard; " +
             "enter with three +1/+1 counters per card exiled",
             async ctx => await ResolveEnterAsync(
-                card, owner, replacements, eventBus, ctx).ConfigureAwait(false));
+                card, owner, ResolvingGame.Replacements(ctx, replacements), ResolvingGame.EventBus(ctx, eventBus), ctx).ConfigureAwait(false));
 
         var enterTrigger = new TriggeredAbility(
             source: card,
@@ -184,13 +184,14 @@ public static class MimeoplasmReveredOneFactory
         // it, except it's 0/0 and has this ability. CR 602 / CR 707.2.
         // ----------------------------------------------------------------
         ActivatedAbility? copyAbility = null;
-        var copyEffect = new Effect(
+        var copyEffect = Effect.WithContext(
             $"{CardName}: becomes a copy of target creature card exiled with it, " +
             "except it's 0/0 and has this ability",
-            () =>
+            rc =>
             {
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (copyAbility == null) return;
-                if (effects == null) return; // shape-only path
+                if (effectsInPlay == null) return; // shape-only path
 
                 // CR 608.2b — read the chosen target; copy nothing if it's
                 // gone / illegal. Must be a creature card still linked to this
@@ -204,14 +205,14 @@ public static class MimeoplasmReveredOneFactory
                 // (expiresAtEndOfTurn: false). "Has this ability" falls out for
                 // free: the copy effect rewrites only the characteristics row,
                 // never card.Abilities, so the copy ability instance survives.
-                effects.Register(new CopyCharacteristicsEffect(
+                effectsInPlay.Register(new CopyCharacteristicsEffect(
                     card, source, expiresAtEndOfTurn: false));
 
                 // "except it's 0/0" — CR 613.7b Layer-7b set-base wipes the
                 // copied P/T to 0/0. The +1/+1 counters already on Mimeoplasm
                 // then add on top at Layer 7d, so the final P/T is
                 // 0/0 + 3·count counters.
-                effects.Register(new BecomesPTEffect(card, 0, 0));
+                effectsInPlay.Register(new BecomesPTEffect(card, 0, 0));
             });
 
         copyAbility = new ActivatedAbility(

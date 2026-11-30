@@ -186,15 +186,15 @@ public static class PatchworkAutomatonFactory
             return e.Spell.Card.HasType(CardType.Artifact);
         });
 
-        var counterEffect = new Effect(
+        var counterEffect = Effect.WithContext(
             $"{CardName}: +1/+1 counter (whenever you cast an artifact spell)",
-            () =>
+            rc =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
                 // CR 122.1c — counter placement; routed through
                 // CountersService so Hardened Scales / Doubling Season
                 // replacements observe the intent (CR 614).
-                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, replacements);
+                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements));
             });
 
         var castTrigger = new TriggeredAbility(

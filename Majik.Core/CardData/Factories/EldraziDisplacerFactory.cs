@@ -126,9 +126,9 @@ public static class EldraziDisplacerFactory
         //    battlefield tapped under its owner's control."
         // ----------------------------------------------------------------
         ActivatedAbility? ability = null;
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{CardName}: exile another target creature, return it tapped under its owner's control",
-            () =>
+            rc =>
             {
                 if (ability == null) return;
                 var chosen = ability.ChosenTargets;
@@ -141,7 +141,7 @@ public static class EldraziDisplacerFactory
                 // CR 608.2b — resolution-time legality re-check.
                 if (target.Zone != ZoneType.Battlefield) return;
 
-                ExileAndReturnTapped(target, owner, zones);
+                ExileAndReturnTapped(target, owner, ResolvingGame.Zones(rc, zones));
             });
 
         ability = new ActivatedAbility(

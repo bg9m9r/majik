@@ -29,7 +29,8 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// (regenerate with <c>MAJIK_UPDATE_ENTERS_INVENTORY=1</c>). Verdicts: "kept"
 /// (the same both times), "no-effect" (the ability changed nothing beyond the
 /// permanent here), "duration" (an "until ... leaves the battlefield" effect,
-/// which does nothing once its source is gone, CR 610.3c), "unmeasured" (the
+/// which does nothing once its source is gone, CR 610.3c: measured, the board
+/// is unchanged; "duration-exiled" fails, #4120), "unmeasured" (the
 /// card was not cast, or Boomerang could not return it), "differs" and "lost". "lost" fails unless listed (shrink-only).
 /// </para>
 /// </summary>
@@ -159,6 +160,7 @@ public sealed class EntersTriggerLookBackInventoryTests
     {
         var rows = new List<string>();
         var lost = new List<string>();
+        var exiledForGood = new List<string>();
         foreach (var name in Candidates())
         {
             var stays = await Play(name, leaveAtOnce: false);
@@ -167,12 +169,15 @@ public sealed class EntersTriggerLookBackInventoryTests
                 !stays.Cast || !leaves.Cast ? "unmeasured"
                 : stays.After == stays.Before ? "no-effect"
                 : leaves.After == stays.After ? "kept"
-                : IsDuration(name) ? "duration"
+                // CR 610.3c — an "until this leaves" exile whose source has
+                // left exiles nothing: the board is as it was (#4120).
+                : IsDuration(name) ? (leaves.After == leaves.Before ? "duration" : "duration-exiled")
                 : leaves.After == leaves.Before ? "lost"
                 : "differs";
             rows.Add($"{name}\t{verdict}");
             if (verdict == "lost") lost.Add(name);
-            if (verdict is "lost" or "differs")
+            if (verdict == "duration-exiled") exiledForGood.Add(name);
+            if (verdict is "lost" or "differs" or "duration-exiled")
                 _out.WriteLine($"{name}: {verdict}\n  stays:  {stays.After}\n  leaves: {leaves.After}\n  before: {stays.Before}{(leaves.Problems.Length > 0 ? "\n  problems: " + leaves.Problems : "")}");
         }
 
@@ -185,6 +190,8 @@ public sealed class EntersTriggerLookBackInventoryTests
         lost.Except(LostAllowed.Keys).Should().BeEmpty(
             "an enters ability resolves even if its source has left the battlefield (CR 603.6a, 603.10)");
         LostAllowed.Keys.Except(lost).Should().BeEmpty("a listed card is fixed: remove its entry");
+        exiledForGood.Should().BeEmpty(
+            "an \"until this leaves the battlefield\" exile whose source has left exiles nothing (CR 610.3c, #4120)");
         File.ReadAllLines(path).Where(l => l.Length > 0 && !l.StartsWith('#')).Should().Equal(rows,
             "the checked-in inventory is what the cards do (regenerate with MAJIK_UPDATE_ENTERS_INVENTORY=1)");
     }

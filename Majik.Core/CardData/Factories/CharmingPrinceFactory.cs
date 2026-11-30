@@ -178,7 +178,7 @@ public static class CharmingPrinceFactory
                         break;
 
                     case ModeBlink:
-                        ExecuteBlink(etbTrigger, card, controller, triggers);
+                        ExecuteBlink(etbTrigger, card, controller, ResolvingGame.Triggers(ctx, triggers));
                         break;
                 }
             });

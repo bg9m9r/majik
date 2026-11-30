@@ -173,7 +173,7 @@ public static class ContainmentConstructFactory
             {
                 var discarded = capturedDiscard;
                 capturedDiscard = null;
-                await ResolveDiscardTriggerAsync(discarded, card, owner, eventBus, ctx).ConfigureAwait(false);
+                await ResolveDiscardTriggerAsync(discarded, card, owner, ResolvingGame.EventBus(ctx, eventBus), ctx).ConfigureAwait(false);
             });
 
         var discardTrigger = new TriggeredAbility(

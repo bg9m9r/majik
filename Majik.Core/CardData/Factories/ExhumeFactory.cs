@@ -105,7 +105,7 @@ public static class ExhumeFactory
                 $"{CardName}: each player returns a creature card from their graveyard to the battlefield",
                 ctx =>
                 {
-                    Resolve(caster, zoneService, ctx.Game?.AllPlayers);
+                    Resolve(caster, ResolvingGame.Zones(ctx, zoneService), ctx.Game?.AllPlayers);
                     return ValueTask.CompletedTask;
                 }),
         };

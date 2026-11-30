@@ -219,7 +219,7 @@ public static class MagmaticChannelerFactory
                     // cleanup, on the live game's bus when none was captured
                     // (#3613).
                     ExilePlayPermission.ScheduleRevocation(
-                        controller, ExilePlayExpiry.EndOfTurn, eventBus, concreteChosen.ClearRuntimeExileCast);
+                        controller, ExilePlayExpiry.EndOfTurn, ResolvingGame.EventBus(ctx, eventBus), concreteChosen.ClearRuntimeExileCast);
                 }
             });
 

@@ -180,16 +180,16 @@ public static class HostileInvestigatorFactory
             return !firedThisTurn;
         });
 
-        var investigateEffect = Fx.Inline(
+        var investigateEffect = Majik.Core.Abilities.Effect.WithContext(
             $"{CardName}: a discard happened — investigate (create a Clue token, CR 701.39, once each turn)",
-            () =>
+            rc =>
             {
                 // CR 603.2c — mark fired so the predicate suppresses any
                 // further triggers this turn. Set even before investigating so
                 // a same-turn re-arm can't slip through. Reset on
                 // TurnStartedEvent below.
                 firedThisTurn = true;
-                TokenFactory.CreateClue(card.Controller ?? owner, zoneService);
+                TokenFactory.CreateClue(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService));
             });
 
         var investigateTrigger = new TriggeredAbility(

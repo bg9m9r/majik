@@ -226,7 +226,7 @@ public static class BounceLandCycleFactory
                     pick = candidates[0];
                 }
 
-                Fx.BounceToHand(pick, zoneService);
+                Fx.BounceToHand(pick, ResolvingGame.Zones(ctx, zoneService));
             });
 
         var etbTrigger = new TriggeredAbility(

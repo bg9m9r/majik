@@ -152,10 +152,11 @@ public static class RobberOfTheRichFactory
         // stack, so the capture is fresh by resolution time.
         Player? capturedDefender = null;
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             "Robber of the Rich: exile top of defending player's library + may-cast grant",
-            () =>
+            rc =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 var defender = capturedDefender;
                 if (defender == null) return;
 
@@ -172,9 +173,9 @@ public static class RobberOfTheRichFactory
                 var top = defender.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null) return;
 
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
-                    zoneService.MoveCard(top, ZoneType.Library, ZoneType.Exile);
+                    zoneServiceInPlay.MoveCard(top, ZoneType.Library, ZoneType.Exile);
                 }
                 else
                 {
@@ -202,7 +203,7 @@ public static class RobberOfTheRichFactory
                     // live game's bus when none was captured (#3613).
                     {
                         ExilePlayPermission.ScheduleRevocation(
-                            caster, ExilePlayExpiry.EndOfTurn, eventBus, stampable.ClearRuntimeExileCast);
+                            caster, ExilePlayExpiry.EndOfTurn, ResolvingGame.EventBus(rc, eventBus), stampable.ClearRuntimeExileCast);
                     }
                 }
             });

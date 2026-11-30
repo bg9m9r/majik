@@ -104,10 +104,11 @@ public static class PlumecreedEscortFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName} — grant target creature you control hexproof EOT",
-            () =>
+            rc =>
             {
+                var continuousEffectsInPlay = ResolvingGame.Effects(rc, continuousEffects);
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
                 if (chosen.Count == 0 || chosen[0].Count == 0) return;
@@ -120,9 +121,9 @@ public static class PlumecreedEscortFactory
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (!ReferenceEquals(target.Controller, owner)) return;
 
-                if (continuousEffects == null) return;
+                if (continuousEffectsInPlay == null) return;
 
-                continuousEffects.Register(
+                continuousEffectsInPlay.Register(
                     new GrantKeywordUntilEndOfTurnEffect(target, GrantedHexproof));
             });
 

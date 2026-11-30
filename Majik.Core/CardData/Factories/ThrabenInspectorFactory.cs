@@ -91,9 +91,9 @@ public static class ThrabenInspectorFactory
         // CR 701.39 (Investigate): create one Clue token under the
         // controller via the shared TokenFactory.CreateClue helper.
         // ----------------------------------------------------------------
-        var investigateEffect = new Effect(
+        var investigateEffect = Effect.WithContext(
             $"{CardName}: ETB — investigate (create a Clue token, CR 701.39)",
-            () => TokenFactory.CreateClue(card.Controller ?? owner, zoneService));
+            rc => TokenFactory.CreateClue(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,

@@ -132,12 +132,12 @@ public static class TirelessProvisionerFactory
                 var mode = await PickModeAsync(controller, ctx).ConfigureAwait(false);
                 if (mode == ModeFood)
                 {
-                    TokenFactory.CreateFood(controller, zoneService);
+                    TokenFactory.CreateFood(controller, ResolvingGame.Zones(ctx, zoneService));
                 }
                 else
                 {
                     // Default / mode 0: Treasure.
-                    TokenFactory.CreateTreasure(controller, zoneService);
+                    TokenFactory.CreateTreasure(controller, ResolvingGame.Zones(ctx, zoneService));
                 }
             });
 

@@ -157,13 +157,13 @@ public static class NikoLightOfHopeFactory
         // ETB trigger — CR 603.1.
         //   "When Niko enters, create two Shard tokens."
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create two Shard tokens",
-            () =>
+            rc =>
             {
                 var controller = niko.Controller ?? owner;
-                CreateShard(controller, zones);
-                CreateShard(controller, zones);
+                CreateShard(controller, ResolvingGame.Zones(rc, zones));
+                CreateShard(controller, ResolvingGame.Zones(rc, zones));
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -184,9 +184,9 @@ public static class NikoLightOfHopeFactory
         //    the next end step."
         // ----------------------------------------------------------------
         ActivatedAbility? exileAbility = null;
-        var exileEffect = new Effect(
+        var exileEffect = Effect.WithContext(
             $"{CardName}: exile target nonlegendary creature, Shards copy it, return at next end step",
-            () =>
+            ctx =>
             {
                 if (exileAbility == null) return;
 
@@ -202,7 +202,7 @@ public static class NikoLightOfHopeFactory
                 if (!ReferenceEquals(target.Controller, controller)) return;
                 if (target.HasEffectiveSupertype(CardSupertype.Legendary)) return;
 
-                ExecuteExileCopyReturn(target, controller, effects, triggers, zones);
+                ExecuteExileCopyReturn(target, controller, ResolvingGame.Effects(ctx, effects), ResolvingGame.Triggers(ctx, triggers), ResolvingGame.Zones(ctx, zones));
             });
 
         exileAbility = new ActivatedAbility(
@@ -307,19 +307,20 @@ public static class NikoLightOfHopeFactory
         if (triggers == null) return;
 
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var returnEffect = new Effect(
+        var returnEffect = Effect.WithContext(
             $"{CardName}: return exiled creature to owner's battlefield at next end step (CR 603.7)",
-            () =>
+            rc =>
             {
+                var zonesInPlay = ResolvingGame.Zones(rc, zones);
                 // CR 111.8 — tokens cease to exist when they leave the
                 // battlefield; guard defensively so a token target no-ops.
                 if (target.Zone != ZoneType.Exile) return;
 
                 // "under its owner's control" (CR 108.3 / 614) — route through
                 // the owner's zones; the owner regains control.
-                if (zones != null)
+                if (zonesInPlay != null)
                 {
-                    zones.MoveCard(target, ZoneType.Exile, ZoneType.Battlefield, targetOwner);
+                    zonesInPlay.MoveCard(target, ZoneType.Exile, ZoneType.Battlefield, targetOwner);
                 }
                 else
                 {

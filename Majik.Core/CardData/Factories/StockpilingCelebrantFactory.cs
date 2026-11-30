@@ -114,7 +114,7 @@ public static class StockpilingCelebrantFactory
 
                 // CR 603.5 — "you may". With no chosen target the optional
                 // bounce was declined; the scry ("if you do") does not happen.
-                var bounced = TryBounceChosenTarget(etbTrigger, card, zoneService);
+                var bounced = TryBounceChosenTarget(etbTrigger, card, ResolvingGame.Zones(ctx, zoneService));
                 if (!bounced) return;
 
                 // CR 603.2c — "If you do, scry 2." gated on the bounce.
