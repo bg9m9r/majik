@@ -208,7 +208,7 @@ public sealed class CombatFlow
         }
 
         await RunCombatFromBlocksAsync(
-            attacker, defender, defenderAgent, attackPlan, blockers, ctx, ct, grantStepPriority);
+            attacker, defender, defenderAgent, attackPlan, blockers, ctx, ct, grantStepPriority, attackerAgent);
     }
 
     /// <summary>
@@ -229,7 +229,8 @@ public sealed class CombatFlow
         IReadOnlyList<Permanent> blockers,
         GameContext ctx,
         CancellationToken ct = default,
-        Func<Majik.Core.StateMachine.StepStateType, CancellationToken, Task>? grantStepPriority = null)
+        Func<Majik.Core.StateMachine.StepStateType, CancellationToken, Task>? grantStepPriority = null,
+        IPlayerAgent? attackerAgent = null)
     {
         // CR 508 — the sim-resume entry calls this method directly with an
         // attack plan whose declaration already happened live; (re)record the
@@ -296,14 +297,14 @@ public sealed class CombatFlow
 
         if (hasFirstOrDoubleStrike)
         {
-            AssignAndDealDamage(attackPlan, blockersByAttacker, defender, DamageStep.FirstStrike);
+            await AssignAndDealDamage(attackPlan, blockersByAttacker, defender, DamageStep.FirstStrike, attackerAgent, defenderAgent, ctx, ct);
             CleanupAfterDamage(attacker, defender);
-            AssignAndDealDamage(attackPlan, blockersByAttacker, defender, DamageStep.Regular);
+            await AssignAndDealDamage(attackPlan, blockersByAttacker, defender, DamageStep.Regular, attackerAgent, defenderAgent, ctx, ct);
             CleanupAfterDamage(attacker, defender);
         }
         else
         {
-            AssignAndDealDamage(attackPlan, blockersByAttacker, defender, DamageStep.SingleStep);
+            await AssignAndDealDamage(attackPlan, blockersByAttacker, defender, DamageStep.SingleStep, attackerAgent, defenderAgent, ctx, ct);
             CleanupAfterDamage(attacker, defender);
         }
 
@@ -436,11 +437,15 @@ public sealed class CombatFlow
     /// they are now (<see cref="CombatDamageAssignment"/>), then all of it is
     /// dealt, each through the damage funnel.
     /// </summary>
-    private void AssignAndDealDamage(
+    private async Task AssignAndDealDamage(
         CombatPlan attackPlan,
         Dictionary<Permanent, List<Majik.Core.Players.Agents.BlockerDeclaration>> blockersByAttacker,
         Player defender,
-        DamageStep step)
+        DamageStep step,
+        IPlayerAgent? attackerAgent,
+        IPlayerAgent defenderAgent,
+        GameContext ctx,
+        CancellationToken ct)
     {
         var attackers = attackPlan.Attackers
             .Select(decl =>
@@ -454,7 +459,14 @@ public sealed class CombatFlow
             })
             .ToList();
 
-        var assigned = CombatDamageAssignment.Assign(attackers, c => CreatureDealsDamageThisStep(c, step), defender);
+        // CR 510.1c-d — a division among two or more creatures (or a
+        // trampler's excess) is its controller's choice: the attacking
+        // player's for attackers, the defending player's for blockers.
+        CombatDamageChooser? attackingChooses = attackerAgent is null ? null
+            : (choice, c) => attackerAgent.ChooseCombatDamageAssignmentAsync(ctx, choice, c);
+        CombatDamageChooser defendingChooses = (choice, c) => defenderAgent.ChooseCombatDamageAssignmentAsync(ctx, choice, c);
+        var assigned = await CombatDamageAssignment.AssignAsync(
+            attackers, c => CreatureDealsDamageThisStep(c, step), attackingChooses, defendingChooses, ct).ConfigureAwait(false);
 
         foreach (var damage in assigned)
         {
