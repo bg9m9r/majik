@@ -14,10 +14,12 @@ jobs:
     # cancelled after 24 hours, which blocks merging (#3567). Hosted runners are free for
     # this public repository. Reintroduce a self-hosted pool only with an availability check.
     runs-on: ubuntu-latest
-    # The last hosted run took 5 min 33 s before the target-filter scanner and full-game gate
-    # steps (about 15 s and 9 s on a 16-core machine; allow a minute or two on a hosted runner).
-    # 12 minutes leaves room while still failing fast on a hang.
-    timeout-minutes: 12
+    # Measured on hosted runners, 2026-11-30, main run 46457769382: build 150 s; test 402 s
+    # (Core.Tests 3.05 min, Core.Api.Tests 2.35 min, Server.Tests 45 s, Bot.Tests about 1 min);
+    # target-filter scanner 29 s; built-in deck coverage 25 s; full-game gate 56 s. That is about
+    # 11 min, against the former 12-minute limit, which #4089 and #4186 each hit once.
+    # 20 minutes is a stopgap until the job is split (bg9m9r/majik#4209); a hang still fails.
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v7
