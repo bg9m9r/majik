@@ -1,7 +1,11 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using FluentAssertions;
+using Majik.Core.CardData;
+using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
+using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Simulation;
 using Xunit;
@@ -17,9 +21,10 @@ namespace Majik.Core.Tests.Simulation;
 /// <item>Keyed by a behaviour object (an ability, a cost, a delegate): the
 /// rebinder copies the key for each copy, so the entry is carried
 /// (<see cref="SimSideTables"/>). A table not listed there fails.</item>
-/// <item>Keyed by a card or a player: a copy has always been a new card, so
-/// the copy misses the entry (a chosen colour, a "this turn" state). Listed
-/// here, shrink-only, with the follow-up item.</item>
+/// <item>Keyed by a card or a player: carried card by card when a simulation
+/// must see the entry (<see cref="SimSideTables.CardTables"/>: a chosen
+/// creature type). Otherwise the copy misses it (a chosen colour, a "this
+/// turn" state): listed here, shrink-only, with the follow-up item.</item>
 /// </list>
 /// </summary>
 public sealed class SideTablesFollowTheCopyTests(ITestOutputHelper output)
@@ -82,8 +87,49 @@ public sealed class SideTablesFollowTheCopyTests(ITestOutputHelper output)
         foreach (var n in byCard) output.WriteLine($"BYCARD {n}");
         foreach (var n in byBehaviour) output.WriteLine($"UNCARRIED {n}");
         byBehaviour.Should().BeEmpty("a table keyed by an object the rebinder copies carries its entry to the copy (SimSideTables)");
-        byCard.Except(KeyedByCardNotCarried).Should().BeEmpty("a new table keyed by a card is not carried to a simulated copy; carry it or list it with an item");
+        var carried = SimSideTables.CardTables.Select(x => x.Table).ToHashSet(StringComparer.Ordinal);
+        carried.Except(byCard).Should().BeEmpty("every carried card table names a table that exists");
+        carried.Intersect(KeyedByCardNotCarried).Should().BeEmpty("a carried table is not also listed as not carried");
+        byCard.Except(KeyedByCardNotCarried).Except(carried).Should().BeEmpty("a new table keyed by a card is not carried to a simulated copy; carry it or list it with an item");
         KeyedByCardNotCarried.Except(byCard).Should().BeEmpty("the list is shrink-only: remove a table that is gone");
+    }
+
+    /// <summary>
+    /// A simulation sees the creature type a live card chose (#4174): Plague
+    /// Engineer's named type and the type a permanent entered with are carried
+    /// to the copy, as the copy's own choice: choosing again in the copy leaves
+    /// the live game's choice alone.
+    /// </summary>
+    [Fact]
+    public void AChosenCreatureType_IsCarriedToACopy_AsTheCopysOwnChoice()
+    {
+        var alice = new Player("Alice");
+        var engineer = PlagueEngineerFactory.Create(new CardBuildContext(alice, null, GameServices.Scratch()));
+        alice.Zones.Battlefield.AddCard(engineer);
+        var liveChoice = LiveChoiceOf(engineer);
+        liveChoice.Choose("Goblin");
+        CreatureTypes.Track(engineer, liveChoice);
+
+        var copy = GameStateCloner.Clone([alice]);
+        var copyEngineer = (Creature)copy.Players.Single().Zones.Battlefield.GetCards().Single();
+
+        PlagueEngineerFactory.GetChosenType(copyEngineer).Should().Be(CardSubtype.Goblin, "the copy's Plague Engineer names the type the live one named");
+        CreatureTypes.ChosenFor(copyEngineer).Should().Be("Goblin");
+        var copyChoice = LiveChoiceOf(copyEngineer);
+        copyChoice.Should().NotBeSameAs(liveChoice, "the copy has its own choice object");
+
+        copyChoice.Choose("Elf");
+        PlagueEngineerFactory.GetChosenType(engineer).Should().Be(CardSubtype.Goblin, "a choice made in the copy stays in the copy");
+        CreatureTypes.ChosenFor(engineer).Should().Be("Goblin");
+        CreatureTypes.ChosenFor(copyEngineer).Should().Be("Elf");
+    }
+
+    private static CreatureTypeChoice LiveChoiceOf(Creature engineer)
+    {
+        var table = (ConditionalWeakTable<Creature, CreatureTypeChoice>)typeof(PlagueEngineerFactory)
+            .GetField("_liveChoice", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
+        table.TryGetValue(engineer, out var choice).Should().BeTrue();
+        return choice!;
     }
 
     /// <summary>The key type of a reference-keyed table type, or null.</summary>

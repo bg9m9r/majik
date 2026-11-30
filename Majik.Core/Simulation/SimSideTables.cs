@@ -23,6 +23,26 @@ internal static class SimSideTables
         (typeof(TriggeredAbility), (o, c, r) => ProwessFactory.CarryOver((TriggeredAbility)o, (TriggeredAbility)c, r)),
     ];
 
+    /// <summary>
+    /// Tables keyed by a card, carried from each live card to its copy (the
+    /// value rebound, so the copy's entry is the object the copy's own
+    /// closures hold). A simulation must see what the live card chose: the
+    /// creature type Plague Engineer named, the type a permanent entered with.
+    /// The other card-keyed tables are not carried yet (bg9m9r/majik#4180,
+    /// listed in <c>SideTablesFollowTheCopyTests</c>).
+    /// </summary>
+    internal static readonly (string Table, Action<Majik.Core.Cards.Card, Majik.Core.Cards.Card, SimRebinder> Carry)[] CardTables =
+    [
+        ("Majik.Core.Effects.CreatureTypes._choices", Majik.Core.Effects.CreatureTypes.CarryOver),
+        ("Majik.Core.CardData.Factories.PlagueEngineerFactory._liveChoice", Majik.Core.CardData.Factories.PlagueEngineerFactory.CarryOver),
+    ];
+
+    /// <summary>Carry every card-keyed table's entry for <paramref name="original"/> to <paramref name="copy"/>.</summary>
+    internal static void CarryCard(Majik.Core.Cards.Card original, Majik.Core.Cards.Card copy, SimRebinder rebinder)
+    {
+        foreach (var (_, carry) in CardTables) carry(original, copy, rebinder);
+    }
+
     private static readonly ConcurrentDictionary<Type, Action<object, object, SimRebinder>[]> ForType = new();
 
     /// <summary>The carries for an object of runtime type <paramref name="t"/>; empty for most types.</summary>
