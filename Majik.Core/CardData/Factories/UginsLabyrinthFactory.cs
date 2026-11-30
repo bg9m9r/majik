@@ -75,6 +75,16 @@ public static class UginsLabyrinthFactory
 {
     public const string CardName = "Ugin's Labyrinth";
 
+    /// <summary>#3981 — the build a real game uses (<see cref="CardBuildContext"/>):
+    /// the land is built against the game's live services, so its triggers,
+    /// replacements and effects are wired, not only its shape.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, eventBus: s.EventBus, triggers: s.Triggers);
+    }
+
     /// <summary>
     /// Construct Ugin's Labyrinth with no live event-bus / trigger wiring.
     /// The ETB trigger is attached but not registered. Suitable for
@@ -89,7 +99,7 @@ public static class UginsLabyrinthFactory
     /// registered so <see cref="CardMovedEvent"/>s published on the bus
     /// automatically route it to the stack.
     /// </summary>
-    public static Land Create(
+    internal static Land Create(
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers)
@@ -108,12 +118,21 @@ public static class UginsLabyrinthFactory
         // amount is computed at activation time from the land's imprint
         // store (CR 702.49): empty ⇒ {C}, non-empty ⇒ {C}{C}.
         // ----------------------------------------------------------------
+        // The generator is pure, so it is also the live preview: what the
+        // game and the bot read as the land's output before tapping it
+        // (without one, ManaGenerated read {0}: #3981 found EldraziRamp
+        // under-counting its mana).
+        ManaCost Output() => land.ImprintedCards.Count > 0
+            ? ManaCost.Parse("CC")
+            : ManaCost.Parse("C");
         land.AddAbility(new ManaAbility(
             land,
             owner,
-            manaGenerator: () => land.ImprintedCards.Count > 0
-                ? ManaCost.Parse("CC")
-                : ManaCost.Parse("C")));
+            manaGenerator: Output,
+            canActivateCheck: null,
+            printedManaGenerated: null,
+            spendRestriction: null,
+            livePreview: Output));
 
         // ----------------------------------------------------------------
         // {T}: Return the exiled card to its owner's hand.
@@ -152,7 +171,11 @@ public static class UginsLabyrinthFactory
             source: land,
             controller: owner,
             costs: new ICost[] { AdditionalCost.Tap(land) },
-            effects: new IEffect[] { returnEffect }));
+            effects: new IEffect[] { returnEffect })
+        {
+            // With nothing exiled with this land there is nothing to return.
+            WouldChangeSomething = _ => land.ImprintedCards.Count > 0,
+        });
 
         // ----------------------------------------------------------------
         // Imprint — When this land enters, you may exile a colorless card

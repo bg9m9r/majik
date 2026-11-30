@@ -72,6 +72,16 @@ public static class MaestrosTheaterFactory
     /// <summary>Life gained after the fetch resolves (CR 119.3).</summary>
     private const int LifeGain = 1;
 
+    /// <summary>#3981 — the build a real game uses (<see cref="CardBuildContext"/>):
+    /// the land is built against the game's live services, so its triggers,
+    /// replacements and effects are wired, not only its shape.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, triggers: s.Triggers);
+    }
+
     /// <summary>
     /// Construct Maestros Theater with its ETB trigger attached but NOT
     /// registered with a <see cref="TriggerManager"/> — suitable for shape /
@@ -85,7 +95,7 @@ public static class MaestrosTheaterFactory
     /// registered so the relevant <c>CardMovedEvent</c> places it on the stack
     /// automatically (CR 603.3).
     /// </summary>
-    public static Land Create(Player owner, TriggerManager? triggers)
+    internal static Land Create(Player owner, TriggerManager? triggers)
     {
         ArgumentNullException.ThrowIfNull(owner);
 

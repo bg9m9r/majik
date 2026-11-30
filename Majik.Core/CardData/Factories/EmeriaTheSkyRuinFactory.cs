@@ -105,6 +105,16 @@ public static class EmeriaTheSkyRuinFactory
         new("Return target creature card from your graveyard to the battlefield?",
             BotIntent.Reanimate);
 
+    /// <summary>#3981 — the build a real game uses (<see cref="CardBuildContext"/>):
+    /// the land is built against the game's live services, so its triggers,
+    /// replacements and effects are wired, not only its shape.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, replacements: s.Replacements, triggers: s.Triggers);
+    }
+
     /// <summary>
     /// Construct Emeria, the Sky Ruin with no runtime service wiring (the
     /// shape / dispatcher path). The {T}: Add {W} mana ability (from JSON) and
@@ -125,7 +135,7 @@ public static class EmeriaTheSkyRuinFactory
     /// for the controller automatically places it on the stack (subject to the
     /// 7+ Plains intervening-if).
     /// </summary>
-    public static Land Create(Player owner, ReplacementBus? replacements, TriggerManager? triggers)
+    internal static Land Create(Player owner, ReplacementBus? replacements, TriggerManager? triggers)
     {
         ArgumentNullException.ThrowIfNull(owner);
 

@@ -212,7 +212,7 @@ public class CoriMountainMonasteryFactoryTests
     [Fact]
     public void CoriMountainMonastery_Create_ThrowsOnNullOwner()
     {
-        var act = () => CoriMountainMonasteryFactory.Create(null!);
+        var act = () => CoriMountainMonasteryFactory.Create((Majik.Core.Players.Player)null!);
         act.Should().Throw<ArgumentNullException>();
     }
 

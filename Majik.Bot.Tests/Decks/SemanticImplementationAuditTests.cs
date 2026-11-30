@@ -399,7 +399,9 @@ public class SemanticImplementationAuditTests
             // destroy, the destroyed land's controller then the activator each
             // may tutor a basic onto the battlefield untapped, then shuffle —
             // CR 701.19 / 701.20a). Removed from this allowlist.
-            "Desert",                         // "{T}: deal 1 to target attacking creature" gated to the end-of-combat step — no binder-reachable timing seam
+            // Desert is NO LONGER deferred: #3981 builds it by its definition
+            // (LandsBuiltByDefinition), whose ping carries the end-of-combat
+            // gate. Removed from this allowlist.
             // Vault of the Archangel ("Creatures you control gain deathtouch and
             // lifelink until end of turn") is NO LONGER deferred: the mass
             // until-EOT keyword grant now binds in prod via
@@ -717,8 +719,9 @@ public class SemanticImplementationAuditTests
             "cycling's 'Draw a card' lives in parenthetical reminder text (CR 207.2)");
     }
 
-    /// <summary>The genuine-gap sentinel — a binder-chain-only land whose
-    /// special effect is GENUINELY DEAD in prod MUST stay flagged. Desert
+    /// <summary>The genuine-gap sentinel — a land whose special effect has no
+    /// ability MUST stay flagged (checked on a bare Desert shell since #3981
+    /// builds the live Desert by its definition). Desert
     /// promises "{T}: This land deals 1 damage to target attacking creature.
     /// Activate only during the end of combat step." — the end-of-combat-step
     /// timing gate has no binder-reachable <c>canActivate</c> timing seam, so it
@@ -739,8 +742,15 @@ public class SemanticImplementationAuditTests
         entity.Should().NotBeNull();
         LiveCards.TryGetValue("Desert", out var card).Should().BeTrue();
 
-        DetectMissingEffectSignals(card!, entity!).Should().Contain("deals N damage",
-            "Desert's end-of-combat-timed ping is genuinely unbound (no binder-reachable end-of-combat timing seam — v1-deferrals #12)");
+        // #3981: the live Desert is built by its definition and carries the ping.
+        DetectMissingEffectSignals(card!, entity!).Should().NotContain("deals N damage",
+            "Desert is built by its factory in prod (LandsBuiltByDefinition), which binds the end-of-combat ping");
+
+        // The sentinel: a land with Desert's text and none of its abilities (what
+        // prod built before #3981) MUST still be flagged.
+        var shell = new Land("Desert");
+        DetectMissingEffectSignals(shell, entity!).Should().Contain("deals N damage",
+            "a land whose printed ping has no ability is a genuine gap the heuristic must flag");
 
         // Vault of the Archangel's mass keyword grant, by contrast, is now BOUND
         // in prod via LandActivatedAbilityBinder.

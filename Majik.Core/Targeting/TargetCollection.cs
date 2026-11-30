@@ -303,7 +303,12 @@ public static class TargetCollection
         TargetRequest req, GameContext ctx, bool synthesizeWhenEmpty = true)
     {
         var live = req.ResolveCandidates(ctx);
-        if (synthesizeWhenEmpty && live.Count == 0)
+        // #4131 review — a request that brings its own gatherer says what it
+        // can target: an empty gather is "nothing", not "anything the
+        // description's category names" (Quicksand's "target attacking
+        // creature without flying" with no creature attacking).
+        if (synthesizeWhenEmpty && live.Count == 0
+            && req.CandidateGatherer is null && req.RebindableGatherer is null)
         {
             var central = TargetCandidateService.GatherCandidates(
                 req.Description, ctx, ctx.Self);
