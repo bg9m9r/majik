@@ -768,6 +768,12 @@
               "string"
             ]
           },
+          "playNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "power": {
             "format": "int32",
             "pattern": "^-?(?:0|[1-9]\\d*)$",

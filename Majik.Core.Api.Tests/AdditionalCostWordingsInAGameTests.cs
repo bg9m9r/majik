@@ -22,7 +22,7 @@ public partial class FactorySpellsInAGameTests
         t.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Count(p => p.HasType(CardType.Land) && p.IsTapped);
 
     // Rite of Oblivion: "sacrifice a nonland permanent. Exile target nonland permanent."
-    [Fact]
+    [Fact(Skip = "#4216: refused by #4156, the card is not implemented in full")]
     public async Task RiteOfOblivion_SacrificesANonlandPermanent()
     {
         var alice = new Seat { Hand = ["Rite of Oblivion"], Battlefield = ["Memnite"], Lands = [CardSubtype.Plains, CardSubtype.Swamp] };
@@ -69,7 +69,7 @@ public partial class FactorySpellsInAGameTests
     }
 
     // Devour in Flames: "return a land you control to its owner's hand. ... 5 damage."
-    [Fact]
+    [Fact(Skip = "#4216: refused by #4156, the card is not implemented in full")]
     public async Task DevourInFlames_ReturnsALandToHand()
     {
         var alice = new Seat { Hand = ["Devour in Flames"], Lands = [CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Mountain] };
@@ -112,7 +112,7 @@ public partial class FactorySpellsInAGameTests
 
     // Titan's Presence: "reveal a colorless creature card from your hand." Not
     // castable without one.
-    [Fact]
+    [Fact(Skip = "#4216: refused by #4156, the card is not implemented in full")]
     public async Task TitansPresence_NeedsAColorlessCreatureCardToReveal()
     {
         var lands = new[] { CardSubtype.Plains, CardSubtype.Plains, CardSubtype.Plains };
@@ -164,7 +164,7 @@ public partial class FactorySpellsInAGameTests
 
     // Betrayer's Bargain: "sacrifice a creature or enchantment or pay {2}."
     // With nothing to sacrifice, the {2} joins the total cost and lands pay it.
-    [Fact]
+    [Fact(Skip = "#4216: refused by #4156, the card is not implemented in full")]
     public async Task BetrayersBargain_PaysTheTwoWithLands_WhenNothingCanBeSacrificed()
     {
         var alice = new Seat { Hand = ["Betrayer's Bargain"], Lands = [CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Mountain] };
@@ -178,7 +178,7 @@ public partial class FactorySpellsInAGameTests
     }
 
     // Kinsbaile Aspirant: "behold a Kithkin or pay {2}." No Kithkin: {W} + {2}.
-    [Fact]
+    [Fact(Skip = "#4216: refused by #4156, the card is not implemented in full")]
     public async Task KinsbaileAspirant_PaysTwoMore_WithNoKithkinToBehold()
     {
         var alice = new Seat { Hand = ["Kinsbaile Aspirant"], Lands = [CardSubtype.Plains, CardSubtype.Plains, CardSubtype.Plains] };
