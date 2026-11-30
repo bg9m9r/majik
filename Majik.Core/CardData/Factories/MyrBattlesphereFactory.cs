@@ -131,9 +131,9 @@ public static class MyrBattlesphereFactory
         //   "When this creature enters, create four 1/1 colorless Myr
         //    artifact creature tokens."
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create four 1/1 colorless Myr artifact creature tokens",
-            () => CreateMyrTokens(card.Controller ?? owner, zoneService));
+            rc => CreateMyrTokens(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,

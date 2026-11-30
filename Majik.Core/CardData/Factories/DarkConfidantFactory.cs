@@ -86,9 +86,9 @@ public static class DarkConfidantFactory
         // Triggers.OnStepBegin filters StepStartedEvent on (Upkeep,
         // controller) so it only fires on the controller's own upkeeps.
         // ----------------------------------------------------------------
-        var upkeepEffect = new Effect(
+        var upkeepEffect = Effect.WithContext(
             "Dark Confidant: reveal top, draw, lose life equal to its mana value",
-            () =>
+            rc =>
             {
                 var top = owner.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null)
@@ -103,7 +103,7 @@ public static class DarkConfidantFactory
                 // CR 701.16 — reveal the card. We emit the event from the
                 // Library zone (the card hasn't moved yet at the moment of
                 // reveal).
-                eventBus?.Publish(new CardRevealedEvent(
+                ResolvingGame.EventBus(rc, eventBus)?.Publish(new CardRevealedEvent(
                     top, owner, ZoneType.Library, "Dark Confidant"));
 
                 // Move Library → Hand.

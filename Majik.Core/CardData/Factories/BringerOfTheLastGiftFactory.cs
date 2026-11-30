@@ -179,9 +179,9 @@ public static class BringerOfTheLastGiftFactory
         ArgumentNullException.ThrowIfNull(bringer);
         ArgumentNullException.ThrowIfNull(players);
 
-        return new Effect(
+        return Effect.WithContext(
             $"{CardName}: each player sacs all OTHER creatures, then returns creatures from grave",
-            () => ApplyEtb(bringer, players, zones));
+            rc => ApplyEtb(bringer, players, ResolvingGame.Zones(rc, zones)));
     }
 
     /// <summary>

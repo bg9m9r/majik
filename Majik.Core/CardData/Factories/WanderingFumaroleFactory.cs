@@ -73,23 +73,24 @@ public static class WanderingFumaroleFactory
 
         // {2}{U}{R}: Until end of turn, this land becomes a 1/4 blue and red
         // Elemental creature with "{0}: Switch P/T", still a land.
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes 1/4 blue and red Elemental creature with \"{{0}}: Switch P/T\" until EOT (still a land)",
-            () =>
+            rc =>
             {
-                if (effects == null) return; // no service wired — shape-only path
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // Layer 4 — add Creature + Elemental. Printed Land stays
                 // (CR 613.1c — "It's still a land").
-                effects.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land, keywords: Array.Empty<string>()));
 
                 // Layer 7b — set base P/T 1/4.
-                effects.Register(new ManlandCycleBecomesPTEffect(land, 1, 4));
+                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, 1, 4));
 
                 // Layer 6 — grant "{0}: Switch this creature's power and
                 // toughness until end of turn" (CR 613.1f). EOT-expiring.
-                effects.Register(new GrantAbilityEffect(
+                effectsInPlay.Register(new GrantAbilityEffect(
                     source: land,
                     targetSelector: () => land,
                     abilityFactory: bearer => new ActivatedAbility(
@@ -98,9 +99,9 @@ public static class WanderingFumaroleFactory
                         costs: new ICost[] { new ManaCostCost(ManaCost.Zero) },
                         effects: new IEffect[]
                         {
-                            new Effect(
+                            Effect.WithContext(
                                 $"{CardName}: switch this creature's power and toughness until EOT",
-                                () =>
+                                ctx =>
                                 {
                                     // CR 613.7d — Layer 7d P/T switch, EOT.
                                     // Gated on a Creature runtime instance:
@@ -109,7 +110,7 @@ public static class WanderingFumaroleFactory
                                     // (shared cycle shim — see class xmldoc).
                                     if (bearer is Creature creature)
                                     {
-                                        effects.Register(new SwitchPTEffect(creature));
+                                        effectsInPlay.Register(new SwitchPTEffect(creature));
                                     }
                                 }),
                         }),

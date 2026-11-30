@@ -127,9 +127,9 @@ public static class VenserShaperSavantFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etb = null;
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName} — return target spell or permanent to its owner's hand (CR 701.10)",
-            () =>
+            rc =>
             {
                 if (etb == null) return;
 
@@ -141,7 +141,7 @@ public static class VenserShaperSavantFactory
                 switch (raw)
                 {
                     case ISpell spell:
-                        ReturnSpellToOwnersHand(stack, spell);
+                        ReturnSpellToOwnersHand(ResolvingGame.Stack(rc, stack), spell);
                         return;
 
                     case Permanent permanent:
@@ -211,18 +211,9 @@ public static class VenserShaperSavantFactory
         if (!stack.GetAll().Contains(spell)) return;
 
         // Remove the spell from the stack regardless of CannotBeCountered
-        // (bounce is not a counter — CR 701.10). Pop-and-rebuild idiom: pop
-        // everything, drop the chosen spell, push the rest back in order.
-        var keep = new List<IStackObject>();
-        while (!stack.IsEmpty)
-        {
-            var top = stack.Pop()!;
-            if (!ReferenceEquals(top, spell)) keep.Add(top);
-        }
-        for (var i = keep.Count - 1; i >= 0; i--)
-        {
-            stack.Push(keep[i]);
-        }
+        // (bounce is not a counter — CR 701.10), in place: the other entries
+        // keep their ids and firing stamps (#4120).
+        stack.Remove(spell);
 
         // CR 701.10 — move the underlying card to its owner's hand (never
         // the graveyard).

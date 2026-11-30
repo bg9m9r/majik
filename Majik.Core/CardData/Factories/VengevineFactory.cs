@@ -145,6 +145,7 @@ public static class VengevineFactory
             $"{CardName}: return from graveyard to battlefield (second creature spell)",
             async ctx =>
             {
+                var zoneServiceInPlay = ResolvingGame.Zones(ctx, zoneService);
                 // CR 608.2b — re-check the zone at resolution. If Vengevine
                 // has already left the graveyard (replay, second copy in
                 // the graveyard, etc.), the effect no-ops.
@@ -154,10 +155,10 @@ public static class VengevineFactory
                 // CR 603.5 — "you may" is asked by the trigger itself as it resolves
                 // (OptionalTriggerBinder, #4141); a no never reaches this body.
 
-                if (zoneService != null)
+                if (zoneServiceInPlay != null)
                 {
                     // CR 603.6a — ETB triggers + replacements fire.
-                    zoneService.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
+                    zoneServiceInPlay.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
                 }
                 else
                 {

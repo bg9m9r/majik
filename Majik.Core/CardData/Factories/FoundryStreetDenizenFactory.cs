@@ -183,9 +183,9 @@ public static class FoundryStreetDenizenFactory
             && CardColors.GetColors(e.Card).Contains(ManaColor.Red)
             && ReferenceEquals(e.Card.Controller, card.Controller ?? owner));
 
-        var pumpEffect = new Effect(
+        var pumpEffect = Effect.WithContext(
             $"{CardName}: +1/+0 until end of turn",
-            () =>
+            rc =>
             {
                 // CR 613.1f Layer 7c — register a one-turn +1/+0 pump on
                 // the continuous-effects service. EOT cleanup runs via
@@ -194,7 +194,7 @@ public static class FoundryStreetDenizenFactory
                 // no-ops, matching Kappa Cannoneer's posture for its EOT
                 // "can't be blocked" rider.
                 if (card.Zone != ZoneType.Battlefield) return;
-                effects?.Register(new PumpUntilEndOfTurnEffect(
+                ResolvingGame.Effects(rc, effects)?.Register(new PumpUntilEndOfTurnEffect(
                     card, PumpPower, PumpToughness));
             });
 

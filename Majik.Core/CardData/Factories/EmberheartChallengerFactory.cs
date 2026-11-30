@@ -188,9 +188,9 @@ public static class EmberheartChallengerFactory
             return false;
         });
 
-        var exileEffect = new Effect(
+        var exileEffect = Effect.WithContext(
             "Valiant — exile the top card of your library; until end of turn you may play that card",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
 
@@ -217,7 +217,7 @@ public static class EmberheartChallengerFactory
                 // at the current turn's cleanup regardless of whose turn it
                 // is.) The bus is the live game's when none was captured (#3613).
                 ExilePlayPermission.ScheduleRevocation(
-                    controller, ExilePlayExpiry.EndOfTurn, eventBus, concrete.ClearRuntimeExileCast);
+                    controller, ExilePlayExpiry.EndOfTurn, ResolvingGame.EventBus(rc, eventBus), concrete.ClearRuntimeExileCast);
             });
 
         var valiant = new TriggeredAbility(

@@ -106,9 +106,9 @@ public static class StromkirkOccultistFactory
         // (TargetPlayer != null); damage to a creature does not match.
         // The exiled card comes from the CONTROLLER's own library.
         // ----------------------------------------------------------------
-        var impulseEffect = new Effect(
+        var impulseEffect = Effect.WithContext(
             $"{CardName}: exile top of your library + may-play-it-this-turn grant",
-            () =>
+            rc =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 var controller = card.Controller ?? owner;
@@ -135,7 +135,7 @@ public static class StromkirkOccultistFactory
                     // captured (#3613).
                     {
                         ExilePlayPermission.ScheduleRevocation(
-                            controller, ExilePlayExpiry.EndOfTurn, eventBus, stampable.ClearRuntimeExileCast);
+                            controller, ExilePlayExpiry.EndOfTurn, ResolvingGame.EventBus(rc, eventBus), stampable.ClearRuntimeExileCast);
                     }
                 }
             });

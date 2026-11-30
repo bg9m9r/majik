@@ -137,9 +137,9 @@ public static class HugsGrislyGuardianFactory
         IEventBus? eventBus,
         TriggerManager? triggers)
     {
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: exile top X library cards; play them until end of your next turn",
-            () => ResolveEtb(card, owner, eventBus));
+            rc => ResolveEtb(card, owner, ResolvingGame.EventBus(rc, eventBus)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,

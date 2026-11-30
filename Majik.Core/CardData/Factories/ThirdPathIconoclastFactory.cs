@@ -105,12 +105,12 @@ public static class ThirdPathIconoclastFactory
             ReferenceEquals(e.Spell.Controller, owner)
             && !e.Spell.Card.HasType(CardType.Creature));
 
-        var tokenEffect = new Effect(
+        var tokenEffect = Effect.WithContext(
             $"{CardName}: create 1/1 colourless Soldier artifact creature token (whenever you cast a noncreature spell)",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
-                CreateSoldierToken(controller, zoneService);
+                CreateSoldierToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
         var tokenTrigger = new TriggeredAbility(

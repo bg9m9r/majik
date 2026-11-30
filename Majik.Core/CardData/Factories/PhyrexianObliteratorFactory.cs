@@ -122,9 +122,9 @@ public static class PhyrexianObliteratorFactory
         int capturedAmount = 0;
         Player? sourceController = null;
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{CardName}: source's controller sacrifices captured-amount permanents of their choice",
-            () =>
+            rc =>
             {
                 var amount = capturedAmount;
                 var chooser = sourceController;
@@ -134,7 +134,7 @@ public static class PhyrexianObliteratorFactory
                 sourceController = null;
 
                 if (amount <= 0 || chooser is null) return;
-                Sacrifice(chooser, amount, eventBus);
+                Sacrifice(chooser, amount, ResolvingGame.EventBus(rc, eventBus));
             });
 
         var trigger = new TriggeredAbility(

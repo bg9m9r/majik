@@ -200,7 +200,7 @@ public static class UnsettledMarinerFactory
                 capturedSource = null;
                 if (source == null) return;
                 // #3952 — deck-built without a stack: act on the game's.
-                if (OracleSpellBinder.LiveStack(stack, rc, CardName) is not { } live) return;
+                if (OracleSpellBinder.LiveStack(ResolvingGame.Stack(rc, stack), rc, CardName) is not { } live) return;
 
                 // CR 608.2b — recheck the targeting object is still on the
                 // stack at resolution. If it already left, nothing to counter.

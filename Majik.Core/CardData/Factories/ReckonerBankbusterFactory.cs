@@ -217,7 +217,7 @@ public static class ReckonerBankbusterFactory
                 // been paid AND the draw has resolved.)
                 if (source.Counters.Count(CounterType.Charge) == 0)
                 {
-                    TokenFactory.CreatePowerstone(controller, zoneService);
+                    TokenFactory.CreatePowerstone(controller, ResolvingGame.Zones(ctx, zoneService));
                 }
 
                 return ValueTask.CompletedTask;

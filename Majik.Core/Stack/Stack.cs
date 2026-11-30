@@ -122,10 +122,17 @@ public class Stack
         {
             throw new ArgumentNullException(nameof(stackObject));
         }
+        if (stackObject is StackEntry)
+        {
+            throw new ArgumentException("A StackEntry is a target reference; push its Object.", nameof(stackObject));
+        }
 
         var entryId = NextEntryId(stackObject);
         _objects.Push(stackObject);
         _entryIds.Push(entryId);
+        // CR 400.7 / 603.3 — a triggered ability's per-firing source stamp
+        // follows its stack entry (TriggeredAbility.SourceZoneChangesWhenTriggered).
+        (stackObject as Majik.Core.Abilities.TriggeredAbility)?.OnPutOnStack(entryId);
         _eventBus?.Publish(new StackObjectAddedEvent(stackObject) { EntryId = entryId });
     }
 
@@ -168,8 +175,10 @@ public class Stack
             return null;
         }
 
-        _entryIds.Pop();
-        return _objects.Pop();
+        var entryId = _entryIds.Pop();
+        var top = _objects.Pop();
+        (top as Majik.Core.Abilities.TriggeredAbility)?.OnTakenFromStack(entryId);
+        return top;
     }
 
     /// <summary>
@@ -181,6 +190,68 @@ public class Stack
     {
         // System.Collections.Generic.Stack.ToArray() is top-first; reversed = bottom-first.
         return _objects.ToArray().Reverse().ToList().AsReadOnly();
+    }
+
+    /// <summary>
+    /// Each entry on the stack as a target, BOTTOM to TOP (CR 113.7, 603.3):
+    /// a spell as itself (it is on the stack once), an ability as a
+    /// <see cref="StackEntry"/> naming that one firing or activation.
+    /// </summary>
+    public IReadOnlyList<IStackObject> TargetableEntries() =>
+        GetAll().Zip(GetEntryIds(), (o, id) => o is Majik.Core.Spells.ISpell ? o : new StackEntry(o, id))
+            .ToList().AsReadOnly();
+
+    /// <summary>
+    /// Whether the target <paramref name="target"/> is on the stack: a
+    /// <see cref="StackEntry"/> while that entry is, any other object while
+    /// it has an entry.
+    /// </summary>
+    public bool Contains(IStackObject target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (target is StackEntry e)
+            return _objects.Zip(_entryIds).Any(p => p.Second == e.EntryId && ReferenceEquals(p.First, e.Object));
+        return _objects.Any(o => ReferenceEquals(o, target));
+    }
+
+    /// <summary>
+    /// CR 701.5a — remove ONE entry from the stack (a counter, or a spell
+    /// returned to its owner's hand): the entry a <see cref="StackEntry"/>
+    /// names, or the topmost entry of any other object. In place: every other
+    /// entry keeps its position, its entry id and, for a triggered ability, its
+    /// firing's source stamp (CR 400.7, #4120), so an ability on the stack more
+    /// than once keeps its other firings (#4200). Nothing is re-pushed, so
+    /// nothing is announced as put on the stack again. Returns whether an
+    /// entry was removed.
+    /// </summary>
+    public bool Remove(IStackObject target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        var objects = _objects.ToArray();   // top first
+        var ids = _entryIds.ToArray();
+        var at = -1;
+        for (var i = 0; i < objects.Length && at < 0; i++)
+        {
+            var match = target is StackEntry e
+                ? ids[i] == e.EntryId && ReferenceEquals(objects[i], e.Object)
+                : ReferenceEquals(objects[i], target);
+            if (match) at = i;
+        }
+        if (at < 0) return false;
+
+        _objects.Clear();
+        _entryIds.Clear();
+        for (var i = objects.Length - 1; i >= 0; i--)
+        {
+            if (i == at)
+            {
+                (objects[i] as Majik.Core.Abilities.TriggeredAbility)?.ForgetStackEntry(ids[i]);
+                continue;
+            }
+            _objects.Push(objects[i]);
+            _entryIds.Push(ids[i]);
+        }
+        return true;
     }
 
     /// <summary>

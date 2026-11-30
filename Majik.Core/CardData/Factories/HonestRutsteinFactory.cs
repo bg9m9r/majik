@@ -119,9 +119,9 @@ public static class HonestRutsteinFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etb = null;
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: return target creature card from your graveyard to your hand",
-            () => ResolveReturnCreatureToHand(card, owner, etb, zoneService));
+            rc => ResolveReturnCreatureToHand(card, owner, etb, ResolvingGame.Zones(rc, zoneService)));
 
         etb = new TriggeredAbility(
             source: card,

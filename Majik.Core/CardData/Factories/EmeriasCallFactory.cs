@@ -171,15 +171,15 @@ public static class EmeriasCallFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 $"{CardName}: create two 4/4 white Angel Warrior tokens with flying; non-Angel creatures you control gain indestructible.",
-                () =>
+                rc =>
                 {
                     // "Non-Angel creatures you control gain indestructible
                     // until your next turn." Computed against the battlefield
                     // BEFORE the Angel tokens are minted (the new tokens are
                     // Angels and thus excluded regardless of ordering).
-                    GrantIndestructibleToNonAngels(caster, continuousEffects);
+                    GrantIndestructibleToNonAngels(caster, ResolvingGame.Effects(rc, continuousEffects));
 
                     // "Create two 4/4 white Angel Warrior creature tokens with
                     // flying." (CR 111 / 111.4)
@@ -192,8 +192,8 @@ public static class EmeriasCallFactory
                         Colors: new[] { ManaColor.White });
 
                     // CR 111 — one token per "create"; create two.
-                    TokenFactory.CreateOnBattlefield(spec, caster, zones);
-                    TokenFactory.CreateOnBattlefield(spec, caster, zones);
+                    TokenFactory.CreateOnBattlefield(spec, caster, ResolvingGame.Zones(rc, zones));
+                    TokenFactory.CreateOnBattlefield(spec, caster, ResolvingGame.Zones(rc, zones));
                 }),
         };
     }

@@ -112,11 +112,11 @@ public static class RenegadeRallierFactory
         // intervening-if is the authoritative gate; by the time we reach
         // resolution the ability has already passed CR 603.4 (twice).
         // ----------------------------------------------------------------
-        var reanimateEffect = new Effect(
+        var reanimateEffect = Effect.WithContext(
             $"{CardName}: revolt — return target permanent card (mv ≤ 2) from graveyard",
-            () => ReanimatePermanentCardWithMaxManaValue(
+            rc => ReanimatePermanentCardWithMaxManaValue(
                 owner,
-                zoneService,
+                ResolvingGame.Zones(rc, zoneService),
                 maxManaValue: 2));
 
         var etbTrigger = new TriggeredAbility(

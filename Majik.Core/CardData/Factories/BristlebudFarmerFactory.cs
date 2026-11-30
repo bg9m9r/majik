@@ -141,16 +141,16 @@ public static class BristlebudFarmerFactory
         // ETB-two-Food trigger — CR 603.6a + CR 111.10.
         //   "When this creature enters, create two Food tokens."
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create {EtbFoodCount} Food tokens",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
                 for (var i = 0; i < EtbFoodCount; i++)
                 {
                     // CR 111.10 — Food token. ZoneService (when wired) fires
                     // each Food's own ETB CardMovedEvent.
-                    TokenFactory.CreateFood(controller, zoneService);
+                    TokenFactory.CreateFood(controller, ResolvingGame.Zones(rc, zoneService));
                 }
             });
 

@@ -142,7 +142,7 @@ public static class ArcboundRavagerFactory
             ctx =>
             {
                 var subject = (ctx.Source as Permanent) ?? card;
-                CountersService.Add(subject, CounterType.PlusOnePlusOne, 1, replacements);
+                CountersService.Add(subject, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(ctx, replacements));
                 return ValueTask.CompletedTask;
             });
 

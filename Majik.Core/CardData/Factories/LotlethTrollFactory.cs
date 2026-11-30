@@ -143,7 +143,7 @@ public static class LotlethTrollFactory
             ctx =>
             {
                 var subject = (ctx.Source as Permanent) ?? card;
-                CountersService.Add(subject, CounterType.PlusOnePlusOne, PumpCounters, replacements);
+                CountersService.Add(subject, CounterType.PlusOnePlusOne, PumpCounters, ResolvingGame.Replacements(ctx, replacements));
                 return ValueTask.CompletedTask;
             });
 

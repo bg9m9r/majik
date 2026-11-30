@@ -135,9 +135,9 @@ public static class ForbiddenOrchardFactory
         var condition = new EventTriggerCondition<ManaAbilityActivatedEvent>(
             (e, _) => ReferenceEquals(e.Source, land));
 
-        var tokenEffect = new Effect(
+        var tokenEffect = Effect.WithContext(
             $"{CardName}: target opponent creates a 1/1 colorless Spirit creature token",
-            () =>
+            rc =>
             {
                 var opponent = ResolveTargetOpponent(trigger);
                 if (opponent is null) return; // no target chosen → no-op
@@ -153,7 +153,7 @@ public static class ForbiddenOrchardFactory
                     Keywords: Array.Empty<string>(),
                     Colors: Array.Empty<ManaColor>());
 
-                TokenFactory.CreateOnBattlefield(spec, opponent, zoneService);
+                TokenFactory.CreateOnBattlefield(spec, opponent, ResolvingGame.Zones(rc, zoneService));
             });
 
         var targetRequest = new TargetRequest(

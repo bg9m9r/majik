@@ -135,9 +135,9 @@ public static class SheoldredWhisperingOneFactory
         // (CR 701.20). NOT a "target" — mandatory "return a creature card";
         // v1 deterministic first-match (mirrors ReanimateFactory).
         // ----------------------------------------------------------------
-        var reanimateEffect = new Effect(
+        var reanimateEffect = Effect.WithContext(
             $"{CardName}: return a creature card from your graveyard to the battlefield",
-            () =>
+            rc =>
             {
                 var pick = owner.Zones.Graveyard.GetCards()
                     .OfType<Creature>()
@@ -147,7 +147,7 @@ public static class SheoldredWhisperingOneFactory
                 // CR 701.20 — graveyard → battlefield under your control.
                 // Routes through ZoneService when supplied so ETB triggers
                 // fire (CR 603.6a); raw-zone fallback otherwise.
-                Fx.ReturnFromGraveyardToBattlefield(pick, owner, zoneService);
+                Fx.ReturnFromGraveyardToBattlefield(pick, owner, ResolvingGame.Zones(rc, zoneService));
             });
 
         var yourUpkeepTrigger = new TriggeredAbility(

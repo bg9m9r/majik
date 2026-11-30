@@ -127,15 +127,15 @@ public static class FlickerwispFactory
         // so that a post-resolve controller change does not break the
         // gatherer — but the actual resolve time re-check uses
         // card.Controller ?? owner for consistency with other factories.
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: exile another target permanent (when this creature enters)",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
 
                 var controller = card.Controller ?? owner;
 
-                ExecuteExileAndDelayedReturn(etbTrigger, card, controller, triggers);
+                ExecuteExileAndDelayedReturn(etbTrigger, card, controller, ResolvingGame.Triggers(rc, triggers));
             });
 
         etbTrigger = new TriggeredAbility(

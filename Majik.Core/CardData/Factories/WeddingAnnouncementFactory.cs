@@ -212,9 +212,9 @@ public static class WeddingAnnouncementFactory
         // Fires only on the controller's own end step. The trigger no-ops once
         // the card is back-face up (Wedding Festivity has no end-step ability).
         // ----------------------------------------------------------------
-        var endStepEffect = new Effect(
+        var endStepEffect = Effect.WithContext(
             $"{FrontName}: invitation counter; draw-or-token; transform at 3+",
-            () =>
+            rc =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
                 if (card.MdfcState == null || card.MdfcState.IsBackFace) return;
@@ -251,7 +251,7 @@ public static class WeddingAnnouncementFactory
                             Keywords: null,
                             Colors: new[] { ManaColor.White }),
                         controller,
-                        zones);
+                        ResolvingGame.Zones(rc, zones));
                 }
 
                 // 3. Then if this enchantment has three or more invitation
