@@ -150,10 +150,12 @@ public static class QuicksandFactory
                     // game loop.
                     CandidateGatherer: _ =>
                     {
-                        if (attackerLookup == null)
-                            return Array.Empty<object>();
-
-                        var pool = attackerLookup() ?? Array.Empty<Creature>();
+                        // #4131 review — in a game, the live combat registry
+                        // names the attackers (CR 506.2); without one, nothing
+                        // is attacking and nothing can be targeted.
+                        var registry = Majik.Core.Combat.CombatMembershipRegistryProvider.Current;
+                        var pool = attackerLookup?.Invoke()
+                            ?? registry.AttackingOrBlocking().OfType<Creature>().Where(registry.IsAttacking).ToList();
                         return pool
                             .Where(c => !c.HasEffectiveKeyword("Flying"))
                             .Cast<object>()

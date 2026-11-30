@@ -132,7 +132,7 @@ public class PillarOfLightFactoryTests
     // ------------------------------------------------------------------
 
     [Fact]
-    public async Task TargetingCreatureWithToughnessTwoThree_IsNoOp()
+    public async Task TargetingCreatureWithToughnessTwoThree_IsRefused()
     {
         // A 2/3 creature — toughness 3, which is < 4; effect does nothing.
         var goblin = new Creature("Goblin Guide", "{R}", 2, 2);
@@ -145,10 +145,12 @@ public class PillarOfLightFactoryTests
         pol.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(pol);
 
-        await CastAndResolveAsync(pol, goblin);
+        // Not a legal target, so the cast that names it is refused (CR 601.2c).
+        var cast = () => CastAndResolveAsync(pol, goblin);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
 
         goblin.Zone.Should().Be(ZoneType.Battlefield,
-            because: "Toughness 2 is less than 4 — Pillar of Light has no effect (CR 608.2b)");
+            because: "Toughness 2 is less than 4: Goblin Guide cannot be targeted");
     }
 
     // ------------------------------------------------------------------

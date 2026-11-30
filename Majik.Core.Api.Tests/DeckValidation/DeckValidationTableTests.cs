@@ -25,7 +25,8 @@ public class DeckValidationTableTests(ITestOutputHelper output)
         // #4118: line 0 of every deck card by the characteristics proof,
         // 18 newly; Wear // Tear's line 0 listed under #4137 (43, -18, +1).
         // #4132: Goblin Guide 1-2, Monastery Swiftspear 1-2, Roiling Vortex 1-2, Kor Firewalker 1 proved (26, -7).
-        ["Burn"] = 19,
+        // #3981: every land line proved in a real game; line 0 was already proved by #4118 (19 -> 6, -13).
+        ["Burn"] = 6,
         // #3961: Assaultron Invader lines 0-3 proved (71, -4); #3538: seven
         // spell lines proved (67, -7); #3991: Yawgmoth line 1, protection from Humans (60, -1);
         // #3962: Yawgmoth line 3, proliferate (59, -1).
@@ -33,7 +34,8 @@ public class DeckValidationTableTests(ITestOutputHelper output)
         // 21 newly; Badgermole Cub (#4128) and Grist (#4171) listed (58, -21).
         // #4132: Endurance 1-3, Plague Engineer 1, Thoughtseize 1, Grist 4 proved (37, -6).
         // #4142: Plague Engineer lines 2 and 3 proved (31, -2).
-        ["Yawg"] = 29,
+        // #3981: every land line proved in a real game; line 0 was already proved by #4118 (29 -> 17, -12).
+        ["Yawg"] = 17,
     };
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
