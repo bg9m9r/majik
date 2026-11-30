@@ -157,11 +157,16 @@ public static class AngerOfTheGodsFactory
 public sealed class AngerOfTheGodsExileInsteadReplacement
     : IReplacementEffect<ZoneMoveIntent>, IEndOfTurnExpirable
 {
-    private readonly HashSet<Creature> _damaged;
+    // CR 400.7 — "that creature" is the object that was dealt damage: each
+    // is recorded with its zone-change count, so the same card back on the
+    // battlefield (flickered, or returned by undying) is a new object the
+    // replacement does not see.
+    private readonly Dictionary<Creature, int> _damaged;
 
     public AngerOfTheGodsExileInsteadReplacement(HashSet<Creature> damaged)
     {
-        _damaged = damaged ?? throw new ArgumentNullException(nameof(damaged));
+        ArgumentNullException.ThrowIfNull(damaged);
+        _damaged = damaged.ToDictionary(c => c, c => c is Card card ? card.ZoneChangeCount : 0);
     }
 
     public bool OneShot => false;
@@ -169,13 +174,15 @@ public sealed class AngerOfTheGodsExileInsteadReplacement
     public bool ExpiresAtEndOfTurn => true;
 
     /// <summary>The "damaged this way" set the replacement is scoped to.</summary>
-    public IReadOnlyCollection<Creature> Damaged => _damaged;
+    public IReadOnlyCollection<Creature> Damaged => _damaged.Keys;
 
     public bool Applies(ZoneMoveIntent intent, IReadOnlyList<object> history)
     {
         if (intent.FromZone != ZoneType.Battlefield) return false;
         if (intent.ToZone != ZoneType.Graveyard) return false;
-        return intent.Card is Creature creature && _damaged.Contains(creature);
+        return intent.Card is Creature creature
+            && _damaged.TryGetValue(creature, out var incarnation)
+            && (creature is not Card card || card.ZoneChangeCount == incarnation);
     }
 
     public ZoneMoveIntent? Replace(ZoneMoveIntent intent, IReadOnlyList<object> history) =>

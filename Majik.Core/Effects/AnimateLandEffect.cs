@@ -64,6 +64,7 @@ public sealed class AnimateLandEffect : ContinuousEffect
         bool expiresAtEndOfTurn)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
         _subtype = subtype;
         BasePower = basePower;
         BaseToughness = baseToughness;
@@ -149,6 +150,7 @@ public sealed class AnimateLandSetPTEffect : ContinuousEffect
     public AnimateLandSetPTEffect(Permanent target, int power, int toughness, bool expiresAtEndOfTurn = false)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
         NewPower = power;
         NewToughness = toughness;
         _expiresAtEndOfTurn = expiresAtEndOfTurn;
@@ -194,6 +196,7 @@ public sealed class AnimateLandKeywordEffect : ContinuousEffect
     public AnimateLandKeywordEffect(Permanent target, string keyword, bool expiresAtEndOfTurn = false)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
         _keyword = keyword ?? throw new ArgumentNullException(nameof(keyword));
         _expiresAtEndOfTurn = expiresAtEndOfTurn;
     }

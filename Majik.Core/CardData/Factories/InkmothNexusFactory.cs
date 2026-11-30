@@ -164,6 +164,7 @@ public sealed class InkmothAnimateLandEffect : ContinuousEffect
     public InkmothAnimateLandEffect(Land target)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
     }
 
     /// <summary>The animated land.</summary>
