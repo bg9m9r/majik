@@ -94,7 +94,7 @@ public class XCostClassTests(ITestOutputHelper output)
     /// <summary>The permanents whose X does nothing yet
     /// (<see cref="SpellX.PermanentsWhoseXDoesNothing"/>: a bot pays X = 0
     /// for them). Exact and shrink-only: Engineered Explosives until sunburst
-    /// counts colours (#4036).</summary>
+    /// counts colours (#4048).</summary>
     [Fact]
     public void ThePermanentsWhoseXDoesNothing_AreExactlyTheListed()
     {

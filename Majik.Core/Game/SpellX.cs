@@ -29,7 +29,7 @@ public static class SpellX
     /// X = 0 for them. Exact and shrink-only (XCostClassTests).
     /// <list type="bullet">
     ///   <item>Engineered Explosives: sunburst (CR 702.44) counts no colours
-    ///   yet, so it enters with no charge counters whatever is paid (#4036).</item>
+    ///   yet, so it enters with no charge counters whatever is paid (#4048).</item>
     /// </list>
     /// </summary>
     public static readonly IReadOnlySet<string> PermanentsWhoseXDoesNothing =

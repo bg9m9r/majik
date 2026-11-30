@@ -161,7 +161,7 @@ public sealed class BotChoosesXForPermanentsTests
         chalices.Should().OnlyContain(x => x.X >= 1, "Soldier tokens are not spells cast; X = 0 would lock nothing");
     }
 
-    /// <summary>Engineered Explosives' sunburst counts nothing yet (#4036), so
+    /// <summary>Engineered Explosives' sunburst counts nothing yet (#4048), so
     /// paying X buys nothing: the bot casts it with X = 0.</summary>
     [Fact]
     public async Task EngineeredExplosives_IsCastWithXZero_WhileItsXDoesNothing()
