@@ -266,7 +266,7 @@ public class YawgmothTests
         // The bearer (the new source) is the ONLY creature on Bob's battlefield;
         // "sacrifice another creature" must therefore find NOTHING — the rebound
         // cost excludes the bearer, proving its captured source was re-homed.
-        reboundSac.EligibleSacrifices(bob).Should().BeEmpty(
+        reboundSac.EligiblePermanents(bob).Should().BeEmpty(
             "the re-homed sacrifice-another cost excludes the NEW source (bearer)");
         reboundSac.CanPay(bob).Should().BeFalse(
             "with only the bearer on the battlefield there is no OTHER creature to sacrifice");

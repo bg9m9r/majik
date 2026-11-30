@@ -2,6 +2,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Costs;
@@ -14,7 +15,7 @@ namespace Majik.Core.Costs;
 /// <see cref="Majik.Core.Abilities.ActivatedAbility"/> cost list.
 ///
 /// ## Prompted choice (the fix)
-/// Implements <see cref="IChooseCreatureToSacrificeCost"/> so the activation
+/// Implements <see cref="IChoosePermanentToSacrificeCost"/> so the activation
 /// dispatch prompts the controller (via the existing <c>ChooseAsync</c> sink —
 /// rendered by the portal as a <c>ChoiceCommand</c>) to choose WHICH creature
 /// to sacrifice, stamping it onto <see cref="Target"/> BEFORE <see cref="Pay"/>
@@ -36,14 +37,14 @@ namespace Majik.Core.Costs;
 /// per-activation <see cref="Target"/> / <see cref="Sacrificed"/> state is reset
 /// on the fresh copy (it is per-activation, not structural).
 /// </summary>
-public sealed class SacrificeAnotherCreatureCost : ICost, IChooseCreatureToSacrificeCost, IRebindableCost
+public sealed class SacrificeAnotherCreatureCost : IChoosePermanentToSacrificeCost, IRebindableCost
 {
     private readonly Permanent _self;
     private readonly IEventBus? _eventBus;
 
     /// <summary>
     /// Set by the activation dispatch (after prompting the controller via
-    /// <see cref="IChooseCreatureToSacrificeCost"/>) to indicate which permanent
+    /// <see cref="IChoosePermanentToSacrificeCost"/>) to indicate which permanent
     /// to sacrifice. When null the cost falls back to the first eligible
     /// permanent on the controller's battlefield (deterministic legacy
     /// behaviour — used only on paths that don't prompt, e.g. bot convenience
@@ -63,17 +64,17 @@ public sealed class SacrificeAnotherCreatureCost : ICost, IChooseCreatureToSacri
     public Permanent? Sacrificed { get; private set; }
 
     /// <inheritdoc/>
-    public IReadOnlyList<Permanent> EligibleSacrifices(Player player)
+    public IReadOnlyList<Permanent> EligiblePermanents(Player player)
     {
         if (player == null) return Array.Empty<Permanent>();
-        return player.Zones.Battlefield.GetCards()
+        return SacrificeChoice.Controlled(player)
             .OfType<Permanent>()
             .Where(p => p.IsEffectivelyCreature() && !ReferenceEquals(p, _self))
             .ToList();
     }
 
     /// <inheritdoc/>
-    public void ChooseSacrifice(Permanent? permanent) => Target = permanent;
+    public void ChoosePermanent(Permanent? permanent) => Target = permanent;
 
     /// <inheritdoc/>
     public ICost RebindTo(object oldSource, object newSource)
@@ -107,7 +108,7 @@ public sealed class SacrificeAnotherCreatureCost : ICost, IChooseCreatureToSacri
     public bool CanPay(Player player)
     {
         if (player == null) return false;
-        return player.Zones.Battlefield.GetCards()
+        return SacrificeChoice.Controlled(player)
             .OfType<Permanent>()
             .Any(p => p.IsEffectivelyCreature() && !ReferenceEquals(p, _self));
     }
@@ -123,7 +124,7 @@ public sealed class SacrificeAnotherCreatureCost : ICost, IChooseCreatureToSacri
         var pick = Target is { Zone: ZoneType.Battlefield } nominated
                 && nominated.IsEffectivelyCreature() && !ReferenceEquals(nominated, _self)
             ? nominated
-            : player.Zones.Battlefield.GetCards()
+            : SacrificeChoice.Controlled(player)
                 .OfType<Permanent>()
                 .FirstOrDefault(p => p.IsEffectivelyCreature() && !ReferenceEquals(p, _self));
 

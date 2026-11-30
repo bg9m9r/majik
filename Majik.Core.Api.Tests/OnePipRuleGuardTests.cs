@@ -70,7 +70,7 @@ public sealed class OnePipRuleGuardTests
         ["Majik.Core/Players/Agents/PaymentOffer.cs"] = (1, "'is there any mana to pay' (> 0) in the question"),
         ["Majik.Core/Players/Agents/PaymentOfferPolicy.cs"] = (1, "a card's mana value (what is at stake); the cost reads CheapestTotal"),
         ["Majik.Core/Players/Agents/HeuristicBotAgent.cs"] = (19, "mana value for ordering, bids and evaluation; its bounds read CheapestTotal"),
-        ["Majik.Core/Players/Agents/SacrificeTradePolicy.cs"] = (3, "mana value to order what a bot gives up and to weigh a trade, not a payment bound"),
+        ["Majik.Core/Players/Agents/SacrificeTradePolicy.cs"] = (2, "mana value to order what a bot gives up and to weigh a trade, not a payment bound"),
         ["Majik.Core/Rules/ProtectionQuality.cs"] = (1, "a source's mana value for 'protection from mana value N or greater' (CR 202.3)"),
         ["Majik.Core/Rules/SpellManaValue.cs"] = (1, "a spell's mana value on the stack, X counted as announced (CR 202.3e, #4118)"),
         ["Majik.Core.Api/StateSnapshotter.cs"] = (1, "a card's mana value shown to the client (CR 202.3, #4118)"),

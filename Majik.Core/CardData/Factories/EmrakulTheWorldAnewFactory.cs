@@ -232,7 +232,8 @@ public static class EmrakulTheWorldAnewFactory
                 var bus = Majik.Core.Events.EventBusRegistry.Get(controller);
 
                 // Snapshot first — Fx.Sacrifice mutates the battlefield.
-                var creatures = controller.Zones.Battlefield.GetCards()
+                // CR 701.21a — every creature the controller controls, whoever owns it.
+                var creatures = Majik.Core.Primitives.SacrificeChoice.Controlled(controller)
                     .OfType<Creature>()
                     .ToList();
                 foreach (var creature in creatures)

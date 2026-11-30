@@ -176,6 +176,8 @@ public class GoblinEngineerTests
         // Drive the activated ability's effect directly (cost payment is
         // shape-only; the body performs the sacrifice and reanimate).
         var ability = eng.Abilities.OfType<ActivatedAbility>().Single();
+        // CR 602.2b — the sacrifice is a cost, paid as the ability is activated.
+        foreach (var cost in ability.Costs.OfType<Majik.Core.Costs.SacrificeFilteredCost>()) cost.Pay(alice);
         foreach (var eff in ability.Effects) eff.Execute();
 
         // Sacrificed artifact moved Battlefield → Graveyard (CR 701.16).

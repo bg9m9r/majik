@@ -120,10 +120,9 @@ public static class DiabolicEdictFactory
                         // fizzles; no sacrifice occurs.
                         if (raw is not Player victim) return;
 
-                        // Gather every creature the target player controls
-                        // on the battlefield (pre-filtered to legal picks).
-                        var creatures = victim.Zones.Battlefield.GetCards()
-                            .OfType<Creature>()
+                        // CR 701.21a — gather every creature the target player
+                        // controls, whoever owns it (pre-filtered to legal picks).
+                        var creatures = SacrificeChoice.Eligible(victim, c => c is Creature)
                             .Cast<ICard>()
                             .ToList();
 
@@ -134,16 +133,14 @@ public static class DiabolicEdictFactory
                         if (creatures.Count == 0) return;
 
                         // "Of their choice" — agent drives the pick when
-                        // available (BotIntent.Removal so the bot prefers
-                        // the least-valuable creature for the opponent's
-                        // agent, or the weakest own creature if the target
-                        // is the caster). Deterministic fallback = first
+                        // available (BotIntent.Sacrifice so the bot gives up
+                        // its least-valuable creature). Deterministic fallback = first
                         // creature in battlefield order.
                         ICard? pick = null;
                         if (agent != null)
                         {
                             pick = agent
-                                .ChooseFromBattlefieldAsync(victim, creatures, BotIntent.Removal)
+                                .ChooseFromBattlefieldAsync(victim, creatures, BotIntent.Sacrifice)
                                 .GetAwaiter().GetResult();
 
                             // Validate the agent pick: must be a creature
