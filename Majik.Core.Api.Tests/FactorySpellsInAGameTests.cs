@@ -54,6 +54,8 @@ public partial class FactorySpellsInAGameTests
         public bool DeclineCascade { get; init; }
         /// <summary>Yes/no questions containing any of these are answered no.</summary>
         public string[] No { get; init; } = [];
+        /// <summary>Find nothing when this seat searches a library ("may search", CR 701.19a).</summary>
+        public bool DeclineSearch { get; init; }
         /// <summary>Answer card choices with no card (a "you may choose" decline).</summary>
         public bool DeclineChoices { get; init; }
         /// <summary>Cards this seat discards at cleanup (CR 514.1); the rest of
@@ -68,6 +70,9 @@ public partial class FactorySpellsInAGameTests
         /// <summary>Cancel the cast at the first mana prompt (CR 732.1: the
         /// cast is reversed and nothing is paid).</summary>
         public bool CancelFirstMana { get; init; }
+        /// <summary>CR 107.4f — answer mana prompts with auto-pay naming these
+        /// Phyrexian pips (indexes into the prompt's pips) to pay with life.</summary>
+        public int[]? PhyrexianLifePips { get; init; }
     }
 
     /// <summary>A cast the script makes when its seat has priority, the
@@ -145,7 +150,9 @@ public partial class FactorySpellsInAGameTests
                 .Select(n => DeckCardShellBuilder.Build(Repo.GetByName(n)
                     ?? throw new InvalidOperationException($"no card named {n}"))))
             .ToList();
-        static ICard Wastes() => new Land("Wastes");
+        // Wastes is a basic land (it has the Basic supertype): a search for a
+        // basic land finds it, as Settle the Wreckage's does.
+        static ICard Wastes() => new Land("Wastes", supertypes: new[] { CardSupertype.Basic });
         var facade = GameFacade.Create("Alice", "Bob", Deck(alice), Deck(bob), cardRepo: Repo);
         void Place(Player p, Seat s)
         {
@@ -280,7 +287,9 @@ public partial class FactorySpellsInAGameTests
                 else if (p.ManaPayment?.PayableSources is { Count: > 0 } listed) untapped = listed.Select(s => s.PermanentId).ToList();
                 bool cancel;
                 lock (underpaid) cancel = seat.CancelFirstMana && underpaid.Add(me.Id);
-                answer = cancel ? new CancelCastCommand { PlayerId = me.Id } : new ChooseManaCommand(untapped);
+                answer = cancel ? new CancelCastCommand { PlayerId = me.Id }
+                    : seat.PhyrexianLifePips is { } lifePips ? new ChooseManaCommand([], lifePips)
+                    : new ChooseManaCommand(untapped);
             }
             else if (Expects(nameof(ChooseXCommand)))
             {
@@ -329,7 +338,7 @@ public partial class FactorySpellsInAGameTests
             else if (Expects(nameof(ChooseLibraryPickCommand)))
             {
                 var pool = p.Candidates ?? p.LibraryView ?? Array.Empty<CardSnapshotDto>();
-                var pick = pool.FirstOrDefault(c => seat.Picks.Contains(c.Name)) ?? pool.FirstOrDefault();
+                var pick = seat.DeclineSearch ? null : pool.FirstOrDefault(c => seat.Picks.Contains(c.Name)) ?? pool.FirstOrDefault();
                 answer = new ChooseLibraryPickCommand(pick?.InstanceId);
             }
             else if (Expects(nameof(ChooseFromRevealedCommand)))
@@ -962,7 +971,8 @@ public partial class FactorySpellsInAGameTests
 
         await Play(t, alice, bob, 1, 0, new Step(true, cascader, () => true)
         {
-            Targets = cascader == "Bituminous Blast" ? ["Grizzly Bears", "Bob"] : ["Bob"],
+            // Demonic Dread and Bituminous Blast target a creature themselves.
+            Targets = cascader is "Bituminous Blast" or "Demonic Dread" ? ["Grizzly Bears", "Bob"] : ["Bob"],
         });
 
         t.Cast.Should().Contain("Lightning Bolt", $"{cascader} cascades into Lightning Bolt and casts it");

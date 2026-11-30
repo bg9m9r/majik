@@ -40,6 +40,9 @@ public static class DeckCoverage
     public const string EngineFault = "engine fault";
     public const string MissingAbility = "missing ability";
     public const string CannotTell = "cannot tell";
+    /// <summary>#3538 — bound by a template that drops part of its text (listed in
+    /// <see cref="Majik.Core.CardData.SpellTemplates.PartialTemplateBinds"/>).</summary>
+    public const string Partial = "partial";
 
     /// <summary>Statuses that are a known defect (not "works", not "cannot tell").</summary>
     public static bool IsDefect(string status) => status is not (Works or CannotTell);
@@ -186,6 +189,10 @@ public static class DeckCoverage
         lines = lines.Select(v => Refine(v, o, flashOffered)).ToList();
 
         var (status, detail) = Status(entity, front, o, isLand, isPermanent, lines);
+        // #3538 — a spell bound with part of its text dropped does not work,
+        // whatever the probe saw.
+        if (status == Works && Majik.Core.CardData.SpellTemplates.PartialTemplateBinds.Reason(name) is { } partial)
+            (status, detail) = (Partial, partial);
         return new CardResult(name, status, detail, lines);
     }
 

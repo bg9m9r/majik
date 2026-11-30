@@ -106,7 +106,7 @@ public static class FieryCannonadeFactory
                     {
                         // CR 205.3m — Pirates are not in the affected set.
                         if (c.HasSubtype(CardSubtype.Pirate)) continue;
-                        if (seen.Add(c)) c.TakeDamage(Damage);
+                        if (seen.Add(c)) Majik.Core.Primitives.Fx.DealDamage(c, Damage);
                     }
                 }
             }),

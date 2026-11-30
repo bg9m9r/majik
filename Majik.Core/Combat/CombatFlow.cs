@@ -539,130 +539,31 @@ public sealed class CombatFlow
 
     private void DealDamageToCreature(Permanent source, Permanent target, int amount)
     {
-        // CR 702.16e — protection's damage prevention is a rule effect on the
-        // replacement bus (ProtectionDamagePrevention, #3892), like every
-        // other prevention, so "damage can't be prevented" reaches it too.
-        // CR 614/615 — the replacement pipeline keys creature-damage replacements
-        // off a real Creature target. An animated NON-creature combatant (a
-        // manland) carries no Creature instance, so it is passed null here and
-        // takes the raw amount (creature-targeted replacements — e.g. "prevent
-        // all combat damage to creatures you control" — are a rare edge over an
-        // animated land in v1; the deathtouch / lethal SBA below still apply
-        // through the lifted Permanent surface).
-        var intent = new Majik.Core.Effects.DamageIntent(
-            source, amount, TargetCreature: target as Creature)
-        { IsCombatDamage = true };
-        // CR 615 — a prevention returns null: none of the damage is dealt.
-        // (#3892: `Apply(intent) ?? intent` used to restore the original and
-        // so ignored every prevention that returns null.)
-        if (_replacements is not null)
-        {
-            var replaced = _replacements.Apply(intent);
-            if (replaced is null) return;
-            intent = replaced;
-        }
-        if (intent.Amount <= 0) return;
-
-        // CR 702.90b — a source with wither (or infect) deals its damage to a
-        // CREATURE in the form of that many -1/-1 counters instead of marked
-        // damage. Mirrors the deathtouch branch below: wither changes the FORM
-        // of the damage, not the timing — first-strike ordering, lifelink, and
-        // the combat-damage event are unchanged. Lethal-via-counters is left to
-        // the Layer 7c P/T mod + CR 704.5g state-based action.
-        if (CombatAbilities.DealsCreatureDamageAsMinusCounters(source))
-        {
-            // CR 702.90b — wither changes the FORM (counters, not marked
-            // damage), but the creature WAS still dealt damage this turn
-            // (CR 120.3). MarkDamage's stamp is bypassed here, so record it.
-            target.RecordDamageDealt(intent.Amount);
-            target.Counters.Add(Majik.Core.Counters.CounterType.MinusOneMinusOne, intent.Amount);
-        }
-        else
-        {
-            // CR 119.3 — mark damage through the Permanent-level surface so an
-            // animated land (no Creature.Damage field) accumulates marked damage;
-            // a real Creature's MarkDamage override routes to its authoritative
-            // Damage field (single source of truth).
-            target.MarkDamage(intent.Amount);
-        }
-        if (CombatAbilities.HasDeathtouch(source))
-        {
-            target.MarkedForDestructionByDeathtouch = true;
-        }
-        if (CombatAbilities.HasLifelink(source) && source.Controller != null)
-        {
-            source.Controller.GainLife(intent.Amount);
-        }
-        _bus.Publish(new CombatDamageDealtEvent(source, target, intent.Amount));
+        // CR 702.16e — protection's prevention is a rule effect on the bus
+        // (ProtectionDamagePrevention, #3892), applied inside the funnel.
+        // #3991 — the one damage funnel: the bus applies once (a creature
+        // target keys creature replacements; an animated non-creature land is
+        // dealt the raw amount), then wither / infect counters, deathtouch and
+        // lifelink are read from the source.
+        var dealt = Majik.Core.Effects.DamageFunnel.Deal(target, amount, source, combat: true, bus: _replacements, events: _bus);
+        if (dealt <= 0) return;
     }
 
     private void DealDamageToPlaneswalker(Permanent source, Permanent target, int amount)
     {
-        var intent = new Majik.Core.Effects.DamageIntent(
-            source, amount, TargetPlaneswalker: target)
-        { IsCombatDamage = true };
-        // CR 615 — a prevention returns null: none of the damage is dealt.
-        // (#3892: `Apply(intent) ?? intent` used to restore the original and
-        // so ignored every prevention that returns null.)
-        if (_replacements is not null)
-        {
-            var replaced = _replacements.Apply(intent);
-            if (replaced is null) return;
-            intent = replaced;
-        }
-        if (intent.Amount <= 0) return;
-
-        // CR 120.3 — a planeswalker dealt damage (loyalty removal) "was dealt
-        // damage this turn" too. RemoveTransientLoyalty is shared with
-        // loyalty-ability costs (NOT damage), so the flag is stamped here at
-        // the damage seam. The removal routes to a real Planeswalker's own
-        // loyalty field OR the transient body of a flipped creature-front DFC
-        // (CR 711) — both via the Permanent-level surface.
-        target.RecordDamageDealt(intent.Amount);
-        target.RemoveTransientLoyalty(intent.Amount);
-        if (CombatAbilities.HasLifelink(source) && source.Controller != null)
-        {
-            source.Controller.GainLife(intent.Amount);
-        }
-        _bus.Publish(new CombatDamageDealtEvent(source, target, intent.Amount));
+        // #3991 — through the funnel (CR 120.3c loyalty removal, lifelink).
+        var dealt = Majik.Core.Effects.DamageFunnel.Deal(target, amount, source, combat: true, bus: _replacements, events: _bus);
+        if (dealt <= 0) return;
     }
 
     private void DealDamageToPlayer(Permanent source, Player target, int amount)
     {
         if (target.HasLost) return; // CR 104.2 — game over for this player
 
-        var intent = new Majik.Core.Effects.DamageIntent(
-            source, amount, TargetPlayer: target)
-        { IsCombatDamage = true };
-        // CR 615 — a prevention returns null: none of the damage is dealt.
-        // (#3892: `Apply(intent) ?? intent` used to restore the original and
-        // so ignored every prevention that returns null.)
-        if (_replacements is not null)
-        {
-            var replaced = _replacements.Apply(intent);
-            if (replaced is null) return;
-            intent = replaced;
-        }
-        if (intent.Amount <= 0) return;
-
-        // CR 120.3 — record damage (Bloodthirst etc.) before applying it.
-        target.RecordDamageDealt(intent.Amount);
-
-        // CR 702.90c — a source with infect deals its damage to a PLAYER as
-        // that many poison counters instead of life loss. The 10-poison loss
-        // is a state-based action (CR 704.5c) picked up on the next SBA pass.
-        // Lifelink (below) still gains life equal to the damage dealt, because
-        // damage was still dealt — only its life-loss FORM is replaced
-        // (CR 702.15g / 119.3).
-        if (CombatAbilities.DealsPlayerDamageAsPoison(source))
-        {
-            target.AddPoisonCounters(intent.Amount);
-        }
-        else
-        {
-            target.LoseLife(intent.Amount);
-        }
-
+        // #3991 — through the funnel: life loss or infect poison (CR 702.90c),
+        // and lifelink (CR 702.15b).
+        var dealt = Majik.Core.Effects.DamageFunnel.Deal(target, amount, source, combat: true, bus: _replacements, events: _bus);
+        if (dealt <= 0) return;
         // CR 702.180b — Toxic N. A creature with toxic N that deals combat
         // damage to a player causes that player to ALSO get N poison counters,
         // in addition to (not instead of) the normal effect of the damage. This
@@ -676,11 +577,6 @@ public sealed class CombatFlow
             target.AddPoisonCounters(toxic);
         }
 
-        if (CombatAbilities.HasLifelink(source) && source.Controller != null)
-        {
-            source.Controller.GainLife(intent.Amount);
-        }
-
         // CR 903.10a — track commander damage per-attacker on the defender.
         // The loss itself is NOT flipped here: it is a DEFERRED state-based
         // action (CR 704.5j) handled by CommanderDamageCheck, consistent with
@@ -690,10 +586,9 @@ public sealed class CombatFlow
         // loss on the next SBA sweep).
         if (source is Creature { IsCommander: true } && target.Commander != null)
         {
-            target.Commander.TakeCommanderDamage(source, intent.Amount);
+            target.Commander.TakeCommanderDamage(source, dealt);
         }
 
-        _bus.Publish(new CombatDamageDealtEvent(source, target, intent.Amount));
     }
 
     private void CleanupAfterDamage(Player attacker, Player defender)

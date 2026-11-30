@@ -86,7 +86,7 @@ public class ForceOfNegationFactoryTests
 
         _resolver.ResolveTop(_stack);
 
-        bobBolt.Zone.Should().Be(ZoneType.Graveyard);
+        bobBolt.Zone.Should().Be(ZoneType.Exile, because: "the spell Force of Negation counters is exiled instead of going to the graveyard");
         counterspell.Zone.Should().Be(ZoneType.Exile);
         _alice.LifeTotal.Should().Be(startingLife, because: "Force of Negation has no life rider");
     }
@@ -156,7 +156,7 @@ public class ForceOfNegationFactoryTests
 
         _resolver.ResolveTop(_stack);
 
-        bobBolt.Zone.Should().Be(ZoneType.Graveyard,
-            because: "Force of Negation counters the noncreature target");
+        bobBolt.Zone.Should().Be(ZoneType.Exile,
+            because: "Force of Negation counters the noncreature target and exiles it");
     }
 }

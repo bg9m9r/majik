@@ -266,7 +266,7 @@ public static class WildfireHowlFactory
                 {
                     foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
                     {
-                        if (seen.Add(c)) c.TakeDamage(SweepDamage);
+                        if (seen.Add(c)) Majik.Core.Primitives.Fx.DealDamage(c, SweepDamage);
                     }
                 }
             }));

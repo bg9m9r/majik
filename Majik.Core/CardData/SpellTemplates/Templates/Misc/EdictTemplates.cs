@@ -26,13 +26,13 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Misc;
 public static class Edict
 {
     private static readonly Regex Sentence = new(
-        @"(?<who>each\s+opponent|target\s+player|target\s+opponent)\s+sacrifices\s+an?\s+(?<what>[^.;,]+?)(?:\s+of\s+their\s+choice)?\s*(?:\.|,|\s+and\s+(?!an?\s)|$)",
+        @"(?<who>each\s+opponent|target\s+player|target\s+opponent)\s+sacrifices\s+an?\s+(?<what>[^.;,]+?)(?:\s+of\s+their\s+choice)?\s*(?:\.|,|\s+and\s+(?!an?\s|(?:artifact|creature|enchantment|land|planeswalker|battle|permanent)s\b)|$)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private const string TypeWord = @"(?:nonland\s+)?(?:artifact|creature|enchantment|land|planeswalker|battle|permanent)";
 
     private static readonly Regex Kind = new(
-        @"^(?<colors>(?:white|blue|black|red|green)(?:\s+or\s+(?:white|blue|black|red|green))*\s+)?(?<nontoken>nontoken\s+)?(?<types>" + TypeWord + @"(?:(?:\s*,\s*(?:or\s+)?|\s+or\s+)" + TypeWord + @")*)(?<token>\s+token)?(?:\s+with\s+(?<kw>flying|reach|trample|haste|deathtouch|lifelink|vigilance|menace|defender|first\s+strike|double\s+strike))?(?:\s+with\s+mana\s+value\s+(?<mv>\d+)\s+or\s+(?<cmp>less|greater))?$",
+        @"^(?<colors>(?:white|blue|black|red|green)(?:\s+or\s+(?:white|blue|black|red|green))*\s+)?(?<nontoken>nontoken\s+)?(?<types>" + TypeWord + @"(?:(?:\s*,\s*(?:or\s+)?|\s+or\s+)" + TypeWord + @")*)(?<token>\s+token)?(?:\s+with\s+(?<kw>flying|reach|trample|haste|deathtouch|lifelink|vigilance|menace|defender|first\s+strike|double\s+strike))?(?:\s+with\s+mana\s+value\s+(?<mv>\d+)\s+or\s+(?<cmp>less|greater))?(?<greatest>\s+with\s+the\s+greatest\s+mana\s+value\s+among\s+(?<among>" + TypeWord + @"s?(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+)" + TypeWord + @"s?)*)\s+they\s+control)?$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>The edict in <paramref name="text"/>: who sacrifices ("each
@@ -78,10 +78,31 @@ public static class Edict
     /// <paramref name="targeted"/> picks "target player/opponent" or "each opponent".</summary>
     public static (string Who, string Kind)? ToBind(string? text, bool targeted)
     {
-        if (Parse(text) is not { } e) return null;
+        if (Parse(text) is not { } e)
+        {
+            // A shape bound before #3876 whose kind is not understood
+            // ("a creature of their choice that attacked or blocked this
+            // turn"): bound as before, for a creature (#3538, listed), so no
+            // spell castable then is uncastable now.
+            var legacy = (targeted ? LegacyTarget : LegacyEach).Match(text ?? string.Empty);
+            if (!legacy.Success) return null;
+            var who = targeted
+                ? (legacy.Value.Contains("opponent", StringComparison.OrdinalIgnoreCase) ? "target opponent" : "target player")
+                : "each opponent";
+            return (who, "creature");
+        }
         if (e.Who.StartsWith("target", StringComparison.Ordinal) != targeted) return null;
         if (IsWhole(text)) return e;
         return (targeted ? LegacyTarget : LegacyEach).IsMatch(text ?? string.Empty) ? e : null;
+    }
+
+    /// <summary>The template parameters for an edict bound from
+    /// <paramref name="text"/>: a legacy bind (a kind not understood) is marked,
+    /// so text the kind needs is never counted as accounted for.</summary>
+    internal static Dictionary<string, string> Params(string text, Dictionary<string, string> p)
+    {
+        if (Parse(text) is null) p["legacy"] = "1";
+        return p;
     }
 
     /// <summary>Which permanents are of the printed kind, or null when the
@@ -99,7 +120,27 @@ public static class Edict
             .Select(x => Enum.Parse<ManaColor>(x.Value, ignoreCase: true)).ToList();
         int? mv = m.Groups["mv"].Success ? int.Parse(m.Groups["mv"].Value, System.Globalization.CultureInfo.InvariantCulture) : null;
         var orLess = m.Groups["cmp"].Value.Equals("less", StringComparison.OrdinalIgnoreCase);
+        // "with the greatest mana value among creatures and planeswalkers they
+        // control" (Soul Shatter): only those of the kind whose mana value is
+        // the greatest among the listed types that player controls; ties are
+        // the player's choice (CR 701.16a).
+        var among = m.Groups["greatest"].Success
+            ? Regex.Matches(m.Groups["among"].Value, TypeWord, RegexOptions.IgnoreCase)
+                .Select(x => Regex.Replace(x.Value.ToLowerInvariant(), @"\s+", " ")).ToList()
+            : null;
+        bool Greatest(Permanent p)
+        {
+            if (among is null) return true;
+            var owner = p.Controller ?? p.Owner;
+            if (owner is null) return true;
+            var max = owner.Zones.Battlefield.GetCards().OfType<Permanent>()
+                .Where(q => among.Any(t => IsOfType(q, t)))
+                .Select(q => q.ManaCostValue.TotalValue)
+                .DefaultIfEmpty(int.MinValue).Max();
+            return p.ManaCostValue.TotalValue >= max;
+        }
         return p => (!nontoken || !p.IsToken)
+            && Greatest(p)
             && (colors.Count == 0 || colors.Any(CardColors.GetColors(p).Contains))
             && (mv is not { } n || (orLess ? p.ManaCostValue.TotalValue <= n : p.ManaCostValue.TotalValue >= n))
             && (!token || p.IsToken)
@@ -196,7 +237,7 @@ public sealed class TargetPlayerSacrificesCreatureTemplate : ISpellTemplate
 
     public IReadOnlyDictionary<string, string>? TryExtractParams(string oracleText) =>
         Edict.ToBind(oracleText, targeted: true) is { } e
-            ? new Dictionary<string, string> { ["who"] = e.Who, ["kind"] = e.Kind }
+            ? Edict.Params(oracleText, new Dictionary<string, string> { ["who"] = e.Who, ["kind"] = e.Kind })
             : null;
 
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
@@ -218,7 +259,7 @@ public sealed class EachOpponentSacrificesCreatureTemplate : ISpellTemplate
 
     public IReadOnlyDictionary<string, string>? TryExtractParams(string oracleText) =>
         Edict.ToBind(oracleText, targeted: false) is { } e
-            ? new Dictionary<string, string> { ["kind"] = e.Kind }
+            ? Edict.Params(oracleText, new Dictionary<string, string> { ["kind"] = e.Kind })
             : null;
 
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
