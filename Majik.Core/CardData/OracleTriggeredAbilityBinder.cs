@@ -1383,10 +1383,14 @@ public static class OracleTriggeredAbilityBinder
         if (m.Success && source is Permanent sacSelf)
         {
             var costStr = m.Groups["cost"].Value;
-            yield return new Effect($"sacrifice it unless you pay {{{costStr}}}", () =>
+            yield return new Effect($"sacrifice it unless you pay {{{costStr}}}", async ctx =>
             {
                 var cost = Majik.Core.ValueObjects.ManaCost.Parse(costStr);
-                if (controller.PayMana(cost)) return; // paid — land stays
+                // Asked through the one resolution payment (#3952, CR 605.3a).
+                var payer = sacSelf.Controller ?? controller;
+                if (await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
+                        Majik.Core.Players.Agents.PaymentOffer.SacrificeUnless(payer, cost, sacSelf), ctx)
+                        .ConfigureAwait(false)) return; // paid — land stays
                 // Failed to pay → sacrifice the source land (CR 701.17).
                 if (sacSelf.Zone != ZoneType.Battlefield) return;
                 var owner = sacSelf.Owner;

@@ -235,21 +235,19 @@ public static class ZoralineCosmosCallerFactory
 
         // A null agent (raw shape path) means no decision surface — treat as
         // "did not pay" so nothing triggers (clean no-op).
-        if ((ctx.Agent ?? AgentRegistry.Get(controller)) == null) return;
+        if (Majik.Core.Primitives.ResolutionPayment.AgentFor(controller, ctx) == null) return;
 
-        await ReflexiveTrigger.WhenYouDoAsync(ctx, controller, may: true,
-            question: $"Pay {ReflexiveManaCost} and {ReflexiveLifeCost} life? When you do, return target nonland permanent card with mana value 3 or less from your graveyard to the battlefield with a finality counter ({CardName})",
+        // CR 601.2b — both halves, through the one resolution payment (#3952):
+        // asked only when the mana (pool and untapped sources, CR 605.3a) and
+        // the life (CR 119.4) can both be paid; the payment is the question,
+        // so the reflexive trigger asks nothing more.
+        var offer = PaymentOffer.MayPay(controller, manaCost, zoraline,
+            "return a nonland permanent card with mana value 3 or less from your graveyard",
+            BotIntent.Reanimate, new Majik.Core.Costs.ICost[] { new Majik.Core.Costs.PayLifeCost(ReflexiveLifeCost) });
+        await ReflexiveTrigger.WhenYouDoAsync(ctx, controller, may: false,
+            question: offer.Question,
             intent: BotIntent.Reanimate | BotIntent.CardAdvantage,
-            action: () =>
-            {
-                // CR 601.2b — an optional cost that can't be paid isn't paid.
-                // Both halves must be payable (life: CR 118.4 / 119.4).
-                if (!controller.ManaPool.CanPay(manaCost)) return ValueTask.FromResult(false);
-                if (!Majik.Core.Rules.LifePayment.CanPay(controller, ReflexiveLifeCost)) return ValueTask.FromResult(false);
-                if (!controller.PayMana(manaCost)) return ValueTask.FromResult(false);
-                controller.LoseLife(ReflexiveLifeCost);
-                return ValueTask.FromResult(true);
-            },
+            action: async () => await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(offer, ctx).ConfigureAwait(false),
             // CR 603.12 — "When you do, return target nonland permanent card
             // with mana value 3 or less from your graveyard to the battlefield
             // with a finality counter on it."
