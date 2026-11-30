@@ -578,14 +578,15 @@ public static class OracleTriggeredAbilityBinder
         foreach (Match _fb in CombatDamageToCreatureTapNoUntap.Matches(text))
         {
             Creature? capturedVictim = null;
-            var riderEffect = new Effect(
+            var riderEffect = Effect.WithContext(
                 "~: tap the damaged creature; it skips its next untap step",
-                () =>
+                rc =>
                 {
+                    var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                     var victim = capturedVictim;
-                    if (victim == null || eventBus == null) return;
+                    if (victim == null || eventBusInPlay == null) return;
                     Majik.Core.CardData.Factories.FrostwalkBastionFactory
-                        .ApplyCombatRider(victim, eventBus);
+                        .ApplyCombatRider(victim, eventBusInPlay);
                 });
 
             yield return new TriggeredAbility(

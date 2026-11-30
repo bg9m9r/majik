@@ -169,9 +169,9 @@ public static class CauldronFamiliarFactory
         // explicitly references the graveyard, so it is usable while the
         // card is in its controller's graveyard (activeZones = {Graveyard}).
         // ----------------------------------------------------------------
-        var returnEffect = new Effect(
+        var returnEffect = Effect.WithContext(
             $"{CardName}: return this card from your graveyard to the battlefield",
-            () => ResolveGraveyardReturn(card, owner, zoneService));
+            rc => ResolveGraveyardReturn(card, owner, ResolvingGame.Zones(rc, zoneService)));
 
         var returnAbility = new ActivatedAbility(
             source: card,

@@ -157,12 +157,12 @@ public static class AbueloAncestralEchoFactory
     {
         ActivatedAbility? ability = null;
 
-        var blinkEffect = new Effect(
+        var blinkEffect = Effect.WithContext(
             $"{CardName}: exile another target creature/artifact you control; return at next end step (CR 603.7)",
-            () =>
+            rc =>
             {
                 if (ability == null) return;
-                ExecuteExileAndDelayedReturn(ability, card, owner, triggers);
+                ExecuteExileAndDelayedReturn(ability, card, owner, ResolvingGame.Triggers(rc, triggers));
             });
 
         ability = new ActivatedAbility(

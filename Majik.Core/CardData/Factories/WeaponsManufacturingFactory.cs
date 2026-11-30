@@ -153,13 +153,13 @@ public static class WeaponsManufacturingFactory
             && !(e.Card is Permanent perm && perm.IsToken)
             && ReferenceEquals(e.Card.Controller, card.Controller ?? owner));
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create a Munitions token (nontoken artifact entered under controller)",
-            () =>
+            rc =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
                 var controller = card.Controller ?? owner;
-                CreateMunitionsToken(controller, triggers, zoneService);
+                CreateMunitionsToken(controller, ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService));
             });
 
         var etbTrigger = new TriggeredAbility(

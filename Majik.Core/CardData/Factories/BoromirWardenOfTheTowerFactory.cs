@@ -150,14 +150,15 @@ public static class BoromirWardenOfTheTowerFactory
             return true;
         });
 
-        var counterEffect = new Effect(
+        var counterEffect = Effect.WithContext(
             $"{CardName}: counter the free spell",
-            () =>
+            rc =>
             {
+                var stackInPlay = ResolvingGame.Stack(rc, stack);
                 var spell = capturedFreeSpell;
                 capturedFreeSpell = null;
-                if (spell == null || stack == null) return;
-                Majik.Core.Primitives.Fx.Counter(stack, spell);
+                if (spell == null || stackInPlay == null) return;
+                Majik.Core.Primitives.Fx.Counter(stackInPlay, spell);
             });
 
         var counterTrigger = new TriggeredAbility(
@@ -193,18 +194,20 @@ public static class BoromirWardenOfTheTowerFactory
             $"{CardName}: creatures you control gain indestructible until end of turn; the Ring tempts you",
             ctx =>
             {
+                var continuousEffectsInPlay = ResolvingGame.Effects(ctx, continuousEffects);
+                var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                 var controller = ctx.Controller ?? ctx.Source?.Controller ?? owner;
                 // CR 613.1f / 702.12 — indestructible until end of turn for
                 // every creature the controller controls (mirrors Boros Charm
                 // mode 1). Creatures-only scope.
-                if (continuousEffects != null)
+                if (continuousEffectsInPlay != null)
                 {
                     foreach (var creature in controller.Zones.Battlefield
                         .GetCards()
                         .OfType<Creature>()
                         .ToList())
                     {
-                        continuousEffects.Register(
+                        continuousEffectsInPlay.Register(
                             new GrantKeywordUntilEndOfTurnEffect(creature, "Indestructible"));
                     }
                 }
@@ -223,8 +226,8 @@ public static class BoromirWardenOfTheTowerFactory
                         // reads external state via this same ActiveEffects
                         // instance; a busless one would go stale. Busless only
                         // when no bus is threaded in (standalone construction).
-                        creature.ActiveEffects ??= eventBus != null
-                            ? new ContinuousEffectsService(eventBus)
+                        creature.ActiveEffects ??= eventBusInPlay != null
+                            ? new ContinuousEffectsService(eventBusInPlay)
                             : new ContinuousEffectsService();
                         creature.ActiveEffects.Register(
                             new GrantKeywordUntilEndOfTurnEffect(creature, "Indestructible"));
@@ -238,7 +241,7 @@ public static class BoromirWardenOfTheTowerFactory
                     ?? controller.Zones.Battlefield.GetCards()
                         .OfType<Creature>()
                         .FirstOrDefault();
-                controller.TheRingTemptsYou(chosen, eventBus, triggers, allPlayersResolver);
+                controller.TheRingTemptsYou(chosen, eventBusInPlay, ResolvingGame.Triggers(ctx, triggers), allPlayersResolver);
                 return ValueTask.CompletedTask;
             });
 

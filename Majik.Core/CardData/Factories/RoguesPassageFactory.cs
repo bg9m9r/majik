@@ -102,12 +102,13 @@ public static class RoguesPassageFactory
         // CR 514.2 — "this turn" wears off at the cleanup step.
         // ----------------------------------------------------------------
         ActivatedAbility? unblockableAbility = null;
-        var unblockableEffect = new Effect(
+        var unblockableEffect = Effect.WithContext(
             $"{CardName}: target creature can't be blocked this turn",
-            () =>
+            rc =>
             {
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (passage.Zone != ZoneType.Battlefield) return;
-                if (effects == null) return; // shape-only path
+                if (effectsInPlay == null) return; // shape-only path
 
                 if (unblockableAbility == null) return;
                 if (unblockableAbility.ChosenTargets.Count == 0) return;
@@ -119,7 +120,7 @@ public static class RoguesPassageFactory
                     return; // target left the battlefield in response
 
                 // expiresAtEndOfTurn defaults to true → "this turn".
-                effects.Register(new CombatRestrictionEffect(
+                effectsInPlay.Register(new CombatRestrictionEffect(
                     CombatRestriction.CannotBeBlocked,
                     target: target));
             });

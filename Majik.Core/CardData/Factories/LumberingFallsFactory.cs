@@ -51,14 +51,15 @@ public static class LumberingFallsFactory
         land.AddAbility(new ManaAbility(land, owner, ManaCost.Parse("G")));
         land.AddAbility(new ManaAbility(land, owner, ManaCost.Parse("U")));
 
-        var animateEffect = new Effect(
+        var animateEffect = Effect.WithContext(
             $"{CardName}: becomes 3/3 green and blue Elemental creature with hexproof until EOT (still a land)",
-            () =>
+            rc =>
             {
-                if (effects == null) return;
-                effects.Register(new ManlandCycleAnimateEffect(
+                var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                if (effectsInPlay == null) return;
+                effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land, new[] { "Hexproof" }));
-                effects.Register(new ManlandCycleBecomesPTEffect(land, 3, 3));
+                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, 3, 3));
             });
 
         land.AddAbility(new ActivatedAbility(

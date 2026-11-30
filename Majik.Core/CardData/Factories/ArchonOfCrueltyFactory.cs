@@ -126,9 +126,9 @@ public static class ArchonOfCrueltyFactory
         TriggeredAbility? attackTrigger = null;
 
         IEffect BuildEffect(Func<TriggeredAbility?> getTrigger, string label) =>
-            new Effect(
+            Effect.WithContext(
                 $"{CardName}: {label} — target opponent sacs creature/planeswalker, discards, loses {LifeSwing}; you draw, gain {LifeSwing}",
-                () => ResolveTriggerBody(getTrigger(), card, owner, targetAgent, eventBus));
+                rc => ResolveTriggerBody(getTrigger(), card, owner, targetAgent, ResolvingGame.EventBus(rc, eventBus)));
 
         // ----------------------------------------------------------------
         // ETB trigger — "Whenever this creature enters, …"

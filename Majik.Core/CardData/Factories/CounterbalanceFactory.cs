@@ -155,7 +155,7 @@ public static class CounterbalanceFactory
                 // a spell that already left the stack is left alone). The
                 // dispatcher builds this card without a stack, so the live
                 // game's comes off the resolution context (issue 3585).
-                var liveStack = OracleSpellBinder.LiveStack(stack, ctx, CardName);
+                var liveStack = OracleSpellBinder.LiveStack(ResolvingGame.Stack(ctx, stack), ctx, CardName);
                 if (liveStack != null) OracleSpellBinder.CounterSpell(liveStack, spell);
             });
 

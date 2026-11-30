@@ -83,9 +83,9 @@ public static class PhyrexianArenaFactory
         // Triggers.OnStepBegin filters StepStartedEvent on (Upkeep,
         // controller) so it only fires on the controller's own upkeeps.
         // ----------------------------------------------------------------
-        var upkeepEffect = new Effect(
+        var upkeepEffect = Effect.WithContext(
             "Phyrexian Arena: draw a card and lose 1 life",
-            () =>
+            rc =>
             {
                 // Draw a card: Library → Hand (CR 120). Empty-library guard
                 // mirrors the canonical draw effect — the SBA loop notes the
@@ -97,7 +97,7 @@ public static class PhyrexianArenaFactory
                 }
                 else
                 {
-                    Fx.CompleteDraw(owner, top, eventBus);
+                    Fx.CompleteDraw(owner, top, ResolvingGame.EventBus(rc, eventBus));
                 }
 
                 // "you lose 1 life" is its own clause (CR 120.3), independent

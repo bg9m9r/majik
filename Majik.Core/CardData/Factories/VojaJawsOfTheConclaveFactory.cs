@@ -164,7 +164,7 @@ public static class VojaJawsOfTheConclaveFactory
             $"{CardName}: on attack, +X +1/+1 counters on each creature you control (X = Elves), draw per Wolf",
             ctx =>
             {
-                ResolveAttackTrigger(card, owner, ctx, replacements);
+                ResolveAttackTrigger(card, owner, ctx, ResolvingGame.Replacements(ctx, replacements));
                 return ValueTask.CompletedTask;
             });
 

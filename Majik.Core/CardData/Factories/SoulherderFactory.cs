@@ -136,9 +136,9 @@ public static class SoulherderFactory
         //    +1/+1 counter on Soulherder."
         // Symmetric — no controller filter on the exiled creature.
         // ----------------------------------------------------------------
-        var exileEffect = new Effect(
+        var exileEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on it (a creature was exiled from the battlefield)",
-            () => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, replacements));
+            rc => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements)));
 
         var exileTrigger = new TriggeredAbility(
             source: card,
@@ -162,9 +162,9 @@ public static class SoulherderFactory
         // controller passes no target the resolve body no-ops.
         // ----------------------------------------------------------------
         TriggeredAbility? flickerTrigger = null;
-        var flickerEffect = new Effect(
+        var flickerEffect = Effect.WithContext(
             $"{CardName}: end-step exile-and-return target creature you control",
-            () =>
+            ctx =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
                 if (flickerTrigger == null) return;
@@ -177,7 +177,7 @@ public static class SoulherderFactory
                 if (!ReferenceEquals(target.Controller, controller)) return;
                 if (target.Zone != ZoneType.Battlefield) return;
 
-                FlickerToOwner(target, zoneService);
+                FlickerToOwner(target, ResolvingGame.Zones(ctx, zoneService));
             });
 
         flickerTrigger = new TriggeredAbility(

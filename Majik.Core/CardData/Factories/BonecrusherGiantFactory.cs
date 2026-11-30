@@ -131,9 +131,9 @@ public static class BonecrusherGiantFactory
             return true;
         });
 
-        var pingEffect = new Effect(
+        var pingEffect = Effect.WithContext(
             "Bonecrusher Giant: deal 2 damage to that spell's controller",
-            () =>
+            rc =>
             {
                 var target = capturedSpellController;
                 if (target == null)
@@ -141,7 +141,7 @@ public static class BonecrusherGiantFactory
                     return;
                 }
 
-                eventBus?.Publish(new DamageDealtEvent(
+                ResolvingGame.EventBus(rc, eventBus)?.Publish(new DamageDealtEvent(
                     sourceCard: card,
                     sourcePlayer: null,
                     targetCard: null,

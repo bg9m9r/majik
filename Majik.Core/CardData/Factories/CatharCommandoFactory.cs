@@ -128,11 +128,11 @@ public static class CatharCommandoFactory
         // CR 701.7 — destroy via MoveToGraveyard(Destroy).
         // ----------------------------------------------------------------
         ActivatedAbility? sacAbility = null;
-        var sacEffect = new Effect(
+        var sacEffect = Effect.WithContext(
             $"{CardName}: sacrifice self + destroy target artifact/enchantment",
-            () =>
+            rc =>
             {
-                SacrificeSelf(card, owner, eventBus);
+                SacrificeSelf(card, owner, ResolvingGame.EventBus(rc, eventBus));
 
                 if (sacAbility == null
                     || sacAbility.ChosenTargets.Count == 0

@@ -144,9 +144,9 @@ public static class RefurbishFactory
 
         return new IEffect[]
         {
-            Fx.Inline(
+            Majik.Core.Abilities.Effect.WithContext(
                 $"{CardName}: reanimate artifact card from your graveyard",
-                () => Resolve(caster, zoneService)),
+                rc => Resolve(caster, ResolvingGame.Zones(rc, zoneService))),
         };
     }
 

@@ -136,9 +136,9 @@ public static class EsikasChariotFactory
         //   "When Esika's Chariot enters, create two 2/2 green Cat creature
         //    tokens."
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create two 2/2 Cat creature tokens",
-            () => CreateTwoCatTokens(card.Controller ?? owner, zoneService));
+            rc => CreateTwoCatTokens(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -168,13 +168,13 @@ public static class EsikasChariotFactory
         // ----------------------------------------------------------------
         TriggeredAbility? attackTrigger = null;
 
-        var attackEffect = new Effect(
+        var attackEffect = Effect.WithContext(
             $"{CardName}: create a token that's a copy of target token you control",
-            () => CreateCopyOfTargetToken(
+            ctx => CreateCopyOfTargetToken(
                 controller: card.Controller ?? owner,
                 trigger: attackTrigger,
                 picker: copyTargetPicker,
-                zones: zoneService));
+                zones: ResolvingGame.Zones(ctx, zoneService)));
 
         var copyTargetRequest = BuildCopyTargetRequest(card, owner);
 

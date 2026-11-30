@@ -151,10 +151,11 @@ public static class AvatarRokuFactory
 
         var redMana = ManaCost.Parse(new string('R', Math.Max(0, amount)));
 
-        var firebendEffect = new Effect(
+        var firebendEffect = Effect.WithContext(
             $"Firebending {amount}: add {amount} red mana until end of combat",
-            () =>
+            rc =>
             {
+                var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 var controller = creature.Controller ?? owner;
 
                 // CR 106.4 — slot-level provenance (deferral #1). Tag each {R}
@@ -167,7 +168,7 @@ public static class AvatarRokuFactory
                 var fireToken = new object();
                 controller.AddManaToPool(redMana, provenanceSource: fireToken);
 
-                if (eventBus == null || amount <= 0) return;
+                if (eventBusInPlay == null || amount <= 0) return;
 
                 // CR 500.4 — "this mana lasts until end of combat." When the
                 // controller's end-of-combat step begins, drop the remaining
@@ -186,9 +187,9 @@ public static class AvatarRokuFactory
                     if (removable > 0)
                         controller.PayMana(ManaCost.Parse(new string('R', removable)));
 
-                    if (handler != null) eventBus.Unsubscribe(handler);
+                    if (handler != null) eventBusInPlay.Unsubscribe(handler);
                 };
-                eventBus.Subscribe(handler);
+                eventBusInPlay.Subscribe(handler);
             });
 
         var attackTrigger = new TriggeredAbility(
@@ -218,9 +219,9 @@ public static class AvatarRokuFactory
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(owner);
 
-        var makeDragon = new Effect(
+        var makeDragon = Effect.WithContext(
             "Avatar Roku: create a 4/4 red Dragon token with flying + firebending 4",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
                 var dragon = TokenFactory.CreateOnBattlefield(
@@ -232,10 +233,10 @@ public static class AvatarRokuFactory
                         Keywords: new[] { "Flying" },
                         Colors: new[] { ManaColor.Red }),
                     controller,
-                    zoneService);
+                    ResolvingGame.Zones(rc, zoneService));
 
                 // The token also has firebending 4.
-                AttachFirebending(dragon, controller, FirebendingAmount, eventBus, triggers);
+                AttachFirebending(dragon, controller, FirebendingAmount, ResolvingGame.EventBus(rc, eventBus), ResolvingGame.Triggers(rc, triggers));
             });
 
         var ability = new ActivatedAbility(

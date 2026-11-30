@@ -113,7 +113,7 @@ public static class KonaRescueBeastieFactory
         // ----------------------------------------------------------------
         var survivalEffect = new Effect(
             $"{CardName}: Survival — may put a permanent card from your hand onto the battlefield",
-            ctx => ResolveSurvivalAsync(card, owner, zoneService, ctx));
+            ctx => ResolveSurvivalAsync(card, owner, ResolvingGame.Zones(ctx, zoneService), ctx));
 
         var survivalTrigger = new TriggeredAbility(
             source: card,

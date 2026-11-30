@@ -132,9 +132,9 @@ public static class GlaringFleshrakerFactory
         // shared TokenFactory primitive (CR 111.10). Functions while the
         // Fleshraker is on the battlefield (CR 603.5).
         // ----------------------------------------------------------------
-        var spawnEffect = new Effect(
+        var spawnEffect = Effect.WithContext(
             $"{CardName}: create a 0/1 colorless Eldrazi Spawn (cast a colorless spell)",
-            () => TokenFactory.CreateEldraziSpawn(owner, zoneService));
+            rc => TokenFactory.CreateEldraziSpawn(owner, ResolvingGame.Zones(rc, zoneService)));
 
         var castTrigger = new TriggeredAbility(
             source: card,

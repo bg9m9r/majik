@@ -112,9 +112,9 @@ public static class GravediggerFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etb = null;
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: return target creature card from your graveyard to your hand",
-            () => ResolveReturnToHand(card, owner, etb, zoneService));
+            rc => ResolveReturnToHand(card, owner, etb, ResolvingGame.Zones(rc, zoneService)));
 
         etb = new TriggeredAbility(
             source: card,

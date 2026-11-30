@@ -492,7 +492,7 @@ public static class ManlandBinder
             var p = capturedIsX ? Math.Max(1, ctx.ChosenX ?? 0) : fixedPower;
             var t = capturedIsX ? Math.Max(1, ctx.ChosenX ?? 0) : fixedToughness;
 
-            effects.Register(new ManlandCycleAnimateEffect(
+            ResolvingGame.Effects(ctx, effects).Register(new ManlandCycleAnimateEffect(
                 land,
                 keywords: keywords,
                 subtypes: capturedSubtypes,
@@ -504,7 +504,7 @@ public static class ManlandBinder
                 // CR 604.3 / 613.2 Layer 7a — characteristic-defining P/T from
                 // the live graveyard creature count (CR 305.1 — Land card type
                 // check). Recomputed every Compute. EOT-bounded with the animate.
-                effects.Register(new CdaPowerToughnessEffect(
+                ResolvingGame.Effects(ctx, effects).Register(new CdaPowerToughnessEffect(
                     source: land,
                     powerOf: GraveyardCreatureCount,
                     toughnessOf: GraveyardCreatureCount,
@@ -512,12 +512,12 @@ public static class ManlandBinder
             }
             else
             {
-                effects.Register(new ManlandCycleBecomesPTEffect(
+                ResolvingGame.Effects(ctx, effects).Register(new ManlandCycleBecomesPTEffect(
                     land, p, t, expiresAtEndOfTurn: capturedExpires));
             }
             if (capturedColors.Count > 0)
             {
-                effects.Register(new SetColorsEffect(
+                ResolvingGame.Effects(ctx, effects).Register(new SetColorsEffect(
                     source: land,
                     scope: pm => ReferenceEquals(pm, land),
                     colors: capturedColors,
@@ -755,9 +755,9 @@ public static class ManlandBinder
             // end of turn." Non-targeted snapshot pump (RestlessPrairieFactory).
             var p = int.Parse(anm.Groups["p"].Value);
             var t = int.Parse(anm.Groups["t"].Value);
-            effect = new Effect(
+            effect = Effect.WithContext(
                 $"{land.Name}: other creatures you control get +{p}/+{t} until end of turn (attack trigger)",
-                () =>
+                rc =>
                 {
                     var ctrl = land.Controller ?? controller;
                     var others = ctrl.Zones.Battlefield.GetCards()
@@ -766,7 +766,7 @@ public static class ManlandBinder
                         .ToList();
                     foreach (var creature in others)
                     {
-                        effects.Register(new PumpUntilEndOfTurnEffect(creature, p, t));
+                        ResolvingGame.Effects(rc, effects).Register(new PumpUntilEndOfTurnEffect(creature, p, t));
                     }
                 });
         }
@@ -974,15 +974,15 @@ public static class ManlandBinder
         var t = int.Parse(m.Groups["t"].Value);
 
         TriggeredAbility? trigger = null;
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{land.Name}: another target attacking creature gets +{p}/+{t} until EOT; untap it (attack trigger)",
-            () =>
+            rc =>
             {
                 var chosen = FirstChosen(trigger);
                 if (chosen is not Creature target) return;
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (ReferenceEquals(target, land)) return; // "another"
-                effects.Register(new PumpUntilEndOfTurnEffect(target, p, t));
+                ResolvingGame.Effects(rc, effects).Register(new PumpUntilEndOfTurnEffect(target, p, t));
                 if (target.IsTapped) target.Untap();
             });
 
@@ -1023,15 +1023,15 @@ public static class ManlandBinder
         var t = int.Parse(m.Groups["t"].Value);
 
         TriggeredAbility? trigger = null;
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{land.Name}: up to one other target creature has base P/T {p}/{t} until EOT (attack trigger)",
-            () =>
+            rc =>
             {
                 var chosen = FirstChosen(trigger);
                 if (chosen is not Creature target) return;
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (ReferenceEquals(target, land)) return; // "other"
-                effects.Register(new BecomesPTUntilEndOfTurnEffect(target, p, t));
+                ResolvingGame.Effects(rc, effects).Register(new BecomesPTUntilEndOfTurnEffect(target, p, t));
             });
 
         trigger = new TriggeredAbility(
@@ -1238,7 +1238,7 @@ public static class ManlandBinder
                     effects: new IEffect[] { tokenEffect },
                     activeZones: new[] { ZoneType.Battlefield });
                 land.AddAbility(trigger);
-                triggers?.RegisterTriggeredAbility(trigger);
+                ResolvingGame.Triggers(rc, triggers)?.RegisterTriggeredAbility(trigger);
             };
         }
 
@@ -1262,7 +1262,7 @@ public static class ManlandBinder
                     effects: new IEffect[] { counterEffect },
                     activeZones: new[] { ZoneType.Battlefield });
                 land.AddAbility(trigger);
-                triggers?.RegisterTriggeredAbility(trigger);
+                ResolvingGame.Triggers(rc, triggers)?.RegisterTriggeredAbility(trigger);
             };
         }
 
@@ -1299,7 +1299,7 @@ public static class ManlandBinder
                             CandidateGatherer: ctx => GatherGraveyardCards(ctx)),
                     });
                 land.AddAbility(trigger);
-                triggers?.RegisterTriggeredAbility(trigger);
+                ResolvingGame.Triggers(rc, triggers)?.RegisterTriggeredAbility(trigger);
             };
         }
 
@@ -1363,7 +1363,7 @@ public static class ManlandBinder
             var isXPump = fb.Groups["p"].Value.Equals("x", StringComparison.OrdinalIgnoreCase);
             var fixedPump = isXPump ? 0 : int.Parse(fb.Groups["p"].Value);
             return rc => RegisterGrantedActivated(
-                land, controller, effects, costText,
+                land, controller, ResolvingGame.Effects(rc, effects), costText,
                 resolve: ctx =>
                 {
                     if (land.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
@@ -1371,7 +1371,7 @@ public static class ManlandBinder
                     // ability; read it from the per-activation X ledger.
                     var amount = isXPump ? Math.Max(0, ctx.ChosenX ?? 0) : fixedPump;
                     if (amount == 0) return ValueTask.CompletedTask;
-                    effects.Register(new Majik.Core.CardData.Factories.ManlandCyclePumpEffect(
+                    ResolvingGame.Effects(ctx, effects).Register(new Majik.Core.CardData.Factories.ManlandCyclePumpEffect(
                         land, amount, 0));
                     return ValueTask.CompletedTask;
                 });
@@ -1381,11 +1381,11 @@ public static class ManlandBinder
         if (SwitchPTBody.IsMatch(effectText))
         {
             return rc => RegisterGrantedActivated(
-                land, controller, effects, costText,
+                land, controller, ResolvingGame.Effects(rc, effects), costText,
                 resolve: ctx =>
                 {
                     if (land.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
-                    effects.Register(new Majik.Core.CardData.Factories.ManlandCycleSwitchPTEffect(land));
+                    ResolvingGame.Effects(ctx, effects).Register(new Majik.Core.CardData.Factories.ManlandCycleSwitchPTEffect(land));
                     return ValueTask.CompletedTask;
                 });
         }
@@ -1502,9 +1502,9 @@ public static class ManlandBinder
 
         return rc =>
         {
-            var pump = new Effect(
+            var pump = Effect.WithContext(
                 $"{land.Name}: +{p}/+{t} until end of turn (cast instant or sorcery, CR 603.1)",
-                () => effects.Register(
+                ctx => ResolvingGame.Effects(ctx, effects).Register(
                     new Majik.Core.CardData.Factories.ManlandCyclePumpEffect(land, p, t)));
 
             // CR 300.1 / 307.1 / 112.1 — match the controller's own cast of a
@@ -1526,7 +1526,7 @@ public static class ManlandBinder
                 effects: new IEffect[] { pump },
                 activeZones: new[] { ZoneType.Battlefield });
             land.AddAbility(trigger);
-            triggers?.RegisterTriggeredAbility(trigger);
+            ResolvingGame.Triggers(rc, triggers)?.RegisterTriggeredAbility(trigger);
         };
     }
 }

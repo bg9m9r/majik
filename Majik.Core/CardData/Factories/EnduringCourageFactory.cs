@@ -163,11 +163,12 @@ public static class EnduringCourageFactory
             return true;
         });
 
-        var pumpEffect = new Effect(
+        var pumpEffect = Effect.WithContext(
             $"{CardName}: the entering creature gets +{PowerBonus}/+{ToughnessBonus} and gains haste until end of turn",
-            () =>
+            rc =>
             {
-                if (continuousEffects == null) return; // shape-only path
+                var continuousEffectsInPlay = ResolvingGame.Effects(rc, continuousEffects);
+                if (continuousEffectsInPlay == null) return; // shape-only path
                 var target = pendingCreature;
                 if (target == null) return;
 
@@ -176,17 +177,17 @@ public static class EnduringCourageFactory
                 // creature must be wired to this game-wide service for the
                 // grants to surface. In the live engine every permanent shares
                 // the one game CES, so this is normally already the case.
-                target.ActiveEffects ??= continuousEffects;
+                target.ActiveEffects ??= continuousEffectsInPlay;
 
                 // CR 613.7c (Layer 7c) — +2/+0 until end of turn.
-                continuousEffects.Register(
+                continuousEffectsInPlay.Register(
                     new PumpUntilEndOfTurnEffect(target, PowerBonus, ToughnessBonus));
 
                 // CR 613.1c (Layer 6) — gains Haste until end of turn, and
                 // CR 702.10b — Haste lifts summoning sickness so the entering
                 // creature can attack / tap this turn. HasHaste reads the
                 // computed keyword set off this service.
-                continuousEffects.Register(
+                continuousEffectsInPlay.Register(
                     new GrantKeywordUntilEndOfTurnEffect(target, "Haste"));
                 target.HasSummoningSickness = false;
             });
@@ -218,9 +219,9 @@ public static class EnduringCourageFactory
             condition: Triggers.OnDies(card),
             effects: new IEffect[]
             {
-                Fx.Inline(
+                Majik.Core.Abilities.Effect.WithContext(
                     $"{CardName}: dies — if it was a creature, return it as a (non-creature) enchantment",
-                    () => ReturnAsEnchantment(card, zoneService, ref hasReturned)),
+                    ctx => ReturnAsEnchantment(card, ResolvingGame.Zones(ctx, zoneService), ref hasReturned)),
             },
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
         card.AddAbility(diesTrigger);

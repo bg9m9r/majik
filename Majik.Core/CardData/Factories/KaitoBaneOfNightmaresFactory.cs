@@ -216,8 +216,9 @@ public static class KaitoBaneOfNightmaresFactory
         // the Layer-7c boost surfaces through Compute + combat in a real match
         // (not merely structural). The effect object is held by the emblem
         // (CR 114 — emblems last the rest of the game; no teardown).
-        kaito.AddAbility(new LoyaltyAbility(kaito, Plus1Loyalty, () =>
+        kaito.AddAbility(new LoyaltyAbility(kaito, Plus1Loyalty, ctx =>
         {
+            var effectsInPlay = ResolvingGame.Effects(ctx, effects);
             var controller = kaito.Controller ?? owner;
             var emblem = new Emblem(
                 controller: controller,
@@ -225,14 +226,14 @@ public static class KaitoBaneOfNightmaresFactory
                 abilities: Array.Empty<IAbility>());
             controller.AddEmblem(emblem);
 
-            if (effects != null)
+            if (effectsInPlay != null)
             {
                 var anthem = new EmblemAnthemEffect(
                     controller: controller,
                     matchingSubtype: CardSubtype.Ninja,
                     power: 1,
                     toughness: 1);
-                effects.Register(anthem);
+                effectsInPlay.Register(anthem);
                 emblem.AddEffect(anthem);
             }
         }));
@@ -253,7 +254,7 @@ public static class KaitoBaneOfNightmaresFactory
                 var decision = new SurveilAction.SurveilDecision(
                     ToGraveyard: Array.Empty<ICard>(),
                     TopOrder: peeked);
-                Fx.Surveil(controller, SurveilCount, decision, eventBus);
+                Fx.Surveil(controller, SurveilCount, decision, ResolvingGame.EventBus(rc, eventBus));
 
                 // "Then draw a card for each opponent who lost life this turn."
                 // CR 121 — count opponents whose LifeLostThisTurn > 0 (the same

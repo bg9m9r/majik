@@ -183,10 +183,12 @@ public static class SplinterTwinFactory
             AdditionalCost.Tap(bearer),
         };
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{CardName}: create a token copy of {bearer.Name} with haste, exile EOT",
-            () =>
+            rc =>
             {
+                var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
+                var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 // CR 706.2 — snapshot copiable values: name, P/T, subtypes,
                 // keyword names. v1 lossy: doesn't track later changes to
                 // the bearer's characteristics (see factory xmldoc).
@@ -212,7 +214,7 @@ public static class SplinterTwinFactory
                     Keywords: keywords,
                     Colors: colours);
 
-                var token = TokenFactory.CreateOnBattlefield(spec, controller, zones);
+                var token = TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(rc, zones));
 
                 // Haste applies — clear summoning sickness so the bot /
                 // tests observe the token as attack-ready immediately
@@ -235,27 +237,28 @@ public static class SplinterTwinFactory
                     aura,
                     token,
                     controller,
-                    zones,
-                    triggers,
-                    eventBus);
+                    ResolvingGame.Zones(rc, zones),
+                    triggersInPlay,
+                    eventBusInPlay);
                 token.AddAbility(tokenAbility);
 
                 // CR 603.7 — delayed end-step trigger to exile the token.
                 // Bound at activation time so the closure captures the
                 // specific token spawned by this activation.
-                if (triggers != null && eventBus != null)
+                if (triggersInPlay != null && eventBusInPlay != null)
                 {
                     var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-                    var exileEffect = new Effect(
+                    var exileEffect = Effect.WithContext(
                         $"{CardName}: exile token at next end step",
-                        () =>
+                        ctx =>
                         {
+                            var zonesInPlay = ResolvingGame.Zones(ctx, zones);
                             if (token.Zone != ZoneType.Battlefield) return;
                             if (!controller.Zones.Battlefield.GetCards().Contains(token)) return;
 
-                            if (zones != null)
+                            if (zonesInPlay != null)
                             {
-                                zones.MoveCard(token, ZoneType.Battlefield, ZoneType.Exile, controller);
+                                zonesInPlay.MoveCard(token, ZoneType.Battlefield, ZoneType.Exile, controller);
                             }
                             else
                             {
@@ -273,7 +276,7 @@ public static class SplinterTwinFactory
                                       && e.Timestamp > resolvedAt),
                         effects: new IEffect[] { exileEffect });
 
-                    triggers.RegisterDelayed(delayed);
+                    triggersInPlay.RegisterDelayed(delayed);
                 }
             });
 

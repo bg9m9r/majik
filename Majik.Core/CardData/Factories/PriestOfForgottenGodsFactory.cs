@@ -204,6 +204,7 @@ public static class PriestOfForgottenGodsFactory
                     $"{CardName}: each affected player loses 2 life and sacrifices a creature",
                     ctx =>
                     {
+                        var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                         // RE-SOURCE-SAFE: read the activating controller off the
                         // live ResolutionContext (the activator — equivalently the
                         // re-homed Source's controller under Agatha) rather than
@@ -262,7 +263,7 @@ public static class PriestOfForgottenGodsFactory
                             // CR 701.16 — sacrifice. With a bus, publish a
                             // PermanentSacrificedEvent crediting the affected
                             // player (CR 701.16a) for aristocrat payoffs.
-                            if (eventBus != null) Fx.Sacrifice(pick, p, eventBus);
+                            if (eventBusInPlay != null) Fx.Sacrifice(pick, p, eventBusInPlay);
                             else Fx.Sacrifice(pick);
                         }
 

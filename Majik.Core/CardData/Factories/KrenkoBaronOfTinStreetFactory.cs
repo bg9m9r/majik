@@ -208,7 +208,7 @@ public static class KrenkoBaronOfTinStreetFactory
                         PaymentOffer.MayPay(controller, redCost, card, "create a 1/1 red Goblin token with haste", BotIntent.Token), ctx)
                     .ConfigureAwait(false)) return;
 
-                CreateHastyGoblinToken(controller, zoneService);
+                CreateHastyGoblinToken(controller, ResolvingGame.Zones(ctx, zoneService));
             });
 
         var artifactDiesTrigger = new TriggeredAbility(

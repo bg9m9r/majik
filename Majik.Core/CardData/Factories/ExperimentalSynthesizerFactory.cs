@@ -135,9 +135,9 @@ public static class ExperimentalSynthesizerFactory
             return enters || leaves;
         });
 
-        var impulseEffect = new Effect(
+        var impulseEffect = Effect.WithContext(
             $"{CardName}: exile the top card of your library; until end of turn you may play that card",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
 
@@ -164,7 +164,7 @@ public static class ExperimentalSynthesizerFactory
                 // of whose turn it is.) The bus is the live game's when none
                 // was captured (#3613).
                 ExilePlayPermission.ScheduleRevocation(
-                    controller, ExilePlayExpiry.EndOfTurn, eventBus, concrete.ClearRuntimeExileCast);
+                    controller, ExilePlayExpiry.EndOfTurn, ResolvingGame.EventBus(rc, eventBus), concrete.ClearRuntimeExileCast);
             });
 
         var entersOrLeavesTrigger = new TriggeredAbility(
@@ -186,12 +186,12 @@ public static class ExperimentalSynthesizerFactory
         // CR 602.1 — activated ability. CR 701.16 — sacrifice cost.
         // CR 307.5 — "Activate only as a sorcery" rider.
         // ----------------------------------------------------------------
-        var tokenEffect = new Effect(
+        var tokenEffect = Effect.WithContext(
             $"{CardName}: create a 2/2 white Samurai creature token with vigilance",
-            () =>
+            ctx =>
             {
                 var controller = card.Controller ?? owner;
-                CreateSamuraiToken(controller, zoneService);
+                CreateSamuraiToken(controller, ResolvingGame.Zones(ctx, zoneService));
             });
 
         var tokenAbility = new ActivatedAbility(
