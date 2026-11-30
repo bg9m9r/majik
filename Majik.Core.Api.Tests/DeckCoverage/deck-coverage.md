@@ -29,13 +29,13 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 | Burn | 28 | 26 | 0 | 2 | no |
 | Dimir Midrange | 32 | 25 | 4 | 3 | no |
 | Domain Zoo | 32 | 26 | 3 | 3 | no |
-| Eldrazi Broodscale | 26 | 18 | 2 | 6 | no |
-| Eldrazi Ramp | 33 | 21 | 5 | 7 | no |
-| Eldrazi Tron | 29 | 19 | 2 | 8 | no |
+| Eldrazi Broodscale | 26 | 18 | 1 | 7 | no |
+| Eldrazi Ramp | 33 | 21 | 4 | 8 | no |
+| Eldrazi Tron | 29 | 19 | 1 | 9 | no |
 | Esper Blink | 30 | 22 | 2 | 6 | no |
 | Goryo's Vengeance | 31 | 28 | 2 | 1 | no |
 | Grixis Reanimator | 28 | 24 | 2 | 2 | no |
-| Gruul Broodscale | 28 | 22 | 2 | 4 | no |
+| Gruul Broodscale | 28 | 22 | 1 | 5 | no |
 | Living End | 31 | 26 | 1 | 4 | no |
 | Mono-Black Midrange | 21 | 11 | 1 | 9 | no |
 | Neobrand | 28 | 18 | 4 | 6 | no |
@@ -43,6 +43,6 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 | Rhinos | 31 | 26 | 1 | 4 | no |
 | Ruby Storm | 33 | 22 | 5 | 6 | no |
 | Sultai Midrange | 27 | 22 | 1 | 4 | no |
-| Yawgmoth | 30 | 25 | 1 | 4 | no |
+| Yawgmoth | 30 | 25 | 0 | 5 | no |
 
 Counts are distinct cards (main deck and sideboard together), not copies.
