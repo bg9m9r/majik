@@ -159,7 +159,7 @@ public static class WhirlerVirtuosoFactory
             ctx =>
             {
                 var source = (ctx.Source as Permanent) ?? card;
-                if (source.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask; // CR 603.6c
+                // CR 113.7a — an activated ability resolves even if its source has left (#3998).
                 var controller = source.Controller ?? card.Controller ?? owner;
 
                 var spec = new TokenFactory.TokenSpec(
