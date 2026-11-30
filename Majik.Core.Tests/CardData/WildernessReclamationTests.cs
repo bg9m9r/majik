@@ -164,10 +164,10 @@ public class WildernessReclamationTests
     }
 
     [Fact]
-    public void WildernessReclamation_OffBattlefield_NoOp()
+    public void WildernessReclamation_OffBattlefield_StillUntaps()
     {
-        // Zone-guard: if the enchantment isn't on the battlefield, the
-        // resolution body short-circuits.
+        // #4089 — the trigger resolves even if the enchantment has left the
+        // battlefield after it triggered (CR 113.7a, 603.6a).
         var rec = WildernessReclamationFactory.Create(_alice);
         // Leave it in hand.
         _alice.Zones.Hand.AddCard(rec);
@@ -181,7 +181,7 @@ public class WildernessReclamationTests
         var trigger = rec.Abilities.OfType<TriggeredAbility>().Single();
         foreach (var effect in trigger.Effects) effect.Execute();
 
-        land.IsTapped.Should().BeTrue(
-            "off-battlefield enchantment doesn't untap anything");
+        land.IsTapped.Should().BeFalse(
+            "the trigger resolves without its source (CR 113.7a)");
     }
 }
