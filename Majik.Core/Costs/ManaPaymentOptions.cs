@@ -65,8 +65,11 @@ public sealed record ManaPaymentProblem(ManaPaymentProblemKind Kind, IReadOnlyLi
 public sealed record ManaSourceOption(ICard Source, IReadOnlyList<string> Produces, bool SpendsPermanent, string? CostNote);
 
 /// <summary>The sources that can pay a mana prompt and, when auto-pay is
-/// unavailable, why (#3916).</summary>
-public sealed record ManaPaymentOptions(IReadOnlyList<ManaSourceOption> Sources, ManaPaymentProblem? AutoPayUnavailable);
+/// unavailable, why (#3916); when it is available and must use a source with
+/// a cost beyond tapping, what it will pay (#4075: "Auto-pay will pay 1 life
+/// for Sunbaked Canyon"), said before anything is paid.</summary>
+public sealed record ManaPaymentOptions(IReadOnlyList<ManaSourceOption> Sources, ManaPaymentProblem? AutoPayUnavailable,
+    IReadOnlyList<string>? AutoPayCosts = null);
 
 public sealed partial class ManaPaymentResolver
 {
@@ -113,7 +116,28 @@ public sealed partial class ManaPaymentResolver
         // Naming sources is accepted only when they pay together; when all of
         // them cannot, no answer can, and none is offered.
         if (listed.Count > 0 && !CanProduceFor(payer, cost, new ManaPayment(candidates), spend)) listed.Clear();
-        return new ManaPaymentOptions(listed, autoAvailable ? null : WhyNoAutoPay(payer, cost, spend, exclude));
+        return new ManaPaymentOptions(listed, autoAvailable ? null : WhyNoAutoPay(payer, cost, spend, exclude),
+            autoAvailable ? AutoPayCosts(payer, cost, spend, exclude) : null);
+    }
+
+    /// <summary>#4075 — what auto-pay will pay beyond tapping, one line per
+    /// source that has such a cost; empty when it pays with free sources.</summary>
+    public IReadOnlyList<string> AutoPayCosts(Player payer, ManaCost cost, ManaSpendContext? spend, ICard? exclude)
+    {
+        ArgumentNullException.ThrowIfNull(payer);
+        ArgumentNullException.ThrowIfNull(cost);
+        if (!TryAutoSelectSources(payer, cost, out var auto, exclude, spend)) return Array.Empty<string>();
+        if (PickAbilities(payer, cost, auto, spend) is not { } abilities) return Array.Empty<string>();
+        var notes = new List<string>();
+        foreach (var ability in abilities.Where(a => !IsFree(a)))
+        {
+            var name = (ability.Source as ICard)?.Name ?? "a source";
+            var extra = ability.ExtraCost;
+            notes.Add(extra is { Life: > 0, Other: null, Mana: null } ? $"Auto-pay will pay {extra.Life} life for {name}"
+                : extra is { Note.Length: > 0 } ? $"Auto-pay will use {name}: {extra.Note}"
+                : $"Auto-pay will use {name}, which has a cost beyond tapping it");
+        }
+        return notes;
     }
 
     /// <summary>

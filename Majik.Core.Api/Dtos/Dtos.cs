@@ -607,6 +607,11 @@ public sealed record AttackerBlockRuleDto(
 /// <param name="AutoPayUnavailableReason">#3916 — when <paramref name="AutoPayAvailable"/>
 /// is false, why; null otherwise. An empty answer is then refused with it,
 /// unless no source can pay at all (the cast is then reversed).</param>
+/// <param name="AutoPayCosts">#4075 — when auto-pay is available but must use a
+/// source with a cost beyond tapping (life, damage, mana), one line per such
+/// source ("Auto-pay will pay 1 life for Sunbaked Canyon"), to show before the
+/// player answers; empty when auto-pay uses only free sources. Null when the
+/// seat was not given the list.</param>
 public sealed record ManaPaymentViewDto(
     Guid? StackEntryId,
     Guid SourceCardId,
@@ -615,7 +620,8 @@ public sealed record ManaPaymentViewDto(
     string RemainingCost,
     bool AutoPayAvailable,
     IReadOnlyList<ManaSourceOptionDto>? PayableSources = null,
-    ManaPaymentProblemDto? AutoPayUnavailableReason = null);
+    ManaPaymentProblemDto? AutoPayUnavailableReason = null,
+    IReadOnlyList<string>? AutoPayCosts = null);
 
 /// <summary>#3916 — a permanent a mana prompt accepts as a source
 /// (<see cref="ManaPaymentViewDto.PayableSources"/>).</summary>

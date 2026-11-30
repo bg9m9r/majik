@@ -1649,7 +1649,8 @@ public sealed class RemoteAgent : IPlayerAgent
             options?.Sources.Select(o => new ManaSourceOptionDto(
                 o.Source.InstanceId, StateSnapshotter.DisplayName(o.Source, _player),
                 o.Produces, o.SpendsPermanent, o.CostNote)).ToList(),
-            options?.AutoPayUnavailable is { } why ? ToDto(why) : null));
+            options?.AutoPayUnavailable is { } why ? ToDto(why) : null,
+            options?.AutoPayCosts));
         try
         {
             return ChooseManaSourcesAsync(ctx, cost, ct);

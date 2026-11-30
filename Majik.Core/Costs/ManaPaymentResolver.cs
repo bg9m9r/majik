@@ -165,7 +165,8 @@ public sealed partial class ManaPaymentResolver
             // #3949 — an ability that costs mana is judged before the other
             // sources have made the mana for it.
             var activatable = options.Where(o => Permitted(o, spend) && CouldActivate(o))
-                .OrderBy(o => o.CostSacrificesOrDiscards).ThenBy(o => CostsLastLife(o, payer)).ToList();
+                .OrderBy(o => o.CostSacrificesOrDiscards).ThenBy(o => CostsLastLife(o, payer))
+                .ThenBy(o => !IsFree(o)).ToList(); // #4075 — a free ability before one with a cost
             if (activatable.Count == 0) return null;
             options = activatable;
             optionsPerSource.Add(options);
@@ -277,6 +278,11 @@ public sealed partial class ManaPaymentResolver
     private static bool Permitted(IManaAbility ability, ManaSpendContext? spend) =>
         spend is not { } s || s.Permits((ability as ManaAbility)?.SpendRestriction);
 
+    /// <summary>#4075 — a mana ability whose only cost is tapping its source
+    /// (no life, damage, mana, sacrifice or other cost).</summary>
+    internal static bool IsFree(IManaAbility ability) =>
+        ability.ExtraCost is null && !ability.HasAdditionalCost && !ability.CostSacrificesOrDiscards;
+
     private static bool SafeCanActivate(IManaAbility ability)
     {
         try { return ability.CanActivate(); }
@@ -361,10 +367,23 @@ public sealed partial class ManaPaymentResolver
         }
         candidates.AddRange(keepForLast);
 
+        // #4075 — auto-pay never pays a declared cost (life, damage, mana,
+        // anything beyond tapping) when free abilities pay: the selection is
+        // made first from the free abilities alone, and only when they cannot
+        // pay from every allowed ability. (It used to take the sources in
+        // battlefield order: Sunbaked Canyon's life before a Mountain.)
+        var everyCandidate = candidates;
+        candidates = candidates
+            .Select(c => (c.Card, Abilities: (IReadOnlyList<IManaAbility>)c.Abilities.Where(IsFree).ToList()))
+            .Where(c => c.Abilities.Count > 0).ToList();
         List<ICard>? best = null;
-        foreach (var plain in cost.HybridResolutions())
+        for (var pass = 0; pass < 2 && best is null; pass++)
         {
-            if (SelectFor(plain) is { } chosen && (best is null || chosen.Count < best.Count)) best = chosen;
+            if (pass == 1) candidates = everyCandidate;
+            foreach (var plain in cost.HybridResolutions())
+            {
+                if (SelectFor(plain) is { } chosen && (best is null || chosen.Count < best.Count)) best = chosen;
+            }
         }
         best ??= SelectWithManaCosts();
         if (best == null) return false;
