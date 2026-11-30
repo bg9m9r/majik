@@ -31,11 +31,11 @@ public static class GraveyardHateActivationPolicy
     /// <summary>The smallest mana value or power of a creature card treated as a reanimation target.</summary>
     public const int ReanimationTargetSize = 5;
 
-    // Value beyond the exile: an ability that also grows, gains life, makes a
-    // token, deals damage or returns a card (Scavenging Ooze) is judged on
-    // that value, not held.
+    // Value beyond the exile: an ability that also puts counters, gains life,
+    // makes a token, deals damage or returns a card (Scavenging Ooze, Agatha's
+    // Soul Cauldron) is judged on that value, not held.
     private static readonly string[] OtherValue =
-        ["+1/+1", "life", "create", "token", "damage", "return", "destroy", "mana"];
+        ["counter", "life", "create", "token", "damage", "return", "destroy", "mana"];
 
     /// <summary>Whether <paramref name="ability"/>'s only value is exiling cards
     /// from graveyards (a draw riding along, as on Relic, is not value enough).</summary>

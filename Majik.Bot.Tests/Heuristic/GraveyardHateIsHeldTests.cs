@@ -86,12 +86,17 @@ public sealed class GraveyardHateIsHeldTests
         GraveyardHateActivationPolicy.ThreatExists(s.Self, ctx.AllPlayers, ctx.Stack).Should().BeTrue("flashback is cast from the graveyard (CR 702.34)");
     }
 
-    [Fact]
-    public void ScavengingOoze_IsNotGraveyardHate_ItGrows()
+    /// <summary>A graveyard exile that does more is judged on that, not held:
+    /// Scavenging Ooze grows; Agatha's Soul Cauldron puts counters and grants
+    /// the exiled creature's abilities (the Yawgmoth deck exiles its own).</summary>
+    [Theory]
+    [InlineData("Scavenging Ooze")]
+    [InlineData("Agatha's Soul Cauldron")]
+    public void AGraveyardExileWithOtherValue_IsNotGraveyardHate(string name)
     {
         var p = new Player("Bot");
-        var ooze = NamedCardFactory.Create("Scavenging Ooze", p);
-        ooze.Abilities.OfType<ActivatedAbility>().Any(GraveyardHateActivationPolicy.IsGraveyardHate).Should().BeFalse();
+        var card = NamedCardFactory.Create(name, p);
+        card.Abilities.OfType<ActivatedAbility>().Any(GraveyardHateActivationPolicy.IsGraveyardHate).Should().BeFalse();
     }
 
     private static (BotTestScenario S, GameContext Ctx) OpponentsMainPhase()
