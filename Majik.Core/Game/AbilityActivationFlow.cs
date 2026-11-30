@@ -78,7 +78,7 @@ public sealed class AbilityActivationFlow
             {
                 aaForX.SetChosenX(x);
             }
-            effectiveCost = cost.AddGenericCost(x);
+            effectiveCost = cost.WithX(x); // CR 107.3 — X per {X} symbol
         }
 
         // Mana payment (if cost supplied).

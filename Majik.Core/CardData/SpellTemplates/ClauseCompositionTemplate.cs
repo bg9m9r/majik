@@ -232,6 +232,7 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
         if (clauses.Count < 2) return null;
 
         var encoded = new List<EncodedClause>();
+        var unaccounted = new List<string>();
         foreach (var raw in clauses)
         {
             var c = raw.Trim();
@@ -271,15 +272,20 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
                 continue;
             }
 
-            var winner = FindWinningTemplate(c);
+            var winner = FindWinningTemplate(c, out var partial);
             if (winner is null) return null;
+            if (partial) unaccounted.Add(c + ".");
             encoded.Add(winner);
         }
 
         if (encoded.Count < 2) return null;
 
         var json = JsonSerializer.Serialize(encoded);
-        return new Dictionary<string, string> { ["clauses"] = json };
+        var result = new Dictionary<string, string> { ["clauses"] = json };
+        // #3538 — clauses bound by a template that does not account for all
+        // of them (SpellTemplateCoverage reads this key).
+        if (unaccounted.Count > 0) result[SpellTemplateCoverage.UnaccountedKey] = string.Join(" … ", unaccounted);
+        return result;
     }
 
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx)
@@ -342,7 +348,7 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
     // pre-compile parity; the card-name version below is a defensive
     // hook for callers that want extra noop dropping at live-bind time.)
 
-    private EncodedClause? FindWinningTemplate(string clause)
+    private EncodedClause? FindWinningTemplate(string clause, out bool partial)
         // Returns null if no sub-template's TryExtractParams matches.
 
     {
@@ -350,10 +356,18 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
         // pure, and the same clause strings ("Draw a card.", …) recur across
         // cards and across every in-sim cast of the same card. Pre-memo this
         // scan was the single largest allocation site in MCTS sandbox runs.
+        // #3538 — the first template that accounts for the whole clause binds
+        // it; with none, the first that matches at all, and the clause is
+        // reported as text left over.
         var clauseText = clause + ".";
         // A template that refuses the clause leaves it unbound (#4005).
-        if (_registry!.FirstExtraction(clauseText, cardName: "", t => ReferenceEquals(t, this)) is not { } hit)
+        if (_registry!.FirstExtraction(clauseText, cardName: "", t => ReferenceEquals(t, this),
+                accept: t => SpellTemplateCoverage.AccountsForAll(t, clauseText), partialFallback: true) is not { } hit)
+        {
+            partial = false;
             return null;
+        }
+        partial = !SpellTemplateCoverage.AccountsForAll(hit.Template, clauseText);
         return new EncodedClause
         {
             t = hit.Template.Name,

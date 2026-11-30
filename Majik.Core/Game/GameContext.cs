@@ -124,6 +124,22 @@ public sealed class GameContext
         }
     }
 
+    /// <summary>
+    /// The same moment of the game as seen by <paramref name="self"/>: used
+    /// when a resolving effect asks a player other than its controller
+    /// (Mana Leak asks its target's controller to pay, CR 118.3).
+    /// </summary>
+    public GameContext AsSeenBy(Player self)
+    {
+        ArgumentNullException.ThrowIfNull(self);
+        if (ReferenceEquals(self, Self)) return this;
+        return new GameContext(self, AllPlayers, ActivePlayer, TurnNumber, CurrentPhase, Stack, LandPlayAvailable, TurnState)
+        {
+            SpellDefinitions = SpellDefinitions,
+            CastWithoutPayingManaCost = CastWithoutPayingManaCost,
+        };
+    }
+
     public GameContext(
         Player self,
         IReadOnlyList<Player> allPlayers,

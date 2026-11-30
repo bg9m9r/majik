@@ -9,6 +9,32 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Counter;
 
 internal static class CounterSpellFactory
 {
+    private static readonly System.Text.RegularExpressions.Regex UnlessPaid = new(
+        @"\bcounter\b[^.]*\bunless\b",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// CR 118.3, 605.3a — whether <paramref name="oracleText"/> counters
+    /// "unless" (Mana Leak, Logic Knot, Flusterstorm, Stubborn Denial:
+    /// "unless its controller pays"). A plain counter template binding such a card would
+    /// counter outright and never ask the payer (#3952): those templates
+    /// refuse it; the card binds through <see cref="CounterUnlessPayTemplate"/>
+    /// when that sentence is its whole text, or its own definition.
+    /// </summary>
+    public static bool CountersUnlessPaid(string? oracleText) =>
+        UnlessPaid.IsMatch(oracleText ?? string.Empty) && !HeldOutright.IsMatch(oracleText ?? string.Empty);
+
+    /// <summary>
+    /// Owner decision #4123, held: the "unless" payments no template reads
+    /// (Perplex: a discard; Spell Rupture: X = the greatest power among
+    /// creatures you control) were castable before #3952, so a plain counter
+    /// template still binds them. They counter outright and never ask for
+    /// the payment, and are on the partial list until the owner decides.
+    /// </summary>
+    private static readonly System.Text.RegularExpressions.Regex HeldOutright = new(
+        @"unless\s+its\s+controller\s+(?:discards\s+their\s+hand|pays\s+\{X\},\s*where\s+X\s+is\s+the\s+greatest\s+power\s+among\s+creatures\s+you\s+control)",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
     /// <summary>Template parameter naming where a spell countered this way goes.</summary>
     internal const string DestinationParam = "dest";
 
@@ -73,6 +99,18 @@ internal static class CounterSpellFactory
     /// of its type: "target creature spell" (Essence Scatter) or "target
     /// noncreature spell" (Negate, Spell Pierce). The type is checked again on
     /// resolution (CR 608.2b).</summary>
+    /// <summary>CR 205.2a — "target artifact or creature spell", "target
+    /// instant or sorcery spell": a spell with one of the listed card types.</summary>
+    private static string? TypeListSpellTarget(IReadOnlyList<Majik.Core.Cards.Types.CardType>? types) =>
+        types is null ? null
+        : "target " + string.Join(" or ", types.Select(t => t.ToString().ToLowerInvariant())) + " spell";
+
+    private static string SpellTarget(
+        IReadOnlyList<Majik.Core.Cards.Types.CardType>? anyOfTypes, Majik.Core.Cards.Types.CardType? notType,
+        bool requireCreature, bool requireNonCreature, string? listedQualifier = null) =>
+        (anyOfTypes is not null && listedQualifier is not null ? $"target {listedQualifier} spell" : TypeListSpellTarget(anyOfTypes))
+        ?? (notType is { } t ? $"target non{t.ToString().ToLowerInvariant()} spell" : TypedSpellTarget(requireCreature, requireNonCreature));
+
     private static string TypedSpellTarget(bool requireCreature, bool requireNonCreature) =>
         requireCreature ? "target creature spell"
         : requireNonCreature ? "target noncreature spell"
@@ -166,9 +204,12 @@ internal static class CounterSpellFactory
         int unlessPayN,
         bool requireCreature = false,
         bool requireNonCreature = false,
-        ZoneType destination = ZoneType.Graveyard) => new(
+        ZoneType destination = ZoneType.Graveyard,
+        IReadOnlyList<Majik.Core.Cards.Types.CardType>? anyOfTypes = null,
+        Majik.Core.Cards.Types.CardType? notType = null,
+        string? listedQualifier = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest(TypedSpellTarget(requireCreature, requireNonCreature), 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { new TargetRequest(SpellTarget(anyOfTypes, notType, requireCreature, requireNonCreature, listedQualifier), 1, 1, Array.Empty<object>()) },
         EffectFactory: p =>
         {
             var raw = p.Targets[0][0];
@@ -186,10 +227,63 @@ internal static class CounterSpellFactory
                         var isCreature = spell.Card.HasType(Majik.Core.Cards.Types.CardType.Creature);
                         if (requireCreature && !isCreature) return null;
                         if (requireNonCreature && isCreature) return null;
+                        if (anyOfTypes is not null && !anyOfTypes.Any(spell.Card.HasType)) return null;
+                        if (notType is { } excluded && spell.Card.HasType(excluded)) return null;
                         return spell;
                     },
                     unlessPayN: unlessPayN,
                     destination: destination),
             };
+        });
+
+    /// <summary>
+    /// "Counter target spell unless its controller pays {X}" (Logic Knot,
+    /// Spectral Denial): the spell reads X (CR 107.3), so the caster is asked
+    /// for it, and the amount to pay is that X. With X = 0 the controller pays
+    /// {0} (CR 118.5) and the spell is not countered.
+    /// </summary>
+    internal static SpellDefinition CounterTargetSpellUnlessPayX(
+        Func<object, object> resolver,
+        Majik.Core.Stack.Stack? stack,
+        bool requireCreature = false,
+        bool requireNonCreature = false,
+        ZoneType destination = ZoneType.Graveyard,
+        IReadOnlyList<Majik.Core.Cards.Types.CardType>? anyOfTypes = null,
+        Majik.Core.Cards.Types.CardType? notType = null,
+        string? listedQualifier = null) => new(
+        Modes: Array.Empty<string>(), HasVariableX: true,
+        TargetRequests: new[] { new TargetRequest(SpellTarget(anyOfTypes, notType, requireCreature, requireNonCreature, listedQualifier), 1, 1, Array.Empty<object>()) },
+        EffectFactory: p =>
+        {
+            var x = Math.Max(0, p.X ?? 0);
+            if (x == 0)
+                return new IEffect[] { new Effect("counter target spell unless its controller pays {0}: {0} is paid (CR 118.5)", () => { }) };
+            var inner = CounterTargetSpellUnlessPay(resolver, stack, x, requireCreature, requireNonCreature, destination, anyOfTypes, notType, listedQualifier);
+            return inner.EffectFactory(p);
+        });
+
+    /// <summary>
+    /// "Counter target spell unless its controller pays {X}, where X is your
+    /// devotion to blue" (Thassa's Rebuff): X is the caster's devotion as the
+    /// spell resolves (CR 700.5, 608.2h), asked through the same payment as a
+    /// printed amount. Devotion 0 asks {0}, which is paid (CR 118.5).
+    /// </summary>
+    internal static SpellDefinition CounterTargetSpellUnlessPayDevotion(
+        Func<object, object> resolver,
+        Majik.Core.Stack.Stack? stack,
+        Majik.Core.Players.Player caster,
+        Majik.Core.ValueObjects.ManaColor color,
+        ZoneType destination = ZoneType.Graveyard) => new(
+        Modes: Array.Empty<string>(), HasVariableX: false,
+        TargetRequests: new[] { new TargetRequest("target spell", 1, 1, Array.Empty<object>()) },
+        EffectFactory: p => new IEffect[]
+        {
+            new Effect($"counter target spell unless its controller pays {{X}}, where X is your devotion to {color.ToString().ToLowerInvariant()}", async ctx =>
+            {
+                var devotion = Majik.Core.CardData.Factories.NykthosShrineToNyxFactory.ComputeDevotionToColor(ctx.Controller ?? caster, color);
+                if (devotion <= 0) return;
+                foreach (var e in CounterTargetSpellUnlessPay(resolver, stack, devotion, destination: destination).EffectFactory(p))
+                    await e.ExecuteAsync(ctx).ConfigureAwait(false);
+            }),
         });
 }

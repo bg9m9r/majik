@@ -103,7 +103,7 @@ public static class EnergyRefractorFactory
                 manaGenerated: ManaCost.Parse(color),
                 canActivateCheck: () => refractor.Zone == ZoneType.Battlefield
                                         && owner.ManaPool.CanPay(ActivationCost),
-                additionalCostPayer: p => p.PayMana(ActivationCost),
+                additionalCostPayer: ManaAbilityCosts.PayMana(ActivationCost),
                 tapsAsCost: false));
         }
 

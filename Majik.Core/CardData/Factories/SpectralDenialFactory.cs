@@ -131,7 +131,7 @@ public static class SpectralDenialFactory
                 var xChoice = p.X ?? 0;
                 return new IEffect[]
                 {
-                    new Effect("Spectral Denial — counter target spell unless its controller pays {X}", () =>
+                    new Effect("Spectral Denial — counter target spell unless its controller pays {X}", async rc =>
                     {
                         if (stack == null || resolved is not ISpell spell) return;
 
@@ -148,8 +148,7 @@ public static class SpectralDenialFactory
                         // X == 0 means "pay {0}", which any controller can
                         // satisfy trivially — PayMana succeeds with an empty
                         // cost, so the spell is not countered.
-                        if (spell.Controller is not null
-                            && spell.Controller.PayMana(unlessCost))
+                        if (await Majik.Core.Primitives.PayUnlessCounterRider.TryPayUnlessAsync(spell, unlessCost, rc))
                         {
                             return;
                         }
@@ -162,4 +161,13 @@ public static class SpectralDenialFactory
                 };
             });
     }
+
+    /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// definition-first, so no counter template binds this card in part (#3952).
+    /// The target's controller is asked to pay through the shared resolution
+    /// payment (CR 118.3, 605.3a).
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Resolver, ctx.Stack);
 }

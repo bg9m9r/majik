@@ -166,6 +166,12 @@ public sealed class ScriptedPlayerAgent : IPlayerAgent
             ? Task.FromResult(BotDecisionCodec.DecodeYesNo(p))
             : _continuation!.ChooseYesNoAsync(ctx, question, sourceCardName, ct);
 
+    public Task<bool> ChooseToPayAsync(
+        GameContext? ctx, PaymentOffer offer, CancellationToken ct = default)
+        => Next(BotDecisionKind.YesNo) is { } p
+            ? Task.FromResult(BotDecisionCodec.DecodeYesNo(p))
+            : _continuation!.ChooseToPayAsync(ctx, offer, ct);
+
     public Task<IReadOnlyList<object>> ChooseAsync(
         GameContext ctx, ChoiceRequest req, CancellationToken ct = default)
         => Next(BotDecisionKind.Choose) is { } p

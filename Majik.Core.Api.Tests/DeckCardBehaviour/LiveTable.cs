@@ -79,9 +79,14 @@ public sealed class LiveTable
     public HashSet<StepStateType> StepsSeen { get; } = new();
     public bool BobHadATurn { get; private set; }
 
-    /// <summary>A seat's answer to a mana prompt; null uses auto-pay (no sources).
-    /// After a refused mana answer the table answers auto-pay.</summary>
-    public Func<PromptDto, ChooseManaCommand?>? ManaAnswer { get; set; }
+    /// <summary>A seat's answer to a mana prompt (a <see cref="ChooseManaCommand"/>,
+    /// or a <see cref="CancelCastCommand"/> to cancel); null uses auto-pay (no
+    /// sources). After a refused mana answer the table answers auto-pay.</summary>
+    public Func<PromptDto, GameCommand?>? ManaAnswer { get; set; }
+
+    /// <summary>The answer to a mana prompt whose first answer was refused
+    /// (the prompt stays open); null falls back to auto-pay.</summary>
+    public Func<PromptDto, GameCommand?>? ManaAnswerAfterRefusal { get; set; }
 
     /// <summary>
     /// Put a card built outside the deck path (a factory-built card) on
@@ -182,7 +187,9 @@ public sealed class LiveTable
     {
         ICard Take(string name)
         {
-            var built = p.Zones.Library.GetCards().First(c => c.Name == name);
+            // A deck may name a reprint (Assaultron Invader); the card is built
+            // under the canonical name the alias resolves to.
+            var built = p.Zones.Library.GetCards().First(c => c.Name == CardNameAliases.Resolve(name));
             p.Zones.Library.RemoveCard(built);
             return built;
         }
@@ -198,7 +205,7 @@ public sealed class LiveTable
     }
 
     public ICard In(Player p, ZoneType zone, string name) =>
-        p.Zones.GetZone(zone).GetCards().First(c => c.Name == name);
+        p.Zones.GetZone(zone).GetCards().First(c => c.Name == CardNameAliases.Resolve(name));
 
     public bool IsMain => Facade.CurrentPhase is StepStateType.PreCombatMain or StepStateType.PostCombatMain;
     public bool AliceTurn => Facade.ActivePlayerId == Alice.Id;
@@ -229,7 +236,10 @@ public sealed class LiveTable
                 // A refused command leaves the prompt open: pass it.
                 if (sent is not PassPriorityCommand && p.ExpectedKinds.Contains(nameof(PassPriorityCommand)))
                     _ = Facade.SubmitAsync(new PassPriorityCommand { PlayerId = p.PlayerId }).ContinueWith(_ => { });
-                // A refused mana answer leaves the mana prompt open: auto-pay it.
+                // A refused mana answer leaves the mana prompt open: answer it
+                // with ManaAnswerAfterRefusal when set, else auto-pay it.
+                else if (sent is ChooseManaCommand && ManaAnswerAfterRefusal?.Invoke(p) is { } again)
+                    _ = Facade.SubmitAsync(again with { PlayerId = p.PlayerId }).ContinueWith(_ => { });
                 else if (sent is ChooseManaCommand { SourceInstanceIds.Count: > 0 })
                     _ = Facade.SubmitAsync(new ChooseManaCommand(Array.Empty<Guid>()) { PlayerId = p.PlayerId }).ContinueWith(r2 =>
                     {

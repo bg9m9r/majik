@@ -206,9 +206,10 @@ public sealed class BoardWipesInAGameTests
 
     [Fact]
     [Validates("Brotherhood's End", 1)]
-    public async Task Burn_BrotherhoodsEnd_FirstMode_DealsThreeToEachPlaneswalker_AndDestroysNoArtifact()
+    [Validates("Brotherhood's End", 2)]
+    public async Task Burn_BrotherhoodsEnd_FirstMode_DealsThreeToEachCreatureAndPlaneswalker_AndDestroysNoArtifact()
     {
-        var board = new[] { "Karn, the Great Creator", "Jace, the Mind Sculptor", "Mind Stone" };
+        var board = new[] { "Karn, the Great Creator", "Jace, the Mind Sculptor", "Mind Stone", "Hill Giant", "Wurmcoil Engine" };
         var t = LiveTable.Create(
             new Seat(Hand: ["Brotherhood's End"], Battlefield: [.. Lands, .. board]),
             new Seat(Battlefield: [.. Lands, .. board]));
@@ -230,6 +231,10 @@ public sealed class BoardWipesInAGameTests
             .Should().HaveCount(2).And.OnlyContain(z => z == ZoneType.Graveyard, "Jace 3 -> 0 loyalty is put into the graveyard (CR 704.5i)");
         after.Where(kv => kv.Key.Name == "Mind Stone").Select(kv => kv.Value.Zone)
             .Should().HaveCount(2).And.OnlyContain(z => z == ZoneType.Battlefield, "only the chosen mode happens: no artifact is destroyed");
+        after.Where(kv => kv.Key.Name == "Hill Giant").Select(kv => kv.Value.Zone)
+            .Should().HaveCount(2).And.OnlyContain(z => z == ZoneType.Graveyard, "3 damage to each creature: a 3/3 on each side dies (CR 704.5g)");
+        after.Where(kv => kv.Key.Name == "Wurmcoil Engine").Select(kv => kv.Value.Zone)
+            .Should().HaveCount(2).And.OnlyContain(z => z == ZoneType.Battlefield, "a 6/6 survives 3 damage");
     }
 
     [Fact]

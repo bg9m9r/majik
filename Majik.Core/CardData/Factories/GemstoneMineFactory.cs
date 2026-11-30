@@ -138,7 +138,7 @@ public static class GemstoneMineFactory
                 canActivateCheck: () => !land.IsTapped
                                         && land.Zone == ZoneType.Battlefield
                                         && land.Counters.Count(CounterType.Mining) >= 1,
-                additionalCostPayer: _ => PayRemoveMiningCounterAndMaybeSacrifice(land, owner)));
+                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Removes a mining counter"), _ => PayRemoveMiningCounterAndMaybeSacrifice(land, owner))));
         }
 
         return land;
