@@ -1562,6 +1562,9 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // A card discarded as a cost: the policy shared by both bots.
         if (DiscardCostPolicy.TryChoose(req, out var discardAnswer))
             return Task.FromResult(discardAnswer);
+        // #3880 — a pick made for another player goes against them.
+        if (PickForAnotherPlayer.TryChoose(req, out var againstThem))
+            return Task.FromResult(againstThem);
         if (req.Kind == ChoiceKind.YesNo)
         {
             var yes = ChooseYesNoAsync(req.Description, req.Intent, ct).GetAwaiter().GetResult();
@@ -1587,6 +1590,11 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         IReadOnlyList<object> picked = candidates.Take(Math.Min(take, candidates.Count)).ToList();
         return Task.FromResult(picked);
     }
+
+    /// <summary>CR 118.3, 605.3a — a cost asked while a spell or ability
+    /// resolves, answered on its merits (<see cref="PaymentOfferPolicy"/>).</summary>
+    public Task<bool> ChooseToPayAsync(GameContext? ctx, PaymentOffer offer, CancellationToken ct = default)
+        => Task.FromResult(PaymentOfferPolicy.ShouldPay(offer));
 
     public Task<bool> ChooseYesNoAsync(
         string question,

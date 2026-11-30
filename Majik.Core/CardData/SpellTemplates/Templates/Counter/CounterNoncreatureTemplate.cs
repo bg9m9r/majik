@@ -17,7 +17,7 @@ public sealed class CounterNoncreatureTemplate : ISpellTemplate
         SpellTemplateBindHelper.DefaultTryBind(this, ctx);
 
     public IReadOnlyDictionary<string, string>? TryExtractParams(string oracleText) =>
-        Pattern.IsMatch(oracleText) ? CounterSpellFactory.CounterParams(oracleText) : null;
+        !CounterSpellFactory.CountersUnlessPaid(oracleText) && Pattern.IsMatch(oracleText) ? CounterSpellFactory.CounterParams(oracleText) : null;
 
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
         CounterSpellFactory.CounterTypedSpell(ctx.Resolver, ctx.Stack, requireNonCreature: true,

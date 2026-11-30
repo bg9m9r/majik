@@ -379,6 +379,15 @@ public sealed class BotPlayerAgent : IPlayerAgent
         => WrapAsync(() => !Majik.Core.Players.Agents.BotLifePolicy.RefusesOffer(_self, question), ct);
 
     /// <summary>
+    /// CR 118.3, 605.3a — a cost asked while a spell or ability resolves
+    /// (Mana Leak's tax, a Pact, echo): answered on its merits by
+    /// <see cref="PaymentOfferPolicy"/>; the mana is then named through
+    /// <see cref="ChooseManaSourcesAsync"/> as for any payment.
+    /// </summary>
+    public Task<bool> ChooseToPayAsync(GameContext? ctx, PaymentOffer offer, CancellationToken ct = default)
+        => WrapAsync(() => PaymentOfferPolicy.ShouldPay(offer), ct);
+
+    /// <summary>
     /// PLAN 01 (Slice C) — declarative choice sink. Yes/No routes through this
     /// bot's wire Yes/No posture (always accept); PickOne/PickN return the
     /// first candidate(s) (or decline when optional with no candidates),
@@ -402,6 +411,11 @@ public sealed class BotPlayerAgent : IPlayerAgent
             // A card discarded as a cost: the policy shared by both bots.
             if (DiscardCostPolicy.TryChoose(req, out var discardAnswer))
                 return discardAnswer;
+
+            // #3880 — a pick made for another player (Tasigur's opponent,
+            // Gifts Ungiven's): the shared policy picks against them.
+            if (Majik.Core.Players.Agents.PickForAnotherPlayer.TryChoose(req, out var againstThem))
+                return againstThem;
 
             // CR 712.3 — MDFC face prompt: route the face choice through
             // MdfcFacePolicy (deliberate land-vs-spell pick) instead of the

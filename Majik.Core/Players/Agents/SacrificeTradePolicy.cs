@@ -71,9 +71,13 @@ public static class SacrificeTradePolicy
             + (p is Creature c ? Math.Max(0, c.Power) + Math.Max(0, c.Toughness) : 0)
             + (p.HasSupertype(CardSupertype.Legendary) ? 2 : 0)
             + (p is Planeswalker pw ? 4 + Math.Max(0, pw.Loyalty) : 0),
-        ICard card => ManaCost.Parse(card.ManaCost ?? "").TotalValue * 2,
+        ICard card => CardValue(card),
         _ => 0,
     };
+
+    /// <summary>A rough worth of a card as a card (in a hand, library or
+    /// graveyard), from its mana value, whatever its type.</summary>
+    public static int CardValue(ICard card) => ManaCost.Parse(card.ManaCost ?? "").TotalValue * 2;
 
     /// <summary>Whether to answer yes to a reflexive "you may" (see the class
     /// summary).</summary>

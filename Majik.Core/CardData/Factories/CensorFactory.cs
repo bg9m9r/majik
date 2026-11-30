@@ -57,9 +57,6 @@ public static class CensorFactory
     public const string PrintedManaCost = "{1}{U}";
     public const string CyclingCost = "{1}";
 
-    /// <summary>Pay-or-counter rider (CR 118.4 — "unless its controller pays {1}").</summary>
-    public const int UnlessPayGeneric = 1;
-
     /// <summary>
     /// Construct Censor with no event bus. The cycling activated ability
     /// is attached to the card shape; activation is gated to the
@@ -95,7 +92,7 @@ public static class CensorFactory
 
     /// <summary>
     /// Build the resolve-time <see cref="SpellDefinition"/> for Censor's
-    /// "counter target spell unless its controller pays {1}" effect.
+    /// "counter target spell unless its controller pays {N}" (the printed amount) effect.
     /// Mirrors <see cref="QuenchFactory.BuildSpellDefinition"/> /
     /// <see cref="ManaLeakFactory.BuildDefinition"/>.
     /// </summary>
@@ -103,11 +100,14 @@ public static class CensorFactory
     /// <param name="stack">Active stack; required to remove the countered spell.</param>
     public static SpellDefinition BuildSpellDefinition(
         Func<object, object> targetResolver,
-        Majik.Core.Stack.Stack? stack)
+        Majik.Core.Stack.Stack? stack,
+        int? unlessPay = null)
     {
+        // The amount is the printed one (CR 118.12), read from the text (#3952).
+        var amount = unlessPay ?? Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterUnlessPayTemplate.PrintedAmountOf(CardName);
         ArgumentNullException.ThrowIfNull(targetResolver);
 
-        var unlessCost = ManaCost.Zero.AddGenericCost(UnlessPayGeneric);
+        var unlessCost = ManaCost.Zero.AddGenericCost(amount);
 
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
@@ -119,15 +119,14 @@ public static class CensorFactory
                 var resolved = targetResolver(raw);
                 return new IEffect[]
                 {
-                    new Effect("Censor — counter target spell unless its controller pays {1}", () =>
+                    new Effect($"Censor — counter target spell unless its controller pays {{{amount}}}", async rc =>
                     {
                         if (stack == null || resolved is not ISpell spell) return;
 
                         // CR 118.4 — target's controller may pay {1} to prevent
                         // the counter. v1 auto-pays when able (same posture as
                         // Mana Leak / Quench / Daze).
-                        if (spell.Controller is not null
-                            && spell.Controller.PayMana(unlessCost))
+                        if (await Majik.Core.Primitives.PayUnlessCounterRider.TryPayUnlessAsync(spell, unlessCost, rc))
                         {
                             return;
                         }
@@ -138,4 +137,13 @@ public static class CensorFactory
                 };
             });
     }
+
+    /// <summary>
+    /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):
+    /// definition-first, so no counter template binds this card in part (#3952).
+    /// The target's controller is asked to pay through the shared resolution
+    /// payment (CR 118.3, 605.3a).
+    /// </summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Resolver, ctx.Stack, Majik.Core.CardData.SpellTemplates.Templates.Counter.CounterUnlessPayTemplate.PrintedAmount(ctx.Text));
 }

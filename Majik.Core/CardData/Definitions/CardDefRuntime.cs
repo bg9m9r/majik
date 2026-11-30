@@ -2932,18 +2932,11 @@ public static class CardDefRuntime
                 // CR 601.2b, an optional cost that can't be paid isn't paid.
                 if (optionalCost != null)
                 {
-                    var agent = ctx.Agent
-                        ?? Majik.Core.Players.Agents.AgentRegistry.Get(controller);
-                    var wantsToPay = agent != null
-                        && await agent.ChooseYesNoAsync(
-                                ctx.Game,
-                                $"Pay {optionalCost} to gain control of {permanent.Name}?",
-                                cardName,
-                                ctx.Ct)
-                            .ConfigureAwait(false);
-                    if (!wantsToPay) return;
-                    if (!controller.ManaPool.CanPay(optionalCost)) return;
-                    if (!controller.PayMana(optionalCost)) return;
+                    // Through the one resolution payment (#3952, CR 605.3a).
+                    if (Majik.Core.Primitives.ResolutionPayment.AgentFor(controller, ctx) == null) return; // no seat: not paid
+                    var offer = Majik.Core.Players.Agents.PaymentOffer.MayPay(controller, optionalCost, sourceCard,
+                        $"gain control of {permanent.Name}", BotIntent.Removal);
+                    if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(offer, ctx).ConfigureAwait(false)) return;
                 }
 
                 // CR 613.2 — only swap if we don't already control it.
