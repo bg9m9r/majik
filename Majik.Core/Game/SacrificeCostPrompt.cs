@@ -26,9 +26,11 @@ namespace Majik.Core.Game;
 /// <see cref="CastCancelledException"/> before anything is paid, which backs
 /// out of the cast or activation (CR 732.1).</para>
 ///
-/// <para>"Discard a card" as an activation cost (<see cref="DiscardACardCost"/>,
-/// CR 602.2b, 601.2h) is asked here too: the player chooses which card from
-/// their hand, and the pick is stamped on <see cref="DiscardACardCost.Target"/>.</para>
+/// <para>The same holds for a cost that discards a card the player chooses
+/// (<see cref="IChooseCardToDiscardCost"/>: "Discard a card", "Discard a
+/// creature card", "Discard a land card"; CR 602.2b, 601.2h): the player
+/// chooses among the eligible cards in hand, with Cancel offered, and the
+/// pick is stamped on <see cref="IChooseCardToDiscardCost.Target"/>.</para>
 /// </summary>
 public static class SacrificeCostPrompt
 {
@@ -45,21 +47,24 @@ public static class SacrificeCostPrompt
         {
             if (cost is ISacrificeChoiceCost choice)
                 await ChooseAsync(choice, cost.Description, actor, ability.Source, agent, ctx, ct).ConfigureAwait(false);
-            // CR 602.2b, 601.2h — "Discard a card" as a cost: the player chooses
-            // which card (Yawgmoth's proliferate, Hazoret, Glint-Horn).
-            else if (cost is DiscardACardCost discard)
+            // CR 602.2b, 601.2h — a discard of a card the player chooses
+            // ("Discard a card": Yawgmoth, Hazoret; "Discard a creature
+            // card": Fauna Shaman, Lotleth Troll; "Discard a land card":
+            // Seismic Assault), asked among the eligible cards only.
+            else if (cost is IChooseCardToDiscardCost discard)
                 await PromptDiscardAsync(actor, discard, agent, ctx, ct).ConfigureAwait(false);
         }
     }
 
     private static async Task PromptDiscardAsync(
         Player actor,
-        DiscardACardCost discard,
+        IChooseCardToDiscardCost discard,
         IPlayerAgent agent,
         GameContext ctx,
         CancellationToken ct)
     {
-        var hand = actor.Zones.Hand.GetCards().ToList();
+        var hand = discard.EligibleDiscards(actor).ToList();
+        discard.Target = null; // a choice from an earlier activation is not this one's
         if (hand.Count == 0) return; // unaffordable — handled upstream.
         if (hand.Count == 1)
         {
