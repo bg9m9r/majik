@@ -77,7 +77,10 @@ public static class ConniveAction
         // ---- +1/+1 counter per nonland card discarded (CR 701.50a/b). ----
         if (nonlandDiscarded > 0)
         {
-            target.Counters.Add(CounterType.PlusOnePlusOne, nonlandDiscarded);
+            // #4006 — placed through the game's replacement bus (the
+            // controller's, CountersService's fallback): Hardened Scales and
+            // Doubling Season see a connive counter (CR 614.1a, 122.6).
+            Majik.Core.Services.CountersService.Add(target, CounterType.PlusOnePlusOne, nonlandDiscarded, replacements: null);
         }
     }
 }

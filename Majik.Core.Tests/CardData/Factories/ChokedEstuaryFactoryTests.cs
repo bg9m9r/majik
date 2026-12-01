@@ -224,7 +224,7 @@ public class ChokedEstuaryFactoryTests : IDisposable
     [Fact]
     public void ChokedEstuary_Create_ThrowsOnNullOwner()
     {
-        var act = () => ChokedEstuaryFactory.Create(null!);
+        var act = () => ChokedEstuaryFactory.Create((Player)null!);
         act.Should().Throw<ArgumentNullException>();
     }
 

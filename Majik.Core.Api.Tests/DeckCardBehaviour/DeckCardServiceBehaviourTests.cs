@@ -34,7 +34,6 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
         ["Karn, the Great Creator"] = "Bob can still activate Mishra's Bauble",
         ["Kataki, War's Wage"] = "Bob kept Mishra's Bauble through his upkeep without paying {1}",
         ["Krang, Master Mind"] = "is 1/4, should be 3/4",
-        ["Laboratory Maniac"] = "Alice lost drawing from an empty library (CR 704.5b); the replacement should win the game",
         ["Leyline of the Guildpact"] = "Grizzly Bears has 1 colours, should be all five; Island has [Island], should have every basic land type",
         ["Magus of the Moon"] = "not migrated to the build context, so the deck-built card wires no effect: Steam Vents keeps Island, taps for {U} and Mutavault keeps its ability (CR 305.7; the shared LandTypeSetting applies once migrated, #3654)",
         ["Nishoba Brawler"] = "is 0/3, should be 2/3",

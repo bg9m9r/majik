@@ -65,6 +65,10 @@ public static class SnakeskinVeilFactory
         return (Instant)CardDefinitionFactory.Build(def, owner);
     }
 
+    /// <summary>The live game's cast (#3979): the card's own definition, so its replacement rider is registered on the casting game's bus (before this the cast bound a generic template, which has no rider).</summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Caster, ctx.Resolver, ctx.Replacements, ctx.EventBus);
+
     /// <summary>
     /// Build the resolve-time SpellDefinition. Single 1..1 "target creature
     /// you control" request. On resolution: one +1/+1 counter + Hexproof

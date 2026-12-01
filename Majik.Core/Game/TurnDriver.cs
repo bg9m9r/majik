@@ -479,7 +479,7 @@ public sealed class TurnDriver
         // later turn we honour an active skip-draw predicate.
         if (turnNumber > 1 && !SkipDrawRegistry.ShouldSkipDraw(activePlayer))
         {
-            DrawCard(activePlayer);
+            await DrawStepDrawAsync(activePlayer, ct);
         }
         await PriorityRound(activePlayer, ct);
     }
@@ -832,6 +832,23 @@ public sealed class TurnDriver
         {
             perm.SagaState?.AdvanceAndChapter();
         }
+    }
+
+    /// <summary>
+    /// CR 504.1, 614.1a — the draw step's draw is a draw like any other: the
+    /// game's replacement effects apply to it (dredge, CR 702.52a; Laboratory
+    /// Maniac), with the player's agent answering a replacement that asks
+    /// (#4006). Without a bus or an agent (a bare driver), the plain draw.
+    /// </summary>
+    private async Task DrawStepDrawAsync(Player player, CancellationToken ct)
+    {
+        if (player.Replacements is null || !_agents.TryGetValue(player, out var agent))
+        {
+            DrawCard(player);
+            return;
+        }
+        var ctx = new GameContext(player, _players, player, _currentTurnNumber, _currentPhase, _stack);
+        await Fx.DrawCardsAsync(player, 1, ResolutionContext.For(player, agent, ctx, chosenTargets: null, ct));
     }
 
     private void DrawCard(Player player)

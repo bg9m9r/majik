@@ -116,14 +116,8 @@ public static class NarcomoebaFactory
                 if (card.Zone != ZoneType.Graveyard) return;
                 if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
 
-                // "You may" — consult agent when wired; else auto-accept.
-                if (agent != null)
-                {
-                    var yes = (await agent.ChooseOptionalAsync(
-                        "Put Narcomoeba onto the battlefield?",
-                        BotIntent.Reanimate, CardName).ConfigureAwait(false));
-                    if (!yes) return;
-                }
+                // CR 603.5 — "you may" is asked by the trigger itself as it resolves
+                // (OptionalTriggerBinder, #4141); a no never reaches this body.
 
                 if (zoneServiceInPlay != null)
                 {
