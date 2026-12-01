@@ -25,7 +25,10 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///     the enchanted creature being the source AND the target being an
 ///     opponent player. Fires on ANY damage type — combat / spell / ability
 ///     (CR 119.1) — not just combat damage.
-///   - Optional "you may draw" (CR 603.5): default draws; mayDraw=false skips.
+///   - Optional "you may draw" (CR 603.5): the trigger carries an optional
+///     prompt, asked of its controller as it resolves.
+///   - "You" and "an opponent" are Curiosity's controller, not the enchanted
+///     creature's (CR 109.5).
 ///   - Inert while unattached.
 /// </summary>
 [Trait("Color", "U")]
@@ -87,7 +90,7 @@ public class CuriosityTests
     }
 
     [Fact]
-    public void Trigger_DrawsForEnchantedCreaturesController_ByDefault()
+    public void Trigger_DrawsForCuriositysController()
     {
         var bear = NewCreature("Bear", _alice);
         var aura = CuriosityFactory.Create(_alice);
@@ -100,25 +103,40 @@ public class CuriosityTests
         var trigger = aura.Abilities.OfType<TriggeredAbility>().Single();
         foreach (var effect in trigger.Effects) effect.Execute();
 
-        _alice.Zones.Hand.GetCards().Should().HaveCount(1,
-            "the optional draw defaults to drawing for the enchanted creature's controller");
+        _alice.Zones.Hand.GetCards().Should().HaveCount(1, "Curiosity's controller draws");
     }
 
     [Fact]
-    public void Trigger_OptionalDraw_SkippedWhenMayReturnsFalse()
+    public void Trigger_IsOptional()
     {
-        var bear = NewCreature("Bear", _alice);
-        var aura = CuriosityFactory.Create(_alice, mayDraw: () => false);
+        var trigger = CuriosityFactory.Create(_alice).Abilities.OfType<TriggeredAbility>().Single();
+        trigger.OptionalPrompt.Should().NotBeNull("\"you may draw a card\" is asked as it resolves (CR 603.5)");
+    }
+
+    /// <summary>CR 109.5: the trigger is Curiosity's own, so on an
+    /// opponent's creature it fires when that creature damages one of
+    /// Curiosity's controller's opponents, never Curiosity's controller, and
+    /// Curiosity's controller draws.</summary>
+    [Fact]
+    public void OnAnOpponentsCreature_YouAndAnOpponentAreCuriositysController()
+    {
+        var carol = new Player("Carol", 20);
+        var bobsBear = NewCreature("Bear", _bob);
+        var aura = CuriosityFactory.Create(_alice);
         PlaceOnBattlefield(aura, _alice);
-        aura.AttachTo(bear);
+        aura.AttachTo(bobsBear);
+        var trigger = aura.Abilities.OfType<TriggeredAbility>().Single();
+
+        trigger.IsTriggered(DamageToPlayer(bobsBear, _alice, DamageType.Combat))
+            .Should().BeFalse("Alice is not her own opponent");
+        trigger.IsTriggered(DamageToPlayer(bobsBear, carol, DamageType.Combat))
+            .Should().BeTrue("Carol is Alice's opponent");
 
         SeedLibrary(_alice, 3);
-
-        var trigger = aura.Abilities.OfType<TriggeredAbility>().Single();
+        SeedLibrary(_bob, 3);
         foreach (var effect in trigger.Effects) effect.Execute();
-
-        _alice.Zones.Hand.GetCards().Should().BeEmpty(
-            "the 'you may' choice declined the draw (CR 603.5)");
+        _alice.Zones.Hand.GetCards().Should().HaveCount(1);
+        _bob.Zones.Hand.GetCards().Should().BeEmpty();
     }
 
     [Fact]

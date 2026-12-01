@@ -658,8 +658,8 @@ Urza's Saga	2	Chapter	cannot tell	no object of its shape; left over: 1 unmatched
 Urza's Saga	3	Chapter	cannot tell	no object of its shape; left over: 1 unmatched mana, 2 event handlers	III — Search your library for an artifact card with mana cost {0} or {1}, put it onto the battlefield, then shuffle.
 Urza's Tower	1	Mana	present	mana ability	{T}: Add {C}. If you control an Urza's Mine and an Urza's Power-Plant, add {C}{C}{C} instead.
 Utopia Sprawl	1	Keyword:Enchant	cannot tell	marker from the card data only; the factory's wiring is not judged here	Enchant Forest
-Utopia Sprawl	2	Static	cannot tell	the permanent never reached the battlefield	As this Aura enters, choose a color.
-Utopia Sprawl	3	Triggered	cannot tell	the permanent never reached the battlefield	Whenever enchanted Forest is tapped for mana, its controller adds an additional one mana of the chosen color.
+Utopia Sprawl	2	Static	cannot tell	no object of its shape; left over: 3 event handlers	As this Aura enters, choose a color.
+Utopia Sprawl	3	Triggered	present	triggered ability	Whenever enchanted Forest is tapped for mana, its controller adds an additional one mana of the chosen color.
 Valakut Awakening	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
 Veil of Summer	1	SpellText	judged by the cast	spell text: judged by the cast	Draw a card if an opponent has cast a blue or black spell this turn. Spells you control can't be countered this turn. You and permanents you control gain hexproof from blue and from black until end of turn.
 Vendilion Clique	1	Keyword:Flash	present	offered as a response	Flash
