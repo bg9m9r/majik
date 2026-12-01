@@ -1,0 +1,94 @@
+using FluentAssertions;
+using Majik.Core.Abilities;
+using Majik.Core.Api.Commands;
+using Majik.Core.Api.Dtos;
+using Majik.Core.Zones;
+using Xunit;
+
+namespace Majik.Core.Api.Tests.DeckCardBehaviour;
+
+/// <summary>
+/// #4252 — a triggered ability's targets, for every kind of trigger:
+/// <list type="bullet">
+///   <item>one that needs a target and has no legal choice is removed as it
+///   would be put on the stack (CR 603.3d): it is never on the stack and
+///   nothing is asked;</item>
+///   <item>one whose every target has become illegal does not resolve
+///   (CR 608.2b), so its "you may" is not asked.</item>
+/// </list>
+/// </summary>
+[Trait("Category", "DeckCardBehaviour")]
+public sealed class TriggerTargetLegalityInAGameTests
+{
+    private static readonly string[] SevenPlains =
+        ["Plains", "Plains", "Plains", "Plains", "Plains", "Plains", "Plains"];
+
+    private const string Emeria = "Emeria, the Sky Ruin";
+
+    /// <summary>Whether a trigger of <paramref name="sourceName"/> was ever seen on the stack.</summary>
+    private static Func<PromptDto, GameCommand?> Watch(LiveTable t, string sourceName, Action onSeen) => _ =>
+    {
+        if (t.Facade.LiveStack.Top is ITriggeredAbility { Source: Majik.Core.Cards.ICard c } && c.Name == sourceName) onSeen();
+        return null;
+    };
+
+    private static IEnumerable<PromptDto> Asked(LiveTable t, string sourceName) =>
+        t.Prompts.Where(p => p.PlayerId == t.Alice.Id
+            && (p.YesNoView?.SourceCardName == sourceName || (p.Label ?? "").Contains(sourceName, StringComparison.Ordinal)));
+
+    [Fact]
+    public async Task BrutalCathar_NoOpposingCreature_ItsTriggerIsNeverOnTheStack()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Brutal Cathar"], Battlefield: ["Plains", "Plains", "Plains"]),
+            new Seat());
+        var cathar = t.In(t.Alice, ZoneType.Hand, "Brutal Cathar");
+        var seen = false;
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(cathar)), bob: Watch(t, "Brutal Cathar", () => seen = true));
+
+        t.Problems.Should().BeEmpty();
+        cathar.Zone.Should().Be(ZoneType.Battlefield);
+        seen.Should().BeFalse("\"exile target creature an opponent controls\" with no such creature is removed (CR 603.3d)");
+        Asked(t, "Brutal Cathar").Should().BeEmpty("a removed trigger asks nothing");
+    }
+
+    [Fact]
+    public async Task Emeria_NoCreatureCardInTheGraveyard_NoTrigger_NoQuestion()
+    {
+        var t = LiveTable.Create(new Seat(Battlefield: [Emeria, .. SevenPlains]), new Seat());
+        var seen = false;
+
+        await t.RunAsync(_ => null, bob: Watch(t, Emeria, () => seen = true), maxTurns: 3);
+
+        t.Problems.Should().BeEmpty();
+        seen.Should().BeFalse("no creature card in Alice's graveyard: no legal target (CR 603.3d)");
+        Asked(t, Emeria).Should().BeEmpty("a removed trigger asks nothing, not even its \"you may\"");
+    }
+
+    [Fact]
+    public async Task Emeria_TargetExiledInResponse_ItsYouMayIsNotAsked()
+    {
+        var t = LiveTable.Create(
+            new Seat(Battlefield: [Emeria, .. SevenPlains], Graveyard: ["Grizzly Bears"]),
+            new Seat(Hand: ["Surgical Extraction"], Battlefield: ["Swamp"]));
+        var bears = t.In(t.Alice, ZoneType.Graveyard, "Grizzly Bears");
+        t.PreferTargets.Add(bears.InstanceId);
+        var extraction = t.In(t.Bob, ZoneType.Hand, "Surgical Extraction");
+        var responded = false;
+
+        await t.RunAsync(_ => null, bob: _ =>
+        {
+            if (responded || t.Facade.LiveStack.Top is not ITriggeredAbility { Source: Majik.Core.Cards.ICard c } || c.Name != Emeria)
+                return null;
+            responded = true;
+            return LiveTable.Cast(extraction);
+        }, maxTurns: 1);
+
+        t.Problems.Should().BeEmpty();
+        responded.Should().BeTrue("Emeria's upkeep trigger targeted Grizzly Bears and Bob responded");
+        bears.Zone.Should().Be(ZoneType.Exile);
+        Asked(t, Emeria).Where(p => p.YesNoView != null)
+            .Should().BeEmpty("its only target is gone, so it does not resolve (CR 608.2b) and nothing is asked");
+    }
+}
