@@ -68,18 +68,51 @@ public sealed class OptionalTriggerGuardTests(ITestOutputHelper output)
             .Abilities.OfType<TriggeredAbility>().ToList();
     }
 
+    /// <summary>
+    /// Keywords whose own rules text is a triggered ability that says "you
+    /// may": their trigger is optional by the keyword's definition, not by
+    /// the card's printed line. Every other keyword trigger is mandatory
+    /// (evoke's sacrifice, CR 702.74a; mentor, 702.134a; exalted, 702.83a).
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> KeywordsWhoseRulesSayYouMay =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Modular"] = "CR 702.43a: you may put its +1/+1 counters on target artifact creature",
+            ["Exploit"] = "CR 702.110a: you may sacrifice a creature",
+            ["Soulbond"] = "CR 702.95a: you may pair",
+            ["Myriad"] = "CR 702.116a: you may create a token copy attacking that player",
+            ["Graft"] = "CR 702.58a: you may move a +1/+1 counter",
+            ["Soulshift"] = "CR 702.46a: you may return a Spirit card",
+            ["Provoke"] = "CR 702.39a: you may have target creature untap and block it",
+            ["Extort"] = "CR 702.101a: you may pay {W/B}",
+            ["Recover"] = "CR 702.59a: you may pay its cost",
+            ["Ripple"] = "CR 702.60a: you may reveal the top cards",
+        };
+
     /// <summary>The other direction: no trigger a keyword built (evoke's
     /// sacrifice is mandatory, CR 702.74a) or a delayed trigger carries a
-    /// "you may", on any implemented card.</summary>
+    /// "you may", on any implemented card, except a keyword whose own rules
+    /// text says "you may" (<see cref="KeywordsWhoseRulesSayYouMay"/>).</summary>
     [Fact]
     public void NoKeywordOrDelayedTrigger_CarriesAYouMay()
     {
         var wrong = Repo.Search(null, implementedOnly: true, limit: int.MaxValue)
             .SelectMany(e => Triggers(e.Name)
                 .Where(t => !OptionalTriggerBinder.IsForAPrintedLine(t) && t.OptionalPrompt is not null)
+                .Where(t => t.KeywordName is null || !KeywordsWhoseRulesSayYouMay.ContainsKey(t.KeywordName))
                 .Select(t => $"{e.Name}: {t.KeywordName ?? "delayed"}"))
             .ToList();
-        wrong.Should().BeEmpty("a keyword's or a delayed trigger is not a printed \"you may\"");
+        wrong.Should().BeEmpty("a keyword's or a delayed trigger is not a printed \"you may\", unless the keyword's own rules say \"you may\"");
+    }
+
+    /// <summary>#4238 — modular's trigger is optional by the keyword's rules
+    /// (CR 702.43a): it carries the prompt, so the person is asked.</summary>
+    [Fact]
+    public void ModularsTrigger_CarriesItsKeywordsYouMay()
+    {
+        var modular = Triggers("Arcbound Ravager").Where(t => t.KeywordName == "Modular").ToList();
+        modular.Should().NotBeEmpty();
+        modular.Should().OnlyContain(t => t.OptionalPrompt != null);
     }
 
     /// <summary>For each card the binder covers, exactly the triggers built

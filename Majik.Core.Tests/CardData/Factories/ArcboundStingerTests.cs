@@ -82,7 +82,7 @@ public class ArcboundStingerTests
         stinger.SetZone(ZoneType.Graveyard);
 
         var modular = stinger.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in modular.Effects) e.Execute();
+        Majik.Core.Tests.Keywords.ModularTests.ResolveOnFirstArtifactCreature(modular);
 
         bestowee.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
             "the single Modular-1 counter moves to the bestowee");

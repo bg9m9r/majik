@@ -232,7 +232,7 @@ public class ArcboundRavagerTests
 
         // Resolve the Modular death trigger.
         var modular = ravager.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in modular.Effects) e.Execute();
+        Majik.Core.Tests.Keywords.ModularTests.ResolveOnFirstArtifactCreature(modular);
 
         bestowee.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3,
             "all 3 counters from Arcbound Ravager move to the chosen artifact creature");
@@ -256,7 +256,7 @@ public class ArcboundRavagerTests
         ravager.SetZone(ZoneType.Graveyard);
 
         var modular = ravager.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in modular.Effects) e.Execute();
+        Majik.Core.Tests.Keywords.ModularTests.ResolveOnFirstArtifactCreature(modular);
 
         ravager.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
             "no target — counters remain on the graveyard object");
@@ -282,7 +282,7 @@ public class ArcboundRavagerTests
         ravager.SetZone(ZoneType.Graveyard);
 
         var modular = ravager.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in modular.Effects) e.Execute();
+        Majik.Core.Tests.Keywords.ModularTests.ResolveOnFirstArtifactCreature(modular);
 
         bestowee.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0,
             "no counters to move — bestowee is unchanged");

@@ -105,7 +105,9 @@ public static class Proliferate
             chosen = ProliferatePolicy.Choose(controller, candidates);
         }
 
-        Apply(chosen, replacements ?? controller.Replacements, eventBus ?? controller.AttachedEventBus);
+        // #4187 — the game the effect resolves in, else what the card was built with.
+        Apply(chosen, ResolvingGame.Replacements(ctx, replacements) ?? controller.Replacements,
+            ResolvingGame.EventBus(ctx, eventBus) ?? controller.AttachedEventBus);
         return chosen;
     }
 
