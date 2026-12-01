@@ -154,7 +154,7 @@ public static class FaerieMacabreFactory
                         .SelectMany(p => p.Zones.Graveyard.GetCards())
                         .Cast<object>()
                         .ToList()),
-            });
+            }) { ExilesGraveyardCards = true };
 
         card.AddAbility(exileAbility);
 

@@ -9,7 +9,9 @@ namespace Majik.Core.Abilities;
 /// itself says otherwise; for an activated ability the cost says so: "Discard
 /// this card" (cycling, typecycling, channel, Faerie Macabre; CR 702.29a,
 /// 207.2c) works from its owner's hand, and "Exile this card from your
-/// graveyard" works from its owner's graveyard. The costs themselves can only
+/// graveyard" works from its owner's graveyard; an ability whose cost does not
+/// say so declares its zone (<see cref="ActivatedAbility.ActivatedFrom"/>:
+/// unearth, CR 702.84a). The costs themselves can only
 /// be paid from that zone; this names the zone so the priority offer and the
 /// command translation look in the right place.
 /// </summary>

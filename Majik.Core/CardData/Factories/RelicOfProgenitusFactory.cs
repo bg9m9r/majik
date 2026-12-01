@@ -121,7 +121,7 @@ public static class RelicOfProgenitusFactory
                     MinTargets: 1,
                     MaxTargets: 1,
                     LegalCandidates: Array.Empty<object>()),
-            });
+            }) { ExilesGraveyardCards = true };
 
         relic.AddAbility(tapAbility);
 
@@ -185,7 +185,7 @@ public static class RelicOfProgenitusFactory
                 new ManaCostCost("{1}"),
                 AdditionalCost.Sacrifice(relic), // models the self-exile cost; zone move in effect closure
             },
-            effects: new IEffect[] { sweepEffect });
+            effects: new IEffect[] { sweepEffect }) { ExilesGraveyardCards = true };
 
         relic.AddAbility(sweepAbility);
 

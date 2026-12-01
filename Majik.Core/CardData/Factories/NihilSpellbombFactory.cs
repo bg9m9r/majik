@@ -165,7 +165,7 @@ public static class NihilSpellbombFactory
                     MinTargets: 1,
                     MaxTargets: 1,
                     LegalCandidates: Array.Empty<object>()),
-            });
+            }) { ExilesGraveyardCards = true };
 
         spellbomb.AddAbility(exileAbility);
 

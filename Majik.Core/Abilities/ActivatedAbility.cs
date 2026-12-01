@@ -237,6 +237,15 @@ public class ActivatedAbility : IActivatedAbility
     /// </summary>
     public Func<GameContext, bool>? WouldChangeSomething { get; init; }
 
+    /// <summary>
+    /// #4219 — graveyard hate: the ability's only effect exiles cards from
+    /// graveyards (Relic of Progenitus, Tormod's Crypt, Nihil Spellbomb). Not a
+    /// rule; the bots hold such an ability until there is a graveyard threat
+    /// (<see cref="Majik.Core.Players.Agents.GraveyardHateActivationPolicy"/>).
+    /// Preserved across <see cref="RebindTo"/>.
+    /// </summary>
+    public bool ExilesGraveyardCards { get; init; }
+
     public ActivatedAbility(
         object source,
         Player controller,
@@ -360,7 +369,11 @@ public class ActivatedAbility : IActivatedAbility
             // CR 601.2d — a re-sourced copy still deals the same divided damage;
             // the chosen split is re-announced per activation, so only the
             // declarative SPEC carries over (not the per-activation _chosenDamageDivision).
-            damageDivision: DamageDivision);
+            damageDivision: DamageDivision)
+        {
+            ExilesGraveyardCards = ExilesGraveyardCards,
+            ActivatedFrom = ActivatedFrom,
+        };
 
     /// <summary>
     /// Store the targets chosen by the activating player's agent. Called by

@@ -260,7 +260,7 @@ public static class SqueeDubiousMonarchFactory
             source: card,
             controller: owner,
             costs: new ICost[] { new ManaCostCost(ReanimationManaCost) },
-            effects: new IEffect[] { activatedEffect });
+            effects: new IEffect[] { activatedEffect }) { ActivatedFrom = Majik.Core.Zones.ZoneType.Graveyard };
 
         card.AddAbility(activatedAbility);
 
