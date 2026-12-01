@@ -15,6 +15,11 @@ namespace Majik.Core.Players.Agents;
 /// card is worth more than one turn's spare mana). An ability: pay up to {2}.</item>
 /// <item>A permanent sacrificed (echo, Stasis, Gateway Plaza): pay to keep a
 /// land, or a permanent whose mana value plus one is at least the mana asked.</item>
+/// <item>A permanent kept by discarding a card (Solitary Confinement): discard
+/// while the hand has a card, as the card is built to be kept that way.</item>
+/// <item>Life lost unless a card is discarded (Painful Quandary): discard when
+/// the hand has two or more cards, or when the loss would take the bot below
+/// 10 life; otherwise keep the last card and lose the life.</item>
 /// <item>An opponent's benefit (Esper Sentinel's draw): pay {1} or less.</item>
 /// <item>A benefit forgone ("you may pay ... If you do"): the effect's intent
 /// decides, as before (an upside intent pays, a cost-to-decline does not).</item>
@@ -33,6 +38,10 @@ public static class PaymentOfferPolicy
         var nonLife = offer.OtherCosts.Any(c => c is not Majik.Core.Costs.PayLifeCost);
         // Other parts the bot is willing to pay outside a lost game.
         var hasOther = nonLife || (life > 0 && offer.Payer.LifeTotal - life < 10);
+        // The non-mana part is only discards (Solitary Confinement, Painful Quandary).
+        var discards = offer.OtherCosts.Count(c => c is Majik.Core.Costs.IChooseCardToDiscardCost);
+        var onlyDiscards = discards > 0 && discards == offer.OtherCosts.Count;
+        var hand = offer.Payer.Zones.Hand.Count;
 
         switch (offer.IfUnpaid)
         {
@@ -46,6 +55,9 @@ public static class PaymentOfferPolicy
                 return mana <= 2;
 
             case UnpaidConsequence.SacrificePermanent:
+                // A permanent kept by a discard: keep it while the hand pays.
+                if (onlyDiscards && offer.AtStake is ICard kept)
+                    return hand >= discards && mana <= ManaValue(kept) + 1;
                 if (hasOther) return false;
                 if (offer.AtStake is Land) return true;
                 if (offer.AtStake is ICard permanent)
@@ -56,10 +68,13 @@ public static class PaymentOfferPolicy
                 return !hasOther && mana <= 1;
 
             case UnpaidConsequence.LoseLife:
-                // A card or a little mana rather than a chunk of life; never
-                // more life than the loss it avoids.
-                if (offer.AtStake is not int lost || (life > 0 && life >= lost)) return false;
-                return mana <= 2 && (lost >= 4 || offer.Payer.LifeTotal - lost < 10);
+                // Life against hand: never more life than the loss it avoids;
+                // a discard while the hand can spare a card, or when the loss
+                // would take the bot below 10 life.
+                if (offer.AtStake is not int lost || (life > 0 && life >= lost) || mana > 2) return false;
+                if (offer.Payer.LifeTotal - lost < 10) return true;
+                if (onlyDiscards) return hand > discards && lost >= 3;
+                return !nonLife && lost >= 4;
 
             case UnpaidConsequence.ForgoBenefit:
             default:
