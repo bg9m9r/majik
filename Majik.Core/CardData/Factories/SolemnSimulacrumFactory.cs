@@ -108,7 +108,8 @@ public static class SolemnSimulacrumFactory
             controller: owner,
             condition: Triggers.OnEnterBattlefieldSelf(card),
             effects: new IEffect[] { etbEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield },
+            optionalPrompt: new OptionalTriggerPrompt("Solemn Simulacrum: search your library for a basic land card?", BotIntent.Tutor));
 
         card.AddAbility(etbTrigger);
         triggers?.RegisterTriggeredAbility(etbTrigger);
@@ -133,7 +134,8 @@ public static class SolemnSimulacrumFactory
             controller: owner,
             condition: Triggers.OnDies(card),
             effects: new IEffect[] { diesEffect },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard },
+            optionalPrompt: new OptionalTriggerPrompt("Solemn Simulacrum: draw a card?", BotIntent.Draw));
 
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);
@@ -153,7 +155,7 @@ public static class SolemnSimulacrumFactory
         bool IsBasicLand(ICard c) =>
             c.HasType(CardType.Land) && c.HasSupertype(CardSupertype.Basic);
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(player);
+        var agent = ctx.AgentFor(player);
 
         var candidates = player.Zones.Library.GetCards().Where(IsBasicLand).ToList();
         ICard? pick = null;

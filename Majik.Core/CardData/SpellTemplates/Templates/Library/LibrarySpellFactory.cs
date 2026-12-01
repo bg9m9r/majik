@@ -93,7 +93,7 @@ internal static class LibrarySpellFactory
             // Consult the registered agent when available; fall back to the
             // pre-agent default (all-to-graveyard) when none is registered.
             // TODO: remove sync-over-async once IEffect.Execute becomes async.
-            var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+            var agent = ctx.AgentFor(caster);
             SurveilAction.SurveilDecision decision;
             if (agent != null)
             {
@@ -119,7 +119,7 @@ internal static class LibrarySpellFactory
                 // Consult the registered agent when available; fall back to the
                 // pre-agent default (all-to-bottom) when none is registered.
                 // TODO: remove sync-over-async once IEffect.Execute becomes async.
-                var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+                var agent = ctx.AgentFor(caster);
                 ScryAction.ScryDecision decision;
                 if (agent != null)
                 {

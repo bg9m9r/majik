@@ -58,7 +58,7 @@ public sealed class PayLifeOrEntersTappedReplacement : IReplacementEffect<ZoneMo
         // CR 119.4 — a player can pay life only up to their life total.
         if (controller is null || !Majik.Core.Rules.LifePayment.CanPay(controller, _life)) return intent with { EntersTapped = true };
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
         if (agent is null) return intent with { EntersTapped = true };
 
         bool pay;

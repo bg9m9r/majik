@@ -90,7 +90,7 @@ public static class GrimTutorFactory
                         // kindLabel ("any card") is the prompt string
                         // surfaced to the agent so policies can score /
                         // filter on oracle wording.
-                        var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+                        var agent = ctx.AgentFor(caster);
                         ICard? pick = agent != null
                             ? (await agent.ChooseLibraryPickAsync(ctx: ctx.Game,
                                 candidates,

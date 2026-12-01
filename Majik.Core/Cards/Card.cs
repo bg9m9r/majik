@@ -62,8 +62,8 @@ public class Card : ICard
     /// (CR 709.4b); otherwise the printed cost.</summary>
     public string ManaCost => _castFace?.ManaCostText ?? _splitCombinedCost?.Text ?? _printedManaCost;
 
-    private readonly string _printedManaCost;
-    private readonly ValueObjects.ManaCost _printedManaCostValue;
+    private string _printedManaCost;
+    private ValueObjects.ManaCost _printedManaCostValue;
 
     // CR 709.3a / 709.4d / 715.3b — the face this card is being cast as, set
     // by SpellCastFlow when the cast begins and cleared when the card leaves
@@ -2451,6 +2451,44 @@ public class Card : ICard
         // CR 613 — see AddAbility: revoking a granted marker must re-seed.
         if (removed && this is Permanent p) p.ActiveEffects?.BumpGeneration();
         return removed;
+    }
+
+    /// <summary>
+    /// #3840 — set the printed mana cost (CR 202.1) from the card data after a
+    /// factory built the card with its own. Everything that reads the cost
+    /// (<see cref="ManaCost"/>, <see cref="ManaCostValue"/>, and through them
+    /// cost reductions and colour, CR 105.2) sees the printed one.
+    /// </summary>
+    internal void SetPrintedManaCost(string manaCost)
+    {
+        _printedManaCost = manaCost ?? "";
+        _printedManaCostValue = ValueObjects.ManaCost.Parse(_printedManaCost);
+        if (this is Permanent p) p.ActiveEffects?.BumpGeneration();
+    }
+
+    /// <summary>#3840 — remove a card type a factory gave the card that it
+    /// does not print (CR 205.2a).</summary>
+    internal void RemoveCardType(CardType type)
+    {
+        if (_cardTypes.Remove(type) && this is Permanent p) p.ActiveEffects?.BumpGeneration();
+    }
+
+    /// <summary>#3840 — replace the printed supertypes (CR 205.4) with the
+    /// card data's.</summary>
+    internal void SetPrintedSupertypes(IEnumerable<CardSupertype> supertypes)
+    {
+        _supertypes.Clear();
+        _supertypes.AddRange(supertypes.Distinct());
+        if (this is Permanent p) p.ActiveEffects?.BumpGeneration();
+    }
+
+    /// <summary>#3840 — replace the printed subtypes (CR 205.3) with the
+    /// card data's.</summary>
+    internal void SetPrintedSubtypes(IEnumerable<CardSubtype> subtypes)
+    {
+        _subtypes.Clear();
+        _subtypes.AddRange(subtypes.Distinct());
+        if (this is Permanent p) p.ActiveEffects?.BumpGeneration();
     }
 
     /// <summary>

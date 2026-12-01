@@ -111,6 +111,12 @@ public static class DetentionSphereFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
+        // CR 603.5 — "you may exile target …": the enters trigger (the one
+        // with a target; the leaves trigger has none) asks as it resolves (#4141).
+        foreach (var etb in card.Abilities.OfType<TriggeredAbility>().Where(t => t.TargetRequests.Count > 0))
+            etb.MakeOptional(new OptionalTriggerPrompt(
+                "Detention Sphere: exile the target permanent and all others with its name?", BotIntent.Removal));
+
         // The declarative exile_until_leaves verb (detention-sphere.json,
         // sameNameGroup + optional) already attached BOTH linked triggered
         // abilities (ETB same-name sweep + LTB return-all) to the card shape at

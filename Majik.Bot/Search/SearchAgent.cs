@@ -593,6 +593,11 @@ public sealed class SearchAgent : IPlayerAgent
         GameContext ctx, ManaCost cost, CancellationToken ct = default)
         => _fallback.ChooseManaSourcesAsync(ctx, cost, ct);
 
+    // #4249 — the subject carries the spend context the payment uses.
+    public Task<ManaPayment> ChooseManaSourcesForAsync(
+        GameContext ctx, ManaCost cost, ManaPaymentSubject subject, CancellationToken ct = default)
+        => _fallback.ChooseManaSourcesForAsync(ctx, cost, subject, ct);
+
     public Task<ScryAction.ScryDecision> ChooseScryDecisionAsync(
         GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default)
         => _fallback.ChooseScryDecisionAsync(ctx, peeked, ct);

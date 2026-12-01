@@ -159,9 +159,9 @@ public static class AnnihilatorFactory
                     // sacrifice with the correct sacrificing-player /
                     // nontoken context. Without a bus, fall back to the
                     // bare (publish-nothing) overload — legacy posture.
-                    if (eventBus != null)
+                    if (ResolvingGame.EventBus(ctx, eventBus) is { } busInPlay)
                     {
-                        Fx.Sacrifice(pick, victim, eventBus);
+                        Fx.Sacrifice(pick, victim, busInPlay);
                     }
                     else
                     {

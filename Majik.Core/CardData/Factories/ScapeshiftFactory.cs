@@ -228,7 +228,7 @@ public static class ScapeshiftFactory
         {
             new Effect($"{CardName}: agent sacrifices any number of lands, tutors that many.", async ctx =>
             {
-                var agent = ctx.Agent ?? Majik.Core.Players.Agents.AgentRegistry.Get(caster);
+                var agent = ctx.AgentFor(caster);
 
                 // ---- 1. Sacrifice phase (CR 701.16 + CR 119.x) ------------
                 var candidates = caster.Zones.Battlefield.GetCards()

@@ -165,7 +165,7 @@ public static class NarsetParterOfVeilsFactory
         // subset; optional (the "may"). Deterministic first-eligible fallback
         // when no agent is registered.
         ICard? picked = null;
-        var agent = ctx.Agent ?? AgentRegistry.Get(owner);
+        var agent = ctx.AgentFor(owner);
         if (agent != null)
         {
             picked = await agent.ChooseFromRevealedAsync(

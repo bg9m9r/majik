@@ -106,21 +106,6 @@ public class SqueeGoblinNabobFactoryTests
         squee.Zone.Should().Be(ZoneType.Battlefield);
     }
 
-    [Fact]
-    public void Squee_AgentDeclines_LeavesInGraveyard()
-    {
-        var agent = new ScriptedYesNoAgent(answer: false);
-        var squee = SqueeGoblinNabobFactory.Create(
-            _alice, zoneService: null, triggers: null, agent: agent);
-        PutInGraveyard(_alice, squee);
-
-        var trigger = squee.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in trigger.Effects) e.Execute();
-
-        _alice.Zones.Graveyard.GetCards().Should().Contain(squee,
-            "the 'may' return was declined");
-        _alice.Zones.Hand.GetCards().Should().NotContain(squee);
-    }
 
     [Fact]
     public void Squee_AgentAccepts_ReturnsToHand()

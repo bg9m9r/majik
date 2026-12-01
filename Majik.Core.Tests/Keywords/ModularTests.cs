@@ -35,16 +35,29 @@ public class ModularTests
     private readonly Player _alice = new("Alice", 20);
 
     private static Creature MakeModularBeast(string name, int n, Player owner,
-        ReplacementBus? replacements = null, TriggerManager? triggers = null,
-        IPlayerAgent? agent = null)
+        ReplacementBus? replacements = null, TriggerManager? triggers = null)
     {
         var c = new Creature(name, "{2}", 0, 0, subtypes: new[] { CardSubtype.Beast });
         c.AddCardType(CardType.Artifact);
         c.SetOwner(owner);
         c.SetController(owner);
         ModularFactory.Build(c, n, effects: null, replacements: replacements,
-            triggers: triggers, agent: agent);
+            triggers: triggers);
         return c;
+    }
+
+    /// <summary>Resolve a modular death trigger as a game would: its target
+    /// (the first artifact creature on its controller's battlefield, if any)
+    /// is chosen as it is put on the stack (CR 603.3d), and the "you may" is
+    /// asked of <paramref name="agent"/> as it resolves (CR 603.5; none
+    /// takes it).</summary>
+    internal static void ResolveOnFirstArtifactCreature(TriggeredAbility modular, IPlayerAgent? agent = null)
+    {
+        var target = modular.Controller.Zones.Battlefield.GetCards().OfType<Creature>()
+            .FirstOrDefault(c => !ReferenceEquals(c, modular.Source) && c.HasType(CardType.Artifact));
+        if (target is null) return; // CR 603.3d — no legal target: removed from the stack.
+        modular.SetChosenTargets(new[] { new object[] { target } });
+        modular.ResolveAsync(agent, null).AsTask().GetAwaiter().GetResult();
     }
 
     private static void PutOnBattlefield(Player owner, Permanent perm)
@@ -170,7 +183,7 @@ public class ModularTests
         beast.SetZone(ZoneType.Graveyard);
 
         var modular = beast.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in modular.Effects) e.Execute();
+        ResolveOnFirstArtifactCreature(modular);
 
         bestowee.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3,
             "all counters move to the chosen artifact creature");
@@ -192,7 +205,7 @@ public class ModularTests
         beast.SetZone(ZoneType.Graveyard);
 
         var modular = beast.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in modular.Effects) e.Execute();
+        ResolveOnFirstArtifactCreature(modular);
 
         bestowee.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0,
             "no counters to move — bestowee is unchanged");
@@ -211,7 +224,7 @@ public class ModularTests
         beast.SetZone(ZoneType.Graveyard);
 
         var modular = beast.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in modular.Effects) e.Execute();
+        ResolveOnFirstArtifactCreature(modular);
 
         beast.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
             "no target → counters stay on the graveyard object");
@@ -227,7 +240,7 @@ public class ModularTests
         var agent = new ScriptedAgent();
         agent.QueueYesNo(true);
 
-        var beast = MakeModularBeast("Modular Test", n: 1, _alice, agent: agent);
+        var beast = MakeModularBeast("Modular Test", n: 1, _alice);
         PutOnBattlefield(_alice, beast);
         ModularFactory.MarkEntersWithCounters(beast, 1);
 
@@ -238,7 +251,7 @@ public class ModularTests
         beast.SetZone(ZoneType.Graveyard);
 
         var modular = beast.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in modular.Effects) e.Execute();
+        ResolveOnFirstArtifactCreature(modular, agent);
 
         bestowee.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
             "agent said yes — counter moves to bestowee");
@@ -250,7 +263,7 @@ public class ModularTests
         var agent = new ScriptedAgent();
         agent.QueueYesNo(false);
 
-        var beast = MakeModularBeast("Modular Test", n: 1, _alice, agent: agent);
+        var beast = MakeModularBeast("Modular Test", n: 1, _alice);
         PutOnBattlefield(_alice, beast);
         ModularFactory.MarkEntersWithCounters(beast, 1);
 
@@ -261,7 +274,7 @@ public class ModularTests
         beast.SetZone(ZoneType.Graveyard);
 
         var modular = beast.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in modular.Effects) e.Execute();
+        ResolveOnFirstArtifactCreature(modular, agent);
 
         bestowee.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0,
             "agent declined — bestowee unchanged");
@@ -275,7 +288,7 @@ public class ModularTests
         // Default IPlayerAgent.ChooseYesNoAsync returns true for
         // CardAdvantage. The null-agent path in ModularFactory likewise
         // auto-accepts (legacy posture). Verify the bestowal lands.
-        var beast = MakeModularBeast("Modular Test", n: 1, _alice, agent: null);
+        var beast = MakeModularBeast("Modular Test", n: 1, _alice);
         PutOnBattlefield(_alice, beast);
         ModularFactory.MarkEntersWithCounters(beast, 1);
 
@@ -286,7 +299,7 @@ public class ModularTests
         beast.SetZone(ZoneType.Graveyard);
 
         var modular = beast.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in modular.Effects) e.Execute();
+        ResolveOnFirstArtifactCreature(modular);
 
         bestowee.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
             "null-agent path auto-accepts (matches CardAdvantage default = yes)");
@@ -320,7 +333,7 @@ public class ModularTests
         foreach (var beast in new[] { first, second })
         {
             var modular = beast.Abilities.OfType<TriggeredAbility>().Single();
-            foreach (var e in modular.Effects) e.Execute();
+            ResolveOnFirstArtifactCreature(modular);
         }
 
         recipient.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(5,

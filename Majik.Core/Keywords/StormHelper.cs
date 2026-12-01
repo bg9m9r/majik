@@ -113,17 +113,18 @@ public static class StormHelper
             return true;
         });
 
-        var copyEffect = new Effect(
+        var copyEffect = Effect.WithContext(
             $"Storm — copy this spell for each other spell cast this turn (CR 702.40)",
-            () =>
+            ctx =>
             {
                 if (capturedSpell == null) return;
                 if (capturedStormCount <= 0) return;
-                if (stack == null) return;
+                var stackInPlay = ResolvingGame.Stack(ctx, stack);
+                if (stackInPlay == null) return;
 
                 for (var i = 0; i < capturedStormCount; i++)
                 {
-                    SpellCopier.PushCopyOfTopSpell(stack, capturedSpell);
+                    SpellCopier.PushCopyOfTopSpell(stackInPlay, capturedSpell);
                 }
             });
 

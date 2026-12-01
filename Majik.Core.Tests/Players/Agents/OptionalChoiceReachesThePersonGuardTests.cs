@@ -94,16 +94,16 @@ public sealed class OptionalChoiceReachesThePersonGuardTests
     }
 
     /// <summary>
-    /// The class behind Vexing Devil and Browbeat (review of #4190): in a file
-    /// that asks a "you may", an agent taken as <c>ctx.Agent ?? AgentRegistry.Get(p)</c>
-    /// is the resolving controller's agent whenever <c>ctx.Agent</c> is set,
-    /// so another player's choice ("any opponent may") went to the controller's
-    /// seat. Such files take the chooser's agent with
-    /// <c>ResolutionContext.AgentFor(chooser)</c>.
+    /// The class behind Vexing Devil and Browbeat (review of #4190): an agent
+    /// taken as <c>ctx.Agent ?? AgentRegistry.Get(p)</c> is the resolving
+    /// controller's agent whenever <c>ctx.Agent</c> is set, so another
+    /// player's choice ("any opponent may", "its owner puts", a search by the
+    /// target's controller) went to the controller's seat. Engine code takes
+    /// the chooser's agent with <c>ResolutionContext.AgentFor(chooser)</c>, in
+    /// every file (#4195 widened the scan from the files that ask a "you may").
     /// </summary>
     internal static IEnumerable<Site> ScanResolvingAgentFallback(string source, string file)
     {
-        if (!source.Contains("ChooseOptionalAsync(", StringComparison.Ordinal)) yield break;
         var root = CSharpSyntaxTree.ParseText(source).GetRoot();
         foreach (var coalesce in root.DescendantNodes().OfType<BinaryExpressionSyntax>()
                      .Where(b => b.IsKind(SyntaxKind.CoalesceExpression)))
@@ -140,7 +140,7 @@ public sealed class OptionalChoiceReachesThePersonGuardTests
     [InlineData("var a = AgentRegistry.Get(opp);", 0)]
     public void TheSeatScan_FindsTheResolvingAgentFallback(string statement, int expected)
     {
-        var source = $"class C {{ async void M() {{ {statement} await a.ChooseOptionalAsync(q, i, n); }} }}";
+        var source = $"class C {{ async void M() {{ {statement} await a.ChooseAsync(g, r); }} }}";
         ScanResolvingAgentFallback(source, "C.cs").Should().HaveCount(expected);
     }
 
