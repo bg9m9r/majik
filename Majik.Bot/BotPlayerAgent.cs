@@ -344,11 +344,12 @@ public sealed class BotPlayerAgent : IPlayerAgent
 
     /// <summary>Whether <paramref name="cost"/> can be paid now: the floating
     /// pool, auto-pay (which pays hybrid pips, #3718), or (for a Phyrexian
-    /// cost) named sources.</summary>
-    internal static bool CanPay(Player self, ManaCost cost) =>
-        self.ManaPool.CanPay(cost)
-        || Resolver(self).TryAutoSelectSources(self, cost, out _)
-        || Resolver(self).TrySelectSourcesAllowing(self, cost, MadeToBeSpent, out _)
+    /// cost) named sources. With <paramref name="spend"/>, only mana that cost
+    /// may be paid with counts (CR 106.4: a restricted source's mana, #4259).</summary>
+    internal static bool CanPay(Player self, ManaCost cost, Majik.Core.Mana.ManaSpendContext? spend = null) =>
+        (spend is { } s ? self.SpendablePool(s) : self.ManaPool).CanPay(cost)
+        || Resolver(self).TryAutoSelectSources(self, cost, out _, exclude: null, spend)
+        || Resolver(self).TrySelectSourcesAllowing(self, cost, MadeToBeSpent, out _, exclude: null, spend)
         || (cost.PhyrexianPips.Count > 0 && SourcesThatPay(self, cost) is not null);
 
     private static Majik.Core.Effects.ContinuousEffectsService? Layers(Player self) =>

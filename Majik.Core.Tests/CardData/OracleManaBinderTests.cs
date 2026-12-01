@@ -373,7 +373,7 @@ public class OracleManaBinderTests
         var restricted = abilities.Single(a => a.SpendRestriction != null);
         restricted.ManaGenerated.Should().Be(ManaCost.Parse("GG"),
             "the double-mana ability produces two pips of the chosen color (green)");
-        restricted.SpendRestriction!.Description.Should().Be("land source ability");
+        restricted.SpendRestriction!.Description.Should().Be("abilities of land sources", "#4259: the printed sentence is read");
 
         var unrestricted = abilities.Single(a => a.SpendRestriction == null);
         unrestricted.ManaGenerated.Should().Be(ManaCost.Parse("G"),
