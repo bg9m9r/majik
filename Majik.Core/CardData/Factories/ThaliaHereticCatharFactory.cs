@@ -69,6 +69,18 @@ public static class ThaliaHereticCatharFactory
     public static Creature Create(Player owner)
         => Create(owner, replacementBus: null, eventBus: null);
 
+    /// <summary>The real game's build (#4006): the replacement effects of this permanent's static abilities are held on the game's bus while it is on the battlefield (CR 611.3a, 614).</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsWhileOnBattlefield(bus =>
+        {
+            var card = Create(ctx.Owner, replacementBus: null, eventBus: null);
+            bus.Register(new ThaliaHereticCatharEntersTappedEffect(card, bus, eventBus: null).Replacement);
+            return card;
+        });
+    }
+
     /// <summary>
     /// Construct a fully-wired Thalia, Heretic Cathar with the opponent
     /// enters-tapped replacement lifecycle attached against
@@ -80,7 +92,7 @@ public static class ThaliaHereticCatharFactory
     /// replacement simply won't activate.</param>
     /// <param name="eventBus">Event bus for ETB/LTB tracking. May be null —
     /// the lifecycle will still sync once on Attach.</param>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         ReplacementBus? replacementBus,
         IEventBus? eventBus)

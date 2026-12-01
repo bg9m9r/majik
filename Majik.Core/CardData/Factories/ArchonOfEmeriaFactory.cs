@@ -74,6 +74,18 @@ public static class ArchonOfEmeriaFactory
     public static Creature Create(Player owner)
         => Create(owner, replacementBus: null, eventBus: null, allPlayersResolver: null);
 
+    /// <summary>The real game's build (#4006): the replacement effects of this permanent's static abilities are held on the game's bus while it is on the battlefield (CR 611.3a, 614).</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsWhileOnBattlefield(bus =>
+        {
+            var card = Create(ctx.Owner, replacementBus: null, eventBus: null, allPlayersResolver: null);
+            bus.Register(new ArchonOfEmeriaLandsEnterTappedEffect(card, bus, eventBus: null).Replacement);
+            return card;
+        });
+    }
+
     /// <summary>
     /// Construct a fully-wired Archon of Emeria with both static lifecycles
     /// attached.
@@ -88,7 +100,7 @@ public static class ArchonOfEmeriaFactory
     /// <param name="allPlayersResolver">Returns every player in the game
     /// (Archon's controller included — the cast cap is symmetric, CR 109.5).
     /// May be null — the cast cap simply won't activate.</param>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         ReplacementBus? replacementBus,
         IEventBus? eventBus,

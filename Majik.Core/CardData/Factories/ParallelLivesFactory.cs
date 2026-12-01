@@ -29,7 +29,14 @@ public static class ParallelLivesFactory
     public static Enchantment Create(Player owner)
         => Create(owner, replacements: null);
 
-    public static Enchantment Create(Player owner, ReplacementBus? replacements)
+    /// <summary>The real game's build (#4006): the replacement effects of this permanent's static abilities are held on the game's bus while it is on the battlefield (CR 611.3a, 614).</summary>
+    public static Enchantment Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsWhileOnBattlefield(bus => Create(ctx.Owner, bus));
+    }
+
+    internal static Enchantment Create(Player owner, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -45,7 +52,7 @@ public static class ParallelLivesFactory
         {
             replacements.Register<TokenCreationIntent>(new TokenDoublerReplacement(
                 intent => card.Zone == Majik.Core.Zones.ZoneType.Battlefield
-                          && ReferenceEquals(intent.Controller, owner)));
+                          && ReferenceEquals(intent.Controller, card.Controller ?? owner)));
         }
 
         return card;

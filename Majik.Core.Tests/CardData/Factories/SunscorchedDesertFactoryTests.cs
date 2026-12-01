@@ -60,16 +60,15 @@ public class SunscorchedDesertFactoryTests
         d.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1);
     }
     // -----------------------------------------------------------------------
-    // Enters-tapped (CR 614.1c)
+    // Enters untapped: the printed card has no enters-tapped line
     // -----------------------------------------------------------------------
 
     /// <summary>
-    /// CR 614.1c — "Sunscorched Desert enters tapped." When the
-    /// EntersTappedReplacement is registered on the ReplacementBus, the
-    /// ZoneService.MoveCardTo path sets IsTapped on landing.
+    /// The printed Sunscorched Desert does not enter tapped; with the game's
+    /// bus it enters untapped (#4006 review).
     /// </summary>
     [Fact]
-    public void SunscorchedDesert_EntersTapped_WhenWiredThroughReplacementBus()
+    public void SunscorchedDesert_EntersUntapped_WithTheGamesBus()
     {
         var (zones, _, triggers, rep) = BuildEngine();
 
@@ -80,8 +79,7 @@ public class SunscorchedDesertFactoryTests
 
         zones.MoveCardTo(desert, ZoneType.Battlefield, controller: _alice);
 
-        desert.IsTapped.Should().BeTrue(
-            "CR 614.1c — Sunscorched Desert enters tapped");
+        desert.IsTapped.Should().BeFalse("the printed card has no enters-tapped line");
         desert.Zone.Should().Be(ZoneType.Battlefield);
     }
 
