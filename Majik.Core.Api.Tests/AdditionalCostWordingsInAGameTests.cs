@@ -18,22 +18,13 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public partial class FactorySpellsInAGameTests
 {
+    // #4216 — the wordings whose only cards are not implemented in full
+    // (Rite of Oblivion, Devour in Flames, Titan's Presence, Betrayer's
+    // Bargain, Kinsbaile Aspirant) are proved at engine level, without a cast:
+    // Majik.Core.Tests/Costs/PrintedAdditionalCostWordingsTests.
+
     private static int TappedLands(Table t) =>
         t.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Count(p => p.HasType(CardType.Land) && p.IsTapped);
-
-    // Rite of Oblivion: "sacrifice a nonland permanent. Exile target nonland permanent."
-    [Fact(Skip = "#4216: refused by #4156, the card is not implemented in full")]
-    public async Task RiteOfOblivion_SacrificesANonlandPermanent()
-    {
-        var alice = new Seat { Hand = ["Rite of Oblivion"], Battlefield = ["Memnite"], Lands = [CardSubtype.Plains, CardSubtype.Swamp] };
-        var bob = new Seat { Battlefield = ["Grizzly Bears"] };
-        var t = Build(alice, bob);
-
-        await Play(t, alice, bob, 1, 0, new Step(true, "Rite of Oblivion", () => true) { Targets = ["Grizzly Bears"] });
-
-        t.Find(t.Alice, "Memnite", ZoneType.Graveyard).Should().NotBeNull("Memnite paid the cost; a land is not a nonland permanent");
-        t.Find(t.Bob, "Grizzly Bears", ZoneType.Exile).Should().NotBeNull();
-    }
 
     // Bankrupt in Blood: "sacrifice two creatures. Draw three cards."
     [Fact]
@@ -68,20 +59,6 @@ public partial class FactorySpellsInAGameTests
         t.Find(t.Bob, "Grizzly Bears", ZoneType.Graveyard).Should().NotBeNull();
     }
 
-    // Devour in Flames: "return a land you control to its owner's hand. ... 5 damage."
-    [Fact(Skip = "#4216: refused by #4156, the card is not implemented in full")]
-    public async Task DevourInFlames_ReturnsALandToHand()
-    {
-        var alice = new Seat { Hand = ["Devour in Flames"], Lands = [CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Mountain] };
-        var bob = new Seat { Battlefield = ["Grizzly Bears"] };
-        var t = Build(alice, bob);
-
-        await Play(t, alice, bob, 1, 0, new Step(true, "Devour in Flames", () => true) { Targets = ["Grizzly Bears"] });
-
-        t.Find(t.Alice, "Mountain", ZoneType.Hand).Should().NotBeNull("a land was returned to pay the cost");
-        t.Find(t.Bob, "Grizzly Bears", ZoneType.Graveyard).Should().NotBeNull();
-    }
-
     // Magmatic Insight: "discard a land card. Draw two cards."
     [Fact]
     public async Task MagmaticInsight_DiscardsALandCard()
@@ -108,26 +85,6 @@ public partial class FactorySpellsInAGameTests
         var bears = (Creature)t.Find(t.Alice, "Grizzly Bears", ZoneType.Battlefield)!;
         bears.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(1);
         t.Find(t.Bob, "Memnite", ZoneType.Graveyard).Should().NotBeNull();
-    }
-
-    // Titan's Presence: "reveal a colorless creature card from your hand." Not
-    // castable without one.
-    [Fact(Skip = "#4216: refused by #4156, the card is not implemented in full")]
-    public async Task TitansPresence_NeedsAColorlessCreatureCardToReveal()
-    {
-        var lands = new[] { CardSubtype.Plains, CardSubtype.Plains, CardSubtype.Plains };
-        var bob = new Seat { Battlefield = ["Grizzly Bears"] };
-        var without = new Seat { Hand = ["Titan's Presence", "Grizzly Bears"], Lands = lands };
-        var t = Build(without, bob);
-        var cast = new Step(true, "Titan's Presence", () => true) { Targets = ["Grizzly Bears"], Expected = false };
-
-        (await Play(t, without, bob, 1, 0, cast)).Should().NotContain(cast, "a green creature card is not colorless (CR 601.2g)");
-
-        var with = new Seat { Hand = ["Titan's Presence", "Memnite"], Lands = lands };
-        var t2 = Build(with, bob);
-        await Play(t2, with, bob, 1, 0, new Step(true, "Titan's Presence", () => true) { Targets = ["Grizzly Bears"] });
-        t2.Find(t2.Alice, "Titan's Presence", ZoneType.Graveyard).Should().NotBeNull("cast with a colorless creature card to reveal");
-        t2.Find(t2.Alice, "Memnite", ZoneType.Hand).Should().NotBeNull("a revealed card stays in hand");
     }
 
     // Final Payment: "pay 5 life or sacrifice a creature or enchantment. Destroy target creature."
@@ -160,34 +117,6 @@ public partial class FactorySpellsInAGameTests
 
         t.Find(t.Alice, "Lightning Bolt", ZoneType.Graveyard).Should().NotBeNull("the discard was paid");
         t.Find(t.Alice, "Memnite", ZoneType.Graveyard).Should().NotBeNull("and the sacrifice");
-    }
-
-    // Betrayer's Bargain: "sacrifice a creature or enchantment or pay {2}."
-    // With nothing to sacrifice, the {2} joins the total cost and lands pay it.
-    [Fact(Skip = "#4216: refused by #4156, the card is not implemented in full")]
-    public async Task BetrayersBargain_PaysTheTwoWithLands_WhenNothingCanBeSacrificed()
-    {
-        var alice = new Seat { Hand = ["Betrayer's Bargain"], Lands = [CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Mountain] };
-        var bob = new Seat { Battlefield = ["Grizzly Bears"] };
-        var t = Build(alice, bob);
-
-        await Play(t, alice, bob, 1, 0, new Step(true, "Betrayer's Bargain", () => true) { Targets = ["Grizzly Bears"] });
-
-        t.Find(t.Bob, "Grizzly Bears", ZoneType.Battlefield).Should().BeNull("it was dealt 5 damage");
-        TappedLands(t).Should().Be(4, "{1}{R} plus the {2}");
-    }
-
-    // Kinsbaile Aspirant: "behold a Kithkin or pay {2}." No Kithkin: {W} + {2}.
-    [Fact(Skip = "#4216: refused by #4156, the card is not implemented in full")]
-    public async Task KinsbaileAspirant_PaysTwoMore_WithNoKithkinToBehold()
-    {
-        var alice = new Seat { Hand = ["Kinsbaile Aspirant"], Lands = [CardSubtype.Plains, CardSubtype.Plains, CardSubtype.Plains] };
-        var t = Build(alice, new Seat());
-
-        await Play(t, alice, new Seat(), 1, 0, new Step(true, "Kinsbaile Aspirant", () => true));
-
-        t.Find(t.Alice, "Kinsbaile Aspirant", ZoneType.Battlefield).Should().NotBeNull();
-        TappedLands(t).Should().Be(3);
     }
 
     // #4014 review — Silvergill Adept with no Merfolk: the {3} joins the total
