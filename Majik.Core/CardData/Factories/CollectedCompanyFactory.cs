@@ -156,7 +156,7 @@ public static class CollectedCompanyFactory
 
         // 3. Sequentially prompt for up to MaxPicks; agent may decline
         //    at any slot (null) per the printed "you may" / "up to" clause.
-        agent = ctx.Agent ?? agent ?? AgentRegistry.Get(caster);
+        agent = ctx.AgentFor(caster) ?? agent;
         var picks = new List<ICard>(MaxPicks);
         var alreadyPicked = new HashSet<ICard>();
 

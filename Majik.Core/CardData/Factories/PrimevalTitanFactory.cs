@@ -177,7 +177,7 @@ public static class PrimevalTitanFactory
         // Agent-driven path: two sequential single-land tutors. Each call
         // refilters the library so the agent never sees the previously
         // picked land in the candidate set.
-        var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+        var agent = ctx.AgentFor(caster);
         for (int slot = 0; slot < 2; slot++)
         {
             var candidates = caster.Zones.Library.GetCards()

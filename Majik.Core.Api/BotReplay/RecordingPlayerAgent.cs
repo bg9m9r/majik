@@ -125,6 +125,13 @@ public sealed class RecordingPlayerAgent : IPlayerAgent
             await _inner.ChooseManaSourcesAsync(ctx, cost, ct).ConfigureAwait(false),
             BotDecisionKind.ManaSources, BotDecisionCodec.EncodeManaSources).ConfigureAwait(false);
 
+    // #4249 — the subject carries the spend context the payment uses.
+    public async Task<ManaPayment> ChooseManaSourcesForAsync(
+        GameContext ctx, ManaCost cost, ManaPaymentSubject subject, CancellationToken ct = default)
+        => await RecordAsync(
+            await _inner.ChooseManaSourcesForAsync(ctx, cost, subject, ct).ConfigureAwait(false),
+            BotDecisionKind.ManaSources, BotDecisionCodec.EncodeManaSources).ConfigureAwait(false);
+
     public async Task<CombatPlan> DeclareAttackersAsync(
         GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
         => await RecordAsync(

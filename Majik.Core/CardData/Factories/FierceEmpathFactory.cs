@@ -126,7 +126,7 @@ public static class FierceEmpathFactory
             c.HasType(CardType.Creature)
             && ValueObjects.ManaCost.Parse(c.ManaCost).TotalValue >= MinManaValue;
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(player);
+        var agent = ctx.AgentFor(player);
 
         var candidates = player.Zones.Library.GetCards().Where(IsEligible).ToList();
         ICard? pick = null;

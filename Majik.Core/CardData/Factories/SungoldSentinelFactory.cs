@@ -263,7 +263,7 @@ public static class SungoldSentinelFactory
     private static async System.Threading.Tasks.ValueTask<ManaColor> ChooseColorAsync(
         Player controller, Majik.Core.Abilities.ResolutionContext ctx)
     {
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
         if (agent == null || ctx.Game == null) return ManaColor.White;
 
         var req = new ChoiceRequest(

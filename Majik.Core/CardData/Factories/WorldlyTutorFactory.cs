@@ -88,7 +88,7 @@ public static class WorldlyTutorFactory
                     // deterministic first-match fallback. The kindLabel is
                     // the prompt string surfaced to the agent so
                     // LibraryPickPolicy can score by oracle wording.
-                    var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+                    var agent = ctx.AgentFor(caster);
                     ICard? pick = agent != null
                         ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game,
                             candidates,

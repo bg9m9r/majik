@@ -174,7 +174,7 @@ public static class MemoryDelugeFactory
                     // taken (deterministic, matching Sleight of Hand). When
                     // fewer than two cards were peeked, all of them go to
                     // hand and there is nothing left to bottom.
-                    var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+                    var agent = ctx.AgentFor(caster);
                     var toHand = new List<ICard>(PutIntoHandCount);
                     for (var i = 0; i < PutIntoHandCount && peeked.Count > 0; i++)
                     {

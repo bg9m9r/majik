@@ -733,7 +733,7 @@ public static class ManlandBinder
                     var peeked = Majik.Core.Keywords.ScryAction.Peek(ctrl, n);
                     if (peeked.Count == 0) return;
 
-                    var agent = ctx.Agent ?? Majik.Core.Players.Agents.AgentRegistry.Get(ctrl);
+                    var agent = ctx.AgentFor(ctrl);
                     Majik.Core.Keywords.ScryAction.ScryDecision decision;
                     if (agent != null)
                     {
