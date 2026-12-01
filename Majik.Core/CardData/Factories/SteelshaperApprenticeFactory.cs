@@ -122,7 +122,7 @@ public static class SteelshaperApprenticeFactory
                 // deterministic first-match fallback (shape / dispatcher path).
                 var pick = await LibrarySearch.PromptOnlyAsync(
                     ResolutionContext.For(
-                        owner, ctx.Agent ?? AgentRegistry.Get(owner),
+                        owner, ctx.AgentFor(owner),
                         game: ctx.Game, chosenTargets: null, ctx.Ct),
                     owner, candidates, "Equipment card")
                     .ConfigureAwait(false);

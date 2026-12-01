@@ -167,7 +167,7 @@ public static class HarnessedLightningFactory
                             // v1 reuses it at resolve as the pragmatic
                             // "may pay X" prompt — see factory xmldoc
                             // "Deferred (v1 gaps)".
-                            var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                            var agent = ctx.AgentFor(controller);
                             int x;
                             if (agent != null)
                             {

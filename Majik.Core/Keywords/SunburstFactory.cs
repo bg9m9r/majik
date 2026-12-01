@@ -119,9 +119,9 @@ public static class SunburstFactory
         //    CR 702.44b — zero colored mana spent (null OR empty list)
         //    yields zero counters.
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Sunburst — enters with N counters (CR 702.44)",
-            () =>
+            ctx =>
             {
                 var colors = source.PendingCastColors;
                 var n = colors?.Count ?? 0;
@@ -135,7 +135,8 @@ public static class SunburstFactory
                     var counter = source.HasType(CardType.Creature)
                         ? CounterType.PlusOnePlusOne
                         : CounterType.Charge;
-                    CountersService.Add(source, counter, n, replacements);
+                    CountersService.Add(source, counter, n,
+                        ResolvingGame.Replacements(ctx, replacements), ResolvingGame.EventBus(ctx, null));
                 }
                 source.ClearPendingCastColors();
             });

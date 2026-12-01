@@ -196,7 +196,7 @@ public static class MishrasResearchDeskFactory
         Artifact card, Player owner, IEventBus? eventBus, IPlayerAgent? agent, ResolutionContext ctx)
     {
         var controller = card.Controller ?? owner;
-        agent = ctx.Agent ?? agent ?? AgentRegistry.Get(controller);
+        agent = ctx.AgentFor(controller) ?? agent;
 
         // CR 701.20 / CR 121.2 — exile the top two cards (or whatever's there
         // if the library is shorter). Snapshot the exiled cards in reveal

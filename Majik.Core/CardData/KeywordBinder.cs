@@ -86,6 +86,15 @@ public static class KeywordBinder
             if (kw.Printed.StartsWith("Protection from ", StringComparison.OrdinalIgnoreCase))
                 BindPrintedProtection(card, kw.Printed["Protection ".Length..]);
 
+            // #4218 — CR 702.83a: exalted is on any permanent (Cathedral of
+            // War is a land); its trigger reads the game's combat.
+            if (kw.Name.Equals("Exalted", StringComparison.OrdinalIgnoreCase)
+                && card is Permanent exaltedSource && !HasKeywordTrigger(card, kw.Name))
+            {
+                if (exaltedSource.Controller == null) exaltedSource.SetController(controller);
+                card.AddAbility(Exalted.Build(exaltedSource, controller));
+            }
+
             if (card is not Creature creature) continue;
             RemoveDeadKeywordTriggers(card, kw.Name, effects);
             if (HasKeywordTrigger(card, kw.Name)) continue;
@@ -100,6 +109,12 @@ public static class KeywordBinder
             {
                 if (creature.Controller == null) creature.SetController(controller);
                 card.AddAbility(ProwessFactory.Build(creature, effects));
+            }
+            else if (kw.Name.Equals("Battle cry", StringComparison.OrdinalIgnoreCase))
+            {
+                // #4218 — CR 702.91a: each other attacking creature +1/+0.
+                if (creature.Controller == null) creature.SetController(controller);
+                card.AddAbility(BattleCry.Build(creature, controller));
             }
             else if (kw.Name.Equals("Evoke", StringComparison.OrdinalIgnoreCase))
             {

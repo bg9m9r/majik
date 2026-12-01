@@ -277,7 +277,7 @@ public static class TypedCyclingFactory
             return null;
         }
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(owner);
+        var agent = ctx.AgentFor(owner);
         ICard? pick = agent != null
             ? await agent.ChooseLibraryPickAsync(
                     ctx: ctx.Game,
