@@ -103,6 +103,6 @@ public static class EchoFactory
             // at the FIRST qualifying upkeep, while it is unpaid + on the
             // battlefield.
             interveningIf: () => echoUnpaid && source.Zone == ZoneType.Battlefield,
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield }) { KeywordName = "Echo" };
     }
 }

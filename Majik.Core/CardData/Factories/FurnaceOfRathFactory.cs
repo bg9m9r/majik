@@ -61,6 +61,13 @@ public static class FurnaceOfRathFactory
     public static Enchantment Create(Player owner)
         => Create(owner, replacements: null);
 
+    /// <summary>The real game's build (#4006): the replacement effects of this permanent's static abilities are held on the game's bus while it is on the battlefield (CR 611.3a, 614).</summary>
+    public static Enchantment Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsWhileOnBattlefield(bus => Create(ctx.Owner, bus));
+    }
+
     /// <summary>
     /// Construct Furnace of Rath. When <paramref name="replacements"/>
     /// is supplied, the symmetric "double every damage intent" CR 614
@@ -68,7 +75,7 @@ public static class FurnaceOfRathFactory
     /// the battlefield. Without a bus only the structural shape is
     /// wired.
     /// </summary>
-    public static Enchantment Create(Player owner, ReplacementBus? replacements)
+    internal static Enchantment Create(Player owner, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 

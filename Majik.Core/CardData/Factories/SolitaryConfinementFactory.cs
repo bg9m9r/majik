@@ -66,13 +66,20 @@ public static class SolitaryConfinementFactory
     public static Enchantment Create(Player owner) =>
         Create(owner, eventBus: null, replacements: null, triggers: null);
 
+    /// <summary>The real game's build (#4006): the replacement effects of this permanent's static abilities are held on the game's bus while it is on the battlefield (CR 611.3a, 614).</summary>
+    public static Enchantment Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsWhileOnBattlefield(bus => Create(ctx.Owner, eventBus: null, bus, triggers: null));
+    }
+
     /// <summary>
     /// Fully wired build. <paramref name="replacements"/> backs the damage
     /// shield, <paramref name="triggers"/> the upkeep sacrifice-unless-discard,
     /// and <paramref name="eventBus"/> the shroud LTB teardown. Any may be null
     /// in shape paths (the corresponding clause is skipped).
     /// </summary>
-    public static Enchantment Create(
+    internal static Enchantment Create(
         Player owner,
         IEventBus? eventBus,
         ReplacementBus? replacements,

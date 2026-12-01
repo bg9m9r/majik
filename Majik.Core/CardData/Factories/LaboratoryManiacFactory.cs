@@ -92,6 +92,13 @@ public static class LaboratoryManiacFactory
     public static Creature Create(Player owner) =>
         Create(owner, replacements: null, opponents: null);
 
+    /// <summary>The real game's build (#4006): the replacement effects of this permanent's static abilities are held on the game's bus while it is on the battlefield (CR 611.3a, 614).</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsWhileOnBattlefield(bus => Create(ctx.Owner, bus, ctx.Services.Players()));
+    }
+
     /// <summary>
     /// Construct Laboratory Maniac with optional runtime services.
     /// When <paramref name="replacements"/> is supplied, a
@@ -101,7 +108,7 @@ public static class LaboratoryManiacFactory
     /// triggering the win marks every opponent as lost so the game's
     /// single-survivor gate declares the controller the winner.
     /// </summary>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         ReplacementBus? replacements,
         IReadOnlyList<Player>? opponents)

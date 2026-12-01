@@ -194,7 +194,8 @@ public static class SoulherderFactory
                     MinTargets: 0,
                     MaxTargets: 1,
                     LegalCandidates: Array.Empty<object>()),
-            });
+            },
+            optionalPrompt: new OptionalTriggerPrompt("Soulherder: exile the target creature, then return it?", BotIntent.None));
 
         card.AddAbility(flickerTrigger);
         triggers?.RegisterTriggeredAbility(flickerTrigger);

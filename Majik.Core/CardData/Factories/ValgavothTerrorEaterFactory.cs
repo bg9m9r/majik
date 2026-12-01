@@ -136,6 +136,13 @@ public static class ValgavothTerrorEaterFactory
     /// </summary>
     public static Creature Create(Player owner) => Create(owner, replacements: null).Card;
 
+    /// <summary>The real game's build (#4006): the replacement effects of this permanent's static abilities are held on the game's bus while it is on the battlefield (CR 611.3a, 614).</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsWhileOnBattlefield(bus => Create(ctx.Owner, bus).Card);
+    }
+
     /// <summary>
     /// Construct Valgavoth with an optional <see cref="ReplacementBus"/>. When
     /// supplied, the opponent-graveyard → exile replacement is registered on it
@@ -143,7 +150,7 @@ public static class ValgavothTerrorEaterFactory
     /// <see cref="ReplacementBus.Unregister{TIntent}"/> when Valgavoth leaves the
     /// battlefield (v1 — automatic leave-cleanup deferred).
     /// </summary>
-    public static (Creature Card, ValgavothExileReplacement? Replacement) Create(
+    internal static (Creature Card, ValgavothExileReplacement? Replacement) Create(
         Player owner,
         ReplacementBus? replacements)
     {

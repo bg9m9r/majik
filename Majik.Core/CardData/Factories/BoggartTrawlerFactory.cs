@@ -103,7 +103,11 @@ public static class BoggartTrawlerFactory
         // CR 711 / 712 — attach the MDFC face tracker so the printed
         // back-face name (Boggart Bog) is observable from the front-face
         // card object. Starts on the front face.
-        card.MdfcState = new MdfcState(CardName, BackName);
+        // CR 712.3, 712.4 — the land back face is played with no stack
+        // (MdfcCastFlow): without this descriptor it could not be played at
+        // all (#4006 review: the inventory's face check).
+        card.MdfcState = new MdfcState(CardName, BackName,
+            MdfcFace.Land(BackName, (landOwner, replacements) => BoggartBogFactory.Create(landOwner, replacements)));
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a.

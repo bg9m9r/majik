@@ -66,13 +66,20 @@ public static class AngrathsMaraudersFactory
     public static Creature Create(Player owner)
         => Create(owner, replacements: null);
 
+    /// <summary>The real game's build (#4006): the replacement effects of this permanent's static abilities are held on the game's bus while it is on the battlefield (CR 611.3a, 614).</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsWhileOnBattlefield(bus => Create(ctx.Owner, bus));
+    }
+
     /// <summary>
     /// Construct Angrath's Marauders. When <paramref name="replacements"/>
     /// is supplied, the asymmetric "double damage you deal to opponents
     /// or their permanents" CR 614 replacement is registered against
     /// it, gated on the Marauders being on the battlefield.
     /// </summary>
-    public static Creature Create(Player owner, ReplacementBus? replacements)
+    internal static Creature Create(Player owner, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
