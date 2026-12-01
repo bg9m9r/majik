@@ -114,6 +114,9 @@ public static class DwynenGiltLeafDaenFactory
         TriggerManager? triggers,
         Func<IReadOnlyList<Creature>>? attackingCreaturesSource)
     {
+        // #4218 — attackers are read from the game's combat as the trigger
+        // resolves (CR 508.1); the dispatcher builds the card with no source.
+        attackingCreaturesSource ??= Majik.Core.Combat.LiveCombat.AttackingCreatures;
         ArgumentNullException.ThrowIfNull(owner);
 
         // Base shape from the embedded JSON definition (Legendary Creature — Elf
