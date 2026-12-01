@@ -2,6 +2,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Domain.Exceptions;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Costs;
@@ -29,49 +30,45 @@ namespace Majik.Core.Costs;
 /// doesn't reference the exiled card, but the hook parallels the additional-cost
 /// sibling.
 /// </summary>
-public sealed class ExileLandCardFromGraveyardCost : ICost
+public sealed class ExileLandCardFromGraveyardCost : ICost, IChooseCardsCost
 {
     private ICard? _exiled;
 
-    /// <summary>The land card actually exiled once <see cref="Pay"/> has
-    /// succeeded. Null before payment.</summary>
     public ICard? Exiled => _exiled;
 
-    /// <inheritdoc/>
     public string Description => "exile a land card from your graveyard";
 
-    /// <inheritdoc/>
-    /// <remarks>
-    /// CR 602.1 — cost legality is checked at activation time. True when the
-    /// activating player's graveyard contains at least one card with the
-    /// Land card type (CR 305.1).
-    /// </remarks>
+    public int CardCount => 1;
+
+    public BotIntent ChoiceIntent => BotIntent.GraveyardExileCost;
+
+    /// <summary>The land card the player chose (CR 602.2b).</summary>
+    public IReadOnlyList<ICard>? ChosenCards { get; private set; }
+
+    public void ChooseCards(IReadOnlyList<ICard>? chosen) => ChosenCards = chosen;
+
+    public IReadOnlyList<ICard> EligibleCards(Player player) =>
+        player == null
+            ? Array.Empty<ICard>()
+            : GraveyardExileCostPolicy.LeastValuableFirst(
+                player.Zones.Graveyard.GetCards().Where(c => c.HasType(CardType.Land)));
+
     public bool CanPay(Player player)
     {
         if (player == null) return false;
-        return FindFirstLand(player) != null;
+        return EligibleCards(player).Count > 0;
     }
 
-    /// <inheritdoc/>
-    /// <remarks>
-    /// CR 406.3 — moves the chosen land card from the activating player's
-    /// graveyard to their exile zone. Picks the first land card
-    /// deterministically (v1, no agent prompt).
-    /// </remarks>
     public void Pay(Player player)
     {
         if (player == null) throw new ArgumentNullException(nameof(player));
 
-        var pick = FindFirstLand(player)
-            ?? throw new InvalidPlayerActionException(
-                $"Cannot pay {Description}: no land card in {player.Name}'s graveyard.");
+        // CR 602.2b — the land card the player chose (ChosenCards.Resolve
+        // refuses when none was chosen among two or more).
+        var pick = Majik.Core.Costs.ChosenCards.Resolve(this, player)[0];
 
         player.Zones.Graveyard.RemoveCard(pick);
         player.Zones.Exile.AddCard(pick); // Zone.AddCard calls card.SetZone
         _exiled = pick;
     }
-
-    private static ICard? FindFirstLand(Player player) =>
-        player.Zones.Graveyard.GetCards()
-            .FirstOrDefault(c => c.HasType(CardType.Land));
 }

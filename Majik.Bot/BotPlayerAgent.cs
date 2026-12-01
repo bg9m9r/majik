@@ -243,7 +243,27 @@ public sealed class BotPlayerAgent : IPlayerAgent
         => WrapAsync(() => _strategy.OrderTriggers(ctx, mine), ct);
 
     public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
-        => WrapAsync(() => NameSourcesWhenAutoPayCannot(SpendManaTokensIfNeeded(_strategy.PickMana(ctx, _self, cost), cost), cost), ct);
+        => WrapAsync(() => AnswerMana(ctx, cost, spend: null), ct);
+
+    /// <summary>
+    /// #4249 — CR 106.4 / 106.6 / 601.2g: the answer is decided under the
+    /// spend context the engine pays with (<see cref="ManaPaymentSubject.Spend"/>),
+    /// so mana the cost may not use is not counted. Cavern of Souls' coloured
+    /// mana pays only a creature spell of the chosen type: for Ancient Stirrings
+    /// auto-pay cannot pay, and the bot names Cavern's {C} and Chromatic Star
+    /// instead of answering auto-pay and having the cast reversed.
+    /// </summary>
+    public Task<ManaPayment> ChooseManaSourcesForAsync(
+        GameContext ctx, ManaCost cost, ManaPaymentSubject subject, CancellationToken ct = default)
+        => WrapAsync(() => AnswerMana(ctx, cost, subject.Spend), ct);
+
+    private ManaPayment AnswerMana(GameContext ctx, ManaCost cost, Majik.Core.Mana.ManaSpendContext? spend) =>
+        NameSourcesWhenAutoPayCannot(SpendManaTokensIfNeeded(_strategy.PickMana(ctx, _self, cost), cost, spend), cost, spend);
+
+    /// <summary>The floating mana <paramref name="spend"/> may use (all of it
+    /// when no spend is stated).</summary>
+    private static ManaPool PoolFor(Player self, Majik.Core.Mana.ManaSpendContext? spend) =>
+        spend is { } s ? self.SpendablePool(s) : self.ManaPool;
 
     /// <summary>
     /// #3673 — auto-pay (an empty answer) declines what the player must
@@ -261,7 +281,7 @@ public sealed class BotPlayerAgent : IPlayerAgent
     /// its last life to Fiery Islet for a spell).</item>
     /// </list>
     /// </summary>
-    private ManaPayment NameSourcesWhenAutoPayCannot(ManaPayment picked, ManaCost cost)
+    private ManaPayment NameSourcesWhenAutoPayCannot(ManaPayment picked, ManaCost cost, Majik.Core.Mana.ManaSpendContext? spend)
     {
         if (picked.IsCancelled) return picked;
         if (cost.PhyrexianPips.Count == 0) return picked;
@@ -269,15 +289,15 @@ public sealed class BotPlayerAgent : IPlayerAgent
         // Kept only when they pay every pip with mana: sources that leave a pip
         // to life while auto-pay could pay it with mana (a Forest named for
         // {R/P} beside a Mountain) would spend life for nothing (#3885 review).
-        if (picked.Sources.Count > 0 && resolver.CanProduceFor(_self, cost, picked with { PhyrexianLife = Array.Empty<ManaColor>() })) return picked;
-        if (resolver.TryAutoSelectSources(_self, cost, out _)) return ManaPayment.Empty;
-        return SourcesThatPay(_self, cost) is { } named ? named : picked;
+        if (picked.Sources.Count > 0 && resolver.CanProduceFor(_self, cost, picked with { PhyrexianLife = Array.Empty<ManaColor>() }, spend)) return picked;
+        if (resolver.TryAutoSelectSources(_self, cost, out _, exclude: null, spend)) return ManaPayment.Empty;
+        return SourcesThatPay(_self, cost, spend) is { } named ? named : picked;
     }
 
     /// <summary>The fewest untapped sources whose mana, with the floating
     /// pool, pays <paramref name="cost"/> by the engine's resolver; null when
     /// none do. Tokens are tried last. Bounded: at most 12 sources are considered.</summary>
-    private static ManaPayment? SourcesThatPay(Player self, ManaCost cost)
+    private static ManaPayment? SourcesThatPay(Player self, ManaCost cost, Majik.Core.Mana.ManaSpendContext? spend = null)
     {
         var resolver = Resolver(self);
         var layers = Layers(self);
@@ -302,7 +322,7 @@ public sealed class BotPlayerAgent : IPlayerAgent
             foreach (var combo in Combinations(sources, size))
             {
                 var payment = new ManaPayment(combo);
-                if (resolver.CanProduceFor(self, cost, payment)) return payment;
+                if (resolver.CanProduceFor(self, cost, payment, spend)) return payment;
             }
         }
         return null;
@@ -346,14 +366,14 @@ public sealed class BotPlayerAgent : IPlayerAgent
     /// card that sacrifices itself (Wild Cantor) or a cost that sacrifices
     /// another permanent (Phyrexian Tower) is never chosen here.
     /// </summary>
-    private ManaPayment SpendManaTokensIfNeeded(ManaPayment picked, ManaCost cost)
+    private ManaPayment SpendManaTokensIfNeeded(ManaPayment picked, ManaCost cost, Majik.Core.Mana.ManaSpendContext? spend)
     {
-        if (picked.IsCancelled || picked.Sources.Count > 0 || _self.ManaPool.CanPay(cost)) return picked;
+        if (picked.IsCancelled || picked.Sources.Count > 0 || PoolFor(_self, spend).CanPay(cost)) return picked;
         var layers = _self.Zones.Battlefield.GetCards().OfType<Permanent>()
             .Select(p => p.ActiveEffects).FirstOrDefault(e => e != null);
         var resolver = new Majik.Core.Costs.ManaPaymentResolver(layers);
-        if (resolver.TryAutoSelectSources(_self, cost, out _)) return picked;
-        return resolver.TrySelectSourcesAllowing(_self, cost, MadeToBeSpent, out var named) ? named : picked;
+        if (resolver.TryAutoSelectSources(_self, cost, out _, exclude: null, spend)) return picked;
+        return resolver.TrySelectSourcesAllowing(_self, cost, MadeToBeSpent, out var named, exclude: null, spend) ? named : picked;
     }
 
     private static bool MadeToBeSpent(Majik.Core.Abilities.IManaAbility ability) =>
@@ -433,6 +453,9 @@ public sealed class BotPlayerAgent : IPlayerAgent
             // A card discarded as a cost: the policy shared by both bots.
             if (DiscardCostPolicy.TryChoose(req, out var discardAnswer))
                 return discardAnswer;
+            // Graveyard cards exiled as a cost: the policy shared by both bots.
+            if (GraveyardExileCostPolicy.TryChoose(req, out var exileAnswer))
+                return exileAnswer;
 
             // #3880 — a pick made for another player (Tasigur's opponent,
             // Gifts Ungiven's): the shared policy picks against them.

@@ -48,7 +48,15 @@ public sealed class MalevolentRumblePatternTemplate : ISpellTemplate
     private static SpellDefinition MalevolentRumbleSpell(Player caster) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect("Malevolent Rumble", async ctx =>
+        EffectFactory: _ => ResolveEffects(caster));
+
+    /// <summary>
+    /// #4130 — Malevolent Rumble's one resolve body. The game binds the card
+    /// through this template; <see cref="Factories.MalevolentRumbleFactory.BuildResolveEffect"/>
+    /// returns the same effects, so there is one implementation.
+    /// </summary>
+    internal static IReadOnlyList<IEffect> ResolveEffects(Player caster) =>
+        new IEffect[] { new Effect("Malevolent Rumble", async ctx =>
         {
             // CR 701.15 — reveal top 4, may put a permanent card into hand,
             // rest into graveyard. Shared helper handles agent prompting
@@ -69,7 +77,7 @@ public sealed class MalevolentRumblePatternTemplate : ISpellTemplate
 
             // Token creation is unconditional — not gated on library size.
             TokenFactory.CreateEldraziSpawn(caster);
-        }) });
+        }) };
 
     // CR 110.1 — permanent card types (artifact, creature, enchantment,
     // land, planeswalker, battle). Battle is in the printed list but

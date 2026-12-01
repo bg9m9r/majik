@@ -97,7 +97,7 @@ public class GrimLavamancerFactoryTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void Activate_Ping_DealsTwoToPlayer_AndExilesTwoGraveyardCards()
+    public void Activate_Ping_DealsTwoToPlayer_ExileIsTheChosenCost()
     {
         var gl = GrimLavamancerFactory.Create(_alice);
         _alice.Zones.Battlefield.AddCard(gl);
@@ -105,22 +105,26 @@ public class GrimLavamancerFactoryTests
 
         var f1 = Fuel(_alice, "Fuel A");
         var f2 = Fuel(_alice, "Fuel B");
-        _alice.Zones.Graveyard.GetCards().Should().HaveCount(2);
+        var f3 = Fuel(_alice, "Fuel C");
 
         var ability = gl.Abilities.OfType<ActivatedAbility>().Single();
+        // CR 602.2b — the exile is a cost: the player chooses the two cards and
+        // it is paid at activation, not by the effect.
+        var exile = ability.Costs.OfType<ExileGraveyardCardsCost>().Single();
+        exile.CardCount.Should().Be(2);
+        exile.ChooseCards(new ICard[] { f1, f3 });
+        exile.Pay(_alice);
+        _alice.Zones.Exile.GetCards().Should().BeEquivalentTo(new ICard[] { f1, f3 });
+        _alice.Zones.Graveyard.GetCards().Should().Equal(f2);
+
         ability.SetChosenTargets(new IReadOnlyList<object>[]
         {
             new object[] { _bob },
         });
-
         ability.Resolve();
 
         _bob.LifeTotal.Should().Be(18, "2 damage to Bob");
-
-        _alice.Zones.Graveyard.GetCards().Should().BeEmpty("both fuel cards exiled");
-        _alice.Zones.Exile.GetCards().Should().Contain(new ICard[] { f1, f2 });
-        f1.Zone.Should().Be(ZoneType.Exile);
-        f2.Zone.Should().Be(ZoneType.Exile);
+        _alice.Zones.Graveyard.GetCards().Should().Equal(new ICard[] { f2 }, "the effect exiles nothing more");
     }
 
     [Fact]
@@ -178,25 +182,18 @@ public class GrimLavamancerFactoryTests
     }
 
     [Fact]
-    public void Activate_Ping_NoOp_WhenFewerThanTwoGraveyardCards()
+    public void Activate_Ping_CannotBePaid_WithFewerThanTwoGraveyardCards()
     {
-        // The exile-two cost can't be paid with only one card in the
-        // graveyard — the resolve body is a no-op (no damage, no exile).
+        // CR 602.2b / 601.2h — with one card in the graveyard the cost can't
+        // be paid, so the ability can't be activated.
         var gl = GrimLavamancerFactory.Create(_alice);
         _alice.Zones.Battlefield.AddCard(gl);
         gl.SetZone(ZoneType.Battlefield);
         Fuel(_alice, "Lonely Fuel");
 
         var ability = gl.Abilities.OfType<ActivatedAbility>().Single();
-        ability.SetChosenTargets(new IReadOnlyList<object>[]
-        {
-            new object[] { _bob },
-        });
-
-        ability.Resolve();
-
-        _bob.LifeTotal.Should().Be(20, "no damage when the cost can't be paid");
-        _alice.Zones.Graveyard.GetCards().Should().HaveCount(1, "the lone card is not exiled");
-        _alice.Zones.Exile.GetCards().Should().BeEmpty();
+        ability.Costs.OfType<ExileGraveyardCardsCost>().Single().CanPay(_alice).Should().BeFalse();
+        Fuel(_alice, "Second Fuel");
+        ability.Costs.OfType<ExileGraveyardCardsCost>().Single().CanPay(_alice).Should().BeTrue();
     }
 }

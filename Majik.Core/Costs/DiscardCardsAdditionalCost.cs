@@ -9,7 +9,7 @@ namespace Majik.Core.Costs;
 /// [N] cards" (Cathartic Reunion: two). The caster chooses which N cards when
 /// the hand holds more; the cast is illegal with fewer than N (CR 601.2g).
 /// </summary>
-public sealed class DiscardCardsAdditionalCost : IChooseAdditionalCostPayment
+public sealed class DiscardCardsAdditionalCost : IAdditionalCost, IChooseCardsCost
 {
     public DiscardCardsAdditionalCost(int count)
     {
@@ -19,12 +19,22 @@ public sealed class DiscardCardsAdditionalCost : IChooseAdditionalCostPayment
 
     public int Count { get; }
 
-    /// <summary>The cards chosen to discard; null until chosen.</summary>
-    public IReadOnlyList<ICard>? Targets { get; set; }
-
     public IReadOnlyList<ICard> Discarded { get; private set; } = Array.Empty<ICard>();
 
     public string Description => $"discard {Count} cards";
+
+    public int CardCount => Count;
+
+    public BotIntent ChoiceIntent => BotIntent.DiscardCost;
+
+    /// <summary>The cards the player chose (CR 601.2h), stamped by the cast's
+    /// card choice.</summary>
+    public IReadOnlyList<ICard>? ChosenCards { get; private set; }
+
+    public void ChooseCards(IReadOnlyList<ICard>? chosen) => ChosenCards = chosen;
+
+    public IReadOnlyList<ICard> EligibleCards(Player player) =>
+        player == null ? Array.Empty<ICard>() : player.Zones.Hand.GetCards().ToList();
 
     public bool CanPay(Player caster) => CanPayToCast(caster, null);
 
@@ -34,35 +44,15 @@ public sealed class DiscardCardsAdditionalCost : IChooseAdditionalCostPayment
     public bool Pay(Player caster)
     {
         if (!CanPay(caster)) return false;
-        var hand = caster.Zones.Hand.GetCards().ToList();
-        // CR 400.7 — chosen cards count only while still in hand.
-        var picks = Targets is { } chosen && chosen.Count == Count && chosen.All(hand.Contains) && chosen.Distinct().Count() == Count
-            ? chosen.ToList()
-            : hand.Take(Count).ToList();
-
+        // CR 601.2h, 400.7 — exactly the chosen cards while still in hand;
+        // never a pick made for the player (Majik.Core.Costs.ChosenCards.Resolve).
+        var picks = Majik.Core.Costs.ChosenCards.Resolve(this, caster).ToList();
         foreach (var pick in picks)
         {
+            // CR 701.8 — through the discard chokepoint (wasCost: true).
             Majik.Core.Primitives.Fx.DiscardCard(caster, pick, wasCost: true);
         }
         Discarded = picks;
         return true;
     }
-
-    public ChoiceRequest? BuildChoiceRequest(Player caster)
-    {
-        if (caster == null || Targets != null) return null;
-        var hand = caster.Zones.Hand.GetCards().ToList();
-        if (hand.Count <= Count) return null; // no choice: the whole hand goes.
-        return new ChoiceRequest(
-            Kind: ChoiceKind.PickN,
-            Description: $"Choose {Count} cards to discard ({Description})",
-            Min: Count,
-            Max: Count,
-            Candidates: hand.Cast<object>().ToList(),
-            Intent: BotIntent.DiscardCost,
-            Optional: false);
-    }
-
-    public void ApplyChoice(IReadOnlyList<object> chosen) =>
-        Targets = chosen?.OfType<ICard>().ToList();
 }

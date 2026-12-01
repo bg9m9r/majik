@@ -201,7 +201,7 @@ public static class LootExuberantExplorerFactory
         ICard? pick = null;
         if (candidates.Count > 0)
         {
-            agent ??= ctx.Agent ?? AgentRegistry.Get(caster);
+            agent ??= ctx.AgentFor(caster);
             if (agent != null)
             {
                 pick = await agent.ChooseLibraryPickAsync(

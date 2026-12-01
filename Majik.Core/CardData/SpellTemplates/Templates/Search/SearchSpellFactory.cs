@@ -57,7 +57,7 @@ internal static class SearchSpellFactory
             var pickCtx = BuildPickContext(caster, p);
             var pick = await LibrarySearch.PromptOnlyAsync(
                 ResolutionContext.For(
-                    caster, ctx.Agent ?? AgentRegistry.Get(caster),
+                    caster, ctx.AgentFor(caster),
                     ctx.Game ?? pickCtx, chosenTargets: null, ctx.Ct),
                 caster, candidates,
                 string.IsNullOrEmpty(kindRaw) ? "card" : kindRaw + " card",
@@ -122,7 +122,7 @@ internal static class SearchSpellFactory
             var pickCtx = BuildPickContext(caster, p);
             var pick = await LibrarySearch.PromptOnlyAsync(
                 ResolutionContext.For(
-                    caster, ctx.Agent ?? AgentRegistry.Get(caster),
+                    caster, ctx.AgentFor(caster),
                     ctx.Game ?? pickCtx, chosenTargets: null, ctx.Ct),
                 caster, candidates,
                 isFarseekKind
@@ -207,7 +207,7 @@ internal static class SearchSpellFactory
         {
             bool IsBasicLand(ICard c) => Majik.Core.Cards.BasicLand.Is(c);
 
-            var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+            var agent = ctx.AgentFor(caster);
             var pickCtx = BuildPickContext(caster, p);
             var picks = new List<ICard>(capacity: 2);
 
@@ -315,7 +315,7 @@ internal static class SearchSpellFactory
                 var pickCtx = BuildPickContext(caster, p);
                 var pick = await LibrarySearch.PromptOnlyAsync(
                     ResolutionContext.For(
-                        caster, ctx.Agent ?? AgentRegistry.Get(caster),
+                        caster, ctx.AgentFor(caster),
                         ctx.Game ?? pickCtx, chosenTargets: null, ctx.Ct),
                     caster, candidates,
                     $"{colorRaw} creature card with mana value {x} or less")

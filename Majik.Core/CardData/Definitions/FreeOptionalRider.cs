@@ -52,7 +52,7 @@ internal static class FreeOptionalRider
             {
                 // CR 603.4 — the free optional choice. Prompt yes/no; on "yes"
                 // run the gated effects, on "no" (or no agent) run nothing.
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 if (agent is null) return;
                 var wantsTo = await agent
                     .ChooseYesNoAsync(ctx.Game, $"{cardName}: do it?", cardName, ctx.Ct)

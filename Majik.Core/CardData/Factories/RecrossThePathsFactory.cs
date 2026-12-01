@@ -124,7 +124,7 @@ public static class RecrossThePathsFactory
                     // two-player matches the engine ships there is exactly one
                     // opponent, so the pick is forced; in a 3+ player game the
                     // agent picks a specific opponent instead of the first.
-                    var casterAgent = ctx.Agent ?? Majik.Core.Players.Agents.AgentRegistry.Get(caster);
+                    var casterAgent = ctx.AgentFor(caster);
                     var opponent = await ChooseClashOpponentAsync(caster, casterAgent, ctx).ConfigureAwait(false);
                     if (opponent is null) return; // No opponent — no clash.
 

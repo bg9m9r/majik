@@ -155,59 +155,44 @@ public class ScrapheapScroungerFactoryTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void ScrapheapScrounger_Resolve_ExilesOtherCreature_ReturnsScroungerToBattlefield()
+    public void ScrapheapScrounger_ExileIsAChosenCost_ThenResolveReturnsScrounger()
     {
         var c = ScrapheapScroungerFactory.Create(_alice);
         PutInGraveyard(_alice, c);
-        var fuel = FuelCreature(_alice, "Fuel");
+        var fuelA = FuelCreature(_alice, "Fuel A");
+        var fuelB = FuelCreature(_alice, "Fuel B");
+        var ability = GraveyardAbility(c);
+        // CR 113.6 — the ability works from the graveyard.
+        ActivationZone.Of(ability).Should().Be(ZoneType.Graveyard);
 
-        GraveyardAbility(c).Resolve();
+        // CR 602.2b — the player chooses which other creature card pays.
+        var exile = ability.Costs.OfType<ExileGraveyardCardsCost>().Single();
+        exile.EligibleCards(_alice).Should().BeEquivalentTo(new ICard[] { fuelA, fuelB }, "never Scrounger itself");
+        exile.ChooseCards(new ICard[] { fuelB });
+        exile.Pay(_alice);
+        _alice.Zones.Exile.GetCards().Should().Equal(fuelB);
+
+        ability.Resolve();
 
         _alice.Zones.Battlefield.GetCards().Should().Contain(c,
             "Scrounger returns from the graveyard to the battlefield");
         c.Zone.Should().Be(ZoneType.Battlefield);
         c.Controller.Should().BeSameAs(_alice);
-
-        _alice.Zones.Exile.GetCards().Should().Contain(fuel,
-            "the exile cost moves the other creature card to exile");
-        _alice.Zones.Graveyard.GetCards().Should().NotContain(c);
-        _alice.Zones.Graveyard.GetCards().Should().NotContain(fuel);
+        _alice.Zones.Graveyard.GetCards().Should().Equal(fuelA);
     }
 
     [Fact]
-    public void ScrapheapScrounger_Resolve_NoOtherCreatureCard_IsNoOp()
+    public void ScrapheapScrounger_CostCannotBePaid_WithoutAnotherCreatureCard()
     {
         var c = ScrapheapScroungerFactory.Create(_alice);
         PutInGraveyard(_alice, c);
-        // Only a non-creature card present — cannot pay the "another creature
-        // card" exile cost.
+        // Only Scrounger and a non-creature card: "another creature card"
+        // cannot be paid (CR 602.2b / 601.2h).
         var instant = new Instant("Bolt", "{R}");
         instant.SetOwner(_alice);
         PutInGraveyard(_alice, instant);
 
-        GraveyardAbility(c).Resolve();
-
-        _alice.Zones.Graveyard.GetCards().Should().Contain(c,
-            "the exile cost can't be paid, so Scrounger does not return");
-        _alice.Zones.Battlefield.GetCards().Should().NotContain(c);
-        _alice.Zones.Exile.GetCards().Should().NotContain(instant,
-            "no creature card was available to pay the cost");
-    }
-
-    [Fact]
-    public void ScrapheapScrounger_Resolve_DoesNotExileItself()
-    {
-        var c = ScrapheapScroungerFactory.Create(_alice);
-        PutInGraveyard(_alice, c);
-        // Scrounger is the only creature card in the graveyard — "another"
-        // excludes itself, so the cost can't be paid.
-
-        GraveyardAbility(c).Resolve();
-
-        _alice.Zones.Exile.GetCards().Should().NotContain(c,
-            "the exile cost requires ANOTHER creature card, not Scrounger itself");
-        _alice.Zones.Graveyard.GetCards().Should().Contain(c);
-        _alice.Zones.Battlefield.GetCards().Should().NotContain(c);
+        GraveyardAbility(c).Costs.OfType<ExileGraveyardCardsCost>().Single().CanPay(_alice).Should().BeFalse();
     }
 
     [Fact]
@@ -217,12 +202,10 @@ public class ScrapheapScroungerFactoryTests
         // Scrounger is on the battlefield, not in the graveyard.
         _alice.Zones.Battlefield.AddCard(c);
         c.SetZone(ZoneType.Battlefield);
-        var fuel = FuelCreature(_alice, "Fuel");
 
         GraveyardAbility(c).Resolve();
 
-        _alice.Zones.Exile.GetCards().Should().NotContain(fuel,
+        _alice.Zones.Battlefield.GetCards().Should().ContainSingle(
             "Scrounger isn't in the graveyard, so nothing happens (CR 608.2b)");
-        _alice.Zones.Graveyard.GetCards().Should().Contain(fuel);
     }
 }

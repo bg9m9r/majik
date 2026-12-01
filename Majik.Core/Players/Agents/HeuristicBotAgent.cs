@@ -1053,9 +1053,10 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     public Task<ManaPayment> ChooseManaSourcesForAsync(
         GameContext ctx, ManaCost cost, ManaPaymentSubject subject, CancellationToken ct = default)
     {
-        var spend = subject.StackEntryId is null
+        // #4249 — the spend the engine pays with; derived when not stated.
+        var spend = subject.Spend ?? (subject.StackEntryId is null
             ? Majik.Core.Mana.ManaSpendContext.ForAbilityCost(subject.Source)
-            : Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(subject.Source, ctx.Self);
+            : Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(subject.Source, ctx.Self));
         var sources = TryPickManaSources(ctx.Self, cost, spend) ?? new List<ICard>();
         return Task.FromResult(new ManaPayment(sources));
     }
@@ -1564,6 +1565,9 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // A card discarded as a cost: the policy shared by both bots.
         if (DiscardCostPolicy.TryChoose(req, out var discardAnswer))
             return Task.FromResult(discardAnswer);
+        // Graveyard cards exiled as a cost: the policy shared by both bots.
+        if (GraveyardExileCostPolicy.TryChoose(req, out var exileAnswer))
+            return Task.FromResult(exileAnswer);
         // #3880 — a pick made for another player goes against them.
         if (PickForAnotherPlayer.TryChoose(req, out var againstThem))
             return Task.FromResult(againstThem);
