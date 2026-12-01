@@ -347,10 +347,10 @@ public sealed class BotPlayerAgent : IPlayerAgent
     /// cost) named sources. With <paramref name="spend"/>, only mana that cost
     /// may be paid with counts (CR 106.4: a restricted source's mana, #4259).</summary>
     internal static bool CanPay(Player self, ManaCost cost, Majik.Core.Mana.ManaSpendContext? spend = null) =>
-        (spend is { } s ? self.SpendablePool(s) : self.ManaPool).CanPay(cost)
+        PoolFor(self, spend).CanPay(cost)
         || Resolver(self).TryAutoSelectSources(self, cost, out _, exclude: null, spend)
         || Resolver(self).TrySelectSourcesAllowing(self, cost, MadeToBeSpent, out _, exclude: null, spend)
-        || (cost.PhyrexianPips.Count > 0 && SourcesThatPay(self, cost) is not null);
+        || (cost.PhyrexianPips.Count > 0 && SourcesThatPay(self, cost, spend) is not null);
 
     private static Majik.Core.Effects.ContinuousEffectsService? Layers(Player self) =>
         self.Zones.Battlefield.GetCards().OfType<Permanent>()
