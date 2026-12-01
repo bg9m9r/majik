@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -42,13 +43,13 @@ namespace Majik.Core.CardData.Factories;
 ///   resolution the AFFECTED OPPONENT (not Painful Quandary's controller —
 ///   CR 608.2 "they/their" refers back to "that player") decides. Their own
 ///   agent is prompted whether to discard a card (yes/no, intent
-///   <see cref="BotIntent.Discard"/>); choosing to discard moves a card of
-///   their choice hand→graveyard (CR 701.8) and they lose NO life. Declining —
+///   <see cref="ResolutionPayment"/>); choosing to discard discards a card of
+///   their choice (CR 701.8) and they lose NO life. Declining —
 ///   OR an empty hand (no card available to discard, so the "unless" cost can't
 ///   be paid) — makes that player lose 5 life (CR 119.3, via
 ///   <see cref="Player.LoseLife"/> so <c>LifeLostThisTurn</c> ticks). The
 ///   discard-or-penalty resolution mirrors
-///   <see cref="SolitaryConfinementFactory.ResolveUpkeep"/>, except the chooser
+///   <see cref="SolitaryConfinementFactory.ResolveUpkeepAsync"/>, except the chooser
 ///   is the affected opponent and the penalty is life loss rather than a
 ///   sacrifice.
 ///
@@ -133,14 +134,19 @@ public static class PainfulQuandaryFactory
             return true;
         });
 
-        var quandaryEffect = Effect.WithContext(
+        var quandaryEffect = new Effect(
             $"{CardName}: that player loses {LifeLoss} life unless they discard a card",
-            rc =>
+            async rc =>
             {
                 var caster = pendingCaster[0];
                 pendingCaster[0] = null;
                 if (caster is null) return;
-                Resolve(caster, ResolvingGame.EventBus(rc, eventBus), agentSelector);
+                // A test's selector answers for the affected player when no
+                // seat agent is registered (AgentRegistry wins in a game).
+                var ctx = agentSelector?.Invoke(caster) is { } selected
+                    ? rc with { Controller = caster, Agent = selected }
+                    : rc;
+                await ResolveAsync(caster, card, ctx).ConfigureAwait(false);
             });
 
         var trigger = new TriggeredAbility(
@@ -157,68 +163,22 @@ public static class PainfulQuandaryFactory
     }
 
     /// <summary>
-    /// CR 608.2 — resolve the "loses 5 life unless they discard a card" choice
-    /// for the affected opponent <paramref name="caster"/>. The affected player
-    /// (not Painful Quandary's controller — "they/their" refers to "that
-    /// player") chooses via THEIR own agent whether to discard. An empty hand
-    /// cannot pay the discard cost, so the life loss applies. Exposed for tests
-    /// / bots.
+    /// CR 608.2 / 118.3 — "that player loses 5 life unless they discard a
+    /// card", through the one resolution payment
+    /// (<see cref="ResolutionPayment"/>): the affected player (not Painful
+    /// Quandary's controller) is asked on their own seat whether to discard
+    /// and then which card. An empty hand cannot pay, so nothing is asked and
+    /// the life is lost. #4247: this was a bespoke prompt that moved the card
+    /// straight to the graveyard, so discard triggers never saw it.
     /// </summary>
-    /// <param name="agentSelector">Optional per-player agent selector. Null
-    /// reads the affected player's live agent from <see cref="AgentRegistry"/>.
-    /// The agent is the AFFECTED OPPONENT's agent — they make the choice.</param>
-    public static void Resolve(
-        Player caster,
-        IEventBus? eventBus = null,
-        Func<Player, IPlayerAgent?>? agentSelector = null)
+    public static async Task ResolveAsync(Player caster, ICard? source, ResolutionContext ctx)
     {
         ArgumentNullException.ThrowIfNull(caster);
-
-        var hand = caster.Zones.Hand.GetCards().ToList();
-
-        // CR 608.2 — with no card in hand the "unless they discard" cost can't
-        // be paid, so the player loses 5 life.
-        if (hand.Count == 0)
-        {
-            caster.LoseLife(LifeLoss);
-            return;
-        }
-
-        var agent = agentSelector?.Invoke(caster) ?? AgentRegistry.Get(caster);
-
-        // With no agent the default is to discard (pay the cheaper cost — keep
-        // the 5 life), discarding the first hand card. A live agent decides.
-        bool willDiscard = true;
-        ICard pick = hand[0];
-
-        if (agent != null)
-        {
-            willDiscard = agent
-                .ChooseOptionalAsync(
-                    $"{CardName}: discard a card? (otherwise you lose {LifeLoss} life)",
-                    BotIntent.Discard, CardName)
-                .GetAwaiter().GetResult();
-
-            if (willDiscard)
-            {
-                var chosen = agent
-                    .ChooseFromHandAsync(caster, hand.Cast<ICard>().ToList(), BotIntent.Discard)
-                    .GetAwaiter().GetResult();
-                if (chosen != null && chosen.Zone == ZoneType.Hand) pick = chosen;
-            }
-        }
-
-        if (!willDiscard)
-        {
-            // CR 119.3 — life loss, not damage. Routes through Player.LoseLife
-            // so LifeLostThisTurn ticks (no prevention / lifelink engage).
-            caster.LoseLife(LifeLoss);
-            return;
-        }
-
-        // CR 701.8 — discard the chosen card (hand → graveyard); no life lost.
-        caster.Zones.Hand.RemoveCard(pick);
-        caster.Zones.Graveyard.AddCard(pick);
-        pick.SetZone(ZoneType.Graveyard);
+        ArgumentNullException.ThrowIfNull(ctx);
+        var offer = PaymentOffer.LoseLifeUnless(caster, Majik.Core.ValueObjects.ManaCost.Zero, LifeLoss, source,
+            otherCosts: new Majik.Core.Costs.ICost[] { new Majik.Core.Costs.DiscardACardCost() });
+        if (await ResolutionPayment.TryPayAsync(offer, ctx).ConfigureAwait(false)) return;
+        // CR 119.3 — life loss, not damage.
+        caster.LoseLife(LifeLoss);
     }
 }

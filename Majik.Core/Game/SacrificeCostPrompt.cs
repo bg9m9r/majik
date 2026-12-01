@@ -35,28 +35,46 @@ namespace Majik.Core.Game;
 public static class SacrificeCostPrompt
 {
     /// <summary>Ask for every sacrifice choice among <paramref name="ability"/>'s costs.</summary>
-    public static async Task ChooseSacrificesAsync(
+    public static Task ChooseSacrificesAsync(
         Player actor,
         IActivatedAbility ability,
         IPlayerAgent agent,
         GameContext ctx,
+        CancellationToken ct = default) =>
+        actor == null || ability == null || agent == null
+            ? Task.CompletedTask
+            : ChooseForCostsAsync(ability.Costs, actor, ability.Source, agent, ctx, ct);
+
+    /// <summary>
+    /// CR 601.2h / 602.2b / 118.3 — ask <paramref name="actor"/> for every
+    /// choice <paramref name="costs"/> leave open: which permanents a sacrifice
+    /// uses (<see cref="ISacrificeChoiceCost"/>), which card a discard uses
+    /// (<see cref="IChooseCardToDiscardCost"/>: Yawgmoth, Fauna Shaman,
+    /// Seismic Assault, Reality Smasher's "unless its controller discards a
+    /// card"), and which other cards a cost uses (<see cref="IChooseCardsCost"/>:
+    /// Hostile Desert). The one path for an activation's costs and for a cost
+    /// paid while a spell or ability resolves (<c>ResolutionPayment</c>). Two
+    /// costs never name the same card. Cancel throws
+    /// <see cref="CastCancelledException"/> with nothing paid.
+    /// </summary>
+    public static async Task ChooseForCostsAsync(
+        IEnumerable<ICost> costs,
+        Player actor,
+        object? source,
+        IPlayerAgent agent,
+        GameContext ctx,
         CancellationToken ct = default)
     {
-        if (actor == null || ability == null || agent == null) return;
-        foreach (var cost in ability.Costs)
+        if (costs == null || actor == null || agent == null) return;
+        var taken = new HashSet<ICard>(ReferenceEqualityComparer.Instance);
+        foreach (var cost in costs.ToList())
         {
             if (cost is ISacrificeChoiceCost choice)
-                await ChooseAsync(choice, cost.Description, actor, ability.Source, agent, ctx, ct).ConfigureAwait(false);
-            // CR 602.2b, 601.2h — a discard of a card the player chooses
-            // ("Discard a card": Yawgmoth, Hazoret; "Discard a creature
-            // card": Fauna Shaman, Lotleth Troll; "Discard a land card":
-            // Seismic Assault), asked among the eligible cards only.
+                await ChooseAsync(choice, cost.Description, actor, source, agent, ctx, ct).ConfigureAwait(false);
             else if (cost is IChooseCardToDiscardCost discard)
-                await ChooseDiscardAsync(discard, actor, agent, ctx, null, ct).ConfigureAwait(false);
-            // CR 602.2b — a cost that uses other cards the player chooses
-            // ("Exile a land card from your graveyard": Hostile Desert).
+                await ChooseDiscardAsync(discard, actor, agent, ctx, taken, ct).ConfigureAwait(false);
             if (cost is IChooseCardsCost cards)
-                await ChooseCardsAsync(cards, actor, agent, ctx, null, ct).ConfigureAwait(false);
+                await ChooseCardsAsync(cards, actor, agent, ctx, taken, ct).ConfigureAwait(false);
         }
     }
 
