@@ -1,4 +1,5 @@
 using Majik.Core.Abilities;
+using Majik.Core.Players.Agents;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
@@ -140,7 +141,8 @@ public static class PyromancerAscensionFactory
             controller: owner,
             condition: questCondition,
             effects: new IEffect[] { questEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield },
+            optionalPrompt: new OptionalTriggerPrompt("Pyromancer Ascension: put a quest counter on it?", BotIntent.None));
 
         card.AddAbility(questTrigger);
         triggers?.RegisterTriggeredAbility(questTrigger);
@@ -181,7 +183,8 @@ public static class PyromancerAscensionFactory
             controller: owner,
             condition: copyCondition,
             effects: new IEffect[] { copyEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield },
+            optionalPrompt: new OptionalTriggerPrompt("Pyromancer Ascension: copy that spell?", BotIntent.None));
 
         card.AddAbility(copyTrigger);
         triggers?.RegisterTriggeredAbility(copyTrigger);

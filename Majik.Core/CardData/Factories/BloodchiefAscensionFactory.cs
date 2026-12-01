@@ -1,4 +1,5 @@
 using Majik.Core.Abilities;
+using Majik.Core.Players.Agents;
 using Majik.Core.Cards;
 using Majik.Core.Counters;
 using Majik.Core.Events;
@@ -142,7 +143,8 @@ public static class BloodchiefAscensionFactory
                 return true;
             }),
             effects: new IEffect[] { questEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield },
+            optionalPrompt: new OptionalTriggerPrompt("Bloodchief Ascension: put a quest counter on it?", BotIntent.None));
 
         card.AddAbility(questTrigger);
         triggers?.RegisterTriggeredAbility(questTrigger);
@@ -191,7 +193,8 @@ public static class BloodchiefAscensionFactory
                 return true;
             }),
             effects: new IEffect[] { drainEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield },
+            optionalPrompt: new OptionalTriggerPrompt("Bloodchief Ascension: have that player lose 2 life, and gain 2 life?", BotIntent.None));
 
         card.AddAbility(drainTrigger);
         triggers?.RegisterTriggeredAbility(drainTrigger);
