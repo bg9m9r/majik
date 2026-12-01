@@ -48,7 +48,7 @@ namespace Majik.Core.CardData.Factories;
 ///   be paid) — makes that player lose 5 life (CR 119.3, via
 ///   <see cref="Player.LoseLife"/> so <c>LifeLostThisTurn</c> ticks). The
 ///   discard-or-penalty resolution mirrors
-///   <see cref="SolitaryConfinementFactory.ResolveUpkeep"/>, except the chooser
+///   <see cref="SolitaryConfinementFactory.ResolveUpkeepAsync"/>, except the chooser
 ///   is the affected opponent and the penalty is life loss rather than a
 ///   sacrifice.
 ///

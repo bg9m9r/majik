@@ -113,9 +113,9 @@ public static class SolitaryConfinementFactory
 
         // ── Upkeep: "sacrifice this enchantment unless you discard a card."
         //    (CR 603.1 / 701.16) ──────────────────────────────────────────────
-        var upkeepEffect = Effect.WithContext(
+        var upkeepEffect = new Effect(
             $"{CardName}: discard a card or sacrifice",
-            rc => ResolveUpkeep(card, ResolvingGame.EventBus(rc, eventBus)));
+            async rc => await ResolveUpkeepAsync(card, ResolvingGame.EventBus(rc, eventBus), rc).ConfigureAwait(false));
 
         var trigger = new TriggeredAbility(
             source: card,
@@ -131,56 +131,24 @@ public static class SolitaryConfinementFactory
     }
 
     /// <summary>
-    /// CR 603.1 — resolve the upkeep trigger: the controller may discard a card
-    /// to keep Solitary Confinement; otherwise it is sacrificed. Exposed for
-    /// tests / bots. The controller's agent (when registered) decides whether to
-    /// discard and which card; with no agent the default is to discard the
-    /// first hand card if able (keeping the enchantment), else sacrifice.
+    /// CR 603.1 / 118.3 — resolve the upkeep trigger: "sacrifice this
+    /// enchantment unless you discard a card", through the one resolution
+    /// payment (<see cref="ResolutionPayment"/>). The controller is asked
+    /// whether to discard and then which card (their own seat); a controller
+    /// with an empty hand cannot pay and is not asked. Not paid: it is
+    /// sacrificed. #4247: this was a bespoke prompt that moved the card
+    /// straight to the graveyard, so discard triggers never saw it.
     /// </summary>
-    public static void ResolveUpkeep(Enchantment card, IEventBus? eventBus)
+    public static async Task ResolveUpkeepAsync(Enchantment card, IEventBus? eventBus, ResolutionContext ctx)
     {
+        ArgumentNullException.ThrowIfNull(ctx);
         if (card.Zone != ZoneType.Battlefield) return;
         var controller = card.Controller;
         if (controller == null) return;
-
-        var hand = controller.Zones.Hand.GetCards().ToList();
-        if (hand.Count == 0)
-        {
-            Sacrifice(card, controller, eventBus);
-            return;
-        }
-
-        var agent = AgentRegistry.Get(controller);
-        bool willDiscard = true;
-        ICard pick = hand[0];
-
-        if (agent != null)
-        {
-            willDiscard = agent
-                .ChooseOptionalAsync(
-                    $"{CardName}: discard a card to keep it? (otherwise it is sacrificed)",
-                    BotIntent.Discard, CardName)
-                .GetAwaiter().GetResult();
-
-            if (willDiscard)
-            {
-                var chosen = agent
-                    .ChooseFromHandAsync(controller, hand.Cast<ICard>().ToList(), BotIntent.Discard)
-                    .GetAwaiter().GetResult();
-                if (chosen != null && chosen.Zone == ZoneType.Hand) pick = chosen;
-            }
-        }
-
-        if (!willDiscard)
-        {
-            Sacrifice(card, controller, eventBus);
-            return;
-        }
-
-        // CR 701.8 — discard the chosen card (hand → graveyard).
-        controller.Zones.Hand.RemoveCard(pick);
-        controller.Zones.Graveyard.AddCard(pick);
-        pick.SetZone(ZoneType.Graveyard);
+        var offer = PaymentOffer.SacrificeUnless(controller, Majik.Core.ValueObjects.ManaCost.Zero, card, card,
+            otherCosts: new Majik.Core.Costs.ICost[] { new Majik.Core.Costs.DiscardACardCost() });
+        if (await ResolutionPayment.TryPayAsync(offer, ctx).ConfigureAwait(false)) return;
+        if (card.Zone == ZoneType.Battlefield) Sacrifice(card, controller, eventBus);
     }
 
     private static void Sacrifice(Enchantment card, Player controller, IEventBus? eventBus)

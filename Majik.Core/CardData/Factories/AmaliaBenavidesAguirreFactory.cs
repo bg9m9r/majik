@@ -98,9 +98,8 @@ public static class AmaliaBenavidesAguirreFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        // CR 702.21 — Ward—Pay 3 life. Shipped as a keyword marker (uniform
-        // discovery surface) plus the functional life-payment rider via
-        // BuildWardEffect / WardEffect.Resolve (Sedgemoor Witch precedent).
+        // CR 702.21 — Ward—Pay 3 life: the keyword marker here, the ward
+        // trigger below (after the lifegain trigger).
         card.AddAbility(new KeywordAbility("Ward", card, owner));
 
         // CR 119.3 / CR 701.40 / CR 701.7 — "Whenever you gain life, Amalia
@@ -156,6 +155,11 @@ public static class AmaliaBenavidesAguirreFactory
 
         card.AddAbility(lifegainTrigger);
         triggers?.RegisterTriggeredAbility(lifegainTrigger);
+
+        // CR 702.21a — the ward trigger, paid through the one resolution
+        // payment (Sire of Seven Deaths, Sedgemoor Witch). #4247: it was never
+        // attached, so the ward did nothing in a game.
+        Majik.Core.Keywords.WardTriggerWiring.Attach(BuildWardEffect(card), owner, triggers: triggers);
 
         return card;
     }

@@ -26,7 +26,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// triggered ability), but Painful Quandary fires on ANY spell (no noncreature
 /// gate) and resolves a per-player "loses 5 life unless they discard a card"
 /// choice — the discard-or-penalty shape of
-/// <see cref="SolitaryConfinementFactory.ResolveUpkeep"/>, except the chooser is
+/// <see cref="SolitaryConfinementFactory.ResolveUpkeepAsync"/>, except the chooser is
 /// the AFFECTED opponent and the penalty is life loss.
 ///
 /// Covers:
