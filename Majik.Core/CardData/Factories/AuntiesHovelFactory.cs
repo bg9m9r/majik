@@ -29,18 +29,11 @@ namespace Majik.Core.CardData.Factories;
 /// don't, this land enters tapped." (CR 614.1c — a replacement effect modifying
 /// how the permanent enters) is wired as a
 /// <see cref="ConditionalEntersTappedReplacement"/> when a
-/// <see cref="ReplacementBus"/> is supplied. The reveal is optional and gives
-/// the controller no in-game cost or downside, so the engine resolves it under
-/// the auto-reveal model: the land enters untapped iff the controller's hand
-/// contains at least one Goblin card (i.e. there is a card available to
-/// reveal). "Goblin card" is matched by subtype (<see cref="ICard.HasSubtype"/>)
-/// — CR 205.3i: a card is a "Goblin card" iff it has the Goblin creature type,
-/// so any card carrying the Goblin subtype (Goblin creatures, and the rare
-/// non-creature Goblin cards) qualifies, matching the printed oracle. The
-/// entering land is itself in the Hand at predicate time on a normal play; it
-/// is excluded by reference equality so it cannot reveal itself (and it has no
-/// Goblin subtype anyway).
-/// </para>
+/// <see cref="ReplacementBus"/> is supplied. The reveal is the controller's choice, asked of
+/// their seat (<see cref="RevealOrEntersTapped"/>, CR 614.10; the #4006 review
+/// found it decided for them): the land enters untapped only when they reveal
+/// a matching card from their hand, and they are asked only when they hold
+/// one.
 ///
 /// <para>
 /// This mirrors <see cref="PortTownFactory"/>'s scaffold, swapping the
@@ -87,28 +80,13 @@ public static class AuntiesHovelFactory
 
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
 
-        // ----------------------------------------------------------------
-        // "As this land enters, you may reveal a Goblin card from your hand.
-        // If you don't, this land enters tapped." (CR 614.1c). The reveal is
-        // a cost-free, downside-free choice, so the engine auto-reveals: the
-        // land enters untapped iff the controller has a Goblin card to reveal
-        // in hand. Predicate returns true => untapped, false => tapped.
-        // "Goblin card" => a card with the Goblin subtype (CR 205.3i); the
-        // entering land is excluded from its own hand search by reference
-        // equality.
-        // ----------------------------------------------------------------
+        // "As this land enters, you may reveal a Goblin card from your hand. If you
+        // don't, this land enters tapped." (CR 614.1c, 614.10). The reveal is
+        // the controller's choice, asked of their seat (#4006 review: it was
+        // decided for them).
         if (replacements != null)
-        {
-            replacements.Register(new ConditionalEntersTappedReplacement(
-                land,
-                entersUntappedIf: (controller, self) =>
-                    ControllerHasRevealableCardInHand(controller, self)));
-        }
+            RevealOrEntersTapped.Register(replacements, land, "a Goblin card", CardSubtype.Goblin);
 
         return land;
     }
-
-    private static bool ControllerHasRevealableCardInHand(Player controller, ICard self) =>
-        controller.Zones.Hand.GetCards()
-            .Any(c => !ReferenceEquals(c, self) && c.HasSubtype(CardSubtype.Goblin));
 }

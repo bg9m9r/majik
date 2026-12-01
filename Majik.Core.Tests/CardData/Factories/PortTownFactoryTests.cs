@@ -24,7 +24,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - Two mana abilities producing {W} and {U} respectively (CR 605.1).
 /// - No activated / triggered abilities beyond mana.
 /// - ETB-tapped predicate via <see cref="ConditionalEntersTappedReplacement"/>
-///   (CR 614.1c), auto-reveal model: empty hand -> tapped; a Plains card in
+///   (CR 614.1c), reveal asked of the controller (#4006 review), so: empty hand -> tapped; a Plains card in
 ///   hand -> untapped; an Island card in hand -> untapped; an unrelated
 ///   (non-Plains/Island) card in hand -> tapped; opponent's hand doesn't
 ///   count; self excluded from the hand search.
@@ -74,45 +74,45 @@ public class PortTownFactoryTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void PortTown_EntersTapped_WhenHandHasNoPlainsOrIsland()
+    public async Task PortTown_EntersTapped_WhenHandHasNoPlainsOrIsland()
     {
         var bus = new ReplacementBus();
         var land = PortTownFactory.Create(_alice, replacements: bus);
 
-        var after = ApplyEtb(bus, land, _alice);
+        var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
         after.EntersTapped.Should().BeTrue(
             "no Plains-or-Island card in hand to reveal");
     }
 
     [Fact]
-    public void PortTown_EntersUntapped_WhenHandHasPlains()
+    public async Task PortTown_EntersUntapped_WhenHandHasPlains()
     {
         var bus = new ReplacementBus();
         SeedHand("Plains", _alice);
         var land = PortTownFactory.Create(_alice, replacements: bus);
 
-        var after = ApplyEtb(bus, land, _alice);
+        var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
         after.EntersTapped.Should().BeFalse(
             "a Plains card in hand can be revealed -> untapped");
     }
 
     [Fact]
-    public void PortTown_EntersUntapped_WhenHandHasIsland()
+    public async Task PortTown_EntersUntapped_WhenHandHasIsland()
     {
         var bus = new ReplacementBus();
         SeedHand("Island", _alice);
         var land = PortTownFactory.Create(_alice, replacements: bus);
 
-        var after = ApplyEtb(bus, land, _alice);
+        var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
         after.EntersTapped.Should().BeFalse(
             "an Island card in hand can be revealed -> untapped");
     }
 
     [Fact]
-    public void PortTown_EntersTapped_WhenHandHasOnlyUnrelatedCard()
+    public async Task PortTown_EntersTapped_WhenHandHasOnlyUnrelatedCard()
     {
         // A Mountain is neither a Plains nor an Island card, so nothing is
         // revealable -> enters tapped.
@@ -120,14 +120,14 @@ public class PortTownFactoryTests
         SeedHand("Mountain", _alice);
         var land = PortTownFactory.Create(_alice, replacements: bus);
 
-        var after = ApplyEtb(bus, land, _alice);
+        var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
         after.EntersTapped.Should().BeTrue(
             "a Mountain is neither a Plains nor an Island card");
     }
 
     [Fact]
-    public void PortTown_EntersTapped_WhenOnlyOpponentHasPlains()
+    public async Task PortTown_EntersTapped_WhenOnlyOpponentHasPlains()
     {
         // "from your hand" — opponent's hand doesn't satisfy the predicate.
         var bus = new ReplacementBus();
@@ -136,14 +136,14 @@ public class PortTownFactoryTests
         SeedHand("Island", bob);
 
         var land = PortTownFactory.Create(_alice, replacements: bus);
-        var after = ApplyEtb(bus, land, _alice);
+        var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
         after.EntersTapped.Should().BeTrue(
             "only the controller's own hand can be revealed");
     }
 
     [Fact]
-    public void PortTown_PredicateExcludesSelf()
+    public async Task PortTown_PredicateExcludesSelf()
     {
         // On a normal play the entering Port Town is in hand at predicate
         // time. It is not a Plains/Island card and is excluded by reference,
@@ -153,10 +153,36 @@ public class PortTownFactoryTests
         _alice.Zones.Hand.AddCard(land);
         land.SetZone(ZoneType.Hand);
 
-        var after = ApplyEtb(bus, land, _alice);
+        var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
         after.EntersTapped.Should().BeTrue(
             "the land itself isn't a Plains/Island card and can't reveal itself");
+    }
+
+    [Fact]
+    public async Task PortTown_EntersTapped_WhenHandHasPlains_ButTheRevealIsDeclined()
+    {
+        // CR 614.10: "you may reveal" is the player's choice, not the engine's.
+        var bus = new ReplacementBus();
+        SeedHand("Plains", _alice);
+        var land = PortTownFactory.Create(_alice, replacements: bus);
+
+        var after = await ApplyEtbAsync(bus, land, _alice, reveal: false);
+
+        after.EntersTapped.Should().BeTrue("the player declined to reveal");
+    }
+
+    [Fact]
+    public async Task PortTown_ARevealCountsOnlyForTheEntryItWasMadeFor()
+    {
+        // CR 400.7: entering again is a new object; last entry's reveal does not carry over.
+        var bus = new ReplacementBus();
+        SeedHand("Plains", _alice);
+        var land = PortTownFactory.Create(_alice, replacements: bus);
+
+        (await ApplyEtbAsync(bus, land, _alice, reveal: true)).EntersTapped.Should().BeFalse();
+        (await ApplyEtbAsync(bus, land, _alice, reveal: false)).EntersTapped.Should().BeTrue(
+            "the second entry was not revealed for");
     }
 
     // -----------------------------------------------------------------------
@@ -181,15 +207,21 @@ public class PortTownFactoryTests
         card.SetZone(ZoneType.Hand);
     }
 
-    private static ZoneMoveIntent ApplyEtb(ReplacementBus bus, Land land, Player controller)
+    /// <summary>The land enters from hand through the async path a real game
+    /// takes; the controller's seat answers the reveal with
+    /// <paramref name="reveal"/> if it is asked.</summary>
+    private static async Task<ZoneMoveIntent> ApplyEtbAsync(ReplacementBus bus, Land land, Player controller, bool reveal)
     {
+        var agent = new Majik.Core.Players.Agents.ScriptedAgent();
+        agent.QueueYesNo(reveal);
+        var ctx = ResolutionContext.For(controller, agent, game: null, chosenTargets: null);
         var intent = new ZoneMoveIntent(
             Card: land,
             FromZone: ZoneType.Hand,
             ToZone: ZoneType.Battlefield,
             Controller: controller);
 
-        var after = bus.Apply(intent);
+        var after = await bus.ApplyAsync(intent, ctx);
         after.Should().NotBeNull();
         return after!;
     }

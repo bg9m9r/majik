@@ -29,18 +29,11 @@ namespace Majik.Core.CardData.Factories;
 /// don't, this land enters tapped." (CR 614.1c — a replacement effect
 /// modifying how the permanent enters) is wired as a
 /// <see cref="ConditionalEntersTappedReplacement"/> when a
-/// <see cref="ReplacementBus"/> is supplied. The reveal is optional and gives
-/// the controller no in-game cost or downside, so the engine resolves it under
-/// the auto-reveal model (identical to the SOI/EMN buddy-land cycle in
-/// <see cref="PortTownFactory"/>): the land enters untapped iff the
-/// controller's hand contains at least one Giant card (i.e. there is a card
-/// available to reveal). "Giant card" is matched by creature subtype
-/// (<see cref="ICard.HasSubtype"/> with <see cref="CardSubtype.Giant"/>) —
-/// CR 205.3m: a card is a "Giant card" iff it has the Giant creature subtype.
-/// The entering land is itself in the Hand at predicate time on a normal play;
-/// it is excluded by reference equality so it cannot reveal itself (and it has
-/// no creature subtype anyway).
-/// </para>
+/// <see cref="ReplacementBus"/> is supplied. The reveal is the controller's choice, asked of
+/// their seat (<see cref="RevealOrEntersTapped"/>, CR 614.10; the #4006 review
+/// found it decided for them): the land enters untapped only when they reveal
+/// a matching card from their hand, and they are asked only when they hold
+/// one.
 ///
 /// <para>
 /// This mirrors <see cref="PortTownFactory"/>'s scaffold, swapping the
@@ -83,28 +76,13 @@ public static class AncientAmphitheaterFactory
 
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
 
-        // ----------------------------------------------------------------
-        // "You may reveal a Giant card from your hand. If you don't, this
-        // land enters tapped." (CR 614.1c). The reveal is a cost-free,
-        // downside-free choice, so the engine auto-reveals: the land enters
-        // untapped iff the controller has a Giant card to reveal in hand.
-        // Predicate returns true => untapped, false => tapped. "Giant card"
-        // => a card with the Giant creature subtype (CR 205.3m); the
-        // entering land is excluded from its own hand search by reference
-        // equality.
-        // ----------------------------------------------------------------
+        // "As this land enters, you may reveal a Giant card from your hand. If you
+        // don't, this land enters tapped." (CR 614.1c, 614.10). The reveal is
+        // the controller's choice, asked of their seat (#4006 review: it was
+        // decided for them).
         if (replacements != null)
-        {
-            replacements.Register(new ConditionalEntersTappedReplacement(
-                land,
-                entersUntappedIf: (controller, self) =>
-                    ControllerHasRevealableGiantInHand(controller, self)));
-        }
+            RevealOrEntersTapped.Register(replacements, land, "a Giant card", CardSubtype.Giant);
 
         return land;
     }
-
-    private static bool ControllerHasRevealableGiantInHand(Player controller, ICard self) =>
-        controller.Zones.Hand.GetCards()
-            .Any(c => !ReferenceEquals(c, self) && c.HasSubtype(CardSubtype.Giant));
 }

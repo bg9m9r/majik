@@ -24,7 +24,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - Two mana abilities producing {B} and {R} respectively (CR 605.1).
 /// - No activated / triggered abilities beyond mana.
 /// - ETB-tapped predicate via <see cref="ConditionalEntersTappedReplacement"/>
-///   (CR 614.1c), auto-reveal model: empty hand -> tapped; a Swamp card in
+///   (CR 614.1c), reveal asked of the controller (#4006 review), so: empty hand -> tapped; a Swamp card in
 ///   hand -> untapped; a Mountain card in hand -> untapped; an unrelated
 ///   (non-Swamp/Mountain) card in hand -> tapped; opponent's hand doesn't
 ///   count; self excluded from the hand search.
@@ -74,45 +74,45 @@ public class ForebodingRuinsFactoryTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void ForebodingRuins_EntersTapped_WhenHandHasNoSwampOrMountain()
+    public async Task ForebodingRuins_EntersTapped_WhenHandHasNoSwampOrMountain()
     {
         var bus = new ReplacementBus();
         var land = ForebodingRuinsFactory.Create(_alice, replacements: bus);
 
-        var after = ApplyEtb(bus, land, _alice);
+        var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
         after.EntersTapped.Should().BeTrue(
             "no Swamp-or-Mountain card in hand to reveal");
     }
 
     [Fact]
-    public void ForebodingRuins_EntersUntapped_WhenHandHasSwamp()
+    public async Task ForebodingRuins_EntersUntapped_WhenHandHasSwamp()
     {
         var bus = new ReplacementBus();
         SeedHand("Swamp", _alice);
         var land = ForebodingRuinsFactory.Create(_alice, replacements: bus);
 
-        var after = ApplyEtb(bus, land, _alice);
+        var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
         after.EntersTapped.Should().BeFalse(
             "a Swamp card in hand can be revealed -> untapped");
     }
 
     [Fact]
-    public void ForebodingRuins_EntersUntapped_WhenHandHasMountain()
+    public async Task ForebodingRuins_EntersUntapped_WhenHandHasMountain()
     {
         var bus = new ReplacementBus();
         SeedHand("Mountain", _alice);
         var land = ForebodingRuinsFactory.Create(_alice, replacements: bus);
 
-        var after = ApplyEtb(bus, land, _alice);
+        var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
         after.EntersTapped.Should().BeFalse(
             "a Mountain card in hand can be revealed -> untapped");
     }
 
     [Fact]
-    public void ForebodingRuins_EntersTapped_WhenHandHasOnlyUnrelatedCard()
+    public async Task ForebodingRuins_EntersTapped_WhenHandHasOnlyUnrelatedCard()
     {
         // A Plains is neither a Swamp nor a Mountain card, so nothing is
         // revealable -> enters tapped.
@@ -120,14 +120,14 @@ public class ForebodingRuinsFactoryTests
         SeedHand("Plains", _alice);
         var land = ForebodingRuinsFactory.Create(_alice, replacements: bus);
 
-        var after = ApplyEtb(bus, land, _alice);
+        var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
         after.EntersTapped.Should().BeTrue(
             "a Plains is neither a Swamp nor a Mountain card");
     }
 
     [Fact]
-    public void ForebodingRuins_EntersTapped_WhenOnlyOpponentHasSwamp()
+    public async Task ForebodingRuins_EntersTapped_WhenOnlyOpponentHasSwamp()
     {
         // "from your hand" — opponent's hand doesn't satisfy the predicate.
         var bus = new ReplacementBus();
@@ -136,14 +136,14 @@ public class ForebodingRuinsFactoryTests
         SeedHand("Mountain", bob);
 
         var land = ForebodingRuinsFactory.Create(_alice, replacements: bus);
-        var after = ApplyEtb(bus, land, _alice);
+        var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
         after.EntersTapped.Should().BeTrue(
             "only the controller's own hand can be revealed");
     }
 
     [Fact]
-    public void ForebodingRuins_PredicateExcludesSelf()
+    public async Task ForebodingRuins_PredicateExcludesSelf()
     {
         // On a normal play the entering Foreboding Ruins is in hand at
         // predicate time. It is not a Swamp/Mountain card and is excluded by
@@ -153,10 +153,36 @@ public class ForebodingRuinsFactoryTests
         _alice.Zones.Hand.AddCard(land);
         land.SetZone(ZoneType.Hand);
 
-        var after = ApplyEtb(bus, land, _alice);
+        var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
         after.EntersTapped.Should().BeTrue(
             "the land itself isn't a Swamp/Mountain card and can't reveal itself");
+    }
+
+    [Fact]
+    public async Task ForebodingRuins_EntersTapped_WhenHandHasSwamp_ButTheRevealIsDeclined()
+    {
+        // CR 614.10: "you may reveal" is the player's choice, not the engine's.
+        var bus = new ReplacementBus();
+        SeedHand("Swamp", _alice);
+        var land = ForebodingRuinsFactory.Create(_alice, replacements: bus);
+
+        var after = await ApplyEtbAsync(bus, land, _alice, reveal: false);
+
+        after.EntersTapped.Should().BeTrue("the player declined to reveal");
+    }
+
+    [Fact]
+    public async Task ForebodingRuins_ARevealCountsOnlyForTheEntryItWasMadeFor()
+    {
+        // CR 400.7: entering again is a new object; last entry's reveal does not carry over.
+        var bus = new ReplacementBus();
+        SeedHand("Swamp", _alice);
+        var land = ForebodingRuinsFactory.Create(_alice, replacements: bus);
+
+        (await ApplyEtbAsync(bus, land, _alice, reveal: true)).EntersTapped.Should().BeFalse();
+        (await ApplyEtbAsync(bus, land, _alice, reveal: false)).EntersTapped.Should().BeTrue(
+            "the second entry was not revealed for");
     }
 
     // -----------------------------------------------------------------------
@@ -181,15 +207,21 @@ public class ForebodingRuinsFactoryTests
         card.SetZone(ZoneType.Hand);
     }
 
-    private static ZoneMoveIntent ApplyEtb(ReplacementBus bus, Land land, Player controller)
+    /// <summary>The land enters from hand through the async path a real game
+    /// takes; the controller's seat answers the reveal with
+    /// <paramref name="reveal"/> if it is asked.</summary>
+    private static async Task<ZoneMoveIntent> ApplyEtbAsync(ReplacementBus bus, Land land, Player controller, bool reveal)
     {
+        var agent = new Majik.Core.Players.Agents.ScriptedAgent();
+        agent.QueueYesNo(reveal);
+        var ctx = ResolutionContext.For(controller, agent, game: null, chosenTargets: null);
         var intent = new ZoneMoveIntent(
             Card: land,
             FromZone: ZoneType.Hand,
             ToZone: ZoneType.Battlefield,
             Controller: controller);
 
-        var after = bus.Apply(intent);
+        var after = await bus.ApplyAsync(intent, ctx);
         after.Should().NotBeNull();
         return after!;
     }
