@@ -188,7 +188,7 @@ public sealed class WishTutorEffect
             $"wish-tutor: {PileLabel}",
             async ctx =>
             {
-                var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+                var agent = ctx.AgentFor(caster);
                 await ResolveAsync(caster, agent, ctx.Game, ctx.Ct).ConfigureAwait(false);
             });
 }

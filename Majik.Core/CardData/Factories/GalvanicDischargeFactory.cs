@@ -92,7 +92,7 @@ public static class GalvanicDischargeFactory
                         if (target.Zone != Majik.Core.Zones.ZoneType.Battlefield) return;
                         if (!target.HasType(CardType.Creature) && !target.HasType(CardType.Planeswalker)) return;
                         controller.GainEnergy(3);
-                        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                        var agent = ctx.AgentFor(controller);
                         var paid = agent != null
                             ? await agent.ChooseXAsync(ctx.Game!, source: source).ConfigureAwait(false)
                             : controller.EnergyCounters;

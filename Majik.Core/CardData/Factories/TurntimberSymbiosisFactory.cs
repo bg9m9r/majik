@@ -204,7 +204,7 @@ public static class TurntimberSymbiosisFactory
         ICard? pick = null;
         if (candidates.Count > 0)
         {
-            agent = ctx.Agent ?? agent ?? AgentRegistry.Get(caster);
+            agent = ctx.AgentFor(caster) ?? agent;
             pick = agent != null
                 ? await agent.ChooseLibraryPickAsync(
                     ctx.Game,

@@ -137,7 +137,7 @@ public static class SurveilLandCycleFactory
                 var peeked = SurveilAction.Peek(ctrl, 1);
                 if (peeked.Count == 0) return;
 
-                var agent = ctx.Agent ?? AgentRegistry.Get(ctrl);
+                var agent = ctx.AgentFor(ctrl);
                 SurveilAction.SurveilDecision decision;
                 if (agent != null)
                 {

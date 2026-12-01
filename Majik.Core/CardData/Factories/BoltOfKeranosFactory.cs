@@ -85,7 +85,7 @@ public static class BoltOfKeranosFactory
                             return; // empty library — scry short-circuits cleanly.
                         }
 
-                        var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+                        var agent = ctx.AgentFor(caster);
                         ScryAction.ScryDecision decision;
                         if (agent != null)
                         {

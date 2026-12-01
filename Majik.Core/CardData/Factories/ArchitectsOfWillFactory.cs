@@ -146,7 +146,7 @@ public static class ArchitectsOfWillFactory
                 if (peeked.Count == 0) return;
 
                 var controller = card.Controller ?? owner;
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 ScryAction.ScryDecision decision;
                 if (agent != null)
                 {

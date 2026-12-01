@@ -113,7 +113,7 @@ public static class BoggartHarbingerFactory
                     .ToList();
                 if (candidates.Count == 0) return;
 
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 ICard? pick = agent != null
                     ? (await agent.ChooseLibraryPickAsync(
                         ctx: ctx.Game,

@@ -119,7 +119,7 @@ public static class SeaGateOracleFactory
                 }
 
                 // Two cards available: let the agent (or fallback) choose.
-                var agent = ctx.Agent ?? AgentRegistry.Get(owner);
+                var agent = ctx.AgentFor(owner);
                 ICard? chosen;
                 if (agent != null)
                 {
