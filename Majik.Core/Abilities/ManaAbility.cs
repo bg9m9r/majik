@@ -66,7 +66,17 @@ public class ManaAbility : IManaAbility
     /// the restriction doesn't satisfy. CR 106.4 — the restriction applies at
     /// spend time, not generation time.</para>
     /// </summary>
-    public SpendRestriction? SpendRestriction { get; }
+    public SpendRestriction? SpendRestriction { get; private set; }
+
+    /// <summary>
+    /// #4259 — stamp the printed "Spend this mana only …" restriction of the
+    /// line this ability was bound from (CR 106.4, 106.6). Used by the text
+    /// binder, which builds a restricted line's abilities with the same shapes
+    /// as an unrestricted line's and then restricts their mana. Read at every
+    /// activation, so the mana made from then on carries it.
+    /// </summary>
+    internal void RestrictSpending(SpendRestriction restriction) =>
+        SpendRestriction = restriction ?? throw new ArgumentNullException(nameof(restriction));
 
     /// <inheritdoc/>
     public ManaAbilityCost? ExtraCost { get; init; }

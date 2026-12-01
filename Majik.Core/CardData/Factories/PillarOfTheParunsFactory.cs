@@ -34,7 +34,7 @@ namespace Majik.Core.CardData.Factories;
 ///   {T}. The mana picker chooses whichever colour is needed when paying
 ///   spell costs.
 ///
-/// ## Spend-restriction (v1 data, payment-gate deferred)
+/// ## Spend-restriction (enforced)
 /// - <b>"Spend this mana only to cast a multicolored spell"</b>: each of the
 ///   five any-colour <see cref="ManaAbility"/> instances stamps a
 ///   <see cref="SpendRestriction"/> whose predicate is
@@ -44,13 +44,12 @@ namespace Majik.Core.CardData.Factories;
 ///   predicate compares by reference (structural equality — see
 ///   <see cref="SpendRestriction"/> xmldoc).
 ///
-///   <b>Payment-gate enforcement</b> (filtering tagged pool entries when
-///   paying a monocolored / colourless spell's cost) is deferred until
-///   <see cref="Majik.Core.ValueObjects.ManaPool"/> grows per-slot tags —
-///   today the pool stores bucketed colour counts only. Same posture as
-///   Cavern of Souls / Eldrazi Temple (see those factories' xmldoc); all
-///   unlock together when <see cref="Majik.Core.Costs.ManaPaymentResolver"/>
-///   consumes the tag. Until then the rider is observational metadata.
+///   <b>Payment-gate enforcement is live</b>: the
+///   <see cref="Majik.Core.Costs.ManaPaymentResolver"/> withholds the
+///   restricted mana from any spell the predicate rejects (CR 106.4, 106.6).
+///   In a real game this land is built from its printed text (it is not in
+///   <see cref="LandsBuiltByDefinition"/>), and the text binder reads the same
+///   sentence through <see cref="PrintedSpendRestriction"/> (#4259).
 /// </summary>
 [CardName("Pillar of the Paruns")]
 public static class PillarOfTheParunsFactory

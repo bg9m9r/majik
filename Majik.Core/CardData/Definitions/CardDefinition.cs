@@ -237,6 +237,12 @@ public sealed class ManaAbilityDefinition : AbilityDefinition
     /// (e.g. "1" for the signet shape). Null/empty = no extra cost.</summary>
     public string? Cost { get; set; }
 
+    /// <summary>#4259 — the line's printed "Spend this mana only …" sentence,
+    /// when it has one (CR 106.4). Read by
+    /// <see cref="Majik.Core.Mana.PrintedSpendRestriction"/>, the same reading the
+    /// text binder uses, and carried on the mana. Null = unrestricted mana.</summary>
+    public string? SpendOnly { get; set; }
+
     /// <inheritdoc />
     public override CardDefAbility ToCardDefAbility() =>
         new CardDefManaAbility((card, controller) =>
