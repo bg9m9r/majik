@@ -55,6 +55,12 @@ public static class PaymentOfferPolicy
             case UnpaidConsequence.OpponentBenefits:
                 return !hasOther && mana <= 1;
 
+            case UnpaidConsequence.LoseLife:
+                // A card or a little mana rather than a chunk of life; never
+                // more life than the loss it avoids.
+                if (offer.AtStake is not int lost || (life > 0 && life >= lost)) return false;
+                return mana <= 2 && (lost >= 4 || offer.Payer.LifeTotal - lost < 10);
+
             case UnpaidConsequence.ForgoBenefit:
             default:
                 if (hasOther) return false;

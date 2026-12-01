@@ -116,7 +116,7 @@ public class PainfulQuandaryFactoryTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void Resolve_AffectedPlayerDeclinesDiscard_Loses5Life()
+    public async Task Resolve_AffectedPlayerDeclinesDiscard_Loses5Life()
     {
         // Bob has a card but his agent declines to discard.
         var handCard = new Instant("Lightning Bolt", "R") { Owner = _bob };
@@ -126,7 +126,7 @@ public class PainfulQuandaryFactoryTests
         var agent = new ScriptedAgent();
         agent.QueueYesNo(false); // decline the discard
 
-        PainfulQuandaryFactory.Resolve(_bob, eventBus: null, agentSelector: _ => agent);
+        await PainfulQuandaryFactory.ResolveAsync(_bob, null, Ctx(_bob, agent));
 
         _bob.LifeTotal.Should().Be(15, "CR 119.3 — declining the discard loses 5 life");
         _bob.Zones.Hand.GetCards().Should().Contain(handCard,
@@ -134,17 +134,16 @@ public class PainfulQuandaryFactoryTests
     }
 
     [Fact]
-    public void Resolve_AffectedPlayerDiscards_LosesNoLife()
+    public async Task Resolve_AffectedPlayerDiscards_LosesNoLife()
     {
         var handCard = new Instant("Lightning Bolt", "R") { Owner = _bob };
         _bob.Zones.Hand.AddCard(handCard);
         handCard.SetZone(ZoneType.Hand);
 
         var agent = new ScriptedAgent();
-        agent.QueueYesNo(true);          // choose to discard
-        agent.QueueFromHand(handCard);   // discard that specific card
+        agent.QueueYesNo(true);          // choose to discard (the only card)
 
-        PainfulQuandaryFactory.Resolve(_bob, eventBus: null, agentSelector: _ => agent);
+        await PainfulQuandaryFactory.ResolveAsync(_bob, null, Ctx(_bob, agent));
 
         _bob.LifeTotal.Should().Be(20, "CR 701.8 — discarding pays the cost, no life lost");
         _bob.Zones.Hand.GetCards().Should().NotContain(handCard);
@@ -153,14 +152,17 @@ public class PainfulQuandaryFactoryTests
     }
 
     [Fact]
-    public void Resolve_EmptyHand_Loses5Life()
+    public async Task Resolve_EmptyHand_Loses5Life()
     {
         // Bob has no card — the discard cost can't be paid (CR 608.2), so he
         // loses 5 life. No agent prompt is needed.
-        PainfulQuandaryFactory.Resolve(_bob, eventBus: null, agentSelector: null);
+        await PainfulQuandaryFactory.ResolveAsync(_bob, null, Ctx(_bob, null));
 
         _bob.LifeTotal.Should().Be(15,
             "an empty hand cannot pay the discard cost, so the player loses 5 life");
         _bob.Zones.Graveyard.GetCards().Should().BeEmpty("nothing was discarded");
     }
+
+    private static ResolutionContext Ctx(Player payer, IPlayerAgent? agent) =>
+        new(Controller: payer, Agent: agent, Game: null, ChosenTargets: System.Array.Empty<IReadOnlyList<object>>());
 }

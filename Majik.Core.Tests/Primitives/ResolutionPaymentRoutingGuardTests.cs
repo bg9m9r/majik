@@ -44,7 +44,18 @@ public sealed class ResolutionPaymentRoutingGuardTests
         ["Static Prison"] = "pays {E}: nothing to choose; asked yes/no on the controller's own seat",
         ["Thirst for Discovery"] = "a discard made as the spell resolves, not a payment offer; each discard is asked",
         ["Thirst for Knowledge"] = "a discard made as the spell resolves, not a payment offer; each discard is asked",
+        ["Abuelo, Ancestral Echo"] = "#4271: ward {2} is a keyword marker only",
+        ["Cackling Prowler"] = "#4271: ward {2} is a keyword marker only",
+        ["Spinewoods Armadillo"] = "#4271: ward {3} is a keyword marker only",
+        ["Voja, Jaws of the Conclave"] = "#4271: ward {3} is a keyword marker only",
+        ["Innkeeper's Talent"] = "#4271: the ward {1} it grants is a keyword marker only",
+        ["Glint Hawk"] = "#4282: \"unless you return an artifact you control\" is a target chosen on cast, not a cost asked on resolution",
+        ["Steamcore Scholar"] = "#4282: \"unless you discard an instant or sorcery card or a creature card with flying\" picks the card itself",
+        ["Bandit's Talent"] = "#4282: \"unless they discard a nonland card\" picks the card itself",
     };
+
+    private static readonly Lazy<HashSet<string>> Inventory =
+        new(() => new HashSet<string>(ImplementedWithPaymentWording(), StringComparer.Ordinal));
 
     public static IReadOnlyList<string> ImplementedWithPaymentWording() =>
         Repo.Search(null, implementedOnly: true, limit: int.MaxValue)
@@ -101,13 +112,21 @@ public sealed class ResolutionPaymentRoutingGuardTests
 
     private static Dictionary<string, string> FactorySources()
     {
+        // A card's code: its factory ([CardName]) and any card-data file that
+        // names it in a string (a bespoke spell template such as Dazzling Denial's).
         var dir = Path.Combine(RepoRoot(), "Majik.Core", "CardData");
         var map = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var file in Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories))
         {
             var code = StripComments(File.ReadAllText(file));
-            foreach (Match m in Regex.Matches(code, @"\[CardName\(""([^""]+)""\)\]"))
-                map[m.Groups[1].Value] = map.TryGetValue(m.Groups[1].Value, out var prior) ? prior + code : code;
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (Match m in Regex.Matches(code, @"\[CardName\(""([^""]+)""\)\]|""([^""\r\n]{3,60})"""))
+            {
+                if (m.Groups[1].Success) names.Add(m.Groups[1].Value);
+                else if (Inventory.Value.Contains(m.Groups[2].Value)) names.Add(m.Groups[2].Value);
+            }
+            foreach (var name in names)
+                map[name] = map.TryGetValue(name, out var prior) ? prior + code : code;
         }
         return map;
     }
