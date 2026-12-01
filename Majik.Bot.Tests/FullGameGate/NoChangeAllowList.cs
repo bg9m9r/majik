@@ -25,7 +25,6 @@ public static class NoChangeAllowList
     public static readonly IReadOnlyDictionary<string, NoChangeEntry> Entries = new Dictionary<string, NoChangeEntry>(StringComparer.Ordinal)
     {
         ["NoChange|Activation|Aether Vial"] = Undiagnosed(),
-        ["NoChange|Activation|Agatha's Soul Cauldron"] = Defect(3682, "its target card was exiled in response (Psychic Frog's cost), and the ability resolved with no legal target instead of not resolving (CR 608.2b)"),
         ["NoChange|Activation|Artist's Talent"] = Undiagnosed(),
         ["NoChange|Activation|Basking Broodscale"] = Defect(3896, "the bot adapts a creature that already has +1/+1 counters (CR 701.46a)"),
         ["NoChange|Activation|Blade of the Bloodchief"] = Undiagnosed(),
@@ -40,6 +39,7 @@ public static class NoChangeAllowList
         ["NoChange|Activation|Nahiri, the Harbinger"] = Defect(3898, "a loyalty or costless activation resolves with no change; to diagnose"),
         ["NoChange|Activation|Psychic Frog"] = Undiagnosed(),
         ["NoChange|Activation|Shadowspear"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b)"),
+        ["NoChange|Activation|Shifting Woodland"] = Defect(3682, "its target card (Emrakul, the Promised End) was exiled in response by Relic of Progenitus, and the ability resolved with no legal target instead of not resolving (CR 608.2b)"),
         ["NoChange|Activation|Skateboard"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b)"),
         ["NoChange|Activation|Teferi, Time Raveler"] = Defect(3898, "a loyalty or costless activation resolves with no change; to diagnose"),
         ["NoChange|Activation|Umezawa's Jitte"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b)"),

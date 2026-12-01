@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -21,13 +22,22 @@ public static class StackDryRun
     /// out of a graveyard to anywhere but exile (CR 400.7): a reanimation
     /// spell, Living End, a persist or undying trigger. The objects above it
     /// are not resolved first; its targets are the ones it has. False when the
-    /// object cannot be resolved in a copy.
+    /// object cannot be resolved in a copy. An object is judged once, when it
+    /// is first asked about: copying the game is costly, and a player is asked
+    /// at every priority while the object waits on the stack.
     /// </summary>
     public static bool MovesACardOutOfAGraveyard(IStackObject stackObject, IReadOnlyList<Player> livePlayers)
     {
         ArgumentNullException.ThrowIfNull(stackObject);
         ArgumentNullException.ThrowIfNull(livePlayers);
         var live = StackEntry.Unwrap(stackObject) as IStackObject ?? stackObject;
+        return Judged.GetValue(live, o => new StrongBox<bool>(Resolve(o, livePlayers))).Value;
+    }
+
+    private static readonly ConditionalWeakTable<IStackObject, StrongBox<bool>> Judged = new();
+
+    private static bool Resolve(IStackObject live, IReadOnlyList<Player> livePlayers)
+    {
         try
         {
             var sandbox = SandboxGame.From(livePlayers, new GameRandom(0), _ => new DeterministicBotAgent());
