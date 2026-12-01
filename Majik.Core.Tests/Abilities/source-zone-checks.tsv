@@ -27,7 +27,6 @@ CryptcallerChariotFactory.cs	1	acts only on itself (counters, transform, tap, sa
 DarksteelReactorFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 DauntlessBodyguardFactory.cs	1	sacrifices, exiles or moves itself
 DelverOfSecretsFactory.cs	1	transforms itself
-DressDownFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 EldraziMimicFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 EmperorOfBonesFactory.cs	1	returns a card exiled with it (linked to the permanent)
 EnduringCourageFactory.cs	1	checks that its own return to the battlefield happened
@@ -123,7 +122,6 @@ TransguildPromenadeFactory.cs	1	sacrifices itself unless paid
 TravelersAmuletFactory.cs	1	sacrifices, exiles or moves itself
 TwitchingDollFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 UmezawasJitteFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
-UnderworldBreachFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 UndyingMaliceFactory.cs	1	checks a target or another object, not the source
 UroTitanFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 VividCragFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
