@@ -13,117 +13,92 @@ namespace Majik.Core.Costs;
 /// announcement time: sacrifice a creature, or pay the additional
 /// <see cref="ManaCost"/> on top of the spell's printed mana cost.
 ///
-/// ## v1 picker policy
-/// Sibling shape to <see cref="SacrificeCreatureOrDiscardCardAdditionalCost"/>
-/// (Bone Shards) and <see cref="DiscardACardOrPayManaAdditionalCost"/>
-/// (Lightning Axe). v1 deterministic preference: <b>sacrifice a creature
-/// first</b> when one is available — matches the printed wording's
-/// first-mode preference and the canonical Spark Harvest play in a
-/// sacrifice/aristocrat shell (turning a dying creature or token into
-/// {B} removal is strictly cheaper than spending four extra mana). When
-/// the caster controls no creature but the mana is producible, the
-/// pay-mana mode is used. <see cref="CanPay"/> is the OR of the two modes
-/// — payable so long as EITHER mode is.
-///
-/// After payment exactly one of <see cref="Sacrificed"/> or
-/// <see cref="PaidMana"/> is set, never both. Spark Harvest's resolution
-/// does not read the sacrificed creature, but exposing the reference
-/// matches the sibling-cost pattern in case a future reprint references
-/// "the sacrificed creature".
-///
-/// ## Deferred (v1 gaps)
-/// - <b>Agent-driven mode choice</b>: v1 picks sac-first when both modes
-///   are payable. A full agent prompt ("would you rather sacrifice a
-///   creature or pay {3}{B}?") shares the deferred-mode-prompt queue with
-///   <see cref="SacrificeCreatureOrDiscardCardAdditionalCost"/> and
-///   <see cref="DiscardACardOrPayManaAdditionalCost"/>.
-/// - <b>Self-sacrifice loophole</b>: same posture as
-///   <see cref="SacrificeACreatureAdditionalCost"/> — the picker does NOT
-///   exclude the spell's own target; the resolution-time legality re-check
-///   (CR 608.2b) makes the destroy a no-op if the sacrificed creature was
-///   also the chosen target (it has moved to the graveyard first).
+/// CR 601.2b / 601.2h — the player chooses which option to pay
+/// (<see cref="IChooseCostOption"/>, asked before the total cost is
+/// determined), then which creature (<see cref="ISacrificeChoiceCost"/>).
+/// When the mana is chosen it joins the total cost
+/// (<see cref="IAddsManaToTotalCost"/>, CR 601.2f) and is paid with it. With
+/// no option asked (a test or an engine-made cast) a creature is sacrificed
+/// while there is one, else the mana is paid.
 /// </summary>
-public sealed class SacrificeCreatureOrPayManaAdditionalCost : IAddsManaToTotalCost
+public sealed class SacrificeCreatureOrPayManaAdditionalCost : IAddsManaToTotalCost, ISacrificeChoiceCost, IChooseCostOption
 {
     private readonly IEventBus? _eventBus;
+    private Permanent? _chosenSacrifice;
 
-    /// <summary>The mana required by the pay-mana mode (Spark Harvest:
-    /// {3}{B}).</summary>
+    /// <summary>The mana required by the pay-mana option (Spark Harvest: {3}{B}).</summary>
     public ManaCost ManaAmount { get; }
 
-    /// <param name="manaAmount">The additional mana the pay-mana mode
-    /// costs (Spark Harvest: {3}{B}).</param>
-    /// <param name="eventBus">Optional event bus — when the sacrifice mode
-    /// is used, publishes a <see cref="PermanentSacrificedEvent"/>
-    /// (CR 701.16a) so aristocrat payoffs fire. Null preserves the
-    /// publish-nothing posture.</param>
     public SacrificeCreatureOrPayManaAdditionalCost(ManaCost manaAmount, IEventBus? eventBus = null)
     {
         ManaAmount = manaAmount ?? throw new ArgumentNullException(nameof(manaAmount));
         _eventBus = eventBus;
+        CostOptions = new[] { new CostOption(0, "sacrifice a creature"), new CostOption(1, $"pay {ManaAmount.ToBraceString()}", IsMana: true) };
     }
 
-    /// <summary>The creature sacrificed by <see cref="Pay"/>, if the sac
-    /// mode was chosen. Null when pay-mana mode was used or before
-    /// payment.</summary>
+    /// <summary>The creature sacrificed, or null when the mana was paid.</summary>
     public Creature? Sacrificed { get; private set; }
 
-    /// <summary>True when pay-mana mode was chosen by <see cref="Pay"/>.</summary>
+    /// <summary>True when the mana option was paid.</summary>
     public bool PaidMana { get; private set; }
 
-    /// <inheritdoc/>
     public string Description => $"sacrifice a creature or pay {ManaAmount}";
 
     /// <inheritdoc/>
-    /// <remarks>
-    /// CR 117.1 — payable if EITHER mode can be paid: at least one creature
-    /// on the caster's battlefield (sacrifice mode) OR enough mana in pool
-    /// to pay <see cref="ManaAmount"/> (pay-mana mode). Mana legality is
-    /// checked against the current pool (CR 601.2f-h — additional costs are
-    /// paid after mana abilities are activated; the cast flow gives the
-    /// caster the chance to float mana before this check).
-    /// </remarks>
-    public bool CanPay(Player caster)
-    {
-        // CR 601.2f — a creature to sacrifice, or else the mana joins the total cost.
-        return caster != null;
-    }
+    public IReadOnlyList<CostOption> CostOptions { get; }
 
     /// <inheritdoc/>
-    /// <remarks>
-    /// v1 deterministic preference: sacrifice a creature when one is
-    /// available (CR 601.2f — the caster chooses the mode at announcement;
-    /// v1 simplifies to a fixed preference). Falls through to the pay-mana
-    /// mode when the caster controls no creature. Sacrifice picker mirrors
-    /// <see cref="SacrificeACreatureAdditionalCost"/> — first eligible
-    /// creature on the caster's battlefield.
-    /// </remarks>
+    public int? ChosenOption { get; private set; }
+
+    /// <inheritdoc/>
+    public void ChooseOption(int? index) => ChosenOption = index;
+
+    /// <inheritdoc/>
+    public bool CanPayOption(Player caster, ICard? spell, int index) =>
+        caster != null && (index != 0 || Creatures(caster).Count > 0);
+
+    private static IReadOnlyList<Permanent> Creatures(Player caster) =>
+        SacrificeChoice.Eligible(caster, p => p is Creature);
+
+    /// <summary>CR 701.21a — the creatures the caster controls, unless the mana was chosen.</summary>
+    public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
+        player == null || ChosenOption == 1 ? Array.Empty<Permanent>() : Creatures(player);
+
+    /// <summary>Stamp the creature the player chose (CR 601.2h).</summary>
+    public void ChoosePermanents(IReadOnlyList<Permanent> chosen) =>
+        _chosenSacrifice = chosen.Count > 0 ? chosen[0] : null;
+
+    // CR 601.2f — a creature to sacrifice, or else the mana joins the total cost.
+    public bool CanPay(Player caster) => caster != null;
+
     public bool Pay(Player caster)
     {
         if (caster == null) return false;
-
-        // Mode 1: sacrifice a creature. Same picker as
-        // SacrificeACreatureAdditionalCost — first eligible on the
-        // caster's battlefield.
-        var sacPick = SacrificeChoice.Controlled(caster)
-            .OfType<Creature>()
-            .FirstOrDefault();
-        if (sacPick != null)
+        var eligible = EligiblePermanents(caster);
+        if (eligible.Count > 0)
         {
+            // CR 400.7 — the choice counts only while it is still eligible.
+            var sacPick = _chosenSacrifice is { } c && eligible.Contains(c) ? c : eligible[0];
+            _chosenSacrifice = null;
             SacrificeCostHelper.Sacrifice(caster, sacPick, _eventBus);
-            Sacrificed = sacPick;
+            Sacrificed = (Creature)sacPick;
             return true;
         }
 
-        // Mode 2: pay the additional mana ({3}{B}).
         // CR 601.2f — the mana joined the total cost (ManaAddedToTotal) and
         // is paid with it, from lands as well as the pool.
         PaidMana = true;
         return true;
     }
 
-    /// <summary>CR 601.2f — the mana, added to the total cost, when the
-    /// other option cannot be paid.</summary>
+    /// <summary>The mana this cost adds to the total: when the mana option is
+    /// chosen, or (nothing chosen) when there is no creature to sacrifice.</summary>
     public ManaCost? ManaAddedToTotal(Player caster, ICard? spell) =>
-        caster != null && !Majik.Core.Primitives.SacrificeChoice.Controlled(caster).OfType<Creature>().Any() ? ManaAmount : null;
+        caster == null ? null
+        : ChosenOption switch
+        {
+            1 => ManaAmount,
+            0 => null,
+            _ => Creatures(caster).Count == 0 ? ManaAmount : null,
+        };
 }
