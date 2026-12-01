@@ -52,53 +52,65 @@ public static class SacrificeCostPrompt
             // card": Fauna Shaman, Lotleth Troll; "Discard a land card":
             // Seismic Assault), asked among the eligible cards only.
             else if (cost is IChooseCardToDiscardCost discard)
-                await PromptDiscardAsync(actor, discard, agent, ctx, ct).ConfigureAwait(false);
+                await ChooseDiscardAsync(discard, actor, agent, ctx, null, ct).ConfigureAwait(false);
+            // CR 602.2b — a cost that uses other cards the player chooses
+            // ("Exile a land card from your graveyard": Hostile Desert).
+            if (cost is IChooseCardsCost cards)
+                await ChooseCardsAsync(cards, actor, agent, ctx, null, ct).ConfigureAwait(false);
         }
     }
 
-    private static async Task PromptDiscardAsync(
-        Player actor,
+    /// <summary>
+    /// Ask <paramref name="actor"/> which card <paramref name="discard"/>
+    /// discards and stamp it on <see cref="IChooseCardToDiscardCost.Target"/>,
+    /// through the one card-choice path (<see cref="CardChoice"/>). Cards in
+    /// <paramref name="taken"/> (already chosen by an earlier cost of the same
+    /// spell) are not offered. A cancel or an invalid answer throws
+    /// <see cref="CastCancelledException"/>: nothing is paid (CR 732.1).
+    /// </summary>
+    public static async Task ChooseDiscardAsync(
         IChooseCardToDiscardCost discard,
+        Player actor,
         IPlayerAgent agent,
         GameContext ctx,
-        CancellationToken ct)
+        ISet<ICard>? taken,
+        CancellationToken ct = default)
     {
-        var hand = discard.EligibleDiscards(actor).ToList();
-        discard.Target = null; // a choice from an earlier activation is not this one's
-        if (hand.Count == 0) return; // unaffordable — handled upstream.
-        if (hand.Count == 1)
-        {
-            discard.Target = hand[0];
-            return;
-        }
-
+        discard.Target = null; // a choice from an earlier cast or activation is not this one's
+        var eligible = discard.EligibleDiscards(actor).Where(c => taken == null || !taken.Contains(c)).ToList();
+        if (eligible.Count == 0) return; // unaffordable, or this cost does not discard: handled upstream.
         // A cost discard of exactly one card; bots answer with
         // DiscardCostPolicy (BotIntent.DiscardCost and the chooser).
-        var req = new ChoiceRequest(
-            Kind: ChoiceKind.PickN,
-            Description: $"Choose a card to discard ({discard.Description})",
-            Min: 1,
-            Max: 1,
-            Candidates: hand.Cast<object>().ToList(),
-            Intent: BotIntent.DiscardCost,
-            Optional: false)
-        {
-            Chooser = actor,
-            // CR 732.1 — nothing is paid yet, so the player may back out
-            // (Insolent Neonate, Psychic Frog: no mana step to cancel at).
-            Cancellable = true,
-        };
+        var picks = await CardChoice.ChooseForCostAsync(agent, ctx, actor, eligible, 1,
+                $"Choose a card to discard ({discard.Description})", BotIntent.DiscardCost, ct)
+            .ConfigureAwait(false);
+        discard.Target = (picks ?? throw new CastCancelledException())[0];
+        taken?.Add(discard.Target);
+    }
 
-        // A cancel (CastCancelledException) propagates: the dispatcher treats
-        // the activation as never made.
-        var chosen = await agent.ChooseAsync(ctx, req, ct).ConfigureAwait(false);
-        var picks = chosen.OfType<ICard>().ToList();
-        // An empty or invalid answer is not a choice: no card is substituted;
-        // the activation is reversed before anything is paid (CR 732.1).
-        // (A person's prompt already refuses such an answer at Submit.)
-        if (picks.Count != 1 || !hand.Contains(picks[0]))
-            throw new CastCancelledException();
-        discard.Target = picks[0];
+    /// <summary>
+    /// Ask <paramref name="actor"/> which cards <paramref name="cost"/> uses
+    /// and stamp them with <see cref="IChooseCardsCost.ChooseCards"/>, through
+    /// the same card-choice path as a discard. A cancel or an invalid answer
+    /// throws <see cref="CastCancelledException"/>.
+    /// </summary>
+    public static async Task ChooseCardsAsync(
+        IChooseCardsCost cost,
+        Player actor,
+        IPlayerAgent agent,
+        GameContext ctx,
+        ISet<ICard>? taken,
+        CancellationToken ct = default)
+    {
+        cost.ChooseCards(null);
+        var eligible = cost.EligibleCards(actor).Where(c => taken == null || !taken.Contains(c)).ToList();
+        if (eligible.Count == 0) return;
+        var count = Math.Max(1, cost.CardCount);
+        var picks = await CardChoice.ChooseForCostAsync(agent, ctx, actor, eligible, count,
+                $"Choose {count} card{(count == 1 ? "" : "s")} ({cost.Description})", cost.ChoiceIntent, ct)
+            .ConfigureAwait(false);
+        cost.ChooseCards(picks ?? throw new CastCancelledException());
+        if (taken != null) foreach (var c in picks) taken.Add(c);
     }
 
     /// <summary>

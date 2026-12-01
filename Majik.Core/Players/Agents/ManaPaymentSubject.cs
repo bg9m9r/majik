@@ -29,4 +29,13 @@ public sealed record ManaPaymentSubject(ICard Source, Guid? StackEntryId, bool A
     /// remote player); a bot never calls it. Null: not offered.
     /// </summary>
     public Func<Majik.Core.Costs.ManaPaymentOptions>? Options { get; init; }
+
+    /// <summary>
+    /// CR 106.4 / 106.6 / 601.2g — the spend context the engine pays this cost
+    /// with: the spell being cast, the ability whose cost it is, or none (a
+    /// cost that is neither). Mana it may not spend (Cavern of Souls' coloured
+    /// mana for a sorcery) does not pay the cost, so a seat that answers for
+    /// itself (a bot) decides under it. Null: not stated (the seat derives one).
+    /// </summary>
+    public Majik.Core.Mana.ManaSpendContext? Spend { get; init; }
 }

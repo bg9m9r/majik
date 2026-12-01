@@ -129,6 +129,13 @@ public sealed class ScriptedPlayerAgent : IPlayerAgent
             ? Task.FromResult(BotDecisionCodec.DecodeManaSources(p, ctx))
             : _continuation!.ChooseManaSourcesAsync(ctx, cost, ct);
 
+    // #4249 — the subject carries the spend context the payment uses.
+    public Task<ManaPayment> ChooseManaSourcesForAsync(
+        GameContext ctx, ManaCost cost, ManaPaymentSubject subject, CancellationToken ct = default)
+        => Next(BotDecisionKind.ManaSources) is { } p
+            ? Task.FromResult(BotDecisionCodec.DecodeManaSources(p, ctx))
+            : _continuation!.ChooseManaSourcesForAsync(ctx, cost, subject, ct);
+
     public Task<CombatPlan> DeclareAttackersAsync(
         GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
         => Next(BotDecisionKind.Attackers) is { } p

@@ -147,6 +147,15 @@ public sealed class CombatFlow
             }
         }
 
+        // CR 508.1k / 506.5 — every declared attacker is an attacking creature
+        // before any "attacks" trigger is checked, so a trigger that reads the
+        // whole declaration (exalted's "attacks alone", battle cry's "each
+        // other attacking creature") sees all of it from the first event on.
+        foreach (var decl in attackPlan.Attackers)
+        {
+            CombatMembershipRegistryProvider.Current.RecordAttacker(decl.Attacker);
+        }
+
         foreach (var decl in attackPlan.Attackers)
         {
             if (!CombatAbilities.HasVigilance(decl.Attacker) && !decl.Attacker.IsTapped)
@@ -171,15 +180,10 @@ public sealed class CombatFlow
         // stack resolves, and both players may respond — all BEFORE blockers are
         // declared. Without this, attack triggers (Goblin Guide, etc.) sat
         // pending and only drained after combat damage, far too late.
-        // CR 508.1k — a declared attacker is an attacking creature from the
-        // declaration on, so "target attacking creature" (Quicksand) can be
-        // used in this step's priority round. The registry is a set; the
-        // final record below re-records the narrowed plan.
-        foreach (var decl in attackPlan.Attackers)
-        {
-            CombatMembershipRegistryProvider.Current.RecordAttacker(decl.Attacker);
-        }
-
+        // CR 508.1k — the declared attackers were recorded above, so "target
+        // attacking creature" (Quicksand) can be used in this step's priority
+        // round. The registry is a set; the final record below re-records the
+        // narrowed plan.
         if (grantStepPriority != null)
         {
             await grantStepPriority(Majik.Core.StateMachine.StepStateType.DeclareAttackers, ct);

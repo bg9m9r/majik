@@ -236,7 +236,7 @@ public static class ToothAndNailFactory
     private static async ValueTask<List<ICard>> PickUpToTwoCreaturesAsync(IZone zone, Player caster, string kindLabel, ResolutionContext ctx)
     {
         var picks = new List<ICard>(capacity: MaxCreaturesPerMode);
-        var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+        var agent = ctx.AgentFor(caster);
 
         // First pick — agent may decline (return null) for "up to two".
         var first = await PickOneAsync(zone, agent, kindLabel, excluded: null, ctx).ConfigureAwait(false);

@@ -145,7 +145,7 @@ public static class CruxOfFateFactory
     /// </summary>
     private static async ValueTask<int> PickModeAsync(Player caster, ResolutionContext ctx)
     {
-        var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+        var agent = ctx.AgentFor(caster);
         if (agent == null) return DestroyDragons;
 
         try

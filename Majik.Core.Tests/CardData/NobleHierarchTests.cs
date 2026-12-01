@@ -191,10 +191,11 @@ public class NobleHierarchTests
         hierarch.ActiveEffects = svc;
 
         var trigger = GetExaltedTrigger(hierarch);
-        // Trigger condition fires (any controller-matching attacker fires it).
-        trigger.IsTriggered(new CreatureAttacksEvent(attacker1, _bob)).Should().BeTrue();
+        // Two declared: the condition does not fire (#4245 review).
+        trigger.IsTriggered(new CreatureAttacksEvent(attacker1, _bob)).Should().BeFalse(
+            "two declared: neither attacks alone, so exalted does not trigger (CR 702.83a, 506.5)");
 
-        // Execute — two controlled attackers → no pump.
+        // Even run by hand, the body has no captured lone attacker: no pump.
         foreach (var e in trigger.Effects) e.Execute();
 
         attacker1.GetPower().Should().Be(2,

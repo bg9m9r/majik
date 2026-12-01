@@ -39,8 +39,6 @@ public sealed class SacrificeChoiceCostGuardTests
         ["SacrificeNNonlandPermanentsCost"] = "sacrifices N chosen permanents; asks nothing yet (#4015)",
         ["SacrificeTwoArtifactsCost"] = "sacrifices two chosen artifacts; asks nothing yet (#4015)",
         ["SacrificeTwoFoodsCost"] = "sacrifices two chosen Foods; asks nothing yet (#4015)",
-        ["SacrificeCreatureOrDiscardCardAdditionalCost"] = "a sacrifice-or-discard choice; the 'or' is not asked yet (#4015)",
-        ["SacrificeAnArtifactOrDiscardCardAdditionalCost"] = "a sacrifice-or-discard choice; the 'or' is not asked yet (#4015)",
         ["SacrificeCreatureOrPayManaAdditionalCost"] = "a sacrifice-or-pay choice; the 'or' is not asked yet (#4015)",
         ["SacrificeNontokenBlueCreatureAlternativeCost"] = "an alternative cost; asks nothing yet (#4015)",
         ["SacrificeNontokenGreenCreatureAlternativeCost"] = "an alternative cost; asks nothing yet (#4015)",

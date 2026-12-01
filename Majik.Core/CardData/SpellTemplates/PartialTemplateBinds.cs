@@ -46,7 +46,6 @@ public static partial class PartialTemplateBinds
     {
         @"Atarka's Command",
         @"Brimstone Volley",
-        @"Browbeat",
         @"Burst Lightning",
         @"Cathartic Pyre",
         @"Char",
@@ -72,7 +71,6 @@ public static partial class PartialTemplateBinds
         @"Rending Volley",
         @"Rift Bolt",
         @"Rip Apart",
-        @"Risk Factor",
         @"Roast",
         @"Roil Eruption",
         @"Scorching Dragonfire",

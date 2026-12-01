@@ -92,7 +92,7 @@ public static class KhalniGemFactory
             async ctx =>
             {
                 var controller = gem.Controller ?? owner;
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 var zones = ZoneServiceRegistry.Get(controller);
 
                 // Return two lands, choosing one at a time so the second pick

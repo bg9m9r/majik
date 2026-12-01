@@ -160,7 +160,7 @@ public static class WakerOfWavesFactory
 
         // Agent chooses which card goes to hand; fallback = first card.
         ICard? pick;
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
         pick = agent != null
             ? await agent.ChooseLibraryPickAsync(ctx.Game, top2, "any card")
                 .ConfigureAwait(false)
