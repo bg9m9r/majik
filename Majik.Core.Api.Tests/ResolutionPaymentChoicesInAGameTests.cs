@@ -23,9 +23,11 @@ public sealed class ResolutionPaymentChoicesInAGameTests
     /// turn 1 with <paramref name="hand"/> also in hand; afterwards the damage
     /// marked on the target is read (before cleanup).</summary>
     private static async Task<Outcome> ShockAt(string target, string[] hand, bool pay, string? discard = null,
-        bool cancelAtTheCardPrompt = false)
+        bool cancelAtTheCardPrompt = false, string[]? aliceBattlefield = null, string[]? sacrifice = null)
     {
-        var t = LiveTable.Create(new Seat(Hand: ["Shock", .. hand], Battlefield: ["Mountain"]), new Seat(Battlefield: [target]));
+        var t = LiveTable.Create(new Seat(Hand: ["Shock", .. hand], Battlefield: ["Mountain", .. aliceBattlefield ?? []]),
+            new Seat(Battlefield: [target]));
+        if (sacrifice is not null) { t.PreferNames.AddRange(sacrifice); t.ChoiceTake = sacrifice.Length; }
         t.YesNoAnswer = pay;
         if (discard is not null) t.PreferNames.Add(discard);
         var asked = new List<PromptDto>();
@@ -85,6 +87,33 @@ public sealed class ResolutionPaymentChoicesInAGameTests
         o.Asked.Should().ContainSingle();
         HandOf(o.T).Should().BeEquivalentTo(new[] { "Duress", "Memnite" }, "Cancel pays nothing");
         o.DamageOnTarget.Should().Be(0, "not paid: Shock was countered");
+    }
+
+    // Valgavoth, Terror Eater: "Ward—Sacrifice three nonland permanents."
+    [Fact]
+    public async Task Valgavoth_WardPaid_AsksWhichThreePermanents_AndSacrificesThem()
+    {
+        var o = await ShockAt("Valgavoth, Terror Eater", [], pay: true,
+            aliceBattlefield: ["Memnite", "Ornithopter", "Signal Pest", "Bottle Gnomes"],
+            sacrifice: ["Memnite", "Ornithopter", "Bottle Gnomes"]);
+
+        o.Asked.Should().ContainSingle("Alice chooses the three permanents (CR 118.3)")
+            .Which.Candidates!.Select(c => c.Name).Should().BeEquivalentTo(
+                new[] { "Memnite", "Ornithopter", "Signal Pest", "Bottle Gnomes" }, "only nonland permanents are offered");
+        o.T.Alice.Zones.Battlefield.GetCards().Select(c => c.Name).Should().BeEquivalentTo(new[] { "Mountain", "Signal Pest" },
+            "the chosen three were sacrificed");
+        o.DamageOnTarget.Should().Be(2, "the ward was paid, so Shock resolved");
+    }
+
+    [Fact]
+    public async Task Valgavoth_WardDeclined_CountersTheSpell_AndNothingIsSacrificed()
+    {
+        var o = await ShockAt("Valgavoth, Terror Eater", [], pay: false,
+            aliceBattlefield: ["Memnite", "Ornithopter", "Signal Pest", "Bottle Gnomes"]);
+
+        o.Asked.Should().BeEmpty();
+        o.T.Alice.Zones.Battlefield.GetCards().Should().HaveCount(5, "nothing was sacrificed");
+        o.DamageOnTarget.Should().Be(0, "Shock was countered");
     }
 
     // Amalia Benavides Aguirre: "Ward—Pay 3 life." Its ward trigger was never
