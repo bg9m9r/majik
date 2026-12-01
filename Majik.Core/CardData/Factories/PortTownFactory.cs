@@ -28,18 +28,11 @@ namespace Majik.Core.CardData.Factories;
 /// hand. If you don't, this land enters tapped." (CR 614.1c — a replacement
 /// effect modifying how the permanent enters) is wired as a
 /// <see cref="ConditionalEntersTappedReplacement"/> when a
-/// <see cref="ReplacementBus"/> is supplied. The reveal is optional and gives
-/// the controller no in-game cost or downside, so the engine resolves it under
-/// the auto-reveal model: the land enters untapped iff the controller's hand
-/// contains at least one Plains-or-Island card (i.e. there is a card available
-/// to reveal). "Plains or Island card" is matched by land subtype
-/// (<see cref="ICard.HasSubtype"/>) — CR 205.3i / 305.6: a card is a "Plains
-/// card" iff it has the Plains land subtype — so dual-typed and nonbasic lands
-/// carrying the Plains/Island subtype qualify, matching the printed oracle.
-/// The entering land is itself in the Hand at predicate time on a normal play;
-/// it is excluded by reference equality so it cannot reveal itself (and it
-/// has no land subtype anyway).
-/// </para>
+/// <see cref="ReplacementBus"/> is supplied. The reveal is the controller's choice, asked of
+/// their seat (<see cref="RevealOrEntersTapped"/>, CR 614.10; the #4006 review
+/// found it decided for them): the land enters untapped only when they reveal
+/// a matching card from their hand, and they are asked only when they hold
+/// one.
 ///
 /// <para>
 /// This mirrors <see cref="CinderGladeFactory"/>'s scaffold, swapping the
@@ -66,39 +59,30 @@ public static class PortTownFactory
     /// replacement wired).</summary>
     public static Land Create(Player owner) => Create(owner, replacements: null);
 
+    /// <summary>The real game's build (#4006): how this land enters (CR 614.1c, 614.12) is registered on the game's bus when the card is built; the binders do not read this wording, so before this it entered untapped in a game.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsForTheGame(bus => Create(ctx.Owner, bus));
+    }
+
     /// <summary>Construct Port Town with an optional
     /// <see cref="ReplacementBus"/> for full "you may reveal a Plains or Island
     /// card from your hand; if you don't, it enters tapped" wiring
     /// (CR 614.1c).</summary>
-    public static Land Create(Player owner, ReplacementBus? replacements)
+    internal static Land Create(Player owner, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
 
-        // ----------------------------------------------------------------
-        // "You may reveal a Plains or Island card from your hand. If you
-        // don't, this land enters tapped." (CR 614.1c). The reveal is a
-        // cost-free, downside-free choice, so the engine auto-reveals: the
-        // land enters untapped iff the controller has a Plains-or-Island
-        // card to reveal in hand. Predicate returns true => untapped,
-        // false => tapped. "Plains or Island card" => a card with the
-        // Plains or Island land subtype (CR 205.3i); the entering land is
-        // excluded from its own hand search by reference equality.
-        // ----------------------------------------------------------------
+        // "As this land enters, you may reveal a Plains or Island card from your hand. If you
+        // don't, this land enters tapped." (CR 614.1c, 614.10). The reveal is
+        // the controller's choice, asked of their seat (#4006 review: it was
+        // decided for them).
         if (replacements != null)
-        {
-            replacements.Register(new ConditionalEntersTappedReplacement(
-                land,
-                entersUntappedIf: (controller, self) =>
-                    ControllerHasRevealableCardInHand(controller, self)));
-        }
+            RevealOrEntersTapped.Register(replacements, land, "a Plains or Island card", CardSubtype.Plains, CardSubtype.Island);
 
         return land;
     }
-
-    private static bool ControllerHasRevealableCardInHand(Player controller, ICard self) =>
-        controller.Zones.Hand.GetCards()
-            .Any(c => !ReferenceEquals(c, self)
-                && (c.HasSubtype(CardSubtype.Plains) || c.HasSubtype(CardSubtype.Island)));
 }

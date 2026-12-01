@@ -16,8 +16,9 @@ namespace Majik.Core.Services;
 /// Callers that want their counter placement to honour replacement
 /// effects should call <see cref="Add"/> instead of mutating
 /// <see cref="Permanent.Counters"/> directly. When no bus is supplied
-/// the call falls through to a direct add — same behaviour as today's
-/// untouched call sites.
+/// the placement goes through the bus the permanent's controller carries
+/// (the game's, #3979); only with none at all (a bare unit test) is it a
+/// direct add.
 ///
 /// CR 614 — replacement effects observe a single "would happen" event
 /// for the entire placement, regardless of count. CR 121.2 — modifiers
@@ -52,6 +53,14 @@ public static class CountersService
     {
         ArgumentNullException.ThrowIfNull(target);
         if (amount <= 0) return 0;
+
+        // #3979 — in a game the bus is never optional: a caller with none (a
+        // card built without one, an effect body) routes through the bus of
+        // the game the permanent is in, which its controller carries (the
+        // same bus ResolvingGame reads; a simulated copy's players carry the
+        // copy's). Hardened Scales, Doubling Season and Winding Constrictor
+        // then see every placement (CR 614, 122.6).
+        replacements ??= (target.Controller ?? target.Owner)?.Replacements;
 
         var intent = new CounterAddIntent(target, type, amount);
 

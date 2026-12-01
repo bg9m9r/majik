@@ -99,6 +99,52 @@ public sealed record CardBuildContext(Player Owner, CardEntity? Entity, GameServ
         ((Majik.Core.Cards.Card)card).AddBattlefieldRegistration(register);
     }
 
+    /// <summary>
+    /// #4006 — a factory whose replacement effects come from a static ability
+    /// of the permanent (CR 611.3a, 614: Doubling Season, Worship, Containment
+    /// Priest) builds its card with <paramref name="build"/>, which registers
+    /// them on the bus it is handed; they are held on the game's bus only while
+    /// the card is on the battlefield (<see cref="WhileOnBattlefield"/>), never
+    /// from the library, hand or graveyard. The effects read the card's state
+    /// when they apply (its zone, its controller), so the same objects are
+    /// registered each time it enters.
+    /// </summary>
+    public TCard ReplacementsWhileOnBattlefield<TCard>(Func<ReplacementBus, TCard> build)
+        where TCard : Majik.Core.Cards.ICard
+    {
+        ArgumentNullException.ThrowIfNull(build);
+        var made = new ReplacementBus();
+        var card = build(made);
+        var effects = made.All;
+        if (effects.Count == 0) return card;
+        var game = Services.Replacements;
+        WhileOnBattlefield(card, () =>
+        {
+            foreach (var e in effects) game.RegisterAny(e);
+            return () =>
+            {
+                foreach (var e in effects) game.UnregisterAny(e);
+            };
+        });
+        return card;
+    }
+
+    /// <summary>
+    /// #4006 — a factory whose replacement effects apply outside the
+    /// battlefield builds its card with <paramref name="build"/> against the
+    /// game's bus, registered for the game (the lifetime rule's "when the card
+    /// is built"): how the card itself enters (CR 614.1c-d, 614.12: enters
+    /// tapped, with counters, as a copy), what it does from its own zone
+    /// (dredge from the graveyard, CR 702.52a) and game rules a card only
+    /// introduces (finality counters, CR 122.1m), which outlast the card.
+    /// </summary>
+    public TCard ReplacementsForTheGame<TCard>(Func<ReplacementBus, TCard> build)
+        where TCard : Majik.Core.Cards.ICard
+    {
+        ArgumentNullException.ThrowIfNull(build);
+        return build(Services.Replacements);
+    }
+
     /// <summary>The permanent's current controller (CR 108.4), else its owner.</summary>
     public static Player ControllerOf(Majik.Core.Cards.ICard card) =>
         card.Controller ?? card.Owner ?? throw new InvalidOperationException($"{card.Name} has no owner.");

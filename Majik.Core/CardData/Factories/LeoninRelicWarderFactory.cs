@@ -183,7 +183,8 @@ public static class LeoninRelicWarderFactory
                                  || c.HasType(CardType.Enchantment))
                         .Cast<object>()
                         .ToList()),
-            });
+            },
+            optionalPrompt: new OptionalTriggerPrompt("Leonin Relic-Warder: exile the target artifact or enchantment?", BotIntent.Removal));
 
         card.AddAbility(etbTrigger);
         triggers?.RegisterTriggeredAbility(etbTrigger);

@@ -114,6 +114,13 @@ public static class DauthiVoidwalkerFactory
     /// </summary>
     public static Creature Create(Player owner) => Create(owner, replacements: null).Card;
 
+    /// <summary>The real game's build (#4006): the replacement effects of this permanent's static abilities are held on the game's bus while it is on the battlefield (CR 611.3a, 614).</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsWhileOnBattlefield(bus => Create(ctx.Owner, bus).Card);
+    }
+
     /// <summary>
     /// Construct Dauthi Voidwalker with an optional <see cref="ReplacementBus"/>.
     /// When the bus is supplied, the opponent-graveyard replacement is
@@ -121,7 +128,7 @@ public static class DauthiVoidwalkerFactory
     /// to <see cref="ReplacementBus.Unregister{TIntent}"/> when Voidwalker
     /// leaves the battlefield (v1 — automatic leave-cleanup deferred).
     /// </summary>
-    public static (Creature Card, VoidwalkerExileReplacement? Replacement) Create(
+    internal static (Creature Card, VoidwalkerExileReplacement? Replacement) Create(
         Player owner,
         ReplacementBus? replacements)
     {
