@@ -1964,7 +1964,7 @@ public static class CardDefRuntime
                     .ToList();
 
                 ICard? pick;
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 if (agent != null)
                 {
                     // Genuinely prompt — even with empty eligible so the player
@@ -2216,7 +2216,7 @@ public static class CardDefRuntime
                     await Majik.Core.Keywords.ExploreAction.ExploreAsync(
                         creature: explorer,
                         controller: explorerController,
-                        agent: ctx.Agent ?? AgentRegistry.Get(explorerController),
+                        agent: ctx.AgentFor(explorerController),
                         game: ctx.Game,
                         replacements: null,
                         eventBus: null,
@@ -2262,7 +2262,7 @@ public static class CardDefRuntime
                 await Majik.Core.Keywords.ExploreAction.ExploreAsync(
                     creature: target,
                     controller: controller,
-                    agent: ctx.Agent ?? AgentRegistry.Get(controller),
+                    agent: ctx.AgentFor(controller),
                     game: ctx.Game,
                     replacements: null,
                     eventBus: null,
@@ -3139,7 +3139,7 @@ public static class CardDefRuntime
 
                 // PLAN 01 (Slice D) — prompt the live agent off the resolution
                 // context; fall back to the registry, then all-to-bottom.
-                var agent = ctx.Agent ?? Majik.Core.Players.Agents.AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 Majik.Core.Keywords.ScryAction.ScryDecision decision;
                 if (agent != null)
                 {
@@ -3168,7 +3168,7 @@ public static class CardDefRuntime
 
                 // PLAN 01 (Slice D) — prompt the live agent off the resolution
                 // context; fall back to the registry, then all-to-graveyard.
-                var agent = ctx.Agent ?? Majik.Core.Players.Agents.AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 Majik.Core.Keywords.SurveilAction.SurveilDecision decision;
                 if (agent != null)
                 {

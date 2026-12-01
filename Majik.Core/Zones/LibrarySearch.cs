@@ -111,7 +111,7 @@ public static class LibrarySearch
         ArgumentNullException.ThrowIfNull(candidates);
 
         ICard? pick;
-        var agent = ctx.Agent ?? AgentRegistry.Get(searcher);
+        var agent = ctx.AgentFor(searcher);
         if (agent != null)
         {
             // Prompt the agent even when candidates is empty — remote-agent

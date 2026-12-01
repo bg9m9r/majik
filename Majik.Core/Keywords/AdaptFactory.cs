@@ -136,9 +136,13 @@ public static class AdaptFactory
                 if (subject.Counters.Count(CounterType.PlusOnePlusOne) > 0)
                     return ValueTask.CompletedTask;
 
+                // #4187 — the services of the game the ability resolves in, not
+                // the ones captured at build (null for a deck-built card): the
+                // counter is replaced (Hardened Scales) and announced
+                // (CounterAddedEvent: Basking Broodscale) in that game.
                 CountersService.Add(
                     subject, CounterType.PlusOnePlusOne, amount,
-                    replacements, eventBus);
+                    ResolvingGame.Replacements(ctx, replacements), ResolvingGame.EventBus(ctx, eventBus));
                 return ValueTask.CompletedTask;
             });
 

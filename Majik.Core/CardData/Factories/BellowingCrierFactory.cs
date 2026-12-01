@@ -116,7 +116,7 @@ public static class BellowingCrierFactory
     private static async ValueTask ResolveLootAsync(Creature card, Player owner, IPlayerAgent? agent, ResolutionContext ctx)
     {
         var controller = card.Controller ?? owner;
-        agent = ctx.Agent ?? agent ?? AgentRegistry.Get(controller);
+        agent = ctx.AgentFor(controller) ?? agent;
 
         // "Draw a card." CR 121.1 — routed through Fx so replacements
         // (Dredge) and the empty-library tried-to-draw flag are honoured.
