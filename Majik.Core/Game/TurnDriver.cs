@@ -605,7 +605,7 @@ public sealed class TurnDriver
             .ToList();
 
         var ctx = new GameContext(
-            activePlayer, _players, activePlayer, _currentTurnNumber, _currentPhase, _stack);
+            activePlayer, _players, activePlayer, _currentTurnNumber, _currentPhase, _stack) { RefusesUnimplementedCards = true };
 
         await _combatFlow.RunCombatFromBlocksAsync(
             activePlayer, defender, _agents[defender], plan, eligibleBlockers, ctx, ct,
@@ -896,7 +896,13 @@ public sealed class TurnDriver
             if (card.Zone != Majik.Core.Zones.ZoneType.Exile || GameIsOver()) continue;
             var def = _spellDefResolver?.Invoke(card, activePlayer, _stack)
                 ?? Majik.Core.Game.SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>());
-            var ctx = new GameContext(activePlayer, _players, activePlayer, _currentTurnNumber, _currentPhase, _stack);
+            // #4156 — a card the engine does not implement is not cast, by any
+            // way to cast it: it stays exiled.
+            if (!Majik.Core.CardData.CardImplementation.IsFacePlayable(card, backFace: false, out _)) continue;
+            var ctx = new GameContext(activePlayer, _players, activePlayer, _currentTurnNumber, _currentPhase, _stack)
+            {
+                RefusesUnimplementedCards = true,
+            };
             // CR 702.62a — "you MAY cast it without paying its mana cost. If
             // you don't, it remains exiled."
             var cast = await agent.ChooseAsync(ctx, new Majik.Core.Players.Agents.ChoiceRequest(
@@ -1037,6 +1043,13 @@ public sealed class TurnDriver
                 };
                 if (chosenFace != null)
                 {
+                    // #4156 — the back face a modal double-faced card is cast
+                    // or played as is judged as its own face (CR 712.3).
+                    if (ctx.RefusesUnimplementedCards
+                        && !Majik.Core.CardData.CardImplementation.IsFacePlayable(castCard, backFace: true, out var backNotPlayable))
+                    {
+                        throw new InvalidOperationException(backNotPlayable);
+                    }
                     if (chosenFace.IsLand)
                     {
                         // CR 305 / 712.3 — back land face: play, no stack.
@@ -1391,6 +1404,13 @@ public sealed class TurnDriver
         async Task<bool> CastWithoutPayingManaCost(
             Player actor, ICard card, GameContext ctx, CancellationToken ct)
         {
+            // #4156 — the effect skips a card the engine does not implement:
+            // it is not cast, and stays where the effect left it.
+            if (ctx.RefusesUnimplementedCards
+                && !Majik.Core.CardData.CardImplementation.IsFacePlayable(card, backFace: false, out _))
+            {
+                return false;
+            }
             var resolved = _spellDefResolver?.Invoke(card, actor, _stack);
             var isPermanent = card.HasType(Majik.Core.Cards.Types.CardType.Creature)
                 || card.HasType(Majik.Core.Cards.Types.CardType.Artifact)
@@ -1905,7 +1925,7 @@ public sealed class TurnDriver
         }
 
         var ctx = new GameContext(
-            attacker, _players, attacker, _currentTurnNumber, _currentPhase, _stack);
+            attacker, _players, attacker, _currentTurnNumber, _currentPhase, _stack) { RefusesUnimplementedCards = true };
 
         await _combatFlow.RunCombatAsync(
             attacker, defender,
@@ -1997,7 +2017,7 @@ public sealed class TurnDriver
         var chosen = new List<ICard>();
         if (_agents.TryGetValue(active, out var agent))
         {
-            var ctx = new GameContext(active, _players, active, _currentTurnNumber, _currentPhase, _stack);
+            var ctx = new GameContext(active, _players, active, _currentTurnNumber, _currentPhase, _stack) { RefusesUnimplementedCards = true };
             var request = new ChoiceRequest(
                 ChoiceKind.PickN,
                 $"Discard {excess} card{(excess == 1 ? "" : "s")} (maximum hand size {max})",

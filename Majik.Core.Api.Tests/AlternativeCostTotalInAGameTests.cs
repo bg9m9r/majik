@@ -119,24 +119,24 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
-    public async Task FaithlessLooting_Flashback_WithThaliaOpposite_CostsOneMore()
+    public async Task ThinkTwice_Flashback_WithThaliaOpposite_CostsOneMore()
     {
-        var alice = new Seat { Graveyard = ["Faithless Looting"], Lands = Lands(CardSubtype.Mountain, 5), AutoPay = true };
+        var alice = new Seat { Graveyard = ["Think Twice"], Lands = Lands(CardSubtype.Island, 5), AutoPay = true };
         var bob = new Seat { Battlefield = ["Thalia, Guardian of Thraben"] };
 
         var t = await CastAndCheckCost(alice, bob, 0,
-            new Step(true, "Faithless Looting", () => true) { From = ZoneType.Graveyard, OptionKind = "Flashback" }, "{3}{R}", 4);
+            new Step(true, "Think Twice", () => true) { From = ZoneType.Graveyard, OptionKind = "Flashback" }, "{3}{U}", 4);
 
-        t.Find(t.Alice, "Faithless Looting", ZoneType.Exile).Should().NotBeNull("CR 702.34a — a flashback spell is exiled");
+        t.Find(t.Alice, "Think Twice", ZoneType.Exile).Should().NotBeNull("CR 702.34a — a flashback spell is exiled");
     }
 
     [Fact]
-    public async Task FaithlessLooting_Flashback_WithRubyMedallion_CostsOneLess()
+    public async Task Firebolt_Flashback_WithRubyMedallion_CostsOneLess()
     {
-        var alice = new Seat { Graveyard = ["Faithless Looting"], Battlefield = ["Ruby Medallion"], Lands = Lands(CardSubtype.Mountain, 3), AutoPay = true };
+        var alice = new Seat { Graveyard = ["Firebolt"], Battlefield = ["Ruby Medallion"], Lands = Lands(CardSubtype.Mountain, 5), AutoPay = true };
 
         await CastAndCheckCost(alice, new Seat(), 0,
-            new Step(true, "Faithless Looting", () => true) { From = ZoneType.Graveyard, OptionKind = "Flashback" }, "{1}{R}", 2);
+            new Step(true, "Firebolt", () => true) { From = ZoneType.Graveyard, OptionKind = "Flashback", Targets = ["Bob"] }, "{3}{R}", 4);
     }
 
     // A spell cast without paying its mana cost (cascade) still pays a tax
@@ -177,16 +177,16 @@ public partial class FactorySpellsInAGameTests
     }
 
     // A minimum and a reduction together on an alternative cost: flashback
-    // {2}{R} less Ruby Medallion's {1} is {1}{R}, then Trinisphere raises it
-    // to three mana. The minimum is applied last (CR 601.2f).
+    // {2}{U} less Goblin Electromancer's {1} is {1}{U}, then Trinisphere
+    // raises it to three mana. The minimum is applied last (CR 601.2f).
     [Fact]
-    public async Task FaithlessLooting_Flashback_WithRubyMedallionAndTrinisphere_CostsThree()
+    public async Task ThinkTwice_Flashback_WithGoblinElectromancerAndTrinisphere_CostsThree()
     {
-        var alice = new Seat { Graveyard = ["Faithless Looting"], Battlefield = ["Ruby Medallion"], Lands = Lands(CardSubtype.Mountain, 4), AutoPay = true };
+        var alice = new Seat { Graveyard = ["Think Twice"], Battlefield = ["Goblin Electromancer"], Lands = Lands(CardSubtype.Island, 4), AutoPay = true };
         var bob = new Seat { Battlefield = ["Trinisphere"] };
 
         await CastAndCheckCost(alice, bob, 0,
-            new Step(true, "Faithless Looting", () => true) { From = ZoneType.Graveyard, OptionKind = "Flashback" }, "{2}{R}", 3);
+            new Step(true, "Think Twice", () => true) { From = ZoneType.Graveyard, OptionKind = "Flashback" }, "{2}{U}", 3);
     }
 
     // Cost modifiers read the spell as cast (CR 601.2f with CR 712.8, 715.3b,

@@ -65,6 +65,14 @@ public sealed class GameContext
     /// </summary>
     public Func<Player, Majik.Core.Cards.ICard, CancellationToken, Task<bool>>? CastWithoutPayingManaCost { get; init; }
 
+    /// <summary>
+    /// #4156 — true in a real game (set by the priority loop): a card that
+    /// <see cref="Majik.Core.CardData.CardImplementation.IsPlayable(Majik.Core.Cards.ICard, out string?)"/>
+    /// refuses is not cast, by a player or by an effect. False in a bare
+    /// context (unit tests that drive one subsystem).
+    /// </summary>
+    public bool RefusesUnimplementedCards { get; init; }
+
     // Memoized opponent set. The accessor sits on the MCTS legality hot path
     // (LegalActionEnumerator enumerates it per candidate action), so the prior
     // .Where(...).ToList() allocated a fresh list on every call. AllPlayers is
@@ -137,6 +145,7 @@ public sealed class GameContext
         {
             SpellDefinitions = SpellDefinitions,
             CastWithoutPayingManaCost = CastWithoutPayingManaCost,
+            RefusesUnimplementedCards = RefusesUnimplementedCards,
         };
     }
 

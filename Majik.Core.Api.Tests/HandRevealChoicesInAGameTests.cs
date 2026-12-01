@@ -68,7 +68,11 @@ public partial class FactorySpellsInAGameTests
         discards.Should().Contain("Counterspell", "CR 701.9 — a real discard");
     }
 
-    [Fact]
+    // Nightsnare and Psychic Intrusion are bound by a template that drops part
+    // of their text (#4229), so a game does not let them be cast (#4156).
+    private const string RefusedUntil4229 = "Not playable until #4229: its template drops part of its text (#4156)";
+
+    [Fact(Skip = RefusedUntil4229)]
     public async Task Nightsnare_TheCasterMayChooseACard_AndThatCardIsDiscarded()
     {
         var alice = new Seat { Hand = ["Nightsnare"], Lands = Lands(CardSubtype.Swamp, 4), Picks = ["Grizzly Bears"] };
@@ -88,7 +92,7 @@ public partial class FactorySpellsInAGameTests
         discards.Should().Contain("Grizzly Bears");
     }
 
-    [Fact]
+    [Fact(Skip = RefusedUntil4229)]
     public async Task Nightsnare_TheCasterMayDecline_AndNoCardIsChosen()
     {
         var alice = new Seat { Hand = ["Nightsnare"], Lands = Lands(CardSubtype.Swamp, 4), DeclineChoices = true };
@@ -129,7 +133,7 @@ public partial class FactorySpellsInAGameTests
         t.Find(t.Bob, "Lightning Bolt", ZoneType.Hand).Should().NotBeNull();
     }
 
-    [Fact]
+    [Fact(Skip = RefusedUntil4229)]
     public async Task PsychicIntrusion_TheCasterChoosesFromTheGraveyardOrTheHand()
     {
         var alice = new Seat

@@ -97,16 +97,15 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
-    public async Task BurstLightning_Kicked_WithRubyMedallion_CostsOneLess_AndIsPaidInFull()
+    public async Task Skizzik_Kicked_WithRubyMedallion_CostsOneLess_AndIsPaidInFull()
     {
-        var alice = new Seat { Hand = ["Burst Lightning"], Battlefield = ["Ruby Medallion"], Lands = Lands(CardSubtype.Mountain, 6), AutoPay = true };
+        var alice = new Seat { Hand = ["Skizzik"], Battlefield = ["Ruby Medallion"], Lands = Lands(CardSubtype.Mountain, 6), AutoPay = true };
 
+        // {3}{R} kicked {R} is {3}{R}{R}; Ruby Medallion takes {1} off.
         var t = await CastAndCheckCost(alice, new Seat(), 0,
-            new Step(true, "Burst Lightning", () => true) { OptionKind = "Kicked", Targets = ["Bob"] }, "{3}{R}", 4);
+            new Step(true, "Skizzik", () => true) { OptionKind = "Kicked" }, "{2}{R}{R}", 4);
 
-        // Kicked, it should deal 4; the spell template it binds to ignores the
-        // kicker and deals 2 (#3777).
-        t.Bob.LifeTotal.Should().BeLessThan(20);
+        t.Find(t.Alice, "Skizzik", ZoneType.Battlefield).Should().NotBeNull("the kicked Skizzik resolved");
     }
 
     // CR 601.2f — increases are added and reductions taken off before the
@@ -156,25 +155,26 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
-    public async Task Incinerate_WithRubyMedallion_GoblinElectromancer_AndTrinisphere_CostsTwoAndR()
+    public async Task SearingSpear_WithRubyMedallion_GoblinElectromancer_AndTrinisphere_CostsTwoAndR()
     {
-        var alice = new Seat { Hand = ["Incinerate"], Battlefield = ["Ruby Medallion", "Goblin Electromancer"], Lands = Lands(CardSubtype.Mountain, 4), AutoPay = true };
+        var alice = new Seat { Hand = ["Searing Spear"], Battlefield = ["Ruby Medallion", "Goblin Electromancer"], Lands = Lands(CardSubtype.Mountain, 4), AutoPay = true };
         var bob = new Seat { Battlefield = ["Trinisphere"] };
 
         var t = await CastAndCheckCost(alice, bob, 0,
-            new Step(true, "Incinerate", () => true) { Targets = ["Bob"] }, "{2}{R}", 3);
+            new Step(true, "Searing Spear", () => true) { Targets = ["Bob"] }, "{2}{R}", 3);
 
         t.Bob.LifeTotal.Should().Be(17);
     }
 
     [Fact]
-    public async Task BurstLightning_Kicked_WithTrinisphere_CostsFourAndR_AndIsOfferedWithFiveMountains()
+    public async Task GoblinBushwhacker_Kicked_WithTrinisphere_CostsOneAndRR()
     {
-        var alice = new Seat { Hand = ["Burst Lightning"], Lands = Lands(CardSubtype.Mountain, 5), AutoPay = true };
+        var alice = new Seat { Hand = ["Goblin Bushwhacker"], Lands = Lands(CardSubtype.Mountain, 4), AutoPay = true };
         var bob = new Seat { Battlefield = ["Trinisphere"] };
 
+        // {R} kicked {R} is two mana; Trinisphere raises it to three (CR 601.2f).
         await CastAndCheckCost(alice, bob, 0,
-            new Step(true, "Burst Lightning", () => true) { OptionKind = "Kicked", Targets = ["Bob"] }, "{4}{R}", 5);
+            new Step(true, "Goblin Bushwhacker", () => true) { OptionKind = "Kicked" }, "{1}{R}{R}", 3);
     }
 
     [Fact]

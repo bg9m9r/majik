@@ -1,0 +1,337 @@
+using FluentAssertions;
+using Majik.Bot.Decks;
+using Majik.Core.Api.Commands;
+using Majik.Core.Api.Dtos;
+using Majik.Core.CardData;
+using Majik.Core.CardData.SpellTemplates;
+using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
+using Majik.Core.Random;
+using Majik.Core.Zones;
+using Xunit;
+
+namespace Majik.Core.Api.Tests;
+
+/// <summary>
+/// #4156 — owner decision (#4123, #4147): a card the engine does not
+/// implement is not playable. One predicate, <see cref="CardImplementation"/>,
+/// refuses it at the cast offer (every way to cast), a cast sent anyway, the
+/// land play offer and a land play sent anyway; the snapshot tells a client
+/// why; deck validation reports it.
+/// </summary>
+public class UnimplementedCardsTests
+{
+    private static readonly EmbeddedCardRepository Repo = new();
+
+    /// <summary>One card from each source of refusal, cast or played in a real game.</summary>
+    private static readonly string[] Refused =
+    [
+        "Accumulate Wisdom",    // PartialTemplateBinds (a): template-only spell bound in part
+        "Night's Whisper",      // PartialTemplateBinds (b): a factory, bound in part
+        "Faithless Looting",    // PartialTemplateBinds (c): a built-in deck card, bound in part
+        "Territorial Kavu",     // UnimplementedCards.Lines (#4161)
+        "Utopia Sprawl",        // an Aura (#4191)
+        "Abzan Kin-Guard",      // a vanilla shell with no factory
+    ];
+
+    private const string ShellLand = "Arena";
+
+    /// <summary>
+    /// In a real game none of the refused cards is offered by any way to
+    /// cast, the shell land is not offered as a land play, while Lightning
+    /// Bolt and a Mountain with the same mana are; a remote cast and a remote
+    /// land play of a refused card are rejected with the reason; the snapshot
+    /// marks each refused card not playable with its reason, and Ragavan
+    /// (dash is never offered) playable with the information.
+    /// </summary>
+    [Fact]
+    public async Task InAGame_ARefusedCardIsNotOffered_ARemoteCastOrLandPlayIsRejected_AndTheSnapshotSaysWhy()
+    {
+        ICard Wastes() => new Land("Wastes");
+        var inHand = Refused.Concat(new[] { ShellLand, "Lightning Bolt", "Mountain", "Ragavan, Nimble Pilferer" }).ToArray();
+        var aliceDeck = Enumerable.Range(0, 20).Select(_ => Wastes())
+            .Concat(inHand.Select(n => DeckCardShellBuilder.Build(Repo.GetByName(n)!))).ToList();
+        var f = GameFacade.Create("Alice", "Bob", aliceDeck,
+            Enumerable.Range(0, 30).Select(_ => Wastes()).ToList(), cardRepo: Repo);
+        var alice = f.Alice;
+        foreach (var name in inHand)
+        {
+            var c = alice.Zones.Library.GetCards().First(x => x.Name == name);
+            alice.Zones.Library.RemoveCard(c);
+            alice.Zones.Hand.AddCard(c);
+            c.SetZone(ZoneType.Hand);
+        }
+        foreach (var (name, subtype) in new[]
+                 {
+                     ("Mountain", CardSubtype.Mountain), ("Island", CardSubtype.Island), ("Swamp", CardSubtype.Swamp),
+                     ("Forest", CardSubtype.Forest), ("Plains", CardSubtype.Plains),
+                 })
+        {
+            foreach (var _ in Enumerable.Range(0, 3))
+            {
+                var land = new Land(name, supertypes: new[] { CardSupertype.Basic }, subtypes: new[] { subtype });
+                land.SetOwner(alice);
+                OracleManaBinder.BindBasicLandMana(land, alice);
+                DeckCardBehaviour.StartingPosition.Put(f, alice, land, ZoneType.Battlefield);
+            }
+        }
+        ICard InHand(string name) => alice.Zones.Hand.GetCards().First(c => c.Name == name);
+        var refusedIds = Refused.Select(n => InHand(n).InstanceId).ToHashSet();
+        var looting = InHand("Faithless Looting");
+        var shellLand = InHand(ShellLand);
+        var bolt = InHand("Lightning Bolt");
+        var mountain = InHand("Mountain");
+
+        var offeredRefused = new List<string>();
+        var offeredBolt = false;
+        var offeredMountain = false;
+        var offeredShellLand = false;
+        string? castRejection = null, landRejection = null;
+        GameStateDto? state = null;
+        var attempted = 0;
+        var landAttempted = 0;
+        var problems = new List<string>();
+        var cast = new List<string>();
+        f.EventBus.Subscribe<Majik.Core.Domain.DomainEvents.SpellCastEvent>(e => { lock (cast) cast.Add(e.Spell.Card.Name); });
+        using var sub = f.SubscribePrompts(p =>
+        {
+            GameCommand answer;
+            if (p.ExpectedKinds.Contains(nameof(MulliganCommand))) answer = new MulliganCommand(Keep: true);
+            else if (p.ExpectedKinds.Contains(nameof(PassPriorityCommand)))
+            {
+                answer = new PassPriorityCommand();
+                if (p.PlayerId == alice.Id && p.LegalActions is { } legal)
+                {
+                    lock (offeredRefused)
+                    {
+                        offeredRefused.AddRange(legal.CastableCardIds.Where(refusedIds.Contains).Select(id => alice.Zones.Hand.GetCards().First(c => c.InstanceId == id).Name));
+                        offeredRefused.AddRange((legal.CastOptions ?? Array.Empty<CastOptionDto>()).Where(o => refusedIds.Contains(o.CardInstanceId)).Select(o => "option " + o.Kind));
+                    }
+                    offeredShellLand |= legal.PlayableLandIds.Contains(shellLand.InstanceId);
+                    if (legal.PlayableLandIds.Contains(mountain.InstanceId))
+                    {
+                        offeredMountain = true;
+                        if (Interlocked.Exchange(ref landAttempted, 1) == 0)
+                            landRejection = Rejection(new PlayLandCommand(shellLand.InstanceId) with { PlayerId = alice.Id }, ShellLand);
+                    }
+                    if (legal.CastableCardIds.Contains(bolt.InstanceId))
+                    {
+                        offeredBolt = true;
+                        if (Interlocked.Exchange(ref attempted, 1) == 0)
+                        {
+                            state = f.GetState();
+                            castRejection = Rejection(new CastSpellCommand(looting.InstanceId, Array.Empty<Guid>(), null, null) with { PlayerId = alice.Id }, "Faithless Looting");
+                        }
+                    }
+                }
+            }
+            else if (p.ExpectedKinds.Contains(nameof(DeclareAttackersCommand))) answer = new DeclareAttackersCommand(Array.Empty<AttackerDeclarationDto>());
+            else if (p.ExpectedKinds.Contains(nameof(DeclareBlockersCommand))) answer = new DeclareBlockersCommand(Array.Empty<BlockerDeclarationDto>());
+            else if (CleanupDiscardAnswer.For(p) is { } discard) answer = discard;
+            else { lock (problems) problems.Add("unexpected prompt " + string.Join("/", p.ExpectedKinds)); return; }
+            _ = f.SubmitAsync(answer with { PlayerId = p.PlayerId }).ContinueWith(
+                r => { lock (problems) problems.Add("rejected: " + r.Exception!.InnerException!.Message); },
+                TaskContinuationOptions.OnlyOnFaulted);
+        });
+
+        string? Rejection(GameCommand command, string what)
+        {
+            try
+            {
+                f.SubmitAsync(command).Wait(TimeSpan.FromSeconds(5));
+                lock (problems) problems.Add($"the {what} command was accepted");
+                return null;
+            }
+            catch (Exception ex) { return (ex as AggregateException)?.InnerException?.Message ?? ex.Message; }
+        }
+
+        await f.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 2, rng: new GameRandom(1),
+            logicalClock: DeckCardBehaviour.StartingPosition.ClockFor(f));
+        var game = f.FullGameTask!;
+        (await Task.WhenAny(game, Task.Delay(TimeSpan.FromSeconds(30)))).Should().BeSameAs(game);
+        await game;
+
+        problems.Should().BeEmpty();
+        offeredBolt.Should().BeTrue("the control spell is castable with the same mana");
+        offeredMountain.Should().BeTrue("the control land is playable");
+        offeredRefused.Should().BeEmpty("a card the engine does not implement is not offered by any way to cast");
+        offeredShellLand.Should().BeFalse($"{ShellLand} is built as a vanilla shell");
+        castRejection.Should().Contain("Faithless Looting is not implemented in full").And.Contain("#3936");
+        landRejection.Should().Contain($"{ShellLand} is not implemented");
+        cast.Should().NotContain("Faithless Looting", "the rejected cast never began");
+
+        var hand = state!.Players.First(pl => pl.Id == alice.Id).Hand.Cards;
+        foreach (var name in Refused.Append(ShellLand))
+        {
+            var dto = hand.First(c => c.Name == name);
+            dto.IsPlayable.Should().BeFalse(name);
+            dto.NotPlayableReason.Should().Contain(name).And.Contain("not implemented", name);
+            dto.PlayNote.Should().BeNull(name);
+        }
+        hand.First(c => c.Name == "Lightning Bolt").Should().Match<CardSnapshotDto>(c => c.IsPlayable && c.NotPlayableReason == null && c.PlayNote == null);
+        var ragavan = hand.First(c => c.Name == "Ragavan, Nimble Pilferer");
+        ragavan.IsPlayable.Should().BeTrue("only dash is missing; the card casts for its mana cost");
+        ragavan.NotPlayableReason.Should().BeNull("a playable card is not refused");
+        ragavan.PlayNote.Should().Contain("Dash is not implemented (#4163)");
+    }
+
+    /// <summary>
+    /// "Cast without paying its mana cost" (cascade and the like, CR 702.85a)
+    /// skips a refused card: the effect's cast path does not cast it. Driven
+    /// through the game context the priority loop gives a resolving effect.
+    /// </summary>
+    [Fact]
+    public async Task TheSpellCastFlow_RefusesAnUnimplementedCard_InARealGameContext()
+    {
+        var player = new Majik.Core.Players.Player("Alice");
+        var looting = DeckCardShellBuilder.Build(Repo.GetByName("Faithless Looting")!);
+        var bus = new Majik.Core.Events.EventBus();
+        var stack = new Majik.Core.Stack.Stack(bus);
+        var flow = new Majik.Core.Game.SpellCastFlow(stack, new Majik.Core.Services.ZoneService(bus), bus);
+        var ctx = new Majik.Core.Game.GameContext(player, new[] { player }, player, 1,
+            Majik.Core.StateMachine.StepStateType.PreCombatMain, stack) { RefusesUnimplementedCards = true };
+        var act = () => flow.CastAsync(player, looting,
+            Majik.Core.Game.SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>()),
+            new Moq.Mock<Majik.Core.Players.Agents.IPlayerAgent>().Object, ctx);
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Faithless Looting is not implemented in full*");
+        stack.Count.Should().Be(0, "nothing moved");
+    }
+
+    /// <summary>
+    /// Every distinct card of every built-in deck (main deck and sideboard),
+    /// built as a game builds it, is playable or is named here, exactly, with
+    /// the item that makes it playable. Shrink-only: a card leaves when its
+    /// item is fixed; a new entry needs the owner.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, int> DeckCardsNotImplemented = new Dictionary<string, int>(StringComparer.Ordinal)
+    {
+        // PartialTemplateBinds (c): spells bound with part of their text dropped.
+        ["Ancient Stirrings"] = 3941, ["Damnation"] = 3939,
+        ["Expressive Iteration"] = 3942, ["Faithful Mending"] = 3936, ["Faithless Looting"] = 3936,
+        ["Galvanic Blast"] = 4232, ["Glimpse the Impossible"] = 3943, ["Kozilek's Return"] = 3944,
+        ["Manamorphose"] = 3945, ["March of Wretched Sorrow"] = 4236,
+        ["Molten Rain"] = 4237, ["Soul Spike"] = 4236, ["Stock Up"] = 3941, ["Supreme Verdict"] = 3938,
+        ["Tear Asunder"] = 3946, ["Thraben Charm"] = 4233, ["Veil of Summer"] = 3947, ["Wrath of God"] = 3939,
+        // UnimplementedCards.Lines.
+        ["Allosaurus Rider"] = 4161, ["Krang, Master Mind"] = 4161,
+        ["Nishoba Brawler"] = 4161, ["Territorial Kavu"] = 4161, ["World Breaker"] = 4021,
+        // Auras are not attached when cast.
+        ["Utopia Sprawl"] = 4191,
+        // UnsupportedSpells and split cards with no half supported: no rules at all (#3617).
+        ["All Is Dust"] = 3617, ["Consult the Star Charts"] = 3617, ["Desperate Ritual"] = 3617,
+        ["Irencrag Feat"] = 3617, ["Past in Flames"] = 3617, ["Reckless Impulse"] = 3617,
+        ["Wrenn's Resolve"] = 3617, ["Boom // Bust"] = 3617,
+    };
+
+    [Fact]
+    public void EveryBuiltInDeckCard_IsPlayable_OrListedWithItsItem()
+    {
+        var names = BotDeckCatalog.Archetypes
+            .SelectMany(a => BotDeckCatalog.Get(a).Concat(BotDeckCatalog.GetSideboard(a)))
+            .Distinct(StringComparer.Ordinal).ToList();
+        var notPlayable = CardPlayability.NotPlayableIn(names, Repo);
+        var byName = notPlayable.ToDictionary(r => r.Name, r => r.Reason, StringComparer.Ordinal);
+
+        string.Join("\n", byName.Keys.Except(DeckCardsNotImplemented.Keys).Select(n => $"{n}: {byName[n]}")).Should().BeEmpty(
+            "a built-in deck card that is not playable is listed with the item that fixes it (owner decision for a new entry)");
+        string.Join(", ", DeckCardsNotImplemented.Keys.Except(byName.Keys)).Should().BeEmpty(
+            "a listed card that is now playable leaves the list (shrink-only)");
+        foreach (var (name, reason) in byName)
+        {
+            var item = DeckCardsNotImplemented[name];
+            if (item != 3617) reason.Should().Contain($"#{item}", $"{name}'s reason names its item");
+        }
+    }
+
+    /// <summary>
+    /// The deck coverage table's defects on built-in deck cards are each
+    /// accounted for: the card is refused, only a way to cast is missing
+    /// (<see cref="UnimplementedCards.CastWays"/>), or the check cannot see
+    /// the effect (listed here, for follow-up; shrink-only).
+    /// </summary>
+    private static readonly string[] CoverageCannotSeeTheEffect =
+    [
+        "Artist's Talent",       // class levels: the probe does not read a level (#3689)
+        "Dalkovan Encampment",   // a delayed "whenever you attack this turn" trigger: no attack in the position
+        "Force of Despair",      // destroys creatures that entered this turn: none did in the position
+        "Isochron Scepter",      // copies the imprinted card: nothing imprinted in the position
+        "Mishra's Bauble",       // the draw is at the next upkeep, after the one-turn position
+        "Mistrise Village",      // "can't be countered" on the next spell: no change visible
+        "Ranger-Captain of Eos", // "can't cast noncreature spells this turn": no change visible
+        "Spymaster's Vault",     // connives X = creatures that died this turn: none did in the position (#4104)
+        "Ugin's Labyrinth",      // returns the imprinted card: nothing imprinted in the position (#4104)
+        "Welding Jar",           // a regeneration shield: no change visible
+    ];
+
+    [Fact]
+    public void EveryDeckCoverageDefect_IsRefused_OrACastWay_OrCannotBeSeenByTheProbe()
+    {
+        var tsv = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "DeckCoverage", "deck-coverage.tsv");
+        var defects = File.ReadAllLines(tsv).Skip(1).Select(l => l.Split('\t'))
+            .Where(r => r[4] is "missing ability" or "enters wrong" or "cast changes nothing")
+            .Select(r => r[2]).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        var unaccounted = defects.Where(n =>
+                CardImplementation.IsPlayable(n, out _)
+                && !DeckCardsNotImplemented.ContainsKey(n)
+                && !UnimplementedCards.CastWays.ContainsKey(n)
+                && !CoverageCannotSeeTheEffect.Contains(n))
+            .ToList();
+        string.Join(", ", unaccounted).Should().BeEmpty(
+            "a deck card the coverage table finds defective is refused (UnimplementedCards.Lines), has only a way to cast missing (UnimplementedCards.CastWays), or is a probe limitation listed here");
+        string.Join(", ", CoverageCannotSeeTheEffect.Where(n => !defects.Contains(n))).Should().BeEmpty(
+            "a card the coverage table no longer finds defective leaves the list (shrink-only)");
+    }
+
+    /// <summary>The name-level lists flow into the card pool's implemented flag.</summary>
+    [Fact]
+    public void ARefusedCard_IsReportedAsNotImplemented_InTheCardPool()
+    {
+        Repo.IsImplemented("Faithless Looting").Should().BeFalse("bound in part (PartialTemplateBinds)");
+        Repo.IsImplemented("Krang, Master Mind").Should().BeFalse("a printed line is not run (#4161)");
+        Repo.IsImplemented("Lightning Bolt").Should().BeTrue();
+        Repo.IsImplemented("Ragavan, Nimble Pilferer").Should().BeTrue("only dash is missing");
+        CardImplementation.RefusesCardsWithMissingCastWays.Should().BeFalse("owner reading (#4156): a missing way to cast is information");
+    }
+
+    /// <summary>CR 712.3 — a modal double-faced card is judged by the face it
+    /// is cast or played as: the front face is the built card, the back face
+    /// is judged by its name, and a land play of a card whose front is not a
+    /// land plays (and is judged as) its back face.</summary>
+    [Fact]
+    public void AModalDoubleFacedCard_IsJudgedByTheFaceCastOrPlayed()
+    {
+        var card = (Card)DeckCardShellBuilder.Build(Repo.GetByName("Lightning Bolt")!);
+        card.MdfcState = new Majik.Core.CardData.MDFCs.MdfcState("Lightning Bolt", "Faithless Looting");
+
+        CardImplementation.IsFacePlayable(card, backFace: false, out _).Should().BeTrue("the front face is Lightning Bolt");
+        CardImplementation.IsFacePlayable(card, backFace: true, out var back).Should().BeFalse("the back face is refused by name");
+        back.Should().Contain("Faithless Looting");
+        CardImplementation.IsLandPlayable(card, out var land).Should().BeFalse("a land play of a nonland front plays its back face");
+        land.Should().Contain("Faithless Looting");
+
+        var plain = DeckCardShellBuilder.Build(Repo.GetByName("Faithless Looting")!);
+        CardImplementation.IsFacePlayable(plain, backFace: true, out _).Should().BeFalse("a card that is not modal double-faced is judged whole");
+    }
+
+    /// <summary>#4147 — every card whose printed additional cost the engine
+    /// does not charge is refused, with that reason.</summary>
+    [Fact]
+    public void EveryCardWithAnUnchargedAdditionalCost_IsRefused()
+    {
+        UnchargedAdditionalCosts.Cards.Should().NotBeEmpty();
+        foreach (var name in UnchargedAdditionalCosts.Cards.Keys)
+        {
+            CardImplementation.IsPlayable(name, out var reason).Should().BeFalse(name);
+            reason.Should().Contain("additional cost not charged").And.Contain("#4147", name);
+            Repo.IsImplemented(name).Should().BeFalse(name);
+        }
+    }
+
+    /// <summary>The lists are disjoint from each other where they overlap in meaning.</summary>
+    [Fact]
+    public void UnimplementedLines_HoldNoSpellOnTheSpellLists()
+    {
+        UnimplementedCards.Lines.Keys.Where(n => PartialTemplateBinds.Contains(n) || UnsupportedSpells.Contains(n))
+            .Should().BeEmpty("a spell bound in part is on PartialTemplateBinds, with its item");
+    }
+}

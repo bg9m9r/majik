@@ -938,15 +938,15 @@ public partial class FactorySpellsInAGameTests
         {
             Hand = ["Violent Outburst"],
             Battlefield = ["Grizzly Bears"],
-            LibraryTop = ["Earthquake"],
+            LibraryTop = ["Blaze"],
             Lands = [CardSubtype.Mountain, CardSubtype.Forest, CardSubtype.Mountain],
         };
         var bob = new Seat();
         var t = Build(alice, bob);
 
-        await Play(t, alice, bob, 1, 0, new Step(true, "Violent Outburst", () => true));
+        await Play(t, alice, bob, 1, 0, new Step(true, "Violent Outburst", () => true) { Targets = ["Bob"] });
 
-        t.Cast.Should().Contain("Earthquake");
+        t.Cast.Should().Contain("Blaze");
         t.Kinds.Should().NotContain("A:" + nameof(ChooseXCommand), "X is 0 for a spell cast without paying its mana cost (CR 107.3b)");
         t.Bob.LifeTotal.Should().Be(20);
         t.Find(t.Alice, "Grizzly Bears", ZoneType.Battlefield).Should().NotBeNull();

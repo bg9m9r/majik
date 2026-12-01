@@ -69,6 +69,26 @@ public class DeckValidationServiceTests
         return r;
     }
 
+    /// <summary>#4156 — a card the game refuses as built (Utopia Sprawl, an
+    /// Aura, #4191), though its name is implemented, makes the deck invalid,
+    /// with the game's reason.</summary>
+    [Fact]
+    public void Validate_ACardTheGameRefuses_IsAnError_WithTheReason()
+    {
+        var repo = new EmbeddedCardRepository();
+        repo.IsImplemented("Utopia Sprawl").Should().BeTrue("the name-level flag cannot see the Aura rule");
+        var deck = DeckOf(new List<DeckCardEntry>
+        {
+            new() { Name = "Forest", Count = 56 },
+            new() { Name = "Utopia Sprawl", Count = 4 },
+        });
+
+        var result = new DeckValidationService(repo).Validate(deck);
+
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().ContainSingle(e => e.StartsWith("not playable: Utopia Sprawl", StringComparison.Ordinal) && e.Contains("#4191"));
+    }
+
     [Fact]
     public void Validate_Valid60CardMonoGreen_Passes()
     {

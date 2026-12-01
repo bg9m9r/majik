@@ -169,7 +169,10 @@ public class Spell : ISpell
         ReferenceEquals(game.Self, Controller)
             ? game
             : new GameContext(Controller, game.AllPlayers, game.ActivePlayer, game.TurnNumber,
-                game.CurrentPhase, game.Stack, game.LandPlayAvailable, game.TurnState);
+                game.CurrentPhase, game.Stack, game.LandPlayAvailable, game.TurnState)
+            {
+                RefusesUnimplementedCards = game.RefusesUnimplementedCards,
+            };
 
     /// <summary>The target request that governs <see cref="ChosenTargets"/>[<paramref name="index"/>]
     /// (CR 601.2c), when the cast recorded one per slot.</summary>
