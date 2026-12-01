@@ -82,6 +82,17 @@ public static class ActivatedAbilityPolicy
             return -(weights.ManaSources + weights.KeyCardInPlay);
         }
 
+        // #4145 — a cost that sacrifices a creature the bot chooses is weighed
+        // by the creature it would give up against what the effect gains
+        // (CreatureSacrificeActivationPolicy, shared with the engine's bot).
+        // A card's worth in points is a card in hand in the eval.
+        if (CreatureSacrificeActivationPolicy.Net(ability, self, ctx.AllPlayers) is { } net)
+        {
+            return net > 0
+                ? weights.HandSize * net / CreatureSacrificeActivationPolicy.PointsPerCard
+                : -(weights.ManaSources + weights.KeyCardInPlay);
+        }
+
         var costDelta = CostDelta(ability, self, weights);
         var effectDelta = EffectDelta(ability, ctx, self, weights);
         return costDelta + effectDelta;
