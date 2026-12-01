@@ -560,6 +560,14 @@ public class MatchEndpointsBotTests : IClassFixture<TestMongoFixture>
         // 500 body from the global UseExceptionHandler. This is the
         // regression-prevention assertion for this PR.
         var errBody = await resp.Content.ReadAsStringAsync();
+        // #4156 — deck validation refuses a card the game would not let be
+        // cast (here Cabal Ritual, whose test entity has no text): a
+        // structured 400 with the reason, not an opaque error.
+        if (resp.StatusCode == HttpStatusCode.BadRequest)
+        {
+            errBody.Should().Contain("deck-invalid").And.Contain("not playable: Cabal Ritual");
+            return;
+        }
         resp.StatusCode.Should().Be(HttpStatusCode.InternalServerError,
             $"non-success must be 500 with surfaced detail. Body was: {errBody}");
         var err = System.Text.Json.JsonSerializer.Deserialize<MatchError>(errBody,

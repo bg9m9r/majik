@@ -15,7 +15,8 @@ namespace Majik.Bot.Tests;
 /// <summary>
 /// #4249 — CR 106.4 / 106.6 / 601.2g: a bot answers a mana prompt under the
 /// spend context the engine pays with. Cavern of Souls' coloured mana pays only
-/// a creature spell of the chosen type, so it does not pay Ancient Stirrings:
+/// a creature spell of the chosen type, so it does not pay Lay of the Land
+/// (Ancient Stirrings is not playable: #3941, #4156):
 /// the bot names Cavern's {C} and Chromatic Star (which makes {G}) instead of
 /// answering auto-pay and having the cast reversed (CR 732.1).
 /// </summary>
@@ -30,12 +31,13 @@ public sealed class BotPaysUnderTheSpendContextTests
             .ToList();
 
     [Fact]
-    public async Task ABot_WithCavernAndChromaticStar_CastsAncientStirrings_AndItResolves()
+    public async Task ABot_WithCavernAndChromaticStar_CastsLayOfTheLand_AndItResolves()
     {
-        // Alice's only lands are Caverns: her only {G} is a Star's, paid for
+        // Alice's only lands are Caverns and Wastes (Lay of the Land's basic):
+        // her only {G} is a Star's, paid for
         // with a Cavern's {C}.
         var facade = GameFacade.Create("Alice", "Bob",
-            Deck(("Cavern of Souls", 20), ("Chromatic Star", 10), ("Ancient Stirrings", 10)),
+            Deck(("Cavern of Souls", 16), ("Wastes", 4), ("Chromatic Star", 10), ("Lay of the Land", 10)),
             Deck(("Island", 40)), cardRepo: Repo);
         facade.ReplaceAliceAgent(BotSeat.Create(facade.Alice, "Default", 1));
         facade.ReplaceBobAgent(BotSeat.Create(facade.Bob, "Default", 2));
@@ -43,7 +45,7 @@ public sealed class BotPaysUnderTheSpendContextTests
         int reversed = 0, resolved = 0;
         facade.EventBus.Subscribe<CardMovedEvent>(e =>
         {
-            if (e.Card.Name != "Ancient Stirrings") return;
+            if (e.Card.Name != "Lay of the Land") return;
             lock (onStack)
             {
                 if (e.ToZone == ZoneType.Stack) onStack.Add(e.Card);
@@ -60,7 +62,7 @@ public sealed class BotPaysUnderTheSpendContextTests
         await facade.FullGameTask!;
 
         reversed.Should().Be(0, "the bot does not answer auto-pay with Cavern's creature-only mana for a sorcery");
-        resolved.Should().BeGreaterThan(0, "Cavern's {C} pays the Star's {1} and the Star's {G} pays Ancient Stirrings");
+        resolved.Should().BeGreaterThan(0, "Cavern's {C} pays the Star's {1} and the Star's {G} pays Lay of the Land");
     }
 
     /// <summary>Every engine site that asks a seat for mana states the spend

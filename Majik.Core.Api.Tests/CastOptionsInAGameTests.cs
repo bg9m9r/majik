@@ -182,29 +182,27 @@ public class CastOptionsInAGameTests
             .SelectMany(o => o!).FirstOrDefault(o => o.CardInstanceId == card.InstanceId && o.Kind == kind);
 
     [Fact]
-    public async Task FaithlessLooting_IsCastWithFlashbackFromTheGraveyard_AndIsExiled()
+    public async Task ThinkTwice_IsCastWithFlashbackFromTheGraveyard_AndIsExiled()
     {
-        var t = Build(new[] { ("Faithless Looting", ZoneType.Graveyard) },
-            new[] { CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Mountain },
+        var t = Build(new[] { ("Think Twice", ZoneType.Graveyard) },
+            new[] { CardSubtype.Island, CardSubtype.Island, CardSubtype.Island },
             Array.Empty<(string, ZoneType)>(), Array.Empty<CardSubtype>());
-        var looting = t.Find(t.Alice, "Faithless Looting");
+        var thinkTwice = t.Find(t.Alice, "Think Twice");
 
-        var prompts = await Play(t, firstSlot: 0, maxTurns: 1, CastOnce(t, looting, "flashback"));
+        var prompts = await Play(t, firstSlot: 0, maxTurns: 1, CastOnce(t, thinkTwice, "flashback"));
 
-        var option = Offered(prompts, looting, "Flashback");
+        var option = Offered(prompts, thinkTwice, "Flashback");
         option.Should().NotBeNull("flashback is offered from the graveyard");
         option!.Zone.Should().Be("Graveyard");
-        option.ManaCost.Should().Be("{2}{R}");
-        option.Label.Should().Be("Flashback — {2}{R}");
+        option.ManaCost.Should().Be("{2}{U}");
+        option.Label.Should().Be("Flashback — {2}{U}");
         prompts.First(p => p.LegalActions?.CastOptions?.Contains(option) == true)
-            .LegalActions!.CastableCardIds.Should().Contain(looting.InstanceId);
+            .LegalActions!.CastableCardIds.Should().Contain(thinkTwice.InstanceId);
 
         // CR 702.34a — a flashback spell is exiled instead of going anywhere else.
-        looting.Zone.Should().Be(ZoneType.Exile);
-        t.Alice.Zones.Exile.GetCards().Should().Contain(looting);
-        t.Alice.Zones.Graveyard.GetCards().Should().NotContain(looting);
-        // Draw two, then discard two (the discards are the only graveyard cards).
-        t.Alice.Zones.Graveyard.GetCards().Should().HaveCount(2);
+        thinkTwice.Zone.Should().Be(ZoneType.Exile);
+        t.Alice.Zones.Exile.GetCards().Should().Contain(thinkTwice);
+        t.Alice.Zones.Graveyard.GetCards().Should().NotContain(thinkTwice);
         t.Alice.Zones.Battlefield.GetCards().OfType<Land>().Should().OnlyContain(l => l.IsTapped);
     }
 
@@ -549,10 +547,10 @@ public class CastOptionsInAGameTests
     [Fact]
     public async Task ACounteredFlashbackSpell_IsExiled()
     {
-        var t = Build(new[] { ("Faithless Looting", ZoneType.Graveyard) },
-            new[] { CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Mountain },
+        var t = Build(new[] { ("Think Twice", ZoneType.Graveyard) },
+            new[] { CardSubtype.Island, CardSubtype.Island, CardSubtype.Island },
             new[] { ("Counterspell", ZoneType.Hand) }, new[] { CardSubtype.Island, CardSubtype.Island });
-        var looting = t.Find(t.Alice, "Faithless Looting");
+        var looting = t.Find(t.Alice, "Think Twice");
         var counterspell = t.Find(t.Bob, "Counterspell");
         var aliceCast = CastOnce(t, looting, "flashback");
         var countered = false;

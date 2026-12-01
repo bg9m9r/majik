@@ -457,6 +457,9 @@ public sealed class BotPlayerAgent : IPlayerAgent
             // Graveyard cards exiled as a cost: the policy shared by both bots.
             if (GraveyardExileCostPolicy.TryChoose(req, out var exileAnswer))
                 return exileAnswer;
+            // Which option of an "or" cost to pay: the policy shared by both bots.
+            if (CostOptionPolicy.TryChoose(req, out var optionAnswer))
+                return optionAnswer;
 
             // #3880 — a pick made for another player (Tasigur's opponent,
             // Gifts Ungiven's): the shared policy picks against them.

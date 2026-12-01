@@ -36,14 +36,6 @@ public sealed class SacrificeChoiceCostGuardTests
     {
         ["SacrificeSelfCost"] = "sacrifices only its source: nothing to choose",
         ["SacrificeCreatureCost"] = "the caller names the creature (a sacrifice the player already chose)",
-        ["SacrificeNNonlandPermanentsCost"] = "sacrifices N chosen permanents; asks nothing yet (#4015)",
-        ["SacrificeTwoArtifactsCost"] = "sacrifices two chosen artifacts; asks nothing yet (#4015)",
-        ["SacrificeTwoFoodsCost"] = "sacrifices two chosen Foods; asks nothing yet (#4015)",
-        ["SacrificeCreatureOrPayManaAdditionalCost"] = "a sacrifice-or-pay choice; the 'or' is not asked yet (#4015)",
-        ["SacrificeNontokenBlueCreatureAlternativeCost"] = "an alternative cost; asks nothing yet (#4015)",
-        ["SacrificeNontokenGreenCreatureAlternativeCost"] = "an alternative cost; asks nothing yet (#4015)",
-        ["SacrificeNontokenRedCreatureAlternativeCost"] = "an alternative cost; asks nothing yet (#4015)",
-        ["SacrificeTwoLandsAlternativeCost"] = "an alternative cost; asks nothing yet (#4015)",
     };
 
     private static IEnumerable<Type> SacrificeCostTypes() =>
@@ -90,13 +82,11 @@ public sealed class SacrificeChoiceCostGuardTests
     /// no <see cref="ISacrificeChoiceCost"/>, with the reason. Shrink-only.</summary>
     private static readonly Dictionary<string, string> NotConverted = new(StringComparer.Ordinal)
     {
-        ["Asmoranomardicadaistinaculdacar"] = "#4015: sacrifices two Foods; multi-permanent costs do not ask yet",
-        ["Metalwork Colossus"] = "#4015: sacrifices two artifacts; multi-permanent costs do not ask yet",
-        ["Sai, Master Thopterist"] = "#4015: sacrifices two artifacts; multi-permanent costs do not ask yet",
         ["Ifnir Deadlands"] = "#4021: the printed Desert-sacrifice ability is not built",
         ["Shefet Dunes"] = "#4021: the printed Desert-sacrifice ability is not built",
         ["Lonis, Cryptozoologist"] = "#4021: the printed Clue-sacrifice ability is not built",
-        ["World Breaker"] = "#4021: the graveyard ability is built with other text, without its land sacrifice",
+        // World Breaker left with #4156: its graveyard ability is not run
+        // (#4021), so it is not playable and not implemented.
     };
 
     private static readonly Regex Reminder = new(@"\([^)]*\)", RegexOptions.CultureInvariant);

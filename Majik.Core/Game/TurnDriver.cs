@@ -605,7 +605,7 @@ public sealed class TurnDriver
             .ToList();
 
         var ctx = new GameContext(
-            activePlayer, _players, activePlayer, _currentTurnNumber, _currentPhase, _stack);
+            activePlayer, _players, activePlayer, _currentTurnNumber, _currentPhase, _stack) { RefusesUnimplementedCards = true };
 
         await _combatFlow.RunCombatFromBlocksAsync(
             activePlayer, defender, _agents[defender], plan, eligibleBlockers, ctx, ct,
@@ -896,7 +896,13 @@ public sealed class TurnDriver
             if (card.Zone != Majik.Core.Zones.ZoneType.Exile || GameIsOver()) continue;
             var def = _spellDefResolver?.Invoke(card, activePlayer, _stack)
                 ?? Majik.Core.Game.SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>());
-            var ctx = new GameContext(activePlayer, _players, activePlayer, _currentTurnNumber, _currentPhase, _stack);
+            // #4156 — a card the engine does not implement is not cast, by any
+            // way to cast it: it stays exiled.
+            if (!Majik.Core.CardData.CardImplementation.IsFacePlayable(card, backFace: false, out _)) continue;
+            var ctx = new GameContext(activePlayer, _players, activePlayer, _currentTurnNumber, _currentPhase, _stack)
+            {
+                RefusesUnimplementedCards = true,
+            };
             // CR 702.62a — "you MAY cast it without paying its mana cost. If
             // you don't, it remains exiled."
             var cast = await agent.ChooseAsync(ctx, new Majik.Core.Players.Agents.ChoiceRequest(
@@ -1037,6 +1043,13 @@ public sealed class TurnDriver
                 };
                 if (chosenFace != null)
                 {
+                    // #4156 — the back face a modal double-faced card is cast
+                    // or played as is judged as its own face (CR 712.3).
+                    if (ctx.RefusesUnimplementedCards
+                        && !Majik.Core.CardData.CardImplementation.IsFacePlayable(castCard, backFace: true, out var backNotPlayable))
+                    {
+                        throw new InvalidOperationException(backNotPlayable);
+                    }
                     if (chosenFace.IsLand)
                     {
                         // CR 305 / 712.3 — back land face: play, no stack.
@@ -1141,6 +1154,23 @@ public sealed class TurnDriver
             // mana cost, so increases, reductions and minimums apply to it
             // too (issue 3779). The offer (CastOptions) uses the same call.
             // CR 601.2f — a printed "or pay {N}" cost paid with mana is in the total (#4014).
+            // CR 601.2b — an "or" cost ("sacrifice a creature or discard a
+            // card", "discard a card or pay {5}") is announced now: which option
+            // is paid, before the total cost (a chosen mana option joins it).
+            // Nothing is moved or paid yet, so Cancel is a no-op like the X
+            // announcement below.
+            // A mana option is offered only when the total cost with it can be
+            // paid now (the same check that decides whether a spell can be cast).
+            var optionResolver = new Majik.Core.Costs.ManaPaymentResolver(_continuousEffects, _eventBus);
+            await Majik.Core.Game.SacrificeCostPrompt.ChooseCostOptionsAsync(
+                (cast.AdditionalCosts ?? Array.Empty<Majik.Core.Costs.IAdditionalCost>())
+                    .Concat(def.AdditionalCosts ?? Array.Empty<Majik.Core.Costs.IAdditionalCost>()),
+                actor, castCard, _agents[actor], ctx, reask: true,
+                () => optionResolver.CanPayWithAnySource(actor,
+                    Majik.Core.Costs.CostReduction.TotalCost(castCard, actor, _players, cast.AlternativeCost,
+                        Majik.Core.Costs.PrintedCostMana.With(cast.AdditionalCosts, def.AdditionalCosts), castFace),
+                    Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor)),
+                ct);
             var costsForTotal = Majik.Core.Costs.PrintedCostMana.With(cast.AdditionalCosts, def.AdditionalCosts);
             var cost = Majik.Core.Costs.CostReduction.TotalCost(
                 castCard, actor, _players, cast.AlternativeCost, costsForTotal, castFace);
@@ -1374,6 +1404,13 @@ public sealed class TurnDriver
         async Task<bool> CastWithoutPayingManaCost(
             Player actor, ICard card, GameContext ctx, CancellationToken ct)
         {
+            // #4156 — the effect skips a card the engine does not implement:
+            // it is not cast, and stays where the effect left it.
+            if (ctx.RefusesUnimplementedCards
+                && !Majik.Core.CardData.CardImplementation.IsFacePlayable(card, backFace: false, out _))
+            {
+                return false;
+            }
             var resolved = _spellDefResolver?.Invoke(card, actor, _stack);
             var isPermanent = card.HasType(Majik.Core.Cards.Types.CardType.Creature)
                 || card.HasType(Majik.Core.Cards.Types.CardType.Artifact)
@@ -1888,7 +1925,7 @@ public sealed class TurnDriver
         }
 
         var ctx = new GameContext(
-            attacker, _players, attacker, _currentTurnNumber, _currentPhase, _stack);
+            attacker, _players, attacker, _currentTurnNumber, _currentPhase, _stack) { RefusesUnimplementedCards = true };
 
         await _combatFlow.RunCombatAsync(
             attacker, defender,
@@ -1980,7 +2017,7 @@ public sealed class TurnDriver
         var chosen = new List<ICard>();
         if (_agents.TryGetValue(active, out var agent))
         {
-            var ctx = new GameContext(active, _players, active, _currentTurnNumber, _currentPhase, _stack);
+            var ctx = new GameContext(active, _players, active, _currentTurnNumber, _currentPhase, _stack) { RefusesUnimplementedCards = true };
             var request = new ChoiceRequest(
                 ChoiceKind.PickN,
                 $"Discard {excess} card{(excess == 1 ? "" : "s")} (maximum hand size {max})",

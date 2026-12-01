@@ -1,0 +1,55 @@
+namespace Majik.Core.CardData;
+
+/// <summary>
+/// #4156 — cards with printed text the engine does not run, outside the
+/// spell lists (<see cref="SpellTemplates.PartialTemplateBinds"/>,
+/// <see cref="UnsupportedSpells"/>). Read only through
+/// <see cref="CardImplementation"/>. Both lists are shrink-only and guarded
+/// against the built-in decks: an entry leaves when its item is fixed.
+/// </summary>
+public static class UnimplementedCards
+{
+    /// <summary>A printed line the engine does not run, and the item that fixes it.</summary>
+    public sealed record Gap(int Issue, string Text);
+
+    /// <summary>#4191 (was #3851) — an Aura cast in a real game gets no target and is not
+    /// attached (CR 303.4a, 601.2c), so every Aura is refused until it is.</summary>
+    public const int AurasAreNotAttached = 4191;
+
+    /// <summary>
+    /// Cards that are not playable: a printed line has no engine object, or
+    /// runs wrong, in a real game (deck coverage table). One item per class.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, Gap> Lines = new Dictionary<string, Gap>(StringComparer.Ordinal)
+    {
+        // #4161 — power/toughness abilities built by the factory never reach the game's layers.
+        ["Allosaurus Rider"] = new(4161, "Allosaurus Rider's power and toughness are each equal to 1 plus the number of lands you control."),
+        ["Krang, Master Mind"] = new(4161, "Krang gets +1/+0 for each other artifact you control."),
+        ["Nishoba Brawler"] = new(4161, "Domain — Nishoba Brawler's power is equal to the number of basic land types among lands you control."),
+        ["Territorial Kavu"] = new(4161, "Domain — Territorial Kavu's power and toughness are each equal to the number of basic land types among lands you control."),
+        // #4021 — a printed "Sacrifice a <kind>" activated ability is not built.
+        ["World Breaker"] = new(4021, "{2}{C}, Sacrifice a land: Return this card from your graveyard to your hand."),
+    };
+
+    /// <summary>
+    /// Ways to cast (or, for ninjutsu, to put onto the battlefield) that are
+    /// never offered. The card itself stays playable for its mana cost; the
+    /// reason is shown as information (<see cref="CardImplementation.MissingCastWay"/>),
+    /// and <see cref="CardImplementation.RefusesCardsWithMissingCastWays"/>
+    /// turns it into a refusal. One item per mechanism.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, Gap> CastWays = new Dictionary<string, Gap>(StringComparer.Ordinal)
+    {
+        ["Pinnacle Emissary"] = new(4162, "Warp"),
+        ["Quantum Riddler"] = new(4162, "Warp"),
+        ["Ragavan, Nimble Pilferer"] = new(4163, "Dash"),
+        ["Thundertrap Trainer"] = new(4164, "Offspring"),
+        ["Kaito, Bane of Nightmares"] = new(4166, "Ninjutsu"),
+        ["Overlord of the Balemurk"] = new(4167, "Impending"),
+        ["Consign to Memory"] = new(4168, "Replicate"),
+        ["Disrupting Shoal"] = new(4169, "Its alternative cost (exile a blue card with mana value X from your hand)"),
+        ["Nourishing Shoal"] = new(4169, "Its alternative cost (exile a green card with mana value X from your hand)"),
+        ["Allosaurus Rider"] = new(4169, "Its alternative cost (exile two green cards from your hand)"),
+        ["Slickshot Show-Off"] = new(3606, "Plot"),
+    };
+}

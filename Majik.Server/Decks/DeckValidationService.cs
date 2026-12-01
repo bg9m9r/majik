@@ -54,6 +54,7 @@ public sealed class DeckValidationService
             .GroupBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.Sum(e => e.Count));
 
+        var implemented = new List<string>();
         foreach (var (name, totalCount) in totalsByName)
         {
             var entity = _cards.GetByName(name);
@@ -66,6 +67,10 @@ public sealed class DeckValidationService
             if (!_cards.IsImplemented(name))
             {
                 errors.Add($"not implemented: {name}");
+            }
+            else
+            {
+                implemented.Add(entity.Name);
             }
 
             var typeLine = entity.TypeLine ?? "";
@@ -82,6 +87,13 @@ public sealed class DeckValidationService
             {
                 errors.Add($"{name}: {totalCount} copies combined main+side (max {FourOfLimit})");
             }
+        }
+
+        // #4156 — a card a game would refuse as built (an Aura, a vanilla
+        // shell, a spell with no definition) though its name is implemented.
+        foreach (var (_, reason) in Majik.Core.Api.CardPlayability.NotPlayableIn(implemented, _cards))
+        {
+            errors.Add($"not playable: {reason}");
         }
 
         return new DeckValidationResult(errors.Count == 0, errors);

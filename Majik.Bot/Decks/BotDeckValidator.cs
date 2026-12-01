@@ -44,6 +44,12 @@ public class BotDeckValidator : BackgroundService
                 if (entity is null || !entity.IsImplemented)
                     missing.Add((archetype, name));
             }
+            // #4156 — a card a game would refuse as built (an Aura, a vanilla
+            // shell) though its name is implemented.
+            var implemented = BotDeckCatalog.Get(archetype)
+                .Where(n => _cards.GetByName(n) is { IsImplemented: true });
+            foreach (var (name, reason) in Majik.Core.Api.CardPlayability.NotPlayableIn(implemented, _cards))
+                missing.Add((archetype, $"{name} ({reason})"));
         }
 
         if (missing.Count > 0)
