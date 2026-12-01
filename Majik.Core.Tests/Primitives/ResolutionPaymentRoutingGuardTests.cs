@@ -42,8 +42,6 @@ public sealed class ResolutionPaymentRoutingGuardTests
         ["Lavaspur Boots"] = "#4271: the ward it grants is a keyword marker only",
         ["Sheltered by Ghosts"] = "#4271: the ward it grants is a keyword marker only",
         ["Static Prison"] = "pays {E}: nothing to choose; asked yes/no on the controller's own seat",
-        ["Thirst for Discovery"] = "a discard made as the spell resolves, not a payment offer; each discard is asked",
-        ["Thirst for Knowledge"] = "a discard made as the spell resolves, not a payment offer; each discard is asked",
         ["Abuelo, Ancestral Echo"] = "#4271: ward {2} is a keyword marker only",
         ["Cackling Prowler"] = "#4271: ward {2} is a keyword marker only",
         ["Spinewoods Armadillo"] = "#4271: ward {3} is a keyword marker only",

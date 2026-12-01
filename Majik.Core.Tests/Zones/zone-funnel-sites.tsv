@@ -469,7 +469,6 @@ set-after-add	CardData/Factories/OmenOfTheSeaFactory.cs	1
 set-after-add	CardData/Factories/OriginSpellbombFactory.cs	1
 set-after-add	CardData/Factories/OtherworldlyJourneyFactory.cs	2
 set-after-add	CardData/Factories/OverlordOfTheHauntwoodsFactory.cs	1
-set-after-add	CardData/Factories/PainfulQuandaryFactory.cs	1
 set-after-add	CardData/Factories/PathToExileFactory.cs	2
 set-after-add	CardData/Factories/PelakkaPredationFactory.cs	1
 set-after-add	CardData/Factories/PerniciousDeedFactory.cs	2
@@ -533,7 +532,6 @@ set-after-add	CardData/Factories/SmallpoxFactory.cs	1
 set-after-add	CardData/Factories/SneakAttackFactory.cs	2
 set-after-add	CardData/Factories/SojournersCompanionFactory.cs	2
 set-after-add	CardData/Factories/SolemnSimulacrumFactory.cs	1
-set-after-add	CardData/Factories/SolitaryConfinementFactory.cs	1
 set-after-add	CardData/Factories/SolitudeFactory.cs	1
 set-after-add	CardData/Factories/SorinImperiousBloodlordFactory.cs	1
 set-after-add	CardData/Factories/SoulGuideLanternFactory.cs	3
