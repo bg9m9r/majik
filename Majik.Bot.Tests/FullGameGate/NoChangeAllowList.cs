@@ -25,7 +25,6 @@ public static class NoChangeAllowList
     public static readonly IReadOnlyDictionary<string, NoChangeEntry> Entries = new Dictionary<string, NoChangeEntry>(StringComparer.Ordinal)
     {
         ["NoChange|Activation|Aether Vial"] = Undiagnosed(),
-        ["NoChange|Activation|Agatha's Soul Cauldron"] = Defect(3682, "its target card was exiled in response (Psychic Frog's cost), and the ability resolved with no legal target instead of not resolving (CR 608.2b)"),
         ["NoChange|Activation|Artist's Talent"] = Undiagnosed(),
         ["NoChange|Activation|Basking Broodscale"] = Defect(3896, "the bot adapts a creature that already has +1/+1 counters (CR 701.46a)"),
         ["NoChange|Activation|Blade of the Bloodchief"] = Undiagnosed(),
