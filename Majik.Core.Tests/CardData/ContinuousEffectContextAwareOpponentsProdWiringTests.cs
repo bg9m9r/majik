@@ -92,7 +92,7 @@ public class ContinuousEffectContextAwareOpponentsProdWiringTests
     /// deathtouch (CR 700.2g — "as long as" re-evaluates continuously).
     /// </summary>
     [Fact]
-    public void ThievesGuildEnforcer_ProdDispatch_BuffActivatedFromLiveOpponentGraveyard()
+    public void ThievesGuildEnforcer_ProdDispatch_BuffActivatesFromLiveOpponentGraveyard()
     {
         StockGraveyard(_bob, 8); // opponent at threshold.
 
