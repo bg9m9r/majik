@@ -24,7 +24,8 @@ namespace Majik.Core.Tests.CardData;
 /// card or token built at resolution inherits whatever its maker captured.
 /// An effect that read the captured service did nothing in a real game.</para>
 ///
-/// <para>The scan: in the card factories and binders (not spell
+/// <para>The scan: everywhere in Majik.Core (the card factories and binders,
+/// and since #4187 the keyword and primitive helpers too; not spell
 /// definitions, which are bound per cast with the casting game's services),
 /// inside a lambda (an effect body, which runs at resolution rather than at
 /// build): an invocation of <c>Register*</c> / <c>Add*</c> on a parameter
@@ -57,10 +58,12 @@ public sealed class BuildTimeServiceCaptureGuardTests(ITestOutputHelper output)
         ["BanditsTalentFactory.cs"] = (1, "Class level-up callback OnLevelUp(from, to) has no resolution context (#4165)"),
         ["BloodthirstyAdversaryFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
         ["BontusLastReckoningFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
+        ["BlockLegality.cs"] = (1, "Combat rules, not an effect body: a LINQ predicate reading the game's layers service at declaration (correct; #4187)"),
         ["BriaRiptideRogueFactory.cs"] = (1, "Granted-ability factory (abilityFactory: bearer => ..) has no resolution context (#4165)"),
         ["CaretakersTalentFactory.cs"] = (3, "Class level-up callback OnLevelUp(from, to) has no resolution context (#4165)"),
         ["ChillingGraspFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
         ["CombatCelebrantFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
+        ["CombatDeclarationRules.cs"] = (2, "Combat rules, not an effect body: LINQ predicates reading the game's layers service at declaration (correct; #4187)"),
         ["CryptcallerChariotFactory.cs"] = (1, "Event subscription made at build on the captured bus (#4165)"),
         ["EffectDefinition.cs"] = (1, "JSON effect factory delegate has no resolution context (#4165)"),
         ["FlashbackFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
@@ -73,6 +76,9 @@ public sealed class BuildTimeServiceCaptureGuardTests(ITestOutputHelper output)
         ["KariZevSkyshipRaiderFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
         ["KeywordBinder.cs"] = (1, "A LINQ predicate run at build in a binder given the live game's services, not an effect body (correct; #4165)"),
         ["MaraudingMakoFactory.cs"] = (2, "Event subscription made at build on the captured bus (#4165)"),
+        ["PayUnlessCounterRider.cs"] = (1, "Passes the stack to OracleSpellBinder.LiveStack(stack, ctx, ..), which returns the resolving game's (correct; #4187)"),
+        ["Proliferate.cs"] = (2, "ProliferateEffect passes its services to Proliferate.RunAsync(ctx, ..), which reads ResolvingGame (correct; #4187)"),
+        ["ProwessFactory.cs"] = (1, "The pump registers on the layers service the trigger is bound to (BoundServices identifies a prowess trigger by it); the simulated copy is #4165 (#4187)"),
         ["SagaBinder.cs"] = (19, "Saga chapter handler (chapter => ..) has no resolution context; the binder receives the live game's services at build, the simulated copy is #4148 (#4165)"),
         ["SengirVampireFactory.cs"] = (2, "Event subscription made at build on the captured bus (#4165)"),
         ["SleepFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
@@ -167,7 +173,7 @@ public sealed class BuildTimeServiceCaptureGuardTests(ITestOutputHelper output)
 
     internal static List<Site> ScanRepo()
     {
-        var core = Path.Combine(RepoRoot(), "Majik.Core", "CardData");
+        var core = Path.Combine(RepoRoot(), "Majik.Core");
         return Directory.EnumerateFiles(core, "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
             .SelectMany(f => Scan(File.ReadAllText(f), Path.GetFileName(f)))
