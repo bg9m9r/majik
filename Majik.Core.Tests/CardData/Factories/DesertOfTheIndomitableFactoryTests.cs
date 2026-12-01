@@ -34,7 +34,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "C")]
 public class DesertOfTheIndomitableFactoryTests
 {
-    private const string CardName = "Desert of the Fervent's sibling Desert of the Indomitable";
+    private const string CardName = "Desert of the Indomitable";
     private readonly Player _alice = new("Alice", 20);
     [Fact]
     public void HasManaAbilityProducingGreen()
