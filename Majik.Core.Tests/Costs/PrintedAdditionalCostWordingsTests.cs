@@ -1,5 +1,8 @@
 using FluentAssertions;
+using Majik.Core.Abilities;
 using Majik.Core.CardData;
+using Majik.Core.CardData.SpellTemplates;
+using Majik.Core.Game;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
@@ -15,24 +18,29 @@ namespace Majik.Core.Tests.Costs;
 /// level, CR 601.2f-h. Their only cards (Rite of Oblivion, Devour in Flames,
 /// Titan's Presence, Betrayer's Bargain, Kinsbaile Aspirant) are not
 /// implemented in full, so a real game refuses to cast them (#4156). Each test
-/// reads the card's printed clause from the card data, parses it the way the
-/// cast does (<see cref="AdditionalCostSentence"/>), and checks the cost is
-/// payable exactly when the rules say and pays what it says. Nothing here
-/// casts a refused card.
+/// takes the card's cost from the binding path a cast uses
+/// (<see cref="PrintedAdditionalCost.Attach"/> for an instant or sorcery,
+/// <see cref="PrintedAdditionalCost.ForPermanentSpell"/> for a permanent
+/// spell, on the card's own entity) and checks the cost is payable exactly
+/// when the rules say and pays what it says. Nothing here casts a refused
+/// card; the spells' effects are proved when #4156 lets them be cast.
 /// </summary>
 public sealed class PrintedAdditionalCostWordingsTests
 {
     private static readonly EmbeddedCardRepository Repo = new();
 
-    /// <summary>The printed clause of <paramref name="card"/>, parsed into its
-    /// single cost.</summary>
+    /// <summary><paramref name="card"/>'s single printed additional cost, as
+    /// the binding a cast uses attaches it to the card's spell definition.</summary>
     private static IAdditionalCost CostOf(string card)
     {
-        var clause = AdditionalCostSentence.Find(Repo.GetByName(card)!.OracleText);
-        clause.Should().NotBeNull($"{card} has a printed additional cost");
-        var costs = AdditionalCostSentence.Parse(clause!, null);
-        costs.Should().NotBeNull($"{card}'s '{clause}' is modelled").And.ContainSingle();
-        return costs![0];
+        var entity = Repo.GetByName(card)!;
+        var isPermanentSpell = !(entity.TypeLine ?? "").Contains("Instant") && !(entity.TypeLine ?? "").Contains("Sorcery");
+        var bound = isPermanentSpell
+            ? PrintedAdditionalCost.ForPermanentSpell(entity, eventBus: null)
+            : PrintedAdditionalCost.Attach(SpellDefinition.Vanilla(_ => Array.Empty<IEffect>()), entity, eventBus: null);
+        bound.Should().NotBeNull($"{card}'s printed additional cost is modelled");
+        bound!.AdditionalCostsOrEmpty.Should().ContainSingle($"{card} prints one additional cost");
+        return bound.AdditionalCostsOrEmpty[0];
     }
 
     private static T OnBattlefield<T>(Player p, T card) where T : Card
@@ -138,7 +146,13 @@ public sealed class PrintedAdditionalCostWordingsTests
 
         var other = InHand(alice, new Creature("Kinsbaile Lurker", "{2}{W}", 2, 2, subtypes: new[] { CardSubtype.Kithkin }));
         cost.ManaAddedToTotal(alice, aspirant).Should().BeNull("a Kithkin card in hand is beheld");
+
+        // CR 601.2a, 601.2h: the spell is on the stack when its costs are paid.
+        alice.Zones.Hand.RemoveCard(aspirant);
+        aspirant.SetZone(ZoneType.Stack);
         cost.Pay(alice).Should().BeTrue();
+        var paid = ((OneOfAdditionalCost)cost).Paid.Should().BeOfType<BeholdAdditionalCost>().Subject;
+        paid.Beheld.Should().BeSameAs(other, "the Lurker is beheld, not the Aspirant being cast");
         other.Zone.Should().Be(ZoneType.Hand, "beholding moves nothing (CR 701.62)");
     }
 }
