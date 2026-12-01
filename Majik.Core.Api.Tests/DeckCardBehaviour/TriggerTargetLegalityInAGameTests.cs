@@ -91,4 +91,33 @@ public sealed class TriggerTargetLegalityInAGameTests
         Asked(t, Emeria).Where(p => p.YesNoView != null)
             .Should().BeEmpty("its only target is gone, so it does not resolve (CR 608.2b) and nothing is asked");
     }
+    // "Up to one" asks for no target (CR 115.1a, 601.2c), so having no
+    // candidate is not "no legal choice": the trigger is put on the stack and
+    // does the rest of its text. Sword of Light and Shadow, with no creature
+    // card in Alice's graveyard: she still gains 3 life.
+    [Fact]
+    public async Task SwordOfLightAndShadow_NoCreatureCardToReturn_StillGains3()
+    {
+        var t = LiveTable.Create(new Seat(Battlefield: ["Plains", "Plains", "Grizzly Bears", "Sword of Light and Shadow"]), new Seat());
+        var bears = t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
+        var sword = t.In(t.Alice, ZoneType.Battlefield, "Sword of Light and Shadow");
+        t.PreferTargets.Add(bears.InstanceId);
+        t.Attack.Add(bears.InstanceId);
+        var equipped = false;
+
+        await t.RunAsync(p =>
+        {
+            if (equipped || !t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            var equip = p.LegalActions?.ActivatableAbilities?.FirstOrDefault(a => a.PermanentInstanceId == sword.InstanceId);
+            if (equip is null) return null;
+            equipped = true;
+            return new ActivateAbilityCommand(sword.InstanceId, equip.AbilityId);
+        });
+
+        t.Problems.Should().BeEmpty();
+        equipped.Should().BeTrue();
+        t.Alice.Zones.Graveyard.GetCards().Should().BeEmpty();
+        t.Bob.LifeTotal.Should().BeLessThan(20, "the equipped Bears dealt combat damage");
+        t.Alice.LifeTotal.Should().Be(23, "an \"up to one\" trigger with no candidate still resolves: \"you gain 3 life\"");
+    }
 }
