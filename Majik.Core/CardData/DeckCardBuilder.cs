@@ -196,6 +196,7 @@ public static class DeckCardBuilder
                 }
                 if (frontEntity != null)
                 {
+                    PrintedCharacteristics.Apply(mdfcBuilt, frontEntity);
                     if (mdfcBuilt is Majik.Core.Cards.Card mdfcConcrete)
                     {
                         var colors = Majik.Core.Cards.CardColors.ParseScryfallColors(frontEntity.Colors);
@@ -281,6 +282,10 @@ public static class DeckCardBuilder
         }
 
         if (entity == null) return built;
+
+        // #3840 — the card data's printed cost, types, P/T and loyalty win over
+        // the ones the factory typed (CR 202.1, 205, 208, 306.5b).
+        PrintedCharacteristics.Apply(built, entity);
 
         // Re-apply the color indicator the shell loader stamped (CR 202.2c) —
         // the factory may not. SetColorIndicator is idempotent; the union with
