@@ -153,10 +153,11 @@ public class HogaakFactoryTests
             c.SetZone(ZoneType.Graveyard);
         }
 
+        // CR 601.2h (#4133) — the player chooses which two creature cards.
+        cost.ChooseCards(new ICard[] { bear, elf });
         cost.Pay(_alice).Should().BeTrue();
 
-        // First two creature cards exiled (deterministic v1 — insertion
-        // order in the graveyard). Third creature card remains.
+        // The two chosen creature cards are exiled; the third remains.
         cost.Exiled.Should().HaveCount(2);
         cost.Exiled.Should().Contain(new ICard[] { bear, elf });
 

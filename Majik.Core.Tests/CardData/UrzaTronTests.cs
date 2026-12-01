@@ -28,7 +28,7 @@ namespace Majik.Core.Tests.CardData;
 ///   Urza's + Mine/Tower/PowerPlant subtype pair).
 /// - NamedCardFactory dispatch for each printed name.
 /// - Tap alone → adds {C} (1 generic).
-/// - Tap with all three Tron pieces controlled → adds {2} (2 generic).
+/// - Tap with all three Tron pieces controlled → Mine and Power-Plant add {C}{C}, Tower {C}{C}{C}.
 /// - Tap with only two pieces (third missing) → still {C}.
 /// - Tap when opponent controls one of the three → still {C}
 ///   (controller-only check).
@@ -148,7 +148,7 @@ public class UrzaTronTests
     }
 
     [Fact]
-    public void TronLand_TapWithAllThreeControlled_AddsTwo()
+    public void TronLand_TapWithAllThreeControlled_AddsItsBonus()
     {
         // Assemble Tron on Alice's side.
         var mine = UrzasMineFactory.Create(_alice);
@@ -164,14 +164,14 @@ public class UrzaTronTests
         var ability = mine.Abilities.OfType<ManaAbility>().Single();
         var produced = ability.Activate();
 
-        produced.Generic.Should().Be(2, "Tron is assembled — {2} replaces {C}");
+        produced.Colorless.Should().Be(2, "Tron is assembled — the Mine adds {C}{C} instead of {C}");
         produced.TotalValue.Should().Be(2);
 
-        // Sanity: Tower and Power-Plant produce {2} too while Tron stands.
+        // The Power-Plant adds {C}{C}, the Tower {C}{C}{C} (current Oracle text).
         var fromTower = tower.Abilities.OfType<ManaAbility>().Single().Activate();
         var fromPlant = plant.Abilities.OfType<ManaAbility>().Single().Activate();
-        fromTower.Generic.Should().Be(2);
-        fromPlant.Generic.Should().Be(2);
+        fromTower.Colorless.Should().Be(3);
+        fromPlant.Colorless.Should().Be(2);
     }
 
     [Fact]

@@ -71,4 +71,24 @@ public class BotPlayerAgentTests
 
         name.Should().BeEmpty();
     }
+
+    /// <summary>#4133 — the client's bot answers a graveyard-exile cost
+    /// through the policy shared with the engine's bot: non-creature cards
+    /// first, so a reanimation target stays (GraveyardExileCostPolicy).</summary>
+    [Fact]
+    public async Task ChooseAsync_GraveyardExileCost_KeepsTheCreatureCard()
+    {
+        var s = new BotTestScenario();
+        var agent = new BotPlayerAgent(s.Self, new BotConfig("Burn"));
+        var griselbrand = new Majik.Core.Cards.Creature("Griselbrand", "{4}{B}{B}{B}{B}", 7, 7);
+        var bolt = new Majik.Core.Cards.Instant("Lightning Bolt", "{R}");
+        var swamp = new Majik.Core.Cards.Land("Swamp");
+        var req = new Majik.Core.Players.Agents.ChoiceRequest(
+            Majik.Core.Players.Agents.ChoiceKind.PickN, "Choose 2 cards (exile two cards from your graveyard)", 2, 2,
+            new object[] { griselbrand, bolt, swamp }, Intent: Majik.Core.Cards.BotIntent.GraveyardExileCost);
+
+        var picked = await agent.ChooseAsync(s.Context, req, CancellationToken.None);
+
+        picked.Should().BeEquivalentTo(new object[] { swamp, bolt });
+    }
 }

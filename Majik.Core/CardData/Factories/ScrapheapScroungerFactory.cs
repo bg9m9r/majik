@@ -50,54 +50,19 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>"{1}{B}, Exile another creature card from your graveyard: Return
 ///   this card from your graveyard to the battlefield." (CR 602)</b>: an
 ///   <see cref="ActivatedAbility"/> sourced on this card. The printed
-///   {1}{B} mana cost is taken by the cost layer at activation
-///   (<see cref="ManaCostCost"/>, CR 602.1b). The "Exile another creature
-///   card from your graveyard" additional cost (CR 118 / 601.2g — the
-///   generic <see cref="AdditionalCost"/> enum has no exile-from-graveyard
-///   payment type) and the "Return this card from your graveyard to the
-///   battlefield" effect are performed inside the resolution closure
-///   (same posture as <see cref="GrimLavamancerFactory"/>'s
-///   exile-from-graveyard cost).
+///   {1}{B} mana cost (<see cref="ManaCostCost"/>) and "Exile another
+///   creature card from your graveyard" (<see cref="ExileGraveyardCardsCost"/>)
+///   are both costs paid at activation (CR 602.2b): the player chooses the
+///   creature card, Scrounger itself never pays for itself, and the ability
+///   cannot be activated without another creature card there. The ability
+///   works from the graveyard (CR 113.6, <see cref="ActivatedAbility.ActivatedFrom"/>),
+///   so it is offered only while Scrounger is in its owner's graveyard. The
+///   effect returns it to the battlefield through the zone service, so enters
+///   triggers and replacements see the move (CR 603.6a); if Scrounger has left
+///   the graveyard by then it does nothing (CR 608.2b).
 ///
-///   The ability functions while the source is in the graveyard — the
-///   activated-ability validator (<see cref="Majik.Core.Rules.ActionValidator"/>)
-///   doesn't gate activation on the source's zone, so an ability whose
-///   effect operates on the graveyard-resident source resolves correctly.
-///   The resolve closure:
-///     1. Verifies Scrounger is still in the owner's graveyard (CR 608.2b —
-///        if it has left, the ability does nothing).
-///     2. CR 601.2g — pays the exile cost: finds <i>another</i> creature
-///        card (not Scrounger itself) in the owner's graveyard and moves it
-///        to the owner's exile zone. If no such card exists the cost can't
-///        be paid, so the whole body no-ops (no exile, no return) —
-///        matching the real-card legality.
-///     3. Returns Scrounger from the graveyard to the battlefield under its
-///        owner's control (CR 110.1 / 400.7 — direct zone move, same
-///        primitive as <see cref="StoneforgeMysticFactory"/>'s
-///        hand→battlefield put).
+/// ## Notes
 ///
-/// ## Order of operations
-///
-/// CR 117.1c — all costs are paid simultaneously from the player's
-/// perspective. The mana cost is taken by the cost layer at activation; the
-/// graveyard-exile cost + the return-to-battlefield are performed inside the
-/// resolution closure with an up-front "another creature card available"
-/// guard (CR 601.2g — you can't activate without paying the full cost).
-///
-/// ## Deferred (v1 gaps)
-///
-/// - <b>Graveyard-exile cost as a first-class cost surface</b>: there is no
-///   <see cref="AdditionalCostType"/> for "exile a creature card from your
-///   graveyard", so the cost is paid inside the resolve closure (with an
-///   up-front availability guard) rather than gated by the cost layer at
-///   activation. Same posture as Grim Lavamancer's "exile two from your
-///   graveyard". The observable contract (exactly one other creature card
-///   leaves for exile and Scrounger returns, or nothing happens) is
-///   preserved.
-/// - <b>Which creature card is exiled</b>: the closure exiles the
-///   front-most <i>other</i> creature card in the graveyard (insertion
-///   order). An agent-driven pick is a future refinement, matching the
-///   heuristic-pick posture elsewhere (Grim Lavamancer).
 /// - The shape-only <see cref="Create(Player)"/> path skips the
 ///   <see cref="CombatRestrictionEffect"/> registration (no effects service
 ///   to register against); production callers thread the live service via
@@ -159,58 +124,35 @@ public static class ScrapheapScroungerFactory
         // ----------------------------------------------------------------
         // {1}{B}, Exile another creature card from your graveyard:
         //   Return this card from your graveyard to the battlefield.
-        // CR 602 — activated ability. The {1}{B} mana cost is taken by the
-        // cost layer at activation; the "exile another creature card" cost
-        // (no enum member exists for it) + the return are performed in the
-        // resolve closure. The closure short-circuits if Scrounger has left
-        // the graveyard (CR 608.2b) or if no OTHER creature card is
-        // available to exile (the cost can't be paid — CR 601.2g).
+        // CR 602.2b / 113.6 — activated from the graveyard; both parts of the
+        // cost are paid at activation (the player chooses the creature card).
         // ----------------------------------------------------------------
         var returnEffect = new Effect(
-            $"{CardName}: exile another creature card from graveyard, return this from graveyard to the battlefield",
+            $"{CardName}: return this card from your graveyard to the battlefield",
             () =>
             {
-                var graveyard = owner.Zones.Graveyard;
-
-                // CR 608.2b — Scrounger must still be in the graveyard for
-                // the "Return this card from your graveyard" effect to do
-                // anything.
-                if (!graveyard.GetCards().Contains(card))
+                // CR 608.2b — Scrounger must still be in its owner's graveyard.
+                if (card.Zone != ZoneType.Graveyard || !owner.Zones.Graveyard.GetCards().Contains(card))
                 {
                     return;
                 }
 
-                // CR 601.2g — pay the exile cost: another creature card
-                // (not Scrounger itself) from the owner's graveyard. If none
-                // is available the cost can't be paid: no exile, no return.
-                var fuel = graveyard.GetCards()
-                    .FirstOrDefault(c => !ReferenceEquals(c, card)
-                        && c.HasType(CardType.Creature));
-
-                if (fuel is null)
-                {
-                    return;
-                }
-
-                // Exile the fuel card (CR 118 / 701.10 — owner's exile zone).
-                graveyard.RemoveCard(fuel);
-                owner.Zones.Exile.AddCard(fuel);
-                fuel.SetZone(ZoneType.Exile);
-
-                // Return Scrounger from graveyard to the battlefield under
-                // its owner's control (CR 110.1 / 400.7 — direct zone move,
-                // same primitive as Stoneforge Mystic's hand→battlefield put).
-                graveyard.RemoveCard(card);
-                owner.Zones.Battlefield.AddCard(card);
-                card.SetZone(ZoneType.Battlefield);
-                card.SetController(owner);
+                Majik.Core.Primitives.Fx.ReturnFromGraveyardToBattlefield(
+                    card, owner, Majik.Core.Services.ZoneServiceRegistry.Get(owner));
             });
 
         card.AddAbility(new ActivatedAbility(
             source: card,
             controller: owner,
-            costs: new ICost[] { new ManaCostCost(ActivationManaCost) },
-            effects: new IEffect[] { returnEffect }));
+            costs: new ICost[]
+            {
+                new ManaCostCost(ActivationManaCost),
+                new ExileGraveyardCardsCost(1, "another creature card", c => c.HasType(CardType.Creature), another: card),
+            },
+            effects: new IEffect[] { returnEffect })
+        {
+            ActivatedFrom = ZoneType.Graveyard,
+        });
 
         return card;
     }

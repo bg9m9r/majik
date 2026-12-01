@@ -122,7 +122,7 @@ public static class RuneScarredDemonFactory
     /// </summary>
     private static async ValueTask TutorAnyCardToHandAsync(Player player, ResolutionContext ctx)
     {
-        var agent = ctx.Agent ?? AgentRegistry.Get(player);
+        var agent = ctx.AgentFor(player);
 
         var candidates = player.Zones.Library.GetCards().ToList();
         ICard? pick = null;

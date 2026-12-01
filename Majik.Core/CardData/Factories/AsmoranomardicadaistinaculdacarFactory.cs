@@ -262,7 +262,7 @@ public static class AsmoranomardicadaistinaculdacarFactory
         bool IsTarget(ICard c) =>
             string.Equals(c.Name, TutorTargetName, StringComparison.Ordinal);
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(player);
+        var agent = ctx.AgentFor(player);
 
         var candidates = player.Zones.Library.GetCards().Where(IsTarget).ToList();
         ICard? pick = null;

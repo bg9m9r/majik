@@ -198,7 +198,7 @@ public static class OmenOfTheSeaFactory
         var peeked = ScryAction.Peek(player, ScryAmount);
         if (peeked.Count == 0) return;
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(player);
+        var agent = ctx.AgentFor(player);
         ScryAction.ScryDecision decision;
         if (agent != null)
         {

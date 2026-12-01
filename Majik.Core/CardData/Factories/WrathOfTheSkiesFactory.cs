@@ -214,7 +214,7 @@ public static class WrathOfTheSkiesFactory
                     new Effect($"{CardName}: get {x} {{E}}, pay any amount, destroy each artifact, creature and enchantment with mana value up to that", async ctx =>
                     {
                         caster.GainEnergy(x);
-                        var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+                        var agent = ctx.AgentFor(caster);
                         var paid = agent != null
                             ? await agent.ChooseXAsync(ctx.Game!, source).ConfigureAwait(false)
                             : caster.EnergyCounters;
