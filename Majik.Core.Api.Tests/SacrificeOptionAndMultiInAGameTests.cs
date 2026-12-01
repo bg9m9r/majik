@@ -18,12 +18,14 @@ public partial class FactorySpellsInAGameTests
 {
     /// <summary>Each option prompt (a choice over non-card options) Alice is
     /// shown, as "label: option | option", alongside the card prompts.</summary>
-    private static (List<string> Options, List<string> Cards) CostPrompts(Table t)
+    private static (List<string> Options, List<string> Cards, List<string> ManaTotals) CostPrompts(Table t)
     {
         var options = new List<string>();
         var cards = new List<string>();
+        var mana = new List<string>();
         t.Observe = p =>
         {
+            if (p.PlayerId == t.Alice.Id && p.ManaPayment is { } pay) lock (mana) mana.Add(pay.TotalCost);
             if (p.ChoiceView is null || p.PlayerId != t.Alice.Id) return;
             if (p.Candidates is { Count: > 0 } shown)
             {
@@ -34,7 +36,7 @@ public partial class FactorySpellsInAGameTests
                 lock (options) options.Add($"{p.Label}: {string.Join(" | ", o.Select(x => x.Label))}");
             }
         };
-        return (options, cards);
+        return (options, cards, mana);
     }
 
     // Bone Shards: "As an additional cost to cast this spell, sacrifice a
@@ -49,7 +51,7 @@ public partial class FactorySpellsInAGameTests
         };
         var bob = new Seat { Battlefield = ["Craw Wurm"] };
         var t = Build(alice, bob);
-        var (options, cards) = CostPrompts(t);
+        var (options, cards, _) = CostPrompts(t);
 
         await Play(t, alice, bob, 1, 0, new Step(true, "Bone Shards", () => true) { Targets = ["Craw Wurm"] });
 
@@ -73,7 +75,7 @@ public partial class FactorySpellsInAGameTests
         };
         var bob = new Seat { Battlefield = ["Craw Wurm"] };
         var t = Build(alice, bob);
-        var (options, cards) = CostPrompts(t);
+        var (options, cards, _) = CostPrompts(t);
 
         await Play(t, alice, bob, 1, 0,
             new Step(true, "Bone Shards", () => true) { Targets = ["Craw Wurm"], Expected = false });
@@ -102,7 +104,7 @@ public partial class FactorySpellsInAGameTests
         };
         var bob = new Seat { Battlefield = ["Craw Wurm"] };
         var t = Build(alice, bob);
-        var (options, cards) = CostPrompts(t);
+        var (options, cards, manaTotals) = CostPrompts(t);
 
         await Play(t, alice, bob, 1, 0, new Step(true, "Spark Harvest", () => true) { Targets = ["Craw Wurm"] });
 
@@ -110,8 +112,31 @@ public partial class FactorySpellsInAGameTests
         cards.Should().NotContain(c => c.StartsWith("Grizzly Bears ("), "the mana was chosen: no creature is asked for");
         t.Find(t.Alice, "Grizzly Bears", ZoneType.Battlefield).Should().NotBeNull("the creature was not sacrificed");
         t.Find(t.Bob, "Craw Wurm", ZoneType.Graveyard).Should().NotBeNull("Spark Harvest resolved");
-        t.Alice.Zones.Battlefield.GetCards().OfType<Land>().Should().OnlyContain(l => l.IsTapped,
-            "the chosen {3}{B} joined the total cost and was paid with {B}: five mana (CR 601.2f)");
+        manaTotals.Should().Contain("{3}{B}{B}",
+            "the chosen {3}{B} joined the total cost the mana prompt pays (CR 601.2f): " + string.Join(" | ", manaTotals));
+    }
+
+    // Only one option can be paid: Spark Harvest with a creature but a single
+    // Swamp can't pay {3}{B} on top of {B}, so the option is not asked and the
+    // sacrifice is paid.
+    [Fact]
+    public async Task SparkHarvest_ManaOptionUnaffordable_IsNotOffered_TheSacrificeIsAsked()
+    {
+        var alice = new Seat
+        {
+            Hand = ["Spark Harvest"], Battlefield = ["Grizzly Bears", "Memnite"],
+            Lands = [CardSubtype.Swamp], Picks = ["Memnite"],
+        };
+        var bob = new Seat { Battlefield = ["Craw Wurm"] };
+        var t = Build(alice, bob);
+        var (options, cards, _) = CostPrompts(t);
+
+        await Play(t, alice, bob, 1, 0, new Step(true, "Spark Harvest", () => true) { Targets = ["Craw Wurm"] });
+
+        options.Should().BeEmpty("only the sacrifice can be paid, so no option is asked (CR 601.2b): " + string.Join(" | ", options));
+        cards.Should().Contain(c => c.StartsWith("Grizzly Bears,Memnite ("), string.Join(" | ", cards));
+        t.Find(t.Alice, "Memnite", ZoneType.Graveyard).Should().NotBeNull("the chosen creature paid the cost");
+        t.Find(t.Bob, "Craw Wurm", ZoneType.Graveyard).Should().NotBeNull("Spark Harvest resolved");
     }
 
     [Fact]
@@ -124,7 +149,7 @@ public partial class FactorySpellsInAGameTests
         };
         var bob = new Seat { Battlefield = ["Craw Wurm"] };
         var t = Build(alice, bob);
-        var (_, cards) = CostPrompts(t);
+        var (_, cards, _) = CostPrompts(t);
 
         await Play(t, alice, bob, 1, 0, new Step(true, "Spark Harvest", () => true) { Targets = ["Craw Wurm"] });
 
@@ -144,7 +169,7 @@ public partial class FactorySpellsInAGameTests
             Lands = [CardSubtype.Island, CardSubtype.Island], Picks = ["Memnite", "Welding Jar"],
         };
         var t = Build(alice, new Seat());
-        var (_, cards) = CostPrompts(t);
+        var (_, cards, _) = CostPrompts(t);
         var libraryBefore = -1;
 
         await Play(t, alice, new Seat(), 1, 0,
@@ -170,7 +195,7 @@ public partial class FactorySpellsInAGameTests
             Lands = [CardSubtype.Island, CardSubtype.Island], DeclineChoices = true,
         };
         var t = Build(alice, new Seat());
-        var (_, cards) = CostPrompts(t);
+        var (_, cards, _) = CostPrompts(t);
 
         await Play(t, alice, new Seat(), 1, 0,
             new Step(true, "Sai, Master Thopterist", () => true) { Activate = true, From = ZoneType.Battlefield, Expected = false });

@@ -1129,10 +1129,18 @@ public sealed class TurnDriver
             // is paid, before the total cost (a chosen mana option joins it).
             // Nothing is moved or paid yet, so Cancel is a no-op like the X
             // announcement below.
+            // A mana option is offered only when the total cost with it can be
+            // paid now (the same check that decides whether a spell can be cast).
+            var optionResolver = new Majik.Core.Costs.ManaPaymentResolver(_continuousEffects, _eventBus);
             await Majik.Core.Game.SacrificeCostPrompt.ChooseCostOptionsAsync(
                 (cast.AdditionalCosts ?? Array.Empty<Majik.Core.Costs.IAdditionalCost>())
                     .Concat(def.AdditionalCosts ?? Array.Empty<Majik.Core.Costs.IAdditionalCost>()),
-                actor, castCard, _agents[actor], ctx, reask: true, ct);
+                actor, castCard, _agents[actor], ctx, reask: true,
+                () => optionResolver.CanPayWithAnySource(actor,
+                    Majik.Core.Costs.CostReduction.TotalCost(castCard, actor, _players, cast.AlternativeCost,
+                        Majik.Core.Costs.PrintedCostMana.With(cast.AdditionalCosts, def.AdditionalCosts), castFace),
+                    Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor)),
+                ct);
             var costsForTotal = Majik.Core.Costs.PrintedCostMana.With(cast.AdditionalCosts, def.AdditionalCosts);
             var cost = Majik.Core.Costs.CostReduction.TotalCost(
                 castCard, actor, _players, cast.AlternativeCost, costsForTotal, castFace);

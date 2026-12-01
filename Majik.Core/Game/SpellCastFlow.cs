@@ -394,8 +394,14 @@ public sealed class SpellCastFlow
 
         // CR 601.2b — which option of each "or" cost is paid, when the caller
         // (TurnDriver) has not already asked it.
+        var optionResolver = new ManaPaymentResolver(
+            Majik.Core.Effects.ContinuousEffectsServiceProvider.Get(caster), Majik.Core.Events.EventBusRegistry.Get(caster));
         await SacrificeCostPrompt.ChooseCostOptionsAsync(
-            mergedAdditional, caster, card, agent, ctx, reask: false, ct).ConfigureAwait(false);
+            mergedAdditional, caster, card, agent, ctx, reask: false,
+            () => optionResolver.CanPayWithAnySource(caster,
+                Majik.Core.Costs.CostReduction.TotalCost(card, caster, ctx.AllPlayers, alternativeCost, mergedAdditional),
+                Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(card, caster)),
+            ct).ConfigureAwait(false);
 
         // CR 702.51 — cast-time Convoke creature-tap prompt. When the card
         // carries a "Convoke" keyword marker and the caller did NOT already
