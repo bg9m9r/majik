@@ -193,7 +193,7 @@ public static class CynicalLonerFactory
         var controller = owner;
         var effectiveZones = zoneService ?? ZoneServiceRegistry.Get(controller);
 
-        var agent = ctx.Agent ?? Majik.Core.Players.Agents.AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
 
         // CR 117.x / 605.1 — "you may". With no decision-maker the optional
         // action defaults to being declined, but the library is still shuffled

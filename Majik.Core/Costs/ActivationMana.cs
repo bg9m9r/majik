@@ -95,6 +95,7 @@ public static class ActivationMana
             && !resolver.TrySelectSourcesAllowing(actor, mana, _ => true, out _, exclude, spend)) return ProducedMana.None;
         var subject = new ManaPaymentSubject(source, null, autoAvailable)
         {
+            Spend = spend,
             Refusal = answer => RefusalFor(actor, mana, answer, exclude, spend, resolver, autoAvailable, "this ability"),
             Options = OptionsFor(actor, mana, exclude, spend, resolver, autoAvailable),
         };
@@ -233,6 +234,7 @@ public static class ActivationMana
         var autoOk = resolver.TryAutoSelectSources(actor, mana, out var auto, exclude: null, spend);
         var paymentSubject = new ManaPaymentSubject(subject, null, autoOk)
         {
+            Spend = spend,
             // An empty answer is auto-pay only when auto-pay can pay: when only a
             // source auto-pay does not use can complete it (a Treasure, #3683),
             // "auto-pay" is refused with the reason instead of silently

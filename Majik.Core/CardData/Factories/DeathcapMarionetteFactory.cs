@@ -92,7 +92,7 @@ public static class DeathcapMarionetteFactory
                 // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
                 var controller = card.Controller ?? owner;
 
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 if (agent == null) return; // no decision-maker → "you may" declines.
 
                 var wantsTo = await agent

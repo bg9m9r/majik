@@ -99,7 +99,7 @@ public static class StaticPrisonFactory
     private static async ValueTask<bool> PaysToKeep(ResolutionContext ctx, Player controller)
     {
         if (controller.EnergyCounters < KeepCost) return false;
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
         // No decision-maker: keep it when affordable. The game-context prompt
         // reaches a person (the intent-only overload is decided by a default
         // heuristic and never asks one).

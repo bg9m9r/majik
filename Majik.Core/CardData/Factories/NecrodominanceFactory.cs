@@ -288,7 +288,7 @@ public static class NecrodominanceFactory
                 // CR 603.3a (#4225) — "you" is the resolving ability's controller.
                 var controller = ctx.You(card);
 
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 if (agent == null) return; // No decider → pay nothing (CR 119.1 — optional).
 
                 var requested = await agent

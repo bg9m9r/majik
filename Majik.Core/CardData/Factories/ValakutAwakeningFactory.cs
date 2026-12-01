@@ -183,7 +183,7 @@ public static class ValakutAwakeningFactory
         var hand = caster.Zones.Hand.GetCards().ToList();
         if (hand.Count == 0) return Array.Empty<ICard>();
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+        var agent = ctx.AgentFor(caster);
         if (agent == null) return Array.Empty<ICard>();
 
         try

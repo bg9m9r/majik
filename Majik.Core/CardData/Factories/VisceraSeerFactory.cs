@@ -98,7 +98,7 @@ public static class VisceraSeerFactory
                     // LibrarySpellFactory.ScryNSpell).
                     // TODO: remove sync-over-async once IEffect.Execute
                     // becomes async.
-                    var agent = ctx.Agent ?? AgentRegistry.Get(owner);
+                    var agent = ctx.AgentFor(owner);
                     ScryAction.ScryDecision decision;
                     if (agent != null)
                     {

@@ -202,7 +202,7 @@ public static class KnightOfTheReliquaryFactory
 
                 if (candidates.Count > 0)
                 {
-                    var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                    var agent = ctx.AgentFor(controller);
                     ICard? pick = agent != null
                         ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game, candidates, "land card").ConfigureAwait(false))
                         : candidates[0];

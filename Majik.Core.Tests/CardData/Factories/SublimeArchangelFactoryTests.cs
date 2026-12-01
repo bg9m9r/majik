@@ -120,6 +120,7 @@ public class SublimeArchangelFactoryTests
         // Archangel's own exalted.
         var attacker = MakeBear(_alice);
         var attackers = new List<Creature> { attacker };
+        attacker.SetZone(ZoneType.Battlefield);
 
         var archangel = SublimeArchangelFactory.Create(
             _alice, _effects, _triggers, () => attackers);
@@ -217,9 +218,11 @@ public class SublimeArchangelFactoryTests
 
         // The bear's OWN granted exalted instance fires.
         var bearExalted = ExaltedTrigger(bear);
+        bearExalted.IsTriggered(new CreatureAttacksEvent(bear, _bob)).Should().BeTrue();
         foreach (var e in bearExalted.Effects) e.Execute();
         // The Archangel's own exalted instance also fires (each separately).
         var archExalted = ExaltedTrigger(archangel);
+        archExalted.IsTriggered(new CreatureAttacksEvent(bear, _bob)).Should().BeTrue();
         foreach (var e in archExalted.Effects) e.Execute();
 
         bear.GetPower().Should().Be(4,
