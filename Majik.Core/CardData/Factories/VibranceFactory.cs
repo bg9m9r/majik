@@ -193,7 +193,7 @@ public static class VibranceFactory
     {
         bool IsLand(ICard c) => c.HasType(CardType.Land);
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(player);
+        var agent = ctx.AgentFor(player);
         var candidates = player.Zones.Library.GetCards().Where(IsLand).ToList();
 
         ICard? pick = null;

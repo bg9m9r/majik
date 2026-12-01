@@ -68,7 +68,7 @@ public static class BlitzFactory
             interveningIf: () => source.BlitzWasPaid,
             // Battlefield + Graveyard: zone is stamped to Graveyard before the
             // CardMovedEvent fires, so the trigger must be active in both zones.
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard }) { KeywordName = "Blitz" };
     }
 
     /// <summary>
@@ -112,9 +112,9 @@ public static class BlitzFactory
         // ---- Rider 3: sacrifice at the beginning of the next end step. ----
         // CR 603.7 — one-shot delayed triggered ability.
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var sacEffect = new Effect(
+        var sacEffect = Effect.WithContext(
             $"Blitz — sacrifice {creature.Name} at the beginning of the next end step (CR 702.152b)",
-            () =>
+            ctx =>
             {
                 if (creature.Zone != ZoneType.Battlefield) return;
                 var battlefield = creature.Controller?.Zones.Battlefield;
@@ -126,9 +126,9 @@ public static class BlitzFactory
                 // trigger fires) when supplied.
                 var bfPlayer = creature.Controller!;
                 var graveyardOwner = creature.Owner ?? bfPlayer;
-                if (zoneService != null)
+                if (ResolvingGame.Zones(ctx, zoneService) is { } zonesInPlay)
                 {
-                    zoneService.MoveCard(
+                    zonesInPlay.MoveCard(
                         creature, ZoneType.Battlefield, ZoneType.Graveyard, bfPlayer);
                 }
                 else

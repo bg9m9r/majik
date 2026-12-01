@@ -76,6 +76,18 @@ public static class AuthorityOfTheConsulsFactory
     public static Enchantment Create(Player owner)
         => Create(owner, replacementBus: null, eventBus: null, triggers: null);
 
+    /// <summary>The real game's build (#4006): the replacement effects of this permanent's static abilities are held on the game's bus while it is on the battlefield (CR 611.3a, 614).</summary>
+    public static Enchantment Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsWhileOnBattlefield(bus =>
+        {
+            var card = Create(ctx.Owner, replacementBus: null, eventBus: null, triggers: null);
+            bus.Register(new AuthorityOfTheConsulsEntersTappedEffect(card, bus, eventBus: null).Replacement);
+            return card;
+        });
+    }
+
     /// <summary>
     /// Construct a fully-wired Authority of the Consuls with the opponent
     /// enters-tapped replacement lifecycle attached against
@@ -92,7 +104,7 @@ public static class AuthorityOfTheConsulsFactory
     /// <param name="triggers">The <see cref="TriggerManager"/> to register the
     /// lifegain trigger with. May be null — the trigger is still attached to the
     /// card shape but won't fire from the bus.</param>
-    public static Enchantment Create(
+    internal static Enchantment Create(
         Player owner,
         ReplacementBus? replacementBus,
         IEventBus? eventBus,

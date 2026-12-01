@@ -16,13 +16,13 @@ Boros Charm	4	FactorySpellsInAGameTests.BorosCharm_ThirdMode_OnlyTheTargetCreatu
 Eidolon of the Great Revel	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R}{R} Enchantment Creature — Spirit 2/2
 Eidolon of the Great Revel	1	-	Whenever a player casts a spell with mana value 3 or less, this creature deals 2 damage to that player.
 Elegant Parlor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Mountain Plains
-Elegant Parlor	1	DeckLandLinesInAGameTests.ASurveilLand_EntersTapped_AndSurveilsOne	This land enters tapped.
+Elegant Parlor	1	DeckLandLinesInAGameTests.ASurveilLand_EntersTapped_AndSurveilsOne, ReplacementsInAGameTests.ElegantParlor_EntersTapped	This land enters tapped.
 Elegant Parlor	2	DeckLandLinesInAGameTests.ASurveilLand_EntersTapped_AndSurveilsOne	When this land enters, surveil 1.
 Goblin Guide	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Creature — Goblin Scout 2/2
 Goblin Guide	1	FactorySpellsInAGameTests.GoblinGuide_Haste_AttacksTheTurnItIsCast_TheBearsDoNot	Haste
 Goblin Guide	2	FactorySpellsInAGameTests.GoblinGuide_Attacks_TheDefendersTopCard_ToHandOnlyIfALand	Whenever this creature attacks, defending player reveals the top card of their library. If it's a land card, that player puts it into their hand.
 Inspiring Vantage	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
-Inspiring Vantage	1	DeckLandLinesInAGameTests.InspiringVantage_EntersTapped_OnlyWithThreeOrMoreOtherLands	This land enters tapped unless you control two or fewer other lands.
+Inspiring Vantage	1	DeckLandLinesInAGameTests.InspiringVantage_EntersTapped_OnlyWithThreeOrMoreOtherLands, ReplacementsInAGameTests.InspiringVantage_WithThreeOtherLands_EntersTapped, ReplacementsInAGameTests.InspiringVantage_WithTwoOtherLands_EntersUntapped	This land enters tapped unless you control two or fewer other lands.
 Inspiring Vantage	2	DeckLandLinesInAGameTests.InspiringVantage_DoesNotTapForGreen, DeckLandLinesInAGameTests.InspiringVantage_TapsForRedOrWhite	{T}: Add {R} or {W}.
 Lava Spike	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Sorcery — Arcane
 Lava Spike	1	FactorySpellsInAGameTests.LavaSpike_DealsThreeToAPlaneswalker, FactorySpellsInAGameTests.LavaSpike_DealsThreeToAPlayer_NotACreature	Lava Spike deals 3 damage to target player or planeswalker.
@@ -33,7 +33,7 @@ Monastery Swiftspear	1	FactorySpellsInAGameTests.MonasterySwiftspear_Haste_Attac
 Monastery Swiftspear	2	FactorySpellsInAGameTests.MonasterySwiftspear_Prowess_ANoncreatureSpellPumps_ACreatureSpellDoesNot, FactorySpellsInAGameTests.MonasterySwiftspear_Prowess_AnOpponentsNoncreatureSpell_DoesNotPump	Prowess
 Mountain	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Basic Land — Mountain
 Sacred Foundry	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Mountain Plains
-Sacred Foundry	1	DeckLandLinesInAGameTests.AShockLand_PaidTwoLife_EntersUntapped_AndTapsForEitherType, DeckLandLinesInAGameTests.SacredFoundry_NotPaid_EntersTapped_AndAliceKeepsHerLife	As this land enters, you may pay 2 life. If you don't, it enters tapped.
+Sacred Foundry	1	DeckLandLinesInAGameTests.AShockLand_PaidTwoLife_EntersUntapped_AndTapsForEitherType, DeckLandLinesInAGameTests.SacredFoundry_NotPaid_EntersTapped_AndAliceKeepsHerLife, ReplacementsInAGameTests.SacredFoundry_NotPaying_EntersTapped, ReplacementsInAGameTests.SacredFoundry_PayingTwoLife_EntersUntapped	As this land enters, you may pay 2 life. If you don't, it enters tapped.
 Scalding Tarn	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Scalding Tarn	1	DeckLandLinesInAGameTests.AFetchLand_DoesNotFindALandOfAnotherType, DeckLandLinesInAGameTests.AFetchLand_PaysOneLife_SacrificesItself_AndPutsALandOfItsTypesOntoTheBattlefieldUntapped	{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle.
 Searing Blaze	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R}{R} Instant
@@ -57,7 +57,7 @@ Deflecting Palm	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteris
 Deflecting Palm	1	-	The next time a source of your choice would deal damage to you this turn, prevent that damage. If damage is prevented this way, Deflecting Palm deals that much damage to that source's controller.
 Kor Firewalker	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W}{W} Creature — Kor Soldier 2/2
 Kor Firewalker	1	FactorySpellsInAGameTests.KorFirewalker_IsNotOfferedToARedBolt, FactorySpellsInAGameTests.KorFirewalker_ProtectionFromRed_CannotBeEquippedByRedEquipment, FactorySpellsInAGameTests.KorFirewalker_ProtectionFromRed_NotBlockedByRed_NoDamageFromRed	Protection from red
-Kor Firewalker	2	-	Whenever a player casts a red spell, you may gain 1 life.
+Kor Firewalker	2	FactorySpellsInAGameTests.KorFirewalker_ARedSpell_AsksTheController_AndGainsOnlyOnYes	Whenever a player casts a red spell, you may gain 1 life.
 Path to Exile	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Instant
 Path to Exile	1	FactorySpellsInAGameTests.PathToExile_ExilesACreature_ItsControllerMaySearchForABasicLandTapped	Exile target creature. Its controller may search their library for a basic land card, put that card onto the battlefield tapped, then shuffle.
 Rest in Peace	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Enchantment

@@ -38,7 +38,7 @@ namespace Majik.Core.Effects;
 public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveIntent>
 {
     private readonly ICard _card;
-    private readonly CardSubtype _subtype;
+    private readonly IReadOnlyList<CardSubtype> _subtypes;
     private readonly string _matchLabel;
     private readonly RevealedFromHandFlag _flag;
 
@@ -51,9 +51,17 @@ public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveI
     /// read by the paired <see cref="ConditionalEntersTappedReplacement"/>.</param>
     public RevealCardFromHandReplacement(
         ICard card, CardSubtype subtype, string matchLabel, RevealedFromHandFlag flag)
+        : this(card, new[] { subtype }, matchLabel, flag)
+    {
+    }
+
+    /// <param name="subtypes">A revealed hand card must carry one of these
+    /// (Port Town → Plains or Island; CR 205.3i, 305.6).</param>
+    public RevealCardFromHandReplacement(
+        ICard card, IReadOnlyList<CardSubtype> subtypes, string matchLabel, RevealedFromHandFlag flag)
     {
         _card = card ?? throw new ArgumentNullException(nameof(card));
-        _subtype = subtype;
+        _subtypes = subtypes is { Count: > 0 } ? subtypes : throw new ArgumentException("At least one subtype.", nameof(subtypes));
         _matchLabel = matchLabel ?? throw new ArgumentNullException(nameof(matchLabel));
         _flag = flag ?? throw new ArgumentNullException(nameof(flag));
     }
@@ -75,7 +83,11 @@ public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveI
     /// the prompt lives exclusively on <see cref="ReplaceAsync"/>. Here the flag
     /// keeps its default <see langword="false"/>; the intent passes through.
     /// </summary>
-    public ZoneMoveIntent? Replace(ZoneMoveIntent intent, IReadOnlyList<object> history) => intent;
+    public ZoneMoveIntent? Replace(ZoneMoveIntent intent, IReadOnlyList<object> history)
+    {
+        _flag.Reset();
+        return intent;
+    }
 
     /// <summary>
     /// Async path — genuinely <c>await</c>s the controller's agent so a human's
@@ -87,17 +99,19 @@ public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveI
     public async ValueTask<ZoneMoveIntent?> ReplaceAsync(
         ZoneMoveIntent intent, IReadOnlyList<object> history, ResolutionContext ctx)
     {
+        // A reveal counts only for this entry (CR 400.7).
+        _flag.Reset();
         var controller = intent.Controller ?? _card.Owner;
         if (controller is null) return intent;
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
         if (agent is null) return intent;
 
         // Engine pre-filters the hand to the matching cards (CR 614.10 — the
         // reveal is from the controller's hand; exclude this card, which is
         // mid-ETB and not in hand, defensively by reference equality).
         var matching = controller.Zones.Hand.GetCards()
-            .Where(c => !ReferenceEquals(c, _card) && c.HasSubtype(_subtype))
+            .Where(c => !ReferenceEquals(c, _card) && _subtypes.Any(c.HasSubtype))
             .ToList();
         if (matching.Count == 0) return intent;
 
@@ -124,5 +138,25 @@ public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveI
         }
 
         return intent;
+    }
+}
+
+/// <summary>
+/// "As this land enters, you may reveal a [subtype] card from your hand. If
+/// you don't, this land enters tapped." (CR 614.1c, 614.10): the reveal lands
+/// (Gilt-Leaf Palace, Port Town, Ancient Amphitheater and the rest). The
+/// reveal is the controller's choice, asked of their seat; it is registered
+/// before the tapped half, which reads only whether a card was revealed for
+/// this entry.
+/// </summary>
+public static class RevealOrEntersTapped
+{
+    public static void Register(ReplacementBus bus, ICard land, string matchLabel, params CardSubtype[] subtypes)
+    {
+        ArgumentNullException.ThrowIfNull(bus);
+        ArgumentNullException.ThrowIfNull(land);
+        var flag = new RevealedFromHandFlag();
+        bus.Register(new RevealCardFromHandReplacement(land, subtypes, matchLabel, flag));
+        bus.Register(new ConditionalEntersTappedReplacement(land, entersUntappedIf: (_, _) => flag.Revealed));
     }
 }

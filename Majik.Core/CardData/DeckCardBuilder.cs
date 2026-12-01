@@ -196,6 +196,7 @@ public static class DeckCardBuilder
                 }
                 if (frontEntity != null)
                 {
+                    PrintedCharacteristics.Apply(mdfcBuilt, frontEntity);
                     if (mdfcBuilt is Majik.Core.Cards.Card mdfcConcrete)
                     {
                         var colors = Majik.Core.Cards.CardColors.ParseScryfallColors(frontEntity.Colors);
@@ -281,6 +282,10 @@ public static class DeckCardBuilder
         }
 
         if (entity == null) return built;
+
+        // #3840 — the card data's printed cost, types, P/T and loyalty win over
+        // the ones the factory typed (CR 202.1, 205, 208, 306.5b).
+        PrintedCharacteristics.Apply(built, entity);
 
         // Re-apply the color indicator the shell loader stamped (CR 202.2c) —
         // the factory may not. SetColorIndicator is idempotent; the union with
@@ -411,6 +416,9 @@ public static class DeckCardBuilder
         // CR 614.1a — "If a(n) ... would be put into a graveyard ..., exile it
         // instead." for every permanent with the wording (bound once).
         GraveyardExileBinder.Bind(card, entity.OracleText, replacements);
+
+        // #4141 / CR 603.5 — a "you may" triggered ability asks its controller.
+        OptionalTriggerBinder.Bind(card, entity.OracleText);
     }
 
     /// <summary>
@@ -517,6 +525,8 @@ public static class DeckCardBuilder
                 // is never reached in prod — this binder wires it against the
                 // live per-game CES + event bus instead.
                 AdditiveLandSubtypeBinder.Bind(card, entity, effects, eventBus);
+                // #4141 / CR 603.5 — a "you may" triggered ability asks its controller.
+                OptionalTriggerBinder.Bind(card, entity.OracleText);
                 return;
             }
         }

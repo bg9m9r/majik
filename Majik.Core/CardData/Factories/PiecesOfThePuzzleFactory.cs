@@ -182,7 +182,7 @@ public static class PiecesOfThePuzzleFactory
         // deterministic fallback: the first eligible cards, up to two.
         var toHand = new List<ICard>();
         var remainingEligible = new List<ICard>(eligible);
-        var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+        var agent = ctx.AgentFor(caster);
 
         for (var i = 0; i < MaxToHand && remainingEligible.Count > 0; i++)
         {

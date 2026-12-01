@@ -109,6 +109,10 @@ public static class TorchTheTowerFactory
         return new BargainAdditionalCost(card);
     }
 
+    /// <summary>The live game's cast (#3979): the card's own definition, so its replacement rider is registered on the casting game's bus (before this the cast bound a generic template, which has no rider).</summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Card ?? throw new InvalidOperationException("Torch the Tower is cast from a card."), ctx.Resolver, ctx.Replacements);
+
     /// <summary>
     /// Build the resolve-time <see cref="SpellDefinition"/>. Single 1..1
     /// "target creature or planeswalker" request. On resolution the chosen
@@ -208,7 +212,7 @@ public static class TorchTheTowerFactory
                             var peeked = ScryAction.Peek(caster, ScryAmount);
                             if (peeked.Count == 0) return; // empty library — clean no-op.
 
-                            var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+                            var agent = ctx.AgentFor(caster);
                             ScryAction.ScryDecision decision;
                             if (agent != null)
                             {

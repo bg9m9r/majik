@@ -122,7 +122,7 @@ public static class SteelshapersGiftFactory
                     // first-match fallback (shape / dispatcher test path).
                     var pick = await LibrarySearch.PromptOnlyAsync(
                         ResolutionContext.For(
-                            caster, ctx.Agent ?? AgentRegistry.Get(caster),
+                            caster, ctx.AgentFor(caster),
                             game: ctx.Game, chosenTargets: null, ctx.Ct),
                         caster, candidates, "Equipment card")
                         .ConfigureAwait(false);

@@ -80,7 +80,7 @@ public static class SleightOfHandFactory
                 // every other look-and-pick factory's default — e.g.
                 // MagmaticChannelerFactory).
                 ICard pickForHand;
-                var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+                var agent = ctx.AgentFor(caster);
                 if (agent != null)
                 {
                     // TODO: drop sync-over-async once IEffect.Execute becomes async.

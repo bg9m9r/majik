@@ -157,7 +157,8 @@ public class CathedralOfWarFactoryTests
         land.SetZone(ZoneType.Battlefield);
 
         var trigger = GetExaltedTrigger(land);
-        trigger.IsTriggered(new CreatureAttacksEvent(attacker1, _bob)).Should().BeTrue();
+        trigger.IsTriggered(new CreatureAttacksEvent(attacker1, _bob)).Should().BeFalse(
+            "two declared: neither attacks alone, so exalted does not trigger (CR 702.83a, 506.5)");
 
         foreach (var e in trigger.Effects) e.Execute();
 
