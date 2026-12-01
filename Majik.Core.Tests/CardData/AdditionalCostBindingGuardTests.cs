@@ -47,7 +47,10 @@ public sealed class AdditionalCostBindingGuardTests
         var names = Inventory().Select(r => (string)r[0]).ToList();
         names.Should().HaveCountGreaterThan(30);
         names.Should().Contain(new[] { "Village Rites", "Bone Splinters", "Toxic Deluge", "Thrill of Possibility", "Abhorrent Oculus", "Silvergill Adept" });
-        Optional.Keys.Should().BeSubsetOf(names, "the optional list is shrink-only");
+        // #4156 — a card the engine refuses (not implemented in full) is not
+        // in the implemented inventory; its optional-cost entry stays with its item.
+        Optional.Keys.Where(n => CardImplementation.IsPlayable(n, out _))
+            .Should().BeSubsetOf(names, "the optional list is shrink-only");
     }
 
     [Theory]

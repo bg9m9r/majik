@@ -402,18 +402,18 @@ public partial class FactorySpellsInAGameTests
     // ---- cast options ----
 
     [Fact]
-    [ProvesKeywordMechanism(KE.CastOption, "Faithless Looting", "Flashback")]
-    public async Task FaithlessLooting_IsCastFromTheGraveyard_ThenExiled()
+    [ProvesKeywordMechanism(KE.CastOption, "Think Twice", "Flashback")]
+    public async Task ThinkTwice_IsCastFromTheGraveyard_ThenExiled()
     {
-        var alice = new Seat { Graveyard = ["Faithless Looting"], Lands = Lands(CardSubtype.Mountain, 3) };
+        var alice = new Seat { Graveyard = ["Think Twice"], Lands = Lands(CardSubtype.Island, 3) };
         var bob = new Seat();
         var t = Build(alice, bob);
 
         await Play(t, alice, bob, 1, 0,
-            new Step(true, "Faithless Looting", () => true) { From = ZoneType.Graveyard, OptionKind = "Flashback" });
+            new Step(true, "Think Twice", () => true) { From = ZoneType.Graveyard, OptionKind = "Flashback" });
 
-        t.Cast.Should().Contain("Faithless Looting");
-        t.Find(t.Alice, "Faithless Looting", ZoneType.Exile).Should().NotBeNull("flashback exiles it as it leaves the stack (CR 702.34a)");
+        t.Cast.Should().Contain("Think Twice");
+        t.Find(t.Alice, "Think Twice", ZoneType.Exile).Should().NotBeNull("flashback exiles it as it leaves the stack (CR 702.34a)");
     }
 
     [Fact]

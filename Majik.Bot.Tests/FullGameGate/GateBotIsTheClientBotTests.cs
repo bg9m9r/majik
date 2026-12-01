@@ -77,9 +77,9 @@ public sealed class GateBotIsTheClientBotTests
     {
         var names = new[]
         {
-            "Lightning Bolt", "Burst Lightning", "Mulldrifter",
+            "Lightning Bolt", "Skizzik", "Mulldrifter",
             "Emeria's Call // Emeria, Shattered Skyclave", "Fire // Ice", "Wear // Tear",
-            "Force of Negation", "Faithless Looting", "Opt",
+            "Force of Negation", "Think Twice", "Opt",
             "Solitude", "Bonecrusher Giant", "Force of Vigor", "Llanowar Elves", "Skewer the Critics",
             "Rift Bolt",
         };
@@ -100,8 +100,8 @@ public sealed class GateBotIsTheClientBotTests
         foreach (var n in lands) zones.MoveCardTo(Take(n), ZoneType.Battlefield, self);
         foreach (var n in theirs)
             zones.MoveCardTo(facade.Bob.Zones.Library.GetCards().First(c => c.Name == n), ZoneType.Battlefield, facade.Bob);
-        foreach (var n in names.Where(n => n is not ("Faithless Looting" or "Opt"))) zones.MoveCardTo(Take(n), ZoneType.Hand, self);
-        zones.MoveCardTo(Take("Faithless Looting"), ZoneType.Graveyard, self);
+        foreach (var n in names.Where(n => n is not ("Think Twice" or "Opt"))) zones.MoveCardTo(Take(n), ZoneType.Hand, self);
+        zones.MoveCardTo(Take("Think Twice"), ZoneType.Graveyard, self);
         var opt = (Card)Take("Opt");
         zones.MoveCardTo(opt, ZoneType.Exile, self);
         opt.GrantRuntimeExileCast(self, ManaCost.Parse("U"));

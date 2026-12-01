@@ -23,16 +23,16 @@ public sealed class CounterOneFiringInAGameTests
         "Swamp", "Swamp", "Swamp", "Swamp",
     ];
 
-    /// <summary>Wrath of God destroys Zulaport Cutthroat and Alice's other
+    /// <summary>Day of Judgment (Wrath of God is refused by #4156 while it is on PartialTemplateBinds, #4201) destroys Zulaport Cutthroat and Alice's other
     /// creatures together: its ability fires once per creature. Bob's Tale's
     /// End counters the top firing; every other firing still drains him.</summary>
     [Fact]
     public async Task TalesEnd_CountersTheTopFiring_TheOtherFiringsStillResolve()
     {
         var t = LiveTable.Create(
-            new Seat(Hand: ["Wrath of God"], Battlefield: [.. Lands, "Zulaport Cutthroat", "Grizzly Bears", "Grizzly Bears"]),
+            new Seat(Hand: ["Day of Judgment"], Battlefield: [.. Lands, "Zulaport Cutthroat", "Grizzly Bears", "Grizzly Bears"]),
             new Seat(Hand: ["Tale's End"], Battlefield: Lands));
-        var wrath = t.In(t.Alice, ZoneType.Hand, "Wrath of God");
+        var wrath = t.In(t.Alice, ZoneType.Hand, "Day of Judgment");
         var zulaport = t.In(t.Alice, ZoneType.Battlefield, "Zulaport Cutthroat");
         var talesEnd = t.In(t.Bob, ZoneType.Hand, "Tale's End");
         int Firings() => FiringsOf(t, zulaport).Count;

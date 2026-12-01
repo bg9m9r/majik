@@ -246,15 +246,19 @@ public sealed class EmbeddedCardRepository : ICardRepository
     /// front-face check (<see cref="FrontFaceImplemented"/>) ensures those
     /// cards are not incorrectly flagged <c>IsImplemented=false</c>.</summary>
     ///
-    /// <para>An instant or sorcery in <see cref="UnsupportedSpells"/> is not
-    /// implemented even with a factory: the cast path cannot resolve it, so
-    /// a deck list must show it will not work.</para>
+    /// <para>A card <see cref="CardImplementation"/> refuses by name (an
+    /// instant or sorcery in <see cref="UnsupportedSpells"/>, a spell bound in
+    /// part, a card with a printed line not run) is not implemented even with
+    /// a factory, so a deck list shows it will not work (#4156).</para>
     internal static CardEntity DeriveImplemented(CardEntity entity)
     {
         entity.IsImplemented =
             (Factories.ImplementedCardNames.Contains(entity.Name)
              || FrontFaceImplemented(entity.Name))
-            && !UnsupportedSpells.Contains(entity.Name);
+            // #4156 — a card on a list of text the engine does not run
+            // (UnsupportedSpells, PartialTemplateBinds, UnimplementedCards)
+            // is not playable, so it is not implemented.
+            && CardImplementation.IsPlayable(entity.Name, out _);
         return entity;
     }
 

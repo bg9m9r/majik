@@ -85,7 +85,8 @@ public sealed class SacrificeChoiceCostGuardTests
         ["Ifnir Deadlands"] = "#4021: the printed Desert-sacrifice ability is not built",
         ["Shefet Dunes"] = "#4021: the printed Desert-sacrifice ability is not built",
         ["Lonis, Cryptozoologist"] = "#4021: the printed Clue-sacrifice ability is not built",
-        ["World Breaker"] = "#4021: the graveyard ability is built with other text, without its land sacrifice",
+        // World Breaker left with #4156: its graveyard ability is not run
+        // (#4021), so it is not playable and not implemented.
     };
 
     private static readonly Regex Reminder = new(@"\([^)]*\)", RegexOptions.CultureInvariant);
