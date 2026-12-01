@@ -901,6 +901,17 @@ public static class CardDefRuntime
 
     internal static ManaAbility BuildJsonManaAbility(ManaAbilityDefinition mana, ICard card, Player controller)
     {
+        var ability = BuildUnrestrictedJsonManaAbility(mana, card, controller);
+        if (string.IsNullOrWhiteSpace(mana.SpendOnly)) return ability;
+        // #4259 / CR 106.4 — the printed restriction, read like a text-built line's.
+        var printed = Majik.Core.Mana.PrintedSpendRestriction.Parse(mana.SpendOnly, card);
+        ability.RestrictSpending(printed?.Restriction ?? Majik.Core.Mana.PrintedSpendRestriction.Unsupported(mana.SpendOnly));
+        if (printed?.Reaction is { } reaction) ability.ProvenanceReaction = reaction;
+        return ability;
+    }
+
+    private static ManaAbility BuildUnrestrictedJsonManaAbility(ManaAbilityDefinition mana, ICard card, Player controller)
+    {
         var produced = ManaCost.Parse(mana.Produces);
 
         if (string.IsNullOrWhiteSpace(mana.Cost))
