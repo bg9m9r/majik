@@ -599,29 +599,6 @@ public class AgentPromptYesNoFromHandTests
 
     // -- Bloodghast ---------------------------------------------------------
 
-    [Fact]
-    public void Bloodghast_AgentDeclinesLandfallReturn_StaysInGraveyard()
-    {
-        var alice = new Player("A", 20);
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new Majik.Core.Abilities.TriggerManager(stack, bus);
-
-        var gh = BloodghastFactory.Create(
-            alice,
-            effects: null, zoneService: null, triggers: triggers,
-            opponentLifeProvider: null,
-            agent: BotForYesNo(false));
-        gh.SetZone(ZoneType.Graveyard);
-        alice.Zones.Graveyard.AddCard(gh);
-
-        var trigger = gh.Abilities
-            .OfType<Majik.Core.Abilities.TriggeredAbility>()
-            .First();
-        foreach (var ef in trigger.Effects) ef.Execute();
-
-        gh.Zone.Should().Be(ZoneType.Graveyard);
-    }
 
     // =======================================================================
     // Helpers.

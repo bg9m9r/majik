@@ -26,7 +26,8 @@ public class DeckValidationTableTests(ITestOutputHelper output)
         // 18 newly; Wear // Tear's line 0 listed under #4137 (43, -18, +1).
         // #4132: Goblin Guide 1-2, Monastery Swiftspear 1-2, Roiling Vortex 1-2, Kor Firewalker 1 proved (26, -7).
         // #3981: every land line proved in a real game; line 0 was already proved by #4118 (19 -> 6, -13).
-        ["Burn"] = 6,
+        // #4141: Kor Firewalker line 2 proved (6, -1).
+        ["Burn"] = 5,
         // #3961: Assaultron Invader lines 0-3 proved (71, -4); #3538: seven
         // spell lines proved (67, -7); #3991: Yawgmoth line 1, protection from Humans (60, -1);
         // #3962: Yawgmoth line 3, proliferate (59, -1).

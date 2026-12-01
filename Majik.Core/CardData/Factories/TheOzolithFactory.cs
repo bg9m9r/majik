@@ -232,7 +232,8 @@ public static class TheOzolithFactory
                     MaxTargets: 1,
                     LegalCandidates: Array.Empty<object>(),
                     Intent: BotIntent.Buff),
-            });
+            },
+            optionalPrompt: new OptionalTriggerPrompt("The Ozolith: move all its counters onto the target creature?", BotIntent.None));
 
         card.AddAbility(moveTrigger);
         triggers?.RegisterTriggeredAbility(moveTrigger);
