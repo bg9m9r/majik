@@ -60,13 +60,20 @@ public static class InquisitorsFlailFactory
     public static Artifact Create(Player owner)
         => Create(owner, replacements: null);
 
+    /// <summary>The real game's build (#4006): the replacement effects of this permanent's static abilities are held on the game's bus while it is on the battlefield (CR 611.3a, 614).</summary>
+    public static Artifact Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsWhileOnBattlefield(bus => Create(ctx.Owner, bus));
+    }
+
     /// <summary>
     /// Constructs an Inquisitor's Flail. When <paramref name="replacements"/>
     /// is supplied, the two combat-damage doubling replacements
     /// (source-side + target-side) are registered against it; otherwise
     /// only the structural shape + Equip {2} are wired.
     /// </summary>
-    public static Artifact Create(Player owner, ReplacementBus? replacements)
+    internal static Artifact Create(Player owner, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 

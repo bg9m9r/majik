@@ -521,6 +521,9 @@ public class TriggerManager
                     // agent (no agent registered for this controller) resolves
                     // every request to an empty pick — behaviour-preserving.
                     List<IReadOnlyList<object>> collected;
+                    // Each request's legal-candidate count (-1: unknown, or a
+                    // mode not chosen), for CR 603.3d below.
+                    var legalCounts = new List<int>(ta.TargetRequests.Count);
                     if (chosenModeSet != null)
                     {
                         // CR 700.2 — only a chosen mode's targets are chosen;
@@ -532,12 +535,16 @@ public class TriggerManager
                             if (!chosenModeSet.Contains(req.ModeIndex!.Value))
                             {
                                 collected.Add(Array.Empty<object>());
+                                legalCounts.Add(-1);
                                 continue;
                             }
+                            var oneCount = new List<int>(1);
                             var one = await Targeting.TargetCollection.CollectAsync(
                                 new[] { req.AsChosenMode() }, card: ta.Source as Cards.ICard,
-                                ctx, agent, throwOnInsufficient: false, ct, chooser: ta.Controller);
+                                ctx, agent, throwOnInsufficient: false, ct, chooser: ta.Controller,
+                                legalCounts: oneCount);
                             collected.Add(one.Count > 0 ? one[0] : Array.Empty<object>());
+                            legalCounts.Add(oneCount.Count > 0 ? oneCount[0] : -1);
                         }
                     }
                     else
@@ -549,12 +556,22 @@ public class TriggerManager
                             agent,
                             throwOnInsufficient: false,
                             ct,
-                            chooser: ta.Controller);
+                            chooser: ta.Controller,
+                            legalCounts: legalCounts);
                     }
                     ta.SetChosenTargets(collected);
 
+                    // CR 603.3d — a triggered ability that needs a target and
+                    // has no legal choice is removed from the stack, whoever its
+                    // controller is (a seat with no agent included): the count is
+                    // of the legal candidates, not of the picks.
+                    if (NoLegalChoice(ta.TargetRequests, legalCounts))
+                    {
+                        continue;
+                    }
+
                     // CR 603.3d — a reflexive trigger (CR 603.12) that needs a
-                    // target and has no legal one is removed from the stack.
+                    // target and has no legal one chosen is removed from the stack.
                     if (ta.IsReflexive && Enumerable.Range(0, ta.TargetRequests.Count)
                             .Any(i => ta.TargetRequests[i].MinTargets > 0
                                 && (i >= collected.Count || collected[i].Count < ta.TargetRequests[i].MinTargets)))
@@ -593,6 +610,12 @@ public class TriggerManager
             }
         }
     }
+
+    /// <summary>CR 603.3d — some required request has fewer legal candidates
+    /// than it needs (a count of -1 is unknown and never removes).</summary>
+    internal static bool NoLegalChoice(IReadOnlyList<TargetRequest> requests, IReadOnlyList<int> legalCounts) =>
+        Enumerable.Range(0, Math.Min(requests.Count, legalCounts.Count))
+            .Any(i => requests[i].MinTargets > 0 && legalCounts[i] >= 0 && legalCounts[i] < requests[i].MinTargets);
 
     /// <summary>
     /// CR 700.2d / CR 603.3 — prompt the controller's <paramref name="agent"/>

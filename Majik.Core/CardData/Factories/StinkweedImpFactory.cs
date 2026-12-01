@@ -64,6 +64,13 @@ public static class StinkweedImpFactory
     public static Creature Create(Player owner) =>
         Create(owner, triggers: null, replacements: null);
 
+    /// <summary>The real game's build (#4006): dredge works from the graveyard (CR 702.52a), so it is registered on the game's bus for the game when the card is built.</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsForTheGame(bus => Create(ctx.Owner, triggers: null, bus));
+    }
+
     /// <summary>
     /// Construct Stinkweed Imp with optional runtime wiring. When
     /// <paramref name="triggers"/> is supplied the combat-damage trigger
@@ -71,7 +78,7 @@ public static class StinkweedImpFactory
     /// <paramref name="replacements"/> is supplied the Dredge 5 draw
     /// replacement is registered (CR 702.52).
     /// </summary>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         TriggerManager? triggers,
         ReplacementBus? replacements)

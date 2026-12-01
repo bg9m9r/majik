@@ -91,6 +91,13 @@ public static class WorshipFactory
     /// </summary>
     public static Enchantment Create(Player owner) => Create(owner, replacements: null);
 
+    /// <summary>The real game's build (#4006): the replacement effects of this permanent's static abilities are held on the game's bus while it is on the battlefield (CR 611.3a, 614).</summary>
+    public static Enchantment Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsWhileOnBattlefield(bus => Create(ctx.Owner, bus));
+    }
+
     /// <summary>
     /// Construct a Worship card with optional replacement-bus wiring.
     /// When <paramref name="replacements"/> is supplied, a
@@ -99,7 +106,7 @@ public static class WorshipFactory
     /// <see cref="DamageIntent"/> targeting Worship's controller while
     /// they control a creature.
     /// </summary>
-    public static Enchantment Create(Player owner, ReplacementBus? replacements)
+    internal static Enchantment Create(Player owner, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
