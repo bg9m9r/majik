@@ -285,22 +285,9 @@ public static class KeldonMaraudersFactory
         // CR 702.63d — when the last is removed, sacrifice it.
         if (card.Counters.Count(CounterType.Time) > 0) return;
 
-        var controller = card.Controller ?? owner;
-        var graveyardOwner = card.Owner ?? owner;
-
-        if (zones != null)
-        {
-            // Full path: replacement bus fires, CardMovedEvent published
-            // (drives the leaves-the-battlefield damage trigger).
-            zones.MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard);
-        }
-        else
-        {
-            // Inline sacrifice (Gemstone Mine posture — generic sacrifice
-            // path is a no-op stub).
-            controller.Zones.Battlefield.RemoveCard(card);
-            graveyardOwner.Zones.Graveyard.AddCard(card);
-            card.SetZone(ZoneType.Graveyard);
-        }
+        // CR 701.21a — the trigger's controller sacrifices it only if they
+        // still control it, through the zone service to its owner's
+        // graveyard (the leaves-the-battlefield damage trigger sees it).
+        Majik.Core.Primitives.Fx.SacrificeIfYouControl(card, owner, null);
     }
 }

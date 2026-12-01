@@ -108,15 +108,9 @@ public static class StasisFactory
                 "Stasis: at upkeep, sacrifice unless you pay {U}",
                 rc.You(card),
                 ManaCost.Parse("U"),
-                consequence: () =>
-                {
-                    var sacrificer = rc.You(card);
-                    // Sacrifice — Battlefield → its owner's Graveyard (CR 701.17a).
-                    // Raw zone move (same shape as NihilSpellbombFactory.SacrificeSelf).
-                    sacrificer.Zones.Battlefield.RemoveCard(card);
-                    (card.Owner ?? sacrificer).Zones.Graveyard.AddCard(card);
-                    card.SetZone(ZoneType.Graveyard);
-                },
+                // CR 701.21a — only if you still control it; to its owner's
+                // graveyard through the zone service (#4225).
+                consequence: () => Majik.Core.Primitives.Fx.SacrificeIfYouControl(card, rc.You(card), ResolvingGame.EventBus(rc, null)),
                 promptText: "Pay {U} to keep Stasis?",
                 guard: () => card.Zone == ZoneType.Battlefield,
                 ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.SacrificePermanent,

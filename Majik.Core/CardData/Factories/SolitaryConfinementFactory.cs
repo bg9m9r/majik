@@ -194,7 +194,7 @@ public static class SolitaryConfinementFactory
 
     private static void Sacrifice(Enchantment card, Player controller, IEventBus? eventBus)
     {
-        if (eventBus != null) Fx.Sacrifice(card, controller, eventBus);
-        else Fx.Sacrifice(card);
+        // CR 701.21a — only if the controller still controls it (#4225).
+        Fx.SacrificeIfYouControl(card, controller, eventBus);
     }
 }

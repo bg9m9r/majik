@@ -68,35 +68,29 @@ public static class EchoFactory
         // builds a fresh closure, naturally re-arming echo (CR 702.49d).
         var echoUnpaid = true;
 
-        // CR 117.1 / CR 701.16 — "sacrifice it unless you pay [cost]." Rides the
-        // shared upkeep pay-or-consequence primitive; the consequence is a raw
-        // Battlefield → Graveyard sacrifice (same shape Stasis / Kataki use).
-        var payOrSac = Majik.Core.Primitives.UpkeepPayUnlessConsequence.Build(
-            $"Echo {echoCost}: at upkeep, sacrifice unless you pay the echo cost",
-            controller,
-            echoCost,
-            consequence: () =>
-            {
-                var payer = source.Controller ?? controller;
-                payer.Zones.Battlefield.RemoveCard(source);
-                payer.Zones.Graveyard.AddCard(source);
-                source.SetZone(ZoneType.Graveyard);
-            },
-            promptText: $"Pay the echo cost {echoCost} to keep {source.Name}?",
-            // CR 603.4 — re-check the echo gate at resolution: only act while the
-            // echo is still unpaid AND the permanent is still on the battlefield.
-            guard: () => echoUnpaid && source.Zone == ZoneType.Battlefield,
-            ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.SacrificePermanent,
-            atStake: source);
-
-        // Wrap the pay-or-sac so the one-shot flag is cleared after the echo
-        // resolves once — paid or sacrificed, echo never fires again for this
+        // CR 117.1 / CR 701.21a — "sacrifice it unless you pay [cost]." Rides the
+        // shared upkeep pay-or-consequence primitive, built per resolution:
+        // "you" (the payer and sacrificer) is the resolving ability's
+        // controller (CR 603.3a, #4225), who sacrifices it only while they
+        // control it, to its owner's graveyard. Afterwards the one-shot flag
+        // is cleared — paid or sacrificed, echo never fires again for this
         // object (CR 702.49a — it only fires on the FIRST qualifying upkeep).
-        // The inner primitive owns the affordability probe + agent prompt + the
-        // sacrifice consequence; this wrapper only disarms the gate afterward.
-        var effect = new Effect(payOrSac.Description, async ctx =>
+        var description = $"Echo {echoCost}: at upkeep, sacrifice unless you pay the echo cost";
+        var effect = new Effect(description, async ctx =>
         {
-            await payOrSac.ExecuteAsync(ctx).ConfigureAwait(false);
+            var you = ctx.You(source);
+            await Majik.Core.Primitives.UpkeepPayUnlessConsequence.Build(
+                description,
+                you,
+                echoCost,
+                consequence: () => Majik.Core.Primitives.Fx.SacrificeIfYouControl(
+                    source, you, Majik.Core.Abilities.ResolvingGame.EventBus(ctx, null)),
+                promptText: $"Pay the echo cost {echoCost} to keep {source.Name}?",
+                // CR 603.4 — re-check the echo gate at resolution: only act while the
+                // echo is still unpaid AND the permanent is still on the battlefield.
+                guard: () => echoUnpaid && source.Zone == ZoneType.Battlefield,
+                ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.SacrificePermanent,
+                atStake: source).ExecuteAsync(ctx).ConfigureAwait(false);
             echoUnpaid = false;
         });
 

@@ -140,15 +140,9 @@ public static class GlimmervoidFactory
                 // Zone guard — must still be on the battlefield.
                 if (card.Zone != ZoneType.Battlefield) return;
 
-                // CR 701.16 — sacrifice: controller's battlefield → owner's
-                // graveyard (raw zone move, same shape as StasisFactory /
-                // NihilSpellbombFactory).
-                var controller = card.Controller ?? you;
-                var graveyardOwner = card.Owner ?? you;
-
-                controller.Zones.Battlefield.RemoveCard(card);
-                graveyardOwner.Zones.Graveyard.AddCard(card);
-                card.SetZone(ZoneType.Graveyard);
+                // CR 701.21a — only if you still control it; to its owner's
+                // graveyard through the zone service (#4225).
+                Majik.Core.Primitives.Fx.SacrificeIfYouControl(card, you, ResolvingGame.EventBus(rc, null));
             });
 
         // Trigger fires only on *your* end step (controller's own

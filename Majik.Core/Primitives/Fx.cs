@@ -790,6 +790,26 @@ public static class Fx
     /// / regeneration — sacrifice is not a "destroy" effect).
     /// </para>
     /// </summary>
+    /// <summary>
+    /// CR 701.21a — "sacrifice this" for <paramref name="you"/>, the resolving
+    /// ability's controller (#4225): a player can sacrifice only a permanent
+    /// they control, so if <paramref name="permanent"/> has left the
+    /// battlefield or another player controls it now (control changed while
+    /// the ability waited on the stack), nothing happens. Otherwise it moves
+    /// through the zone service to its owner's graveyard (CR 400.3), out of
+    /// whichever battlefield list holds it, and the sacrifice is announced
+    /// when a bus is given. Returns whether it was sacrificed.
+    /// </summary>
+    public static bool SacrificeIfYouControl(ICard permanent, Player you, IEventBus? eventBus)
+    {
+        if (permanent is null) throw new ArgumentNullException(nameof(permanent));
+        if (you is null) throw new ArgumentNullException(nameof(you));
+        if (permanent.Zone != ZoneType.Battlefield || !ReferenceEquals(permanent.Controller, you)) return false;
+        if (eventBus is not null) Sacrifice(permanent, you, eventBus);
+        else Sacrifice(permanent);
+        return true;
+    }
+
     public static void Sacrifice(ICard permanent, Player sacrificingPlayer, IEventBus eventBus)
     {
         if (permanent is null) throw new ArgumentNullException(nameof(permanent));

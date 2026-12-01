@@ -194,15 +194,9 @@ public static class KatakiWarsWageFactory
                     "Kataki: at upkeep, sacrifice this artifact unless you pay {1}",
                     you,
                     ManaCost.Parse(UpkeepTax),
-                    consequence: () =>
-                    {
-                        // Sacrifice — Battlefield -> Graveyard (CR 701.16). Raw zone
-                        // move, same shape as StasisFactory's upkeep tail.
-                        var payer = bearer.Controller ?? you;
-                        payer.Zones.Battlefield.RemoveCard(bearer);
-                        payer.Zones.Graveyard.AddCard(bearer);
-                        bearer.SetZone(ZoneType.Graveyard);
-                    },
+                    // CR 701.21a — only if you still control it; to its owner's
+                    // graveyard through the zone service (#4225).
+                    consequence: () => Majik.Core.Primitives.Fx.SacrificeIfYouControl(bearer, you, ResolvingGame.EventBus(ctx, null)),
                     promptText: "Pay {1} to keep this artifact?",
                     guard: () => bearer.Zone == ZoneType.Battlefield,
                     ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.SacrificePermanent,

@@ -84,7 +84,8 @@ public static class ManaCryptFactory
 
         // Default: a 50/50 flip from the game's seeded RNG (issue 3546). The factory accepts an
         // injectable seam so tests can force the loss/win branch.
-        var flipLoses = coinLoses ?? (() => Majik.Core.Random.GameRandomRegistry.Get(owner).Next(2) == 0);
+        // The game's RNG is keyed by any of its seats; the card's owner is one.
+        var flipLoses = coinLoses ?? (() => Majik.Core.Random.GameRandomRegistry.Get(card.Owner!).Next(2) == 0);
 
         // ----------------------------------------------------------------
         // Upkeep trigger — CR 603.1, CR 500.4. "At the beginning of your

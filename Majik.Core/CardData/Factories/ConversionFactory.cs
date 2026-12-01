@@ -121,12 +121,9 @@ public static class ConversionFactory
                     "Conversion: at upkeep, sacrifice unless you pay {W}{W}",
                     you,
                     ManaCost.Parse("{W}{W}"),
-                    consequence: () =>
-                    {
-                        you.Zones.Battlefield.RemoveCard(card);
-                        you.Zones.Graveyard.AddCard(card);
-                        card.SetZone(ZoneType.Graveyard);
-                    },
+                    // CR 701.21a — only if you still control it; to its owner's
+                    // graveyard through the zone service (#4225).
+                    consequence: () => Majik.Core.Primitives.Fx.SacrificeIfYouControl(card, you, ResolvingGame.EventBus(rc, eventBus)),
                     promptText: "Pay {W}{W} to keep Conversion?",
                     guard: () => card.Zone == ZoneType.Battlefield,
                     ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.SacrificePermanent,
