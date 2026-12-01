@@ -971,6 +971,7 @@ public sealed class TurnDriver
                     var subject = new Majik.Core.Players.Agents.ManaPaymentSubject(
                         card, castFlow.PeekNextCastId(card), auto)
                     {
+                        Spend = spend,
                         Refusal = answer => Majik.Core.Costs.ActivationMana.RefusalFor(
                             actor, cost, answer, exclude: null, spend, manaResolver,
                             Majik.Core.Costs.ActivationMana.EmptyAnswerGoesToPayment(actor, cost, spend, manaResolver, auto), card.Name),
@@ -1221,6 +1222,7 @@ public sealed class TurnDriver
                 var subject = new Majik.Core.Players.Agents.ManaPaymentSubject(
                     castCard, castFlow.PeekNextCastId(castCard), auto)
                 {
+                    Spend = castSpend,
                     Options = Majik.Core.Costs.ActivationMana.OptionsFor(actor, payableCost, exclude: null, castSpend, manaResolver, auto),
                     // CR 601.2g / 106.4 — the same rule as an ability's mana: an
                     // answer naming sources that cannot pay is refused and the

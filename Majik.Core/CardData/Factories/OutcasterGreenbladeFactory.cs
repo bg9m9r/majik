@@ -165,7 +165,7 @@ public static class OutcasterGreenbladeFactory
             (c.HasType(CardType.Land) && c.HasSupertype(CardSupertype.Basic))
             || c.HasSubtype(CardSubtype.Desert);
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(player);
+        var agent = ctx.AgentFor(player);
 
         var candidates = player.Zones.Library.GetCards().Where(IsBasicLandOrDesert).ToList();
         ICard? pick = null;

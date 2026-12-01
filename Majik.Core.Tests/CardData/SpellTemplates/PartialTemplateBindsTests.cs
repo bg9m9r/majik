@@ -25,9 +25,11 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
     // #4006: Elspeth's Smite, Lava Coil, Magma Spray, Pillar of Flame,
     // Scorching Dragonfire and Torch the Tower declare their definition (their
     // exile rider on the game's bus); their damage takes #3991's funnel (-6).
-    private const int ImplementedCount = 76;
+    // #4195: Browbeat and Risk Factor move to their adapted builders, which
+    // ask the "may" the template dropped (-2).
+    private const int ImplementedCount = 74;
     private const int BuiltInDeckCount = 19;
-    private const int KeptForTheBusCount = 41;
+    private const int KeptForTheBusCount = 39;
 
     [Fact]
     public void EverySpellBoundWithTextLeftOver_IsListed_AndEveryListedSpellStillIs()

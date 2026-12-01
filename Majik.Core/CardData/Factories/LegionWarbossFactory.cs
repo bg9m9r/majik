@@ -198,7 +198,7 @@ public static class LegionWarbossFactory
                     MaxTargets: 1,
                     LegalCandidates: System.Array.Empty<object>(),
                     Intent: BotIntent.Buff),
-            });
+            }) { KeywordName = "Mentor" };
 
         card.AddAbility(mentorTrigger);
         triggers?.RegisterTriggeredAbility(mentorTrigger);

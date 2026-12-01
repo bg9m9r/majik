@@ -199,7 +199,7 @@ public static class SeasonedPyromancerFactory
     private static async ValueTask ResolveEtbTriggerAsync(Creature card, Player owner, ZoneService? zoneService, ResolutionContext ctx)
     {
         var controller = card.Controller ?? owner;
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
 
         var discarded = await DiscardNAsync(controller, agent, EtbDiscardCount).ConfigureAwait(false);
         DrawN(controller, EtbDrawCount);

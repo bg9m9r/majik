@@ -212,7 +212,7 @@ public static class TorchTheTowerFactory
                             var peeked = ScryAction.Peek(caster, ScryAmount);
                             if (peeked.Count == 0) return; // empty library — clean no-op.
 
-                            var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+                            var agent = ctx.AgentFor(caster);
                             ScryAction.ScryDecision decision;
                             if (agent != null)
                             {

@@ -686,7 +686,7 @@ public static class TokenFactory
                 await Majik.Core.Keywords.ExploreAction.ExploreAsync(
                     creature: target,
                     controller: explorerController,
-                    agent: ctx.Agent ?? Majik.Core.Players.Agents.AgentRegistry.Get(explorerController),
+                    agent: ctx.AgentFor(explorerController),
                     game: ctx.Game,
                     replacements: null,
                     eventBus: null,

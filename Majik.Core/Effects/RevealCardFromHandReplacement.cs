@@ -104,7 +104,7 @@ public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveI
         var controller = intent.Controller ?? _card.Owner;
         if (controller is null) return intent;
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
         if (agent is null) return intent;
 
         // Engine pre-filters the hand to the matching cards (CR 614.10 — the

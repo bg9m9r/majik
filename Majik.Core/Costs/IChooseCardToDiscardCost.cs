@@ -43,4 +43,19 @@ public static class ChosenDiscard
             ? $"Cannot pay {cost.Description}: {player.Name} has no eligible card in hand."
             : $"Cannot pay {cost.Description}: the card to discard was not chosen (CR 602.2b).");
     }
+
+    /// <summary>
+    /// CR 601.2h — pay a spell's discard cost with the card the player chose
+    /// (<see cref="Resolve"/>: never a card picked for them), through the
+    /// discard chokepoint so "whenever you discard" sees it (CR 701.8).
+    /// Returns <c>null</c> when no card is eligible.
+    /// </summary>
+    public static ICard? DiscardChosen(IChooseCardToDiscardCost cost, Player player)
+    {
+        ArgumentNullException.ThrowIfNull(cost);
+        if (player == null || cost.EligibleDiscards(player).Count == 0) return null;
+        var pick = Resolve(cost, player);
+        Majik.Core.Primitives.Fx.DiscardCard(player, pick, wasCost: true);
+        return pick;
+    }
 }

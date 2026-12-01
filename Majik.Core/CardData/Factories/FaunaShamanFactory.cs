@@ -140,7 +140,7 @@ public static class FaunaShamanFactory
     {
         bool IsCreatureCard(ICard c) => c.HasType(CardType.Creature);
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(player);
+        var agent = ctx.AgentFor(player);
 
         var candidates = player.Zones.Library.GetCards().Where(IsCreatureCard).ToList();
         ICard? pick = null;

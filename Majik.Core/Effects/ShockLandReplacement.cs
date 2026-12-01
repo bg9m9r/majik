@@ -98,7 +98,7 @@ public sealed class ShockLandReplacement : IReplacementEffect<ZoneMoveIntent>
             return intent with { EntersTapped = true };
         }
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
         if (agent is null)
         {
             // No agent to prompt — decline the optional payment so the land
