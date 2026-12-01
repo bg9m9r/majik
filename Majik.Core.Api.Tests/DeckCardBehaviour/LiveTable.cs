@@ -69,6 +69,10 @@ public sealed class LiveTable
     /// <summary>Choose no target at a target prompt ("up to one"); off by default.</summary>
     public bool DeclineTargets { get; set; }
 
+    /// <summary>Alice's answer to a target prompt (several targets at once);
+    /// null falls back to the default single pick.</summary>
+    public Func<PromptDto, GameCommand?>? TargetAnswer { get; set; }
+
     /// <summary>The answer to a yes/no ("you may") prompt; yes by default.</summary>
     public bool YesNoAnswer { get; set; } = true;
 
@@ -312,6 +316,7 @@ public sealed class LiveTable
         if (Expects(nameof(ChooseTargetsCommand)))
         {
             if (DeclineTargets) return new ChooseTargetsCommand(Array.Empty<Guid>());
+            if (isAlice && TargetAnswer?.Invoke(p) is { } answered) return answered;
             var ids = (p.Candidates ?? Array.Empty<CardSnapshotDto>()).Select(c => c.InstanceId)
                 .Concat((p.PlayerCandidates ?? Array.Empty<PlayerCandidateDto>()).Select(c => c.Id))
                 .Concat((p.StackCandidates ?? Array.Empty<StackCandidateDto>()).Select(c => c.Id)).ToList();

@@ -85,6 +85,7 @@ public static class OracleSpellBinder
             new SpellTemplates.Templates.Destroy.DestroyPermanentTemplate(),
             new SpellTemplates.Templates.Resource.DrawCardsTemplate(),
             new SpellTemplates.Templates.Resource.DiscardTemplate(),
+            new SpellTemplates.Templates.Resource.YouDiscardTemplate(),
             new SpellTemplates.Templates.Resource.GainLifeTemplate(),
             new SpellTemplates.Templates.Resource.YouGainLifeTemplate(),
             new SpellTemplates.Templates.Resource.YouLoseLifeTemplate(),

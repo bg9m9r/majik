@@ -435,7 +435,7 @@ GoryoVengeance	main	Atraxa, Grand Unifier	4	works
 GoryoVengeance	main	Breeding Pool	1	works	
 GoryoVengeance	main	Emperor of Bones	1	works	
 GoryoVengeance	main	Ephemerate	4	cannot tell	line 2 Rebound
-GoryoVengeance	main	Faithful Mending	2	partial	bound by a template that drops "You gain 2 life, … then discard two cards." (#3936)
+GoryoVengeance	main	Faithful Mending	2	works	
 GoryoVengeance	main	Flooded Strand	4	works	
 GoryoVengeance	main	Force of Negation	3	works	
 GoryoVengeance	main	Godless Shrine	1	works	
@@ -471,7 +471,7 @@ GrixisReanimator	main	Bitter Triumph	1	works
 GrixisReanimator	main	Blood Crypt	1	works	
 GrixisReanimator	main	Bloodstained Mire	4	works	
 GrixisReanimator	main	Emperor of Bones	4	works	
-GrixisReanimator	main	Faithless Looting	4	partial	bound by a template that drops "then discard two cards." (#3936)
+GrixisReanimator	main	Faithless Looting	4	works	
 GrixisReanimator	main	Fatal Push	4	works	
 GrixisReanimator	main	Island	2	works	
 GrixisReanimator	main	Persist	4	works	
@@ -614,7 +614,7 @@ Prowess	main	Bloodstained Mire	3	works
 Prowess	main	Cori-Steel Cutter	4	cannot tell	line 1 Equipped creature gets +1/+1 and has trample and haste.
 Prowess	main	Dragon's Rage Channeler	4	works	
 Prowess	main	Expressive Iteration	3	partial	bound by a template that drops "You may play the exiled card this turn." (#3942)
-Prowess	main	Faithless Looting	2	partial	bound by a template that drops "then discard two cards." (#3936)
+Prowess	main	Faithless Looting	2	works	
 Prowess	main	Fiery Islet	2	works	
 Prowess	main	Lava Dart	4	partial	bound by a template that drops "Flashback—Sacrifice a Mountain." (#3991)
 Prowess	main	Lightning Bolt	4	works	

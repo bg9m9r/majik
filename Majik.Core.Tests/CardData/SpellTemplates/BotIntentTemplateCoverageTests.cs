@@ -25,6 +25,11 @@ public class BotIntentTemplateCoverageTests
         // intent is what stamps the SpellDefinition.
         "Convoke",
 
+        // #3936 — discarding its caster's own cards is part of a sequence
+        // ("draw two cards, then discard two cards"); the draw stamps the
+        // spell's intent. Intentionally None.
+        "YouDiscard",
+
         // Bot's own life loss — bot won't cast this. Intentionally None.
         "YouLoseLife",
 

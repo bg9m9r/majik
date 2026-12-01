@@ -13,9 +13,24 @@ internal static class LibrarySpellFactory
 {
     // "Preordain"-style: scry happens (default-all-bottom decision), then "draw a card"
     // tail clause fires. Cantrip portion is the substantive effect.
-    private static readonly Regex ScryThenDrawTail = new(
-        @"scry\s+\d+[^.]*[,.]?\s*then\s+draw\s+(?<n>a|an|\d+|one|two|three|four|five|six|seven)\s+cards?",
+    /// <summary>#3936 — ", then draw N cards" right after "Scry N": read by
+    /// the scry templates as their own parameter, so a draw is made only for
+    /// the text the template matched (never for a draw elsewhere on the card,
+    /// which its own clause binds).</summary>
+    internal static readonly Regex ScryThenDrawTail = new(
+        @"\G,?\s*then\s+draw\s+(?<n>a|an|\d+|one|two|three|four|five|six|seven)\s+cards?",
         RegexOptions.IgnoreCase);
+
+    /// <summary>The scry template's parameters for its match
+    /// <paramref name="m"/>: "n", and "draw" when ", then draw N cards"
+    /// follows it.</summary>
+    internal static Dictionary<string, string> ScryParams(string text, Match m)
+    {
+        var result = new Dictionary<string, string> { ["n"] = m.Groups["n"].Value };
+        var tail = ScryThenDrawTail.Match(text, m.Index + m.Length);
+        if (tail.Success) result["draw"] = tail.Groups["n"].Value;
+        return result;
+    }
 
     internal static SpellDefinition MillTargetSpell(int n, Func<object, object> resolver) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
@@ -93,7 +108,7 @@ internal static class LibrarySpellFactory
             SurveilAction.Apply(caster, n, decision);
         }) });
 
-    internal static SpellDefinition ScryNSpell(Player caster, string oracleText, int n) => new(
+    internal static SpellDefinition ScryNSpell(Player caster, int n, int drawAfter) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
         EffectFactory: _ => new IEffect[] { new Effect("scry+draw", async ctx =>
@@ -119,11 +134,7 @@ internal static class LibrarySpellFactory
                 ScryAction.Apply(caster, n, decision);
             }
 
-            var tail = ScryThenDrawTail.Match(oracleText);
-            if (tail.Success)
-            {
-                DrawCards_(caster, SpellTemplateHelpers.WordToInt(tail.Groups["n"].Value));
-            }
+            if (drawAfter > 0) DrawCards_(caster, drawAfter);
         }) });
 
     /// <summary>CR 115.1 — the printed target phrase ("target creature card
@@ -141,22 +152,29 @@ internal static class LibrarySpellFactory
             ? System.Text.RegularExpressions.Regex.Replace(m.Groups["t"].Value.ToLowerInvariant(), @"\s+", " ").Trim()
             : null;
 
-    internal static SpellDefinition ReanimateSpell(Func<object, object> resolver, string kindRaw, string? description = null) => new(
+    /// <summary>"Return [up to] N target … cards from … graveyard to … hand":
+    /// <paramref name="count"/> targets, any number up to it when
+    /// <paramref name="upTo"/> (CR 115.1, 601.2c).</summary>
+    internal static SpellDefinition ReanimateSpell(Func<object, object> resolver, string kindRaw, string? description = null,
+        int count = 1, bool upTo = false) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: new[] { new TargetRequest(
             GraveyardTargetDescription(kindRaw, description),
-            1, 1, Array.Empty<object>()) },
+            upTo ? 0 : count, count, Array.Empty<object>()) },
         EffectFactory: p =>
         {
-            var target = resolver(p.Targets[0][0]);
+            var targets = p.Targets.Count == 0 ? new List<object>() : p.Targets[0].Select(resolver).ToList();
             return new IEffect[] { new Effect("return from gy", () =>
             {
-                if (target is not ICard card) return;
-                var owner = card.Owner;
-                if (owner == null) return;
-                if (card.Zone == ZoneType.Graveyard) owner.Zones.Graveyard.RemoveCard(card);
-                owner.Zones.Hand.AddCard(card);
-                card.SetZone(ZoneType.Hand);
+                foreach (var target in targets)
+                {
+                    if (target is not ICard card) continue;
+                    var owner = card.Owner;
+                    if (owner == null) continue;
+                    if (card.Zone == ZoneType.Graveyard) owner.Zones.Graveyard.RemoveCard(card);
+                    owner.Zones.Hand.AddCard(card);
+                    card.SetZone(ZoneType.Hand);
+                }
             }) };
         });
 

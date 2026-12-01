@@ -228,7 +228,7 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
         cleaned = cleaned.Replace("\n", " ");
         cleaned = Whitespace.Replace(cleaned, " ").Trim();
 
-        var clauses = SplitClauses(cleaned);
+        var clauses = SplitClauses(cleaned).SelectMany(SplitSequence).ToList();
         if (clauses.Count < 2) return null;
 
         var encoded = new List<EncodedClause>();
@@ -378,6 +378,45 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
     private static List<string> SplitClauses(string text) =>
         text.Split('.', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .ToList();
+
+    /// <summary>A sentence's instructions in order, split at its commas
+    /// (CR 608.2c: "Draw two cards, then discard two cards" is two
+    /// instructions followed in order). Each part keeps its connective
+    /// ("then draw a card"), which coverage reads as filler.</summary>
+    private static readonly Regex SequenceBreak = new(@",\s+(?:and\s+)?(?=\S)", RegexOptions.Compiled);
+
+    /// <summary>A sentence with a condition or a duration in it ("If this
+    /// spell was kicked, create …", "Until end of turn, …", "…, then if you
+    /// do, …") is one instruction whose parts qualify each other, not a
+    /// sequence.</summary>
+    private static readonly Regex QualifiedSentence = new(
+        @"^(?:until|for\s+each|as)\b|\b(?:if|when|whenever|unless|as\s+long\s+as|where|otherwise|instead|except)\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>
+    /// #3936 — a sentence one template accounts for whole stays one clause
+    /// (a template may read its commas: "Search …, put it onto the battlefield,
+    /// then shuffle"). Otherwise, when every comma-separated part is a whole
+    /// clause of its own (a template accounts for all of it, or it is a noop),
+    /// the parts are the clauses: "You gain 2 life, draw two cards, then
+    /// discard two cards" is three. Else the sentence stays whole and is bound
+    /// as before (partly, and reported).
+    /// </summary>
+    private IEnumerable<string> SplitSequence(string sentence)
+    {
+        if (!sentence.Contains(',') || QualifiedSentence.IsMatch(sentence)) return new[] { sentence };
+        if (AccountedWhole(sentence)) return new[] { sentence };
+        var parts = SequenceBreak.Split(sentence).Select(p => p.Trim()).Where(p => p.Length > 0).ToList();
+        if (parts.Count < 2) return new[] { sentence };
+        return parts.All(p => IsTextualNoop(p) || AccountedWhole(p)) ? parts : new[] { sentence };
+    }
+
+    private bool AccountedWhole(string clause)
+    {
+        var text = clause + ".";
+        return _registry!.FirstExtraction(text, cardName: "", t => ReferenceEquals(t, this),
+            accept: t => SpellTemplateCoverage.AccountsForAll(t, text), partialFallback: false) is not null;
+    }
 
     private static bool IsTextualNoop(string clause)
     {
