@@ -118,7 +118,7 @@ public static class EyeOfUginFactory
                 // deterministic first-match fallback. The kindLabel is
                 // the prompt string surfaced to the agent so policies
                 // can score / filter by oracle wording.
-                var agent = ctx.Agent ?? AgentRegistry.Get(owner);
+                var agent = ctx.AgentFor(owner);
                 ICard? pick = agent != null
                     ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game,
                         candidates,

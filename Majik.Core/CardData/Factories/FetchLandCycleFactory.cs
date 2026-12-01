@@ -165,7 +165,7 @@ public static class FetchLandCycleFactory
             .ToList();
         if (candidates.Count == 0) return;
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(player);
+        var agent = ctx.AgentFor(player);
         ICard? pick = agent != null
             ? await agent.ChooseLibraryPickAsync(ctx.Game, candidates, "land card")
                 .ConfigureAwait(false)

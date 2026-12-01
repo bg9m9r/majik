@@ -182,7 +182,7 @@ public static class OpenTheArmoryFactory
             }
             else
             {
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 if (agent != null)
                 {
                     pick = await agent.ChooseLibraryPickAsync(

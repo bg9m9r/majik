@@ -191,7 +191,7 @@ public static class PrismariCharmFactory
             if (peeked.Count > 0)
             {
                 SurveilAction.SurveilDecision decision;
-                var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+                var agent = ctx.AgentFor(caster);
                 if (agent != null)
                 {
                     // TODO: remove sync-over-async once IEffect.Execute becomes

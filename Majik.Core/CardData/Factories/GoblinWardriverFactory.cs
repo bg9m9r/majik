@@ -81,6 +81,9 @@ public static class GoblinWardriverFactory
         TriggerManager? triggers,
         Func<IReadOnlyList<Creature>>? attackingCreaturesSource)
     {
+        // #4218 — attackers are read from the game's combat as the trigger
+        // resolves (CR 508.1); the dispatcher builds the card with no source.
+        attackingCreaturesSource ??= Majik.Core.Combat.LiveCombat.AttackingCreatures;
         ArgumentNullException.ThrowIfNull(owner);
 
         // Base shape from the embedded JSON definition (Creature — Goblin
@@ -118,7 +121,7 @@ public static class GoblinWardriverFactory
             controller: owner,
             condition: Triggers.OnAttackSelf(card),
             effects: new IEffect[] { battleCryEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield }) { KeywordName = "Battle cry" };
 
         card.AddAbility(battleCryTrigger);
         triggers?.RegisterTriggeredAbility(battleCryTrigger);
