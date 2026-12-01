@@ -74,6 +74,13 @@ public static class BranchingEvolutionFactory
     public static Enchantment Create(Player owner)
         => Create(owner, replacements: null);
 
+    /// <summary>The real game's build (#4006): the replacement effects of this permanent's static abilities are held on the game's bus while it is on the battlefield (CR 611.3a, 614).</summary>
+    public static Enchantment Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsWhileOnBattlefield(bus => Create(ctx.Owner, bus));
+    }
+
     /// <summary>
     /// Constructs a Branching Evolution. When <paramref name="replacements"/>
     /// is supplied, a <see cref="BranchingEvolutionReplacement"/> is registered
@@ -81,7 +88,7 @@ public static class BranchingEvolutionFactory
     /// <see cref="Majik.Core.Services.CountersService.Add"/> doubles the placed
     /// +1/+1 counters.
     /// </summary>
-    public static Enchantment Create(Player owner, ReplacementBus? replacements)
+    internal static Enchantment Create(Player owner, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 

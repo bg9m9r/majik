@@ -108,6 +108,13 @@ public static class SoulScarMageFactory
     public static Creature Create(Player owner) =>
         Create(owner, effects: null, replacements: null, triggers: null);
 
+    /// <summary>The real game's build (#4006): the replacement effects of this permanent's static abilities are held on the game's bus while it is on the battlefield (CR 611.3a, 614).</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsWhileOnBattlefield(bus => Create(ctx.Owner, ctx.Services.Effects, bus, triggers: null));
+    }
+
     /// <summary>
     /// Construct Soul-Scar Mage with optional runtime services.
     /// </summary>
@@ -122,7 +129,7 @@ public static class SoulScarMageFactory
     /// the rider naturally without explicit unregister.</param>
     /// <param name="triggers">TriggerManager for the Prowess trigger.
     /// May be null — the trigger is still attached to the card shape.</param>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         ContinuousEffectsService? effects,
         ReplacementBus? replacements,

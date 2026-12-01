@@ -74,14 +74,8 @@ public static class SeaGateWreckageFactory
         land.SetOwner(owner);
         land.SetController(owner);
 
-        // ----------------------------------------------------------------
-        // ETB-tapped restriction (CR 614.1c) — "Sea Gate Wreckage enters
-        // tapped." Unconditional; no gate.
-        // ----------------------------------------------------------------
-        if (replacements != null)
-        {
-            replacements.Register(new EntersTappedReplacement(land));
-        }
+        // The printed card does not enter tapped (#4006 review: the
+        // factory registered an enters-tapped replacement it does not have).
 
         // ----------------------------------------------------------------
         // {T}: Add {C} — vanilla mana ability (CR 605.1).

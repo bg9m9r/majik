@@ -28,7 +28,7 @@ namespace Majik.Core.Costs;
 ///   pay 3 life?") shares a queue with
 ///   <see cref="DiscardACardCost"/>'s deferred discard-target prompt.
 /// </summary>
-public sealed class DiscardACardOrPayLifeAdditionalCost : IAdditionalCost, IChooseCardToDiscardCost
+public sealed class DiscardACardOrPayLifeAdditionalCost : IAdditionalCost, IChooseCardToDiscardCost, IChooseCostOption
 {
     public const int LifeAmount = 3;
 
@@ -44,7 +44,7 @@ public sealed class DiscardACardOrPayLifeAdditionalCost : IAdditionalCost, IChoo
     /// <summary>The cards the discard may use: the hand. (Which half is paid
     /// is not yet the player's choice: #4015.)</summary>
     public IReadOnlyList<ICard> EligibleDiscards(Player player) =>
-        player == null ? Array.Empty<ICard>() : player.Zones.Hand.GetCards().ToList();
+        player == null || ChosenOption == 1 ? Array.Empty<ICard>() : player.Zones.Hand.GetCards().ToList();
 
     public bool CanPay(Player caster) => CanPayToCast(caster, null);
 
@@ -59,11 +59,12 @@ public sealed class DiscardACardOrPayLifeAdditionalCost : IAdditionalCost, IChoo
     public bool Pay(Player caster)
     {
         if (caster == null) return false;
-        if (ChosenDiscard.DiscardChosen(this, caster) is { } discarded)
+        if (ChosenOption != 1 && ChosenDiscard.DiscardChosen(this, caster) is { } discarded)
         {
             Discarded = discarded;
             return true;
         }
+        if (ChosenOption == 0) return false; // the discard was chosen and cannot be paid
 
         if (!Majik.Core.Rules.LifePayment.CanPay(caster, LifeAmount)) return false;
         caster.LoseLife(LifeAmount);
@@ -81,4 +82,21 @@ public sealed class DiscardACardOrPayLifeAdditionalCost : IAdditionalCost, IChoo
         if (!Pay(player))
             throw new Majik.Core.Domain.Exceptions.InvalidPlayerActionException($"Cannot pay {Description}.");
     }
+
+    /// <summary>CR 601.2b — the two options, in printed order; the player
+    /// chooses which is paid, then (for the discard) which card.</summary>
+    public IReadOnlyList<CostOption> CostOptions { get; } =
+        new[] { new CostOption(0, "discard a card"), new CostOption(1, $"pay {LifeAmount} life") };
+
+    /// <inheritdoc/>
+    public int? ChosenOption { get; private set; }
+
+    /// <inheritdoc/>
+    public void ChooseOption(int? index) => ChosenOption = index;
+
+    /// <inheritdoc/>
+    public bool CanPayOption(Player caster, ICard? spell, int index) =>
+        caster != null && (index == 0
+            ? AdditionalCostHand.Without(caster, spell).Any()
+            : Majik.Core.Rules.LifePayment.CanPay(caster, LifeAmount));
 }

@@ -329,7 +329,7 @@ public interface IAddsManaToTotalCost : IAdditionalCost
 /// (<see cref="ManaOption"/>) is paid only when no other can, and then joins
 /// the total cost (<see cref="IAddsManaToTotalCost"/>).
 /// </summary>
-public sealed class OneOfAdditionalCost : IAddsManaToTotalCost
+public sealed class OneOfAdditionalCost : IAddsManaToTotalCost, IChooseCostOption
 {
     public OneOfAdditionalCost(IReadOnlyList<IAdditionalCost> options, ManaCost? manaOption)
     {
@@ -339,7 +339,30 @@ public sealed class OneOfAdditionalCost : IAddsManaToTotalCost
         var parts = options.Select(o => o.Description).ToList();
         if (manaOption is not null) parts.Add($"pay {manaOption}");
         Description = string.Join(" or ", parts);
+        CostOptions = options.Select((o, i) => new CostOption(i, o.Description))
+            .Concat(manaOption is null ? Array.Empty<CostOption>() : new[] { new CostOption(options.Count, $"pay {manaOption.ToBraceString()}", IsMana: true) })
+            .ToList();
     }
+
+    /// <summary>CR 601.2b — the options in printed order, a mana option last;
+    /// the player chooses which is paid, then what that option uses
+    /// (<see cref="ChosenCost"/> is asked like any other cost).</summary>
+    public IReadOnlyList<CostOption> CostOptions { get; }
+
+    /// <inheritdoc/>
+    public int? ChosenOption { get; private set; }
+
+    /// <inheritdoc/>
+    public void ChooseOption(int? index) => ChosenOption = index;
+
+    /// <inheritdoc/>
+    public bool CanPayOption(Player caster, ICard? spell, int index) =>
+        caster != null && (index < Options.Count ? Options[index].CanPayToCast(caster, spell) : ManaOption is not null);
+
+    /// <summary>The non-mana option chosen, or null (none chosen, or the mana).</summary>
+    public IAdditionalCost? ChosenCost => ChosenOption is int i && i < Options.Count ? Options[i] : null;
+
+    private bool ManaChosen => ChosenOption is int i && i >= Options.Count;
 
     public IReadOnlyList<IAdditionalCost> Options { get; }
     public ManaCost? ManaOption { get; }
@@ -350,7 +373,9 @@ public sealed class OneOfAdditionalCost : IAddsManaToTotalCost
     public bool PaidMana { get; private set; }
 
     private IAdditionalCost? Payable(Player caster, ICard? spell) =>
-        Options.FirstOrDefault(o => o.CanPayToCast(caster, spell));
+        ChosenOption is null
+            ? Options.FirstOrDefault(o => o.CanPayToCast(caster, spell))
+            : ChosenCost is { } chosen && chosen.CanPayToCast(caster, spell) ? chosen : null;
 
     public bool CanPay(Player caster) => CanPayToCast(caster, null);
 
@@ -358,7 +383,8 @@ public sealed class OneOfAdditionalCost : IAddsManaToTotalCost
         caster != null && (ManaOption is not null || Payable(caster, spell) is not null);
 
     public ManaCost? ManaAddedToTotal(Player caster, ICard? spell) =>
-        ManaOption is not null && caster != null && Payable(caster, spell) is null ? ManaOption : null;
+        ManaOption is not null && caster != null && (ManaChosen || (ChosenOption is null && Payable(caster, spell) is null))
+            ? ManaOption : null;
 
     public bool Pay(Player caster)
     {
@@ -369,6 +395,7 @@ public sealed class OneOfAdditionalCost : IAddsManaToTotalCost
             Paid = option;
             return true;
         }
+        if (ChosenCost is not null) return false; // the chosen option can no longer be paid
         // The mana was added to the total cost and is paid with it.
         PaidMana = ManaOption is not null;
         return PaidMana;

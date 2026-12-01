@@ -403,6 +403,17 @@ public sealed class SpellCastFlow
         // discard / sacrifice / exile rider is paid (CR 731.1 rewind).
         var mergedAdditional = BuildAndPrecheckAdditionalCosts(definition, additionalCosts, caster);
 
+        // CR 601.2b — which option of each "or" cost is paid, when the caller
+        // (TurnDriver) has not already asked it.
+        var optionResolver = new ManaPaymentResolver(
+            Majik.Core.Effects.ContinuousEffectsServiceProvider.Get(caster), Majik.Core.Events.EventBusRegistry.Get(caster));
+        await SacrificeCostPrompt.ChooseCostOptionsAsync(
+            mergedAdditional, caster, card, agent, ctx, reask: false,
+            () => optionResolver.CanPayWithAnySource(caster,
+                Majik.Core.Costs.CostReduction.TotalCost(card, caster, ctx.AllPlayers, alternativeCost, mergedAdditional),
+                Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(card, caster)),
+            ct).ConfigureAwait(false);
+
         // CR 702.51 — cast-time Convoke creature-tap prompt. When the card
         // carries a "Convoke" keyword marker and the caller did NOT already
         // supply a ConvokeAdditionalCost (the bot probe path pre-builds one),
@@ -522,6 +533,13 @@ public sealed class SpellCastFlow
         // card, a sacrificed creature, life, energy) must still be payable.
         // Checked before ANY payment, so an unpayable one makes the cast
         // illegal and it is reversed with nothing paid.
+        // CR 601.2h — "sacrifice [permanents] rather than pay this spell's mana
+        // cost" built without the permanents chosen: the player chooses them
+        // now, through the shared sacrifice choice (Cancel rewinds the cast).
+        if (alternativeCost is SacrificeRatherThanPayAlternativeCost { Chosen: null } sacrificeInstead)
+            await SacrificeCostPrompt.ChooseAsync(sacrificeInstead, sacrificeInstead.Description, caster, card, agent, ctx, ct)
+                .ConfigureAwait(false);
+
         if (alternativeCost != null && !alternativeCost.CanPayAtCast(card, caster))
         {
             throw new InvalidOperationException(

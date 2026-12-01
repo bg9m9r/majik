@@ -30,6 +30,7 @@ public static class NoChangeAllowList
         ["NoChange|Activation|Basking Broodscale"] = Defect(3896, "the bot adapts a creature that already has +1/+1 counters (CR 701.46a)"),
         ["NoChange|Activation|Blade of the Bloodchief"] = Undiagnosed(),
         ["NoChange|Activation|Cori-Steel Cutter"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b)"),
+        ["NoChange|Activation|Delighted Halfling"] = Defect(4149, "newly reached once EsperBlink's land faces are playable (#4006); to diagnose"),
         ["NoChange|Activation|Dalkovan Encampment"] = Defect(3897, "a permission or 'this turn' trigger the gate does not see, or the engine does not register"),
         ["NoChange|Activation|Eldrazi Displacer"] = Defect(3860, "a flickered token comes back from exile (CR 111.8), so displacing an untapped token ends where it began"),
         ["NoChange|Activation|Emperor of Bones"] = Defect(3896, "the bot adapts a creature that already has +1/+1 counters (CR 701.46a)"),

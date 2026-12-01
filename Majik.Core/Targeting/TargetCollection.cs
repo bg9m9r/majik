@@ -53,6 +53,10 @@ public static class TargetCollection
     /// <param name="verb">"cast" or "activate", for the reversal message.</param>
     /// <param name="chooser">The player choosing (the caster, activator or
     /// trigger controller); defaults to <see cref="GameContext.Self"/>.</param>
+    /// <param name="legalCounts">When given, receives each request's number of
+    /// legal candidates, or -1 when its pool can't be known (CR 603.3d: a
+    /// trigger with a required target and no legal choice is removed). On the
+    /// trigger path a request that can't be met is not prompted.</param>
     public static async Task<List<IReadOnlyList<object>>> CollectAsync(
         IReadOnlyList<TargetRequest> requests,
         ICard? card,
@@ -63,7 +67,8 @@ public static class TargetCollection
         Action<IReadOnlyList<IReadOnlyList<object>>>? onSlotChosen = null,
         object? labelSource = null,
         string verb = "cast",
-        Majik.Core.Players.Player? chooser = null)
+        Majik.Core.Players.Player? chooser = null,
+        List<int>? legalCounts = null)
     {
         var collected = new List<IReadOnlyList<object>>(requests?.Count ?? 0);
         if (requests == null || requests.Count == 0)
@@ -142,10 +147,26 @@ public static class TargetCollection
                 : req.OfferOnly(live) with { CandidatesSynthesized = ownPoolEmpty && live.Count > 0 };
             if (labelSource != null) promptReq = promptReq.WithSourceLabel(labelSource);
 
+            var choosingPlayer = chooser ?? ctx.Self;
+            var pool = live;
+            // A description the engine can't classify ("new target") with no
+            // pool of its own: the pool can't be known, only the kind check runs.
+            var poolUnknown = pool.Count == 0 && ownPoolEmpty
+                && TargetCandidateService.Classify(req.Description) == TargetCategory.None;
+            bool Legal(object p) =>
+                (poolUnknown || pool.Contains(p))
+                && !(castSelf != null && p is Majik.Core.Spells.ISpell self && ReferenceEquals(self.Card, castSelf))
+                && TargetCandidateService.IsLegalChoice(p, req.Description, choosingPlayer);
+            var legalCount = poolUnknown ? -1 : pool.Count(Legal);
+            legalCounts?.Add(legalCount);
+            // CR 603.3d — a trigger's required target with no legal choice: the
+            // trigger is removed, so its controller is not asked.
+            var cannotBeMet = !throwOnInsufficient && legalCount >= 0 && legalCount < req.MinTargets;
+
             // A remote seat's prompt with 0 candidates deadlocks its client
             // (#3495): no prompt then. A bot with an empty pool still guesses
             // from the label, and its guess is checked below.
-            var asked = agent != null && (live.Count > 0 || !agent.WantsSynthesizedTargetCandidates);
+            var asked = agent != null && !cannotBeMet && (live.Count > 0 || !agent.WantsSynthesizedTargetCandidates);
             var picked = asked
                 ? await agent!.ChooseTargetsAsync(ctx, promptReq, ct).ConfigureAwait(false)
                 : (IReadOnlyList<object>)Array.Empty<object>();
@@ -181,16 +202,6 @@ public static class TargetCollection
             // (its type and other riders), or the one the engine synthesized
             // from the description, less the source of an "another" request
             // and the earlier picks of an "other" one.
-            var choosingPlayer = chooser ?? ctx.Self;
-            var pool = live;
-            // A description the engine can't classify ("new target") with no
-            // pool of its own: the pool can't be known, only the kind check runs.
-            var poolUnknown = pool.Count == 0 && ownPoolEmpty
-                && TargetCandidateService.Classify(req.Description) == TargetCategory.None;
-            bool Legal(object p) =>
-                (poolUnknown || pool.Contains(p))
-                && !(castSelf != null && p is Majik.Core.Spells.ISpell self && ReferenceEquals(self.Card, castSelf))
-                && TargetCandidateService.IsLegalChoice(p, req.Description, choosingPlayer);
             if (picked.Any(p => !Legal(p)))
             {
                 var bad = picked.First(p => !Legal(p));

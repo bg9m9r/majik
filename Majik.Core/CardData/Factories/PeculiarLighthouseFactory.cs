@@ -80,6 +80,13 @@ public static class PeculiarLighthouseFactory
     public static Land Create(Player owner) =>
         Create(owner, replacements: null, allPlayersProvider: null);
 
+    /// <summary>The real game's build (#4006): how this land enters (CR 614.1c, 614.12) is registered on the game's bus when the card is built; the binders do not read this wording, so before this it entered untapped in a game.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsForTheGame(bus => Create(ctx.Owner, bus, () => ctx.Services.Players()));
+    }
+
     /// <summary>
     /// Construct Peculiar Lighthouse with an optional
     /// <see cref="ReplacementBus"/> for full ETB-tapped wiring (CR 614.1c).
@@ -90,7 +97,7 @@ public static class PeculiarLighthouseFactory
     /// <param name="allPlayersProvider">Whole-board roster so the "a player"
     /// life check can consult every player, not just the controller. When
     /// null the predicate inspects the controller's own life total alone.</param>
-    public static Land Create(
+    internal static Land Create(
         Player owner,
         ReplacementBus? replacements,
         Func<IEnumerable<Player>?>? allPlayersProvider = null)

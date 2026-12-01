@@ -43,12 +43,12 @@ Orcish Bowmasters	2	FactorySpellsInAGameTests.OrcishBowmasters_AfterTheEntersTri
 Overgrown Tomb	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Swamp Forest
 Overgrown Tomb	1	LifePaymentBoundaryInAGameTests.OvergrownTomb_AtOneLife_IsNotAsked_AndEntersTapped, LifePaymentBoundaryInAGameTests.OvergrownTomb_AtTwoLife_Paid_EntersUntapped_AndLoses, YawgmothAndShockLandLinesInAGameTests.OvergrownTomb_Played_AsksToPay2Life_OrEntersTapped	As this land enters, you may pay 2 life. If you don't, it enters tapped.
 Spymaster's Vault	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
-Spymaster's Vault	1	DeckLandLinesInAGameTests.SpymastersVault_EntersTapped_UnlessAliceControlsASwamp	This land enters tapped unless you control a Swamp.
+Spymaster's Vault	1	DeckLandLinesInAGameTests.SpymastersVault_EntersTapped_UnlessAliceControlsASwamp, ReplacementsInAGameTests.SpymastersVault_ControllingASwamp_EntersUntapped, ReplacementsInAGameTests.SpymastersVault_WithoutASwamp_EntersTapped	This land enters tapped unless you control a Swamp.
 Spymaster's Vault	2	DeckLandLinesInAGameTests.SpymastersVault_DoesNotTapForGreen, DeckLandLinesInAGameTests.SpymastersVault_TapsForBlack	{T}: Add {B}.
 Spymaster's Vault	3	DeckLandLinesInAGameTests.SpymastersVault_ConnivesForEachCreatureThatDiedThisTurn, DeckLandLinesInAGameTests.SpymastersVault_WithNoCreatureDeadThisTurn_ConnivesZero	{B}, {T}: Target creature you control connives X, where X is the number of creatures that died this turn.
 Swamp	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Basic Land — Swamp
 Underground Mortuary	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Swamp Forest
-Underground Mortuary	1	DeckLandLinesInAGameTests.ASurveilLand_EntersTapped_AndSurveilsOne	This land enters tapped.
+Underground Mortuary	1	DeckLandLinesInAGameTests.ASurveilLand_EntersTapped_AndSurveilsOne, ReplacementsInAGameTests.UndergroundMortuary_EntersTapped	This land enters tapped.
 Underground Mortuary	2	DeckLandLinesInAGameTests.ASurveilLand_EntersTapped_AndSurveilsOne	When this land enters, surveil 1.
 Verdant Catacombs	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Verdant Catacombs	1	DeckLandLinesInAGameTests.AFetchLand_DoesNotFindALandOfAnotherType, DeckLandLinesInAGameTests.AFetchLand_PaysOneLife_SacrificesItself_AndPutsALandOfItsTypesOntoTheBattlefieldUntapped	{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle.
