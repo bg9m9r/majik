@@ -122,7 +122,8 @@ public static class KembaKhaRegentFactory
             $"{CardName}: create a 2/2 white Cat token for each Equipment attached to Kemba",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                // "You" is the resolving ability's controller (CR 603.3a, #4225).
+                var controller = rc.You(card);
 
                 // CR 301.5 — count Equipment currently attached to Kemba.
                 var count = CountEquipmentAttachedTo(card);

@@ -110,21 +110,28 @@ public static class ConversionFactory
         // CR 603.1 / CR 117.1 — "At the beginning of your upkeep, sacrifice
         // this enchantment unless you pay {W}{W}." Recurring upkeep
         // pay-or-sacrifice over the shared primitive (Stasis / Kataki seam).
-        var upkeepEffect = Majik.Core.Primitives.UpkeepPayUnlessConsequence.Build(
+        // CR 603.3a (#4225): the payer is the ability's controller at
+        // resolution, so the primitive is built per resolution with rc.You.
+        var upkeepEffect = new Effect(
             "Conversion: at upkeep, sacrifice unless you pay {W}{W}",
-            owner,
-            ManaCost.Parse("{W}{W}"),
-            consequence: () =>
+            rc =>
             {
-                var sacrificer = card.Controller ?? owner;
-                sacrificer.Zones.Battlefield.RemoveCard(card);
-                sacrificer.Zones.Graveyard.AddCard(card);
-                card.SetZone(ZoneType.Graveyard);
-            },
-            promptText: "Pay {W}{W} to keep Conversion?",
-            guard: () => card.Zone == ZoneType.Battlefield,
-            ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.SacrificePermanent,
-            atStake: card);
+                var you = rc.You(card);
+                return Majik.Core.Primitives.UpkeepPayUnlessConsequence.Build(
+                    "Conversion: at upkeep, sacrifice unless you pay {W}{W}",
+                    you,
+                    ManaCost.Parse("{W}{W}"),
+                    consequence: () =>
+                    {
+                        you.Zones.Battlefield.RemoveCard(card);
+                        you.Zones.Graveyard.AddCard(card);
+                        card.SetZone(ZoneType.Graveyard);
+                    },
+                    promptText: "Pay {W}{W} to keep Conversion?",
+                    guard: () => card.Zone == ZoneType.Battlefield,
+                    ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.SacrificePermanent,
+                    atStake: card).ExecuteAsync(rc);
+            });
 
         var upkeepTrigger = new TriggeredAbility(
             source: card,

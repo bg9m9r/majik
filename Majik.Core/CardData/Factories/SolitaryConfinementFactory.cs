@@ -115,7 +115,8 @@ public static class SolitaryConfinementFactory
         //    (CR 603.1 / 701.16) ──────────────────────────────────────────────
         var upkeepEffect = Effect.WithContext(
             $"{CardName}: discard a card or sacrifice",
-            rc => ResolveUpkeep(card, ResolvingGame.EventBus(rc, eventBus)));
+            // CR 603.3a (#4225) — "you" is the resolving ability's controller.
+            rc => ResolveUpkeep(card, rc.You(card), ResolvingGame.EventBus(rc, eventBus)));
 
         var trigger = new TriggeredAbility(
             source: card,
@@ -137,10 +138,18 @@ public static class SolitaryConfinementFactory
     /// discard and which card; with no agent the default is to discard the
     /// first hand card if able (keeping the enchantment), else sacrifice.
     /// </summary>
-    public static void ResolveUpkeep(Enchantment card, IEventBus? eventBus)
+    public static void ResolveUpkeep(Enchantment card, IEventBus? eventBus) =>
+        ResolveUpkeep(card, card.Controller, eventBus);
+
+    /// <summary>
+    /// As <see cref="ResolveUpkeep(Enchantment, IEventBus?)"/> for the given
+    /// <paramref name="controller"/> — the resolving ability's controller
+    /// (CR 603.3a, #4225), who may differ from the card's current controller
+    /// by the time the ability resolves.
+    /// </summary>
+    public static void ResolveUpkeep(Enchantment card, Player? controller, IEventBus? eventBus)
     {
         if (card.Zone != ZoneType.Battlefield) return;
-        var controller = card.Controller;
         if (controller == null) return;
 
         var hand = controller.Zones.Hand.GetCards().ToList();

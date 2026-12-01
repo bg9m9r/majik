@@ -162,11 +162,12 @@ public static class TheOneRingFactory
         //   "At the beginning of your upkeep, you lose 1 life for each
         //    burden counter on The One Ring."
         // ----------------------------------------------------------------
-        var upkeepEffect = new Effect(
+        var upkeepEffect = Effect.WithContext(
             "The One Ring: lose 1 life per burden counter",
-            () =>
+            rc =>
             {
-                var controller = ring.Controller ?? owner;
+                // CR 603.3a (#4225) — "you" is the resolving ability's controller.
+                var controller = rc.You(ring);
                 var burdens = ring.Counters.Count(CounterType.Burden);
                 if (burdens > 0)
                 {

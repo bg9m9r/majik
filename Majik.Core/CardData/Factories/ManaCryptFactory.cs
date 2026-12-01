@@ -95,13 +95,13 @@ public static class ManaCryptFactory
         // a same-turn control-change effect targets the new controller
         // (matches Mana Vault's resolution-time controller lookup).
         // ----------------------------------------------------------------
-        var upkeepEffect = new Effect(
+        var upkeepEffect = Effect.WithContext(
             "Mana Crypt: at upkeep, flip a coin; on loss deal 3 damage to you",
-            () =>
+            rc =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
-
-                var controller = card.Controller ?? owner;
+                // CR 603.3a (#4225) — "you" is the resolving ability's controller.
+                var controller = rc.You(card);
                 if (flipLoses())
                 {
                     controller.LoseLife(3);

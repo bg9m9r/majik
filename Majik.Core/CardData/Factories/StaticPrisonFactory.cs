@@ -61,7 +61,8 @@ public static class StaticPrisonFactory
             $"{CardName}: sacrifice it unless you pay {{E}}",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                // CR 603.3a (#4225) — "you" is the resolving ability's controller.
+                var controller = ctx.You(card);
                 // CR 701.17a — only a permanent on the battlefield can be
                 // sacrificed; once it has left there is nothing to keep.
                 if (card.Zone == ZoneType.Battlefield && !await PaysToKeep(ctx, controller).ConfigureAwait(false))

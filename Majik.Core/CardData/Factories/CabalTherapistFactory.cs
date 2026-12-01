@@ -157,7 +157,8 @@ public static class CabalTherapistFactory
             {
                 var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
-                var controller = card.Controller ?? owner;
+                // CR 603.3a (#4225): "you" is the ability's controller at resolution.
+                var controller = ctx.You(card);
                 if (SacrificeChoice.Eligible(controller, p => p is Creature).Count == 0) return;
                 if ((ctx.Agent ?? AgentRegistry.Get(controller)) is null) return; // no decision-maker: "you may" declines.
 

@@ -159,11 +159,13 @@ public static class KarnLegacyReforgedFactory
         //    Until end of turn, you don't lose this mana as steps and phases
         //    end."
         // ----------------------------------------------------------------
-        var upkeepEffect = new Effect(
+        var upkeepEffect = Effect.WithContext(
             $"{CardName}: add {{C}} per artifact (artifact-spells-only, doesn't empty)",
-            () =>
+            rc =>
             {
-                var artifacts = ArtifactsControlled(owner);
+                // "You" is the resolving ability's controller (CR 603.3a, #4225).
+                var you = rc.You(card);
+                var artifacts = ArtifactsControlled(you);
                 if (artifacts <= 0) return;
 
                 // {C} × artifacts — colorless mana (CR 107.4c, a tagged subset
@@ -172,7 +174,7 @@ public static class KarnLegacyReforgedFactory
                 // empty rider (CR 500.4 exception). Built as N "C" pips so the
                 // produced mana is the colorless TYPE, not plain generic.
                 var mana = ManaCost.Parse(new string('C', artifacts));
-                owner.AddManaToPool(
+                you.AddManaToPool(
                     mana,
                     provenanceSource: card,
                     restriction: ArtifactSpellsOnly,

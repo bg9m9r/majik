@@ -147,11 +147,13 @@ public static class DarksteelReactorFactory
         // v1: always adds the counter (optional "may" deferred), then
         // checks the threshold.
         // ----------------------------------------------------------------
-        var upkeepEffect = new Effect(
+        var upkeepEffect = Effect.WithContext(
             "Darksteel Reactor: add a charge counter, win if 20+",
-            () =>
+            rc =>
             {
                 if (reactor.Zone != ZoneType.Battlefield) return;
+                // CR 603.3a (#4225): "you" is the ability's controller at resolution.
+                var you = rc.You(reactor);
 
                 // CR 122.1 — direct placement. Charge counters aren't
                 // currently modified by any registered replacement effect
@@ -170,7 +172,7 @@ public static class DarksteelReactorFactory
                     foreach (var opp in opponents)
                     {
                         if (opp == null) continue;
-                        if (ReferenceEquals(opp, owner)) continue;
+                        if (ReferenceEquals(opp, you)) continue;
                         if (opp.HasLost) continue;
                         opp.MarkLost();
                     }

@@ -114,14 +114,15 @@ public static class AjaniNacatlPariahFactory
         //   3. Transform Ajani by flipping the attached MdfcState
         //      (CR 701.28). The Creature object stays in place — full
         //      Layer 0 / per-face hot-swap is deferred.
-        var transformEffect = new Effect(
+        var transformEffect = Effect.WithContext(
             $"{FrontName}: end-step may-sacrifice-another → transform",
-            () =>
+            rc =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
                 if (card.MdfcState == null || card.MdfcState.IsBackFace) return;
 
-                var controller = card.Controller ?? owner;
+                // CR 603.3a (#4225): "you" is the ability's controller at resolution.
+                var controller = rc.You(card);
                 var sacrificeTarget = controller.Zones.Battlefield.GetCards()
                     .OfType<Creature>()
                     .FirstOrDefault(c => !ReferenceEquals(c, card));

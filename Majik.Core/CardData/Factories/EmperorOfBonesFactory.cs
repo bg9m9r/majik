@@ -183,9 +183,10 @@ public static class EmperorOfBonesFactory
         // to one target card from a graveyard." CR 603.6 / CR 500.4.
         // ----------------------------------------------------------------
         TriggeredAbility? combatTrigger = null;
-        var combatEffect = new Effect(
+        // CR 603.3a (#4225): "your graveyard" fallback uses the resolving controller.
+        var combatEffect = Effect.WithContext(
             $"{CardName}: exile up to one target card from a graveyard",
-            () => ResolveBeginCombatExile(card, owner, state, combatTrigger));
+            rc => ResolveBeginCombatExile(card, rc.You(card), state, combatTrigger));
 
         combatTrigger = new TriggeredAbility(
             source: card,

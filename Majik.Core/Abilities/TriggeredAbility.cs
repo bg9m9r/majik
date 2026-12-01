@@ -53,7 +53,33 @@ public class TriggeredAbility : ITriggeredAbility
     /// keyword binder never wires it twice (#3839). Null for other triggers.</summary>
     public string? KeywordName { get; set; }
 
-    public Player Controller { get; }
+    /// <summary>
+    /// CR 603.3a — the controller of a triggered ability is the player who
+    /// controlled its source when it triggered. For an ability of a permanent
+    /// on the battlefield that is the permanent's controller at that moment
+    /// (CR 108.4, 110.2: a stolen permanent's abilities are the thief's),
+    /// stamped as it triggers (#4225); before it triggers, and for a delayed
+    /// trigger (CR 603.7d) or a source off the battlefield, the player it was
+    /// built for.
+    /// </summary>
+    public Player Controller => ControllerWhenTriggered ?? SourceController() ?? _builtFor;
+
+    private readonly Player _builtFor;
+
+    /// <summary>#4225 — the source's controller when this firing triggered
+    /// (CR 603.3a); null until it triggers, and for abilities whose
+    /// controller is fixed (<see cref="SourceController"/>).</summary>
+    public Player? ControllerWhenTriggered { get; private set; }
+
+    /// <summary>
+    /// #4225 — "you" for this ability right now: the controller of its source
+    /// permanent while that permanent is on the battlefield (CR 108.4, 110.2),
+    /// otherwise null. A delayed triggered ability is controlled by the player
+    /// who controlled what created it (CR 603.7d), so it has none.
+    /// </summary>
+    public Player? SourceController() =>
+        this is not DelayedTriggeredAbility
+        && Source is Permanent { Zone: ZoneType.Battlefield, Controller: { } c } ? c : null;
     public DateTime Timestamp { get; }
     public object Source { get; }
     public IReadOnlyList<ITarget> Targets => _targets.AsReadOnly();
@@ -248,6 +274,7 @@ public class TriggeredAbility : ITriggeredAbility
     internal void NoteSourceWhenTriggered(bool waitsForTheStack)
     {
         SourceZoneChangesWhenTriggered = (Source as Cards.Card)?.ZoneChangeCount;
+        ControllerWhenTriggered = SourceController();
         if (waitsForTheStack) lock (_firingStamps) _firingStamps.Enqueue(SourceZoneChangesWhenTriggered);
     }
 
@@ -308,7 +335,7 @@ public class TriggeredAbility : ITriggeredAbility
         OptionalTriggerPrompt? optionalPrompt = null)
     {
         Source = source ?? throw new ArgumentNullException(nameof(source));
-        Controller = controller ?? throw new ArgumentNullException(nameof(controller));
+        _builtFor = controller ?? throw new ArgumentNullException(nameof(controller));
         Condition = condition ?? throw new ArgumentNullException(nameof(condition));
         ActiveWhen = activeWhen;
 
@@ -547,7 +574,7 @@ public class TriggeredAbility : ITriggeredAbility
         // #4130 — a second firing lends its choices to the registered ability
         // while it resolves (see NewFiring), and takes the registered ability's
         // own back afterwards.
-        var lent = _firingOf?.Lend(_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer, SourceZoneChangesWhenTriggered);
+        var lent = _firingOf?.Lend(_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer, SourceZoneChangesWhenTriggered, ControllerWhenTriggered);
         var outer = Resolving.Value;
         Resolving.Value = this;
         try
@@ -561,7 +588,7 @@ public class TriggeredAbility : ITriggeredAbility
         {
             if (stack is not null) stack.CurrentResolutionController = previousResolutionController;
             Resolving.Value = outer;
-            if (lent is { } back) _firingOf!.Lend(back.Targets, back.Modes, back.Division, back.Player, back.Stamp);
+            if (lent is { } back) _firingOf!.Lend(back.Targets, back.Modes, back.Division, back.Player, back.Stamp, back.Controller);
         }
 
         _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
@@ -581,14 +608,16 @@ public class TriggeredAbility : ITriggeredAbility
     }
 
     private (IReadOnlyList<IReadOnlyList<object>> Targets, IReadOnlyList<int>? Modes,
-        IReadOnlyList<Game.DamageAllocation>? Division, Player? Player, int? Stamp) Lend(
+        IReadOnlyList<Game.DamageAllocation>? Division, Player? Player, int? Stamp, Player? Controller) Lend(
         IReadOnlyList<IReadOnlyList<object>> targets, IReadOnlyList<int>? modes,
-        IReadOnlyList<Game.DamageAllocation>? division, Player? player, int? stamp)
+        IReadOnlyList<Game.DamageAllocation>? division, Player? player, int? stamp, Player? controller)
     {
         // The source stamp too (#4179): an effect that reads the registered
         // ability (ExileUntilSourceLeaves.CanExile) sees the resolving firing's.
-        var mine = (_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer, SourceZoneChangesWhenTriggered);
+        // And its controller (#4225, CR 603.3a).
+        var mine = (_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer, SourceZoneChangesWhenTriggered, ControllerWhenTriggered);
         SourceZoneChangesWhenTriggered = stamp;
+        ControllerWhenTriggered = controller;
         _chosenTargets = targets;
         _chosenModes = modes;
         _chosenDamageDivision = division;

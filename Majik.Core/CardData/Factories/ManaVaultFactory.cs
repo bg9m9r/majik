@@ -118,14 +118,18 @@ public static class ManaVaultFactory
         // Manabarbs scope decision). The printed "if tapped" intervening-if
         // (CR 603.4) is the guard; the legacy / shape-only sync path keeps the
         // deterministic "pay if able" posture.
-        var upkeepEffect = Majik.Core.Primitives.UpkeepPayUnlessConsequence.Build(
+        // CR 603.3a (#4225) — the payer is the resolving ability's controller
+        // ("you"), so the primitive is built per resolution for that player.
+        var upkeepEffect = new Effect(
             "Mana Vault: at upkeep if tapped, pay {4} or take 1 damage",
-            owner,
-            ManaCost.Parse("4"),
-            consequence: () => Majik.Core.Primitives.Fx.DealDamageFrom(card, card.Controller ?? owner, 1), // #3991: damage
-            promptText: "Pay {4} to keep Mana Vault tapped without taking 1 damage?",
-            guard: () => card.Zone == ZoneType.Battlefield && card.IsTapped,
-            source: card);
+            rc => Majik.Core.Primitives.UpkeepPayUnlessConsequence.Build(
+                "Mana Vault: at upkeep if tapped, pay {4} or take 1 damage",
+                rc.You(card),
+                ManaCost.Parse("4"),
+                consequence: () => Majik.Core.Primitives.Fx.DealDamageFrom(card, rc.You(card), 1), // #3991: damage
+                promptText: "Pay {4} to keep Mana Vault tapped without taking 1 damage?",
+                guard: () => card.Zone == ZoneType.Battlefield && card.IsTapped,
+                source: card).ExecuteAsync(rc));
 
         var upkeepTrigger = new TriggeredAbility(
             source: card,

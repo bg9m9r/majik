@@ -156,12 +156,13 @@ public static class CoalitionRelicFactory
         // CR 122 — remove counters; CR 106.6 — color of the controller's
         // choice.)
         // ----------------------------------------------------------------
-        var cashEffect = new Effect(
+        var cashEffect = Effect.WithContext(
             $"{CardName}: remove all charge counters; add that much mana of a chosen color",
-            () =>
+            rc =>
             {
                 if (relic.Zone != ZoneType.Battlefield) return;
-                var controller = relic.Controller ?? owner;
+                // CR 603.3a (#4225): "you" is the ability's controller at resolution.
+                var controller = rc.You(relic);
 
                 var removed = relic.Counters.Count(CounterType.Charge);
                 if (removed <= 0) return; // nothing banked → no mana (CR 106.6).

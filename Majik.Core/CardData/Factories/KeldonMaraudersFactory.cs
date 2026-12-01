@@ -138,9 +138,10 @@ public static class KeldonMaraudersFactory
         // upkeep, remove a time counter from it." When the last counter is
         // removed, sacrifice it (CR 702.63d / CR 701.16).
         // ----------------------------------------------------------------
-        var upkeepEffect = new Effect(
+        // CR 603.3a (#4225): "you" is the resolving ability's controller.
+        var upkeepEffect = Effect.WithContext(
             $"{CardName}: Vanishing — remove a time counter; sacrifice when last removed",
-            () => PerformUpkeepTick(card, owner, zones: null));
+            rc => PerformUpkeepTick(card, rc.You(card), zones: null));
 
         var upkeepTrigger = new TriggeredAbility(
             source: card,

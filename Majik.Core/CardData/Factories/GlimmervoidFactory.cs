@@ -118,9 +118,9 @@ public static class GlimmervoidFactory
         // ------------------------------------------------------------------
 
         // The intervening-if predicate (live read at each check point).
-        bool ControllerHasNoArtifacts()
+        // CR 603.3a (#4225): "you" is the ability's controller, passed in.
+        bool HasNoArtifacts(Player controller)
         {
-            var controller = card.Controller ?? owner;
             foreach (var permanent in controller.Zones.Battlefield.GetCards())
             {
                 if (permanent.HasType(CardType.Artifact))
@@ -129,12 +129,13 @@ public static class GlimmervoidFactory
             return true;
         }
 
-        var sacEffect = new Effect(
+        var sacEffect = Effect.WithContext(
             $"{CardName}: sacrifice if you control no artifacts at end step",
-            () =>
+            rc =>
             {
+                var you = rc.You(card);
                 // CR 603.4 — re-check condition at resolution.
-                if (!ControllerHasNoArtifacts()) return;
+                if (!HasNoArtifacts(you)) return;
 
                 // Zone guard — must still be on the battlefield.
                 if (card.Zone != ZoneType.Battlefield) return;
@@ -142,8 +143,8 @@ public static class GlimmervoidFactory
                 // CR 701.16 — sacrifice: controller's battlefield → owner's
                 // graveyard (raw zone move, same shape as StasisFactory /
                 // NihilSpellbombFactory).
-                var controller = card.Controller ?? owner;
-                var graveyardOwner = card.Owner ?? owner;
+                var controller = card.Controller ?? you;
+                var graveyardOwner = card.Owner ?? you;
 
                 controller.Zones.Battlefield.RemoveCard(card);
                 graveyardOwner.Zones.Graveyard.AddCard(card);
@@ -157,7 +158,7 @@ public static class GlimmervoidFactory
             controller: owner,
             condition: Triggers.OnStepBegin(owner, StepStateType.End),
             effects: new IEffect[] { sacEffect },
-            interveningIf: ControllerHasNoArtifacts,
+            interveningIf: () => HasNoArtifacts(card.Controller ?? card.Owner!),
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(endStepTrigger);

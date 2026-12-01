@@ -87,22 +87,24 @@ public static class PhyrexianArenaFactory
             "Phyrexian Arena: draw a card and lose 1 life",
             rc =>
             {
+                // CR 603.3a (#4225) — "you" is the resolving ability's controller.
+                var you = rc.You(card);
                 // Draw a card: Library → Hand (CR 120). Empty-library guard
                 // mirrors the canonical draw effect — the SBA loop notes the
                 // attempt and resolves the loss-on-empty-draw separately.
-                var top = owner.Zones.Library.GetCards().FirstOrDefault();
+                var top = you.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null)
                 {
-                    owner.MarkTriedToDrawFromEmptyLibrary();
+                    you.MarkTriedToDrawFromEmptyLibrary();
                 }
                 else
                 {
-                    Fx.CompleteDraw(owner, top, ResolvingGame.EventBus(rc, eventBus));
+                    Fx.CompleteDraw(you, top, ResolvingGame.EventBus(rc, eventBus));
                 }
 
                 // "you lose 1 life" is its own clause (CR 120.3), independent
                 // of whether a card was actually drawn — flat 1, always.
-                owner.LoseLife(1);
+                you.LoseLife(1);
             });
 
         var trigger = new TriggeredAbility(

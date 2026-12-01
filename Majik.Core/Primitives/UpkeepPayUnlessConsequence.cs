@@ -98,13 +98,19 @@ public static class UpkeepPayUnlessConsequence
             // CR 603.4 — re-check the printed intervening "if" at resolution.
             if (guard != null && !guard()) return;
 
+            // #4225 / CR 603.3a — "you" is the resolving ability's controller:
+            // the player who controlled the source when it triggered (a stolen
+            // Mana Vault's upkeep is paid by the player who controls it), or
+            // the player it was built for when run by hand.
+            var payer = (Player?)ctx.Controller ?? controller;
+
             // #3948 — the question says what happens otherwise.
             var offer = ifUnpaid switch
             {
-                UnpaidConsequence.LoseGame => PaymentOffer.LoseUnless(controller, cost, source),
+                UnpaidConsequence.LoseGame => PaymentOffer.LoseUnless(payer, cost, source),
                 UnpaidConsequence.SacrificePermanent when atStake is ICard permanent
-                    => PaymentOffer.SacrificeUnless(controller, cost, permanent, source),
-                _ => new PaymentOffer(controller, cost, Array.Empty<Majik.Core.Costs.ICost>(),
+                    => PaymentOffer.SacrificeUnless(payer, cost, permanent, source),
+                _ => new PaymentOffer(payer, cost, Array.Empty<Majik.Core.Costs.ICost>(),
                     source ?? atStake as ICard, prompt, ifUnpaid, atStake, intent),
             };
             if (await ResolutionPayment.TryPayAsync(offer, ctx).ConfigureAwait(false))

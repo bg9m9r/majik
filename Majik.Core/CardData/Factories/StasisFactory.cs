@@ -100,24 +100,27 @@ public static class StasisFactory
         // can't-afford the sacrifice tail fires (Battlefield → Graveyard).
         // The legacy / shape-only sync path preserves "pay if able".
         // ----------------------------------------------------------------
-        var controllerSeat = owner;
-        var upkeepEffect = Majik.Core.Primitives.UpkeepPayUnlessConsequence.Build(
+        // CR 603.3a (#4225) — the payer and sacrificer ("you") is the resolving
+        // ability's controller, so the primitive is built per resolution.
+        var upkeepEffect = new Effect(
             "Stasis: at upkeep, sacrifice unless you pay {U}",
-            controllerSeat,
-            ManaCost.Parse("U"),
-            consequence: () =>
-            {
-                var sacrificer = card.Controller ?? controllerSeat;
-                // Sacrifice — Battlefield → Graveyard. Raw zone move (same
-                // shape as NihilSpellbombFactory.SacrificeSelf).
-                sacrificer.Zones.Battlefield.RemoveCard(card);
-                sacrificer.Zones.Graveyard.AddCard(card);
-                card.SetZone(ZoneType.Graveyard);
-            },
-            promptText: "Pay {U} to keep Stasis?",
-            guard: () => card.Zone == ZoneType.Battlefield,
-            ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.SacrificePermanent,
-            atStake: card);
+            rc => Majik.Core.Primitives.UpkeepPayUnlessConsequence.Build(
+                "Stasis: at upkeep, sacrifice unless you pay {U}",
+                rc.You(card),
+                ManaCost.Parse("U"),
+                consequence: () =>
+                {
+                    var sacrificer = rc.You(card);
+                    // Sacrifice — Battlefield → its owner's Graveyard (CR 701.17a).
+                    // Raw zone move (same shape as NihilSpellbombFactory.SacrificeSelf).
+                    sacrificer.Zones.Battlefield.RemoveCard(card);
+                    (card.Owner ?? sacrificer).Zones.Graveyard.AddCard(card);
+                    card.SetZone(ZoneType.Graveyard);
+                },
+                promptText: "Pay {U} to keep Stasis?",
+                guard: () => card.Zone == ZoneType.Battlefield,
+                ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.SacrificePermanent,
+                atStake: card).ExecuteAsync(rc));
 
         var upkeepTrigger = new TriggeredAbility(
             source: card,

@@ -198,7 +198,8 @@ public static class InnkeepersTalentFactory
                 // controller controls ("you control").
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (!target.HasType(CardType.Creature)) return;
-                if (!ReferenceEquals(target.Controller, card.Controller ?? owner)) return;
+                // CR 603.3a (#4225): "you" is the resolving ability's controller.
+                if (!ReferenceEquals(target.Controller, rc.You(card))) return;
 
                 // Route through CountersService so the Level-3 doubler (and any
                 // other CR 614 counter replacement) can rewrite the amount.
@@ -221,7 +222,7 @@ public static class InnkeepersTalentFactory
                     LegalCandidates: Array.Empty<object>(),
                     CandidateGatherer: _ =>
                     {
-                        var ctrl = card.Controller ?? owner;
+                        var ctrl = card.Controller ?? card.Owner!;
                         return ctrl.Zones.Battlefield.GetCards()
                             .OfType<Creature>()
                             .Where(c => c.Zone == ZoneType.Battlefield
