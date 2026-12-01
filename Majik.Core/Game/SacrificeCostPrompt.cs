@@ -61,6 +61,71 @@ public static class SacrificeCostPrompt
     }
 
     /// <summary>
+    /// CR 601.2b / 601.2h — for each "or" cost of a spell being cast
+    /// (<see cref="IChooseCostOption"/>), ask which option to pay, before the
+    /// total cost is determined (CR 601.2f) and before any permanent or card
+    /// is asked for. Only options that can be paid are offered; a single
+    /// payable option is taken without asking. Cancel throws
+    /// <see cref="CastCancelledException"/> with nothing paid (CR 732.1).
+    /// A cost whose option is already chosen is skipped unless
+    /// <paramref name="reask"/>. A mana option is payable only when the whole
+    /// total cost with it chosen can be paid now (<paramref name="canAffordTotal"/>,
+    /// the same check that decides whether a spell can be cast).
+    /// </summary>
+    public static async Task ChooseCostOptionsAsync(
+        IEnumerable<object>? costs,
+        Player actor,
+        ICard? spell,
+        IPlayerAgent agent,
+        GameContext ctx,
+        bool reask,
+        Func<bool> canAffordTotal,
+        CancellationToken ct = default)
+    {
+        if (costs == null || actor == null || agent == null) return;
+        ArgumentNullException.ThrowIfNull(canAffordTotal);
+        foreach (var option in costs.OfType<IChooseCostOption>().Distinct(ReferenceEqualityComparer.Instance).Cast<IChooseCostOption>().ToList())
+        {
+            if (!reask && option.ChosenOption is not null) continue;
+            option.ChooseOption(null);
+            var payable = option.CostOptions.Where(o => option.CanPayOption(actor, spell, o.Index)
+                && (!o.IsMana || CanAffordWith(option, o.Index, canAffordTotal))).ToList();
+            if (payable.Count == 0) continue; // unaffordable: refused upstream
+            if (payable.Count == 1)
+            {
+                option.ChooseOption(payable[0].Index);
+                continue;
+            }
+            var chosen = await agent.ChooseAsync(ctx, new ChoiceRequest(
+                Kind: ChoiceKind.PickN,
+                Description: $"Choose how to pay: {string.Join(" or ", payable.Select(o => o.Label))}",
+                Min: 1,
+                Max: 1,
+                Candidates: payable.Cast<object>().ToList(),
+                Intent: BotIntent.CostOption,
+                Optional: false)
+            {
+                Chooser = actor,
+                Cancellable = true,
+            }, ct).ConfigureAwait(false);
+            var pick = (chosen ?? Array.Empty<object>()).OfType<CostOption>().FirstOrDefault(payable.Contains);
+            if (pick is null || chosen!.Count != 1) throw new CastCancelledException();
+            option.ChooseOption(pick.Index);
+        }
+    }
+
+    /// <summary>CR 601.2f — whether the total cost can be paid with mana option
+    /// <paramref name="index"/> chosen (it joins the total). The trial choice
+    /// is undone.</summary>
+    private static bool CanAffordWith(IChooseCostOption option, int index, Func<bool> canAffordTotal)
+    {
+        option.ChooseOption(index);
+        try { return canAffordTotal(); }
+        finally { option.ChooseOption(null); }
+    }
+
+
+    /// <summary>
     /// Ask <paramref name="actor"/> which card <paramref name="discard"/>
     /// discards and stamp it on <see cref="IChooseCardToDiscardCost.Target"/>,
     /// through the one card-choice path (<see cref="CardChoice"/>). Cards in
@@ -127,9 +192,10 @@ public static class SacrificeCostPrompt
         GameContext ctx,
         CancellationToken ct = default)
     {
+        if (cost.SacrificeCount <= 0) return; // "sacrifice 0 permanents": nothing to choose
         var eligible = cost.EligiblePermanents(actor);
         if (eligible.Count == 0) return;
-        var count = Math.Max(1, cost.SacrificeCount);
+        var count = cost.SacrificeCount;
         var picks = await SacrificeChoice.ChooseForCostAsync(agent, ctx, eligible, count,
                 $"Choose {What(costText, count, eligible)} to sacrifice ({costText})", source, ct)
             .ConfigureAwait(false);
