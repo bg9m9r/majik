@@ -79,7 +79,7 @@ public class SoaringThoughtThiefTests
         var c = SoaringThoughtThiefFactory.Create(_alice);
 
         c.Name.Should().Be("Soaring Thought-Thief");
-        c.ManaCost.Should().Be("{1}{U}");
+        c.ManaCost.Should().Be("{U}{B}");
         c.HasType(CardType.Creature).Should().BeTrue();
         c.HasSubtype(CardSubtype.Human).Should().BeTrue();
         c.HasSubtype(CardSubtype.Rogue).Should().BeTrue();

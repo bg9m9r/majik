@@ -188,8 +188,63 @@ public static partial class TargetCandidateService
         if (CharacteristicRider(description) is { } chars && !chars(c)) return false;
         if (o is not Majik.Core.Spells.ISpell && CardManaValueRider(description) is { } mv && !mv(c)) return false;
         if (o is not Majik.Core.Spells.ISpell && KeywordAbilityRider(description) is { } kw && !kw(c)) return false;
+        if (o is not Majik.Core.Spells.ISpell && SubtypeRider(description) is { } sub && !sub(c)) return false;
+        if (o is not Majik.Core.Spells.ISpell && PowerToughnessRider(description) is { } pt && !pt(c)) return false;
         return true;
     }
+
+    /// <summary>CR 205.3 — a creature or permanent subtype named by the
+    /// target's own words ("target Assembly-Worker creature", "target Goblin",
+    /// "target Aura"): the object has it now, through the layers (an animated
+    /// Mishra's Factory is an Assembly-Worker, CR 613.1d). Null when the words
+    /// name none.</summary>
+    internal static Func<ICard, bool>? SubtypeRider(string? description)
+    {
+        var phrase = TargetNounPhrase(description);
+        var required = Word.Matches(phrase).Select(m => m.Value)
+            .Where(w => !w.StartsWith("non", StringComparison.Ordinal))
+            .Select(w => Enum.TryParse<CardSubtype>(w.Replace("-", ""), ignoreCase: true, out var st) ? st : (CardSubtype?)null)
+            .Where(st => st is not null)
+            .Select(st => st!.Value)
+            .ToList();
+        if (required.Count == 0) return null;
+        // "target Island or Swamp": any one of them.
+        return c => required.Any(st => c is Permanent { ActiveEffects: { } fx } p
+            ? fx.Compute(p).Subtypes.Contains(st)
+            : c.HasSubtype(st));
+    }
+
+    private static readonly Regex PowerToughnessWith = new(
+        @"\bcreatures?\s+with\s+(power|toughness)\s+(\d+)\s+or\s+(less|greater|more)\b",
+        RegexOptions.CultureInvariant);
+    private static readonly Regex PowerSlashToughness = new(
+        @"\btarget\s+(\d+)/(\d+)\s+creatures?\b", RegexOptions.CultureInvariant);
+
+    /// <summary>CR 208 — "creature with power 2 or less", "toughness 4 or
+    /// greater", "target 1/1 creature": the creature's power and toughness
+    /// now, through the layers. Null when the description has no such rider.</summary>
+    internal static Func<ICard, bool>? PowerToughnessRider(string? description)
+    {
+        var d = (description ?? string.Empty).ToLowerInvariant();
+        if (PowerSlashToughness.Match(d) is { Success: true } slash)
+        {
+            var (p, t) = (int.Parse(slash.Groups[1].Value), int.Parse(slash.Groups[2].Value));
+            return c => PowerAndToughness(c) is { } pt && pt.Power == p && pt.Toughness == t;
+        }
+        if (PowerToughnessWith.Match(d) is not { Success: true } with) return null;
+        var power = with.Groups[1].Value == "power";
+        var n = int.Parse(with.Groups[2].Value);
+        var less = with.Groups[3].Value == "less";
+        return c => PowerAndToughness(c) is { } pt
+            && (power ? pt.Power : pt.Toughness) is var v && (less ? v <= n : v >= n);
+    }
+
+    private static (int Power, int Toughness)? PowerAndToughness(ICard c) => c switch
+    {
+        Permanent { ActiveEffects: { } fx } p when fx.Compute(p) is Majik.Core.Effects.CreatureCharacteristics cc => (cc.Power, cc.Toughness),
+        Creature cr => (cr.Power, cr.Toughness),
+        _ => null,
+    };
 
     private static bool HasCardType(ICard c, CardType t) => t switch
     {

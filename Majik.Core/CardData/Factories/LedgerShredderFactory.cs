@@ -137,7 +137,7 @@ public static class LedgerShredderFactory
                     return;
                 }
 
-                var agent = ctx.Agent ?? AgentRegistry.Get(owner);
+                var agent = ctx.AgentFor(owner);
                 Majik.Core.Keywords.SurveilAction.SurveilDecision decision;
                 if (agent != null)
                 {

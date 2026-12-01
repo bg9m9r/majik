@@ -45,6 +45,13 @@ public static class ProwessFactory
     /// other service (a throwaway one a factory made when it had no live
     /// service) pumps nothing the game reads (#3871).
     /// </summary>
+    /// <summary>#4148 — a simulated copy's prowess trigger pumps on the copy's layers service.</summary>
+    internal static void CarryOver(TriggeredAbility original, TriggeredAbility copy, Majik.Core.Simulation.SimRebinder rebinder)
+    {
+        if (BoundServices.TryGetValue(original, out var bound))
+            BoundServices.AddOrUpdate(copy, (ContinuousEffectsService)rebinder.Rebind(bound)!);
+    }
+
     public static bool PumpsOn(TriggeredAbility trigger, ContinuousEffectsService effects) =>
         BoundServices.TryGetValue(trigger, out var bound) && ReferenceEquals(bound, effects);
 

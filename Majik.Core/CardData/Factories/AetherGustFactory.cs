@@ -115,9 +115,9 @@ public static class AetherGustFactory
             {
                 var agent = agentSelector(pl);
                 if (agent == null) return false;
-                return agent.ChooseYesNoAsync(
+                return agent.ChooseOptionalAsync(
                     "Put the target on the top of its owner's library? (No = bottom)",
-                    BotIntent.None).GetAwaiter().GetResult();
+                    BotIntent.None, CardName).GetAwaiter().GetResult();
             };
         }
 

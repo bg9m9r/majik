@@ -111,7 +111,7 @@ public static class ExpressiveIterationFactory
         var peeked = ScryAction.Peek(caster, LookAtCount).ToList();
         if (peeked.Count == 0) return;
 
-        agent = ctx.Agent ?? agent ?? AgentRegistry.Get(caster);
+        agent = ctx.AgentFor(caster) ?? agent;
 
         // ── Slot 1: one card → hand ──────────────────────────────────────
         ICard pickForHand;

@@ -94,7 +94,7 @@ public sealed class BoardWipesInAGameTests
         shielded.IsTapped.Should().BeTrue("regeneration taps it (CR 701.15b)");
     }
 
-    [Fact(Skip = "Not playable until #3538: its template drops the cleave cost (#4156)")]
+    [Fact(Skip = "Not playable until #4237: its template drops the cleave cost (#4156)")]
     public async Task DestroyAll_PathOfPeril_TakesOnlyManaValueTwoOrLess_OnBothSides()
     {
         var (_, alice, bob) = await CastWithBoth("Path of Peril", ["Grizzly Bears", "Hill Giant"]);

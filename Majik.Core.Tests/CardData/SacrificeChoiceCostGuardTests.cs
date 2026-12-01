@@ -39,8 +39,6 @@ public sealed class SacrificeChoiceCostGuardTests
         ["SacrificeNNonlandPermanentsCost"] = "sacrifices N chosen permanents; asks nothing yet (#4015)",
         ["SacrificeTwoArtifactsCost"] = "sacrifices two chosen artifacts; asks nothing yet (#4015)",
         ["SacrificeTwoFoodsCost"] = "sacrifices two chosen Foods; asks nothing yet (#4015)",
-        ["SacrificeCreatureOrDiscardCardAdditionalCost"] = "a sacrifice-or-discard choice; the 'or' is not asked yet (#4015)",
-        ["SacrificeAnArtifactOrDiscardCardAdditionalCost"] = "a sacrifice-or-discard choice; the 'or' is not asked yet (#4015)",
         ["SacrificeCreatureOrPayManaAdditionalCost"] = "a sacrifice-or-pay choice; the 'or' is not asked yet (#4015)",
         ["SacrificeNontokenBlueCreatureAlternativeCost"] = "an alternative cost; asks nothing yet (#4015)",
         ["SacrificeNontokenGreenCreatureAlternativeCost"] = "an alternative cost; asks nothing yet (#4015)",
@@ -97,7 +95,6 @@ public sealed class SacrificeChoiceCostGuardTests
         ["Sai, Master Thopterist"] = "#4015: sacrifices two artifacts; multi-permanent costs do not ask yet",
         ["Ifnir Deadlands"] = "#4021: the printed Desert-sacrifice ability is not built",
         ["Shefet Dunes"] = "#4021: the printed Desert-sacrifice ability is not built",
-        ["Scavenger Grounds"] = "#4021: the printed Desert-sacrifice ability is not built",
         ["Lonis, Cryptozoologist"] = "#4021: the printed Clue-sacrifice ability is not built",
         // World Breaker left with #4156: its graveyard ability is not run
         // (#4021), so it is not playable and not implemented.

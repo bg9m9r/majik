@@ -86,6 +86,14 @@ public static class CreatureTypes
 
     internal static void Track(ICard card, CreatureTypeChoice choice) => _choices.AddOrUpdate(card, choice);
 
+    /// <summary>#4148 — a simulated copy of <paramref name="original"/> sees its
+    /// chosen type: the copy's own choice object (rebound to the copy's card).</summary>
+    internal static void CarryOver(Card original, Card copy, Majik.Core.Simulation.SimRebinder rebinder)
+    {
+        if (_choices.TryGetValue(original, out var choice))
+            _choices.AddOrUpdate(copy, (CreatureTypeChoice)rebinder.Rebind(choice)!);
+    }
+
     /// <summary>
     /// Every creature type printed in the card pool: the subtypes on the type
     /// line of each creature or kindred card. Read from the card data, not from
@@ -222,7 +230,9 @@ public sealed class ChooseCreatureTypeReplacement : IReplacementEffect<ZoneMoveI
     {
         _choice.Clear();
         var chooser = intent.Controller ?? _card.Owner;
-        var agent = ctx.Agent ?? (chooser is null ? null : AgentRegistry.Get(chooser));
+        // The entering permanent's controller chooses (CR 614.12), even when
+        // the move resolves in another player's context (#4195).
+        var agent = chooser is null ? null : ctx.AgentFor(chooser);
         if (chooser is null || agent is null)
         {
             _zones?.ReportChoiceSkipped(_card, this);

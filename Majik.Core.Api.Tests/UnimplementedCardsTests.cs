@@ -30,7 +30,7 @@ public class UnimplementedCardsTests
         "Night's Whisper",      // PartialTemplateBinds (b): a factory, bound in part
         "Faithless Looting",    // PartialTemplateBinds (c): a built-in deck card, bound in part
         "Territorial Kavu",     // UnimplementedCards.Lines (#4161)
-        "Utopia Sprawl",        // an Aura (#3851)
+        "Utopia Sprawl",        // an Aura (#4191)
         "Abzan Kin-Guard",      // a vanilla shell with no factory
     ];
 
@@ -208,15 +208,15 @@ public class UnimplementedCardsTests
         // PartialTemplateBinds (c): spells bound with part of their text dropped.
         ["Ancient Stirrings"] = 3941, ["Damnation"] = 3939,
         ["Expressive Iteration"] = 3942, ["Faithful Mending"] = 3936, ["Faithless Looting"] = 3936,
-        ["Galvanic Blast"] = 3991, ["Glimpse the Impossible"] = 3943, ["Kozilek's Return"] = 3944,
-        ["Manamorphose"] = 3945, ["March of Wretched Sorrow"] = 3991,
-        ["Molten Rain"] = 3991, ["Soul Spike"] = 3991, ["Stock Up"] = 3941, ["Supreme Verdict"] = 3938,
-        ["Tear Asunder"] = 3946, ["Thraben Charm"] = 3991, ["Veil of Summer"] = 3947, ["Wrath of God"] = 3939,
+        ["Galvanic Blast"] = 4232, ["Glimpse the Impossible"] = 3943, ["Kozilek's Return"] = 3944,
+        ["Manamorphose"] = 3945, ["March of Wretched Sorrow"] = 4236,
+        ["Molten Rain"] = 4237, ["Soul Spike"] = 4236, ["Stock Up"] = 3941, ["Supreme Verdict"] = 3938,
+        ["Tear Asunder"] = 3946, ["Thraben Charm"] = 4233, ["Veil of Summer"] = 3947, ["Wrath of God"] = 3939,
         // UnimplementedCards.Lines.
         ["Allosaurus Rider"] = 4161, ["Krang, Master Mind"] = 4161,
         ["Nishoba Brawler"] = 4161, ["Territorial Kavu"] = 4161, ["World Breaker"] = 4021,
         // Auras are not attached when cast.
-        ["Utopia Sprawl"] = 3851,
+        ["Utopia Sprawl"] = 4191,
         // UnsupportedSpells and split cards with no half supported: no rules at all (#3617).
         ["All Is Dust"] = 3617, ["Consult the Star Charts"] = 3617, ["Desperate Ritual"] = 3617,
         ["Irencrag Feat"] = 3617, ["Past in Flames"] = 3617, ["Reckless Impulse"] = 3617,
@@ -258,6 +258,8 @@ public class UnimplementedCardsTests
         "Mishra's Bauble",       // the draw is at the next upkeep, after the one-turn position
         "Mistrise Village",      // "can't be countered" on the next spell: no change visible
         "Ranger-Captain of Eos", // "can't cast noncreature spells this turn": no change visible
+        "Spymaster's Vault",     // connives X = creatures that died this turn: none did in the position (#4104)
+        "Ugin's Labyrinth",      // returns the imprinted card: nothing imprinted in the position (#4104)
         "Welding Jar",           // a regeneration shield: no change visible
     ];
 

@@ -70,7 +70,7 @@ public sealed class SacrificePermanentsAdditionalCost : IAdditionalCost, ISacrif
 
 /// <summary>"Exile a creature card from your graveyard", "exile an instant or
 /// sorcery card from your graveyard" (CR 601.2h).</summary>
-public sealed class ExileGraveyardCardsAdditionalCost : IAdditionalCost
+public sealed class ExileGraveyardCardsAdditionalCost : IAdditionalCost, IChooseCardsCost
 {
     private readonly Func<ICard, bool> _eligible;
     private readonly List<ICard> _exiled = new();
@@ -87,6 +87,20 @@ public sealed class ExileGraveyardCardsAdditionalCost : IAdditionalCost
     public string Description { get; }
     public IReadOnlyList<ICard> Exiled => _exiled;
 
+    public int CardCount => Count;
+
+    public BotIntent ChoiceIntent => BotIntent.GraveyardExileCost;
+
+    /// <summary>The cards the player chose (CR 601.2h).</summary>
+    public IReadOnlyList<ICard>? ChosenCards { get; private set; }
+
+    public void ChooseCards(IReadOnlyList<ICard>? chosen) => ChosenCards = chosen;
+
+    public IReadOnlyList<ICard> EligibleCards(Player player) =>
+        player == null
+            ? Array.Empty<ICard>()
+            : Majik.Core.Players.Agents.GraveyardExileCostPolicy.LeastValuableFirst(Eligible(player, null));
+
     private List<ICard> Eligible(Player caster, ICard? spell) =>
         caster.Zones.Graveyard.GetCards().Where(c => !ReferenceEquals(c, spell) && _eligible(c)).ToList();
 
@@ -98,7 +112,8 @@ public sealed class ExileGraveyardCardsAdditionalCost : IAdditionalCost
     public bool Pay(Player caster)
     {
         if (!CanPay(caster)) return false;
-        foreach (var card in Eligible(caster, null).Take(Count))
+        // CR 601.2h — exactly the cards the player chose (ChosenCards.Resolve).
+        foreach (var card in Majik.Core.Costs.ChosenCards.Resolve(this, caster).ToList())
         {
             caster.Zones.Graveyard.RemoveCard(card);
             caster.Zones.Exile.AddCard(card); // the zone funnel sets the zone
@@ -168,7 +183,7 @@ public sealed class BeholdAdditionalCost : IAdditionalCost
 }
 
 /// <summary>"Discard a land card" (CR 701.9).</summary>
-public sealed class DiscardTypedCardAdditionalCost : IAdditionalCost
+public sealed class DiscardTypedCardAdditionalCost : IAdditionalCost, IChooseCardToDiscardCost
 {
     private readonly CardType _type;
 
@@ -179,7 +194,14 @@ public sealed class DiscardTypedCardAdditionalCost : IAdditionalCost
     }
 
     public string Description { get; }
+
+    /// <summary>The card the player chose (CR 601.2h).</summary>
+    public ICard? Target { get; set; }
+
     public ICard? Discarded { get; private set; }
+
+    public IReadOnlyList<ICard> EligibleDiscards(Player player) =>
+        player == null ? Array.Empty<ICard>() : player.Zones.Hand.GetCards().Where(c => c.HasType(_type)).ToList();
 
     public bool CanPay(Player caster) => CanPayToCast(caster, null);
 
@@ -188,12 +210,16 @@ public sealed class DiscardTypedCardAdditionalCost : IAdditionalCost
 
     public bool Pay(Player caster)
     {
-        if (caster == null) return false;
-        var pick = caster.Zones.Hand.GetCards().FirstOrDefault(c => c.HasType(_type));
+        var pick = ChosenDiscard.DiscardChosen(this, caster);
         if (pick == null) return false;
-        Majik.Core.Primitives.Fx.DiscardCard(caster, pick, wasCost: true);
         Discarded = pick;
         return true;
+    }
+
+    void ICost.Pay(Player player)
+    {
+        if (!Pay(player))
+            throw new Majik.Core.Domain.Exceptions.InvalidPlayerActionException($"Cannot pay {Description}.");
     }
 }
 

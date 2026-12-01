@@ -1517,6 +1517,7 @@ public static class CardDefRuntime
             DamageAndTapEachFlyerOpponentsControlEffectDef flyers =>
                 BuildDamageAndTapEachFlyerOpponentsControlEffect(flyers, card),
             GainLifeSelfEffectDef gain => BuildGainLifeSelfEffect(gain, card, controller),
+            GainEnergySelfEffectDef energy => BuildGainEnergySelfEffect(energy, card, controller),
             LoseLifeSelfEffectDef loseSelf => BuildLoseLifeSelfEffect(loseSelf, card, controller),
             LoseLifeTargetEffectDef lose => BuildLoseLifeTargetEffect(lose, card, targetRequestIndex),
             LoseLifeEachOpponentEffectDef loseEach => BuildLoseLifeEachOpponentEffect(loseEach, card),
@@ -1818,6 +1819,16 @@ public static class CardDefRuntime
             () => controller.GainLife(amount));
     }
 
+    private static IEffect BuildGainEnergySelfEffect(GainEnergySelfEffectDef def, ICard card, Player controller)
+    {
+        // CR 107.14, 122.1 — "you get {E}": the ability's controller (read live,
+        // CR 109.5) gets that many energy counters.
+        var amount = def.Amount;
+        return new Effect(
+            $"{card.Name}: get {amount} energy",
+            () => (card.Controller ?? controller).GainEnergy(amount));
+    }
+
     private static IEffect BuildLoseLifeSelfEffect(LoseLifeSelfEffectDef def, ICard card, Player controller)
     {
         // CR 119.3 — untargeted "you lose N life". Routes through the shared
@@ -1953,7 +1964,7 @@ public static class CardDefRuntime
                     .ToList();
 
                 ICard? pick;
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 if (agent != null)
                 {
                     // Genuinely prompt — even with empty eligible so the player
@@ -2205,7 +2216,7 @@ public static class CardDefRuntime
                     await Majik.Core.Keywords.ExploreAction.ExploreAsync(
                         creature: explorer,
                         controller: explorerController,
-                        agent: ctx.Agent ?? AgentRegistry.Get(explorerController),
+                        agent: ctx.AgentFor(explorerController),
                         game: ctx.Game,
                         replacements: null,
                         eventBus: null,
@@ -2251,7 +2262,7 @@ public static class CardDefRuntime
                 await Majik.Core.Keywords.ExploreAction.ExploreAsync(
                     creature: target,
                     controller: controller,
-                    agent: ctx.Agent ?? AgentRegistry.Get(controller),
+                    agent: ctx.AgentFor(controller),
                     game: ctx.Game,
                     replacements: null,
                     eventBus: null,
@@ -3128,7 +3139,7 @@ public static class CardDefRuntime
 
                 // PLAN 01 (Slice D) — prompt the live agent off the resolution
                 // context; fall back to the registry, then all-to-bottom.
-                var agent = ctx.Agent ?? Majik.Core.Players.Agents.AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 Majik.Core.Keywords.ScryAction.ScryDecision decision;
                 if (agent != null)
                 {
@@ -3157,7 +3168,7 @@ public static class CardDefRuntime
 
                 // PLAN 01 (Slice D) — prompt the live agent off the resolution
                 // context; fall back to the registry, then all-to-graveyard.
-                var agent = ctx.Agent ?? Majik.Core.Players.Agents.AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 Majik.Core.Keywords.SurveilAction.SurveilDecision decision;
                 if (agent != null)
                 {

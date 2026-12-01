@@ -24,9 +24,8 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Majik.Core.Combat.CombatAbilities"/>. <see cref="Majik.Core.Combat.BlockLegality.CanBlock"/>
 ///   walks the attacker's <see cref="Creature.ActiveEffects"/> and rejects
 ///   any blocker the predicate excludes.
-/// - <b>Battle cry (CR 702.92)</b>: not yet wired. The keyword marker is
-///   attached so <c>ICard.Abilities</c> still reflects the printed line; the
-///   per-attacker +1/+1 pump is a future PR.
+/// - <b>Battle cry (CR 702.91a)</b>: <see cref="BattleCry.AddTo"/> — each other
+///   attacking creature gets +1/+0 until end of turn.
 ///
 /// ## Wiring overloads
 ///
@@ -42,7 +41,7 @@ namespace Majik.Core.CardData.Factories;
 public static class SignalPestFactory
 {
     public const string CardName = "Signal Pest";
-    public const string PrintedManaCost = "{R}";
+    public const string PrintedManaCost = "{1}";
     public const int Power = 0;
     public const int Toughness = 1;
 
@@ -77,10 +76,8 @@ public static class SignalPestFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        // CR 702.92 — Battle cry keyword marker. Per-attacker +1/+1 pump is
-        // a future PR; the marker is still attached so ICard.Abilities
-        // reflects the printed line and Scryfall keyword parsing matches.
-        card.AddAbility(new KeywordAbility("Battle cry", card, owner));
+        // CR 702.91a — Battle cry: each other attacking creature +1/+0 (#4218).
+        BattleCry.AddTo(card, owner);
 
         if (effects != null)
         {

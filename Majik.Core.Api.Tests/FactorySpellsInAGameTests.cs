@@ -195,13 +195,16 @@ public partial class FactorySpellsInAGameTests
         foreach (var (p, s) in new[] { (t.Alice, alice), (t.Bob, bob) })
         {
             var library = (Zone)p.Zones.Library;
+            var placed = new HashSet<ICard>();
             foreach (var name in s.LibraryTop.Reverse())
             {
-                var c = p.Zones.Library.GetCards().FirstOrDefault(x => x.Name == name)
+                // A name given twice is two cards: skip one already placed.
+                var c = p.Zones.Library.GetCards().FirstOrDefault(x => x.Name == name && !placed.Contains(x))
                     ?? p.Zones.Hand.GetCards().First(x => x.Name == name);
                 p.Zones.GetZone(c.Zone).RemoveCard(c);
                 library.InsertCardAt(0, c);
                 c.SetZone(ZoneType.Library);
+                placed.Add(c);
             }
         }
     }
@@ -352,7 +355,15 @@ public partial class FactorySpellsInAGameTests
                 answer = new ChooseLibraryPickCommand(pick?.InstanceId);
             }
             else if (Expects(nameof(ChooseFromRevealedCommand)))
-                answer = new ChooseFromRevealedCommand(p.RevealView?.EligibleInstanceIds.FirstOrDefault() is { } id && id != Guid.Empty ? id : null);
+            {
+                // The seat's pick among the eligible revealed cards, else the first eligible one.
+                var view = p.RevealView;
+                Guid? pick = view?.Revealed.FirstOrDefault(c => view.EligibleInstanceIds.Contains(c.InstanceId) && seat.Picks.Contains(c.Name))?.InstanceId
+                    ?? view?.Revealed.FirstOrDefault(c => view.EligibleInstanceIds.Contains(c.InstanceId))?.InstanceId;
+                answer = new ChooseFromRevealedCommand(seat.DeclineChoices ? null : pick);
+            }
+            else if (Expects(nameof(ChooseScryCommand)))
+                answer = new ChooseScryCommand(Array.Empty<Guid>(), (p.ScryView ?? Array.Empty<Majik.Core.Api.Dtos.CardSnapshotDto>()).Select(c => c.InstanceId).ToList());
             else if (Expects(nameof(OrderTriggersCommand)))
                 answer = new OrderTriggersCommand(p.TriggerOptions!.Select(o => o.TriggerId).ToList());
             // #4125 — a combat damage division: the engine's suggestion.

@@ -137,7 +137,9 @@ public static class DeckCardBuilder
         // a factory that declares Create(CardBuildContext) builds its card
         // against the game's live services and is authoritative for it. The
         // oracle binders run only as the dedupe-guarded additive overlay.
-        if (routeThroughNamedFactories && services != null)
+        if (routeThroughNamedFactories && services != null
+            // A test that builds a land from its text (LandsBuiltByDefinition.BuildFromTextFor).
+            && !(shell.HasType(Majik.Core.Cards.Types.CardType.Land) && LandsBuiltByDefinition.IsBuiltFromTextForATest(shell.Name)))
         {
             var contextEntity = cardRepo?.GetByName(shell.Name);
             var replacementsBefore = services.Replacements.Count;
@@ -194,6 +196,7 @@ public static class DeckCardBuilder
                 }
                 if (frontEntity != null)
                 {
+                    PrintedCharacteristics.Apply(mdfcBuilt, frontEntity);
                     if (mdfcBuilt is Majik.Core.Cards.Card mdfcConcrete)
                     {
                         var colors = Majik.Core.Cards.CardColors.ParseScryfallColors(frontEntity.Colors);
@@ -206,7 +209,10 @@ public static class DeckCardBuilder
         }
 
         if (routeThroughNamedFactories
-            && !shell.HasType(Majik.Core.Cards.Types.CardType.Land)
+            // #3981 — a land is built from its text by the binder chain below,
+            // unless its text alone would leave a printed line unbound: then its
+            // definition builds it (LandsBuiltByDefinition).
+            && (!shell.HasType(Majik.Core.Cards.Types.CardType.Land) || LandsBuiltByDefinition.Contains(shell.Name))
             && Majik.Core.CardData.Factories.ImplementedCardNames.HasRealFactory(shell.Name))
         {
             // APPROACH B — instance swap. Build the card through its factory
@@ -276,6 +282,10 @@ public static class DeckCardBuilder
         }
 
         if (entity == null) return built;
+
+        // #3840 — the card data's printed cost, types, P/T and loyalty win over
+        // the ones the factory typed (CR 202.1, 205, 208, 306.5b).
+        PrintedCharacteristics.Apply(built, entity);
 
         // Re-apply the color indicator the shell loader stamped (CR 202.2c) —
         // the factory may not. SetColorIndicator is idempotent; the union with

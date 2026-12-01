@@ -241,9 +241,9 @@ public static class FactOrFictionFactory
         // The default heuristic returns true (take pile A); smart / remote
         // agents override to pick the better pile.
         var takePileA = casterAgent
-            .ChooseYesNoAsync(
+            .ChooseOptionalAsync(
                 $"Put pile A ({pileA.Count} cards) into your hand? (No = pile B into hand instead)",
-                Majik.Core.Cards.BotIntent.CardAdvantage)
+                Majik.Core.Cards.BotIntent.CardAdvantage, CardName)
             .GetAwaiter().GetResult();
 
         return takePileA ? pileA : pileB;

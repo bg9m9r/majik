@@ -64,7 +64,7 @@ namespace Majik.Core.CardData.Factories;
 public static class AtarkaWorldRenderFactory
 {
     public const string CardName = "Atarka, World Render";
-    public const string PrintedManaCost = "{5}{R}{R}";
+    public const string PrintedManaCost = "{5}{R}{G}";
     public const int Power = 6;
     public const int Toughness = 4;
 
@@ -95,6 +95,9 @@ public static class AtarkaWorldRenderFactory
         TriggerManager? triggers,
         Func<IReadOnlyList<Creature>>? attackingCreaturesSource)
     {
+        // #4218 — attackers are read from the game's combat as the trigger
+        // resolves (CR 508.1); the dispatcher builds the card with no source.
+        attackingCreaturesSource ??= Majik.Core.Combat.LiveCombat.AttackingCreatures;
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Creature(

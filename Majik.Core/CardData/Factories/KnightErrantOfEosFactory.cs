@@ -86,7 +86,7 @@ namespace Majik.Core.CardData.Factories;
 public static class KnightErrantOfEosFactory
 {
     public const string CardName = "Knight-Errant of Eos";
-    public const string PrintedManaCost = "{3}{G}{W}";
+    public const string PrintedManaCost = "{4}{W}";
     public const int Power = 4;
     public const int Toughness = 4;
     public const int PeekCount = 6;
@@ -189,7 +189,7 @@ public static class KnightErrantOfEosFactory
             .ToList();
 
         var picks = new List<ICard>(MaxPicks);
-        var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
 
         // Up to MaxPicks sequential prompts. "Up to two" — the agent may
         // decline at any iteration by returning null; once eligible is

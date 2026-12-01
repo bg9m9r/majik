@@ -107,6 +107,13 @@ public sealed class CombatMembershipRegistry
     /// <summary>Snapshot of the creatures currently attacking or blocking
     /// (de-duplicated by reference). Used by candidate gatherers to offer only
     /// legal targets (CR 601.2c).</summary>
+    /// <summary>#4218 — the declared attackers of the current combat (CR 508.1),
+    /// still in combat (CR 506.4).</summary>
+    public IReadOnlyList<Permanent> Attacking()
+    {
+        lock (_lock) { return _attacking.ToList(); }
+    }
+
     public IReadOnlyList<Permanent> AttackingOrBlocking()
     {
         lock (_lock)

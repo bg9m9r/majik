@@ -36,19 +36,72 @@ public static partial class PartialTemplateBinds
     public static IReadOnlyDictionary<string, PartialBind> BuiltInDeckCards => BuiltInDeck;
 
     /// <summary>
-    /// #3991 (which absorbed #3956) — the item of the damage spells whose
-    /// factory builder deals its damage around the replacement bus, with no
-    /// source. They keep the template that binds part of their text (its
-    /// damage goes through the bus) instead of their adapted builder, until
-    /// all noncombat damage does too.
+    /// #3991 (closed; it absorbed #3956) — the damage spells whose factory
+    /// builder dealt its damage around the replacement bus, with no source.
+    /// They keep the template that binds part of their text (its damage goes
+    /// through the bus) instead of their adapted builder. Listed by name: each
+    /// entry's item is the open class its dropped text belongs to (#4156).
     /// </summary>
-    public const int FactoryDamageBypassesTheBus = 3991;
+    private static readonly HashSet<string> KeepTemplate = new(StringComparer.Ordinal)
+    {
+        @"Atarka's Command",
+        @"Brimstone Volley",
+        @"Burst Lightning",
+        @"Cathartic Pyre",
+        @"Char",
+        @"Collective Defiance",
+        @"Defibrillating Current",
+        @"Electrickery",
+        @"Elspeth's Smite",
+        @"Fiery Impulse",
+        @"Galvanize",
+        @"Heated Debate",
+        @"Igneous Inspiration",
+        @"Incinerate",
+        @"Jeskai Charm",
+        @"Lava Axe",
+        @"Lava Coil",
+        @"Magma Spray",
+        @"Magmatic Sinkhole",
+        @"Mizzium Mortars",
+        @"Needle Drop",
+        @"Pillar of Flame",
+        @"Play with Fire",
+        @"Reckless Rage",
+        @"Rending Volley",
+        @"Rift Bolt",
+        @"Rip Apart",
+        @"Roast",
+        @"Roil Eruption",
+        @"Scorching Dragonfire",
+        @"Searing Blood",
+        @"Slick Sequence",
+        @"Sunlance",
+        @"Surge of Salvation",
+        @"Torch the Tower",
+        @"Unholy Heat",
+        @"Voltage Surge",
+        @"Wildfire Howl",
+        @"Witchstalker Frenzy",
+        @"Galvanic Blast",
+        @"Lava Dart",
+        @"March of Wretched Sorrow",
+        @"Molten Rain",
+        @"Soul Spike",
+        @"Thraben Charm",
+    };
+
+    /// <summary>The spells that keep their partial template over their factory's adapted builder (#3991).</summary>
+    public static IReadOnlySet<string> KeepingTheirTemplate => KeepTemplate;
 
     /// <summary>Whether <paramref name="name"/> keeps its partial template over its factory's adapted builder (#3991).</summary>
     public static bool KeepsItsTemplate(string? name) =>
-        name is not null
-        && (Implemented.TryGetValue(name, out var b) || BuiltInDeck.TryGetValue(name, out b))
-        && b.Issue == FactoryDamageBypassesTheBus;
+        name is not null && KeepTemplate.Contains(name)
+        && (Implemented.ContainsKey(name) || BuiltInDeck.ContainsKey(name));
+
+    /// <summary>The open item a group (a) spell's refusal cites: template-only
+    /// spells bound in part (successor of the closed #3538 for its list).</summary>
+    public const int TemplateOnlyBoundInPart = 4229;
 
     /// <summary>Why a listed spell is a partial implementation; null when it is not listed.</summary>
     public static string? Reason(string? name)
@@ -58,6 +111,6 @@ public static partial class PartialTemplateBinds
         if (UnchargedAdditionalCosts.Reason(name) is { } uncharged) return uncharged;
         if (Implemented.TryGetValue(name, out var b) || BuiltInDeck.TryGetValue(name, out b))
             return $"bound by a template that drops \"{b.DroppedText}\" (#{b.Issue})";
-        return UnimplementedNames.Contains(name) ? "bound by a template that drops part of its text (#3538)" : null;
+        return UnimplementedNames.Contains(name) ? $"bound by a template that drops part of its text (#{TemplateOnlyBoundInPart})" : null;
     }
 }

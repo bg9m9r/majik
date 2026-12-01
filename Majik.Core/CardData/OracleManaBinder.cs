@@ -513,8 +513,43 @@ public static class OracleManaBinder
         // picks the first that produces the needed colour.)
         foreach (var cost in ParseTapManaCosts(text))
         {
-            card.AddAbility(new ManaAbility(card, controller, cost));
+            // "Activate only if you control a Swamp or a Forest." (the Verges,
+            // Nimbus Maze; CR 602.5b): the mana ability of that line is
+            // activatable only while its controller controls a permanent of
+            // one of the named types.
+            var condition = ControlledTypeConditionFor(text, cost);
+            card.AddAbility(condition is null
+                ? new ManaAbility(card, controller, cost)
+                : new ManaAbility(card, controller, cost,
+                    () => card is Permanent { IsTapped: false } && condition(card.Controller ?? controller)));
         }
+    }
+
+    // "{T}: Add {B}. Activate only if you control a Swamp or a Forest." — the
+    // mana a line adds and the (one or two) types it requires.
+    private static readonly Regex ControlledTypeManaCondition = new(
+        @"\{T\}\s*:\s*Add\s+((?:\{[WUBRGC]\})+)\.\s*Activate only if you control an? (\w+)(?: or an? (\w+))?\.",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// The activation condition printed on the mana line of
+    /// <paramref name="text"/> that adds <paramref name="cost"/>, as a check of
+    /// the controller's battlefield; null when that line has none.
+    /// </summary>
+    internal static Func<Player, bool>? ControlledTypeConditionFor(string text, ManaCost cost)
+    {
+        foreach (Match m in ControlledTypeManaCondition.Matches(text))
+        {
+            var adds = ManaCost.Parse(m.Groups[1].Value.Replace("{", "").Replace("}", ""));
+            if (!adds.Equals(cost)) continue;
+            var types = new[] { m.Groups[2], m.Groups[3] }
+                .Where(g => g.Success)
+                .Select(g => Enum.TryParse<CardSubtype>(g.Value, ignoreCase: true, out var t) ? t : (CardSubtype?)null)
+                .ToList();
+            if (types.Any(t => t is null)) continue; // a type the engine does not know: leave the line as printed-only
+            return p => p.Zones.Battlefield.GetCards().Any(c => types.Any(t => c.HasSubtype(t!.Value)));
+        }
+        return null;
     }
 
     /// <summary>

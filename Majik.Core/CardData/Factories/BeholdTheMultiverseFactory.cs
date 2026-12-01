@@ -126,7 +126,7 @@ public static class BeholdTheMultiverseFactory
                 var peeked = ScryAction.Peek(caster, ScryAmount);
                 if (peeked.Count > 0)
                 {
-                    var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+                    var agent = ctx.AgentFor(caster);
                     ScryAction.ScryDecision decision;
                     if (agent != null)
                     {

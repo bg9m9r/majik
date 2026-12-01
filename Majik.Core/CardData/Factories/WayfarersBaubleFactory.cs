@@ -167,7 +167,7 @@ public static class WayfarersBaubleFactory
             return;
         }
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(player);
+        var agent = ctx.AgentFor(player);
         ICard? pick = agent != null
             ? await agent.ChooseLibraryPickAsync(ctx.Game, candidates, "basic land card")
                 .ConfigureAwait(false)

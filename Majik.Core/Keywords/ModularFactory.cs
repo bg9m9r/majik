@@ -38,26 +38,32 @@ namespace Majik.Core.Keywords;
 ///    <see cref="MarkEntersWithCounters"/> (shape-only-test fallback —
 ///    mirrors the Arcbound Ravager v1 posture).
 ///
-/// 3. CR 702.43b — "When this creature dies, you may put a +1/+1 counter on
+/// 3. CR 702.43a — "When this creature dies, you may put a +1/+1 counter on
 ///    target artifact creature for each +1/+1 counter on this creature."
-///    Implemented as a <see cref="TriggeredAbility"/> firing on the source's
-///    Battlefield → Graveyard transition (via <see cref="Triggers.OnDies"/>).
-///    The counter total is snapshot-read off the dying permanent's
-///    <see cref="Permanent.Counters"/> bag at resolution time — the bag is
-///    NOT cleared on zone-move (Undying-shape), so the death-side count
-///    accurately reflects what the creature had when it left the battlefield.
-///    Bestowal target is picked deterministically (v1) — first artifact
-///    creature on the controller's battlefield other than the source.
-///    The "you may" rider consults <see cref="IPlayerAgent.ChooseYesNoAsync"/>
-///    with <see cref="BotIntent.CardAdvantage"/>; agent-less callers
-///    auto-accept (legacy posture). When the bag total is 0 OR no legal
-///    target exists, the trigger resolves as a no-op.
+///    A <see cref="TriggeredAbility"/> firing on the source's death
+///    (<see cref="Triggers.OnDies"/>):
+///    <list type="bullet">
+///    <item>"target artifact creature" (any player's) is a target request,
+///    chosen as the ability is put on the stack (CR 603.3d). With no legal
+///    target CR 603.3d removes the ability from the stack; the engine does
+///    not do that for every trigger yet (a class item is filed).</item>
+///    <item>"you may" is the ability's <see cref="OptionalTriggerPrompt"/>
+///    (CR 603.5): its controller is asked as it resolves; no does
+///    nothing.</item>
+///    <item>The counters are read off the dying card (the bag survives the
+///    move to the graveyard), taken off it, and put on the target through the
+///    resolving game's replacements and event bus (#4187), so Hardened Scales
+///    applies and "whenever counters are put on" triggers see it.</item>
+///    </list>
 ///
 /// Activated abilities like Arcbound Ravager's "Sacrifice an artifact: +1/+1
 /// counter" are NOT part of Modular — those stay on the per-card factory.
 /// </summary>
 public static class ModularFactory
 {
+    /// <summary>The "you may" question of the death trigger (CR 603.5).</summary>
+    public const string MayQuestion = "Put its +1/+1 counters on target artifact creature?";
+
     /// <summary>
     /// Wire Modular N on <paramref name="source"/>: attach the keyword marker,
     /// register the ETB +1/+1-counter replacement against
@@ -71,27 +77,21 @@ public static class ModularFactory
     /// responsible for the printed type line).</param>
     /// <param name="n">Modular N — the printed value.</param>
     /// <param name="effects">Optional ContinuousEffectsService; reserved for
-    /// future Modular-layer wiring (e.g. Modular tokens, replacement-aware
-    /// pump). Currently unused — the death body reads the counter bag
-    /// directly. Accepting the param now matches the Undying-family signature
-    /// shape and avoids a churn rev later.</param>
+    /// future Modular-layer wiring. Currently unused.</param>
     /// <param name="replacements">ReplacementBus to register the ETB
     /// +1/+1-counter replacement against (CR 614.1d). May be null — no
     /// replacement is registered; callers can stamp counters manually via
-    /// <see cref="MarkEntersWithCounters"/>.</param>
+    /// <see cref="MarkEntersWithCounters"/>. The death trigger uses the
+    /// resolving game's bus, this one only outside a game.</param>
     /// <param name="triggers">TriggerManager for the death trigger. May be
-    /// null — the trigger is still attached to the card shape so dispatcher
-    /// / structural tests can observe it.</param>
-    /// <param name="agent">Optional IPlayerAgent for the "you may" prompt
-    /// (CR 117.x / 605.1). When null, the may-rider auto-accepts (legacy
-    /// posture used by every factory before ChooseYesNoAsync shipped).</param>
+    /// null — the trigger is still attached to the card, and a game binds it
+    /// on the card's first zone move.</param>
     public static TriggeredAbility Build(
         Permanent source,
         int n,
         ContinuousEffectsService? effects,
         ReplacementBus? replacements,
-        TriggerManager? triggers,
-        IPlayerAgent? agent = null)
+        TriggerManager? triggers)
     {
         ArgumentNullException.ThrowIfNull(source);
         if (n < 0) throw new ArgumentOutOfRangeException(nameof(n), "Modular N must be non-negative.");
@@ -100,64 +100,41 @@ public static class ModularFactory
             ?? throw new InvalidOperationException("Modular source must have an owner.");
         var controller = source.Controller ?? owner;
 
-        // ----------------------------------------------------------------
-        // 1. Keyword marker — reminder-text shape ("Modular 1" / "Modular 2"
-        //    / etc.) so card inspectors / tooltips / future Layer scanners
-        //    can see the keyword. Value-only; counters are wired below.
-        // ----------------------------------------------------------------
+        // 1. Keyword marker.
         source.AddAbility(new KeywordAbility($"Modular {n}", source, controller));
 
-        // ----------------------------------------------------------------
-        // 2. ETB +N +1/+1 counters (CR 702.43a / CR 614.1d).
-        //    Routed through ReplacementBus -> ZoneService -> CountersService
-        //    so Hardened Scales etc. bumps apply (PR #494).
-        // ----------------------------------------------------------------
+        // 2. ETB +N +1/+1 counters (CR 702.43a / CR 614.1d), through the
+        //    replacement bus so Hardened Scales etc. apply (PR #494).
         if (replacements != null && n > 0)
         {
             replacements.Register<ZoneMoveIntent>(
                 new EntersWithCountersReplacement(source, n));
         }
 
-        // ----------------------------------------------------------------
-        // 3. Death trigger (CR 702.43b). Snapshot the counter total BEFORE
-        //    the move semantics — the bag's value at trigger-resolution time
-        //    survives the zone-move (Undying-shape — counters live on the
-        //    card object until cleared on next ETB), so we can read it here.
-        //    Resolution: ChooseYesNoAsync(CardAdvantage) -> pick first
-        //    artifact-creature target on controller's battlefield -> remove
-        //    counters from the graveyard object -> CountersService.Add onto
-        //    the chosen target (so Hardened Scales bumps the bestowal too).
-        // ----------------------------------------------------------------
+        // 3. Death trigger (CR 702.43a): target chosen as it is put on the
+        //    stack, "you may" asked as it resolves.
         var deathEffect = new Effect(
-            $"Modular {n}: move +1/+1 counters to target artifact creature",
-            async ctx =>
+            $"Modular {n}: put its +1/+1 counters on target artifact creature",
+            ctx =>
             {
                 var counters = source.Counters.Count(CounterType.PlusOnePlusOne);
-                if (counters <= 0) return;
+                if (counters <= 0) return ValueTask.CompletedTask;
 
-                var target = FindArtifactCreatureTarget(controller, source);
-                if (target == null) return;
+                // CR 608.2b — the target must still be an artifact creature on
+                // the battlefield.
+                if (ctx.ChosenTargets.Count == 0 || ctx.ChosenTargets[0].Count == 0) return ValueTask.CompletedTask;
+                if (ctx.ChosenTargets[0][0] is not Creature target || !IsArtifactCreatureOnTheBattlefield(target, source))
+                    return ValueTask.CompletedTask;
 
-                // "You may" — CR 117.x / 605.1. Default agent posture is
-                // accept on CardAdvantage; null-agent path auto-accepts to
-                // preserve pre-prompt behaviour.
-                if (agent != null)
-                {
-                    var yes = (await agent.ChooseYesNoAsync(
-                        "Move +1/+1 counters to target artifact creature?",
-                        BotIntent.CardAdvantage).ConfigureAwait(false));
-                    if (!yes) return;
-                }
-
-                // CR 121.2 — counters left the battlefield when the source
-                // died, but they're still recorded on the card object so we
-                // can read the count. Remove them from the graveyard object
-                // (so a subsequent flicker / Undying return doesn't
-                // double-stamp) and add them to the chosen target (routed
-                // through CountersService so Hardened Scales bumps the
-                // bestowal — PR #494).
+                // CR 121.2 — the counters are still recorded on the card in the
+                // graveyard: take them off it (so a later return does not
+                // double-count) and put them on the target, in the game the
+                // ability resolves in (#4187).
                 source.Counters.Remove(CounterType.PlusOnePlusOne, counters);
-                CountersService.Add(target, CounterType.PlusOnePlusOne, counters, replacements);
+                CountersService.Add(target, CounterType.PlusOnePlusOne, counters,
+                    ResolvingGame.Replacements(ctx, replacements),
+                    ResolvingGame.EventBus(ctx, null));
+                return ValueTask.CompletedTask;
             });
 
         var deathTrigger = new TriggeredAbility(
@@ -165,7 +142,23 @@ public static class ModularFactory
             controller: controller,
             condition: Triggers.OnDies(source),
             effects: new IEffect[] { deathEffect },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard }) { KeywordName = "Modular" };
+            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard },
+            targetRequests: new[]
+            {
+                new TargetRequest(
+                    Description: "target artifact creature",
+                    MinTargets: 1,
+                    MaxTargets: 1,
+                    LegalCandidates: Array.Empty<object>(),
+                    Intent: BotIntent.Buff,
+                    CandidateGatherer: g => g.AllPlayers
+                        .SelectMany(p => p.Zones.Battlefield.GetCards())
+                        .OfType<Creature>()
+                        .Where(c => IsArtifactCreatureOnTheBattlefield(c, source))
+                        .Cast<object>()
+                        .ToList()),
+            },
+            optionalPrompt: new OptionalTriggerPrompt(MayQuestion, BotIntent.CardAdvantage)) { KeywordName = "Modular" };
 
         source.AddAbility(deathTrigger);
         triggers?.RegisterTriggeredAbility(deathTrigger);
@@ -187,20 +180,9 @@ public static class ModularFactory
         card.Counters.Add(CounterType.PlusOnePlusOne, n);
     }
 
-    /// <summary>
-    /// Find a legal Modular bestowal target — an artifact creature on
-    /// <paramref name="controller"/>'s battlefield, excluding
-    /// <paramref name="self"/>. v1 deterministic — returns the first match.
-    /// CR 702.43b's "target artifact creature" is not controller-restricted;
-    /// opponent-side scans are deferred until the engine exposes a cross-
-    /// battlefield enumerator (no <c>Player.Opponents</c> in v1 — the common
-    /// case is an Affinity / Hardened Scales deck packed with the
-    /// controller's own artifact creatures). Promotion to a full
-    /// <see cref="TargetRequest"/> prompt is the next step.
-    /// </summary>
-    private static Creature? FindArtifactCreatureTarget(Player controller, Permanent self) =>
-        controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
-            .Where(c => !ReferenceEquals(c, self) && c.HasType(CardType.Artifact))
-            .FirstOrDefault();
+    private static bool IsArtifactCreatureOnTheBattlefield(Creature c, Permanent self) =>
+        !ReferenceEquals(c, self)
+        && c.Zone == ZoneType.Battlefield
+        && c.IsEffectivelyCreature()
+        && c.HasType(CardType.Artifact);
 }

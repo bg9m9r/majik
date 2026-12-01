@@ -62,8 +62,8 @@ public class Card : ICard
     /// (CR 709.4b); otherwise the printed cost.</summary>
     public string ManaCost => _castFace?.ManaCostText ?? _splitCombinedCost?.Text ?? _printedManaCost;
 
-    private readonly string _printedManaCost;
-    private readonly ValueObjects.ManaCost _printedManaCostValue;
+    private string _printedManaCost;
+    private ValueObjects.ManaCost _printedManaCostValue;
 
     // CR 709.3a / 709.4d / 715.3b — the face this card is being cast as, set
     // by SpellCastFlow when the cast begins and cleared when the card leaves
@@ -197,6 +197,52 @@ public class Card : ICard
     }
 
     /// <summary>
+    /// #4148 — simulation pass 2d: this copy gets its own abilities (and the
+    /// costs, effects and closures inside them), bound to the copy's cards
+    /// and players, so paying a cost or resolving an effect in a simulated
+    /// game acts on the simulated game only. Every field of the copy, at every
+    /// level of the card hierarchy and in every factory's card subclass, is
+    /// rebound (<see cref="Majik.Core.Simulation.SimRebinder"/>): the copy
+    /// constructors share definition objects and ability lists' contents with
+    /// the live card, and a field added later is covered without being listed.
+    /// Fields are set directly (no <see cref="AddAbility"/> side effects).
+    /// </summary>
+    internal void RebindBehaviour(Majik.Core.Simulation.SimRebinder rebinder)
+    {
+        _pendingBehaviour = null;
+        foreach (var f in Majik.Core.Simulation.SimRebinder.Fields(GetType()))
+        {
+            var v = f.GetValue(this);
+            if (v is null) continue;
+            var r = rebinder.Rebind(v);
+            if (!ReferenceEquals(r, v) || f.FieldType.IsValueType) f.SetValue(this, r);
+        }
+    }
+
+    /// <summary>
+    /// #4148 — a copied card in a library gets its own behaviour when it is
+    /// first needed rather than when the game is copied: most of a copy's
+    /// cards are in libraries, and a simulation draws few of them. Until then
+    /// its behaviour fields still hold the live card's objects, so it is bound
+    /// before anything can reach them: when it leaves the library
+    /// (<see cref="Zone"/>), when its abilities are read or changed
+    /// (<see cref="Abilities"/>, <see cref="AddAbility"/>,
+    /// <see cref="RemoveAbility"/>), and before it is copied again
+    /// (<see cref="Majik.Core.Simulation.GameStateCloner"/>). The rebinder is
+    /// the copy's own, so the card is bound exactly as it would have been.
+    /// </summary>
+    private Majik.Core.Simulation.SimRebinder? _pendingBehaviour;
+
+    /// <summary>Bind this copy's behaviour later (#4148; see <see cref="_pendingBehaviour"/>).</summary>
+    internal void RebindBehaviourWhenNeeded(Majik.Core.Simulation.SimRebinder rebinder) => _pendingBehaviour = rebinder;
+
+    /// <summary>Bind this copy's behaviour now if it was deferred (#4148).</summary>
+    internal void MaterializeBehaviour()
+    {
+        if (_pendingBehaviour is { } r) RebindBehaviour(r);
+    }
+
+    /// <summary>
     /// Simulation pass-2c: re-link reference fields (Owner, Controller, and
     /// runtime cast-grant caster pointers) through the remap tables produced by
     /// <see cref="GameStateCloner"/>. Called on every cloned card after all cards
@@ -281,6 +327,7 @@ public class Card : ICard
         internal set
         {
             var previousZone = _zone;
+            if (_pendingBehaviour is not null && previousZone != value) MaterializeBehaviour();
             if (previousZone != value && _commitDepth == 0 && Owner is { } liveOwner
                 && Services.ZoneServiceRegistry.Get(liveOwner) is { } live)
             {
@@ -2328,7 +2375,14 @@ public class Card : ICard
     /// Teferi) — those are keyed by player or card name; this one is baked onto
     /// the card and keyed off the live turn step.</para>
     /// </summary>
-    public Func<StepStateType, bool>? CastTimingRestriction => _castTimingRestriction;
+    public Func<StepStateType, bool>? CastTimingRestriction
+    {
+        get
+        {
+            if (_pendingBehaviour is not null) MaterializeBehaviour();
+            return _castTimingRestriction;
+        }
+    }
 
     /// <summary>
     /// Bake a SELF cast-timing restriction onto this card (CR 601.3). The
@@ -2350,7 +2404,14 @@ public class Card : ICard
     /// <summary>
     /// Abilities attached to this card (activated, triggered, static, mana).
     /// </summary>
-    public IReadOnlyList<IAbility> Abilities => _abilitiesView ??= _abilities.AsReadOnly();
+    public IReadOnlyList<IAbility> Abilities
+    {
+        get
+        {
+            if (_pendingBehaviour is not null) MaterializeBehaviour();
+            return _abilitiesView ??= _abilities.AsReadOnly();
+        }
+    }
 
     /// <summary>
     /// Attach an ability to this card. Used during card construction or by effects
@@ -2363,6 +2424,7 @@ public class Card : ICard
             throw new ArgumentNullException(nameof(ability));
         }
 
+        if (_pendingBehaviour is not null) MaterializeBehaviour();
         _abilities.Add(ability);
         // CR 613 — the layer pipeline seeds chars.Keywords from this card's
         // KeywordAbility markers, and Layer-6 ability grants attach markers
@@ -2384,10 +2446,49 @@ public class Card : ICard
             throw new ArgumentNullException(nameof(ability));
         }
 
+        if (_pendingBehaviour is not null) MaterializeBehaviour();
         var removed = _abilities.Remove(ability);
         // CR 613 — see AddAbility: revoking a granted marker must re-seed.
         if (removed && this is Permanent p) p.ActiveEffects?.BumpGeneration();
         return removed;
+    }
+
+    /// <summary>
+    /// #3840 — set the printed mana cost (CR 202.1) from the card data after a
+    /// factory built the card with its own. Everything that reads the cost
+    /// (<see cref="ManaCost"/>, <see cref="ManaCostValue"/>, and through them
+    /// cost reductions and colour, CR 105.2) sees the printed one.
+    /// </summary>
+    internal void SetPrintedManaCost(string manaCost)
+    {
+        _printedManaCost = manaCost ?? "";
+        _printedManaCostValue = ValueObjects.ManaCost.Parse(_printedManaCost);
+        if (this is Permanent p) p.ActiveEffects?.BumpGeneration();
+    }
+
+    /// <summary>#3840 — remove a card type a factory gave the card that it
+    /// does not print (CR 205.2a).</summary>
+    internal void RemoveCardType(CardType type)
+    {
+        if (_cardTypes.Remove(type) && this is Permanent p) p.ActiveEffects?.BumpGeneration();
+    }
+
+    /// <summary>#3840 — replace the printed supertypes (CR 205.4) with the
+    /// card data's.</summary>
+    internal void SetPrintedSupertypes(IEnumerable<CardSupertype> supertypes)
+    {
+        _supertypes.Clear();
+        _supertypes.AddRange(supertypes.Distinct());
+        if (this is Permanent p) p.ActiveEffects?.BumpGeneration();
+    }
+
+    /// <summary>#3840 — replace the printed subtypes (CR 205.3) with the
+    /// card data's.</summary>
+    internal void SetPrintedSubtypes(IEnumerable<CardSubtype> subtypes)
+    {
+        _subtypes.Clear();
+        _subtypes.AddRange(subtypes.Distinct());
+        if (this is Permanent p) p.ActiveEffects?.BumpGeneration();
     }
 
     /// <summary>

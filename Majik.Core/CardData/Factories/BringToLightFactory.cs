@@ -71,7 +71,7 @@ namespace Majik.Core.CardData.Factories;
 public static class BringToLightFactory
 {
     public const string CardName = "Bring to Light";
-    public const string PrintedManaCost = "{2}{G}{W}{U}";
+    public const string PrintedManaCost = "{3}{G}{U}";
 
     /// <summary>
     /// Default colors-spent cap when no provider is supplied. The
@@ -171,7 +171,7 @@ public static class BringToLightFactory
                         var candidates = LegalCandidates(caster, cap);
                         if (candidates.Count == 0) return; // no legal pick — CR 701.19a shuffle still runs
 
-                        var agent = ctx.Agent ?? AgentRegistry.Get(caster);
+                        var agent = ctx.AgentFor(caster);
                         pick = agent != null
                             ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game, candidates,
                                     "creature, instant, or sorcery card with mv ≤ colors spent").ConfigureAwait(false))

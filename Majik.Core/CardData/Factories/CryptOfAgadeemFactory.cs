@@ -88,6 +88,16 @@ public static class CryptOfAgadeemFactory
     /// </summary>
     public static Land Create(Player owner) => Create(owner, replacements: null);
 
+    /// <summary>#4126 — the deck-build entry point, wired against the game's
+    /// live replacement bus (it enters tapped). Its "{2}, {T}: Add {B} for
+    /// each black creature card in your graveyard." is a dynamic mana
+    /// ability, which the text binder reduces to a fixed one.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return Create(ctx.Owner, ctx.Services.Replacements);
+    }
+
     /// <summary>
     /// Construct Crypt of Agadeem. When <paramref name="replacements"/> is
     /// supplied the unconditional enters-tapped restriction is registered
@@ -96,7 +106,7 @@ public static class CryptOfAgadeemFactory
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="replacements">When supplied, the "This land enters
     /// tapped" replacement is registered (CR 614.1c).</param>
-    public static Land Create(Player owner, ReplacementBus? replacements)
+    internal static Land Create(Player owner, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 

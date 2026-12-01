@@ -136,7 +136,7 @@ public static class SubtletyFactory
                 var peeked = ScryAction.Peek(targetOwner, 1);
                 if (peeked.Count == 0) return; // empty library — nothing to look at.
 
-                var agent = ctx.Agent ?? AgentRegistry.Get(targetOwner);
+                var agent = ctx.AgentFor(targetOwner);
                 ScryAction.ScryDecision decision;
                 if (agent != null)
                 {

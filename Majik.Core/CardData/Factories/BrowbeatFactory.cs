@@ -63,11 +63,10 @@ namespace Majik.Core.CardData.Factories;
 /// caster draws three. The target request is tagged <see cref="BotIntent.Draw"/>
 /// so the heuristic bot targets the most card-hungry friendly player.
 ///
-/// ## Deferred (v1 gaps)
-/// - <b>Damage-source tracking</b>: <see cref="Fx.DealDamage"/> does not thread
-///   Browbeat through as the damage source, matching the rest of the
-///   "deal N damage to a player" family. No source-watching trigger observes
-///   the 5 damage yet.
+/// The damage goes through the damage funnel (<see cref="Fx.DealDamage"/>)
+/// with the resolving spell as its source (CR 609.7). The cast binds this
+/// builder through the generator's adapted path (#4195); the template it had
+/// before dropped the "may" clause and asked no one.
 /// </summary>
 [CardName("Browbeat")]
 public static class BrowbeatFactory
@@ -109,7 +108,8 @@ public static class BrowbeatFactory
     /// live <see cref="Player"/> (pass <c>o =&gt; o</c> in tests that supply
     /// direct references).</param>
     public static SpellDefinition BuildSpellDefinition(
-        Func<object, object> targetResolver)
+        Func<object, object> targetResolver,
+        IReadOnlyList<Player>? players = null)
     {
         ArgumentNullException.ThrowIfNull(targetResolver);
 
@@ -132,7 +132,10 @@ public static class BrowbeatFactory
                         {
                             // "Any player" = every player in the game, sourced
                             // from the cast-time AllPlayers snapshot.
-                            var players = chosen.AllPlayers
+                            // #4195: the bind context's players when the
+                            // cast supplied no snapshot (the adapted path).
+                            var everyone = chosen.AllPlayers
+                                ?? players
                                 ?? Array.Empty<Player>();
 
                             // "Any player may have Browbeat deal 5 damage to
@@ -140,21 +143,24 @@ public static class BrowbeatFactory
                             // order. Multiple players may accept; each that
                             // does takes 5 (CR 119). Track whether ANY did.
                             var anyAccepted = false;
-                            foreach (var p in players)
+                            foreach (var p in everyone)
                             {
-                                var agent = ctx.Agent ?? AgentRegistry.Get(p);
-                                var accepts = agent?
-                                    .ChooseYesNoAsync(
+                                var agent = ctx.AgentFor(p);
+                                // #4195: awaited, so a person's seat is asked
+                                // without blocking the game.
+                                var accepts = agent is not null
+                                    && await agent.ChooseOptionalAsync(
                                         $"Have {CardName} deal {DamageAmount} damage to you?",
-                                        BotIntent.LoseLife | BotIntent.CostToDecline)
-                                    .GetAwaiter().GetResult()
-                                    ?? false; // No agent → decline.
+                                        BotIntent.LoseLife | BotIntent.CostToDecline, CardName, ctx.Ct)
+                                        .ConfigureAwait(false); // No agent → decline.
 
                                 if (!accepts) continue;
 
                                 anyAccepted = true;
                                 // CR 119 — Browbeat deals 5 damage to the
                                 // accepting player (player → life loss).
+                                // through the damage funnel with Browbeat as
+                                // its source (CR 609.7, 615).
                                 Fx.DealDamage(p, DamageAmount);
                             }
 

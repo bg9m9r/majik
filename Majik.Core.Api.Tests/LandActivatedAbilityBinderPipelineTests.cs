@@ -442,15 +442,28 @@ public class LandActivatedAbilityBinderPipelineTests
         "{T}: Add {R}. This land deals 1 damage to you.\n" +
         "Threshold — {R}, {T}, Sacrifice this land: It deals 2 damage to any target. Activate only if there are seven or more cards in your graveyard.";
 
+    /// <summary>#3981 — Barbarian Ring is built by its definition in prod (its
+    /// text binding dropped the mana line's damage and the threshold gate), so
+    /// the live card is the factory's, not the shell this test passed in. With
+    /// threshold the ability hits the agent's pick; its real-game proofs are in
+    /// <c>DeckLandLinesInAGameTests</c>.</summary>
     [Fact]
     public void Prod_BarbarianRing_DealsDamageToAgentChosenTarget()
     {
         var repo = new FakeCardRepo();
         repo.Add("Barbarian Ring", "Land", oracleText: BarbarianRingOracle, colors: "R");
-        var land = new Land("Barbarian Ring", null, null);
+        var shell = new Land("Barbarian Ring", null, null);
 
-        var (facade, live) = BuildThroughProd(land, repo);
-        OnBattlefield(facade, land);
+        var (facade, _) = BuildThroughProd(shell, repo);
+        var live = (Land)facade.Alice.Zones.Library.GetCards().First(c => c.Name == "Barbarian Ring");
+        live.Should().NotBeSameAs(shell, "a land in LandsBuiltByDefinition is built by its factory");
+        OnBattlefield(facade, live);
+        foreach (var filler in facade.Alice.Zones.Library.GetCards().Where(c => c.Name == "Forest").Take(7).ToList())
+        {
+            facade.Alice.Zones.Library.RemoveCard(filler);
+            facade.Alice.Zones.Graveyard.AddCard(filler);
+            filler.SetZone(ZoneType.Graveyard);
+        }
 
         var bobLifeBefore = facade.Bob.LifeTotal;
         var ability = live.Abilities.OfType<ActivatedAbility>()
@@ -463,7 +476,7 @@ public class LandActivatedAbilityBinderPipelineTests
         CollectAndExecute(ability, Ctx(facade), agent);
 
         facade.Bob.LifeTotal.Should().Be(bobLifeBefore - 2,
-            "the Threshold-prefixed 'deals 2 damage to any target' binds + hits the agent's pick");
+            "with threshold, 'deals 2 damage to any target' hits the agent's pick");
     }
 
     // ======================================================================
@@ -684,8 +697,11 @@ public class LandActivatedAbilityBinderPipelineTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { bobNonbasic });
-        // Each player picks the first basic in their library (PromptOnlyAsync
-        // default). Drive the effect through the prod resolution path.
+        // Each player searches their own library, so Bob's seat answers his
+        // search (CR 701.23a; #4195): a scripted seat, not the waiting
+        // remote one. Each picks the first basic (PromptOnlyAsync default).
+        // Drive the effect through the prod resolution path.
+        facade.ReplaceBobAgent(new ScriptedAgent());
         var collected = await TargetCollection.CollectAsync(
             ability.TargetRequests, ability.Source as ICard, Ctx(facade), agent);
         ability.SetChosenTargets(collected);

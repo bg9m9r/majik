@@ -64,7 +64,7 @@ namespace Majik.Core.CardData.Factories;
 public static class RamunapExcavatorFactory
 {
     public const string CardName = "Ramunap Excavator";
-    public const string PrintedManaCost = "{1}{G}{G}";
+    public const string PrintedManaCost = "{2}{G}";
 
     /// <summary>Printed static-ability description surfaced on the card.</summary>
     public const string StaticDescription =

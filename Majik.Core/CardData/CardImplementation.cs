@@ -17,7 +17,7 @@ namespace Majik.Core.CardData;
 /// <item><see cref="PartialTemplateBinds"/>: a spell bound with part of its text dropped;</item>
 /// <item><see cref="UnchargedAdditionalCosts"/>: a printed additional cost not charged (#4147);</item>
 /// <item><see cref="UnimplementedCards.Lines"/>: a printed line not run in a real game;</item>
-/// <item>an Aura (#3851: not attached when cast);</item>
+/// <item>an Aura (#4191: not attached when cast);</item>
 /// <item>a vanilla shell with no factory: rules text and no engine object at all.</item>
 /// </list>
 /// An instant or sorcery with no spell definition is refused by the game's
@@ -40,7 +40,7 @@ public static class CardImplementation
     {
         ArgumentNullException.ThrowIfNull(card);
         if (!IsPlayable(card.Name, out reason)) return false;
-        // #3851 — the Aura rule is this one line; #4191 (Auras attach when cast) deletes it.
+        // #4191 — the Aura rule is this one line; #4214 (Auras attach when cast) deletes it.
         if (card.HasType(Majik.Core.Cards.Types.CardType.Enchantment) && card.HasSubtype(Majik.Core.Cards.Types.CardSubtype.Aura)) { reason = $"{card.Name} is not implemented in full: an Aura cast is not attached to its target (#{UnimplementedCards.AurasAreNotAttached})."; return false; }
         if (card.IsVanillaShell && !Factories.ImplementedCardNames.Contains(card.Name))
         {
@@ -149,7 +149,30 @@ public static class CardImplementation
         if (UnimplementedCards.CastWays.TryGetValue(card.Name, out var gap))
             return $"{gap.Text} is not implemented (#{gap.Issue}); the card can be cast for its mana cost.";
         if (card is Card { PrintedFlashback.UnsupportedCost: { } part })
-            return $"Flashback is not implemented: the engine cannot pay \"{part}\" (#4170); the card can be cast from your hand.";
+            return $"Flashback is not implemented: the engine cannot pay \"{part}\" (#{FlashbackCostNotPayable}); the card can be cast from your hand.";
         return null;
+    }
+
+    /// <summary>#4170 — a flashback cost part the engine cannot pay.</summary>
+    public const int FlashbackCostNotPayable = 4170;
+
+    /// <summary>
+    /// Every item a refusal or play note can cite, with one place that cites
+    /// it. A reason must point at an open item; a guard (in the full-game gate
+    /// step, which can read item states) fails when one is closed.
+    /// </summary>
+    public static IReadOnlyDictionary<int, string> CitedItems()
+    {
+        var cited = new SortedDictionary<int, string>();
+        void Add(int issue, string where) => cited.TryAdd(issue, where);
+        foreach (var (name, bind) in PartialTemplateBinds.ImplementedCards.Concat(PartialTemplateBinds.BuiltInDeckCards))
+            Add(bind.Issue, $"PartialTemplateBinds: {name}");
+        Add(PartialTemplateBinds.TemplateOnlyBoundInPart, "PartialTemplateBinds group (a)");
+        foreach (var (name, gap) in UnimplementedCards.Lines) Add(gap.Issue, $"UnimplementedCards.Lines: {name}");
+        foreach (var (name, gap) in UnimplementedCards.CastWays) Add(gap.Issue, $"UnimplementedCards.CastWays: {name}");
+        Add(UnimplementedCards.AurasAreNotAttached, "the Aura rule");
+        Add(UnchargedAdditionalCosts.DecisionIssue, "UnchargedAdditionalCosts");
+        Add(FlashbackCostNotPayable, "flashback cost not payable");
+        return cited;
     }
 }

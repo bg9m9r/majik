@@ -260,7 +260,7 @@ public class CastPromptDeadEndTests
     public async Task TheXPrompt_OfACast_AcceptsCancel()
     {
         var (facade, _) = Game(("Mountain", CardSubtype.Mountain), ("Mountain", CardSubtype.Mountain));
-        // Blaze, not Banefire: Banefire is not playable until #3538 (#4156).
+        // Blaze, not Banefire: Banefire is not playable until #4229 (#4156).
         var banefire = InHand(facade, new Sorcery("Blaze", "{X}{R}"));
         PromptDto? x = null;
 

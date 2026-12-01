@@ -39,12 +39,12 @@ public class BloodghastTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void Bloodghast_Identity_VampireSpirit_2_1_AtCost1B()
+    public void Bloodghast_Identity_VampireSpirit_2_1_AtCostBB()
     {
         var card = BloodghastFactory.Create(_alice);
 
         card.Name.Should().Be("Bloodghast");
-        card.ManaCost.Should().Be("{1}{B}");
+        card.ManaCost.Should().Be("{B}{B}");
         card.HasType(CardType.Creature).Should().BeTrue();
         card.HasSubtype(CardSubtype.Vampire).Should().BeTrue();
         card.HasSubtype(CardSubtype.Spirit).Should().BeTrue();

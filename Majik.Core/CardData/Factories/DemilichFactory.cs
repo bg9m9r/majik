@@ -186,7 +186,7 @@ public static class DemilichFactory
                 // available (Intent: GraveyardManagement); first-N
                 // fallback otherwise. Mirrors Ledger Shredder's
                 // agent-or-default surveil-decision posture.
-                var agent = ctx.Agent ?? AgentRegistry.Get(controller);
+                var agent = ctx.AgentFor(controller);
                 var picks = new List<ICard>(OnCastExileCount);
                 var remaining = candidates.ToList();
                 for (var i = 0; i < OnCastExileCount && remaining.Count > 0; i++)

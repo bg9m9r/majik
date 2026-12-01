@@ -73,6 +73,16 @@ public static class FlagstonesOfTrokairFactory
     private static readonly CardDefinition Definition =
         CardDefinitionLoader.FromEmbeddedResource("flagstones-of-trokair");
 
+    /// <summary>#3981 — the build a real game uses (<see cref="CardBuildContext"/>):
+    /// the land is built against the game's live services, so its triggers,
+    /// replacements and effects are wired, not only its shape.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        return Create(ctx.Owner, triggers: s.Triggers);
+    }
+
     /// <summary>
     /// Construct Flagstones of Trokair with its leaves-the-battlefield trigger
     /// attached to the card shape but NOT registered with a
@@ -86,7 +96,7 @@ public static class FlagstonesOfTrokairFactory
     /// supplied, the trigger is registered so the Battlefield → Graveyard
     /// <c>CardMovedEvent</c> places it on the stack automatically (CR 603.3).
     /// </summary>
-    public static Land Create(Player owner, TriggerManager? triggers)
+    internal static Land Create(Player owner, TriggerManager? triggers)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -137,7 +147,7 @@ public static class FlagstonesOfTrokairFactory
         bool IsPlainsCard(ICard c) =>
             c.HasType(CardType.Land) && c.HasSubtype(CardSubtype.Plains);
 
-        var agent = ctx.Agent ?? AgentRegistry.Get(player);
+        var agent = ctx.AgentFor(player);
 
         var candidates = player.Zones.Library.GetCards().Where(IsPlainsCard).ToList();
         ICard? pick = null;
