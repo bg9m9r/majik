@@ -70,8 +70,7 @@ public static class SacrificeCostPrompt
     /// A cost whose option is already chosen is skipped unless
     /// <paramref name="reask"/>. A mana option is payable only when the whole
     /// total cost with it chosen can be paid now (<paramref name="canAffordTotal"/>,
-    /// the same check that decides whether a spell can be cast); with no check
-    /// given, mana options are not offered while another option can be paid.
+    /// the same check that decides whether a spell can be cast).
     /// </summary>
     public static async Task ChooseCostOptionsAsync(
         IEnumerable<object>? costs,
@@ -80,18 +79,17 @@ public static class SacrificeCostPrompt
         IPlayerAgent agent,
         GameContext ctx,
         bool reask,
-        Func<bool>? canAffordTotal,
+        Func<bool> canAffordTotal,
         CancellationToken ct = default)
     {
         if (costs == null || actor == null || agent == null) return;
+        ArgumentNullException.ThrowIfNull(canAffordTotal);
         foreach (var option in costs.OfType<IChooseCostOption>().Distinct(ReferenceEqualityComparer.Instance).Cast<IChooseCostOption>().ToList())
         {
             if (!reask && option.ChosenOption is not null) continue;
             option.ChooseOption(null);
             var payable = option.CostOptions.Where(o => option.CanPayOption(actor, spell, o.Index)
                 && (!o.IsMana || CanAffordWith(option, o.Index, canAffordTotal))).ToList();
-            if (payable.Count == 0 && canAffordTotal is null)
-                payable = option.CostOptions.Where(o => o.IsMana && option.CanPayOption(actor, spell, o.Index)).ToList();
             if (payable.Count == 0) continue; // unaffordable: refused upstream
             if (payable.Count == 1)
             {
@@ -118,10 +116,9 @@ public static class SacrificeCostPrompt
 
     /// <summary>CR 601.2f — whether the total cost can be paid with mana option
     /// <paramref name="index"/> chosen (it joins the total). The trial choice
-    /// is undone. No check: not affordable (only offered when nothing else is).</summary>
-    private static bool CanAffordWith(IChooseCostOption option, int index, Func<bool>? canAffordTotal)
+    /// is undone.</summary>
+    private static bool CanAffordWith(IChooseCostOption option, int index, Func<bool> canAffordTotal)
     {
-        if (canAffordTotal is null) return false;
         option.ChooseOption(index);
         try { return canAffordTotal(); }
         finally { option.ChooseOption(null); }
