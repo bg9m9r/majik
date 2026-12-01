@@ -63,9 +63,9 @@ public static class MobilizeHelper
 
         var owner = source.Owner;
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{source.Name}: Mobilize {count} — create {count} tapped & attacking 1/1 red Warriors",
-            () => Resolve(source, count, combat, triggers));
+            ctx => Resolve(source, count, combat, ResolvingGame.Triggers(ctx, triggers)));
 
         var trigger = new TriggeredAbility(
             source: source,
