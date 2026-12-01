@@ -479,7 +479,7 @@ public sealed class TurnDriver
         // later turn we honour an active skip-draw predicate.
         if (turnNumber > 1 && !SkipDrawRegistry.ShouldSkipDraw(activePlayer))
         {
-            DrawCard(activePlayer);
+            await DrawStepDrawAsync(activePlayer, ct);
         }
         await PriorityRound(activePlayer, ct);
     }
@@ -834,6 +834,23 @@ public sealed class TurnDriver
         }
     }
 
+    /// <summary>
+    /// CR 504.1, 614.1a — the draw step's draw is a draw like any other: the
+    /// game's replacement effects apply to it (dredge, CR 702.52a; Laboratory
+    /// Maniac), with the player's agent answering a replacement that asks
+    /// (#4006). Without a bus or an agent (a bare driver), the plain draw.
+    /// </summary>
+    private async Task DrawStepDrawAsync(Player player, CancellationToken ct)
+    {
+        if (player.Replacements is null || !_agents.TryGetValue(player, out var agent))
+        {
+            DrawCard(player);
+            return;
+        }
+        var ctx = new GameContext(player, _players, player, _currentTurnNumber, _currentPhase, _stack);
+        await Fx.DrawCardsAsync(player, 1, ResolutionContext.For(player, agent, ctx, chosenTargets: null, ct));
+    }
+
     private void DrawCard(Player player)
     {
         var top = player.Zones.Library.GetCards().FirstOrDefault();
@@ -1124,6 +1141,23 @@ public sealed class TurnDriver
             // mana cost, so increases, reductions and minimums apply to it
             // too (issue 3779). The offer (CastOptions) uses the same call.
             // CR 601.2f — a printed "or pay {N}" cost paid with mana is in the total (#4014).
+            // CR 601.2b — an "or" cost ("sacrifice a creature or discard a
+            // card", "discard a card or pay {5}") is announced now: which option
+            // is paid, before the total cost (a chosen mana option joins it).
+            // Nothing is moved or paid yet, so Cancel is a no-op like the X
+            // announcement below.
+            // A mana option is offered only when the total cost with it can be
+            // paid now (the same check that decides whether a spell can be cast).
+            var optionResolver = new Majik.Core.Costs.ManaPaymentResolver(_continuousEffects, _eventBus);
+            await Majik.Core.Game.SacrificeCostPrompt.ChooseCostOptionsAsync(
+                (cast.AdditionalCosts ?? Array.Empty<Majik.Core.Costs.IAdditionalCost>())
+                    .Concat(def.AdditionalCosts ?? Array.Empty<Majik.Core.Costs.IAdditionalCost>()),
+                actor, castCard, _agents[actor], ctx, reask: true,
+                () => optionResolver.CanPayWithAnySource(actor,
+                    Majik.Core.Costs.CostReduction.TotalCost(castCard, actor, _players, cast.AlternativeCost,
+                        Majik.Core.Costs.PrintedCostMana.With(cast.AdditionalCosts, def.AdditionalCosts), castFace),
+                    Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor)),
+                ct);
             var costsForTotal = Majik.Core.Costs.PrintedCostMana.With(cast.AdditionalCosts, def.AdditionalCosts);
             var cost = Majik.Core.Costs.CostReduction.TotalCost(
                 castCard, actor, _players, cast.AlternativeCost, costsForTotal, castFace);

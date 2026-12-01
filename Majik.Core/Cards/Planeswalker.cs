@@ -15,7 +15,17 @@ public class Planeswalker : Permanent
     /// <summary>
     /// The starting loyalty of the planeswalker.
     /// </summary>
-    public int StartingLoyalty { get; }
+    public int StartingLoyalty { get; private set; }
+
+    /// <summary>#3840 — set the printed loyalty (CR 306.5b) from the card
+    /// data after a factory built the card with its own. Only before the
+    /// card is on the battlefield: there its loyalty counters count.</summary>
+    internal void SetPrintedLoyalty(int loyalty)
+    {
+        if (loyalty < 0) throw new ArgumentException("Starting loyalty cannot be negative", nameof(loyalty));
+        StartingLoyalty = loyalty;
+        if (Zone != Majik.Core.Zones.ZoneType.Battlefield) Loyalty = loyalty;
+    }
 
     /// <summary>
     /// The current loyalty of the planeswalker.

@@ -86,7 +86,7 @@ public static class OffspringAbility
             controller: creature.Controller ?? creature.Owner!,
             condition: Triggers.OnEnterBattlefieldSelf(creature),
             effects: new IEffect[] { etbEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield }) { KeywordName = "Offspring" };
 
         creature.AddAbility(trigger);
         triggers?.RegisterTriggeredAbility(trigger);

@@ -55,6 +55,24 @@ public sealed class ReplacementBus
         _effects.Remove(effect);
     }
 
+    /// <summary>#4006 — every registered replacement, whatever its intent
+    /// (the card-build path moves what a factory registered onto the game's
+    /// bus, <see cref="Majik.Core.CardData.CardBuildContext"/>).</summary>
+    internal IReadOnlyList<object> All => _effects.ToList();
+
+    /// <summary>#4006 — register a replacement whose intent type is known only
+    /// at run time (one taken from <see cref="All"/>).</summary>
+    internal void RegisterAny(object effect)
+    {
+        ArgumentNullException.ThrowIfNull(effect);
+        if (!effect.GetType().GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IReplacementEffect<>)))
+            throw new ArgumentException($"{effect.GetType().Name} is not a replacement effect.", nameof(effect));
+        _effects.Add(effect);
+    }
+
+    /// <summary>#4006 — undo <see cref="RegisterAny"/>.</summary>
+    internal void UnregisterAny(object effect) => _effects.Remove(effect);
+
     /// <summary>
     /// Find an already-registered <see cref="IReplacementEffect{TIntent}"/>
     /// whose <see cref="IReplacementEffect{TIntent}.Tag"/> matches

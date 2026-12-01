@@ -62,6 +62,13 @@ public static class ConclaveMentorFactory
     public static Creature Create(Player owner)
         => Create(owner, triggers: null, replacements: null);
 
+    /// <summary>The real game's build (#4006): the replacement effects of this permanent's static abilities are held on the game's bus while it is on the battlefield (CR 611.3a, 614).</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsWhileOnBattlefield(bus => Create(ctx.Owner, triggers: null, bus));
+    }
+
     /// <summary>
     /// Construct Conclave Mentor. When <paramref name="triggers"/> is supplied
     /// the dies trigger is registered so the <c>CardMovedEvent</c> places it on
@@ -71,7 +78,7 @@ public static class ConclaveMentorFactory
     /// <see cref="Counters.CounterAddIntent"/> routed via
     /// <see cref="Majik.Core.Services.CountersService.Add"/>.
     /// </summary>
-    public static Creature Create(Player owner, TriggerManager? triggers, ReplacementBus? replacements)
+    internal static Creature Create(Player owner, TriggerManager? triggers, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 

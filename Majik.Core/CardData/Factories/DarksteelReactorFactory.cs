@@ -1,4 +1,5 @@
 using Majik.Core.Abilities;
+using Majik.Core.Players.Agents;
 using Majik.Core.Cards;
 using Majik.Core.Counters;
 using Majik.Core.Events;
@@ -183,7 +184,8 @@ public static class DarksteelReactorFactory
             condition: Triggers.OnStepBegin(
                 owner, Majik.Core.StateMachine.StepStateType.Upkeep),
             effects: new IEffect[] { upkeepEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield },
+            optionalPrompt: new OptionalTriggerPrompt("Darksteel Reactor: put a charge counter on it?", BotIntent.None));
 
         reactor.AddAbility(upkeepTrigger);
         triggers?.RegisterTriggeredAbility(upkeepTrigger);

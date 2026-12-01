@@ -224,7 +224,7 @@ public class FurycalmSnarlFactoryTests : IDisposable
     [Fact]
     public void FurycalmSnarl_Create_ThrowsOnNullOwner()
     {
-        var act = () => FurycalmSnarlFactory.Create(null!);
+        var act = () => FurycalmSnarlFactory.Create((Player)null!);
         act.Should().Throw<ArgumentNullException>();
     }
 

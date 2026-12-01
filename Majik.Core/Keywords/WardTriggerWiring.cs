@@ -163,7 +163,7 @@ public static class WardTriggerWiring
             controller: owner,
             condition: condition,
             effects: new IEffect[] { counterEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield }) { KeywordName = "Ward" };
     }
 
     /// <summary>
