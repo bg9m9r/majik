@@ -184,7 +184,8 @@ public static class GlintSleeveSiphonerFactory
             $"{CardName}: may pay {{E}}{{E}} — if you do, draw a card and lose {UpkeepLifeLoss} life",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                // "You" is the resolving ability's controller (CR 603.3a, #4225).
+                var controller = ctx.You(card);
 
                 // CR 117.5 — "you may pay" is optional and bounded by
                 // affordability. Decide first whether to pay.

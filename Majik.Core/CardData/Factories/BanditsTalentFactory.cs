@@ -258,7 +258,8 @@ public static class BanditsTalentFactory
                 // the level gate.
                 if (classState.CurrentLevel < 3) return ValueTask.CompletedTask;
 
-                var controller = card.Controller ?? owner;
+                // CR 603.3a (#4225): "you" is the ability's controller at resolution.
+                var controller = ctx.You(card);
                 var extra = ContextOpponents.Of(ctx, controller)
                     .Count(o => o.Zones.Hand.GetCards().Count() <= 1);
 

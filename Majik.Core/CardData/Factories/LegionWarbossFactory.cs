@@ -217,7 +217,8 @@ public static class LegionWarbossFactory
         // ----------------------------------------------------------------
         var beginCombatEffect = Effect.WithContext(
             $"{CardName}: at beginning of combat, create a 1/1 red Goblin token with haste (attacks if able)",
-            rc => CreateGoblinToken(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
+            // CR 603.3a (#4225): the token is created under the resolving ability's controller.
+            rc => CreateGoblinToken(rc.You(card), ResolvingGame.Zones(rc, zoneService)));
 
         var beginCombatTrigger = new TriggeredAbility(
             source: card,

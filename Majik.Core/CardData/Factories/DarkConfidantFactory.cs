@@ -90,13 +90,15 @@ public static class DarkConfidantFactory
             "Dark Confidant: reveal top, draw, lose life equal to its mana value",
             rc =>
             {
-                var top = owner.Zones.Library.GetCards().FirstOrDefault();
+                // CR 603.3a (#4225): "you" is the ability's controller at resolution.
+                var you = rc.You(card);
+                var top = you.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null)
                 {
                     // CR 120.3 — drawing from empty library is noted by the
                     // SBA loop on the next pass. No life loss because nothing
                     // was actually drawn.
-                    owner.MarkTriedToDrawFromEmptyLibrary();
+                    you.MarkTriedToDrawFromEmptyLibrary();
                     return;
                 }
 
@@ -104,11 +106,11 @@ public static class DarkConfidantFactory
                 // Library zone (the card hasn't moved yet at the moment of
                 // reveal).
                 ResolvingGame.EventBus(rc, eventBus)?.Publish(new CardRevealedEvent(
-                    top, owner, ZoneType.Library, "Dark Confidant"));
+                    top, you, ZoneType.Library, "Dark Confidant"));
 
                 // Move Library → Hand.
-                owner.Zones.Library.RemoveCard(top);
-                owner.Zones.Hand.AddCard(top);
+                you.Zones.Library.RemoveCard(top);
+                you.Zones.Hand.AddCard(top);
                 top.SetZone(ZoneType.Hand);
 
                 // Life loss = printed mana value of the revealed card. {X}
@@ -119,7 +121,7 @@ public static class DarkConfidantFactory
                     .TotalValue;
                 if (mv > 0)
                 {
-                    owner.LoseLife(mv);
+                    you.LoseLife(mv);
                 }
             });
 

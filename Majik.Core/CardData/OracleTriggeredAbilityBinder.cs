@@ -747,23 +747,23 @@ public static class OracleTriggeredAbilityBinder
         // "At the beginning of your upkeep, …"
         foreach (Match m in UpkeepLine.Matches(text))
         {
-            var effects = BuildEffects(m.Groups["effect"].Value, ctrl, source).ToList();
-            if (effects.Count == 0) continue;
+            var effectText = m.Groups["effect"].Value;
+            if (!BuildEffects(effectText, ctrl, source).Any()) continue;
             yield return new TriggeredAbility(
                 source, ctrl,
                 Triggers.OnStepBegin(ctrl, Majik.Core.StateMachine.StepStateType.Upkeep),
-                effects: effects);
+                effects: new IEffect[] { ForTheController(effectText, source) });
         }
 
         // "At the beginning of your end step, …"
         foreach (Match m in EndStepLine.Matches(text))
         {
-            var effects = BuildEffects(m.Groups["effect"].Value, ctrl, source).ToList();
-            if (effects.Count == 0) continue;
+            var effectText = m.Groups["effect"].Value;
+            if (!BuildEffects(effectText, ctrl, source).Any()) continue;
             yield return new TriggeredAbility(
                 source, ctrl,
                 Triggers.OnStepBegin(ctrl, Majik.Core.StateMachine.StepStateType.End),
-                effects: effects);
+                effects: new IEffect[] { ForTheController(effectText, source) });
         }
 
         // Glimmervoid: "At the beginning of the end step, if you control no
@@ -779,7 +779,7 @@ public static class OracleTriggeredAbilityBinder
 
             bool ControllerHasNoArtifacts()
             {
-                var c = gvSelf.Controller ?? ctrl;
+                var c = gvSelf.Controller!;
                 foreach (var permanent in c.Zones.Battlefield.GetCards())
                     if (permanent.HasType(CardType.Artifact)) return false;
                 return true;
@@ -792,8 +792,8 @@ public static class OracleTriggeredAbilityBinder
                     // CR 603.4 — re-check the intervening-if at resolution.
                     if (!ControllerHasNoArtifacts()) return;
                     if (gvSelf.Zone != ZoneType.Battlefield) return;
-                    var holder = gvSelf.Controller ?? ctrl;
-                    var graveyardOwner = gvSelf.Owner ?? ctrl;
+                    var holder = gvSelf.Controller!;
+                    var graveyardOwner = gvSelf.Owner!;
                     holder.Zones.Battlefield.RemoveCard(gvSelf);
                     graveyardOwner.Zones.Graveyard.AddCard(gvSelf);
                     gvSelf.SetZone(ZoneType.Graveyard);
@@ -933,6 +933,19 @@ public static class OracleTriggeredAbilityBinder
             break; // one trigger per card
         }
     }
+
+    /// <summary>
+    /// #4225 — the effects of a "your &lt;step&gt;" line, built at resolution
+    /// for the ability's controller (CR 603.3a: the player who controlled the
+    /// source when it triggered), so a stolen permanent's trigger acts for the
+    /// player who controls it, not the player it was built for.
+    /// </summary>
+    private static IEffect ForTheController(string effectText, ICard? source) =>
+        new Effect(effectText, async rc =>
+        {
+            foreach (var effect in BuildEffects(effectText, source is null ? rc.Controller : rc.You(source), source))
+                await effect.ExecuteAsync(rc).ConfigureAwait(false);
+        });
 
     private static IEnumerable<IEffect> BuildEffects(
         string effectText, Player controller, ICard? source = null,

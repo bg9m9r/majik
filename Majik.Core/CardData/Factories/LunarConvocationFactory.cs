@@ -179,11 +179,12 @@ public static class LunarConvocationFactory
             $"{CardName}: each opponent loses {DrainAmount} life if you gained life this turn",
             ctx =>
             {
+                // CR 603.3a (#4225) — "you"/"each opponent" follow the resolving ability's controller.
+                var controller = ctx.You(card);
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 // CR 603.4 — intervening-if checked at resolution.
                 if (lifeGainedThisTurn[0] <= 0) return ValueTask.CompletedTask;
 
-                var controller = card.Controller ?? owner;
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     opp.LoseLife(DrainAmount);
@@ -213,7 +214,8 @@ public static class LunarConvocationFactory
             rc =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
-                var controller = card.Controller ?? owner;
+                // CR 603.3a (#4225) — "you" is the resolving ability's controller.
+                var controller = rc.You(card);
                 // CR 603.4 — intervening-if checked at resolution: gained AND
                 // lost life this turn.
                 if (lifeGainedThisTurn[0] <= 0) return;

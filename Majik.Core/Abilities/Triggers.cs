@@ -255,14 +255,25 @@ public static class Triggers
 
     /// <summary>CR 500 — "At the beginning of your upkeep / end step / draw
     /// step, …" trigger. Fires on StepStartedEvent matching the requested
-    /// phase, restricted to <paramref name="controller"/>'s own turns.</summary>
+    /// step, on the turns of the player the ability's "you" is (#4225): the
+    /// current controller of its source permanent as the step begins (CR 108.4,
+    /// 110.2), so a stolen permanent's "your upkeep" happens on the thief's
+    /// upkeep. <paramref name="controller"/> is used only when the source is
+    /// not a permanent on the battlefield (a card in a graveyard or hand) and
+    /// for a delayed trigger, whose "you" is fixed when it is created (CR
+    /// 603.7d).</summary>
     public static ITriggerCondition OnStepBegin(
         Player controller, Majik.Core.StateMachine.StepStateType step)
     {
-        return new EventTriggerCondition<Majik.Core.Events.StepStartedEvent>((e, _) =>
+        return new EventTriggerCondition<Majik.Core.Events.StepStartedEvent>((e, ability) =>
             e.StepType == step
-            && ReferenceEquals(e.Player, controller));
+            && ReferenceEquals(e.Player, You(ability, controller)));
     }
+
+    /// <summary>#4225 — "you" for <paramref name="ability"/> now: its source
+    /// permanent's controller (CR 108.4), else <paramref name="builtFor"/>.</summary>
+    internal static Player You(ITriggeredAbility? ability, Player builtFor) =>
+        (ability as TriggeredAbility)?.SourceController() ?? builtFor;
 
     /// <summary>
     /// CR 119.3 — "Whenever you gain life, …" trigger. Fires on

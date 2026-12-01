@@ -123,10 +123,10 @@ public static class ToolcraftExemplarFactory
         // control gate is enforced at resolution (the pump is self-targeted,
         // no TargetRequest).
         // ----------------------------------------------------------------
-        var pumpEffect = new Effect(
+        var pumpEffect = Effect.WithContext(
             $"{CardName}: at beginning of combat, if you control an artifact, "
                 + $"gets +{PumpPower}/+{PumpToughness}; with 3+ artifacts also gains first strike (until end of turn)",
-            () =>
+            rc =>
             {
                 // ActiveEffects is null in shape-only tests (no live
                 // ContinuousEffectsService) — no-op, mirroring Plated Geopede.
@@ -135,7 +135,8 @@ public static class ToolcraftExemplarFactory
                 // CR 603.4 — intervening-if rechecked on resolution. Count
                 // artifacts the controller controls (CR 109.5). Self does NOT
                 // count: Toolcraft Exemplar is a creature, not an artifact.
-                var controller = card.Controller ?? owner;
+                // CR 603.3a (#4225) — "you" is the resolving ability's controller.
+                var controller = rc.You(card);
                 var artifacts = MasterOfEtheriumFactory.CountArtifactsControlled(controller);
 
                 // "if you control an artifact" — at least one.

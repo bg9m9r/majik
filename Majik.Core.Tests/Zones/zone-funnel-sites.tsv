@@ -315,7 +315,6 @@ set-after-add	CardData/Factories/CollectiveDefianceFactory.cs	1
 set-after-add	CardData/Factories/ConjurersBaubleFactory.cs	1
 set-after-add	CardData/Factories/ConspiracyTheoristFactory.cs	1
 set-after-add	CardData/Factories/ContainmentConstructFactory.cs	1
-set-after-add	CardData/Factories/ConversionFactory.cs	1
 set-after-add	CardData/Factories/CoriMountainMonasteryFactory.cs	1
 set-after-add	CardData/Factories/CreepingChillFactory.cs	1
 set-after-add	CardData/Factories/CultivatorColossusFactory.cs	1
@@ -373,7 +372,6 @@ set-after-add	CardData/Factories/GenesisWaveFactory.cs	2
 set-after-add	CardData/Factories/GhostQuarterFactory.cs	3
 set-after-add	CardData/Factories/GhostlyFlickerFactory.cs	2
 set-after-add	CardData/Factories/GiftsUngivenFactory.cs	1
-set-after-add	CardData/Factories/GlimmervoidFactory.cs	1
 set-after-add	CardData/Factories/GlimpseOfTomorrowFactory.cs	1
 set-after-add	CardData/Factories/GlimpseTheImpossibleFactory.cs	2
 set-after-add	CardData/Factories/GoblinCratermakerFactory.cs	1
@@ -409,9 +407,7 @@ set-after-add	CardData/Factories/JourneyToNowhereFactory.cs	2
 set-after-add	CardData/Factories/KalitasTraitorOfGhetFactory.cs	1
 set-after-add	CardData/Factories/KariZevSkyshipRaiderFactory.cs	1
 set-after-add	CardData/Factories/KarnLiberatedFactory.cs	2
-set-after-add	CardData/Factories/KatakiWarsWageFactory.cs	1
 set-after-add	CardData/Factories/KayasGuileFactory.cs	1
-set-after-add	CardData/Factories/KeldonMaraudersFactory.cs	1
 set-after-add	CardData/Factories/KikiJikiMirrorBreakerFactory.cs	1
 set-after-add	CardData/Factories/KnightOfTheReliquaryFactory.cs	1
 set-after-add	CardData/Factories/KnightOfTheWhiteOrchidFactory.cs	1
@@ -544,7 +540,6 @@ set-after-add	CardData/Factories/SplinterTwinFactory.cs	1
 set-after-add	CardData/Factories/SpringbloomDruidFactory.cs	1
 set-after-add	CardData/Factories/SqueeDubiousMonarchFactory.cs	2
 set-after-add	CardData/Factories/StargazeFactory.cs	1
-set-after-add	CardData/Factories/StasisFactory.cs	1
 set-after-add	CardData/Factories/SteelHellkiteFactory.cs	1
 set-after-add	CardData/Factories/SterlingGroveFactory.cs	1
 set-after-add	CardData/Factories/StoneforgeMysticFactory.cs	1
@@ -658,7 +653,6 @@ set-after-add	Keywords/BlitzFactory.cs	1
 set-after-add	Keywords/ConniveAction.cs	1
 set-after-add	Keywords/CyclingAbility.cs	1
 set-after-add	Keywords/EarthbendAction.cs	1
-set-after-add	Keywords/EchoFactory.cs	1
 set-after-add	Keywords/EvokeFactory.cs	1
 set-after-add	Keywords/MadnessHelper.cs	1
 set-after-add	Keywords/MobilizeHelper.cs	1

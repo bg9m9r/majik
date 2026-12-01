@@ -61,7 +61,8 @@ public static class StaticPrisonFactory
             $"{CardName}: sacrifice it unless you pay {{E}}",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                // CR 603.3a (#4225) — "you" is the resolving ability's controller.
+                var controller = ctx.You(card);
                 // CR 701.17a — only a permanent on the battlefield can be
                 // sacrificed; once it has left there is nothing to keep.
                 if (card.Zone == ZoneType.Battlefield && !await PaysToKeep(ctx, controller).ConfigureAwait(false))
@@ -91,8 +92,8 @@ public static class StaticPrisonFactory
     /// one its players are seated in), so the move is announced there.</summary>
     private static void Sacrifice(Enchantment card, Player controller, IEventBus? bus)
     {
-        if (bus != null) Fx.Sacrifice(card, controller, bus);
-        else Fx.Sacrifice(card);
+        // CR 701.21a — only if the controller still controls it (#4225).
+        Fx.SacrificeIfYouControl(card, controller, bus);
     }
 
     private static async ValueTask<bool> PaysToKeep(ResolutionContext ctx, Player controller)

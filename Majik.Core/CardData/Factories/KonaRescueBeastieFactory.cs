@@ -113,7 +113,8 @@ public static class KonaRescueBeastieFactory
         // ----------------------------------------------------------------
         var survivalEffect = new Effect(
             $"{CardName}: Survival — may put a permanent card from your hand onto the battlefield",
-            ctx => ResolveSurvivalAsync(card, owner, ResolvingGame.Zones(ctx, zoneService), ctx));
+            // CR 603.3a (#4225): "you" is the resolving ability's controller.
+            ctx => ResolveSurvivalAsync(card, ctx.You(card), ResolvingGame.Zones(ctx, zoneService), ctx));
 
         var survivalTrigger = new TriggeredAbility(
             source: card,
@@ -151,7 +152,8 @@ public static class KonaRescueBeastieFactory
         // has left (CR 608.2h), so a source that has left still resolves.
         if (card.Zone == ZoneType.Battlefield && !card.IsTapped) return;
 
-        var controller = card.Controller ?? owner;
+        // CR 603.3a (#4225): the resolving ability's controller when there is one.
+        var controller = (Player?)ctx.Controller ?? card.Controller ?? owner;
 
         // Candidate set: every permanent card (CR 110.4a) in the controller's
         // hand. Instants / sorceries are not permanent cards.

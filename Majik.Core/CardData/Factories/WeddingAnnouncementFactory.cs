@@ -219,7 +219,8 @@ public static class WeddingAnnouncementFactory
                 if (card.Zone != ZoneType.Battlefield) return;
                 if (card.MdfcState == null || card.MdfcState.IsBackFace) return;
 
-                var controller = card.Controller ?? owner;
+                // CR 603.3a (#4225) — "you" is the resolving ability's controller.
+                var controller = rc.You(card);
 
                 // 1. Put an invitation counter on this enchantment (CR 122).
                 card.Counters.Add(InvitationCounter);

@@ -182,23 +182,26 @@ public static class KatakiWarsWageFactory
         // Majik.Core.Primitives.UpkeepPayUnlessConsequence primitive; on "yes"
         // + affordable {1} is drained, on "no" / can't-afford the artifact is
         // sacrificed. The legacy / shape-only sync path keeps "pay if able".
-        var taxEffect = Majik.Core.Primitives.UpkeepPayUnlessConsequence.Build(
+        // CR 603.3a (#4225): the payer is resolved per firing from the
+        // resolving ability's controller, so the primitive is built at
+        // resolution with that player rather than the grant-time controller.
+        var taxEffect = new Effect(
             "Kataki: at upkeep, sacrifice this artifact unless you pay {1}",
-            bearerController,
-            ManaCost.Parse(UpkeepTax),
-            consequence: () =>
+            ctx =>
             {
-                // Sacrifice — Battlefield -> Graveyard (CR 701.16). Raw zone
-                // move, same shape as StasisFactory's upkeep tail.
-                var payer = bearer.Controller ?? bearerController;
-                payer.Zones.Battlefield.RemoveCard(bearer);
-                payer.Zones.Graveyard.AddCard(bearer);
-                bearer.SetZone(ZoneType.Graveyard);
-            },
-            promptText: "Pay {1} to keep this artifact?",
-            guard: () => bearer.Zone == ZoneType.Battlefield,
-            ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.SacrificePermanent,
-            atStake: bearer);
+                var you = ctx.You(bearer);
+                return Majik.Core.Primitives.UpkeepPayUnlessConsequence.Build(
+                    "Kataki: at upkeep, sacrifice this artifact unless you pay {1}",
+                    you,
+                    ManaCost.Parse(UpkeepTax),
+                    // CR 701.21a — only if you still control it; to its owner's
+                    // graveyard through the zone service (#4225).
+                    consequence: () => Majik.Core.Primitives.Fx.SacrificeIfYouControl(bearer, you, ResolvingGame.EventBus(ctx, null)),
+                    promptText: "Pay {1} to keep this artifact?",
+                    guard: () => bearer.Zone == ZoneType.Battlefield,
+                    ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.SacrificePermanent,
+                    atStake: bearer).ExecuteAsync(ctx);
+            });
 
         var tax = new TriggeredAbility(
             source: bearer,

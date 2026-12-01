@@ -70,6 +70,16 @@ public sealed record ResolutionContext(
     public Player? TriggeringPlayer { get; init; }
 
     /// <summary>
+    /// #4225 — "you" for an ability of <paramref name="source"/>: the
+    /// resolving ability's controller (CR 603.3a). A context with no
+    /// controller (<see cref="Legacy"/>, an effect run by hand) falls back to
+    /// the source's controller, then its owner.
+    /// </summary>
+    public Player You(ICard source) =>
+        (Player?)Controller ?? source.Controller ?? source.Owner
+        ?? throw new InvalidOperationException($"{source.Name} has no controller or owner");
+
+    /// <summary>
     /// CR 101.4 / 113.3 — the agent that answers a decision <paramref name="chooser"/>
     /// makes (#4134). <see cref="Agent"/> is the resolving controller's agent, so
     /// it answers only the controller's own decisions; another player's

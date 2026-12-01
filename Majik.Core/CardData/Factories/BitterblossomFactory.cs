@@ -139,7 +139,8 @@ public static class BitterblossomFactory
             $"{CardName}: lose 1 life, create a 1/1 black Faerie Rogue token with flying",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                // CR 603.3a (#4225): "you" is the ability's controller at resolution.
+                var controller = rc.You(card);
 
                 // CR 119.6 — life loss is mandatory and not prevented by
                 // already being at low life; SBA resolves any resulting

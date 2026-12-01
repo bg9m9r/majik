@@ -81,9 +81,10 @@ public static class RottingRegisaurFactory
         // Triggers.OnStepBegin filters StepStartedEvent on (Upkeep,
         // controller) so it only fires on the controller's own upkeeps.
         // ----------------------------------------------------------------
-        var upkeepEffect = new Effect(
+        // CR 603.3a (#4225) — "you" is the resolving ability's controller.
+        var upkeepEffect = Effect.WithContext(
             $"{CardName}: at the beginning of your upkeep, discard a card",
-            () => ControllerDiscardsOne(card, owner, agent));
+            rc => ControllerDiscardsOne(card, rc, agent));
 
         var trigger = new TriggeredAbility(
             source: card,
@@ -103,9 +104,13 @@ public static class RottingRegisaurFactory
     /// hand → no discard (nothing to discard). Agent-driven when an agent is
     /// supplied, else deterministic first-card-in-hand.
     /// </summary>
-    private static void ControllerDiscardsOne(Creature card, Player owner, IPlayerAgent? agent)
+    private static void ControllerDiscardsOne(Creature card, ResolutionContext rc, IPlayerAgent? ownerAgent)
     {
-        var controller = card.Controller ?? owner;
+        // CR 603.3a (#4225) — the resolving ability's controller discards.
+        var controller = rc.You(card);
+        // The injected agent is the owner's seat; a controller who is not the
+        // owner (stolen Regisaur) is asked through their own seat.
+        var agent = ReferenceEquals(controller, card.Owner) ? ownerAgent : rc.AgentFor(controller);
 
         var hand = controller.Zones.Hand.GetCards().ToList();
         if (hand.Count == 0) return; // empty hand → nothing to discard.

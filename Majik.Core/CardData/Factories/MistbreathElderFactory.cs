@@ -88,7 +88,8 @@ public static class MistbreathElderFactory
         var upkeepEffect = Effect.WithContext(
             $"{CardName}: return another creature you control (+1/+1 counter) "
             + "or you may return this creature",
-            rc => ResolveUpkeep(card, ResolvingGame.Zones(rc, zoneService)));
+            // CR 603.3a (#4225) — "you" is the resolving ability's controller.
+            rc => ResolveUpkeep(card, rc.You(card), ResolvingGame.Zones(rc, zoneService)));
 
         var trigger = new TriggeredAbility(
             source: card,
@@ -107,10 +108,18 @@ public static class MistbreathElderFactory
     /// CR 603.1 — resolve the upkeep trigger. Exposed for tests / bots. See the
     /// class remarks for the full "if you do / otherwise" branch (CR 603.6e).
     /// </summary>
-    public static void ResolveUpkeep(Creature card, ZoneService? zoneService)
+    public static void ResolveUpkeep(Creature card, ZoneService? zoneService) =>
+        ResolveUpkeep(card, card.Controller, zoneService);
+
+    /// <summary>
+    /// As <see cref="ResolveUpkeep(Creature, ZoneService?)"/> for the given
+    /// <paramref name="controller"/> — the resolving ability's controller
+    /// (CR 603.3a, #4225), who may differ from the card's current controller
+    /// by the time the ability resolves.
+    /// </summary>
+    public static void ResolveUpkeep(Creature card, Player? controller, ZoneService? zoneService)
     {
         if (card.Zone != ZoneType.Battlefield) return;
-        var controller = card.Controller;
         if (controller == null) return;
 
         // "another creature you control" (CR 109.5 — self-excluded).
