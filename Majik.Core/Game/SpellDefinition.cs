@@ -94,8 +94,16 @@ public sealed record ChosenSpellParams(
     IReadOnlyList<Player>? AllPlayers = null,
     IReadOnlyList<int>? ModeIndexes = null,
     IReadOnlyList<IAdditionalCost>? AdditionalCostPayments = null,
-    IReadOnlyList<DamageAllocation>? DamageDivision = null)
+    IReadOnlyList<DamageAllocation>? DamageDivision = null,
+    Player? Caster = null)
 {
+    // Caster: the player casting the spell, who controls it (CR 601.2,
+    // 108.4). An effect that does not target (draw, scry, gain life …) acts
+    // for this player. SpellCastFlow sets it, as does every path that builds
+    // a spell's effects outside it (a copy is controlled by the player who
+    // made it, CR 707.10). AllPlayers is in seat order and says nothing about
+    // who cast the spell.
+
     /// <summary>
     /// Non-null view of <see cref="DamageDivision"/> — empty when the spell
     /// declared no <see cref="SpellDefinition.DamageDivision"/>. CR 601.2d:
