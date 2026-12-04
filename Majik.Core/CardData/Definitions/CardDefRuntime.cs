@@ -321,12 +321,13 @@ public static class CardDefRuntime
             TargetRequests: targetRequests,
             EffectFactory: chosen =>
             {
-                // Controller scope for untargeted steps: prefer the explicit
-                // caster, else the cast flow's AllPlayers[0] (best-effort), else
-                // a throwaway zero-life player so the materializers' null-guards
-                // engage instead of NRE-ing in pure-shape tests.
-                var liveController = controller
-                    ?? (chosen.AllPlayers is { Count: > 0 } all ? all[0] : null)
+                // #4286 — untargeted steps act for the spell's caster (CR 601.2,
+                // 108.4): the cast flow's Caster, else the build-time controller,
+                // else a throwaway zero-life player so the materializers'
+                // null-guards engage in pure-shape tests. Never AllPlayers[0]:
+                // that is the first seat, not the caster.
+                var liveController = chosen.Caster
+                    ?? controller
                     ?? (_fallbackController ??= new Player("(unspecified)", 0));
 
                 var effects = new List<IEffect>(steps.Count);
@@ -491,11 +492,12 @@ public static class CardDefRuntime
             TargetRequests: targetRequests,
             EffectFactory: chosen =>
             {
-                // Controller scope for untargeted effects: the cast flow's
-                // AllPlayers[0] is the caster (CR 601.2 — the spell's controller),
-                // else a throwaway player so untargeted builders' null guards
-                // engage in pure-shape tests instead of NRE-ing.
-                var controller = (chosen.AllPlayers is { Count: > 0 } all ? all[0] : null)
+                // #4286 — untargeted effects act for the spell's caster (CR
+                // 601.2, 108.4), which the cast flow passes as Caster. Never
+                // AllPlayers[0]: that is the first seat, not the caster. A
+                // throwaway player keeps untargeted builders' null guards
+                // engaged in pure-shape tests.
+                var controller = chosen.Caster
                     ?? (_fallbackController ??= new Player("(unspecified)", 0));
 
                 var built = new IEffect[effects.Count];

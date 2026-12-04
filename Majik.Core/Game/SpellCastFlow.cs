@@ -576,7 +576,8 @@ public sealed class SpellCastFlow
             mode, xValue, collectedTargets, mana, ctx.AllPlayers,
             ModeIndexes: modeIndexes,
             AdditionalCostPayments: mergedAdditional.Count > 0 ? mergedAdditional : null,
-            DamageDivision: damageDivision);
+            DamageDivision: damageDivision,
+            Caster: caster);
         var effects = definition.EffectFactory(chosen);
 
         // CR 702.46 — Splice onto Arcane: fold each spliced rider's effects

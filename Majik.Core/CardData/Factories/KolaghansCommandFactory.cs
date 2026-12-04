@@ -224,10 +224,10 @@ public static class KolaghansCommandFactory
                 }
             }
 
-            // v1 fallback: first non-null player in AllPlayers (typically the opponent).
+            // v1 fallback: the caster's first opponent (#4286: AllPlayers is in seat order, so its first entry may be the caster).
             if (target == null && p.AllPlayers is { Count: > 0 })
             {
-                target = p.AllPlayers.FirstOrDefault();
+                target = p.AllPlayers.FirstOrDefault(pl => !ReferenceEquals(pl, p.Caster));
             }
 
             if (target == null) return;

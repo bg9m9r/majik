@@ -435,7 +435,8 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
                             X: p.X,
                             Targets: slice,
                             Mana: p.Mana,
-                            AllPlayers: p.AllPlayers);
+                            AllPlayers: p.AllPlayers,
+                            Caster: p.Caster);
                         effects.AddRange(d.EffectFactory(subParams));
                     }
                     else if (sub.AnaphoricEffect is { } anaphoric)
