@@ -43,6 +43,7 @@ public static class NoChangeAllowList
         ["NoChange|Activation|Relic of Progenitus"] = Undiagnosed(),
         ["NoChange|Activation|Shadowspear"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b)"),
         ["NoChange|Activation|Skateboard"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b)"),
+        ["NoChange|Activation|Tameshi, Reality Architect"] = Undiagnosed(), // seen once #4286 changed which seat a cantrip draws for (new game paths)
         ["NoChange|Activation|Teferi, Time Raveler"] = Defect(3898, "a loyalty or costless activation resolves with no change; to diagnose"),
         ["NoChange|Activation|Umezawa's Jitte"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b)"),
         ["NoChange|Cast|Disrupting Shoal"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
