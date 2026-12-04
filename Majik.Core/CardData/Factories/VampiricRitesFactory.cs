@@ -147,7 +147,7 @@ public static class VampiricRitesFactory
                 // satisfied — any creature the controller controls is eligible
                 // (CR 602.1). Bus on the cost so the live activation path
                 // publishes PermanentSacrificedEvent (CR 701.16a).
-                new SacrificeAnotherCreatureCost(card, eventBus),
+                SacrificeAnotherCreatureCost.ACreature(card, eventBus),
             },
             effects: new IEffect[] { resolveEffect });
 

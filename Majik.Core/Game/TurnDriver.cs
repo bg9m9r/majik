@@ -991,6 +991,8 @@ public sealed class TurnDriver
                         payment = autoPayment;
                     }
                 }
+                await Majik.Core.Costs.ActivationMana.ChooseSacrificesAsync(
+                    actor, cost, payment, spend, manaResolver, _agents[actor], ctx, ct);
                 // spentOn: null pays with the spend context None (not a spell).
                 if (!manaResolver.Pay(actor, cost, payment, spentOn: null, spendAsAnyColor: false, out _, out _))
                 {
@@ -1296,6 +1298,11 @@ public sealed class TurnDriver
                     payment = autoPayment;
                 }
             }
+            // CR 601.2h / 602.2b — a named source whose mana ability sacrifices a
+            // permanent (Phyrexian Tower): the caster chooses which first.
+            await Majik.Core.Costs.ActivationMana.ChooseSacrificesAsync(
+                actor, payableCost, payment, Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor),
+                manaResolver, _agents[actor], ctx, ct);
             // CR 601.2c / 601.2h / CR 732.1 — the mana payment is executed
             // INSIDE the cast flow, at the 601.2h step, i.e. AFTER target
             // collection (601.2c). If the cast becomes illegal before then

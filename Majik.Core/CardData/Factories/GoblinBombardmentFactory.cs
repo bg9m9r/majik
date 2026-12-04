@@ -46,7 +46,7 @@ public static class GoblinBombardmentFactory
         var goblin = new Enchantment("Goblin Bombardment", "{1}{R}");
         goblin.SetOwner(owner);
         goblin.SetController(owner);
-        goblin.AddAbility(new GoblinBombardmentAbility(goblin, owner, new SacrificeAnotherCreatureCost(goblin, eventBus)));
+        goblin.AddAbility(new GoblinBombardmentAbility(goblin, owner, SacrificeAnotherCreatureCost.ACreature(goblin, eventBus)));
         return goblin;
     }
 }

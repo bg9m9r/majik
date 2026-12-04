@@ -117,6 +117,32 @@ public sealed partial class ManaPaymentResolver
     /// <see cref="Pay(Player, ManaCost, ManaPayment)"/> and <see cref="ProduceFor"/>
     /// so offering, producing and paying pick the same abilities.
     /// </summary>
+    /// <summary>
+    /// CR 601.2h / 602.2b / 605.3a — the sacrifice costs the mana abilities that
+    /// would pay <paramref name="cost"/> from the sources in
+    /// <paramref name="payment"/> carry (Phyrexian Tower named to pay: "{T},
+    /// Sacrifice a creature: Add {B}{B}"). The payer chooses what each
+    /// sacrifices before any of them is activated
+    /// (<see cref="ActivationMana.ChooseSacrificesAsync"/>). Probes only: nothing
+    /// is tapped or sacrificed. Empty when the payment cannot be made.
+    /// </summary>
+    public IReadOnlyList<ISacrificeChoiceCost> SacrificeChoicesFor(
+        Player payer, ManaCost cost, ManaPayment payment, ManaSpendContext? spend = null)
+    {
+        ArgumentNullException.ThrowIfNull(payer);
+        ArgumentNullException.ThrowIfNull(cost);
+        ArgumentNullException.ThrowIfNull(payment);
+        List<IManaAbility>? picked;
+        try { picked = PickAbilities(payer, cost, payment with { PhyrexianLife = Array.Empty<ManaColor>() }, spend); }
+        catch (InvalidOperationException) { return Array.Empty<ISacrificeChoiceCost>(); }
+        return (picked ?? new List<IManaAbility>())
+            .OfType<ManaAbility>()
+            .Select(a => a.SacrificeChoiceCost)
+            .OfType<ISacrificeChoiceCost>()
+            .Distinct()
+            .ToList();
+    }
+
     private List<IManaAbility>? PickAbilities(Player payer, ManaCost matchCost, ManaPayment payment, ManaSpendContext? spend = null)
         => PickAbilities(payer, matchCost, payment, spend, out _);
 

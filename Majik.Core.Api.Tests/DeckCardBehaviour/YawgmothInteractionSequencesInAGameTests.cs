@@ -488,7 +488,7 @@ public sealed class YawgmothInteractionSequencesInAGameTests
         sacrificed.Should().HaveCount(2, "one creature for the Seer, one for the Tower's cost: nothing else was sacrificed by a payment");
     }
 
-    [Fact(Skip = "#4066 Viscera Seer's cost is built as 'another': it cannot sacrifice itself")]
+    [Fact]
     public async Task VisceraSeer_CanSacrificeItself_AsAnExplicitChoice()
     {
         var t = LiveTable.Create(new Seat(Battlefield: ["Viscera Seer", "Young Wolf"]), new Seat());
@@ -504,7 +504,7 @@ public sealed class YawgmothInteractionSequencesInAGameTests
         seer.Zone.Should().Be(ZoneType.Graveyard);
     }
 
-    [Fact(Skip = "#3811 Phyrexian Tower's sacrifice takes the first eligible creature without asking")]
+    [Fact]
     public async Task PhyrexianTower_NamedToPay_AsksWhichCreatureToSacrifice()
     {
         var t = LiveTable.Create(
@@ -520,8 +520,10 @@ public sealed class YawgmothInteractionSequencesInAGameTests
         await t.RunAsync(Script(t, p => LiveTable.Cast(duress)));
 
         t.Problems.Should().BeEmpty();
-        t.Prompts.Should().Contain(p => p.PlayerId == t.Alice.Id && p.ExpectedKinds.Contains(nameof(ChoiceCommand)),
-            "which creature to sacrifice is Alice's choice");
+        var choice = t.Prompts.Should().Contain(p => p.PlayerId == t.Alice.Id && p.ExpectedKinds.Contains(nameof(ChoiceCommand)),
+            "which creature to sacrifice is Alice's choice").Subject;
+        (choice.ChoiceOptions?.Select(o => o.Label) ?? (choice.Candidates ?? []).Select(c => c.Name))
+            .Should().BeEquivalentTo(["Hill Giant", "Grizzly Bears"], "Alice chose between her two creatures");
         giant.Zone.Should().Be(ZoneType.Graveyard, "the named creature was sacrificed");
         bears.Zone.Should().Be(ZoneType.Battlefield);
     }

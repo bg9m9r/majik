@@ -80,7 +80,7 @@ public static class VisceraSeerFactory
         // Sacrifice a creature: Scry 1.
         // CR 602 (activated abilities) + CR 701.20 (scry).
         // ----------------------------------------------------------------
-        var sacrificeCost = new SacrificeAnotherCreatureCost(card, eventBus);
+        var sacrificeCost = SacrificeAnotherCreatureCost.ACreature(card, eventBus);
 
         var ability = new VisceraSeerAbility(
             source: card,

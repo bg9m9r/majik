@@ -70,7 +70,7 @@ public class CarrionFeederTests
     }
 
     [Fact]
-    public void Cost_CannotPay_WhenNoOtherCreatures()
+    public void Cost_CanPay_WhenItIsTheOnlyCreature()
     {
         var feeder = CarrionFeederFactory.Create(_alice);
         _alice.Zones.Battlefield.AddCard(feeder);
@@ -78,7 +78,7 @@ public class CarrionFeederTests
 
         var ability = feeder.Abilities.OfType<ActivatedAbility>().Single();
         var sac = ability.Costs.OfType<SacrificeAnotherCreatureCost>().Single();
-        sac.CanPay(_alice).Should().BeFalse("the only creature is Carrion Feeder itself");
+        sac.CanPay(_alice).Should().BeTrue("'Sacrifice a creature' includes Carrion Feeder itself (#4066)");
     }
 
     [Fact]
