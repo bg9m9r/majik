@@ -25,7 +25,7 @@ public partial class FactorySpellsInAGameTests
         {
             if (p.PlayerId != t.Alice.Id) return;
             var card = t.Alice.Zones.Hand.GetCards().Concat(t.Alice.Zones.Graveyard.GetCards())
-                .FirstOrDefault(c => c.Name == spell);
+                .FirstOrDefault(c => (c.Name == spell || Majik.Core.Game.SplitCards.PrintedName(c) == spell));
             Option ??= card is null ? null : p.LegalActions?.CastOptions?.FirstOrDefault(o => o.CardInstanceId == card.InstanceId && o.Kind == kind && (id is null || o.Id == id));
             if (p.ManaPayment is { } m && (m.SourceName == spell || m.SourceName == promptName)) lock (Totals) Totals.Add(m.TotalCost);
         }

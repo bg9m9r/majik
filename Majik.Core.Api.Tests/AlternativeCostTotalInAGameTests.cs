@@ -270,6 +270,6 @@ public partial class FactorySpellsInAGameTests
 
         await CastAndCheckCost(alice, bob, 0,
             new Step(true, "Fire", () => true) { OptionKind = "SplitHalf", OptionId = "split-right", Targets = ["Grizzly Bears"], CastName = "Ice" }, "{1}{U}", 2,
-            promptName: "Ice");
+            promptName: "Fire // Ice");
     }
 }

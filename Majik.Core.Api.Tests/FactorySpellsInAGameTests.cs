@@ -136,14 +136,14 @@ public partial class FactorySpellsInAGameTests
         public Player Of(bool alice) => alice ? Alice : Bob;
 
         public ICard? Find(Player p, string name, ZoneType zone) =>
-            p.Zones.GetZone(zone).GetCards().FirstOrDefault(c => c.Name == name);
+            p.Zones.GetZone(zone).GetCards().FirstOrDefault(c => (c.Name == name || Majik.Core.Game.SplitCards.PrintedName(c) == name));
 
         public IEnumerable<ICard> All(Player p, string name) =>
             new[] { ZoneType.Hand, ZoneType.Library, ZoneType.Graveyard, ZoneType.Exile, ZoneType.Battlefield, ZoneType.Stack }
                 .SelectMany(z => p.Zones.GetZone(z).GetCards())
                 .Concat(Facade.Alice.Zones.Battlefield.GetCards().Concat(Facade.Bob.Zones.Battlefield.GetCards())
                     .Where(c => ReferenceEquals(c.Owner, p)))
-                .Where(c => c.Name == name)
+                .Where(c => (c.Name == name || Majik.Core.Game.SplitCards.PrintedName(c) == name))
                 .Distinct();
     }
 
@@ -162,7 +162,7 @@ public partial class FactorySpellsInAGameTests
         {
             ICard Take(string name)
             {
-                var built = p.Zones.Library.GetCards().First(c => c.Name == name);
+                var built = p.Zones.Library.GetCards().First(c => c.Name == name || Majik.Core.Game.SplitCards.PrintedName(c) == name);
                 p.Zones.Library.RemoveCard(built);
                 return built;
             }
@@ -199,8 +199,8 @@ public partial class FactorySpellsInAGameTests
             foreach (var name in s.LibraryTop.Reverse())
             {
                 // A name given twice is two cards: skip one already placed.
-                var c = p.Zones.Library.GetCards().FirstOrDefault(x => x.Name == name && !placed.Contains(x))
-                    ?? p.Zones.Hand.GetCards().First(x => x.Name == name);
+                var c = p.Zones.Library.GetCards().FirstOrDefault(x => (x.Name == name || Majik.Core.Game.SplitCards.PrintedName(x) == name) && !placed.Contains(x))
+                    ?? p.Zones.Hand.GetCards().First(x => (x.Name == name || Majik.Core.Game.SplitCards.PrintedName(x) == name));
                 p.Zones.GetZone(c.Zone).RemoveCard(c);
                 library.InsertCardAt(0, c);
                 c.SetZone(ZoneType.Library);
