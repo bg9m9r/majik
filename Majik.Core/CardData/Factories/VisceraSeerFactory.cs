@@ -90,7 +90,11 @@ public static class VisceraSeerFactory
                 "Viscera Seer: scry 1",
                 async ctx =>
                 {
-                    var peeked = ScryAction.Peek(owner, 1);
+                    // RE-SOURCE-SAFE: "you" is the controller of the ability's
+                    // live source (the bearer after Agatha's Soul Cauldron
+                    // re-homes it), falling back to the owner when no context.
+                    var you = (ctx.Source as Permanent)?.Controller ?? owner;
+                    var peeked = ScryAction.Peek(you, 1);
                     if (peeked.Count == 0) return;
 
                     // Consult the registered agent when available; default
@@ -98,7 +102,7 @@ public static class VisceraSeerFactory
                     // LibrarySpellFactory.ScryNSpell).
                     // TODO: remove sync-over-async once IEffect.Execute
                     // becomes async.
-                    var agent = ctx.AgentFor(owner);
+                    var agent = ctx.AgentFor(you);
                     ScryAction.ScryDecision decision;
                     if (agent != null)
                     {
@@ -110,7 +114,7 @@ public static class VisceraSeerFactory
                             ToBottom: peeked.ToList(),
                             TopOrder: Array.Empty<ICard>());
                     }
-                    ScryAction.Apply(owner, 1, decision);
+                    ScryAction.Apply(you, 1, decision);
                 }));
 
         card.AddAbility(ability);
@@ -141,7 +145,8 @@ public sealed class VisceraSeerAbility : ActivatedAbility
             source: source,
             controller: controller,
             costs: new ICost[] { sacrificeCost },
-            effects: new[] { scryEffect })
+            effects: new[] { scryEffect },
+            rebindSafe: true)
     {
         SacrificeChoice = sacrificeCost;
     }

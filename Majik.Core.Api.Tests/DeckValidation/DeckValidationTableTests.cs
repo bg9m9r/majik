@@ -42,8 +42,10 @@ public class DeckValidationTableTests(ITestOutputHelper output)
         // #3825: Badgermole Cub 1-2, Delighted Halfling 1, Dredger's Insight 2, Endurance 4, Agatha's Soul Cauldron 3 proved (13, -6);
         // left: Cauldron 1-2 (#4301, #4302), Cub 0 (#4128), Halfling 2 (#4299), Dredger's Insight 1 (#4300), Grist 0-1 (#4171).
         // #4299: Delighted Halfling 2 proved (6, -1).
+        // #4301: Agatha's Soul Cauldron line 1 proved (5, -1).
+        // #4302: Agatha's Soul Cauldron line 2 proved (4, -1).
         // #4171: Grist 0-1 proved (4, -2): Grist is a 1/1 Insect creature outside the battlefield.
-        ["Yawg"] = 4,
+        ["Yawg"] = 2,
     };
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
