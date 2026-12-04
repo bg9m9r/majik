@@ -32,7 +32,6 @@ public static class NoChangeAllowList
         ["NoChange|Activation|Dalkovan Encampment"] = Defect(3897, "a permission or 'this turn' trigger the gate does not see, or the engine does not register"),
         ["NoChange|Activation|Eldrazi Displacer"] = Defect(3860, "a flickered token comes back from exile (CR 111.8), so displacing an untapped token ends where it began"),
         ["NoChange|Activation|Engineered Explosives"] = Defect(4036, "the bot activates it at 0 charge counters when no nonland permanent has mana value 0"),
-        ["NoChange|Activation|Grist, the Hunger Tide"] = Defect(3898, "a loyalty or costless activation resolves with no change; to diagnose"),
         ["NoChange|Activation|Mistrise Village"] = Defect(3897, "a permission or 'this turn' trigger the gate does not see, or the engine does not register"),
         ["NoChange|Activation|Psychic Frog"] = Undiagnosed(),
         ["NoChange|Activation|Relic of Progenitus"] = Undiagnosed(),
