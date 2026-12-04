@@ -151,6 +151,16 @@ public static class AdaptFactory
             controller: controller,
             costs: new ICost[] { new ManaCostCost(cost) },
             effects: new IEffect[] { effect },
-            rebindSafe: true);
+            rebindSafe: true)
+        {
+            // CR 702.116b — with +1/+1 counters already on the creature (or off the
+            // battlefield) resolving Adapt changes nothing; the bot does not
+            // propose it. Reads the live source so a bearer re-homed by Agatha's
+            // Soul Cauldron (which has a counter by definition) is judged by its
+            // own counters.
+            WouldChangeSourceSomething = (_, src) =>
+                src is not Permanent p
+                || (p.Zone == Majik.Core.Zones.ZoneType.Battlefield && p.Counters.Count(CounterType.PlusOnePlusOne) == 0),
+        };
     }
 }

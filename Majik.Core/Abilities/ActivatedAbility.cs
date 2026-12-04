@@ -237,6 +237,25 @@ public class ActivatedAbility : IActivatedAbility
     /// </summary>
     public Func<GameContext, bool>? WouldChangeSomething { get; init; }
 
+    /// <summary>
+    /// Like <see cref="WouldChangeSomething"/>, but reads the ability's own
+    /// <see cref="Source"/> (passed in) instead of capturing a card in a
+    /// closure, so it stays true to the permanent that has the ability after
+    /// <see cref="RebindTo"/> re-homes it (Agatha's Soul Cauldron grants Adapt
+    /// to a creature that already has +1/+1 counters: the gate must read the
+    /// bearer, not the exiled card). Carried over by <see cref="RebindTo"/>.
+    /// </summary>
+    public Func<GameContext, object, bool>? WouldChangeSourceSomething { get; init; }
+
+    /// <summary>
+    /// False when the ability declares (<see cref="WouldChangeSomething"/> or
+    /// <see cref="WouldChangeSourceSomething"/>) that resolving it now would
+    /// change nothing. Not a rule: activating stays legal (CR 602.2).
+    /// </summary>
+    public bool WouldChangeAnythingNow(GameContext ctx) =>
+        (WouldChangeSomething is null || WouldChangeSomething(ctx))
+        && (WouldChangeSourceSomething is null || WouldChangeSourceSomething(ctx, Source));
+
     public ActivatedAbility(
         object source,
         Player controller,
@@ -360,7 +379,10 @@ public class ActivatedAbility : IActivatedAbility
             // CR 601.2d — a re-sourced copy still deals the same divided damage;
             // the chosen split is re-announced per activation, so only the
             // declarative SPEC carries over (not the per-activation _chosenDamageDivision).
-            damageDivision: DamageDivision);
+            damageDivision: DamageDivision)
+        {
+            WouldChangeSourceSomething = WouldChangeSourceSomething,
+        };
 
     /// <summary>
     /// Store the targets chosen by the activating player's agent. Called by
