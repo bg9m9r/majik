@@ -17,7 +17,7 @@ Delighted Halfling	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacte
 Delighted Halfling	1	YawgmothRemainingLinesInAGameTests.DelightedHalfling_TapForC_AddsOneColourlessMana_AnySpellMayBePaidWithIt	{T}: Add {C}.
 Delighted Halfling	2	YawgmothRemainingLinesInAGameTests.DelightedHalfling_ALegendarySpellPaidWithItsMana_CantBeCountered	{T}: Add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered.
 Dredger's Insight	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Enchantment
-Dredger's Insight	1	-	Whenever one or more artifact and/or creature cards leave your graveyard, you gain 1 life.
+Dredger's Insight	1	YawgmothRemainingLinesInAGameTests.DredgersInsight_SeveralCardsLeavingAtOnce_GainOneLifeNotOnePerCard	Whenever one or more artifact and/or creature cards leave your graveyard, you gain 1 life.
 Dredger's Insight	2	YawgmothRemainingLinesInAGameTests.DredgersInsight_Enters_MillsFour_AndMayTakeAnArtifactCreatureOrLand_NotAnInstantOrSorcery	When this enchantment enters, mill four cards. You may put an artifact, creature, or land card from among the milled cards into your hand.
 Dryad Arbor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land Creature — Forest Dryad 1/1
 Endurance	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G}{G} Creature — Elemental Incarnation 3/4

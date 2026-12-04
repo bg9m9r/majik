@@ -85,13 +85,6 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Deferred (v1 gaps)
 ///
-/// - <b>"One or more cards … batch" semantics (CR 603.3e)</b>: the engine's
-///   <see cref="CardMovedEvent"/> fires per-card, so a single resolution that
-///   exiles N cards simultaneously raises the trigger N times here rather
-///   than once for the batch. v1 over-draws / over-pays life in that rare
-///   case. Acceptable until a batched zone-change event lands (same posture
-///   as the rest of the "one or more" trigger pool, e.g. Bridge from Below /
-///   Bloodthirsty Conqueror).
 /// - <b>Global exile count</b>: the restriction's count gate reads the
 ///   controller's own exile zone via the supplied resolver. The live game
 ///   wires <paramref name="exileCardCount"/> to "all cards in every player's
@@ -240,10 +233,8 @@ public static class KetramoseTheNewDawnFactory
         //
         // Listens to CardMovedEvent filtered to ToZone == Exile with
         // FromZone ∈ {Graveyard, Battlefield}, gated on the controller's
-        // turn. v1 fires per-card (the engine raises a CardMovedEvent per
-        // moved card); the "one or more … batch" coalescing is deferred (see
-        // the class doc) — same posture as the rest of the "one or more"
-        // trigger pool.
+        // turn. The engine raises a CardMovedEvent per moved card; the
+        // BatchedTriggerCondition folds one event's cards into one trigger (#4300).
         // ----------------------------------------------------------------
         // "During your turn": without a supplied check, the live service's
         // active player (set at each turn's start) is read; a shape build with
@@ -265,7 +256,7 @@ public static class KetramoseTheNewDawnFactory
         var exileTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
+            condition: BatchedTriggerCondition.On<CardMovedEvent>((e, _) =>
                 e.ToZone == ZoneType.Exile
                 && (e.FromZone == ZoneType.Graveyard || e.FromZone == ZoneType.Battlefield)
                 && ControllersTurn()),

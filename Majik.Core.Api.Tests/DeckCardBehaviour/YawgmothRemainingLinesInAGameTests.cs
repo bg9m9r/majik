@@ -307,6 +307,54 @@ public sealed class YawgmothRemainingLinesInAGameTests
     }
 
     [Fact]
+    [Validates("Dredger's Insight", 1)]
+    public async Task DredgersInsight_SeveralCardsLeavingAtOnce_GainOneLifeNotOnePerCard()
+    {
+        // CR 603.2c: "one or more ... leave" is one trigger for one event.
+        // Bojuka Bog exiles a creature, an artifact creature and an instant together: 20 + 1, not 20 + 2.
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Bojuka Bog"], Battlefield: ["Dredger's Insight"], Graveyard: ["Grizzly Bears", "Memnite", "Shock"]),
+            new Seat());
+        var bog = t.In(t.Alice, ZoneType.Hand, "Bojuka Bog");
+        t.PreferTargets.Add(t.Alice.Id);
+
+        await t.RunAsync(t.InMain(() => new PlayLandCommand(bog.InstanceId)));
+
+        t.Problems.Should().BeEmpty();
+        t.Alice.Zones.Graveyard.Count.Should().Be(0);
+        t.Alice.LifeTotal.Should().Be(21, "one event, one trigger: one life however many cards left");
+    }
+
+    [Fact]
+    public async Task DredgersInsight_TwoSeparateEvents_GainOneLifeEach()
+    {
+        // Event 1: Tormod's Crypt exiles a creature card; it resolves. Event 2, later: a creature card is
+        // put into the graveyard and Bojuka Bog exiles it. Two events, two triggers.
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Bojuka Bog"], Battlefield: ["Dredger's Insight", "Tormod's Crypt"],
+                Library: ["Memnite"], Graveyard: ["Grizzly Bears"]),
+            new Seat());
+        var crypt = t.In(t.Alice, ZoneType.Battlefield, "Tormod's Crypt");
+        var bog = t.In(t.Alice, ZoneType.Hand, "Bojuka Bog");
+        var memnite = t.In(t.Alice, ZoneType.Library, "Memnite");
+        t.PreferTargets.Add(t.Alice.Id);
+
+        await t.RunAsync(t.InMain(
+            () => ActivateNonMana(crypt),
+            () =>
+            {
+                t.Alice.Zones.Library.RemoveCard(memnite);
+                t.Alice.Zones.Graveyard.AddCard(memnite);
+                memnite.SetZone(ZoneType.Graveyard);
+                return new PlayLandCommand(bog.InstanceId);
+            }));
+
+        t.Problems.Should().BeEmpty();
+        t.Alice.Zones.Graveyard.Count.Should().Be(0);
+        t.Alice.LifeTotal.Should().Be(22, "two separate events: one life each");
+    }
+
+    [Fact]
     public async Task DredgersInsight_OnlyInstantsAndSorceriesLeaving_GainNothing()
     {
         var t = LiveTable.Create(

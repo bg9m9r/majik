@@ -37,9 +37,9 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Lifegain-on-graveyard-leave</b> (CR 603.2 — leaves-the-zone trigger):
 ///   <c>card_leaves_your_graveyard</c> trigger (cardTypes Artifact / Creature,
 ///   restricted to the controller's own graveyard) →
-///   <c>gain_life_self</c> effect (amount 1). The "one or more" batch wording
-///   (CR 603.3b) collapses to a single trigger per
-///   <see cref="Majik.Core.Events.CardMovedEvent"/> in v1.
+///   <c>gain_life_self</c> effect (amount 1). The "one or more" wording
+///   (CR 603.2c) is a <see cref="Majik.Core.Abilities.BatchedTriggerCondition"/>:
+///   one event moving several cards out of the graveyard gains 1 life once.
 ///
 /// Adding this <c>[CardName]</c> factory flips <c>IsImplemented</c> on
 /// automatically via <see cref="ImplementedCardNames"/> — no seed regen.

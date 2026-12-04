@@ -326,7 +326,7 @@ public static class IntiSeneschalOfTheSunFactory
         IEventBus? eventBus,
         TriggerManager? triggers)
     {
-        var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var condition = BatchedTriggerCondition.On<CardMovedEvent>((e, _) =>
         {
             // Discards funnel through Hand → Graveyard CardMovedEvents (see
             // Containment Construct / Necropotence). "You discard" — gate to

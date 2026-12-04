@@ -173,7 +173,7 @@ public static class HostileInvestigatorFactory
         // ----------------------------------------------------------------
         var firedThisTurn = false;
 
-        var investigateCondition = new EventTriggerCondition<DiscardedEvent>((_, _) =>
+        var investigateCondition = BatchedTriggerCondition.On<DiscardedEvent>((_, _) =>
         {
             // CR 603.2c — "only once each turn": after the ability has fired
             // this turn the predicate suppresses any further triggers.
