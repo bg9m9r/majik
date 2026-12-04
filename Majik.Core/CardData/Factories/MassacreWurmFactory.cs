@@ -149,7 +149,7 @@ public static class MassacreWurmFactory
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            if (!e.Card.HasType(CardType.Creature)) return false;
+            if (!e.LkiHasType(CardType.Creature)) return false;
             // CR 603.10 — controller read from last-known information at the
             // instant of death (e.LkiController), NOT the post-reset live card.
             if (ReferenceEquals(e.LkiController, card.Controller ?? owner)) return false;

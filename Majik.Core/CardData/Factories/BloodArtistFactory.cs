@@ -126,7 +126,7 @@ public static class BloodArtistFactory
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            return e.Card.HasType(CardType.Creature);
+            return e.LkiHasType(CardType.Creature);
         });
 
         TriggeredAbility? diesTrigger = null;

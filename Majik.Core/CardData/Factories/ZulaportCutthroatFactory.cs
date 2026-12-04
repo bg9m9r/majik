@@ -117,7 +117,7 @@ public static class ZulaportCutthroatFactory
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            if (!e.Card.HasType(CardType.Creature)) return false;
+            if (!e.LkiHasType(CardType.Creature)) return false;
             // CR 603.10 — read the dying creature's controller from last-known
             // information at the instant of death (e.LkiController), NOT off the
             // moved card. The engine resets Controller back to the owner on a

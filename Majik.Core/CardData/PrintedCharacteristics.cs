@@ -47,12 +47,12 @@ public static class PrintedCharacteristics
         // Types (CR 205). The runtime class's own type stays.
         var parsed = TypeLineParser.Parse(entity.TypeLine ?? "");
         var runtimeType = RuntimeType(card);
-        foreach (var t in parsed.Types.Where(t => !concrete.CardTypes.Contains(t)).ToList())
+        foreach (var t in parsed.Types.Where(t => !concrete.PrintedCardTypes.Contains(t)).ToList())
         {
             concrete.AddCardType(t);
             changes.Add($"type +{t}");
         }
-        foreach (var t in concrete.CardTypes.Where(t => !parsed.Types.Contains(t) && t != runtimeType).ToList())
+        foreach (var t in concrete.PrintedCardTypes.Where(t => !parsed.Types.Contains(t) && t != runtimeType).ToList())
         {
             concrete.RemoveCardType(t);
             changes.Add($"type -{t}");
@@ -62,9 +62,9 @@ public static class PrintedCharacteristics
             changes.Add($"supertypes {string.Join(" ", concrete.Supertypes)} -> {string.Join(" ", parsed.Supertypes)}");
             concrete.SetPrintedSupertypes(parsed.Supertypes);
         }
-        if (!SameSet(concrete.Subtypes, parsed.Subtypes) && !KeepsFactorySubtypes(concrete, parsed.Subtypes))
+        if (!SameSet(concrete.PrintedSubtypes, parsed.Subtypes) && !KeepsFactorySubtypes(concrete, parsed.Subtypes))
         {
-            changes.Add($"subtypes {string.Join(" ", concrete.Subtypes)} -> {string.Join(" ", parsed.Subtypes)}");
+            changes.Add($"subtypes {string.Join(" ", concrete.PrintedSubtypes)} -> {string.Join(" ", parsed.Subtypes)}");
             concrete.SetPrintedSubtypes(parsed.Subtypes);
         }
 
@@ -129,7 +129,7 @@ public static class PrintedCharacteristics
     private static bool KeepsFactorySubtypes(Card card, IReadOnlyList<CardSubtype> printed) =>
         card.Abilities.OfType<Abilities.KeywordAbility>().Any(k =>
             string.Equals(k.Keyword, "Changeling", StringComparison.OrdinalIgnoreCase))
-        && printed.All(card.Subtypes.Contains);
+        && printed.All(card.PrintedSubtypes.Contains);
 
     private static bool SameSet<T>(IReadOnlyList<T> a, IReadOnlyList<T> b) =>
         a.Distinct().Count() == b.Distinct().Count() && a.All(b.Contains);

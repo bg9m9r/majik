@@ -117,7 +117,7 @@ public static class DiscipleOfTheVaultFactory
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            return e.Card.HasType(CardType.Artifact);
+            return e.LkiHasType(CardType.Artifact);
         });
 
         TriggeredAbility? abilityHandle = null;

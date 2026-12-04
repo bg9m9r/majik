@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Domain.Exceptions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
@@ -168,10 +169,24 @@ public class ZoneService
     /// face-down creature that left (LKI for leaves/dies triggers, CR 603.10)
     /// with <see cref="CardMovedEvent.RevealedCard"/> = the card.
     /// </summary>
+    /// <summary>CR 603.10a, 613 — the types and subtypes a permanent has on the
+    /// battlefield right now, layers included (an animated Mutavault is a
+    /// creature). Read before the move; other cards: their own lists.</summary>
+    private static (List<CardType>? Types, List<CardSubtype>? Subtypes) LkiCharacteristics(ICard card)
+    {
+        if (card is Permanent { ActiveEffects: { } fx } perm)
+        {
+            var chars = fx.Compute(perm);
+            return (chars.Types.ToList(), chars.Subtypes.ToList());
+        }
+        return (card.CardTypes.ToList(), card.Subtypes.ToList());
+    }
+
     private void CommitFaceDownLeave(ManifestedCreature faceDown, ZoneMoveIntent intent, CommitScope commit)
     {
         var to = intent.ToZone;
         var lkiController = faceDown.Controller;
+        var (lkiTypes, lkiSubtypes) = LkiCharacteristics(faceDown);
         var card = faceDown.UnderlyingCard;
         var owner = card.Owner ?? faceDown.Owner;
 
@@ -189,6 +204,8 @@ public class ZoneService
         _eventBus?.Publish(new CardMovedEvent(faceDown, ZoneType.Battlefield, to, lkiController)
         {
             RevealedCard = card,
+            LkiCardTypes = lkiTypes,
+            LkiSubtypes = lkiSubtypes,
         });
     }
 
@@ -361,6 +378,8 @@ public class ZoneService
         // value. Snapshotting here threads the correct LKI controller into the
         // CardMovedEvent published below.
         var lkiController = card.Controller;
+        // CR 603.10a — the characteristics it had on the battlefield, before the move.
+        var (lkiTypes, lkiSubtypes) = fromZone == ZoneType.Battlefield ? LkiCharacteristics(card) : (null, null);
         // CR 406.3 — read before the zone change clears it.
         var leftFaceDownExile = card is Card { IsExiledFaceDown: true };
 
@@ -462,7 +481,11 @@ public class ZoneService
         // publish CardMovedEvent FIRST so any LTB subscriber that wants
         // to consult Card.WasCast can do so before the clear runs.
         commit.End();
-        _eventBus?.Publish(new CardMovedEvent(card, fromZone, finalToZone, lkiController, leftFaceDownExile));
+        _eventBus?.Publish(new CardMovedEvent(card, fromZone, finalToZone, lkiController, leftFaceDownExile)
+        {
+            LkiCardTypes = lkiTypes,
+            LkiSubtypes = lkiSubtypes,
+        });
 
         if (fromZone == ZoneType.Battlefield && finalToZone != ZoneType.Battlefield
             && card is Card concreteForCastClear)

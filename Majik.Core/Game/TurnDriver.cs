@@ -224,7 +224,7 @@ public sealed class TurnDriver
         // but revolt and connive count any permanent leaving, so we record
         // both. The creature-death counter is additionally incremented here
         // only for cards that have the Creature type at the time they leave).
-        if (e.Card.HasType(CardType.Creature))
+        if (e.LkiHasType(CardType.Creature))
         {
             TurnState.RecordCreatureDied(formerController);
         }

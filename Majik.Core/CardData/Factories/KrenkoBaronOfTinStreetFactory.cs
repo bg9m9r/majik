@@ -186,7 +186,7 @@ public static class KrenkoBaronOfTinStreetFactory
             (e, _) =>
                 e.FromZone == ZoneType.Battlefield
                 && e.ToZone == ZoneType.Graveyard
-                && e.Card.HasType(CardType.Artifact));
+                && e.LkiHasType(CardType.Artifact));
 
         var tokenEffect = new Effect(
             $"{CardName}: may pay {{R}} → create a 1/1 red Goblin token with haste",

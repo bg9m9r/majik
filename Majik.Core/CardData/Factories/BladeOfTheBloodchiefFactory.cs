@@ -148,7 +148,7 @@ public static class BladeOfTheBloodchiefFactory
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            return e.Card.HasType(CardType.Creature);
+            return e.LkiHasType(CardType.Creature);
         });
 
         var counterEffect = Effect.WithContext(
