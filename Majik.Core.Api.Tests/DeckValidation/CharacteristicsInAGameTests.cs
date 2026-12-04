@@ -49,7 +49,6 @@ public sealed class CharacteristicsInAGameTests
     /// its item. They are not claimed.</summary>
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["Badgermole Cub"] = "#4128 printed subtypes with no CardSubtype value are dropped (Mole)",
     };
 
     private static readonly EmbeddedCardRepository Repo = new();

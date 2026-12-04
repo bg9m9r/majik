@@ -232,7 +232,7 @@ public class InsidiousRootsFactoryTests
 
     private TriggeredAbility LeavesTrigger(Enchantment roots) =>
         roots.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.Condition is EventTriggerCondition<CardMovedEvent>);
+            .Single(t => t.Condition is BatchedTriggerCondition);
 
     [Fact]
     public void LeavesGraveyard_FiresForCreatureLeavingYourGraveyard()

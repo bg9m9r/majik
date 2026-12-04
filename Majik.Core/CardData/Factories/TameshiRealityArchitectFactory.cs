@@ -249,7 +249,7 @@ public static class TameshiRealityArchitectFactory
         // the first qualifying bounce) and the TurnStartedEvent reset handler.
         var firedThisTurn = false;
 
-        var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var condition = BatchedTriggerCondition.On<CardMovedEvent>((e, _) =>
         {
             // CR 603.3 — the ability "triggers only once each turn": once it
             // has fired this turn, further qualifying bounces (including a

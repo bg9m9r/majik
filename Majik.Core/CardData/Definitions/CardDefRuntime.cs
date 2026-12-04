@@ -1407,7 +1407,7 @@ public static class CardDefRuntime
         CardLeavesYourGraveyardTriggerDef def, ICard card)
     {
         var types = def.CardTypes.Select(ParseType).ToArray();
-        return new EventTriggerCondition<Majik.Core.Events.CardMovedEvent>((e, _) =>
+        return BatchedTriggerCondition.On<Majik.Core.Events.CardMovedEvent>((e, _) =>
         {
             if (e.FromZone != ZoneType.Graveyard) return false;
             // "Your" graveyard — the controller of this trigger's source card.

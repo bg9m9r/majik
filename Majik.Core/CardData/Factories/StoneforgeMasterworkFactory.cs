@@ -169,23 +169,5 @@ public static class StoneforgeMasterworkFactory
     /// subtype (matches printed "shares a creature type with it" which
     /// only references creature subtypes).
     /// </summary>
-    private static bool IsCreatureSubtype(CardSubtype st) => st switch
-    {
-        CardSubtype.Forest or CardSubtype.Island or CardSubtype.Mountain
-            or CardSubtype.Plains or CardSubtype.Swamp or CardSubtype.Wastes
-            or CardSubtype.Desert or CardSubtype.Gate or CardSubtype.Lair
-            or CardSubtype.Locus or CardSubtype.Mine or CardSubtype.PowerPlant
-            or CardSubtype.Tower or CardSubtype.Urzas => false,
-        CardSubtype.Aura or CardSubtype.Saga or CardSubtype.Shrine => false,
-        CardSubtype.Equipment or CardSubtype.Vehicle or CardSubtype.Food
-            or CardSubtype.Treasure or CardSubtype.Clue
-            or CardSubtype.Construct or CardSubtype.Blood
-            or CardSubtype.Powerstone => false,
-        CardSubtype.Ajani or CardSubtype.Ashiok or CardSubtype.Chandra
-            or CardSubtype.Grist or CardSubtype.Jace or CardSubtype.Liliana
-            or CardSubtype.Garruk or CardSubtype.Nissa or CardSubtype.Teferi
-            or CardSubtype.Karn or CardSubtype.Ugin or CardSubtype.Bolas
-            or CardSubtype.Wrenn or CardSubtype.Oko => false,
-        _ => true,
-    };
+    private static bool IsCreatureSubtype(CardSubtype st) => CreatureTypes.IsCreatureType(st);
 }

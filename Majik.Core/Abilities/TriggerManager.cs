@@ -330,6 +330,16 @@ public class TriggerManager
                 continue;
             }
 
+            // CR 603.2c — "whenever one or more ...": a firing already waiting
+            // for priority covers every further object of the same event.
+            if (ability is TriggeredAbility batched
+                && batched.Condition is IBatchedTriggerCondition
+                && _pending.Any(p => p is TriggeredAbility pf && pf.IsFiringOf(batched)))
+            {
+                busy?.SetTriggeringPlayer(earlierPlayer);
+                continue;
+            }
+
             ITriggeredAbility firing = ability;
             if (busy is not null)
             {

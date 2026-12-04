@@ -229,29 +229,9 @@ public sealed class MutavaultAnimateEffect : ContinuousEffect
     /// <summary>The permanent being animated.</summary>
     public Permanent Target => _target;
 
-    /// <summary>
-    /// The set of creature subtypes the engine currently models. Used to
-    /// approximate "every creature type" — see the
-    /// <see cref="MutavaultFactory"/> class xmldoc for the v1 simplification.
-    /// The list is the source of truth: when <see cref="CardSubtype"/>
-    /// grows new creature subtypes, append them here.
-    /// </summary>
-    public static readonly IReadOnlyList<CardSubtype> EveryCreatureType = new[]
-    {
-        CardSubtype.Human, CardSubtype.Dryad, CardSubtype.Phyrexian, CardSubtype.Elf,
-        CardSubtype.Goblin, CardSubtype.Dragon, CardSubtype.Angel, CardSubtype.Demon,
-        CardSubtype.Zombie, CardSubtype.Beast, CardSubtype.Bird, CardSubtype.Cat,
-        CardSubtype.Dog, CardSubtype.Elemental, CardSubtype.Bear, CardSubtype.Insect,
-        CardSubtype.Spirit, CardSubtype.Warrior, CardSubtype.Wizard, CardSubtype.Cleric,
-        CardSubtype.Rogue, CardSubtype.Knight, CardSubtype.Soldier, CardSubtype.Shaman,
-        CardSubtype.Halfling, CardSubtype.Citizen, CardSubtype.Orc, CardSubtype.Archer,
-        CardSubtype.Army, CardSubtype.Advisor, CardSubtype.Incarnation, CardSubtype.Lhurgoyf,
-        CardSubtype.Kor, CardSubtype.Artificer, CardSubtype.Ooze, CardSubtype.Avatar,
-        CardSubtype.Wurm, CardSubtype.Nightmare, CardSubtype.Rhino, CardSubtype.Giant,
-        CardSubtype.Dauthi, CardSubtype.Monkey, CardSubtype.Pirate, CardSubtype.Scout,
-        CardSubtype.Illusion, CardSubtype.Nymph,
-        CardSubtype.Eldrazi, CardSubtype.Spawn, CardSubtype.Scion,
-    };
+    /// <summary>Every creature type (CR 205.3m, "all creature types"): the shared
+    /// set in <see cref="CreatureTypes"/>, derived from the card data.</summary>
+    public static IReadOnlyList<CardSubtype> EveryCreatureType => CreatureTypes.AllSubtypes;
 
     public override Layer Layer => Layer.Type;
 

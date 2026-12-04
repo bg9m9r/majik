@@ -30,10 +30,6 @@ public sealed class PrintedCharacteristicsInPlayTests(ITestOutputHelper output)
     /// <summary>"card|aspect" → why it is tolerated.</summary>
     private static readonly IReadOnlyDictionary<string, string> Known = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        // TypeLineParser treats "Badger Mole" as one multi-word creature type
-        // with no enum value and drops it; whether CR 205.3m lists it as one
-        // type or as Badger and Mole is still to be checked against the rules text.
-        ["Badgermole Cub|subtypes"] = "Badger Mole: one type or two (CR 205.3m), unverified",
     };
 
     /// <summary>Keywords a permanent has on the battlefield, checked both ways.</summary>
