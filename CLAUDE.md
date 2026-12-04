@@ -4,17 +4,18 @@ Guidance for Claude Code (claude.ai/code) working in this repository.
 
 ## Project
 
-**Majik** — open-source Magic: The Gathering rules engine in C# / .NET 10. UI-agnostic, event-driven, state-machine based.
+**Majik** — open-source Magic: The Gathering rules engine in C# / .NET 10. UI-agnostic, event-driven, state-machine based. The only client is the Godot desktop client (`bg9m9r/majik.client`), which runs the engine in-process through `GameFacade` and the `Majik.Core.Api` DTOs, prompts, events and commands. The Angular web portal is deprecated and being removed; `Majik.Server` is the legacy server contract, kept building until its future is decided (`bg9m9r/majik#3565`). Status lives on the project board (<https://github.com/users/bg9m9r/projects/4>), not in this file.
 
 Solution: `Majik.sln`. Top-level projects:
 
 - `Majik.Core/` — engine library. Ships the Modern card pool embedded at `CardData/Embedded/modern-cards.json.gz`.
-- `Majik.Core.Api/` — DTOs + JSON contracts shared with clients.
+- `Majik.Core.Api/` — the engine's public surface: `GameFacade`, DTOs, prompts, events and commands shared with clients.
 - `Majik.Core.SourceGen/` — Roslyn source generator that emits the `[CardName]` -> factory dispatch table consumed by `Majik.Core`.
-- `Majik.Server/` — ASP.NET Core host. REST + SignalR `/hubs/match` + OpenAPI.
-- `Majik.Bot/` — game-playing bot (EV search, decision policies).
-- `Majik.Console/` — diagnostic CLI. Subcommands: `export-modern-cards` (regenerates the embedded card seed) and `tune-bot-weights` (offline self-play optimizer for `ArchetypeWeights`). Not a gameplay UI.
-- `Majik.*.Tests/` — xUnit + FluentAssertions + Moq. 20,000+ tests across the engine, API, server, and bot suites. `Majik.Bot.Tests.Integration` exists for bot-vs-bot smoke but is mostly skipped — treat it as supplementary.
+- `Majik.Server/` — **legacy** ASP.NET Core host. REST + SignalR `/hubs/match` and `/hubs/notifications` + OpenAPI. Profiles, decks and matches use MongoDB.
+- `Majik.Bot/` — game-playing bot (heuristic and search strategies, decision policies). `BotSeat` is the one construction of a bot seat (default strategy `heuristic`); the desktop client, the full-game gate and the server all build it there.
+- `Majik.Bot.Probes/` — strength-probe heads and ladder panel, run by `Majik.Console probe`.
+- `Majik.Console/` — diagnostic CLI. Subcommands: `export-modern-cards` (regenerates the embedded card seed), `tune-bot-weights` (offline self-play optimizer for `ArchetypeWeights`) and `probe` (strength probes). Not a gameplay UI.
+- `Majik.*.Tests/` — xUnit + FluentAssertions + Moq: `Majik.Core.Tests` (engine), `Majik.Core.Api.Tests` (real games through the facade, the deck validation suites under `DeckValidation/`, `IndependentReprove/` probes), `Majik.Bot.Tests` (bot, the `FullGameGate/` and the opt-in deck soak), `Majik.Server.Tests` (legacy server). `Majik.Bot.Tests.Integration` is bot-vs-bot and fuzz, mostly skipped — treat it as supplementary.
 
 ## Common commands
 
@@ -25,20 +26,19 @@ dotnet test  Majik.Core.Tests/Majik.Core.Tests.csproj
 dotnet test  --filter "FullyQualifiedName~StateBasedActionsTests.LegendRule"
 dotnet test  --filter "FullyQualifiedName=Majik.Core.Tests.Rules.LegendRuleTests.LegendRule_AppliesOnlyToCreaturesAndPlaneswalkers"
 
+# Opt-in deck soak (not in CI): 200 seeded games per validated deck; returns at once without the variable
+MAJIK_DECK_SOAK=1 dotnet test Majik.Bot.Tests -c Release --filter "Category=DeckSoak"
+
 dotnet run --project Majik.Console -- export-modern-cards <path-to-scryfall-all-cards.json>
 ```
 
-## OpenAPI contract (portal integration)
+## OpenAPI contract (legacy server)
 
-`Majik.Server` emits its OpenAPI document at `/openapi/v1.json` (`AddOpenApi()` + `MapOpenApi()` in `Program.cs`). The portal commits that document as `majik.portal/openapi.json` and regenerates its typed Angular client from the committed copy via `npm run openapi` (`openapi:fetch` curls the deployed `/openapi/v1.json`, then `ng-openapi-gen` regenerates `src/app/core/api/`).
+The portal is deprecated; this contract is kept only while `Majik.Server` builds. `Majik.Server` emits its OpenAPI document at `/openapi/v1.json` (`AddOpenApi()` + `MapOpenApi()` in `Program.cs`). The deprecated portal committed that document as `majik.portal/openapi.json` and regenerated its Angular client from it; do not regenerate the portal's client.
 
-`Majik.Server.Tests/OpenApiContractDriftTests.cs` is the **contract-drift gate**: it GETs `/openapi/v1.json` on an in-process test host, normalizes it (sorted keys; the volatile `servers` host and `info.version` stripped), and diffs against the committed snapshot `Majik.Server.Tests/Snapshots/openapi.v1.json`. Any DTO / event / endpoint change that alters the contract fails this test in core CI — at PR time, in one repo — so a forgotten portal `npm run openapi` is caught here instead of breaking at runtime.
+`Majik.Server.Tests/OpenApiContractDriftTests.cs` is the **contract-drift gate**: it GETs `/openapi/v1.json` on an in-process test host, normalizes it (sorted keys; the volatile `servers` host and `info.version` stripped), and diffs against the committed snapshot `Majik.Server.Tests/Snapshots/openapi.v1.json`. Any DTO / event / endpoint change that alters the contract fails this test in core CI at PR time. A change to `Majik.Core.Api` also affects the desktop client: call that out in the item and pull request.
 
-When this gate fails (or you intentionally change the contract):
-
-1. Regenerate `Majik.Server.Tests/Snapshots/openapi.v1.json` from the emitted document.
-2. In `majik.portal`, run `npm run openapi` to refresh `openapi.json` + the generated client.
-3. Ship the API change **first** (api-first deploy ordering) so the portal never builds against a contract the deployed API hasn't shipped yet.
+When this gate fails (or you intentionally change the contract), regenerate `Majik.Server.Tests/Snapshots/openapi.v1.json` from the emitted document.
 
 ## Card data
 
@@ -80,7 +80,7 @@ Phases are pluggable (`Majik.Core/Game/Phases/`). The sequence supports MTG's ex
 
 ### Engine entry point
 
-The live engine is **`Majik.Core.Api.GameFacade`** → **`GameDriver`** → **`TurnDriver`**. `GameFacade.Create` builds the facade + driver; the server reaches it via `ServerGameFactory`/`GameRegistry`. Shared subsystems (`ZoneService`, `StateBasedActions`, `StackResolver`, `CombatManager`, `ContinuousEffectsService`, `GameStateMachine`) are composed into this path. New gameplay surfaces are coordinated through `GameFacade`/`TurnDriver`.
+The live engine is **`Majik.Core.Api.GameFacade`** → **`GameDriver`** → **`TurnDriver`**. `GameFacade.Create` builds the facade + driver; the desktop client calls it directly in-process, and the legacy server reaches it via `ServerGameFactory`/`GameRegistry`. Shared subsystems (`ZoneService`, `StateBasedActions`, `StackResolver`, `CombatManager`, `ContinuousEffectsService`, `GameStateMachine`) are composed into this path. New gameplay surfaces are coordinated through `GameFacade`/`TurnDriver`.
 
 (There is no `Game` aggregate root — an earlier `Domain.Aggregates.Game` + `PhaseManager` parallel design was vestigial and removed; the engine has only the facade/driver path above.)
 
@@ -103,7 +103,7 @@ The live engine is **`Majik.Core.Api.GameFacade`** → **`GameDriver`** → **`T
 
 ### Cards + zones
 
-Card hierarchy: `Card` -> `Permanent` -> `Creature` / `Artifact` / `Enchantment` / `Land` / `Planeswalker`; plus `Instant` / `Sorcery`. Types under `Majik.Core/Cards/Types/`. Zones (`Majik.Core/Zones/`) are managed by `ZoneManager` + `ZoneService`; movement always goes through these so events fire.
+Card hierarchy: `Card` -> `Permanent` -> `Creature` / `Artifact` / `Enchantment` / `Land` / `Planeswalker`; plus `Instant` / `Sorcery`. Types under `Majik.Core/Cards/Types/`. Zones (`Majik.Core/Zones/`) are managed by `ZoneManager` + `ZoneService`; movement always goes through these, so every move is offered to the `ReplacementBus` (`Majik.Core/Effects/`) and announced once by a `CardMovedEvent` carrying last-known information (Rule 603.10). Characteristics come from the Rule 613 layers in `ContinuousEffectsService` (`ActiveEffects` on cards).
 
 ### Keyword parsing (data side, not gameplay)
 
@@ -116,6 +116,12 @@ Per-card behaviour lives in the named factories under `Majik.Core/CardData/Facto
 ## Testing
 
 xUnit + FluentAssertions + Moq. Tests mirror source folder layout under `Majik.Core.Tests/`. Shared fixtures: `Majik.Core.Tests/Helpers/TestDataBuilder.cs` + `TestEventBus.cs` — use these instead of hand-rolling setup. Rules-engine tests live under `Majik.Core.Tests/Rules/`.
+
+## Validation suites
+
+- `Majik.Core.Api.Tests/DeckValidation/`: per-deck tables (`*-validation.tsv`) of printed lines, proved by `[Validates("Card", line)]` real-game tests; unproved lines are listed in `UnprovedLines.cs` with an open issue each. See its `README.md`.
+- `Majik.Core.Api.Tests/IndependentReprove/`: probes that replay the decks' lines through wire commands only.
+- `Majik.Bot.Tests/FullGameGate/`: bot-vs-bot full-game gate over every archetype pair (no fault, zone desync or no-change action; known failures allow-listed by signature) and the opt-in deck soak (`MAJIK_DECK_SOAK=1`, `Category=DeckSoak`).
 
 ## Planning docs
 
