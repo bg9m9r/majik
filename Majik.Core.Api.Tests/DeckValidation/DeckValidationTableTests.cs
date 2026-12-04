@@ -38,7 +38,9 @@ public class DeckValidationTableTests(ITestOutputHelper output)
         // #4142: Plague Engineer lines 2 and 3 proved (31, -2).
         // #3981: every land line proved in a real game; line 0 was already proved by #4118 (29 -> 17, -12).
         // #4127: Grist line 2, Orcish Bowmasters lines 1 and 2, Malevolent Rumble line 1 proved (17, -4).
-        ["Yawg"] = 13,
+        // #3825: Badgermole Cub 1-2, Delighted Halfling 1, Dredger's Insight 2, Endurance 4, Agatha's Soul Cauldron 3 proved (13, -6);
+        // left: Cauldron 1-2 (#4301, #4302), Cub 0 (#4128), Halfling 2 (#4299), Dredger's Insight 1 (#4300), Grist 0-1 (#4171).
+        ["Yawg"] = 7,
     };
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
