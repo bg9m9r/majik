@@ -50,11 +50,25 @@ public readonly struct ManaSpendContext
     /// </summary>
     public bool IsAbilitySpend { get; }
 
-    private ManaSpendContext(ISpell? spell, ICard? abilitySource, bool isAbilitySpend)
+    /// <summary>
+    /// CR 609.4b — <c>true</c> when the player paying may spend mana as though
+    /// it were mana of any color for THIS spend: an ability spend whose source
+    /// is a creature its controller controls, while that player has an active
+    /// <see cref="Costs.ManaColorSubstitutionPermission"/> for
+    /// <see cref="Costs.ManaSpendPurpose.ActivateCreatureAbilities"/> (Agatha's
+    /// Soul Cauldron). Mana-cost components read it
+    /// (<see cref="Costs.ManaCostCost.CostFor(Players.Player?, ManaSpendContext)"/>)
+    /// so the offer, the source selection and the payment widen together.
+    /// </summary>
+    public bool SpendsAsAnyColor { get; }
+
+    private ManaSpendContext(ISpell? spell, ICard? abilitySource, bool isAbilitySpend,
+        bool spendsAsAnyColor = false)
     {
         Spell = spell;
         AbilitySource = abilitySource;
         IsAbilitySpend = isAbilitySpend;
+        SpendsAsAnyColor = spendsAsAnyColor;
     }
 
     /// <summary>A spend with no spell and no ability context (CR 106.4 — a
@@ -76,7 +90,8 @@ public readonly struct ManaSpendContext
     /// <paramref name="abilitySource"/> may be null when the activator can't
     /// surface a card source.</summary>
     public static ManaSpendContext ForAbilityCost(ICard? abilitySource) =>
-        new(null, abilitySource, isAbilitySpend: true);
+        new(null, abilitySource, isAbilitySpend: true,
+            Costs.ManaColorSubstitutionPermission.AppliesToAbilityOf(abilitySource));
 
     /// <summary>
     /// CR 106.4 — whether mana carrying <paramref name="restriction"/> may be
