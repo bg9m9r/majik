@@ -435,4 +435,176 @@ public sealed class YawgmothRemainingLinesInAGameTests
         shock.Zone.Should().Be(ZoneType.Exile);
         giant.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0, "an instant card was exiled: no counter");
     }
+
+    private static bool Offered(PromptDto p, ICard card, IActivatedAbility ability) =>
+        p.LegalActions?.ActivatableAbilities.Any(a => a.PermanentInstanceId == card.InstanceId && a.AbilityId == ability.Id) == true;
+
+    [Fact]
+    [Validates("Agatha's Soul Cauldron", 1)]
+    public async Task Cauldron_AForestPaysTheRedOfACreaturesAbility_OfferedAndPaid_ButNotASpellsRed()
+    {
+        // Grim Lavamancer: "{R}, {T}, Exile two cards from your graveyard: 2 damage."
+        var t = LiveTable.Create(
+            new Seat(Battlefield: ["Agatha's Soul Cauldron", "Grim Lavamancer", "Forest", "Shock"],
+                Graveyard: ["Opt", "Opt"]),
+            new Seat());
+        var lavamancer = t.In(t.Alice, ZoneType.Battlefield, "Grim Lavamancer");
+        var forest = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Forest");
+        var ability = lavamancer.Abilities.OfType<IActivatedAbility>().First(a => a is not IManaAbility);
+        t.PreferTargets.Add(t.Bob.Id);
+        bool? offered = null;
+        var sent = false;
+
+        await t.RunAsync(p =>
+        {
+            if (!t.AliceTurn || !t.IsMain || t.StackCount > 0 || sent) return null;
+            offered = Offered(p, lavamancer, ability);
+            sent = true;
+            return new ActivateAbilityCommand(lavamancer.InstanceId, ability.Id);
+        });
+
+        t.Problems.Should().BeEmpty();
+        offered.Should().BeTrue("the Forest's mana pays {R} for a creature's ability (CR 609.4b); listed equals accepted");
+        forest.IsTapped.Should().BeTrue("the Forest paid");
+        t.Bob.LifeTotal.Should().Be(18, "Lavamancer's 2 damage resolved");
+    }
+
+    [Fact]
+    [Validates("Agatha's Soul Cauldron", 1)]
+    public async Task Cauldron_AnyColourIsOnlyForCreatureAbilities_NotForSpellsOrOtherAbilities()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Shock"],
+                Battlefield: ["Agatha's Soul Cauldron", "Castle Ardenvale", "Forest", "Forest", "Forest", "Forest"]),
+            new Seat());
+        var shock = t.In(t.Alice, ZoneType.Hand, "Shock");
+        var castle = t.In(t.Alice, ZoneType.Battlefield, "Castle Ardenvale");
+        var castleAbility = castle.Abilities.OfType<IActivatedAbility>().First(a => a is not IManaAbility);
+        bool? shockOffered = null, castleOffered = null;
+
+        await t.RunAsync(p =>
+        {
+            if (!t.AliceTurn || !t.IsMain || t.StackCount > 0 || shockOffered is not null) return null;
+            shockOffered = p.LegalActions?.CastOptions?.Any(o => o.CardInstanceId == shock.InstanceId) == true;
+            castleOffered = Offered(p, castle, castleAbility);
+            return null;
+        });
+
+        shockOffered.Should().BeFalse("the permission is for abilities, not spells: Shock's {R} needs red mana");
+        castleOffered.Should().BeFalse("a land's ability is not an ability of a creature: {W}{W} needs white mana");
+    }
+
+    /// <summary>Exile <paramref name="card"/> with the Cauldron; the +1/+1 counter goes on <paramref name="bearer"/>.</summary>
+    private static async Task ExileWithCauldron(LiveTable t, ICard cauldron, ICard card, ICard bearer)
+    {
+        t.TargetOrder.Enqueue(card.InstanceId);
+        t.TargetOrder.Enqueue(bearer.InstanceId);
+        await t.RunAsync(t.InMain(() => ActivateNonMana(cauldron)));
+        t.Problems.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Grim Lavamancer", false)]
+    [InlineData("Viscera Seer", false)]
+    [InlineData("Llanowar Elves", true)]
+    [Validates("Agatha's Soul Cauldron", 2)]
+    public async Task Cauldron_ACreatureWithAPlusOneCounter_HasTheActivatedAbilitiesOfTheExiledCreatureCard_OneWithoutDoesNot(
+        string exiled, bool isManaAbility)
+    {
+        var t = LiveTable.Create(
+            new Seat(Battlefield: ["Agatha's Soul Cauldron", "Hill Giant", "Grizzly Bears"], Graveyard: [exiled]),
+            new Seat());
+        var cauldron = t.In(t.Alice, ZoneType.Battlefield, "Agatha's Soul Cauldron");
+        var giant = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Hill Giant");
+        var bears = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
+        var card = t.In(t.Alice, ZoneType.Graveyard, exiled);
+
+        await ExileWithCauldron(t, cauldron, card, giant);
+
+        card.Zone.Should().Be(ZoneType.Exile);
+        giant.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1);
+        var granted = giant.EffectiveAbilities.Where(a => isManaAbility ? a is IManaAbility : a is IActivatedAbility and not IManaAbility).ToList();
+        granted.Should().NotBeEmpty("the Giant has a +1/+1 counter, so it has the exiled creature card's activated abilities (CR 613.1f)");
+        granted.All(a => ReferenceEquals(a is IManaAbility m ? m.Source : ((IActivatedAbility)a).Source, giant))
+            .Should().BeTrue("each granted ability is the bearer's own, not the exiled card's");
+        bears.EffectiveAbilities.OfType<IActivatedAbility>().Should().BeEmpty("no +1/+1 counter, no grant");
+    }
+
+    [Fact]
+    [Validates("Agatha's Soul Cauldron", 2)]
+    public async Task Cauldron_CastInTheGame_GrantsTheSameWay()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Agatha's Soul Cauldron"], Battlefield: ["Forest", "Forest", "Hill Giant"], Graveyard: ["Llanowar Elves"]),
+            new Seat());
+        var cauldron = t.In(t.Alice, ZoneType.Hand, "Agatha's Soul Cauldron");
+        var giant = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Hill Giant");
+        t.TargetOrder.Enqueue(t.In(t.Alice, ZoneType.Graveyard, "Llanowar Elves").InstanceId);
+        t.TargetOrder.Enqueue(giant.InstanceId);
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(cauldron), () => ActivateNonMana(cauldron)));
+
+        t.Problems.Should().BeEmpty();
+        giant.EffectiveAbilities.OfType<IManaAbility>().Should().NotBeEmpty("a Cauldron that entered in the game grants as one a game starts with does");
+    }
+
+    [Fact]
+    [Validates("Agatha's Soul Cauldron", 2)]
+    public async Task Cauldron_TheGrantIsLost_WhenTheCounterIsRemoved_OrTheCauldronLeaves()
+    {
+        var t = LiveTable.Create(
+            new Seat(Battlefield: ["Agatha's Soul Cauldron", "Hill Giant", "Grizzly Bears"], Graveyard: ["Llanowar Elves"]),
+            new Seat());
+        var cauldron = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Agatha's Soul Cauldron");
+        var giant = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Hill Giant");
+        var bears = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
+        await ExileWithCauldron(t, cauldron, t.In(t.Alice, ZoneType.Graveyard, "Llanowar Elves"), giant);
+        giant.EffectiveAbilities.OfType<IManaAbility>().Should().NotBeEmpty();
+
+        // A second creature gets a counter: it has the ability too.
+        bears.Counters.Add(CounterType.PlusOnePlusOne, 1);
+        t.Facade.ContinuousEffects.Compute(bears);
+        bears.EffectiveAbilities.OfType<IManaAbility>().Should().NotBeEmpty("a +1/+1 counter puts a creature in the group (CR 611.2c)");
+
+        bears.Counters.Remove(CounterType.PlusOnePlusOne, 1);
+        t.Facade.ContinuousEffects.Compute(bears);
+        bears.EffectiveAbilities.OfType<IManaAbility>().Should().BeEmpty("without its counter the creature no longer has it (CR 613.6e)");
+
+        cauldron.SetZone(ZoneType.Graveyard);
+        giant.EffectiveAbilities.OfType<IManaAbility>().Should().BeEmpty("the grant ends when the Cauldron leaves the battlefield");
+    }
+
+    [Fact]
+    [Validates("Agatha's Soul Cauldron", 1)]
+    [Validates("Agatha's Soul Cauldron", 2)]
+    public async Task Cauldron_ACreatureWithACounterActivatesTheExiledLavamancersAbility_PayingWithAnyColour()
+    {
+        // #3825: the two lines together. The Forest pays {R} (line 1) for the
+        // {R}, {T}, exile-two-cards ability the Giant has (line 2).
+        var t = LiveTable.Create(
+            new Seat(Battlefield: ["Agatha's Soul Cauldron", "Hill Giant", "Forest"],
+                Graveyard: ["Grim Lavamancer", "Opt", "Opt"]),
+            new Seat());
+        var cauldron = t.In(t.Alice, ZoneType.Battlefield, "Agatha's Soul Cauldron");
+        var giant = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Hill Giant");
+        var forest = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Forest");
+        var lavamancer = t.In(t.Alice, ZoneType.Graveyard, "Grim Lavamancer");
+        t.TargetOrder.Enqueue(lavamancer.InstanceId);
+        t.TargetOrder.Enqueue(giant.InstanceId);
+        t.PreferTargets.Add(t.Bob.Id);
+
+        await t.RunAsync(t.InMain(
+            () => ActivateNonMana(cauldron),
+            () =>
+            {
+                var ping = giant.EffectiveAbilities.OfType<IActivatedAbility>().First(a => a is not IManaAbility);
+                return new ActivateAbilityCommand(giant.InstanceId, ping.Id);
+            }));
+
+        t.Problems.Should().BeEmpty();
+        forest.IsTapped.Should().BeTrue("the Forest's {G} paid the {R}");
+        giant.IsTapped.Should().BeTrue("the granted ability's {T} taps the bearer");
+        t.Bob.LifeTotal.Should().Be(18, "the granted ability resolved: 2 damage");
+        t.Alice.Zones.Graveyard.GetCards().Should().BeEmpty("the two Opt were exiled as its cost");
+    }
 }

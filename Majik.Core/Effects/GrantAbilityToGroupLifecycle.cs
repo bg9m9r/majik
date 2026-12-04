@@ -35,6 +35,7 @@ public sealed class GrantAbilityToGroupLifecycle
     private readonly TriggerManager? _triggers;
     private readonly Action? _onLeaveBattlefield;
     private readonly Action<CardMovedEvent> _handler;
+    private readonly Action<ZoneType, ZoneType> _zoneHandler;
     private GrantAbilityToGroupStaticEffect? _registered;
     private bool _attached;
 
@@ -85,6 +86,7 @@ public sealed class GrantAbilityToGroupLifecycle
         _triggers = triggers;
         _onLeaveBattlefield = onLeaveBattlefield;
         _handler = OnEvent;
+        _zoneHandler = (_, _) => Sync();
     }
 
     /// <summary>Whether the Layer-6 group grant is currently registered.</summary>
@@ -99,6 +101,12 @@ public sealed class GrantAbilityToGroupLifecycle
         if (_attached) return;
         _attached = true;
         _eventBus?.Subscribe(_handler);
+        // CR 611.3a — the source's own zone change is the one funnel every move
+        // goes through, including a permanent that is simply put onto the
+        // battlefield with no CardMovedEvent (a position a game starts from, a
+        // card placed rather than entered). Watching the bus alone left such a
+        // source's grant never registered (#4302).
+        if (_source is Card sourceCard) sourceCard.ZoneChanged += _zoneHandler;
         Sync();
     }
 
@@ -117,6 +125,7 @@ public sealed class GrantAbilityToGroupLifecycle
         if (!_attached) return;
         _attached = false;
         _eventBus?.Unsubscribe(_handler);
+        if (_source is Card sourceCard) sourceCard.ZoneChanged -= _zoneHandler;
         Unregister();
     }
 
@@ -128,6 +137,10 @@ public sealed class GrantAbilityToGroupLifecycle
         if (ReferenceEquals(e.Card, _source))
         {
             Sync();
+            // The source's own zone change may already have registered the grant
+            // while the move was still being committed (see Attach), before the
+            // source was in its list: reconcile membership now that it is.
+            _registered?.Sync();
             return;
         }
         _registered?.Sync();

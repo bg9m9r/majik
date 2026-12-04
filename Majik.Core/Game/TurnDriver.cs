@@ -1492,7 +1492,7 @@ public sealed class TurnDriver
             // cover it or a non-mana cost cannot be paid.
             if (!new Majik.Core.Costs.CostPayment().CanPayCosts(
                     actor, activate.Ability.Costs, activateSpendContext)
-                && !(Majik.Core.Costs.ActivationMana.ManaPart(activate.Ability.Costs, actor) is { } activateMana
+                && !(Majik.Core.Costs.ActivationMana.ManaPart(activate.Ability.Costs, actor, activate.Ability.Source as Majik.Core.Cards.ICard) is { } activateMana
                     && new Majik.Core.Costs.CostPayment().CanPayCosts(
                         actor, Majik.Core.Costs.ActivationMana.NonMana(activate.Ability.Costs), activateSpendContext)
                     // #3683 — a source auto-pay does not use (its cost
@@ -1504,7 +1504,7 @@ public sealed class TurnDriver
                 // #3718 — say why: a stale proposal or a cost the player's
                 // mana cannot pay (a hybrid pip needs one of its halves,
                 // CR 107.4e) is refused before anything is paid (CR 602.2b).
-                var costText = Majik.Core.Costs.ActivationMana.ManaPart(activate.Ability.Costs, actor)?.ToBraceString();
+                var costText = Majik.Core.Costs.ActivationMana.ManaPart(activate.Ability.Costs, actor, activate.Ability.Source as Majik.Core.Cards.ICard)?.ToBraceString();
                 _agents[actor].NotifyActionReversed(
                     $"Cannot activate {(activate.Ability.Source as Majik.Core.Cards.ICard)?.Name ?? "that ability"}: " +
                     (costText is null

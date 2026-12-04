@@ -48,32 +48,7 @@ public sealed class LoseAllCreatureTypesUntilEndOfTurnEffect : ContinuousEffect
     public override void Apply(CreatureCharacteristics chars) =>
         chars.Subtypes.RemoveWhere(IsCreatureSubtype);
 
-    /// <summary>
-    /// CR 205.3m — predicate identifying creature-subtype enum members. The
-    /// <see cref="CardSubtype"/> enum carries no category metadata, so the
-    /// well-known non-creature subtype ranges (Land / Artifact / Enchantment /
-    /// Planeswalker) are explicitly excluded. Conservative: any unknown /
-    /// future value is treated as a creature subtype, matching "loses all
-    /// creature types" which only references creature subtypes. Same carve-out
-    /// shape as Stoneforge Masterwork.
-    /// </summary>
-    private static bool IsCreatureSubtype(CardSubtype st) => st switch
-    {
-        CardSubtype.Forest or CardSubtype.Island or CardSubtype.Mountain
-            or CardSubtype.Plains or CardSubtype.Swamp or CardSubtype.Wastes
-            or CardSubtype.Desert or CardSubtype.Gate or CardSubtype.Lair
-            or CardSubtype.Locus or CardSubtype.Mine or CardSubtype.PowerPlant
-            or CardSubtype.Tower or CardSubtype.Urzas => false,
-        CardSubtype.Aura or CardSubtype.Saga or CardSubtype.Shrine => false,
-        CardSubtype.Equipment or CardSubtype.Vehicle or CardSubtype.Food
-            or CardSubtype.Treasure or CardSubtype.Clue
-            or CardSubtype.Construct or CardSubtype.Blood
-            or CardSubtype.Powerstone => false,
-        CardSubtype.Ajani or CardSubtype.Ashiok or CardSubtype.Chandra
-            or CardSubtype.Grist or CardSubtype.Jace or CardSubtype.Liliana
-            or CardSubtype.Garruk or CardSubtype.Nissa or CardSubtype.Teferi
-            or CardSubtype.Karn or CardSubtype.Ugin or CardSubtype.Bolas
-            or CardSubtype.Wrenn or CardSubtype.Oko => false,
-        _ => true,
-    };
+    /// <summary>CR 205.3m — creature types only; the category comes from
+    /// <see cref="CreatureTypes"/>, the one classification.</summary>
+    private static bool IsCreatureSubtype(CardSubtype st) => CreatureTypes.IsCreatureType(st);
 }

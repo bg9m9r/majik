@@ -91,21 +91,23 @@ public static class GrimLavamancerFactory
         // CR 602.2b — every part is a cost paid at activation, the exile
         // included (the player chooses the two cards).
         // ----------------------------------------------------------------
-        ActivatedAbility? pingAbility = null;
+        // RE-SOURCE-SAFE (Agatha's Soul Cauldron, CR 613.1f / 707.2): the
+        // effect reads the target off the live ResolutionContext (the chosen
+        // targets of the ability that is resolving: the bearer's copy after a
+        // RebindTo), not off a captured ability, and names the live source as
+        // the damage source rather than the exiled card.
         var pingEffect = new Effect(
             $"{CardName}: 2 damage to any target",
-            () =>
+            ctx =>
             {
-                if (pingAbility != null
-                    && pingAbility.ChosenTargets.Count > 0
-                    && pingAbility.ChosenTargets[0].Count > 0)
+                if (ctx.ChosenTargets.Count > 0 && ctx.ChosenTargets[0].Count > 0)
                 {
-                    var target = pingAbility.ChosenTargets[0][0];
-                    Fx.DealDamageAny(target, PingDamage);
+                    Fx.DealDamageAny(ctx.ChosenTargets[0][0], PingDamage, (ctx.Source as Creature) ?? card);
                 }
+                return ValueTask.CompletedTask;
             });
 
-        pingAbility = new ActivatedAbility(
+        var pingAbility = new ActivatedAbility(
             source: card,
             controller: owner,
             costs: new ICost[]
@@ -131,7 +133,8 @@ public static class GrimLavamancerFactory
                         .Cast<object>()
                         .Concat(ctx.AllPlayers.Cast<object>())
                         .ToList()),
-            });
+            },
+            rebindSafe: true);
 
         card.AddAbility(pingAbility);
 
