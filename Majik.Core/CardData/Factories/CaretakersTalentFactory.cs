@@ -75,12 +75,6 @@ namespace Majik.Core.CardData.Factories;
 ///   never decrease), so a once-registered level-3 anthem stays correct.
 ///
 /// ## Deferred (v1 gaps — shared with the Class / token families)
-/// - <b>"One or more tokens … enter" true batch semantics</b>: CR 603.3b says
-///   a single instance of "whenever one or more … enter" triggers once for a
-///   batch of simultaneous enters. v1 fires on the first qualifying token-ETB
-///   and relies on the once-per-turn flag for the rest, which yields the same
-///   single-draw-per-turn outcome the card prints. A real batched-enter event
-///   awaits an engine-wide simultaneous-ETB grouping primitive.
 /// - <b>Copy of a NONCREATURE token</b>: "target token you control" includes
 ///   Treasure / Food / Clue tokens. The copy snapshot (name + base P/T +
 ///   subtypes + keywords + colours) is creature-shaped, so the target request
@@ -179,7 +173,7 @@ public static class CaretakersTalentFactory
         // ----------------------------------------------------------------
         var firedThisTurn = false;
 
-        var drawCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var drawCondition = BatchedTriggerCondition.On<CardMovedEvent>((e, _) =>
         {
             if (firedThisTurn) return false;                         // CR 603.2c — once each turn
             if (e.ToZone != ZoneType.Battlefield) return false;     // entering the battlefield
