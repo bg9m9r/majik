@@ -800,6 +800,8 @@ public sealed class HeuristicBotAgent : IPlayerAgent
                 var spellCmc = src != null
                     ? ValueObjects.ManaCost.Parse(src.ManaCost ?? "").TotalValue
                     : 0;
+                // #4299 / CR 701.5b: countering one that can't be countered does nothing.
+                if (!TargetPoolDefaults.IsCounterable(spell)) return -100;
                 // Always positive — we WANT to counter the biggest spell.
                 return 100 + spellCmc * 10;
 
@@ -954,7 +956,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // A counter mode needs an opposing spell to aim at (CR 601.2c): with
         // only abilities or its own spells on the stack it has no target.
         var opposingSpell = ctx.Stack?.GetAll().OfType<Majik.Core.Spells.ISpell>()
-            .Any(s => !ReferenceEquals(s.Controller, ctx.Self)) == true;
+            .Any(s => !ReferenceEquals(s.Controller, ctx.Self) && TargetPoolDefaults.IsCounterable(s)) == true;
 
         var bestIdx = 0;
         var bestScore = int.MinValue;

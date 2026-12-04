@@ -127,6 +127,50 @@ public sealed class ManaSpendRestrictionsInAGameTests(ITestOutputHelper output)
             mana.Should().OnlyContain(a => a.SpendRestriction != null, $"all of {name}'s mana is restricted");
     }
 
+    private static readonly Regex ManaRiderLine = new(
+        @"Add [^\n]*(?:mana|\{[A-Z0-9]\})[^\n]*\b(?:spent|Spend)\b[^\n]*can't be countered", RegexOptions.IgnoreCase);
+
+    /// <summary>#4299 — every implemented card whose mana line makes the spell it pays for
+    /// uncounterable (CR 701.5b): Boseiju, Cavern of Souls, Delighted Halfling.</summary>
+    public static IReadOnlyList<string> RiderNames() =>
+        Repo.Search(null, implementedOnly: false, limit: int.MaxValue)
+            .Where(e => e.IsImplemented && e.OracleText is { } t && ManaRiderLine.IsMatch(t))
+            .Select(e => e.Name).OrderBy(n => n, StringComparer.Ordinal).ToList();
+
+    public static TheoryData<string> RiderSources()
+    {
+        var data = new TheoryData<string>();
+        foreach (var name in RiderNames()) data.Add(name);
+        return data;
+    }
+
+    [Fact]
+    public void TheUncounterableManaRiderClass_IsTheKnownThree()
+    {
+        RiderNames().Should().BeEquivalentTo(
+            ["Boseiju, Who Shelters All", "Cavern of Souls", "Delighted Halfling"],
+            "a new source of mana that makes its spell uncounterable joins this list and the theory below");
+    }
+
+    /// <summary>The rider reaches the mana, whichever path builds the source.</summary>
+    [Theory]
+    [MemberData(nameof(RiderSources))]
+    public void TheSourceBuiltForAGame_StampsTheSpellItPaysFor_WithItsRider(string name)
+    {
+        var entity = Repo.GetByName(name)!;
+        var facade = GameFacade.Create("Alice", "Bob",
+            new List<ICard> { DeckCardShellBuilder.Build(entity) }
+                .Concat(Enumerable.Range(0, 39).Select(_ => DeckCardShellBuilder.Build(Repo.GetByName("Wastes")!))).ToList(),
+            Enumerable.Range(0, 40).Select(_ => DeckCardShellBuilder.Build(Repo.GetByName("Island")!)).ToList(),
+            cardRepo: Repo);
+        var card = facade.Alice.Zones.Library.GetCards().Single(c => c.Name == name);
+        var riders = card.Abilities.OfType<ManaAbility>().Where(a => a.ProvenanceReaction is not null).ToList();
+        riders.Should().NotBeEmpty($"{name}'s mana makes the spell it pays for uncounterable");
+        // Every mana line that prints the rider is a restricted or conditioned line; its unrestricted {C} has none.
+        riders.Count(a => a.SpendRestriction is not null).Should().Be(name == "Boseiju, Who Shelters All" ? 0 : riders.Count,
+            "the rider rides only on the restricted lines' mana");
+    }
+
     public static TheoryData<string> ProbedSources()
     {
         var data = new TheoryData<string>();

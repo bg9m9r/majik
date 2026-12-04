@@ -51,7 +51,6 @@ public sealed class CharacteristicsInAGameTests
     {
         ["Badgermole Cub"] = "#4128 printed subtypes with no CardSubtype value are dropped (Mole)",
         ["Grist, the Hunger Tide"] = "#4171 not on the battlefield it is a 1/1 Insect creature (its line 1); the printed type line alone is not its characteristics in hand or on the stack",
-        ["Wear // Tear"] = "#4137 outside the stack a split card has its left half's name (Wear) and a summed cost ({1}{W}{R}); its halves hold on the stack",
     };
 
     private static readonly EmbeddedCardRepository Repo = new();

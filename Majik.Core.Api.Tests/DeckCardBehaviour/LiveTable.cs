@@ -221,7 +221,7 @@ public sealed class LiveTable
         {
             // A deck may name a reprint (Assaultron Invader); the card is built
             // under the canonical name the alias resolves to.
-            var built = p.Zones.Library.GetCards().First(c => c.Name == CardNameAliases.Resolve(name));
+            var built = p.Zones.Library.GetCards().First(c => IsNamed(c, name));
             p.Zones.Library.RemoveCard(built);
             return built;
         }
@@ -236,8 +236,14 @@ public sealed class LiveTable
         foreach (var name in s.Battlefield ?? []) StartingPosition.Put(Facade, p, Take(name), ZoneType.Battlefield);
     }
 
+    /// <summary>The card named <paramref name="name"/> in the zone; a split card
+    /// is found by its combined name ("Wear // Tear", CR 709.4a) or by the half
+    /// it is built as ("Wear").</summary>
     public ICard In(Player p, ZoneType zone, string name) =>
-        p.Zones.GetZone(zone).GetCards().First(c => c.Name == CardNameAliases.Resolve(name));
+        p.Zones.GetZone(zone).GetCards().First(c => IsNamed(c, name));
+
+    private static bool IsNamed(ICard c, string name) =>
+        c.Name == CardNameAliases.Resolve(name) || Majik.Core.Game.SplitCards.PrintedName(c) == CardNameAliases.Resolve(name);
 
     public bool IsMain => Facade.CurrentPhase is StepStateType.PreCombatMain or StepStateType.PostCombatMain;
     public bool AliceTurn => Facade.ActivePlayerId == Alice.Id;

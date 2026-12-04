@@ -28,7 +28,8 @@ public class DeckValidationTableTests(ITestOutputHelper output)
         // #3981: every land line proved in a real game; line 0 was already proved by #4118 (19 -> 6, -13).
         // #4141: Kor Firewalker line 2 proved (6, -1).
         // #3827: Boltwave 1, Eidolon 1, Lightning Bolt 1, Deflecting Palm 1 proved; only Wear // Tear line 0 (#4137) remains (1, -4).
-        ["Burn"] = 1,
+        // #4137: Wear // Tear line 0 proved (0, -1).
+        ["Burn"] = 0,
         // #3961: Assaultron Invader lines 0-3 proved (71, -4); #3538: seven
         // spell lines proved (67, -7); #3991: Yawgmoth line 1, protection from Humans (60, -1);
         // #3962: Yawgmoth line 3, proliferate (59, -1).
@@ -40,8 +41,9 @@ public class DeckValidationTableTests(ITestOutputHelper output)
         // #4127: Grist line 2, Orcish Bowmasters lines 1 and 2, Malevolent Rumble line 1 proved (17, -4).
         // #3825: Badgermole Cub 1-2, Delighted Halfling 1, Dredger's Insight 2, Endurance 4, Agatha's Soul Cauldron 3 proved (13, -6);
         // left: Cauldron 1-2 (#4301, #4302), Cub 0 (#4128), Halfling 2 (#4299), Dredger's Insight 1 (#4300), Grist 0-1 (#4171).
-        // #4301: Agatha's Soul Cauldron line 1 proved (6, -1).
-        ["Yawg"] = 6,
+        // #4299: Delighted Halfling 2 proved (6, -1).
+        // #4301: Agatha's Soul Cauldron line 1 proved (5, -1).
+        ["Yawg"] = 5,
     };
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
