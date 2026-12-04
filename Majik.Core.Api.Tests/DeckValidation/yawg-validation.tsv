@@ -15,7 +15,7 @@ Boseiju, Who Endures	1	DeckLandLinesInAGameTests.Boseiju_DoesNotTapForBlack, Dec
 Boseiju, Who Endures	2	DeckLandLinesInAGameTests.Boseiju_Channel_DestroysANonbasicLand_AndItsControllerSearchesForALandWithABasicType	Channel — {1}{G}, Discard this card: Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. This ability costs {1} less to activate for each legendary creature you control.
 Delighted Halfling	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Halfling Citizen 1/2
 Delighted Halfling	1	YawgmothRemainingLinesInAGameTests.DelightedHalfling_TapForC_AddsOneColourlessMana_AnySpellMayBePaidWithIt	{T}: Add {C}.
-Delighted Halfling	2	-	{T}: Add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered.
+Delighted Halfling	2	YawgmothRemainingLinesInAGameTests.DelightedHalfling_ALegendarySpellPaidWithItsMana_CantBeCountered	{T}: Add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered.
 Dredger's Insight	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Enchantment
 Dredger's Insight	1	-	Whenever one or more artifact and/or creature cards leave your graveyard, you gain 1 life.
 Dredger's Insight	2	YawgmothRemainingLinesInAGameTests.DredgersInsight_Enters_MillsFour_AndMayTakeAnArtifactCreatureOrLand_NotAnInstantOrSorcery	When this enchantment enters, mill four cards. You may put an artifact, creature, or land card from among the milled cards into your hand.

@@ -174,6 +174,86 @@ public sealed class YawgmothRemainingLinesInAGameTests
         isamaru.Zone.Should().Be(ZoneType.Graveyard, "control: paid with a Plains, the same spell is countered");
     }
 
+    [Fact]
+    [Validates("Delighted Halfling", 2)]
+    public async Task DelightedHalfling_ALegendarySpellPaidWithItsMana_CantBeCountered()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Isamaru, Hound of Konda"], Battlefield: ["Delighted Halfling"]),
+            new Seat(Hand: ["Counterspell"], Battlefield: ["Island", "Island"]));
+        var isamaru = t.In(t.Alice, ZoneType.Hand, "Isamaru, Hound of Konda");
+        var counter = t.In(t.Bob, ZoneType.Hand, "Counterspell");
+        var countered = false;
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(isamaru)),
+            p =>
+            {
+                if (counter.Zone != ZoneType.Hand || isamaru.Zone != ZoneType.Stack) return null;
+                countered = true;
+                return LiveTable.Cast(counter);
+            });
+
+        t.Problems.Should().BeEmpty();
+        countered.Should().BeTrue("the opponent did get to cast Counterspell on it");
+        isamaru.Zone.Should().Be(ZoneType.Battlefield, "paid with the Halfling's mana, the legendary spell can't be countered (CR 701.5b)");
+    }
+
+    [Fact]
+    public async Task DelightedHalfling_PartOfALegendarySpellsCostPaidWithItsMana_CantBeCountered()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Thalia, Guardian of Thraben"], Battlefield: ["Delighted Halfling", "Plains"]),
+            new Seat(Hand: ["Counterspell"], Battlefield: ["Island", "Island"]));
+        var thalia = t.In(t.Alice, ZoneType.Hand, "Thalia, Guardian of Thraben");
+        var counter = t.In(t.Bob, ZoneType.Hand, "Counterspell");
+
+        var halfling = t.In(t.Alice, ZoneType.Battlefield, "Delighted Halfling");
+        var stage = 0;
+
+        // The Halfling's {C} is unrestricted: tap it for its coloured mana first, so the Plains pays only the rest.
+        await t.RunAsync(p =>
+            {
+                if (!t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+                return stage++ switch
+                {
+                    0 => new ActivateManaAbilityCommand(halfling.InstanceId, "W"),
+                    1 => LiveTable.Cast(thalia),
+                    _ => null,
+                };
+            },
+            p => counter.Zone == ZoneType.Hand && thalia.Zone == ZoneType.Stack ? LiveTable.Cast(counter) : null);
+
+        t.Problems.Should().BeEmpty();
+        thalia.Zone.Should().Be(ZoneType.Battlefield, "one of the mana spent on it was the Halfling's: that spell can't be countered");
+    }
+
+    [Fact]
+    public async Task DelightedHalfling_AnUnrestrictedColourlessManaPayingAPartOfALegendarySpell_LeavesItCounterable()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Thalia, Guardian of Thraben"], Battlefield: ["Delighted Halfling", "Plains"]),
+            new Seat(Hand: ["Counterspell"], Battlefield: ["Island", "Island"]));
+        var thalia = t.In(t.Alice, ZoneType.Hand, "Thalia, Guardian of Thraben");
+        var counter = t.In(t.Bob, ZoneType.Hand, "Counterspell");
+        var halfling = t.In(t.Alice, ZoneType.Battlefield, "Delighted Halfling");
+        var stage = 0;
+
+        await t.RunAsync(p =>
+            {
+                if (!t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+                return stage++ switch
+                {
+                    0 => new ActivateManaAbilityCommand(halfling.InstanceId, "C"),
+                    1 => LiveTable.Cast(thalia),
+                    _ => null,
+                };
+            },
+            p => counter.Zone == ZoneType.Hand && thalia.Zone == ZoneType.Stack ? LiveTable.Cast(counter) : null);
+
+        t.Problems.Should().BeEmpty();
+        thalia.Zone.Should().Be(ZoneType.Graveyard, "the Halfling's {C} is unrestricted and carries no rider: the spell is countered");
+    }
+
     // ── Dredger's Insight ───────────────────────────────────────────────
 
     [Fact]
