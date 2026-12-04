@@ -45,8 +45,9 @@ public sealed class CharacteristicsInAGameTests
     /// <summary>The name the validation tables show for this proof.</summary>
     public const string ProofName = "CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost";
 
-    /// <summary>Shrink-only: cards whose line 0 does not hold yet, each with
-    /// its item. They are not claimed.</summary>
+    /// <summary>Cards whose line 0 does not hold yet, one entry per card, sorted
+    /// by name, each value starting with its open item (<c>"#1234 reason"</c>).
+    /// They are not claimed (#4334).</summary>
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
     };
