@@ -248,6 +248,15 @@ public class ActivatedAbility : IActivatedAbility
     public Func<GameContext, object, bool>? WouldChangeSourceSomething { get; init; }
 
     /// <summary>
+    /// True for the stack object of a loyalty ability whose cost raised its
+    /// planeswalker's loyalty (CR 606.4: a "+N" ability). That cost, paid as the
+    /// ability is put on the stack, is a change in itself even when the effect
+    /// does nothing (Karn's +1 with no artifact to animate), so the activation
+    /// is not a no-change one.
+    /// </summary>
+    public bool RaisedLoyaltyAsCost { get; init; }
+
+    /// <summary>
     /// False when the ability declares (<see cref="WouldChangeSomething"/> or
     /// <see cref="WouldChangeSourceSomething"/>) that resolving it now would
     /// change nothing. Not a rule: activating stays legal (CR 602.2).
@@ -382,6 +391,7 @@ public class ActivatedAbility : IActivatedAbility
             damageDivision: DamageDivision)
         {
             WouldChangeSourceSomething = WouldChangeSourceSomething,
+            RaisedLoyaltyAsCost = RaisedLoyaltyAsCost,
         };
 
     /// <summary>

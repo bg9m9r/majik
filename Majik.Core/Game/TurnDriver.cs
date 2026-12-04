@@ -1725,7 +1725,10 @@ public sealed class TurnDriver
                 effects: loyalty.Effects,
                 targetRequests: loyalty.TargetRequests.Count > 0 ? loyalty.TargetRequests : null,
                 sorcerySpeed: true,
-                damageDivision: loyalty.DamageDivision);
+                damageDivision: loyalty.DamageDivision)
+            {
+                RaisedLoyaltyAsCost = loyalty.LoyaltyChange > 0,
+            };
             if (chosenTargets.Count > 0)
             {
                 stackObject.SetChosenTargets(chosenTargets);

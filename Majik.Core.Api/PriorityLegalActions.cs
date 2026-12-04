@@ -302,6 +302,35 @@ public static class PriorityLegalActions
             || Targeting.TargetFeasibility.HasLegalTargets(withTargets.TargetRequests, ctx);
     }
 
+    /// <summary>
+    /// CR 601.2h — a spell whose additional cost sacrifices a permanent
+    /// (Eldritch Evolution) is paid by giving that permanent up, so the mana
+    /// it could have made is not there to pay the mana cost (an Eldrazi Spawn
+    /// sacrificed as the cost cannot also be sacrificed for {C}). The cast is
+    /// offered only when some choice of what to sacrifice leaves the mana cost
+    /// payable: the permanents that are not mana sources are given up first,
+    /// as the bots do (SacrificeTradePolicy).
+    /// </summary>
+    private static bool SacrificeLeavesCostPayable(
+        ICard card, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources,
+        IEnumerable<IAdditionalCost>? additional)
+    {
+        var sacrifices = additional?.OfType<ISacrificeChoiceCost>().ToList();
+        if (sacrifices is null || sacrifices.Count == 0) return true;
+        var given = new HashSet<Permanent>(ReferenceEqualityComparer.Instance);
+        foreach (var sacrifice in sacrifices)
+        {
+            var eligible = sacrifice.EligiblePermanents(self).Where(p => !given.Contains(p)).ToList();
+            // Too few to choose from: the cost itself is unpayable, which its CanPay reports.
+            if (eligible.Count < sacrifice.SacrificeCount) return true;
+            foreach (var p in eligible
+                         .OrderBy(p => sources.Any(s => ReferenceEquals(s.Permanent, p)))
+                         .Take(sacrifice.SacrificeCount))
+                given.Add(p);
+        }
+        return CanAfford(card, self, cost, sources.Where(s => !given.Contains(s.Permanent)).ToList());
+    }
+
     private static bool CanPayActivationCosts(
         IActivatedAbility ability, ICard source, Player self, IReadOnlyList<ManaSource> sources)
     {
@@ -347,6 +376,8 @@ public static class PriorityLegalActions
             return false;
         }
         if (!CanAfford(card, self, cost, sources)) return false;
+        if (!SacrificeLeavesCostPayable(card, self, cost, sources,
+                ctx.SpellDefinitions?.Invoke(card, self)?.AdditionalCosts)) return false;
 
         // CR 601.2c — a spell that requires targets can be cast only if enough
         // legal targets exist; for a modal spell, enough modes must have them.
@@ -388,6 +419,7 @@ public static class PriorityLegalActions
             : option.ManaCost;
         if (!CanAfford(card, self, cost, sources)) return false;
         if (option.Additional is { } additional && !additional.All(c => c.CanPay(self))) return false;
+        if (!SacrificeLeavesCostPayable(card, self, cost, sources, option.Additional)) return false;
 
         if (SpellSupport.CannotBeCast(card, self, ctx.SpellDefinitions)) return false;
         var definition = ctx.SpellDefinitions?.Invoke(card, self);
