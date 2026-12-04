@@ -460,7 +460,20 @@ public sealed class BotPlayerAgent : IPlayerAgent
         CancellationToken ct = default)
         // CR 119.4 / 704.5a — a "pay N life" offer that would take the bot to
         // 0 or less loses the game, so the bot declines it.
-        => WrapAsync(() => !Majik.Core.Players.Agents.BotLifePolicy.RefusesOffer(_self, question), ct);
+        => WrapAsync(() => !Majik.Core.Players.Agents.BotLifePolicy.RefusesOffer(_self, question)
+            && !DeclinesEmptyCascade(ctx, question, sourceCardName), ct);
+
+    /// <summary>
+    /// #4318 / CR 702.85a — "you may cast that card": the bot does not cast the
+    /// card a cascade found when its effect is empty now (Living End with no
+    /// creature anywhere). The card is in exile, found by the name the prompt gives.
+    /// </summary>
+    private bool DeclinesEmptyCascade(GameContext? ctx, string question, string? cardName)
+    {
+        if (ctx is null || cardName is null || !question.StartsWith("Cascade: cast ", StringComparison.Ordinal)) return false;
+        var card = _self.Zones.Exile.GetCards().FirstOrDefault(c => c.Name == cardName);
+        return card is not null && Majik.Bot.Search.EmptySpellRule.DoesNothing(ctx, _self, card, free: true);
+    }
 
     /// <summary>
     /// CR 118.3, 605.3a — a cost asked while a spell or ability resolves

@@ -180,7 +180,14 @@ public static class ShatterskullSmashingFactory
                             }
                         }),
                 };
-            });
+            })
+        {
+            // #3899 — X = 0 deals no damage, and with no creature or planeswalker
+            // there is nothing to aim it at (the targets are "up to two").
+            WouldChangeSomething = probe => probe.X is not 0
+                && probe.Ctx.AllPlayers.Any(pl => pl.Zones.Battlefield.GetCards()
+                    .Any(c => c.HasType(Majik.Core.Cards.Types.CardType.Creature) || c.HasType(Majik.Core.Cards.Types.CardType.Planeswalker))),
+        };
     }
 
     /// <summary>

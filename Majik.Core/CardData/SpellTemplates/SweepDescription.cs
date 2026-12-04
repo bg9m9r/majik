@@ -77,6 +77,19 @@ public sealed class SweepDescription
     public List<Creature> Select(Player caster, ChosenSpellParams? chosen, TurnState? turn) =>
         EveryBattlefield.Creatures(caster, chosen).Where(c => Matches(c, caster, turn)).ToList();
 
+    /// <summary>#4318 — whether a creature sweep has anything to act on now.</summary>
+    public bool NamesAnyCreature(SpellEmptinessProbe probe) =>
+        Select(probe.Caster, probe.AsChosen(), probe.Ctx.TurnState).Count > 0;
+
+    /// <summary>#4318 — whether a permanent sweep has anything to act on now.</summary>
+    public bool NamesAnyPermanent(SpellEmptinessProbe probe) =>
+        SelectPermanents(probe.Caster, probe.AsChosen(), probe.Ctx.TurnState).Count > 0;
+
+    /// <summary>#4318 — whether a damage sweep has anything to hit now
+    /// (creatures, and the planeswalkers and players it also names).</summary>
+    public bool NamesAnyDamaged(SpellEmptinessProbe probe) =>
+        SelectDamaged(probe.Caster, probe.AsChosen(), probe.Ctx.TurnState).Count > 0;
+
     /// <summary>The permanents, among every player's battlefield, that a
     /// description read by <see cref="ParsePermanents"/> names: a snapshot
     /// taken before the effect acts.</summary>
