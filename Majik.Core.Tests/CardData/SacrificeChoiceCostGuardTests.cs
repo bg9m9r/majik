@@ -130,6 +130,88 @@ public sealed class SacrificeChoiceCostGuardTests
         CarriesASacrificeChoice(name).Should().BeTrue($"{name}'s cost asks which permanent");
     }
 
+    /// <summary>"Sacrifice another/other ..." in a cost clause (before a colon).</summary>
+    private static readonly Regex AnotherWording = new(
+        @"[Ss]acrifice (?:another|(?:two|three|four|five|X|\d+) other) [^:\n""]*:",
+        RegexOptions.CultureInvariant);
+
+    /// <summary>"Sacrifice a/an &lt;kind&gt; ..." in a cost clause (before a colon),
+    /// capturing the kind's first word.</summary>
+    private static readonly Regex AWording = new(
+        @"[Ss]acrifice an? (\w+)[^:\n""]*:", RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// "a" includes the source, "another" excludes it (CR 701.21a; #4066,
+    /// #3811). For every implemented card with a sacrifice cost, the built cost
+    /// is checked against the printed wording, through the deck-built card on
+    /// the battlefield with its controller's other permanents: a card printing
+    /// only "Sacrifice another ..." never offers itself; a card printing
+    /// "Sacrifice a &lt;kind&gt;" with itself of that kind offers itself.
+    /// </summary>
+    /// <summary>Cards whose built cost does not match the printed wording, with
+    /// the reason. Shrink-only.</summary>
+    private static readonly Dictionary<string, string> WordingNotMatched = new(StringComparer.Ordinal)
+    {
+        ["Falkenrath Pit Fighter"] = "#4325: built as another card (sacrifice another creature or Blood token)",
+    };
+
+    [Fact]
+    public void ASacrificeCost_IncludesItsSourceExactlyWhenThePrintedTextSaysA()
+    {
+        var wrong = new List<string>();
+        var checkedA = 0;
+        var checkedAnother = 0;
+        foreach (var name in ImplementedWithCostWording())
+        {
+            var entry = Repo.Search(null, implementedOnly: true, limit: int.MaxValue).First(e => e.Name == name);
+            var text = Reminder.Replace(entry.OracleText!.Replace("\r", ""), "");
+            var another = AnotherWording.IsMatch(text);
+            var kinds = AWording.Matches(text).Select(m => m.Groups[1].Value).ToList();
+            if (another && kinds.Count > 0) continue; // mixed wording: not decidable per card
+
+            var owner = new Player("Alice");
+            var opponent = new Player("Bob");
+            var s = GameServices.Scratch(() => new[] { owner, opponent });
+            Majik.Core.Cards.ICard card;
+            try
+            {
+                card = DeckCardBuilder.Build(name, owner, Repo, s.Replacements, s.Effects,
+                    s.Triggers, s.Zones, s.EventBus, routeThroughNamedFactories: true, services: s);
+            }
+            catch (Exception) { continue; }
+            owner.Zones.Library.AddCard(card);
+            card.SetZone(ZoneType.Library);
+            s.Zones.MoveCard(card, ZoneType.Library, ZoneType.Battlefield, owner);
+            if (card is not Majik.Core.Cards.Permanent source) continue;
+
+            var costs = card.Abilities
+                .SelectMany(a => a switch
+                {
+                    ManaAbility { SacrificeChoiceCost: { } c } => new[] { c },
+                    IActivatedAbility aa => aa.Costs.OfType<ISacrificeChoiceCost>(),
+                    _ => Array.Empty<ISacrificeChoiceCost>(),
+                })
+                .ToList();
+            if (costs.Count == 0) continue;
+            var offersSource = costs.Any(c => c.EligiblePermanents(owner).Contains(source));
+
+            if (another)
+            {
+                checkedAnother++;
+                if (offersSource) wrong.Add($"{name}: prints 'another' but its cost offers the source");
+            }
+            else if (kinds.Any(k => entry.TypeLine is { } tl && tl.Contains(k, StringComparison.OrdinalIgnoreCase)))
+            {
+                checkedA++;
+                if (!offersSource) wrong.Add($"{name}: prints 'a {kinds[0]}' and is one, but its cost leaves the source out");
+            }
+        }
+        checkedA.Should().BeGreaterThan(2, "Viscera Seer, Carrion Feeder, Phyrexian Altar ...");
+        checkedAnother.Should().BeGreaterThan(1, "Yawgmoth, Vannifar, Priest of Forgotten Gods");
+        wrong.Select(w => w.Split(':')[0]).Should().BeEquivalentTo(WordingNotMatched.Keys,
+            "the built cost's 'another'-ness matches the printed wording, or the card is listed with its reason (shrink-only)");
+    }
+
     private static bool CarriesASacrificeChoice(string name)
     {
         var owner = new Player("Alice");

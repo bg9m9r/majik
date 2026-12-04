@@ -128,7 +128,7 @@ public sealed class SacrificeAnotherCreatureCost : IChoosePermanentToSacrificeCo
         _includesSource = includesSource;
     }
 
-    public string Description => _includesSource ? "sacrifice a creature" : "sacrifice another creature";
+    public string Description => _includesSource ? "sacrifice a creature" : $"sacrifice a creature other than {_self.Name}";
 
     /// <inheritdoc/>
     public bool CanPay(Player player)
