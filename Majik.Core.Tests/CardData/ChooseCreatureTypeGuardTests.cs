@@ -62,12 +62,13 @@ public sealed class ChooseCreatureTypeGuardTests
     }
 
     [Fact]
-    public void EveryCreatureType_IsOffered_IncludingTypesWithNoEnumValue()
+    public void EveryCreatureType_IsOffered_AndHasAnEnumValue()
     {
         CreatureTypes.All.Should().Contain(["Elf", "Human", "Assembly-Worker", "Phyrexian"]);
         CreatureTypes.All.Should().NotContain(["Forest", "Equipment", "Aura", "Ajani"], "only creature types (CR 205.3m)");
-        CreatureTypes.All.Count(n => CreatureTypes.ToSubtype(n) is null).Should().BeGreaterThan(0,
-            "types the enum lacks (#4128) are still offered; they match nothing until #4128 adds them");
+        CreatureTypes.All.Where(n => CreatureTypes.ToSubtype(n) is null).Should().BeEmpty(
+            "every printed creature type has a CardSubtype value (#4128), so choosing any of them matches the cards that print it");
+        CreatureTypes.All.Should().Contain("Mole");
     }
 
     private static Majik.Core.Cards.ICard Put(Player p, string name, ZoneType zone)
@@ -115,7 +116,7 @@ public sealed class ChooseCreatureTypeGuardTests
     public void ATypeNoCardCarriesYet_IsMarkedOnItsLabel()
     {
         new CreatureTypeOption("Elf").ToString().Should().Be("Elf");
-        var missing = CreatureTypes.All.First(n => CreatureTypes.ToSubtype(n) is null);
+        const string missing = "Gobbledygook"; // a type no card prints, so no enum value
         new CreatureTypeOption(missing).ToString().Should().Be(missing + CreatureTypeOption.NoCardMarker);
     }
 }
