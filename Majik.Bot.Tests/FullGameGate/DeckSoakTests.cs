@@ -25,10 +25,12 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// MAJIK_DECK_SOAK_GAMES (games per seat, default 100), MAJIK_GATE_SHARDS
 /// (parallelism), MAJIK_DECK_SOAK_SUMMARY (summary file path; default
 /// deck-soak-summary.txt in the test's working directory). The test fails if any
-/// deck has a fault, stall or desync, or a no-change signature that is not on
-/// <see cref="NoChangeAllowList"/>. Allow-listed no-change actions (the gate's known
-/// defects, mostly cards of the opposing decks) are counted and listed with their
-/// issue, but do not fail the run: the gate already tracks them.</para>
+/// deck has a fault, stall or desync anywhere, a no-change signature that is not
+/// on <see cref="NoChangeAllowList"/>, or ANY no-change action of the validated
+/// deck's own (allow-listed or not; owner decision #4333). An action is the
+/// deck's own when its controller is the seat playing it; the opponents'
+/// allow-listed no-change actions are listed for information only, as their own
+/// board items track them.</para>
 /// </summary>
 [Trait("Category", "DeckSoak")]
 [Collection(HandlerHookCollection.Name)]
@@ -99,24 +101,36 @@ public class DeckSoakTests
             var noChange = results.SelectMany(r => r.NoChange.Select(kv => (Sig: kv.Key, N: kv.Value, r.Game)))
                 .OrderBy(x => x.Game.ToString(), StringComparer.Ordinal).ToList();
             var noChangeGames = results.Count(r => r.NoChange.Count > 0);
+            // #4333 — the deck's own actions: those its seat controlled.
+            var own = results.SelectMany(r =>
+                {
+                    var seat = r.Game.DeckA == deck ? "A" : "B";
+                    return r.NoChangeBySeat.Where(kv => kv.Key.StartsWith(seat + "|", StringComparison.Ordinal))
+                        .Select(kv => (Sig: kv.Key[2..], N: kv.Value, r.Game));
+                })
+                .OrderBy(x => x.Game.ToString(), StringComparer.Ordinal).ToList();
+            var ownActions = own.Sum(x => x.N);
             var finished = results.Count(r => r.Winner != "none");
             var capped = results.Count(r => r.Turns >= MaxTurns);
             var wins = results.Count(r => (r.Game.DeckA == deck && r.Winner == "A") || (r.Game.DeckB == deck && r.Winner == "B"));
             var newNoChange = noChange.Select(x => x.Sig).Distinct().Count(k => !NoChangeAllowList.Entries.ContainsKey(k));
-            var fails = Count("fault") + Count("stall") + Count("desync") + newNoChange;
+            var fails = Count("fault") + Count("stall") + Count("desync") + newNoChange + own.Select(x => x.Sig).Distinct().Count();
             totalFailures += fails;
 
             Line("");
             Line($"== {deck}: games={results.Count} finished={finished} (won={wins}, turn-cap={capped}) " +
                  $"faults={Count("fault")} stalls={Count("stall")} no-change-games={noChangeGames} " +
-                 $"no-change-actions={noChange.Sum(x => x.N)} (new-signatures={newNoChange}) desyncs={Count("desync")} " +
+                 $"no-change-actions={noChange.Sum(x => x.N)} (opponents'={noChange.Sum(x => x.N) - ownActions}, new-signatures={newNoChange}) OWN-DECK-no-change={ownActions} desyncs={Count("desync")} " +
                  $"wall={deckWall.Elapsed.TotalSeconds:F0}s");
             foreach (var (sig, detail, game) in sigs)
                 Line($"  [{Kind(sig)}] {game} :: {sig} :: {detail}");
+            foreach (var g in own.GroupBy(x => x.Sig).OrderBy(g => g.Key, StringComparer.Ordinal))
+                Line($"  [OWN-DECK no-change] {g.Sum(x => x.N)}x in {g.Select(x => x.Game).Distinct().Count()} games {g.Key}; " +
+                     $"all: {string.Join("; ", g.Select(x => $"{x.Game} x{x.N}"))}");
             foreach (var g in noChange.GroupBy(x => x.Sig).OrderBy(g => g.Key, StringComparer.Ordinal))
             {
                 var tag = NoChangeAllowList.Entries.TryGetValue(g.Key, out var k) ? $"on allow-list #{k.Issue}" : "NOT on allow-list";
-                Line($"  [no-change] {g.Sum(x => x.N)}x in {g.Select(x => x.Game).Distinct().Count()} games {g.Key} ({tag}); " +
+                Line($"  [no-change, any seat] {g.Sum(x => x.N)}x in {g.Select(x => x.Game).Distinct().Count()} games {g.Key} ({tag}); " +
                      $"first: {g.First().Game}; all: {string.Join("; ", g.Select(x => $"{x.Game} x{x.N}"))}");
             }
         }

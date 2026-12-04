@@ -105,4 +105,47 @@ public class IdleActivationTests
         granted.WouldChangeAnythingNow(s.Context).Should().BeFalse("the bearer has a counter, so Adapt changes nothing");
         adapt.WouldChangeAnythingNow(s.Context).Should().BeTrue("the exiled card's own counters are not the bearer's");
     }
+
+    private static IEnumerable<LoyaltyAbility> LoyaltyOffers(GameContext ctx, Player self, ICard source) =>
+        LegalActionEnumerator.ForPriority(ctx, self)
+            .OfType<PriorityAction.ActivateLoyaltyAbility>()
+            .Where(a => ReferenceEquals(a.Ability.Source, source))
+            .Select(a => a.Ability);
+
+    private static Creature Add(BotTestScenario s, Player p, string name, string cost, int pw, int t, bool token = false)
+    {
+        var c = new Creature(name, cost, pw, t);
+        c.ChangeOwner(p);
+        c.ChangeController(p);
+        p.Zones.Battlefield.AddCard(c);
+        if (token) c.MarkAsToken();
+        return c;
+    }
+
+    [Fact]
+    public void GristMinusTwo_IsProposedOnlyWhenTheBotWouldTakeTheSacrifice()
+    {
+        // #3898 — "You may sacrifice a creature. When you do, destroy target ...":
+        // declining leaves only the -2 cost (loyalty down, nothing else), so the
+        // bot does not activate it unless it would take the trade.
+        var s = new BotTestScenario();
+        var grist = Put(s, s.Self, "Grist, the Hunger Tide");
+        const int minus2 = -2;
+        bool Offered() => LoyaltyOffers(s.Context, s.Self, grist).Any(a => a.LoyaltyChange == minus2);
+
+        Offered().Should().BeFalse("no creature to sacrifice, nothing to destroy");
+
+        var yawgmoth = Add(s, s.Self, "Yawgmoth, Thran Physician", "{2}{B}{B}", 2, 4);
+        Offered().Should().BeFalse("only a key creature to give up and no opposing target");
+
+        var memnite = Add(s, s.Opponent, "Memnite", "{0}", 1, 1);
+        Offered().Should().BeFalse("Yawgmoth is worth more than a Memnite");
+
+        var goyf = Add(s, s.Opponent, "Tarmogoyf", "{1}{G}", 4, 5);
+        Offered().Should().BeFalse("Yawgmoth is worth more than a Tarmogoyf");
+        Add(s, s.Self, "Insect", "", 1, 1, token: true);
+        Offered().Should().BeTrue("a token for a Tarmogoyf is a good trade");
+        LoyaltyOffers(s.Context, s.Self, grist).Should().Contain(a => a.LoyaltyChange == 1, "+1 raises loyalty: always a change");
+        _ = memnite; _ = goyf; _ = yawgmoth;
+    }
 }

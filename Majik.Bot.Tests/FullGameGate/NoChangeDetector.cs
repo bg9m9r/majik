@@ -48,6 +48,7 @@ public sealed class NoChangeDetector
     private readonly Dictionary<object, Stack<Snapshot>> _pending = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<ICard> _movedToStack = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<string, int> _counts = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _seatCounts = new(StringComparer.Ordinal);
 
     private sealed record Snapshot(Dictionary<string, string> State);
 
@@ -68,12 +69,19 @@ public sealed class NoChangeDetector
         get { lock (_gate) return new Dictionary<string, int>(_counts, StringComparer.Ordinal); }
     }
 
+    /// <summary>"A|signature" or "B|signature" → how many of that signature's actions
+    /// the first (A) or second (B) seat controlled (#4333: the validated deck's own).</summary>
+    public IReadOnlyDictionary<string, int> SeatCounts
+    {
+        get { lock (_gate) return new Dictionary<string, int>(_seatCounts, StringComparer.Ordinal); }
+    }
+
     private void OnMoved(CardMovedEvent e)
     {
         lock (_gate)
         {
             if (e.ToZone == ZoneType.Stack) _movedToStack.Add(e.Card);
-            else if (e.FromZone == ZoneType.Stack && _movedToStack.Remove(e.Card)) Count("Reversed", e.Card.Name);
+            else if (e.FromZone == ZoneType.Stack && _movedToStack.Remove(e.Card)) Count("Reversed", e.Card.Name, e.Card.Owner);
         }
     }
 
@@ -108,7 +116,7 @@ public sealed class NoChangeDetector
                     IActivatedAbility ability when SourceName(ability) is { } name => ("Activation", name),
                     _ => default((string, string)?),
                 };
-                if (judged is { } j && Same(before.State, after)) Count(j.Item1, j.Item2);
+                if (judged is { } j && Same(before.State, after)) Count(j.Item1, j.Item2, (top as Majik.Core.Stack.IStackObject)?.Controller);
             }
             // Anything still waiting below is compared against the state after this.
             if (_pending.Count > 0) Refresh(new Snapshot(Fingerprint(null)));
@@ -133,10 +141,12 @@ public sealed class NoChangeDetector
         }
     }
 
-    private void Count(string kind, string name)
+    private void Count(string kind, string name, Majik.Core.Players.Player? controller)
     {
         var key = $"NoChange|{kind}|{name}";
         _counts[key] = _counts.GetValueOrDefault(key) + 1;
+        var seat = ReferenceEquals(controller, _facade.Alice) ? "A" : ReferenceEquals(controller, _facade.Bob) ? "B" : "?";
+        _seatCounts[$"{seat}|{key}"] = _seatCounts.GetValueOrDefault($"{seat}|{key}") + 1;
     }
 
     private static string? SourceName(IActivatedAbility a) => a.Source switch
