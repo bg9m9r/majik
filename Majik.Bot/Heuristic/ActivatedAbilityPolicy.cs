@@ -429,7 +429,10 @@ public static class ActivatedAbilityPolicy
             return weights.LifeDelta * amount * 0.5 + weights.Tempo * 0.25;
         }
 
-        if (Mentions(combined, "counter target") && !ctx.Stack.IsEmpty)
+        // #4299 / CR 701.5b: nothing to counter when every opposing spell can't be countered.
+        if (Mentions(combined, "counter target") && !ctx.Stack.IsEmpty
+            && ctx.Stack.GetAll().Any(o => !ReferenceEquals(o.Controller, ctx.Self)
+                && Majik.Core.Players.Agents.TargetPoolDefaults.IsCounterable(o)))
         {
             return weights.Tempo * 3 + weights.OpponentThreats * -1;
         }
