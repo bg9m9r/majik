@@ -7,14 +7,14 @@ Barbarian Ring	2	DeckLandLinesInAGameTests.BarbarianRing_Threshold_SacrificesFor
 Bloodstained Mire	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Bloodstained Mire	1	DeckLandLinesInAGameTests.AFetchLand_DoesNotFindALandOfAnotherType, DeckLandLinesInAGameTests.AFetchLand_PaysOneLife_SacrificesItself_AndPutsALandOfItsTypesOntoTheBattlefieldUntapped	{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle.
 Boltwave	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Sorcery
-Boltwave	1	-	Boltwave deals 3 damage to each opponent.
+Boltwave	1	BurnRemainingLinesInAGameTests.Boltwave_DealsThreeToEachOpponent_AndToNothingElse	Boltwave deals 3 damage to each opponent.
 Boros Charm	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R}{W} Instant
 Boros Charm	1	FactorySpellsInAGameTests.BorosCharm_FirstMode_DealsFourToAPlayer_NotACreature, FactorySpellsInAGameTests.BorosCharm_SecondMode_EveryPermanentAliceControlsIsIndestructible_UntilEndOfTurn, FactorySpellsInAGameTests.BorosCharm_ThirdMode_OnlyTheTargetCreatureGainsDoubleStrike_UntilEndOfTurn	Choose one —
 Boros Charm	2	FactorySpellsInAGameTests.BorosCharm_FirstMode_DealsFourToAPlaneswalker, FactorySpellsInAGameTests.BorosCharm_FirstMode_DealsFourToAPlayer_NotACreature	• Boros Charm deals 4 damage to target player or planeswalker.
 Boros Charm	3	FactorySpellsInAGameTests.BorosCharm_SecondMode_EveryPermanentAliceControlsIsIndestructible_UntilEndOfTurn	• Permanents you control gain indestructible until end of turn.
 Boros Charm	4	FactorySpellsInAGameTests.BorosCharm_ThirdMode_OnlyTheTargetCreatureGainsDoubleStrike_UntilEndOfTurn	• Target creature gains double strike until end of turn.
 Eidolon of the Great Revel	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R}{R} Enchantment Creature — Spirit 2/2
-Eidolon of the Great Revel	1	-	Whenever a player casts a spell with mana value 3 or less, this creature deals 2 damage to that player.
+Eidolon of the Great Revel	1	BurnRemainingLinesInAGameTests.Eidolon_ASpellOfManaValueFour_DoesNotTrigger, BurnRemainingLinesInAGameTests.Eidolon_AnOpponentsSpell_DealsTwoToThatOpponent_NotToEidolonsController, BurnRemainingLinesInAGameTests.Eidolon_ItsControllersOwnSpells_OfManaValueThreeOrLess_EachCostTheCasterTwo	Whenever a player casts a spell with mana value 3 or less, this creature deals 2 damage to that player.
 Elegant Parlor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Mountain Plains
 Elegant Parlor	1	DeckLandLinesInAGameTests.ASurveilLand_EntersTapped_AndSurveilsOne, ReplacementsInAGameTests.ElegantParlor_EntersTapped	This land enters tapped.
 Elegant Parlor	2	DeckLandLinesInAGameTests.ASurveilLand_EntersTapped_AndSurveilsOne	When this land enters, surveil 1.
@@ -27,7 +27,7 @@ Inspiring Vantage	2	DeckLandLinesInAGameTests.InspiringVantage_DoesNotTapForGree
 Lava Spike	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Sorcery — Arcane
 Lava Spike	1	FactorySpellsInAGameTests.LavaSpike_DealsThreeToAPlaneswalker, FactorySpellsInAGameTests.LavaSpike_DealsThreeToAPlayer_NotACreature	Lava Spike deals 3 damage to target player or planeswalker.
 Lightning Bolt	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Instant
-Lightning Bolt	1	-	Lightning Bolt deals 3 damage to any target.
+Lightning Bolt	1	BurnRemainingLinesInAGameTests.LightningBolt_ToACreature_ThreeDamageDestroysAThreeToughnessCreature_NoPlayerIsHurt, BurnRemainingLinesInAGameTests.LightningBolt_ToAPlaneswalker_RemovesThreeLoyalty_AndTheController_IsNotHurt, BurnRemainingLinesInAGameTests.LightningBolt_ToAPlayer_ThreeDamage	Lightning Bolt deals 3 damage to any target.
 Monastery Swiftspear	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Creature — Human Monk 1/2
 Monastery Swiftspear	1	FactorySpellsInAGameTests.MonasterySwiftspear_Haste_AttacksTheTurnItIsCast	Haste
 Monastery Swiftspear	2	FactorySpellsInAGameTests.MonasterySwiftspear_Prowess_ANoncreatureSpellPumps_ACreatureSpellDoesNot, FactorySpellsInAGameTests.MonasterySwiftspear_Prowess_AnOpponentsNoncreatureSpell_DoesNotPump	Prowess
@@ -54,7 +54,7 @@ Brotherhood's End	1	BoardWipesInAGameTests.Burn_BrotherhoodsEnd_FirstMode_DealsT
 Brotherhood's End	2	BoardWipesInAGameTests.Burn_BrotherhoodsEnd_FirstMode_DealsThreeToEachCreatureAndPlaneswalker_AndDestroysNoArtifact, FactorySpellsInAGameTests.BrotherhoodsEnd_FirstMode_ThreeDamageToEachCreatureAndPlaneswalker_NotPlayers	• Brotherhood's End deals 3 damage to each creature and each planeswalker.
 Brotherhood's End	3	BoardWipesInAGameTests.Burn_BrotherhoodsEnd_SecondMode_DestroysOnlyArtifactsWithManaValueThreeOrLess_OnBothSides, FactorySpellsInAGameTests.BrotherhoodsEnd_SecondMode_DestroysEachArtifactWithManaValueThreeOrLess	• Destroy all artifacts with mana value 3 or less.
 Deflecting Palm	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R}{W} Instant
-Deflecting Palm	1	-	The next time a source of your choice would deal damage to you this turn, prevent that damage. If damage is prevented this way, Deflecting Palm deals that much damage to that source's controller.
+Deflecting Palm	1	BurnRemainingLinesInAGameTests.DeflectingPalm_PreventsTheSourcesDamage_AndReflectsExactlyThatMuch_OnlyTheNextTime	The next time a source of your choice would deal damage to you this turn, prevent that damage. If damage is prevented this way, Deflecting Palm deals that much damage to that source's controller.
 Kor Firewalker	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W}{W} Creature — Kor Soldier 2/2
 Kor Firewalker	1	FactorySpellsInAGameTests.KorFirewalker_IsNotOfferedToARedBolt, FactorySpellsInAGameTests.KorFirewalker_ProtectionFromRed_CannotBeEquippedByRedEquipment, FactorySpellsInAGameTests.KorFirewalker_ProtectionFromRed_NotBlockedByRed_NoDamageFromRed	Protection from red
 Kor Firewalker	2	FactorySpellsInAGameTests.KorFirewalker_ARedSpell_AsksTheController_AndGainsOnlyOnYes	Whenever a player casts a red spell, you may gain 1 life.
