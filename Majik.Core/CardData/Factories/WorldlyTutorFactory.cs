@@ -112,7 +112,6 @@ public static class WorldlyTutorFactory
                     // canonical engine convention used elsewhere).
                     Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(caster, "worldly-tutor");
                     caster.Zones.Library.InsertCardAt(0, pick);
-                    pick.SetZone(ZoneType.Library);
                 }),
             });
     }

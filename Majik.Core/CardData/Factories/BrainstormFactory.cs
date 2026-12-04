@@ -156,7 +156,6 @@ public static class BrainstormFactory
                         var pick = ordered[i];
                         caster.Zones.Hand.RemoveCard(pick);
                         caster.Zones.Library.InsertCardAt(0, pick);
-                        pick.SetZone(ZoneType.Library);
                     }
                 }
             }),

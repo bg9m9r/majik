@@ -272,6 +272,5 @@ public static class KarnScionOfUrzaFactory
         // Library is stored top-at-index-0; Zone.AddCard appends → bottom.
         owner.Zones.Library.RemoveCard(card);
         owner.Zones.Library.AddCard(card);
-        if (card is Card c) c.SetZone(ZoneType.Library);
     }
 }

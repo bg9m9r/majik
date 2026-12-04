@@ -256,21 +256,9 @@ public static class WeaponsManufacturingFactory
         token.AddAbility(ltbTrigger);
         triggers?.RegisterTriggeredAbility(ltbTrigger);
 
-        // Put the token onto the battlefield via the sentinel-library pattern
-        // shared by TokenFactory.CreateTreasure / CreateFood / CreateClue.
-        token.SetZone(ZoneType.Library);
-        controller.Zones.Library.AddCard(token);
-
-        if (zoneService != null)
-        {
-            zoneService.MoveCardTo(token, ZoneType.Battlefield, controller);
-        }
-        else
-        {
-            controller.Zones.Library.RemoveCard(token);
-            token.SetZone(ZoneType.Battlefield);
-            controller.Zones.Battlefield.AddCard(token);
-        }
+        // CR 111.1-2 — a new object is put onto the battlefield from no zone,
+        // replaced and announced once by the zone service (#3933).
+        ZoneService.PutNewObjectOntoBattlefield(token, controller, zoneService);
 
         return token;
     }

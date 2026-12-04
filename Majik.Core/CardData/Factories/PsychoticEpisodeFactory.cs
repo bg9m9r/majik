@@ -173,6 +173,5 @@ public static class PsychoticEpisodeFactory
             victim.Zones.Library.RemoveCard(pick);
         }
         victim.Zones.Library.AddCard(pick);
-        pick.SetZone(ZoneType.Library);
     }
 }

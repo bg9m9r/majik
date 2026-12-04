@@ -119,23 +119,13 @@ public static class ManifestEffect
         // card; the underlying card object is what we swap onto the
         // battlefield on flip. Setting Zone to Exile keeps a stray SBA
         // pass from finding it lingering in the library.
+        var from = card.Zone;
         ZoneService.StashUnderFaceDown((Card)card);
 
-        // Put the wrapper onto the controller's battlefield.
-        if (zones is not null)
-        {
-            // ZoneService.MoveCard expects the card to be in `fromZone`;
-            // the wrapper isn't anywhere yet, so we sentinel it through
-            // the library exactly like TokenFactory does for tokens.
-            wrapper.SetZone(ZoneType.Library);
-            controller.Zones.Library.AddCard(wrapper);
-            zones.MoveCardTo(wrapper, ZoneType.Battlefield, controller);
-        }
-        else
-        {
-            wrapper.SetZone(ZoneType.Battlefield);
-            controller.Zones.Battlefield.AddCard(wrapper);
-        }
+        // CR 701.40a — the face-down permanent is put onto the battlefield
+        // from the zone the card was in (its library): a new object, replaced
+        // and announced once by the zone service (#3933).
+        ZoneService.PutNewObjectOntoBattlefield(wrapper, controller, zones, from);
 
         return wrapper;
     }

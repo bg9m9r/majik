@@ -122,7 +122,6 @@ public static class TerminusFactory
                         // the bottom (index 0 == top by draw convention).
                         var owner = c.Owner ?? pl;
                         owner.Zones.Library.AddCard(c);
-                        c.SetZone(ZoneType.Library);
                     }
                 }
             }),

@@ -17,7 +17,8 @@ namespace Majik.Core.Simulation;
 public static class GameStateCloner
 {
     /// <summary>All ZoneType values — used to walk every zone on each player.</summary>
-    private static readonly ZoneType[] AllZoneTypes = (ZoneType[])Enum.GetValues(typeof(ZoneType));
+    // ZoneType.None is no zone (#3933): a player has no list for it.
+    private static readonly ZoneType[] AllZoneTypes = Enum.GetValues<ZoneType>().Where(z => z != ZoneType.None).ToArray();
 
     /// <summary>
     /// Clone players only (Tasks 1–5 overload). Delegates to the full overload

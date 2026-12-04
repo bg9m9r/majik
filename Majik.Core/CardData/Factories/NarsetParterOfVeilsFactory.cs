@@ -214,7 +214,6 @@ public static class NarsetParterOfVeilsFactory
             {
                 owner.Zones.Library.RemoveCard(c);
                 owner.Zones.Library.AddCard(c); // AddCard appends to bottom
-                c.SetZone(ZoneType.Library);
             }
         }
     }

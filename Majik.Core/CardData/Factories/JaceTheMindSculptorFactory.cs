@@ -205,7 +205,6 @@ public static class JaceTheMindSculptorFactory
             {
                 controller.Zones.Hand.RemoveCard(c);
                 controller.Zones.Library.InsertCardAt(0, c);
-                c.SetZone(ZoneType.Library);
             }
         }));
 
@@ -359,6 +358,5 @@ public static class JaceTheMindSculptorFactory
         }
         player.Zones.Library.RemoveCard(top);
         player.Zones.Library.AddCard(top); // AddCard appends → bottom.
-        top.SetZone(ZoneType.Library);
     }
 }

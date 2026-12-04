@@ -175,23 +175,9 @@ public static class MutavaultFactory
         var token = Create(controller, effects);
         token.MarkAsToken();
 
-        // Tokens enter the battlefield directly (CR 111.6) — sentinel
-        // "from Library" pattern mirrors TokenFactory.CreateOnBattlefield
-        // so ZoneService.MoveCardTo's from-zone check passes and
-        // CardMovedEvent fires for downstream subscribers.
-        token.SetZone(ZoneType.Library);
-        controller.Zones.Library.AddCard(token);
-
-        if (zones != null)
-        {
-            zones.MoveCardTo(token, ZoneType.Battlefield, controller);
-        }
-        else
-        {
-            controller.Zones.Library.RemoveCard(token);
-            token.SetZone(ZoneType.Battlefield);
-            controller.Zones.Battlefield.AddCard(token);
-        }
+        // CR 111.1-2 — a new object is put onto the battlefield from no zone,
+        // replaced and announced once by the zone service (#3933).
+        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones);
 
         // CR 614.1c — "create a tapped …": tap after the move so the
         // CardMovedEvent fired untapped; the resulting permanent state

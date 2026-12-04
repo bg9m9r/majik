@@ -97,19 +97,8 @@ public static class TokenFactory
             token.AddAbility(new KeywordAbility(kw, token, controller));
         }
 
-        // Tokens enter the battlefield directly (CR 111.6) — not from the library.
-        token.SetZone(ZoneType.Library); // sentinel for ZoneService.MoveCard's from-check
-        controller.Zones.Library.AddCard(token);
-
-        if (zones != null)
-        {
-            zones.MoveCardTo(token, ZoneType.Battlefield, controller);
-        }
-        else
-        {
-            controller.Zones.Library.RemoveCard(token);
-            controller.Zones.Battlefield.AddCard(token);
-        }
+        // CR 111.1-2 — a token is put onto the battlefield from no zone (#3933).
+        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones);
 
         return token;
     }
@@ -193,19 +182,8 @@ public static class TokenFactory
         // CR 701.49 — Amass tokens are black [tribe] Army creatures.
         token.SetTokenColors(new[] { ManaColor.Black });
 
-        // Use sentinel-library pattern so CardMovedEvent fires correctly.
-        token.SetZone(ZoneType.Library);
-        controller.Zones.Library.AddCard(token);
-
-        if (zones != null)
-        {
-            zones.MoveCardTo(token, ZoneType.Battlefield, controller);
-        }
-        else
-        {
-            controller.Zones.Library.RemoveCard(token);
-            controller.Zones.Battlefield.AddCard(token);
-        }
+        // CR 111.1-2 — a token is put onto the battlefield from no zone (#3933).
+        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones);
 
         return token;
     }
@@ -460,20 +438,8 @@ public static class TokenFactory
             additionalCostPayer: _ => SacrificeToken(token),
             tapsAsCost: false) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
 
-        // Put the token onto the battlefield using the sentinel-library pattern
-        // shared by CreateTreasure / CreateFood so CardMovedEvent fires correctly.
-        token.SetZone(ZoneType.Library);
-        controller.Zones.Library.AddCard(token);
-
-        if (zones != null)
-        {
-            zones.MoveCardTo(token, ZoneType.Battlefield, controller);
-        }
-        else
-        {
-            controller.Zones.Library.RemoveCard(token);
-            controller.Zones.Battlefield.AddCard(token);
-        }
+        // CR 111.1-2 — a token is put onto the battlefield from no zone (#3933).
+        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones);
 
         return token;
     }
@@ -719,20 +685,7 @@ public static class TokenFactory
         Fx.CompleteDraw(player, top);
     }
 
-    private static void PutOnBattlefield(Artifact token, Player controller, ZoneService? zones)
-    {
-        token.SetZone(ZoneType.Library); // sentinel; ZoneService validates from-zone
-        controller.Zones.Library.AddCard(token);
-        if (zones != null)
-        {
-            zones.MoveCardTo(token, ZoneType.Battlefield, controller);
-        }
-        else
-        {
-            // ZoneManager.MoveCard publishes CardMovedEvent for log /
-            // trigger subscribers (Treasure ETB visible, downstream
-            // triggers like Soul Warden fire).
-            controller.Zones.MoveCard(token, ZoneType.Library, ZoneType.Battlefield);
-        }
-    }
+    private static void PutOnBattlefield(Artifact token, Player controller, ZoneService? zones) =>
+        // CR 111.1-2 — a token is put onto the battlefield from no zone (#3933).
+        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones);
 }

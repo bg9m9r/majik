@@ -230,7 +230,6 @@ public static class SterlingGroveFactory
         // place-on-top per the canonical convention.
         Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(player, "sterling-grove");
         player.Zones.Library.InsertCardAt(0, pick);
-        pick.SetZone(ZoneType.Library);
     }
 }
 

@@ -158,7 +158,6 @@ public static class CondemnFactory
             owner.Zones.Battlefield.RemoveCard(target);
             owner.Zones.Library.AddCard(target);
         }
-        target.SetZone(ZoneType.Library);
 
         // Lifegain to the relocated creature's controller (CR 119.3).
         if (targetController != null && lifeAmount > 0)

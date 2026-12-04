@@ -142,7 +142,6 @@ public static class NoxiousRevivalFactory
                             // position read by DrawAction). Insert there, then
                             // sync the card's zone marker (CR 401.1).
                             owner.Zones.Library.InsertCardAt(0, card);
-                            card.SetZone(ZoneType.Library);
                         }),
                 };
             });

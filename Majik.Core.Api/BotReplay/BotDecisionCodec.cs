@@ -428,7 +428,8 @@ public static class BotDecisionCodec
     // Id resolution
     // =======================================================================
 
-    private static readonly ZoneType[] AllZoneTypes = (ZoneType[])Enum.GetValues(typeof(ZoneType));
+    // ZoneType.None is no zone (#3933): a player has no list for it.
+    private static readonly ZoneType[] AllZoneTypes = Enum.GetValues<ZoneType>().Where(z => z != ZoneType.None).ToArray();
 
     private static ICard ResolveCard(Guid instanceId, GameContext ctx)
     {

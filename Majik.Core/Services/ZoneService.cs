@@ -234,6 +234,30 @@ public class ZoneService
     }
 
     /// <summary>
+    /// CR 103.5 — a mulligan puts cards from a player's opening hand into
+    /// their library (shuffled back, or the London mulligan's bottom cards)
+    /// while the game is being started, before any turn: on the bottom, as
+    /// the list's end. One zone change (CR 400.7), made here as a commit and
+    /// not announced, as the opening-hand draw it undoes is not: nothing can
+    /// see it yet, and the player's own deck is not a move a client shows.
+    /// </summary>
+    internal static void PutIntoLibraryForMulligan(Card card, Player player)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(player);
+        card.BeginCommit();
+        try
+        {
+            card.HeldBy?.RemoveCard(card);
+            ((Zone)player.Zones.Library).Place(card, index: null);
+        }
+        finally
+        {
+            card.EndCommit();
+        }
+    }
+
+    /// <summary>
     /// CR 708.8 — turning a face-down permanent face up does not make it
     /// enter the battlefield: it is the same permanent, now with the card's
     /// characteristics. The card takes the face-down object's place in the
@@ -261,9 +285,9 @@ public class ZoneService
     }
 
     /// <summary>
-    /// #3882 / #3888 / #3929 — a card a caller is adding directly to
-    /// <paramref name="destination"/> (a player's graveyard, exile or
-    /// battlefield; see <see cref="Zone"/>), usually after taking it out of
+    /// #3882 / #3888 / #3929 / #3933 — a card a caller is adding directly to
+    /// <paramref name="destination"/> (a player's graveyard, exile,
+    /// battlefield or library, at <paramref name="index"/>; see <see cref="Zone"/>), usually after taking it out of
     /// <paramref name="fromZone"/> itself. The same move as
     /// <see cref="MoveCard"/>: replacements are applied (CR 614), the zone
     /// changes once (CR 400.7) and the move is announced once with its
@@ -294,6 +318,57 @@ public class ZoneService
         }
 
         CommitMove(card, fromZone, intent, direct: (destination, index));
+    }
+
+    /// <summary>
+    /// #3933 — put a new object onto <paramref name="controller"/>'s
+    /// battlefield: a token being created (CR 111.1-2), a copy made as a token,
+    /// or the face-down permanent that stands for a manifested card (CR
+    /// 701.40a, from its library). The object is in no zone yet: it starts in
+    /// <paramref name="from"/> (<see cref="ZoneType.None"/> for a token, which
+    /// comes from no zone and is not a card, CR 111.6; it never passes through
+    /// a library). The move is the same as <see cref="MoveCard"/>:
+    /// replacements are applied (CR 614: enters tapped, enters with counters),
+    /// it enters under <paramref name="controller"/>'s control (CR 110.2) and
+    /// is announced once. A replacement that cancels the move leaves the
+    /// object in no list: it was not put onto the battlefield.
+    /// </summary>
+    public void PutNewObjectOntoBattlefield(Card obj, Player controller, ZoneType from = ZoneType.None)
+    {
+        ArgumentNullException.ThrowIfNull(obj);
+        ArgumentNullException.ThrowIfNull(controller);
+        obj.StartAsNewObjectIn(from);
+        var intent = BuildIntent(obj, from, ZoneType.Battlefield, controller);
+        if (_replacements != null)
+        {
+            var replaced = _replacements.Apply(intent);
+            if (replaced == null) return; // cancelled
+            intent = replaced;
+        }
+
+        CommitMove(obj, from, intent, direct: ((Zone)controller.Zones.Battlefield, null));
+    }
+
+    /// <summary>
+    /// #3933 — <see cref="PutNewObjectOntoBattlefield(Card, Player, ZoneType)"/>
+    /// for a caller that may hold no zone service: with
+    /// <paramref name="zones"/> the move is that one; without it the object is
+    /// added to the battlefield, which in a live game is the zone service's
+    /// direct move (<see cref="CommitDirectMove"/>) and anywhere else a plain
+    /// placement.
+    /// </summary>
+    public static void PutNewObjectOntoBattlefield(Card obj, Player controller, ZoneService? zones, ZoneType from = ZoneType.None)
+    {
+        ArgumentNullException.ThrowIfNull(obj);
+        ArgumentNullException.ThrowIfNull(controller);
+        if (zones != null)
+        {
+            zones.PutNewObjectOntoBattlefield(obj, controller, from);
+            return;
+        }
+        obj.StartAsNewObjectIn(from);
+        obj.SetController(controller);
+        controller.Zones.Battlefield.AddCard(obj);
     }
 
     /// <summary>Diagnostics (#3929): a replacement that needs a choice met a

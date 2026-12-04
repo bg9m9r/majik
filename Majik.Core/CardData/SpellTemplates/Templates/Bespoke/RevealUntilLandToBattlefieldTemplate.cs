@@ -69,7 +69,6 @@ public sealed class RevealUntilLandToBattlefieldTemplate : ISpellTemplate
                 {
                     // Bottomed — append (lossy "any order" v1).
                     caster.Zones.Library.AddCard(card);
-                    card.SetZone(ZoneType.Library);
                 }
             }
 

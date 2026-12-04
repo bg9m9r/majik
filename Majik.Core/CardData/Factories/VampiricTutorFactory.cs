@@ -109,7 +109,6 @@ public static class VampiricTutorFactory
                             // draws it next turn.
                             Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(caster, "vampiric-tutor");
                             caster.Zones.Library.InsertCardAt(0, pick);
-                            pick.SetZone(ZoneType.Library);
                         }
                     }
 

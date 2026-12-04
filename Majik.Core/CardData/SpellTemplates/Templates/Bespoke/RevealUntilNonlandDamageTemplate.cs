@@ -76,7 +76,6 @@ public sealed class RevealUntilNonlandDamageTemplate : ISpellTemplate
                 {
                     caster.Zones.Library.RemoveCard(card);
                     caster.Zones.Library.AddCard(card);
-                    card.SetZone(ZoneType.Library);
                 }
 
                 if (trigger == null) return;

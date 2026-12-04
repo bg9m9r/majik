@@ -80,7 +80,6 @@ public sealed class ExpressiveIterationTemplate : ISpellTemplate
             var toBottom = top3[1];
             caster.Zones.Library.RemoveCard(toBottom);
             caster.Zones.Library.AddCard(toBottom);
-            toBottom.SetZone(ZoneType.Library);
 
             if (top3.Count < 3) return;
 

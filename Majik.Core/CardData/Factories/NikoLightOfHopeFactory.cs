@@ -370,21 +370,9 @@ public static class NikoLightOfHopeFactory
         // "{2}, Sacrifice this token: Scry 1, then draw a card."
         shard.AddAbility(BuildShardSacAbility(shard, controller));
 
-        // Tokens enter the battlefield directly (CR 111.6). Sentinel-library
-        // pattern so CardMovedEvent fires when a ZoneService is wired
-        // (mirrors TokenFactory.PutOnBattlefield).
-        shard.SetZone(ZoneType.Library);
-        controller.Zones.Library.AddCard(shard);
-        if (zones != null)
-        {
-            zones.MoveCardTo(shard, ZoneType.Battlefield, controller);
-        }
-        else
-        {
-            controller.Zones.Library.RemoveCard(shard);
-            shard.SetZone(ZoneType.Battlefield);
-            controller.Zones.Battlefield.AddCard(shard);
-        }
+        // CR 111.1-2 — a new object is put onto the battlefield from no zone,
+        // replaced and announced once by the zone service (#3933).
+        ZoneService.PutNewObjectOntoBattlefield(shard, controller, zones);
 
         return shard;
     }

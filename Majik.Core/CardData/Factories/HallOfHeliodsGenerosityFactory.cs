@@ -113,7 +113,6 @@ public static class HallOfHeliodsGenerosityFactory
 
                 controller.Zones.Graveyard.RemoveCard(target);
                 controller.Zones.Library.InsertCardAt(0, target);
-                target.SetZone(ZoneType.Library);
             });
 
         recur = new ActivatedAbility(

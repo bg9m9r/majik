@@ -212,7 +212,6 @@ public static class FblthpTheLostFactory
                 {
                     ownerPlayer.Zones.Battlefield.RemoveCard(card);
                     ownerPlayer.Zones.Library.AddCard(card);
-                    card.SetZone(ZoneType.Library);
                 }
 
                 // CR 701.20a — "shuffle Fblthp into its owner's library"

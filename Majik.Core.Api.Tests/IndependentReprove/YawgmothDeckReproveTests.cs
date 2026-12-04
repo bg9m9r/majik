@@ -239,9 +239,7 @@ public class YawgmothDeckReproveTests
     // your graveyard, you gain 1 life." Endurance: "When this creature enters, up to
     // one target player puts all the cards from their graveyard on the bottom of
     // their library in a random order." Two creature cards leaving at once: one trigger.
-    // Fails today: Endurance's graveyard-to-library move is made outside the zone
-    // service and announced to nothing, so no "leaves your graveyard" trigger sees it.
-    [Fact(Skip = "#3933: a graveyard card put into a library is not announced, so Dredger's Insight never sees it leave")]
+    [Fact]
     public async Task DredgersInsight_EnduranceEmptiesGraveyard_GainsExactlyOne()
     {
         var t = LiveTable.Create(

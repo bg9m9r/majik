@@ -98,7 +98,6 @@ public sealed class RevealNPutAnyNumberOntoBattlefieldTemplate : ISpellTemplate
                 {
                     // Bottomed — append in reveal order (lossy "random order" v1).
                     caster.Zones.Library.AddCard(card);
-                    card.SetZone(ZoneType.Library);
                 }
             }
         }) });

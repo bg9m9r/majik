@@ -168,16 +168,16 @@ public sealed class LiveTable
     };
 
     /// <summary>#3929 — destinations every move into which goes through the
-    /// zone service in a live game.</summary>
+    /// zone service in a live game (library: #3933).</summary>
     public static readonly IReadOnlySet<ZoneType> FunnelledDestinations =
-        new HashSet<ZoneType> { ZoneType.Graveyard, ZoneType.Exile, ZoneType.Battlefield };
+        new HashSet<ZoneType> { ZoneType.Graveyard, ZoneType.Exile, ZoneType.Battlefield, ZoneType.Library };
 
-    /// <summary>Destinations not yet funnelled (hand #3932, library #3933):
+    /// <summary>Destinations not yet funnelled (hand #3932):
     /// their unannounced moves are recorded in <see cref="UnannouncedChanges"/>,
     /// not failed. Shrink-only. Stack and command moves are not zone-service
     /// moves (a cast is announced as a cast).</summary>
     public static readonly IReadOnlySet<ZoneType> UnfunnelledDestinations =
-        new HashSet<ZoneType> { ZoneType.Hand, ZoneType.Library };
+        new HashSet<ZoneType> { ZoneType.Hand };
 
     /// <summary>Replacements that needed a choice and met a direct add, so
     /// were not applied (#3929; see <c>ZoneService.CommitDirectMove</c>).</summary>
@@ -197,8 +197,7 @@ public sealed class LiveTable
         foreach (var c in p.Zones.Hand.GetCards().Where(c => !_placedHand.Contains(c.InstanceId)).ToList())
         {
             p.Zones.Hand.RemoveCard(c);
-            p.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            StartingPosition.Put(Facade, p, c, ZoneType.Library);
         }
     }
 

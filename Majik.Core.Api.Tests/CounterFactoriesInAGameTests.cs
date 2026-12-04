@@ -143,7 +143,7 @@ public class CounterFactoriesInAGameTests
 
     private static string Zone(Table t, string name) =>
         string.Join("+", new[] { t.Facade.Alice, t.Facade.Bob }
-            .SelectMany(p => Enum.GetValues<ZoneType>().Where(z => z != ZoneType.Sideboard && z != ZoneType.Command)
+            .SelectMany(p => Enum.GetValues<ZoneType>().Where(z => z != ZoneType.None).Where(z => z != ZoneType.Sideboard && z != ZoneType.Command)
                 .Select(z => (z, p.Zones.GetZone(z))))
             .Where(x => x.Item2.GetCards().Any(c => c.Name == name))
             .Select(x => x.z.ToString()).Distinct());

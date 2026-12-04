@@ -111,7 +111,6 @@ public static class AcademyRuinsFactory
 
                 controller.Zones.Graveyard.RemoveCard(target);
                 controller.Zones.Library.InsertCardAt(0, target);
-                target.SetZone(ZoneType.Library);
             });
 
         recur = new ActivatedAbility(

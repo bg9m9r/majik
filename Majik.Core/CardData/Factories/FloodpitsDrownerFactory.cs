@@ -265,7 +265,6 @@ public static class FloodpitsDrownerFactory
         controller?.Zones.Battlefield.RemoveCard(permanent);
 
         cardOwner.Zones.Library.AddCard(permanent);
-        permanent.SetZone(ZoneType.Library);
 
         ShuffleLibrary(cardOwner);
     }

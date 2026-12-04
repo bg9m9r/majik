@@ -277,7 +277,6 @@ public static class TeferiHeroOfDominariaFactory
                         // "its owner's library" (CR 401). Insert third from the top.
                         var libOwner = target.Owner ?? owner;
                         libOwner.Zones.Library.InsertCardAt(Minus3LibraryIndex, target);
-                        target.SetZone(ZoneType.Library);
                         return default;
                     }),
             },
