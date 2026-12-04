@@ -435,4 +435,62 @@ public sealed class YawgmothRemainingLinesInAGameTests
         shock.Zone.Should().Be(ZoneType.Exile);
         giant.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0, "an instant card was exiled: no counter");
     }
+
+    private static bool Offered(PromptDto p, ICard card, IActivatedAbility ability) =>
+        p.LegalActions?.ActivatableAbilities.Any(a => a.PermanentInstanceId == card.InstanceId && a.AbilityId == ability.Id) == true;
+
+    [Fact]
+    [Validates("Agatha's Soul Cauldron", 1)]
+    public async Task Cauldron_AForestPaysTheRedOfACreaturesAbility_OfferedAndPaid_ButNotASpellsRed()
+    {
+        // Grim Lavamancer: "{R}, {T}, Exile two cards from your graveyard: 2 damage."
+        var t = LiveTable.Create(
+            new Seat(Battlefield: ["Agatha's Soul Cauldron", "Grim Lavamancer", "Forest", "Shock"],
+                Graveyard: ["Opt", "Opt"]),
+            new Seat());
+        var lavamancer = t.In(t.Alice, ZoneType.Battlefield, "Grim Lavamancer");
+        var forest = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Forest");
+        var ability = lavamancer.Abilities.OfType<IActivatedAbility>().First(a => a is not IManaAbility);
+        t.PreferTargets.Add(t.Bob.Id);
+        bool? offered = null;
+        var sent = false;
+
+        await t.RunAsync(p =>
+        {
+            if (!t.AliceTurn || !t.IsMain || t.StackCount > 0 || sent) return null;
+            offered = Offered(p, lavamancer, ability);
+            sent = true;
+            return new ActivateAbilityCommand(lavamancer.InstanceId, ability.Id);
+        });
+
+        t.Problems.Should().BeEmpty();
+        offered.Should().BeTrue("the Forest's mana pays {R} for a creature's ability (CR 609.4b); listed equals accepted");
+        forest.IsTapped.Should().BeTrue("the Forest paid");
+        t.Bob.LifeTotal.Should().Be(18, "Lavamancer's 2 damage resolved");
+    }
+
+    [Fact]
+    [Validates("Agatha's Soul Cauldron", 1)]
+    public async Task Cauldron_AnyColourIsOnlyForCreatureAbilities_NotForSpellsOrOtherAbilities()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Shock"],
+                Battlefield: ["Agatha's Soul Cauldron", "Castle Ardenvale", "Forest", "Forest", "Forest", "Forest"]),
+            new Seat());
+        var shock = t.In(t.Alice, ZoneType.Hand, "Shock");
+        var castle = t.In(t.Alice, ZoneType.Battlefield, "Castle Ardenvale");
+        var castleAbility = castle.Abilities.OfType<IActivatedAbility>().First(a => a is not IManaAbility);
+        bool? shockOffered = null, castleOffered = null;
+
+        await t.RunAsync(p =>
+        {
+            if (!t.AliceTurn || !t.IsMain || t.StackCount > 0 || shockOffered is not null) return null;
+            shockOffered = p.LegalActions?.CastOptions?.Any(o => o.CardInstanceId == shock.InstanceId) == true;
+            castleOffered = Offered(p, castle, castleAbility);
+            return null;
+        });
+
+        shockOffered.Should().BeFalse("the permission is for abilities, not spells: Shock's {R} needs red mana");
+        castleOffered.Should().BeFalse("a land's ability is not an ability of a creature: {W}{W} needs white mana");
+    }
 }
