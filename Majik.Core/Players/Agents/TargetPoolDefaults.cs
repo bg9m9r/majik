@@ -26,21 +26,30 @@ public static class TargetPoolDefaults
         var pool = request.LegalCandidates
             .Where(c => !picked.Contains(c, ReferenceEqualityComparer.Instance))
             .ToList();
-        if (guess != null && pool.Contains(guess, ReferenceEqualityComparer.Instance)) return guess;
-
         var stackObjects = pool.OfType<IStackObject>().ToList();
+        // #4299 / CR 701.5b: an uncounterable spell is a legal target, but countering
+        // it changes nothing; keep the guess only when no counterable one is left.
+        var guessWastes = guess is Majik.Core.Spells.ISpell { CannotBeCountered: true }
+            && stackObjects.Any(o => !ReferenceEquals(o.Controller, self) && IsCounterable(o));
+        if (guess != null && !guessWastes && pool.Contains(guess, ReferenceEqualityComparer.Instance)) return guess;
+
         if (stackObjects.Count > 0)
         {
-            return stackObjects.LastOrDefault(o => !ReferenceEquals(o.Controller, self))
+            return stackObjects.LastOrDefault(o => !ReferenceEquals(o.Controller, self) && IsCounterable(o))
+                ?? stackObjects.LastOrDefault(o => !ReferenceEquals(o.Controller, self))
                 ?? pool.FirstOrDefault(c => c is not IStackObject);
         }
 
         return pool.FirstOrDefault(c => !IsSelfSide(c, self)) ?? pool.FirstOrDefault();
     }
 
+    /// <summary>False for a spell that "can't be countered" (CR 701.5b); abilities
+    /// and every other stack object can be countered by what counters them.</summary>
+    public static bool IsCounterable(IStackObject o) => o is not Majik.Core.Spells.ISpell { CannotBeCountered: true };
+
     /// <summary>False when a required target of a non-modal spell can only be
     /// one of <paramref name="ctx"/>'s own player's spells or abilities: legal,
-    /// but a bot does not counter its own (and would otherwise cast it only to
+    /// but a bot does not counter its own (nor a spell that can't be countered) (and would otherwise cast it only to
     /// have the cast reversed for want of a target it will choose).</summary>
     public static bool HasOpposingStackTarget(Majik.Core.Game.SpellDefinition definition, Majik.Core.Game.GameContext ctx)
     {
@@ -52,7 +61,9 @@ public static class TargetPoolDefaults
             if (request.MinTargets <= 0) continue;
             var pool = Majik.Core.Targeting.TargetCollection.ResolveLivePool(request, ctx, synthesizeWhenEmpty: true);
             if (pool.Count == 0 || !pool.All(o => o is IStackObject)) continue;
-            if (!pool.OfType<IStackObject>().Any(o => !ReferenceEquals(o.Controller, ctx.Self))) return false;
+            // #4299 / CR 701.5b: nor does it aim at an uncounterable spell (the counter
+            // would change nothing); every bot's choice of what to counter goes through here.
+            if (!pool.OfType<IStackObject>().Any(o => !ReferenceEquals(o.Controller, ctx.Self) && IsCounterable(o))) return false;
         }
         return true;
     }

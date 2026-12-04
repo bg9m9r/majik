@@ -41,7 +41,8 @@ public class DeckValidationTableTests(ITestOutputHelper output)
         // #4127: Grist line 2, Orcish Bowmasters lines 1 and 2, Malevolent Rumble line 1 proved (17, -4).
         // #3825: Badgermole Cub 1-2, Delighted Halfling 1, Dredger's Insight 2, Endurance 4, Agatha's Soul Cauldron 3 proved (13, -6);
         // left: Cauldron 1-2 (#4301, #4302), Cub 0 (#4128), Halfling 2 (#4299), Dredger's Insight 1 (#4300), Grist 0-1 (#4171).
-        ["Yawg"] = 7,
+        // #4299: Delighted Halfling 2 proved (6, -1).
+        ["Yawg"] = 6,
     };
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
