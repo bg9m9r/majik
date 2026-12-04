@@ -127,6 +127,9 @@ public static class KozileksCommandFactory
 
         return new SpellDefinition(
             Modes: Modes,
+            // CR 700.2e — "Choose two —": exactly two distinct modes.
+            MinModes: PickCount,
+            MaxModes: PickCount,
             HasVariableX: true,
             TargetRequests: targetRequests,
             ModeIntents: new[]
