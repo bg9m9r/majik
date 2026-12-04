@@ -109,6 +109,8 @@ public static class ActivationMana
             chosen = auto;
         }
         if (exclude is not null && chosen.Sources.Any(s => ReferenceEquals(s, exclude))) return ProducedMana.None;
+        try { await ChooseSacrificesAsync(actor, mana, chosen, spend, resolver, agent, ctx, ct).ConfigureAwait(false); }
+        catch (CastCancelledException) { return null; }
         // Every permanent untapped now: a mana ability's own cost can tap one
         // that is not a source (Springleaf Drum taps a creature).
         var before = actor.Zones.Battlefield.GetCards().OfType<Permanent>().Where(p => !p.IsTapped).ToList();
@@ -163,6 +165,26 @@ public static class ActivationMana
         return problem is { Kind: ManaPaymentProblemKind.SourcesDoNotPay } && leftToMana
             ? ManaPaymentResolver.PhyrexianChoiceNeeded(mana, answer.PhyrexianLife!)
             : problem;
+    }
+
+    /// <summary>
+    /// CR 601.2h / 602.2b / 605.3a — the player named sources whose mana
+    /// abilities sacrifice a permanent they choose (Phyrexian Tower, Phyrexian
+    /// Altar, Gilded Goose): ask which, through the shared sacrifice choice,
+    /// before any source is activated. Auto-pay never reaches here with such a
+    /// source: it never chooses a sacrifice. Cancel throws
+    /// <see cref="CastCancelledException"/> with nothing paid (CR 732.1).
+    /// </summary>
+    public static async Task ChooseSacrificesAsync(
+        Player actor, ManaCost mana, ManaPayment payment, ManaSpendContext? spend,
+        ManaPaymentResolver resolver, IPlayerAgent agent, GameContext ctx, CancellationToken ct = default)
+    {
+        if (payment.IsCancelled || payment.Sources.Count == 0) return;
+        foreach (var sacrifice in resolver.SacrificeChoicesFor(actor, mana, payment, spend))
+        {
+            await SacrificeCostPrompt.ChooseAsync(sacrifice,
+                (sacrifice as ICost)?.Description ?? "add mana", actor, null, agent, ctx, ct).ConfigureAwait(false);
+        }
     }
 
     /// <summary>
@@ -255,6 +277,8 @@ public static class ActivationMana
             else if (!autoOk) return false;
             chosen = auto;
         }
+        try { await ChooseSacrificesAsync(actor, mana, chosen, spend, resolver, agent, ctx, ct).ConfigureAwait(false); }
+        catch (CastCancelledException) { return false; }
         resolver.ProduceFor(actor, mana, chosen, spend);
         return new ManaCostCost(mana).CanPay(actor);
     }
