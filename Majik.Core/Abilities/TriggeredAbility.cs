@@ -397,6 +397,9 @@ public class TriggeredAbility : ITriggeredAbility
     /// registered ability, so effect closures that read the registered
     /// ability's <see cref="ChosenTargets"/> see the resolving firing's.
     /// </summary>
+    internal bool IsFiringOf(TriggeredAbility registered) =>
+        ReferenceEquals(this, registered) || ReferenceEquals(_firingOf, registered);
+
     internal TriggeredAbility NewFiring()
     {
         var copy = (TriggeredAbility)MemberwiseClone();
