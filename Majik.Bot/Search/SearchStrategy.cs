@@ -547,6 +547,13 @@ internal sealed class SearchStrategy : IBotStrategy
         Player self,
         IReadOnlyList<Creature> attackers,
         IReadOnlyList<Creature> eligible)
+        => Majik.Bot.Combat.LegalBlocks.Ensure(PickBlockersUnchecked(ctx, self, attackers, eligible), attackers, eligible);
+
+    private BlockPlan PickBlockersUnchecked(
+        GameContext ctx,
+        Player self,
+        IReadOnlyList<Creature> attackers,
+        IReadOnlyList<Creature> eligible)
     {
         if (attackers.Count == 0 || eligible.Count == 0)
             return BlockPlan.None;

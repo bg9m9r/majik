@@ -61,7 +61,7 @@ public sealed class CombatPolicy
             avail.Remove(blocker);
         }
 
-        var plan = new BlockPlan(blockers);
+        var plan = LegalBlocks.Ensure(new BlockPlan(blockers), attackers, eligible);
         EmitDecision(ctx, self, attackers, eligible, plan);
         return plan;
     }
