@@ -160,7 +160,8 @@ public sealed class SplitAndAdventureCharacteristicsInAGameTests
         var seen = alice.StackSeen.Concat(bobSeen).Distinct().ToList();
         seen.Should().Contain($"Alice:{expected}").And.Contain($"Bob:{expected}");
         seen.Should().OnlyContain(s => s.EndsWith(":" + expected), "the stack shows the spell cast, not the card's printed name");
-        c.Name.Should().Be(card, "off the stack the card is its whole self again (CR 709.4, 715.4)");
+        c.Name.Should().Be(Majik.Core.Game.SplitCards.For(c)?.Name ?? card,
+            "off the stack the card is its whole self again: a split card has both names (CR 709.4a), an adventurer its own (CR 715.4)");
     }
 
     /// <summary>CR 709.3a, 709.4d, 715.3b, 202.3 — a counterspell that reads

@@ -49,8 +49,10 @@ public class Card : ICard
     public Guid InstanceId { get; } = Majik.Core.Game.DeterministicIdScope.NewId();
     /// <summary>The card's name. While the card is a spell cast as one of
     /// its faces (a split card's half, a fused split card, an adventure), the
-    /// face's name (CR 709.3a, 715.3b); otherwise <see cref="PrintedName"/>.</summary>
-    public string Name => _castFace?.Name ?? PrintedName;
+    /// face's name (CR 709.3a, 715.3b); a split card elsewhere has both
+    /// halves' names, "Wear // Tear" (CR 709.4a); otherwise
+    /// <see cref="PrintedName"/>.</summary>
+    public string Name => _castFace?.Name ?? SplitSpec?.Name ?? PrintedName;
 
     /// <summary>The name this card object was built with, whatever face it is
     /// being cast as: the key for card data and definition lookups. A split
@@ -61,6 +63,14 @@ public class Card : ICard
     /// 715.3b); off the stack, a split card's is both halves' combined
     /// (CR 709.4b); otherwise the printed cost.</summary>
     public string ManaCost => _castFace?.ManaCostText ?? _splitCombinedCost?.Text ?? _printedManaCost;
+
+    /// <summary>The mana cost as a client shows it. Off the stack a split card
+    /// shows both halves' costs, "{1}{R} // {W}" (CR 709.4a); the cost the
+    /// rules use (<see cref="ManaCost"/>) is their total (CR 709.4b).</summary>
+    public string DisplayManaCost =>
+        _castFace is null && SplitSpec is { } split
+            ? $"{split.Left.Cost.ToBraceString()} // {split.Right.Cost.ToBraceString()}"
+            : ManaCost;
 
     private string _printedManaCost;
     private ValueObjects.ManaCost _printedManaCostValue;
@@ -82,7 +92,8 @@ public class Card : ICard
     /// <summary>
     /// CR 709.4b — mark this card as the split card <paramref name="spec"/>:
     /// off the stack its mana cost (and so its mana value and colours) is both
-    /// halves' combined. Its name stays <see cref="PrintedName"/>.
+    /// halves' combined. Its name is both halves' (CR 709.4a); <see cref="PrintedName"/> stays the
+    /// name it was built with, the key for data lookups.
     /// </summary>
     public void SetSplitCard(Majik.Core.Game.SplitCardSpec spec)
     {

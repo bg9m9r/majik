@@ -125,7 +125,11 @@ public static class TargetPolicy
                             Majik.Core.ValueObjects.ManaCost.Parse(c.ManaCost ?? "").TotalValue)
                         .FirstOrDefault(),
                 _ when label.Contains("spell")
-                    => ctx.Stack.Top,
+                    // #4299 / CR 701.5b: not an uncounterable spell while a counterable opposing one is there.
+                    => ctx.Stack.Top is Majik.Core.Spells.ISpell { CannotBeCountered: true }
+                        ? ctx.Stack.GetAll().LastOrDefault(o => !ReferenceEquals(o.Controller, self)
+                            && Majik.Core.Players.Agents.TargetPoolDefaults.IsCounterable(o)) ?? ctx.Stack.Top
+                        : ctx.Stack.Top,
                 _ => opponent,
             };
             // #3667 — only a legal target (see TargetPoolDefaults).

@@ -116,6 +116,34 @@ public class TargetChoiceLegalityTests
             .Should().BeFalse("a bot does not propose countering its own spell");
     }
 
+    // #4299 — CR 701.5b: an uncounterable spell is a legal target, but a bot never chooses to counter it.
+    [Fact]
+    public void Bot_DoesNotProposeACounterspell_WhenTheOnlyOpposingSpellCantBeCountered()
+    {
+        var spell = BobsSpell("Isamaru, Hound of Konda", "{W}");
+        ((Spell)spell).CannotBeCountered = true;
+        var definition = CounterspellFactory.BuildSpellDefinition(o => o, _stack);
+
+        TargetFeasibility.HasLegalTargets(definition, Ctx(_alice)).Should().BeTrue("it is a legal target");
+        TargetPoolDefaults.HasOpposingStackTarget(definition, Ctx(_alice))
+            .Should().BeFalse("countering a spell that can't be countered changes nothing");
+    }
+
+    [Fact]
+    public async Task Bot_AimsACounterspellAtTheCounterableSpell_NotAtTheUncounterableOneOnTop()
+    {
+        var counterable = BobsSpell("Shock", "{R}");
+        var uncounterable = BobsSpell("Isamaru, Hound of Konda", "{W}");
+        ((Spell)uncounterable).CannotBeCountered = true;
+        var counterspell = InAlicesHand(CounterspellFactory.Create(_alice));
+
+        var chosen = await TargetCollection.CollectAsync(
+            CounterspellFactory.BuildSpellDefinition(o => o, _stack).TargetRequests,
+            counterspell, Ctx(_alice), new HeuristicBotAgent(), throwOnInsufficient: true);
+
+        chosen.Should().ContainSingle().Which.Should().Equal(new object[] { counterable });
+    }
+
     [Fact]
     public async Task ConsignToMemory_TargetingATriggeredAbility_IsLegal_AnnouncesIt_AndCountersIt()
     {
