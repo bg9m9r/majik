@@ -180,7 +180,7 @@ public class Card : ICard
     /// <summary>
     /// The card types (cards can have multiple types).
     /// </summary>
-    public IReadOnlyList<CardType> CardTypes => _castFace?.CardTypes ?? (_cardTypesView ??= _cardTypes.AsReadOnly());
+    public IReadOnlyList<CardType> CardTypes => _castFace?.CardTypes ?? EffectiveCardTypes();
 
     /// <summary>
     /// The card supertypes.
@@ -190,7 +190,7 @@ public class Card : ICard
     /// <summary>
     /// The card subtypes.
     /// </summary>
-    public IReadOnlyList<CardSubtype> Subtypes => _castFace?.Subtypes ?? (_subtypesView ??= _subtypes.AsReadOnly());
+    public IReadOnlyList<CardSubtype> Subtypes => _castFace?.Subtypes ?? EffectiveSubtypes();
     
     public Player? Owner { get; internal set; }
 
@@ -2601,6 +2601,32 @@ public class Card : ICard
         _offBattlefieldSubtypes = subtypes is null ? null : new HashSet<CardSubtype>(subtypes);
         OffBattlefieldPower = power;
         OffBattlefieldToughness = toughness;
+    }
+
+    /// <summary>CR 604.3 / 113.6 — the printed types plus those an off-battlefield
+    /// characteristic-defining ability grants while the card is not on the
+    /// battlefield (Grist, the Hunger Tide). The common card has none: the cached
+    /// printed view is returned.</summary>
+    private IReadOnlyList<CardType> EffectiveCardTypes()
+    {
+        var offBf = _offBattlefieldTypes;
+        if (offBf is null || _zone == ZoneType.Battlefield) return _cardTypesView ??= _cardTypes.AsReadOnly();
+        return _cardTypes.Concat(offBf.Where(t => !_cardTypes.Contains(t))).ToList();
+    }
+
+    /// <summary>The printed card types, without any an off-battlefield ability
+    /// grants (<see cref="CardTypes"/> includes those off the battlefield).</summary>
+    public IReadOnlyList<CardType> PrintedCardTypes => _cardTypesView ??= _cardTypes.AsReadOnly();
+
+    /// <summary>The printed subtypes; see <see cref="PrintedCardTypes"/>.</summary>
+    public IReadOnlyList<CardSubtype> PrintedSubtypes => _subtypesView ??= _subtypes.AsReadOnly();
+
+    /// <summary>Subtype companion to <see cref="EffectiveCardTypes"/>.</summary>
+    private IReadOnlyList<CardSubtype> EffectiveSubtypes()
+    {
+        var offSub = _offBattlefieldSubtypes;
+        if (offSub is null || _zone == ZoneType.Battlefield) return _subtypesView ??= _subtypes.AsReadOnly();
+        return _subtypes.Concat(offSub.Where(t => !_subtypes.Contains(t))).ToList();
     }
 
     public bool HasType(CardType type)

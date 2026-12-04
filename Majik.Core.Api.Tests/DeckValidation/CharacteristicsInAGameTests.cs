@@ -50,7 +50,6 @@ public sealed class CharacteristicsInAGameTests
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["Badgermole Cub"] = "#4128 printed subtypes with no CardSubtype value are dropped (Mole)",
-        ["Grist, the Hunger Tide"] = "#4171 not on the battlefield it is a 1/1 Insect creature (its line 1); the printed type line alone is not its characteristics in hand or on the stack",
     };
 
     private static readonly EmbeddedCardRepository Repo = new();
@@ -108,6 +107,11 @@ public sealed class CharacteristicsInAGameTests
     {
         var t = Table(printed, PayingLands(printed));
         var card = t.In(t.Alice, ZoneType.Hand, printed.Name);
+        // A card whose own ability changes its characteristics off the
+        // battlefield (Grist, #4171) shows them in hand too.
+        if (printed.OffBattlefield is not null)
+            Matches(t.Facade.GetStateFor(t.Alice.Id)!.Players.Single(p => p.Id == t.Alice.Id).Hand.Cards.Single(c => c.InstanceId == card.InstanceId),
+                printed, stackX: null, where: "in hand");
         var x = printed.XSymbols > 0 ? 1 : (int?)null;
         t.XAnswer = x;
         bool? offered = null;
@@ -390,9 +394,17 @@ public sealed class CharacteristicsInAGameTests
             $"{because}; on the stack X counts as its value (CR 202.3e)");
         (snap.Colors ?? Array.Empty<string>()).Should().BeEquivalentTo(printed.Colors, because);
         (snap.Supertypes ?? Array.Empty<string>()).Should().BeEquivalentTo(printed.Supertypes, because);
-        snap.Types.Should().BeEquivalentTo(printed.Types, because);
-        (snap.Subtypes ?? Array.Empty<string>()).Should().BeEquivalentTo(printed.Subtypes, because);
-        if (where != "on the stack" || !printed.Types.Contains("Creature"))
+        // CR 113.6 / 604.3 — "as long as ~ isn't on the battlefield, it's a P/T S creature
+        // in addition to its other types" (Grist, #4171): outside the battlefield only.
+        var off = printed.OffBattlefield is { } ob && !where.StartsWith("on the battlefield", StringComparison.Ordinal) ? ob : null;
+        snap.Types.Should().BeEquivalentTo(printed.Types.Concat(off is null ? [] : ["Creature"]).Distinct(), because);
+        (snap.Subtypes ?? Array.Empty<string>()).Should().BeEquivalentTo(printed.Subtypes.Concat(off?.Subtypes ?? []).Distinct(), because);
+        if (off is not null)
+        {
+            snap.Power.Should().Be(off.Power, because);
+            snap.Toughness.Should().Be(off.Toughness, because);
+        }
+        else if (where != "on the stack" || !printed.Types.Contains("Creature"))
         {
             snap.Power.Should().Be(printed.Power + counters, $"{because}, with its +1/+1 counters (CR 122.1a)");
             snap.Toughness.Should().Be(printed.Toughness + counters, $"{because}, with its +1/+1 counters (CR 122.1a)");
@@ -410,6 +422,13 @@ public sealed class CharacteristicsInAGameTests
     {
         /// <summary>A split card's halves (CR 709.1); null for any other card.</summary>
         public IReadOnlyList<Printed>? Faces { get; init; }
+
+        /// <summary>The creature body its own Oracle text gives it outside the battlefield; null for most cards.</summary>
+        public OffBattlefieldBody? OffBattlefield { get; init; }
+
+        private static readonly System.Text.RegularExpressions.Regex OffBattlefieldLine = new(
+            @"[Aa]s long as [^,]+ isn't on the battlefield, it's an? (\d+)/(\d+) ([\w ]+) creature in addition to its other types",
+            System.Text.RegularExpressions.RegexOptions.Compiled);
 
         private static readonly HashSet<string> SupertypeWords = new(StringComparer.Ordinal) { "Legendary", "Basic", "Snow", "World", "Ongoing" };
         private static readonly Dictionary<string, string> ColourName = new()
@@ -454,6 +473,7 @@ public sealed class CharacteristicsInAGameTests
             var subtypes = halves.Length > 1 ? halves[1].Split(' ', StringSplitOptions.RemoveEmptyEntries) : Array.Empty<string>();
             var pips = System.Text.RegularExpressions.Regex.Matches(manaCost, @"\{([^}]+)\}").Select(m => m.Groups[1].Value).ToList();
             var colours = JsonSerializer.Deserialize<string[]>(e.Colors) ?? Array.Empty<string>();
+            var offBody = e.OracleText is null ? null : OffBattlefieldLine.Match(e.OracleText);
             return new Printed(
                 name, manaCost, e.Cmc ?? 0, pips, pips.Count(p => p == "X"),
                 colours.Select(c => ColourName[c]).ToList(),
@@ -462,7 +482,14 @@ public sealed class CharacteristicsInAGameTests
                 subtypes,
                 int.TryParse(e.Power, out var p) ? p : null,
                 int.TryParse(e.Toughness, out var tough) ? tough : null,
-                e.Loyalty);
+                e.Loyalty)
+            {
+                OffBattlefield = offBody is { Success: true }
+                    ? new OffBattlefieldBody(int.Parse(offBody.Groups[1].Value), int.Parse(offBody.Groups[2].Value), offBody.Groups[3].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                    : null,
+            };
         }
     }
+
+    private sealed record OffBattlefieldBody(int Power, int Toughness, IReadOnlyList<string> Subtypes);
 }

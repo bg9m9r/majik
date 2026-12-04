@@ -382,6 +382,13 @@ public static class StateSnapshotter
         // the snapshot reports e.g. an Earthbend'd land as a 1/1, not a P/T-less
         // land. Real Creatures keep the c.Power/c.Toughness path above (which
         // already consults the layer system).
+        // CR 604.3 / 113.6 — a card whose own ability gives it a body off the
+        // battlefield (Grist, the Hunger Tide: a 1/1 Insect creature there).
+        else if (card is Card { OffBattlefieldPower: { } offPower, OffBattlefieldToughness: { } offToughness } && (zone ?? card.Zone) != ZoneType.Battlefield)
+        {
+            power = offPower;
+            toughness = offToughness;
+        }
         else if (card is Permanent { ActiveEffects: { } fx } animated
                  && fx.Compute(animated) is CreatureCharacteristics cc)
         {
