@@ -101,7 +101,11 @@ public static class AngerOfTheGodsFactory
     /// </summary>
     public static Majik.Core.Game.SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
         new(Array.Empty<string>(), HasVariableX: false, Array.Empty<Majik.Core.Players.Agents.TargetRequest>(),
-            p => BuildResolveEffect(Majik.Core.CardData.SpellTemplates.EveryBattlefield.Players(ctx.Caster, p), ctx.Replacements));
+            p => BuildResolveEffect(Majik.Core.CardData.SpellTemplates.EveryBattlefield.Players(ctx.Caster, p), ctx.Replacements))
+        {
+            // #4318 — 3 damage to each creature, with no creature on the battlefield.
+            WouldChangeSomething = probe => probe.Ctx.AllPlayers.Any(pl => pl.Zones.Battlefield.GetCards().OfType<Creature>().Any()),
+        };
 
     /// <summary>
     /// Build Anger of the Gods's resolve effect. Two halves:

@@ -182,7 +182,9 @@ public sealed class BotCastsWhatTheEngineOffersTests
     /// </summary>
     [Theory]
     [InlineData("Green Sun's Zenith", "Forest", "Grizzly Bears")]
-    [InlineData("Wrath of the Skies", "Plains", "Grizzly Bears")]
+    // Memnite (mana value 0): a Wrath of the Skies that reaches no permanent is
+    // not cast by the bot (#4318), so the filler is one even X = 0 reaches.
+    [InlineData("Wrath of the Skies", "Plains", "Memnite")]
     [InlineData("Blaze", "Mountain", "Grizzly Bears")]
     public async Task XSpells_AreCastWithAnXTheBotCanPay(string spell, string land, string filler)
     {

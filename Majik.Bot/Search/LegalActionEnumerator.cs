@@ -87,12 +87,17 @@ internal static class LegalActionEnumerator
                 case PriorityAction.CastSpell cast when GivenUp(cast) is not null:
                     if (!cheapestGiveUp.Contains(cast)) continue;
                     if (!BotAimsIt(cast.Card, self, ctx)) continue;
+                    // #4318 — nor a free cast whose effect is empty now.
+                    if (IsEmptyCast(ctx, self, cast)) continue;
                     break;
                 case PriorityAction.CastSpell cast when cast.MdfcBackFace != true:
                     if (!BotAimsIt(cast.Card, self, ctx)) continue;
                     // #3961 — not for an X that does nothing (a Walking
                     // Ballista at X = 0 dies; a Chalice at 0 locks nothing).
                     if (cast.AlternativeCost is null && XCastRule.WastesTheCard(ctx, self, cast.Card)) continue;
+                    // #4318 / #3899 — not a spell whose effect is empty now (a
+                    // sweeper with nothing to sweep, X damage at X = 0).
+                    if (IsEmptyCast(ctx, self, cast)) continue;
                     break;
                 // #3981 — not an activation whose resolution would change
                 // nothing now (the gate's no-change rule, applied before
@@ -117,6 +122,14 @@ internal static class LegalActionEnumerator
         }
         return result;
     }
+
+    /// <summary>
+    /// #4318 — a cast whose effect is empty now (<see cref="EmptySpellRule"/>).
+    /// A suspend is not judged: the spell is cast turns later, from exile.
+    /// </summary>
+    private static bool IsEmptyCast(GameContext ctx, Player self, PriorityAction.CastSpell cast) =>
+        cast.AlternativeCost is not Majik.Core.Costs.SuspendAlternativeCost
+        && EmptySpellRule.DoesNothing(ctx, self, cast.Card, free: cast.AlternativeCost is not null);
 
     /// <summary>The card an evoke or pitch cost exiles from hand, if any.</summary>
     private static ICard? GivenUp(PriorityAction.CastSpell cast) => cast.AlternativeCost switch

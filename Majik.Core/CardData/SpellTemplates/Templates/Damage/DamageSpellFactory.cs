@@ -153,7 +153,11 @@ internal static class DamageSpellFactory
                         Majik.Core.Primitives.Fx.DealDamageAny(damaged, x);
                     }
                 }) };
-            });
+            })
+        {
+            // #4318 — X = 0 deals nothing, and neither does a sweep with nothing to hit.
+            WouldChangeSomething = probe => probe.X is not 0 && named.NamesAnyDamaged(probe),
+        };
     }
 
     internal static SpellDefinition DealsDamageEachCreatureSpell(int n, Player caster, SweepDescription? who = null)
@@ -172,7 +176,11 @@ internal static class DamageSpellFactory
                 {
                     Majik.Core.Primitives.Fx.DealDamageAny(damaged, n);
                 }
-            }) });
+            }) })
+        {
+            // #4318 — Pyroclasm on a board with no creature.
+            WouldChangeSomething = probe => n > 0 && named.NamesAnyDamaged(probe),
+        };
     }
 
     internal static SpellDefinition EachOpponentLosesLifeSpell(int n, Player caster, bool damage = false) => new(
