@@ -121,4 +121,21 @@ public class EmptySpellTests
         AddBear(s, s.Opponent);
         (await bot.ChooseYesNoAsync(ctx, Question, "Living End")).Should().BeTrue();
     }
+
+    [Fact]
+    public async Task TheCoreHeuristicAgentNeverCascadesIntoAnEmptyLivingEnd()
+    {
+        // #4318 — HeuristicBotAgent answers the cascade offer through its
+        // intent policy (LoseLife | CostToDecline -> no), so it already declines
+        // an empty cast; pinned so a change to that policy keeps declining here.
+        var s = new BotTestScenario();
+        var agent = new HeuristicBotAgent();
+        var livingEnd = InHand(s, "Living End");
+        s.Self.Zones.Hand.RemoveCard(livingEnd);
+        s.Self.Zones.Exile.AddCard(livingEnd);
+        var ctx = Context(s);
+        IPlayerAgent asAgent = agent;
+
+        (await asAgent.ChooseYesNoAsync(ctx, "Cascade: cast Living End without paying its mana cost?", "Living End")).Should().BeFalse();
+    }
 }
