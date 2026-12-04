@@ -1,55 +1,90 @@
-# Majik — engine + server
+# Majik engine
 
 [![SonarQube Cloud](https://sonarcloud.io/images/project_badges/sonarcloud-light.svg)](https://sonarcloud.io/summary/new_code?id=bg9m9r_majik)
 [![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=bg9m9r_majik&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=bg9m9r_majik)
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=bg9m9r_majik&metric=coverage)](https://sonarcloud.io/summary/new_code?id=bg9m9r_majik)
 
-Open-source Magic: The Gathering rules engine in C# / .NET 10. UI-agnostic, event-driven, state-machine based. Pairs with [`majik.portal`](https://github.com/bg9m9r/majik.portal) (Angular web client) — together they back [majik.tech](https://majik.tech), a free 1v1 client.
+Open-source Magic: The Gathering rules engine in C# / .NET 10. UI-agnostic, event-driven, state-machine based.
 
-Authoritative rules source: Wizards of the Coast's [Comprehensive Rules](https://magic.wizards.com/en/rules) (this repo targets the **2025-11-14** release). The Comp Rules text is **not redistributed here** — download the TXT from that page and (optionally) drop it at `MagicCompRules 20251114.txt` (gitignored) for local searching. [`RULES_REFERENCE.md`](./RULES_REFERENCE.md) indexes the most-touched rules.
+The only client is the Godot desktop client, [`bg9m9r/majik.client`](https://github.com/bg9m9r/majik.client). It runs this engine in-process through `Majik.Core.Api.GameFacade` and the `Majik.Core.Api` DTOs, prompts, events and commands.
+
+Legacy, not the current direction:
+
+- The Angular web portal (`majik.portal`) is deprecated and being removed.
+- `Majik.Server` (REST + SignalR) is the old server contract. It is kept building until its future is decided (bg9m9r/majik#3565). Do not build new features on it.
+
+## Rules authority
+
+The Magic: The Gathering Comprehensive Rules (**2025-11-14**) are canonical for every gameplay decision. The text is not redistributed here: download it from <https://magic.wizards.com/en/rules> and, optionally, put it at `MagicCompRules 20251114.txt` (gitignored). Code and reviews cite rule numbers (for example `Rule 704.5j`). [`RULES_REFERENCE.md`](./RULES_REFERENCE.md) indexes the most-touched rules.
+
+## Status
+
+Status and task lists live on the project board, not in this repository: <https://github.com/users/bg9m9r/projects/4>.
 
 ## Projects
 
 Solution: `Majik.sln`.
 
-| Project | Role |
+| Project | What it is |
 |---|---|
-| `Majik.Core` | Engine library. State machines, stack, priority, SBAs, abilities, effects, zones, cards. Ships the Modern-legal card pool embedded as `CardData/Embedded/modern-cards.json.gz`. |
-| `Majik.Core.Api` | DTOs + JSON contracts shared between server and clients. |
-| `Majik.Core.SourceGen` | Roslyn source generator — emits the dispatch table that maps `[CardName]` attributes on factory classes to their card names. |
-| `Majik.Server` | ASP.NET Core host — REST (`/cards`, `/decks`, `/me`, `/matches`), SignalR `/hubs/match`, OpenAPI at `/openapi/v1.json`. |
-| `Majik.Bot` | Game-playing bot (EV search, decision policies). |
-| `Majik.Console` | Diagnostic CLI. Commands include `export-modern-cards` (regenerates the embedded card seed). Not a gameplay UI. |
-| `Majik.*.Tests` | xUnit + FluentAssertions + Moq. 20,000+ tests across `Majik.Core.Tests`, `Majik.Core.Api.Tests`, `Majik.Server.Tests`, `Majik.Bot.Tests`. (`Majik.Bot.Tests.Integration` exists but is mostly skipped — bot-vs-bot smoke.) |
+| `Majik.Core` | The engine library: state machines, stack, priority, state-based actions, abilities, effects, zones, cards, card data. Embeds the Modern card pool. |
+| `Majik.Core.Api` | The engine's public surface: `GameFacade`, DTOs, prompts, events and commands shared with clients. |
+| `Majik.Core.SourceGen` | Roslyn source generator that builds the `[CardName]` to factory dispatch table. |
+| `Majik.Bot` | The game-playing bot (heuristic and search strategies, decision policies, opponent model). `BotSeat` is the one place a bot seat is built. |
+| `Majik.Bot.Probes` | Strength-probe heads and ladder panel used by `Majik.Console probe`. |
+| `Majik.Server` | Legacy ASP.NET Core host: REST, SignalR (`/hubs/match`, `/hubs/notifications`), OpenAPI at `/openapi/v1.json`. Profiles, decks and matches use MongoDB. |
+| `Majik.Console` | Developer CLI, not a game UI. Commands: `export-modern-cards`, `tune-bot-weights`, `probe`. |
+| `Majik.Core.Tests` | Engine tests (rules, effects, zones, keywords, simulation). |
+| `Majik.Core.Api.Tests` | Tests through the facade: real games over the wire commands, the deck validation suites and independent re-proof probes. |
+| `Majik.Bot.Tests` | Bot tests, the full-game gate and the opt-in deck soak. |
+| `Majik.Bot.Tests.Integration` | Bot-vs-bot and fuzz tests; mostly skipped. |
+| `Majik.Server.Tests` | Legacy server tests, including the OpenAPI contract-drift snapshot. |
 
-## Common commands
+Tests use xUnit, FluentAssertions and Moq.
+
+## Build and test
+
+Needs the .NET SDK pinned in `global.json` (10.0.x). Warnings are errors.
 
 ```bash
 dotnet build Majik.sln
-dotnet test  Majik.sln
-dotnet test  --filter "FullyQualifiedName~StateBasedActionsTests.LegendRule"
 
-# Server (local dev — needs mongo, see "Local dev" below)
-dotnet run --project Majik.Server                   # http://localhost:5057
+# Whole solution
+dotnet test Majik.sln
 
-# Regenerate the embedded Modern card pool (see "Updating card data")
-dotnet run --project Majik.Console -- export-modern-cards <scryfall-all-cards.json>
+# One project, or one test class
+dotnet test Majik.Core.Tests/Majik.Core.Tests.csproj
+dotnet test Majik.Core.Tests/Majik.Core.Tests.csproj --filter "FullyQualifiedName~StateBasedActionsTests"
 ```
 
-## Local dev
+CI (`.github/workflows/ci.yml`) runs the test assemblies one after another in Release, with `Category!=Scanner` for `Majik.Core.Tests` and `Category!=DeckCoverage` for `Majik.Core.Api.Tests`; those two categories run in separate steps.
+
+## Architecture
+
+- **Entry point.** `GameFacade` (`Majik.Core.Api`) builds a game and a `GameDriver`, which drives turns through `TurnDriver`. It composes the players, the state machine, the stack, `PriorityManager`, `StackResolver`, `CombatManager`, `ContinuousEffectsService`, `StateBasedActions`, the `ZoneService` and the `EventBus`. Clients send commands and answer prompts; they never touch engine objects directly.
+- **State machine and turns** (`Majik.Core/StateMachine/`, `Majik.Core/Game/`). `GameStateMachine` has four states: Initializing, Mulligan, Playing, GameOver. Phase and step flow is driven directly by `TurnDriver`, which publishes `PhaseStateChangedEvent` and `StepStartedEvent`. Phases are pluggable, so extra turns, phases and steps can be inserted (Rule 500.7-9).
+- **Stack, priority and state-based actions.** `Stack`, `PriorityManager`, `StackResolver` and `StateBasedActions` (Rule 704, checked before any player gets priority). `ActionValidator` and `RulesEngine` decide what is legal.
+- **Event bus.** `IEventBus` / `EventBus` (`Majik.Core/Events/`) carries the public `GameEvent` types that clients subscribe to. In DEBUG builds a throwing event handler fails fast; release builds contain the error.
+- **Zone service funnel.** Every zone move goes through `ZoneService`, which announces each move once with a `CardMovedEvent`, carrying last-known information of the object that left (Rule 603.10). A move is first offered to the replacement bus, so a replacement can change the destination or cancel it. Each zone change makes one new object (Rule 400.7).
+- **Replacement effects.** `ReplacementBus` (`Majik.Core/Effects/`) takes an intent object (for example `ZoneMoveIntent`) before the change is committed and applies the matching replacement effects (Rule 614). Each replacement fires at most once per intent (Rule 616.1c).
+- **Layers.** `ContinuousEffectsService` (reached as `ActiveEffects` on cards) computes characteristics by the Rule 613 layers, with dependency ordering (Rule 613.8). Creature power and toughness are read through it.
+- **Abilities and effects** (`Majik.Core/Abilities/`, `Majik.Core/Effects/`). Activated, triggered, static and mana abilities, plus replacement effects. Each effect is a class, or is built inline with `Fx.Inline`. `SpellCaster`, `AbilityActivator` and `ManaAbilityActivator` compose costs, targeting and effects.
+- **Cards.** `Card`, `Permanent`, and the type classes under `Majik.Core/Cards/Types/`. Per-card behaviour is a named factory (`[CardName("...")]` under `Majik.Core/CardData/Factories/`), a JSON definition, or a spell template (`Majik.Core/CardData/SpellTemplates/`, oracle-text binders).
+- **Bot** (`Majik.Bot`). Plays through the same `IPlayerAgent` interface a human client uses. `BotSeat` builds the bot for a seat (default strategy `heuristic`, also `mcts`); the desktop client, the full-game gate and the legacy server all build it there, so tests exercise the bot a player meets.
+
+## Card pool
+
+The Modern card pool is a gzipped JSON resource, `Majik.Core/CardData/Embedded/modern-cards.json.gz` (about 22k rows), loaded in memory by `EmbeddedCardRepository`. There is no database, no cards service and no persistent disk for cards.
+
+A card's `IsImplemented` flag is derived at load time from the `[CardName]` factory registry, so a card PR that adds a factory does not regenerate the resource. Regenerate it only on a Scryfall data refresh:
 
 ```bash
-# 1. Mongo (profiles, decks, matches)
-docker compose -f docker-compose.dev.yml up -d
-
-# 2. Server. Card pool is embedded — no seed step required.
-dotnet run --project Majik.Server
-# -> http://localhost:5057  (REST + /hubs/match + /openapi/v1.json)
+dotnet run --project Majik.Console -- export-modern-cards <path-to-scryfall-all-cards.json>
 ```
 
-## Adding a card
+The command keeps modern legal and restricted cards, dedupes by name (latest release wins), writes the resource and round-trips it through `EmbeddedCardRepository` as a check. [`MODERN_COVERAGE.md`](./MODERN_COVERAGE.md) tracks card coverage.
 
-The common contributor task. Per-card behaviour lives in a named factory under `Majik.Core/CardData/Factories/`:
+### Adding a card
 
 ```csharp
 [CardName("Lightning Bolt")]
@@ -59,89 +94,40 @@ public sealed class LightningBoltFactory : NamedCardFactory
 }
 ```
 
-`Majik.Core.SourceGen.NamedCardFactoryGenerator` picks up the `[CardName]` attribute at build time and wires the factory into the dispatch table. Many simple spells don't need a hand-written factory at all — the spell-template binders under `Majik.Core/CardData/SpellTemplates/` cover patterns like "deal N damage to any target" via oracle-text matching.
+`Majik.Core.SourceGen` picks the attribute up at build time. Check the spell templates first: many plain spells need no factory.
 
-After adding a factory, refresh the embedded seed so `IsImplemented` flips on for the card. See **Updating card data** below.
+## Validation suites
 
-## Updating card data
+"Implemented" is not "validated". Two suites prove cards by playing real games.
 
-The engine's Modern-legal pool ships as `Majik.Core/CardData/Embedded/modern-cards.json.gz` (~22k rows, ~1.8 MB), loaded in-process by `EmbeddedCardRepository` — no database, no HTTP hop. Refresh from a Scryfall bulk export:
+- **Deck validation** (`Majik.Core.Api.Tests/DeckValidation/`). For each validated deck (Burn, Yawgmoth) a generated table (`*-validation.tsv`) has one row per printed line of each card, naming the tests that prove it. A test proves a line with `[Validates("Card", line)]`; line 0 is the card's characteristics. Lines no test proves yet are listed in `UnprovedLines.cs`, each naming an open issue; `DeckValidationTableTests` fails if the list and the tests disagree. See `DeckValidation/README.md`.
+- **Independent re-proof** (`Majik.Core.Api.Tests/IndependentReprove/`). Probes that replay each deck's lines through `LiveTable`, sending only wire commands a client could send.
+- **Full-game gate** (`Majik.Bot.Tests/FullGameGate/`). Every ordered pair of bot deck archetypes, two seeds each, the real bot on both seats: no fault, no zone desync (every card in exactly one zone), no handler exception, no action that changes nothing. Known failures are allow-listed by signature, each naming an issue.
+- **Deck soak** (opt-in, not in CI). 200 seeded games per validated deck, with the same checks:
+
+  ```bash
+  MAJIK_DECK_SOAK=1 dotnet test Majik.Bot.Tests -c Release --filter "Category=DeckSoak"
+  ```
+
+  Optional variables: `MAJIK_DECK_SOAK_DECKS` (default `Yawg,Burn`), `MAJIK_DECK_SOAK_GAMES` (per seat, default 100), `MAJIK_GATE_SHARDS`, `MAJIK_DECK_SOAK_SUMMARY`. Without `MAJIK_DECK_SOAK=1` the test returns at once.
+
+## Legacy server
+
+`Majik.Server` exposes REST endpoints (`/cards`, `/decks`, `/me`, `/matches`, `/healthz`, `/version`), SignalR hubs at `/hubs/match` and `/hubs/notifications`, and OpenAPI at `/openapi/v1.json`. `Majik.Server.Tests/OpenApiContractDriftTests.cs` compares that document with `Majik.Server.Tests/Snapshots/openapi.v1.json`. Profiles, decks and matches use MongoDB; with no connection string those endpoints return 503. `docker-compose.dev.yml` starts a local MongoDB, and `render.yaml` is the old Render blueprint. Neither is a current deployment target.
 
 ```bash
-# 1. Fetch Scryfall's "all-cards" bulk (~500 MB JSON).
-curl -o /tmp/scryfall.json \
-  $(curl -s https://api.scryfall.com/bulk-data \
-    | jq -r '.data[] | select(.type=="all_cards") | .download_uri')
-
-# 2. Regenerate the seed. Filters to modern legal/restricted, dedupes by
-#    name (highest released_at wins), flags rows with a [CardName] factory
-#    as IsImplemented, and round-trips through EmbeddedCardRepository as a
-#    sanity check. Non-zero exit means the round-trip failed.
-dotnet run --project Majik.Console -- export-modern-cards /tmp/scryfall.json
-
-# 3. Commit.
-git add Majik.Core/CardData/Embedded/modern-cards.json.gz
-git commit -m "chore(cards): refresh modern-cards seed (Scryfall YYYY-MM-DD)"
+docker compose -f docker-compose.dev.yml up -d
+dotnet run --project Majik.Server        # http://localhost:5057
 ```
-
-## Architecture (where things live)
-
-- **Engine entry point:** `Majik.Core.Api.GameFacade` → `GameDriver` → `TurnDriver` — composes players, the state machine, stack, `PriorityManager`, `StackResolver`, `CombatManager`, `ContinuousEffectsService`, `StateBasedActions`, and the `EventBus`. New gameplay surfaces are coordinated through `GameFacade`/`TurnDriver`. (There is no `Game` aggregate root — an earlier `Domain.Aggregates.Game` + `PhaseManager` design was vestigial and removed.)
-- **State machine + turn flow** (`Majik.Core/StateMachine/` + `Majik.Core/Game/`): `GameStateMachine` (Initializing / Mulligan / Playing / GameOver) is the only live state machine. Phase/step flow is driven directly by `TurnDriver`, which emits a typed `PhaseStateChangedEvent` per phase and `StepStartedEvent` per step. Pluggable phases support extra-turn / extra-phase / extra-step insertion (Rule 500.7–9).
-- **Stack, priority, SBAs:** `Majik.Core/Stack/Stack.cs`, `PriorityManager` + `StackResolver` in `Majik.Core/Services/`, `Majik.Core/Rules/StateBasedActions.cs` (Rule 704), `ActionValidator.cs` + `RulesEngine.cs`.
-- **Abilities + effects** (`Majik.Core/Abilities/`, `Majik.Core/Effects/`): `ActivatedAbility`, `TriggeredAbility`, `StaticAbility`, `ReplacementEffect`, `ManaAbility`. Each `IEffect` is its own class; one-shot effects are also built inline via `Fx.Inline` (the `Fx` facade lives in `Majik.Core/Primitives/`). Composed by `SpellCaster`, `AbilityActivator`, `ManaAbilityActivator`.
-- **Events:** `IEventBus` / `EventBus` in `Majik.Core/Events/`. Public `GameEvent` subclasses (`CardDrawnEvent`, `GameStateChangedEvent`, `PhaseStateChangedEvent`, `StepStartedEvent`, `TurnStartedEvent`, …). Domain-internal events under `Majik.Core/Domain/DomainEvents/`.
-- **Cards + zones:** `Card` -> `Permanent` -> `Creature` / `Artifact` / `Enchantment` / `Land` / `Planeswalker`; plus `Instant` / `Sorcery`. Zones managed by `ZoneManager` + `ZoneService` so all movement fires events.
-- **Card data layer:** `Majik.Core/CardData/EmbeddedCardRepository.cs` (the only `ICardRepository`), `Factories/` (named factories), `SpellTemplates/` (oracle-text binders), `Parsing/` (`KeywordRegistry`, `KeywordParser`).
-
-## Server
-
-`Majik.Server` hosts the REST + SignalR surface the portal consumes.
-
-| Endpoint | Purpose |
-|---|---|
-| `GET /healthz` | Liveness probe. |
-| `GET /openapi/v1.json` | OpenAPI document — portal regenerates its TypeScript client from this. |
-| `GET /whoami` | Identity introspection. |
-| `GET /me` / `PUT /me` | User profile (handle, etc). |
-| `GET /cards/*` | Card catalog (read-only). |
-| `GET /decks` / `POST /decks` / `PUT /decks/:id` / `DELETE /decks/:id` / `POST /decks/parse` | Deck CRUD + Arena/MTGO text import. |
-| `POST /matches` / `GET /matches/:id` / `POST /matches/:id/seats/:seat/claim` | Match lifecycle. |
-| `MapHub /hubs/match` | SignalR — live match state, player actions, prompts. |
-
-Storage:
-
-| Data | Store |
-|---|---|
-| Cards (Modern-legal pool) | Embedded gzipped JSON in `Majik.Core`. Loaded in-process by `EmbeddedCardRepository`. Refresh via `Majik.Console -- export-modern-cards`. |
-| Profiles, decks, matches | MongoDB. |
-
-## Deploy
-
-Render Blueprint in [`render.yaml`](./render.yaml) provisions:
-
-- `majik-api` — Docker web service (this server). Card pool ships inside the image; no persistent disk needed.
-- `majik-mongo` — `mongo:7` private service with a persistent disk.
-
-Env var contract + operations live in the umbrella repo:
-
-- [`docs/RENDER_ENV.md`](https://github.com/bg9m9r/majik.project/blob/main/docs/RENDER_ENV.md)
-- [`docs/RENDER_MONGO_SETUP.md`](https://github.com/bg9m9r/majik.project/blob/main/docs/RENDER_MONGO_SETUP.md)
-
-## Historical docs
-
-`KEYWORDS_*.md`, `MECHANICS_GAP.md`, `ROADMAP.md`, and similar phase docs live under [`docs/archive/`](./docs/archive/). They are **not authoritative** — code wins when they disagree. Don't update or create new phase docs unless asked.
 
 ## Contributing
 
-See [`CONTRIBUTING.md`](./CONTRIBUTING.md). All commits must carry a DCO `Signed-off-by` trailer (`git commit -s`).
+See [`CONTRIBUTING.md`](./CONTRIBUTING.md). All commits carry a DCO `Signed-off-by` trailer (`git commit -s`). Historical planning docs under [`docs/archive/`](./docs/archive/) are not authoritative: code wins when they disagree.
 
 ## License
 
-Source code is licensed under the [Apache License, Version 2.0](./LICENSE). Third-party attributions — including the Scryfall-sourced card metadata — live in [`NOTICE`](./NOTICE).
+Source code is licensed under the [Apache License, Version 2.0](./LICENSE). Third-party attributions, including the Scryfall-sourced card metadata, are in [`NOTICE`](./NOTICE).
 
-### Magic: The Gathering Fan Content
+Magic: The Gathering is a trademark of Wizards of the Coast. Majik is not affiliated with, endorsed by or sponsored by Wizards of the Coast.
 
-Majik is unofficial Fan Content permitted under the [Wizards Fan Content Policy](https://company.wizards.com/en/legal/fancontentpolicy). Not approved or endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. © Wizards of the Coast LLC.
-
-"Magic: The Gathering" and all related card names, mana symbols, set symbols, and rules text are trademarks and/or copyrighted material of Wizards of the Coast LLC. The Comprehensive Rules text is **not redistributed in this repository** — see <https://magic.wizards.com/en/rules>. The `modern-cards.json.gz` seed contains card metadata sourced from [Scryfall](https://scryfall.com/) under their data terms; this project does not re-license Wizards' or Scryfall's material.
+Majik is unofficial Fan Content permitted under the [Wizards Fan Content Policy](https://company.wizards.com/en/legal/fancontentpolicy). Portions of the materials used are property of Wizards of the Coast LLC. The Comprehensive Rules text is not redistributed in this repository. The `modern-cards.json.gz` resource contains card metadata sourced from [Scryfall](https://scryfall.com/) under their data terms; this project does not re-license Wizards' or Scryfall's material. No card images are stored in this repository.
