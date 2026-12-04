@@ -28,6 +28,29 @@ namespace Majik.Core.Targeting;
 public static class TargetCollection
 {
     /// <summary>
+    /// CR 601.2c — the candidates of request <paramref name="index"/> for which
+    /// every later request keyed to it (<see cref="TargetRequest.ControlledByRequest"/>)
+    /// still has its minimum of legal targets. When none qualifies the pool is
+    /// returned unchanged (the spell is not castable, which the feasibility
+    /// check and the cast already report).
+    /// </summary>
+    private static IReadOnlyList<object> OnlyCompletable(
+        IReadOnlyList<object> live, IReadOnlyList<TargetRequest> requests, int index,
+        GameContext ctx, Majik.Core.Players.Player chooser, object? source)
+    {
+        var dependents = requests
+            .Where((r, j) => j > index && r.ControlledByRequest == index && r.MinTargets > 0)
+            .Select(r => (Request: r, Pool: TargetableOnly(ResolveLivePool(r, ctx, synthesizeWhenEmpty: true), chooser, source)))
+            .ToList();
+        if (dependents.Count == 0) return live;
+        var kept = live.Where(c =>
+            ControllerNamedBy(c) is { } p
+            && dependents.All(d => d.Pool.Count(o => o is Permanent perm
+                && ReferenceEquals(perm.Controller ?? perm.Owner, p)) >= d.Request.MinTargets)).ToList();
+        return kept.Count == 0 ? live : kept;
+    }
+
+    /// <summary>
     /// Collect targets for the supplied <paramref name="requests"/>.
     /// </summary>
     /// <param name="requests">Declared target requests, in order.</param>
@@ -128,6 +151,12 @@ public static class TargetCollection
                 live = live.Where(c => c is Permanent perm
                     && controllers.Any(p => ReferenceEquals(perm.Controller ?? perm.Owner, p))).ToList();
             }
+
+            // CR 601.2c (#3900) — a later request that names this pick's
+            // controller ("target creature that player controls") needs a legal
+            // choice of its own: offer only the picks it can be completed
+            // for, so no seat proposes a player who controls no such creature.
+            live = OnlyCompletable(live, requests, collected.Count, ctx, chooser ?? ctx.Self, card ?? labelSource);
 
             // CR 601.2c / 602.2b — an agent that can only pick from the offered
             // pool can't answer a required request whose pool is too small: the

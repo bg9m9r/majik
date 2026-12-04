@@ -39,7 +39,7 @@ public sealed class ManaAffordabilityCallSiteGuardTests
         [("Majik.Core/Game/TurnDriver.cs", "CanPayWithAnySource")] = (1, AnySource),               // a mana cost option is offered only when the total with it can be paid (#4015)
         [("Majik.Core.Api/GameFacade.cs", "CanAfford")] = (1, AutoPay),
         // The legal-action offer's own source model: every untapped mana ability counts, a Treasure's too.
-        [("Majik.Core.Api/PriorityLegalActions.cs", "CanAfford")] = (8, AnySource),  // incl. each Phyrexian split's plain cost (#3885)
+        [("Majik.Core.Api/PriorityLegalActions.cs", "CanAfford")] = (9, AnySource),  // incl. each Phyrexian split's plain cost (#3885) and the cost left after a sacrifice cost (#4328)
         [("Majik.Core.Api/GameFacade.cs", "TryAutoSelectSources")] = (1, AutoPay),
         [("Majik.Bot/BotPlayerAgent.cs", "TryAutoSelectSources")] = (3, AutoPay),            // token pick; the X it can pay; a Phyrexian cost its sources cannot pay (#3885)
         [("Majik.Bot/BotPlayerAgent.cs", "TrySelectSourcesAllowing")] = (2, BotNames),       // token pick; the X it can pay

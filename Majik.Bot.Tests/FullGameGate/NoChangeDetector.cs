@@ -103,6 +103,8 @@ public sealed class NoChangeDetector
                 {
                     ISpell spell when spell.Card.HasType(CardType.Instant) || spell.Card.HasType(CardType.Sorcery)
                         => ("Cast", spell.Card.Name),
+                    // CR 606.4 — a "+N" loyalty ability's cost already changed the planeswalker.
+                    ActivatedAbility { RaisedLoyaltyAsCost: true } => default((string, string)?),
                     IActivatedAbility ability when SourceName(ability) is { } name => ("Activation", name),
                     _ => default((string, string)?),
                 };

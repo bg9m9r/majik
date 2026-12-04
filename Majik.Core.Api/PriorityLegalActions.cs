@@ -302,6 +302,71 @@ public static class PriorityLegalActions
             || Targeting.TargetFeasibility.HasLegalTargets(withTargets.TargetRequests, ctx);
     }
 
+    /// <summary>
+    /// CR 601.2h — a spell whose additional cost sacrifices a permanent
+    /// (Eldritch Evolution) is paid by giving that permanent up, so the mana
+    /// it could have made is not there to pay the mana cost (an Eldrazi Spawn
+    /// sacrificed as the cost cannot also be sacrificed for {C}). The cast is
+    /// offered only when some choice of what to sacrifice leaves the mana cost
+    /// payable: the permanents that are not mana sources are given up first,
+    /// as the bots do (SacrificeTradePolicy).
+    /// </summary>
+    private static bool SacrificeLeavesCostPayable(
+        ICard card, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources,
+        IEnumerable<IAdditionalCost>? additional)
+    {
+        var sacrifices = additional?.OfType<ISacrificeChoiceCost>().ToList();
+        if (sacrifices is null || sacrifices.Count == 0) return true;
+        return SacrificePayable(card, self, cost, sources, sacrifices, 0, new HashSet<Permanent>(ReferenceEqualityComparer.Instance), new int[] { 0 });
+    }
+
+    // Tries every way to satisfy the sacrifice costs from index i on; permanents
+    // that are not mana sources are given up first (they cost nothing), so only
+    // the mana sources forced into the sacrifice are enumerated. Any choice that
+    // leaves the cost payable offers the cast; a budget overrun offers it too
+    // (the offer never hides a castable spell).
+    private static bool SacrificePayable(
+        ICard card, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources,
+        List<ISacrificeChoiceCost> sacrifices, int i, HashSet<Permanent> given, int[] budget)
+    {
+        if (i == sacrifices.Count)
+            return CanAfford(card, self, cost, sources.Where(s => !given.Contains(s.Permanent)).ToList());
+        var sacrifice = sacrifices[i];
+        var eligible = sacrifice.EligiblePermanents(self).Where(p => !given.Contains(p)).ToList();
+        // Too few to choose from: the cost itself is unpayable, which its CanPay reports.
+        if (eligible.Count < sacrifice.SacrificeCount) return true;
+        var free = eligible.Where(p => !sources.Any(s => ReferenceEquals(s.Permanent, p))).ToList();
+        var mana = eligible.Except(free).ToList();
+        var fromFree = free.Take(sacrifice.SacrificeCount).ToList();
+        var need = sacrifice.SacrificeCount - fromFree.Count;
+        foreach (var p in fromFree) given.Add(p);
+        try
+        {
+            if (need == 0) return SacrificePayable(card, self, cost, sources, sacrifices, i + 1, given, budget);
+            foreach (var combo in Combinations(mana, need))
+            {
+                if (++budget[0] > 2000) return true;
+                foreach (var p in combo) given.Add(p);
+                var ok = SacrificePayable(card, self, cost, sources, sacrifices, i + 1, given, budget);
+                foreach (var p in combo) given.Remove(p);
+                if (ok) return true;
+            }
+            return false;
+        }
+        finally { foreach (var p in fromFree) given.Remove(p); }
+    }
+
+    private static IEnumerable<List<Permanent>> Combinations(List<Permanent> items, int k, int start = 0)
+    {
+        if (k == 0) { yield return new List<Permanent>(); yield break; }
+        for (var i = start; i <= items.Count - k; i++)
+            foreach (var rest in Combinations(items, k - 1, i + 1))
+            {
+                rest.Insert(0, items[i]);
+                yield return rest;
+            }
+    }
+
     private static bool CanPayActivationCosts(
         IActivatedAbility ability, ICard source, Player self, IReadOnlyList<ManaSource> sources)
     {
@@ -347,6 +412,8 @@ public static class PriorityLegalActions
             return false;
         }
         if (!CanAfford(card, self, cost, sources)) return false;
+        if (!SacrificeLeavesCostPayable(card, self, cost, sources,
+                ctx.SpellDefinitions?.Invoke(card, self)?.AdditionalCosts)) return false;
 
         // CR 601.2c — a spell that requires targets can be cast only if enough
         // legal targets exist; for a modal spell, enough modes must have them.
@@ -388,6 +455,7 @@ public static class PriorityLegalActions
             : option.ManaCost;
         if (!CanAfford(card, self, cost, sources)) return false;
         if (option.Additional is { } additional && !additional.All(c => c.CanPay(self))) return false;
+        if (!SacrificeLeavesCostPayable(card, self, cost, sources, option.Additional)) return false;
 
         if (SpellSupport.CannotBeCast(card, self, ctx.SpellDefinitions)) return false;
         var definition = ctx.SpellDefinitions?.Invoke(card, self);

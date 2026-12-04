@@ -79,7 +79,7 @@ public class IdleActivationTests
         Put(s, s.Self, land);
         Put(s, s.Self, land);
 
-        Activations(s.Context, s.Self, adapter).Should().ContainSingle(a => ReferenceEquals(a.Source, adapter), "no counters yet (CR 702.116b)");
+        Activations(s.Context, s.Self, adapter).Should().ContainSingle(a => ReferenceEquals(a.Source, adapter), "no counters yet (CR 701.46a)");
 
         adapter.Counters.Add(Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
         Activations(s.Context, s.Self, adapter).Should().BeEmpty("it already has a +1/+1 counter: Adapt would do nothing");

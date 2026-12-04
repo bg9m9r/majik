@@ -584,6 +584,24 @@ public sealed class SearchAgent : IPlayerAgent
         CancellationToken ct = default)
         => _fallback.ChooseModesAsync(ctx, modes, minModes, maxModes, modeIntents, ct);
 
+    public Task<int> ChooseModeAmongAsync(
+        GameContext ctx,
+        IReadOnlyList<string> modes,
+        IReadOnlyList<string?> unavailableReasons,
+        IReadOnlyList<BotIntent>? modeIntents = null,
+        CancellationToken ct = default)
+        => _fallback.ChooseModeAmongAsync(ctx, modes, unavailableReasons, modeIntents, ct);
+
+    public Task<IReadOnlyList<int>> ChooseModesAmongAsync(
+        GameContext ctx,
+        IReadOnlyList<string> modes,
+        int minModes,
+        int maxModes,
+        IReadOnlyList<string?> unavailableReasons,
+        IReadOnlyList<BotIntent>? modeIntents = null,
+        CancellationToken ct = default)
+        => _fallback.ChooseModesAmongAsync(ctx, modes, minModes, maxModes, unavailableReasons, modeIntents, ct);
+
     public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(
         GameContext ctx, IReadOnlyList<ITriggeredAbility> mine,
         CancellationToken ct = default)
