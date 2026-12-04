@@ -43,7 +43,8 @@ public class DeckValidationTableTests(ITestOutputHelper output)
         // left: Cauldron 1-2 (#4301, #4302), Cub 0 (#4128), Halfling 2 (#4299), Dredger's Insight 1 (#4300), Grist 0-1 (#4171).
         // #4299: Delighted Halfling 2 proved (6, -1).
         // #4301: Agatha's Soul Cauldron line 1 proved (5, -1).
-        ["Yawg"] = 5,
+        // #4302: Agatha's Soul Cauldron line 2 proved (4, -1).
+        ["Yawg"] = 4,
     };
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
