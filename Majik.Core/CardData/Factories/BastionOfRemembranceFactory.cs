@@ -141,7 +141,7 @@ public static class BastionOfRemembranceFactory
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            if (!e.Card.HasType(CardType.Creature)) return false;
+            if (!e.LkiHasType(CardType.Creature)) return false;
             return ReferenceEquals(e.Card.Controller, owner);
         });
 

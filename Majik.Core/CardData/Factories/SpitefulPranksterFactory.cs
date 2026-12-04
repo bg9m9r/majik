@@ -169,7 +169,7 @@ public static class SpitefulPranksterFactory
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            if (!e.Card.HasType(CardType.Creature)) return false;
+            if (!e.LkiHasType(CardType.Creature)) return false;
             // "another" — exclude Spiteful Prankster itself (CR 603.1).
             return !ReferenceEquals(e.Card, card);
         });

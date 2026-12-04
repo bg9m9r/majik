@@ -1141,12 +1141,12 @@ public static class CardDefRuntime
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            if (!e.Card.HasType(CardType.Creature)) return false;
+            if (!e.LkiHasType(CardType.Creature)) return false;
             // "ANOTHER creature" excludes the source unless includeSelf models
             // "this creature OR another creature dies" (CR 603.6c).
             if (!includeSelf && ReferenceEquals(e.Card, card)) return false;
             if (nontokenOnly && e.Card is Permanent { IsToken: true }) return false;
-            if (subtype is not null && !e.Card.HasSubtype(subtype.Value)) return false;
+            if (subtype is not null && !e.LkiHasSubtype(subtype.Value)) return false;
             if (!youControlOnly) return true;
             var controller = card.Controller;
             return controller is not null
@@ -1180,7 +1180,7 @@ public static class CardDefRuntime
             // "this permanent OR another permanent dies" (CR 603.6c).
             if (!includeSelf && ReferenceEquals(e.Card, card)) return false;
             if (nontokenOnly && e.Card is Permanent { IsToken: true }) return false;
-            if (subtype is not null && !e.Card.HasSubtype(subtype.Value)) return false;
+            if (subtype is not null && !e.LkiHasSubtype(subtype.Value)) return false;
             if (!youControlOnly) return true;
             var controller = card.Controller;
             return controller is not null

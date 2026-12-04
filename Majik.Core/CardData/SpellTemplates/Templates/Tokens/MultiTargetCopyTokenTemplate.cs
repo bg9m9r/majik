@@ -77,7 +77,7 @@ public sealed class MultiTargetCopyTokenTemplate : ISpellTemplate
                         Name: src.Name,
                         Power: src.BasePower,
                         Toughness: src.BaseToughness,
-                        Subtypes: src.Subtypes.ToArray(),
+                        Subtypes: (src is Majik.Core.Cards.Card printedSrc ? printedSrc.PrintedSubtypes : src.Subtypes).ToArray(),
                         Keywords: keywords,
                         Colors: colours);
                     TokenFactory.CreateOnBattlefield(spec, caster, zones: null);

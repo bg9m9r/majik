@@ -265,7 +265,7 @@ public static class TameshiRealityArchitectFactory
 
             // "noncreature permanents" (CR 110.4) — a creature returned to hand
             // does not satisfy the trigger.
-            if (e.Card.HasType(CardType.Creature)) return false;
+            if (e.LkiHasType(CardType.Creature)) return false;
 
             firedThisTurn = true;
             return true;

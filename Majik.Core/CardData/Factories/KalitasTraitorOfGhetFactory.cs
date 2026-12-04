@@ -171,7 +171,7 @@ public static class KalitasTraitorOfGhetFactory
             if (e.ToZone != ZoneType.Graveyard) return false;
 
             // Creature, nontoken (CR 111.3).
-            if (!e.Card.HasType(CardType.Creature)) return false;
+            if (!e.LkiHasType(CardType.Creature)) return false;
             if (e.Card is Permanent perm && perm.IsToken) return false;
 
             // "An opponent controls" — the dying card's last controller

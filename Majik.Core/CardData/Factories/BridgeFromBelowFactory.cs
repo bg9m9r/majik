@@ -116,7 +116,7 @@ public static class BridgeFromBelowFactory
             if (e.ToZone != ZoneType.Graveyard) return false;
 
             // Creature, nontoken
-            if (!e.Card.HasType(CardType.Creature)) return false;
+            if (!e.LkiHasType(CardType.Creature)) return false;
             if (e.Card is Permanent perm && perm.IsToken) return false;
 
             // Into BRIDGE controller's graveyard — "your graveyard" in
@@ -157,7 +157,7 @@ public static class BridgeFromBelowFactory
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            if (!e.Card.HasType(CardType.Creature)) return false;
+            if (!e.LkiHasType(CardType.Creature)) return false;
 
             // Into an OPPONENT's graveyard — owner is not Bridge's
             // controller.

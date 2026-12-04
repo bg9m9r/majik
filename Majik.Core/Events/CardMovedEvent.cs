@@ -1,4 +1,5 @@
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 
@@ -58,6 +59,24 @@ public class CardMovedEvent : GameEvent
     /// face up. <see cref="Card"/> stays the face-down creature that left (last
     /// known information, CR 603.10: "a creature died").</summary>
     public ICard? RevealedCard { get; init; }
+
+    /// <summary>CR 603.10a / 608.2h — the card's types as it last existed on the
+    /// battlefield, captured before the move; null when the card did not leave
+    /// the battlefield through the zone service. A card's types after the move are
+    /// those of its new zone (Grist, the Hunger Tide is a creature card in the
+    /// graveyard but was only a planeswalker on the battlefield).</summary>
+    public IReadOnlyList<CardType>? LkiCardTypes { get; init; }
+
+    /// <summary>Subtype companion to <see cref="LkiCardTypes"/>.</summary>
+    public IReadOnlyList<CardSubtype>? LkiSubtypes { get; init; }
+
+    /// <summary>"Dies" and leaves-the-battlefield abilities (CR 603.6c, 700.4):
+    /// was the object this type when it left the battlefield? Anything else, and a
+    /// "from anywhere" trigger (CR 603.6c), reads <see cref="Card"/> in its new zone.</summary>
+    public bool LkiHasType(CardType type) => LkiCardTypes?.Contains(type) ?? Card.HasType(type);
+
+    /// <summary>Subtype companion to <see cref="LkiHasType"/>.</summary>
+    public bool LkiHasSubtype(CardSubtype subtype) => LkiSubtypes?.Contains(subtype) ?? Card.HasSubtype(subtype);
 
     public CardMovedEvent(ICard card, ZoneType fromZone, ZoneType toZone)
         : this(card, fromZone, toZone, card.Controller)

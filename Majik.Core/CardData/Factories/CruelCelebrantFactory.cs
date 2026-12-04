@@ -114,8 +114,8 @@ public static class CruelCelebrantFactory
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            if (!e.Card.HasType(CardType.Creature)
-                && !e.Card.HasType(CardType.Planeswalker)) return false;
+            if (!e.LkiHasType(CardType.Creature)
+                && !e.LkiHasType(CardType.Planeswalker)) return false;
             // CR 603.10 — read the dying object's controller from last-known
             // information at the instant of death (e.LkiController), NOT off
             // the moved card. Once a permanent leaves the battlefield the

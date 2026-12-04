@@ -361,6 +361,9 @@ public class ZoneService
         // value. Snapshotting here threads the correct LKI controller into the
         // CardMovedEvent published below.
         var lkiController = card.Controller;
+        // CR 603.10a — the characteristics it had on the battlefield, before the move.
+        var lkiTypes = fromZone == ZoneType.Battlefield ? card.CardTypes.ToList() : null;
+        var lkiSubtypes = fromZone == ZoneType.Battlefield ? card.Subtypes.ToList() : null;
         // CR 406.3 — read before the zone change clears it.
         var leftFaceDownExile = card is Card { IsExiledFaceDown: true };
 
@@ -462,7 +465,11 @@ public class ZoneService
         // publish CardMovedEvent FIRST so any LTB subscriber that wants
         // to consult Card.WasCast can do so before the clear runs.
         commit.End();
-        _eventBus?.Publish(new CardMovedEvent(card, fromZone, finalToZone, lkiController, leftFaceDownExile));
+        _eventBus?.Publish(new CardMovedEvent(card, fromZone, finalToZone, lkiController, leftFaceDownExile)
+        {
+            LkiCardTypes = lkiTypes,
+            LkiSubtypes = lkiSubtypes,
+        });
 
         if (fromZone == ZoneType.Battlefield && finalToZone != ZoneType.Battlefield
             && card is Card concreteForCastClear)

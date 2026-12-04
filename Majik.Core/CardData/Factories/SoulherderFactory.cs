@@ -146,7 +146,7 @@ public static class SoulherderFactory
             condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
                 e.FromZone == ZoneType.Battlefield
                 && e.ToZone == ZoneType.Exile
-                && e.Card.HasType(CardType.Creature)),
+                && e.LkiHasType(CardType.Creature)),
             effects: new IEffect[] { exileEffect },
             activeZones: new[] { ZoneType.Battlefield });
 

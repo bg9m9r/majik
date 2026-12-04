@@ -207,11 +207,11 @@ public sealed class CopyCharacteristicsEffect : ContinuousEffect
         chars.ManaCost = _source.ManaCost;  // back faces have no mana cost (CR 711.4)
 
         chars.Types.Clear();
-        foreach (var t in backFace?.Types ?? (IEnumerable<CardType>)_source.CardTypes)
+        foreach (var t in backFace?.Types ?? (IEnumerable<CardType>)(_source is Card printedSource ? printedSource.PrintedCardTypes : _source.CardTypes))
             chars.Types.Add(t);
 
         chars.Subtypes.Clear();
-        foreach (var st in backFace?.Subtypes ?? (IEnumerable<CardSubtype>)_source.Subtypes)
+        foreach (var st in backFace?.Subtypes ?? (IEnumerable<CardSubtype>)(_source is Card printedSrc2 ? printedSrc2.PrintedSubtypes : _source.Subtypes))
             chars.Subtypes.Add(st);
 
         // CR 707.2 / 205.4 — supertypes are copiable. Re-seed from the source's
