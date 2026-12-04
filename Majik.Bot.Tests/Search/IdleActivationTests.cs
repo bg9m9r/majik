@@ -68,4 +68,41 @@ public class IdleActivationTests
         turn.RecordCreatureDied(s.Opponent);
         Activations(ctx, s.Self, vault).Should().ContainSingle("X = 1");
     }
+    [Theory]
+    [InlineData("Basking Broodscale", "Forest")]
+    [InlineData("Emperor of Bones", "Swamp")]
+    public void Adapt_IsProposedOnce_ThenNotWhileTheCreatureHasCounters(string creature, string land)
+    {
+        var s = new BotTestScenario();
+        var adapter = Put(s, s.Self, creature);
+        Put(s, s.Self, land);
+        Put(s, s.Self, land);
+        Put(s, s.Self, land);
+
+        Activations(s.Context, s.Self, adapter).Should().ContainSingle(a => ReferenceEquals(a.Source, adapter), "no counters yet (CR 702.116b)");
+
+        adapter.Counters.Add(Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
+        Activations(s.Context, s.Self, adapter).Should().BeEmpty("it already has a +1/+1 counter: Adapt would do nothing");
+    }
+
+    [Fact]
+    public void AdaptGrantedByAgathasSoulCauldron_IsJudgedByTheBearersCounters()
+    {
+        // The cauldron re-homes Adapt onto a creature that has +1/+1 counters by
+        // definition (Dryad Arbor, Delighted Halfling, Young Wolf, Badgermole Cub
+        // in the Yawgmoth deck): it can never change anything, and the bot must
+        // not tap mana for it. Judged by the bearer, not the exiled card.
+        var s = new BotTestScenario();
+        var exiled = Put(s, s.Self, "Basking Broodscale");
+        var bearer = Put(s, s.Self, "Dryad Arbor");
+        Put(s, s.Self, "Forest");
+        Put(s, s.Self, "Forest");
+        var adapt = exiled.Abilities.OfType<ActivatedAbility>().Single(a => a.Effects.Any(e => e is Effect { Description: var d } && d.StartsWith("Adapt")));
+        var granted = adapt.RebindTo(bearer, s.Self);
+
+        granted.WouldChangeAnythingNow(s.Context).Should().BeTrue("the bearer has no counter yet");
+        bearer.Counters.Add(Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
+        granted.WouldChangeAnythingNow(s.Context).Should().BeFalse("the bearer has a counter, so Adapt changes nothing");
+        adapt.WouldChangeAnythingNow(s.Context).Should().BeTrue("the exiled card's own counters are not the bearer's");
+    }
 }
