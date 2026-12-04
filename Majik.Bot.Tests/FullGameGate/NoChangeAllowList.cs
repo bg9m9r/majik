@@ -63,10 +63,7 @@ public static class NoChangeAllowList
         ["NoChange|Cast|Suppression Ray"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
         ["NoChange|Cast|Violent Outburst"] = Undiagnosed(),
         ["NoChange|Cast|Wrath of the Skies"] = Undiagnosed(),
-        ["NoChange|Reversed|Drown in the Loch"] = Defect(3900, "the bot chooses a mode with no legal target; the cast is reversed (CR 601.2c)"),
         ["NoChange|Reversed|Kappa Cannoneer"] = Defect(3902, "improvise taps a source that also pays the mana; reversed with 'Cannot activate mana ability'"),
-        ["NoChange|Reversed|Kozilek's Command"] = Defect(3900, "the bot chooses a mode or target the engine did not offer"),
-        ["NoChange|Reversed|Searing Blaze"] = Defect(3900, "the bot targets a player who controls no creature, so the second target can't be chosen and the cast is reversed (CR 601.2c)"),
-        ["NoChange|Reversed|Witherbloom Charm"] = Defect(3900, "the bot chooses a mode or target the engine did not offer"),
+        ["NoChange|Reversed|Kozilek's Command"] = Defect(3902, "paying with an Eldrazi Spawn sacrifice mana ability is reversed with 'Cannot activate mana ability'; the modes and targets it picks are the engine's (#3900)"),
     };
 }

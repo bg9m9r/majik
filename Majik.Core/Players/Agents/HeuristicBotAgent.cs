@@ -925,6 +925,44 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         => BotModeChoice.FromBestMode(
             await ChooseModeAsync(ctx, modes, modeIntents, ct).ConfigureAwait(false), modes.Count, minModes);
 
+    /// <summary>CR 601.2c / 700.2 (#3900) - only the modes the engine offers.</summary>
+    public async Task<int> ChooseModeAmongAsync(
+        GameContext ctx,
+        IReadOnlyList<string> modes,
+        IReadOnlyList<string?> unavailableReasons,
+        IReadOnlyList<BotIntent>? modeIntents = null,
+        CancellationToken ct = default)
+    {
+        var offered = BotModeChoice.Choosable(modes.Count, unavailableReasons);
+        if (offered.Count == 0 || offered.Count == modes.Count)
+            return await ChooseModeAsync(ctx, modes, modeIntents, ct).ConfigureAwait(false);
+        var best = await ChooseModeAsync(
+            ctx, offered.Select(i => modes[i]).ToList(), SubIntents(modeIntents, offered), ct).ConfigureAwait(false);
+        return offered[Math.Clamp(best, 0, offered.Count - 1)];
+    }
+
+    public async Task<IReadOnlyList<int>> ChooseModesAmongAsync(
+        GameContext ctx,
+        IReadOnlyList<string> modes,
+        int minModes,
+        int maxModes,
+        IReadOnlyList<string?> unavailableReasons,
+        IReadOnlyList<BotIntent>? modeIntents = null,
+        CancellationToken ct = default)
+    {
+        var offered = BotModeChoice.Choosable(modes.Count, unavailableReasons);
+        if (offered.Count == 0 || offered.Count == modes.Count)
+            return await ChooseModesAsync(ctx, modes, minModes, maxModes, modeIntents, ct).ConfigureAwait(false);
+        var best = await ChooseModeAsync(
+            ctx, offered.Select(i => modes[i]).ToList(), SubIntents(modeIntents, offered), ct).ConfigureAwait(false);
+        return BotModeChoice.FromOffered(best, offered, modes.Count, minModes);
+    }
+
+    private static IReadOnlyList<BotIntent>? SubIntents(IReadOnlyList<BotIntent>? intents, IReadOnlyList<int> offered)
+        => intents is null || intents.Count == 0
+            ? intents
+            : offered.Select(i => i < intents.Count ? intents[i] : BotIntent.None).ToList();
+
     public Task<int> ChooseModeAsync(
         GameContext ctx,
         IReadOnlyList<string> modes,

@@ -207,6 +207,45 @@ public sealed class BotPlayerAgent : IPlayerAgent
         CancellationToken ct = default)
         => WrapAsync(() => _strategy.PickMode(ctx, _self, modes), ct);
 
+    /// <summary>
+    /// CR 601.2c / 700.2 (#3900) - the bot chooses only among the modes the
+    /// engine offers: one whose chosen targets have no legal pick
+    /// (<paramref name="unavailableReasons"/>) is never proposed to the
+    /// strategy, so a modal cast is not reversed for a mode with no target.
+    /// </summary>
+    public Task<int> ChooseModeAmongAsync(
+        GameContext ctx,
+        IReadOnlyList<string> modes,
+        IReadOnlyList<string?> unavailableReasons,
+        IReadOnlyList<BotIntent>? modeIntents = null,
+        CancellationToken ct = default)
+        => WrapAsync(() =>
+        {
+            var offered = BotModeChoice.Choosable(modes.Count, unavailableReasons);
+            if (offered.Count == 0 || offered.Count == modes.Count)
+                return _strategy.PickMode(ctx, _self, modes);
+            var best = _strategy.PickMode(ctx, _self, offered.Select(i => modes[i]).ToList());
+            return offered[Math.Clamp(best, 0, offered.Count - 1)];
+        }, ct);
+
+    /// <summary>The multi-mode twin of <see cref="ChooseModeAmongAsync"/>.</summary>
+    public Task<IReadOnlyList<int>> ChooseModesAmongAsync(
+        GameContext ctx,
+        IReadOnlyList<string> modes,
+        int minModes,
+        int maxModes,
+        IReadOnlyList<string?> unavailableReasons,
+        IReadOnlyList<BotIntent>? modeIntents = null,
+        CancellationToken ct = default)
+        => WrapAsync(() =>
+        {
+            var offered = BotModeChoice.Choosable(modes.Count, unavailableReasons);
+            if (offered.Count == 0 || offered.Count == modes.Count)
+                return BotModeChoice.FromBestMode(_strategy.PickMode(ctx, _self, modes), modes.Count, minModes);
+            var best = _strategy.PickMode(ctx, _self, offered.Select(i => modes[i]).ToList());
+            return BotModeChoice.FromOffered(best, offered, modes.Count, minModes);
+        }, ct);
+
     /// <summary>CR 700.2 — multi-mode pick: see <see cref="BotModeChoice"/>.</summary>
     public Task<IReadOnlyList<int>> ChooseModesAsync(
         GameContext ctx,
