@@ -205,7 +205,6 @@ public static class TezzeretAgentOfBolasFactory
                 if (ReferenceEquals(card, artifact)) continue;
                 controller.Zones.Library.RemoveCard(card);
                 controller.Zones.Library.AddCard(card);
-                card.SetZone(ZoneType.Library);
             }
         }));
 

@@ -167,7 +167,6 @@ public static class FireProphecyFactory
         // Bottom of library = append (mirrors AetherGustFactory's bottom path).
         controller.Zones.Hand.RemoveCard(pick);
         controller.Zones.Library.AddCard(pick);
-        pick.SetZone(ZoneType.Library);
 
         // "If you do, draw a card." A single top-of-library draw; an empty
         // library flags the player for SBA loss (CR 704.5b), mirroring

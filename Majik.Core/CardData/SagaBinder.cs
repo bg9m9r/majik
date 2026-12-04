@@ -408,18 +408,7 @@ public static class SagaBinder
         var reflection = ReflectionOfKikiJikiFactory.Create(
             controller, zones, triggers);
 
-        reflection.SetZone(ZoneType.Library); // sentinel for ZoneService.MoveCardTo's from-check
-        controller.Zones.Library.AddCard(reflection);
-        if (zones != null)
-        {
-            zones.MoveCardTo(reflection, ZoneType.Battlefield, controller);
-        }
-        else
-        {
-            controller.Zones.Library.RemoveCard(reflection);
-            reflection.SetZone(ZoneType.Battlefield);
-            controller.Zones.Battlefield.AddCard(reflection);
-        }
+        ZoneService.PutNewObjectOntoBattlefield(reflection, controller, zones);
     }
 
     /// <summary>
@@ -542,18 +531,7 @@ public static class SagaBinder
         // under the same controller.
         var avatar = AvatarRokuFactory.Create(controller, zones, eventBus, triggers);
 
-        avatar.SetZone(ZoneType.Library); // sentinel for ZoneService.MoveCardTo's from-check
-        controller.Zones.Library.AddCard(avatar);
-        if (zones != null)
-        {
-            zones.MoveCardTo(avatar, ZoneType.Battlefield, controller);
-        }
-        else
-        {
-            controller.Zones.Library.RemoveCard(avatar);
-            avatar.SetZone(ZoneType.Battlefield);
-            controller.Zones.Battlefield.AddCard(avatar);
-        }
+        ZoneService.PutNewObjectOntoBattlefield(avatar, controller, zones);
     }
 
     /// <summary>
@@ -736,18 +714,7 @@ public static class SagaBinder
         // battlefield under the same controller.
         var architect = ArchitectOfRestorationFactory.Create(controller, zones, triggers);
 
-        architect.SetZone(ZoneType.Library); // sentinel for ZoneService.MoveCardTo's from-check
-        controller.Zones.Library.AddCard(architect);
-        if (zones != null)
-        {
-            zones.MoveCardTo(architect, ZoneType.Battlefield, controller);
-        }
-        else
-        {
-            controller.Zones.Library.RemoveCard(architect);
-            architect.SetZone(ZoneType.Battlefield);
-            controller.Zones.Battlefield.AddCard(architect);
-        }
+        ZoneService.PutNewObjectOntoBattlefield(architect, controller, zones);
     }
 
     /// <summary>

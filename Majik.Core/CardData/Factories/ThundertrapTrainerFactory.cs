@@ -147,7 +147,6 @@ public static class ThundertrapTrainerFactory
                 foreach (var c in rest)
                 {
                     lib.AddCard(c);
-                    c.SetZone(ZoneType.Library);
                 }
             });
 

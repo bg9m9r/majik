@@ -199,24 +199,10 @@ public static class OverlordOfTheHauntwoodsFactory
         token.AddAbility(new ManaAbility(token, controller, ManaCost.Parse("R")));
         token.AddAbility(new ManaAbility(token, controller, ManaCost.Parse("G")));
 
-        // Put the token onto the battlefield using the sentinel-library
-        // pattern shared by TokenFactory so CardMovedEvent fires (ETB
-        // subscribers see the token). Route through a live ZoneService when
-        // one is registered for the controller.
-        token.SetZone(ZoneType.Library);
-        controller.Zones.Library.AddCard(token);
-
+        // CR 111.1-2 — a new object is put onto the battlefield from no zone,
+        // replaced and announced once by the zone service (#3933).
         var zones = ZoneServiceRegistry.Get(controller);
-        if (zones != null)
-        {
-            zones.MoveCardTo(token, ZoneType.Battlefield, controller);
-        }
-        else
-        {
-            controller.Zones.Library.RemoveCard(token);
-            controller.Zones.Battlefield.AddCard(token);
-            token.SetZone(ZoneType.Battlefield);
-        }
+        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones);
 
         // CR 110.6b — the token is created tapped. Tap after the move so any
         // ETB hooks have run; double-tap is a no-op.

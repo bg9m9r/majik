@@ -223,19 +223,9 @@ public static class MabelHeirToCragflameFactory
             cost: EquipCost,
             costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider));
 
-        // Put the token onto the battlefield. Mirror the TokenFactory artifact
-        // helpers: enter via a Library sentinel so ZoneService validates the
-        // from-zone; CardMovedEvent fires for downstream ETB listeners.
-        token.SetZone(ZoneType.Library);
-        controller.Zones.Library.AddCard(token);
-        if (zones != null)
-        {
-            zones.MoveCardTo(token, ZoneType.Battlefield, controller);
-        }
-        else
-        {
-            controller.Zones.MoveCard(token, ZoneType.Library, ZoneType.Battlefield);
-        }
+        // CR 111.1-2 — a new object is put onto the battlefield from no zone,
+        // replaced and announced once by the zone service (#3933).
+        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones);
 
         return token;
     }

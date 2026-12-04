@@ -206,6 +206,5 @@ public static class SenseisDiviningTopFactory
         var holder = top.Controller ?? owner;
         holder.Zones.Battlefield.RemoveCard(top);
         owner.Zones.Library.InsertCardAt(0, top);
-        top.SetZone(ZoneType.Library);
     }
 }

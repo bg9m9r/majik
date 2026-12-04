@@ -224,7 +224,6 @@ public static class KozilekButcherOfTruthFactory
                 {
                     owner.Zones.Graveyard.RemoveCard(c);
                     owner.Zones.Library.AddCard(c);
-                    c.SetZone(ZoneType.Library);
                 }
 
                 // Shared shuffle hook — Fisher-Yates with the registered

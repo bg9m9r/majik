@@ -308,7 +308,6 @@ public static class BirthingRitualFactory
             foreach (var c in remainder)
             {
                 library.AddCard(c);
-                c.SetZone(ZoneType.Library);
             }
         }
     }

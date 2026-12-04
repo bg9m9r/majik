@@ -221,7 +221,6 @@ public static class AbundantHarvestFactory
             foreach (var card in toBottom)
             {
                 library.AddCard(card); // Append == bottom.
-                card.SetZone(ZoneType.Library);
             }
         }
 

@@ -326,7 +326,6 @@ internal static class LibrarySpellFactory
                 else
                 {
                     caster.Zones.Library.AddCard(c);
-                    c.SetZone(ZoneType.Library);
                 }
             }
         }) });

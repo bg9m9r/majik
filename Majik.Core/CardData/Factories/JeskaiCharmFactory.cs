@@ -239,7 +239,6 @@ public static class JeskaiCharmFactory
             if (owner == null) return;
             owner.Zones.Battlefield.RemoveCard(target);
             owner.Zones.Library.InsertCardAt(0, target);
-            target.SetZone(ZoneType.Library);
         });
 
     // -----------------------------------------------------------------------

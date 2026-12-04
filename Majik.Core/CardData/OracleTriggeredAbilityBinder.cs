@@ -1352,7 +1352,6 @@ public static class OracleTriggeredAbilityBinder
 
                     controller.Zones.Graveyard.RemoveCard(pick);
                     controller.Zones.Library.InsertCardAt(0, pick);
-                    pick.SetZone(ZoneType.Library);
                 });
         }
 
@@ -1547,7 +1546,6 @@ public static class OracleTriggeredAbilityBinder
                     if (pick.Zone != ZoneType.Graveyard) return ValueTask.CompletedTask;
                     you.Zones.Graveyard.RemoveCard(pick);
                     you.Zones.Library.InsertCardAt(0, pick);
-                    pick.SetZone(ZoneType.Library);
                     return ValueTask.CompletedTask;
                 });
             return trig = MakeEtbTrigger(source, ctrl, eff, new TargetRequest(

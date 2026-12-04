@@ -342,8 +342,8 @@ public class Card : ICard
             if (previousZone != value && _commitDepth == 0 && Owner is { } liveOwner
                 && Services.ZoneServiceRegistry.Get(liveOwner) is { } live)
             {
-                // #3929 — in a live game a move into a graveyard, exile or the
-                // battlefield is made by the zone service (Zones.Zone): the
+                // #3929 / #3933 — in a live game a move into a graveyard,
+                // exile, the battlefield or a library is made by the zone service (Zones.Zone): the
                 // card's zone is where the list holding it is. A caller's own
                 // "its zone is now X" is not a zone change: set before the
                 // add, the add makes the move; set after a replacement sent
@@ -470,6 +470,18 @@ public class Card : ICard
     }
 
     internal void EndCommit() => _commitDepth--;
+
+    /// <summary>#3933 — a new object (a token, a face-down wrapper, a copy)
+    /// that is being made and is in no list starts in <paramref name="zone"/>
+    /// (<see cref="Zones.ZoneType.None"/> for a token, CR 111.1-2): the zone
+    /// its move onto the battlefield is from. It is not a zone change; the
+    /// object has had none yet. Used by <see cref="Services.ZoneService"/> only.</summary>
+    internal void StartAsNewObjectIn(Zones.ZoneType zone)
+    {
+        if (HeldBy is not null || ZoneChangeCount > 0)
+            throw new InvalidOperationException($"{Name} is not a new object: it is already in a zone");
+        _zone = zone;
+    }
 
     /// <summary>Raised after every zone change (from, to). The one funnel every
     /// move goes through; services that track a card by zone listen here.</summary>

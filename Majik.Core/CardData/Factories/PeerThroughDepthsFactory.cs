@@ -231,7 +231,6 @@ public static class PeerThroughDepthsFactory
             if (ReferenceEquals(remainder, pick)) continue;
             library.RemoveCard(remainder);
             library.AddCard(remainder);
-            remainder.SetZone(ZoneType.Library);
         }
 
         return new Result(

@@ -221,7 +221,6 @@ public static class WorldspineWurmFactory
                     owner.Zones.Graveyard.RemoveCard(card);
                 }
                 owner.Zones.Library.AddCard(card);
-                card.SetZone(ZoneType.Library);
 
                 // Shared shuffle hook — Fisher-Yates with the registered
                 // GameRandom + a LibraryShuffledEvent publish (CR 701.20).

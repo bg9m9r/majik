@@ -237,7 +237,6 @@ public static class BantCharmFactory
             if (owner == null) return;
             owner.Zones.Battlefield.RemoveCard(target);
             owner.Zones.Library.AddCard(target);
-            target.SetZone(ZoneType.Library);
         });
 
     private static IEffect BuildCounterInstantEffect(

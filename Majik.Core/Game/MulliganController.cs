@@ -1,6 +1,7 @@
 using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Game;
@@ -48,9 +49,7 @@ public sealed class MulliganController
                     var chosen = await agent.ChooseCardsToBottomAsync(ctx, hand, mulligansTaken, ct);
                     foreach (var c in chosen)
                     {
-                        player.Zones.Hand.RemoveCard(c);
-                        player.Zones.Library.AddCard(c);
-                        c.SetZone(ZoneType.Library);
+                        ZoneService.PutIntoLibraryForMulligan((Card)c, player);
                     }
                 }
                 return mulligansTaken;
@@ -66,9 +65,7 @@ public sealed class MulliganController
             // shuffle.
             foreach (var card in hand)
             {
-                player.Zones.Hand.RemoveCard(card);
-                player.Zones.Library.AddCard(card);
-                card.SetZone(ZoneType.Library);
+                ZoneService.PutIntoLibraryForMulligan((Card)card, player);
             }
             LibraryShuffle.ShuffleLibrary(player, "mulligan");
             mulligansTaken++;
@@ -93,9 +90,7 @@ public sealed class MulliganController
         {
             var top = player.Zones.Hand.GetCards().FirstOrDefault();
             if (top == null) return;
-            player.Zones.Hand.RemoveCard(top);
-            player.Zones.Library.AddCard(top);
-            top.SetZone(ZoneType.Library);
+            ZoneService.PutIntoLibraryForMulligan((Card)top, player);
         }
     }
 }

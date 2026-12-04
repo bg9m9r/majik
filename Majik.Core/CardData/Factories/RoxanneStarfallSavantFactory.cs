@@ -306,21 +306,9 @@ public static class RoxanneStarfallSavantFactory
         token.AddAbility(etbTrigger);
         triggers?.RegisterTriggeredAbility(etbTrigger);
 
-        // Put the token onto the battlefield. Sentinel-library pattern shared
-        // by TokenFactory.CreateTreasure so CardMovedEvent fires correctly (the
-        // Meteorite's own ETB damage trigger observes it).
-        token.SetZone(ZoneType.Library);
-        controller.Zones.Library.AddCard(token);
-        if (zoneService != null)
-        {
-            zoneService.MoveCardTo(token, ZoneType.Battlefield, controller);
-        }
-        else
-        {
-            controller.Zones.Library.RemoveCard(token);
-            token.SetZone(ZoneType.Battlefield);
-            controller.Zones.Battlefield.AddCard(token);
-        }
+        // CR 111.1-2 — a new object is put onto the battlefield from no zone,
+        // replaced and announced once by the zone service (#3933).
+        ZoneService.PutNewObjectOntoBattlefield(token, controller, zoneService);
 
         // CR 111.8 — "create a tapped … token": the Meteorite enters tapped.
         // Tapped AFTER the zone move (entering the battlefield clears tapped

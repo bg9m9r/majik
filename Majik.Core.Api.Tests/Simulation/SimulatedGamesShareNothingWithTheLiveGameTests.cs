@@ -69,7 +69,7 @@ public sealed class SimulatedGamesShareNothingWithTheLiveGameTests(ITestOutputHe
         var leaks = new List<string>();
         // Every copied card is held by the copy's zone it is in, not a duplicate of it.
         foreach (var p in copy)
-            foreach (var zt in Enum.GetValues<ZoneType>())
+            foreach (var zt in Enum.GetValues<ZoneType>().Where(z => z != ZoneType.None))
             {
                 var zone = p.Zones.GetZone(zt);
                 foreach (var c in zone.GetCards())
@@ -103,7 +103,7 @@ public sealed class SimulatedGamesShareNothingWithTheLiveGameTests(ITestOutputHe
         foreach (var p in players)
         {
             set.Add(p.Zones);
-            foreach (var zt in Enum.GetValues<ZoneType>())
+            foreach (var zt in Enum.GetValues<ZoneType>().Where(z => z != ZoneType.None))
                 try { set.Add(p.Zones.GetZone(zt)); } catch (KeyNotFoundException) { }
         }
         return set;
@@ -146,7 +146,7 @@ public sealed class SimulatedGamesShareNothingWithTheLiveGameTests(ITestOutputHe
         var queue = new Queue<(object Obj, string Path, bool Inside)>();
         foreach (var p in players)
         {
-            foreach (var zone in Enum.GetValues<ZoneType>())
+            foreach (var zone in Enum.GetValues<ZoneType>().Where(z => z != ZoneType.None))
                 foreach (var c in p.Zones.GetZone(zone).GetCards())
                     if (c is Card card && w.Cards.Add(card))
                         foreach (var fi in SimRebinder.Fields(card.GetType()))

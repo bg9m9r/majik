@@ -150,7 +150,6 @@ public static class SeaGateOracleFactory
                 // Move other → bottom of library (AddCard appends = bottom).
                 owner.Zones.Library.RemoveCard(other);
                 owner.Zones.Library.AddCard(other);   // re-append = bottom
-                other.SetZone(ZoneType.Library);
             });
 
         var etbTrigger = new TriggeredAbility(

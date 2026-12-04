@@ -105,7 +105,6 @@ public static class MysticalTutorFactory
                     // see ruling on Vampiric Tutor / CR 701.20).
                     Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(caster, "mystical-tutor");
                     caster.Zones.Library.InsertCardAt(0, pick);
-                    pick.SetZone(ZoneType.Library);
                 }),
             });
     }

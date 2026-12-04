@@ -215,6 +215,5 @@ public static class AetherGustFactory
         {
             owner.Zones.Library.AddCard(card);
         }
-        card.SetZone(ZoneType.Library);
     }
 }
