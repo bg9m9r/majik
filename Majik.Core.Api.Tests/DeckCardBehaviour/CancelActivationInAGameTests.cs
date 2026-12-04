@@ -125,6 +125,36 @@ public sealed class CancelActivationInAGameTests
     }
 
     [Fact]
+    public async Task ALoyaltyActivation_CancelledOnce_CanBeActivatedAgainThatTurn()
+    {
+        // CR 606.3 — the once-per-turn mark is made when the loyalty cost is
+        // paid, which a cancelled activation never reaches.
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Liliana of the Veil"], Battlefield: ["Swamp", "Swamp", "Swamp"]),
+            new Seat(Battlefield: ["Llanowar Elves"]));
+        var liliana = t.In(t.Alice, ZoneType.Hand, "Liliana of the Veil");
+        var cancelled = 0;
+        t.CancelAt = p => Has(p, nameof(ChooseTargetsCommand)) && cancelled++ == 0;
+
+        await t.RunAsync(t.InMain(
+            () => LiveTable.Cast(liliana),
+            () =>
+            {
+                var minus2 = ((Planeswalker)liliana).EffectiveAbilities.OfType<LoyaltyAbility>().First(a => a.LoyaltyChange == -2);
+                return new ActivateLoyaltyAbilityCommand(liliana.InstanceId, minus2.Id);
+            },
+            () =>
+            {
+                var minus2 = ((Planeswalker)liliana).EffectiveAbilities.OfType<LoyaltyAbility>().First(a => a.LoyaltyChange == -2);
+                return new ActivateLoyaltyAbilityCommand(liliana.InstanceId, minus2.Id);
+            }));
+
+        t.Problems.Should().BeEmpty();
+        cancelled.Should().BeGreaterThan(0);
+        ((Planeswalker)liliana).Loyalty.Should().Be(1, "the second activation after the cancel paid -2 once");
+    }
+
+    [Fact]
     public async Task ATriggeredAbilitysTargetPrompt_NeverOffersCancel()
     {
         // Badgermole Cub: "When this creature enters, earthbend 1" (target land you control).
