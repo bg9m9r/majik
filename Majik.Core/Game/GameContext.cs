@@ -73,6 +73,30 @@ public sealed class GameContext
     /// </summary>
     public bool RefusesUnimplementedCards { get; init; }
 
+    /// <summary>
+    /// CR 602.2b / 732.1 — the player announcing a (non-mana) activated or loyalty
+    /// ability right now, from its targets through its X value, while nothing has
+    /// been paid yet. A player's prompts in this window can be cancelled
+    /// (<c>CancelCastCommand</c>): the activation is rewound and the same
+    /// priority prompt returns. Null at every other time, so resolution-time
+    /// and triggered-ability prompts never offer the cancel. Set by the
+    /// dispatchers through <see cref="BeginActivation"/>.
+    /// </summary>
+    public Player? ActivatingPlayer { get; private set; }
+
+    /// <summary>Marks <paramref name="activator"/> as announcing an activation
+    /// until the returned scope is disposed (see <see cref="ActivatingPlayer"/>).</summary>
+    public IDisposable BeginActivation(Player activator)
+    {
+        ActivatingPlayer = activator;
+        return new ActivationScope(this);
+    }
+
+    private sealed class ActivationScope(GameContext owner) : IDisposable
+    {
+        public void Dispose() => owner.ActivatingPlayer = null;
+    }
+
     // Memoized opponent set. The accessor sits on the MCTS legality hot path
     // (LegalActionEnumerator enumerates it per candidate action), so the prior
     // .Where(...).ToList() allocated a fresh list on every call. AllPlayers is

@@ -1527,6 +1527,10 @@ public sealed class TurnDriver
             // it. v1 picks the first chosen per request — multi-target
             // requests beyond MinTargets=1 are supported but currently
             // collapsed to one wrapper per chosen object.
+            // CR 602.2b / 732.1 — until the mana step, nothing is paid: the
+            // targets and X prompts below can be cancelled (CancelCastCommand),
+            // which unwinds as CastCancelledException to PriorityLoop.
+            using var announcing = ctx.BeginActivation(actor);
             var targets = new List<Majik.Core.Targeting.ITarget>();
             if (activate.Ability is Majik.Core.Abilities.ActivatedAbility aa)
             {
@@ -1557,7 +1561,7 @@ public sealed class TurnDriver
                         aa.TargetRequests, card: null, ctx, _agents[actor], throwOnInsufficient: true,
                         ct: default, labelSource: aa.Source, verb: "activate", chooser: actor);
                 }
-                catch (InvalidOperationException ex)
+                catch (InvalidOperationException ex) when (ex is not Majik.Core.Players.Agents.CastCancelledException)
                 {
                     _agents[actor].NotifyActionReversed(ex.Message);
                     return;
@@ -1627,6 +1631,7 @@ public sealed class TurnDriver
 
             // CR 601.2g / 602.2b — pay the mana from the pool and untapped
             // sources, as for a spell (#3692). Mirrors GameFacade.DispatchActivate.
+            announcing.Dispose();
             var produced = await Majik.Core.Costs.ActivationMana.EnsureInPoolAsync(
                     actor, activate.Ability, costsToPay, _agents[actor], ctx, manaResolver)
                 ?? throw new Majik.Core.Players.Agents.CastCancelledException();
@@ -1687,6 +1692,9 @@ public sealed class TurnDriver
             // TargetRequests via the activating player's agent (same loop the
             // ActivatedAbility dispatcher uses). The chosen objects are stored
             // on the stack object so its effects read them at resolution.
+            // CR 602.2b / 732.1 — targets come before the loyalty cost is paid:
+            // cancellable (CancelCastCommand), nothing to rewind.
+            using var announcing = ctx.BeginActivation(actor);
             var targetWrappers = new List<Majik.Core.Targeting.ITarget>();
             // CR 601.2c / 602.2b — the shared pipeline: the legal pool for every
             // seat kind, each chosen target checked against it, and an activation
@@ -1699,7 +1707,7 @@ public sealed class TurnDriver
                     loyalty.TargetRequests, card: null, ctx, _agents[actor], throwOnInsufficient: true,
                     ct: default, labelSource: loyalty.Source, verb: "activate", chooser: actor);
             }
-            catch (InvalidOperationException ex)
+            catch (InvalidOperationException ex) when (ex is not Majik.Core.Players.Agents.CastCancelledException)
             {
                 _agents[actor].NotifyActionReversed(ex.Message);
                 return;
@@ -1708,6 +1716,7 @@ public sealed class TurnDriver
             {
                 if (Majik.Core.Targeting.Target.Wrap(obj) is { } wrapper) targetWrappers.Add(wrapper);
             }
+            announcing.Dispose();
             // CR 606.3/606.5 — pay the loyalty cost as the ability is put on
             // the stack (add/remove loyalty + mark once-per-turn).
             try

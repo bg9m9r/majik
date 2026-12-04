@@ -63,6 +63,12 @@ public sealed class LiveTable
     /// combat division) before the default; null falls through.</summary>
     public Func<PromptDto, GameCommand?>? DivisionAnswer { get; set; }
 
+    /// <summary>CR 732.1 — when it returns true for a prompt that lists
+    /// <c>CancelCastCommand</c>, the seat backs out of the cast or activation
+    /// there instead of answering. Every prompt is also recorded in
+    /// <see cref="Prompts"/>, offered cancel or not.</summary>
+    public Func<PromptDto, bool>? CancelAt { get; set; }
+
     /// <summary>#4125 — every combat division prompt answered by default.</summary>
     public List<PromptDto> CombatDivisions { get; } = new();
 
@@ -310,6 +316,7 @@ public sealed class LiveTable
         bool Expects(string kind) => p.ExpectedKinds.Contains(kind);
 
         StepsSeen.Add(Facade.CurrentPhase);
+        if (Expects(nameof(CancelCastCommand)) && CancelAt?.Invoke(p) == true) return new CancelCastCommand();
         if (Facade.ActivePlayerId == Bob.Id) BobHadATurn = true;
         if (Expects(nameof(MulliganCommand))) return new MulliganCommand(Keep: true);
         if (Expects(nameof(PassPriorityCommand)))

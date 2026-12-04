@@ -932,7 +932,11 @@ public sealed class RemoteAgent : IPlayerAgent
     /// <summary>CR 601.2 — this player is casting a spell right now (it is on
     /// the stack as being cast), so a casting prompt may be cancelled.</summary>
     private bool CastInProgress(GameContext? ctx) =>
-        ctx?.Stack.BeingCast.Any(c => ReferenceEquals(c.Caster, _player)) == true;
+        ctx?.Stack.BeingCast.Any(c => ReferenceEquals(c.Caster, _player)) == true
+        // CR 602.2b / 732.1 — or announcing an activated ability: its targets,
+        // modes and X come before any cost is paid, so backing out rewinds
+        // nothing. Resolution-time and triggered prompts are outside this window.
+        || ReferenceEquals(ctx?.ActivatingPlayer, _player);
 
     private static Type[] WithCancel(bool cancellable, Type kind) =>
         cancellable ? new[] { kind, typeof(CancelCastCommand) } : new[] { kind };
@@ -1393,9 +1397,10 @@ public sealed class RemoteAgent : IPlayerAgent
             // Cancellable only while casting: the dispatcher announces a cast's
             // X with the card still in the zone it is cast from (hand,
             // graveyard, exile), or the card is already on the stack being
-            // cast. A source on the battlefield (an activation, an upkeep
+            // cast, or announcing an activation (ctx.ActivatingPlayer). A source on
+            // the battlefield otherwise (an upkeep
             // payment) or on the stack resolving (Harnessed Lightning) is not.
-            var casting = CastInProgress(ctx)
+            var casting = CastInProgress(ctx)  // a cast, or announcing an activation
                 || source.Zone is not (Majik.Core.Zones.ZoneType.Battlefield or Majik.Core.Zones.ZoneType.Stack);
             return Prompt<int>(ct, WithCancel(casting, typeof(ChooseXCommand)));
         }
