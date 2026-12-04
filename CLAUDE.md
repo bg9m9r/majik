@@ -97,6 +97,16 @@ The live engine is **`Majik.Core.Api.GameFacade`** → **`GameDriver`** → **`T
 - `Majik.Core/Rules/StateBasedActions.cs` — SBAs (Rule 704), run before any player gets priority.
 - `Majik.Core/Rules/ActionValidator.cs` + `RulesEngine.cs` — action validation.
 
+### Cancelling a cast or activation (CR 601.2, 602.2b, 732.1)
+
+`CancelCastCommand` (the one command, for casts and activations) backs out and rewinds: nothing is paid or tapped, nothing goes on the stack, no "cast"/"activated" event, and `PriorityLoop` asks the same player again. `RemoteAgent` lists it only at prompts that come before costs are paid:
+
+- a **cast's** modes, X and targets (`Stack.BeingCast`) and its mana payment;
+- a **non-mana activated or loyalty ability's** targets and X (and modes, should one be announced at activation), while `GameContext.ActivatingPlayer` is the player (set by `TurnDriver` / `GameFacade` `DispatchActivate` / `DispatchLoyalty` through `GameContext.BeginActivation`, ended before the mana step), then its sacrifice-cost and mana prompts;
+- never at **resolution-time** prompts (an ability or spell choosing on resolution, X at resolution, an upkeep payment) or a **triggered** ability's targets (CR 603.3d).
+
+Dispatchers that collect targets must not swallow `CastCancelledException` as an illegal action (it is an `InvalidOperationException`): rethrow it so `PriorityLoop` sees it. Bots (`IPlayerAgent`s that are not `RemoteAgent`) never send it.
+
 ### Abilities + effects
 
 `Majik.Core/Abilities/` — the four ability shapes (`ActivatedAbility`, `TriggeredAbility` + `TriggerManager`, `StaticAbility` + `StaticAbilityManager`, `ReplacementEffect` + `ReplacementEffectManager`) plus `ManaAbility`. Effects live under `Majik.Core/Effects/` (each `IEffect` is its own class; one-shot effects are also built inline via `Fx.Inline`). Costs (`Majik.Core/Costs/`), targeting (`Majik.Core/Targeting/`), spells (`Majik.Core/Spells/`) are separate subsystems composed by `SpellCaster`, `AbilityActivator`, `ManaAbilityActivator` in `Majik.Core/Services/`.

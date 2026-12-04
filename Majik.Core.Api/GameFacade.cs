@@ -691,6 +691,10 @@ public sealed class GameFacade : IDisposable
                     $"Cannot activate {(activate.Ability.Source as Majik.Core.Cards.ICard)?.Name ?? "that ability"}: an effect says it can't be activated (CR 602.5c).");
                 return;
             }
+            // CR 602.2b / 732.1 — until the mana step, nothing is paid: the
+            // targets and X prompts below can be cancelled (CancelCastCommand),
+            // which unwinds as CastCancelledException to PriorityLoop.
+            using var announcing = ctx.BeginActivation(actor);
             var targets = new List<Majik.Core.Targeting.ITarget>();
             if (activate.Ability is Majik.Core.Abilities.ActivatedAbility aa)
             {
@@ -713,7 +717,7 @@ public sealed class GameFacade : IDisposable
                         aa.TargetRequests, card: null, ctx, agents[actor], throwOnInsufficient: true,
                         ct: default, labelSource: aa.Source, verb: "activate", chooser: actor);
                 }
-                catch (InvalidOperationException ex)
+                catch (InvalidOperationException ex) when (ex is not Majik.Core.Players.Agents.CastCancelledException)
                 {
                     agents[actor].NotifyActionReversed(ex.Message);
                     return;
@@ -781,6 +785,7 @@ public sealed class GameFacade : IDisposable
             // player is asked for sources (empty means auto-pay) and their
             // mana is added to the pool before the costs are paid. A cancel
             // is a no-op for PriorityLoop, as for a cast.
+            announcing.Dispose();
             var produced = await Majik.Core.Costs.ActivationMana.EnsureInPoolAsync(
                     actor, activate.Ability, costsToPay, agents[actor], ctx, manaResolver)
                 ?? throw new Majik.Core.Players.Agents.CastCancelledException();
@@ -830,6 +835,9 @@ public sealed class GameFacade : IDisposable
 
             // CR 602.2b — collect targets from the loyalty ability's
             // TargetRequests via the activating player's agent.
+            // CR 602.2b / 732.1 — targets come before the loyalty cost is paid:
+            // cancellable (CancelCastCommand), nothing to rewind.
+            using var announcing = ctx.BeginActivation(actor);
             var targetWrappers = new List<Majik.Core.Targeting.ITarget>();
             // CR 601.2c / 602.2b — the shared pipeline: the legal pool for every
             // seat kind, each chosen target checked against it, and an activation
@@ -842,7 +850,7 @@ public sealed class GameFacade : IDisposable
                     loyalty.TargetRequests, card: null, ctx, agents[actor], throwOnInsufficient: true,
                     ct: default, labelSource: loyalty.Source, verb: "activate", chooser: actor);
             }
-            catch (InvalidOperationException ex)
+            catch (InvalidOperationException ex) when (ex is not Majik.Core.Players.Agents.CastCancelledException)
             {
                 agents[actor].NotifyActionReversed(ex.Message);
                 return;
@@ -851,6 +859,7 @@ public sealed class GameFacade : IDisposable
             {
                 if (Majik.Core.Targeting.Target.Wrap(obj) is { } wrapper) targetWrappers.Add(wrapper);
             }
+            announcing.Dispose();
             // CR 606.3/606.5 — pay the loyalty cost as the ability is put on the
             // stack (add/remove loyalty + mark once-per-turn).
             try

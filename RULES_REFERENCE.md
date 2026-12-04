@@ -57,6 +57,10 @@ This document references the official Magic: The Gathering Comprehensive Rules (
 
 **Rule 117.5**: If the stack is not empty, the top object on the stack resolves, then the active player receives priority.
 
+### Backing out of an action (Rules 601.2, 602.2b, 732.1)
+
+**Rule 602.2b**: An activated ability's targets, modes and X are announced before its costs are paid. So a player can back out at those prompts with nothing to undo: **Rule 732.1** returns the game to the moment before the action began and the same player has priority again. The engine uses `CancelCastCommand` for this at a cast's prompts (modes, X, targets, mana) and at a non-mana activated or loyalty ability's targets, X and mana prompts (`GameContext.ActivatingPlayer`). Prompts at resolution and a triggered ability's targets (Rule 603.3d) are not cancellable.
+
 ### State-Based Actions (Rule 704)
 
 **Rule 704.1**: State-based actions are checked whenever a player would receive priority.
