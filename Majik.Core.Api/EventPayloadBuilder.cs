@@ -481,7 +481,7 @@ public static class EventPayloadBuilder
                 OwnerId: revealed.Owner?.Id ?? ownerId,
                 CardId: x.Card.InstanceId,
                 CardName: revealed.Name,
-                ManaCost: WireMana.Cost(revealed.ManaCost),
+                ManaCost: WireMana.Cost(revealed),
                 Types: revealed.CardTypes.Select(t => t.ToString()).ToList(),
                 Power: rf.Power,
                 Toughness: rf.Toughness,
@@ -515,7 +515,7 @@ public static class EventPayloadBuilder
                 OwnerId: ownerId,
                 CardId: x.Card.InstanceId,
                 CardName: x.Card.Name,
-                ManaCost: WireMana.Cost(x.Card.ManaCost),
+                ManaCost: WireMana.Cost(x.Card),
                 Types: x.Card.CardTypes.Select(t => t.ToString()).ToList(),
                 IsFaceDown: true));
         }
@@ -549,7 +549,7 @@ public static class EventPayloadBuilder
             OwnerId: ownerId,
             CardId: x.Card.InstanceId,
             CardName: x.Card.Name,
-            ManaCost: WireMana.Cost(x.Card.ManaCost),
+            ManaCost: WireMana.Cost(x.Card),
             Types: x.Card.CardTypes.Select(t => t.ToString()).ToList(),
             Power: f.Power,
             Toughness: f.Toughness,
@@ -590,7 +590,7 @@ public static class EventPayloadBuilder
             PlayerId: ownerId,
             CardId: x.Card.InstanceId,
             CardName: x.Card.Name,
-            ManaCost: WireMana.Cost(x.Card.ManaCost),
+            ManaCost: WireMana.Cost(x.Card),
             Types: x.Card.CardTypes.Select(t => t.ToString()).ToList()));
     }
 

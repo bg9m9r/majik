@@ -233,7 +233,7 @@ public static class StateSnapshotter
             PlayNote: playable.IsPlayable ? playable.Reason : null,
             InstanceId: card.InstanceId,
             Name: card.Name,
-            ManaCost: WireMana.Cost(card.ManaCost),
+            ManaCost: WireMana.Cost(card),
             Types: EffectiveTypes(card).Select(t => t.ToString()).ToList(),
             Power: f.Power,
             Toughness: f.Toughness,
