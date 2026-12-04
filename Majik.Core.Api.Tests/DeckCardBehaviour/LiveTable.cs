@@ -75,6 +75,9 @@ public sealed class LiveTable
     /// <summary>The answer to an X prompt; null answers 1 (within the prompt's range).</summary>
     public int? XAnswer { get; set; }
 
+    /// <summary>The X given to the most recent <c>Cast(..., x:)</c>, if any.</summary>
+    private int? CastX { get; set; }
+
     /// <summary>The mode (by printed index) a "choose one" prompt answers;
     /// null answers the first choosable mode.</summary>
     public int? ModeAnswer { get; set; }
@@ -313,7 +316,10 @@ public sealed class LiveTable
         if (Expects(nameof(PassPriorityCommand)))
         {
             Tidy(me);
-            return (isAlice ? alice(p) : bob?.Invoke(p)) ?? new PassPriorityCommand();
+            var scripted = (isAlice ? alice(p) : bob?.Invoke(p)) ?? new PassPriorityCommand();
+            // The X a test gave to Cast(..., x:) answers the cast's ChooseX prompt.
+            if (scripted is CastSpellCommand cast) CastX = cast.XValue;
+            return scripted;
         }
         if (Expects(nameof(ChooseTargetsCommand)))
         {
@@ -329,7 +335,15 @@ public sealed class LiveTable
             return new ChooseTargetsCommand(pick is { } id ? new[] { id } : Array.Empty<Guid>());
         }
         if (Expects(nameof(ChooseManaCommand))) return ManaAnswer?.Invoke(p) ?? new ChooseManaCommand(Array.Empty<Guid>());
-        if (Expects(nameof(ChooseXCommand))) return new ChooseXCommand(XAnswer ?? Math.Clamp(1, p.MinX ?? 0, p.MaxX ?? 1));
+        if (Expects(nameof(ChooseXCommand)))
+        {
+            // The X the test passed to Cast(..., x:) is the X chosen; a different
+            // XAnswer is a test that says two things, so it fails loudly. Neither
+            // given: 1, within the prompt's range.
+            if (CastX is { } castX && XAnswer is { } answer && castX != answer)
+                lock (Problems) Problems.Add($"test gave X={castX} to Cast and XAnswer={answer}: they disagree");
+            return new ChooseXCommand(CastX ?? XAnswer ?? Math.Clamp(1, p.MinX ?? 0, p.MaxX ?? 1));
+        }
         if (Expects(nameof(ChooseModeCommand)))
             return new ChooseModeCommand(ModeAnswer ?? p.ModeOptions?.FirstOrDefault(m => m.IsChoosable)?.Index ?? 0);
         if (Expects(nameof(ChooseYesNoCommand))) return new ChooseYesNoCommand(YesNoAnswer);
