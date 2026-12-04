@@ -145,6 +145,31 @@ public sealed class LoyaltyAbility : IAbility
     {
     }
 
+    /// <summary>
+    /// #3898 — for an ability printed "You may &lt;action&gt;. When you do, &lt;trigger&gt;"
+    /// (Grist, the Hunger Tide's −2): the trade the "you may" offers right now
+    /// (CR 603.12), or null when it offers none. Declining it leaves only the
+    /// loyalty cost, which is no progress for a −N or 0 ability, so the bot
+    /// activates it only when it would take the trade
+    /// (<see cref="WouldChangeAnythingNow"/>). Not a rule: activating stays
+    /// legal.
+    /// </summary>
+    public Func<Game.GameContext, ReflexiveTrade?>? OptionalTrade { get; init; }
+
+    /// <summary>
+    /// False when the ability's only effect would be its cost: it is an
+    /// optional trade (<see cref="OptionalTrade"/>) with nothing to give up, or
+    /// one the bot's policy declines (<see cref="SacrificeTradePolicy.AcceptsTrade"/>),
+    /// and the cost does not raise loyalty (CR 606.4: a "+N" cost is a change
+    /// in itself). Not a rule: activating stays legal.
+    /// </summary>
+    public bool WouldChangeAnythingNow(Game.GameContext ctx)
+    {
+        if (LoyaltyChange > 0 || OptionalTrade is null) return true;
+        if (OptionalTrade(ctx) is not { } trade) return true;
+        return trade.GivesUp.Count > 0 && SacrificeTradePolicy.AcceptsTrade(ctx, trade);
+    }
+
     public string Description => SignedDescription(LoyaltyChange);
 
     private static string SignedDescription(int change) => change switch

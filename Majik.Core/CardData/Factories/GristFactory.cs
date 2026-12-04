@@ -258,7 +258,15 @@ public static class GristFactory
                             },
                             new[] { DestroyRequest() })).ConfigureAwait(false);
                 }),
-            }));
+            })
+        {
+            // #3898 — declining the sacrifice leaves only the -2 cost, so the
+            // bot activates this only when it would take the trade.
+            OptionalTrade = _ => new ReflexiveTrade(
+                grist.Controller ?? owner,
+                SacrificeChoice.Eligible(grist.Controller ?? owner, perm => perm is Creature),
+                new[] { DestroyRequest() }),
+        });
         // -- −5: Each opponent loses life equal to the number of creature cards
         //    in your graveyard. -------------------------------------------------
         // CR 606 (loyalty) + CR 119 (life loss). Counts the creature CARDS in

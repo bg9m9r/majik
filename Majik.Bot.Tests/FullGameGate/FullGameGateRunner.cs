@@ -23,6 +23,9 @@ public sealed record GateGameResult(GateGame Game, IReadOnlyDictionary<string, s
     /// <summary><see cref="NoChangeDetector"/> signature → how many times it happened in this game.</summary>
     public IReadOnlyDictionary<string, int> NoChange { get; init; } = new Dictionary<string, int>();
 
+    /// <summary>"A|signature" / "B|signature" → how many of those actions the seat controlled.</summary>
+    public IReadOnlyDictionary<string, int> NoChangeBySeat { get; init; } = new Dictionary<string, int>();
+
     /// <summary>"A" (the first deck's seat), "B", "draw" (no winner, e.g. the
     /// turn cap), or "none" when the game did not finish.</summary>
     public string Winner { get; init; } = "none";
@@ -228,6 +231,7 @@ public static class FullGameGateRunner
         return new GateGameResult(game, new Dictionary<string, string>(sigs), sw.Elapsed, turns)
         {
             NoChange = noChange?.Counts ?? new Dictionary<string, int>(),
+            NoChangeBySeat = noChange?.SeatCounts ?? new Dictionary<string, int>(),
             Winner = winner,
             Events = eventCount,
         };

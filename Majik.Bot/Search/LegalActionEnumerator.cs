@@ -105,6 +105,11 @@ internal static class LegalActionEnumerator
                 case PriorityAction.ActivateAbility { Ability: ActivatedAbility idle }
                     when !idle.WouldChangeAnythingNow(ctx):
                     continue;
+                // #3898 — nor a loyalty ability whose "you may ... when you do"
+                // the bot would decline: only its cost would remain.
+                case PriorityAction.ActivateLoyaltyAbility { Ability: LoyaltyAbility optional }
+                    when !optional.WouldChangeAnythingNow(ctx):
+                    continue;
                 // CR 701.34 — an ability that only proliferates is offered only
                 // when it is worth its cost (ProliferateActivationPolicy): never
                 // a card discarded for a lone +1/+1 counter.
