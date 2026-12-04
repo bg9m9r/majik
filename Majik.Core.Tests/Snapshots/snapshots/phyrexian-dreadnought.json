@@ -7,8 +7,8 @@
   ],
   "supertypes": [],
   "subtypes": [
-    "Phyrexian",
-    "Dreadnought"
+    "Dreadnought",
+    "Phyrexian"
   ],
   "power": 12,
   "toughness": 12,
