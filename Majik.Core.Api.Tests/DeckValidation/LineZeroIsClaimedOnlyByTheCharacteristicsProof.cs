@@ -9,14 +9,11 @@ namespace Majik.Core.Api.Tests.DeckValidation;
 /// the claims are generated from its card list, so a card cannot claim line 0
 /// without that proof passing for it. No <see cref="ValidatesAttribute"/> names
 /// line 0 of a deck card, and the cards the proof leaves out
-/// (<see cref="CharacteristicsInAGameTests.NotYet"/>) are a shrink-only list,
-/// each with its item.
+/// (<see cref="CharacteristicsInAGameTests.NotYet"/>) are a list of
+/// one entry per card, sorted, each with its item.
 /// </summary>
 public sealed class LineZeroIsClaimedOnlyByTheCharacteristicsProof
 {
-    /// <summary>Shrink-only: lower it when a card leaves the list.</summary>
-    private const int NotYetAllowance = 3;
-
     [Fact]
     public void NoHandWrittenLineZeroClaim_OnADeckCard()
     {
@@ -45,6 +42,8 @@ public sealed class LineZeroIsClaimedOnlyByTheCharacteristicsProof
             }
         }
         CharacteristicsInAGameTests.NotYet.Keys.Should().BeSubsetOf(CharacteristicsInAGameTests.AllCards());
-        CharacteristicsInAGameTests.NotYet.Count.Should().BeLessThanOrEqualTo(NotYetAllowance, "the list only shrinks");
+        // #4334: no hand-edited count; one entry per card, sorted, each with its item.
+        var keys = CharacteristicsInAGameTests.NotYet.Keys.ToList();
+        keys.Should().Equal(keys.OrderBy(k => k, StringComparer.Ordinal), "one entry per card, sorted, so parallel edits merge");
     }
 }
