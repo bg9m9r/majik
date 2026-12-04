@@ -97,7 +97,11 @@ internal static class CountersSpellFactory
                         c.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(c, p, t));
                     }
                 }
-            }) });
+            }) })
+        {
+            // #4318 — no creature to pump.
+            WouldChangeSomething = probe => named.NamesAnyCreature(probe),
+        };
     }
 
     internal static SpellDefinition CreaturesYouControlPumpSpell(

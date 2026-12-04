@@ -174,7 +174,11 @@ internal static class DestroySpellFactory
                 {
                     OracleSpellBinder.MoveToGraveyard(c, reason);
                 }
-            }) });
+            }) })
+        {
+            // #4318 — a wrath with no creature to destroy.
+            WouldChangeSomething = probe => named.NamesAnyCreature(probe),
+        };
     }
 
     // Generic wrath sweep (CR 701.7) — destroys every permanent on the
@@ -197,7 +201,11 @@ internal static class DestroySpellFactory
             {
                 OracleSpellBinder.MoveToGraveyard(c, reason);
             }
-        }) });
+        }) })
+    {
+        // #4318 — nothing the text names is on the battlefield.
+        WouldChangeSomething = probe => who.NamesAnyPermanent(probe),
+    };
 
     // The same sweep over a predicate: "destroy all Plains" and the other
     // basic land types (DestroyAllBasicLandTypeTemplate).

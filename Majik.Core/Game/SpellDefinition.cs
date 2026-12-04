@@ -71,9 +71,39 @@ public sealed record SpellDefinition(
     public IReadOnlyList<IAdditionalCost> AdditionalCostsOrEmpty =>
         AdditionalCosts ?? Array.Empty<IAdditionalCost>();
 
+    /// <summary>
+    /// #4318 / #3899 — what the spell acts on, asked by the BOT'S proposal path
+    /// only (<c>LegalActionEnumerator</c>, the cascade offer): false when casting
+    /// it now, for this X, would change nothing (a sweeper with no creature to
+    /// sweep, Living End with no creature anywhere, X damage at X = 0). The
+    /// analogue of <see cref="Majik.Core.Abilities.ActivatedAbility.WouldChangeSomething"/>.
+    /// Null means "assume it changes something". A person may still cast such a
+    /// spell (CR 601.2 allows it; CR 608.2b does as much as it can), so the
+    /// engine's own legal-action list never reads this.
+    /// </summary>
+    public Func<SpellEmptinessProbe, bool>? WouldChangeSomething { get; init; }
+
+    /// <summary>Whether casting this spell as <paramref name="probe"/> describes
+    /// would change something; true when the definition does not say.</summary>
+    public bool WouldChange(SpellEmptinessProbe probe) => WouldChangeSomething?.Invoke(probe) ?? true;
+
     public static SpellDefinition Vanilla(
         Func<ChosenSpellParams, IReadOnlyList<IEffect>> effectFactory) =>
         new(Array.Empty<string>(), false, Array.Empty<TargetRequest>(), effectFactory);
+}
+
+/// <summary>
+/// The cast a spell's <see cref="SpellDefinition.WouldChangeSomething"/> is
+/// asked about: the game, who casts it and the X they would announce
+/// (null when the spell has no X).
+/// </summary>
+public sealed record SpellEmptinessProbe(GameContext Ctx, Player Caster, int? X)
+{
+    /// <summary>The cast as the "all" / "each" selectors read it: every
+    /// player's battlefield, the X, no targets.</summary>
+    public ChosenSpellParams AsChosen() => new(
+        ModeIndex: null, X: X, Targets: Array.Empty<IReadOnlyList<object>>(),
+        Mana: new ManaPayment(Array.Empty<ICard>()), AllPlayers: Ctx.AllPlayers, Caster: Caster);
 }
 
 /// <summary>What the caster chose during the cast flow.</summary>

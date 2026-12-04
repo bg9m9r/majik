@@ -56,7 +56,12 @@ public static class SternScoldingFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target creature spell with power 2 or less or toughness 2 or less", 1, 1, Array.Empty<object>()),
+                new TargetRequest("target creature spell with power 2 or less or toughness 2 or less", 1, 1, Array.Empty<object>(),
+                    // #4046 / #3899 — only a creature spell with power or toughness 2 or less
+                    // is a legal target (CR 115.1, 608.2b), so the bot is never offered a big one.
+                    CandidateGatherer: ctx => ctx.Stack.GetAll().OfType<ISpell>()
+                        .Where(sp => sp.Card is Creature c && (c.Power <= 2 || c.Toughness <= 2))
+                        .Cast<object>().ToList()),
             },
             EffectFactory: p =>
             {
@@ -78,6 +83,14 @@ public static class SternScoldingFactory
                         OracleSpellBinder.CounterSpell(stack, spell);
                     }),
                 };
-            });
+            })
+        {
+            // #3899 / #4046 — only a creature spell with power or toughness 2 or
+            // less counters; aimed at a bigger one it does nothing on resolution.
+            WouldChangeSomething = probe => probe.Ctx.Stack.GetAll()
+                .OfType<ISpell>()
+                .Any(sp => !ReferenceEquals(sp.Controller, probe.Caster)
+                    && sp.Card is Creature c && (c.Power <= 2 || c.Toughness <= 2)),
+        };
     }
 }
