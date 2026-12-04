@@ -76,7 +76,7 @@ public class AmaliaBenavidesAguirreFactoryTests : IDisposable
         c.Abilities.OfType<KeywordAbility>().Any(k => k.Keyword == "Ward")
             .Should().BeTrue("CR 702.21 — Ward—Pay 3 life");
         c.Abilities.OfType<TriggeredAbility>().Should()
-            .ContainSingle("the lifegain explore + conditional wipe trigger");
+            .HaveCount(2, "the lifegain explore + conditional wipe trigger, and the ward trigger (#4247)");
     }
 
     [Fact]
