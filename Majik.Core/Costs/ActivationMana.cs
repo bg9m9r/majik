@@ -24,11 +24,13 @@ public static class ActivationMana
     /// (<see cref="ManaCostCost.CostFor"/>: a channel land's reduction for
     /// legendary creatures, #3717), or null when it has none or more than one
     /// mana cost component (left to the pool-only path).</summary>
-    public static ManaCost? ManaPart(IEnumerable<ICost> costs, Player? payer)
+    public static ManaCost? ManaPart(IEnumerable<ICost> costs, Player? payer, ICard? source = null)
     {
         var mana = costs.OfType<ManaCostCost>().ToList();
         if (mana.Count != 1) return null;
-        var cost = mana[0].CostFor(payer);
+        // CR 609.4b — the same cost the payment reads under the ability's spend
+        // context: offer, source selection and payment agree (#3916).
+        var cost = mana[0].CostFor(payer, ManaSpendContext.ForAbilityCost(source));
         return cost.TotalValue > 0 ? cost : null;
     }
 
@@ -81,7 +83,7 @@ public static class ActivationMana
         var spend = ManaSpendContext.ForAbilityCost(source);
         var payment = new CostPayment();
         if (payment.CanPayCosts(actor, costs, spend)) return ProducedMana.None;
-        if (ManaPart(costs, actor) is not { } mana) return ProducedMana.None;
+        if (ManaPart(costs, actor, source) is not { } mana) return ProducedMana.None;
         if (!payment.CanPayCosts(actor, NonMana(costs), spend)) return ProducedMana.None;
 
         var exclude = SourceSpentByCost(costs, source);
