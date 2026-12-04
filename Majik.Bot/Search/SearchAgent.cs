@@ -415,7 +415,7 @@ public sealed class SearchAgent : IPlayerAgent
 
         // Rollout mode short-circuit.
         if (_script.Count == 0 && _rolloutStrategy != null)
-            return _rolloutStrategy.PickBlockers(ctx, _seat, attackers, eligibleBlockers);
+            return LegalBlocks.Ensure(_rolloutStrategy.PickBlockers(ctx, _seat, attackers, eligibleBlockers), attackersAll, eligibleBlockersAll);
 
         var moves = BuildBlockerMoves(ctx, attackers, eligibleBlockers);
         var decision = new SimDecision(SimDecisionKind.DeclareBlockers, moves);
@@ -430,7 +430,7 @@ public sealed class SearchAgent : IPlayerAgent
         if (rawPlan == null || rawPlan.Blockers.Count == 0)
             return BlockPlan.None;
 
-        return RemapBlockPlan(rawPlan, attackers, eligibleBlockers);
+        return LegalBlocks.Ensure(RemapBlockPlan(rawPlan, attackers, eligibleBlockers), attackersAll, eligibleBlockersAll);
     }
 
     /// <inheritdoc/>

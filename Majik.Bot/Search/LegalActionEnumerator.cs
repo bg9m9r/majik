@@ -103,7 +103,7 @@ internal static class LegalActionEnumerator
                 // nothing now (the gate's no-change rule, applied before
                 // choosing): the ability declares what it acts on.
                 case PriorityAction.ActivateAbility { Ability: ActivatedAbility idle }
-                    when idle.WouldChangeSomething is { } acts && !acts(ctx):
+                    when !idle.WouldChangeAnythingNow(ctx):
                     continue;
                 // CR 701.34 — an ability that only proliferates is offered only
                 // when it is worth its cost (ProliferateActivationPolicy): never
