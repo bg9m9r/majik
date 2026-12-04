@@ -40,8 +40,7 @@ public partial class FactorySpellsInAGameTests
         await Play(t, alice, bob, 1, 0, new Step(true, "Plague Engineer", () => true));
 
         offered.Should().Contain(["Elf", "Human", "Bear"], "every creature type is offered (CR 205.3m)");
-        offered.Should().Contain(CreatureTypes.All.Where(n => CreatureTypes.ToSubtype(n) is null).Take(3).Select(n => n + CreatureTypeOption.NoCardMarker),
-            "a type with no enum value yet (#4128) is offered too, marked as carried by no card yet");
+        offered.Should().Contain("Mole", "a type printed only on Badgermole Cub (#4128) is offered and carried by a card");
         var engineer = t.Find(t.Alice, "Plague Engineer", ZoneType.Battlefield)!;
         engineer.Should().NotBeNull();
         t.Facade.GetStateFor(t.Bob.Id)!.Players.SelectMany(p => p.Battlefield.Cards)
@@ -79,6 +78,29 @@ public partial class FactorySpellsInAGameTests
         whileOn.Should().Be((1, 1), "the chosen type, an opponent's creature");
         t.Find(t.Bob, "Llanowar Elves", ZoneType.Battlefield).Should().NotBeNull("Elf was not chosen");
         t.Find(t.Bob, "Elvish Mystic", ZoneType.Battlefield).Should().NotBeNull();
+    }
+
+    // #4128 — Badgermole Cub is a Badger Mole: naming Mole shrinks it.
+    [Fact]
+    [Validates("Plague Engineer", 2)]
+    [Validates("Plague Engineer", 3)]
+    public async Task PlagueEngineer_AliceChoosesMole_BadgermoleCubShrinks()
+    {
+        var alice = new Seat { Hand = ["Plague Engineer"], Lands = [CardSubtype.Swamp, CardSubtype.Swamp, CardSubtype.Swamp], Picks = ["Mole"] };
+        var bob = new Seat { Battlefield = ["Badgermole Cub"] };
+        var t = Build(alice, bob);
+        var cub = (Creature)t.Find(t.Bob, "Badgermole Cub", ZoneType.Battlefield)!;
+        (int, int)? whileOn = null;
+        t.Observe = p =>
+        {
+            if (whileOn is null && t.Find(t.Alice, "Plague Engineer", ZoneType.Battlefield) is not null)
+                whileOn = (cub.GetPower(), cub.GetToughness());
+        };
+
+        await Play(t, alice, bob, 1, 0, new Step(true, "Plague Engineer", () => true));
+
+        cub.Subtypes.Should().BeEquivalentTo(new[] { CardSubtype.Badger, CardSubtype.Mole });
+        whileOn.Should().Be((1, 1), "Mole was chosen and Badgermole Cub is a Mole");
     }
 
     // While it is on the battlefield only: when it leaves, the -1/-1 ends.

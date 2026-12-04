@@ -146,7 +146,7 @@ public class NamelessInversionTests
         // A Vehicle creature (e.g. crewed): the Vehicle artifact subtype must
         // survive — "loses all CREATURE types" doesn't touch it (CR 205.3m).
         var vehicle = new Creature("Vehicle Test", "{3}", 5, 5,
-            subtypes: new[] { CardSubtype.Vehicle, CardSubtype.Construct })
+            subtypes: new[] { CardSubtype.Vehicle, CardSubtype.Construct, CardSubtype.Gideon, CardSubtype.Spacecraft })
         {
             ActiveEffects = svc,
         };
@@ -158,8 +158,9 @@ public class NamelessInversionTests
         Resolve(vehicle);
 
         var chars = svc.Compute(vehicle);
-        chars.Subtypes.Should().Contain(CardSubtype.Vehicle);
-        chars.Subtypes.Should().Contain(CardSubtype.Construct);
+        chars.Subtypes.Should().BeEquivalentTo(
+            new[] { CardSubtype.Vehicle, CardSubtype.Gideon, CardSubtype.Spacecraft },
+            "only the creature type (Construct) is lost; artifact, planeswalker and spacecraft types stay (CR 205.3, #4128)");
     }
 
     [Fact]

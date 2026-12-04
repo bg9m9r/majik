@@ -45,7 +45,8 @@ public class DeckValidationTableTests(ITestOutputHelper output)
         // #4301: Agatha's Soul Cauldron line 1 proved (5, -1).
         // #4302: Agatha's Soul Cauldron line 2 proved (4, -1).
         // #4300: Dredger's Insight 1 proved (3, -1).
-        ["Yawg"] = 3,
+        // #4128: Badgermole Cub line 0 proved, Badger and Mole kept (2, -1).
+        ["Yawg"] = 2,
     };
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;

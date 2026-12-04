@@ -143,6 +143,55 @@ public static class CreatureTypes
         foreach (var w in rest.Split(' ', StringSplitOptions.RemoveEmptyEntries)) yield return w;
     }
 
+    // Enum values no card in the pool prints (tokens and unreleased types): their
+    // category is stated here, because the card data cannot say. The guard test
+    // (every CardSubtype is classified) fails when a value is in neither place.
+    private static readonly CardSubtype[] UnprintedCreatureTypes =
+    [
+        CardSubtype.Germ, CardSubtype.Army, CardSubtype.Llama, CardSubtype.Jock, CardSubtype.Naga,
+        CardSubtype.Servo, CardSubtype.Spawn, CardSubtype.Scion, CardSubtype.Blinkmoth,
+    ];
+
+    private static readonly CardSubtype[] UnprintedNonCreatureTypes =
+    [
+        CardSubtype.Wastes, CardSubtype.Lair, CardSubtype.Blood, CardSubtype.Map,
+    ];
+
+    private static readonly Lazy<IReadOnlyList<CardSubtype>> _allSubtypes = new(() =>
+        All.Select(ToSubtype).Where(st => st is not null).Select(st => st!.Value)
+            .Concat(UnprintedCreatureTypes).Distinct().ToList());
+
+    private static readonly Lazy<HashSet<CardSubtype>> _creatureSet = new(() => [.. _allSubtypes.Value]);
+
+    /// <summary>Every creature type (CR 205.3m) as a <see cref="CardSubtype"/>: the
+    /// one source for "all creature types", changeling (CR 702.73a) and "loses all
+    /// creature types".</summary>
+    public static IReadOnlyList<CardSubtype> AllSubtypes => _allSubtypes.Value;
+
+    /// <summary>True when <paramref name="st"/> is a creature type, not a land,
+    /// artifact, enchantment, planeswalker, battle, instant or sorcery type
+    /// (CR 205.3g-q).</summary>
+    public static bool IsCreatureType(CardSubtype st) => _creatureSet.Value.Contains(st);
+
+    /// <summary>True when the category of <paramref name="st"/> is known: printed as a
+    /// creature type, or printed only elsewhere, or stated for the unprinted values.</summary>
+    public static bool IsClassified(CardSubtype st) =>
+        UnprintedCreatureTypes.Contains(st) || UnprintedNonCreatureTypes.Contains(st) || _printed.Value.Contains(st);
+
+    private static readonly Lazy<HashSet<CardSubtype>> _printed = new(() =>
+    {
+        var set = new HashSet<CardSubtype>();
+        foreach (var e in new EmbeddedCardRepository().Search(null, implementedOnly: false, limit: int.MaxValue))
+            foreach (var face in e.TypeLine.Split(" // "))
+            {
+                var dash = face.IndexOf('—');
+                if (dash < 0) continue;
+                foreach (var sub in Subtypes(face[(dash + 1)..]))
+                    if (ToSubtype(sub) is { } st) set.Add(st);
+            }
+        return set;
+    });
+
     /// <summary>The <see cref="CardSubtype"/> for a creature type's printed name,
     /// or null when the enum has none (#4128).</summary>
     public static CardSubtype? ToSubtype(string name)

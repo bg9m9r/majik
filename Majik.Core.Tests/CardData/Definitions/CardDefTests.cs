@@ -561,8 +561,7 @@ public class CardDefTests
         cub.Name.Should().Be("Badgermole Cub");
         cub.BasePower.Should().Be(2);
         cub.BaseToughness.Should().Be(2);
-        // Printed type line is "Badger Mole", which has no CardSubtype enum
-        // value — so the built creature carries no subtypes (matches seed).
-        cub.Subtypes.Should().BeEmpty();
+        // Printed type line is "Badger Mole": two creature types (CR 205.3m).
+        cub.Subtypes.Should().BeEquivalentTo(new[] { CardSubtype.Badger, CardSubtype.Mole });
     }
 }

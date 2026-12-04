@@ -141,6 +141,22 @@ public class MutavaultTests
     }
 
     [Fact]
+    public void Compute_AfterActivate_HasBadgerAndMole_AndNoNonCreatureSubtype()
+    {
+        var effects = new ContinuousEffectsService();
+        var land = MutavaultFactory.Create(_alice, effects);
+        _alice.Zones.Battlefield.AddCard(land);
+        land.SetZone(ZoneType.Battlefield);
+        var activated = land.Abilities.Where(a => a.GetType() == typeof(ActivatedAbility)).Cast<ActivatedAbility>().Single();
+        activated.Resolve();
+
+        var subtypes = effects.Compute(land).Subtypes;
+        subtypes.Should().Contain(new[] { CardSubtype.Badger, CardSubtype.Mole, CardSubtype.Thrull, CardSubtype.Unicorn },
+            "every creature type, not a hand list (#4128)");
+        subtypes.Should().NotContain(new[] { CardSubtype.Gideon, CardSubtype.Siege, CardSubtype.Room });
+    }
+
+    [Fact]
     public void Compute_AfterActivate_AddsCreatureType_KeepsLand_AndGrantsEveryModelledCreatureSubtype()
     {
         var effects = new ContinuousEffectsService();

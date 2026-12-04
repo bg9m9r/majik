@@ -38,7 +38,7 @@ public class BadgermoleCubTests
 
         b.Name.Should().Be("Badgermole Cub");
         b.HasType(CardType.Creature).Should().BeTrue();
-        b.Subtypes.Should().BeEmpty("printed type \"Badger Mole\" has no CardSubtype enum value");
+        b.Subtypes.Should().BeEquivalentTo(new[] { CardSubtype.Badger, CardSubtype.Mole }, "printed type \"Badger Mole\" (CR 205.3m)");
         b.BasePower.Should().Be(2);
         b.BaseToughness.Should().Be(2);
         b.Owner.Should().BeSameAs(_alice);
