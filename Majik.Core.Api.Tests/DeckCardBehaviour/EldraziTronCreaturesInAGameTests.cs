@@ -241,26 +241,29 @@ public sealed class EldraziTronCreaturesInAGameTests
     [Validates("Thought-Knot Seer", 2)]
     public async Task ThoughtKnotSeer_LeavesTheBattlefield_TheTargetOpponentDrawsACard_AndTheExiledCardStaysExiled()
     {
-        // Dismember (paid with two Swamps and a Wastes) kills the 4/4. The printed text only has the opponent draw (CR 603.6c).
+        // The Seer's own enters trigger exiles Bob's Bolt; Dismember (one Wastes and four life) then kills the 4/4 (CR 603.6c).
         var t = LiveTable.Create(
-            new Seat(Hand: ["Dismember"], Battlefield: ["Wastes", "Swamp", "Swamp", "Thought-Knot Seer"]),
+            new Seat(Hand: ["Thought-Knot Seer", "Dismember"], Battlefield: Wastes(5)),
             new Seat(Hand: ["Lightning Bolt"], Library: ["Forest"]));
-        var seer = t.In(t.Alice, ZoneType.Battlefield, "Thought-Knot Seer");
+        var seer = t.In(t.Alice, ZoneType.Hand, "Thought-Knot Seer");
         var dismember = t.In(t.Alice, ZoneType.Hand, "Dismember");
-        var exiledByIt = t.In(t.Bob, ZoneType.Hand, "Lightning Bolt");
-        t.Bob.Zones.Hand.RemoveCard(exiledByIt);
-        t.Bob.Zones.Exile.AddCard(exiledByIt);
-        exiledByIt.SetZone(ZoneType.Exile);
+        var bolt = t.In(t.Bob, ZoneType.Hand, "Lightning Bolt");
         t.PreferTargets.Add(seer.InstanceId);
         t.PreferTargets.Add(t.Bob.Id);
-        var handBefore = -1;
+        var handAfterEnter = -1;
+        t.ManaAnswer = _ => seer.Zone != ZoneType.Battlefield
+            ? new ChooseManaCommand(Array.Empty<Guid>())
+            : new ChooseManaCommand([t.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().First(w => w.Name == "Wastes" && !w.IsTapped).InstanceId], [0, 1]);
 
-        await t.RunAsync(t.InMain(() => { handBefore = t.Bob.Zones.Hand.Count; return LiveTable.Cast(dismember); }));
+        await t.RunAsync(t.InMain(
+            () => LiveTable.Cast(seer),
+            () => { handAfterEnter = t.Bob.Zones.Hand.Count; return LiveTable.Cast(dismember); }));
 
         t.Problems.Should().BeEmpty();
+        handAfterEnter.Should().Be(0, "the enters trigger exiled the Bolt");
         seer.Zone.Should().Be(ZoneType.Graveyard);
-        t.Bob.Zones.Hand.Count.Should().Be(handBefore + 1, "its leaves-the-battlefield trigger: target opponent draws a card");
-        exiledByIt.Zone.Should().Be(ZoneType.Exile, "this printing's text does not return the exiled card");
+        t.Bob.Zones.Hand.Count.Should().Be(1, "its leaves-the-battlefield trigger: target opponent draws a card");
+        bolt.Zone.Should().Be(ZoneType.Exile, "this printing's text does not return the exiled card");
     }
 
     // ── Devourer of Destiny ─────────────────────────────────────────────
