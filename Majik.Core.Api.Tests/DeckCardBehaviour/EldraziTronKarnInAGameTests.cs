@@ -62,12 +62,16 @@ public sealed class EldraziTronKarnInAGameTests
     [Validates("Karn, the Great Creator", 1)]
     public async Task Karn_ItsControllersOwnArtifacts_AreUnaffected()
     {
+        // Karn is cast, so its static registers in the game (a starting-position Karn's would not).
         var t = LiveTable.Create(
-            new Seat(Battlefield: ["Karn, the Great Creator", "Expedition Map", .. Wastes(2)]), new Seat());
+            new Seat(Hand: ["Karn, the Great Creator"], Battlefield: ["Expedition Map", .. Wastes(6)]), new Seat());
+        var karn = t.In(t.Alice, ZoneType.Hand, "Karn, the Great Creator");
         var map = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Expedition Map");
         var ability = map.EffectiveAbilities.OfType<IActivatedAbility>().First(a => a is not IManaAbility);
         bool? offered = null;
-        await t.RunAsync(t.InMain(() => { offered = t.Prompts.Last().LegalActions?.ActivatableAbilities.Any(a => a.AbilityId == ability.Id); return null; }));
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(karn), () => { offered = t.Prompts.Last().LegalActions?.ActivatableAbilities.Any(a => a.AbilityId == ability.Id); return null; }));
+        t.Problems.Should().BeEmpty();
+        karn.Zone.Should().Be(ZoneType.Battlefield);
         offered.Should().BeTrue();
     }
 
