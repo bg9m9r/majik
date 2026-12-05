@@ -80,7 +80,10 @@ public static class CastingRestrictions
         // flat set of player IDs; cleared by the caller (or via Clear in
         // tests). Same lifecycle posture as the turn-scoped uncounterable
         // rider.
-        internal readonly HashSet<Guid> NoncreatureRestrictedPlayers = new();
+        // One entry per restriction, not per player: two sources with different
+        // durations (Ranger-Captain's "this turn", Hope of Ghirapur's "until
+        // your next turn", CR 611.2b) each lift only their own entry.
+        internal readonly List<Guid> NoncreatureRestrictedPlayers = new();
         // CR 601.3 — "noncreature spells with mana value N can't be cast" rail
         // (Sanctum Prelate: "Noncreature spells with mana value equal to the
         // chosen number can't be cast."). Stored as (token, manaValue) entries;
@@ -537,7 +540,8 @@ public static class CastingRestrictions
     /// sacrifice ability: "Your opponents can't cast noncreature spells
     /// this turn."). Cleared by the caller at end of turn via
     /// <see cref="ClearNoncreatureRestrictionForTurn"/> (or
-    /// <see cref="Clear"/> in tests). Idempotent.
+    /// <see cref="Clear"/> in tests). Each call adds one restriction, which
+    /// <see cref="RemoveNoncreatureSpellRestriction"/> lifts.
     /// </summary>
     public static void AddNoncreatureSpellRestrictionForTurn(Player player)
     {
@@ -558,8 +562,9 @@ public static class CastingRestrictions
         lock (store.Gate) return store.NoncreatureRestrictedPlayers.Contains(player.Id);
     }
 
-    /// <summary>Lift the noncreature-spell restriction on one player (Hope of Ghirapur: it ends when
-    /// its controller's next turn begins, CR 611.2b).</summary>
+    /// <summary>Lift one noncreature-spell restriction on one player (Hope of Ghirapur: it ends when
+    /// its controller's next turn begins, CR 611.2b; Ranger-Captain of Eos: at end of turn). Another
+    /// source's restriction on the same player stays.</summary>
     public static void RemoveNoncreatureSpellRestriction(Player player)
     {
         ArgumentNullException.ThrowIfNull(player);

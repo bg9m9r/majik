@@ -189,6 +189,7 @@ public static class RangerCaptainOfEosFactory
         // turn-scoped restriction against each opponent in
         // CastingRestrictions.
         // ----------------------------------------------------------------
+        var restricted = new List<Player>();
         var sacEffect = new Effect(
             $"{CardName}: sacrifice self, then opponents can't cast noncreature spells this turn",
             ctx =>
@@ -210,6 +211,7 @@ public static class RangerCaptainOfEosFactory
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     CastingRestrictions.AddNoncreatureSpellRestrictionForTurn(opp);
+                    lock (restricted) restricted.Add(opp);
                 }
 
                 return ValueTask.CompletedTask;
@@ -236,8 +238,15 @@ public static class RangerCaptainOfEosFactory
         // ----------------------------------------------------------------
         if (eventBus != null)
         {
+            // Lift only this card's restrictions: another source's on the same
+            // player may last longer (Hope of Ghirapur, until its controller's
+            // next turn, CR 611.2b).
             eventBus.Subscribe<TurnEndedEvent>(_ =>
-                CastingRestrictions.ClearNoncreatureRestrictionForTurn());
+            {
+                Player[] lift;
+                lock (restricted) { lift = restricted.ToArray(); restricted.Clear(); }
+                foreach (var p in lift) CastingRestrictions.RemoveNoncreatureSpellRestriction(p);
+            });
         }
 
         return card;
