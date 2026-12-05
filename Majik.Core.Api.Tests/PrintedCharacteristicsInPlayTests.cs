@@ -58,6 +58,9 @@ public sealed class PrintedCharacteristicsInPlayTests(ITestOutputHelper output)
             var frontWords = front.Split(" — ")[0].Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (!frontWords.Intersect(Types.Except(new[] { "Kindred" })).Any()) continue; // not a permanent card
             checkedCount++;
+            // Each card is put in play outside a game: what its statics register (a restriction on activated
+            // abilities) goes to a store of its own, not the process-wide one other tests read.
+            using var restrictions = Majik.Core.Rules.ActivatedAbilityRestrictions.PushScope();
             foreach (var (aspect, detail) in Compare(entity, front, frontWords, InPlay(name)))
             {
                 if (aspect == "unchecked") { UncheckedKeywords.Add(name); continue; }
