@@ -113,7 +113,7 @@ public sealed class EldraziTronKarnInAGameTests
 
     // ── +1 ──────────────────────────────────────────────────────────────
 
-    [Fact(Skip = "#4241 a noncreature artifact animated by an effect is not a creature in a real game (Karn's +1 targets it, nothing becomes a creature)")]
+    [Fact]
     [Validates("Karn, the Great Creator", 2)]
     public async Task Karn_PlusOne_TheTargetNoncreatureArtifact_BecomesAnArtifactCreature_WithPowerAndToughnessEqualToItsManaValue()
     {

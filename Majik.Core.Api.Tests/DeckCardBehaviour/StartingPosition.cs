@@ -64,6 +64,9 @@ internal static class StartingPosition
         if (to == ZoneType.Battlefield && card is Permanent permanent)
         {
             permanent.MarkEnteredBattlefield();
+            // A permanent that arrives during a game joins its layers as the zone places it (CR 613,
+            // Zone.JoinTheGamesLayers); a starting position is placed before the game's scope exists.
+            permanent.ActiveEffects ??= facade.ContinuousEffects;
             if (permanent is Creature creature) creature.ClearSummoningSickness();
             else permanent.HasSummoningSickness = false;
         }
