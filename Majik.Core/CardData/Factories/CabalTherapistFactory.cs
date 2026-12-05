@@ -158,16 +158,16 @@ public static class CabalTherapistFactory
                 var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 var controller = card.Controller ?? owner;
-                if (SacrificeChoice.Eligible(controller, p => p is Creature).Count == 0) return;
+                if (SacrificeChoice.Eligible(controller, SacrificeChoice.IsCreature).Count == 0) return;
                 if ((ctx.AgentFor(controller)) is null) return; // no decision-maker: "you may" declines.
 
                 await ReflexiveTrigger.WhenYouDoAsync(ctx, controller, may: true,
                     question: "Sacrifice a creature? When you do, name a nonland card; target player reveals their hand and discards all cards with that name (Cabal Therapist)",
                     intent: BotIntent.Discard,
-                    givesUp: () => SacrificeChoice.Eligible(controller, p => p is Creature),
+                    givesUp: () => SacrificeChoice.Eligible(controller, SacrificeChoice.IsCreature),
                     action: async () =>
                     {
-                        var sacrificed = await SacrificeChoice.ChooseAsync(ctx, controller, p => p is Creature,
+                        var sacrificed = await SacrificeChoice.ChooseAsync(ctx, controller, SacrificeChoice.IsCreature,
                             "Choose a creature to sacrifice (Cabal Therapist)").ConfigureAwait(false);
                         if (sacrificed is null) return false;
                         // CR 701.21 — the event-publishing overload so the

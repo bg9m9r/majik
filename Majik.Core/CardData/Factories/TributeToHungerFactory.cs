@@ -94,15 +94,15 @@ public static class TributeToHungerFactory
                             // they control, whoever owns it (the shared sacrifice
                             // choice; the first eligible one with no agent).
                             var pick = await SacrificeChoice.ChooseAsync(rc, opponent,
-                                c => c is Creature, "Choose a creature to sacrifice")
-                                .ConfigureAwait(false) as Creature;
+                                SacrificeChoice.IsCreature, "Choose a creature to sacrifice")
+                                .ConfigureAwait(false);
 
                             if (pick == null) return; // no creatures → no-op
 
                             // Capture toughness BEFORE sacrifice — the permanent
                             // will no longer be accessible as a battlefield object
                             // after the zone move (CR 701.16).
-                            var toughness = pick.Toughness;
+                            var toughness = pick.GetEffectiveToughness();
 
                             // CR 701.16 — sacrifice: bypasses Indestructible /
                             // regeneration (unlike "destroy").

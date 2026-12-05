@@ -148,7 +148,7 @@ public static class BrainGorgersFactory
                     // "a creature of their choice" — only creatures the
                     // prompted player controls on the battlefield are legal.
                     // CR 701.21a — every creature the player controls, whoever owns it.
-                    var creatures = SacrificeChoice.Eligible(player, c => c is Creature);
+                    var creatures = SacrificeChoice.Eligible(player, SacrificeChoice.IsCreature);
 
                     if (creatures.Count == 0) continue;
 
@@ -178,7 +178,7 @@ public static class BrainGorgersFactory
                     // The shared sacrifice choice validates the pick; a null
                     // answer falls back to the first eligible creature.
                     var pick = await SacrificeChoice.ChooseAsync(
-                        rc, player, c => c is Creature,
+                        rc, player, SacrificeChoice.IsCreature,
                         "Choose a creature to sacrifice").ConfigureAwait(false)
                         ?? creatures[0];
 

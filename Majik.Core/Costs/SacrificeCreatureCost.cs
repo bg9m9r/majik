@@ -40,7 +40,7 @@ public sealed class SacrificeCreatureCost : IAdditionalCost
     public bool CanPay(Player caster) =>
         ReferenceEquals(_target.Controller, caster)
         && _target.Zone == ZoneType.Battlefield
-        && _target.HasType(CardType.Creature);
+        && _target.IsEffectivelyCreature();
 
     public bool Pay(Player caster)
     {

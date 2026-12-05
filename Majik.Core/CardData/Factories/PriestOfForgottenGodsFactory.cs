@@ -231,7 +231,7 @@ public static class PriestOfForgottenGodsFactory
                             // CR 701.21a — every creature they control, whoever owns
                             // it. (Kept synchronous: the explicit sacrificeAgent
                             // test override drives the pick.)
-                            var creatures = SacrificeChoice.Eligible(p, c => c is Creature)
+                            var creatures = SacrificeChoice.Eligible(p, SacrificeChoice.IsCreature)
                                 .Cast<ICard>()
                                 .ToList();
                             if (creatures.Count == 0) continue;
@@ -252,7 +252,7 @@ public static class PriestOfForgottenGodsFactory
                                 // battlefield. Invalid → deterministic fallback.
                                 pick = (chosen != null
                                         && chosen.Zone == ZoneType.Battlefield
-                                        && chosen.HasType(CardType.Creature)
+                                        && CurrentTypes.IsCreature(chosen)
                                         && ReferenceEquals(chosen.Controller, p))
                                     ? chosen
                                     : creatures[0];

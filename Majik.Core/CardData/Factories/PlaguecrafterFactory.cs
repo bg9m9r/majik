@@ -168,7 +168,7 @@ public static class PlaguecrafterFactory
             // controls on the battlefield (CR 701.16 — "of their choice").
             // CR 701.21a — whoever owns them.
             var eligible = SacrificeChoice.Eligible(pl,
-                    c => c.HasType(CardType.Creature) || c.HasType(CardType.Planeswalker))
+                    SacrificeChoice.IsCreatureOrPlaneswalker)
                 .Cast<ICard>()
                 .ToList();
 
@@ -209,8 +209,8 @@ public static class PlaguecrafterFactory
             pick = (chosen != null
                     && chosen.Zone == ZoneType.Battlefield
                     && ReferenceEquals(chosen.Controller, player)
-                    && (chosen.HasType(CardType.Creature)
-                        || chosen.HasType(CardType.Planeswalker)))
+                    && (CurrentTypes.IsCreature(chosen)
+                        || CurrentTypes.IsPlaneswalkerOnBattlefield(chosen)))
                 ? chosen
                 : eligible[0];
         }

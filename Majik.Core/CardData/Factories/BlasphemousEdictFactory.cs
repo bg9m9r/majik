@@ -165,7 +165,7 @@ public static class BlasphemousEdictFactory
     private static bool SacrificeOneCreatureOfTheirChoice(Player player, IPlayerAgent? agent)
     {
         // CR 701.21a — every creature the player controls, whoever owns it.
-        var eligible = SacrificeChoice.Eligible(player, c => c.HasType(CardType.Creature))
+        var eligible = SacrificeChoice.Eligible(player, SacrificeChoice.IsCreature)
             .Cast<ICard>()
             .ToList();
         if (eligible.Count == 0) return false;
@@ -179,7 +179,7 @@ public static class BlasphemousEdictFactory
             pick = (chosen != null
                     && chosen.Zone == ZoneType.Battlefield
                     && ReferenceEquals(chosen.Controller, player)
-                    && chosen.HasType(CardType.Creature))
+                    && CurrentTypes.IsCreature(chosen))
                 ? chosen
                 : eligible[0];
         }
