@@ -678,7 +678,7 @@ public static class CardDefRuntime
             "target creature or player", 1, 1, Array.Empty<object>(), BotIntent.Burn,
             CandidateGatherer: ctx => ctx.AllPlayers
                 .SelectMany(p => p.Zones.Battlefield.GetCards())
-                .OfType<Creature>()
+                .Creatures()
                 .Cast<object>()
                 .Concat(ctx.AllPlayers.Cast<object>())
                 .ToList()),
@@ -709,10 +709,11 @@ public static class CardDefRuntime
             .Concat(ctx.AllPlayers.Cast<object>())
             .ToList();
 
-    private static IReadOnlyList<object> CreaturesWhere(GameContext ctx, Func<Creature, bool> filter) =>
+    // CR 205.1b / 613.1d — creatures by current type: an animated land is one (#4348).
+    private static IReadOnlyList<object> CreaturesWhere(GameContext ctx, Func<Permanent, bool> filter) =>
         ctx.AllPlayers
             .SelectMany(p => p.Zones.Battlefield.GetCards())
-            .OfType<Creature>()
+            .Creatures()
             .Where(filter)
             .Cast<object>()
             .ToList();

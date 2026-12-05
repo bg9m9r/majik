@@ -80,7 +80,8 @@ public static class PathToExileFactory
                 {
                     new Effect("Path to Exile: exile target creature + basic-land tutor", async ctx =>
                     {
-                        if (raw is not Creature target) return;
+                        // CR 205.1b / 613.1d — a creature by current type (#4348).
+                        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                         if (target.Zone != ZoneType.Battlefield) return; // illegal at resolution
 
                         // Snapshot controller BEFORE moving the creature — the

@@ -29,20 +29,26 @@ public static partial class TargetCandidateService
         return o => category(o) && MeetsCharacteristicRiders(o, description);
     }
 
+    // CR 205.1b / 613.1d — a target's types are its current ones: an animated
+    // land is still a legal "target creature" as the spell resolves, a
+    // permanent whose creature type was removed is not (#4348).
+    private static bool IsCreature(object o) => CurrentTypes.IsCreature(o);
+    private static bool IsPlaneswalker(object o) => o is Permanent p && p.IsEffectivePlaneswalker();
+
     private static Func<object, bool>? CategoryPredicate(string? description)
     {
         var cat = Classify(description);
         return cat switch
         {
             TargetCategory.None => null,
-            TargetCategory.AnyTarget => o => o is Creature || o is Planeswalker || o is Player,
-            TargetCategory.Creature => o => o is Creature,
-            TargetCategory.Planeswalker => o => o is Planeswalker,
+            TargetCategory.AnyTarget => o => IsCreature(o) || IsPlaneswalker(o) || o is Player,
+            TargetCategory.Creature => IsCreature,
+            TargetCategory.Planeswalker => IsPlaneswalker,
             TargetCategory.Player => o => o is Player,
             TargetCategory.Opponent => o => o is Player,
-            TargetCategory.CreatureOrPlayer => o => o is Creature || o is Player,
-            TargetCategory.CreatureOrPlaneswalker => o => o is Creature || o is Planeswalker,
-            TargetCategory.PlayerOrPlaneswalker => o => o is Player || o is Planeswalker,
+            TargetCategory.CreatureOrPlayer => o => IsCreature(o) || o is Player,
+            TargetCategory.CreatureOrPlaneswalker => o => IsCreature(o) || IsPlaneswalker(o),
+            TargetCategory.PlayerOrPlaneswalker => o => o is Player || IsPlaneswalker(o),
             TargetCategory.Permanent => o => o is Permanent,
             TargetCategory.NonlandPermanent => o => o is Permanent p && !p.HasType(CardType.Land),
             TargetCategory.Artifact => o => o is Permanent p && p.HasType(CardType.Artifact),

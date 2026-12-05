@@ -123,7 +123,7 @@ public static class ModularFactory
                 // CR 608.2b — the target must still be an artifact creature on
                 // the battlefield.
                 if (ctx.ChosenTargets.Count == 0 || ctx.ChosenTargets[0].Count == 0) return ValueTask.CompletedTask;
-                if (ctx.ChosenTargets[0][0] is not Creature target || !IsArtifactCreatureOnTheBattlefield(target, source))
+                if (ctx.ChosenTargets[0][0] is not Permanent target || !IsArtifactCreatureOnTheBattlefield(target, source))
                     return ValueTask.CompletedTask;
 
                 // CR 121.2 — the counters are still recorded on the card in the
@@ -153,7 +153,7 @@ public static class ModularFactory
                     Intent: BotIntent.Buff,
                     CandidateGatherer: g => g.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures() // CR 205.1b / 613.1d — by current type (#4348)
                         .Where(c => IsArtifactCreatureOnTheBattlefield(c, source))
                         .Cast<object>()
                         .ToList()),
@@ -180,7 +180,7 @@ public static class ModularFactory
         card.Counters.Add(CounterType.PlusOnePlusOne, n);
     }
 
-    private static bool IsArtifactCreatureOnTheBattlefield(Creature c, Permanent self) =>
+    private static bool IsArtifactCreatureOnTheBattlefield(Permanent c, Permanent self) =>
         !ReferenceEquals(c, self)
         && c.Zone == ZoneType.Battlefield
         && c.IsEffectivelyCreature()

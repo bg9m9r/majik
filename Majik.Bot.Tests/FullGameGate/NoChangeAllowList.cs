@@ -46,6 +46,7 @@ public static class NoChangeAllowList
         ["NoChange|Cast|Force of Negation"] = Defect(3553, "the spell template binds 'target spell' for 'target noncreature spell', so the bot aims it at a creature spell and the effect does nothing (the factory definition is unused, #3617)"),
         ["NoChange|Cast|Inquisition of Kozilek"] = Undiagnosed(),
         ["NoChange|Cast|Kozilek's Command"] = Defect(3899, "X too small for the modes and targets the bot chooses, so they do nothing; to diagnose"),
+        ["NoChange|Cast|Legion Leadership"] = Defect(4352, "the target pool now offers an animated manland as a creature (CR 205.1b, 613.1d; #4348), but the power-doubling effect resolves only on the Creature class, so it does nothing"),
         ["NoChange|Cast|March of Otherworldly Light"] = Defect(3899, "X chosen below the target's mana value, so it does nothing on resolution (CR 608.2b)"),
         ["NoChange|Cast|March of Reckless Joy"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
         ["NoChange|Cast|Nourishing Shoal"] = Undiagnosed(),
