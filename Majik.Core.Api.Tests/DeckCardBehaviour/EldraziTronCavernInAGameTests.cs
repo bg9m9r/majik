@@ -9,15 +9,12 @@ using Xunit;
 namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 
 /// <summary>
-/// #4367 — Cavern of Souls in the Eldrazi Tron deck, which names Eldrazi. Lines 1 and 3 depend on the
-/// "as this enters, choose a creature type" prompt, which Cavern of Souls does not raise in a real game
-/// yet (#4160); the tests that need it are skipped with that item.
+/// #4367 — Cavern of Souls in the Eldrazi Tron deck, which names Eldrazi. Lines 1 and 3 use the
+/// "as this enters, choose a creature type" prompt (#4160).
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 public sealed class EldraziTronCavernInAGameTests
 {
-    private const string Blocked = "#4160: Cavern of Souls asks for no creature type in a real game";
-
     private static GameCommand? ChooseEldrazi(PromptDto p)
     {
         if (p.Label?.Contains("creature type", StringComparison.OrdinalIgnoreCase) != true) return null;
@@ -29,7 +26,7 @@ public sealed class EldraziTronCavernInAGameTests
         t.Facade.GetStateFor(t.Alice.Id)!.Players.SelectMany(p => p.Battlefield.Cards)
             .SingleOrDefault(c => c.Name == "Cavern of Souls")?.ChosenCreatureType;
 
-    [Fact(Skip = Blocked)]
+    [Fact]
     [Validates("Cavern of Souls", 1)]
     public async Task Cavern_AsItEnters_ThePersonChoosesACreatureType_AndItIsPublic()
     {
@@ -69,17 +66,20 @@ public sealed class EldraziTronCavernInAGameTests
         var rejection = t.In(t.Bob, ZoneType.Hand, "Ceremonious Rejection");
         t.ChoiceAnswer = ChooseEldrazi;
         var wastes = t.Alice.Zones.Battlefield.GetCards().Where(c => c.Name == "Wastes").Select(c => c.InstanceId).ToList();
-        // Matter Reshaper {2}{C}: the {C} is paid by a Wastes, the {2} by Cavern's mana or by two more Wastes.
-        t.ManaAnswer = p => p.PlayerId != t.Alice.Id ? null : new ChooseManaCommand(payWithCavern
-            ? [t.In(t.Alice, ZoneType.Battlefield, "Cavern of Souls").InstanceId, wastes[0], wastes[1]]
-            : wastes);
+        // Matter Reshaper {2}{C}: the {C} is paid by a Wastes, the {2} by Cavern's mana and a Wastes, or by
+        // three Wastes. Cavern's restricted mana is made first (CR 605.3a), so the colored ability is the one
+        // used: a payment that names Cavern as a source taps its {C} ability (#4384).
+        t.ManaAnswer = p => p.PlayerId != t.Alice.Id ? null : new ChooseManaCommand(payWithCavern ? [wastes[0], wastes[1]] : wastes);
         await t.RunAsync(
-            t.InMain(() => new PlayLandCommand(cavern.InstanceId), () => LiveTable.Cast(reshaper)),
+            payWithCavern
+                ? t.InMain(() => new PlayLandCommand(cavern.InstanceId),
+                    () => new ActivateManaAbilityCommand(cavern.InstanceId, "B"), () => LiveTable.Cast(reshaper))
+                : t.InMain(() => new PlayLandCommand(cavern.InstanceId), () => LiveTable.Cast(reshaper)),
             p => t.AliceTurn && t.StackCount == 1 && rejection.Zone == ZoneType.Hand ? LiveTable.Cast(rejection) : null);
         return (t, reshaper);
     }
 
-    [Fact(Skip = Blocked)]
+    [Fact]
     [Validates("Cavern of Souls", 3)]
     public async Task Cavern_NamingEldrazi_ItsManaPaysAnEldraziCreatureSpell_WhichCannotBeCountered()
     {
@@ -98,7 +98,7 @@ public sealed class EldraziTronCavernInAGameTests
         reshaper.Zone.Should().Be(ZoneType.Graveyard, "a colorless spell paid with Wastes is countered by Ceremonious Rejection");
     }
 
-    [Fact(Skip = Blocked)]
+    [Fact]
     [Validates("Cavern of Souls", 3)]
     public async Task Cavern_NamingEldrazi_ItsColoredManaDoesNotPayACreatureSpellOfAnotherType()
     {
