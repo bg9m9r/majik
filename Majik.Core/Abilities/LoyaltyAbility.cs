@@ -189,6 +189,10 @@ public sealed class LoyaltyAbility : IAbility
     public bool CanActivate()
     {
         if (Source.LoyaltyAbilityActivatedThisTurn) return false;
+        // CR 606.3, 602.5 — a loyalty ability is an activated ability: a static
+        // that says its planeswalker's activated abilities can't be activated
+        // (Pithing Needle, Karn, Cursed Totem) stops it.
+        if (Majik.Core.Rules.ActivatedAbilityRestrictions.IsLoyaltyAbilityRestricted(this)) return false;
         // CR 606.3 — read the EFFECTIVE loyalty (Planeswalker.Loyalty for a
         // real planeswalker; the transient body for a flipped creature-front
         // DFC). No loyalty body at all → cannot activate a loyalty ability.

@@ -49,6 +49,10 @@ internal static class StartingPosition
     public static ICard Put(GameFacade facade, Player p, ICard card, ZoneType to)
     {
         using var clock = LogicalClockScope.Push(ClockFor(facade));
+        // A permanent placed before the game runs registers its static restrictions outside the game's
+        // scope, i.e. in the process-wide fallback store, where they would outlive this table and stop
+        // other tests' abilities (Karn, Cursed Totem: CR 605.1a). They go to a store nothing reads.
+        using var restrictions = Majik.Core.Rules.ActivatedAbilityRestrictions.PushScope();
         if (to == ZoneType.Battlefield) card.SetController(p);
         // Placed, not moved: in a live game a plain add would be a move the
         // zone service replaces and announces (#3929, Zones.Zone). A placement
