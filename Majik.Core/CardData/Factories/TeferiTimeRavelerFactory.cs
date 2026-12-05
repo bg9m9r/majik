@@ -122,7 +122,6 @@ public static class TeferiTimeRavelerFactory
         IEventBus? eventBus)
     {
         ArgumentNullException.ThrowIfNull(owner);
-        _ = effects; // reserved for future layer-effects
 
         var teferi = new Planeswalker(
             name: CardName,
@@ -145,9 +144,18 @@ public static class TeferiTimeRavelerFactory
             lifecycle.Attach();
         }
 
-        // -- +1: cast sorceries as flash until your next turn. v1: no-op
-        //    body (no controller-keyed cast-as-flash primitive yet).
-        teferi.AddAbility(new LoyaltyAbility(teferi, +1, () => { /* deferred */ }));
+        // -- +1: "Until your next turn, you may cast sorcery spells as though
+        //    they had flash." (CR 702.8d-style permission, CR 611.2b duration):
+        //    a flash grant for the controller's sorcery cards, lifted when the
+        //    controller's next turn begins (UntilNextTurnOf).
+        teferi.AddAbility(new LoyaltyAbility(teferi, +1, (ResolutionContext rc) =>
+        {
+            if (ResolvingGame.Effects(rc, effects) is not { } game) return;
+            var me = teferi.Controller ?? owner;
+            var token = new object();
+            Majik.Core.Rules.FlashGrantRegistry.AddGrant(token, c => ReferenceEquals(c.Owner, me) && c.HasType(CardType.Sorcery));
+            game.Register(new UntilNextTurnTeardownEffect(() => Majik.Core.Rules.FlashGrantRegistry.RemoveGrant(token)).UntilNextTurnOf(me));
+        }));
 
         // -- -3: Return target artifact/creature/enchantment to its
         //    owner's hand; draw a card.

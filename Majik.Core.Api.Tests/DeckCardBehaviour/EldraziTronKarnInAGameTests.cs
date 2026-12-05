@@ -148,21 +148,31 @@ public sealed class EldraziTronKarnInAGameTests
         stone.HasType(CardType.Creature).Should().BeFalse("no target was chosen");
     }
 
-    [Fact(Skip = "#4371 Karn, the Great Creator's +1 lasts to end of turn, not until its controller's next turn")]
+    [Fact]
     [Validates("Karn, the Great Creator", 2)]
-    public async Task Karn_PlusOne_TheArtifactStaysACreature_ThroughTheOpponentsTurn()
+    public async Task Karn_PlusOne_TheArtifactStaysACreature_ThroughTheOpponentsTurn_AndIsNotOneOnKarnsControllersNextTurn()
     {
         var t = LiveTable.Create(new Seat(Battlefield: ["Karn, the Great Creator", "Mind Stone"]), new Seat());
         var karn = (Planeswalker)t.In(t.Alice, ZoneType.Battlefield, "Karn, the Great Creator");
         var stone = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Mind Stone");
         t.PreferTargets.Add(stone.InstanceId);
-        bool? duringBobsTurn = null;
+        bool? duringBobsTurn = null, atAlicesNextTurn = null;
+        (int, int)? bobsTurnPt = null;
         await t.RunAsync(t.InMain(() => Loyalty(karn, 1)), p =>
         {
-            if (duringBobsTurn is null && !t.AliceTurn && t.IsMain && t.StackCount == 0) duringBobsTurn = stone.HasType(CardType.Creature);
+            if (duringBobsTurn is null && !t.AliceTurn && t.IsMain && t.StackCount == 0)
+            {
+                duringBobsTurn = stone.IsEffectivelyCreature();
+                bobsTurnPt = (stone.GetEffectivePower(), stone.GetEffectiveToughness());
+            }
+            else if (duringBobsTurn is not null && atAlicesNextTurn is null && t.AliceTurn && t.IsMain && t.StackCount == 0)
+                atAlicesNextTurn = stone.IsEffectivelyCreature();
             return null;
-        }, maxTurns: 2);
-        duringBobsTurn.Should().BeTrue("\"until your next turn\": it is still an artifact creature during Bob's turn");
+        }, maxTurns: 3);
+        t.Problems.Should().BeEmpty();
+        duringBobsTurn.Should().BeTrue("\"until your next turn\" (CR 611.2b): it is still an artifact creature during Bob's turn, after the cleanup step");
+        bobsTurnPt.Should().Be((2, 2));
+        atAlicesNextTurn.Should().BeFalse("it is a noncreature artifact again when Karn's controller's next turn begins");
     }
 
     // ── -2 ──────────────────────────────────────────────────────────────

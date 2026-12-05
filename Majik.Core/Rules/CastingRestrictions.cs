@@ -558,6 +558,15 @@ public static class CastingRestrictions
         lock (store.Gate) return store.NoncreatureRestrictedPlayers.Contains(player.Id);
     }
 
+    /// <summary>Lift the noncreature-spell restriction on one player (Hope of Ghirapur: it ends when
+    /// its controller's next turn begins, CR 611.2b).</summary>
+    public static void RemoveNoncreatureSpellRestriction(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        var store = Current;
+        lock (store.Gate) store.NoncreatureRestrictedPlayers.Remove(player.Id);
+    }
+
     /// <summary>
     /// Clear the turn-scoped noncreature-spell restriction set. Called at
     /// end of turn / cleanup; tests may also call this directly via

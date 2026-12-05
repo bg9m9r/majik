@@ -42,10 +42,10 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="KarnAnimatedShimPTEffect"/> when the target is not a
 ///   <see cref="Creature"/> C# instance) carrying P/T = target's mana
 ///   value at resolution time (CR 613.7b / 208.1 — once stamped, later
-///   cost-modifications don't shift it). Both effects flagged
-///   <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/>; "until your
-///   next turn" is approximated as EOT (see
-///   <see cref="KarnAnimateArtifactEffect"/> for the v1 rationale).
+///   cost-modifications don't shift it). Both effects last
+///   "until your next turn" (CR 611.2b): <see cref="ContinuousEffect.UntilNextTurnOf"/>
+///   names Karn's controller, so they survive the opponent's turn and end when
+///   that player's next turn begins.
 /// - <b>-2 wishboard</b>: accepts a
 ///   <c>Func&lt;Player, ICard?&gt;</c> selector — typically returns an
 ///   artifact card from the sideboard ("outside the game") or a face-up
@@ -64,11 +64,6 @@ namespace Majik.Core.CardData.Factories;
 ///   auto-wiring only covers the sideboard half.
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>"Until your next turn" precise duration</b>: collapsed to
-///   end-of-turn because no controller-keyed duration primitive exists.
-///   Observationally equivalent for combat math on Karn's turn; differs
-///   on opposing turns immediately following Karn's, where the printed
-///   ability would still hold until Karn's NEXT untap step.
 /// - <b>Targeting prompt</b>: <see cref="LoyaltyAbility"/> does not yet
 ///   declare <see cref="Majik.Core.Targeting.TargetRequest"/>s. +1
 ///   auto-picks the first matching artifact deterministically.
@@ -163,7 +158,8 @@ public static class KarnTheGreatCreatorFactory
             var mv = target.ManaCostValue.TotalValue;
 
             // Layer 4 type-add — chars.Types gains Creature for the duration.
-            layers.Register(new KarnAnimateArtifactEffect(target));
+            // CR 611.2b: "until your next turn", not end of turn.
+            layers.Register(new KarnAnimateArtifactEffect(target).UntilNextTurnOf(karn.Controller ?? owner));
 
             // Layer 7b base-P/T set — applies fully when target is a
             // Creature C# instance; otherwise the effect is registered
@@ -171,11 +167,11 @@ public static class KarnTheGreatCreatorFactory
             // KarnAnimateArtifactEffect xmldoc.
             if (target is Permanent targetCreature && targetCreature.IsEffectivelyCreature())
             {
-                layers.Register(new BecomesPTEffect(targetCreature, mv, mv));
+                layers.Register(new BecomesPTEffect(targetCreature, mv, mv).UntilNextTurnOf(karn.Controller ?? owner));
             }
             else
             {
-                layers.Register(new KarnAnimatedShimPTEffect(target, mv, mv));
+                layers.Register(new KarnAnimatedShimPTEffect(target, mv, mv).UntilNextTurnOf(karn.Controller ?? owner));
             }
         },
             () => PickAnimateTarget(battlefieldResolver) is { } p ? new object[] { p } : null));
