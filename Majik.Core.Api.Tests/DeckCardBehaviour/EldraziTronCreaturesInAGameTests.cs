@@ -182,7 +182,7 @@ public sealed class EldraziTronCreaturesInAGameTests
 
     // ── Thought-Knot Seer ───────────────────────────────────────────────
 
-    [Fact(Skip = "#3795 Thought-Knot Seer: hand not revealed, caster does not choose")]
+    [Fact]
     [Validates("Thought-Knot Seer", 1)]
     public async Task ThoughtKnotSeer_Enters_TheOpponentRevealsTheirHand_AndThePersonChoosesANonlandCardToExile()
     {
