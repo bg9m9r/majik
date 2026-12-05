@@ -45,6 +45,21 @@ public static class CursedTotemFactory
     public static Artifact Create(Player owner) =>
         Create(owner, eventBus: null);
 
+
+    /// <summary>
+    /// Build the card for a live game: its static is registered with the
+    /// game while the card is on the battlefield (CR 604.2) and undone when
+    /// it leaves, including mana abilities where the text has no exemption
+    /// (CR 605.1a).
+    /// </summary>
+    public static Artifact Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var card = Create(ctx.Owner, eventBus: null);
+        ctx.WhileOnBattlefield(card, () => CursedTotemStaticEffect.Register(card));
+        return card;
+    }
+
     /// <summary>
     /// Construct a Cursed Totem whose printed static is wired against
     /// <paramref name="eventBus"/>.
@@ -52,7 +67,7 @@ public static class CursedTotemFactory
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="eventBus">Event bus for ETB/LTB tracking. May be
     /// null — the lifecycle will still sync once on Attach.</param>
-    public static Artifact Create(Player owner, IEventBus? eventBus)
+    internal static Artifact Create(Player owner, IEventBus? eventBus)
     {
         ArgumentNullException.ThrowIfNull(owner);
 

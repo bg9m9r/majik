@@ -45,7 +45,7 @@ public sealed class EldraziTronSideboardArtifactsInAGameTests
 
     // ── Cursed Totem ────────────────────────────────────────────────────
 
-    [Fact(Skip = "#3844 Cursed Totem does not stop creatures' activated abilities (Walking Ballista can still be activated)")]
+    [Fact]
     [Validates("Cursed Totem", 1)]
     public async Task CursedTotem_StopsACreaturesActivatedAbility_OfEitherPlayer()
     {
@@ -77,7 +77,7 @@ public sealed class EldraziTronSideboardArtifactsInAGameTests
         after.Should().BeTrue("an artifact that is not a creature is unaffected");
     }
 
-    [Fact(Skip = "#3761 Cursed Totem does not stop creatures' mana abilities (CR 605.1a)")]
+    [Fact]
     [Validates("Cursed Totem", 1)]
     public async Task CursedTotem_StopsACreaturesManaAbility()
     {
