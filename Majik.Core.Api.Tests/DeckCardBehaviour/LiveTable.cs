@@ -59,6 +59,10 @@ public sealed class LiveTable
     /// leaves the default answer.</summary>
     public Func<PromptDto, GameCommand?>? ChoiceAnswer { get; set; }
 
+    /// <summary>#3795 — answers a reveal-and-choose prompt before the default
+    /// (the first eligible card); null falls through.</summary>
+    public Func<PromptDto, GameCommand?>? RevealAnswer { get; set; }
+
     /// <summary>#4125 — answers a divide-damage prompt (a spell's or a
     /// combat division) before the default; null falls through.</summary>
     public Func<PromptDto, GameCommand?>? DivisionAnswer { get; set; }
@@ -74,10 +78,6 @@ public sealed class LiveTable
 
     /// <summary>Choose no target at a target prompt ("up to one"); off by default.</summary>
     public bool DeclineTargets { get; set; }
-
-    /// <summary>#3795 — answers a reveal-and-choose prompt before the default
-    /// (the first eligible card); null falls through.</summary>
-    public Func<PromptDto, GameCommand?>? RevealAnswer { get; set; }
 
     /// <summary>The answer to a yes/no ("you may") prompt; yes by default.</summary>
     public bool YesNoAnswer { get; set; } = true;
