@@ -4,6 +4,7 @@ using Majik.Core.Api.Dtos;
 using Majik.Core.Api.Tests.DeckCardBehaviour;
 using Majik.Core.Cards;
 using Majik.Core.Zones;
+using Majik.Core.Api.Tests.DeckValidation;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -57,6 +58,7 @@ public sealed class ResolutionPaymentChoicesInAGameTests
     // Reality Smasher: "Whenever this creature becomes the target of a spell
     // an opponent controls, counter that spell unless its controller discards
     // a card."
+    [Validates("Reality Smasher", 2)]
     [Fact]
     public async Task RealitySmasher_Paid_AsksWhichCard_AndDiscardsTheChosenOne()
     {
@@ -69,6 +71,7 @@ public sealed class ResolutionPaymentChoicesInAGameTests
         o.DamageOnTarget.Should().Be(2, "the cost was paid, so Shock resolved");
     }
 
+    [Validates("Reality Smasher", 2)]
     [Fact]
     public async Task RealitySmasher_Declined_CountersTheSpell_AndNothingIsDiscarded()
     {
@@ -79,6 +82,7 @@ public sealed class ResolutionPaymentChoicesInAGameTests
         o.DamageOnTarget.Should().Be(0, "Shock was countered");
     }
 
+    [Validates("Reality Smasher", 2)]
     [Fact]
     public async Task RealitySmasher_CancelAtTheCardPrompt_IsNotPaid_AndTheSpellIsCountered()
     {

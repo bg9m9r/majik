@@ -3,6 +3,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Api.Commands;
 using Majik.Core.Cards;
 using Majik.Core.Zones;
+using Majik.Core.Api.Tests.DeckValidation;
 using Xunit;
 
 namespace Majik.Core.Api.Tests.DeckCardBehaviour;
@@ -18,6 +19,7 @@ public sealed class ExpeditionMapInAGameTests
 {
     private static readonly string[] None = Array.Empty<string>();
 
+    [Validates("Expedition Map", 1)]
     [Fact]
     public async Task WithOneOtherLand_TheAbilityIsNotOffered()
     {
@@ -33,6 +35,7 @@ public sealed class ExpeditionMapInAGameTests
         map.Zone.Should().Be(ZoneType.Battlefield);
     }
 
+    [Validates("Expedition Map", 1)]
     [Fact]
     public async Task WithTwoOtherLands_TheAbilityIsOffered_AndFindsALand()
     {

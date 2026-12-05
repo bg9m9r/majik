@@ -368,7 +368,8 @@ public sealed class LiveTable
             return new ChoiceCommand(view.Kind, ordered.Take(n).ToList());
         }
         if (Expects(nameof(ChooseLibraryPickCommand)))
-            return new ChooseLibraryPickCommand((p.Candidates ?? p.LibraryView ?? Array.Empty<CardSnapshotDto>()).FirstOrDefault()?.InstanceId);
+            return new ChooseLibraryPickCommand((p.Candidates ?? p.LibraryView ?? Array.Empty<CardSnapshotDto>())
+                .OrderBy(c => PreferTargets.Contains(c.InstanceId) ? 0 : 1).FirstOrDefault()?.InstanceId);
         if (Expects(nameof(ChooseFromRevealedCommand)))
             return new ChooseFromRevealedCommand(p.RevealView?.EligibleInstanceIds.FirstOrDefault() is { } rid && rid != Guid.Empty ? rid : null);
         if (Expects(nameof(ChooseScryCommand)))

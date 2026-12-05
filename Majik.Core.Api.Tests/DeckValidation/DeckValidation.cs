@@ -17,7 +17,7 @@ namespace Majik.Core.Api.Tests.DeckValidation;
 public static class DeckValidation
 {
     /// <summary>The validated decks (names as in <see cref="BotDeckCatalog"/>).</summary>
-    public static readonly string[] Decks = { "Burn", "Yawg" };
+    public static readonly string[] Decks = { "Burn", "Yawg", "EldraziTron" };
 
     /// <summary>The printed lines of cards whose card data has no Oracle text
     /// (783 of the 784 multi-faced cards in the seed, #3537), one entry per line,

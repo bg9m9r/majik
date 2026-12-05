@@ -50,6 +50,11 @@ public sealed class CharacteristicsInAGameTests
     /// They are not claimed (#4334).</summary>
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
+        ["All Is Dust"] = "#4368 cannot be cast: it is on UnsupportedSpells",
+        ["Ceremonious Rejection"] = "#4374 the proof casts with an empty stack; a counterspell has no target",
+        ["Urza's Mine"] = "#4373 the snapshot shows the subtype \"Urzas\", not \"Urza's\"",
+        ["Urza's Power Plant"] = "#4373 the snapshot shows the subtype \"Urzas\", not \"Urza's\"",
+        ["Urza's Tower"] = "#4373 the snapshot shows the subtype \"Urzas\", not \"Urza's\"",
     };
 
     private static readonly EmbeddedCardRepository Repo = new();
@@ -93,9 +98,13 @@ public sealed class CharacteristicsInAGameTests
         else
         {
             await CastForExactlyItsCost(printed);
-            await NotCastable(printed, OneShort(printed), "one mana short");
-            if (WrongColour(printed) is { } wrong)
-                await NotCastable(printed, wrong, "the right amount in the wrong colour");
+            // A Phyrexian pip may be paid with 2 life instead of mana (CR 107.4f): a cost with one is castable a mana short.
+            if (!(printed.ManaCost ?? "").Contains("/P", StringComparison.Ordinal))
+            {
+                await NotCastable(printed, OneShort(printed), "one mana short");
+                if (WrongColour(printed) is { } wrong)
+                    await NotCastable(printed, wrong, "the right amount in the wrong colour");
+            }
         }
         if (printed.Supertypes.Contains("Legendary"))
             await LegendRuleLeavesOne(printed);
@@ -262,7 +271,7 @@ public sealed class CharacteristicsInAGameTests
     {
         var t = LiveTable.Create(new Seat(Hand: new[] { printed.Name, "Wastes" }), new Seat());
         var land = t.In(t.Alice, ZoneType.Hand, printed.Name);
-        var second = t.Alice.Zones.Hand.GetCards().First(c => c.Name == "Wastes");
+        var second = t.Alice.Zones.Hand.GetCards().First(c => c.Name == "Wastes" && c.InstanceId != land.InstanceId);
         bool? playable = null, castable = null, secondPlayable = null;
         var step = 0;
 
