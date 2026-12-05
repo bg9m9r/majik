@@ -108,6 +108,7 @@ public static class PriorityLegalActions
         var lands = new List<Guid>();
         var casts = new List<Guid>();
         var abilities = new List<AbilityRefDto>();
+        var unavailable = new List<UnavailableAbilityDto>();
 
         // CR 305.1 / 305.2 — land plays.
         if (sorceryWindow && ctx.LandPlayAvailable)
@@ -171,7 +172,7 @@ public static class PriorityLegalActions
                 var controller = permanent.Controller ?? permanent.Owner;
                 if (!ReferenceEquals(controller, self)) continue;
                 var list = Guard<IReadOnlyList<IAbility>>(permanent, "abilities", () => permanent.Abilities.ToList(), fallback: Array.Empty<IAbility>());
-                CollectAbilities(permanent, list, self, ctx, sorceryWindow, sources, abilities);
+                CollectAbilities(permanent, list, self, ctx, sorceryWindow, sources, abilities, unavailable);
             }
         }
 
@@ -192,7 +193,7 @@ public static class PriorityLegalActions
             }
         }
 
-        return (new LegalActionsDto(lands, casts, abilities, castOptions.Select(o => o.ToDto()).ToList()), castOptions);
+        return (new LegalActionsDto(lands, casts, abilities, castOptions.Select(o => o.ToDto()).ToList(), unavailable), castOptions);
     }
 
     /// <summary>#4156 — CR 305.1: a land the engine does not implement is not
@@ -226,7 +227,7 @@ public static class PriorityLegalActions
 
     private static void CollectAbilities(
         Permanent permanent, IEnumerable<IAbility> abilities, Player self, GameContext ctx, bool sorceryWindow,
-        IReadOnlyList<ManaSource> sources, List<AbilityRefDto> into)
+        IReadOnlyList<ManaSource> sources, List<AbilityRefDto> into, List<UnavailableAbilityDto> unavailable)
     {
         var manaListed = false;
         foreach (var ability in abilities)
@@ -257,18 +258,77 @@ public static class PriorityLegalActions
                     {
                         into.Add(new AbilityRefDto(permanent.InstanceId, loyalty.Id, LoyaltyKind));
                     }
+                    else
+                    {
+                        unavailable.Add(new UnavailableAbilityDto(permanent.InstanceId, loyalty.Id, LoyaltyKind,
+                            WhyNotLoyalty(loyalty, ctx, sorceryWindow)));
+                    }
                     break;
                 case IActivatedAbility activated:
                     // CR 113.6 — an ability that works from the hand or a
                     // graveyard is not activated from the battlefield.
-                    if (!ActivationZone.IsOffBattlefield(activated)
-                        && IsActivatable(activated, permanent, self, ctx, sorceryWindow, sources))
+                    if (ActivationZone.IsOffBattlefield(activated)) break;
+                    if (IsActivatable(activated, permanent, self, ctx, sorceryWindow, sources))
                     {
                         into.Add(new AbilityRefDto(permanent.InstanceId, activated.Id, ActivatedKind));
+                    }
+                    else
+                    {
+                        unavailable.Add(new UnavailableAbilityDto(permanent.InstanceId, activated.Id, ActivatedKind,
+                            WhyNotActivatable(activated, permanent, self, ctx, sorceryWindow, sources)));
                     }
                     break;
             }
         }
+    }
+
+    /// <summary>bg9m9r/majik.client#114 — why a loyalty ability is not offered,
+    /// in the order <see cref="CollectAbilities"/> checks it (display only).</summary>
+    private static string WhyNotLoyalty(LoyaltyAbility loyalty, GameContext ctx, bool sorceryWindow)
+    {
+        // CR 606.3 — once per turn, at sorcery speed. On another player's turn the
+        // timing is the reason (the once-per-turn mark is cleared at its controller's turn).
+        if (!sorceryWindow && !ReferenceEquals(ctx.ActivePlayer, ctx.Self)) return "Only as a sorcery";
+        if (loyalty.Source.LoyaltyAbilityActivatedThisTurn) return "Loyalty ability already used this turn";
+        if (!sorceryWindow) return "Only as a sorcery";
+        // CR 606.5 — a negative cost can't be paid with too little loyalty.
+        if (!loyalty.CanActivate()) return "Not enough loyalty";
+        if (!Targeting.TargetFeasibility.HasLegalTargets(loyalty.TargetRequests, ctx)) return "No legal targets";
+        return CantNow;
+    }
+
+    private const string CantNow = "Can't activate now";
+
+    /// <summary>bg9m9r/majik.client#114 — why an activated ability of a permanent
+    /// is not offered, from the same gates <see cref="IsActivatable"/> applies
+    /// (display only; the first gate that fails names the reason).</summary>
+    private static string WhyNotActivatable(
+        IActivatedAbility ability, Permanent source, Player self, GameContext ctx, bool sorceryWindow,
+        IReadOnlyList<ManaSource> sources)
+    {
+        // CR 602.5c — a named suppressor (Pithing Needle).
+        if (ActivatedAbilityRestrictions.IsActivatedAbilityRestricted(ability)) return "Its abilities can't be activated";
+        // CR 602.5b — "Activate only if ...".
+        if (!ability.CanActivateNow() || (ability is ActivatedAbility concrete && !concrete.CanActivateNow(ctx)))
+            return "Its condition isn't met";
+        // CR 307.5 — "Activate only as a sorcery".
+        if (ability.IsSorcerySpeed && !sorceryWindow) return "Only as a sorcery";
+        if (!Validator.ValidateAction(new ActivateAbilityAction(ability, self, sorceryWindow)).IsValid) return CantNow;
+        // CR 302.6 — a {T} cost: the source is tapped, or a creature with summoning sickness.
+        if (ability.Costs.Any(c => c is AdditionalCost { CostType: AdditionalCostType.Tap } tap && !tap.CanPay(self)))
+            return source.IsTapped ? "Tapped" : "Summoning sick";
+        if (!CanPayActivationCosts(ability, source, self, sources))
+        {
+            var spend = ManaSpendContext.ForAbilityCost(source);
+            var nonMana = ActivationMana.ManaPart(ability.Costs, self, source) is null
+                ? ability.Costs
+                : ActivationMana.NonMana(ability.Costs);
+            return new CostPayment().CanPayCosts(self, nonMana, spend) ? "Not enough mana" : "Can't pay the cost";
+        }
+        // CR 602.2b — the ability needs targets and none are legal.
+        if (ability is ActivatedAbility withTargets && !Targeting.TargetFeasibility.HasLegalTargets(withTargets.TargetRequests, ctx))
+            return "No legal targets";
+        return CantNow;
     }
 
     private static bool SafeCanActivate(IManaAbility mana)

@@ -2647,6 +2647,15 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "unavailableAbilities": {
+            "items": {
+              "$ref": "#/components/schemas/UnavailableAbilityDto"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
           }
         },
         "required": [
@@ -4275,6 +4284,31 @@
         "required": [
           "playerId",
           "turn"
+        ],
+        "type": "object"
+      },
+      "UnavailableAbilityDto": {
+        "properties": {
+          "abilityId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "permanentInstanceId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "permanentInstanceId",
+          "abilityId",
+          "kind",
+          "reason"
         ],
         "type": "object"
       },
