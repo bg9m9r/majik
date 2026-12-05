@@ -54,6 +54,8 @@ public sealed class GrantAbilityToGroupStaticEffect : StaticAbilityEffect
     private readonly Func<Permanent, IReadOnlyList<IAbility>> _abilityFactory;
     private readonly Func<IEnumerable<Permanent>> _membershipProvider;
     private readonly TriggerManager? _triggers;
+    private readonly Func<IReadOnlyList<object>>? _grantedFrom;
+    private IReadOnlyList<object> _lastGrantedFrom = Array.Empty<object>();
 
     // Per-bearer granted abilities, so each can be revoked precisely when a
     // bearer drops out of the membership set. Reference-keyed: identity, not
@@ -91,18 +93,27 @@ public sealed class GrantAbilityToGroupStaticEffect : StaticAbilityEffect
     /// Null ⇒ activated / mana grants only (legacy #2322 behaviour); any
     /// granted triggered abilities are attached to the bearer but never
     /// registered (they would not fire).</param>
+    /// <param name="grantedFrom">Optional: the objects whose abilities the
+    /// grant copies ("all activated abilities of all creature cards exiled
+    /// with Agatha's Soul Cauldron", CR 607.2a). Read on every
+    /// <see cref="Sync"/>; when the set differs from the one the current
+    /// grants were built from (a card joined it, or left it as a new object,
+    /// CR 400.7), every bearer is re-granted (CR 613.1f / 611.2c). Null: the
+    /// granted batch depends on membership only.</param>
     public GrantAbilityToGroupStaticEffect(
         Permanent source,
         Func<Permanent, bool> scope,
         Func<Permanent, IReadOnlyList<IAbility>> abilityFactory,
         Func<IEnumerable<Permanent>> membershipProvider,
-        TriggerManager? triggers = null)
+        TriggerManager? triggers = null,
+        Func<IReadOnlyList<object>>? grantedFrom = null)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
         _scope = scope ?? throw new ArgumentNullException(nameof(scope));
         _abilityFactory = abilityFactory ?? throw new ArgumentNullException(nameof(abilityFactory));
         _membershipProvider = membershipProvider ?? throw new ArgumentNullException(nameof(membershipProvider));
         _triggers = triggers;
+        _grantedFrom = grantedFrom;
     }
 
     public override Layer Layer => Layer.Abilities;
@@ -150,6 +161,19 @@ public sealed class GrantAbilityToGroupStaticEffect : StaticAbilityEffect
         {
             RevokeAll();
             return;
+        }
+
+        // CR 607.2a / 613.1f — the set of objects whose abilities are granted
+        // changed: what every bearer should have changed, though no bearer
+        // entered or left. Re-grant all of them.
+        if (_grantedFrom != null)
+        {
+            var from = _grantedFrom();
+            if (!SameObjects(from, _lastGrantedFrom))
+            {
+                RevokeAll();
+                _lastGrantedFrom = from.ToList();
+            }
         }
 
         var desired = new HashSet<Permanent>(ReferenceEqualityComparer.Instance);
@@ -207,6 +231,16 @@ public sealed class GrantAbilityToGroupStaticEffect : StaticAbilityEffect
     {
         RevokeAll();
         Sync();
+    }
+
+    private static bool SameObjects(IReadOnlyList<object> a, IReadOnlyList<object> b)
+    {
+        if (a.Count != b.Count) return false;
+        for (var i = 0; i < a.Count; i++)
+        {
+            if (!ReferenceEquals(a[i], b[i])) return false;
+        }
+        return true;
     }
 
     /// <summary>

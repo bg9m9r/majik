@@ -120,7 +120,8 @@ namespace Majik.Core.CardData.Factories;
 /// BATTLEFIELD (CR 112.6): the discard-self cost can never be paid from a
 /// battlefield bearer (the imprinted card is in EXILE; the bearer is not a card in
 /// hand to discard). The grant therefore emits NOTHING for such an ability —
-/// encoded EXPLICITLY in <see cref="IsHandZoneOnlyActivation"/>, so the correct
+/// encoded EXPLICITLY in <see cref="GrantedActivatedAbilities.WorksOffTheBattlefield"/> (which also leaves out
+/// graveyard-only abilities, CR 113.6), so the correct
 /// "never granted" outcome no longer relies on the accident that the Waker factory
 /// happens to leave the ability <see cref="ActivatedAbility.RebindSafe"/> = false.
 ///
@@ -281,6 +282,11 @@ public static class AgathasSoulCauldronFactory
                             && p.Counters.Count(Majik.Core.Counters.CounterType.PlusOnePlusOne) > 0,
                 abilityFactory: bearer => BuildGrantedAbilities(cauldron, bearer, lookup),
                 membershipProvider: membership,
+                // CR 607.2a / 400.7 — the set the grant copies from: the
+                // creature cards exiled with THIS Cauldron right now. Any change
+                // (a card exiled with it, a card leaving exile as a new object)
+                // re-grants every bearer on the next reconcile.
+                grantedFrom: () => LinkedCreatureCards(cauldron).Cast<object>().ToList(),
                 // CR 702.49 — when the Cauldron LEAVES the battlefield, detach
                 // the imprint linkage: the imprinted cards STAY in exile (they
                 // do NOT return) but lose their back-link, so a client no longer
@@ -413,34 +419,12 @@ public static class AgathasSoulCauldronFactory
     }
 
     /// <summary>
-    /// Build the abilities granted to one <paramref name="bearer"/> by the
-    /// imprint static: for EACH creature card imprinted on
-    /// <paramref name="cauldron"/>, re-home that card's activated abilities to
-    /// the bearer (CR 613.1f / 605.1a). Two re-source-able binders run against
-    /// the imprinted card's oracle text:
-    /// <list type="bullet">
-    ///   <item><b>MANA abilities</b> — "{T}: Add …" via
-    ///     <see cref="OracleManaBinder.ParseTapManaCosts"/>; rebuilt as fresh
-    ///     <see cref="ManaAbility"/> instances sourced on the bearer.</item>
-    ///   <item><b>NON-mana activated abilities</b> — firebreathing / self-pump
-    ///     ("{cost}: This creature gets +X/+Y until end of turn"), self-keyword
-    ///     grants ("{cost}: This creature gains &lt;simple keyword&gt; until end
-    ///     of turn"), self-counter ("{cost}: Put a/N +1/+1 counter(s) on this
-    ///     creature"), regenerate-self ("{cost}: Regenerate this creature"),
-    ///     draw-a-card ("{cost}: Draw N cards"), gain-life ("{cost}: You gain N
-    ///     life"), pingers ("{cost}: This creature deals N damage to …"), and
-    ///     sacrifice-self pingers ("Sacrifice this creature: It deals N damage
-    ///     to …") via
-    ///     <see cref="OracleActivatedAbilityBinder.RebuildActivatedAbilities"/>;
-    ///     rebuilt as fresh <see cref="ActivatedAbility"/> instances whose cost
-    ///     taps/sacrifices the BEARER and whose effect references the BEARER
-    ///     ("this creature" = bearer).</item>
-    /// </list>
-    /// Every granted ability is sourced on the bearer, so it acts on the bearer
-    /// (taps/sacrifices/pumps the bearer; mana goes to the bearer-controller's
-    /// pool) — never the exiled card. Bespoke activated abilities the
-    /// <see cref="OracleActivatedAbilityBinder"/> can't soundly rebuild are
-    /// SKIPPED, not emitted broken (see its soundness boundary).
+    /// The abilities one <paramref name="bearer"/> has from the Cauldron: every
+    /// activated ability of every creature card exiled with it right now
+    /// (CR 613.1f / 607.2a), built by the shared
+    /// <see cref="GrantedActivatedAbilities"/> construction. Each is sourced on
+    /// the bearer, so it pays its costs with and acts as the bearer, and the
+    /// card's own name in its text means the bearer (CR 201.5).
     /// </summary>
     private static IReadOnlyList<IAbility> BuildGrantedAbilities(
         Artifact cauldron,
@@ -449,102 +433,17 @@ public static class AgathasSoulCauldronFactory
     {
         var controller = bearer.Controller ?? cauldron.Controller;
         if (controller == null) return Array.Empty<IAbility>();
-
-        var granted = new List<IAbility>();
-        foreach (var imprinted in cauldron.ImprintedCards)
-        {
-            // Only CREATURE cards exiled with the Cauldron grant abilities.
-            if (!imprinted.HasType(CardType.Creature)) continue;
-
-            var entity = oracleLookup(imprinted.Name);
-            var oracleText = entity?.OracleText;
-
-            // MANA slice — "{T}: Add …" re-homed to the bearer. (Mana abilities
-            // are IManaAbility, not ActivatedAbility, so they are NOT picked up
-            // by the RebindTo pass below; they keep their oracle-rebuild path,
-            // which reconstructs them soundly against the bearer.)
-            foreach (var manaCost in OracleManaBinder.ParseTapManaCosts(oracleText))
-            {
-                granted.Add(new ManaAbility(bearer, controller, manaCost));
-            }
-
-            // ----------------------------------------------------------------
-            // NON-mana activated abilities.
-            //
-            // STAGE 2/3 — PREFER re-homing the imprinted creature's REAL
-            // activated abilities via ActivatedAbility.RebindTo (CR 707.2): this
-            // covers WHATEVER abilities the card actually has, not just the
-            // oracle-parseable shapes, and reuses the real effect objects. It is
-            // only sound when the ability re-sources itself, which the
-            // ActivatedAbility.RebindSafe flag asserts (data-driven CardDef
-            // abilities, whose self-source verbs read ResolutionContext.Source).
-            // We rebind those and remember which oracle clauses they cover so the
-            // oracle-rebuild fallback below does not ALSO emit a duplicate.
-            // ----------------------------------------------------------------
-            var rebound = imprinted.Abilities
-                .OfType<ActivatedAbility>()
-                .Where(a => a is not IManaAbility && a.RebindSafe)
-                // CR 702.49 / CR 112.6 — a granted activated ability only
-                // FUNCTIONS where the bearer that has it can use it: a creature
-                // you control with a +1/+1 counter is on the BATTLEFIELD, so the
-                // grant can only confer abilities that function from the
-                // battlefield. An imprinted creature's HAND-ZONE-ONLY activated
-                // ability — cost = "Discard this card" (a DiscardSelfCost whose
-                // Self is the exiled card; CR 702.74a) — is intrinsically
-                // non-re-homeable: it can never be paid from a battlefield bearer
-                // (the card is in EXILE, not the bearer-controller's hand), and a
-                // re-homed copy pointed at the bearer is nonsensical (the bearer
-                // is not in hand to discard). Waker of Waves's "{1}{U}, Discard
-                // this card: …" is the canonical case. Exclude it EXPLICITLY here
-                // — the existing RebindSafe filter happens to drop it today only
-                // because the Waker factory leaves the ability RebindSafe=false,
-                // an accident this boundary no longer relies on.
-                .Where(a => !IsHandZoneOnlyActivation(a, imprinted))
-                .Select(a => a.RebindTo(bearer, controller))
-                .ToList();
-
-            var anyRebound = rebound.Count > 0;
-            granted.AddRange(rebound);
-
-            // FALLBACK — for imprinted creatures whose real abilities are NOT
-            // RebindSafe (bespoke [CardName]-factory closures that capture the
-            // exiled card) or that carry no engine-built abilities at all (e.g.
-            // a card loaded oracle-text-only), reconstruct the soundly-rebuildable
-            // non-mana shapes — firebreathing / pinger / sac-pinger — from oracle
-            // text, re-homed to the bearer. We only run this when RebindTo
-            // produced nothing for this card, so a CardDef creature is granted
-            // its real ability exactly once (no double-grant), while a bespoke /
-            // oracle-only creature still gets the parseable partial.
-            if (!anyRebound)
-            {
-                foreach (var ability in OracleActivatedAbilityBinder.RebuildActivatedAbilities(
-                             oracleText, bearer, controller))
-                {
-                    granted.Add(ability);
-                }
-            }
-        }
-        return granted;
+        return GrantedActivatedAbilities.For(
+            LinkedCreatureCards(cauldron), bearer, controller, cauldron, oracleLookup);
     }
 
     /// <summary>
-    /// CR 702.49 / CR 112.6 soundness boundary — true iff
-    /// <paramref name="ability"/> is a HAND-ZONE-ONLY activated ability of the
-    /// imprinted card (its cost includes "Discard this card", a
-    /// <see cref="DiscardSelfCost"/> whose <see cref="DiscardSelfCost.Self"/> is
-    /// <paramref name="imprinted"/> itself). Such an ability functions only from
-    /// the hand (CR 702.74a): the cost can never be paid by a battlefield bearer
-    /// (the imprinted card is in EXILE, and the bearer is not a card in the
-    /// controller's hand to discard), so the grant must emit NOTHING for it
-    /// rather than re-home an unpayable / nonsensical copy. This makes the
-    /// "never granted" outcome an EXPLICIT rules decision, not an accident of the
-    /// <see cref="ActivatedAbility.RebindSafe"/> filter. Waker of Waves's
-    /// "{1}{U}, Discard this card: …" is the canonical case.
+    /// CR 607.2a / 400.7 — the creature cards exiled with
+    /// <paramref name="cauldron"/> now: recorded by its {T} ability and still in
+    /// exile, linked to it.
     /// </summary>
-    private static bool IsHandZoneOnlyActivation(ActivatedAbility ability, ICard imprinted)
-        => ability.Costs
-            .OfType<DiscardSelfCost>()
-            .Any(c => ReferenceEquals(c.Self, imprinted));
+    private static IReadOnlyList<ICard> LinkedCreatureCards(Artifact cauldron) =>
+        cauldron.CardsExiledWithThis.Where(c => c.HasType(CardType.Creature)).ToList();
 
     /// <summary>
     /// CR 702.49 leave-the-battlefield teardown for the imprint linkage. When

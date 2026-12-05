@@ -24,8 +24,34 @@
       },
       "AbilityDto": {
         "properties": {
+          "cost": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "description": {
             "type": "string"
+          },
+          "grantedByCardId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "grantedFromCardId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "grantedFromCardName": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "id": {
             "format": "uuid",
@@ -36,6 +62,12 @@
           },
           "kind": {
             "type": "string"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "required": [
