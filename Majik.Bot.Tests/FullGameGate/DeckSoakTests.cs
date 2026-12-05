@@ -7,7 +7,7 @@ using Xunit.Abstractions;
 namespace Majik.Bot.Tests.FullGameGate;
 
 /// <summary>
-/// Deck soak (boards #3825 Yawgmoth, #3827 Burn): "200 seeded games with the
+/// Deck soak (boards #3825 Yawgmoth, #3827 Burn, #4367 Eldrazi Tron): "200 seeded games with the
 /// deck on each side finish with no fault, no stall and no action that changes
 /// nothing". Opt-in, not part of CI: it returns at once unless
 /// <c>MAJIK_DECK_SOAK=1</c>, and has its own category so a filter can select it:
@@ -21,7 +21,7 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// in name order, so each of the 24 others is met 4 or 5 times per side
 /// (the Yawg vs Burn pairing included). The deck's mirror is not played.</para>
 ///
-/// <para>Optional: MAJIK_DECK_SOAK_DECKS (comma list, default "Yawg,Burn"),
+/// <para>Optional: MAJIK_DECK_SOAK_DECKS (comma list, default "Yawg,Burn,EldraziTron"),
 /// MAJIK_DECK_SOAK_GAMES (games per seat, default 100), MAJIK_GATE_SHARDS
 /// (parallelism), MAJIK_DECK_SOAK_SUMMARY (summary file path; default
 /// deck-soak-summary.txt in the test's working directory). The test fails if any
@@ -70,7 +70,7 @@ public class DeckSoakTests
     public async Task EachDeck_PlaysSoakGames_WithNoFaultStallDesyncOrNoChange()
     {
         if (Env("MAJIK_DECK_SOAK") != "1") return; // opt-in
-        var decks = (Env("MAJIK_DECK_SOAK_DECKS") ?? "Yawg,Burn").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var decks = (Env("MAJIK_DECK_SOAK_DECKS") ?? "Yawg,Burn,EldraziTron").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         int perSeat = int.TryParse(Env("MAJIK_DECK_SOAK_GAMES"), out var p) && p > 0 ? p : 100;
         var report = new StringBuilder();
         void Line(string s) { report.AppendLine(s); _out.WriteLine(s); }

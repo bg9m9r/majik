@@ -29,6 +29,8 @@ public class UnprovenKeywordsGuardTests(ITestOutputHelper output)
     /// it work. Shrink-only.</summary>
     private static readonly Dictionary<string, string> KnownOnValidatedDecks = new(StringComparer.Ordinal)
     {
+        // Its printed counter-unless-discard line is proved (Reality Smasher line 2); the keyword has no enforcement row yet.
+        ["Reality Smasher|Ward"] = "#3870",
     };
 
     internal static ICard BuildLive(string name)

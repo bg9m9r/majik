@@ -1,6 +1,6 @@
 # Deck validation
 
-Each validated deck (Burn, Yawg) has a generated table, `<deck>-validation.tsv`:
+Each validated deck (Burn, Yawg, EldraziTron) has a generated table, `<deck>-validation.tsv`:
 one row per printed line (line 0 is the card's characteristics) naming the tests
 that prove it. `DeckValidationTableTests` keeps it honest.
 

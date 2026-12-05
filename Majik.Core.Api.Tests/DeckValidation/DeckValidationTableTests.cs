@@ -32,6 +32,7 @@ public class DeckValidationTableTests(ITestOutputHelper output)
     [Theory]
     [InlineData("Burn")]
     [InlineData("Yawg")]
+    [InlineData("EldraziTron")]
     public void TheDecksValidationTable_IsCurrent_AndItsUnprovedLinesAreEachListedWithAnIssue(string deck)
     {
         var rows = DeckValidation.Rows(deck);
