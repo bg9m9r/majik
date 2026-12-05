@@ -30,14 +30,15 @@ namespace Majik.Core.Keywords;
 public static class ConniveAction
 {
     /// <summary>Connive once for <paramref name="target"/> (CR 701.50a).</summary>
-    public static void Apply(Creature target) => ApplyN(target, 1);
+    public static void Apply(Permanent target) => ApplyN(target, 1);
 
     /// <summary>
     /// Connive X (CR 701.50b) — draw X, then discard X (batched), then put a
     /// +1/+1 counter on <paramref name="target"/> for each NONLAND card
     /// discarded this way. <paramref name="n"/> &lt;= 0 is a clean no-op.
     /// </summary>
-    public static void ApplyN(Creature target, int n)
+    // A permanent connives (CR 701.50a): an animated land can (#4348).
+    public static void ApplyN(Permanent target, int n)
     {
         if (target == null) throw new ArgumentNullException(nameof(target));
         if (n <= 0) return;

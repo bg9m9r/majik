@@ -143,7 +143,8 @@ public static class SpymastersVaultFactory
                 if (ability == null) return System.Threading.Tasks.ValueTask.CompletedTask;
                 var chosen = ability.ChosenTargets;
                 if (chosen.Count == 0 || chosen[0].Count == 0) return System.Threading.Tasks.ValueTask.CompletedTask;
-                if (chosen[0][0] is not Creature target) return System.Threading.Tasks.ValueTask.CompletedTask;
+                // CR 205.1b / 613.1d — a creature by current type (#4348).
+                if (chosen[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return System.Threading.Tasks.ValueTask.CompletedTask;
 
                 // CR 608.2b — resolution-time legality re-check: the target
                 // must still be a creature on the battlefield controlled by
@@ -189,7 +190,7 @@ public static class SpymastersVaultFactory
                     // refers to the ability's controller).
                     CandidateGatherer: ctx => (land.Controller ?? owner)
                         .Zones.Battlefield.GetCards()
-                        .OfType<Creature>()
+                        .Creatures() // CR 205.1b / 613.1d (#4348)
                         .Cast<object>()
                         .ToList()),
             })
