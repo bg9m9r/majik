@@ -75,6 +75,10 @@ public sealed class LiveTable
     /// <summary>Choose no target at a target prompt ("up to one"); off by default.</summary>
     public bool DeclineTargets { get; set; }
 
+    /// <summary>#3795 — answers a reveal-and-choose prompt before the default
+    /// (the first eligible card); null falls through.</summary>
+    public Func<PromptDto, GameCommand?>? RevealAnswer { get; set; }
+
     /// <summary>The answer to a yes/no ("you may") prompt; yes by default.</summary>
     public bool YesNoAnswer { get; set; } = true;
 
@@ -370,6 +374,7 @@ public sealed class LiveTable
         if (Expects(nameof(ChooseLibraryPickCommand)))
             return new ChooseLibraryPickCommand((p.Candidates ?? p.LibraryView ?? Array.Empty<CardSnapshotDto>())
                 .OrderBy(c => PreferTargets.Contains(c.InstanceId) ? 0 : 1).FirstOrDefault()?.InstanceId);
+        if (Expects(nameof(ChooseFromRevealedCommand)) && RevealAnswer?.Invoke(p) is { } revealAnswer) return revealAnswer;
         if (Expects(nameof(ChooseFromRevealedCommand)))
             return new ChooseFromRevealedCommand(p.RevealView?.EligibleInstanceIds.FirstOrDefault() is { } rid && rid != Guid.Empty ? rid : null);
         if (Expects(nameof(ChooseScryCommand)))

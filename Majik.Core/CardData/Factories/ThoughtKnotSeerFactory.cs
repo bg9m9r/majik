@@ -20,6 +20,11 @@ namespace Majik.Core.CardData.Factories;
 ///    When this creature leaves the battlefield, target opponent draws a
 ///    card."
 ///
+/// #3795 — the caster's choice is asked: the controller's seat is shown the
+/// revealed hand and picks the card (<see cref="RevealAndChoose.ChooseFromHandAsync"/>).
+/// Notes below that say v1 takes the first card, or that the caster-choice prompt
+/// is deferred, describe the earlier behaviour.
+///
 /// ## Implemented (v1)
 /// - 4/4 Creature — Eldrazi at {3}{C}.
 /// - <b>ETB triggered ability (CR 603.6a)</b> over a
@@ -94,7 +99,8 @@ public static class ThoughtKnotSeerFactory
     /// <param name="triggers">When supplied, both triggers register with
     /// the bus so the corresponding <see cref="CardMovedEvent"/>s land them
     /// on the stack automatically (CR 603.2).</param>
-    /// <param name="agentSelector">When supplied, the ETB nonland pick
+    /// <param name="agentSelector">Test hook: when supplied and the resolving
+/// context has no seat for the controller, this agent makes the pick. Historically: the ETB nonland pick
     /// consults the owning controller's <see cref="IPlayerAgent"/> via
     /// <see cref="IPlayerAgent.ChooseFromHandAsync"/>
     /// (<see cref="BotIntent.HandHate"/>). Otherwise the pick falls back
@@ -141,40 +147,22 @@ public static class ThoughtKnotSeerFactory
 
                 if (chosen[0][0] is not Player victim) return;
 
-                // CR 701.16 — "Target opponent reveals their hand" is a
-                // public state transition. The factory shell does not
-                // synthesise a per-card reveal event (matches Grief's
-                // posture); UI wiring lifts through the outer event bus
-                // when a TriggerManager / SpellCastFlow is attached.
+                // CR 701.20 — "Target opponent reveals their hand": shown to
+                // every player while the controller chooses (one
+                // CardRevealedEvent per card).
+                using var revealed = Majik.Core.CardData.SpellTemplates.Templates.Bespoke.RevealHelper
+                    .RevealHand(ResolvingGame.EventBus(ctx, null), victim, CardName);
 
-                // CR 701.21 — "You choose a nonland card from it and exile
-                // that card." Controller's agent picks; deterministic
-                // fallback = first nonland card.
-                var nonlandHand = victim.Zones.Hand.GetCards()
-                    .Where(c => !c.HasType(CardType.Land))
-                    .ToList();
-                if (nonlandHand.Count == 0) return; // hand empty or lands-only
-
-                ICard? pick = null;
+                // CR 701.21, 608.2d — "You choose a nonland card from it and
+                // exile that card." #3795 — the controller's seat is shown
+                // the hand and chooses (the shared hand choice; a test can
+                // still supply an agent through agentSelector).
                 var chooser = card.Controller ?? owner;
-                var agent = agentSelector?.Invoke(chooser);
-                if (agent != null)
-                {
-                    pick = (await agent.ChooseFromHandAsync(victim, nonlandHand, BotIntent.HandHate).ConfigureAwait(false));
-                    // Guard: agent may return an illegal pick (left hand,
-                    // is a land). Fall back deterministically.
-                    if (pick == null
-                        || pick.Zone != ZoneType.Hand
-                        || pick.HasType(CardType.Land)
-                        || !ReferenceEquals(pick.Owner, victim))
-                    {
-                        pick = nonlandHand[0];
-                    }
-                }
-                else
-                {
-                    pick = nonlandHand[0];
-                }
+                var resolving = agentSelector?.Invoke(chooser) is { } supplied && ctx.AgentFor(chooser) is null
+                    ? ctx with { Agent = supplied } : ctx;
+                var pick = await RevealAndChoose.ChooseFromHandAsync(resolving, chooser, victim,
+                    c => !c.HasType(CardType.Land), optional: false, $"{CardName}: choose a nonland card to exile").ConfigureAwait(false);
+                if (pick == null) return; // hand empty or lands-only
 
                 // CR 701.21 — exile is a zone change. Route through
                 // ZoneService when supplied so CardMovedEvent fires for
