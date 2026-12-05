@@ -1431,6 +1431,11 @@ public sealed class SpellCastFlow
                 perModeSparse[s] = Array.Empty<object>();
             }
 
+            // #4349 — the prompts count the chosen modes' requirements.
+            var sparseTotal = definition.TargetRequests.Count(r =>
+                r.MaxTargets > 0 && r.ModeIndex!.Value >= 0 && r.ModeIndex.Value < modeCount
+                && chosenModeSet.Contains(r.ModeIndex.Value));
+            var sparseAsked = 0;
             foreach (var request in definition.TargetRequests)
             {
                 var modeIdx = request.ModeIndex!.Value;
@@ -1443,7 +1448,9 @@ public sealed class SpellCastFlow
                 // illegal (throwOnInsufficient rewinds the cast).
                 var oneSlot = await Targeting.TargetCollection.CollectAsync(
                     new[] { request.AsChosenMode() },
-                    card, ctx, agent, throwOnInsufficient: true, ct);
+                    card, ctx, agent, throwOnInsufficient: true, ct,
+                    requirementOffset: request.MaxTargets > 0 ? sparseAsked++ : sparseAsked,
+                    requirementTotal: sparseTotal);
                 perModeSparse[slotIdx] = oneSlot.Count > 0 ? oneSlot[0] : Array.Empty<object>();
                 progress?.Invoke(perModeSparse.ToArray());
             }
@@ -1467,6 +1474,11 @@ public sealed class SpellCastFlow
         {
             var chosenSet = new HashSet<int>(chosenModes);
             var perMode = new List<IReadOnlyList<object>>(definition.TargetRequests.Count);
+            // #4349 — the prompts count the chosen modes' requirements.
+            // A "no target" mode (MaxTargets 0) is not a requirement.
+            var alignedTotal = Enumerable.Range(0, definition.TargetRequests.Count)
+                .Count(i => chosenSet.Contains(i) && definition.TargetRequests[i].MaxTargets > 0);
+            var alignedAsked = 0;
             for (var i = 0; i < definition.TargetRequests.Count; i++)
             {
                 if (!chosenSet.Contains(i))
@@ -1478,7 +1490,9 @@ public sealed class SpellCastFlow
                 // agent that can't supply it makes the whole cast illegal.
                 var oneSlot = await Targeting.TargetCollection.CollectAsync(
                     new[] { definition.TargetRequests[i].AsChosenMode() },
-                    card, ctx, agent, throwOnInsufficient: true, ct);
+                    card, ctx, agent, throwOnInsufficient: true, ct,
+                    requirementOffset: definition.TargetRequests[i].MaxTargets > 0 ? alignedAsked++ : alignedAsked,
+                    requirementTotal: alignedTotal);
                 perMode.Add(oneSlot.Count > 0 ? oneSlot[0] : Array.Empty<object>());
                 progress?.Invoke(perMode.ToArray());
             }

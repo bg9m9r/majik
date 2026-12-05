@@ -91,6 +91,9 @@ public sealed class RemoteAgent : IPlayerAgent
     // any creature for "target land you control", etc.) resolved unchecked.
     // Cleared on prompt resolution; replaced on each new target prompt.
     private IReadOnlyList<object>? _pendingTargetCandidates;
+    // #4349 — CR 601.2c: the most targets the pending targets prompt's
+    // requirement takes; a ChooseTargetsCommand naming more is refused.
+    private int? _pendingTargetMax;
     // CR 601.2d / CR 119.4 — the ordered target tokens (Player / Permanent)
     // for the most recent divide-damage prompt, index-aligned with the engine's
     // slot order. Stashed so Resolve can map each wire allocation back to the
@@ -328,6 +331,17 @@ public sealed class RemoteAgent : IPlayerAgent
                 // only a Description string and no machine-readable restriction),
                 // fall back to the prior behaviour and resolve the ids as-is so
                 // we don't over-filter requests whose legality we can't express.
+                // #4349 — CR 601.2c: no more targets than the requirement
+                // takes ("up to one" is at most one). Refused with the prompt
+                // left open. Fewer than its minimum is left to the engine,
+                // which reverses an under-targeted cast or activation (CR
+                // 601.2c, 602.2b, 732.1); zero for "up to" is legal.
+                if (_pendingTargetMax is int maxTargets && t.TargetInstanceIds.Count > maxTargets)
+                {
+                    throw new InvalidOperationException(
+                        $"ChooseTargetsCommand named {t.TargetInstanceIds.Count} targets; this requirement " +
+                        $"takes at most {maxTargets} (CR 601.2c).");
+                }
                 IReadOnlyList<object> resolved;
                 if (targetCandidates == null)
                 {
@@ -1220,12 +1234,23 @@ public sealed class RemoteAgent : IPlayerAgent
         // returns LegalCandidates unchanged when there's no gatherer.
         var candidates = request.ResolveCandidates(ctx);
         _pendingTargetCandidates = candidates;
+        _pendingTargetMax = request.MaxTargets;
+
+        // #4349 — CR 115.1b / 601.2c / 602.2b: how many targets this
+        // requirement takes, and which requirement it is. Always shipped, so a
+        // client never has to guess the count ("up to one" = 0..1).
+        var targetsView = new TargetsViewDto(
+            MinTargets: request.MinTargets,
+            MaxTargets: request.MaxTargets,
+            RequirementIndex: request.RequirementIndex,
+            RequirementCount: request.RequirementCount);
+        _pendingPayload = new PromptPayload(TargetsView: targetsView);
 
         // Only ship a candidate payload when the request actually carries a
         // machine-readable pool (gatherer or static LegalCandidates). An empty
-        // pool → null payload, so the portal's existing "no candidates → free
-        // selection" behaviour is preserved for unrestricted requests and the
-        // Resolve recheck no-ops for them.
+        // pool → no candidate lists, so the portal's existing "no candidates →
+        // free selection" behaviour is preserved for unrestricted requests and
+        // the Resolve recheck no-ops for them.
         if (candidates.Count > 0)
         {
             var cardSnapshots = candidates
@@ -1260,7 +1285,8 @@ public sealed class RemoteAgent : IPlayerAgent
                 Candidates: cardSnapshots.Count > 0 ? cardSnapshots : null,
                 Label: request.Description,
                 PlayerCandidates: playerSnapshots.Count > 0 ? playerSnapshots : null,
-                StackCandidates: stackSnapshots.Count > 0 ? stackSnapshots : null);
+                StackCandidates: stackSnapshots.Count > 0 ? stackSnapshots : null,
+                TargetsView: targetsView);
         }
 
         try
@@ -1270,6 +1296,7 @@ public sealed class RemoteAgent : IPlayerAgent
         catch
         {
             _pendingTargetCandidates = null;
+            _pendingTargetMax = null;
             _pendingPayload = null;
             throw;
         }
@@ -2525,6 +2552,7 @@ public sealed class RemoteAgent : IPlayerAgent
         _pendingChoiceKind = null;
         _pendingChoiceBounds = null;
         _pendingTargetCandidates = null;
+        _pendingTargetMax = null;
         _pendingDamageDivisionTargets = null;
         _pendingModeCount = null;
         _pendingModeUnavailable = null;
@@ -2723,4 +2751,6 @@ public sealed record PromptPayload(
     /// <summary>CR 509.1b — forwarded onto <see cref="PromptDto.AttackerBlockRules"/>.</summary>
     IReadOnlyList<AttackerBlockRuleDto>? AttackerBlockRules = null,
     /// <summary>CR 508.1d / 509.1c — forwarded onto <see cref="PromptDto.RequirementsToObey"/>.</summary>
-    int? RequirementsToObey = null);
+    int? RequirementsToObey = null,
+    /// <summary>#4349, CR 115.1b / 601.2c — forwarded onto <see cref="PromptDto.TargetsView"/>.</summary>
+    TargetsViewDto? TargetsView = null);
