@@ -831,11 +831,38 @@ public sealed record TriggerOptionDto(Guid TriggerId, Guid? SourceInstanceId, st
 /// each castable card now (zone and cost): the printed cost, flashback, a pitch
 /// cost, a cast from exile, and so on. A client shows the labels and echoes
 /// the chosen <see cref="CastOptionDto.Id"/> in <c>CastSpellCommand.CastOptionId</c>.</param>
+/// <param name="UnavailableAbilities">bg9m9r/majik.client#114 — the activated and
+/// loyalty abilities of permanents the player controls that are NOT in
+/// <paramref name="ActivatableAbilities"/> now, each with a short reason, so a
+/// client can show them greyed out. Mana abilities are left out. Display only:
+/// <paramref name="ActivatableAbilities"/> stays the one list of what may be
+/// activated. Null from constructions predating this field.</param>
 public sealed record LegalActionsDto(
     IReadOnlyList<Guid> PlayableLandIds,
     IReadOnlyList<Guid> CastableCardIds,
     IReadOnlyList<AbilityRefDto> ActivatableAbilities,
-    IReadOnlyList<CastOptionDto>? CastOptions = null);
+    IReadOnlyList<CastOptionDto>? CastOptions = null,
+    IReadOnlyList<UnavailableAbilityDto>? UnavailableAbilities = null);
+
+/// <summary>
+/// bg9m9r/majik.client#114 — one ability of a permanent the player controls
+/// that can't be activated now, on <see cref="LegalActionsDto.UnavailableAbilities"/>.
+/// </summary>
+/// <param name="PermanentInstanceId">The permanent that has the ability.</param>
+/// <param name="AbilityId">The ability's id (<see cref="AbilityDto.Id"/> on the
+/// permanent's snapshot).</param>
+/// <param name="Kind"><c>"Activated"</c> (CR 602) or <c>"Loyalty"</c> (CR 606).</param>
+/// <param name="Reason">Why, in a few words: "Not enough mana", "Can't pay the
+/// cost", "Tapped", "Summoning sick" (CR 302.6), "Only as a sorcery" (CR 307.5,
+/// 606.3), "Loyalty ability already used this turn" (CR 606.3), "Not enough
+/// loyalty" (CR 606.5), "No legal targets" (CR 602.2b), "Its condition isn't
+/// met" (CR 602.5b), "Its abilities can't be activated" (CR 602.5c), else
+/// "Can't activate now". More may be added; show the text.</param>
+public sealed record UnavailableAbilityDto(
+    Guid PermanentInstanceId,
+    Guid AbilityId,
+    string Kind,
+    string Reason);
 
 /// <summary>
 /// One way to cast one card, on <see cref="LegalActionsDto.CastOptions"/>
