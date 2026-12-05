@@ -21,15 +21,6 @@ public sealed class ChooseCreatureTypeGuardTests
     /// <summary>Implemented cards that still choose no type in a game.</summary>
     private static readonly Dictionary<string, string> Known = new(StringComparer.Ordinal)
     {
-        ["Adaptive Automaton"] = "#4160",
-        ["Banner of Kinship"] = "#4160",
-        ["Cavern of Souls"] = "#4160",
-        ["Metallic Mimic"] = "#4160",
-        ["Patchwork Banner"] = "#4160",
-        ["Pillar of Origins"] = "#4160",
-        ["Secluded Courtyard"] = "#4160",
-        ["Three Tree City"] = "#4160",
-        ["Unclaimed Territory"] = "#4160",
     };
 
     private static IEnumerable<string> CardsThatChooseACreatureType() =>

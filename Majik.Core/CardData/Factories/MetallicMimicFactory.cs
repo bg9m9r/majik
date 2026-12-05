@@ -96,6 +96,31 @@ public static class MetallicMimicFactory
                   eventBus: null, typeChooser: null);
 
     /// <summary>
+    /// #4160 — the card as a game builds it. CR 614.12: its controller chooses
+    /// a creature type as it enters. While it is on the battlefield it is that
+    /// type too (CR 613.1d), and each other creature its controller controls of
+    /// that type enters with an additional +1/+1 counter (CR 614.1c).
+    /// </summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        var card = Create(ctx.Owner, continuousEffects: null, replacementBus: null, eventBus: null, typeChooser: null);
+        var choice = CreatureTypeChoice.AskAsItEnters(ctx, card);
+        // The counter replacement watches its own source's zone and reads the
+        // choice when another creature enters.
+        new MetallicMimicEntersWithCounterEffect(card, s.Replacements, () => choice.Subtype, s.EventBus).Attach();
+        ctx.WhileOnBattlefield(card, () =>
+        {
+            if (choice.Subtype is not { } chosen) return () => { };
+            var isType = new AddSubtypeEffect(card, chosen, ObjectTracking.None);
+            s.Effects.Register(isType);
+            return () => s.Effects.Unregister(isType);
+        });
+        return card;
+    }
+
+    /// <summary>
     /// Construct a fully-wired Metallic Mimic. When
     /// <paramref name="typeChooser"/> is supplied the as-enters creature-type
     /// choice is resolved eagerly. The type-adding effect is registered when
@@ -114,7 +139,7 @@ public static class MetallicMimicFactory
     /// <param name="typeChooser">Resolves the chosen creature subtype at
     /// as-enters time, called with Metallic Mimic's controller. May be null —
     /// no choice is made and neither chosen-type effect activates.</param>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         ContinuousEffectsService? continuousEffects,
         ReplacementBus? replacementBus,
@@ -170,6 +195,6 @@ public static class MetallicMimicFactory
     public static CardSubtype? GetChosenType(Creature metallicMimic)
     {
         ArgumentNullException.ThrowIfNull(metallicMimic);
-        return _chosenType.TryGetValue(metallicMimic, out var box) ? box.Value : null;
+        return _chosenType.TryGetValue(metallicMimic, out var box) ? box.Value : CreatureTypes.ChosenSubtypeFor(metallicMimic);
     }
 }

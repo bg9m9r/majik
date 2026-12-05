@@ -87,6 +87,28 @@ public static class PatchworkBannerFactory
         => Create(owner, continuousEffects: null, typeChooser: null);
 
     /// <summary>
+    /// #4160 — the card as a game builds it. CR 614.12: its controller chooses
+    /// a creature type as it enters; while it is on the battlefield, creatures
+    /// its controller controls of that type get +1/+1 (CR 613.4c).
+    /// </summary>
+    public static Artifact Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        var card = Create(ctx.Owner, continuousEffects: null, typeChooser: null);
+        var choice = CreatureTypeChoice.AskAsItEnters(ctx, card);
+        ctx.WhileOnBattlefield(card, () =>
+        {
+            if (choice.Subtype is not { } chosen) return () => { };
+            var lord = new LordStaticEffect(source: card, matchingSubtype: chosen, power: 1, toughness: 1,
+                grantedKeywords: null, includeSelf: true, opponentsOnly: false, allPlayers: false);
+            s.Effects.Register(lord);
+            return () => s.Effects.Unregister(lord);
+        });
+        return card;
+    }
+
+    /// <summary>
     /// Construct a fully-wired Patchwork Banner. When
     /// <paramref name="typeChooser"/> is supplied the as-enters creature-type
     /// choice is resolved eagerly. When <paramref name="continuousEffects"/> is
@@ -101,7 +123,7 @@ public static class PatchworkBannerFactory
     /// <param name="typeChooser">Resolves the chosen creature subtype at
     /// as-enters time, called with Patchwork Banner's controller. May be null —
     /// no choice is made and the anthem does not activate.</param>
-    public static Artifact Create(
+    internal static Artifact Create(
         Player owner,
         ContinuousEffectsService? continuousEffects,
         Func<Player, CardSubtype>? typeChooser)
@@ -152,6 +174,6 @@ public static class PatchworkBannerFactory
     public static CardSubtype? GetChosenType(Artifact patchworkBanner)
     {
         ArgumentNullException.ThrowIfNull(patchworkBanner);
-        return _chosenType.TryGetValue(patchworkBanner, out var box) ? box.Value : null;
+        return _chosenType.TryGetValue(patchworkBanner, out var box) ? box.Value : CreatureTypes.ChosenSubtypeFor(patchworkBanner);
     }
 }

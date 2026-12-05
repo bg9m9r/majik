@@ -93,6 +93,35 @@ public static class AdaptiveAutomatonFactory
         => Create(owner, continuousEffects: null, typeChooser: null);
 
     /// <summary>
+    /// #4160 — the card as a game builds it. CR 614.12: its controller chooses
+    /// a creature type as it enters (<see cref="CreatureTypeChoice.AskAsItEnters"/>).
+    /// While it is on the battlefield it is that type too (CR 613.1d) and other
+    /// creatures its controller controls of that type get +1/+1 (CR 613.4c).
+    /// </summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        var card = Create(ctx.Owner, continuousEffects: null, typeChooser: null);
+        var choice = CreatureTypeChoice.AskAsItEnters(ctx, card);
+        ctx.WhileOnBattlefield(card, () =>
+        {
+            if (choice.Subtype is not { } chosen) return () => { };
+            var isType = new AddSubtypeEffect(card, chosen, ObjectTracking.None);
+            var lord = new LordStaticEffect(source: card, matchingSubtype: chosen, power: 1, toughness: 1,
+                grantedKeywords: null, includeSelf: false, opponentsOnly: false, allPlayers: false);
+            s.Effects.Register(isType);
+            s.Effects.Register(lord);
+            return () =>
+            {
+                s.Effects.Unregister(lord);
+                s.Effects.Unregister(isType);
+            };
+        });
+        return card;
+    }
+
+    /// <summary>
     /// Construct a fully-wired Adaptive Automaton. When
     /// <paramref name="typeChooser"/> is supplied the as-enters creature-type
     /// choice is resolved eagerly. When <paramref name="continuousEffects"/> is
@@ -109,7 +138,7 @@ public static class AdaptiveAutomatonFactory
     /// <param name="typeChooser">Resolves the chosen creature subtype at
     /// as-enters time, called with Adaptive Automaton's controller. May be
     /// null — no choice is made and neither chosen-type effect activates.</param>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         ContinuousEffectsService? continuousEffects,
         Func<Player, CardSubtype>? typeChooser)
@@ -163,6 +192,6 @@ public static class AdaptiveAutomatonFactory
     public static CardSubtype? GetChosenType(Creature adaptiveAutomaton)
     {
         ArgumentNullException.ThrowIfNull(adaptiveAutomaton);
-        return _chosenType.TryGetValue(adaptiveAutomaton, out var box) ? box.Value : null;
+        return _chosenType.TryGetValue(adaptiveAutomaton, out var box) ? box.Value : CreatureTypes.ChosenSubtypeFor(adaptiveAutomaton);
     }
 }

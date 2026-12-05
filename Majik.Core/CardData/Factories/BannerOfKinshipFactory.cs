@@ -96,6 +96,40 @@ public static class BannerOfKinshipFactory
         => Create(owner, replacements: null, continuousEffects: null, typeChooser: null);
 
     /// <summary>
+    /// #4160 — the card as a game builds it. CR 614.12: its controller chooses
+    /// a creature type as it enters, and it enters with a fellowship counter for
+    /// each creature that player controls of that type (CR 614.1c, counted as it
+    /// enters). While it is on the battlefield, creatures its controller controls
+    /// of that type get +1/+1 for each fellowship counter on it (CR 613.4c).
+    /// </summary>
+    public static Artifact Create(CardBuildContext ctx)
+    {
+        System.ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        var card = Create(ctx.Owner, replacements: null, continuousEffects: null, typeChooser: null);
+        var choice = CreatureTypeChoice.AskAsItEnters(ctx, card, asItEnters: (intent, chosen, chooser) =>
+        {
+            if (CreatureTypes.ToSubtype(chosen) is not { } st) return intent;
+            var n = chooser.Zones.Battlefield.GetCards().Creatures()
+                .Count(c => ReferenceEquals(c.Controller ?? c.Owner, chooser) && c.HasSubtype(st));
+            return n > 0 ? intent.WithExtraCounter(CounterType.Fellowship, n) : intent;
+        });
+        ctx.WhileOnBattlefield(card, () =>
+        {
+            if (choice.Subtype is not { } chosen) return () => { };
+            var lord = new LordStaticEffect(
+                source: card,
+                matchingSubtype: chosen,
+                powerFn: () => card.Counters.Count(CounterType.Fellowship),
+                toughnessFn: () => card.Counters.Count(CounterType.Fellowship),
+                includeSelf: true);
+            s.Effects.Register(lord);
+            return () => s.Effects.Unregister(lord);
+        });
+        return card;
+    }
+
+    /// <summary>
     /// Construct a fully-wired Banner of Kinship. When
     /// <paramref name="typeChooser"/> is supplied the as-enters creature-type
     /// choice is resolved eagerly. When <paramref name="replacements"/> is also
@@ -115,7 +149,7 @@ public static class BannerOfKinshipFactory
     /// <param name="typeChooser">Resolves the chosen creature subtype at
     /// as-enters time, called with Banner of Kinship's controller. May be null —
     /// no choice is made and neither the ETB load nor the anthem activates.</param>
-    public static Artifact Create(
+    internal static Artifact Create(
         Player owner,
         ReplacementBus? replacements,
         ContinuousEffectsService? continuousEffects,
@@ -186,6 +220,6 @@ public static class BannerOfKinshipFactory
     public static CardSubtype? GetChosenType(Artifact bannerOfKinship)
     {
         System.ArgumentNullException.ThrowIfNull(bannerOfKinship);
-        return _chosenType.TryGetValue(bannerOfKinship, out var box) ? box.Value : null;
+        return _chosenType.TryGetValue(bannerOfKinship, out var box) ? box.Value : CreatureTypes.ChosenSubtypeFor(bannerOfKinship);
     }
 }

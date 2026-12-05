@@ -102,6 +102,24 @@ public static class CavernOfSoulsFactory
         Create(owner, typeChooser: null);
 
     /// <summary>
+    /// #4160 — the land as a game builds it. CR 614.12: its controller chooses
+    /// a creature type as it enters (<see cref="CreatureTypeChoice.AskAsItEnters"/>);
+    /// its restricted mana reads that choice when it is spent (CR 106.4).
+    /// </summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var land = Create(ctx.Owner, typeChooser: null);
+        Majik.Core.Effects.CreatureTypeChoice.AskAsItEnters(ctx, land);
+        return land;
+    }
+
+    private static bool IsOfChosenType(ICard card, Land land) =>
+        _chosenType.TryGetValue(land, out var box)
+            ? card.HasSubtype(box.Value)
+            : Majik.Core.Effects.CreatureTypes.IsOfChosenType(card, land);
+
+    /// <summary>
     /// Construct a Cavern of Souls and resolve the printed ETB type
     /// choice eagerly via <paramref name="typeChooser"/>. The chosen
     /// subtype is stored on the card and retrievable via
@@ -113,7 +131,7 @@ public static class CavernOfSoulsFactory
     /// the chosen-type slot stays empty (still legal — the {T}: Add one
     /// mana of any color ability still produces mana, just without the
     /// spend-restriction enforcement when that lands).</param>
-    public static Land Create(Player owner, Func<Player, CardSubtype>? typeChooser)
+    internal static Land Create(Player owner, Func<Player, CardSubtype>? typeChooser)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -154,15 +172,12 @@ public static class CavernOfSoulsFactory
         //   than vanilla mana — Lightning Bolt still gets rejected).
         //   The uncounterable rider is deferred — see class xmldoc.
         // ----------------------------------------------------------------
-        var chosenType = _chosenType.TryGetValue(land, out var box) ? (CardSubtype?)box.Value : null;
-        var restriction = chosenType.HasValue
-            ? new SpendRestriction(
-                $"creature spell of the chosen type ({chosenType.Value})",
-                spell => spell.Card.HasType(CardType.Creature)
-                         && spell.Card.HasSubtype(chosenType.Value))
-            : new SpendRestriction(
-                "creature spell",
-                spell => spell.Card.HasType(CardType.Creature));
+        // #4160 — the chosen type is read when the mana is spent: the type
+        // chosen as this land entered the battlefield in a game (CR 614.12), or
+        // the one given at construction.
+        var restriction = new SpendRestriction(
+            "creature spell of the chosen type",
+            spell => spell.Card.HasType(CardType.Creature) && IsOfChosenType(spell.Card, land));
 
         foreach (var color in new[] { "W", "U", "B", "R", "G" })
         {
@@ -217,6 +232,6 @@ public static class CavernOfSoulsFactory
     public static CardSubtype? GetChosenType(Land cavern)
     {
         ArgumentNullException.ThrowIfNull(cavern);
-        return _chosenType.TryGetValue(cavern, out var box) ? box.Value : null;
+        return _chosenType.TryGetValue(cavern, out var box) ? box.Value : Majik.Core.Effects.CreatureTypes.ChosenSubtypeFor(cavern);
     }
 }

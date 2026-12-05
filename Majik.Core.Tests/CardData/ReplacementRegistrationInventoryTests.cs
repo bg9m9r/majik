@@ -46,7 +46,6 @@ public sealed class ReplacementRegistrationInventoryTests(ITestOutputHelper outp
         ["Fiery Temper"] = "madness: MadnessCatalog",
         ["Muck Drubb"] = "madness: MadnessCatalog",
         // Not yet on the context build.
-        ["Metallic Mimic"] = "#4111: 'as this enters, choose a creature type' is not asked in a game",
         ["Innkeeper's Talent"] = "#4112: level 3 doubling: its own counter effect still reads the factory's bus",
         ["Glasspool Mimic"] = "#4114: a modal double-faced creature: 'enter as a copy' is not on the game's build",
     };
