@@ -321,6 +321,6 @@ public static class BirthingRitualFactory
     public static bool ControllerHasCreature(Player controller)
     {
         ArgumentNullException.ThrowIfNull(controller);
-        return controller.Zones.Battlefield.GetCards().OfType<Creature>().Any();
+        return controller.Zones.Battlefield.GetCards().Creatures().Any();
     }
 }

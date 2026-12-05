@@ -134,7 +134,7 @@ public static class SleepFactory
         // the battlefield (CR 608.2b — only battlefield permanents are in scope).
         var creatures = target.Zones.Battlefield
             .GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .ToList();
 
         // Each creature gets its own skip token so per-permanent idempotency

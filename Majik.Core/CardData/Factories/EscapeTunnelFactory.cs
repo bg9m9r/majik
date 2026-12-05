@@ -176,11 +176,11 @@ public static class EscapeTunnelFactory
                 if (unblockableAbility.ChosenTargets.Count == 0) return;
                 if (unblockableAbility.ChosenTargets[0].Count == 0) return;
 
-                if (unblockableAbility.ChosenTargets[0][0] is not Creature target)
+                if (unblockableAbility.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature())
                     return; // CR 608.2b — illegal / non-creature target → no-op
                 if (target.Zone != ZoneType.Battlefield)
                     return; // target left the battlefield in response
-                if (target.Power > 2)
+                if (target.GetEffectivePower() > 2)
                     return; // CR 608.2b — "power 2 or less" restriction failed
 
                 // expiresAtEndOfTurn defaults to true → "this turn".

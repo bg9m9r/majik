@@ -298,7 +298,7 @@ public sealed class IchorExplosionTemplate : ISpellTemplate
                     if (x <= 0) return;
                     foreach (var pl in p.AllPlayers ?? Array.Empty<Player>())
                     {
-                        foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
+                        foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())
                         {
                             if (c.ActiveEffects is not null)
                             {
@@ -496,7 +496,7 @@ public sealed class HatredTemplate : ISpellTemplate
                     new Effect($"pay {x} life", () => { if (x > 0) caster.LoseLife(x); }),
                     new Effect($"pump +{x}/+0", () =>
                     {
-                        if (target is not Creature c) return;
+                        if (target is not Permanent c || !c.IsEffectivelyCreature()) return;
                         if (x == 0) return;
                         if (c.ActiveEffects is null) return;
                         c.ActiveEffects.Register(

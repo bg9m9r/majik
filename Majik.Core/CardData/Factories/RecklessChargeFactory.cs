@@ -119,7 +119,7 @@ public static class RecklessChargeFactory
                         // chosen target is no longer a Creature (zone-change,
                         // type-loss, etc.) or has no live continuous-effects
                         // service wired, the spell does nothing.
-                        if (raw is not Creature target) return;
+                        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                         if (target.ActiveEffects == null) return;
 
                         // CR 613.1c — Layer 7c +P/+T modification.

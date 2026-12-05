@@ -143,7 +143,7 @@ public static class BristlyBillSpineSowerFactory
                 if (chosen.Count == 0 || chosen[0].Count == 0) return;
 
                 var raw = chosen[0][0];
-                if (raw is not Creature target) return;
+                if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                 if (target.Zone != ZoneType.Battlefield) return; // CR 608.2b
 
                 target.Counters.Add(CounterType.PlusOnePlusOne, 1);
@@ -192,7 +192,7 @@ public static class BristlyBillSpineSowerFactory
                 // battlefield, but read counts before mutating so additions
                 // don't compound on themselves).
                 var creatures = controller.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .Select(c => (creature: c, count: c.Counters.Count(CounterType.PlusOnePlusOne)))
                     .ToList();
 

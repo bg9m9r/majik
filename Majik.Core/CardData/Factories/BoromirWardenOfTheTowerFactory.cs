@@ -204,7 +204,7 @@ public static class BoromirWardenOfTheTowerFactory
                 {
                     foreach (var creature in controller.Zones.Battlefield
                         .GetCards()
-                        .OfType<Creature>()
+                        .Creatures()
                         .ToList())
                     {
                         continuousEffectsInPlay.Register(
@@ -215,7 +215,7 @@ public static class BoromirWardenOfTheTowerFactory
                 {
                     foreach (var creature in controller.Zones.Battlefield
                         .GetCards()
-                        .OfType<Creature>()
+                        .Creatures()
                         .ToList())
                     {
                         // Fallback path (no live game CES supplied). Mint the
@@ -239,7 +239,7 @@ public static class BoromirWardenOfTheTowerFactory
                 // creature, overridable via ringBearerChooser).
                 var chosen = ringBearerChooser?.Invoke(controller)
                     ?? controller.Zones.Battlefield.GetCards()
-                        .OfType<Creature>()
+                        .Creatures()
                         .FirstOrDefault();
                 controller.TheRingTemptsYou(chosen, eventBusInPlay, ResolvingGame.Triggers(ctx, triggers), allPlayersResolver);
                 return ValueTask.CompletedTask;

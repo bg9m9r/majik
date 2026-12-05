@@ -104,11 +104,11 @@ public static class CutDownFactory
                         () =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
-                            if (resolved is not Creature target) return;
+                            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
                             if (target.Zone != ZoneType.Battlefield) return;
                             // CR 208 / 302.4 — sum the creature's current power
                             // and toughness; the ≤ 5 threshold is inclusive.
-                            if (target.Power + target.Toughness > MaxTotalPowerToughness) return;
+                            if (target.GetEffectivePower() + target.GetEffectiveToughness() > MaxTotalPowerToughness) return;
 
                             // CR 701.7 — Destroy. Indestructible (CR 702.12)
                             // and regeneration (CR 701.15) handled via the

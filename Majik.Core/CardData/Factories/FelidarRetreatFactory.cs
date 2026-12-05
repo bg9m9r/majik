@@ -205,7 +205,7 @@ public static class FelidarRetreatFactory
 
         var creatures = controller.Zones.Battlefield
             .GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .Where(c => c.Zone == ZoneType.Battlefield)
             .ToList();
 

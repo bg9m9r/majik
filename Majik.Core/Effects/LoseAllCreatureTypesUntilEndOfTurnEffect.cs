@@ -31,9 +31,9 @@ namespace Majik.Core.Effects;
 /// </summary>
 public sealed class LoseAllCreatureTypesUntilEndOfTurnEffect : ContinuousEffect
 {
-    private readonly Creature _target;
+    private readonly Permanent _target;
 
-    public LoseAllCreatureTypesUntilEndOfTurnEffect(Creature target)
+    public LoseAllCreatureTypesUntilEndOfTurnEffect(Permanent target)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
         Tracks(_target);
@@ -44,6 +44,8 @@ public sealed class LoseAllCreatureTypesUntilEndOfTurnEffect : ContinuousEffect
     public override bool ExpiresAtEndOfTurn => true;
 
     public override bool AppliesTo(Creature c) => ReferenceEquals(c, _target);
+    // #4352 — the target may be a land animated into a creature (CR 613.1d).
+    public override bool AppliesTo(Permanent permanent) => ReferenceEquals(permanent, _target);
 
     public override void Apply(CreatureCharacteristics chars) =>
         chars.Subtypes.RemoveWhere(IsCreatureSubtype);

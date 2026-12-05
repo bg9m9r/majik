@@ -220,7 +220,7 @@ public static class LightOfHopeFactory
             var resolved = resolver(slot[0]);
 
             // CR 608.2b — target must still be a creature on the battlefield.
-            if (resolved is not Creature target) return;
+            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
             if (target.Zone != ZoneType.Battlefield) return;
 
             // CR 122 — place a +1/+1 counter (same path as Heliod, Sun-Crowned).

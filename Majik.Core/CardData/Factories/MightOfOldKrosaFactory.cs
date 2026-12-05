@@ -128,7 +128,7 @@ public static class MightOfOldKrosaFactory
     private static void Resolve(object raw, int amount)
     {
         // CR 608.2b — target must still be a creature on the battlefield.
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
         if (target.ActiveEffects == null) return;
 

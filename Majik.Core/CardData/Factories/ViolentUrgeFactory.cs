@@ -121,7 +121,7 @@ public static class ViolentUrgeFactory
                         // type-loss / wrong resolver), or the target has no
                         // live continuous-effects service wired (shape-only
                         // tests), the spell does nothing.
-                        if (raw is not Creature target) return;
+                        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                         if (target.ActiveEffects == null) return;
 
                         // CR 613.1c Layer 7c — +1/+0 pump.

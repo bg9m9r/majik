@@ -131,7 +131,7 @@ public static class FrostLynxFactory
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .Where(p => !ReferenceEquals(p, card.Controller ?? owner))
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             });

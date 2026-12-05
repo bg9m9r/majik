@@ -115,7 +115,7 @@ public static class MistbreathElderFactory
 
         // "another creature you control" (CR 109.5 — self-excluded).
         var others = controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .Where(c => !ReferenceEquals(c, card))
             .Cast<ICard>()
             .ToList();

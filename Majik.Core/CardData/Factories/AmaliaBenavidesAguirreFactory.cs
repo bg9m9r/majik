@@ -135,7 +135,7 @@ public static class AmaliaBenavidesAguirreFactory
                 foreach (var pl in players)
                 {
                     var others = pl.Zones.Battlefield.GetCards()
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c => !ReferenceEquals(c, card))
                         .ToList();
                     foreach (var c in others)

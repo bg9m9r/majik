@@ -177,14 +177,15 @@ public static class Fx
     /// damage, dealt through <see cref="DamageFunnel"/> (#3991).
     /// </para>
     /// </summary>
-    public static void Fight(Creature? a, Creature? b)
+    public static void Fight(Permanent? a, Permanent? b)
     {
         if (a is null || b is null) return;
 
         // CR 701.12a — snapshot both powers before any damage applies so the
-        // exchange is genuinely simultaneous.
-        var aPower = a.Power;
-        var bPower = b.Power;
+        // exchange is genuinely simultaneous. #4352 — either fighter may be a
+        // land animated into a creature: its power comes from the layers.
+        var aPower = a.GetEffectivePower();
+        var bPower = b.GetEffectivePower();
 
         DealFightDamage(a, b, aPower);
         DealFightDamage(b, a, bPower);
@@ -198,7 +199,7 @@ public static class Fx
     /// <c>CombatFlow.DealDamageToCreature</c>'s keyword handling without the
     /// combat-only riders (first/double strike, trample, combat-damage event).
     /// </summary>
-    private static void DealFightDamage(Creature source, Creature target, int amount)
+    private static void DealFightDamage(Permanent source, Permanent target, int amount)
     {
         if (amount <= 0) return;
         // #3991 — through the funnel: wither / infect counters, deathtouch and

@@ -182,7 +182,7 @@ public static class LegionLoyalistFactory
         // Snapshot to a list before applying (CR 608.2 — current game state)
         // so any same-step side effects don't disturb the enumeration.
         var creatures = controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .ToList();
 
         foreach (var creature in creatures)

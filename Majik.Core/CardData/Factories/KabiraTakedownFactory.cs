@@ -185,7 +185,7 @@ public static class KabiraTakedownFactory
     /// </summary>
     private static int CountCreaturesControlled(Player caster) =>
         caster.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .Count();
 
     /// <summary>

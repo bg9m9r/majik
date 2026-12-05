@@ -31,7 +31,9 @@ public sealed class RegenerationShieldEffect : IReplacementEffect<DestroyIntent>
     public DestroyIntent? Replace(DestroyIntent intent, IReadOnlyList<object> history)
     {
         if (!_target.IsTapped) _target.Tap();
-        if (_target is Creature c) c.ClearDamage();
+        // CR 701.15a — remove all damage marked on it; any permanent's creature
+        // body (#4352: a land animated into a creature regenerates too).
+        _target.ClearMarkedDamage();
         // CR 701.15c — remove the regenerated permanent from combat via the live
         // combat-membership registry's per-creature removal hook (combat for the
         // rest of the attackers/blockers continues).

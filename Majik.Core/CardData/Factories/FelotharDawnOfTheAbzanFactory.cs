@@ -229,7 +229,7 @@ public static class FelotharDawnOfTheAbzanFactory
                     {
                         new Effect("Put a +1/+1 counter on each creature you control", rc =>
                         {
-                            foreach (var creature in controller.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
+                            foreach (var creature in controller.Zones.Battlefield.GetCards().Creatures().ToList())
                                 CountersService.Add(creature, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements), eventBusInPlay);
                             return ValueTask.CompletedTask;
                         }),

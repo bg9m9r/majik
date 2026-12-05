@@ -377,7 +377,7 @@ public static class EmperorOfBonesFactory
         // equivalent to a no-duration grant for the creature's
         // lifetime (mirrors Sneak Attack).
         // --------------------------------------------------------------
-        if (pick is Creature pickCreature)
+        if (pick is Permanent pickCreature && pickCreature.IsEffectivelyCreature())
         {
             if (pickCreature.ActiveEffects != null)
             {

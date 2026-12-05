@@ -228,7 +228,7 @@ public static class JeskaiCharmFactory
             var resolved = resolver(slot[0]);
 
             // CR 608.2b — resolution-time legality re-check.
-            if (resolved is not Creature target) return;
+            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
             if (target.Zone != ZoneType.Battlefield) return;
 
             // CR 109.5 — "its owner's library" (NOT the controller's). The
@@ -287,7 +287,7 @@ public static class JeskaiCharmFactory
             // the caster controls on the battlefield.
             foreach (var creature in caster.Zones.Battlefield
                 .GetCards()
-                .OfType<Creature>()
+                .Creatures()
                 .ToList())
             {
                 continuousEffectsInPlay.Register(new PumpUntilEndOfTurnEffect(creature, 1, 1));

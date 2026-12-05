@@ -148,7 +148,7 @@ public static class SolitarySanctuaryFactory
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .Where(p => !ReferenceEquals(p, card.Controller ?? owner))
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             });
@@ -213,7 +213,7 @@ public static class SolitarySanctuaryFactory
                     // controller ("you control").
                     CandidateGatherer: ctx => (card.Controller ?? owner)
                         .Zones.Battlefield.GetCards()
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             });

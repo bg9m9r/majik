@@ -157,7 +157,7 @@ public static class LovestruckBeastFactory
         // ----------------------------------------------------------------
         if (continuousEffects != null)
         {
-            bool CannotAttackNow(Creature queried)
+            bool CannotAttackNow(Permanent queried)
             {
                 if (!ReferenceEquals(queried, card)) return false; // self-scoped
                 var ctrl = card.Controller;

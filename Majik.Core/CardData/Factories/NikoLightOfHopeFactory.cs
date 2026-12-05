@@ -240,7 +240,7 @@ public static class NikoLightOfHopeFactory
     {
         ArgumentNullException.ThrowIfNull(controller);
         return controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .Where(c => ReferenceEquals(c.Controller, controller))
             .Where(c => !c.HasEffectiveSupertype(CardSupertype.Legendary))
             .Cast<object>()

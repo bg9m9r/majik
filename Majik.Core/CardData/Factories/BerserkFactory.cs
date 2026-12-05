@@ -159,13 +159,13 @@ public static class BerserkFactory
         TriggerManager? triggers)
     {
         // CR 608.2b — illegal target / non-Creature → no-op.
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
         if (target.ActiveEffects == null) return;
 
         // CR 613.4d — Berserk samples X (the creature's power) at the
         // moment it starts resolving.
-        var x = target.GetPower();
+        var x = target.GetEffectivePower();
 
         // Layer 6 — grant Trample until end of turn.
         target.ActiveEffects.Register(

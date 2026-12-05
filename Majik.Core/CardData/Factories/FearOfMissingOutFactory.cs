@@ -200,7 +200,7 @@ public static class FearOfMissingOutFactory
                     Intent: BotIntent.Buff,
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             });

@@ -167,7 +167,7 @@ public static class LegionWarbossFactory
                 if (mentorTrigger.ChosenTargets.Count == 0) return;
                 if (mentorTrigger.ChosenTargets[0].Count == 0) return;
 
-                if (mentorTrigger.ChosenTargets[0][0] is not Creature target) return;
+                if (mentorTrigger.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — resolve-time legality recheck. The chosen
                 // target must STILL be an attacking creature on the
@@ -179,7 +179,7 @@ public static class LegionWarbossFactory
                 if (!stillAttacking) return;
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (!target.HasType(CardType.Creature)) return;
-                if (target.Power >= card.Power) return; // strict "lesser power"
+                if (target.GetEffectivePower() >= card.Power) return; // strict "lesser power"
 
                 target.Counters.Add(CounterType.PlusOnePlusOne, 1);
             });

@@ -202,7 +202,7 @@ public static class KetramoseTheNewDawnFactory
                 return card.Controller?.Zones.Exile.GetCards().Count() ?? 0;
             }
 
-            bool LockedForCombat(Creature queried)
+            bool LockedForCombat(Permanent queried)
             {
                 if (!ReferenceEquals(queried, card)) return false; // self-scoped
                 return ExileCount() < ExileUnlockThreshold;

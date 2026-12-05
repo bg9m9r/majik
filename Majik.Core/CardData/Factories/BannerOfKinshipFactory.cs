@@ -174,7 +174,7 @@ public static class BannerOfKinshipFactory
         var ctrl = banner.Controller ?? banner.Owner;
         if (ctrl == null) return 0;
         return ctrl.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .Count(c => ReferenceEquals(c.Controller, ctrl) && c.HasSubtype(type));
     }
 

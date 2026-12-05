@@ -147,7 +147,7 @@ public static class DeadshotMinotaurFactory
                     // opponent's biggest flier up the bot's ranker.
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c => CombatAbilities.HasFlying(c))
                         .Cast<object>()
                         .ToList()),

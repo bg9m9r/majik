@@ -223,7 +223,7 @@ public static class InnkeepersTalentFactory
                     {
                         var ctrl = card.Controller ?? owner;
                         return ctrl.Zones.Battlefield.GetCards()
-                            .OfType<Creature>()
+                            .Creatures()
                             .Where(c => c.Zone == ZoneType.Battlefield
                                         && ReferenceEquals(c.Controller, ctrl))
                             .Cast<object>()

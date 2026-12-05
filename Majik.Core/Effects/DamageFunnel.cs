@@ -121,7 +121,7 @@ public static class DamageFunnel
         card is not null && (card.HasType(Cards.Types.CardType.Instant) || card.HasType(Cards.Types.CardType.Sorcery));
 
     /// <summary>The intent for a target, or null for a shape the bus does not
-    /// key on (an animated land that is not a creature object).</summary>
+    /// key on (a permanent that is neither a creature nor a planeswalker).</summary>
     public static DamageIntent? IntentFor(object target, int amount, object source, bool combat, DamageSourceInfo? info = null)
     {
         info ??= DamageSourceInfo.Of(source);
@@ -130,6 +130,8 @@ public static class DamageFunnel
             Creature c => new DamageIntent(source, amount, TargetCreature: c),
             Planeswalker pw => new DamageIntent(source, amount, TargetPlaneswalker: pw),
             Permanent p when p.IsEffectivePlaneswalker() => new DamageIntent(source, amount, TargetPlaneswalker: p),
+            // #4352 — a land animated into a creature (CR 120.3e).
+            Permanent p when p.IsEffectivelyCreature() => new DamageIntent(source, amount, TargetCreature: p),
             Player pl => new DamageIntent(source, amount, TargetPlayer: pl),
             _ => null,
         };

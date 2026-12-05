@@ -141,7 +141,7 @@ public static class OtherworldlyJourneyFactory
                     // Protection intent prefers controller-side picks.
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             },

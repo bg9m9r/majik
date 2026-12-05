@@ -91,6 +91,21 @@ public abstract class ContinuousEffect
         permanent is Creature c && AppliesTo(c);
 
     /// <summary>
+    /// #4352 — CR 205.1b / 613.8: is <paramref name="permanent"/> a creature for
+    /// an effect of layer 5 or later that applies to creatures (an anthem, a
+    /// keyword grant to "creatures you control")? An object of the
+    /// <see cref="Creature"/> class answers as it always has; any other
+    /// permanent answers by its card types after layers 1-4
+    /// (<see cref="Permanent.IsEffectivelyCreature"/>, which reads
+    /// <see cref="ContinuousEffectsService.EffectiveTypes"/>), so a land animated
+    /// into a creature counts, and asking never re-enters the later layer's pass.
+    /// Effects of layer 4 or earlier must not call it for the object they are
+    /// deciding on (they would depend on themselves).
+    /// </summary>
+    protected static bool IsCreatureForLaterLayer(Permanent permanent) =>
+        permanent is Creature || permanent.IsEffectivelyCreature();
+
+    /// <summary>
     /// CR 613 — mutate the working-set for a permanent. Default dispatches
     /// to <see cref="Apply(CreatureCharacteristics)"/> when the chars are a
     /// creature row; otherwise no-op. Permanent-level effects override.

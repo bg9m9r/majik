@@ -81,7 +81,7 @@ public sealed class EquipActivatedAbility : ActivatedAbility
     public TargetRequest TargetCreature { get; }
 
     private readonly Permanent _equipmentSource;
-    private readonly Action<Permanent, Creature>? _onAttached;
+    private readonly Action<Permanent, Permanent>? _onAttached;
 
     /// <summary>
     /// Construct an Equip activated ability for <paramref name="source"/>
@@ -100,8 +100,8 @@ public sealed class EquipActivatedAbility : ActivatedAbility
         Permanent source,
         ManaCost cost,
         Func<Permanent, ManaCost>? costProvider = null,
-        Action<Permanent, Creature>? onAttached = null,
-        Func<Creature, bool>? attachRestriction = null)
+        Action<Permanent, Permanent>? onAttached = null,
+        Func<Permanent, bool>? attachRestriction = null)
         : this(source, cost, costProvider, onAttached, attachRestriction, BuildTargetRequest(source, attachRestriction))
     {
     }
@@ -112,8 +112,8 @@ public sealed class EquipActivatedAbility : ActivatedAbility
         Permanent source,
         string cost,
         Func<Permanent, ManaCost>? costProvider = null,
-        Action<Permanent, Creature>? onAttached = null,
-        Func<Creature, bool>? attachRestriction = null)
+        Action<Permanent, Permanent>? onAttached = null,
+        Func<Permanent, bool>? attachRestriction = null)
         : this(source, ManaCost.Parse(cost ?? string.Empty), costProvider, onAttached, attachRestriction)
     {
     }
@@ -122,8 +122,8 @@ public sealed class EquipActivatedAbility : ActivatedAbility
         Permanent source,
         ManaCost cost,
         Func<Permanent, ManaCost>? costProvider,
-        Action<Permanent, Creature>? onAttached,
-        Func<Creature, bool>? attachRestriction,
+        Action<Permanent, Permanent>? onAttached,
+        Func<Permanent, bool>? attachRestriction,
         TargetRequest targetRequest)
         : base(
             source: source ?? throw new ArgumentNullException(nameof(source)),
@@ -143,7 +143,7 @@ public sealed class EquipActivatedAbility : ActivatedAbility
 
     private static TargetRequest BuildTargetRequest(
         Permanent source,
-        Func<Creature, bool>? attachRestriction)
+        Func<Permanent, bool>? attachRestriction)
     {
         var controller = source.Controller ?? source.Owner;
         return new TargetRequest(
@@ -159,8 +159,10 @@ public sealed class EquipActivatedAbility : ActivatedAbility
                 // enumerates correctly).
                 var ctrl = source.Controller ?? controller;
                 if (ctrl == null) return Array.Empty<object>();
+                // #4352 — a creature by its current types (CR 205.1b, 613.1d):
+                // a land animated into a creature can be equipped (CR 301.5c).
                 return ctrl.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .Where(c => ReferenceEquals(c.Controller, ctrl))
                     // CR 702.6e — an equip restriction ("can be attached only
                     // to a creature with power 3 or greater") narrows the
@@ -173,8 +175,8 @@ public sealed class EquipActivatedAbility : ActivatedAbility
 
     private static IEffect[] BuildEffects(
         Permanent source,
-        Action<Permanent, Creature>? onAttached,
-        Func<Creature, bool>? attachRestriction)
+        Action<Permanent, Permanent>? onAttached,
+        Func<Permanent, bool>? attachRestriction)
     {
         return new IEffect[]
         {
@@ -194,8 +196,8 @@ public sealed class EquipActivatedAbility : ActivatedAbility
     /// </summary>
     private static void AttachOnResolve(
         Permanent source,
-        Action<Permanent, Creature>? onAttached,
-        Func<Creature, bool>? attachRestriction)
+        Action<Permanent, Permanent>? onAttached,
+        Func<Permanent, bool>? attachRestriction)
     {
         var owner = source.Controller ?? source.Owner;
         if (owner == null) return;
@@ -204,7 +206,7 @@ public sealed class EquipActivatedAbility : ActivatedAbility
         // ability hung off the source, if any. Effects don't have a
         // back-pointer to their owning ability, so the fallback path is
         // identical to the legacy factory shape.
-        Creature? bearer = null;
+        Permanent? bearer = null;
 
         foreach (var ability in source.Abilities)
         {
@@ -212,7 +214,9 @@ public sealed class EquipActivatedAbility : ActivatedAbility
                 && ReferenceEquals(eq.Source, source)
                 && eq.ChosenTargets.Count > 0
                 && eq.ChosenTargets[0].Count > 0
-                && eq.ChosenTargets[0][0] is Creature chosen
+                && eq.ChosenTargets[0][0] is Permanent chosen
+                && chosen.Zone == Majik.Core.Zones.ZoneType.Battlefield
+                && chosen.IsEffectivelyCreature()
                 && ReferenceEquals(chosen.Controller, owner)
                 // CR 702.6e / 608.2b — a chosen target that no longer meets
                 // the equip restriction on resolution is illegal; reject it
@@ -225,7 +229,7 @@ public sealed class EquipActivatedAbility : ActivatedAbility
         }
 
         bearer ??= owner.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .Where(c => ReferenceEquals(c.Controller, owner))
             // CR 702.6e — the deterministic-fallback picker must also honour
             // the equip restriction.

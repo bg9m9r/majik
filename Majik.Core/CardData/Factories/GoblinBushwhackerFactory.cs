@@ -214,7 +214,7 @@ public static class GoblinBushwhackerFactory
         // side effects don't disturb enumeration. Same posture as
         // Violent Outburst / Pyroclasm.
         var creatures = controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .ToList();
 
         foreach (var creature in creatures)

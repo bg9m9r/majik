@@ -88,7 +88,7 @@ public static class SmotherFactory
                     // pushes the opponent's biggest qualifying threat up.
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c => ManaCost.Parse(c.ManaCost).TotalValue <= ManaValueCap)
                         .Cast<object>()
                         .ToList()),
@@ -104,7 +104,7 @@ public static class SmotherFactory
                         () =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
-                            if (resolved is not Creature target) return;
+                            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
                             if (target.Zone != ZoneType.Battlefield) return;
 
                             // CR 202.3 — mana value filter: creature above the

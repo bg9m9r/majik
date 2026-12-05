@@ -93,7 +93,7 @@ public static class RoastFactory
                     // CR 115.4 — only creatures WITHOUT flying are legal targets.
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c => !CombatAbilities.HasFlying(c))
                         .Cast<object>()
                         .ToList()),
@@ -107,7 +107,7 @@ public static class RoastFactory
                     {
                         // CR 608.2b — only creatures without flying are legal
                         // targets; re-check at resolution.
-                        if (target is not Creature creature) return;
+                        if (target is not Permanent creature || !creature.IsEffectivelyCreature()) return;
                         if (CombatAbilities.HasFlying(creature)) return;
                         Fx.DealDamageAny(creature, Damage);
                     }),

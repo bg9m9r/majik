@@ -112,7 +112,7 @@ public static class CowerInFearFactory
 
             foreach (var creature in player.Zones.Battlefield
                          .GetCards()
-                         .OfType<Creature>()
+                         .Creatures()
                          .ToList())
             {
                 // CR 608.2b analogue — only apply to creatures still on

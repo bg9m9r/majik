@@ -85,7 +85,7 @@ public static class FadingHopeFactory
                     Intent: BotIntent.Bounce,
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             },
@@ -105,7 +105,7 @@ public static class FadingHopeFactory
     {
         // CR 608.2b — target must still be a creature on the battlefield, or
         // neither the bounce nor the scry happens.
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
 
         var targetOwner = target.Owner;

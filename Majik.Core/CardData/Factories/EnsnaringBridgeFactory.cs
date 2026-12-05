@@ -131,7 +131,7 @@ public static class EnsnaringBridgeFactory
                 {
                     var ctrl = card.Controller;
                     if (ctrl == null) return false;
-                    return c.Power > ctrl.Zones.Hand.Count;
+                    return c.GetEffectivePower() > ctrl.Zones.Hand.Count; // #4352: an animated land too
                 },
                 isActiveGate: () => card.Zone == ZoneType.Battlefield,
                 expiresAtEndOfTurn: false,

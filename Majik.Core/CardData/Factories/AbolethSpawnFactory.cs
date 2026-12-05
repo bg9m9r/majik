@@ -129,7 +129,7 @@ public static class AbolethSpawnFactory
                 if (etb == null) return;
                 if (etb.ChosenTargets.Count == 0 || etb.ChosenTargets[0].Count == 0) return;
 
-                if (etb.ChosenTargets[0][0] is not Creature target) return;
+                if (etb.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — resolution-time legality.
                 if (target.Zone != ZoneType.Battlefield) return;
@@ -179,7 +179,7 @@ public static class AbolethSpawnFactory
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .Where(p => !ReferenceEquals(p, card.Controller ?? owner))
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             });

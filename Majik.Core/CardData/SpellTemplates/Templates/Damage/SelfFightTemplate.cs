@@ -52,8 +52,8 @@ public sealed class SelfFightTemplate : ISpellTemplate
                 var target = resolver(p.Targets[0][0]);
                 return new IEffect[] { new Effect("self-fight", () =>
                 {
-                    if (target is not Creature c) return;
-                    var power = c.Power;
+                    if (target is not Permanent c || !c.IsEffectivelyCreature()) return;
+                    var power = c.GetEffectivePower();
                     if (power > 0) Majik.Core.Primitives.Fx.DealDamageFrom(c, c, power);
                 }) };
             });

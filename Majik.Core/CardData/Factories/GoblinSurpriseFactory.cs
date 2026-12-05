@@ -176,7 +176,7 @@ public static class GoblinSurpriseFactory
                 // Snapshot to a list before applying (CR 608.2) so any
                 // same-step side effects don't disturb the enumeration.
                 var creatures = caster.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .ToList();
 
                 foreach (var creature in creatures)

@@ -185,7 +185,7 @@ public static class HanweirBattlementsFactory
                     // (unrestricted "target creature").
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             });

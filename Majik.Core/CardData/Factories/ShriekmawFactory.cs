@@ -193,7 +193,7 @@ public static class ShriekmawFactory
                     // this at prompt time against the live board.
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c => !c.HasType(CardType.Artifact) && !IsBlack(c))
                         .Cast<object>()
                         .ToList()),

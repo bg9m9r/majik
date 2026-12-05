@@ -102,7 +102,7 @@ public static class HibernationFactory
                 foreach (var pl in allPlayers)
                 {
                     var greens = pl.Zones.Battlefield.GetCards()
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c => CardColors.GetColors(c).Contains(ManaColor.Green))
                         .ToList();
                     foreach (var creature in greens)

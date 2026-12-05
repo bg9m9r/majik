@@ -66,7 +66,7 @@ public static class LastGaspFactory
                     // intent.
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             },
@@ -84,7 +84,7 @@ public static class LastGaspFactory
     private static void Resolve(object raw)
     {
         // CR 608.2b — target must still be a creature on the battlefield.
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
 
         // Register a -3/-3 EOT-scoped Layer 7c effect on the target creature.

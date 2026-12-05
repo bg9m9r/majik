@@ -121,7 +121,7 @@ public static class GoblinCratermakerFactory
                 if (damageAbility != null
                     && damageAbility.ChosenTargets.Count > 0
                     && damageAbility.ChosenTargets[0].Count > 0
-                    && damageAbility.ChosenTargets[0][0] is Creature target
+                    && damageAbility.ChosenTargets[0][0] is Permanent target && target.IsEffectivelyCreature()
                     && target.Zone == ZoneType.Battlefield)
                 {
                     Fx.DealDamage(target, DamageAmount);

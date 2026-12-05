@@ -136,7 +136,7 @@ public static class StarPupilFactory
                     return;
                 }
 
-                if (diesTrigger.ChosenTargets[0][0] is not Creature target) return;
+                if (diesTrigger.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — resolution-time legality: the target must still be
                 // a creature on the battlefield.
@@ -179,7 +179,7 @@ public static class StarPupilFactory
                     {
                         var owningController = card.Controller ?? controller;
                         return owningController.Zones.Battlefield.GetCards()
-                            .OfType<Creature>()
+                            .Creatures()
                             .Cast<object>()
                             .ToList();
                     }),

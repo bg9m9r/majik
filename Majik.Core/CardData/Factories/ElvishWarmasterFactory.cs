@@ -237,7 +237,7 @@ public static class ElvishWarmasterFactory
         // Snapshot to a list so same-step side effects don't disturb the
         // enumeration (mirrors CraterhoofBehemothFactory.ApplyTrampleAndPump).
         var elves = controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .Where(c => c.HasSubtype(CardSubtype.Elf))
             .ToList();
 

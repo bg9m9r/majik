@@ -261,7 +261,7 @@ public static class ChannelLandCycleFactory
             {
                 var ability = abilityAccessor();
                 if (ability.ChosenTargets.Count == 0 || ability.ChosenTargets[0].Count == 0) return;
-                if (ability.ChosenTargets[0][0] is not Creature creature) return;
+                if (ability.ChosenTargets[0][0] is not Permanent creature || !creature.IsEffectivelyCreature()) return;
                 // CR 608.2b — re-check that the target is still attacking or
                 // blocking at resolution; otherwise the target is illegal.
                 if (!Majik.Core.Combat.CombatMembershipRegistryProvider.Current

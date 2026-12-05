@@ -171,7 +171,7 @@ public static class SandstormSalvagerFactory
                 // (a fresh token can't be created mid-iteration here, but the
                 // snapshot keeps the intent explicit and the iteration safe).
                 var tokens = controller.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .Where(c => c.IsToken)
                     .ToList();
 

@@ -119,7 +119,7 @@ public static class CauldronOfSoulsFactory
 
                 foreach (var raw in tapAbility.ChosenTargets[0])
                 {
-                    if (raw is not Creature target) continue;
+                    if (raw is not Permanent target || !target.IsEffectivelyCreature()) continue;
                     if (target.Zone != ZoneType.Battlefield) continue; // CR 608.2b
                     if (target.ActiveEffects == null) continue; // shape-only no-op
 

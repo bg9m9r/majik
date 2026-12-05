@@ -114,7 +114,7 @@ public static class SnuffOutFactory
                     // opponent's biggest qualifying threat up.
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c => !CardColors.GetColors(c).Contains(ManaColor.Black))
                         .Cast<object>()
                         .ToList()),
@@ -130,7 +130,7 @@ public static class SnuffOutFactory
                         () =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
-                            if (resolved is not Creature target) return;
+                            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
                             if (target.Zone != ZoneType.Battlefield) return;
 
                             // CR 105 — nonblack filter (no {B} pip in mana cost).

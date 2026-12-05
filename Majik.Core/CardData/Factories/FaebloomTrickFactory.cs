@@ -126,7 +126,7 @@ public static class FaebloomTrickFactory
         BotIntent.Removal,
         CandidateGatherer: gameCtx => gameCtx.AllPlayers
             .SelectMany(p => p.Zones.Battlefield.GetCards())
-            .OfType<Creature>()
+            .Creatures()
             .Where(c => !ReferenceEquals(c.Controller, caster))
             .Cast<object>()
             .ToList());
@@ -167,7 +167,7 @@ public static class FaebloomTrickFactory
     /// </summary>
     private static void TapTarget(object raw, Player? caster)
     {
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
 
         var controller = target.Controller ?? target.Owner;

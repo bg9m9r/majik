@@ -642,7 +642,7 @@ public static class TokenFactory
                 if (ability == null) return;
                 if (ability.ChosenTargets.Count == 0) return;
                 if (ability.ChosenTargets[0].Count == 0) return;
-                if (ability.ChosenTargets[0][0] is not Creature target) return;
+                if (ability.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return;
                 if (target.Zone != ZoneType.Battlefield) return;
 
                 // CR 701.40a — explore under the exploring permanent's own

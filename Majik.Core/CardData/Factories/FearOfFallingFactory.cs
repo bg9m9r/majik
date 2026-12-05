@@ -201,7 +201,7 @@ public static class FearOfFallingFactory
                                 .ToArray();
                         return defenders
                             .SelectMany(p => p.Zones.Battlefield.GetCards())
-                            .OfType<Creature>()
+                            .Creatures()
                             .Cast<object>()
                             .ToList();
                     }),

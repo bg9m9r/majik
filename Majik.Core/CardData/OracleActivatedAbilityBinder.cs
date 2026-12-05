@@ -1514,7 +1514,7 @@ public static class OracleActivatedAbilityBinder
                 // or one with no ActiveEffects (shape-only path), silently
                 // no-ops — same posture as the self-pump rebuild. The bearer is
                 // untouched; only the chosen creature is pumped.
-                if (ability.ChosenTargets[0][0] is Creature chosen)
+                if (ability.ChosenTargets[0][0] is Permanent chosen && chosen.IsEffectivelyCreature())
                 {
                     chosen.ActiveEffects?.Register(
                         new PumpUntilEndOfTurnEffect(chosen, p, t));
@@ -1691,7 +1691,7 @@ public static class OracleActivatedAbilityBinder
                 if (ability.ChosenTargets.Count == 0) return;
                 if (ability.ChosenTargets[0].Count == 0) return;
 
-                if (ability.ChosenTargets[0][0] is not Creature chosen) return;
+                if (ability.ChosenTargets[0][0] is not Permanent chosen || !chosen.IsEffectivelyCreature()) return;
                 // CR 608.2b — target must still be a battlefield creature.
                 if (chosen.Zone != ZoneType.Battlefield) return;
                 // CR 601.2c — printed "Another" excludes the source at resolve.
@@ -1797,7 +1797,7 @@ public static class OracleActivatedAbilityBinder
                 if (ability.ChosenTargets.Count == 0) return;
                 if (ability.ChosenTargets[0].Count == 0) return;
 
-                if (ability.ChosenTargets[0][0] is not Creature chosen) return;
+                if (ability.ChosenTargets[0][0] is not Permanent chosen || !chosen.IsEffectivelyCreature()) return;
                 // CR 608.2b — target must still be a battlefield creature.
                 if (chosen.Zone != ZoneType.Battlefield) return;
 
@@ -2541,7 +2541,7 @@ public static class OracleActivatedAbilityBinder
                 if (ability.ChosenTargets.Count == 0) return ValueTask.CompletedTask;
                 if (ability.ChosenTargets[0].Count == 0) return ValueTask.CompletedTask;
 
-                if (ability.ChosenTargets[0][0] is not Creature target)
+                if (ability.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature())
                     return ValueTask.CompletedTask;
 
                 // CR 113.7 — the damage source is the re-homed bearer
@@ -3422,7 +3422,7 @@ public static class OracleActivatedAbilityBinder
                 if (ability.ChosenTargets.Count == 0) return;
                 if (ability.ChosenTargets[0].Count == 0) return;
 
-                if (ability.ChosenTargets[0][0] is not Creature chosen) return;
+                if (ability.ChosenTargets[0][0] is not Permanent chosen || !chosen.IsEffectivelyCreature()) return;
                 // CR 608.2b — target must still be a battlefield creature.
                 if (chosen.Zone != ZoneType.Battlefield) return;
 

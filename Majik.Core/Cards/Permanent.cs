@@ -754,7 +754,33 @@ public class Permanent : Card
     {
         if (ActiveEffects == null)
             return CardTypes.Contains(Types.CardType.Creature);
-        return ActiveEffects.Compute(this).Types.Contains(Types.CardType.Creature);
+        // #4352 — CR 613.8: card types are settled in layers 1-4, so the read
+        // stops there (ContinuousEffectsService.EffectiveTypes). An effect of a
+        // later layer that asks "is it a creature?" (an anthem, a pump, a group
+        // ability grant) then never re-enters the pass it is part of.
+        return ActiveEffects.EffectiveTypes(this).Contains(Types.CardType.Creature);
+    }
+
+    /// <summary>
+    /// CR 613.1f / 613.8 — true iff this permanent currently has
+    /// <paramref name="keyword"/> (printed, or granted by a layer-6 effect, minus
+    /// any layer-6 removal). Lifted from <see cref="Creature"/> (#4352) so a land
+    /// animated into a creature answers keyword-gated effects ("creatures you
+    /// control with flying get +1/+1") the same way. Reads the layer system's
+    /// post-layer-6 keyword set without running layer 7
+    /// (<see cref="Majik.Core.Effects.ContinuousEffectsService.EffectiveKeywords(Permanent)"/>),
+    /// so a layer-7 effect may call it for the permanent it is deciding on.
+    /// </summary>
+    public bool HasEffectiveKeyword(string keyword)
+    {
+        if (string.IsNullOrWhiteSpace(keyword)) return false;
+        if (ActiveEffects != null)
+        {
+            return ActiveEffects.EffectiveKeywords(this).Contains(keyword);
+        }
+        return Abilities
+            .OfType<Majik.Core.Abilities.KeywordAbility>()
+            .Any(k => string.Equals(k.Keyword, keyword, StringComparison.OrdinalIgnoreCase));
     }
 
     // -----------------------------------------------------------------------

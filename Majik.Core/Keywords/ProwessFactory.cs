@@ -57,11 +57,13 @@ public static class ProwessFactory
 
     private sealed class ProwessPumpEffect : ContinuousEffect
     {
-        private readonly Creature _target;
+        private readonly Permanent _target;
         public ProwessPumpEffect(Creature t) { _target = t; Tracks(_target); }
         public override Layer Layer => Layer.PT_Modify;
         public override bool ExpiresAtEndOfTurn => true;
         public override bool AppliesTo(Creature c) => ReferenceEquals(c, _target);
+    // #4352 — the target may be a land animated into a creature (CR 613.1d).
+    public override bool AppliesTo(Permanent permanent) => ReferenceEquals(permanent, _target);
         public override void Apply(CreatureCharacteristics chars)
         {
             chars.Power += 1;

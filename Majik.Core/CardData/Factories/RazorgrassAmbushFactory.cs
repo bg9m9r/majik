@@ -168,7 +168,7 @@ public static class RazorgrassAmbushFactory
     {
         // CR 608.2b — illegal-target re-check: only deal damage when the
         // resolved target is still a Creature on the battlefield.
-        if (resolved is not Creature target) return;
+        if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
 
         // CR 119 — deal 3 damage to the target creature.

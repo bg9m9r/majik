@@ -91,7 +91,7 @@ public static class BecomeImmenseFactory
                     new Effect($"{CardName}: target creature gets +{Pump}/+{Pump} until end of turn", () =>
                     {
                         // CR 608.2b — fizzle on illegal target at resolve time.
-                        if (raw is not Creature target) return;
+                        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                         if (target.Zone != ZoneType.Battlefield) return;
                         if (target.ActiveEffects == null) return;
 

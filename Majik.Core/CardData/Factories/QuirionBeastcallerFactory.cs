@@ -124,7 +124,7 @@ public static class QuirionBeastcallerFactory
                     return;
                 }
 
-                if (diesTrigger.ChosenTargets[0][0] is not Creature target) return;
+                if (diesTrigger.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — resolution-time legality.
                 if (target.Zone != ZoneType.Battlefield) return;
@@ -160,7 +160,7 @@ public static class QuirionBeastcallerFactory
                     Intent: BotIntent.Buff,
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             });

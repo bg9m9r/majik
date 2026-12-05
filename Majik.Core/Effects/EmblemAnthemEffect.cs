@@ -83,11 +83,16 @@ public sealed class EmblemAnthemEffect : ContinuousEffect
     // emblem's abilities can't be removed by Layer-6 ability-stripping that
     // targets permanents.
 
-    public override bool AppliesTo(Creature creature)
+    public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+    public override bool AppliesTo(Permanent creature)
     {
         if (creature.Zone != Majik.Core.Zones.ZoneType.Battlefield) return false;
         // CR 109.5 — "you control" scopes to the emblem's controller.
         if (!ReferenceEquals(creature.Controller, _controller)) return false;
+        // #4352 — "creatures you control": a land animated into a creature counts
+        // (its layer-4 types, CR 613.8).
+        if (!IsCreatureForLaterLayer(creature)) return false;
         if (_subtype == null) return true;
         // CR 613.7c — membership reads the PRINTED subtype (via HasSubtype),
         // mirroring LordStaticEffect's subtype gate. The effective-subtype

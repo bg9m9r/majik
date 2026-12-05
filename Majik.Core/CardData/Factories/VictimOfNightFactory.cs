@@ -82,7 +82,7 @@ public static class VictimOfNightFactory
                     // pushes the opponent's biggest eligible threat up.
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c =>
                             !c.HasSubtype(CardSubtype.Vampire) &&
                             !c.HasSubtype(CardSubtype.Werewolf) &&
@@ -101,7 +101,7 @@ public static class VictimOfNightFactory
                         () =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
-                            if (resolved is not Creature target) return;
+                            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
                             if (target.Zone != ZoneType.Battlefield) return;
                             // CR 205.3m — subtype filter: Vampire, Werewolf,
                             // and Zombie are all illegal targets.

@@ -117,7 +117,7 @@ public static class SavorFactory
                     // the opponent's biggest small threat up.
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             },
@@ -151,7 +151,7 @@ public static class SavorFactory
     /// </summary>
     private static void ResolvePump(object raw)
     {
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
         if (target.ActiveEffects == null) return;
         target.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(target, -2, -2));

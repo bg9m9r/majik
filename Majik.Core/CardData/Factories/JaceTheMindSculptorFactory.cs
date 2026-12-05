@@ -226,7 +226,7 @@ public static class JaceTheMindSculptorFactory
             Intent: BotIntent.Removal,
             CandidateGatherer: gameCtx => gameCtx.AllPlayers
                 .SelectMany(p => p.Zones.Battlefield.GetCards())
-                .OfType<Creature>()
+                .Creatures()
                 .Cast<object>()
                 .ToList());
 

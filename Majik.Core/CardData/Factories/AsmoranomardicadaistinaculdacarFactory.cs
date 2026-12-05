@@ -180,7 +180,7 @@ public static class AsmoranomardicadaistinaculdacarFactory
                 if (sacAbility != null
                     && sacAbility.ChosenTargets.Count > 0
                     && sacAbility.ChosenTargets[0].Count > 0
-                    && sacAbility.ChosenTargets[0][0] is Creature target)
+                    && sacAbility.ChosenTargets[0][0] is Permanent target && target.IsEffectivelyCreature())
                 {
                     // CR 119.3 — the target creature is the SOURCE of the
                     // damage and the recipient: it deals 6 to itself.

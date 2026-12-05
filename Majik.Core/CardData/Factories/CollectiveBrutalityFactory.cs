@@ -261,7 +261,7 @@ public static class CollectiveBrutalityFactory
             if (slot.Count == 0) return;
 
             // CR 608.2b — target must still be a creature on the battlefield.
-            if (resolver(slot[0]) is not Creature target) return;
+            if (resolver(slot[0]) is not Permanent target || !target.IsEffectivelyCreature()) return;
             if (target.Zone != ZoneType.Battlefield) return;
             if (target.ActiveEffects == null) return;
 

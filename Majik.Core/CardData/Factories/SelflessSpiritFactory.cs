@@ -113,7 +113,7 @@ public static class SelflessSpiritFactory
 
                 foreach (var creature in owner.Zones.Battlefield
                     .GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .ToList())
                 {
                     continuousEffectsInPlay.Register(

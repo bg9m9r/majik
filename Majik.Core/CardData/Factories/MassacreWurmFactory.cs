@@ -118,7 +118,7 @@ public static class MassacreWurmFactory
                     // own creatures (CR 102.1).
                     if (ReferenceEquals(p, controller)) continue;
 
-                    foreach (var c in p.Zones.Battlefield.GetCards().OfType<Creature>())
+                    foreach (var c in p.Zones.Battlefield.GetCards().Creatures())
                     {
                         c.ActiveEffects?.Register(new PumpUntilEndOfTurnEffect(c, -2, -2));
                     }

@@ -115,7 +115,7 @@ public static class RavenousChupacabraFactory
                     return;
                 }
 
-                if (etbTrigger.ChosenTargets[0][0] is not Creature target) return;
+                if (etbTrigger.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — resolution-time legality check.
                 if (target.Zone != ZoneType.Battlefield) return;
@@ -149,7 +149,7 @@ public static class RavenousChupacabraFactory
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .Where(p => !ReferenceEquals(p, card.Controller ?? owner))
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             });

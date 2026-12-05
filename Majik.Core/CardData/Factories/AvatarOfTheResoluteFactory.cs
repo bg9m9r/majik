@@ -127,7 +127,7 @@ public static class AvatarOfTheResoluteFactory
             {
                 var controller = card.Controller ?? owner;
                 var count = controller.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .Count(c => !ReferenceEquals(c, card)
                                 && c.Counters.Count(CounterType.PlusOnePlusOne) > 0);
                 if (count <= 0) return;

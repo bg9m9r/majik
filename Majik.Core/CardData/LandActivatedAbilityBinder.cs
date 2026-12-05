@@ -1151,7 +1151,7 @@ public static class LandActivatedAbilityBinder
             () =>
             {
                 var ctrl = land.Controller ?? controller;
-                foreach (var c in ctrl.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
+                foreach (var c in ctrl.Zones.Battlefield.GetCards().Creatures().ToList())
                 {
                     c.Counters.Add(CounterType.PlusOnePlusOne, 1);
                 }
@@ -1194,7 +1194,7 @@ public static class LandActivatedAbilityBinder
             {
                 var ctrl = land.Controller ?? controller;
                 foreach (var creature in ctrl.Zones.Battlefield.GetCards()
-                             .OfType<Creature>().ToList())
+                             .Creatures().ToList())
                 {
                     // CR 613 — register on each creature's own layer service. In
                     // prod every battlefield permanent already carries the shared
@@ -2305,7 +2305,7 @@ public static class LandActivatedAbilityBinder
     private static IReadOnlyList<object> GatherAllCreatures(GameContext ctx)
     {
         return ctx.AllPlayers
-            .SelectMany(p => p.Zones.Battlefield.GetCards().OfType<Creature>())
+            .SelectMany(p => p.Zones.Battlefield.GetCards().Creatures())
             .Distinct()
             .Cast<object>()
             .ToList();

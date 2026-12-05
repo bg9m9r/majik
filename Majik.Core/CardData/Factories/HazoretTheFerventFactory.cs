@@ -171,7 +171,7 @@ public static class HazoretTheFerventFactory
         // ----------------------------------------------------------------
         if (continuousEffects != null)
         {
-            bool LockedForCombat(Creature queried)
+            bool LockedForCombat(Permanent queried)
             {
                 if (!ReferenceEquals(queried, card)) return false; // self-scoped
                 var ctrl = card.Controller;
