@@ -38,6 +38,7 @@ public class StaticActivationRestriction
     private readonly Action<CardMovedEvent> _handler;
     private readonly Predicate<IActivatedAbility> _predicate;
     private readonly Predicate<IManaAbility> _manaPredicate;
+    private readonly Predicate<LoyaltyAbility> _loyaltyPredicate;
     private bool _attached;
     private bool _registered;
 
@@ -55,6 +56,7 @@ public class StaticActivationRestriction
         _handler = OnEvent;
         _predicate = a => IsBlockedSource(a.Source);
         _manaPredicate = m => IsBlockedSource(m.Source);
+        _loyaltyPredicate = l => IsBlockedSource(l.Source);
     }
 
     /// <summary>Whether the restriction is currently registered.</summary>
@@ -106,6 +108,8 @@ public class StaticActivationRestriction
     {
         if (_registered) return;
         ActivatedAbilityRestrictions.AddPredicateRestriction(_token, _predicate);
+        // CR 606.3: a loyalty ability is an activated ability (and never a mana ability).
+        ActivatedAbilityRestrictions.AddLoyaltyAbilityRestriction(_token, _loyaltyPredicate);
         if (_includeManaAbilities)
             ActivatedAbilityRestrictions.AddManaAbilityRestriction(_token, _manaPredicate);
         _registered = true;
@@ -116,6 +120,7 @@ public class StaticActivationRestriction
         if (!_registered) return;
         ActivatedAbilityRestrictions.RemovePredicateRestriction(_token);
         ActivatedAbilityRestrictions.RemoveManaAbilityRestriction(_token);
+        ActivatedAbilityRestrictions.RemoveLoyaltyAbilityRestriction(_token);
         _registered = false;
     }
 
