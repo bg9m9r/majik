@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Effects;
@@ -102,14 +103,46 @@ public sealed class WishTutorEffect
     /// score as tutors for heuristic agents.</summary>
     public BotIntent Intent { get; }
 
+    /// <summary>
+    /// CR 406.3, 400.11b — also choose among the face-up cards the caster owns in exile ("...or choose a
+    /// face-up artifact card you own in exile", Karn, the Great Creator; Coax from the Blind Eternities).
+    /// The eligible cards are one list, outside the game and exile together, filtered by
+    /// <see cref="Predicate"/>.
+    /// </summary>
+    public bool IncludeFaceUpExile { get; }
+
     public WishTutorEffect(
         Func<ICard, bool> predicate,
         string? pileLabel = null,
-        BotIntent intent = BotIntent.Tutor)
+        BotIntent intent = BotIntent.Tutor,
+        bool includeFaceUpExile = false)
     {
         Predicate = predicate ?? throw new ArgumentNullException(nameof(predicate));
         PileLabel = pileLabel ?? "a card from outside the game";
         Intent = intent;
+        IncludeFaceUpExile = includeFaceUpExile;
+    }
+
+    /// <summary>The eligible cards: the sideboard ("outside the game", CR 400.11b) and, when asked, the
+    /// face-up cards <paramref name="caster"/> owns in exile (CR 406.3: in every player's exile zone,
+    /// not only their own), each matching <see cref="Predicate"/>.</summary>
+    public IReadOnlyList<ICard> Candidates(Player caster)
+    {
+        var list = caster.Wishboard.GetCards().Where(Predicate).ToList();
+        if (!IncludeFaceUpExile) return list;
+        var seen = new HashSet<ICard>(list);
+        var players = GamePlayersRegistry.AllPlayers.Contains(caster)
+            ? GamePlayersRegistry.AllPlayers : new[] { caster }.Concat(GamePlayersRegistry.AllPlayers).ToList();
+        foreach (var holder in players)
+        {
+            foreach (var card in holder.Zones.Exile.GetCards())
+            {
+                if (card is Card { IsExiledFaceDown: true }) continue;
+                if (!ReferenceEquals(card.Owner, caster) || !Predicate(card) || !seen.Add(card)) continue;
+                list.Add(card);
+            }
+        }
+        return list;
     }
 
     /// <summary>
@@ -143,9 +176,7 @@ public sealed class WishTutorEffect
     {
         ArgumentNullException.ThrowIfNull(caster);
 
-        var candidates = caster.Wishboard.GetCards()
-            .Where(Predicate)
-            .ToList();
+        var candidates = Candidates(caster).ToList();
         if (candidates.Count == 0) return null;
 
         ICard? pick = agent != null
@@ -164,6 +195,16 @@ public sealed class WishTutorEffect
             pick = candidates[0];
         }
 
+        // A card chosen from exile is a zone change like any other (CR 400.7, 406.3): through the zone
+        // service, so it is replaced and announced.
+        if (pick.Zone == ZoneType.Exile)
+        {
+            // The zone service when a game is live; the owner's zones (the same funnel) otherwise.
+            if (ZoneServiceRegistry.Get(caster) is { } zones) zones.MoveCard(pick, ZoneType.Exile, ZoneType.Hand);
+            else (pick.Owner ?? caster).Zones.MoveCard(pick, ZoneType.Exile, ZoneType.Hand);
+            return pick;
+        }
+
         // Move sideboard → hand. Wishboard cards have no engine event
         // bus subscriber chain to honour (CR 408 — outside the game is
         // not a tracked zone for triggers / replacements), so a raw
@@ -176,6 +217,11 @@ public sealed class WishTutorEffect
         }
         return pick;
     }
+
+    /// <summary>The final instruction of the Wishes, "Exile [this spell]" (CR 608.2m): the spell card
+    /// goes to exile instead of the graveyard as it finishes resolving.</summary>
+    public static IEffect ExileThisSpell(ICard? spell) =>
+        Effect.WithContext("exile this spell", _ => { if (spell is Card card) card.MarkExileOnResolution(); });
 
     /// <summary>Wrap this wish-tutor as an <see cref="IEffect"/> bound
     /// to <paramref name="caster"/>. Suitable for placing inside a

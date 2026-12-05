@@ -55,13 +55,10 @@ namespace Majik.Core.CardData.Factories;
 ///   <b>Wishboard auto-wiring (PR for `WishTutorEffect`)</b>: when the
 ///   caller doesn't supply a <c>wishSelector</c>, the -2 falls through
 ///   to <see cref="WishTutorEffect"/> filtered by
-///   <see cref="WishTutorEffect.Predicates.ArtifactCard"/> against
-///   <see cref="Player.Wishboard"/>. This means a factory consumer that
-///   has populated the controller's sideboard with the deck's wish-pool
-///   gets the -2 wish for free without supplying an explicit selector.
-///   The exile-zone reach (face-up artifact in exile owned by the
-///   controller) still requires the explicit selector — wishboard
-///   auto-wiring only covers the sideboard half.
+///   <see cref="WishTutorEffect.Predicates.ArtifactCard"/>. Its eligible cards are
+///   one list: the controller's sideboard (outside the game, CR 400.11b) and the
+///   face-up artifact cards the controller owns in exile (CR 406.3,
+///   <see cref="WishTutorEffect.IncludeFaceUpExile"/>); the person picks.
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>"Until your next turn" precise duration</b>: collapsed to
@@ -79,11 +76,6 @@ namespace Majik.Core.CardData.Factories;
 ///   type. Until then, the BecomesPTEffect / shim is registered for
 ///   layer-correctness but its P/T values aren't surfaced for non-
 ///   Creature targets at Compute time.
-/// - <b>True wishboard exile reach</b>: the simplified
-///   <c>Func&lt;Player, ICard?&gt;</c> selector covers both "outside
-///   the game" and "face-up artifact in exile" via the caller's
-///   choosing logic. No exile-zone scan is built in — tests / bots
-///   supply the resolved card directly.
 /// </summary>
 [CardName("Karn, the Great Creator")]
 public static class KarnTheGreatCreatorFactory
@@ -221,9 +213,11 @@ public static class KarnTheGreatCreatorFactory
             // Predicate gates on Artifact (CR 301.1); the printed text's
             // "you own" clause is implicit — the wishboard is by definition
             // the controller's own outside-the-game pool.
+            // "...or choose a face-up artifact card you own in exile" (CR 406.3): both lists are one choice.
             new WishTutorEffect(
                 predicate: WishTutorEffect.Predicates.ArtifactCard,
-                pileLabel: "an artifact card you own from outside the game")
+                pileLabel: "an artifact card you own from outside the game or face-up in exile",
+                includeFaceUpExile: true)
                 .Resolve(owner);
         }));
 
