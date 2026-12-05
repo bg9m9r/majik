@@ -57,6 +57,10 @@ public sealed class UpToTargetsGuardTests(ITestOutputHelper output)
         ["Ugin, Eye of the Storms"] = "bg9m9r/majik#4353",
         ["Wicked Wolf"] = "bg9m9r/majik#4353",
         ["Wrenn and Realmbreaker"] = "bg9m9r/majik#4353",
+        // A modal mode's "up to one target" asked with a minimum of 1 once the
+        // mode is chosen (its request does not read "up to", so AsChosenMode
+        // raises it).
+        ["Heritage Reclamation"] = "bg9m9r/majik#4353",
     };
 
     /// <summary>"Any number of targets" that must still be at least one, with
@@ -68,7 +72,15 @@ public sealed class UpToTargetsGuardTests(ITestOutputHelper output)
         ["Avacyn's Judgment"] = "CR 601.2d",
     };
 
-    private sealed record Found(string Card, TargetRequest Request);
+    /// <summary>One target requirement of a built card. <paramref name="Modal"/>:
+    /// it belongs to a modal spell's mode, whose request carries 0 until the
+    /// mode is chosen and then demands <see cref="TargetRequest.AsChosenMode"/>'s
+    /// minimum (SpellCastFlow).</summary>
+    private sealed record Found(string Card, TargetRequest Request, bool Modal = false)
+    {
+        /// <summary>The fewest targets the requirement takes when it is asked.</summary>
+        public TargetRequest Asked => Modal ? Request.AsChosenMode() : Request;
+    }
 
     private static readonly Lazy<(IReadOnlyDictionary<string, ICard> Cards, Player Alice, Player Bob)> Live = new(() =>
     {
@@ -84,7 +96,7 @@ public sealed class UpToTargetsGuardTests(ITestOutputHelper output)
         return (byName, facade.Alice, facade.Bob);
     });
 
-    private static IEnumerable<TargetRequest> RequestsOf(ICard card, Player caster,
+    private static IEnumerable<(TargetRequest Request, bool Modal)> RequestsOf(ICard card, Player caster,
         Func<ICard, Player, Majik.Core.Stack.Stack?, Majik.Core.Game.SpellDefinition?>? spells)
     {
         foreach (var a in card.Abilities)
@@ -96,14 +108,14 @@ public sealed class UpToTargetsGuardTests(ITestOutputHelper output)
                 TriggeredAbility tr => tr.TargetRequests,
                 _ => Array.Empty<TargetRequest>(),
             };
-            foreach (var r in reqs) yield return r;
+            foreach (var r in reqs) yield return (r, false);
         }
         if (card.HasType(CardType.Instant) || card.HasType(CardType.Sorcery))
         {
             Majik.Core.Game.SpellDefinition? def = null;
             try { def = spells?.Invoke(card, caster, null); } catch { /* not bound here: seen by the cast tests */ }
             if (def != null) Interlocked.Increment(ref _spellsBound);
-            foreach (var r in def?.TargetRequests ?? Array.Empty<TargetRequest>()) yield return r;
+            foreach (var r in def?.TargetRequests ?? Array.Empty<TargetRequest>()) yield return (r, def!.Modes.Count > 0);
         }
     }
 
@@ -114,7 +126,7 @@ public sealed class UpToTargetsGuardTests(ITestOutputHelper output)
         var (cards, alice, _) = Live.Value;
         var spells = SpellDefinitionResolverFactory.Create(Repo);
         _spellsBound = 0;
-        var all = cards.Values.SelectMany(c => RequestsOf(c, alice, spells).Select(r => new Found(c.Name, r))).ToList();
+        var all = cards.Values.SelectMany(c => RequestsOf(c, alice, spells).Select(r => new Found(c.Name, r.Request, r.Modal))).ToList();
         output.WriteLine($"cards {cards.Count}, instants and sorceries bound {_spellsBound} of " +
             $"{cards.Values.Count(c => c.HasType(CardType.Instant) || c.HasType(CardType.Sorcery))}, target requirements {all.Count}");
         return all;
@@ -128,8 +140,12 @@ public sealed class UpToTargetsGuardTests(ITestOutputHelper output)
         output.WriteLine($"CLASS up-to target requirements {upTo.Count} on {upTo.Select(f => f.Card).Distinct().Count()} cards");
         upTo.Count.Should().BeGreaterThan(20, "the scan must reach the class");
 
-        var wrongMin = upTo.Where(f => f.Request.MinTargets != 0 && !AtLeastOne.ContainsKey(f.Card))
-            .Select(f => $"{f.Card}: '{f.Request.Description}' min {f.Request.MinTargets}").ToList();
+        // A modal mode's request is checked as it is asked once its mode is
+        // chosen (Found.Asked): a PrintedMinTargets of 1 on an "up to" mode is
+        // the same defect.
+        var wrongMin = upTo.Where(f => f.Asked.MinTargets != 0 && !AtLeastOne.ContainsKey(f.Card))
+            .Select(f => $"{f.Card}: '{f.Request.Description}' min {f.Asked.MinTargets}" +
+                (f.Modal ? " when its mode is chosen" : "")).ToList();
         wrongMin.Should().BeEmpty("CR 115.1b — \"up to N\" and \"any number of\" targets allow zero");
 
         var badPrompt = new List<string>();
@@ -141,7 +157,7 @@ public sealed class UpToTargetsGuardTests(ITestOutputHelper output)
                 new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
             // The prompt the engine raises offers the filtered live pool
             // (TargetCollection.OfferOnly); the count is the requirement's own.
-            var req = f.Request.OfferOnly(new object[] { bob });
+            var req = f.Asked.OfferOnly(new object[] { bob });
             Majik.Core.Api.Dtos.TargetsViewDto? view = null;
             try
             {
@@ -154,7 +170,7 @@ public sealed class UpToTargetsGuardTests(ITestOutputHelper output)
                 badPrompt.Add($"{f.Card}: '{f.Request.Description}' prompt or empty answer failed: {ex.Message}");
                 continue;
             }
-            var min = AtLeastOne.ContainsKey(f.Card) ? f.Request.MinTargets : 0;
+            var min = AtLeastOne.ContainsKey(f.Card) ? req.MinTargets : 0;
             if (view is null || view.MinTargets != min || view.MaxTargets != f.Request.MaxTargets)
                 badPrompt.Add($"{f.Card}: '{f.Request.Description}' prompt says {view?.MinTargets}..{view?.MaxTargets}");
         }
@@ -164,7 +180,7 @@ public sealed class UpToTargetsGuardTests(ITestOutputHelper output)
     [Fact]
     public void EveryImplementedCardPrintingUpToNTarget_HasAnOptionalRequirement()
     {
-        var byCard = AllRequests().GroupBy(f => f.Card).ToDictionary(g => g.Key, g => g.Select(f => f.Request).ToList());
+        var byCard = AllRequests().GroupBy(f => f.Card).ToDictionary(g => g.Key, g => g.Select(f => f.Asked).ToList());
         var printed = Live.Value.Cards.Keys
             .Where(n => PrintedUpTo.IsMatch(Repo.GetByName(n)?.OracleText ?? ""))
             .Order(StringComparer.Ordinal).ToList();
