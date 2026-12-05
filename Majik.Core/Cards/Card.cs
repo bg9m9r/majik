@@ -1204,6 +1204,20 @@ public class Card : ICard
     public void ClearReturnToHandOnResolution() => ReturnToHandOnResolution = false;
 
     /// <summary>
+    /// CR 608.2m — "Exile [this spell]" as the last instruction of an instant or sorcery (the Wishes,
+    /// Glittering Wish: "Exile Glittering Wish"): set during resolution, consulted by
+    /// <see cref="Majik.Core.Services.StackResolver"/> when it picks the post-resolution zone, so the card
+    /// goes to exile instead of the graveyard. Cleared once consumed.
+    /// </summary>
+    public bool ExileOnResolution { get; private set; }
+
+    /// <summary>Mark this spell to be exiled as it finishes resolving.</summary>
+    public void MarkExileOnResolution() => ExileOnResolution = true;
+
+    /// <summary>Clear the exile-on-resolution sentinel once the post-resolution move has consumed it.</summary>
+    public void ClearExileOnResolution() => ExileOnResolution = false;
+
+    /// <summary>
     /// CR 608.2n / 701.24 — "Shuffle this card into its owner's library" on an
     /// instant or sorcery (Green Sun's Zenith, the Beacons and Zeniths): the
     /// spell goes to its owner's library as it leaves the stack, and that
@@ -2332,6 +2346,7 @@ public class Card : ICard
         PendingCastX = src.PendingCastX;
         SelfManagesEntersWithCounters = src.SelfManagesEntersWithCounters;
         ReturnToHandOnResolution = src.ReturnToHandOnResolution;
+        ExileOnResolution = src.ExileOnResolution;
         ShuffleIntoLibraryOnResolution = src.ShuffleIntoLibraryOnResolution;
         PendingCastColors = src.PendingCastColors;
         PendingCastColorCounts = src.PendingCastColorCounts;
