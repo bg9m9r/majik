@@ -354,6 +354,14 @@ public partial class FactorySpellsInAGameTests
                 var pick = seat.DeclineSearch ? null : pool.FirstOrDefault(c => seat.Picks.Contains(c.Name)) ?? pool.FirstOrDefault();
                 answer = new ChooseLibraryPickCommand(pick?.InstanceId);
             }
+            else if (Expects(nameof(ChooseCardNameCommand)))
+            {
+                // #3983 — the seat's pick that is a name the prompt allows, else a name it has seen, else any card.
+                var view = p.CardNameView!;
+                answer = new ChooseCardNameCommand(
+                    seat.Picks.FirstOrDefault(n => Majik.Core.CardData.CardNameChoice.IsNameable(n, view.NonlandOnly))
+                    ?? view.Suggested.FirstOrDefault() ?? "Lightning Bolt");
+            }
             else if (Expects(nameof(ChooseFromRevealedCommand)))
             {
                 // The seat's pick among the eligible revealed cards, else the first eligible one.

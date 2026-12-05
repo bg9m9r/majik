@@ -97,6 +97,24 @@ public static class AnointedPeacekeeperFactory
     public static Creature Create(Player owner) => Create(owner, nameSelector: null);
 
     /// <summary>
+    /// #3983 — the card as a game builds it. CR 614.12: as it enters, its
+    /// controller looks at an opponent's hand, then chooses any card name
+    /// (CR 201.3, the shared name prompt). Spells its controller's opponents
+    /// cast with that name cost {2} more (CR 601.2f).
+    /// </summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        ChosenCardName? choice = null;
+        Creature? card = null;
+        card = Build(ctx.Owner, spell => choice?.Name is { } chosen
+            && string.Equals(spell.Name, chosen, StringComparison.Ordinal)
+            && !ReferenceEquals(spell.Controller ?? spell.Owner, card!.Controller ?? card.Owner));
+        choice = CardNameChoice.AskAsItEnters(ctx, card, nonlandOnly: false, lookAtAnOpponentsHand: true);
+        return card;
+    }
+
+    /// <summary>
     /// Construct a fully-wired Anointed Peacekeeper.
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
@@ -104,10 +122,27 @@ public static class AnointedPeacekeeperFactory
     /// with the Peacekeeper's controller on first predicate evaluation
     /// and cached for the lifetime of this instance. May be null — the
     /// spell-tax rider is dormant in that case.</param>
-    public static Creature Create(Player owner, Func<Player, string>? nameSelector)
+    internal static Creature Create(Player owner, Func<Player, string>? nameSelector)
     {
         ArgumentNullException.ThrowIfNull(owner);
+        string? chosenName = null;
+        bool selectorAttempted = false;
+        bool MatchesChosenName(ICard spell)
+        {
+            if (nameSelector == null) return false;
+            if (!selectorAttempted)
+            {
+                selectorAttempted = true;
+                var picked = nameSelector(owner);
+                chosenName = string.IsNullOrEmpty(picked) ? null : picked;
+            }
+            return chosenName != null && string.Equals(spell.Name, chosenName, StringComparison.Ordinal);
+        }
+        return Build(owner, MatchesChosenName);
+    }
 
+    private static Creature Build(Player owner, Func<ICard, bool> matchesChosenName)
+    {
         var card = new Creature(
             name: CardName,
             manaCost: PrintedManaCost,
@@ -122,29 +157,10 @@ public static class AnointedPeacekeeperFactory
         // CR 702.20 — Vigilance.
         card.AddAbility(new KeywordAbility("Vigilance", card, owner));
 
-        // CR 117.7 / CR 601.2f — "Spells with the chosen name cost {2}
-        // more to cast." Captured-name closure with one-shot resolution:
-        // first time the predicate is consulted, the selector is invoked
-        // with the Peacekeeper's controller; the resolved name is cached
-        // for the lifetime of this instance.
-        string? chosenName = null;
-        bool selectorAttempted = false;
-
-        bool MatchesChosenName(ICard spell)
-        {
-            if (nameSelector == null) return false;
-            if (!selectorAttempted)
-            {
-                selectorAttempted = true;
-                var picked = nameSelector(owner);
-                chosenName = string.IsNullOrEmpty(picked) ? null : picked;
-            }
-            if (chosenName == null) return false;
-            return string.Equals(spell.Name, chosenName, StringComparison.Ordinal);
-        }
-
+        // CR 117.7 / CR 601.2f — "Spells your opponents cast with the chosen name
+        // cost {2} more to cast."
         card.AddAbility(new SpellCostIncreaseAbility(
-            predicate: MatchesChosenName,
+            predicate: spell => matchesChosenName(spell),
             extraGeneric: (_, _) => 2,
             description: "Spells with the chosen name cost {2} more to cast."));
 

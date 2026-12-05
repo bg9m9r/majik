@@ -143,6 +143,16 @@ public sealed class ScriptedAgent : IPlayerAgent
     /// (or decline-null).</summary>
     public void QueueFromRevealed(ICard? pick) => _fromRevealedChoices.Enqueue((_, _) => pick);
 
+    private readonly Queue<string> _cardNames = new();
+
+    /// <summary>#3983 — pre-queue the answer to the next "choose a card name"
+    /// question. With none queued, the first suggested name (the bot's answer).</summary>
+    public void QueueCardName(string name) => _cardNames.Enqueue(name);
+
+    public Task<string> ChooseCardNameAsync(GameContext? ctx, CardNameRequest request, CancellationToken ct = default) =>
+        Task.FromResult(_cardNames.Count > 0 ? _cardNames.Dequeue()
+            : request.Suggested.Count > 0 ? request.Suggested[0] : string.Empty);
+
     public Task<PriorityAction> ChoosePriorityActionAsync(GameContext ctx, CancellationToken ct = default)
         => Task.FromResult(Pop(_priorityActions, "priority"));
 

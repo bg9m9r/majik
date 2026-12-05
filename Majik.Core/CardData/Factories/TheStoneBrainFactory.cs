@@ -1,3 +1,4 @@
+using Majik.Core.Players.Agents;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
@@ -79,94 +80,35 @@ public static class TheStoneBrainFactory
         CardDefinitionLoader.FromEmbeddedResource(Slug);
 
     /// <summary>
-    /// Construct The Stone Brain owned and controlled by
-    /// <paramref name="owner"/> with the activated ability attached
-    /// structurally but no live target opponent / chosen name. Suitable for
-    /// card-shape / dispatcher tests; resolving the ability only performs the
-    /// self-exile cost portion (no search runs without a target + name).
+    /// The Stone Brain owned and controlled by <paramref name="owner"/>: its
+    /// ability targets an opponent and asks for the card name as it resolves
+    /// (#3983, the shared name prompt).
     /// </summary>
-    public static Artifact Create(Player owner) =>
-        Create(owner, targetOpponent: null, chosenName: null);
-
-    /// <summary>
-    /// Construct The Stone Brain with a live <paramref name="targetOpponent"/>
-    /// and <paramref name="chosenName"/>. Resolving the single activated
-    /// ability exiles up to four cards named <paramref name="chosenName"/> from
-    /// the target opponent's graveyard, hand, and library; shuffles that
-    /// player's library; then the opponent draws one card per card exiled from
-    /// their hand this way. The Stone Brain exiles itself first (cost portion).
-    /// </summary>
-    /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="targetOpponent">The opponent whose zones are searched. Null
-    /// on the shape-only path — resolution then performs only the self-exile.</param>
-    /// <param name="chosenName">The chosen card name. Null/empty on the
-    /// shape-only path — resolution then exiles nothing by name.</param>
-    public static Artifact Create(
-        Player owner,
-        Player? targetOpponent,
-        string? chosenName)
+    public static Artifact Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
-        // Base shape (name, Legendary, Artifact, {2}) from the embedded JSON.
         var brain = (Artifact)CardDefinitionFactory.Build(Definition, owner);
         brain.SetOwner(owner);
         brain.SetController(owner);
 
-        // ----------------------------------------------------------------
-        // {2}, {T}, Exile The Stone Brain: Choose a card name. Search target
-        // opponent's graveyard, hand, and library for up to four cards with
-        // that name and exile them. That player shuffles, then draws a card
-        // for each card exiled from their hand this way.
-        // Activate only as a sorcery.
-        //
-        // CR 117.1a / 307.5 — sorcery-speed rider (sorcerySpeed: true).
-        // CR 602 — ordinary activated ability; mana ({2}) + tap costs.
-        // Exile-self is performed in the effect (no exile-as-cost primitive).
-        // ----------------------------------------------------------------
-        var effect = new Effect(
-            $"{CardName}: exile up to {ExileCap} '{chosenName}' from target opponent's GY/hand/library + that player draws per hand-exile",
-            () =>
+        // #3983 — "{2}, {T}, Exile The Stone Brain: Choose a card name. Search
+        // target opponent's graveyard, hand, and library for up to four cards
+        // with that name and exile them. That player shuffles, then draws a card
+        // for each card exiled from their hand this way." The target is chosen
+        // as it is activated (CR 602.2b), the name as it resolves (CR 608.2d),
+        // asked of the controller's seat: any card name (CR 201.3).
+        var effect = Effect.WithContext(
+            $"{CardName}: choose a card name; exile up to {ExileCap} with that name from target opponent's graveyard, hand and library",
+            async rc =>
             {
-                // Self-exile (cost portion): The Stone Brain → owner's exile.
-                // Performed first so it is gone before the search resolves.
+                var controller = brain.Controller ?? owner;
                 ExileSelf(brain, owner);
-
-                if (targetOpponent == null || string.IsNullOrEmpty(chosenName))
-                {
-                    return; // shape-only path — no search target / name.
-                }
-
-                // CR 701.19 — sweep the target opponent's graveyard, hand, and
-                // library for up to four cards with the chosen name. Order is
-                // deterministic (graveyard, hand, library) and capped at four
-                // across all three zones — "up to four cards with that name".
-                var sweep = new List<ICard>();
-                AddMatches(sweep, targetOpponent.Zones.Graveyard.GetCards(), chosenName);
-                AddMatches(sweep, targetOpponent.Zones.Hand.GetCards(), chosenName);
-                AddMatches(sweep, targetOpponent.Zones.Library.GetCards(), chosenName);
-
-                var toExile = sweep.Take(ExileCap).ToList();
-
-                var handExiled = 0;
-                foreach (var card in toExile)
-                {
-                    if (card.Zone == ZoneType.Hand)
-                    {
-                        handExiled++;
-                    }
-                    MoveToExile(targetOpponent, card);
-                }
-
-                // CR 701.20a — that player shuffles (the search happened).
-                LibraryShuffle.ShuffleLibrary(targetOpponent, Slug);
-
-                // CR 120 — "then draws a card for each card exiled from their
-                // hand this way." The TARGET OPPONENT draws.
-                if (handExiled > 0)
-                {
-                    Fx.DrawCards(targetOpponent, handExiled);
-                }
+                if (rc.ChosenTargets.Count == 0 || rc.ChosenTargets[0].Count == 0
+                    || rc.ChosenTargets[0][0] is not Player targetOpponent) return;
+                var chosenName = await CardNameChoice.AskAsync(rc, controller, nonlandOnly: false, CardName).ConfigureAwait(false);
+                if (string.IsNullOrEmpty(chosenName)) return;
+                SearchAndExile(targetOpponent, chosenName);
             });
 
         var ability = new ActivatedAbility(
@@ -178,11 +120,32 @@ public static class TheStoneBrainFactory
                 AdditionalCost.Tap(brain),
             },
             effects: new IEffect[] { effect },
+            targetRequests: new[] { new TargetRequest("target opponent", 1, 1, Array.Empty<object>(), BotIntent.HandHate) },
             sorcerySpeed: true);
-
         brain.AddAbility(ability);
 
         return brain;
+    }
+
+    /// <summary>Exile up to <see cref="ExileCap"/> cards named
+    /// <paramref name="chosenName"/> from <paramref name="targetOpponent"/>'s
+    /// graveyard, hand and library; they shuffle, then draw one for each card
+    /// exiled from their hand.</summary>
+    internal static void SearchAndExile(Player targetOpponent, string chosenName)
+    {
+        var sweep = new List<ICard>();
+        AddMatches(sweep, targetOpponent.Zones.Graveyard.GetCards(), chosenName);
+        AddMatches(sweep, targetOpponent.Zones.Hand.GetCards(), chosenName);
+        AddMatches(sweep, targetOpponent.Zones.Library.GetCards(), chosenName);
+        var toExile = sweep.Take(ExileCap).ToList();
+        var handExiled = 0;
+        foreach (var card in toExile)
+        {
+            if (card.Zone == ZoneType.Hand) handExiled++;
+            MoveToExile(targetOpponent, card);
+        }
+        LibraryShuffle.ShuffleLibrary(targetOpponent, Slug);
+        if (handExiled > 0) Fx.DrawCards(targetOpponent, handExiled);
     }
 
     private static void AddMatches(List<ICard> sweep, IEnumerable<ICard> source, string name)

@@ -32,6 +32,7 @@ namespace Majik.Core.Api.Commands;
 [JsonDerivedType(typeof(ChooseFromRevealedCommand), "chooseFromRevealed")]
 [JsonDerivedType(typeof(ChoiceCommand), "choice")]
 [JsonDerivedType(typeof(ChooseDamageDivisionCommand), "chooseDamageDivision")]
+[JsonDerivedType(typeof(ChooseCardNameCommand), "chooseCardName")]
 public abstract record GameCommand
 {
     /// <summary>The player who submitted the command.</summary>
@@ -233,6 +234,14 @@ public sealed record ChooseYesNoCommand(bool Answer) : GameCommand;
 /// </para>
 /// </summary>
 public sealed record ChooseFromRevealedCommand(Guid? InstanceId) : GameCommand;
+
+/// <summary>
+/// #3983 — answer to a "choose a card name" prompt (<see cref="Majik.Core.Api.Dtos.PromptDto.CardNameView"/>):
+/// the name of any card (CR 201.3), as <see cref="Majik.Core.Api.GameFacade.SearchCardNames"/>
+/// lists it (case is ignored). A name no card has, or a land's name when the
+/// prompt asks for a nonland card name, is refused and the prompt stays open.
+/// </summary>
+public sealed record ChooseCardNameCommand(string Name) : GameCommand;
 
 /// <summary>
 /// PLAN 01 (Slice C) — the single declarative-choice wire command, mirroring

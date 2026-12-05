@@ -2267,8 +2267,19 @@ public sealed class GameFacade : IDisposable
             BlockOptions: payload?.BlockOptions,
             AttackerBlockRules: payload?.AttackerBlockRules,
             RequirementsToObey: payload?.RequirementsToObey,
-            TargetsView: payload?.TargetsView);
+            TargetsView: payload?.TargetsView,
+            CardNameView: payload?.CardNameView);
     }
+
+    /// <summary>
+    /// #3983 — the card names a person searching for <paramref name="query"/> may
+    /// choose at a "choose a card name" prompt (CR 201.3): names that start with
+    /// it first, then names that contain it, at most <paramref name="limit"/>.
+    /// With <paramref name="nonlandOnly"/> (the prompt's
+    /// <see cref="CardNameViewDto.NonlandOnly"/>) land names are left out.
+    /// </summary>
+    public static IReadOnlyList<string> SearchCardNames(string? query, bool nonlandOnly = false, int limit = 50) =>
+        Majik.Core.CardData.CardNameChoice.SearchNames(query, nonlandOnly, Math.Clamp(limit, 1, 500));
 
     private void BridgeEvent(GameEvent e)
     {

@@ -403,6 +403,20 @@ public interface IPlayerAgent
     /// (same sync-over-async wart as <see cref="ChooseScryDecisionAsync"/>).
     /// </para>
     /// </summary>
+    /// <summary>
+    /// #3983 — CR 201.3: choose a card name. The engine calls this overload
+    /// (<see cref="Majik.Core.CardData.CardNameChoice.AskAsync"/>). A seat that
+    /// seats a person overrides it to let them name any card
+    /// (<see cref="CardNameRequest.NonlandOnly"/> excludes land names);
+    /// <see cref="CardNameRequest.Suggested"/> is the names this player has seen,
+    /// what a bot names. Default: the bot answer through the older overload.
+    /// </summary>
+    Task<string> ChooseCardNameAsync(
+        GameContext? ctx,
+        CardNameRequest request,
+        CancellationToken ct = default)
+        => ChooseCardNameAsync(ctx, request.Suggested, request.Label, fallback: string.Empty, ct);
+
     async Task<string> ChooseCardNameAsync(
         GameContext? ctx,
         IReadOnlyList<string> suggested,

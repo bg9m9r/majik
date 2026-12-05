@@ -140,7 +140,7 @@ public sealed class EldraziTronSideboardArtifactsInAGameTests
     // ── Pithing Needle ──────────────────────────────────────────────────
 
     /// <summary>Alice casts Pithing Needle (paid with her Wastes) naming <paramref name="named"/>, one of Bob's permanents
-    /// (the engine offers only the opponents' permanents' names, #3983); at Bob's first main phase
+    /// (any card may be named, CR 201.3; Bob's permanents are suggested); at Bob's first main phase
     /// <paramref name="probe"/> runs with Bob's prompt and returns what Bob's seat does.</summary>
     private static async Task<(LiveTable T, ICard Needle)> NeedleOnBobsPermanent(string named, string[] bobBattlefield, Func<LiveTable, PromptDto, GameCommand?> probe)
     {
@@ -162,7 +162,7 @@ public sealed class EldraziTronSideboardArtifactsInAGameTests
         return (t, needle);
     }
 
-    [Fact(Skip = "#3983 a card name can be chosen only among the opponents' battlefield names, not any card name")]
+    [Fact]
     [Validates("Pithing Needle", 1)]
     public async Task PithingNeedle_AsItEnters_ThePersonCanNameAnyCard()
     {
@@ -179,7 +179,7 @@ public sealed class EldraziTronSideboardArtifactsInAGameTests
     {
         var (t, _) = await NeedleOnBobsPermanent("Walking Ballista", ["Walking Ballista", "Memnite"], (_, _) => null);
         var prompt = t.Prompts.Single(p => p.PlayerId == t.Alice.Id && p.Label != null && p.Label.Contains("card name"));
-        prompt.ChoiceOptions!.Select(o => o.Label).Should().Contain(["Walking Ballista", "Memnite"]);
+        prompt.CardNameView!.Suggested.Should().Contain(["Walking Ballista", "Memnite"], "the names Alice has seen are suggested; she may name any card (CR 201.3)");
     }
 
     [Fact]
@@ -364,11 +364,11 @@ public sealed class EldraziTronSideboardArtifactsInAGameTests
 
     // ── The Stone Brain ─────────────────────────────────────────────────
 
-    [Fact(Skip = "#3983 The Stone Brain never asks for a card name (nothing is exiled)")]
+    [Fact]
     [Validates("The Stone Brain", 1)]
     public async Task TheStoneBrain_NamesACard_ExilesUpToFourFromGraveyardHandAndLibrary_AndTheyDrawForEachFromHand()
     {
-        // The name offered is one of the opponent's permanents (#3983): Bob has a Walking Ballista in play, and five more
+        // Bob has a Walking Ballista in play, and five more
         // across his graveyard, hand and library.
         var t = LiveTable.Create(
             new Seat(Battlefield: ["The Stone Brain", .. Wastes(2)]),
