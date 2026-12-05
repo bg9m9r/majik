@@ -164,7 +164,11 @@ public sealed record CardSnapshotDto(
     // #4156 — information about a playable card: a way to cast it the engine
     // does not offer ("Dash is not implemented (#4163); the card can be cast
     // for its mana cost"). Not a refusal; null when there is nothing to say.
-    string? PlayNote = null);
+    string? PlayNote = null,
+    // #3983 — the card name chosen as this permanent entered (Pithing Needle,
+    // Meddling Mage, CR 614.12). Public: the choice is announced. Null when the
+    // permanent chooses none, or off the battlefield.
+    string? ChosenCardName = null);
 
 /// <summary>One ability of a card.</summary>
 /// <param name="Kind">"Activated", "Loyalty", "Triggered", "Static", ….</param>
@@ -612,7 +616,29 @@ public sealed record PromptDto(
     /// <see cref="TargetsViewDto.MaxTargets"/> different candidates; "up to
     /// one target" has a minimum of 0, so answering with no target is legal.
     /// </summary>
-    TargetsViewDto? TargetsView = null);
+    TargetsViewDto? TargetsView = null,
+    /// <summary>
+    /// #3983 — "choose a card name" prompts only (<c>ExpectedKinds</c> contains
+    /// <c>ChooseCardNameCommand</c>; null on every other prompt kind): CR 201.3,
+    /// the player may name any card. Answered with <c>ChooseCardNameCommand</c>;
+    /// <see cref="Majik.Core.Api.GameFacade.SearchCardNames"/> searches the names.
+    /// </summary>
+    CardNameViewDto? CardNameView = null);
+
+/// <summary>
+/// #3983 — body of <see cref="PromptDto.CardNameView"/>: a "choose a card name"
+/// question (Pithing Needle, Cabal Therapist, The Stone Brain, CR 201.3).
+/// </summary>
+/// <param name="Label">What is asked ("Pithing Needle: choose a card name").</param>
+/// <param name="Suggested">Names the player has seen (an opponent's revealed hand,
+/// permanents, graveyard and exile), most likely first: shown above the search.</param>
+/// <param name="NonlandOnly">"a nonland card name": a land's name is refused.</param>
+/// <param name="SourceCardName">The card asking.</param>
+public sealed record CardNameViewDto(
+    string Label,
+    IReadOnlyList<string> Suggested,
+    bool NonlandOnly,
+    string? SourceCardName);
 
 /// <summary>
 /// Body of <see cref="PromptDto.TargetsView"/> (#4349). The engine asks for a

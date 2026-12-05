@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
 
@@ -38,6 +39,15 @@ public class TheStoneBrainTests
 {
     private readonly Player _alice = new("Alice", 20);
     private readonly Player _bob = new("Bob", 20);
+
+    // #3983 — the ability targets Bob as it is activated and asks Alice's seat for the name as it resolves.
+    private async Task ResolveNaming(ActivatedAbility ab, string name)
+    {
+        var agent = new ScriptedAgent();
+        agent.QueueCardName(name);
+        var ctx = new ResolutionContext(_alice, agent, null, new IReadOnlyList<object>[] { new object[] { _bob } });
+        foreach (var e in ab.Effects) await e.ExecuteAsync(ctx);
+    }
 
     private static Instant Bolt(Player owner, ZoneType zone)
     {
@@ -94,7 +104,7 @@ public class TheStoneBrainTests
     }
 
     [Fact]
-    public void Resolve_ExilesAllCopiesAcrossZones_OpponentDrawsForHandExiles_AndShuffles()
+    public async Task Resolve_ExilesAllCopiesAcrossZones_OpponentDrawsForHandExiles_AndShuffles()
     {
         // Bob owns four Lightning Bolts: one in graveyard, one in hand, two in
         // library, plus a decoy Counterspell. Stone Brain names "Lightning
@@ -121,14 +131,14 @@ public class TheStoneBrainTests
         decoy.SetZone(ZoneType.Hand);
         _bob.Zones.Hand.AddCard(decoy);
 
-        var brain = TheStoneBrainFactory.Create(_alice, _bob, "Lightning Bolt");
+        var brain = TheStoneBrainFactory.Create(_alice);
         _alice.Zones.Battlefield.AddCard(brain);
         brain.SetZone(ZoneType.Battlefield);
 
         var handCountBefore = _bob.Zones.Hand.GetCards().Count();
 
         var ab = brain.Abilities.OfType<ActivatedAbility>().Single();
-        ab.Resolve();
+        await ResolveNaming(ab, "Lightning Bolt");
 
         graveBolt.Zone.Should().Be(ZoneType.Exile);
         handBolt.Zone.Should().Be(ZoneType.Exile);
@@ -154,7 +164,7 @@ public class TheStoneBrainTests
     }
 
     [Fact]
-    public void Resolve_CapsExileAtFourCopies()
+    public async Task Resolve_CapsExileAtFourCopies()
     {
         // Six Bolts in Bob's library — only four may be exiled (CR "up to four").
         for (var i = 0; i < 6; i++)
@@ -163,12 +173,12 @@ public class TheStoneBrainTests
             _bob.Zones.Library.AddCard(b);
         }
 
-        var brain = TheStoneBrainFactory.Create(_alice, _bob, "Lightning Bolt");
+        var brain = TheStoneBrainFactory.Create(_alice);
         _alice.Zones.Battlefield.AddCard(brain);
         brain.SetZone(ZoneType.Battlefield);
 
         var ab = brain.Abilities.OfType<ActivatedAbility>().Single();
-        ab.Resolve();
+        await ResolveNaming(ab, "Lightning Bolt");
 
         _bob.Zones.Exile.GetCards().Count(c => c.Name == "Lightning Bolt")
             .Should().Be(4, "the ability exiles up to four cards with the chosen name");
@@ -177,16 +187,16 @@ public class TheStoneBrainTests
     }
 
     [Fact]
-    public void Resolve_NoMatchingCards_StillExilesSelf_NoDraw()
+    public async Task Resolve_NoMatchingCards_StillExilesSelf_NoDraw()
     {
-        var brain = TheStoneBrainFactory.Create(_alice, _bob, "Lightning Bolt");
+        var brain = TheStoneBrainFactory.Create(_alice);
         _alice.Zones.Battlefield.AddCard(brain);
         brain.SetZone(ZoneType.Battlefield);
 
         var handBefore = _bob.Zones.Hand.GetCards().Count();
 
         var ab = brain.Abilities.OfType<ActivatedAbility>().Single();
-        ab.Resolve();
+        await ResolveNaming(ab, "Lightning Bolt");
 
         _bob.Zones.Hand.GetCards().Count().Should().Be(handBefore,
             "no hand cards were exiled, so no cards are drawn");

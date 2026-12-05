@@ -522,6 +522,9 @@ public static class RealGameProbe
             else if (Expects(nameof(ChooseCardsToBottomCommand)))
                 answer = new ChooseCardsToBottomCommand(me.Zones.Hand.GetCards().Where(c => !ReferenceEquals(c, subject))
                     .Take(p.BottomCount ?? 0).Select(c => c.InstanceId).ToList());
+            else if (Expects(nameof(ChooseCardNameCommand)))
+                // #3983 — a name the seat has seen, else any card.
+                answer = new ChooseCardNameCommand(p.CardNameView?.Suggested.FirstOrDefault() ?? "Lightning Bolt");
             else if (Expects(nameof(ChooseDamageDivisionCommand)))
             {
                 var view = p.DamageDivisionView!;

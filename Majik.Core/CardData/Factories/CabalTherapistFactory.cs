@@ -101,7 +101,7 @@ public static class CabalTherapistFactory
     /// <see cref="WeddingAnnouncementFactory.Create(Player)"/>.
     /// </summary>
     public static Creature Create(Player owner)
-        => Create(owner, eventBus: null, triggers: null, nameSelector: null, targetResolver: null);
+        => Create(owner, eventBus: null, triggers: null, targetResolver: null);
 
     /// <summary>
     /// Construct a fully-wired Cabal Therapist.
@@ -125,7 +125,6 @@ public static class CabalTherapistFactory
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers,
-        Func<Player, string?>? nameSelector,
         Func<object, object>? targetResolver)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -178,34 +177,29 @@ public static class CabalTherapistFactory
                     },
                     trigger: () => ReflexiveTrigger.Create(card, controller,
                         "Choose a nonland card name; target player reveals their hand and discards all cards with that name",
-                        new IEffect[] { new Effect("name + discard", rc => { NameAndDiscard(rc, controller); return ValueTask.CompletedTask; }) },
+                        new IEffect[] { new Effect("name + discard", rc => NameAndDiscardAsync(rc, controller)) },
                         new[] { TargetFilters.ToTargetRequest("player", "reveal their hand and discard from", BotIntent.Discard) })).ConfigureAwait(false);
             });
 
-        void NameAndDiscard(ResolutionContext rc, Player controller)
+        async ValueTask NameAndDiscardAsync(ResolutionContext rc, Player controller)
         {
             if (rc.ChosenTargets.Count == 0 || rc.ChosenTargets[0].Count == 0) return;
             var rawTarget = rc.ChosenTargets[0][0];
             var resolved = targetResolver != null ? targetResolver(rawTarget) : rawTarget;
             if (resolved is not Player victim) return;
-
-            // CR 701.20 — "target player reveals their hand."
-            using var revealedHand = RevealHelper.RevealHand(eventBus, victim, CardName);
-
-            // CR 701.9 — "discards all cards with that name." A null / empty
-            // name matches nothing (defensive — no nameless sweep).
-            var name = nameSelector?.Invoke(controller);
+            // #3983 — CR 201.3, 608.2d: "choose a nonland card name" first, asked
+            // of the controller's seat (any nonland card; a bot names one it has seen).
+            var name = await CardNameChoice.AskAsync(rc, controller, nonlandOnly: true, CardName).ConfigureAwait(false);
+            var bus = ResolvingGame.EventBus(rc, eventBus);
+            // CR 701.20 — "then target player reveals their hand."
+            using var revealedHand = RevealHelper.RevealHand(bus, victim, CardName);
+            // CR 701.9 — "discards all cards with that name." No name matches nothing.
             if (string.IsNullOrEmpty(name)) return;
-
             var matches = victim.Zones.Hand.GetCards()
-                .Where(c => string.Equals(c.Name, name, StringComparison.Ordinal))
+                .Where(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase))
                 .ToList();
             foreach (var match in matches)
-            {
-                victim.Zones.Hand.RemoveCard(match);
-                victim.Zones.Graveyard.AddCard(match);
-                match.SetZone(ZoneType.Graveyard);
-            }
+                Fx.DiscardCard(victim, match, wasCost: false, bus);
         }
 
         var trigger = new TriggeredAbility(

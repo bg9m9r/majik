@@ -177,17 +177,17 @@ public class ChooseCardNameTests : IDisposable
         goyf.SetOwner(_bob); goyf.SetController(_bob); goyf.SetZone(ZoneType.Battlefield);
         _bob.Zones.Battlefield.AddCard(goyf);
 
-        var land = new Land("Wasteland", null, null);
+        var land = new Land("Ghost Quarter", null, null);
         land.SetOwner(_bob); land.SetController(_bob); land.SetZone(ZoneType.Battlefield);
         _bob.Zones.Battlefield.AddCard(land);
 
         var game = MakeGame();
 
         var nonland = CardNameChoice.SuggestNames(game, _alice, nonlandOnly: true);
-        nonland.Should().Contain("Tarmogoyf").And.NotContain("Wasteland");
+        nonland.Should().Contain("Tarmogoyf").And.NotContain("Ghost Quarter");
 
         var all = CardNameChoice.SuggestNames(game, _alice, nonlandOnly: false);
-        all.Should().Contain("Wasteland");
+        all.Should().Contain("Ghost Quarter", "#3983: a suggestion is a name in the card pool (CR 201.3)");
     }
 
     [Fact]

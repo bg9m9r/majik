@@ -634,6 +634,35 @@
         ],
         "type": "object"
       },
+      "CardNameViewDto": {
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "nonlandOnly": {
+            "type": "boolean"
+          },
+          "sourceCardName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "suggested": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "label",
+          "suggested",
+          "nonlandOnly",
+          "sourceCardName"
+        ],
+        "type": "object"
+      },
       "CardRefPayload": {
         "properties": {
           "cardId": {
@@ -702,6 +731,12 @@
               "$ref": "#/components/schemas/AbilityDto"
             },
             "type": "array"
+          },
+          "chosenCardName": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "chosenCreatureType": {
             "type": [
@@ -1888,6 +1923,9 @@
           },
           {
             "$ref": "#/components/schemas/GameCommandChooseDamageDivisionCommand"
+          },
+          {
+            "$ref": "#/components/schemas/GameCommandChooseCardNameCommand"
           }
         ],
         "discriminator": {
@@ -1901,6 +1939,7 @@
             "cancelCast": "#/components/schemas/GameCommandCancelCastCommand",
             "cast": "#/components/schemas/GameCommandCastSpellCommand",
             "choice": "#/components/schemas/GameCommandChoiceCommand",
+            "chooseCardName": "#/components/schemas/GameCommandChooseCardNameCommand",
             "chooseDamageDivision": "#/components/schemas/GameCommandChooseDamageDivisionCommand",
             "chooseFromRevealed": "#/components/schemas/GameCommandChooseFromRevealedCommand",
             "chooseLibraryPick": "#/components/schemas/GameCommandChooseLibraryPickCommand",
@@ -2099,6 +2138,26 @@
         "required": [
           "kind",
           "selectedInstanceIds"
+        ]
+      },
+      "GameCommandChooseCardNameCommand": {
+        "properties": {
+          "$type": {
+            "enum": [
+              "chooseCardName"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "playerId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
         ]
       },
       "GameCommandChooseCardsToBottomCommand": {
@@ -3429,6 +3488,16 @@
             "type": [
               "null",
               "array"
+            ]
+          },
+          "cardNameView": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CardNameViewDto"
+              }
             ]
           },
           "choiceOptions": {

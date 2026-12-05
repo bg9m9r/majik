@@ -82,7 +82,34 @@ public static class PhyrexianRevokerFactory
     /// controller. May be null — the suppression simply won't activate.</param>
     /// <param name="eventBus">Event bus for ETB/LTB tracking. May be
     /// null — the lifecycle will still sync once on Attach.</param>
-    public static Creature Create(
+    /// <summary>
+    /// #3983 — the card as a game builds it. CR 614.12: as it enters, its
+    /// controller chooses a nonland card name (CR 201.3, the shared name prompt).
+    /// While it is on the battlefield, activated abilities of sources with that
+    /// name can't be activated, mana abilities included (CR 602.5, 605.1a).
+    /// </summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var card = Create(ctx.Owner, nameSelector: null, eventBus: null);
+        var choice = CardNameChoice.AskAsItEnters(ctx, card, nonlandOnly: true);
+        ctx.WhileOnBattlefield(card, () =>
+        {
+            if (choice.Name is not { } chosen) return () => { };
+            var token = new object();
+            Majik.Core.Rules.ActivatedAbilityRestrictions.AddNameRestriction(token, chosen);
+            Majik.Core.Rules.ActivatedAbilityRestrictions.AddManaAbilityRestriction(token,
+                a => a.Source is ICard source && string.Equals(source.Name, chosen, StringComparison.Ordinal));
+            return () =>
+            {
+                Majik.Core.Rules.ActivatedAbilityRestrictions.RemoveManaAbilityRestriction(token);
+                Majik.Core.Rules.ActivatedAbilityRestrictions.RemoveNameRestriction(token);
+            };
+        });
+        return card;
+    }
+
+    internal static Creature Create(
         Player owner,
         Func<Player, string>? nameSelector,
         IEventBus? eventBus)

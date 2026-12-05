@@ -75,7 +75,7 @@ public static class MeddlingMageFactory
     /// same observable behaviour the old empty-name single-arg build had.
     /// </summary>
     public static Creature Create(Player owner) =>
-        Create(owner, game: null, eventBus: null);
+        Create(owner, chosenName: null, eventBus: null);
 
     /// <summary>
     /// Production-shaped overload: resolve the chosen NONLAND name through the
@@ -84,7 +84,27 @@ public static class MeddlingMageFactory
     /// opponents' visible nonland "known threats" (most-threatening first). May
     /// be null (no live game → empty suggestion pool, agent falls back).
     /// </summary>
-    public static Creature Create(Player owner, GameContext? game, IEventBus? eventBus)
+    /// <summary>
+    /// #3983 — the card as a game builds it. CR 614.12: as it enters, its
+    /// controller chooses a nonland card name (CR 201.3, the shared name prompt).
+    /// While it is on the battlefield, spells with that name can't be cast.
+    /// </summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var mage = Create(ctx.Owner, chosenName: null, eventBus: null);
+        var choice = CardNameChoice.AskAsItEnters(ctx, mage, nonlandOnly: true);
+        ctx.WhileOnBattlefield(mage, () =>
+        {
+            if (choice.Name is not { } chosen) return () => { };
+            var restriction = new MeddlingMageCastRestrictionEffect(source: mage, chosenName: chosen, eventBus: ctx.Services.EventBus);
+            restriction.Attach();
+            return restriction.Detach;
+        });
+        return mage;
+    }
+
+    internal static Creature Create(Player owner, GameContext? game, IEventBus? eventBus)
     {
         ArgumentNullException.ThrowIfNull(owner);
         var chosen = CardNameChoice.ChooseSync(
@@ -106,7 +126,7 @@ public static class MeddlingMageFactory
     /// <param name="eventBus">Event bus for ETB/LTB tracking. May be null
     /// — the lifecycle will still sync once on Attach (no LTB
     /// unregistration).</param>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         string? chosenName,
         IEventBus? eventBus)

@@ -217,7 +217,6 @@ set-after-add	CardData/Factories/BuriedAliveFactory.cs	1
 set-after-add	CardData/Factories/BuriedRuinFactory.cs	1
 set-after-add	CardData/Factories/BurningInquiryFactory.cs	1
 set-after-add	CardData/Factories/BurnishedHartFactory.cs	2
-set-after-add	CardData/Factories/CabalTherapistFactory.cs	1
 set-after-add	CardData/Factories/CabalTherapyFactory.cs	1
 set-after-add	CardData/Factories/CabarettiCourtyardFactory.cs	2
 set-after-add	CardData/Factories/CatharCommandoFactory.cs	1
