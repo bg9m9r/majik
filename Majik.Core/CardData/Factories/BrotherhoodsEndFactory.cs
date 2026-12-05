@@ -199,7 +199,8 @@ public static class BrotherhoodsEndFactory
                     {
                         foreach (var perm in pl.Zones.Battlefield.GetCards()
                                      .OfType<Permanent>()
-                                     .Where(c => c is Creature || c is Planeswalker)
+                                     // CR 205.1b / 613.1d — by current type (#4348).
+                                     .Where(c => c.IsEffectivelyCreature() || c.IsEffectivePlaneswalker())
                                      .ToList())
                         {
                             if (!seen.Add(perm)) continue;

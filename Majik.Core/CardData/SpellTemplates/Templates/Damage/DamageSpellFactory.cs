@@ -227,7 +227,8 @@ internal static class DamageSpellFactory
             var target = resolver(p.Targets[0][0]);
             return new IEffect[] { new Effect($"deal {n} to creature", () =>
             {
-                if (target is not Creature creature) return;
+                // CR 205.1b / 613.1d — a creature by current type (#4348).
+                if (target is not Permanent creature || !creature.IsEffectivelyCreature()) return;
                 var amount = Deal(replacements, stack, (object?)caster ?? creature, creature, n, events: bus);
                 if (amount <= 0) return;
             }) };
@@ -278,7 +279,8 @@ internal static class DamageSpellFactory
             var x = p.X ?? 0;
             return new IEffect[] { new Effect($"deal X={x} to creature", () =>
             {
-                if (target is not Creature creature) return;
+                // CR 205.1b / 613.1d — a creature by current type (#4348).
+                if (target is not Permanent creature || !creature.IsEffectivelyCreature()) return;
                 var amount = Deal(replacements, stack, (object?)caster ?? creature, creature, x, events: bus);
                 if (amount <= 0) return;
             }) };

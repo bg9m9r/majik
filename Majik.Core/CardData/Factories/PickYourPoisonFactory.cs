@@ -179,7 +179,8 @@ public static class PickYourPoisonFactory
                 ("creature with flying",
                  // CR 702.9 — only creatures can have flying; HasFlying takes a
                  // Creature, so guard the cast first.
-                 (Func<ICard, bool>)(c => c is Creature creature
+                 // CR 205.1b / 613.1d — a creature by current type (#4348).
+                 (Func<ICard, bool>)(c => c is Permanent creature && creature.IsEffectivelyCreature()
                                           && CombatAbilities.HasFlying(creature))),
             _ => ("(unknown)", (Func<ICard, bool>)(_ => false)),
         };

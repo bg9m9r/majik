@@ -176,8 +176,10 @@ public static class YawgmothFactory
                 if (ctx.ChosenTargets.Count == 0) return ValueTask.CompletedTask;
                 if (ctx.ChosenTargets[0].Count == 0) return ValueTask.CompletedTask; // declined the optional target
 
-                if (ctx.ChosenTargets[0][0] is not Creature target) return ValueTask.CompletedTask;
-                if (!target.HasType(CardType.Creature)) return ValueTask.CompletedTask;
+                // CR 205.1b / 613.1d — a creature by current type: an animated
+                // land is a legal target (#4348).
+                if (ctx.ChosenTargets[0][0] is not Permanent target) return ValueTask.CompletedTask;
+                if (!target.IsEffectivelyCreature()) return ValueTask.CompletedTask;
                 if (target.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
 
                 // CR 122 — put one -1/-1 counter on the chosen creature. Any
@@ -246,7 +248,7 @@ public static class YawgmothFactory
                     Intent: BotIntent.Removal,
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures() // CR 205.1b / 613.1d (#4348)
                         .Cast<object>()
                         .ToList()),
             });

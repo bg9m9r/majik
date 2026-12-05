@@ -362,8 +362,11 @@ public static class AgathasSoulCauldronFactory
                         {
                             Effect.WithContext("Agatha's Soul Cauldron: +1/+1 counter on target creature you control", counterRc =>
                             {
+                                // CR 205.1b / 613.1d — the target is a creature by its
+                                // current types: an animated land qualifies (#4348).
                                 var recipient = (counterRc.ChosenTargets.Count > 0 && counterRc.ChosenTargets[0].Count > 0
-                                        ? counterRc.ChosenTargets[0][0] as Creature
+                                        && CurrentTypes.IsCreature(counterRc.ChosenTargets[0][0])
+                                        ? (Permanent)counterRc.ChosenTargets[0][0]
                                         : null)
                                     ?? (counterRc.Game is null ? legacyRecipient : null);
                                 if (recipient is null) return; // a chosen target was re-checked for legality (CR 608.2b)
@@ -384,9 +387,10 @@ public static class AgathasSoulCauldronFactory
                                 MaxTargets: 1,
                                 LegalCandidates: Array.Empty<object>(),
                                 Intent: BotIntent.Buff,
-                                // "creature you control" — the Cauldron controller's creatures.
+                                // "creature you control" — the Cauldron controller's
+                                // creatures by current type (CR 205.1b, 613.1d; #4348).
                                 CandidateGatherer: ctx => controller.Zones.Battlefield.GetCards()
-                                    .OfType<Creature>()
+                                    .Creatures()
                                     .Cast<object>()
                                     .ToList()),
                         }), rc).ConfigureAwait(false);

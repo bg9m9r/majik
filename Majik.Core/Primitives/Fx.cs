@@ -945,7 +945,7 @@ public static class Fx
     /// per nonland discard). No-op for <paramref name="amount"/> ≤ 0.
     /// Aliases <see cref="ConniveAction.ApplyN"/>.
     /// </summary>
-    public static void Connive(Creature creature, int amount = 1)
+    public static void Connive(Permanent creature, int amount = 1)
     {
         if (creature is null) throw new ArgumentNullException(nameof(creature));
         if (amount <= 0) return;
