@@ -115,6 +115,27 @@ public sealed class AnimatedPermanentTargetingGuardTests(ITestOutputHelper outpu
         TargetCandidateService.BuildLegalityPredicate("target creature")!(w.PlainLand).Should().BeFalse();
     }
 
+    [Fact]
+    public void AManlandWhoseAnimationEnded_IsNoLongerACreatureTarget()
+    {
+        // CR 514.2 / 613.1d — "until end of turn" ends at cleanup: the land is
+        // no longer a creature, so neither the pool, the re-check nor the
+        // data-driven filter treats it as one.
+        var w = Build((land, _, svc) => AnimateLandEffect.Register(svc, land, CardSubtype.Shapeshifter, 2, 2,
+            grantsHaste: false, expiresAtEndOfTurn: true));
+        w.Animated.IsEffectivelyCreature().Should().BeTrue("animated until end of turn");
+        TargetCandidateService.GatherCandidates("target creature", w.Ctx, w.Alice).Should().Contain(w.Animated);
+        w.Animated.ActiveEffects!.ExpireEndOfTurn();
+        w.Animated.IsEffectivelyCreature().Should().BeFalse("the animation ended");
+        foreach (var d in CreatureTargetDescriptions.Where(d => !d.Contains("land")))
+        {
+            TargetCandidateService.GatherCandidates(d, w.Ctx, w.Alice).Should().NotContain(w.Animated, d);
+            TargetCandidateService.BuildLegalityPredicate(d)!(w.Animated).Should().BeFalse(d);
+        }
+        foreach (var f in CreatureFilters)
+            TargetFilters.Matches(f, w.Animated).Should().BeFalse(f);
+    }
+
     private static readonly string[] CreatureFilters =
     [
         "creature", "creature_you_control", "creature_you_dont_control", "any", "any_target",
