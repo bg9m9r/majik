@@ -24,7 +24,8 @@ internal static class DestroySpellFactory
             var target = resolver(p.Targets[0][0]);
             return new IEffect[] { new Effect("destroy creature", () =>
             {
-                if (target is Creature c) OracleSpellBinder.MoveToGraveyard(c, Majik.Core.Zones.ZoneMoveReason.Destroy);
+                // CR 205.1b / 613.1d — a creature by current type (#4348).
+                if (CurrentTypes.IsCreature(target)) OracleSpellBinder.MoveToGraveyard((Permanent)target, Majik.Core.Zones.ZoneMoveReason.Destroy);
             }) };
         });
 
@@ -76,7 +77,7 @@ internal static class DestroySpellFactory
             var target = resolver(p.Targets[0][0]);
             return new IEffect[] { new Effect($"destroy if cmc<={maxCmc}", () =>
             {
-                if (target is Creature crt)
+                if (target is Permanent crt && crt.IsEffectivelyCreature()) // CR 205.1b / 613.1d (#4348)
                 {
                     var cmc = crt.ManaCostValue.TotalValue;
                     if (cmc <= maxCmc) OracleSpellBinder.MoveToGraveyard(crt, Majik.Core.Zones.ZoneMoveReason.Destroy);

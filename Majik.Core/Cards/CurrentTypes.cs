@@ -1,0 +1,50 @@
+using Majik.Core.Zones;
+
+namespace Majik.Core.Cards;
+
+/// <summary>
+/// #4348 — "is this a creature (planeswalker) right now?" for targeting.
+///
+/// CR 205.1b / 613.1d: an object's card types are its CURRENT characteristics
+/// after the layer-4 type-changing effects, not its printed types and not the
+/// C# class the engine built it as. A <see cref="Land"/> animated by earthbend
+/// (CR 701.59a) or by its own ability (Mutavault) is a creature; a
+/// <see cref="Creature"/> instance whose type was removed is not. A target
+/// filter or candidate builder that tests <c>is Creature</c> /
+/// <c>OfType&lt;Creature&gt;()</c> drops the animated land, so "target creature"
+/// never offers it (the bug the owner hit with Agatha's Soul Cauldron).
+///
+/// Every creature-target candidate pool and every creature-target legality
+/// check (CR 115.1, 601.2c, and the resolution re-check of CR 608.2b) goes
+/// through these, so the type comes from
+/// <see cref="Permanent.IsEffectivelyCreature"/> (the layer-computed row).
+/// </summary>
+public static class CurrentTypes
+{
+    /// <summary>CR 205.1b / 613.1d — <paramref name="o"/> is a permanent on the
+    /// battlefield whose current card types include Creature.</summary>
+    public static bool IsCreatureOnBattlefield(object? o) =>
+        o is Permanent { Zone: ZoneType.Battlefield } p && p.IsEffectivelyCreature();
+
+    /// <summary>CR 205.1b / 613.1d — <paramref name="o"/> is a permanent whose
+    /// current card types include Creature, wherever it is (a resolution
+    /// re-check pairs this with its own zone test).</summary>
+    public static bool IsCreature(object? o) =>
+        o is Permanent p && p.IsEffectivelyCreature();
+
+    /// <summary>CR 205.1b / 306.5b — <paramref name="o"/> is a permanent on the
+    /// battlefield that is a planeswalker right now (a real planeswalker, or a
+    /// transformed permanent carrying a loyalty body).</summary>
+    public static bool IsPlaneswalkerOnBattlefield(object? o) =>
+        o is Permanent { Zone: ZoneType.Battlefield } p && p.IsEffectivePlaneswalker();
+
+    /// <summary>The permanents among <paramref name="cards"/> that are creatures
+    /// right now (CR 205.1b, 613.1d). Use in place of
+    /// <c>OfType&lt;Creature&gt;()</c> in a target candidate pool.</summary>
+    public static IEnumerable<Permanent> Creatures(this IEnumerable<ICard> cards) =>
+        cards.OfType<Permanent>().Where(p => p.IsEffectivelyCreature());
+
+    /// <summary><see cref="Creatures(IEnumerable{ICard})"/> over objects.</summary>
+    public static IEnumerable<Permanent> Creatures(this IEnumerable<object> objects) =>
+        objects.OfType<Permanent>().Where(p => p.IsEffectivelyCreature());
+}
