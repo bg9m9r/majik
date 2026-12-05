@@ -144,7 +144,7 @@ public static class WickedWolfFactory
                 // shared deferred gap (see class xmldoc).
                 var foe = ContextOpponents.Of(ctx, controller)
                     .SelectMany(opp => opp.Zones.Battlefield.GetCards())
-                    .OfType<Creature>()
+                    .Creatures()
                     .FirstOrDefault(c => c.Zone == ZoneType.Battlefield);
 
                 // "up to one" — no opposing creature means a clean no-op.

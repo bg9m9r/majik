@@ -133,7 +133,7 @@ public static class NamelessInversionFactory
                     // trick the rest of the time).
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             },
@@ -152,7 +152,7 @@ public static class NamelessInversionFactory
     private static void Resolve(object raw)
     {
         // CR 608.2b — target must still be a creature on the battlefield.
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
 
         // Register the EOT-scoped Layer 7c (+3/-3) and Layer 4

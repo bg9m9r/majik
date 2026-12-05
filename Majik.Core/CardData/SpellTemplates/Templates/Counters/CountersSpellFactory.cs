@@ -41,7 +41,7 @@ internal static class CountersSpellFactory
         TargetRequests: Array.Empty<TargetRequest>(),
         EffectFactory: _ => new IEffect[] { new Effect("+1/+1 counter to each", () =>
         {
-            foreach (var c in caster.Zones.Battlefield.GetCards().OfType<Creature>())
+            foreach (var c in caster.Zones.Battlefield.GetCards().Creatures())
             {
                 c.Counters.Add(CounterType.PlusOnePlusOne, 1);
             }
@@ -55,7 +55,7 @@ internal static class CountersSpellFactory
             var target = resolver(param.Targets[0][0]);
             return new IEffect[] { new Effect($"+{p}/+{t} EOT", () =>
             {
-                if (target is Creature c && c.ActiveEffects != null)
+                if (target is Permanent c && c.IsEffectivelyCreature() && c.ActiveEffects != null)
                 {
                     c.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(c, p, t));
                 }
@@ -70,7 +70,7 @@ internal static class CountersSpellFactory
             var target = resolver(param.Targets[0][0]);
             return new IEffect[] { new Effect($"grants {keyword} EOT", () =>
             {
-                if (target is Creature c && c.ActiveEffects != null)
+                if (target is Permanent c && c.IsEffectivelyCreature() && c.ActiveEffects != null)
                 {
                     c.ActiveEffects.Register(new GrantKeywordUntilEndOfTurnEffect(c, keyword));
                 }
@@ -111,7 +111,7 @@ internal static class CountersSpellFactory
         TargetRequests: Array.Empty<TargetRequest>(),
         EffectFactory: _ => new IEffect[] { new Effect($"creatures +{p}/+{t} EOT", () =>
         {
-            foreach (var c in caster.Zones.Battlefield.GetCards().OfType<Creature>())
+            foreach (var c in caster.Zones.Battlefield.GetCards().Creatures())
             {
                 effects.Register(new GlobalPumpEffect(c, p, t));
             }
@@ -124,7 +124,7 @@ internal static class CountersSpellFactory
         TargetRequests: Array.Empty<TargetRequest>(),
         EffectFactory: _ => new IEffect[] { new Effect($"creatures gain {keyword} EOT", () =>
         {
-            foreach (var c in caster.Zones.Battlefield.GetCards().OfType<Creature>())
+            foreach (var c in caster.Zones.Battlefield.GetCards().Creatures())
             {
                 effects.Register(new GrantKeywordUntilEndOfTurnEffect(c, keyword));
             }
@@ -147,7 +147,7 @@ internal static class CountersSpellFactory
             var t = ResolveAxis(tToken, x);
             return new IEffect[] { new Effect($"{p:+#;-#;0}/{t:+#;-#;0} X={x}", () =>
             {
-                if (target is Creature c && c.ActiveEffects != null)
+                if (target is Permanent c && c.IsEffectivelyCreature() && c.ActiveEffects != null)
                 {
                     c.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(c, p, t));
                 }
@@ -176,13 +176,15 @@ internal static class CountersSpellFactory
     /// <summary>Layer 7c pump-this-creature effect, EOT.</summary>
     private sealed class GlobalPumpEffect : ContinuousEffect
     {
-        private readonly Creature _target;
+        private readonly Permanent _target;
         private readonly int _p, _t;
-        public GlobalPumpEffect(Creature target, int p, int t)
+        public GlobalPumpEffect(Permanent target, int p, int t)
         { _target = target; _p = p; _t = t; Tracks(_target); }
         public override Layer Layer => Layer.PT_Modify;
         public override bool ExpiresAtEndOfTurn => true;
         public override bool AppliesTo(Creature c) => ReferenceEquals(c, _target);
+    // #4352 — the target may be a land animated into a creature (CR 613.1d).
+    public override bool AppliesTo(Permanent permanent) => ReferenceEquals(permanent, _target);
         public override void Apply(CreatureCharacteristics chars)
         { chars.Power += _p; chars.Toughness += _t; }
     }

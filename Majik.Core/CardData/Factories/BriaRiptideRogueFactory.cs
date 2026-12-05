@@ -195,7 +195,7 @@ public static class BriaRiptideRogueFactory
                 // on the controller's battlefield (read live — not a captured
                 // resolver, which would be null on the routed prod build).
                 var target = controller.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .FirstOrDefault(c => c.Zone == ZoneType.Battlefield);
                 if (target == null) return;
                 if (target.ActiveEffects == null) return;

@@ -134,7 +134,7 @@ public static class KessigWolfRunFactory
                 if (pumpAbility.ChosenTargets[0].Count == 0) return;
 
                 // CR 608.2b — non-Creature / illegal target → no-op.
-                if (pumpAbility.ChosenTargets[0][0] is not Creature creature) return;
+                if (pumpAbility.ChosenTargets[0][0] is not Permanent creature || !creature.IsEffectivelyCreature()) return;
 
                 // Defence-in-depth: target left the battlefield → no-op.
                 if (creature.Zone != ZoneType.Battlefield) return;

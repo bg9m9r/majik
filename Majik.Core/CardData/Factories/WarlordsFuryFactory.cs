@@ -96,7 +96,7 @@ public static class WarlordsFuryFactory
                         // CrashThroughFactory).
                         foreach (var creature in caster.Zones.Battlefield
                             .GetCards()
-                            .OfType<Creature>()
+                            .Creatures()
                             .ToList())
                         {
                             var svc = continuousEffects ?? creature.ActiveEffects;

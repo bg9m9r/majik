@@ -142,7 +142,7 @@ public static class TheMeathookMassacreFactory
 
                 foreach (var p in players)
                 {
-                    foreach (var c in p.Zones.Battlefield.GetCards().OfType<Creature>())
+                    foreach (var c in p.Zones.Battlefield.GetCards().Creatures())
                     {
                         if (c.ActiveEffects != null)
                         {

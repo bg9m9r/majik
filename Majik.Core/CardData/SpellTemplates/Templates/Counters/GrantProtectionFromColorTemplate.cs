@@ -44,7 +44,7 @@ public sealed class GrantProtectionFromColorTemplate : ISpellTemplate
                 var target = resolver(param.Targets[0][0]);
                 return new IEffect[] { new Effect("grants protection EOT", () =>
                 {
-                    if (target is Creature c && c.ActiveEffects is not null)
+                    if (target is Permanent c && c.IsEffectivelyCreature() && c.ActiveEffects is not null)
                     {
                         c.ActiveEffects.Register(new GrantKeywordUntilEndOfTurnEffect(c, "protection"));
                     }

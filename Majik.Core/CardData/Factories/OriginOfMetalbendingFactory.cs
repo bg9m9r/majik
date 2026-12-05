@@ -238,7 +238,7 @@ public static class OriginOfMetalbendingFactory
             // CR 608.2b — resolution-time legality re-check. "Target creature
             // you control": still a battlefield creature AND still controlled
             // by the caster (control is re-evaluated at resolution).
-            if (resolved is not Creature target) return;
+            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
             if (target.Zone != ZoneType.Battlefield) return;
             if (!ReferenceEquals(target.Controller, caster)) return;
 

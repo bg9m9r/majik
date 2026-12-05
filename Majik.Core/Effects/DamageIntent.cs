@@ -23,7 +23,10 @@ namespace Majik.Core.Effects;
 public sealed record DamageIntent(
     object Source,
     int Amount,
-    Creature? TargetCreature = null,
+    // #4352 — typed Permanent: damage to a land animated into a creature
+    // (earthbend, a manland) is damage to a creature (CR 120.3e) and passes
+    // through the same prevention and replacement effects (CR 615, 614).
+    Permanent? TargetCreature = null,
     Player? TargetPlayer = null,
     // Typed Permanent (not Planeswalker) so combat damage to a creature-front
     // DFC flipped to its planeswalker back (CR 711, IsEffectivePlaneswalker)

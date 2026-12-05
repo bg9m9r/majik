@@ -175,7 +175,7 @@ public sealed class WorshipDamageReplacement : IReplacementEffect<DamageIntent>
         // protection, lethal damage resolves normally (the famous Worship
         // play pattern — remove the creature first, then swing for game).
         var hasCreature = controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .Any();
         if (!hasCreature) return false;
 

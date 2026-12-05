@@ -160,7 +160,7 @@ public static class FloodpitsDrownerFactory
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .Where(p => !ReferenceEquals(p, card.Controller ?? owner))
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             });
@@ -241,7 +241,7 @@ public static class FloodpitsDrownerFactory
                     // text is NOT opponent-scoped.
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c => c.Counters.Count(CounterType.Stun) > 0)
                         .Cast<object>()
                         .ToList()),

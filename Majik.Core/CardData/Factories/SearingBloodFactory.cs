@@ -119,7 +119,7 @@ public static class SearingBloodFactory
     private static void Resolve(object raw, TriggerManager? triggers)
     {
         // CR 608.2b — illegal target / non-Creature resolver → no-op.
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
 
         // 1. CR 119 — 2 damage to the target creature.

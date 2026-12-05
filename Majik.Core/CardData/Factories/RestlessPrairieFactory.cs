@@ -203,7 +203,7 @@ public static class RestlessPrairieFactory
 
                 var controller = land.Controller ?? owner;
                 var others = controller.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .Where(c => !ReferenceEquals(c, land))
                     .ToList();
 

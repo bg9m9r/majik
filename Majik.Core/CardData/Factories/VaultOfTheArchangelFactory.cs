@@ -97,7 +97,7 @@ public static class VaultOfTheArchangelFactory
             {
                 foreach (var creature in owner.Zones.Battlefield
                              .GetCards()
-                             .OfType<Creature>())
+                             .Creatures())
                 {
                     // Only the activating player's creatures (CR — "you
                     // control"); the controller's battlefield zone already

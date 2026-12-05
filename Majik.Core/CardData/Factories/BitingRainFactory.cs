@@ -102,7 +102,7 @@ public static class BitingRainFactory
                 {
                     foreach (var pl in allPlayers)
                     {
-                        foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
+                        foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())
                         {
                             if (c.ActiveEffects != null)
                             {

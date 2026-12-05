@@ -186,7 +186,7 @@ public static class DemonicDreadFactory
                     // on the target — any creature is legal).
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             },
@@ -213,7 +213,7 @@ public static class DemonicDreadFactory
     /// </summary>
     public static void ApplyCannotBlock(object resolved)
     {
-        if (resolved is not Creature target) return;
+        if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return; // CR 608.2b
         if (target.ActiveEffects == null) return;
 

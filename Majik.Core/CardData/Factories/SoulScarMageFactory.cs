@@ -238,7 +238,7 @@ public sealed class SoulScarMageDamageReplacement : IReplacementEffect<DamageInt
         if (intent.Source is Creature) return false;
 
         // Target must be a creature an opponent controls.
-        if (intent.TargetCreature is not Creature target) return false;
+        if (intent.TargetCreature is not { } target) return false;
         if (ReferenceEquals(target.Controller, _source.Controller)) return false;
 
         // Source must be controlled by Soul-Scar Mage's controller.
@@ -261,7 +261,7 @@ public sealed class SoulScarMageDamageReplacement : IReplacementEffect<DamageInt
         // CR 614.1b — "instead" replacement. Stamp the counters AS the
         // replacement payload, then zero out the damage so the caller
         // doesn't double-apply.
-        if (intent.TargetCreature is Creature target && intent.Amount > 0)
+        if (intent.TargetCreature is { } target && intent.Amount > 0)
         {
             target.Counters.Add(CounterType.MinusOneMinusOne, intent.Amount);
         }

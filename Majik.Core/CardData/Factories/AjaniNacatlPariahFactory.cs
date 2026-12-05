@@ -123,7 +123,7 @@ public static class AjaniNacatlPariahFactory
 
                 var controller = card.Controller ?? owner;
                 var sacrificeTarget = controller.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .FirstOrDefault(c => !ReferenceEquals(c, card));
                 if (sacrificeTarget == null) return;
 

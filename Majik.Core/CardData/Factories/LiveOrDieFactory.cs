@@ -188,7 +188,7 @@ public static class LiveOrDieFactory
 
             // CR 608.2b — must still be a creature card in the caster's own
             // graveyard ("your graveyard") at resolution; else no-op.
-            if (live is not Creature creature) return;
+            if (live is not Permanent creature || !creature.IsEffectivelyCreature()) return;
             if (creature.Zone != ZoneType.Graveyard) return;
             if (!ReferenceEquals(creature.Owner, caster)) return;
 

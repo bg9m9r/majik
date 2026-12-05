@@ -267,7 +267,7 @@ public static class ColossalSkyturtleFactory
                 // to controller-side (oracle: "target creature").
                 CandidateGatherer: ctx => ctx.AllPlayers
                     .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .OfType<Creature>()
+                    .Creatures()
                     .Cast<object>()
                     .ToList()),
         };
@@ -293,7 +293,7 @@ public static class ColossalSkyturtleFactory
 
                 // CR 608.2b — target must still be a creature on the
                 // battlefield at resolution.
-                if (raw is not Creature target) return ValueTask.CompletedTask;
+                if (raw is not Permanent target || !target.IsEffectivelyCreature()) return ValueTask.CompletedTask;
                 if (target.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
 
                 var targetOwner = target.Owner;

@@ -235,7 +235,7 @@ public static class LathlissDragonQueenFactory
                 // "Dragons you control" includes Lathliss herself (the
                 // wording is not "OTHER Dragons").
                 var dragons = controller.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .Where(c => c.HasSubtype(CardSubtype.Dragon))
                     .ToList();
 

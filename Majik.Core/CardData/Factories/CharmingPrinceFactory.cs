@@ -217,7 +217,7 @@ public static class CharmingPrinceFactory
                     Intent: BotIntent.Protection,
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c => ReferenceEquals(c.Owner, owner))
                         .Where(c => !ReferenceEquals(c, card))
                         .Cast<object>()

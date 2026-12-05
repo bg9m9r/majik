@@ -147,7 +147,7 @@ public static class SigardasAidFactory
                 // prompt deferred — same simplification as Stoneforge
                 // Mystic's attach step).
                 var bearer = owner.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .FirstOrDefault(c => ReferenceEquals(c.Controller, owner));
                 if (bearer == null) return; // No legal target → no-op.
 

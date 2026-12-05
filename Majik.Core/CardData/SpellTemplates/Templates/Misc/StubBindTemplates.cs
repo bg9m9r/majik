@@ -113,7 +113,7 @@ public sealed class TargetCantBeBlockedTemplate : ISpellTemplate
                 var target = resolver(p.Targets[0][0]);
                 return new IEffect[] { new Effect("cant-be-blocked EOT", () =>
                 {
-                    if (target is Creature c)
+                    if (target is Permanent c && c.IsEffectivelyCreature())
                         effects.Register(new CombatRestrictionEffect(CombatRestriction.CannotBeBlocked, c));
                 }) };
             });
@@ -203,7 +203,7 @@ public sealed class UntapAllYourCreaturesTemplate : ISpellTemplate
             TargetRequests: Array.Empty<TargetRequest>(),
             EffectFactory: _ => new IEffect[] { new Effect("untap your creatures", () =>
             {
-                foreach (var p in caster.Zones.Battlefield.GetCards().OfType<Creature>())
+                foreach (var p in caster.Zones.Battlefield.GetCards().Creatures())
                 {
                     if (p.IsTapped) p.Untap();
                 }
@@ -240,7 +240,7 @@ public sealed class PlusOneCounterEachYouControlTemplate : ISpellTemplate
             TargetRequests: Array.Empty<TargetRequest>(),
             EffectFactory: _ => new IEffect[] { new Effect("+1/+1 each you control", () =>
             {
-                foreach (var c in caster.Zones.Battlefield.GetCards().OfType<Creature>())
+                foreach (var c in caster.Zones.Battlefield.GetCards().Creatures())
                 {
                     c.Counters.Add(Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
                 }

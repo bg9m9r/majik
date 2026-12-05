@@ -122,7 +122,7 @@ public static class RestlessBonesFactory
                 if (continuousEffectsInPlay == null) return; // shape-only path
                 if (swampwalkAbility.ChosenTargets.Count == 0) return;
                 if (swampwalkAbility.ChosenTargets[0].Count == 0) return;
-                if (swampwalkAbility.ChosenTargets[0][0] is not Creature creature) return;
+                if (swampwalkAbility.ChosenTargets[0][0] is not Permanent creature || !creature.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — resolution-time legality. The rules engine
                 // drops illegal targets from ChosenTargets; double-check the

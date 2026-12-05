@@ -171,7 +171,7 @@ public static class BonfireOfTheDamnedFactory
                             // swept yet; we still want a stable enumeration.
                             var creatures = sweepPlayer.Zones.Battlefield
                                 .GetCards()
-                                .OfType<Creature>()
+                                .Creatures()
                                 .ToList();
 
                             foreach (var c in creatures)

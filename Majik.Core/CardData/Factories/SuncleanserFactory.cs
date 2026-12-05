@@ -175,7 +175,7 @@ public static class SuncleanserFactory
                     LegalCandidates: Array.Empty<object>(),
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
                 // Slot 1 — mode 1 "target opponent" (any player offered;

@@ -86,7 +86,7 @@ public static class SunlanceFactory
                     // biggest nonwhite threat up the bot's ranker.
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c => !CardColors.GetColors(c).Contains(ManaColor.White))
                         .Cast<object>()
                         .ToList()),
@@ -99,7 +99,7 @@ public static class SunlanceFactory
                     Fx.Inline("Sunlance: 3 damage to target nonwhite creature", () =>
                     {
                         // CR 608.2b — resolution-time legality re-check.
-                        if (target is not Creature creature) return;
+                        if (target is not Permanent creature || !creature.IsEffectivelyCreature()) return;
                         // CR 105 — nonwhite filter (no {W} pip in colours).
                         if (CardColors.GetColors(creature).Contains(ManaColor.White)) return;
                         Fx.DealDamageAny(creature, Damage);

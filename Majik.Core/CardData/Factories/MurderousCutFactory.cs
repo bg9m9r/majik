@@ -82,7 +82,7 @@ public static class MurderousCutFactory
                 {
                     new Effect("Murderous Cut: destroy target creature", () =>
                     {
-                        if (raw is not Creature target) return;
+                        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                         // CR 608.2b — illegal-target check at resolution.
                         if (target.Zone != ZoneType.Battlefield) return;
                         // CR 701.7 — Destroy. Indestructible (CR 702.12) /

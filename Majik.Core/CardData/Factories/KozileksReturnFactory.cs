@@ -260,7 +260,7 @@ public static class KozileksReturnFactory
                     foreach (var pl in allPlayers)
                     {
                         foreach (var creature in pl.Zones.Battlefield.GetCards()
-                                     .OfType<Creature>().ToList())
+                                     .Creatures().ToList())
                         {
                             Majik.Core.Primitives.Fx.DealDamage(creature, RecursionDamage);
                         }
@@ -291,7 +291,7 @@ public static class KozileksReturnFactory
                     foreach (var pl in allPlayers)
                     {
                         foreach (var creature in pl.Zones.Battlefield.GetCards()
-                                     .OfType<Creature>().ToList())
+                                     .Creatures().ToList())
                         {
                             Majik.Core.Primitives.Fx.DealDamage(creature, SweepDamage);
                         }

@@ -95,7 +95,7 @@ public static class TragicSlipFactory
                     // bot ranks via Removal intent. Mirrors DisfigureFactory.
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             },
@@ -110,7 +110,7 @@ public static class TragicSlipFactory
                         () =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
-                            if (resolved is not Creature target) return;
+                            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
                             if (target.Zone != ZoneType.Battlefield) return;
 
                             // CR 700.6 — Morbid: "a creature died this turn."

@@ -114,7 +114,7 @@ public static class DeadGoneFactory
                     Intent: BotIntent.Burn,
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             },
@@ -128,7 +128,7 @@ public static class DeadGoneFactory
                         // CR 608.2b — only a creature still on the battlefield
                         // is a legal target; otherwise the spell fizzles.
                         var live = resolver(raw);
-                        if (live is Creature creature
+                        if (live is Permanent creature && creature.IsEffectivelyCreature()
                             && creature.Zone == ZoneType.Battlefield)
                         {
                             Fx.DealDamage(creature, DeadDamage);
@@ -171,7 +171,7 @@ public static class DeadGoneFactory
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .Where(p => !ReferenceEquals(p, caster))
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             },
@@ -197,7 +197,7 @@ public static class DeadGoneFactory
     /// </summary>
     private static void ResolveBounce(object live, Player caster)
     {
-        if (live is not Creature target) return;
+        if (live is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
 
         var controller = target.Controller;

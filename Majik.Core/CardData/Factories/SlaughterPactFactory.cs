@@ -114,7 +114,7 @@ public static class SlaughterPactFactory
                         // CR 105 — colour derived from mana cost pips; cards
                         // with no black pip are nonblack.
                         // ----------------------------------------------------
-                        if (resolved is Creature creature
+                        if (resolved is Permanent creature && creature.IsEffectivelyCreature()
                             && !CardColors.GetColors(creature).Contains(ManaColor.Black))
                         {
                             // Indestructible (CR 702.12) / regeneration (CR 701.15)

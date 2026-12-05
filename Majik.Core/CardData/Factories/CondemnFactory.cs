@@ -136,13 +136,13 @@ public static class CondemnFactory
     {
         // CR 608.2b — illegal-target re-check: only act when the resolved
         // target is still a Creature on the battlefield.
-        if (resolved is not Creature target) return;
+        if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
 
         // CR 112.7a — sample toughness BEFORE the zone move; the lifegain
         // references the creature as last seen on the battlefield. Floor
         // negative toughness to zero (CR 119.3).
-        var snapshotToughness = target.Toughness;
+        var snapshotToughness = target.GetEffectiveToughness();
         var lifeAmount = snapshotToughness < 0 ? 0 : snapshotToughness;
 
         // Snapshot controller BEFORE moving — lifegain goes to "its

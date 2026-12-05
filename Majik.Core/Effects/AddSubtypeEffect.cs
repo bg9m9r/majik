@@ -11,10 +11,10 @@ namespace Majik.Core.Effects;
 /// </summary>
 public sealed class AddSubtypeEffect : ContinuousEffect
 {
-    private readonly Creature _target;
+    private readonly Permanent _target;
     public CardSubtype Subtype { get; }
 
-    public AddSubtypeEffect(Creature target, CardSubtype subtype, ObjectTracking tracking = ObjectTracking.ThisObject)
+    public AddSubtypeEffect(Permanent target, CardSubtype subtype, ObjectTracking tracking = ObjectTracking.ThisObject)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
         Tracks(_target, tracking);
@@ -23,6 +23,8 @@ public sealed class AddSubtypeEffect : ContinuousEffect
 
     public override Layer Layer => Layer.Type;
     public override bool AppliesTo(Creature c) => ReferenceEquals(c, _target);
+    // #4352 — the target may be a land animated into a creature (CR 613.1d).
+    public override bool AppliesTo(Permanent permanent) => ReferenceEquals(permanent, _target);
     public override bool IsActive() =>
         _target.Zone == Majik.Core.Zones.ZoneType.Battlefield;
 

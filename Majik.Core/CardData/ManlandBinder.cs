@@ -761,7 +761,7 @@ public static class ManlandBinder
                 {
                     var ctrl = land.Controller ?? controller;
                     var others = ctrl.Zones.Battlefield.GetCards()
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c => !ReferenceEquals(c, land))
                         .ToList();
                     foreach (var creature in others)
@@ -979,7 +979,7 @@ public static class ManlandBinder
             rc =>
             {
                 var chosen = FirstChosen(trigger);
-                if (chosen is not Creature target) return;
+                if (chosen is not Permanent target || !target.IsEffectivelyCreature()) return;
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (ReferenceEquals(target, land)) return; // "another"
                 ResolvingGame.Effects(rc, effects).Register(new PumpUntilEndOfTurnEffect(target, p, t));
@@ -1028,7 +1028,7 @@ public static class ManlandBinder
             rc =>
             {
                 var chosen = FirstChosen(trigger);
-                if (chosen is not Creature target) return;
+                if (chosen is not Permanent target || !target.IsEffectivelyCreature()) return;
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (ReferenceEquals(target, land)) return; // "other"
                 ResolvingGame.Effects(rc, effects).Register(new BecomesPTUntilEndOfTurnEffect(target, p, t));
@@ -1117,7 +1117,7 @@ public static class ManlandBinder
     {
         var ctrl = land.Controller ?? land.Owner;
         if (ctrl == null) return Array.Empty<object>();
-        return ctrl.Zones.Battlefield.GetCards().OfType<Creature>().Cast<object>().ToList();
+        return ctrl.Zones.Battlefield.GetCards().Creatures().Cast<object>().ToList();
     }
 
     /// <summary>CR 601.2c — every creature on the battlefield except the source
@@ -1126,7 +1126,7 @@ public static class ManlandBinder
         Land land, Majik.Core.Game.GameContext ctx)
     {
         return ctx.AllPlayers
-            .SelectMany(p => p.Zones.Battlefield.GetCards().OfType<Creature>())
+            .SelectMany(p => p.Zones.Battlefield.GetCards().Creatures())
             .Where(c => !ReferenceEquals(c, land))
             .Distinct()
             .Cast<object>()

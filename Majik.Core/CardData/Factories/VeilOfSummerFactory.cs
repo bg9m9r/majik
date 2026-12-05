@@ -119,7 +119,7 @@ public static class VeilOfSummerFactory
         //    Structural for v1 (TargetLegality only checks bare "Hexproof").
         if (continuousEffects != null)
         {
-            foreach (var perm in caster.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
+            foreach (var perm in caster.Zones.Battlefield.GetCards().Creatures().ToList())
             {
                 continuousEffects.Register(
                     new GrantKeywordUntilEndOfTurnEffect(perm, "Hexproof from Blue"));

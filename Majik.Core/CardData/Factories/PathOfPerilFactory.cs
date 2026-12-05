@@ -123,7 +123,7 @@ public static class PathOfPerilFactory
                         // Snapshot — MoveToGraveyard mutates the source
                         // battlefield in place.
                         var creatures = pl.Zones.Battlefield.GetCards()
-                            .OfType<Creature>()
+                            .Creatures()
                             .Where(c => c.ManaCostValue.TotalValue <= ManaValueCeiling)
                             .ToList();
                         foreach (var c in creatures)

@@ -277,9 +277,13 @@ public static class AgathasSoulCauldronFactory
                 eventBus,
                 // CR 613.1f scope: creatures the Cauldron controller controls
                 // that currently bear a +1/+1 counter.
-                scope: p => p is Creature
-                            && ReferenceEquals(p.Controller, cauldron.Controller)
-                            && p.Counters.Count(Majik.Core.Counters.CounterType.PlusOnePlusOne) > 0,
+                // #4352 — a creature by its types after layer 4 (CR 613.8): an
+                // animated land with a counter is a bearer. The scope is read
+                // while the layer-6 grant reconciles; IsEffectivelyCreature
+                // stops at layer 4, so it does not re-enter that pass.
+                scope: p => ReferenceEquals(p.Controller, cauldron.Controller)
+                            && p.Counters.Count(Majik.Core.Counters.CounterType.PlusOnePlusOne) > 0
+                            && CurrentTypes.IsCreature(p),
                 abilityFactory: bearer => BuildGrantedAbilities(cauldron, bearer, lookup),
                 membershipProvider: membership,
                 // CR 607.2a / 400.7 — the set the grant copies from: the

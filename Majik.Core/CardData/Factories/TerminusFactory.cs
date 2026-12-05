@@ -107,7 +107,7 @@ public static class TerminusFactory
                 foreach (var pl in allPlayers)
                 {
                     var creatures = pl.Zones.Battlefield.GetCards()
-                        .OfType<Creature>()
+                        .Creatures()
                         .ToList();
 
                     foreach (var c in creatures)

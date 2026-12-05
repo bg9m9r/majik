@@ -24,9 +24,9 @@ namespace Majik.Core.Effects;
 public sealed class PreventNextNDamageToCreatureShield
     : IDamagePrevention, IEndOfTurnExpirable
 {
-    private readonly Creature _protected;
+    private readonly Permanent _protected;
 
-    public PreventNextNDamageToCreatureShield(Creature protectedCreature, int amount)
+    public PreventNextNDamageToCreatureShield(Permanent protectedCreature, int amount)
     {
         _protected = protectedCreature ?? throw new ArgumentNullException(nameof(protectedCreature));
         if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount));
@@ -34,7 +34,7 @@ public sealed class PreventNextNDamageToCreatureShield
     }
 
     /// <summary>The creature this shield protects. Exposed for tests.</summary>
-    public Creature Protected => _protected;
+    public Permanent Protected => _protected;
 
     /// <summary>Damage points still available to prevent.</summary>
     public int RemainingPool { get; private set; }

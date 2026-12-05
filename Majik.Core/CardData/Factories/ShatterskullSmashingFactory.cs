@@ -258,7 +258,7 @@ public static class ShatterskullSmashingFactory
     /// </summary>
     private static bool IsLegalTarget(object live)
     {
-        if (live is Creature c && c.Zone == ZoneType.Battlefield) return true;
+        if (live is Permanent c && c.IsEffectivelyCreature() && c.Zone == ZoneType.Battlefield) return true;
         if (live is Planeswalker pw && pw.Zone == ZoneType.Battlefield) return true;
         return false;
     }

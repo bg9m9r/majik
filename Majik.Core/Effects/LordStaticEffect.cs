@@ -211,9 +211,15 @@ public sealed class LordStaticEffect : StaticAbilityEffect
     public override bool IsActive() =>
         _source.Zone == Majik.Core.Zones.ZoneType.Battlefield;
 
-    public override bool AppliesTo(Creature creature)
+    public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+    public override bool AppliesTo(Permanent creature)
     {
         if (creature.Zone != Majik.Core.Zones.ZoneType.Battlefield) return false;
+        // #4352 — "creatures you control" includes a land animated into a
+        // creature: its types after layer 4 (CR 613.8), read without re-entering
+        // this layer-7 pass.
+        if (!IsCreatureForLaterLayer(creature)) return false;
         // CR 111 — optional token gate ("Creature tokens you control ...").
         // ANDed with every controller / subtype branch below; orthogonal to
         // them. Default false preserves the all-creatures behaviour.
@@ -256,7 +262,7 @@ public sealed class LordStaticEffect : StaticAbilityEffect
     /// (<see cref="Creature.HasEffectiveKeyword"/>), so a creature GRANTED the
     /// keyword (e.g. flying) qualifies for this Layer-7c boost.
     /// </summary>
-    private bool MatchesMembership(Creature creature)
+    private bool MatchesMembership(Permanent creature)
     {
         if (_subtype != null && !creature.HasSubtype(_subtype.Value)) return false;
         if (_matchingKeyword != null && !creature.HasEffectiveKeyword(_matchingKeyword)) return false;

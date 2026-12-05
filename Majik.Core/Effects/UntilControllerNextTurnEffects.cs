@@ -14,12 +14,12 @@ namespace Majik.Core.Effects;
 /// </summary>
 public sealed class UntilControllerNextTurnPumpEffect : ContinuousEffect
 {
-    private readonly Creature _target;
+    private readonly Permanent _target;
     private readonly int _p, _t;
     private readonly Func<bool> _isActive;
 
     public UntilControllerNextTurnPumpEffect(
-        Creature target, int p, int t, Func<bool> isActive)
+        Permanent target, int p, int t, Func<bool> isActive)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
         Tracks(_target);
@@ -39,6 +39,8 @@ public sealed class UntilControllerNextTurnPumpEffect : ContinuousEffect
     internal override Permanent? SimAnchorPermanent => _target;
 
     public override bool AppliesTo(Creature c) => ReferenceEquals(c, _target);
+    // #4352 — the target may be a land animated into a creature (CR 613.1d).
+    public override bool AppliesTo(Permanent permanent) => ReferenceEquals(permanent, _target);
 
     public override void Apply(CreatureCharacteristics chars)
     {
@@ -59,12 +61,12 @@ public sealed class UntilControllerNextTurnPumpEffect : ContinuousEffect
 /// </summary>
 public sealed class UntilControllerNextTurnLoseKeywordEffect : ContinuousEffect
 {
-    private readonly Creature _target;
+    private readonly Permanent _target;
     private readonly string _kw;
     private readonly Func<bool> _isActive;
 
     public UntilControllerNextTurnLoseKeywordEffect(
-        Creature target, string keyword, Func<bool> isActive)
+        Permanent target, string keyword, Func<bool> isActive)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
         Tracks(_target);
@@ -83,6 +85,8 @@ public sealed class UntilControllerNextTurnLoseKeywordEffect : ContinuousEffect
     internal override Permanent? SimAnchorPermanent => _target;
 
     public override bool AppliesTo(Creature c) => ReferenceEquals(c, _target);
+    // #4352 — the target may be a land animated into a creature (CR 613.1d).
+    public override bool AppliesTo(Permanent permanent) => ReferenceEquals(permanent, _target);
 
     public override void Apply(CreatureCharacteristics chars)
     {

@@ -307,7 +307,7 @@ public static class CaretakersTalentFactory
                 var ctrl = card.Controller ?? owner;
                 if (ctrl == null) return Array.Empty<object>();
                 return ctrl.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .Where(c => c.IsToken && ReferenceEquals(c.Controller, ctrl))
                     .Cast<object>()
                     .ToList();

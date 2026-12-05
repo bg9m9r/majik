@@ -169,7 +169,7 @@ public static class KarnTheGreatCreatorFactory
             // Creature C# instance; otherwise the effect is registered
             // for inspection / layer-correctness, see
             // KarnAnimateArtifactEffect xmldoc.
-            if (target is Creature targetCreature)
+            if (target is Permanent targetCreature && targetCreature.IsEffectivelyCreature())
             {
                 layers.Register(new BecomesPTEffect(targetCreature, mv, mv));
             }

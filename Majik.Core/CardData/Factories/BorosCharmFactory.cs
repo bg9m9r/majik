@@ -239,7 +239,7 @@ public static class BorosCharmFactory
             // CR 608.2b — if the target is no longer a Creature or has no
             // live continuous-effects service wired, the spell is a no-op
             // (same guard as TemurBattleRageFactory).
-            if (resolved is not Creature target) return;
+            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
 
             // Use the target's own ActiveEffects service if continuousEffects
             // was not supplied (mirrors TemurBattleRageFactory pattern).

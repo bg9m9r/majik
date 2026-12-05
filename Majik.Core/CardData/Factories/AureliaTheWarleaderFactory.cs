@@ -150,7 +150,7 @@ public static class AureliaTheWarleaderFactory
                 // Aurelia herself (printed "all", not "all other"). Untapping an
                 // already-untapped creature is a no-op.
                 foreach (var c in controller.Zones.Battlefield.GetCards()
-                             .OfType<Creature>().ToList())
+                             .Creatures().ToList())
                 {
                     if (c.IsTapped) c.Untap();
                 }

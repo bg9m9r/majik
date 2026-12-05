@@ -107,7 +107,7 @@ public static class RealityShiftFactory
                     // Removal intent.
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             },
@@ -120,7 +120,7 @@ public static class RealityShiftFactory
                         $"{CardName}: exile target creature; its controller manifests",
                         () =>
                         {
-                            if (raw is not Creature target) return;
+                            if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                             // CR 608.2b — resolution-time legality check.
                             // Target must still be a creature on the

@@ -74,7 +74,7 @@ public sealed class UntapUpToTwoAndPumpTemplate : ISpellTemplate
                     foreach (var raw in chosen)
                     {
                         var resolved = resolver(raw);
-                        if (resolved is not Creature c) continue;
+                        if (resolved is not Permanent c || !c.IsEffectivelyCreature()) continue;
                         if (c.IsTapped) c.Untap();
                         if ((p != 0 || t != 0) && c.ActiveEffects is not null)
                         {

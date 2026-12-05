@@ -107,7 +107,7 @@ public static class SnakeskinVeilFactory
                     // CR 109.5 / CR 608.2b — "you control" reads
                     // Permanent.Controller at choose-time (controller-scoped).
                     CandidateGatherer: ctx => caster.Zones.Battlefield.GetCards()
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c => ReferenceEquals(c.Controller, caster))
                         .Cast<object>()
                         .ToList()),
@@ -136,7 +136,7 @@ public static class SnakeskinVeilFactory
         IEventBus? eventBus)
     {
         // CR 608.2b — illegal target / non-Creature resolver → no-op.
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
         // CR 109.5 — "you control" re-checked at resolution.
         if (!ReferenceEquals(target.Controller, caster)) return;

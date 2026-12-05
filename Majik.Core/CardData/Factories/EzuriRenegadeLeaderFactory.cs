@@ -105,7 +105,7 @@ public static class EzuriRenegadeLeaderFactory
                 if (regenerateAbility.ChosenTargets[0].Count == 0) return;
 
                 var raw = regenerateAbility.ChosenTargets[0][0];
-                if (raw is not Creature target) return;
+                if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — resolve-time legality recheck:
                 //   * still on the battlefield,
@@ -172,7 +172,7 @@ public static class EzuriRenegadeLeaderFactory
         // Snapshot to a list so same-step side effects don't disturb the
         // enumeration (mirrors ElvishWarmasterFactory.ApplyOverrun).
         var elves = controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .Where(c => c.HasSubtype(CardSubtype.Elf))
             .ToList();
 

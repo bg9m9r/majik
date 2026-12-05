@@ -84,7 +84,7 @@ public static class AssaultStrobeFactory
                         // CR 608.2b — if the target is no longer a Creature
                         // (zone-change, type-loss, etc.) or has no live
                         // continuous-effects service wired, the spell is a no-op.
-                        if (raw is not Creature target) return;
+                        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                         if (target.ActiveEffects == null) return;
 
                         // CR 613.1c Layer 6 — keyword grant: Double strike.

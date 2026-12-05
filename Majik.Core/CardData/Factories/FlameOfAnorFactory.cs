@@ -106,7 +106,7 @@ public static class FlameOfAnorFactory
     /// the Wizard subtype on the battlefield (CR 205.3m).</summary>
     private static bool ControlsWizard(Player caster) =>
         caster.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .Any(c => c.HasSubtype(CardSubtype.Wizard));
 
     /// <summary>

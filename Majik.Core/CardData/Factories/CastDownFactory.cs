@@ -83,7 +83,7 @@ public static class CastDownFactory
                     // pushes the opponent's biggest nonlegendary threat up.
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c => !c.HasSupertype(CardSupertype.Legendary))
                         .Cast<object>()
                         .ToList()),
@@ -99,7 +99,7 @@ public static class CastDownFactory
                         () =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
-                            if (resolved is not Creature target) return;
+                            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
                             if (target.Zone != ZoneType.Battlefield) return;
                             // CR 205.4a — nonlegendary filter (Legendary
                             // supertype excludes the target).

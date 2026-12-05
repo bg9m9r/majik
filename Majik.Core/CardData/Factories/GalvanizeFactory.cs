@@ -119,7 +119,7 @@ public static class GalvanizeFactory
                             // CR 608.2b — only a creature is a legal target;
                             // anything else (left the battlefield / changed
                             // type) is a no-op.
-                            if (target is not Creature creature) return ValueTask.CompletedTask;
+                            if (target is not Permanent creature || !creature.IsEffectivelyCreature()) return ValueTask.CompletedTask;
 
                             // CR 608.2 / CR 608.2g — read the caster's draw tally
                             // live at resolution. Galvanize itself never draws,

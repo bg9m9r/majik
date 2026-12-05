@@ -9,9 +9,9 @@ namespace Majik.Core.Effects;
 /// </summary>
 public sealed class SwitchPTEffect : ContinuousEffect
 {
-    private readonly Creature _target;
+    private readonly Permanent _target;
 
-    public SwitchPTEffect(Creature target)
+    public SwitchPTEffect(Permanent target)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
         Tracks(_target);
@@ -22,6 +22,8 @@ public sealed class SwitchPTEffect : ContinuousEffect
     // Source is intentionally NOT overridden — see BecomesPTEffect for rationale.
     internal override Permanent? SimAnchorPermanent => _target;
     public override bool AppliesTo(Creature c) => ReferenceEquals(c, _target);
+    // #4352 — the target may be a land animated into a creature (CR 613.1d).
+    public override bool AppliesTo(Permanent permanent) => ReferenceEquals(permanent, _target);
     public override bool IsActive() =>
         _target.Zone == Majik.Core.Zones.ZoneType.Battlefield;
 
@@ -38,7 +40,7 @@ public sealed class SwitchPTEffect : ContinuousEffect
     internal override ContinuousEffect? CloneForSim(
         Permanent clonedSource,
         System.Func<System.Collections.Generic.IReadOnlyList<Majik.Core.Players.Player>>? clonedPlayers)
-        => clonedSource is Creature clonedCreature
+        => clonedSource is Permanent clonedCreature
             ? new SwitchPTEffect(clonedCreature)
             : null;
 }

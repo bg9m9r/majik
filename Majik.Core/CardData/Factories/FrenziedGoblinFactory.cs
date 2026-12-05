@@ -157,7 +157,7 @@ public static class FrenziedGoblinFactory
                     Intent: BotIntent.Removal,
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             });

@@ -240,6 +240,7 @@ public sealed class ContinuousEffectsService
     {
         _cache.Clear();
         _ptCache.Clear();
+        _typesCache.Clear();
         _generation++;
     }
 
@@ -342,6 +343,7 @@ public sealed class ContinuousEffectsService
         // recompute reflects the dropped effects.
         _cache.Clear();
         _ptCache.Clear();
+        _typesCache.Clear();
         BumpGeneration();
     }
 
@@ -388,7 +390,7 @@ public sealed class ContinuousEffectsService
         finally { ExitPass(permanent, PassKind.Full); }
     }
 
-    private enum PassKind { Full, Keywords, Colors }
+    private enum PassKind { Full, Keywords, Colors, Types }
 
     /// <summary>The layer passes running on this thread, by service and
     /// permanent. A pass is synchronous, so a thread-local set sees exactly
@@ -927,6 +929,7 @@ public sealed class ContinuousEffectsService
         // Effects dropped → clear opportunistically (bounds growth) and bump.
         _cache.Clear();
         _ptCache.Clear();
+        _typesCache.Clear();
         BumpGeneration();
     }
 
@@ -983,6 +986,7 @@ public sealed class ContinuousEffectsService
         {
             _cache.Clear();
             _ptCache.Clear();
+            _typesCache.Clear();
             BumpGeneration();
         }
     }
@@ -1075,26 +1079,17 @@ public sealed class ContinuousEffectsService
 
     /// <summary>
     /// <see cref="Permanent"/> overload of
-    /// <see cref="HasRestriction(Creature, CombatRestriction)"/> so an animated
-    /// NON-creature combatant (a manland — deferral
-    /// <c>animated-noncreature-as-combatant</c>) can be checked for per-turn
-    /// attack/block restrictions. A real <see cref="Creature"/> routes to the
-    /// full check (including the <see cref="Creature"/>-typed dynamic predicate);
-    /// a non-Creature permanent matches only direct-target / mass restrictions
-    /// (the predicate family — Ensnaring Bridge etc. — is creature-power-keyed
-    /// and does not apply to lands).
+    /// <see cref="HasRestriction(Creature, CombatRestriction)"/>: an animated
+    /// non-Creature combatant (a manland, an earthbended land) is checked for
+    /// every restriction a creature is, the predicate family (Ensnaring Bridge)
+    /// included, with its power read through the layers (#4352).
     /// </summary>
     public bool HasRestriction(Permanent permanent, CombatRestriction restriction)
     {
         if (permanent == null) throw new ArgumentNullException(nameof(permanent));
-        if (permanent is Creature creature) return HasRestriction(creature, restriction);
         foreach (var e in _effects)
         {
-            if (e is not CombatRestrictionEffect r) continue;
-            if (!r.IsLive()) continue;
-            if (r.Restriction != restriction) continue;
-            if (r.Predicate != null) continue; // Creature-typed; N/A to a non-creature
-            if (r.Target == null || ReferenceEquals(r.Target, permanent)) return true;
+            if (MatchesCombatRestriction(e, permanent, restriction)) return true;
         }
         return false;
     }
@@ -1104,16 +1099,14 @@ public sealed class ContinuousEffectsService
     /// <paramref name="restriction"/> kind that applies to
     /// <paramref name="creature"/> — either via its dynamic predicate
     /// (Ensnaring Bridge), a direct target match, or a mass effect
-    /// (no target).</summary>
+    /// (no target). #4352 — any permanent: a land animated into a creature
+    /// is restricted like any other creature (CR 508.1c, 509.1b).</summary>
     private static bool MatchesCombatRestriction(
-        ContinuousEffect effect, Creature creature, CombatRestriction restriction)
+        ContinuousEffect effect, Permanent creature, CombatRestriction restriction)
     {
         if (effect is not CombatRestrictionEffect r) return false;
         if (!r.IsLive()) return false;
         if (r.Restriction != restriction) return false;
-        // Predicate mode (Ensnaring Bridge): evaluate against the queried
-        // creature directly so dynamic conditions (power > controller's
-        // hand size, etc.) are recomputed every validation pass.
         if (r.Predicate != null)
         {
             return r.Predicate(creature);
@@ -1259,7 +1252,7 @@ public sealed class ContinuousEffectsService
     /// cache stores the full-pipeline result); the cost is a single bounded
     /// pass over the active effects, called only by keyword-gated anthems.</para>
     /// </summary>
-    public IReadOnlySet<string> EffectiveKeywords(Creature creature)
+    public IReadOnlySet<string> EffectiveKeywords(Permanent creature)
     {
         if (creature == null) throw new ArgumentNullException(nameof(creature));
         if (!EnterPass(creature, PassKind.Keywords)) return SeedPrintedCharacteristics(creature).Keywords;
@@ -1267,7 +1260,7 @@ public sealed class ContinuousEffectsService
         finally { ExitPass(creature, PassKind.Keywords); }
     }
 
-    private IReadOnlySet<string> EffectiveKeywordsCore(Creature creature)
+    private IReadOnlySet<string> EffectiveKeywordsCore(Permanent creature)
     {
         var chars = SeedPrintedCharacteristics(creature);
 
@@ -1358,6 +1351,68 @@ public sealed class ContinuousEffectsService
         }
 
         return chars.Colors;
+    }
+
+    /// <summary>
+    /// CR 613.1a-d / 613.8 — the card types of <paramref name="perm"/> after the
+    /// copy (1) and type-changing (4) layers, computed WITHOUT running layers 5-7
+    /// and without reconciling ability grants (#4352).
+    ///
+    /// <para>This is the read for "is this object a creature?" asked by anything
+    /// that is itself part of a later layer: an anthem or a pump deciding whether
+    /// it applies (layer 7c), or a group ability grant ("creatures you control
+    /// with +1/+1 counters on them have …", layer 6) deciding its bearers. Under
+    /// CR 613.8 such an effect depends on the type-changing effects, which
+    /// therefore apply first; the layer-4 result is exactly what it needs.
+    /// Reading the full <see cref="Compute(Permanent)"/> instead re-entered the
+    /// pass it is part of: the full pass reconciles every group grant
+    /// (<see cref="SyncAbilityGrants"/>), the grant's scope asked each candidate
+    /// for its full characteristics, and that nested pass reconciled the grant
+    /// again. This pass applies only layers 1-4 and never reconciles grants, so
+    /// it cannot recurse into a later layer.</para>
+    ///
+    /// <para>CR 613.6: a type-changing effect that applies in layer 4 keeps
+    /// applying even if a later layer removes the ability that generated it, so
+    /// no layer-6 ability-strip filter is applied here. Served from the full
+    /// layered cache when it is fresh; otherwise memoized against the same
+    /// generation counter.</para>
+    /// </summary>
+    public IReadOnlySet<Majik.Core.Cards.Types.CardType> EffectiveTypes(Permanent perm)
+    {
+        if (perm == null) throw new ArgumentNullException(nameof(perm));
+        var gen = _generation;
+        if (_cache.TryGetValue(perm, out var full) && full.gen == gen) return full.chars.Types;
+        if (_typesCache.TryGetValue(perm, out var cached) && cached.gen == gen) return cached.types;
+        if (!EnterPass(perm, PassKind.Types)) return SeedPrintedCharacteristics(perm).Types;
+        try
+        {
+            var types = EffectiveTypesCore(perm);
+            _typesCache[perm] = (gen, types);
+            return types;
+        }
+        finally { ExitPass(perm, PassKind.Types); }
+    }
+
+    private readonly Dictionary<Permanent, (long gen, IReadOnlySet<Majik.Core.Cards.Types.CardType> types)> _typesCache
+        = new(ReferenceEqualityComparer.Instance);
+
+    private IReadOnlySet<Majik.Core.Cards.Types.CardType> EffectiveTypesCore(Permanent perm)
+    {
+        var chars = SeedPrintedCharacteristics(perm);
+        if (_effects.Count == 0) return chars.Types;
+
+        var typeLayers = _effects
+            .Where(e => e.ChangesCharacteristics && (e.Layer == Layer.Copy || e.Layer == Layer.Type))
+            .Where(e => e.IsLive() && e.AppliesTo(perm))
+            .ToList();
+        foreach (var group in typeLayers.GroupBy(e => (int)e.Layer).OrderBy(g => g.Key))
+        {
+            foreach (var effect in TopoSortByDependencies(group.ToList()))
+            {
+                effect.Apply(chars);
+            }
+        }
+        return chars.Types;
     }
 
     /// <summary>

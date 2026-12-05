@@ -170,14 +170,14 @@ public static class ThrabenCharmFactory
             var resolved = resolver(slot[0]);
 
             // CR 608.2b — target must still be a Creature at resolution.
-            if (resolved is not Creature targetCreature) return;
+            if (resolved is not Permanent targetCreature || !targetCreature.IsEffectivelyCreature()) return;
 
             // Count the caster's creatures on the battlefield at resolve time
             // (CR 608.2b — dynamic count evaluated when the effect resolves,
             // not when the spell was cast).
             var creatureCount = caster.Zones.Battlefield
                 .GetCards()
-                .OfType<Creature>()
+                .Creatures()
                 .Count();
 
             var damage = creatureCount * 2;

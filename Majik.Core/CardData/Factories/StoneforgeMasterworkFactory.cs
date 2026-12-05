@@ -153,7 +153,7 @@ public static class StoneforgeMasterworkFactory
         if (equippedCreatureSubtypes.Count == 0) return 0;
 
         return ctrl.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .Count(c =>
                 !ReferenceEquals(c, equipped)
                 && c.Subtypes.Any(equippedCreatureSubtypes.Contains));

@@ -761,7 +761,9 @@ public static class CardDefRuntime
                         // tests) → silently no-op; same posture as
                         // DismemberFactory / MutagenicGrowthFactory.
                         var live = targetResolver(chosenTarget);
-                        if (live is not Creature creature) return;
+                        // #4352 — a creature by its current types: a land
+                        // animated into a creature is pumped (CR 613.4c).
+                        if (live is not Permanent creature || !creature.IsEffectivelyCreature()) return;
                         if (creature.Zone != ZoneType.Battlefield) return;
                         if (creature.ActiveEffects == null) return;
                         creature.ActiveEffects.Register(
@@ -1604,7 +1606,7 @@ public static class CardDefRuntime
             ctx =>
             {
                 var live = ChosenTargetAt(ctx, targetRequestIndex);
-                if (live is Creature target
+                if (live is Permanent target && target.IsEffectivelyCreature()
                     && target.Zone == ZoneType.Battlefield
                     && TargetFilters.Matches(filter, target))
                 {
@@ -2261,7 +2263,7 @@ public static class CardDefRuntime
             async ctx =>
             {
                 var live = ChosenTargetAt(ctx, targetRequestIndex);
-                if (live is not Creature target
+                if (live is not Permanent target || !target.IsEffectivelyCreature()
                     || target.Zone != ZoneType.Battlefield
                     || !TargetFilters.Matches(filter, target))
                 {
@@ -2304,7 +2306,7 @@ public static class CardDefRuntime
             ctx =>
             {
                 var live = ChosenTargetAt(ctx, targetRequestIndex);
-                if (live is Creature creature
+                if (live is Permanent creature && creature.IsEffectivelyCreature()
                     && creature.Zone == ZoneType.Battlefield
                     && TargetFilters.Matches(filter, creature)
                     && creature.ActiveEffects != null)
@@ -2368,7 +2370,7 @@ public static class CardDefRuntime
             ctx =>
             {
                 var live = ChosenTargetAt(ctx, targetRequestIndex);
-                if (live is Creature creature
+                if (live is Permanent creature && creature.IsEffectivelyCreature()
                     && creature.Zone == ZoneType.Battlefield
                     && TargetFilters.Matches(filter, creature)
                     && creature.ActiveEffects != null)
@@ -3357,8 +3359,8 @@ public static class CardDefRuntime
             $"{card.Name}: fight ({def.Source})",
             ctx =>
             {
-                Creature? fighter;
-                Creature? other;
+                Permanent? fighter;
+                Permanent? other;
 
                 if (isTargetSource)
                 {
@@ -3371,8 +3373,9 @@ public static class CardDefRuntime
                 {
                     // self-source: the fighter is this card; it must still be a
                     // creature on the battlefield (CR 701.12c).
-                    fighter = (ctx.Source ?? card as Permanent) is Creature self
+                    fighter = (ctx.Source ?? card as Permanent) is Permanent self
                               && self.Zone == ZoneType.Battlefield
+                              && self.IsEffectivelyCreature()
                         ? self
                         : null;
                     other = AsLegalFightCreature(
@@ -3393,9 +3396,11 @@ public static class CardDefRuntime
     /// still matches the printed <paramref name="filter"/>. Returns
     /// <c>null</c> otherwise so the fight fizzles.
     /// </summary>
-    private static Creature? AsLegalFightCreature(object? chosen, string filter) =>
-        chosen is Creature c
+    private static Permanent? AsLegalFightCreature(object? chosen, string filter) =>
+        // #4352 — a creature by its current types (CR 205.1b, 613.1d).
+        chosen is Permanent c
         && c.Zone == ZoneType.Battlefield
+        && c.IsEffectivelyCreature()
         && TargetFilters.Matches(filter, c)
             ? c
             : null;

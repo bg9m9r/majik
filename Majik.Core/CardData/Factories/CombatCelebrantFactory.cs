@@ -174,7 +174,7 @@ public static class CombatCelebrantFactory
                                 // exerted/tapped), so the extra combat needs
                                 // fresh attackers.
                                 foreach (var c in controller.Zones.Battlefield.GetCards()
-                                             .OfType<Creature>().ToList())
+                                             .Creatures().ToList())
                                 {
                                     if (ReferenceEquals(c, card)) continue;
                                     if (c.IsTapped) c.Untap();

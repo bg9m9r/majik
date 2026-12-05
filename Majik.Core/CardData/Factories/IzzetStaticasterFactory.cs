@@ -137,7 +137,7 @@ public static class IzzetStaticasterFactory
                     return ValueTask.CompletedTask;
                 }
 
-                if (chosenTargets[0][0] is not Creature targetCreature)
+                if (chosenTargets[0][0] is not Permanent targetCreature || !targetCreature.IsEffectivelyCreature())
                 {
                     return ValueTask.CompletedTask;
                 }

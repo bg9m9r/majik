@@ -168,7 +168,7 @@ public static class ShadowspearFactory
                 if (continuousEffectsInPlay == null) return;
                 if (stripAbility.ChosenTargets.Count == 0) return;
                 if (stripAbility.ChosenTargets[0].Count == 0) return;
-                if (stripAbility.ChosenTargets[0][0] is not Creature creature) return;
+                if (stripAbility.ChosenTargets[0][0] is not Permanent creature || !creature.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — if the target is illegal on resolution
                 // (left the battlefield), the rules engine will have

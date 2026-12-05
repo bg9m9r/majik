@@ -72,7 +72,7 @@ public static class SwordsToPlowsharesFactory
                     // opponent's biggest threat to the top.
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             },
@@ -86,7 +86,7 @@ public static class SwordsToPlowsharesFactory
                         "Swords to Plowshares — exile target creature; its controller gains life equal to its power",
                         () =>
                         {
-                            if (resolved is not Creature target) return;
+                            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
                             // CR 608.2b — illegal target at resolution → no-op.
                             if (target.Zone != ZoneType.Battlefield) return;
 
@@ -94,7 +94,7 @@ public static class SwordsToPlowsharesFactory
                             // since lifegain references the creature as last
                             // seen on the battlefield. Floor negative power
                             // to zero (CR 119.3).
-                            var snapshotPower = target.Power;
+                            var snapshotPower = target.GetEffectivePower();
                             var lifeAmount = snapshotPower < 0 ? 0 : snapshotPower;
                             var targetController = target.Controller ?? target.Owner;
 

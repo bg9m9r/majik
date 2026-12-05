@@ -94,10 +94,10 @@ public static class SmiteTheMonstrousFactory
                         () =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
-                            if (resolved is not Creature target) return;
+                            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
                             if (target.Zone != ZoneType.Battlefield) return;
                             // Power filter: must still be ≥ 4 at resolution.
-                            if (target.Power < 4) return;
+                            if (target.GetEffectivePower() < 4) return;
 
                             // CR 701.7 — Destroy. Normal destroy (regeneration
                             // shields are consumed, not bypassed — Smite the

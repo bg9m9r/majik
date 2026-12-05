@@ -171,7 +171,7 @@ public static class HelpingHandFactory
         // CR 608.2b — illegal-on-resolution checks: must be a creature card,
         // still in the graveyard, still owned by the caster ("your graveyard"),
         // and still within the MV ≤ 3 cap (CR 202.3b).
-        if (live is not Creature creature) return;
+        if (live is not Permanent creature || !creature.IsEffectivelyCreature()) return;
         if (creature.Zone != ZoneType.Graveyard) return;
         if (!ReferenceEquals(creature.Owner, caster)) return;
         if (creature.ManaCostValue.TotalValue > MaxManaValue) return;

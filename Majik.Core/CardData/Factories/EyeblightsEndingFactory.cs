@@ -90,7 +90,7 @@ public static class EyeblightsEndingFactory
                     // pushes the opponent's biggest eligible threat up.
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c => !c.HasSubtype(CardSubtype.Elf))
                         .Cast<object>()
                         .ToList()),
@@ -106,7 +106,7 @@ public static class EyeblightsEndingFactory
                         () =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
-                            if (resolved is not Creature target) return;
+                            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
                             if (target.Zone != ZoneType.Battlefield) return;
                             // CR 205.3m — subtype filter: Elf is an illegal target.
                             if (target.HasSubtype(CardSubtype.Elf)) return;

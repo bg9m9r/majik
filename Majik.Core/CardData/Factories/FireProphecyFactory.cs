@@ -121,7 +121,7 @@ public static class FireProphecyFactory
                     Intent: BotIntent.Removal,
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             },
@@ -134,7 +134,7 @@ public static class FireProphecyFactory
                     {
                         // CR 608.2b — resolution-time legality re-check: the
                         // target must still be a creature on the battlefield.
-                        if (target is not Creature creature) return;
+                        if (target is not Permanent creature || !creature.IsEffectivelyCreature()) return;
                         if (creature.Zone != ZoneType.Battlefield) return;
                         Fx.DealDamage(creature, Damage);
                     }),

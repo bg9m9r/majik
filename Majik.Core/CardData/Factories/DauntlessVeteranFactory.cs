@@ -114,7 +114,7 @@ public static class DauntlessVeteranFactory
 
                 var controller = card.Controller ?? owner;
                 var creatures = controller.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .ToList();
 
                 foreach (var creature in creatures)

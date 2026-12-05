@@ -61,7 +61,7 @@ public sealed class MultiKeywordGrantTilEotTemplate : ISpellTemplate
                 var target = resolver(param.Targets[0][0]);
                 return new IEffect[] { new Effect($"grants {kw1} + {kw2} EOT", () =>
                 {
-                    if (target is not Creature c || c.ActiveEffects is null) return;
+                    if (target is not Permanent c || !c.IsEffectivelyCreature() || c.ActiveEffects is null) return;
                     c.ActiveEffects.Register(new GrantKeywordUntilEndOfTurnEffect(c, kw1));
                     c.ActiveEffects.Register(new GrantKeywordUntilEndOfTurnEffect(c, kw2));
                 }) };

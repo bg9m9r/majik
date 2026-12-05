@@ -208,7 +208,7 @@ public static class UmezawasJitteFactory
                 if (minusAbility == null) return;
                 if (minusAbility.ChosenTargets.Count == 0) return;
                 if (minusAbility.ChosenTargets[0].Count == 0) return;
-                if (minusAbility.ChosenTargets[0][0] is not Creature creature) return;
+                if (minusAbility.ChosenTargets[0][0] is not Permanent creature || !creature.IsEffectivelyCreature()) return;
                 if (continuousEffectsInPlay == null) return;
                 continuousEffectsInPlay.Register(new PumpUntilEndOfTurnEffect(creature, -1, -1));
             });

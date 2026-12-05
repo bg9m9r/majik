@@ -182,7 +182,7 @@ public static class WelcomeToTheFoldFactory
         // CR 608.2b — illegal-on-resolution checks: must still be a creature on
         // the battlefield. "if its toughness is N or less" (CR 702.35c) reads
         // the creature's effective toughness (CR 208.3).
-        if (live is not Creature creature) return;
+        if (live is not Permanent creature || !creature.IsEffectivelyCreature()) return;
         if (creature.Zone != ZoneType.Battlefield) return;
         if (creature.GetEffectiveToughness() > gate) return;
 

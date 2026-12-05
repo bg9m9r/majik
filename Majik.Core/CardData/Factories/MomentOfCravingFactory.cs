@@ -90,7 +90,7 @@ public static class MomentOfCravingFactory
                     // Removal intent. Mirrors DisfigureFactory.
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             },
@@ -115,7 +115,7 @@ public static class MomentOfCravingFactory
     {
         // CR 608.2b — the pump can only apply to a creature still on the
         // battlefield.
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
 
         // Register a -2/-2 EOT-scoped Layer 7c effect on the target creature

@@ -175,13 +175,13 @@ public static class WarpingWailFactory
                 if (p.Targets.Count <= ModeExileCreature) return;
                 var slot = p.Targets[ModeExileCreature];
                 if (slot.Count == 0) return;
-                if (resolver(slot[0]) is not Creature creature) return;
+                if (resolver(slot[0]) is not Permanent creature || !creature.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — resolution-time legality check.
                 if (creature.Zone != ZoneType.Battlefield) return;
                 // "power or toughness 1 or less" — current characteristics
                 // (CR 613) at resolution; a single matching stat qualifies.
-                if (creature.Power > 1 && creature.Toughness > 1) return;
+                if (creature.GetEffectivePower() > 1 && creature.GetEffectiveToughness() > 1) return;
 
                 // CR 701.20 — exile (not "destroy"); Indestructible does not
                 // protect against exile.

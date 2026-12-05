@@ -245,7 +245,7 @@ public static class RestlessRidgelineFactory
     {
         return new[] { self.Owner, self.Controller }
             .Where(p => p != null)
-            .SelectMany(p => p!.Zones.Battlefield.GetCards().OfType<Creature>())
+            .SelectMany(p => p!.Zones.Battlefield.GetCards().Creatures())
             .Where(c => !ReferenceEquals(c, self))
             .Distinct()
             .Cast<object>()

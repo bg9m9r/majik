@@ -103,9 +103,9 @@ public static class SkywhalersShotFactory
                         {
                             // CR 608.2e step 1 — destroy target creature (power ≥ 3).
                             // CR 608.2b — resolution-time legality re-check.
-                            if (resolved is Creature target
+                            if (resolved is Permanent target && target.IsEffectivelyCreature()
                                 && target.Zone == ZoneType.Battlefield
-                                && target.Power >= 3)
+                                && target.GetEffectivePower() >= 3)
                             {
                                 // CR 701.7 — Destroy. Normal destroy (no "can't be
                                 // regenerated" rider on Skywhaler's Shot). Active
