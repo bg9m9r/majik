@@ -13,9 +13,13 @@ namespace Majik.Core.CardData.Factories;
 /// Named-card factory for Matter Reshaper (Oath of the Gatewatch, {2}{C}).
 ///
 /// Creature — Eldrazi 3/2. Oracle text (Scryfall, verified):
-///   "When this creature dies, reveal the top card of your library. If it's
-///    a permanent card with mana value 3 or less, put it onto the
-///    battlefield. Otherwise, put it into your hand."
+///   "When this creature dies, reveal the top card of your library. You may
+///    put that card onto the battlefield if it's a permanent card with mana
+///    value 3 or less. Otherwise, put that card into your hand."
+///
+/// #4370 — the "you may" is asked of the trigger's controller as it resolves
+/// (CR 603.5, 608.2d); a no puts the card into the hand (ruling 2016-01-22).
+/// The controller is the one who controlled it when it died (CR 603.3a).
 ///
 /// ## Implemented (v1)
 /// - 3/2 Creature — Eldrazi at {2}{C}.
@@ -123,103 +127,37 @@ public static class MatterReshaperFactory
         // ----------------------------------------------------------------
         // Dies trigger — CR 603.6c / CR 700.4.
         //   "When this creature dies, reveal the top card of your library.
-        //    If it's a permanent card with mana value 3 or less, put it
-        //    onto the battlefield. Otherwise, put it into your hand."
+        //    You may put that card onto the battlefield if it's a permanent
+        //    card with mana value 3 or less. Otherwise, put that card into
+        //    your hand."
         //
-        // ActiveZones = {Battlefield, Graveyard} — same posture as
-        // Wurmcoil Engine: the trigger's zone-guard must still match
-        // after ZoneService has already moved the card to the graveyard
-        // before publishing the CardMovedEvent.
+        // ActiveZones = {Battlefield, Graveyard} — same posture as Wurmcoil
+        // Engine: the trigger's zone-guard must still match after ZoneService
+        // has moved the card to the graveyard before publishing the
+        // CardMovedEvent.
         //
-        // Resolve binds to the dying card's controller at trigger-creation
-        // time (the printed text reads "your library"; the dying card's
-        // last controller before the dies-event is who owns the trigger
-        // per CR 603.6d).
+        // "You" is the trigger's controller: the player who controlled Matter
+        // Reshaper when it died (CR 603.3a, read from last-known information,
+        // CR 603.10a), stamped on the ability by the condition so a stolen
+        // Matter Reshaper reveals its controller's library, not its owner's.
         // ----------------------------------------------------------------
-        var diesEffect = Effect.WithContext(
-            $"{CardName}: reveal top, permanent + mv <= 3 → battlefield, else → hand",
-            rc =>
-            {
-                var zonesInPlay = ResolvingGame.Zones(rc, zones);
-                // The dying card's controller drives the reveal target;
-                // for v1 we use the configured owner (which is also the
-                // initial controller). Control-change effects on a creature
-                // about to die are vanishingly rare — Threaten / Act of
-                // Treason temp control is the only common path, and the
-                // dies trigger then belongs to the new controller per
-                // CR 603.6d; v1 binds to the original owner which is the
-                // accepted simplification for non-control-change dies
-                // triggers (matches Wurmcoil's `owner` posture).
-                var top = owner.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    // CR 701.16 — nothing to reveal; no move happens. The
-                    // empty-library state-loss flag isn't set here (the
-                    // trigger doesn't draw — it reveals + places /
-                    // returns; only Player.DrawCard touches the loss
-                    // marker).
-                    return;
-                }
+        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
+        {
+            if (!ReferenceEquals(e.Card, card) || e.FromZone != ZoneType.Battlefield || e.ToZone != ZoneType.Graveyard)
+                return false;
+            if (ability is TriggeredAbility ta) ta.SetTriggeringPlayer(e.LkiController ?? owner);
+            return true;
+        });
 
-                // CR 701.16 — public reveal. Library zone (card hasn't
-                // moved yet).
-                ResolvingGame.EventBus(rc, eventBus)?.Publish(new CardRevealedEvent(
-                    top, owner, ZoneType.Library, CardName));
-
-                // CR 110.4a — permanent card = a card with one or more of
-                // the five permanent types (Artifact, Creature,
-                // Enchantment, Land, Planeswalker). Instant / Sorcery
-                // cards are nonpermanent.
-                var isPermanent =
-                    top.HasType(CardType.Artifact)
-                    || top.HasType(CardType.Creature)
-                    || top.HasType(CardType.Enchantment)
-                    || top.HasType(CardType.Land)
-                    || top.HasType(CardType.Planeswalker);
-
-                // CR 202.3b — printed mana value. {X} in the library
-                // contributes 0 (no chosen X off-stack).
-                var mv = ManaCost.Parse(top.ManaCost ?? string.Empty).TotalValue;
-
-                var destination = (isPermanent && mv <= 3)
-                    ? ZoneType.Battlefield
-                    : ZoneType.Hand;
-
-                if (zonesInPlay != null)
-                {
-                    // CR 110.2a — when the card enters the battlefield, it
-                    // does so under Matter Reshaper's controller (the
-                    // controller who's resolving this trigger). Pass the
-                    // controller through so ZoneService stamps it on the
-                    // permanent.
-                    zonesInPlay.MoveCard(top, ZoneType.Library, destination,
-                        destination == ZoneType.Battlefield ? owner : null);
-                }
-                else
-                {
-                    // Raw zone manipulation — shape-only path.
-                    owner.Zones.Library.RemoveCard(top);
-                    if (destination == ZoneType.Battlefield)
-                    {
-                        owner.Zones.Battlefield.AddCard(top);
-                        if (top is Permanent perm)
-                        {
-                            perm.SetController(owner);
-                            perm.MarkEnteredBattlefield();
-                        }
-                    }
-                    else
-                    {
-                        owner.Zones.Hand.AddCard(top);
-                    }
-                    top.SetZone(destination);
-                }
-            });
+        var diesEffect = new Effect(
+            $"{CardName}: reveal the top card; you may put a permanent card with mana value 3 or less onto the battlefield, else it goes to your hand",
+            rc => RevealAndPlaceAsync(rc.TriggeringPlayer ?? rc.Controller, rc,
+                ResolvingGame.Zones(rc, zones), ResolvingGame.EventBus(rc, eventBus)));
 
         var diesTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: Triggers.OnDies(card),
+            condition: diesCondition,
             effects: new IEffect[] { diesEffect },
             // ActiveZones = Battlefield + Graveyard (Wurmcoil posture) so
             // the trigger still matches after ZoneService has stamped the
@@ -230,5 +168,62 @@ public static class MatterReshaperFactory
         triggers?.RegisterTriggeredAbility(diesTrigger);
 
         return card;
+    }
+
+    /// <summary>
+    /// Resolve the dies trigger for <paramref name="you"/>, its controller.
+    /// CR 701.16 — reveal the top card. CR 603.5, 608.2d — "you may" is the
+    /// controller's choice as the ability resolves, asked through the
+    /// resolving context's seat. Ruling (2016-01-22): if the card is a
+    /// permanent card with mana value 3 or less and you don't put it onto the
+    /// battlefield, you put it into your hand.
+    /// </summary>
+    private static async ValueTask RevealAndPlaceAsync(Player you, ResolutionContext rc, ZoneService? zones, IEventBus? eventBus)
+    {
+        var top = you.Zones.Library.GetCards().FirstOrDefault();
+        if (top == null) return; // CR 701.16 — nothing to reveal.
+
+        eventBus?.Publish(new CardRevealedEvent(top, you, ZoneType.Library, CardName));
+
+        // CR 110.4a — a permanent card has a permanent type; CR 202.3b — {X} counts 0 off the stack.
+        var isPermanent = top.HasType(CardType.Artifact) || top.HasType(CardType.Creature)
+            || top.HasType(CardType.Enchantment) || top.HasType(CardType.Land)
+            || top.HasType(CardType.Planeswalker);
+        var qualifies = isPermanent && ManaCost.Parse(top.ManaCost ?? string.Empty).TotalValue <= 3;
+
+        var toBattlefield = false;
+        if (qualifies)
+        {
+            var agent = rc.AgentFor(you);
+            // No seat to ask (a shape-only build): the card's upside is taken.
+            toBattlefield = agent == null || await agent.ChooseOptionalAsync(
+                $"{CardName}: put {top.Name} onto the battlefield?", BotIntent.CheatIntoPlay, CardName, rc.Ct).ConfigureAwait(false);
+        }
+        var destination = toBattlefield ? ZoneType.Battlefield : ZoneType.Hand;
+
+        if (zones != null)
+        {
+            // CR 110.2a — it enters under the player who put it there.
+            await zones.MoveCardAsync(top, ZoneType.Library, destination, rc,
+                toBattlefield ? you : null).ConfigureAwait(false);
+            return;
+        }
+
+        // Raw zone manipulation — shape-only path.
+        you.Zones.Library.RemoveCard(top);
+        if (toBattlefield)
+        {
+            you.Zones.Battlefield.AddCard(top);
+            if (top is Permanent perm)
+            {
+                perm.SetController(you);
+                perm.MarkEnteredBattlefield();
+            }
+        }
+        else
+        {
+            you.Zones.Hand.AddCard(top);
+        }
+        top.SetZone(destination);
     }
 }
