@@ -560,6 +560,18 @@ public static class StateSnapshotter
 
     private static AbilityDto SnapshotAbility(IAbility ability) => ability switch
     {
+        // #4350 — CR 613.1f / 607.2a: an ability granted from another card
+        // (Agatha's Soul Cauldron) is labelled with its own text and the card it
+        // came from; the bearer's printed text does not describe it.
+        ActivatedAbility { GrantedFrom: { } g } a => new AbilityDto(
+            "Activated",
+            $"{g.Text} (from {g.FromCardName})",
+            a.Id,
+            Text: g.Text,
+            Cost: GrantedCost(g.Text),
+            GrantedFromCardName: g.FromCardName,
+            GrantedFromCardId: g.FromCardId,
+            GrantedByCardId: g.GrantedById),
         IActivatedAbility a => new AbilityDto("Activated", a.GetType().Name, a.Id),
         // CR 606 — loyalty abilities are their own shape (not IActivatedAbility).
         // Surface them with a distinct "Loyalty" kind, the signed cost as the
@@ -571,6 +583,13 @@ public static class StateSnapshotter
         IStaticAbility => new AbilityDto("Static", "static ability"),
         _ => new AbilityDto(ability.GetType().Name, ability.ToString() ?? ""),
     };
+
+    /// <summary>CR 602.1a — the cost of a granted ability: its text before the colon.</summary>
+    private static string? GrantedCost(string text)
+    {
+        var colon = text.IndexOf(':', StringComparison.Ordinal);
+        return colon > 0 ? text[..colon].Trim() : null;
+    }
 
     /// <summary>CR 603.3 — every stack entry id of each object on the stack,
     /// bottom to top (an ability that triggered twice has two).</summary>
@@ -629,6 +648,8 @@ public static class StateSnapshotter
 
     private static string ActivatedText(IActivatedAbility a)
     {
+        // #4350 — a granted ability reads as its printed text (CR 201.5).
+        if (a is ActivatedAbility { GrantedFrom: { } granted }) return granted.Text;
         var costs = string.Join(", ", a.Costs
             .Select(c => c is Majik.Core.Costs.ManaCostCost m ? WireMana.Amount(m.Cost) : c.Description)
             .Where(d => !string.IsNullOrWhiteSpace(d)));

@@ -299,6 +299,18 @@ public class Permanent : Card
         _imprintedCards.Add(card);
     }
 
+    /// <summary>
+    /// CR 607.2a / 400.7 — the cards currently "exiled with" this permanent:
+    /// those it recorded (<see cref="AddImprinted"/>) that are still in exile
+    /// and still linked to it (<see cref="ICard.ExiledWith"/>). A card that
+    /// left exile is a new object and drops out, even if it comes back to
+    /// exile later by another effect. Live: read it each time it is needed.
+    /// </summary>
+    public IReadOnlyList<ICard> CardsExiledWithThis =>
+        _imprintedCards
+            .Where(c => c.Zone == ZoneType.Exile && c.ExiledWith == InstanceId)
+            .ToList();
+
     /// <summary>Remove all imprinted cards from this permanent. Used when the
     /// permanent leaves the battlefield or its imprint state is reset.</summary>
     public void ClearImprinted() => _imprintedCards.Clear();
