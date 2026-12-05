@@ -142,7 +142,7 @@ public static class LilianasTriumphFactory
                         foreach (var pl in opponents)
                         {
                             // CR 701.21a — every creature they control, whoever owns it.
-                            var creatures = SacrificeChoice.Eligible(pl, c => c is Creature)
+                            var creatures = SacrificeChoice.Eligible(pl, SacrificeChoice.IsCreature)
                                 .Cast<ICard>()
                                 .ToList();
 
@@ -159,7 +159,7 @@ public static class LilianasTriumphFactory
                                 // battlefield, still a creature, still theirs.
                                 pick = (chosen != null
                                         && chosen.Zone == ZoneType.Battlefield
-                                        && chosen.HasType(CardType.Creature)
+                                        && CurrentTypes.IsCreature(chosen)
                                         && ReferenceEquals(chosen.Controller, pl))
                                     ? chosen
                                     : creatures[0];

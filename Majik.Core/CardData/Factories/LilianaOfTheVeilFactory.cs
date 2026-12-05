@@ -199,13 +199,13 @@ public static class LilianaOfTheVeilFactory
                         ? rc.ChosenTargets[0][0] as Player
                         : null)
                         ?? ContextOpponents.Of(rc, rc.Controller)
-                            .FirstOrDefault(p => SacrificeChoice.Eligible(p, c => c is Creature).Count > 0);
+                            .FirstOrDefault(p => SacrificeChoice.Eligible(p, SacrificeChoice.IsCreature).Count > 0);
                     if (target == null) return;
 
                     // CR 701.21a — the target player chooses among every
                     // creature they control, whoever owns it.
                     var victim = await SacrificeChoice.ChooseAsync(rc, target,
-                        c => c is Creature, "Choose a creature to sacrifice").ConfigureAwait(false);
+                        SacrificeChoice.IsCreature, "Choose a creature to sacrifice").ConfigureAwait(false);
                     if (victim == null) return;
                     // CR 701.16 — sacrifice: to its owner's graveyard, publishing
                     // the sacrifice event when the player's bus is known.

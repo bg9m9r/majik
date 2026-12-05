@@ -220,7 +220,7 @@ public static class ArchonOfCrueltyFactory
         // with CardType.Creature OR CardType.Planeswalker controlled by opponent.
         // CR 701.21a — every such permanent the opponent controls, whoever owns it.
         var sacCandidates = SacrificeChoice.Eligible(opponent,
-                c => c.HasType(CardType.Creature) || c.HasType(CardType.Planeswalker))
+                SacrificeChoice.IsCreatureOrPlaneswalker)
             .Cast<ICard>()
             .ToList();
         if (sacCandidates.Count == 0) return; // no-op for this step only.
@@ -255,7 +255,7 @@ public static class ArchonOfCrueltyFactory
 
         if (pick == null
             || pick.Zone != ZoneType.Battlefield
-            || (!pick.HasType(CardType.Creature) && !pick.HasType(CardType.Planeswalker))
+            || !(CurrentTypes.IsCreature(pick) || CurrentTypes.IsPlaneswalkerOnBattlefield(pick))
             || !ReferenceEquals(pick.Controller, opponent))
         {
             return sacCandidates[0];

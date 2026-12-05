@@ -234,7 +234,7 @@ public static class KayasGuileFactory
                 if (ReferenceEquals(pl, caster)) continue;
 
                 // CR 701.21a — every creature the opponent controls, whoever owns it.
-                var candidates = SacrificeChoice.Eligible(pl, c => c.HasType(CardType.Creature))
+                var candidates = SacrificeChoice.Eligible(pl, SacrificeChoice.IsCreature)
                     .Cast<ICard>()
                     .ToList();
 
@@ -255,7 +255,7 @@ public static class KayasGuileFactory
                     pick = (chosen != null
                             && chosen.Zone == ZoneType.Battlefield
                             && ReferenceEquals(chosen.Controller, pl)
-                            && chosen.HasType(CardType.Creature))
+                            && CurrentTypes.IsCreature(chosen))
                         ? chosen
                         : candidates[0];
                 }

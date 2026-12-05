@@ -336,7 +336,7 @@ public sealed class YawgmothComboProofsInAGameTests
         ((Planeswalker)grist).Loyalty.Should().Be(1);
     }
 
-    [Fact(Skip = "bg9m9r/majik#4363: Grist -2 does not offer a creature land to sacrifice")]
+    [Fact]
     public async Task Grist_MinusTwo_SacrificingAnEarthbentLand_TheLandDies_AndTheOpponentsCreatureIsDestroyed()
     {
         var t = LiveTable.Create(

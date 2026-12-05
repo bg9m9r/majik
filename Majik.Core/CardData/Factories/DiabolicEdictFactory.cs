@@ -122,7 +122,7 @@ public static class DiabolicEdictFactory
 
                         // CR 701.21a — gather every creature the target player
                         // controls, whoever owns it (pre-filtered to legal picks).
-                        var creatures = SacrificeChoice.Eligible(victim, c => c is Creature)
+                        var creatures = SacrificeChoice.Eligible(victim, SacrificeChoice.IsCreature)
                             .Cast<ICard>()
                             .ToList();
 
@@ -148,7 +148,7 @@ public static class DiabolicEdictFactory
                             // the victim. Invalid → deterministic fallback.
                             if (pick == null
                                 || pick.Zone != ZoneType.Battlefield
-                                || !pick.HasType(CardType.Creature)
+                                || !CurrentTypes.IsCreature(pick)
                                 || !ReferenceEquals(pick.Controller, victim))
                             {
                                 pick = creatures[0];

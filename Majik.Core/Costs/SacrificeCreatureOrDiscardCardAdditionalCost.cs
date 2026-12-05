@@ -25,7 +25,7 @@ public sealed class SacrificeCreatureOrDiscardCardAdditionalCost : IAdditionalCo
 {
     private Permanent? _chosenSacrifice;
 
-    public Creature? Sacrificed { get; private set; }
+    public Permanent? Sacrificed { get; private set; }
 
     /// <summary>The card the player chose to discard (CR 601.2h).</summary>
     public ICard? Target { get; set; }
@@ -38,7 +38,7 @@ public sealed class SacrificeCreatureOrDiscardCardAdditionalCost : IAdditionalCo
     public int SacrificeCount => 1;
 
     public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
-        player == null || ChosenOption == 1 ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, p => p is Creature);
+        player == null || ChosenOption == 1 ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, SacrificeChoice.IsCreature);
 
     public void ChoosePermanents(IReadOnlyList<Permanent> chosen) =>
         _chosenSacrifice = chosen.Count > 0 ? chosen[0] : null;
@@ -65,7 +65,7 @@ public sealed class SacrificeCreatureOrDiscardCardAdditionalCost : IAdditionalCo
             // CR 400.7 — the choice counts only while it is still eligible.
             var sacPick = _chosenSacrifice is { } c && eligible.Contains(c) ? c : eligible[0];
             SacrificeCostHelper.Sacrifice(caster, sacPick, null);
-            Sacrificed = (Creature)sacPick;
+            Sacrificed = sacPick;
             return true;
         }
 
@@ -95,6 +95,6 @@ public sealed class SacrificeCreatureOrDiscardCardAdditionalCost : IAdditionalCo
     /// <inheritdoc/>
     public bool CanPayOption(Player caster, ICard? spell, int index) =>
         caster != null && (index == 0
-            ? SacrificeChoice.Eligible(caster, p => p is Creature).Count > 0
+            ? SacrificeChoice.Eligible(caster, SacrificeChoice.IsCreature).Count > 0
             : AdditionalCostHand.Without(caster, spell).Any());
 }
