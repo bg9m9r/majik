@@ -166,7 +166,37 @@ public sealed record CardSnapshotDto(
     // for its mana cost"). Not a refusal; null when there is nothing to say.
     string? PlayNote = null);
 
-public sealed record AbilityDto(string Kind, string Description, Guid? Id = null);
+/// <summary>One ability of a card.</summary>
+/// <param name="Kind">"Activated", "Loyalty", "Triggered", "Static", ….</param>
+/// <param name="Description">A label. For an activated ability the object has
+/// because another card's abilities are granted to it (#4350: Agatha's Soul
+/// Cauldron, CR 613.1f / 607.2a) it is readable: "<see cref="Text"/> (from
+/// <see cref="GrantedFromCardName"/>)". Otherwise unchanged (an activated
+/// ability's type name, a loyalty ability's signed cost).</param>
+/// <param name="Id">The ability id to echo back in
+/// <c>ActivateAbilityCommand.AbilityId</c> / <c>ActivateLoyaltyAbilityCommand</c>.</param>
+/// <param name="Text">#4350 — a granted ability's rules text as this object has
+/// it: the printed line of the card it came from, with that card's name read as
+/// this object's (CR 201.5): "Remove a +1/+1 counter from Badgermole Cub: It
+/// deals 1 damage to any target." Null for an object's own abilities.</param>
+/// <param name="Cost">#4350 — a granted ability's cost, the text before the
+/// colon ("{4}", "Remove a +1/+1 counter from Badgermole Cub"). Null for an
+/// object's own abilities.</param>
+/// <param name="GrantedFromCardName">#4350 — the card a granted ability came
+/// from ("Walking Ballista"). Null for an object's own abilities.</param>
+/// <param name="GrantedFromCardId">#4350 — that card's instance id (an exiled
+/// card, listed in the granting permanent's <c>ImprintedCards</c>).</param>
+/// <param name="GrantedByCardId">#4350 — the instance id of the permanent whose
+/// effect grants the ability (the Cauldron).</param>
+public sealed record AbilityDto(
+    string Kind,
+    string Description,
+    Guid? Id = null,
+    string? Text = null,
+    string? Cost = null,
+    string? GrantedFromCardName = null,
+    Guid? GrantedFromCardId = null,
+    Guid? GrantedByCardId = null);
 
 /// <summary>One object on the stack. <see cref="GameStateDto.Stack"/> lists
 /// them BOTTOM to TOP: the last element is the top of the stack, the object
@@ -572,7 +602,42 @@ public sealed record PromptDto(
     /// obeys, counted as described on <see cref="AttackOptions"/> (attacks)
     /// and <see cref="BlockOptions"/> (blocks). 0 when no requirement applies.
     /// </summary>
-    int? RequirementsToObey = null);
+    int? RequirementsToObey = null,
+    /// <summary>
+    /// CR 115.1b / 601.2c / 602.2b — targets prompts only (<c>ExpectedKinds</c>
+    /// contains <c>ChooseTargetsCommand</c>; null on every other prompt kind):
+    /// how many targets this requirement takes and which of the spell's or
+    /// ability's requirements it is. A <c>ChooseTargetsCommand</c> names
+    /// between <see cref="TargetsViewDto.MinTargets"/> and
+    /// <see cref="TargetsViewDto.MaxTargets"/> different candidates; "up to
+    /// one target" has a minimum of 0, so answering with no target is legal.
+    /// </summary>
+    TargetsViewDto? TargetsView = null);
+
+/// <summary>
+/// Body of <see cref="PromptDto.TargetsView"/> (#4349). The engine asks for a
+/// spell's or ability's targets one requirement at a time, in printed order
+/// (CR 601.2c, 602.2b); each targets prompt is one requirement.
+/// </summary>
+/// <param name="MinTargets">Fewest targets a legal answer names: 0 for "up to
+/// N" and "any number of" (CR 115.1b), else the printed number. An answer with
+/// fewer makes a cast or activation illegal, and the engine reverses it (CR
+/// 601.2c, 602.2b, 732.1).</param>
+/// <param name="MaxTargets">Most targets a legal answer names; an answer with
+/// more is refused and the prompt stays open. It may exceed the candidates
+/// offered ("any number of" carries a large number): a client caps it at the
+/// candidates.</param>
+/// <param name="RequirementIndex">0-based position of this requirement among
+/// the spell's or ability's target requirements.</param>
+/// <param name="RequirementCount">How many target requirements the spell or
+/// ability has (1 for a single one). A requirement with no legal choice may be
+/// passed over without a prompt, so not every position is always asked. The
+/// requirement's text stays on the prompt's <c>Label</c>.</param>
+public sealed record TargetsViewDto(
+    int MinTargets,
+    int MaxTargets,
+    int RequirementIndex,
+    int RequirementCount);
 
 /// <summary>Body of <see cref="PromptDto.AttackOptions"/>.</summary>
 /// <param name="AttackerId">The creature.</param>

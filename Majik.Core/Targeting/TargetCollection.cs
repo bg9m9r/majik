@@ -80,6 +80,14 @@ public static class TargetCollection
     /// legal candidates, or -1 when its pool can't be known (CR 603.3d: a
     /// trigger with a required target and no legal choice is removed). On the
     /// trigger path a request that can't be met is not prompted.</param>
+    /// <param name="requirementOffset">#4349 — the position of the first of
+    /// <paramref name="requests"/> among all the target requirements being
+    /// chosen, when a caller collects them a few at a time (a modal spell's
+    /// chosen modes).</param>
+    /// <param name="requirementTotal">#4349 — how many target requirements are
+    /// being chosen in all; defaults to <paramref name="requests"/>' count. Both
+    /// land on the prompted request's <see cref="TargetRequest.RequirementIndex"/>
+    /// and <see cref="TargetRequest.RequirementCount"/>.</param>
     public static async Task<List<IReadOnlyList<object>>> CollectAsync(
         IReadOnlyList<TargetRequest> requests,
         ICard? card,
@@ -91,7 +99,9 @@ public static class TargetCollection
         object? labelSource = null,
         string verb = "cast",
         Majik.Core.Players.Player? chooser = null,
-        List<int>? legalCounts = null)
+        List<int>? legalCounts = null,
+        int requirementOffset = 0,
+        int? requirementTotal = null)
     {
         var collected = new List<IReadOnlyList<object>>(requests?.Count ?? 0);
         if (requests == null || requests.Count == 0)
@@ -175,6 +185,13 @@ public static class TargetCollection
                 ? req
                 : req.OfferOnly(live) with { CandidatesSynthesized = ownPoolEmpty && live.Count > 0 };
             if (labelSource != null) promptReq = promptReq.WithSourceLabel(labelSource);
+            // #4349 — which requirement this prompt is, of how many (the
+            // prompt's count shape; the minimum and maximum are the request's).
+            promptReq = promptReq with
+            {
+                RequirementIndex = requirementOffset + collected.Count,
+                RequirementCount = requirementTotal ?? requests.Count,
+            };
 
             var choosingPlayer = chooser ?? ctx.Self;
             var pool = live;

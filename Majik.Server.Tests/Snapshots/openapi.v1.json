@@ -24,8 +24,34 @@
       },
       "AbilityDto": {
         "properties": {
+          "cost": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "description": {
             "type": "string"
+          },
+          "grantedByCardId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "grantedFromCardId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "grantedFromCardName": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "id": {
             "format": "uuid",
@@ -36,6 +62,12 @@
           },
           "kind": {
             "type": "string"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "required": [
@@ -3594,6 +3626,16 @@
               "array"
             ]
           },
+          "targetsView": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TargetsViewDto"
+              }
+            ]
+          },
           "triggerOptions": {
             "items": {
               "$ref": "#/components/schemas/TriggerOptionDto"
@@ -4045,6 +4087,49 @@
           "stackId",
           "controllerId",
           "targets"
+        ],
+        "type": "object"
+      },
+      "TargetsViewDto": {
+        "properties": {
+          "maxTargets": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "minTargets": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "requirementCount": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "requirementIndex": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "minTargets",
+          "maxTargets",
+          "requirementIndex",
+          "requirementCount"
         ],
         "type": "object"
       },

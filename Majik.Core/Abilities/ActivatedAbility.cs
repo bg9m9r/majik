@@ -55,6 +55,24 @@ public class ActivatedAbility : IActivatedAbility
 
     internal void SetActivatedFrom(Guid abilityId) => ActivatedFromId = abilityId;
 
+    /// <summary>
+    /// CR 613.1f / 607.2a — set when this ability is one an object has because
+    /// an effect gives it "all activated abilities of" another card (Agatha's
+    /// Soul Cauldron): the ability's text as the bearer has it, the card it
+    /// came from and the permanent that grants it. Null for an object's own
+    /// abilities. Display only; carried onto the object an activation puts on
+    /// the stack.
+    /// </summary>
+    public GrantedAbilityOrigin? GrantedFrom { get; private set; }
+
+    /// <summary>Record where this granted ability came from (see
+    /// <see cref="GrantedFrom"/>). Returns this ability.</summary>
+    public ActivatedAbility MarkGrantedFrom(GrantedAbilityOrigin origin)
+    {
+        GrantedFrom = origin ?? throw new ArgumentNullException(nameof(origin));
+        return this;
+    }
+
     public Player Controller { get; }
     public DateTime Timestamp { get; }
     public object Source { get; }

@@ -27,6 +27,8 @@ public static class UnimplementedCards
         ["Krang, Master Mind"] = new(4161, "Krang gets +1/+0 for each other artifact you control."),
         ["Nishoba Brawler"] = new(4161, "Domain — Nishoba Brawler's power is equal to the number of basic land types among lands you control."),
         ["Territorial Kavu"] = new(4161, "Domain — Territorial Kavu's power and toughness are each equal to the number of basic land types among lands you control."),
+        // #4354 — "has all activated abilities of" a changing card (CR 613.1f): the grant is not built.
+        ["Conspicuous Snoop"] = new(4354, "As long as the top card of your library is a Goblin card, this creature has all activated abilities of that card."),
         // #4021 — a printed "Sacrifice a <kind>" activated ability is not built.
         ["World Breaker"] = new(4021, "{2}{C}, Sacrifice a land: Return this card from your graveyard to your hand."),
     };

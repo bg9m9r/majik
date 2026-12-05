@@ -148,6 +148,10 @@ public class AbilityActivator
         }
 
         activatedAbility.SetActivatedFrom(ability.Id);
+        if (sourceAbility?.GrantedFrom is { } grantedFrom)
+        {
+            activatedAbility.MarkGrantedFrom(grantedFrom);
+        }
 
         // Add ability to stack
         _stack.Push(activatedAbility);

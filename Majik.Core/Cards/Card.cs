@@ -389,6 +389,11 @@ public class Card : ICard
                 // CR 400.7 / 702.62 — its time counters stay behind: it is no
                 // longer suspended, and is not if it returns to exile.
                 SuspendTimeCounters = null;
+                // CR 607.2a / 400.7 — "exiled with" links the permanent's
+                // abilities to that exiled object only. The card that leaves
+                // exile is a new object: no longer exiled with anything (an
+                // Agatha's Soul Cauldron stops granting its abilities).
+                ExiledWith = null;
                 _exiledFaceDown = false;
                 _faceDownLookers = System.Array.Empty<Player>();
             }
