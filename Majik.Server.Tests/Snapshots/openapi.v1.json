@@ -3594,6 +3594,16 @@
               "array"
             ]
           },
+          "targetsView": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TargetsViewDto"
+              }
+            ]
+          },
           "triggerOptions": {
             "items": {
               "$ref": "#/components/schemas/TriggerOptionDto"
@@ -4045,6 +4055,49 @@
           "stackId",
           "controllerId",
           "targets"
+        ],
+        "type": "object"
+      },
+      "TargetsViewDto": {
+        "properties": {
+          "maxTargets": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "minTargets": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "requirementCount": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "requirementIndex": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "minTargets",
+          "maxTargets",
+          "requirementIndex",
+          "requirementCount"
         ],
         "type": "object"
       },

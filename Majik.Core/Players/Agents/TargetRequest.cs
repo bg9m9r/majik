@@ -142,6 +142,17 @@ public sealed record TargetRequest(
     /// than ranking it as a card-supplied list (#3667).</summary>
     public bool CandidatesSynthesized { get; init; }
 
+    /// <summary>#4349 — 0-based position of this request among the target
+    /// requirements of its spell or ability (CR 601.2c, 602.2b), set on the
+    /// request a prompt is raised with (<c>TargetCollection.CollectAsync</c>), so
+    /// a client can say "target 2 of 2". 0 when the request is asked alone.</summary>
+    public int RequirementIndex { get; init; }
+
+    /// <summary>#4349 — how many target requirements the spell or ability
+    /// being prompted has; see <see cref="RequirementIndex"/>. 1 when the
+    /// request is asked alone.</summary>
+    public int RequirementCount { get; init; } = 1;
+
     /// <summary>
     /// CR 601.2c — the PRINTED minimum this request demands when its mode is
     /// chosen: <see cref="PrintedMinTargets"/> when set. A modal factory

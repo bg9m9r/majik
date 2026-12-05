@@ -572,7 +572,42 @@ public sealed record PromptDto(
     /// obeys, counted as described on <see cref="AttackOptions"/> (attacks)
     /// and <see cref="BlockOptions"/> (blocks). 0 when no requirement applies.
     /// </summary>
-    int? RequirementsToObey = null);
+    int? RequirementsToObey = null,
+    /// <summary>
+    /// CR 115.1b / 601.2c / 602.2b — targets prompts only (<c>ExpectedKinds</c>
+    /// contains <c>ChooseTargetsCommand</c>; null on every other prompt kind):
+    /// how many targets this requirement takes and which of the spell's or
+    /// ability's requirements it is. A <c>ChooseTargetsCommand</c> names
+    /// between <see cref="TargetsViewDto.MinTargets"/> and
+    /// <see cref="TargetsViewDto.MaxTargets"/> different candidates; "up to
+    /// one target" has a minimum of 0, so answering with no target is legal.
+    /// </summary>
+    TargetsViewDto? TargetsView = null);
+
+/// <summary>
+/// Body of <see cref="PromptDto.TargetsView"/> (#4349). The engine asks for a
+/// spell's or ability's targets one requirement at a time, in printed order
+/// (CR 601.2c, 602.2b); each targets prompt is one requirement.
+/// </summary>
+/// <param name="MinTargets">Fewest targets a legal answer names: 0 for "up to
+/// N" and "any number of" (CR 115.1b), else the printed number. An answer with
+/// fewer makes a cast or activation illegal, and the engine reverses it (CR
+/// 601.2c, 602.2b, 732.1).</param>
+/// <param name="MaxTargets">Most targets a legal answer names; an answer with
+/// more is refused and the prompt stays open. It may exceed the candidates
+/// offered ("any number of" carries a large number): a client caps it at the
+/// candidates.</param>
+/// <param name="RequirementIndex">0-based position of this requirement among
+/// the spell's or ability's target requirements.</param>
+/// <param name="RequirementCount">How many target requirements the spell or
+/// ability has (1 for a single one). A requirement with no legal choice may be
+/// passed over without a prompt, so not every position is always asked. The
+/// requirement's text stays on the prompt's <c>Label</c>.</param>
+public sealed record TargetsViewDto(
+    int MinTargets,
+    int MaxTargets,
+    int RequirementIndex,
+    int RequirementCount);
 
 /// <summary>Body of <see cref="PromptDto.AttackOptions"/>.</summary>
 /// <param name="AttackerId">The creature.</param>
