@@ -50,7 +50,7 @@ public sealed class EldraziTronKarnInAGameTests
         return offered;
     }
 
-    [Fact(Skip = "#3844 Karn, the Great Creator does not stop the opponents' artifacts' activated abilities (Broken list: Bob can still activate Mishra's Bauble)")]
+    [Fact]
     [Validates("Karn, the Great Creator", 1)]
     public async Task Karn_TheOpponentsArtifactsActivatedAbility_IsNotOffered_AndIsOfferedWithoutKarn()
     {
@@ -62,37 +62,58 @@ public sealed class EldraziTronKarnInAGameTests
     [Validates("Karn, the Great Creator", 1)]
     public async Task Karn_ItsControllersOwnArtifacts_AreUnaffected()
     {
+        // Karn is cast, so its static registers in the game (a starting-position Karn's would not).
         var t = LiveTable.Create(
-            new Seat(Battlefield: ["Karn, the Great Creator", "Expedition Map", .. Wastes(2)]), new Seat());
+            new Seat(Hand: ["Karn, the Great Creator"], Battlefield: ["Expedition Map", .. Wastes(6)]), new Seat());
+        var karn = t.In(t.Alice, ZoneType.Hand, "Karn, the Great Creator");
         var map = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Expedition Map");
         var ability = map.EffectiveAbilities.OfType<IActivatedAbility>().First(a => a is not IManaAbility);
         bool? offered = null;
-        await t.RunAsync(t.InMain(() => { offered = t.Prompts.Last().LegalActions?.ActivatableAbilities.Any(a => a.AbilityId == ability.Id); return null; }));
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(karn), () => { offered = t.Prompts.Last().LegalActions?.ActivatableAbilities.Any(a => a.AbilityId == ability.Id); return null; }));
+        t.Problems.Should().BeEmpty();
+        karn.Zone.Should().Be(ZoneType.Battlefield);
         offered.Should().BeTrue();
     }
 
-    [Fact(Skip = "#3761 Karn, the Great Creator does not stop the opponents' artifact mana abilities (CR 605.1a)")]
+    [Fact]
     [Validates("Karn, the Great Creator", 1)]
     public async Task Karn_TheOpponentsArtifactsManaAbility_IsNotOffered_ThoughTheControllersIs()
     {
-        // Mind Stone pays Expedition Map's {1}; under Karn it makes no mana for Bob.
-        var t = LiveTable.Create(
-            new Seat(Battlefield: ["Karn, the Great Creator"]),
-            new Seat(Hand: ["Expedition Map"], Battlefield: ["Mind Stone"]));
-        var map = t.In(t.Bob, ZoneType.Hand, "Expedition Map");
-        bool? castable = null;
-        await t.RunAsync(_ => null, p =>
+        // Mind Stone pays Expedition Map's {1}; under Karn it makes no mana for Bob. The control is the same
+        // table without Karn: Bob can cast the Map. (Karn is cast, so its static registers in the game.)
+        async Task<(bool? Castable, bool? Own)> Run(bool karnInPlay)
         {
-            if (castable is null && !t.AliceTurn && t.IsMain && t.StackCount == 0)
-                castable = p.LegalActions?.CastableCardIds.Contains(map.InstanceId);
-            return null;
-        }, maxTurns: 2);
+            var t = LiveTable.Create(
+                new Seat(Hand: karnInPlay ? ["Karn, the Great Creator"] : [], Battlefield: ["Mind Stone", .. Wastes(4)]),
+                new Seat(Hand: ["Expedition Map"], Battlefield: ["Mind Stone"]));
+            var karn = karnInPlay ? t.In(t.Alice, ZoneType.Hand, "Karn, the Great Creator") : null;
+            var map = t.In(t.Bob, ZoneType.Hand, "Expedition Map");
+            bool? castable = null;
+            bool? own = null;
+            await t.RunAsync(karn is null ? _ => null : t.InMain(() => LiveTable.Cast(karn), () =>
+            {
+                own = t.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Single(c => c.Name == "Mind Stone")
+                    .Abilities.OfType<IManaAbility>().Single() is var m && !Majik.Core.Rules.ActivatedAbilityRestrictions.IsManaAbilityRestricted(m);
+                return null;
+            }), p =>
+            {
+                if (castable is null && !t.AliceTurn && t.IsMain && t.StackCount == 0)
+                    castable = p.LegalActions?.CastableCardIds.Contains(map.InstanceId);
+                return null;
+            }, maxTurns: 2);
+            t.Problems.Should().BeEmpty();
+            return (castable, own);
+        }
+
+        (await Run(karnInPlay: false)).Castable.Should().BeTrue("the control: with no Karn, Mind Stone pays for the Map");
+        var (castable, own) = await Run(karnInPlay: true);
         castable.Should().BeFalse("Mind Stone's {T}: Add {C} is an activated ability of an artifact Bob controls (CR 605.1a)");
+        own.Should().BeTrue("Karn's controller's own artifacts are unaffected");
     }
 
     // ── +1 ──────────────────────────────────────────────────────────────
 
-    [Fact(Skip = "#4241 a noncreature artifact animated by an effect is not a creature in a real game (Karn's +1 targets it, nothing becomes a creature)")]
+    [Fact]
     [Validates("Karn, the Great Creator", 2)]
     public async Task Karn_PlusOne_TheTargetNoncreatureArtifact_BecomesAnArtifactCreature_WithPowerAndToughnessEqualToItsManaValue()
     {
