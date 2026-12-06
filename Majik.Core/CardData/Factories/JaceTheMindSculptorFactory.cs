@@ -1,3 +1,4 @@
+using Majik.Core.Events;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -164,14 +165,15 @@ public static class JaceTheMindSculptorFactory
                     if (target == null) return default;
                     var top = target.Zones.Library.GetCards().FirstOrDefault();
                     if (top == null) return default;
-                    // "Look at the top card" is a PRIVATE peek (CR 701.15) —
-                    // only the activating player sees it — so no CardRevealedEvent
-                    // is published (that public-reveal surface is reserved for
-                    // "you may reveal" abilities, CR 701.16). "May put on bottom"
+                    // "Look at the top card" is a PRIVATE look (CR 401.7): only
+                    // the activating player sees it, so the CardRevealedEvent
+                    // names them as its sole viewer (a public reveal, CR 701.20,
+                    // would show it to all; #4391). "May put on bottom"
                     // — auto-accept the move. CR 400.7 — route the Library→Library
                     // bottom hop through the registered ZoneService so a
                     // CardMovedEvent publishes (the movement-provenance fix);
                     // raw-zone fallback when no service is registered.
+                    LookAt.TopOfLibrary(ResolvingGame.EventBus(rc, null), jace.Controller ?? owner, target, "Jace, the Mind Sculptor");
                     BottomHop(target, top);
                     return default;
                 }),

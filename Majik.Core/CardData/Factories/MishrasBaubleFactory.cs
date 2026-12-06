@@ -106,10 +106,13 @@ public static class MishrasBaubleFactory
                 // ----------------------------------------------------------
                 // "Look at the top card of target player's library."
                 // v1: auto-target the controller (no targeting prompt yet).
-                // Pure information — does not move the card. We .FirstOrDefault
-                // so empty libraries are a no-op rather than throwing.
+                // Pure information — does not move the card. A look is private
+                // (CR 701.20 is the public reveal; CR 401.7): the controller is
+                // told through a viewer-scoped CardRevealedEvent (#4391). An
+                // empty library publishes nothing.
                 // ----------------------------------------------------------
-                _ = owner.Zones.Library.GetCards().FirstOrDefault();
+                LookAt.TopOfLibrary(ResolvingGame.EventBus(rc, eventBus),
+                    bauble.Controller ?? owner, owner, "Mishra's Bauble");
 
                 // ----------------------------------------------------------
                 // Sacrifice payment is currently a no-op stub in
