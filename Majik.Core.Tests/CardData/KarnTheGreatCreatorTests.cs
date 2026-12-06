@@ -279,7 +279,7 @@ public class KarnTheGreatCreatorTests : IDisposable
     }
 
     [Fact]
-    public void Plus1_EndOfTurnExpiration_RemovesAnimateEffects()
+    public void Plus1_LastsUntilKarnsControllersNextTurn_NotEndOfTurn()
     {
         var solRing = new Artifact("Sol Ring", "{1}");
         solRing.SetOwner(_alice);
@@ -287,6 +287,7 @@ public class KarnTheGreatCreatorTests : IDisposable
         solRing.SetZone(ZoneType.Battlefield);
 
         var effects = new ContinuousEffectsService();
+        effects.CurrentTurnNumber = 1;
         var karn = KarnTheGreatCreatorFactory.Create(
             _alice,
             effects: effects,
@@ -300,11 +301,17 @@ public class KarnTheGreatCreatorTests : IDisposable
 
         GetRegisteredEffects(effects).OfType<KarnAnimateArtifactEffect>().Should().HaveCount(1);
 
-        // EOT — the +1 effects all carry ExpiresAtEndOfTurn=true; the
-        // service drops them. "Until your next turn" is approximated as
-        // EOT in v1 (documented in the factory).
+        // CR 611.2b, 514.2 — "until your next turn": the cleanup step does not end it ...
         effects.ExpireEndOfTurn();
+        GetRegisteredEffects(effects).OfType<KarnAnimateArtifactEffect>().Should().HaveCount(1);
+        effects.Compute(solRing).Types.Should().Contain(CardType.Creature);
 
+        // ... the opponent's untap does not, ...
+        effects.ExpireAtControllersNextUntap(_bob, turnNumber: 2);
+        GetRegisteredEffects(effects).OfType<KarnAnimateArtifactEffect>().Should().HaveCount(1);
+
+        // ... Karn's controller's next turn beginning does.
+        effects.ExpireAtControllersNextUntap(_alice, turnNumber: 3);
         GetRegisteredEffects(effects).OfType<KarnAnimateArtifactEffect>().Should().BeEmpty();
         effects.Compute(solRing).Types.Should().NotContain(CardType.Creature);
     }

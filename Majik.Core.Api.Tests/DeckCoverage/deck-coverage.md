@@ -24,7 +24,7 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 | Azorius Control | 31 | 22 | 5 | 4 | no |
 | Azorius Lotus Belcher | 26 | 10 | 3 | 13 | no |
 | Belcher | 24 | 11 | 3 | 10 | no |
-| Boros Energy | 35 | 21 | 4 | 10 | no |
+| Boros Energy | 35 | 22 | 3 | 10 | no |
 | Boros Land Destruction | 28 | 20 | 2 | 6 | no |
 | Burn | 28 | 25 | 0 | 3 | no |
 | Dimir Midrange | 32 | 23 | 5 | 4 | no |

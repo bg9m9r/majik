@@ -45,7 +45,25 @@ public sealed class AttachmentLegalityCheck : IStateBasedActionCheck
             // is an illegal object to attach to (#3892, the one predicate).
             var protectedFrom = perm.AttachedTo.Zone == ZoneType.Battlefield
                 && Protection.IsProtectedFrom(perm.AttachedTo, perm);
-            if (perm.AttachedTo.Zone == ZoneType.Battlefield && !protectedFrom) continue;
+            // CR 301.5c / 704.5n — an Equipment equips only a creature, never
+            // itself, and an Equipment that is also a creature (Karn's +1, an
+            // animated artifact; no reconfigure card is implemented) can't
+            // equip a creature: attached so, it becomes unattached.
+            var illegalEquip = !isAura && perm.AttachedTo.Zone == ZoneType.Battlefield && !protectedFrom
+                && perm.HasSubtype(CardSubtype.Equipment)
+                && (perm.IsEffectivelyCreature()
+                    || ReferenceEquals(perm.AttachedTo, perm)
+                    || !perm.AttachedTo.IsEffectivelyCreature());
+            if (perm.AttachedTo.Zone == ZoneType.Battlefield && !protectedFrom && !illegalEquip) continue;
+
+            if (illegalEquip)
+            {
+                perm.Unattach();
+                ctx.EventBus?.Publish(new StateBasedActionExecutedEvent(
+                    $"{perm.Name} unattached — an Equipment equips only a creature, and not while it is a creature itself"));
+                anyExecuted = true;
+                continue;
+            }
 
             if (isAura)
             {

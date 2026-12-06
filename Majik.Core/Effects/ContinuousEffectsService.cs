@@ -912,14 +912,15 @@ public sealed class ContinuousEffectsService
         // Abilities list reflects the cleanup-step end of the grant.
         foreach (var grant in _effects.OfType<GrantAbilityEffect>())
         {
-            if (grant.ExpiresAtEndOfTurn) grant.Revoke();
+            if (grant.ExpiresAtEndOfTurn && !grant.ExpiresAtControllersNextTurn) grant.Revoke();
         }
         // CR 514.2 — "until end of turn" effects end in the cleanup step. Fire
         // each expiring effect's OnExpired teardown (e.g. restore a temporarily
         // swapped controller — Threaten / Act of Treason) as it is dropped.
         _effects.RemoveAll(e =>
         {
-            if (!e.ExpiresAtEndOfTurn) return false;
+            // A duration of "until <player>'s next turn" replaces the end-of-turn one (CR 611.2b).
+            if (!e.ExpiresAtEndOfTurn || e.ExpiresAtControllersNextTurn) return false;
             e.OnExpired();
             // Log-only removal surface — published here (own funnel; the
             // cleanup-step RemoveAll does NOT route through Unregister).
