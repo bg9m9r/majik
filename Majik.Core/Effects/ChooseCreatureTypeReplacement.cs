@@ -246,14 +246,21 @@ public static class CreatureTypes
     /// The types to list first for <paramref name="chooser"/>: for a choice that
     /// hurts (Plague Engineer), the types most common among the opponents'
     /// creatures on the battlefield; otherwise the types most common among the
-    /// chooser's own creatures on the battlefield and in hand. The bot takes
+    /// chooser's own creature cards (battlefield, hand, library, graveyard: the
+    /// deck, which its player knows). The bot takes
     /// the first; a person sees them at the top of the list.
     /// </summary>
     public static IReadOnlyList<string> Ranked(Player chooser, IReadOnlyList<Player> players, bool againstOpponents)
     {
         IEnumerable<ICard> pool = againstOpponents
             ? players.Where(p => !ReferenceEquals(p, chooser)).SelectMany(p => p.Zones.Battlefield.GetCards())
-            : chooser.Zones.Battlefield.GetCards().Concat(chooser.Zones.Hand.GetCards());
+            // The chooser's own deck: what they control and every card of
+            // theirs in hand, library and graveyard. A player knows their own
+            // decklist, so the library's contents (never its order) are fair
+            // to count; a turn-one Cavern of Souls names the deck's type even
+            // before a creature is drawn.
+            : chooser.Zones.Battlefield.GetCards().Concat(chooser.Zones.Hand.GetCards())
+                .Concat(chooser.Zones.Library.GetCards()).Concat(chooser.Zones.Graveyard.GetCards());
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var c in pool.Where(c => c.HasType(CardType.Creature)))
             foreach (var name in All)
