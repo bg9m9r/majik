@@ -379,6 +379,14 @@ public sealed class LiveTable
         if (Expects(nameof(ChooseLibraryPickCommand)))
             return new ChooseLibraryPickCommand((p.Candidates ?? p.LibraryView ?? Array.Empty<CardSnapshotDto>())
                 .OrderBy(c => PreferTargets.Contains(c.InstanceId) ? 0 : 1).FirstOrDefault()?.InstanceId);
+        if (Expects(nameof(ChooseCardNameCommand)))
+        {
+            // #3983 — the first preferred name the prompt allows, else a name the seat has seen, else any card.
+            var view = p.CardNameView!;
+            return new ChooseCardNameCommand(
+                PreferNames.FirstOrDefault(n => Majik.Core.CardData.CardNameChoice.IsNameable(n, view.NonlandOnly))
+                ?? view.Suggested.FirstOrDefault() ?? "Lightning Bolt");
+        }
         if (Expects(nameof(ChooseFromRevealedCommand)) && RevealAnswer?.Invoke(p) is { } revealAnswer) return revealAnswer;
         if (Expects(nameof(ChooseFromRevealedCommand)))
             return new ChooseFromRevealedCommand(p.RevealView?.EligibleInstanceIds.FirstOrDefault() is { } rid && rid != Guid.Empty ? rid : null);

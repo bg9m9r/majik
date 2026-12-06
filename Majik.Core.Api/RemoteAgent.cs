@@ -700,6 +700,19 @@ public sealed class RemoteAgent : IPlayerAgent
                     new ScryAction.ScryDecision(toBottom, scryTop));
                 break;
             }
+            case ChooseCardNameCommand cn:
+            {
+                // #3983, CR 201.3 — any card's name; a land's name when the
+                // prompt says "nonland" is refused (prompt left pending).
+                var view = _pendingPayload?.CardNameView
+                    ?? throw new InvalidOperationException("ChooseCardNameCommand resolved without a pending card-name prompt.");
+                var name = Majik.Core.CardData.CardNameChoice.Nameable(cn.Name, view.NonlandOnly)
+                    ?? throw new InvalidOperationException(view.NonlandOnly
+                        ? $"'{cn.Name}' is not the name of a nonland card."
+                        : $"'{cn.Name}' is not the name of a card.");
+                complete = Done<string>(tcs, name);
+                break;
+            }
             case ChooseYesNoCommand yn:
                 // CR 117.x / 605.1 — translate the wire bool answer back
                 // to the engine's TaskCompletionSource<bool>. Submit()
@@ -2185,6 +2198,38 @@ public sealed class RemoteAgent : IPlayerAgent
         => ChooseYesNoAsync(ctx, offer.Question, offer.SourceName, ct);
 
     /// <summary>
+    /// #3983 — CR 201.3: the person may name any card. The prompt carries
+    /// <see cref="CardNameViewDto"/> (the names they have seen, and whether a land's
+    /// name is allowed); they search with <see cref="GameFacade.SearchCardNames"/>
+    /// and answer with <see cref="ChooseCardNameCommand"/>.
+    /// </summary>
+    public Task<string> ChooseCardNameAsync(GameContext? ctx, CardNameRequest request, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (_pending != null) throw new InvalidOperationException("A prompt is already pending.");
+        _pendingPayload = new PromptPayload(
+            Label: request.Label,
+            CardNameView: new CardNameViewDto(request.Label, request.Suggested, request.NonlandOnly, request.SourceCardName));
+        try
+        {
+            return Prompt<string>(ct, typeof(ChooseCardNameCommand));
+        }
+        catch
+        {
+            _pendingPayload = null;
+            throw;
+        }
+    }
+
+    /// <summary>Legacy overload: the engine asks through
+    /// <see cref="ChooseCardNameAsync(GameContext?, CardNameRequest, CancellationToken)"/>.</summary>
+    public Task<string> ChooseCardNameAsync(GameContext? ctx, IReadOnlyList<string> suggested, string constraintLabel,
+        string fallback = "", CancellationToken ct = default)
+        => ChooseCardNameAsync(ctx, new CardNameRequest($"Choose {constraintLabel}", suggested ?? Array.Empty<string>(),
+            constraintLabel.Contains("nonland", StringComparison.OrdinalIgnoreCase), null), ct);
+
+
+    /// <summary>
     /// CR 117.x / 605.1 — wire-shaped Yes/No prompt. Default in
     /// <see cref="IPlayerAgent"/> delegates to the legacy intent-driven
     /// overload which is fine for bot agents but auto-decides for remote
@@ -2753,4 +2798,6 @@ public sealed record PromptPayload(
     /// <summary>CR 508.1d / 509.1c — forwarded onto <see cref="PromptDto.RequirementsToObey"/>.</summary>
     int? RequirementsToObey = null,
     /// <summary>#4349, CR 115.1b / 601.2c — forwarded onto <see cref="PromptDto.TargetsView"/>.</summary>
-    TargetsViewDto? TargetsView = null);
+    TargetsViewDto? TargetsView = null,
+    /// <summary>#3983, CR 201.3 — forwarded onto <see cref="PromptDto.CardNameView"/>.</summary>
+    CardNameViewDto? CardNameView = null);

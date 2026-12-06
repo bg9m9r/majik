@@ -87,7 +87,7 @@ public static class SorcerousSpyglassFactory
     /// the old null-selector single-arg build had.
     /// </summary>
     public static Artifact Create(Player owner) =>
-        Create(owner, game: null, eventBus: null);
+        Create(owner, nameSelector: null, eventBus: null);
 
     /// <summary>
     /// Production-shaped overload: resolve the chosen name through the owner's
@@ -96,7 +96,29 @@ public static class SorcerousSpyglassFactory
     /// opponents' visible "known threats" (most-threatening first). May be null
     /// (no live game → empty suggestion pool, agent falls back).
     /// </summary>
-    public static Artifact Create(Player owner, Majik.Core.Game.GameContext? game, IEventBus? eventBus)
+    /// <summary>
+    /// #3983 — the card as a game builds it. CR 614.12: as it enters, its
+    /// controller looks at an opponent's hand, then chooses any card name
+    /// (CR 201.3, the shared name prompt). While it is on the battlefield,
+    /// activated abilities of sources with that name can't be activated unless
+    /// they're mana abilities (CR 602.5).
+    /// </summary>
+    public static Artifact Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var spyglass = Create(ctx.Owner, nameSelector: null, eventBus: null);
+        var choice = CardNameChoice.AskAsItEnters(ctx, spyglass, nonlandOnly: false, lookAtAnOpponentsHand: true);
+        ctx.WhileOnBattlefield(spyglass, () =>
+        {
+            if (choice.Name is not { } chosen) return () => { };
+            var token = new object();
+            Majik.Core.Rules.ActivatedAbilityRestrictions.AddNameRestriction(token, chosen);
+            return () => Majik.Core.Rules.ActivatedAbilityRestrictions.RemoveNameRestriction(token);
+        });
+        return spyglass;
+    }
+
+    internal static Artifact Create(Player owner, Majik.Core.Game.GameContext? game, IEventBus? eventBus)
     {
         ArgumentNullException.ThrowIfNull(owner);
         Func<Player, string> selector = chooser =>
@@ -115,7 +137,7 @@ public static class SorcerousSpyglassFactory
     /// controller. May be null — the suppression simply won't activate.</param>
     /// <param name="eventBus">Event bus for ETB/LTB tracking. May be
     /// null — the lifecycle will still sync once on Attach.</param>
-    public static Artifact Create(
+    internal static Artifact Create(
         Player owner,
         Func<Player, string>? nameSelector,
         IEventBus? eventBus)

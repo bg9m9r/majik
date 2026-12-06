@@ -34,6 +34,7 @@ internal static class SimSideTables
     internal static readonly (string Table, Action<Majik.Core.Cards.Card, Majik.Core.Cards.Card, SimRebinder> Carry)[] CardTables =
     [
         ("Majik.Core.Effects.CreatureTypes._choices", Majik.Core.Effects.CreatureTypes.CarryOver),
+        ("Majik.Core.CardData.CardNameChoice._chosen", Majik.Core.CardData.CardNameChoice.CarryOver),
         ("Majik.Core.CardData.Factories.PlagueEngineerFactory._liveChoice", Majik.Core.CardData.Factories.PlagueEngineerFactory.CarryOver),
     ];
 
