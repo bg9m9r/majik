@@ -228,4 +228,57 @@ public static class RevealAndChoose
 
         return picked;
     }
+
+    /// <summary>
+    /// #3795 — CR 701.20, 608.2d: "<i>player</i> reveals their hand [or: look
+    /// at <i>player</i>'s hand]. You [may] choose a <i>[filter]</i> card from
+    /// it." The one asking site for every "choose a card from a revealed (or
+    /// looked-at) hand" effect: the chooser's seat (<see cref="ResolutionContext.AgentFor"/>,
+    /// never an agent captured when the card was built) is shown the whole
+    /// hand with the cards it may choose (<see cref="IPlayerAgent.ChooseFromRevealedAsync"/>,
+    /// a reveal prompt), and picks one; when <paramref name="optional"/> it may
+    /// choose none. A pick outside the eligible cards is refused: it is
+    /// treated as a decline when optional, else the first eligible card is
+    /// taken. No eligible card: nothing is asked and null is returned. No seat
+    /// (a shape-only build): the first eligible card.
+    /// The caller reveals the hand (<c>RevealHelper.RevealHand</c>) for as long
+    /// as the choice is made, and does what the card says with the pick.
+    /// </summary>
+    public static async ValueTask<ICard?> ChooseFromHandAsync(
+        ResolutionContext ctx,
+        Player chooser,
+        Player handOwner,
+        Func<ICard, bool> eligiblePredicate,
+        bool optional,
+        string label)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        ArgumentNullException.ThrowIfNull(chooser);
+        ArgumentNullException.ThrowIfNull(handOwner);
+        ArgumentNullException.ThrowIfNull(eligiblePredicate);
+        var hand = handOwner.Zones.Hand.GetCards().ToList();
+        return await ChooseAmongRevealedAsync(ctx, chooser, hand, hand.Where(eligiblePredicate).ToList(), optional, label)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>As <see cref="ChooseFromHandAsync"/>, for an effect that names
+    /// the eligible cards itself (<paramref name="eligible"/> among
+    /// <paramref name="revealed"/>).</summary>
+    public static async ValueTask<ICard?> ChooseAmongRevealedAsync(
+        ResolutionContext ctx,
+        Player? chooser,
+        IReadOnlyList<ICard> revealed,
+        IReadOnlyList<ICard> eligible,
+        bool optional,
+        string label)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        if (eligible.Count == 0) return null;
+        // A context with no controller (a legacy direct call) asks its own agent.
+        if ((chooser is null ? ctx.Agent : ctx.AgentFor(chooser)) is not { } agent) return eligible[0];
+        var pick = await agent.ChooseFromRevealedAsync(ctx.Game, revealed, eligible, optional, label, ctx.Ct)
+            .ConfigureAwait(false);
+        if (pick != null && eligible.Contains(pick)) return pick;
+        return optional ? null : eligible[0];
+    }
 }

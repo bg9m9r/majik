@@ -7,11 +7,15 @@ using Majik.Core.Players.Agents;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
-/// <summary>"You choose a [filter] card from it": the resolving controller's
-/// agent picks from the revealed hand (or the cards the effect names). Call it
-/// while the hand is still revealed, so the chooser sees the cards.</summary>
+/// <summary>"You choose a [filter] card from it": the resolving controller
+/// picks from the revealed hand (or the cards the effect names). Call it
+/// while the hand is still revealed. #3795 — asked through
+/// <see cref="Majik.Core.Zones.RevealAndChoose.ChooseAmongRevealedAsync"/>,
+/// which shows the chooser the whole hand and the cards they may choose.</summary>
 internal static class HandChoice
 {
+    private const string Label = "Choose a card from the revealed hand";
+
     /// <summary>A mandatory choice: no agent, a decline or a pick outside the
     /// eligible cards falls back to the first eligible card.</summary>
     public static Task<ICard?> ChooseAsync(ResolutionContext ctx, Player handOwner, Func<ICard, bool> eligible) =>
@@ -19,20 +23,13 @@ internal static class HandChoice
 
     /// <summary>Choose one of <paramref name="cards"/>. When
     /// <paramref name="optional"/> ("you may choose", CR 608.2d) a decline
-    /// (no card, as <see cref="IPlayerAgent.ChooseFromHandAsync"/> allows)
     /// returns null; otherwise a decline or a pick outside the cards takes the
     /// first card. With no agent the first card is taken.</summary>
     public static async Task<ICard?> ChooseAmongAsync(
-        ResolutionContext ctx, Player handOwner, IReadOnlyList<ICard> cards, bool optional)
-    {
-        if (cards.Count == 0) return null;
-        if (ctx.Agent is not { } agent) return cards[0];
-        var choice = await agent.ChooseFromHandAsync(handOwner, cards, BotIntent.HandHate, ctx.Ct).ConfigureAwait(false);
-        if (choice != null && cards.Contains(choice)) return choice;
-        return optional ? null : cards[0];
-    }
+        ResolutionContext ctx, Player handOwner, IReadOnlyList<ICard> cards, bool optional) =>
+        await Majik.Core.Zones.RevealAndChoose.ChooseAmongRevealedAsync(
+            ctx, ctx.Controller, handOwner.Zones.Hand.GetCards().Concat(cards).Distinct().ToList(), cards, optional, Label).ConfigureAwait(false);
 }
-
 /// <summary>
 /// The card qualifier of a hand-reveal spell's "you choose a [filter] card
 /// from it [tail]" (CR 205 card types, supertypes and subtypes). The filter is

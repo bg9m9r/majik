@@ -37,6 +37,11 @@ namespace Majik.Core.CardData.Factories;
 /// for the JSON+keyword split, and <see cref="BrainMaggotFactory"/> for
 /// the two-trigger exile/return mechanic).
 ///
+/// #3795 — the caster's choice is asked: the controller's seat is shown the
+/// revealed hand and picks the card (<see cref="RevealAndChoose.ChooseFromHandAsync"/>).
+/// Notes below that say v1 takes the first card, or that the caster-choice prompt
+/// is deferred, describe the earlier behaviour.
+///
 /// ## Implemented (v1)
 /// - 1/2 <see cref="Creature"/> — Human Pirate at {1}{B}.
 /// - <b>Flying (CR 702.9)</b> attached as a <see cref="KeywordAbility"/>
@@ -118,7 +123,7 @@ public static class KitesailFreebooterFactory
 
         var etbEffect = new Effect(
             $"{CardName}: target opponent reveals hand; exile a noncreature, nonland card until this leaves",
-            () =>
+            async ctx =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -135,13 +140,14 @@ public static class KitesailFreebooterFactory
                 // observable; the outer event bus / UI surfaces the public
                 // reveal separately.
 
-                // v1 deterministic pick — first noncreature, nonland card
-                // in the target's hand. Agent-driven caster-choice deferred
-                // (same posture as Brain Maggot). CR 701.21 — the printed
-                // filter excludes both creatures and lands.
-                var pick = targetOpponent.Zones.Hand.GetCards()
-                    .FirstOrDefault(c => !c.HasType(CardType.Creature)
-                                         && !c.HasType(CardType.Land));
+                // CR 701.20 — the hand is revealed while the controller
+                // chooses. #3795 — they choose a noncreature, nonland card
+                // (CR 608.2d), through the shared hand choice.
+                using var revealed = Majik.Core.CardData.SpellTemplates.Templates.Bespoke.RevealHelper
+                    .RevealHand(ResolvingGame.EventBus(ctx, null), targetOpponent, CardName);
+                var pick = await RevealAndChoose.ChooseFromHandAsync(ctx, card.Controller ?? owner, targetOpponent,
+                    c => !c.HasType(CardType.Creature) && !c.HasType(CardType.Land), optional: false,
+                    $"{CardName}: choose a noncreature, nonland card to exile").ConfigureAwait(false);
 
                 if (pick == null) return; // no matching card → no exile.
 
