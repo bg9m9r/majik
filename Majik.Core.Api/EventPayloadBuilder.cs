@@ -84,12 +84,14 @@ public static class EventPayloadBuilder
     /// <param name="stack">The live stack, when known: lets a move to the stack
     /// name the stack entry the card becomes (CR 601.2a).</param>
     /// <summary>CR 701.20 — a reveal is public; a "look at" is shown only to
-    /// its viewers (and the card's owner). Everyone else gets the card masked.</summary>
+    /// its viewers (and, for a hand card, its owner). Everyone else gets the card masked.</summary>
     private static JsonElement BuildCardRevealed(CardRevealedEvent x, Player? viewer)
     {
         var viewerIds = x.Viewers?.Select(v => v.Id).ToList();
         var sees = x.Viewers is null || viewer is null
-            || ReferenceEquals(viewer, x.Player)
+            // The owner knows their own hand, not their own library: a look at
+            // the top card of a library is for its viewers alone (CR 401.7).
+            || (x.From != ZoneType.Library && ReferenceEquals(viewer, x.Player))
             || x.Viewers.Any(v => ReferenceEquals(v, viewer));
         // Null-omitting: a public reveal keeps exactly its historical key set;
         // a look adds viewerIds, and hidden for a masked recipient.
