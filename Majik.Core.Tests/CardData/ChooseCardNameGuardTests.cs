@@ -136,6 +136,29 @@ public sealed class ChooseCardNameGuardTests
         }
     }
 
+    // A card an opponent exiled face down (Hideaway, foretell) is hidden from
+    // the chooser (CR 406.3): the bot does not name it.
+    [Fact]
+    public void TheBotDoesNotName_ACardExiledFaceDown()
+    {
+        var alice = new Player("Alice");
+        var bob = new Player("Bob");
+        var hidden = new Instant("Hidden Exile", "{4}");
+        hidden.SetOwner(bob);
+        bob.Zones.Exile.AddCard(hidden);
+        hidden.SetZone(ZoneType.Exile);
+        hidden.MarkExiledFaceDown(new[] { bob });
+        var open = new Instant("Lightning Bolt", "{R}");
+        open.SetOwner(bob);
+        bob.Zones.Exile.AddCard(open);
+        open.SetZone(ZoneType.Exile);
+        var game = new Majik.Core.Game.GameContext(alice, new[] { alice, bob }, alice, 1,
+            Majik.Core.StateMachine.StepStateType.PreCombatMain, new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
+
+        CardNameChoice.SuggestNames(game, alice).Should().Equal("Lightning Bolt");
+        CardNameChoice.SuggestNames(game, bob).Should().BeEmpty("Bob's own cards are not an opponent's");
+    }
+
     [Fact]
     public void AnyCardsName_IsNameable_AWordThatIsNoCardsNameIsNot()
     {

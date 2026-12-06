@@ -70,6 +70,11 @@ public static class CardNameChoice
         void Consider(ICard card)
         {
             if (card is null) return;
+            // A face-down card is hidden (CR 406.3, 708.2): a face-down exiled
+            // card only its lookers may see, a face-down permanent no one but
+            // its controller. Its name is not a card the chooser has seen.
+            if (card is Card k && !k.MayLookAtFaceDownExile(chooser)) return;
+            if (card is Permanent { IsFaceDown: true }) return;
             var name = card.Name;
             if (string.IsNullOrEmpty(name)) return;
             if (nonlandOnly && card.HasType(Majik.Core.Cards.Types.CardType.Land)) return;
