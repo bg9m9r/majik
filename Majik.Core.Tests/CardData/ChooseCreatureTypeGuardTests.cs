@@ -21,15 +21,6 @@ public sealed class ChooseCreatureTypeGuardTests
     /// <summary>Implemented cards that still choose no type in a game.</summary>
     private static readonly Dictionary<string, string> Known = new(StringComparer.Ordinal)
     {
-        ["Adaptive Automaton"] = "#4160",
-        ["Banner of Kinship"] = "#4160",
-        ["Cavern of Souls"] = "#4160",
-        ["Metallic Mimic"] = "#4160",
-        ["Patchwork Banner"] = "#4160",
-        ["Pillar of Origins"] = "#4160",
-        ["Secluded Courtyard"] = "#4160",
-        ["Three Tree City"] = "#4160",
-        ["Unclaimed Territory"] = "#4160",
     };
 
     private static IEnumerable<string> CardsThatChooseACreatureType() =>
@@ -76,7 +67,7 @@ public sealed class ChooseCreatureTypeGuardTests
         var services = GameServices.Scratch(() => new[] { p });
         var card = DeckCardBuilder.Build(name, p, Repo, services.Replacements, services.Effects,
             services.Triggers, services.Zones, services.EventBus, routeThroughNamedFactories: true, services: services);
-        (zone == ZoneType.Battlefield ? p.Zones.Battlefield : p.Zones.Hand).AddCard(card);
+        (zone switch { ZoneType.Battlefield => p.Zones.Battlefield, ZoneType.Library => p.Zones.Library, _ => p.Zones.Hand }).AddCard(card);
         card.SetZone(zone);
         return card;
     }
@@ -103,6 +94,20 @@ public sealed class ChooseCreatureTypeGuardTests
         CreatureTypes.Ranked(bob, players, againstOpponents: true)[0].Should().Be("Bear", "Alice's creatures, for Bob");
         CreatureTypes.Ranked(alice, players, againstOpponents: true).Should().BeEquivalentTo(CreatureTypes.All,
             "every type is still offered, only the order changes");
+    }
+
+    // A turn-one Cavern of Souls with no creature drawn yet: the bot names the
+    // type most common in its deck (its library), not the first alphabetically.
+    [Fact]
+    public void Ranked_Friendly_CountsTheChoosersDeck_WhenNoCreatureIsInHandOrPlay()
+    {
+        var alice = new Player("Alice");
+        var bob = new Player("Bob");
+        Put(alice, "Llanowar Elves", ZoneType.Hand);
+        foreach (var _ in Enumerable.Range(0, 3)) Put(alice, "Grizzly Bears", ZoneType.Library);
+
+        CreatureTypes.Ranked(alice, new[] { alice, bob }, againstOpponents: false)[0].Should().Be("Bear",
+            "three Bears in the library outnumber one Elf in hand");
     }
 
     [Fact]

@@ -327,7 +327,6 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
     {
         ["Gemstone Caverns"] = "#4228: chooses a colour as it is activated",
         ["Nykthos, Shrine to Nyx"] = "#4228: chooses a colour as it is activated",
-        ["Three Tree City"] = "#4228: chooses a colour as it is activated",
     };
 
     /// <summary>#4126 — every implemented land that prints a dynamic mana line

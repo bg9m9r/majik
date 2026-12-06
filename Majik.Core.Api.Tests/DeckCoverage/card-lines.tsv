@@ -83,7 +83,7 @@ Burning-Tree Emissary	1	Triggered	present	triggered ability	When this creature e
 Castle Locthwain	1	Static	present	entered untapped (the condition holds)	This land enters tapped unless you control a Swamp.
 Castle Locthwain	2	Mana	present	mana ability	{T}: Add {B}.
 Castle Locthwain	3	Activated	present	activated: resolved and changed the game	{1}{B}{B}, {T}: Draw a card, then you lose life equal to the number of cards in your hand.
-Cavern of Souls	1	Static	cannot tell	no object of its shape; left over: 4 unmatched mana, 2 event handlers	As this land enters, choose a creature type.
+Cavern of Souls	1	Static	cannot tell	no object of its shape; left over: 4 unmatched mana, 3 event handlers	As this land enters, choose a creature type.
 Cavern of Souls	2	Mana	present	mana ability	{T}: Add {C}.
 Cavern of Souls	3	Mana	present	mana ability	{T}: Add one mana of any color. Spend this mana only to cast a creature spell of the chosen type, and that spell can't be countered.
 Celestial Colonnade	1	Static	present	entered tapped	This land enters tapped.

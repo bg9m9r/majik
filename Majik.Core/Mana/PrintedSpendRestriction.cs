@@ -226,15 +226,8 @@ public static class PrintedSpendRestriction
         return result.Count == 0 ? null : result;
     }
 
-    // CR 205.3m, 614.12: the creature type chosen as the source entered. While a
-    // source chooses no type in a game (#4160: Cavern of Souls, Unclaimed
-    // Territory, Secluded Courtyard), its mana keeps the rest of its restriction
-    // (a creature spell) and no type refinement.
-    private static bool IsOfChosenType(ICard card, ICard source)
-    {
-        if (CreatureTypes.ChosenFor(source) is not { } name) return true;
-        return CreatureTypes.ToSubtype(name) is { } subtype && card.HasSubtype(subtype);
-    }
+    // CR 205.3m, 614.12: the creature type chosen as the source entered.
+    private static bool IsOfChosenType(ICard card, ICard source) => CreatureTypes.IsOfChosenType(card, source);
 
     /// <summary>One word of a spell or source description as a test of the
     /// object's characteristics, or null when the word is not read.</summary>

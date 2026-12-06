@@ -50,6 +50,29 @@ public sealed class CreatureTypeChoice
     }
 
     private int ZoneChanges() => (_card as Card)?.ZoneChangeCount ?? 0;
+
+    /// <summary>
+    /// #4160 — "As this enters, choose a creature type" for a card built for a
+    /// game: registers the <see cref="ChooseCreatureTypeReplacement"/> that asks
+    /// the entering permanent's controller (CR 614.12) and returns the choice the
+    /// card's abilities read (through <see cref="CardBuildContext.WhileOnBattlefield"/>,
+    /// or lazily in a mana ability's spend restriction).
+    /// </summary>
+    /// <param name="againstOpponents">The chosen type is hurt (Plague Engineer):
+    /// the bot ranks the opponents' types first.</param>
+    /// <param name="asItEnters">What else happens to the entering permanent
+    /// because of the choice (Banner of Kinship's fellowship counters, CR
+    /// 614.1c): given the move, the chosen type and the chooser.</param>
+    public static CreatureTypeChoice AskAsItEnters(CardBuildContext ctx, ICard card, bool againstOpponents = false,
+        Func<ZoneMoveIntent, string, Player, ZoneMoveIntent>? asItEnters = null)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        ArgumentNullException.ThrowIfNull(card);
+        var s = ctx.Services;
+        var choice = new CreatureTypeChoice(card);
+        s.Replacements.Register(new ChooseCreatureTypeReplacement(card, choice, s.Players, againstOpponents, s.Zones, asItEnters));
+        return choice;
+    }
 }
 
 /// <summary>
@@ -83,6 +106,25 @@ public static class CreatureTypes
     /// the permanent).</summary>
     public static string? ChosenFor(ICard card) =>
         _choices.TryGetValue(card, out var c) ? c.Chosen : null;
+
+    /// <summary>#4160 — <see cref="ChosenFor"/> as a <see cref="CardSubtype"/>,
+    /// or null (none chosen, or a type with no enum value, #4128).</summary>
+    public static CardSubtype? ChosenSubtypeFor(ICard card) =>
+        ChosenFor(card) is { } name ? ToSubtype(name) : null;
+
+    /// <summary>CR 205.3m, 614.12 — whether <paramref name="card"/> is of the
+    /// creature type chosen as <paramref name="source"/> entered: a spend
+    /// restriction's "of the chosen type". While no type is chosen for the
+    /// source (it was not asked), the restriction keeps the rest of its words and
+    /// no type refinement; a chosen type with no enum value (#4128) matches
+    /// nothing.</summary>
+    public static bool IsOfChosenType(ICard card, ICard source)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(source);
+        if (ChosenFor(source) is not { } name) return true;
+        return ToSubtype(name) is { } subtype && card.HasSubtype(subtype);
+    }
 
     internal static void Track(ICard card, CreatureTypeChoice choice) => _choices.AddOrUpdate(card, choice);
 
@@ -204,14 +246,21 @@ public static class CreatureTypes
     /// The types to list first for <paramref name="chooser"/>: for a choice that
     /// hurts (Plague Engineer), the types most common among the opponents'
     /// creatures on the battlefield; otherwise the types most common among the
-    /// chooser's own creatures on the battlefield and in hand. The bot takes
+    /// chooser's own creature cards (battlefield, hand, library, graveyard: the
+    /// deck, which its player knows). The bot takes
     /// the first; a person sees them at the top of the list.
     /// </summary>
     public static IReadOnlyList<string> Ranked(Player chooser, IReadOnlyList<Player> players, bool againstOpponents)
     {
         IEnumerable<ICard> pool = againstOpponents
             ? players.Where(p => !ReferenceEquals(p, chooser)).SelectMany(p => p.Zones.Battlefield.GetCards())
-            : chooser.Zones.Battlefield.GetCards().Concat(chooser.Zones.Hand.GetCards());
+            // The chooser's own deck: what they control and every card of
+            // theirs in hand, library and graveyard. A player knows their own
+            // decklist, so the library's contents (never its order) are fair
+            // to count; a turn-one Cavern of Souls names the deck's type even
+            // before a creature is drawn.
+            : chooser.Zones.Battlefield.GetCards().Concat(chooser.Zones.Hand.GetCards())
+                .Concat(chooser.Zones.Library.GetCards()).Concat(chooser.Zones.Graveyard.GetCards());
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var c in pool.Where(c => c.HasType(CardType.Creature)))
             foreach (var name in All)
@@ -238,19 +287,22 @@ public sealed class ChooseCreatureTypeReplacement : IReplacementEffect<ZoneMoveI
     private readonly Func<IReadOnlyList<Player>> _players;
     private readonly bool _againstOpponents;
     private readonly ZoneService? _zones;
+    private readonly Func<ZoneMoveIntent, string, Player, ZoneMoveIntent>? _asItEnters;
 
     /// <param name="againstOpponents">True when the chosen type is hurt (Plague
     /// Engineer): the bot ranks the opponents' types first.</param>
     /// <param name="zones">Where a move that could not ask is reported
     /// (ZoneService.ChoiceReplacementSkipped).</param>
     public ChooseCreatureTypeReplacement(ICard card, CreatureTypeChoice choice, Func<IReadOnlyList<Player>> players,
-        bool againstOpponents, ZoneService? zones = null)
+        bool againstOpponents, ZoneService? zones = null,
+        Func<ZoneMoveIntent, string, Player, ZoneMoveIntent>? asItEnters = null)
     {
         _card = card ?? throw new ArgumentNullException(nameof(card));
         _choice = choice ?? throw new ArgumentNullException(nameof(choice));
         _players = players ?? throw new ArgumentNullException(nameof(players));
         _againstOpponents = againstOpponents;
         _zones = zones;
+        _asItEnters = asItEnters;
         CreatureTypes.Track(card, choice);
     }
 
@@ -296,7 +348,13 @@ public sealed class ChooseCreatureTypeReplacement : IReplacementEffect<ZoneMoveI
             Candidates: ranked.Select(n => (object)new CreatureTypeOption(n)).ToList(),
             Intent: _againstOpponents ? BotIntent.Removal : BotIntent.Buff);
         var picked = await agent.ChooseAsync(ctx.Game!, req, ctx.Ct).ConfigureAwait(false);
-        if (picked.Count > 0 && picked[0] is CreatureTypeOption o) _choice.Choose(o.Name);
+        if (picked.Count > 0 && picked[0] is CreatureTypeOption o)
+        {
+            _choice.Choose(o.Name);
+            // CR 614.12, 614.1c — what the choice decides about the entry itself
+            // (counters it enters with) is applied to the same move.
+            if (_asItEnters is not null) intent = _asItEnters(intent, o.Name, chooser);
+        }
         else _zones?.ReportChoiceSkipped(_card, this);
         return intent;
     }
