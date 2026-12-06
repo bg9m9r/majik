@@ -167,4 +167,45 @@ public class UntilControllersNextTurnExpiryTests
         continuous.ExpireAtControllersNextUntap(bob, turnNumber: 3);
         bear.Power.Should().Be(0, "only the EXPIRY controller's untap ends the effect");
     }
+
+    [Fact]
+    public void UntilNextTurnOf_ReplacesTheEndOfTurnDuration_OfAnyEffect_AndRunsItsTeardownOnce()
+    {
+        // CR 611.2b, 514.2 — an effect that would end in the cleanup step (Karn's animation) given
+        // "until <player>'s next turn" survives the cleanup and ends when that player's next turn begins.
+        var continuous = new ContinuousEffectsService();
+        var alice = new Player("Alice", 20);
+        var bob = new Player("Bob", 20);
+        var torn = 0;
+        var eot = new EndOfTurnTeardown(() => torn++);
+        var untilNext = new EndOfTurnTeardown(() => torn++).UntilNextTurnOf(alice);
+        continuous.CurrentTurnNumber = 1;
+        continuous.Register(eot);
+        continuous.Register(untilNext);
+
+        continuous.ExpireEndOfTurn();
+        continuous.RegisteredEffects.Should().NotContain(eot, "the control: an end-of-turn effect ends in the cleanup step");
+        continuous.RegisteredEffects.Should().Contain(untilNext, "the cleanup step does not end an until-next-turn effect");
+
+        continuous.ExpireAtControllersNextUntap(bob, turnNumber: 2);
+        continuous.RegisteredEffects.Should().Contain(untilNext, "Bob's untap is not Alice's next turn");
+
+        continuous.ExpireAtControllersNextUntap(alice, turnNumber: 1);
+        continuous.RegisteredEffects.Should().Contain(untilNext, "the turn it was created on is not her next turn");
+
+        continuous.ExpireAtControllersNextUntap(alice, turnNumber: 3);
+        continuous.RegisteredEffects.Should().NotContain(untilNext);
+        torn.Should().Be(2, "each teardown ran once, as its duration ended");
+    }
+
+    /// <summary>An effect that ends at end of turn, the shape the until-your-next-turn duration replaces.</summary>
+    private sealed class EndOfTurnTeardown(Action onExpired) : ContinuousEffect
+    {
+        public override Layer Layer => Layer.Abilities;
+        public override bool ExpiresAtEndOfTurn => true;
+        public override bool ChangesCharacteristics => false;
+        public override bool AppliesTo(Creature creature) => false;
+        public override void Apply(CreatureCharacteristics chars) { }
+        public override void OnExpired() => onExpired();
+    }
 }

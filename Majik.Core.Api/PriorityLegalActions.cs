@@ -289,6 +289,8 @@ public static class PriorityLegalActions
         // CR 606.3 — once per turn, at sorcery speed. On another player's turn the
         // timing is the reason (the once-per-turn mark is cleared at its controller's turn).
         if (!sorceryWindow && !ReferenceEquals(ctx.ActivePlayer, ctx.Self)) return "Only as a sorcery";
+        // CR 602.5, 606.3 — a static stops its planeswalker's activated abilities.
+        if (ActivatedAbilityRestrictions.IsLoyaltyAbilityRestricted(loyalty)) return "Its abilities can't be activated";
         if (loyalty.Source.LoyaltyAbilityActivatedThisTurn) return "Loyalty ability already used this turn";
         if (!sorceryWindow) return "Only as a sorcery";
         // CR 606.5 — a negative cost can't be paid with too little loyalty.
