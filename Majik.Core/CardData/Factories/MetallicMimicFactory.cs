@@ -107,9 +107,16 @@ public static class MetallicMimicFactory
         var s = ctx.Services;
         var card = Create(ctx.Owner, continuousEffects: null, replacementBus: null, eventBus: null, typeChooser: null);
         var choice = CreatureTypeChoice.AskAsItEnters(ctx, card);
-        // The counter replacement watches its own source's zone and reads the
-        // choice when another creature enters.
-        new MetallicMimicEntersWithCounterEffect(card, s.Replacements, () => choice.Subtype, s.EventBus).Attach();
+        // The counter replacement reads the choice when another creature
+        // enters. It is registered only while Mimic is on the battlefield, by
+        // the card's own zone changes (the CardBuildContext lifetime rule), so a
+        // direct move off the battlefield undoes it too.
+        var counter = new MetallicMimicEntersWithCounterEffect(card, s.Replacements, () => choice.Subtype, eventBus: null);
+        ctx.WhileOnBattlefield(card, () =>
+        {
+            counter.Attach();
+            return counter.Detach;
+        });
         ctx.WhileOnBattlefield(card, () =>
         {
             if (choice.Subtype is not { } chosen) return () => { };
