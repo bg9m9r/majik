@@ -168,7 +168,15 @@ public sealed record CardSnapshotDto(
     // #3983 — the card name chosen as this permanent entered (Pithing Needle,
     // Meddling Mage, CR 614.12). Public: the choice is announced. Null when the
     // permanent chooses none, or off the battlefield.
-    string? ChosenCardName = null);
+    string? ChosenCardName = null,
+    // zone fan (#4397) — CR 400.2: the zone a card is in (the ZoneType name:
+    // "Library", "Hand", "Battlefield", "Graveyard", "Exile", "Stack",
+    // "Command", "Sideboard") and its owner's player id. Both are public even
+    // when the card itself is hidden, so a client can open the right pile.
+    // Null only from constructions predating these fields (and OwnerId for a
+    // card with no owner).
+    string? Zone = null,
+    Guid? OwnerId = null);
 
 /// <summary>One ability of a card.</summary>
 /// <param name="Kind">"Activated", "Loyalty", "Triggered", "Static", ….</param>
