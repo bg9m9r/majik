@@ -78,7 +78,7 @@ public sealed class EldraziTronCreaturesInAGameTests
         ((Permanent?)(expected == ZoneType.Battlefield ? revealed : null))?.Controller.Should().Be(t.Alice);
     }
 
-    [Fact(Skip = "#4370 Matter Reshaper never offers its \"you may put that card onto the battlefield\" choice")]
+    [Fact]
     [Validates("Matter Reshaper", 1)]
     public async Task MatterReshaper_Dies_ThePersonMayDeclineToPutTheCardOntoTheBattlefield()
     {
@@ -95,7 +95,39 @@ public sealed class EldraziTronCreaturesInAGameTests
         t.Problems.Should().BeEmpty();
         t.Prompts.Should().Contain(p => p.PlayerId == t.Alice.Id && p.YesNoView != null && p.YesNoView.SourceCardName == "Matter Reshaper",
             "the person is asked whether to put the card onto the battlefield");
-        memnite.Zone.Should().NotBe(ZoneType.Battlefield, "she declined");
+        memnite.Zone.Should().Be(ZoneType.Hand, "she declined: ruling 2016-01-22, a qualifying card you don't put onto the battlefield goes into your hand");
+    }
+
+    [Fact]
+    [Validates("Matter Reshaper", 1)]
+    public async Task MatterReshaper_StolenThenDies_RevealsItsControllersLibrary_AndAsksItsController()
+    {
+        // Bob owns Matter Reshaper; Alice takes it with Zealous Conscripts and kills it with Lightning Bolt. The dies
+        // trigger is Alice's (CR 603.3a: she controlled it when it died), so "your library" is hers.
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Zealous Conscripts", "Lightning Bolt"], Battlefield: ["Mountain", "Mountain", "Mountain", "Mountain", "Mountain", "Mountain"], Library: ["Memnite"]),
+            new Seat(Battlefield: ["Matter Reshaper"], Library: ["Ornithopter"]));
+        var conscripts = t.In(t.Alice, ZoneType.Hand, "Zealous Conscripts");
+        var bolt = t.In(t.Alice, ZoneType.Hand, "Lightning Bolt");
+        var reshaper = t.In(t.Bob, ZoneType.Battlefield, "Matter Reshaper");
+        var memnite = t.In(t.Alice, ZoneType.Library, "Memnite");
+        var ornithopter = t.In(t.Bob, ZoneType.Library, "Ornithopter");
+        t.PreferTargets.Add(reshaper.InstanceId);
+        var stolen = false;
+
+        await t.RunAsync(t.InMain(
+            () => { OnTop(t.Alice, "Memnite"); OnTop(t.Bob, "Ornithopter"); return LiveTable.Cast(conscripts); },
+            () => { stolen = ((Permanent)reshaper).Controller == t.Alice; return LiveTable.Cast(bolt); }));
+
+        t.Problems.Should().BeEmpty();
+        stolen.Should().BeTrue("Zealous Conscripts gave Alice control of the Reshaper " + Dump(t));
+        reshaper.Zone.Should().Be(ZoneType.Graveyard);
+        t.Prompts.Should().Contain(p => p.PlayerId == t.Alice.Id && p.YesNoView != null && p.YesNoView.SourceCardName == "Matter Reshaper",
+            "the trigger's controller is asked");
+        t.Prompts.Should().NotContain(p => p.PlayerId == t.Bob.Id && p.YesNoView != null && p.YesNoView.SourceCardName == "Matter Reshaper");
+        memnite.Zone.Should().Be(ZoneType.Battlefield, "Alice's library was revealed and she said yes");
+        ((Permanent)memnite).Controller.Should().Be(t.Alice);
+        ornithopter.Zone.Should().Be(ZoneType.Library, "Bob's library is not touched");
     }
 
     // ── Reality Smasher ─────────────────────────────────────────────────

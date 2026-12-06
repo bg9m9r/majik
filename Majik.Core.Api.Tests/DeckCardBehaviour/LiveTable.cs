@@ -79,6 +79,10 @@ public sealed class LiveTable
     /// <summary>Choose no target at a target prompt ("up to one"); off by default.</summary>
     public bool DeclineTargets { get; set; }
 
+    /// <summary>Called with every prompt as it arrives, before it is answered,
+    /// while the engine waits on it (so the stack's resolving object is the one asking).</summary>
+    public Action<PromptDto>? Observe { get; set; }
+
     /// <summary>The answer to a yes/no ("you may") prompt; yes by default.</summary>
     public bool YesNoAnswer { get; set; } = true;
 
@@ -274,6 +278,7 @@ public sealed class LiveTable
         using var sub = Facade.SubscribePrompts(p =>
         {
             lock (Prompts) Prompts.Add(p);
+            Observe?.Invoke(p);
             GameCommand? answer;
             try { answer = Answer(p, alice, bob); }
             catch (Exception ex) { lock (Problems) Problems.Add($"script threw: {ex.Message}"); answer = new PassPriorityCommand(); }

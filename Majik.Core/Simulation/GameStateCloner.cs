@@ -235,7 +235,10 @@ public static class GameStateCloner
                 // base-class default null and are silently skipped).
                 var cloned2 = liveEffect.CloneForSim(clonedSrc, ClonedPlayersProvider);
                 if (cloned2 != null)
+                {
+                    cloned2.CopyNextTurnDurationFrom(liveEffect, live => playerMap.TryGetValue(live, out var c) ? c : null);
                     freshCes.Register(cloned2);
+                }
             }
 
             // Assign the fresh CES to every cloned battlefield permanent (including
