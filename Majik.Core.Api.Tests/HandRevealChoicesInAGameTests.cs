@@ -30,13 +30,24 @@ public partial class FactorySpellsInAGameTests
             t.Observe = p =>
             {
                 if (p.PlayerId != t.Alice.Id || Candidates is not null) return;
-                if (p.ChoiceView is null || p.Candidates?.Any(c => c.Name == anyOf) != true) return;
-                Candidates = p.Candidates.Select(c => c.Name).ToList();
+                // #3795 — the choice is a reveal prompt: the whole hand, with
+                // the cards she may choose marked eligible.
+                var offered = Offered(p);
+                if (!offered.Any(c => c.Name == anyOf)) return;
+                Candidates = offered.Select(c => c.Name).ToList();
                 var bobHand = t.Facade.GetStateFor(t.Alice.Id)!.Players.Single(x => x.Id == t.Bob.Id).Hand.Cards;
                 HandRevealedToAlice = bobHand.Count > 0 && bobHand.All(c => c.IsRevealed && c.InstanceId != Guid.Empty);
             };
         }
     }
+
+    /// <summary>#3795 — the cards a choice prompt offers: the eligible cards of
+    /// a reveal prompt (the whole hand is shown, these may be chosen), or a
+    /// pick prompt's candidates.</summary>
+    internal static IReadOnlyList<CardSnapshotDto> Offered(PromptDto p) =>
+        p.RevealView is { } view
+            ? view.Revealed.Where(c => view.EligibleInstanceIds.Contains(c.InstanceId)).ToList()
+            : p.ChoiceView is not null ? p.Candidates ?? (IReadOnlyList<CardSnapshotDto>)Array.Empty<CardSnapshotDto>() : Array.Empty<CardSnapshotDto>();
 
     private static List<string> HandDiscards(Table t)
     {
@@ -169,8 +180,7 @@ public partial class FactorySpellsInAGameTests
         var observe = t.Observe!;
         t.Observe = p =>
         {
-            if (bobHandBefore is null && p.PlayerId == t.Alice.Id && p.ChoiceView is not null
-                && p.Candidates?.Any(c => c.Name == "Lightning Bolt") == true)
+            if (bobHandBefore is null && p.PlayerId == t.Alice.Id && Offered(p).Any(c => c.Name == "Lightning Bolt"))
                 bobHandBefore = t.Bob.Zones.Hand.GetCards().Count();
             observe(p);
         };
@@ -197,9 +207,9 @@ public partial class FactorySpellsInAGameTests
         t.Observe = p =>
         {
             if (p.PlayerId != t.Alice.Id || during is not null) return;
-            if (p.ChoiceView is null || p.Candidates?.Any(c => c.Name == "Grizzly Bears") != true) return;
+            if (!Offered(p).Any(c => c.Name == "Grizzly Bears")) return;
             during = Views(t.Facade);
-            candidates = p.Candidates.Select(c => c.Name).ToList();
+            candidates = Offered(p).Select(c => c.Name).ToList();
         };
 
         await Play(t, alice, bob, maxTurns: 1, firstSlot: 0,

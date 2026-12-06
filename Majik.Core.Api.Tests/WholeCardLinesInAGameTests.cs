@@ -360,6 +360,7 @@ public partial class FactorySpellsInAGameTests
             {
                 offered.AddRange((p.ChoiceOptions ?? []).Select(o => o.Label));
                 offered.AddRange((p.Candidates ?? []).Select(c => c.Name));
+                offered.AddRange(FactorySpellsInAGameTests.Offered(p).Select(c => c.Name));
             }
         };
 
