@@ -295,6 +295,13 @@ public class StackResolver
             return ZoneType.Library;
         }
 
+        // CR 608.2m — "Exile this spell" as the last instruction (the Wishes).
+        if (card is Card exiling && exiling.ExileOnResolution)
+        {
+            exiling.ClearExileOnResolution();
+            return ZoneType.Exile;
+        }
+
         if (card is Card concreteCard && concreteCard.ReturnToHandOnResolution)
         {
             concreteCard.ClearReturnToHandOnResolution();
