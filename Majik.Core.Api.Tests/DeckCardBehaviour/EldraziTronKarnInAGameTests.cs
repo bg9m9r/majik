@@ -6,6 +6,7 @@ using Majik.Core.Api.Tests.DeckValidation;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
 
@@ -50,7 +51,7 @@ public sealed class EldraziTronKarnInAGameTests
         return offered;
     }
 
-    [Fact(Skip = "#3844 Karn, the Great Creator does not stop the opponents' artifacts' activated abilities (Broken list: Bob can still activate Mishra's Bauble)")]
+    [Fact]
     [Validates("Karn, the Great Creator", 1)]
     public async Task Karn_TheOpponentsArtifactsActivatedAbility_IsNotOffered_AndIsOfferedWithoutKarn()
     {
@@ -62,37 +63,58 @@ public sealed class EldraziTronKarnInAGameTests
     [Validates("Karn, the Great Creator", 1)]
     public async Task Karn_ItsControllersOwnArtifacts_AreUnaffected()
     {
+        // Karn is cast, so its static registers in the game (a starting-position Karn's would not).
         var t = LiveTable.Create(
-            new Seat(Battlefield: ["Karn, the Great Creator", "Expedition Map", .. Wastes(2)]), new Seat());
+            new Seat(Hand: ["Karn, the Great Creator"], Battlefield: ["Expedition Map", .. Wastes(6)]), new Seat());
+        var karn = t.In(t.Alice, ZoneType.Hand, "Karn, the Great Creator");
         var map = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Expedition Map");
         var ability = map.EffectiveAbilities.OfType<IActivatedAbility>().First(a => a is not IManaAbility);
         bool? offered = null;
-        await t.RunAsync(t.InMain(() => { offered = t.Prompts.Last().LegalActions?.ActivatableAbilities.Any(a => a.AbilityId == ability.Id); return null; }));
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(karn), () => { offered = t.Prompts.Last().LegalActions?.ActivatableAbilities.Any(a => a.AbilityId == ability.Id); return null; }));
+        t.Problems.Should().BeEmpty();
+        karn.Zone.Should().Be(ZoneType.Battlefield);
         offered.Should().BeTrue();
     }
 
-    [Fact(Skip = "#3761 Karn, the Great Creator does not stop the opponents' artifact mana abilities (CR 605.1a)")]
+    [Fact]
     [Validates("Karn, the Great Creator", 1)]
     public async Task Karn_TheOpponentsArtifactsManaAbility_IsNotOffered_ThoughTheControllersIs()
     {
-        // Mind Stone pays Expedition Map's {1}; under Karn it makes no mana for Bob.
-        var t = LiveTable.Create(
-            new Seat(Battlefield: ["Karn, the Great Creator"]),
-            new Seat(Hand: ["Expedition Map"], Battlefield: ["Mind Stone"]));
-        var map = t.In(t.Bob, ZoneType.Hand, "Expedition Map");
-        bool? castable = null;
-        await t.RunAsync(_ => null, p =>
+        // Mind Stone pays Expedition Map's {1}; under Karn it makes no mana for Bob. The control is the same
+        // table without Karn: Bob can cast the Map. (Karn is cast, so its static registers in the game.)
+        async Task<(bool? Castable, bool? Own)> Run(bool karnInPlay)
         {
-            if (castable is null && !t.AliceTurn && t.IsMain && t.StackCount == 0)
-                castable = p.LegalActions?.CastableCardIds.Contains(map.InstanceId);
-            return null;
-        }, maxTurns: 2);
+            var t = LiveTable.Create(
+                new Seat(Hand: karnInPlay ? ["Karn, the Great Creator"] : [], Battlefield: ["Mind Stone", .. Wastes(4)]),
+                new Seat(Hand: ["Expedition Map"], Battlefield: ["Mind Stone"]));
+            var karn = karnInPlay ? t.In(t.Alice, ZoneType.Hand, "Karn, the Great Creator") : null;
+            var map = t.In(t.Bob, ZoneType.Hand, "Expedition Map");
+            bool? castable = null;
+            bool? own = null;
+            await t.RunAsync(karn is null ? _ => null : t.InMain(() => LiveTable.Cast(karn), () =>
+            {
+                own = t.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Single(c => c.Name == "Mind Stone")
+                    .Abilities.OfType<IManaAbility>().Single() is var m && !Majik.Core.Rules.ActivatedAbilityRestrictions.IsManaAbilityRestricted(m);
+                return null;
+            }), p =>
+            {
+                if (castable is null && !t.AliceTurn && t.IsMain && t.StackCount == 0)
+                    castable = p.LegalActions?.CastableCardIds.Contains(map.InstanceId);
+                return null;
+            }, maxTurns: 2);
+            t.Problems.Should().BeEmpty();
+            return (castable, own);
+        }
+
+        (await Run(karnInPlay: false)).Castable.Should().BeTrue("the control: with no Karn, Mind Stone pays for the Map");
+        var (castable, own) = await Run(karnInPlay: true);
         castable.Should().BeFalse("Mind Stone's {T}: Add {C} is an activated ability of an artifact Bob controls (CR 605.1a)");
+        own.Should().BeTrue("Karn's controller's own artifacts are unaffected");
     }
 
     // ── +1 ──────────────────────────────────────────────────────────────
 
-    [Fact(Skip = "#4241 a noncreature artifact animated by an effect is not a creature in a real game (Karn's +1 targets it, nothing becomes a creature)")]
+    [Fact]
     [Validates("Karn, the Great Creator", 2)]
     public async Task Karn_PlusOne_TheTargetNoncreatureArtifact_BecomesAnArtifactCreature_WithPowerAndToughnessEqualToItsManaValue()
     {
@@ -148,21 +170,31 @@ public sealed class EldraziTronKarnInAGameTests
         stone.HasType(CardType.Creature).Should().BeFalse("no target was chosen");
     }
 
-    [Fact(Skip = "#4371 Karn, the Great Creator's +1 lasts to end of turn, not until its controller's next turn")]
+    [Fact]
     [Validates("Karn, the Great Creator", 2)]
-    public async Task Karn_PlusOne_TheArtifactStaysACreature_ThroughTheOpponentsTurn()
+    public async Task Karn_PlusOne_TheArtifactStaysACreature_ThroughTheOpponentsTurn_AndIsNotOneOnKarnsControllersNextTurn()
     {
         var t = LiveTable.Create(new Seat(Battlefield: ["Karn, the Great Creator", "Mind Stone"]), new Seat());
         var karn = (Planeswalker)t.In(t.Alice, ZoneType.Battlefield, "Karn, the Great Creator");
         var stone = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Mind Stone");
         t.PreferTargets.Add(stone.InstanceId);
-        bool? duringBobsTurn = null;
+        bool? duringBobsTurn = null, atAlicesNextTurn = null;
+        (int, int)? bobsTurnPt = null;
         await t.RunAsync(t.InMain(() => Loyalty(karn, 1)), p =>
         {
-            if (duringBobsTurn is null && !t.AliceTurn && t.IsMain && t.StackCount == 0) duringBobsTurn = stone.HasType(CardType.Creature);
+            if (duringBobsTurn is null && !t.AliceTurn && t.IsMain && t.StackCount == 0)
+            {
+                duringBobsTurn = stone.IsEffectivelyCreature();
+                bobsTurnPt = (stone.GetEffectivePower(), stone.GetEffectiveToughness());
+            }
+            else if (duringBobsTurn is not null && atAlicesNextTurn is null && t.AliceTurn && t.IsMain && t.StackCount == 0)
+                atAlicesNextTurn = stone.IsEffectivelyCreature();
             return null;
-        }, maxTurns: 2);
-        duringBobsTurn.Should().BeTrue("\"until your next turn\": it is still an artifact creature during Bob's turn");
+        }, maxTurns: 3);
+        t.Problems.Should().BeEmpty();
+        duringBobsTurn.Should().BeTrue("\"until your next turn\" (CR 611.2b): it is still an artifact creature during Bob's turn, after the cleanup step");
+        bobsTurnPt.Should().Be((2, 2));
+        atAlicesNextTurn.Should().BeFalse("it is a noncreature artifact again when Karn's controller's next turn begins");
     }
 
     // ── -2 ──────────────────────────────────────────────────────────────
@@ -202,7 +234,7 @@ public sealed class EldraziTronKarnInAGameTests
         t.Alice.Zones.Sideboard.Count.Should().Be(2);
     }
 
-    [Fact(Skip = "#4372 Karn, the Great Creator's -2 reaches only the sideboard, not a face-up artifact card in exile")]
+    [Fact]
     [Validates("Karn, the Great Creator", 3)]
     public async Task Karn_MinusTwo_AFaceUpArtifactCardInExile_CanBeChosen()
     {
@@ -216,6 +248,43 @@ public sealed class EldraziTronKarnInAGameTests
         t.Problems.Should().BeEmpty();
         stone.Zone.Should().Be(ZoneType.Hand, "CR 400.11b: a face-up artifact card the controller owns in exile");
         karn.Loyalty.Should().Be(3);
+    }
+
+    [Fact]
+    [Validates("Karn, the Great Creator", 3)]
+    public async Task Karn_MinusTwo_OffersTheSideboardAndFaceUpExileTogether_AndOnlyArtifactCardsTheControllerOwnsFaceUp()
+    {
+        var t = LiveTable.Create(
+            new Seat(Battlefield: ["Karn, the Great Creator"], Graveyard: ["Mind Stone", "Dismember", "Pithing Needle"]),
+            new Seat(Graveyard: ["Expedition Map"]));
+        Sideboard(t, "Wurmcoil Engine");
+        var karn = (Planeswalker)t.In(t.Alice, ZoneType.Battlefield, "Karn, the Great Creator");
+        var stone = Exile(t, t.Alice, "Mind Stone");
+        var dismember = Exile(t, t.Alice, "Dismember");
+        var needle = Exile(t, t.Alice, "Pithing Needle");
+        ((Card)needle).MarkExiledFaceDown([]);
+        var map = Exile(t, t.Bob, "Expedition Map");
+        var wurmcoil = t.In(t.Alice, ZoneType.Sideboard, "Wurmcoil Engine");
+        t.PreferTargets.Add(stone.InstanceId);
+        t.PreferNames.Add("Mind Stone");
+        await t.RunAsync(t.InMain(() => Loyalty(karn, -2)));
+        t.Problems.Should().BeEmpty();
+        var offered = t.Prompts.Where(p => p.PlayerId == t.Alice.Id && p.ChoiceOptions is { Count: > 0 }).SelectMany(p => p.ChoiceOptions!).Select(o => o.Label).ToList();
+        offered.Should().BeEquivalentTo(["Wurmcoil Engine", "Mind Stone"], "the sideboard and a face-up exiled artifact card are one list; an instant, a face-down card and the opponent's exile are not eligible");
+        stone.Zone.Should().Be(ZoneType.Hand, "her pick");
+        wurmcoil.Zone.Should().Be(ZoneType.Sideboard);
+        dismember.Zone.Should().Be(ZoneType.Exile);
+        needle.Zone.Should().Be(ZoneType.Exile);
+        map.Zone.Should().Be(ZoneType.Exile);
+    }
+
+    private static ICard Exile(LiveTable t, Player owner, string name)
+    {
+        var card = t.In(owner, ZoneType.Graveyard, name);
+        owner.Zones.Graveyard.RemoveCard(card);
+        owner.Zones.Exile.AddCard(card);
+        card.SetZone(ZoneType.Exile);
+        return card;
     }
 
     [Fact]

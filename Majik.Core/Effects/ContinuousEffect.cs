@@ -58,14 +58,39 @@ public abstract class ContinuousEffect
     /// false (the two durations are mutually exclusive — the end-of-turn sweep
     /// would otherwise drop it a full turn early).</para>
     /// </summary>
-    public virtual bool ExpiresAtControllersNextTurn => false;
+    public virtual bool ExpiresAtControllersNextTurn => _untilNextTurnOf is not null;
 
     /// <summary>
     /// The player whose next turn ends this effect's duration (the controller of
     /// the ability that created it — Liliana / Vivien / Karn "+1: … until your
     /// next turn"). Null unless <see cref="ExpiresAtControllersNextTurn"/> is true.
     /// </summary>
-    public virtual Player? ExpiryController => null;
+    public virtual Player? ExpiryController => _untilNextTurnOf;
+
+    private Player? _untilNextTurnOf;
+
+    /// <summary>
+    /// CR 611.2b, 514.2 — give this effect the duration "until <paramref name="player"/>'s next turn":
+    /// the one mechanism for every effect with that wording (Karn, Liliana, Vivien, ...). It
+    /// replaces an end-of-turn duration the effect would otherwise have (the cleanup sweep leaves
+    /// it alone) and ends when the player's next turn begins
+    /// (<see cref="ContinuousEffectsService.ExpireAtControllersNextUntap"/>). Call it before
+    /// registering the effect; returns the effect.
+    /// </summary>
+    public ContinuousEffect UntilNextTurnOf(Player player)
+    {
+        _untilNextTurnOf = player ?? throw new ArgumentNullException(nameof(player));
+        return this;
+    }
+
+    /// <summary>The player a duration given by <see cref="UntilNextTurnOf"/> names, or null.</summary>
+    internal Player? NextTurnDuration => _untilNextTurnOf;
+
+    /// <summary>Carry another effect's duration (a sim clone), the player named by <paramref name="map"/>.</summary>
+    internal void CopyNextTurnDurationFrom(ContinuousEffect other, Func<Player, Player?> map)
+    {
+        if (other._untilNextTurnOf is { } p && map(p) is { } mapped) _untilNextTurnOf = mapped;
+    }
 
     /// <summary>
     /// The 1-based turn number on which this effect was registered, stamped by

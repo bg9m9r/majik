@@ -64,14 +64,10 @@ public sealed class RevealHandTopBottomChosenTemplate : ISpellTemplate
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
-                return new IEffect[] { new Effect("reveal-hand-top-bottom-chosen", () =>
-                {
-                    // CR 608.2g — "you" = the spell's CONTROLLER. The chooser is
-                    // the controller's agent (the target player's opponent),
-                    // resolved off AgentRegistry on the prod path.
-                    var chooserAgent = AgentRegistry.Get(caster);
-                    PsychoticEpisodeFactory.Resolve(target, chooserAgent, eventBus);
-                }) };
+                // CR 608.2g — "you" = the spell's CONTROLLER (the resolving
+                // context's controller), asked through its seat (#3795).
+                return new IEffect[] { new Effect("reveal-hand-top-bottom-chosen",
+                    ctx => PsychoticEpisodeFactory.ResolveAsync(target, ctx, ctx.Controller ?? caster, eventBus)) };
             });
     }
 }

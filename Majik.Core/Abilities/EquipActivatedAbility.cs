@@ -159,11 +159,15 @@ public sealed class EquipActivatedAbility : ActivatedAbility
                 // enumerates correctly).
                 var ctrl = source.Controller ?? controller;
                 if (ctrl == null) return Array.Empty<object>();
+                // CR 301.5c — an Equipment that is also a creature can't equip a creature.
+                if (source.IsEffectivelyCreature()) return Array.Empty<object>();
                 // #4352 — a creature by its current types (CR 205.1b, 613.1d):
                 // a land animated into a creature can be equipped (CR 301.5c).
                 return ctrl.Zones.Battlefield.GetCards()
                     .Creatures()
                     .Where(c => ReferenceEquals(c.Controller, ctrl))
+                    // CR 301.5c — an Equipment can't equip itself.
+                    .Where(c => !ReferenceEquals(c, source))
                     // CR 702.6e — an equip restriction ("can be attached only
                     // to a creature with power 3 or greater") narrows the
                     // legal targets. Null = no restriction.
@@ -201,6 +205,8 @@ public sealed class EquipActivatedAbility : ActivatedAbility
     {
         var owner = source.Controller ?? source.Owner;
         if (owner == null) return;
+        // CR 301.5c — an Equipment that became a creature (Karn's animation) can't equip a creature.
+        if (source.IsEffectivelyCreature()) return;
 
         // Pull the chosen target from the most-recently-activated equip
         // ability hung off the source, if any. Effects don't have a
@@ -217,6 +223,7 @@ public sealed class EquipActivatedAbility : ActivatedAbility
                 && eq.ChosenTargets[0][0] is Permanent chosen
                 && chosen.Zone == Majik.Core.Zones.ZoneType.Battlefield
                 && chosen.IsEffectivelyCreature()
+                && !ReferenceEquals(chosen, source) // CR 301.5c — it can't equip itself
                 && ReferenceEquals(chosen.Controller, owner)
                 // CR 702.6e / 608.2b — a chosen target that no longer meets
                 // the equip restriction on resolution is illegal; reject it
@@ -230,7 +237,7 @@ public sealed class EquipActivatedAbility : ActivatedAbility
 
         bearer ??= owner.Zones.Battlefield.GetCards()
             .Creatures()
-            .Where(c => ReferenceEquals(c.Controller, owner))
+            .Where(c => ReferenceEquals(c.Controller, owner) && !ReferenceEquals(c, source))
             // CR 702.6e — the deterministic-fallback picker must also honour
             // the equip restriction.
             .FirstOrDefault(c => attachRestriction == null || attachRestriction(c));

@@ -59,6 +59,10 @@ public sealed class LiveTable
     /// leaves the default answer.</summary>
     public Func<PromptDto, GameCommand?>? ChoiceAnswer { get; set; }
 
+    /// <summary>#3795 — answers a reveal-and-choose prompt before the default
+    /// (the first eligible card); null falls through.</summary>
+    public Func<PromptDto, GameCommand?>? RevealAnswer { get; set; }
+
     /// <summary>#4125 — answers a divide-damage prompt (a spell's or a
     /// combat division) before the default; null falls through.</summary>
     public Func<PromptDto, GameCommand?>? DivisionAnswer { get; set; }
@@ -74,6 +78,10 @@ public sealed class LiveTable
 
     /// <summary>Choose no target at a target prompt ("up to one"); off by default.</summary>
     public bool DeclineTargets { get; set; }
+
+    /// <summary>Called with every prompt as it arrives, before it is answered,
+    /// while the engine waits on it (so the stack's resolving object is the one asking).</summary>
+    public Action<PromptDto>? Observe { get; set; }
 
     /// <summary>The answer to a yes/no ("you may") prompt; yes by default.</summary>
     public bool YesNoAnswer { get; set; } = true;
@@ -270,6 +278,7 @@ public sealed class LiveTable
         using var sub = Facade.SubscribePrompts(p =>
         {
             lock (Prompts) Prompts.Add(p);
+            Observe?.Invoke(p);
             GameCommand? answer;
             try { answer = Answer(p, alice, bob); }
             catch (Exception ex) { lock (Problems) Problems.Add($"script threw: {ex.Message}"); answer = new PassPriorityCommand(); }
@@ -378,6 +387,7 @@ public sealed class LiveTable
                 PreferNames.FirstOrDefault(n => Majik.Core.CardData.CardNameChoice.IsNameable(n, view.NonlandOnly))
                 ?? view.Suggested.FirstOrDefault() ?? "Lightning Bolt");
         }
+        if (Expects(nameof(ChooseFromRevealedCommand)) && RevealAnswer?.Invoke(p) is { } revealAnswer) return revealAnswer;
         if (Expects(nameof(ChooseFromRevealedCommand)))
             return new ChooseFromRevealedCommand(p.RevealView?.EligibleInstanceIds.FirstOrDefault() is { } rid && rid != Guid.Empty ? rid : null);
         if (Expects(nameof(ChooseScryCommand)))
