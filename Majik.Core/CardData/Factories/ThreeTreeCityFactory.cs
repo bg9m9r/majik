@@ -91,6 +91,24 @@ public static class ThreeTreeCityFactory
         ArgumentNullException.ThrowIfNull(owner);
         return (Land)CardDefinitionFactory.Build(Definition, owner);
     }
+    /// <summary>
+    /// #4160 — the land as a game builds it. CR 614.12: its controller chooses
+    /// a creature type as it enters. "{2}, {T}: Choose a color. Add an amount of
+    /// mana of that color equal to the number of creatures you control of the
+    /// chosen type" is one ability per color (the color is chosen as the ability
+    /// is activated, CR 605.3b); each counts the creatures when it resolves.
+    /// </summary>
+    public static Land Create(Majik.Core.CardData.CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var land = Create(ctx.Owner);
+        var choice = Majik.Core.Effects.CreatureTypeChoice.AskAsItEnters(ctx, land);
+        foreach (var color in new[] { ManaColor.White, ManaColor.Blue, ManaColor.Black, ManaColor.Red, ManaColor.Green })
+        {
+            land.AddAbility(ColorAbility(land, () => Majik.Core.CardData.CardBuildContext.ControllerOf(land), color, () => choice.Subtype));
+        }
+        return land;
+    }
 
     /// <summary>
     /// Construct Three Tree City and resolve the printed ETB creature-type choice
@@ -98,7 +116,7 @@ public static class ThreeTreeCityFactory
     /// Only the JSON "{T}: Add {C}" ability is wired; the chosen type is stored
     /// and retrievable via <see cref="GetChosenType"/>.
     /// </summary>
-    public static Land Create(Player owner, CardSubtype chosenCreatureType)
+    internal static Land Create(Player owner, CardSubtype chosenCreatureType)
     {
         ArgumentNullException.ThrowIfNull(owner);
         var land = Create(owner);
@@ -116,7 +134,7 @@ public static class ThreeTreeCityFactory
     /// <param name="chosenColor">The color chosen for the {2},{T} ability
     /// (CR 105.1). Must be one of W/U/B/R/G — colorless is not a color and is
     /// rejected.</param>
-    public static Land Create(Player owner, CardSubtype chosenCreatureType, ManaColor chosenColor)
+    internal static Land Create(Player owner, CardSubtype chosenCreatureType, ManaColor chosenColor)
     {
         ArgumentNullException.ThrowIfNull(owner);
         if (chosenColor is not (ManaColor.White or ManaColor.Blue
@@ -138,18 +156,25 @@ public static class ThreeTreeCityFactory
         // additionalCostPayer so it composes cleanly with the count-counting
         // Func<ManaCost>.
         // ----------------------------------------------------------------
-        land.AddAbility(new ManaAbility(
-            source: land,
-            controller: owner,
-            manaGenerator: () => BuildColorMana(
-                chosenColor, CountCreaturesOfChosenType(owner, chosenCreatureType)),
-            canActivateCheck: () =>
-                !land.IsTapped
-                && owner.ManaPool.CanPay(TapAdditionalCost),
-            additionalCostPayer: ManaAbilityCosts.PayMana(TapAdditionalCost)));
+        land.AddAbility(ColorAbility(land, () => owner, chosenColor, () => chosenCreatureType));
 
         return land;
     }
+
+    /// <summary>"{2}, {T}: Add an amount of mana of <paramref name="color"/> equal
+    /// to the number of creatures you control of the chosen type" (CR 605.1a),
+    /// counted when the ability resolves.</summary>
+    private static ManaAbility ColorAbility(Land land, Func<Player> controller, ManaColor color, Func<CardSubtype?> chosenType) =>
+        new(
+            source: land,
+            controller: controller(),
+            manaGenerator: () => chosenType() is { } chosen
+                ? BuildColorMana(color, CountCreaturesOfChosenType(controller(), chosen))
+                : ManaCost.Zero,
+            canActivateCheck: () =>
+                !land.IsTapped
+                && controller().ManaPool.CanPay(TapAdditionalCost),
+            additionalCostPayer: ManaAbilityCosts.PayMana(TapAdditionalCost));
 
     /// <summary>
     /// Counts the creatures <paramref name="player"/> controls that have
@@ -201,6 +226,6 @@ public static class ThreeTreeCityFactory
     public static CardSubtype? GetChosenType(Land threeTreeCity)
     {
         ArgumentNullException.ThrowIfNull(threeTreeCity);
-        return _chosenType.TryGetValue(threeTreeCity, out var box) ? box.Value : null;
+        return _chosenType.TryGetValue(threeTreeCity, out var box) ? box.Value : Majik.Core.Effects.CreatureTypes.ChosenSubtypeFor(threeTreeCity);
     }
 }
