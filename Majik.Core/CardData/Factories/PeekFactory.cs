@@ -1,3 +1,4 @@
+using Majik.Core.Events;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Game;
@@ -19,9 +20,10 @@ namespace Majik.Core.CardData.Factories;
 /// player's hand" half inspects the target's hand without moving any card or
 /// changing its visibility to the rest of the table — same posture as
 /// <see cref="UrzasBaubleFactory"/>'s look-at-hand. It is deliberately NOT a
-/// public reveal (CR 701.16 / <see cref="Majik.Core.Events.CardRevealedEvent"/>):
-/// "look at" is private to the spell's controller, so we do not publish a
-/// reveal event. The cantrip then draws one card for the caster.
+/// public reveal (CR 701.20): "look at" is private to the spell's controller,
+/// so each card is published through <see cref="Majik.Core.Events.LookAt"/> as a
+/// <see cref="Majik.Core.Events.CardRevealedEvent"/> naming the caster as its
+/// only viewer (#4391). The cantrip then draws one card for the caster.
 ///
 /// ## Implemented (v1)
 /// - Instant shape, mana cost {U}.
@@ -43,13 +45,6 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Self-target</b>: "target player" may be the caster (CR 115.3); the
 ///   look-at-own-hand is legal and the cantrip still draws.
 ///
-/// ## Deferred (v1 gaps)
-/// - <b>Hidden-information surfacing to the controller's UI</b>: the look-at
-///   half does not publish a private "you see the target's hand" delta —
-///   the engine has no audience-scoped reveal channel yet
-///   (<see cref="Majik.Core.Events.CardRevealedEvent"/> is a PUBLIC reveal,
-///   wrong for "look at"). When a controller-scoped inspection event lands
-///   this factory can opt in without changing the rules-visible outcome.
 /// </summary>
 [CardName("Peek")]
 public static class PeekFactory
@@ -121,7 +116,9 @@ public static class PeekFactory
                         // published. Same information-only posture as
                         // Urza's Bauble's look-at-hand. The snapshot
                         // materialises the "look" without mutation.
-                        _ = target.Zones.Hand.GetCards().ToList();
+                        // CR 401.7 — the caster alone is told each card (#4391).
+                        LookAt.Hand(EventBusRegistry.Get(caster) ?? EventBusRegistry.Get(target),
+                            caster, target, CardName);
 
                         // "Draw a card." (CR 121.1) Simple top-of-library
                         // draw for the caster. Empty library flags the
