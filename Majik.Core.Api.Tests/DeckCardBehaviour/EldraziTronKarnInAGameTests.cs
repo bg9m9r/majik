@@ -6,6 +6,7 @@ using Majik.Core.Api.Tests.DeckValidation;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
 
@@ -233,7 +234,7 @@ public sealed class EldraziTronKarnInAGameTests
         t.Alice.Zones.Sideboard.Count.Should().Be(2);
     }
 
-    [Fact(Skip = "#4372 Karn, the Great Creator's -2 reaches only the sideboard, not a face-up artifact card in exile")]
+    [Fact]
     [Validates("Karn, the Great Creator", 3)]
     public async Task Karn_MinusTwo_AFaceUpArtifactCardInExile_CanBeChosen()
     {
@@ -247,6 +248,43 @@ public sealed class EldraziTronKarnInAGameTests
         t.Problems.Should().BeEmpty();
         stone.Zone.Should().Be(ZoneType.Hand, "CR 400.11b: a face-up artifact card the controller owns in exile");
         karn.Loyalty.Should().Be(3);
+    }
+
+    [Fact]
+    [Validates("Karn, the Great Creator", 3)]
+    public async Task Karn_MinusTwo_OffersTheSideboardAndFaceUpExileTogether_AndOnlyArtifactCardsTheControllerOwnsFaceUp()
+    {
+        var t = LiveTable.Create(
+            new Seat(Battlefield: ["Karn, the Great Creator"], Graveyard: ["Mind Stone", "Dismember", "Pithing Needle"]),
+            new Seat(Graveyard: ["Expedition Map"]));
+        Sideboard(t, "Wurmcoil Engine");
+        var karn = (Planeswalker)t.In(t.Alice, ZoneType.Battlefield, "Karn, the Great Creator");
+        var stone = Exile(t, t.Alice, "Mind Stone");
+        var dismember = Exile(t, t.Alice, "Dismember");
+        var needle = Exile(t, t.Alice, "Pithing Needle");
+        ((Card)needle).MarkExiledFaceDown([]);
+        var map = Exile(t, t.Bob, "Expedition Map");
+        var wurmcoil = t.In(t.Alice, ZoneType.Sideboard, "Wurmcoil Engine");
+        t.PreferTargets.Add(stone.InstanceId);
+        t.PreferNames.Add("Mind Stone");
+        await t.RunAsync(t.InMain(() => Loyalty(karn, -2)));
+        t.Problems.Should().BeEmpty();
+        var offered = t.Prompts.Where(p => p.PlayerId == t.Alice.Id && p.ChoiceOptions is { Count: > 0 }).SelectMany(p => p.ChoiceOptions!).Select(o => o.Label).ToList();
+        offered.Should().BeEquivalentTo(["Wurmcoil Engine", "Mind Stone"], "the sideboard and a face-up exiled artifact card are one list; an instant, a face-down card and the opponent's exile are not eligible");
+        stone.Zone.Should().Be(ZoneType.Hand, "her pick");
+        wurmcoil.Zone.Should().Be(ZoneType.Sideboard);
+        dismember.Zone.Should().Be(ZoneType.Exile);
+        needle.Zone.Should().Be(ZoneType.Exile);
+        map.Zone.Should().Be(ZoneType.Exile);
+    }
+
+    private static ICard Exile(LiveTable t, Player owner, string name)
+    {
+        var card = t.In(owner, ZoneType.Graveyard, name);
+        owner.Zones.Graveyard.RemoveCard(card);
+        owner.Zones.Exile.AddCard(card);
+        card.SetZone(ZoneType.Exile);
+        return card;
     }
 
     [Fact]

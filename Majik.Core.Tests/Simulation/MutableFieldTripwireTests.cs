@@ -90,6 +90,7 @@ public sealed class MutableFieldTripwireTests
             "MadnessCastX",                         // COPIED (MadnessCastX = src.MadnessCastX — madness {X} pay-time stamp)
             "PendingDelveExiledCount",              // COPIED (PendingDelveExiledCount = src.PendingDelveExiledCount)
             "ReturnToHandOnResolution",             // COPIED (ReturnToHandOnResolution = src.ReturnToHandOnResolution)
+            "ExileOnResolution",                    // COPIED (ExileOnResolution = src.ExileOnResolution)
             "ShuffleIntoLibraryOnResolution",       // COPIED (ShuffleIntoLibraryOnResolution = src.ShuffleIntoLibraryOnResolution)
             "SelfManagesEntersWithCounters",        // COPIED (SelfManagesEntersWithCounters = src.SelfManagesEntersWithCounters — factory self-manages X counters)
             "RuntimeEscapeCost",                    // COPIED (immutable value-object ref)
