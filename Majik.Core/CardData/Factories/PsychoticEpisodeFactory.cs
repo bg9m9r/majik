@@ -105,7 +105,7 @@ public static class PsychoticEpisodeFactory
                 {
                     new Effect(
                         "Psychotic Episode: reveal hand + top of library → controller picks → bottom of library",
-                        () => Resolve(raw, chooserAgent, eventBus)),
+                        ctx => ResolveAsync(raw, chooserAgent is { } supplied && ctx.Agent is null ? ctx with { Agent = supplied } : ctx, null, eventBus)),
                 };
             });
     }
@@ -114,10 +114,11 @@ public static class PsychoticEpisodeFactory
     /// Shared resolution body (used by both the factory
     /// <see cref="BuildSpellDefinition"/> and the prod
     /// <see cref="RevealHandTopBottomChosenTemplate"/>). The
-    /// <paramref name="chooserAgent"/> is the SPELL CONTROLLER's agent — the
-    /// cross-player choice over the target player's revealed cards.
+    /// chooser is the SPELL CONTROLLER (<see cref="ResolutionContext.Controller"/>):
+    /// the cross-player choice over the target player's revealed cards, asked
+    /// of the controller's seat (#3795).
     /// </summary>
-    internal static void Resolve(object? target, IPlayerAgent? chooserAgent, IEventBus? eventBus)
+    internal static async ValueTask ResolveAsync(object? target, ResolutionContext ctx, Player? chooser, IEventBus? eventBus)
     {
         // CR 608.2b — a single illegal target → the spell does nothing.
         if (target is not Player victim) return;
@@ -140,26 +141,12 @@ public static class PsychoticEpisodeFactory
         if (candidates.Count == 0) return;
 
         // CR 608.2g — "you" = the spell's CONTROLLER (the target player's
-        // opponent), so the choice runs through the CONTROLLER's agent, not
-        // the target player's. Deterministic first-revealed fallback when no
-        // agent is supplied (hand-order, then the library top).
-        ICard? pick = candidates[0];
-        if (chooserAgent != null)
-        {
-            var chosen = chooserAgent
-                .ChooseFromHandAsync(victim, candidates, BotIntent.HandHate)
-                .GetAwaiter().GetResult();
-            // Guard a misbehaving agent: the pick must be one of the revealed
-            // cards still owned by the target and still in hand or on top of
-            // library.
-            if (chosen != null
-                && candidates.Contains(chosen)
-                && ReferenceEquals(chosen.Owner, victim)
-                && (chosen.Zone == ZoneType.Hand || chosen.Zone == ZoneType.Library))
-            {
-                pick = chosen;
-            }
-        }
+        // opponent): the controller's seat is shown every revealed card and
+        // chooses one (the shared hand choice; a pick outside them takes the
+        // first, hand order then the library top).
+        var pick = await RevealAndChoose.ChooseAmongRevealedAsync(ctx, chooser ?? ctx.Controller, candidates, candidates,
+            optional: false, $"{CardName}: choose a revealed card to put on the bottom of its owner's library").ConfigureAwait(false);
+        if (pick is null) return;
 
         // CR 701.21 — "That player puts the chosen card on the bottom of their
         // library." Pull it from wherever it was revealed (hand or library

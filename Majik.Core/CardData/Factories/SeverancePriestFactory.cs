@@ -37,6 +37,11 @@ namespace Majik.Core.CardData.Factories;
 /// <c>AbilityDefinition</c> schema doesn't express exile / token-mint closures
 /// (same posture as Tidehollow Sculler / Brain Maggot).
 ///
+/// #3795 — the caster's choice is asked: the controller's seat is shown the
+/// revealed hand and picks the card (<see cref="RevealAndChoose.ChooseFromHandAsync"/>).
+/// Notes below that say v1 takes the first card, or that the caster-choice prompt
+/// is deferred, describe the earlier behaviour.
+///
 /// ## Implemented (v1)
 /// - 3/3 Creature — Djinn Cleric at {W}{B}{G} with Deathtouch (CR 702.2),
 ///   from the JSON <c>keywords</c> array.
@@ -113,7 +118,7 @@ public static class SeverancePriestFactory
 
         var etbEffect = new Effect(
             $"{CardName}: target opponent reveals hand; exile a nonland card",
-            () =>
+            async ctx =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -129,19 +134,27 @@ public static class SeverancePriestFactory
                 // transition. The engine's hand state is already observable;
                 // the outer event bus / UI surfaces the public reveal.
 
-                // v1 deterministic pick — first nonland card in the target's
-                // hand. Agent-driven caster-choice deferred (same posture as
-                // Tidehollow Sculler / Brain Maggot / Grief).
-                var pick = targetOpponent.Zones.Hand.GetCards()
-                    .FirstOrDefault(c => !c.HasType(CardType.Land));
+                // CR 701.20 — the hand is revealed while the controller
+                // chooses. #3795 — "You may choose a nonland card" (CR 608.2d), asked
+                // through the shared hand choice.
+                using var revealed = Majik.Core.CardData.SpellTemplates.Templates.Bespoke.RevealHelper
+                    .RevealHand(ResolvingGame.EventBus(ctx, null), targetOpponent, CardName);
+                var pick = await RevealAndChoose.ChooseFromHandAsync(ctx, card.Controller ?? owner, targetOpponent,
+                    c => !c.HasType(CardType.Land), optional: true, $"{CardName}: choose a nonland card to exile").ConfigureAwait(false);
 
-                if (pick == null) return; // empty / land-only hand → no exile.
+                if (pick == null) return; // declined, or an empty / land-only hand → no exile.
 
-                // CR 701.21 — exile from hand. Routed through the target's
-                // own zones (the card's owner is the target opponent).
-                targetOpponent.Zones.Hand.RemoveCard(pick);
-                targetOpponent.Zones.Exile.AddCard(pick);
-                pick.SetZone(ZoneType.Exile);
+                // CR 701.21 — exile from hand, through the zone service.
+                if (ResolvingGame.Zones(ctx, null) is { } zones)
+                {
+                    zones.MoveCard(pick, ZoneType.Hand, ZoneType.Exile);
+                }
+                else
+                {
+                    targetOpponent.Zones.Hand.RemoveCard(pick);
+                    targetOpponent.Zones.Exile.AddCard(pick);
+                    pick.SetZone(ZoneType.Exile);
+                }
 
                 exiled = pick;
                 exiledOwner = targetOpponent;
