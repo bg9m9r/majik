@@ -456,7 +456,7 @@ Ragavan, Nimble Pilferer	1	Triggered	present	triggered ability	Whenever Ragavan 
 Ragavan, Nimble Pilferer	2	Keyword:Dash	absent	Dash: a player seat is never offered this way to cast	Dash {1}{R}
 Ral, Monsoon Mage	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
 Ranger-Captain of Eos	1	Triggered	present	triggered ability	When this creature enters, you may search your library for a creature card with mana value 1 or less, reveal it, put it into your hand, then shuffle.
-Ranger-Captain of Eos	2	Activated	absent	activated: resolved with no change	Sacrifice this creature: Your opponents can't cast noncreature spells this turn.
+Ranger-Captain of Eos	2	Activated	present	activated: resolved and changed the game	Sacrifice this creature: Your opponents can't cast noncreature spells this turn.
 Ratchet Bomb	1	Activated	present	activated: resolved and changed the game	{T}: Put a charge counter on this artifact.
 Ratchet Bomb	2	Activated	cannot tell	activated: not offered after an earlier ability of it was activated (it was tapped, sacrificed or exiled)	{T}, Sacrifice this artifact: Destroy each nonland permanent with mana value equal to the number of charge counters on this artifact.
 Raucous Theater	1	Static	present	entered tapped	This land enters tapped.

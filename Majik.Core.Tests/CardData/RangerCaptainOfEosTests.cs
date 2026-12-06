@@ -221,6 +221,25 @@ public class RangerCaptainOfEosTests : IDisposable
     }
 
     [Fact]
+    public void TurnEnd_LiftsOnlyItsOwnRestriction_NotALongerOneOnTheSamePlayer()
+    {
+        // CR 611.2b — Hope of Ghirapur's restriction on Bob lasts until its controller's next turn; the
+        // end of this turn ends Ranger-Captain's "this turn" restriction and leaves Hope's.
+        var bus = new EventBus();
+        var rc = RangerCaptainOfEosFactory.Create(_alice, eventBus: bus, triggers: null);
+        _alice.Zones.Battlefield.AddCard(rc);
+        rc.SetZone(ZoneType.Battlefield);
+        CastingRestrictions.AddNoncreatureSpellRestrictionForTurn(_bob); // Hope's, until Alice's next turn
+
+        ContextResolve.Resolve(rc.Abilities.OfType<ActivatedAbility>().First(), _alice, _alice, _bob);
+        bus.Publish(new TurnEndedEvent(_alice, 1));
+        CastingRestrictions.CannotCastNoncreatureSpell(_bob).Should().BeTrue("Hope's restriction outlives the turn");
+
+        CastingRestrictions.RemoveNoncreatureSpellRestriction(_bob); // Alice's next turn begins
+        CastingRestrictions.CannotCastNoncreatureSpell(_bob).Should().BeFalse();
+    }
+
+    [Fact]
     public void CastingRestrictions_AddAndClear_NoncreatureForTurn_Toggles()
     {
         CastingRestrictions.CannotCastNoncreatureSpell(_bob).Should().BeFalse();

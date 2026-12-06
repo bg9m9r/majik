@@ -288,6 +288,9 @@ public sealed partial class ManaPaymentResolver
 
     internal static bool CouldActivate(IManaAbility ability)
     {
+        // CR 605.1a, 602.5 — a mana ability a static says can't be activated is not a source,
+        // whatever it costs: this branch skips CanActivate, so it asks the restriction itself.
+        if (Majik.Core.Rules.ActivatedAbilityRestrictions.IsManaAbilityRestricted(ability)) return false;
         if (ability.ExtraCost?.Mana is not null)
             return ability.Source is not Permanent p || (!p.IsTapped && p.Zone == Zones.ZoneType.Battlefield);
         try { return ability.CanActivate(); }
