@@ -83,13 +83,9 @@ public sealed class Cr613ControlAndZonesInAGameTests
             () => { battlefield = Look.At(t, inHand); return null; }));
 
         t.Problems.Should().BeEmpty();
-        // Today a deck-built Tarmogoyf is 0/1 everywhere (#4432, in flight).
-        ExpectedFailure.Because(LayerIssues.CdaInAllZones, () =>
-        {
-            (battlefield!.Power, battlefield.Toughness).Should().Be((4, 5));
-            (hand!.Power, hand.Toughness).Should().Be((4, 5), "a CDA works in every zone (CR 604.3)");
-            (graveyard!.Power, graveyard.Toughness).Should().Be((4, 5), "it counts itself in the graveyard (Tarmogoyf ruling)");
-        });
+        (battlefield!.Power, battlefield.Toughness).Should().Be((4, 5));
+        (hand!.Power, hand.Toughness).Should().Be((4, 5), "a CDA works in every zone (CR 604.3)");
+        (graveyard!.Power, graveyard.Toughness).Should().Be((4, 5), "it counts itself in the graveyard (Tarmogoyf ruling)");
     }
 
     // ---- Row 13: a characteristic-changing effect outside the battlefield (CR 604.3, 613.1d) ----
@@ -142,7 +138,7 @@ public sealed class Cr613ControlAndZonesInAGameTests
         land.Should().NotBeNull("the back face was played as a land");
         land!.Name.Should().Be("Soporific Springs");
         land.Types.Should().BeEquivalentTo(["Land"]);
-        land.ManaValue.Should().Be(0, "the back face has no mana cost (CR 712.8e)");
+        land.ManaValue.Should().Be(0, "a modal DFC with its back face up has only the back face's characteristics, and the back face has no mana cost (CR 712.8d; the front-face mana value of 712.8e is for transforming DFCs)");
         (land.Colors ?? []).Should().BeEmpty();
     }
 
@@ -163,6 +159,8 @@ public sealed class Cr613ControlAndZonesInAGameTests
             () => { uncrewed = Look.At(t, copter); creature = copter.IsEffectivelyCreature(); return null; }));
 
         t.Problems.Should().BeEmpty();
+        uncrewed.Should().NotBeNull("the Copter was cast and resolved");
+        copter.Zone.Should().Be(ZoneType.Battlefield);
         ExpectedFailure.Because(LayerIssues.UncrewedVehicleIsACreature, () =>
         {
             uncrewed!.Types.Should().BeEquivalentTo(["Artifact"]);

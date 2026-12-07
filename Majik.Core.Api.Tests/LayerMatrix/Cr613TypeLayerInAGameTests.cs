@@ -175,6 +175,7 @@ public sealed class Cr613TypeLayerInAGameTests
 
         t.Problems.Should().BeEmpty();
         magus.Zone.Should().Be(ZoneType.Battlefield);
+        underBoth.Should().NotBeNull("the read step ran");
         ExpectedFailure.Because(LayerIssues.MagusAndLeylineNotWired, () =>
             underBoth!.Subtypes.Should().BeEquivalentTo(["Mountain"], "CR 613.6: subtype effects apply before ability removal, in either order"));
     }

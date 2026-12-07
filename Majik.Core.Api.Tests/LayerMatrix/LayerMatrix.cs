@@ -27,9 +27,13 @@ internal static class ExpectedFailure
         {
             ruleAnswer();
         }
-        catch (Exception)
+        catch (XunitException)
         {
-            return; // still wrong today, as recorded in #issue
+            // An assertion failed: still wrong today, as recorded in #issue. Only
+            // assertion failures count; anything else (a null snapshot because a
+            // setup step never ran, a bad cast) escapes and fails the test, so a
+            // marker cannot pass vacuously.
+            return;
         }
         throw new XunitException(
             $"Expected failure bg9m9r/majik#{issue} now passes: remove the ExpectedFailure marker from this test " +
@@ -42,8 +46,6 @@ internal static class LayerIssues
 {
     /// <summary>Deck-built Magus of the Moon / Leyline of the Guildpact wire no effect (not migrated to the build context).</summary>
     public const int MagusAndLeylineNotWired = 3654;
-    /// <summary>Tarmogoyf's CDA works only on the battlefield (CR 604.3).</summary>
-    public const int CdaInAllZones = 4432;
     /// <summary>Dress Down does nothing in a real game.</summary>
     public const int DressDownDoesNothing = 3773;
     /// <summary>Triggered abilities granted by a static ability never fire (Kataki).</summary>

@@ -72,6 +72,8 @@ public sealed class Cr613PowerToughnessInAGameTests
         }, maxTurns: 3);
 
         t.Problems.Should().BeEmpty();
+        turn1.Should().NotBeNull("the first animation and Steel Overseer resolved");
+        turn3.Should().NotBeNull("Inkmoth was animated again on Alice's next turn");
         between!.Types.Should().NotContain("Creature");
         // Today Steel Overseer does not see animated Inkmoth as an artifact creature (class read, #4317).
         ExpectedFailure.Because(LayerIssues.CreatureByClass, () =>

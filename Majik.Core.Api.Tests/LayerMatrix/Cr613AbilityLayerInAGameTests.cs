@@ -67,12 +67,12 @@ public sealed class Cr613AbilityLayerInAGameTests
             () => { goyfZone = goyf.Zone; if (goyfZone == ZoneType.Battlefield) after = Look.At(t, goyf); return null; }));
 
         t.Problems.Should().BeEmpty();
-        // Today Tarmogoyf is 0/1 in a real game with or without Dress Down (#4432),
-        // so the 0/1 after Dress Down holds for the wrong reason until #4432 and #3773 land.
-        ExpectedFailure.Because(LayerIssues.CdaInAllZones, () =>
-            (before!.Power, before.Toughness).Should().Be((2, 3), "instant and land in the graveyard"));
+        (before!.Power, before.Toughness).Should().Be((2, 3), "instant and land in the graveyard");
         goyfZone.Should().Be(ZoneType.Battlefield, "a 0/1 survives");
-        (after!.Power, after.Toughness).Should().Be((0, 1));
+        after.Should().NotBeNull();
+        // Today Dress Down does nothing in a real game (#3773): Tarmogoyf keeps its CDA and is 2/3.
+        ExpectedFailure.Because(LayerIssues.DressDownDoesNothing, () =>
+            (after!.Power, after.Toughness).Should().Be((0, 1), "the CDA is lost in layer 6, so nothing sets 7a (CR 604.3, 613.1f)"));
     }
 
     /// <summary>Death's Shadow's "gets -X/-X" is a static ability (layer 7c), not a
@@ -106,20 +106,23 @@ public sealed class Cr613AbilityLayerInAGameTests
     public async Task Rule613_4c_DressDown_CountersStillApply()
     {
         var t = LiveTable.Create(
-            new Seat(Hand: ["Thalia's Lieutenant", "Dress Down"], Battlefield: ["Champion of the Parish", "Plains", "Plains", "Island", "Island"]),
+            new Seat(Hand: ["Thalia's Lieutenant", "Dress Down"], Battlefield: ["Champion of the Parish", "Ornithopter", "Plains", "Plains", "Island", "Island"]),
             new Seat());
         var lieutenant = t.In(t.Alice, ZoneType.Hand, "Thalia's Lieutenant");
         var dress = t.In(t.Alice, ZoneType.Hand, "Dress Down");
         var champion = t.In(t.Alice, ZoneType.Battlefield, "Champion of the Parish");
-        CardSnapshotDto? before = null, after = null;
+        var thopter = t.In(t.Alice, ZoneType.Battlefield, "Ornithopter");
+        CardSnapshotDto? before = null, after = null, control = null;
         await t.RunAsync(Look.InMain(t,
             () => LiveTable.Cast(lieutenant),
             () => { before = Look.At(t, champion); return LiveTable.Cast(dress); },
-            () => { after = Look.At(t, champion); return null; }));
+            () => { after = Look.At(t, champion); control = Look.At(t, thopter); return null; }));
 
         t.Problems.Should().BeEmpty();
         (before!.Power, before.Toughness).Should().Be((3, 3), "two +1/+1 counters");
         (after!.Power, after.Toughness).Should().Be((3, 3), "counters are not abilities");
+        // The 3/3 proves little while Dress Down does nothing (#3773); the control shows when it works.
+        ExpectedFailure.Because(LayerIssues.DressDownDoesNothing, () => Keywords(control!).Should().NotContain("Flying"));
     }
 
     // ---- Row 4 (nearest equivalent of Humility + Opalescence): timestamp order in layer 6 (CR 613.7) ----
@@ -158,18 +161,21 @@ public sealed class Cr613AbilityLayerInAGameTests
     public async Task Rule613_7_InkmothAnimatedAfterDressDown_KeepsFlyingAndInfect()
     {
         var t = LiveTable.Create(
-            new Seat(Hand: ["Dress Down"], Battlefield: ["Inkmoth Nexus", "Wastes", "Island", "Island"]),
+            new Seat(Hand: ["Dress Down"], Battlefield: ["Inkmoth Nexus", "Ornithopter", "Wastes", "Island", "Island"]),
             new Seat());
         var dress = t.In(t.Alice, ZoneType.Hand, "Dress Down");
         var inkmoth = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Inkmoth Nexus");
+        var thopter = t.In(t.Alice, ZoneType.Battlefield, "Ornithopter");
         var animate = inkmoth.Abilities.OfType<ActivatedAbility>().First(a => a is not IManaAbility);
-        CardSnapshotDto? after = null;
+        CardSnapshotDto? after = null, control = null;
         await t.RunAsync(Look.InMain(t,
             () => LiveTable.Cast(dress),
             () => new ActivateAbilityCommand(inkmoth.InstanceId, animate.Id),
-            () => { after = Look.At(t, inkmoth); return null; }));
+            () => { after = Look.At(t, inkmoth); control = Look.At(t, thopter); return null; }));
 
         t.Problems.Should().BeEmpty();
+        // The keywords below prove little while Dress Down does nothing (#3773); the control shows when it works.
+        ExpectedFailure.Because(LayerIssues.DressDownDoesNothing, () => Keywords(control!).Should().NotContain("Flying"));
         after!.Types.Should().Contain("Creature");
         (after.Power, after.Toughness).Should().Be((1, 1));
         Keywords(after).Should().Contain(["Flying", "Infect"], "the animation is later than Dress Down (CR 613.7)");
@@ -291,6 +297,7 @@ public sealed class Cr613AbilityLayerInAGameTests
         await t.RunAsync(_ => null, maxTurns: 3);
 
         t.Problems.Should().BeEmpty();
+        t.BobHadATurn.Should().BeTrue("the game reached Alice's next upkeep");
         ExpectedFailure.Because(LayerIssues.GrantedTriggersNeverFire, () =>
             oven.Zone.Should().Be(ZoneType.Graveyard, "the granted trigger asked for {1} Alice could not pay"));
     }

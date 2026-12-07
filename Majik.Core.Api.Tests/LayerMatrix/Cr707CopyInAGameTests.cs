@@ -67,6 +67,8 @@ public sealed class Cr707CopyInAGameTests
             () => { zone = metamorph.Zone; if (zone == ZoneType.Battlefield) copy = Look.At(t, metamorph); return null; }));
 
         t.Problems.Should().BeEmpty();
+        zone.Should().NotBe(ZoneType.Library, "the read step ran");
+        metamorph.Zone.Should().NotBe(ZoneType.Hand, "the Metamorph was cast");
         // Today the Metamorph stays a 0/0 creature and dies.
         ExpectedFailure.Because(LayerIssues.CopyExceptions, () =>
         {
