@@ -187,7 +187,6 @@ set-after-add	CardData/Factories/ArchonOfCrueltyFactory.cs	1
 set-after-add	CardData/Factories/ArclightPhoenixFactory.cs	1
 set-after-add	CardData/Factories/ArmillarySphereFactory.cs	1
 set-after-add	CardData/Factories/ArtistsTalentFactory.cs	1
-set-after-add	CardData/Factories/AssassinsTrophyFactory.cs	1
 set-after-add	CardData/Factories/AtarkasCommandFactory.cs	1
 set-after-add	CardData/Factories/AuraOfSilenceFactory.cs	1
 set-after-add	CardData/Factories/BalefulMasteryFactory.cs	1
@@ -225,7 +224,6 @@ set-after-add	CardData/Factories/ChordOfCallingFactory.cs	1
 set-after-add	CardData/Factories/ChromaticSphereFactory.cs	1
 set-after-add	CardData/Factories/ChromaticStarFactory.cs	1
 set-after-add	CardData/Factories/CindervinesFactory.cs	1
-set-after-add	CardData/Factories/CleansingWildfireFactory.cs	1
 set-after-add	CardData/Factories/CloudshiftFactory.cs	2
 set-after-add	CardData/Factories/CodexShredderFactory.cs	1
 set-after-add	CardData/Factories/CoercionFactory.cs	1
@@ -347,7 +345,6 @@ set-after-add	CardData/Factories/LotusBloomFactory.cs	1
 set-after-add	CardData/Factories/LotusPetalFactory.cs	1
 set-after-add	CardData/Factories/MaestrosTheaterFactory.cs	1
 set-after-add	CardData/Factories/MagmaticChannelerFactory.cs	1
-set-after-add	CardData/Factories/MagmaticHellkiteFactory.cs	1
 set-after-add	CardData/Factories/MarchOfOtherworldlyLightFactory.cs	1
 set-after-add	CardData/Factories/MarchOfRecklessJoyFactory.cs	1
 set-after-add	CardData/Factories/MaskOfMemoryFactory.cs	1
@@ -380,7 +377,6 @@ set-after-add	CardData/Factories/OldGrowthTrollFactory.cs	1
 set-after-add	CardData/Factories/OmenOfTheSeaFactory.cs	1
 set-after-add	CardData/Factories/OriginSpellbombFactory.cs	1
 set-after-add	CardData/Factories/OtherworldlyJourneyFactory.cs	2
-set-after-add	CardData/Factories/PathToExileFactory.cs	1
 set-after-add	CardData/Factories/PelakkaPredationFactory.cs	1
 set-after-add	CardData/Factories/PerniciousDeedFactory.cs	2
 set-after-add	CardData/Factories/PersistCardFactory.cs	1
@@ -456,7 +452,6 @@ set-after-add	CardData/Factories/StripMineFactory.cs	1
 set-after-add	CardData/Factories/StromkirkOccultistFactory.cs	1
 set-after-add	CardData/Factories/SunTitanFactory.cs	1
 set-after-add	CardData/Factories/SunbeamSpellbombFactory.cs	1
-set-after-add	CardData/Factories/SunderingEruptionFactory.cs	1
 set-after-add	CardData/Factories/SungoldSentinelFactory.cs	1
 set-after-add	CardData/Factories/SurgicalExtractionFactory.cs	1
 set-after-add	CardData/Factories/SwordOfFeastAndFamineFactory.cs	1
@@ -522,7 +517,7 @@ set-after-add	CardData/Factories/WrennAndRealmbreakerFactory.cs	1
 set-after-add	CardData/Factories/WrennAndSevenFactory.cs	1
 set-after-add	CardData/Factories/WrennsResolveFactory.cs	1
 set-after-add	CardData/Factories/YorionSkyNomadFactory.cs	2
-set-after-add	CardData/LandActivatedAbilityBinder.cs	3
+set-after-add	CardData/LandActivatedAbilityBinder.cs	1
 set-after-add	CardData/OracleLandActivatedAbilityBinder.cs	3
 set-after-add	CardData/OracleLoyaltyAbilityBinder.cs	1
 set-after-add	CardData/OracleSpellBinder.cs	2

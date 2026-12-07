@@ -11,6 +11,7 @@ using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 using Planeswalker = Majik.Core.Cards.Planeswalker;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Combat;
 
@@ -20,31 +21,24 @@ namespace Majik.Core.Tests.Combat;
 /// </summary>
 public class PlaneswalkerCombatTests
 {
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-    private readonly StateBasedActions _sba;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public PlaneswalkerCombatTests()
-    {
-        _zones = new ZoneService(_bus);
-        _sba = new StateBasedActions(_bus, _zones);
-    }
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private ZoneService _zones => _game.Services.Zones;
+    private StateBasedActions _sba => _game.Services.StateBasedActions;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public async Task AttackPlaneswalker_UnblockedAttacker_RemovesLoyalty()
     {
         var pw = new Planeswalker("Jace", "2UU", startingLoyalty: 4) { Owner = _bob, Controller = _bob };
-        pw.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(pw);
+        _game.Place(_bob, pw);
 
         var bear = NewCreature("Bear", 2, 2, _alice);
-        bear.SetZone(ZoneType.Battlefield);
         bear.HasSummoningSickness = false;
-        _alice.Zones.Battlefield.AddCard(bear);
+        _game.Place(_alice, bear);
 
-        var flow = new CombatFlow(_bus, _sba);
+        var flow = _game.Services.Combat;
         var atk = new ScriptedAgent();
         atk.QueueAttackers(new CombatPlan(new[]
         {
@@ -54,7 +48,7 @@ public class PlaneswalkerCombatTests
         blk.QueueBlockers(BlockPlan.None);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
+            1, StepStateType.DeclareAttackers, _game.Services.Stack);
 
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
             new[] { bear }, ctx);
@@ -67,16 +61,13 @@ public class PlaneswalkerCombatTests
     public async Task AttackPlaneswalker_LethalDamage_PutsItInGraveyard()
     {
         var pw = new Planeswalker("Jace", "2UU", startingLoyalty: 3) { Owner = _bob, Controller = _bob };
-        _bob.Zones.Battlefield.AddCard(pw);
-        pw.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(pw);
+        _game.Place(_bob, pw);
 
         var giant = NewCreature("Giant", 5, 5, _alice);
-        giant.SetZone(ZoneType.Battlefield);
         giant.HasSummoningSickness = false;
-        _alice.Zones.Battlefield.AddCard(giant);
+        _game.Place(_alice, giant);
 
-        var flow = new CombatFlow(_bus, _sba);
+        var flow = _game.Services.Combat;
         var atk = new ScriptedAgent();
         atk.QueueAttackers(new CombatPlan(new[]
         {
@@ -86,7 +77,7 @@ public class PlaneswalkerCombatTests
         blk.QueueBlockers(BlockPlan.None);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
+            1, StepStateType.DeclareAttackers, _game.Services.Stack);
 
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
             new[] { giant }, ctx);

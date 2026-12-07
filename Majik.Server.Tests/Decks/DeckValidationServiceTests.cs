@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Majik.Core.CardData;
+using Majik.Core.Rules;
 using Majik.Server.Decks;
 using Xunit;
 
@@ -32,6 +33,7 @@ public class DeckValidationServiceTests
         {
             Cards[name] = new CardEntity
             {
+                Legalities = new Dictionary<string, string> { ["modern"] = "legal" },
                 Name = name,
                 ScryfallId = Guid.NewGuid().ToString(),
                 ManaCost = "",
@@ -87,6 +89,22 @@ public class DeckValidationServiceTests
 
         result.IsValid.Should().BeFalse();
         result.Errors.Should().ContainSingle(e => e.StartsWith("not playable: Utopia Sprawl", StringComparison.Ordinal) && e.Contains("#4191"));
+    }
+
+    /// <summary>#4677 — the server checks a deck against a format's legality,
+    /// Modern unless it is told another.</summary>
+    [Fact]
+    public void Validate_ACardBannedInModern_IsRefusedThere_AndAcceptedInLegacy()
+    {
+        var deck = DeckOf(new List<DeckCardEntry>
+        {
+            new() { Name = "Forest", Count = 56 },
+            new() { Name = "Malevolent Rumble", Count = 4 },
+        });
+        var svc = new DeckValidationService(new EmbeddedCardRepository());
+
+        svc.Validate(deck).Errors.Should().Equal("Malevolent Rumble: banned in Modern");
+        svc.Validate(deck, GameFormat.Legacy).IsValid.Should().BeTrue();
     }
 
     [Fact]

@@ -126,6 +126,8 @@ internal sealed class SimRebinder
         typeof(System.Text.RegularExpressions.Regex),
         typeof(StringComparer),
         typeof(System.Globalization.CultureInfo),
+        // A card's legality per format (CardEntity.Legalities), shared by the pool.
+        typeof(System.Collections.Frozen.FrozenDictionary<string, string>),
     ];
 
     /// <summary>The treatment of <paramref name="t"/> (cached).</summary>

@@ -51,7 +51,6 @@ public class RestorationOfEiganjoSagaTests
             Colors = "W",
             ColorIdentity = "W",
             Keywords = "",
-            Legalities = "",
         };
 
     [Fact]

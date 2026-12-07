@@ -91,6 +91,7 @@ public class AssassinsTrophyTests
         // Bob has a Mountain in his library.
         var mountain = _game.Game.CreateCard(_bob, "Mountain");
         _game.Place(_bob, mountain, ZoneType.Library);
+        _game.Script(_bob).QueueYesNo(true); // the "may search" (#4705)
 
         // Alice casts Assassin's Trophy targeting Bob's bears.
         await CastAndResolve_AssassinsTrophy(bears);

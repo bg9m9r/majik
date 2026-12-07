@@ -25,19 +25,9 @@ namespace Majik.Core.CardData.Factories;
 ///   "opponent controls" constraint is enforced at resolve time
 ///   (CR 608.2b — if the target's controller is the same as the caster
 ///   at resolution, the spell does nothing).
-/// - <b>Destroyed permanent's controller searches for a basic land</b> —
-///   the controller at the moment of resolution (CR 608.2b
-///   last-known-information) is offered the basic-land tutor via
-///   <see cref="IPlayerAgent.ChooseLibraryPickAsync"/>. The land enters
-///   the battlefield untapped (no tapped qualifier in the oracle text).
-///   v1: deterministic first basic land found when no agent is registered.
-///   CR 701.20a shuffle is wired via
-///   <see cref="Majik.Core.Zones.LibraryShuffle.ShuffleLibrary"/>.
-///
-/// Indestructible (CR 702.12) and regeneration (CR 701.15) are handled
-/// at the destroy site via
-/// <see cref="OracleSpellBinder.MoveToGraveyard(ICard, ZoneMoveReason)"/>
-/// with <see cref="Majik.Core.Zones.ZoneMoveReason.Destroy"/>.
+/// - <b>Its controller may search for a basic land card</b> — destroy
+///   (CR 701.8) and search (CR 701.23) resolve through
+///   <see cref="Majik.Core.Zones.LandSearchRider"/>; the land enters untapped.
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Resolve-time opponent check</b>: if the target's controller has
@@ -73,11 +63,8 @@ public static class AssassinsTrophyFactory
     ///   <item>Confirms the target is still on the battlefield and is
     ///     controlled by an opponent of <paramref name="caster"/>
     ///     (CR 608.2b target-legality / opponent check).</item>
-    ///   <item>Destroys the target via
-    ///     <see cref="OracleSpellBinder.MoveToGraveyard"/> (CR 701.7).</item>
-    ///   <item>Offers the destroyed permanent's controller a basic-land
-    ///     tutor: search for a basic land card and put it onto the
-    ///     battlefield untapped (CR 701.19a).</item>
+    ///   <item>Destroys the target; its controller may search for a basic
+    ///     land card (<see cref="Majik.Core.Zones.LandSearchRider"/>).</item>
     /// </list>
     /// </summary>
     /// <param name="caster">The player casting Assassin's Trophy. Used at
@@ -124,58 +111,14 @@ public static class AssassinsTrophyFactory
                             var targetController = target.Controller ?? target.Owner;
                             if (targetController == caster) return;
 
-                            // CR 701.7 — Destroy. Indestructible (CR 702.12)
-                            // and regeneration (CR 701.15) honoured via
-                            // MoveToGraveyard's Destroy-reason gate.
-                            OracleSpellBinder.MoveToGraveyard(target, Majik.Core.Zones.ZoneMoveReason.Destroy);
-
-                            // Basic-land tutor rider — "its controller searches
-                            // their library for a basic land card, puts it onto
-                            // the battlefield" (CR 701.19a). The land enters
-                            // untapped — no "tapped" qualifier in the oracle text.
-                            if (targetController == null) return;
-                            // Searcher is the destroyed permanent's controller
-                            // (the opponent, guarded != caster above) — bind the
-                            // prompt to THAT player's agent, not ctx.Agent.
-                            var searchCtx = ResolutionContext.For(
-                                targetController,
-                                AgentRegistry.Get(targetController),
-                                ctx.Game, chosenTargets: null, ctx.Ct);
-                            await TutorBasicLandUntappedAsync(targetController, searchCtx)
+                            // CR 701.8 — destroy, then "its controller may search
+                            // their library for a basic land card, put it onto the
+                            // battlefield, then shuffle" (untapped).
+                            await Majik.Core.Zones.LandSearchRider.BasicLandCard
+                                .DestroyThenSearchAsync(ctx, target, CardName)
                                 .ConfigureAwait(false);
                         }),
                 };
             });
-    }
-
-    /// <summary>
-    /// Offer <paramref name="player"/>'s registered agent the basic-land
-    /// tutor. Picks via <see cref="IPlayerAgent.ChooseLibraryPickAsync"/>;
-    /// returning <c>null</c> declines (CR 701.19a — the search effect
-    /// consumes no card if the player can't or doesn't find one). When no
-    /// agent is registered, falls back to first basic candidate
-    /// (deterministic test default — mirrors PathToExileFactory).
-    /// </summary>
-    private static async ValueTask TutorBasicLandUntappedAsync(Player player, ResolutionContext ctx)
-    {
-        var candidates = player.Zones.Library.GetCards()
-            .Where(c => Majik.Core.Cards.BasicLand.Is(c))
-            .ToList();
-
-        // CR 701.19a — prompt agent even on zero candidates so the human
-        // searcher sees the failed search (see LibrarySearch xmldoc).
-        var pick = await Majik.Core.Zones.LibrarySearch.PromptOnlyAsync(
-            ctx, player, candidates, "basic land card").ConfigureAwait(false);
-
-        if (pick != null)
-        {
-            player.Zones.Library.RemoveCard(pick);
-            player.Zones.Battlefield.AddCard(pick);
-            pick.SetZone(ZoneType.Battlefield);
-            pick.SetController(player);
-            // Oracle text: "puts it onto the battlefield" — no "tapped" qualifier.
-        }
-        // CR 701.20a — shuffle whether or not a card was found.
-        Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(player, "assassins-trophy");
     }
 }

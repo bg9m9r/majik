@@ -8,6 +8,7 @@ using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 /// <summary>
 /// Tests for CR 702.93 — Undying keyword, implemented via
@@ -15,16 +16,17 @@ using Creature = Majik.Core.Cards.Creature;
 /// </summary>
 public class UndyingTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Player _alice => _game.Alice;
 
     private Creature MakeWolf()
     {
         var wolf = new Creature("Young Wolf", "G", 1, 1)
         {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield,
+            Owner = _alice, Controller = _alice, 
         };
-        _alice.Zones.Battlefield.AddCard(wolf);
+        _game.Place(_alice, wolf);
         return wolf;
     }
 
@@ -35,9 +37,9 @@ public class UndyingTests
     [Fact]
     public void Undying_CreatureDiesWithNoCounters_ReturnsToBattlefieldWithCounter()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
-        var zones = new ZoneService(_bus);
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones = _game.Services.Zones;
 
         var wolf = MakeWolf();
         wolf.AddAbility(UndyingFactory.Build(wolf));
@@ -67,9 +69,9 @@ public class UndyingTests
     [Fact]
     public void Undying_CreatureDiesWithPlusOneCounter_StaysInGraveyard()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
-        var zones = new ZoneService(_bus);
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones = _game.Services.Zones;
 
         var wolf = MakeWolf();
         wolf.AddAbility(UndyingFactory.Build(wolf));
@@ -96,9 +98,9 @@ public class UndyingTests
     [Fact]
     public void Undying_AfterReturn_SecondDeathDoesNotTrigger()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
-        var zones = new ZoneService(_bus);
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones = _game.Services.Zones;
 
         var wolf = MakeWolf();
         wolf.AddAbility(UndyingFactory.Build(wolf));
