@@ -169,7 +169,9 @@ public static class GameStateCloner
         TurnState? clonedTurnState = null;
         if (liveTurnState != null)
         {
-            clonedTurnState = new TurnState();
+            // Into the copy's own service: its driver and the behaviour that
+            // captured the live tally read this one (one tally per game).
+            clonedTurnState = services.Services.TurnState;
             clonedTurnState.CopyFrom(liveTurnState, cardMap, playerMap);
         }
 

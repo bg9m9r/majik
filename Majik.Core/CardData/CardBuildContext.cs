@@ -59,6 +59,48 @@ public sealed record CardBuildContext(Player Owner, CardEntity? Entity, GameServ
     }
 
     /// <summary>
+    /// The continuous effect of a static ability of <paramref name="card"/>
+    /// (CR 611.3a): made as the card enters the battlefield, with its timestamp
+    /// then (CR 613.7d), and gone as it leaves.
+    /// </summary>
+    public void ContinuousEffectWhileOnBattlefield(Majik.Core.Cards.ICard card, Func<ContinuousEffect> build)
+    {
+        ArgumentNullException.ThrowIfNull(build);
+        var effects = Services.Effects;
+        WhileOnBattlefield(card, () =>
+        {
+            var effect = build();
+            effects.Register(effect);
+            return () => effects.Unregister(effect);
+        });
+    }
+
+    /// <summary>
+    /// A fact about the turn that a card's text asks for ("if you attacked this
+    /// turn"): cleared as every turn starts, whoever's it is (CR 500.1).
+    /// </summary>
+    public TurnFlag FlagForThisTurn()
+    {
+        var flag = new TurnFlag();
+        Services.EventBus.Subscribe<Majik.Core.Events.TurnStartedEvent>(_ => flag.Clear());
+        return flag;
+    }
+
+    /// <summary>
+    /// <see cref="FlagForThisTurn()"/> about the object itself ("activate only
+    /// once each turn", "the first time … each turn"): cleared too as
+    /// <paramref name="card"/> changes zones, where it becomes a new object
+    /// (CR 400.7).
+    /// </summary>
+    public TurnFlag FlagForThisTurn(Majik.Core.Cards.ICard card)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        var flag = FlagForThisTurn();
+        ((Majik.Core.Cards.Card)card).ZoneChanged += (_, _) => flag.Clear();
+        return flag;
+    }
+
+    /// <summary>
     /// #4441 — <see cref="WhileOnBattlefield"/> for a casting restriction
     /// (CR 601.3). The registration is also carried into a simulated copy of the
     /// game (the bot's search), so there too the restriction lifts as the source
@@ -121,4 +163,13 @@ public sealed record CardBuildContext(Player Owner, CardEntity? Entity, GameServ
     /// <summary>The permanent's current controller (CR 108.4), else its owner.</summary>
     public static Player ControllerOf(Majik.Core.Cards.ICard card) =>
         card.Controller ?? card.Owner ?? throw new InvalidOperationException($"{card.Name} has no owner.");
+}
+
+/// <summary>Something that has or has not happened this turn
+/// (<see cref="CardBuildContext.FlagForThisTurn()"/>).</summary>
+public sealed class TurnFlag
+{
+    public bool IsSet { get; private set; }
+    public void Set() => IsSet = true;
+    internal void Clear() => IsSet = false;
 }

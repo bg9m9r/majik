@@ -29,8 +29,8 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
     // exile rider on the game's bus); their damage takes #3991's funnel (-6).
     // #4195: Browbeat and Risk Factor move to their adapted builders, which
     // ask the "may" the template dropped (-2).
-    private const int ImplementedCount = 74;
-    private const int BuiltInDeckCount = 19;
+    private const int ImplementedCount = 75;
+    private const int BuiltInDeckCount = 18;
     private const int KeptForTheBusCount = 39;
 
     [Fact]

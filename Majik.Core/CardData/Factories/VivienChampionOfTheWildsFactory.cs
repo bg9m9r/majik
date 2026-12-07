@@ -185,6 +185,7 @@ public static class VivienChampionOfTheWildsFactory
                 label: "Card to exile face down",
                 pickedDestination: ZoneType.Exile,
                 restDestination: ZoneType.Library,
+                reveals: false,
                 sourceTag: Slug,
                 // CR 406.3 — exiled face down; its controller may look at it
                 // (they may cast it if it's a creature spell).

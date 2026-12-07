@@ -306,46 +306,17 @@ DomainZoo	sideboard	Path to Exile	2	works
 DomainZoo	sideboard	Solitude	2	works	
 DomainZoo	sideboard	Tear Asunder	1	cannot be cast	not playable: Tear Asunder is not implemented in full: bound by a template that drops "artifact or … If this spell was kicked, exile target nonland permanent instead." (#3946).
 DomainZoo	sideboard	Veil of Summer	2	cannot be cast	not playable: Veil of Summer is not implemented in full: bound by a template that drops "if an opponent has cast a blue or black spell this turn. Spells you control can't be countered this turn. You and permanents you control gain hexproof from blue and from black until end of turn." (#3947).
-EldraziBroodscale	main	Ancient Stirrings	4	cannot be cast	not playable: Ancient Stirrings is not implemented in full: bound by a template that drops "colorless … Then … in any order." (#3941).
-EldraziBroodscale	main	Basking Broodscale	4	works	
-EldraziBroodscale	main	Blade of the Bloodchief	4	works	
-EldraziBroodscale	main	Boseiju, Who Endures	2	works	
-EldraziBroodscale	main	Cavern of Souls	2	cannot tell	line 1 As this land enters, choose a creature type.
-EldraziBroodscale	main	Eldrazi Temple	4	works	
-EldraziBroodscale	main	Emrakul, the Promised End	2	cannot tell	line 1 This spell costs {1} less to cast for each card type amon...
-EldraziBroodscale	main	Forest	1	works	
-EldraziBroodscale	main	Glaring Fleshraker	4	works	
-EldraziBroodscale	main	Grove of the Burnwillows	4	works	
-EldraziBroodscale	main	Haywire Mite	1	works	
-EldraziBroodscale	main	Kozilek's Command	4	works	
-EldraziBroodscale	main	Malevolent Rumble	4	works	
-EldraziBroodscale	main	Soul-Guide Lantern	1	cannot tell	line 3 {1}, {T}, Sacrifice this artifact: Draw a card.
-EldraziBroodscale	main	Springleaf Drum	1	works	
-EldraziBroodscale	main	Stomping Ground	1	works	
-EldraziBroodscale	main	Urza's Saga	4	cannot tell	line 1 I — This Saga gains "{T}: Add {C}."; line 2 II — This Saga gains "{2}, {T}: Create a 0/0 colorless Co...; line 3 III — Search your library for an artifact card with mana ...
-EldraziBroodscale	main	Vexing Bauble	1	works	
-EldraziBroodscale	main	Walking Ballista	4	cannot tell	line 1 This creature enters with X +1/+1 counters on it.
-EldraziBroodscale	main	Wooded Foothills	4	works	
-EldraziBroodscale	main	Writhing Chrysalis	4	works	
-EldraziBroodscale	sideboard	Ceremonious Rejection	2	works	
-EldraziBroodscale	sideboard	Chalice of the Void	2	cannot tell	line 1 This artifact enters with X charge counters on it.
-EldraziBroodscale	sideboard	Dismember	2	works	
-EldraziBroodscale	sideboard	Haywire Mite	2	works	
-EldraziBroodscale	sideboard	Pithing Needle	2	cannot tell	line 1 As this artifact enters, choose a card name.; line 2 Activated abilities of sources with the chosen name can't...
-EldraziBroodscale	sideboard	Soul-Guide Lantern	2	cannot tell	line 3 {1}, {T}, Sacrifice this artifact: Draw a card.
-EldraziBroodscale	sideboard	Walking Ballista	1	cannot tell	line 1 This creature enters with X +1/+1 counters on it.
-EldraziBroodscale	sideboard	Warping Wail	2	works	
 EldraziRamp	main	Bojuka Bog	1	works	
 EldraziRamp	main	Cavern of Souls	1	cannot tell	line 1 As this land enters, choose a creature type.
 EldraziRamp	main	Commercial District	1	works	
 EldraziRamp	main	Devourer of Destiny	2	cannot tell	line 1 You may reveal this card from your opening hand. If you d...
+EldraziRamp	main	Dredger's Insight	4	works	
 EldraziRamp	main	Eldrazi Temple	4	works	
 EldraziRamp	main	Emrakul, the Promised End	3	cannot tell	line 1 This spell costs {1} less to cast for each card type amon...
 EldraziRamp	main	Forest	3	works	
 EldraziRamp	main	Ghost Quarter	1	works	
 EldraziRamp	main	Kozilek's Command	4	works	
 EldraziRamp	main	Kozilek's Return	2	cannot be cast	not playable: Kozilek's Return is not implemented in full: bound by a template that drops "Whenever you cast an Eldrazi creature spell with mana value 7 or greater, you may exile this card from your graveyard. If you do, this card deals 5 damage to each creature." (#3944).
-EldraziRamp	main	Malevolent Rumble	4	works	
 EldraziRamp	main	Mutable Explorer	1	cannot tell	line 1 Changeling
 EldraziRamp	main	Shifting Woodland	1	works	
 EldraziRamp	main	Sire of Seven Deaths	3	cannot tell	line 4 Ward
@@ -495,35 +466,6 @@ GrixisReanimator	sideboard	Counterspell	2	works
 GrixisReanimator	sideboard	Fatal Push	2	works	
 GrixisReanimator	sideboard	Surgical Extraction	2	works	
 GrixisReanimator	sideboard	Thoughtseize	2	works	
-GruulBroodscale	main	Ancient Stirrings	4	cannot be cast	not playable: Ancient Stirrings is not implemented in full: bound by a template that drops "colorless … Then … in any order." (#3941).
-GruulBroodscale	main	Basking Broodscale	4	works	
-GruulBroodscale	main	Blade of the Bloodchief	4	works	
-GruulBroodscale	main	Boseiju, Who Endures	1	works	
-GruulBroodscale	main	Cavern of Souls	1	cannot tell	line 1 As this land enters, choose a creature type.
-GruulBroodscale	main	Chromatic Star	1	works	
-GruulBroodscale	main	Copperline Gorge	1	works	
-GruulBroodscale	main	Eldrazi Temple	4	works	
-GruulBroodscale	main	Emrakul, the Promised End	2	cannot tell	line 1 This spell costs {1} less to cast for each card type amon...
-GruulBroodscale	main	Forest	3	works	
-GruulBroodscale	main	Glaring Fleshraker	4	works	
-GruulBroodscale	main	Grist, the Hunger Tide	1	cannot tell	line 1 As long as Grist isn't on the battlefield, it's a 1/1 Ins...
-GruulBroodscale	main	Grove of the Burnwillows	2	works	
-GruulBroodscale	main	Kozilek's Command	4	works	
-GruulBroodscale	main	Malevolent Rumble	4	works	
-GruulBroodscale	main	Mountain	1	works	
-GruulBroodscale	main	Prismatic Vista	4	works	
-GruulBroodscale	main	Stomping Ground	3	works	
-GruulBroodscale	main	Urza's Saga	4	cannot tell	line 1 I — This Saga gains "{T}: Add {C}."; line 2 II — This Saga gains "{2}, {T}: Create a 0/0 colorless Co...; line 3 III — Search your library for an artifact card with mana ...
-GruulBroodscale	main	Walking Ballista	4	cannot tell	line 1 This creature enters with X +1/+1 counters on it.
-GruulBroodscale	main	Writhing Chrysalis	4	works	
-GruulBroodscale	sideboard	Abrade	2	works	
-GruulBroodscale	sideboard	Blood Moon	1	works	
-GruulBroodscale	sideboard	Boseiju, Who Endures	2	works	
-GruulBroodscale	sideboard	Endurance	2	works	
-GruulBroodscale	sideboard	Force of Vigor	2	works	
-GruulBroodscale	sideboard	Nature's Claim	2	works	
-GruulBroodscale	sideboard	Pick Your Poison	2	works	
-GruulBroodscale	sideboard	Veil of Summer	2	cannot be cast	not playable: Veil of Summer is not implemented in full: bound by a template that drops "if an opponent has cast a blue or black spell this turn. Spells you control can't be countered this turn. You and permanents you control gain hexproof from blue and from black until end of turn." (#3947).
 LivingEnd	main	Breeding Pool	1	works	
 LivingEnd	main	Colossal Skyturtle	2	cannot tell	line 1 Ward
 LivingEnd	main	Commercial District	1	works	
@@ -748,10 +690,10 @@ Yawg	main	Endurance	1	works
 Yawg	main	Forest	3	works	
 Yawg	main	Green Sun's Zenith	4	works	
 Yawg	main	Grist, the Hunger Tide	2	cannot tell	line 1 As long as Grist isn't on the battlefield, it's a 1/1 Ins...
-Yawg	main	Malevolent Rumble	4	works	
 Yawg	main	Misty Rainforest	1	works	
 Yawg	main	Orcish Bowmasters	1	works	
 Yawg	main	Overgrown Tomb	2	works	
+Yawg	main	Satyr Wayfinder	4	works	
 Yawg	main	Spymaster's Vault	3	missing ability	line 3 {B}, {T}: Target creature you control connives X, where X...
 Yawg	main	Swamp	1	works	
 Yawg	main	Underground Mortuary	1	works	
