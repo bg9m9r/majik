@@ -153,6 +153,11 @@ public sealed record TargetRequest(
     /// request is asked alone.</summary>
     public int RequirementCount { get; init; } = 1;
 
+    /// <summary>CR 707.10c (#4453) — set on a "choose new targets" prompt for a
+    /// spell copy, so an agent knows what the copy is and what it would keep by
+    /// choosing nothing. Null on every other target prompt.</summary>
+    public SpellCopyRetarget? CopyRetarget { get; init; }
+
     /// <summary>
     /// CR 601.2c — the PRINTED minimum this request demands when its mode is
     /// chosen: <see cref="PrintedMinTargets"/> when set. A modal factory
@@ -236,3 +241,15 @@ public sealed record TargetRequest(
         return this with { Description = $"{name}: {Description}" };
     }
 }
+
+/// <summary>
+/// CR 707.10c — one target slot of a spell copy whose controller may choose new
+/// targets: the copied spell's <paramref name="Card"/>, the targets the copy
+/// has in this slot now (<paramref name="CurrentTargets"/>), and which of the
+/// spell's <paramref name="SlotCount"/> target requirements the slot is.
+/// </summary>
+public sealed record SpellCopyRetarget(
+    ICard Card,
+    IReadOnlyList<object> CurrentTargets,
+    int Slot,
+    int SlotCount);

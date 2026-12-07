@@ -223,6 +223,7 @@ public static class SpellCopier
                 MaxTargets = count,
                 Description = $"{copy.Card.Name} (copy): new target for \"{request.Description}\""
                     + (current.Length > 0 ? $" — choose none to keep {current}" : ""),
+                CopyRetarget = new SpellCopyRetarget(copy.Card, slots[slot].ToList(), slot, requests.Count),
             };
 
             var picks = await agent.ChooseTargetsAsync(game, prompt, ct).ConfigureAwait(false);
