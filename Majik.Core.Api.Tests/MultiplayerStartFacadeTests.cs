@@ -24,10 +24,29 @@ public sealed class MultiplayerStartFacadeTests
     [InlineData(3, 2, 0)]
     [InlineData(4, 1, 0)]
     [InlineData(5, 4, 0)]
-    public async Task EverySeat_IsAskedToMulligan_InTurnOrder_AndTheFirstOneIsFreeWithMoreThanTwo(
-        int seats, int slot, int cardsToBottom)
+    public Task EverySeat_IsAskedToMulligan_InTurnOrder_AndTheFirstOneIsFreeWithMoreThanTwo(
+        int seats, int slot, int cardsToBottom) =>
+        EverySeatTakesOneMulligan(FacadeSeats.Table(seats), slot, cardsToBottom);
+
+    /// <summary>A variant with its own rules of the start sets them
+    /// (<see cref="GameOptions.StartRules"/>) and the seat count is not asked:
+    /// Brawl's free mulligan with two players (CR 103.5c), and the reverse.</summary>
+    [Theory]
+    [InlineData(2, true, 0)]
+    [InlineData(4, false, 1)]
+    public Task TheStartRulesOfTheOptions_AreTheGames_WhateverTheSeatCount(
+        int seats, bool multiplayerRules, int cardsToBottom)
     {
-        var facade = GameFacade.Create(FacadeSeats.Table(seats));
+        var table = FacadeSeats.Table(seats);
+        var rules = multiplayerRules ? StartRules.Multiplayer : StartRules.TwoPlayer;
+        return EverySeatTakesOneMulligan(
+            table with { Options = table.Options with { StartRules = rules } }, slot: 1, cardsToBottom);
+    }
+
+    private static async Task EverySeatTakesOneMulligan(GameSetup setup, int slot, int cardsToBottom)
+    {
+        var seats = setup.Seats.Count;
+        var facade = GameFacade.Create(setup);
         var prompts = Channel.CreateUnbounded<PromptDto>();
         using var subscription = facade.SubscribePrompts(p => prompts.Writer.TryWrite(p));
         using var cts = new CancellationTokenSource(Timeout);
@@ -84,7 +103,8 @@ public sealed class MultiplayerStartFacadeTests
         foreach (var facade in seatings)
         {
             facade.SeatsAsSetUp.Select(p => p.Name).Should().Equal(setup.Seats.Select(s => s.Name));
-            facade.Seats.Should().BeEquivalentTo(facade.SeatsAsSetUp);
+            // By id: the same players, seated in some order.
+            facade.Seats.Select(p => p.Id).Should().BeEquivalentTo(facade.SeatsAsSetUp.Select(p => p.Id));
             // Each player sits with the deck their seat was given.
             for (var i = 0; i < 5; i++)
             {
@@ -97,5 +117,8 @@ public sealed class MultiplayerStartFacadeTests
         var listed = GameFacade.Create(setup);
         listed.Seats.Select(p => p.Name).Should().Equal(setup.Seats.Select(s => s.Name), "no seed: the setup fixes the seating");
         listed.SeatsAsSetUp.Should().Equal(listed.Seats);
+
+        foreach (var facade in seatings) facade.Dispose();
+        listed.Dispose();
     }
 }
