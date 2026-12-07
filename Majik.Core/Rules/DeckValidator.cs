@@ -8,7 +8,7 @@ namespace Majik.Core.Rules;
 /// of each card in the game's <see cref="GameFormat"/>. A client's deck check
 /// (<c>Majik.Core.Api.DeckCheck</c>) adds what the engine cannot play yet.
 /// </summary>
-public static partial class DeckValidator
+public static class DeckValidator
 {
     /// <summary>CR 100.2a.</summary>
     public const int ConstructedMinimum = 60;
@@ -118,7 +118,7 @@ public static partial class DeckValidator
         var supertypes = (card.TypeLine ?? "").Split('—')[0].Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (supertypes.Contains("Basic", StringComparer.OrdinalIgnoreCase)) return int.MaxValue;
 
-        return OwnCopyLimit().Match(card.OracleText ?? "") is { Success: true } own
+        return OwnCopyLimit.Match(card.OracleText ?? "") is { Success: true } own
             ? own.Groups[1].Value switch
             {
                 "any number of" => int.MaxValue,
@@ -129,8 +129,11 @@ public static partial class DeckValidator
             : CopyLimit;
     }
 
-    [GeneratedRegex("A deck can have (any number of|up to seven|up to nine) cards named ")]
-    private static partial Regex OwnCopyLimit();
+    // A plain Regex, not [GeneratedRegex]: a generated Regex subclass in this
+    // assembly is shared by simulated copies and fails SimRebinder's
+    // immutability guard (EveryTypeSharedAsImmutable_IsImmutable).
+    private static readonly Regex OwnCopyLimit = new(
+        "A deck can have (any number of|up to seven|up to nine) cards named ", RegexOptions.Compiled);
 }
 
 /// <summary>One line of a deck list.</summary>
