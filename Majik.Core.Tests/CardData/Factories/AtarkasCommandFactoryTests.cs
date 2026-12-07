@@ -56,7 +56,7 @@ public class AtarkasCommandFactoryTests
     [Fact]
     public void NamedCardFactory_DispatchByName_ReturnsAtarkasCommandShape()
     {
-        var dispatched = _game.Game.CreateCard(_alice, "Atarka's Command");
+        var dispatched = NamedCardFactory.Create("Atarka's Command", _alice);
 
         dispatched.Should().BeOfType<Instant>();
         dispatched.Name.Should().Be("Atarka's Command");
@@ -102,7 +102,7 @@ public class AtarkasCommandFactoryTests
 
         _bob.LifeTotal.Should().Be(bobBefore,
             because: "mode 0 zeroes life gain for the caster's opponents this turn");
-        ExpectedFailure.Because(4233, () =>
+        ExpectedFailure.Because(4764, () =>
         {
             _alice.LifeTotal.Should().Be(aliceBefore + 5,
                 because: "'your opponents' excludes the caster — Alice still gains life");

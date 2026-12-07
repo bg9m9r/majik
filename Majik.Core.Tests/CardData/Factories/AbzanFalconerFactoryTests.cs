@@ -69,7 +69,7 @@ public class AbzanFalconerFactoryTests
     [Fact]
     public void NamedCardFactory_Dispatches_AbzanFalconer()
     {
-        var card = _game.Game.CreateCard(_alice, "Abzan Falconer");
+        var card = NamedCardFactory.Create("Abzan Falconer", _alice);
 
         card.Should().BeOfType<Creature>();
         card.Name.Should().Be("Abzan Falconer");

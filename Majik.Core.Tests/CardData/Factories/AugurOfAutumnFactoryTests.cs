@@ -63,7 +63,7 @@ public class AugurOfAutumnFactoryTests
     [Fact]
     public void NamedCardFactory_Dispatches_AugurOfAutumn()
     {
-        var card = _game.Game.CreateCard(_alice, "Augur of Autumn");
+        var card = NamedCardFactory.Create("Augur of Autumn", _alice);
 
         card.Should().BeOfType<Creature>();
         card.Name.Should().Be("Augur of Autumn");

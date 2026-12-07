@@ -59,7 +59,7 @@ public class AvatarOfTheResoluteFactoryTests
     [Fact]
     public void NamedCardFactory_Dispatches_Avatar()
     {
-        var card = _game.Game.CreateCard(_alice, "Avatar of the Resolute");
+        var card = NamedCardFactory.Create("Avatar of the Resolute", _alice);
 
         card.Should().BeOfType<Creature>();
         card.Name.Should().Be("Avatar of the Resolute");

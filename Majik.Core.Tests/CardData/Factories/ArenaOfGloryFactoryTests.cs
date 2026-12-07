@@ -97,7 +97,7 @@ public class ArenaOfGloryFactoryTests : IDisposable
     [Fact]
     public void ArenaOfGlory_NamedCardFactory_ResolvesShape()
     {
-        var card = _game.Game.CreateCard(_alice, "Arena of Glory");
+        var card = NamedCardFactory.Create("Arena of Glory", _alice);
 
         card.Should().NotBeNull();
         card!.Name.Should().Be("Arena of Glory");

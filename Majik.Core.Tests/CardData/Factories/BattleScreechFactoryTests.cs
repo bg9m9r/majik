@@ -63,7 +63,7 @@ public class BattleScreechFactoryTests
     [Fact]
     public void BattleScreech_DispatchesViaNamedCardFactory()
     {
-        var c = _game.Game.CreateCard(_alice, "Battle Screech");
+        var c = NamedCardFactory.Create("Battle Screech", _alice);
 
         c.Should().BeOfType<Sorcery>();
         c.Name.Should().Be("Battle Screech");

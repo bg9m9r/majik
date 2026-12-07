@@ -64,7 +64,7 @@ public class BolassCitadelFactoryTests : IDisposable
     [Fact]
     public void NamedCardFactory_Dispatches_BolassCitadel()
     {
-        var card = _game.Game.CreateCard(_alice, "Bolas's Citadel");
+        var card = NamedCardFactory.Create("Bolas's Citadel", _alice);
         card.Should().BeOfType<Artifact>();
         card.Name.Should().Be("Bolas's Citadel");
     }

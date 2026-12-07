@@ -66,7 +66,7 @@ public class AsylumVisitorFactoryTests
     [Fact]
     public void NamedCardFactory_Dispatches_AsylumVisitor()
     {
-        var card = _game.Game.CreateCard(_alice, "Asylum Visitor");
+        var card = NamedCardFactory.Create("Asylum Visitor", _alice);
 
         card.Should().BeOfType<Creature>();
         card.Name.Should().Be("Asylum Visitor");

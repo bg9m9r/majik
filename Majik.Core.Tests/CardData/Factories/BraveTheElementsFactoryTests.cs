@@ -64,7 +64,7 @@ public class BraveTheElementsFactoryTests
     [Fact]
     public void NamedCardFactory_Dispatches_BraveTheElements()
     {
-        var card = _game.Game.CreateCard(_alice, "Brave the Elements");
+        var card = NamedCardFactory.Create("Brave the Elements", _alice);
 
         card.Name.Should().Be("Brave the Elements");
         card.HasType(CardType.Instant).Should().BeTrue(

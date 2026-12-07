@@ -63,7 +63,7 @@ public class BoonSatyrFactoryTests
     [Fact]
     public void NamedCardFactory_Dispatches_BoonSatyr()
     {
-        var card = _game.Game.CreateCard(_alice, "Boon Satyr");
+        var card = NamedCardFactory.Create("Boon Satyr", _alice);
 
         card.Should().BeOfType<Creature>();
         card.Name.Should().Be("Boon Satyr");

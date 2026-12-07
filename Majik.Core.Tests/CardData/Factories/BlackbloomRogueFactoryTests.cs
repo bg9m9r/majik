@@ -79,7 +79,7 @@ public class BlackbloomRogueFactoryTests
     [Fact]
     public void BlackbloomRogue_NamedCardFactory_Dispatch_ProducesCreature()
     {
-        var card = _game.Game.CreateCard(_alice, "Blackbloom Rogue");
+        var card = NamedCardFactory.Create("Blackbloom Rogue", _alice);
 
         card.Should().BeOfType<Creature>();
         card.Name.Should().Be("Blackbloom Rogue");

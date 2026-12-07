@@ -92,7 +92,7 @@ public class ArchonOfEmeriaTests : IDisposable
     [Fact]
     public void Dispatch_ByName_ProducesArchon()
     {
-        var card = _game.Game.CreateCard(_alice, "Archon of Emeria");
+        var card = NamedCardFactory.Create("Archon of Emeria", _alice);
 
         card.Should().NotBeNull();
         card.Name.Should().Be("Archon of Emeria");

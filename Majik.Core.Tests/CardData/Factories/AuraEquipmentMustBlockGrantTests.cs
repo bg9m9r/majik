@@ -56,7 +56,7 @@ public class AuraEquipmentMustBlockGrantTests
     [Fact]
     public void Lure_DispatchesViaNamedCardFactory()
     {
-        var card = _game.Game.CreateCard(_alice, "Lure");
+        var card = NamedCardFactory.Create("Lure", _alice);
 
         card.Should().BeOfType<Enchantment>("Lure is an Enchantment — Aura");
         card.Name.Should().Be("Lure");
@@ -138,7 +138,7 @@ public class AuraEquipmentMustBlockGrantTests
     [Fact]
     public void NemesisMask_DispatchesViaNamedCardFactory()
     {
-        var card = _game.Game.CreateCard(_alice, "Nemesis Mask");
+        var card = NamedCardFactory.Create("Nemesis Mask", _alice);
 
         card.Should().BeOfType<Artifact>("Nemesis Mask is an Artifact — Equipment");
         card.Name.Should().Be("Nemesis Mask");

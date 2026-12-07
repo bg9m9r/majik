@@ -67,7 +67,7 @@ public class AkoumHellhoundFactoryTests
     [Fact]
     public void AkoumHellhound_DispatchesThroughNamedCardFactory()
     {
-        var card = _game.Game.CreateCard(_alice, "Akoum Hellhound");
+        var card = NamedCardFactory.Create("Akoum Hellhound", _alice);
 
         card.Should().BeOfType<Creature>();
         card.Name.Should().Be("Akoum Hellhound");

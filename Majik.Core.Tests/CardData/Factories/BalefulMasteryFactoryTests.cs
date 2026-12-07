@@ -73,7 +73,7 @@ public class BalefulMasteryFactoryTests
     [Fact]
     public void NamedCardFactory_DispatchByName_ReturnsInstantShape()
     {
-        var dispatched = _game.Game.CreateCard(_alice, "Baleful Mastery");
+        var dispatched = NamedCardFactory.Create("Baleful Mastery", _alice);
 
         dispatched.Should().BeOfType<Instant>();
         dispatched.Name.Should().Be("Baleful Mastery");

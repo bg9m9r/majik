@@ -63,7 +63,7 @@ public class AkoumWarriorFactoryTests
     [Fact]
     public void AkoumWarrior_NamedCardFactory_Dispatch_ProducesCreature()
     {
-        var card = _game.Game.CreateCard(_alice, "Akoum Warrior");
+        var card = NamedCardFactory.Create("Akoum Warrior", _alice);
 
         card.Should().BeOfType<Creature>();
         card.Name.Should().Be("Akoum Warrior");

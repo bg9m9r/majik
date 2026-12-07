@@ -73,7 +73,7 @@ public class BotanicalSanctumTests
     {
         var alice = _game.Alice;
 
-        var card = _game.Game.CreateCard(alice, "Botanical Sanctum");
+        var card = NamedCardFactory.Create("Botanical Sanctum", alice);
 
         card.Should().BeAssignableTo<Land>();
         card.Name.Should().Be("Botanical Sanctum");

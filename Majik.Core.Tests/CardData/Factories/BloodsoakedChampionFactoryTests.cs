@@ -64,7 +64,7 @@ public class BloodsoakedChampionFactoryTests
     [Fact]
     public void BloodsoakedChampion_DispatchesViaNamedFactory()
     {
-        var c = _game.Game.CreateCard(_alice, "Bloodsoaked Champion");
+        var c = NamedCardFactory.Create("Bloodsoaked Champion", _alice);
 
         c.Should().BeOfType<Creature>();
         ((Creature)c).Name.Should().Be("Bloodsoaked Champion");
