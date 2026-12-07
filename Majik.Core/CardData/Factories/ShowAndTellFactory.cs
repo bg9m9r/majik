@@ -173,7 +173,12 @@ public static class ShowAndTellFactory
                         // manipulation when no service is wired (test path).
                         if (zoneServiceInPlay != null)
                         {
-                            zoneServiceInPlay.MoveCard(pick, ZoneType.Hand, ZoneType.Battlefield, pl);
+                            // #4710 — the awaited move: a choice made as it enters (CR 614.1c "you
+                            // may pay life / reveal a card, or it enters tapped", CR 614.12 "as this
+                            // enters, choose") is asked.
+                            // Each player is asked for their own card.
+                            await zoneServiceInPlay.MoveCardAsync(pick, ZoneType.Hand, ZoneType.Battlefield, rc, pl)
+                                .ConfigureAwait(false);
                         }
                         else
                         {

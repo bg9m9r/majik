@@ -56,6 +56,10 @@ public sealed class PayLifeOrEntersTappedReplacement : IReplacementEffect<ZoneMo
     public ZoneMoveIntent? Preview(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
         intent with { EntersTapped = true };
 
+    /// <summary>#4710 — not asked: "if you don't, it enters tapped" (CR 614.1c).</summary>
+    public ZoneMoveIntent? IfNotAsked(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
+        intent with { EntersTapped = true };
+
     public async ValueTask<ZoneMoveIntent?> ReplaceAsync(
         ZoneMoveIntent intent, IReadOnlyList<object> history, ResolutionContext ctx)
     {

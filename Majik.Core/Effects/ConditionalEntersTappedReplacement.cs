@@ -97,6 +97,11 @@ public sealed class ConditionalEntersTappedReplacement : IReplacementEffect<Zone
     public ZoneMoveIntent? Preview(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
         _entersUntappedIf is null ? intent with { EntersTapped = true } : Replace(intent, history);
 
+    /// <summary>#4710 — not asked: "if you don't, it enters tapped" (CR
+    /// 614.1c). Only an async condition is a choice.</summary>
+    public ZoneMoveIntent? IfNotAsked(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
+        intent with { EntersTapped = true };
+
     /// <summary>#4710 — the awaited path: the controller is asked through the
     /// move's context.</summary>
     public async ValueTask<ZoneMoveIntent?> ReplaceAsync(

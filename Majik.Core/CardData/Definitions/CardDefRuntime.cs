@@ -2711,9 +2711,9 @@ public static class CardDefRuntime
                 var resolvedAt = LogicalClockScope.Current.NextTimestamp();
                 var batch = exiled; // captured by the return closure
 
-                var returnEffect = Effect.WithContext(
+                var returnEffect = new Effect(
                     $"{card.Name}: return exiled card(s) to the battlefield under their owner's control (CR 603.7 / 614)",
-                    rc =>
+                    async rc =>
                     {
                         foreach (var (returnedCard, returnedOwner) in batch)
                         {
@@ -2724,7 +2724,11 @@ public static class CardDefRuntime
                             var zones = ZoneServiceRegistry.Get(returnedOwner);
                             if (zones != null)
                             {
-                                zones.MoveCard(returnedCard, ZoneType.Exile, ZoneType.Battlefield, returnedOwner);
+                                // #4710 — the awaited move: a choice made as it enters (CR 614.1c "you
+                                // may pay life / reveal a card, or it enters tapped", CR 614.12 "as this
+                                // enters, choose") is asked.
+                                await zones.MoveCardAsync(returnedCard, ZoneType.Exile, ZoneType.Battlefield, rc, returnedOwner)
+                                    .ConfigureAwait(false);
                             }
                             else
                             {
