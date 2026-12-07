@@ -116,6 +116,8 @@ public class EscapeTunnelFactoryTests
             new object[] { bear },
         });
 
+        // #4601 — {T} and the sacrifice are the activation cost (CR 602.2b).
+        foreach (var c in ability.Costs) c.Pay(_alice);
         foreach (var e in ability.Effects) e.Execute();
 
         effects.HasRestriction(bear, CombatRestriction.CannotBeBlocked)

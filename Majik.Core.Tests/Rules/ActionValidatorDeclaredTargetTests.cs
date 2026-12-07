@@ -16,7 +16,7 @@ namespace Majik.Core.Tests.Rules;
 /// CR 601.2c / 602.1b — declared-target-type legality gate in
 /// <see cref="ActionValidator"/>. Pays down the
 /// "target-legality-in-actionvalidator" deferral: the validator now filters a
-/// chosen object against the declared <see cref="TargetSpec"/>'s type / zone /
+/// chosen object against the declared <see cref="TargetTypeFilter"/>'s type / zone /
 /// controller predicate at DECLARATION time (Forked Bolt, Demonic Dread,
 /// Rogue's Passage and the broad targeted-spell tail), instead of relying only
 /// on the resolution-time CR 608.2b fizzle.
@@ -56,7 +56,7 @@ public class ActionValidatorDeclaredTargetTests
         // creature on the battlefield is legal at declaration (CR 601.2c).
         var bolt = new Sorcery("Forked Bolt", "R") { Owner = _alice };
         var bear = BattlefieldBear(_bob);
-        var spec = new TargetSpec("target creature").Creatures();
+        var spec = new TargetTypeFilter("target creature").Creatures();
 
         var action = new CastSpellAction(
             bolt, _alice, sorcerySpeedAvailable: true, fromZone: ZoneType.Hand,
@@ -71,7 +71,7 @@ public class ActionValidatorDeclaredTargetTests
         // "Target creature" can't be pointed at a player — rejected up front
         // (CR 601.2c) rather than fizzling at resolution.
         var bolt = new Sorcery("Forked Bolt", "R") { Owner = _alice };
-        var spec = new TargetSpec("target creature").Creatures();
+        var spec = new TargetTypeFilter("target creature").Creatures();
 
         var action = new CastSpellAction(
             bolt, _alice, sorcerySpeedAvailable: true, fromZone: ZoneType.Hand,
@@ -90,7 +90,7 @@ public class ActionValidatorDeclaredTargetTests
         // "target creature" — CR 115.5 / 601.2c, enforced at declaration.
         var bolt = new Sorcery("Forked Bolt", "R") { Owner = _alice };
         var inHand = _game.Place(_bob, new Creature("Grizzly Bears", "1G", 2, 2), ZoneType.Hand);
-        var spec = new TargetSpec("target creature").Creatures();
+        var spec = new TargetTypeFilter("target creature").Creatures();
 
         var action = new CastSpellAction(
             bolt, _alice, sorcerySpeedAvailable: true, fromZone: ZoneType.Hand,
@@ -106,7 +106,7 @@ public class ActionValidatorDeclaredTargetTests
         // battlefield creature and a player.
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _alice };
         var bear = BattlefieldBear(_bob);
-        var spec = new TargetSpec("any target").AnyTarget();
+        var spec = new TargetTypeFilter("any target").AnyTarget();
 
         new CastSpellAction(
                 bolt, _alice, sorcerySpeedAvailable: true, fromZone: ZoneType.Hand,
@@ -128,7 +128,7 @@ public class ActionValidatorDeclaredTargetTests
         var bolt = new Sorcery("Forked Bolt", "R") { Owner = _alice };
         var bear = BattlefieldBear(_bob);
         bear.AddAbility(new KeywordAbility("Hexproof"));
-        var spec = new TargetSpec("target creature").Creatures();
+        var spec = new TargetTypeFilter("target creature").Creatures();
 
         var action = new CastSpellAction(
             bolt, _alice, sorcerySpeedAvailable: true, fromZone: ZoneType.Hand,
@@ -165,7 +165,7 @@ public class ActionValidatorDeclaredTargetTests
             source, _alice, null,
             new System.Collections.Generic.List<ICost>(),
             new System.Collections.Generic.List<IEffect>());
-        var spec = new TargetSpec("target creature").Creatures();
+        var spec = new TargetTypeFilter("target creature").Creatures();
 
         var action = new ActivateAbilityAction(
             ability, _alice, sorcerySpeedAvailable: true,
@@ -185,7 +185,7 @@ public class ActionValidatorDeclaredTargetTests
             new System.Collections.Generic.List<ICost>(),
             new System.Collections.Generic.List<IEffect>());
         var bear = BattlefieldBear(_alice);
-        var spec = new TargetSpec("target creature").Creatures();
+        var spec = new TargetTypeFilter("target creature").Creatures();
 
         var action = new ActivateAbilityAction(
             ability, _alice, sorcerySpeedAvailable: true,

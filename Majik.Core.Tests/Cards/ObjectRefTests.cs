@@ -73,6 +73,20 @@ public sealed class ObjectRefTests : IDisposable
     }
 
     [Fact]
+    public void AFaceDownPermanentTurnedFaceUp_KeepsItsRef()
+    {
+        var bears = In(Alice, ZoneType.Library);
+        var faceDown = Majik.Core.Effects.ManifestEffect.Resolve(Alice, _game.Services.Zones)!;
+        var before = faceDown.Ref;
+        _game.TryGet(before).Should().BeSameAs(faceDown);
+
+        faceDown.TryTurnFaceUp(_game.Services.Zones).Should().BeSameAs(bears);
+
+        _game.TryGet(before).Should().BeSameAs(bears, "CR 708.8: it is the same permanent, now face up");
+        bears.Ref.Should().Be(before);
+    }
+
+    [Fact]
     public void AControlChange_IsNotAZoneChange_TheRefStillResolves()
     {
         var bears = In(Alice, ZoneType.Battlefield);

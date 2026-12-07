@@ -93,8 +93,8 @@ public class ParadiseDruidFactoryTests
 
     // ── Conditional hexproof (CR 702.11) ───────────────────────────────────
 
-    private static TargetSpec CreatureTargetSpec() =>
-        new TargetSpec("target creature").Creatures();
+    private static TargetTypeFilter CreatureTargetSpec() =>
+        new TargetTypeFilter("target creature").Creatures();
 
     [Fact]
     public void ParadiseDruid_Untapped_IsHexproofFromOpponents()

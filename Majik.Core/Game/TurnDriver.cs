@@ -201,22 +201,22 @@ public sealed class TurnDriver
         // Hollow One itself does not pre-bump its own reducer.
         if (e.FromZone == ZoneType.Hand && e.ToZone == ZoneType.Graveyard)
         {
-            TurnState.RecordCardDiscarded(e.Card.Owner);
+            TurnState.RecordCardDiscarded(e.ArrivedCard.Owner);
         }
 
         // Track lands entering under a player's control this turn (CR 702.142
         // landfall + landfall-conditional spells like Searing Blaze). This
         // fires off the same CardMovedEvent funnel as the leavers below; the
         // entering branch must run BEFORE the early-return for non-leavers.
-        if (e.ToZone == ZoneType.Battlefield && e.Card.HasType(CardType.Land))
+        if (e.ToZone == ZoneType.Battlefield && e.ArrivedCard.HasType(CardType.Land))
         {
-            TurnState.RecordLandEnteredBattlefield(e.Card.Controller);
+            TurnState.RecordLandEnteredBattlefield(e.ArrivedCard.Controller);
         }
 
         // Per-permanent ETB-this-turn ledger (CR 700.6 — read by
         // Force of Despair's "creatures that entered the battlefield this
         // turn" filter at resolution).
-        if (e.ToZone == ZoneType.Battlefield && e.Card is Majik.Core.Cards.Permanent permanent)
+        if (e.ToZone == ZoneType.Battlefield && e.ArrivedCard is Majik.Core.Cards.Permanent permanent)
         {
             TurnState.RecordPermanentEnteredBattlefield(permanent);
         }
@@ -224,7 +224,7 @@ public sealed class TurnDriver
         // Only track permanents leaving the battlefield (Rule 702.104).
         if (e.FromZone != ZoneType.Battlefield) return;
 
-        var formerController = e.Card.Controller;
+        var formerController = e.DepartedCard.Controller;
 
         TurnState.RecordPermanentLeftBattlefield(formerController);
 
@@ -234,7 +234,7 @@ public sealed class TurnDriver
         // printed wording is precise; exile / hand / library don't count).
         if (e.ToZone == ZoneType.Graveyard)
         {
-            TurnState.RecordPermanentMovedToGraveyard(formerController, e.Card);
+            TurnState.RecordPermanentMovedToGraveyard(formerController, e.ArrivedCard);
         }
 
         // A creature dying = it had the Creature type while on the battlefield

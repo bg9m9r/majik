@@ -132,7 +132,7 @@ public static class UnderworldBreachFactory
             eventBus.Subscribe<CardMovedEvent>(e =>
             {
                 if (card.Zone != ZoneType.Battlefield || e.ToZone != ZoneType.Graveyard) return;
-                if (ReferenceEquals(e.Card.Owner, owner)) GrantEscape(e.Card);
+                if (ReferenceEquals(e.ArrivedCard.Owner, owner)) GrantEscape(e.ArrivedCard);
             });
 
             Action<CardMovedEvent>? ltbHandler = null;

@@ -316,6 +316,9 @@ public class AuraOfSilenceTests
         _bob.Zones.Hand.AddCard(trinket);
         trinket.SetZone(ZoneType.Hand);
 
+        // #4601 — the sacrifice is the activation cost (CR 602.2b), paid on
+        // activation; the ability whose only target left does not resolve (CR 608.2b).
+        foreach (var c in ab.Costs) c.Pay(_alice);
         ab.Resolve();
 
         trinket.Zone.Should().Be(ZoneType.Hand);

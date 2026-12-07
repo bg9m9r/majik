@@ -112,7 +112,7 @@ internal sealed class CurrentObjectView(Card card) : IObjectView
 internal sealed class UnnamedObjectView(Card card) : IObjectView
 {
     private ObjectSnapshot? Permanent =>
-        card.Zone == ZoneType.Battlefield ? null : card.Memory?.LatestPermanent(card.InstanceId);
+        card.Zone == ZoneType.Battlefield ? null : card.Memory?.LatestPermanent(card.Ref.CardId);
 
     public PermanentState Status => Permanent?.Status ?? new CurrentObjectView(card).Status;
 
@@ -123,7 +123,7 @@ internal sealed class UnnamedObjectView(Card card) : IObjectView
     CastStamps IObjectView.Cast =>
         (card.Zone is ZoneType.Stack or ZoneType.Battlefield
             ? null
-            : (card.Memory?.LatestCast(card.InstanceId) as IObjectView)?.Cast)
+            : (card.Memory?.LatestCast(card.Ref.CardId) as IObjectView)?.Cast)
         ?? card.CastOfThisObject;
 
     ChoiceSlots IObjectView.Choices =>
@@ -141,7 +141,7 @@ internal static class ObjectViews
     /// </summary>
     public static IObjectView Of(Card card, ObjectRef? reference)
     {
-        if (reference is not { } named || named.CardId != card.InstanceId) return new UnnamedObjectView(card);
+        if (reference is not { } named || named.CardId != card.Ref.CardId) return new UnnamedObjectView(card);
         if (named == card.Ref) return new CurrentObjectView(card);
         return card.Memory?.Of(named) is { } gone ? gone : new CurrentObjectView(card);
     }

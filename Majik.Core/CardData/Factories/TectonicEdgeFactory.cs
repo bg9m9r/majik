@@ -128,12 +128,9 @@ public static class TectonicEdgeFactory
             {
                 if (destroyAbility == null) return ValueTask.CompletedTask;
 
-                // Self-sacrifice — Wasteland / Field of Ruin posture
-                // (AdditionalCost.Sacrifice is a stub today; the cost was
-                // declared at activation, the visible zone-move catches up
-                // here ahead of the destroy step). The sac is part of the
-                // already-paid cost, so it runs regardless of the gate.
-                SacrificeToOwnersGraveyard(land);
+                // #4601 — the sacrifice is a cost paid on activation (SacrificeSelfCost,
+                // CR 602.2b / 601.2h), so it is paid even when the target becomes
+                // illegal and the ability does not resolve (CR 608.2b).
 
                 // CR 602.5b activation gate — defensive re-check at resolve
                 // time. The gate should already have been enforced at
@@ -177,6 +174,7 @@ public static class TectonicEdgeFactory
             {
                 new ManaCostCost("{1}"),
                 AdditionalCost.Tap(land),
+                new SacrificeSelfCost(land),
             },
             effects: new IEffect[] { destroyEffect },
             targetRequests: new[]
@@ -231,18 +229,6 @@ public static class TectonicEdgeFactory
         }
 
         return false;
-    }
-
-    private static void SacrificeToOwnersGraveyard(Land self)
-    {
-        var ownerOfSelf = self.Owner;
-        if (ownerOfSelf == null) return;
-        if (self.Zone != ZoneType.Battlefield) return;
-
-        var holder = self.Controller ?? ownerOfSelf;
-        holder.Zones.Battlefield.RemoveCard(self);
-        ownerOfSelf.Zones.Graveyard.AddCard(self);
-        self.SetZone(ZoneType.Graveyard);
     }
 
     private static void DestroyToOwnersGraveyard(ICard card)

@@ -106,11 +106,9 @@ public static class GhostQuarterFactory
             {
                 if (destroyAbility == null) return;
 
-                // Self-sacrifice first (CR 701.16) — the cost was declared
-                // on activation, the engine's Sacrifice cost is still a
-                // stub, so we move Ghost Quarter to its owner's graveyard
-                // before the destroy step.
-                SacrificeToOwnersGraveyard(land);
+                // #4601 — the sacrifice is a cost paid on activation (SacrificeSelfCost,
+                // CR 602.2b / 601.2h), so it is paid even when the target becomes
+                // illegal and the ability does not resolve (CR 608.2b).
 
                 if (destroyAbility.ChosenTargets.Count == 0) return;
                 if (destroyAbility.ChosenTargets[0].Count == 0) return;
@@ -167,7 +165,7 @@ public static class GhostQuarterFactory
         destroyAbility = new ActivatedAbility(
             source: land,
             controller: owner,
-            costs: new ICost[] { AdditionalCost.Tap(land) },
+            costs: new ICost[] { AdditionalCost.Tap(land), new SacrificeSelfCost(land) },
             effects: new IEffect[] { destroyEffect },
             targetRequests: new[]
             {
@@ -181,22 +179,6 @@ public static class GhostQuarterFactory
         land.AddAbility(destroyAbility);
 
         return land;
-    }
-
-    /// <summary>
-    /// Move <paramref name="self"/> from the battlefield to its owner's
-    /// graveyard as the sacrifice payment (CR 701.16).
-    /// </summary>
-    private static void SacrificeToOwnersGraveyard(Land self)
-    {
-        var ownerOfSelf = self.Owner;
-        if (ownerOfSelf == null) return;
-        if (self.Zone != ZoneType.Battlefield) return;
-
-        var holder = self.Controller ?? ownerOfSelf;
-        holder.Zones.Battlefield.RemoveCard(self);
-        ownerOfSelf.Zones.Graveyard.AddCard(self);
-        self.SetZone(ZoneType.Graveyard);
     }
 
     /// <summary>

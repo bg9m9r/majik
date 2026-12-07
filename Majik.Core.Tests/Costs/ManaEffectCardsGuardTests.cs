@@ -22,7 +22,7 @@ public sealed class ManaEffectCardsGuardTests
     private static readonly EmbeddedCardRepository Repo = new();
 
     private static readonly Regex Wording = new(
-        @"(if|when) that mana is spent (on|to cast)|spend this mana only [^.]*, and that spell can't be countered",
+        @"(if|when) (any of )?that mana is spent (on|to cast)|spend this mana only [^.]*, and that spell can't be countered",
         RegexOptions.IgnoreCase);
 
     /// <summary>Cards whose mana effect is not built yet. The list is exact and

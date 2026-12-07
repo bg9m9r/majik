@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Destroy;
 
@@ -18,7 +19,7 @@ internal static class DestroySpellFactory
 {
     internal static SpellDefinition DestroyCreatureSpell(Func<object, object> resolver) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Creature()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
@@ -71,7 +72,7 @@ internal static class DestroySpellFactory
     /// </summary>
     internal static SpellDefinition DestroyCreatureCmcLimitSpell(Func<object, object> resolver, int maxCmc) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Creature()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
@@ -104,7 +105,7 @@ internal static class DestroySpellFactory
             (artifact && c.HasType(CardType.Artifact)) || (enchantment && c.HasType(CardType.Enchantment));
         return new(
             Modes: Array.Empty<string>(), HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest(label, 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Target(label, 1, 1)) },
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
@@ -126,11 +127,7 @@ internal static class DestroySpellFactory
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: new[]
         {
-            new TargetRequest(
-                $"up to {maxN} target artifacts and/or enchantments",
-                MinTargets: 0,
-                MaxTargets: maxN,
-                LegalCandidates: Array.Empty<object>()),
+            TargetRequest.For(TargetSpec.Target($"up to {maxN} target artifacts and/or enchantments", 0, maxN)),
         },
         EffectFactory: p =>
         {
@@ -236,7 +233,7 @@ internal static class DestroySpellFactory
     internal static SpellDefinition DestroyTargetSpell(
         Func<object, object> resolver, string label, Func<ICard, bool> filter) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest(label, 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Target(label, 1, 1)) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);

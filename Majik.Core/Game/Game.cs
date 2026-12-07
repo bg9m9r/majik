@@ -226,7 +226,7 @@ public sealed class Game
                 var cards = player.Zones.GetZone(zone).CardsView;
                 for (var i = 0; i < cards.Count; i++)
                 {
-                    if (cards[i] is Card card && card.InstanceId == reference.CardId)
+                    if (cards[i] is Card card && card.Ref.CardId == reference.CardId)
                         return card.Ref == reference ? card : null;
                 }
             }

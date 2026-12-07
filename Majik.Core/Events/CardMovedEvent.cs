@@ -59,8 +59,20 @@ public class CardMovedEvent : GameEvent
     /// spell or permanent leaving for another zone. The card it stood for,
     /// which is what is now in <see cref="ToZone"/>, face up.
     /// <see cref="Card"/> stays the object that left (last known information,
-    /// CR 603.10: "a creature died").</summary>
+    /// CR 603.10: "a creature died"). Read <see cref="ArrivedCard"/> for "the
+    /// card that is there now".</summary>
     public ICard? RevealedCard { get; init; }
+
+    /// <summary>The card now in <see cref="ToZone"/>: <see cref="RevealedCard"/>
+    /// when what left stood for a card, otherwise <see cref="Card"/>. What a
+    /// "put into a graveyard from anywhere" trigger looks at and what "return
+    /// that card" returns (CR 400.7e, 603.6c, 708.9, 712.8a).</summary>
+    public ICard ArrivedCard => RevealedCard ?? Card;
+
+    /// <summary><see cref="Card"/>, named for code that also asks where it
+    /// went: the object that left, which "dies" and "leaves the battlefield"
+    /// abilities look back at (CR 603.10a).</summary>
+    public ICard DepartedCard => Card;
 
     /// <summary>CR 603.10a / 608.2h — the card's types as it last existed on the
     /// battlefield, captured before the move; null when the card did not leave
@@ -90,19 +102,21 @@ public class CardMovedEvent : GameEvent
     /// <summary>CR 603.10a — for a move off the battlefield, the permanent that
     /// left (<see cref="Departed"/>; the card's last one for an event no zone
     /// service published). Null when the card has not left the battlefield.</summary>
-    internal ObjectRef? ObjectThatLeft =>
-        Departed?.Ref ?? (Card as Card)?.Memory?.LatestPermanent(Card.InstanceId)?.Ref;
+    internal ObjectRef? ObjectThatLeft => Departed?.Ref ?? LatestPermanentOfCard?.Ref;
+
+    private ObjectSnapshot? LatestPermanentOfCard =>
+        Card is Card moved ? moved.Memory?.LatestPermanent(moved.Ref.CardId) : null;
 
     /// <summary>CR 603.10a — "whenever equipped / enchanted creature dies": was
     /// <paramref name="attachment"/> attached to the moved permanent as it left?
     /// By the time the move is announced the two are no longer linked.</summary>
     public bool LeftWithAttached(Permanent attachment) =>
-        (LastKnown ?? (Card as Card)?.Memory?.LatestPermanent(Card.InstanceId)?.Status)?.Attachments.Contains(attachment)
+        (LastKnown ?? LatestPermanentOfCard?.Status)?.Attachments.Contains(attachment)
         ?? ReferenceEquals(attachment.AttachedTo, Card);
 
     /// <summary>"Dies" and leaves-the-battlefield abilities (CR 603.6c, 700.4):
     /// was the object this type when it left the battlefield? Anything else, and a
-    /// "from anywhere" trigger (CR 603.6c), reads <see cref="Card"/> in its new zone.</summary>
+    /// "from anywhere" trigger (CR 603.6c), reads <see cref="ArrivedCard"/> in its new zone.</summary>
     public bool LkiHasType(CardType type) => LkiCardTypes?.Contains(type) ?? Card.HasType(type);
 
     /// <summary>Subtype companion to <see cref="LkiHasType"/>.</summary>

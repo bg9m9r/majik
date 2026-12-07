@@ -234,8 +234,8 @@ public static partial class TargetCandidateService
     // not a type filter (the category already selected the type). Permanents
     // off the battlefield and non-card / non-player objects (stack spells)
     // are always targetable here.
-    private static readonly TargetSpec PermissiveSpec =
-        new TargetSpec(string.Empty)
+    private static readonly TargetTypeFilter PermissiveSpec =
+        new TargetTypeFilter(string.Empty)
             .AnyTarget()
             .Artifacts()
             .Enchantments()

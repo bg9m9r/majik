@@ -654,29 +654,9 @@ public sealed class SpellCastFlow
         {
             spell.RetargetRequests = reqs.ToArray();
 
-            // CR 608.2b — stamp a category-derived legality predicate ONLY when
-            // the spell doesn't already carry one, so the resolution recheck in
-            // StackResolver stays honest for the many TargetRequests that ship
-            // only a free-text Description (no per-card predicate). Derived from
-            // the FIRST targeted request whose description maps to a real
-            // category; cards that set their own predicate are untouched. This
-            // is the single stamp point — the only place a Spell is reachable
-            // next to its target requests. The shared
-            // TargetCollection.CollectAsync is also used by abilities / triggers
-            // which carry no Spell, so it must NOT stamp.
-            if (spell.TargetLegalityPredicate == null)
-            {
-                foreach (var tr in reqs)
-                {
-                    var pred = Majik.Core.Targeting.TargetCandidateService
-                        .BuildLegalityPredicate(tr.Description);
-                    if (pred != null)
-                    {
-                        spell.TargetLegalityPredicate = pred;
-                        break;
-                    }
-                }
-            }
+            // CR 608.2b (#4601) — the resolution recheck judges each target by
+            // its slot's request (Spell.IsTargetLegal → TargetEvaluator), so no
+            // category predicate is stamped here any more.
         }
 
         // CR 608.2 / 715.3d / 118 / 702.138b / 702.62d / 702.33b / 702.115 /
@@ -1170,7 +1150,7 @@ public sealed class SpellCastFlow
         if (definition.Modes.Count == 0) return Array.Empty<int>();
 
         var unavailable = ModeUnavailableReasons(
-            definition, ctx, agent.WantsSynthesizedTargetCandidates);
+            definition, ctx, agent.WantsSynthesizedTargetCandidates, card);
 
         // CR 601.2c / 700.2 — too few choosable modes makes the cast illegal
         // whatever is picked. An agent that can only pick from the offered
@@ -1207,8 +1187,8 @@ public sealed class SpellCastFlow
     /// remote agent) is rejected by that collection for exactly these modes.
     /// </summary>
     internal static IReadOnlyList<string?> ModeUnavailableReasons(
-        SpellDefinition definition, GameContext ctx, bool synthesize)
-        => ModeUnavailableReasons(definition.Modes.Count, definition.TargetRequests, ctx, synthesize);
+        SpellDefinition definition, GameContext ctx, bool synthesize, object? source = null)
+        => ModeUnavailableReasons(definition.Modes.Count, definition.TargetRequests, ctx, synthesize, source, sourceIsSpell: true);
 
     /// <summary>The same per-mode reasons for any modal object (a modal
     /// triggered ability too, CR 603.3c): requests map to modes by
@@ -1216,7 +1196,8 @@ public sealed class SpellCastFlow
     /// position when there is one request per mode; otherwise no mode is
     /// marked.</summary>
     internal static IReadOnlyList<string?> ModeUnavailableReasons(
-        int modeCount, IReadOnlyList<TargetRequest> requests, GameContext ctx, bool synthesize)
+        int modeCount, IReadOnlyList<TargetRequest> requests, GameContext ctx, bool synthesize,
+        object? source = null, bool sourceIsSpell = false)
     {
         var reasons = new string?[modeCount];
         if (modeCount == 0 || requests.Count == 0 || ctx is null) return reasons;
@@ -1231,7 +1212,13 @@ public sealed class SpellCastFlow
         {
             if (mode < 0 || mode >= modeCount || reasons[mode] != null) continue;
             var chosen = request.AsChosenMode();
-            var pool = Targeting.TargetCollection.ResolveLivePool(chosen, ctx, synthesize);
+            // #4601 — the dry run reads the evaluation the collection prompts
+            // with (TargetEvaluator); without synthesis a request that reads
+            // only its phrase has no pool of its own.
+            var pool = !synthesize && chosen.ReadsItsPhrase
+                ? Array.Empty<object>()
+                : Targeting.TargetEvaluator.Candidates(chosen.Spec, ctx,
+                    new Targeting.TargetChooser(ctx.Self, source, sourceIsSpell));
             if (pool.Count < chosen.MinTargets)
             {
                 reasons[mode] = chosen.MinTargets == 1
