@@ -148,9 +148,9 @@ public static partial class DeckValidator
             : copyLimit;
     }
 
-    // A plain Regex, not [GeneratedRegex]: a generated Regex subclass in this
-    // assembly is shared by simulated copies and fails SimRebinder's
-    // immutability guard (EveryTypeSharedAsImmutable_IsImmutable).
+    // A plain Regex. It predates the guard's exemption for [GeneratedRegex]
+    // types (SimRebinderTests.EveryTypeSharedAsImmutable_IsImmutable), so
+    // either form is allowed now.
     private static readonly Regex OwnCopyLimit = new(
         "A deck can have (any number of|up to seven|up to nine) cards named ", RegexOptions.Compiled);
 }
