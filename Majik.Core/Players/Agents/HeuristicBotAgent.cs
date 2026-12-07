@@ -898,13 +898,16 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // Lethal-face heuristic: if there's an opponent at low life and the
         // card likely deals X damage, aim for exact-lethal.
         var opp = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, ctx.Self));
-        if (opp != null && opp.LifeTotal > 0 && opp.LifeTotal <= available)
+        if (opp != null && opp.LifeTotal > 0 && opp.LifeTotal <= available
+            && Majik.Core.Costs.CostReduction.IsXAllowed(source, ctx.Self, opp.LifeTotal, alternative))
         {
             return Task.FromResult(opp.LifeTotal);
         }
 
         // Otherwise just spend everything we have on X (within sanity cap).
-        return Task.FromResult(Math.Min(available, 10));
+        return Task.FromResult(Majik.Core.Costs.CostReduction.LargestAffordableX(
+            source, ctx.Self, ctx.AllPlayers, total => total.CheapestTotal <= untapped,
+            upTo: Math.Min(untapped, 10), alternative) ?? 0);
     }
 
     /// <summary>Modal-spell mode pick. Without per-card semantics, score

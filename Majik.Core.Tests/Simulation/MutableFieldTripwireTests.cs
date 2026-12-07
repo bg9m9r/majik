@@ -33,7 +33,7 @@ public sealed class MutableFieldTripwireTests
         {
             // ── raw backing fields ──────────────────────────────────────────
             "_abilities",                           // COPIED (AddRange — shared ability refs, definition)
-            "_battlefieldRegistrations",            // NOT COPIED: the live card's while-on-battlefield registrations (#3654 stage 1) close over the live game's services; a sim clone must never make them (the clone's continuous effects are cloned with the effects service)
+            "_battlefieldRegistrations",            // COPIED IN PART + REBOUND: casting restrictions only (CarryCastingRestrictionsFrom, #4441). The other while-on-battlefield registrations (#3654 stage 1) are not carried (#3696; the clone's continuous effects are cloned with the effects service)
             "ZoneChanged",                          // NOT COPIED: live-game listeners (the trigger binding of a context-built card); a sim clone has none
             "_abilitiesView",                       // DERIVED-CACHE: lazy AsReadOnly wrapper over _abilities; not copied — clone re-creates lazily over its OWN list
             "_cardTypesView",                       // DERIVED-CACHE: lazy AsReadOnly wrapper over _cardTypes; not copied — clone re-creates lazily
@@ -197,6 +197,7 @@ public sealed class MutableFieldTripwireTests
             "LifeLostThisTurn",         // COPIED (clone.LifeLostThisTurn = LifeLostThisTurn)
             "Name",                     // SHARED-IMMUT (passed as ctor arg)
             "PoisonCounters",           // COPIED (clone.PoisonCounters = PoisonCounters)
+            "SimCastingRestrictions",   // SET BY THE CLONER: the copy's own casting restrictions (#4441)
             "SpellsCastThisTurn",       // COPIED (clone.SpellsCastThisTurn = SpellsCastThisTurn)
             "Replacements",             // SET BY THE SANDBOX: SandboxGame attaches its own bus to each cloned player
             "Ring",                     // SKIPPED-DEFER: RingState ref-bearing — deferred per CloneEmpty comment

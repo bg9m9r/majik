@@ -128,6 +128,8 @@ public static class GameStateCloner
         {
             var src = originalById[instanceId];
             ((Card)clonedCard).RelinkReferences(src, cardMap, playerMap);
+            // #4441 — its casting restrictions, rebound by Pass 2d.
+            ((Card)clonedCard).CarryCastingRestrictionsFrom(src);
         }
 
         // Pass 2d (#4148): every copied card and player gets its own
@@ -147,6 +149,13 @@ public static class GameStateCloner
         }
         foreach (var p in players)
             playerMap[p].RebindBehaviour(rebinder);
+        // #4441 — casting restrictions travel with the copy (CR 601.3), bound
+        // by the same rebinder as the cards whose registrations made them. A
+        // copy of a copy starts from the copy's own.
+        var restrictions = Majik.Core.Rules.CastingRestrictions.CopyForSimulation(
+            players.Count > 0 ? players[0].SimCastingRestrictions : null, rebinder);
+        foreach (var p in players)
+            playerMap[p].SimCastingRestrictions = restrictions;
         // Card-keyed side tables a simulation must see (a chosen creature type).
         foreach (var (instanceId, clonedCard) in cardMap)
             SimSideTables.CarryCard(originalById[instanceId], (Card)clonedCard, rebinder);

@@ -121,8 +121,10 @@ public static class WindingConstrictorFactory
 /// or more counters of any kind on an artifact or creature controlled by
 /// Winding Constrictor's controller, bump the count by one of that kind.
 /// </summary>
-public sealed class WindingConstrictorAddReplacement : IReplacementEffect<CounterAddIntent>
+public sealed class WindingConstrictorAddReplacement : IReplacementEffect<CounterAddIntent>, IReplacementSource
 {
+    ICard IReplacementSource.Source => _source;
+
     private readonly Creature _source;
 
     public WindingConstrictorAddReplacement(Creature source)
@@ -144,7 +146,8 @@ public sealed class WindingConstrictorAddReplacement : IReplacementEffect<Counte
             target.HasType(CardType.Artifact) || target.HasType(CardType.Creature);
         if (!isArtifactOrCreature) return false;
 
-        return ReferenceEquals(target.Controller, _source.Controller);
+        // CR 122.6 / 614.12 — the controller it enters under, when entering.
+        return ReferenceEquals(intent.TargetController, _source.Controller);
     }
 
     public CounterAddIntent? Replace(CounterAddIntent intent, IReadOnlyList<object> history) =>

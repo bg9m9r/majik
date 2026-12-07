@@ -543,12 +543,23 @@ public class Card : ICard
     /// <see cref="BattlefieldRegistrations"/>; a factory reaches this through
     /// <c>CardBuildContext.WhileOnBattlefield</c>.
     /// </summary>
-    internal void AddBattlefieldRegistration(Func<Action> register)
+    internal void AddBattlefieldRegistration(Func<Action> register, bool restrictsCasting = false)
     {
         ArgumentNullException.ThrowIfNull(register);
         (_battlefieldRegistrations ??= new BattlefieldRegistrations())
-            .Add(register, _zone == ZoneType.Battlefield);
+            .Add(register, _zone == ZoneType.Battlefield, restrictsCasting);
     }
+
+    /// <summary>
+    /// #4441 — simulation pass 2c: this copy keeps <paramref name="source"/>'s
+    /// casting-restriction registrations, so a restriction lifts as its source
+    /// leaves the battlefield in the copy and is made as one enters there. They
+    /// are rebound to the copy with the rest of its behaviour
+    /// (<see cref="RebindBehaviour"/>). Its other registrations are not carried
+    /// (bg9m9r/majik#3696).
+    /// </summary>
+    internal void CarryCastingRestrictionsFrom(Card source) =>
+        _battlefieldRegistrations = source._battlefieldRegistrations?.CastingRestrictionsOnly();
 
     /// <summary>Registrations made right now (guard tests).</summary>
     internal int ActiveBattlefieldRegistrations => _battlefieldRegistrations?.ActiveCount ?? 0;

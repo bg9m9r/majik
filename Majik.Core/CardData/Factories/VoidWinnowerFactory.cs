@@ -68,7 +68,7 @@ public static class VoidWinnowerFactory
         ArgumentNullException.ThrowIfNull(ctx);
         var s = ctx.Services;
         var card = Create(ctx.Owner);
-        ctx.WhileOnBattlefield(card, () =>
+        ctx.RestrictCastingWhileOnBattlefield(card, () =>
         {
             var cast = new EvenManaValueCastRestrictionEffect(card, s.EventBus,
                 () => s.Players().Where(p => !ReferenceEquals(p, CardBuildContext.ControllerOf(card))).ToList());

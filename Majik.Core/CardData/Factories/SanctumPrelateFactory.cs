@@ -74,7 +74,7 @@ public static class SanctumPrelateFactory
         var prelate = Create(ctx.Owner);
         var choice = new NumberChoice();
         ctx.Services.Replacements.Register(new ChooseNumberReplacement(prelate, choice, ctx.Services.Zones));
-        ctx.WhileOnBattlefield(prelate, () =>
+        ctx.RestrictCastingWhileOnBattlefield(prelate, () =>
         {
             if (choice.Number is not { } number) return () => { };
             var restriction = new SanctumPrelateCastRestrictionEffect(prelate, number, ctx.Services.EventBus);

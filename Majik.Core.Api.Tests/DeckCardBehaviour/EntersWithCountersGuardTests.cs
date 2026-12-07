@@ -131,9 +131,9 @@ public sealed class EntersWithCountersGuardTests
     /// <summary>Builds the card as a real game does, stamps its cast and moves it
     /// from the stack onto the battlefield through the game's zone service; returns
     /// its counters of the kind at once (no trigger resolved, no priority).</summary>
-    private static (int Counters, bool Tapped) CountersAsItEnters(Expected e)
+    private static (int Counters, bool Tapped) CountersAsItEnters(Expected e, string[]? battlefield = null)
     {
-        var t = LiveTable.Create(new Seat(Hand: [e.Name]), new Seat());
+        var t = LiveTable.Create(new Seat(Hand: [e.Name], Battlefield: battlefield), new Seat());
         var card = (Card)t.In(t.Alice, ZoneType.Hand, e.Name);
         card.SetPendingCastX(CastX);
         card.SetWasCast(true);
@@ -174,6 +174,63 @@ public sealed class EntersWithCountersGuardTests
             "\"enters with N counters\" is a replacement: the permanent enters with them and no player gets priority while it has none (CR 122.6, 614.1c)");
         Conditional.Keys.Concat(OtherPermanents.Keys).Except(inventory.Keys).Should().BeEmpty(
             "a listed card no longer prints the clause or is not implemented: remove it (the lists are exact)");
+    }
+
+    /// <summary>
+    /// #4425 guard: the counters a permanent enters with are "put" on it
+    /// (CR 122.6), so every counter-placement replacement sees them
+    /// (CR 614.12). With Doubling Season on its controller's battlefield, every
+    /// card in the inventory enters with twice its printed count, of every
+    /// kind. A card whose entry counters were placed outside
+    /// <see cref="Majik.Core.Services.EntryCounters"/> would enter with the
+    /// printed count.
+    /// </summary>
+    [Fact]
+    public void EveryCard_ThatEntersWithCounters_HasThemDoubled_ByDoublingSeason()
+    {
+        var failures = new List<string>();
+        foreach (var (name, m) in Inventory())
+        {
+            if (OtherPermanents.ContainsKey(name) || Conditional.ContainsKey(name)) continue;
+            var e = ExpectedFor(name, m);
+            int got;
+            try { (got, _) = CountersAsItEnters(e, ["Doubling Season"]); }
+            catch (Exception ex) { got = -1; _out.WriteLine($"{name}: threw {ex.GetType().Name}: {ex.Message}"); }
+            _out.WriteLine($"{name}: expected {2 * e.Count} {e.Kind.Name}, got {got}");
+            if (got != 2 * e.Count) failures.Add($"{name}: expected {2 * e.Count} {e.Kind.Name} counter(s) with Doubling Season, had {got}");
+        }
+        failures.Should().BeEmpty(
+            "entry counters go through the counter-placement replacements (CR 122.6, 614.12)");
+    }
+
+    /// <summary>
+    /// #4425 guard, source side: the amounts an entering permanent carries on
+    /// its <see cref="Majik.Core.Effects.ZoneMoveIntent"/> are put on it only by
+    /// <c>EntryCounters</c> (through the counter-placement replacements), and
+    /// the zone service's commit adds no counters itself.
+    /// </summary>
+    [Fact]
+    public void EntryCounters_ArePlacedOnlyThroughTheReplacementPipeline()
+    {
+        var core = Path.Combine(RepoRoot(), "Majik.Core");
+        static string Code(string file) => string.Join("\n",
+            File.ReadAllLines(file).Where(l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal)));
+        var offenders = new List<string>();
+        foreach (var file in Directory.EnumerateFiles(core, "*.cs", SearchOption.AllDirectories))
+        {
+            if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)) continue;
+            if (Path.GetFileName(file) == "EntryCounters.cs") continue;
+            var code = Code(file);
+            // Reading the entry amounts into a placement anywhere else.
+            if (Regex.IsMatch(code, @"Counters\.Add\([^;]*(?:PlusOneCountersOnEnter|CountersOnEnter)"))
+                offenders.Add($"{Path.GetFileName(file)}: places an entry amount directly");
+            if (Path.GetFileName(file) == "ZoneService.cs" && Regex.IsMatch(code, @"\.Counters\.Add\("))
+                offenders.Add("ZoneService.cs: adds counters in a move instead of EntryCounters.Place");
+        }
+        offenders.Should().BeEmpty("entry counters are put on through the counter-placement replacements (CR 122.6, 614.12, 616.1)");
+        Code(Path.Combine(core, "Services", "ZoneService.cs")).Should().Contain("EntryCounters.Place(",
+            "the commit puts entry counters on through the pipeline");
     }
 
     /// <summary>Cards still adding their counters in an enters trigger, each
