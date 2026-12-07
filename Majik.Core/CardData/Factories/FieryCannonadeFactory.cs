@@ -99,10 +99,10 @@ public static class FieryCannonadeFactory
                 // same-step zone-move side effects don't disturb the
                 // enumeration; SBAs run on the next priority pass and move
                 // lethal-damaged creatures to graveyards.
-                var seen = new HashSet<Creature>();
+                var seen = new HashSet<Permanent>();
                 foreach (var pl in allPlayers)
                 {
-                    foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
+                    foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())
                     {
                         // CR 205.3m — Pirates are not in the affected set.
                         if (c.HasSubtype(CardSubtype.Pirate)) continue;

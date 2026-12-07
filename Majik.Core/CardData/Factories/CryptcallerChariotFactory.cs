@@ -26,7 +26,7 @@ namespace Majik.Core.CardData.Factories;
 /// of tapped Zombie bodies, then those bodies can crew the chariot.
 ///
 /// ## Shape source
-/// Card identity (name, {3}{B}, 5/5, Artifact + Creature shell, Vehicle
+/// Card identity (name, {3}{B}, 5/5, Artifact, Vehicle
 /// subtype, Menace keyword) is loaded from
 /// <c>Majik.Core/CardData/Cards/cryptcaller-chariot.json</c> via
 /// <see cref="CardDefinitionLoader.FromEmbeddedResource"/> and built
@@ -37,13 +37,10 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implemented (v1)
 ///
-/// - <b>5/5 Artifact — Vehicle at {3}{B} with Menace.</b> The Vehicle shell
-///   is a <see cref="Creature"/> with <see cref="CardType.Artifact"/>
-///   additively stamped (CR 301.1 / 302.1 — the "Artifact Vehicle" pattern,
-///   so <c>BasePower</c>/<c>BaseToughness</c> = 5/5). Menace (CR 702.111) is a
-///   <see cref="KeywordAbility"/> marker minted by the JSON loader and read
-///   by <see cref="Combat.CombatAbilities.HasMenace"/> once the vehicle is
-///   crewed into a creature.
+/// - <b>5/5 Artifact — Vehicle at {3}{B} with Menace.</b> An artifact that is
+///   not a creature until crewed (CR 301.7); its printed 5/5 applies while it
+///   is one. Menace (CR 702.111) is a <see cref="KeywordAbility"/> marker
+///   minted by the JSON loader.
 ///
 /// - <b>Discard trigger (CR 603.1).</b> "Whenever you discard one or more
 ///   cards, create that many tapped 2/2 black Zombie creature tokens." The
@@ -117,7 +114,7 @@ public static class CryptcallerChariotFactory
     /// but its watcher is NOT subscribed, so no Zombie tokens mint. Suitable
     /// for factory-shape / dispatcher / crew tests.
     /// </summary>
-    public static Creature Create(Player owner)
+    public static Artifact Create(Player owner)
         => Create(owner, eventBus: null, zoneService: null);
 
     /// <summary>
@@ -128,11 +125,11 @@ public static class CryptcallerChariotFactory
     /// tokens route through it so each publishes <see cref="CardMovedEvent"/>
     /// on battlefield entry (downstream ETB listeners fire).
     /// </summary>
-    public static Creature Create(Player owner, IEventBus? eventBus, ZoneService? zoneService = null)
+    public static Artifact Create(Player owner, IEventBus? eventBus, ZoneService? zoneService = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
-        var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        var card = (Artifact)CardDefinitionFactory.Build(Definition, owner);
         card.SetOwner(owner);
         card.SetController(owner);
 

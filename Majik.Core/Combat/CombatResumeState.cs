@@ -20,7 +20,7 @@ public sealed record CombatResumeState(
     IReadOnlyList<Guid> AttackerInstanceIds,
     Guid DefendingPlayerId)
 {
-    public static CombatResumeState FromAttackers(IEnumerable<Creature> attackers, Player defendingPlayer)
+    public static CombatResumeState FromAttackers(IEnumerable<Permanent> attackers, Player defendingPlayer)
         => new(attackers.Select(a => a.InstanceId).ToList(), defendingPlayer.Id);
 
     /// <summary>Resolve this snapshot against (cloned) players; null when no attacker survives.</summary>
@@ -29,7 +29,7 @@ public sealed record CombatResumeState(
         var defender = players.FirstOrDefault(p => p.Id == DefendingPlayerId);
         if (defender is null) return null;
         var byId = players
-            .SelectMany(p => p.Zones.Battlefield.GetCards().OfType<Creature>())
+            .SelectMany(p => p.Zones.Battlefield.GetCards().Creatures())
             .ToDictionary(c => c.InstanceId);
         var decls = AttackerInstanceIds
             .Where(byId.ContainsKey)

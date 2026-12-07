@@ -74,7 +74,7 @@ public sealed class SweepDescription
 
     /// <summary>The creatures, among every player's battlefield, that the
     /// description names: a snapshot taken before the effect acts.</summary>
-    public List<Creature> Select(Player caster, ChosenSpellParams? chosen, TurnState? turn) =>
+    public List<Permanent> Select(Player caster, ChosenSpellParams? chosen, TurnState? turn) =>
         EveryBattlefield.Creatures(caster, chosen).Where(c => Matches(c, caster, turn)).ToList();
 
     /// <summary>#4318 — whether a creature sweep has anything to act on now.</summary>

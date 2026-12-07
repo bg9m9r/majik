@@ -289,7 +289,7 @@ public sealed class SearchAgent : IPlayerAgent
         // Permanent). Widening the IBotStrategy / SimMove combat search to
         // Permanent attackers is a follow-up (keeps the Frozen/FB1 snapshot
         // untouched here).
-        var eligibleAttackers = eligibleAttackersAll.OfType<Creature>().ToList();
+        var eligibleAttackers = eligibleAttackersAll.Creatures().ToList();
 
         // Rollout mode short-circuit: script empty + strategy set → delegate to
         // the heuristic strategy with the live context (no pause, no TCS).
@@ -327,7 +327,7 @@ public sealed class SearchAgent : IPlayerAgent
     /// </summary>
     private static CombatPlan RemapCombatPlan(
         CombatPlan foreignPlan,
-        IReadOnlyList<Creature> eligibleAttackers,
+        IReadOnlyList<Permanent> eligibleAttackers,
         GameContext ctx)
     {
         // Build a lookup from InstanceId to current-sandbox creature.
@@ -377,8 +377,8 @@ public sealed class SearchAgent : IPlayerAgent
     /// </summary>
     internal static BlockPlan RemapBlockPlan(
         BlockPlan foreignPlan,
-        IReadOnlyList<Creature> attackers,
-        IReadOnlyList<Creature> eligibleBlockers)
+        IReadOnlyList<Permanent> attackers,
+        IReadOnlyList<Permanent> eligibleBlockers)
     {
         // Lookups from InstanceId to current-sandbox creatures.
         var attackersById = attackers.ToDictionary(c => c.InstanceId);
@@ -410,8 +410,8 @@ public sealed class SearchAgent : IPlayerAgent
         // real-Creature subset (an animated manland attacker is simply not
         // separately blocked, and a manland is not chosen as a blocker, by the
         // search bot in v1 — the engine handles its combat damage regardless).
-        var attackers = attackersAll.OfType<Creature>().ToList();
-        var eligibleBlockers = eligibleBlockersAll.OfType<Creature>().ToList();
+        var attackers = attackersAll.Creatures().ToList();
+        var eligibleBlockers = eligibleBlockersAll.Creatures().ToList();
 
         // Rollout mode short-circuit.
         if (_script.Count == 0 && _rolloutStrategy != null)
@@ -678,17 +678,17 @@ public sealed class SearchAgent : IPlayerAgent
 
     private static List<SimMove> BuildAttackerMoves(
         GameContext ctx,
-        IReadOnlyList<Creature> eligibleAttackers)
+        IReadOnlyList<Permanent> eligibleAttackers)
     {
         // Filter to creatures that CAN contribute offensively (power > 0 is the
         // same heuristic CombatSearch uses to avoid pointless 0-power attackers).
         // We still include the empty-attack unconditionally (always legal).
         var usable = eligibleAttackers
-            .Where(c => c.Power > 0)
+            .Where(c => c.GetEffectivePower() > 0)
             .ToList();
 
         if (usable.Count > TopKAttackers)
-            usable = usable.OrderByDescending(c => c.Power).Take(TopKAttackers).ToList();
+            usable = usable.OrderByDescending(c => c.GetEffectivePower()).Take(TopKAttackers).ToList();
 
         // Determine the defender (first non-self player in the context).
         var defender = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, ctx.Self))
@@ -782,8 +782,8 @@ public sealed class SearchAgent : IPlayerAgent
     /// </summary>
     internal static List<SimMove> BuildBlockerMoves(
         GameContext ctx,
-        IReadOnlyList<Creature> attackers,
-        IReadOnlyList<Creature> eligibleBlockers)
+        IReadOnlyList<Permanent> attackers,
+        IReadOnlyList<Permanent> eligibleBlockers)
     {
         // Start with "no block" (always legal and always first).
         var seen = new HashSet<string>(StringComparer.Ordinal);

@@ -128,11 +128,10 @@ public sealed class CopyCharacteristicsEffect : ContinuousEffect
         CopiedName = source.Name;
         // A copy of a back face has no mana cost: mana value 0 (CR 202.3b).
         CopiedManaCost = source.UpBackFace is null ? source.ManaCost : "";
-        CopiedPower = source is Creature c1 ? c1.BasePower : 0;
-        CopiedToughness = source is Creature c2 ? c2.BaseToughness : 0;
-        var creature = source as Creature;
-        _copiedDefinedPowerToughness = creature?.CharacteristicPowerToughness;
-        _copiedModifier = creature?.PowerToughnessModifier;
+        CopiedPower = source.PrintedPowerToughness?.Power ?? 0;
+        CopiedToughness = source.PrintedPowerToughness?.Toughness ?? 0;
+        _copiedDefinedPowerToughness = source.CharacteristicPowerToughness;
+        _copiedModifier = source.PowerToughnessModifier;
         _copiedTypes = source.PrintedCardTypes.ToArray();
         _copiedSubtypes = source.PrintedSubtypes.ToArray();
         _copiedSupertypes = source.Supertypes.ToArray();
@@ -156,10 +155,10 @@ public sealed class CopyCharacteristicsEffect : ContinuousEffect
     /// <summary>CR 707.2 — copied mana cost string.</summary>
     public string CopiedManaCost { get; }
 
-    /// <summary>CR 707.2 — copied base power (0 when the source isn't a creature).</summary>
+    /// <summary>CR 707.2 — copied printed power (0 when the source prints none).</summary>
     public int CopiedPower { get; }
 
-    /// <summary>CR 707.2 — copied base toughness (0 when the source isn't a creature).</summary>
+    /// <summary>CR 707.2 — copied printed toughness (0 when the source prints none).</summary>
     public int CopiedToughness { get; }
 
     /// <summary>The permanent being turned into a copy.</summary>

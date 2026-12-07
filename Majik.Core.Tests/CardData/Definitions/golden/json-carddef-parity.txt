@@ -11252,17 +11252,16 @@
 {
   "name": "Cryptcaller Chariot",
   "manaCost": "{3}{B}",
-  "primaryType": "Creature",
+  "primaryType": "Artifact",
   "cardTypes": [
-    "Artifact",
-    "Creature"
+    "Artifact"
   ],
   "supertypes": [],
   "subtypes": [
     "Vehicle"
   ],
-  "power": 5,
-  "toughness": 5,
+  "power": null,
+  "toughness": null,
   "loyalty": null,
   "abilities": {
     "keyword": {
@@ -11509,17 +11508,16 @@
 {
   "name": "Cultivator\u0027s Caravan",
   "manaCost": "{3}",
-  "primaryType": "Creature",
+  "primaryType": "Artifact",
   "cardTypes": [
-    "Artifact",
-    "Creature"
+    "Artifact"
   ],
   "supertypes": [],
   "subtypes": [
     "Vehicle"
   ],
-  "power": 5,
-  "toughness": 5,
+  "power": null,
+  "toughness": null,
   "loyalty": null,
   "abilities": {
     "keyword": {
@@ -33802,17 +33800,16 @@
 {
   "name": "Lumbering Worldwagon",
   "manaCost": "{2}{G}",
-  "primaryType": "Creature",
+  "primaryType": "Artifact",
   "cardTypes": [
-    "Artifact",
-    "Creature"
+    "Artifact"
   ],
   "supertypes": [],
   "subtypes": [
     "Vehicle"
   ],
-  "power": 0,
-  "toughness": 4,
+  "power": null,
+  "toughness": null,
   "loyalty": null,
   "abilities": {
     "keyword": {

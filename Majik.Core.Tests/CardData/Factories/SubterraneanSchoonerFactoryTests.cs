@@ -19,10 +19,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// Ixalan, {1}{U}). Artifact — Vehicle 3/4.
 ///
 /// Covers:
-/// - Identity (name, types Artifact + Creature, P/T 3/4, Vehicle subtype,
+/// - Identity (name, type Artifact (not a creature), P/T 3/4, Vehicle subtype,
 ///   not legendary, mana cost, owner/controller).
-/// - <see cref="NamedCardFactory"/> dispatch (Creature shell with Artifact
-///   stamped — same multi-type Vehicle MVP shape as Esika's Chariot).
+/// - <see cref="NamedCardFactory"/> dispatch (an Artifact).
 /// - Attack-explore trigger (CR 508.1f / 603.1 / 701.40): the chosen
 ///   creature (the injected crewmate) explores — land → hand (no counter),
 ///   non-land → +1/+1 counter on the CHOSEN creature (not the Vehicle).
@@ -50,14 +49,13 @@ public class SubterraneanSchoonerFactoryTests : IDisposable
         c.Name.Should().Be("Subterranean Schooner");
         c.HasType(CardType.Artifact).Should().BeTrue(
             "Subterranean Schooner is an Artifact (CR 301.1 / 302.1 — Artifact Vehicle)");
-        c.HasType(CardType.Creature).Should().BeTrue(
-            "the v1 vehicle shell is a creature (bg9m9r/majik#4056)");
+        c.HasType(CardType.Creature).Should().BeFalse(
+            "CR 301.7: a Vehicle is not a creature until it is crewed");
         c.HasSupertype(CardSupertype.Legendary).Should().BeFalse(
             "Subterranean Schooner is not legendary");
         c.HasSubtype(CardSubtype.Vehicle).Should().BeTrue(
             "Vehicle subtype required for CR 702.122 crew");
-        c.BasePower.Should().Be(3);
-        c.BaseToughness.Should().Be(4);
+        c.PrintedPowerToughness.Should().Be((3, 4));
         c.ManaCost.Should().Be("{1}{U}");
         c.Owner.Should().BeSameAs(_alice);
         c.Controller.Should().BeSameAs(_alice);
@@ -70,12 +68,11 @@ public class SubterraneanSchoonerFactoryTests : IDisposable
     {
         var c = NamedCardFactory.Create("Subterranean Schooner", _alice);
 
-        c.Should().BeOfType<Creature>(
-            "Subterranean Schooner ships as a Creature shell with Artifact " +
-            "stamped on top (Vehicle MVP convention)");
+        c.Should().BeOfType<Artifact>();
         c.Name.Should().Be("Subterranean Schooner");
         c.HasType(CardType.Artifact).Should().BeTrue();
-        c.HasType(CardType.Creature).Should().BeTrue();
+        c.HasType(CardType.Creature).Should().BeFalse(
+            "CR 301.7: a Vehicle is not a creature until it is crewed");
         c.HasSubtype(CardSubtype.Vehicle).Should().BeTrue();
     }
 
@@ -175,7 +172,7 @@ public class SubterraneanSchoonerFactoryTests : IDisposable
             "the agent put the revealed card into the graveyard (CR 701.40c)");
     }
 
-    private static void ExecuteAttack(Creature schooner)
+    private static void ExecuteAttack(Permanent schooner)
     {
         var attack = schooner.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.IsTriggered(

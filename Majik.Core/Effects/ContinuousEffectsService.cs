@@ -514,7 +514,7 @@ public sealed class ContinuousEffectsService
         // seed a creature row above, so this only fires for the animate case.
         if (chars is not CreatureCharacteristics && GrantsCreatureType(permanent, applicable, stripped))
         {
-            chars = ReseedAsCreatureRow(chars);
+            chars = ReseedAsCreatureRow(chars, permanent);
         }
 
         // CR 613.8 — group by layer, then dependency-sort within each group.
@@ -717,14 +717,22 @@ public sealed class ContinuousEffectsService
 
     /// <summary>
     /// Promote a plain <see cref="PermanentCharacteristics"/> working set to a
-    /// <see cref="CreatureCharacteristics"/> with base P/T 0/0 (CR 613.7b
-    /// default for an animated permanent), preserving every characteristic
+    /// <see cref="CreatureCharacteristics"/>, preserving every characteristic
     /// already seeded (types, subtypes, supertypes, keywords, colours). Used
     /// by the creature-row upgrade once a Layer-4 Creature grant is detected.
+    /// Its base power and toughness are the card's printed ones (CR 301.7a, a
+    /// Vehicle), else 0/0 until a layer-7 effect sets them.
     /// </summary>
-    private static CreatureCharacteristics ReseedAsCreatureRow(PermanentCharacteristics src)
+    private static CreatureCharacteristics ReseedAsCreatureRow(PermanentCharacteristics src, Permanent permanent)
     {
-        var dst = new CreatureCharacteristics { Power = 0, Toughness = 0 };
+        var printed = permanent.PrintedPowerToughness;
+        var dst = new CreatureCharacteristics
+        {
+            Power = printed?.Power ?? 0,
+            Toughness = printed?.Toughness ?? 0,
+            CharacteristicPowerToughness = permanent.IsFaceDown ? null : permanent.CharacteristicPowerToughness,
+            PowerToughnessModifier = permanent.IsFaceDown ? null : permanent.PowerToughnessModifier,
+        };
         dst.Name = src.Name;
         dst.ManaCost = src.ManaCost;
         foreach (var t in src.Types) dst.Types.Add(t);

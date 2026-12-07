@@ -6,9 +6,7 @@ ICard.HasType(CardType)	CastOptions.cs	3
 ICard.CardTypes	EventPayloadBuilder.cs	4
 ICard.HasType(CardType)	GameFacade.cs	4
 ICard.HasType(CardType)	PriorityKinds.cs	3
-class test: Creature	PriorityKinds.cs	1
 ICard.HasType(CardType)	PriorityLegalActions.cs	1
 ICard.CardTypes	StateSnapshotter.cs	1
 ICard.Subtypes	StateSnapshotter.cs	1
-class test: Creature	StateSnapshotter.cs	1
 class test: Planeswalker	StateSnapshotter.cs	1

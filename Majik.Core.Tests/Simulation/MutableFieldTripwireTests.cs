@@ -135,6 +135,9 @@ public sealed class MutableFieldTripwireTests
         [typeof(Permanent)] = new HashSet<string>
         {
             "_faceDownIntrinsicAbilities",  // SKIPPED-DEFER: HashSet<IAbility> — ability refs; face-down ward rarely active; deferred
+            "_printedPowerToughness",       // COPIED (CR 208.1 printed value tuple)
+            "_definedPowerToughness",       // SHARED-IMMUT (CR 604.3 definition; its evaluators capture no game state, #4432)
+            "_powerToughnessModifier",      // SHARED-IMMUT (CR 613.4c definition; its evaluators capture no game state, #4476)
             "_state",                   // COPIED (a new PermanentState filled in the copy-ctor; links re-made in RelinkReferences)
             "LastKnown",                // SHARED-THEN-REBOUND (read-only record of the object that left; SimRebinder re-points its cards)
             "ActiveEffects",            // SKIPPED-DEFER: service ref — intentionally null in sim clone (documented in copy-ctor)
@@ -176,8 +179,6 @@ public sealed class MutableFieldTripwireTests
             "_baseToughness",           // COPIED (_baseToughness = src._baseToughness)
 
             // ── auto-property backing fields (normalized) ────────────────────
-            "_definedPowerToughness",       // SHARED-IMMUT (CR 604.3 definition; its evaluators capture no game state, #4432)
-            "_powerToughnessModifier",      // SHARED-IMMUT (CR 613.4c definition; its evaluators capture no game state, #4476)
             "IsCommander",              // COPIED (IsCommander = src.IsCommander)
         },
 
