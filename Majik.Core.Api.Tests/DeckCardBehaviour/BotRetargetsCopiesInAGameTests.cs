@@ -234,7 +234,7 @@ public sealed class BotRetargetsCopiesInAGameTests
     {
         var g = Table(["Giant Growth"], ["Craw Wurm"], [], []);
         var wurm = Creature(g, g.T.Alice, "Craw Wurm");
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = g.T.Facade.LiveStack;
         stack.BeginCast(g.T.In(g.T.Alice, ZoneType.Hand, "Giant Growth"), g.T.Bob, Guid.NewGuid());
         var ctx = new GameContext(g.T.Bob, [g.T.Bob, g.T.Alice], g.T.Bob, 1, StepStateType.PreCombatMain, stack);
 

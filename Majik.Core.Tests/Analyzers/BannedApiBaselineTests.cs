@@ -110,25 +110,6 @@ public sealed class BannedApiBaselineTests
             ["new GameDriver"] = 10,
             [PushForGame] = 3,
         },
-        // #4679 removes these.
-        ["Majik.Core.Api.Tests"] = new()
-        {
-            [SetZone] = 187,
-            ["Card.Zone.set"] = 19,
-            ["new Player"] = 188,
-            ["new Stack"] = 90,
-            ["new EventBus"] = 29,
-            ["new ZoneService"] = 19,
-            ["new ContinuousEffectsService"] = 2,
-            ["new StateBasedActions"] = 2,
-            ["new CombatFlow"] = 1,
-            ["new GameDriver"] = 1,
-            ["new PriorityManager"] = 1,
-            ["new StackResolver"] = 1,
-            ["new TriggerManager"] = 1,
-            ["new TurnDriver"] = 1,
-            [PushForGame] = 2,
-        },
     };
 
     [Fact]

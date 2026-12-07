@@ -7,6 +7,7 @@ using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -19,7 +20,8 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class OptionalChoiceSitesAskThePersonTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     /// <summary>Runs <paramref name="act"/> off the test thread, waits for the
     /// person's prompt, answers it, and returns the prompt's card name.</summary>
@@ -42,8 +44,7 @@ public class OptionalChoiceSitesAskThePersonTests
     {
         var remote = new RemoteAgent(_alice);
         var squee = SqueeGoblinNabobFactory.Create(_alice, zoneService: null, triggers: null, agent: remote);
-        _alice.Zones.Graveyard.AddCard(squee);
-        squee.SetZone(ZoneType.Graveyard);
+        _game.Place(_alice, squee, ZoneType.Graveyard);
         // A real game builds the card through DeckCardBuilder, which binds the
         // printed "you may" as the trigger's optional prompt (#4141).
         Majik.Core.CardData.OptionalTriggerBinder.Bind(squee, new Majik.Core.CardData.EmbeddedCardRepository().GetByName(squee.Name)!.OracleText);

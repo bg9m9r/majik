@@ -43,9 +43,7 @@ public class LegacyStartAsyncCastDispatchTests
         // (Pre-narrowing the kinds list always included CastSpell; with
         // narrowing in place, an empty hand at prompt time yields the
         // pass-only kinds set and the cast submit would be rejected.)
-        facade.Alice.Zones.Library.RemoveCard(bear);
-        facade.Alice.Zones.Hand.AddCard(bear);
-        bear.SetZone(ZoneType.Hand);
+        facade.Place(facade.Alice, bear, ZoneType.Hand);
 
         await facade.StartAsync();
         var state = facade.GetState();
