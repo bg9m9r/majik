@@ -1,0 +1,245 @@
+using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
+using Majik.Core.Combat;
+using Majik.Core.Counters;
+using Majik.Core.Rules;
+using Majik.Core.StateMachine;
+using Majik.Core.Zones;
+
+namespace Majik.Bot.Tests.Invariants;
+
+/// <summary>
+/// CR 400.1 / 400.3 — every card is in exactly one zone, that zone is the one
+/// the card says it is in, a library, hand or graveyard holds only its owner's
+/// cards, and each player's cards are neither lost nor created. Tokens are not
+/// cards (CR 111.6); a back-face or face-down object is the card it stands for
+/// (CR 712.8a, 708.9).
+/// </summary>
+public sealed class CardZoneInvariant : IInvariant
+{
+    public string Rule => "400.1";
+    public string Description => "One zone per card, and each player's cards are conserved";
+    public CheckPoint When => CheckPoint.All;
+
+    public IEnumerable<Finding> Check(InvariantContext game)
+    {
+        var findings = new List<Finding>();
+        var seen = new Dictionary<Guid, ZoneType>();
+        foreach (var (holder, zone, card) in game.CardsInZones())
+        {
+            var real = StandsFor(card);
+            if (card.Zone != zone)
+                findings.Add(new($"zone-field-differs|{zone}", $"{card.InstanceId}", $"{card.Name} is in the {zone} list but says {card.Zone}"));
+            if (zone is ZoneType.Library or ZoneType.Hand or ZoneType.Graveyard
+                && card.Owner is { } owner && !ReferenceEquals(owner, holder))
+                findings.Add(new($"in-another-players-zone|{zone}", $"{card.InstanceId}", $"{card.Name} owned by {owner.Name} is in {holder.Name}'s {zone}"));
+
+            if (!seen.TryAdd(real.InstanceId, zone))
+            {
+                findings.Add(new($"in-two-zones|{card.Name}", $"{real.InstanceId}", $"{card.Name} is in {seen[real.InstanceId]} and {zone}"));
+                continue;
+            }
+            if (card is Permanent { IsToken: true }) continue;
+            if (!game.StartingCards.TryGetValue(real.InstanceId, out var start))
+                findings.Add(new($"card-appeared|{card.Name}", $"{real.InstanceId}", $"{card.Name} in {holder.Name}'s {zone} was not one of the game's cards"));
+            else if (!ReferenceEquals(start.Owner, real.Owner))
+                findings.Add(new($"owner-changed|{card.Name}", $"{real.InstanceId}", $"{card.Name} started as {start.Owner.Name}'s, now {real.Owner?.Name}'s"));
+        }
+
+        foreach (var (id, start) in game.StartingCards)
+            if (!seen.ContainsKey(id))
+                findings.Add(new($"card-vanished|{start.Name}", $"{id}", $"{start.Owner.Name}'s {start.Name} is in no zone"));
+        return findings;
+    }
+
+    private static ICard StandsFor(ICard card)
+    {
+        for (var depth = 0; depth < 4; depth++)
+        {
+            var real = card switch
+            {
+                ManifestedCreature faceDown => faceDown.UnderlyingCard,
+                Card c => c.BackFaceOf,
+                _ => null,
+            };
+            if (real is null) break;
+            card = real;
+        }
+        return card;
+    }
+}
+
+/// <summary>
+/// CR 704.3 / 704.5 — when a player has priority no state-based action is
+/// pending. The conditions are restated here from the rules on purpose, so the
+/// check does not agree with the engine by construction.
+/// </summary>
+public sealed class PendingStateBasedActionInvariant : IInvariant
+{
+    public string Rule => "704.5";
+    public string Description => "No state-based action is pending when a player has priority";
+    public CheckPoint When => CheckPoint.Priority;
+
+    public IEnumerable<Finding> Check(InvariantContext game)
+    {
+        var findings = new List<Finding>();
+        void Add(string letter, object subject, string name, string detail) =>
+            findings.Add(new($"704.5{letter}|{name}", $"{letter}:{subject}", detail));
+
+        foreach (var p in game.Players.Where(p => !p.HasLost))
+        {
+            if (p.LifeTotal <= 0) Add("a", p.Name, "player", $"{p.Name} has {p.LifeTotal} life");
+            if (p.TriedToDrawFromEmptyLibrary) Add("b", p.Name, "player", $"{p.Name} drew from an empty library");
+            if (p.PoisonCounters >= 10) Add("c", p.Name, "player", $"{p.Name} has {p.PoisonCounters} poison counters");
+        }
+
+        foreach (var (holder, zone, card) in game.CardsInZones())
+            if (zone != ZoneType.Battlefield && card is Permanent { IsToken: true })
+                Add("d", card.InstanceId, card.Name, $"token {card.Name} is in {holder.Name}'s {zone}");
+
+        var battlefield = game.Battlefield().ToList();
+        foreach (var p in battlefield)
+        {
+            var id = p.InstanceId;
+            var creature = p.IsEffectivelyCreature() && !p.IsEffectivePlaneswalker();
+            if (creature)
+            {
+                var toughness = p is Creature c ? c.Toughness : p.GetEffectiveToughness();
+                if (toughness <= 0) Add("f", id, p.Name, $"{p.Name} has toughness {toughness}");
+                else if (!CombatAbilities.HasIndestructible(p) && !IndestructibleGrantRegistry.HasGrantedIndestructible(p))
+                {
+                    if (p.MarkedDamage >= toughness) Add("g", id, p.Name, $"{p.Name} has {p.MarkedDamage} damage, toughness {toughness}");
+                    else if (p.MarkedForDestructionByDeathtouch) Add("h", id, p.Name, $"{p.Name} was dealt deathtouch damage");
+                }
+            }
+            if (p.IsLoyaltyDead()) Add("i", id, p.Name, $"{p.Name} has loyalty {p.GetEffectiveLoyalty()}");
+
+            var aura = p.HasType(CardType.Enchantment) && p.HasSubtype(CardSubtype.Aura);
+            var equipment = p.HasSubtype(CardSubtype.Equipment);
+            if (aura && !p.HasSubtype(CardSubtype.Curse)
+                && (p.AttachedTo is null || p.AttachedTo.Zone != ZoneType.Battlefield || Protection.IsProtectedFrom(p.AttachedTo, p)))
+                Add("m", id, p.Name, $"Aura {p.Name} is attached to {p.AttachedTo?.Name ?? "nothing"}");
+            if (equipment && p.AttachedTo is { } bearer
+                && (bearer.Zone != ZoneType.Battlefield || !bearer.IsEffectivelyCreature() || ReferenceEquals(bearer, p)
+                    || p.IsEffectivelyCreature() || Protection.IsProtectedFrom(bearer, p)))
+                Add("n", id, p.Name, $"Equipment {p.Name} is attached to {bearer.Name}");
+            if (!aura && !equipment && p.AttachedTo is { } host && p.IsEffectivelyCreature())
+                Add("p", id, p.Name, $"creature {p.Name} is attached to {host.Name}");
+
+            if (p.Counters.Count(CounterType.PlusOnePlusOne) > 0 && p.Counters.Count(CounterType.MinusOneMinusOne) > 0)
+                Add("q", id, p.Name, $"{p.Name} has +1/+1 and -1/-1 counters");
+        }
+
+        foreach (var legends in battlefield
+                     .Where(p => p.HasEffectiveSupertype(CardSupertype.Legendary))
+                     .GroupBy(p => (Name: p.GetEffectiveName(), p.Controller))
+                     .Where(g => g.Count() > 1))
+            Add("j", $"{legends.Key.Controller?.Name}:{legends.Key.Name}", legends.Key.Name,
+                $"{legends.Key.Controller?.Name} controls {legends.Count()} legendary {legends.Key.Name}");
+        return findings;
+    }
+}
+
+/// <summary>CR 603.3 / 117.5 — no triggered ability is still waiting to be put
+/// on the stack when a player has priority.</summary>
+public sealed class PendingTriggerInvariant : IInvariant
+{
+    public string Rule => "603.3";
+    public string Description => "No triggered ability is waiting to be put on the stack when a player has priority";
+    public CheckPoint When => CheckPoint.Priority;
+
+    public IEnumerable<Finding> Check(InvariantContext game)
+    {
+        var waiting = game.Facade.Triggers.PendingCount;
+        if (waiting == 0) yield break;
+        yield return new("trigger-waiting", game.Where, $"{waiting} triggered abilities waiting at priority");
+    }
+}
+
+/// <summary>CR 110.5 — only a permanent has a status, so nothing outside the
+/// battlefield is tapped. CR 400.7 / 120.6 / 301.5 — a card that left the
+/// battlefield is a new object: no damage is marked on it and it is attached to
+/// nothing.</summary>
+public sealed class PermanentStatusInvariant : IInvariant
+{
+    public string Rule => "110.5";
+    public string Description => "Tapped state, marked damage and attachment exist only on the battlefield";
+    public CheckPoint When => CheckPoint.All;
+
+    public IEnumerable<Finding> Check(InvariantContext game)
+    {
+        var findings = new List<Finding>();
+        foreach (var (holder, zone, card) in game.CardsInZones())
+        {
+            if (zone == ZoneType.Battlefield || card is not Permanent p) continue;
+            if (p.IsTapped)
+                findings.Add(new($"tapped|{zone}", $"{p.InstanceId}", $"{p.Name} in {holder.Name}'s {zone} is tapped"));
+            if (p.MarkedDamage > 0 || p.MarkedForDestructionByDeathtouch)
+                findings.Add(new($"damage|{zone}", $"{p.InstanceId}", $"{p.Name} in {holder.Name}'s {zone} has {p.MarkedDamage} damage marked"));
+            if (p.AttachedTo is { } host)
+                findings.Add(new($"attached|{zone}", $"{p.InstanceId}", $"{p.Name} in {holder.Name}'s {zone} is attached to {host.Name}"));
+        }
+        return findings;
+    }
+}
+
+/// <summary>CR 506.4 — only a creature on the battlefield is attacking or
+/// blocking, and only during the combat phase.</summary>
+public sealed class CombatStateInvariant : IInvariant
+{
+    public string Rule => "506.4";
+    public string Description => "Attacking and blocking exist only on battlefield creatures during combat";
+    public CheckPoint When => CheckPoint.Priority;
+
+    public IEnumerable<Finding> Check(InvariantContext game)
+    {
+        var findings = new List<Finding>();
+        var inCombatPhase = game.Step is StepStateType.BeginningOfCombat or StepStateType.DeclareAttackers
+            or StepStateType.DeclareBlockers or StepStateType.CombatDamage or StepStateType.EndOfCombat;
+        foreach (var p in CombatMembershipRegistryProvider.Current.AttackingOrBlocking())
+        {
+            if (!inCombatPhase)
+                findings.Add(new("outside-combat", $"{p.InstanceId}:{game.Turn}", $"{p.Name} is still attacking or blocking in {game.Step}"));
+            if (p.Zone != ZoneType.Battlefield)
+                findings.Add(new("off-battlefield", $"{p.InstanceId}:{game.Turn}", $"{p.Name} is in combat from the {p.Zone}"));
+            else if (!p.IsEffectivelyCreature())
+                findings.Add(new("not-a-creature", $"{p.InstanceId}:{game.Turn}", $"{p.Name} is in combat but is not a creature"));
+        }
+        return findings;
+    }
+}
+
+/// <summary>CR 500.4 — unused mana empties from each pool as a step or phase
+/// ends (mana an effect says is not lost excepted).</summary>
+public sealed class ManaPoolEmptiesInvariant : IInvariant
+{
+    public string Rule => "500.4";
+    public string Description => "Mana pools are empty when a step or phase ends";
+    public CheckPoint When => CheckPoint.StepEnd;
+
+    public IEnumerable<Finding> Check(InvariantContext game)
+    {
+        foreach (var p in game.Players)
+        {
+            var left = p.ManaPool.Total - p.ManaProvenance.Count(s => s.DoesNotEmpty);
+            if (left <= 0) continue;
+            yield return new("floating-mana", $"{p.Name}:{game.Where}", $"{p.Name} keeps {left} mana after the {game.Step} step");
+        }
+    }
+}
+
+/// <summary>CR 500.2 — a step or phase in which players get priority ends only
+/// with the stack empty.</summary>
+public sealed class StackEmptyAtStepEndInvariant : IInvariant
+{
+    public string Rule => "500.2";
+    public string Description => "The stack is empty when a step or phase ends";
+    public CheckPoint When => CheckPoint.StepEnd;
+
+    public IEnumerable<Finding> Check(InvariantContext game)
+    {
+        if (game.Stack is not { IsEmpty: false } stack) yield break;
+        yield return new("stack-not-empty", game.Where,
+            $"{stack.Count} object(s) left on the stack when {game.Step} ended, top {stack.Top?.GetType().Name}");
+    }
+}

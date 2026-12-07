@@ -158,10 +158,16 @@ public static class WeddingAnnouncementFactory
         // CR 712 — attach the DFC face tracker so callers can observe the
         // active face. Starts front-face up (Wedding Announcement); the
         // end-step trigger flips it once the invitation-counter threshold is
-        // met. Back-face P/T is N/A (both faces are non-creature Enchantments),
-        // so no BackFaceCharacteristics carrier is needed — the anthem is the
-        // back face's only effect and is gated on IsBackFace.
-        card.MdfcState = new MdfcState(FrontName, BackName);
+        // met. Back face up it is Wedding Festivity, a white enchantment
+        // (CR 712.8e); its anthem is gated on IsBackFace.
+        card.MdfcState = new MdfcState(FrontName, BackName,
+            new BackFaceCharacteristics(
+                name: BackName,
+                isCreature: false,
+                power: 0,
+                toughness: 0,
+                types: new[] { CardType.Enchantment },
+                colors: new[] { ManaColor.White }));
 
         // ----------------------------------------------------------------
         // "Attacked with two or more creatures this turn" tracking
@@ -270,7 +276,7 @@ public static class WeddingAnnouncementFactory
             effects: new IEffect[] { endStepEffect },
             activeZones: new[] { ZoneType.Battlefield });
 
-        card.AddAbility(trigger);
+        card.AddFrontFaceAbility(trigger);
         triggers?.RegisterTriggeredAbility(trigger);
 
         return card;

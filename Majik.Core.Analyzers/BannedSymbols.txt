@@ -1,0 +1,49 @@
+// #4467 — raw state mutators and printed characteristic reads (structural
+// review 2026-12-07, sections 2.2 and 2.3). Format: <documentation id>;<what to use instead>.
+// Existing uses are counted in each project's BannedApiBaseline.tsv; the
+// funnels themselves are listed in BannedApiFunnels.tsv.
+
+// --- Counters (CR 122, 614) --------------------------------------------------
+M:Majik.Core.Counters.CounterCollection.Add(Majik.Core.Counters.CounterType,System.Int32);Use CountersService.Add, which applies the replacement bus and announces the counters (CR 614, 122.6)
+M:Majik.Core.Primitives.Fx.PlaceCounter(Majik.Core.Cards.Permanent,Majik.Core.Counters.CounterType,System.Int32);Use CountersService.Add (PlaceCounter skips the replacement bus)
+M:Majik.Core.Counters.CounterCollection.Remove(Majik.Core.Counters.CounterType,System.Int32);Use Fx.RemoveCounter
+M:Majik.Core.Counters.CounterCollection.Clear;Use Fx.RemoveCounter for each kind (Clear is the zone pipeline's new-object reset, CR 122.2)
+M:Majik.Core.Players.Player.CommitCounters(Majik.Core.Counters.CounterType,System.Int32);Use PlayerCountersService.Add or Player.AddCounters
+
+// --- Damage (CR 120, 614, 615) -----------------------------------------------
+M:Majik.Core.Cards.Creature.TakeDamage(System.Int32);Use Fx.DealDamageFrom / Fx.DealDamage (DamageFunnel.Deal): replacement, prevention, lifelink, deathtouch
+M:Majik.Core.Cards.Creature.MarkDamage(System.Int32);Use Fx.DealDamageFrom / Fx.DealDamage (DamageFunnel.Deal)
+M:Majik.Core.Cards.Permanent.MarkDamage(System.Int32);Use Fx.DealDamageFrom / Fx.DealDamage (DamageFunnel.Deal)
+M:Majik.Core.Cards.Planeswalker.MarkDamage(System.Int32);Use Fx.DealDamageFrom / Fx.DealDamage (DamageFunnel.Deal)
+M:Majik.Core.CardData.Battles.BattleState.TakeDamage(System.Int32);Use Fx.DealDamageFrom / Fx.DealDamage (DamageFunnel.Deal)
+
+// --- Life (CR 119) -----------------------------------------------------------
+// Writes to Player.LifeTotal / PoisonCounters are MJKB02 (RawSetterAnalyzer).
+M:Majik.Core.Players.Player.GainLife(System.Int32);Use Fx.GainLife
+M:Majik.Core.Players.Player.LoseLife(System.Int32);Use Fx.LoseLife; if it is damage use Fx.DealDamageFrom / Fx.DealDamage (CR 120.3)
+M:Majik.Core.Players.Player.SetLifeTotal(System.Int32);Use Fx.GainLife / Fx.LoseLife (a set life total is a gain or a loss, CR 119.5)
+M:Majik.Core.Services.PlayerService.GainLife(Majik.Core.Players.Player,System.Int32);Use Fx.GainLife (PlayerService skips the replacement bus)
+M:Majik.Core.Services.PlayerService.LoseLife(Majik.Core.Players.Player,System.Int32);Use Fx.LoseLife
+M:Majik.Core.Services.PlayerService.SetLifeTotal(Majik.Core.Players.Player,System.Int32);Use Fx.GainLife / Fx.LoseLife (CR 119.5)
+
+// --- Tap and untap (CR 701.26) -----------------------------------------------
+M:Majik.Core.Cards.Permanent.Tap;Use Fx.Tap
+M:Majik.Core.Cards.Permanent.Tap(Majik.Core.Players.Player);Use Fx.Tap
+M:Majik.Core.Cards.Permanent.Untap;Use Fx.Untap
+M:Majik.Core.Cards.Permanent.EnterTapped;Enter tapped through the zone move (CR 614.1c); only the zone pipeline sets the status
+
+// --- Printed power and toughness (CR 613.4) ----------------------------------
+P:Majik.Core.Cards.Creature.BasePower;Read Creature.Power / Permanent.GetEffectivePower(); to change it register a layer 7 continuous effect (CR 613.4)
+P:Majik.Core.Cards.Creature.BaseToughness;Read Creature.Toughness / Permanent.GetEffectiveToughness(); to change it register a layer 7 continuous effect (CR 613.4)
+
+// --- Printed types (CR 613.1d, 604.3) ----------------------------------------
+M:Majik.Core.Cards.Card.HasType(Majik.Core.Cards.Types.CardType);Use CurrentTypes.HasType(card, type) or Permanent.IsEffectivelyCreature(); in a dies/leaves ability e.LkiHasType (CR 603.10a)
+M:Majik.Core.Cards.ICard.HasType(Majik.Core.Cards.Types.CardType);Use CurrentTypes.HasType(card, type) or Permanent.IsEffectivelyCreature(); in a dies/leaves ability e.LkiHasType (CR 603.10a)
+P:Majik.Core.Cards.Card.CardTypes;Use CurrentTypes.HasType(card, type), or ContinuousEffectsService.EffectiveTypes(permanent)
+P:Majik.Core.Cards.ICard.CardTypes;Use CurrentTypes.HasType(card, type), or ContinuousEffectsService.EffectiveTypes(permanent)
+P:Majik.Core.Cards.Card.PrintedCardTypes;Use CurrentTypes.HasType(card, type); printed types are for copiable values only (CR 707.2)
+M:Majik.Core.Cards.Card.HasSubtype(Majik.Core.Cards.Types.CardSubtype);Use CurrentTypes.HasSubtype(card, subtype) or Permanent.GetEffectiveSubtypes(); in a dies/leaves ability e.LkiHasSubtype (CR 603.10a)
+M:Majik.Core.Cards.ICard.HasSubtype(Majik.Core.Cards.Types.CardSubtype);Use CurrentTypes.HasSubtype(card, subtype) or Permanent.GetEffectiveSubtypes(); in a dies/leaves ability e.LkiHasSubtype (CR 603.10a)
+P:Majik.Core.Cards.Card.Subtypes;Use CurrentTypes.HasSubtype(card, subtype), or Permanent.GetEffectiveSubtypes()
+P:Majik.Core.Cards.ICard.Subtypes;Use CurrentTypes.HasSubtype(card, subtype), or Permanent.GetEffectiveSubtypes()
+P:Majik.Core.Cards.Card.PrintedSubtypes;Use CurrentTypes.HasSubtype(card, subtype); printed subtypes are for copiable values only (CR 707.2)

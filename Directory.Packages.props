@@ -22,6 +22,8 @@
     <!-- Source generator -->
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="5.9.0" />
+    <!-- Banned raw mutators and printed reads (Majik.Core.Analyzers) -->
+    <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" />
 
     <!-- Test -->
     <PackageVersion Include="coverlet.collector" Version="10.1.0" />
