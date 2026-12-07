@@ -101,15 +101,6 @@ public static class PersistFactory
             // not apply to this return yet; that class is tracked separately.
             if (source.Zone != ZoneType.Battlefield) return;
 
-            // CR 121.2 — counters left the battlefield when the creature
-            // died. Clear the bag so the second death after a Persist
-            // return accurately reflects the new (now-counter-bearing)
-            // state and the interveningIf correctly suppresses re-trigger.
-            foreach (var entry in source.Counters.All.ToList())
-            {
-                source.Counters.Remove(entry.Key, entry.Value);
-            }
-
             // Persist grant: one -1/-1 counter (CR 702.79b). Routed via
             // CountersService for replacement-bus symmetry with Undying /
             // Modular (Hardened-Scales-equivalent infra placeholder).
@@ -128,7 +119,7 @@ public static class PersistFactory
             controller: controller,
             condition: Triggers.OnDies(source),
             effects: new IEffect[] { effect },
-            interveningIf: () => source.Counters.Count(CounterType.MinusOneMinusOne) == 0,
+            interveningIf: () => (source.LastKnown?.Counters ?? source.Counters).Count(CounterType.MinusOneMinusOne) == 0,
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard }) { KeywordName = "Persist" };
 
         source.AddAbility(deathTrigger);

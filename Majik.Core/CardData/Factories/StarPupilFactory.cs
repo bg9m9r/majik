@@ -147,7 +147,7 @@ public static class StarPupilFactory
                 // (CR 122 / CR 700.4 — "its counters", any kind). Snapshot first:
                 // PlaceCounter mutates target.Counters, not card.Counters, but a
                 // defensive copy keeps the enumeration stable.
-                foreach (var (type, amount) in card.Counters.All.ToList())
+                foreach (var (type, amount) in (card.LastKnown?.Counters ?? card.Counters).All.ToList())
                 {
                     Fx.PlaceCounter(target, type, amount);
                 }

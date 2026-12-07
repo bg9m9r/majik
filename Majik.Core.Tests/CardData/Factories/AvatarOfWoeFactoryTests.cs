@@ -118,7 +118,7 @@ public class AvatarOfWoeFactoryTests
 
         _alice.Zones.Graveyard.GetCards().Should().Contain(victim,
             "'It can't be regenerated.' suppresses CR 701.15 — the shield does not save the creature");
-        victim.HasRegenerationShield.Should().BeTrue(
+        victim.LastKnown!.RegenerationShields.Should().Be(1,
             "DestroyNoRegeneration bypasses regeneration, so the shield is left unconsumed");
     }
 }

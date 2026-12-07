@@ -231,7 +231,7 @@ public static class IsochronScepterFactory
                     // "the exiled card" — the card imprinted with this artifact
                     // (CR 702.49). v1 picks the first (Isochron Scepter only ever
                     // holds one).
-                    var imprinted = scepter.ImprintedCards.FirstOrDefault();
+                    var imprinted = scepter.CurrentOrLastKnown.ImprintedCards.FirstOrDefault();
                     if (imprinted == null) return; // nothing imprinted — no-op
 
                     var def = spellDefinitionLookup(imprinted);

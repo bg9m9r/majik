@@ -197,12 +197,10 @@ public static class StickyFingersFactory
         // ----------------------------------------------------------------
         // Aura's own dies trigger — CR 603.6e (leaves-the-battlefield ability).
         //   "When enchanted creature dies, draw a card."
-        // Detected as a CardMovedEvent Battlefield→Graveyard whose moved card is
-        // the (last-known) enchanted creature. CR 603.6e: the ability looks back
-        // in time at the game state immediately before the creature left — so we
-        // match against the captured bearer (robust to whether the SBA detach in
-        // CR 704.5n runs before or after the move event fires). Draw is for the
-        // aura's controller (CR 121.3).
+        // Detected as a CardMovedEvent Battlefield→Graveyard of a creature this
+        // Aura was attached to as it left (CR 603.10a). An Aura that had already
+        // left, or moved elsewhere, does not match. Draw is for the aura's
+        // controller (CR 121.3).
         // ----------------------------------------------------------------
         var drawEffect = new Effect(
             $"{CardName}: enchanted creature died — draw a card",
@@ -220,10 +218,7 @@ public static class StickyFingersFactory
                 if (e.FromZone != ZoneType.Battlefield) return false;
                 if (e.ToZone != ZoneType.Graveyard) return false;
 
-                // Refresh the captured bearer first so a same-tick attach is
-                // observed, then match the moved card against the bearer.
-                var bearer = CurrentBearer() ?? lastBearer;
-                return bearer != null && ReferenceEquals(e.Card, bearer);
+                return e.LeftWithAttached(card);
             }),
             // Active in Battlefield (aura still on the battlefield at the moment
             // the bearer's move event fires) and Graveyard (self-death edge —

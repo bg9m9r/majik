@@ -158,7 +158,7 @@ public static class BladeOfTheBloodchiefFactory
                 // CR 608.2 — read the equipped creature and its
                 // characteristics as the ability resolves. No equipped
                 // creature ⇒ nothing happens (safe no-op while unequipped).
-                if (card.AttachedTo is not Creature equipped) return;
+                if (card.CurrentOrLastKnown.AttachedTo is not Creature equipped) return;
 
                 // "If equipped creature is a Vampire, put two instead."
                 var amount = equipped.HasSubtype(CardSubtype.Vampire)

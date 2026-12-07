@@ -117,7 +117,8 @@ public static class ModularFactory
             $"Modular {n}: put its +1/+1 counters on target artifact creature",
             ctx =>
             {
-                var counters = source.Counters.Count(CounterType.PlusOnePlusOne);
+                // CR 608.2h — "its +1/+1 counters": what it had as it died.
+                var counters = (source.LastKnown?.Counters ?? source.Counters).Count(CounterType.PlusOnePlusOne);
                 if (counters <= 0) return ValueTask.CompletedTask;
 
                 // CR 608.2b — the target must still be an artifact creature on
@@ -126,11 +127,8 @@ public static class ModularFactory
                 if (ctx.ChosenTargets[0][0] is not Permanent target || !IsArtifactCreatureOnTheBattlefield(target, source))
                     return ValueTask.CompletedTask;
 
-                // CR 121.2 — the counters are still recorded on the card in the
-                // graveyard: take them off it (so a later return does not
-                // double-count) and put them on the target, in the game the
-                // ability resolves in (#4187).
-                source.Counters.Remove(CounterType.PlusOnePlusOne, counters);
+                // Put that many on the target, in the game the ability resolves
+                // in (#4187). The card in the graveyard has none (CR 400.7).
                 CountersService.Add(target, CounterType.PlusOnePlusOne, counters,
                     ResolvingGame.Replacements(ctx, replacements),
                     ResolvingGame.EventBus(ctx, null));

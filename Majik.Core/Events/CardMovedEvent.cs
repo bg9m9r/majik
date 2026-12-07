@@ -72,6 +72,21 @@ public class CardMovedEvent : GameEvent
     /// <summary>Subtype companion to <see cref="LkiCardTypes"/>.</summary>
     public IReadOnlyList<CardSubtype>? LkiSubtypes { get; init; }
 
+    /// <summary>CR 603.10a — the permanent as it last existed on the
+    /// battlefield (counters, damage, status, attachments, power and
+    /// toughness); null when the move was not a battlefield exit through the
+    /// zone service. The card itself has none of this any more (CR 400.7), so a
+    /// leaves / dies condition reads it here: "whenever equipped creature dies"
+    /// finds its Equipment in <c>LastKnown.Attachments</c>.</summary>
+    public PermanentState? LastKnown { get; init; }
+
+    /// <summary>CR 603.10a — "whenever equipped / enchanted creature dies": was
+    /// <paramref name="attachment"/> attached to the moved permanent as it left?
+    /// By the time the move is announced the two are no longer linked.</summary>
+    public bool LeftWithAttached(Permanent attachment) =>
+        (LastKnown ?? (Card as Permanent)?.LastKnown)?.Attachments.Contains(attachment)
+        ?? ReferenceEquals(attachment.AttachedTo, Card);
+
     /// <summary>"Dies" and leaves-the-battlefield abilities (CR 603.6c, 700.4):
     /// was the object this type when it left the battlefield? Anything else, and a
     /// "from anywhere" trigger (CR 603.6c), reads <see cref="Card"/> in its new zone.</summary>

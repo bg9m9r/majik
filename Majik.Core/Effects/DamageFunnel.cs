@@ -48,6 +48,10 @@ public static class DamageFunnel
         ArgumentNullException.ThrowIfNull(target);
         if (amount <= 0) return 0;
         if (target is Player { HasLost: true }) return 0; // CR 800.4a — left the game
+        // CR 120.1 / 400.7 — damage is dealt to permanents. A reference to one
+        // that has left (Walking Ballista pinging itself, dead from paying the
+        // cost) is to an object that no longer exists.
+        if (target is Permanent { HasLeftTheBattlefield: true }) return 0;
 
         source ??= DamageSourceScope.SourceOf(DamageSourceScope.Current);
         var info = source is null ? null : DamageSourceInfo.Of(source);

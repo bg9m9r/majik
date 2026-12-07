@@ -12,10 +12,6 @@ public static class InvariantAllowList
     /// no longer occurs.</summary>
     public static readonly IReadOnlyDictionary<string, int> Gate = new Dictionary<string, int>(StringComparer.Ordinal)
     {
-        ["110.5|attached|Exile"] = 4498,
-        ["110.5|damage|Exile"] = 4498,
-        ["110.5|damage|Graveyard"] = 4498,
-        ["110.5|damage|Hand"] = 4498,
         ["400.1|in-two-zones|Legion Leadership"] = 4154,
         ["400.1|in-two-zones|Suppression Ray"] = 4154,
         ["506.4|off-battlefield"] = 4499,
@@ -28,10 +24,6 @@ public static class InvariantAllowList
     /// expect them.</summary>
     public static readonly IReadOnlyDictionary<string, int> SoakOnly = new Dictionary<string, int>(StringComparer.Ordinal)
     {
-        ["110.5|attached|Graveyard"] = 4498,
-        ["110.5|attached|Hand"] = 4498,
-        ["110.5|attached|Stack"] = 4498,
-        ["110.5|damage|Library"] = 4498,
         ["400.1|card-appeared|Avatar Roku"] = 4500,
         ["400.1|card-appeared|Reflection of Kiki-Jiki"] = 4500,
         // A creature that turns into a planeswalker in place stays in combat.

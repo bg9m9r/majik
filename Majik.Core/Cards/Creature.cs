@@ -10,7 +10,6 @@ namespace Majik.Core.Cards;
 /// </summary>
 public class Creature : Permanent
 {
-    private int _damage;
     private int _basePower;
     private int _baseToughness;
 
@@ -93,32 +92,13 @@ public class Creature : Permanent
     /// <summary>
     /// The damage marked on the creature.
     /// </summary>
-    public int Damage
-    {
-        get => _damage;
-        private set
-        {
-            if (value < 0)
-            {
-                throw new ArgumentException("Damage cannot be negative", nameof(value));
-            }
-            _damage = value;
-        }
-    }
-
-    /// <inheritdoc/>
-    internal override void TakeOverStatusFrom(Permanent faceDown)
-    {
-        base.TakeOverStatusFrom(faceDown);
-        _damage = faceDown is Creature c ? c._damage : 0;
-    }
+    public int Damage => base.MarkedDamage;
 
     public Creature(string name, string manaCost, int power, int toughness, IEnumerable<CardSupertype>? supertypes = null, IEnumerable<CardSubtype>? subtypes = null)
         : base(name, manaCost, new[] { CardType.Creature }, supertypes, subtypes)
     {
         BasePower = power;
         BaseToughness = toughness;
-        _damage = 0;
     }
 
     /// <summary>
@@ -131,12 +111,7 @@ public class Creature : Permanent
         _baseToughness = src._baseToughness;
         _definedPowerToughness = src._definedPowerToughness;
         _powerToughnessModifier = src._powerToughnessModifier;
-        _damage = src._damage;
-        MarkedForDestructionByDeathtouch = src.MarkedForDestructionByDeathtouch;
         IsCommander = src.IsCommander;
-        EvokeWasPaid = src.EvokeWasPaid;
-        BlitzWasPaid = src.BlitzWasPaid;
-        CanAttackAsThoughItDidntHaveDefenderThisTurn = src.CanAttackAsThoughItDidntHaveDefenderThisTurn;
     }
 
     /// <inheritdoc cref="Card.CloneForSim"/>
@@ -215,7 +190,7 @@ public class Creature : Permanent
         // ping path routes here). A 0-amount deal is not damage and is
         // filtered by RecordDamageDealt.
         RecordDamageDealt(amount);
-        Damage += amount;
+        AddMarkedDamage(amount);
 
         // #3991 — damage reaches a creature through the one damage funnel. A
         // mark made outside it skipped the replacement bus and the source
@@ -237,7 +212,7 @@ public class Creature : Permanent
             throw new ArgumentException("Removal amount cannot be negative", nameof(amount));
         }
 
-        Damage = Math.Max(0, Damage - amount);
+        SetMarkedDamage(Math.Max(0, Damage - amount));
     }
 
     /// <summary>
@@ -245,7 +220,7 @@ public class Creature : Permanent
     /// </summary>
     public void ClearDamage()
     {
-        Damage = 0;
+        SetMarkedDamage(0);
     }
 
     /// <summary>
@@ -265,16 +240,6 @@ public class Creature : Permanent
     {
         return Damage >= Toughness;
     }
-
-    /// <summary>
-    /// CR 702.2b — set by combat when a deathtouch source deals nonzero
-    /// damage to this creature. The SBA pass uses this as a synonym for
-    /// "lethal damage marked." Cleared in cleanup along with Damage.
-    /// Overrides the <see cref="Permanent"/>-level field with the creature's own
-    /// authoritative store (single source of truth — see the combat-body surface
-    /// on <see cref="Permanent"/>).
-    /// </summary>
-    public override bool MarkedForDestructionByDeathtouch { get; set; }
 
     // -----------------------------------------------------------------------
     // Permanent-level combat-body surface (CR 119 / 613 / 704.5f) — a real
@@ -318,7 +283,11 @@ public class Creature : Permanent
     /// before <see cref="Majik.Core.Services.StackResolver"/> moves the
     /// card to the battlefield and fires the ETB <see cref="CardMovedEvent"/>).
     /// </summary>
-    public bool EvokeWasPaid { get; set; }
+    public bool EvokeWasPaid
+    {
+        get => State.EvokeWasPaid;
+        set => State.EvokeWasPaid = value;
+    }
 
     /// <summary>
     /// CR 702.152b — set by <see cref="Majik.Core.Costs.BlitzAlternativeCost"/>
@@ -333,7 +302,11 @@ public class Creature : Permanent
     /// the battlefield and fires the ETB <see cref="Majik.Core.Domain.DomainEvents.CardMovedEvent"/>).
     /// Mirror of <see cref="EvokeWasPaid"/>.
     /// </summary>
-    public bool BlitzWasPaid { get; set; }
+    public bool BlitzWasPaid
+    {
+        get => State.BlitzWasPaid;
+        set => State.BlitzWasPaid = value;
+    }
 
     /// <summary>
     /// CR 508.1a relaxation — set by effects that let a creature "attack this
@@ -347,18 +320,9 @@ public class Creature : Permanent
     /// merely permitted to be declared as an attacker. Cleared at cleanup
     /// (CR 514.2) alongside other "until end of turn" effects.
     /// </summary>
-    public bool CanAttackAsThoughItDidntHaveDefenderThisTurn { get; set; }
-
-    /// <inheritdoc/>
-    internal override void ResetOnEnterBattlefield(Majik.Core.Zones.ZoneType from)
+    public bool CanAttackAsThoughItDidntHaveDefenderThisTurn
     {
-        if (from == Majik.Core.Zones.ZoneType.Battlefield) return;
-        base.ResetOnEnterBattlefield(from);
-        CanAttackAsThoughItDidntHaveDefenderThisTurn = false;
-        if (from != Majik.Core.Zones.ZoneType.Stack)
-        {
-            EvokeWasPaid = false;
-            BlitzWasPaid = false;
-        }
+        get => State.CanAttackAsThoughItDidntHaveDefenderThisTurn;
+        set => State.CanAttackAsThoughItDidntHaveDefenderThisTurn = value;
     }
 }

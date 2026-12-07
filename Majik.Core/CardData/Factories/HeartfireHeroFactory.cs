@@ -215,11 +215,9 @@ public static class HeartfireHeroFactory
             $"{CardName} dies: deal damage equal to its power to each opponent",
             ctx =>
             {
-                // CR 603.10 — "its power" is last-known information: the
-                // Creature instance retains its counters + ActiveEffects
-                // reference after leaving the battlefield, so Power here is
-                // the power the hero had immediately before it died.
-                var power = card.Power;
+                // CR 603.10a — "its power" is last-known information: the
+                // power the hero had immediately before it died.
+                var power = card.CurrentOrLastKnownPower;
                 if (power <= 0) return ValueTask.CompletedTask;
 
                 // "Each opponent" is read from the LIVE resolution context —

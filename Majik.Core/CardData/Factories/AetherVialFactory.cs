@@ -147,7 +147,7 @@ public static class AetherVialFactory
         Player controller,
         ZoneService? zoneService)
     {
-        var target = vial.Counters.Count(CounterType.Charge);
+        var target = vial.CurrentOrLastKnown.Counters.Count(CounterType.Charge);
 
         var pick = controller.Zones.Hand.GetCards()
             .OfType<Creature>()

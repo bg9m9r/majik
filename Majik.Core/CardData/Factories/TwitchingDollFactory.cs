@@ -159,7 +159,7 @@ public static class TwitchingDollFactory
                 var controller = doll.Controller ?? owner;
 
                 // Snapshot before the sacrifice (CR 121.2).
-                var count = doll.Counters.All.Values.Sum();
+                var count = doll.CurrentOrLastKnown.Counters.All.Values.Sum();
 
                 if (doll.Zone == ZoneType.Battlefield)
                 {

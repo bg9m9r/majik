@@ -148,7 +148,7 @@ public static class RatchetBombFactory
                 var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                 // Snapshot before the sacrifice — once Ratchet Bomb is in
                 // the graveyard its Counters bag is gone (CR 121.2).
-                var target = bomb.Counters.Count(CounterType.Charge);
+                var target = bomb.CurrentOrLastKnown.Counters.Count(CounterType.Charge);
 
                 // Sacrifice payment is a no-op stub at the engine level —
                 // move Ratchet Bomb to its owner's graveyard here so SBAs +

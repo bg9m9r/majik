@@ -76,13 +76,6 @@ public static class UndyingFactory
             // not apply to this return yet; that class is tracked separately.
             if (source.Zone != ZoneType.Battlefield) return;
 
-            // CR 121.2 — counters left the battlefield when the creature died.
-            // Clear the bag so the second death accurately shows no counters.
-            foreach (var entry in source.Counters.All.ToList())
-            {
-                source.Counters.Remove(entry.Key, entry.Value);
-            }
-
             // Undying grant: one +1/+1 counter (CR 702.93b). Routed via
             // CountersService so Hardened Scales / Doubling Season can
             // rewrite the count on the return (CR 614).
@@ -98,15 +91,15 @@ public static class UndyingFactory
 
         // interveningIf: "if it had no +1/+1 counters on it" (CR 603.4 /
         // CR 702.93). Checked once when the trigger is about to be put on the
-        // stack. Counters survive on the graveyard object, so this accurately
-        // reflects the state at death.
+        // stack. "Had" is last known information (CR 603.10a): the card in the
+        // graveyard has no counters (CR 400.7).
         return new TriggeredAbility(
             source,
             source.Controller ?? source.Owner
                 ?? throw new InvalidOperationException("Undying source must have a controller or owner"),
             condition,
             effects: new[] { effect },
-            interveningIf: () => source.Counters.Count(CounterType.PlusOnePlusOne) == 0,
+            interveningIf: () => (source.LastKnown?.Counters ?? source.Counters).Count(CounterType.PlusOnePlusOne) == 0,
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard }) { KeywordName = "Undying" };
     }
 }

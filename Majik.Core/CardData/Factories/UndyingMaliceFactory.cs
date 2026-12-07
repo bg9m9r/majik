@@ -158,13 +158,6 @@ public static class UndyingMaliceFactory
                 source.SetZone(ZoneType.Battlefield);
                 source.SetController(owner);
 
-                // CR 121.2 — counters left the battlefield when the creature
-                // died. Clear the bag so the +1/+1 counter is the only one.
-                foreach (var entry in source.Counters.All.ToList())
-                {
-                    source.Counters.Remove(entry.Key, entry.Value);
-                }
-
                 // One +1/+1 counter (the granted ability's text).
                 source.Counters.Add(CounterType.PlusOnePlusOne, 1);
 

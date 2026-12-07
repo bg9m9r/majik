@@ -109,7 +109,7 @@ public static class WitchsOvenFactory
 
                 var sacrificed = sacCost.Sacrificed;
                 if (sacrificed != null
-                    && sacrificed.BaseToughness >= BigCreatureToughnessThreshold)
+                    && sacrificed.CurrentOrLastKnownToughness >= BigCreatureToughnessThreshold)
                 {
                     TokenFactory.CreateFood(controller, ResolvingGame.Zones(rc, zoneService));
                 }
