@@ -1,4 +1,6 @@
 using Majik.Core.Cards;
+using Majik.Core.Players;
+using Majik.Core.Players.Agents;
 
 namespace Majik.Core.Combat;
 
@@ -38,6 +40,61 @@ public sealed class CombatMembershipRegistry
     private readonly HashSet<Permanent> _blocking = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<Permanent> _removed = new(ReferenceEqualityComparer.Instance);
 
+    /// <summary>Who is fighting the current combat (CR 506.2); null outside
+    /// combat.</summary>
+    public CombatParties? Parties { get; private set; }
+
+    private readonly List<Majik.Core.Players.Agents.AttackerDeclaration> _putAttacking = new();
+    private readonly List<Majik.Core.Players.Agents.BlockerDeclaration> _putBlocking = new();
+
+    /// <summary>A combat begins: drop anything left of an earlier one.</summary>
+    public void BeginCombat(Player attackingPlayer, Player defendingPlayer, IReadOnlyList<Player> players)
+    {
+        ArgumentNullException.ThrowIfNull(attackingPlayer);
+        ArgumentNullException.ThrowIfNull(defendingPlayer);
+        ArgumentNullException.ThrowIfNull(players);
+        Clear();
+        Parties = new CombatParties(attackingPlayer, defendingPlayer, players);
+    }
+
+    /// <summary>#4431 — record a creature put onto the battlefield attacking
+    /// (CR 508.4). Written only by <see cref="EntersAttacking"/>.</summary>
+    internal void RecordPutAttacking(Majik.Core.Players.Agents.AttackerDeclaration attack)
+    {
+        lock (_lock)
+        {
+            _attacking.Add(attack.Attacker);
+            _removed.Remove(attack.Attacker);
+            _putAttacking.Add(attack);
+        }
+    }
+
+    /// <summary>#4431 — record a creature put onto the battlefield blocking
+    /// (CR 509.4).</summary>
+    internal void RecordPutBlocking(Majik.Core.Players.Agents.BlockerDeclaration block)
+    {
+        lock (_lock)
+        {
+            _blocking.Add(block.Blocker);
+            _removed.Remove(block.Blocker);
+            _putBlocking.Add(block);
+        }
+    }
+
+    /// <summary>The creatures put onto the battlefield attacking this combat
+    /// and still in it, with what each attacks.</summary>
+    public IReadOnlyList<Majik.Core.Players.Agents.AttackerDeclaration> PutAttacking()
+    {
+        lock (_lock) { return _putAttacking.Where(a => _attacking.Contains(a.Attacker)).ToList(); }
+    }
+
+    /// <summary>The creatures put onto the battlefield blocking this combat
+    /// and still in it.</summary>
+    public IReadOnlyList<Majik.Core.Players.Agents.BlockerDeclaration> PutBlocking()
+    {
+        lock (_lock) { return _putBlocking.Where(b => _blocking.Contains(b.Blocker)).ToList(); }
+    }
+
     /// <summary>Mark <paramref name="creature"/> as a declared attacker
     /// (CR 508.1) in the current combat.</summary>
     public void RecordAttacker(Permanent creature)
@@ -66,6 +123,8 @@ public sealed class CombatMembershipRegistry
         lock (_lock)
         {
             if (_attacking.Remove(creature) | _blocking.Remove(creature)) _removed.Add(creature);
+            _putAttacking.RemoveAll(a => ReferenceEquals(a.Attacker, creature));
+            _putBlocking.RemoveAll(b => ReferenceEquals(b.Blocker, creature));
         }
     }
 
@@ -79,6 +138,9 @@ public sealed class CombatMembershipRegistry
             _attacking.Clear();
             _blocking.Clear();
             _removed.Clear();
+            _putAttacking.Clear();
+            _putBlocking.Clear();
+            Parties = null;
         }
     }
 
@@ -138,3 +200,8 @@ public sealed class CombatMembershipRegistry
         }
     }
 }
+
+/// <summary>CR 506.2 — the attacking player, the player the combat is against,
+/// and the game's players.</summary>
+public sealed record CombatParties(
+    Player AttackingPlayer, Player DefendingPlayer, IReadOnlyList<Player> Players);
