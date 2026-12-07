@@ -126,8 +126,11 @@ public static class TamiyoInquisitiveStudentFactory
             var attacked = new EventTriggerCondition<CreatureAttacksEvent>((e, ability) =>
             {
                 var defender = e.DefendingPlayerOrPlaneswalker;
+                // A battle you control is attacked by your own creatures
+                // (CR 310.8, 506.3), so only a planeswalker counts here.
                 if (!ReferenceEquals(defender, you)
-                    && !(defender is Permanent walker && ReferenceEquals(walker.Controller, you))) return false;
+                    && !(defender is Permanent walker && walker.IsEffectivePlaneswalker()
+                        && ReferenceEquals(walker.Controller, you))) return false;
                 ((TriggeredAbility)ability).SetTriggeringObject(e.Attacker);
                 return true;
             });
