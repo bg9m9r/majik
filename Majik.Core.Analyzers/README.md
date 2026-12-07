@@ -23,7 +23,8 @@ ban; `BannedApiBaselineTests.NoBanIsSilencedOutsideTheBaseline` fails on any of 
 ## When the build fails
 
 Use the funnel or layered read the error names. For a card that may not be on the battlefield,
-`CurrentTypes.HasType` / `HasSubtype` give the right answer in every zone.
+`CurrentTypes.HasType` / `HasSubtype` read the layers on the battlefield and the card's own types elsewhere
+(cast face and CR 604.3 off-battlefield characteristics included).
 
 ## Lowering the baseline
 
