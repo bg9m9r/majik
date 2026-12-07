@@ -189,6 +189,45 @@ public class ManaUnitSelectionTests
         _alice.ManaProvenance.Should().BeEmpty();
     }
 
+    [Fact]
+    public void RestrictedManaThatMayPay_IsSpentBeforeFlexibleManaOfAnotherColour()
+    {
+        var creature = Eldrazi();
+        _alice.AddManaToPool(ManaCost.Parse("R"));
+        _alice.AddManaToPool(ManaCost.Parse("G"),
+            restriction: new SpendRestriction("creature spells", s => s.Card.HasType(CardType.Creature)));
+
+        _alice.PayManaUnderSpendContext(ManaCost.Parse("1"), ManaSpendContext.ForProspectiveCast(creature, _alice))
+            .Should().BeTrue();
+
+        _alice.ManaPool.Red.Should().Be(1, "the {R} can still pay anything; the {G} could only have cast a creature");
+        _alice.ManaPool.Green.Should().Be(0);
+        _alice.ManaProvenance.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task EscalateMana_IsPaidForTheSpell_SoAManaEffectAppliesToIt()
+    {
+        var bus = new Majik.Core.Events.EventBus();
+        var stack = new Majik.Core.Stack.Stack(bus);
+        var flow = new Majik.Core.Game.SpellCastFlow(stack, new ZoneService(bus), bus);
+        var instant = new Instant("Test Escalator", manaCost: "") { Owner = _alice, Zone = ZoneType.Hand };
+        _alice.Zones.Hand.AddCard(instant);
+        var boseiju = OnBattlefield(BoseijuWhoSheltersAllFactory.Create(_alice));
+        Activate(boseiju, _ => true);
+        var agent = new ScriptedAgent();
+        agent.QueueMana(ManaPayment.Empty);
+        var ctx = new Majik.Core.Game.GameContext(_alice, new[] { _alice }, _alice, 1,
+            Majik.Core.StateMachine.StepStateType.PreCombatMain, stack);
+
+        var spell = await flow.CastAsync(_alice, instant,
+            Majik.Core.Game.SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>()),
+            agent, ctx, additionalCosts: [new EscalateManaAdditionalCost(ManaCost.Parse("1"))]);
+
+        _alice.ManaPool.Total.Should().Be(0);
+        spell.CannotBeCountered.Should().BeTrue("CR 601.2f: escalate is part of the spell's total cost");
+    }
+
     /// <summary>The engine files that call <paramref name="call"/>.</summary>
     private static IEnumerable<string> EngineFilesWith(Regex call, [CallerFilePath] string here = "")
     {

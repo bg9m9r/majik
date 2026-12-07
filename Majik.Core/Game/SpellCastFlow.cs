@@ -1344,8 +1344,9 @@ public sealed class SpellCastFlow
         if (total.IsZero) return;
 
         var resolver = ManaResolverFor(caster, _eventBus);
+        // CR 601.2f — part of this spell's total cost, so the mana is spent on it.
         var paid = await Majik.Core.Costs.ActivationMana.PayNowAsync(caster, total, card, agent, ctx, resolver,
-            payment => resolver.Pay(caster, total, payment), ct).ConfigureAwait(false);
+            payment => resolver.Pay(caster, total, payment, spentOn: card, out _, out _), ct).ConfigureAwait(false);
         if (!paid)
         {
             throw new InvalidOperationException(

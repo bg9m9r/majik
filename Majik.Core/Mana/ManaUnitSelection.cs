@@ -9,8 +9,9 @@ namespace Majik.Core.Mana;
 /// <list type="number">
 /// <item>mana whose effect applies to the spell being paid for (Cavern of
 /// Souls for its creature type, Arena of Glory's exert mana for a creature);</item>
-/// <item>mana with no effect: tracked units (a restriction, an expiry) before
-/// plain ones;</item>
+/// <item>mana with no effect: restricted mana that may pay this goes before
+/// flexible mana of any colour, and tracked units (a restriction, an expiry)
+/// before plain ones of the same colour;</item>
 /// <item>mana whose effect does nothing here (the exert mana for an instant or
 /// an ability), only when nothing else can pay.</item>
 /// </list>
@@ -42,13 +43,13 @@ internal static class ManaUnitSelection
         foreach (var slot in tracked.Where(s => !s.CanSpendOn(spend))) offered = Without(offered, slot.Color, 1);
         if (!offered.CanPay(cost)) return null;
 
-        // Hold back what the cost does not need, the least wanted first.
+        // Hold back what the cost does not need, the least wanted first: mana
+        // whose effect would be wasted, then flexible mana, then restricted mana.
+        var restricted = permitted.Where(s => s.OnSpent is null && s.Restriction is not null);
         var free = offered;
         foreach (var kind in Kinds) HoldBack(kind, unwanted.Count(s => s.Color == kind));
-        if (wanted.Count > 0)
-        {
-            foreach (var kind in Kinds) HoldBack(kind, Count(free, kind) - wanted.Count(s => s.Color == kind));
-        }
+        UseFirst(wanted.Concat(restricted).ToList());
+        UseFirst(wanted);
 
         var rest = free.Pay(cost).NewPool;
         var left = pool;
@@ -66,6 +67,12 @@ internal static class ManaUnitSelection
             Take(unwanted.Where(s => s.Color == kind), count);
         }
         return (left, spent);
+
+        void UseFirst(IReadOnlyList<ManaProvenanceSlot> first)
+        {
+            if (first.Count == 0) return;
+            foreach (var kind in Kinds) HoldBack(kind, Count(free, kind) - first.Count(s => s.Color == kind));
+        }
 
         void HoldBack(ManaColor? kind, int atMost)
         {
