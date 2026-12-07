@@ -252,6 +252,11 @@ public sealed class BannedApiAnalyzerTests
     // Card code names the engine and other cards freely.
     [InlineData("namespace Majik.Core.CardData.Factories { class Other { object M() => ZzFactory.Create(); } }", 0)]
     [InlineData("namespace Majik.Core.CardData.Factories; class Other { object M() => new ZzEffect(); }", 0)]
+    // A global using reaches the whole project, so card code may not declare one either.
+    [InlineData("global using ZzA = Majik.Core.CardData.Factories.ZzFactory; namespace Majik.Core.CardData.Factories { class Other { } }", 1)]
+    [InlineData("global using static Majik.Core.CardData.Factories.ZzFactory; namespace Majik.Core.CardData.Factories { class Other { } }", 1)]
+    [InlineData("global using Majik.Core.CardData.Factories; namespace Majik.Core.CardData.Factories { class Other { } }", 1)]
+    [InlineData("global using ZzA = Majik.Core.CardData.Factories.ZzFactory; class Zz { object M() => ZzA.Create(); }", 1)]
     public async Task CardFactoryReference(string source, int expected)
     {
         var diagnostics = await Run(source);

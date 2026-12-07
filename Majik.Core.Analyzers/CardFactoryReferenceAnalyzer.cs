@@ -96,12 +96,24 @@ public sealed class CardFactoryReferenceAnalyzer : DiagnosticAnalyzer
     private static void AnalyzeUsing(SyntaxNodeAnalysisContext context, INamespaceSymbol factories)
     {
         var directive = (UsingDirectiveSyntax)context.Node;
-        if (directive.Name is null || IsCardCode(directive)) return;
+        if (directive.Name is null) return;
+
+        // A global using reaches every file of the project: one declared in
+        // card code would hand the engine a factory under another name, where
+        // the use is not reported (the alias is not a factory type's name).
+        var cardCode = IsCardCode(directive);
+        var global = directive.GlobalKeyword.IsKind(SyntaxKind.GlobalKeyword);
+        if (cardCode && !global) return;
 
         var symbol = context.SemanticModel.GetSymbolInfo(directive.Name, context.CancellationToken).Symbol;
         if (symbol is INamespaceSymbol ns && SymbolEqualityComparer.Default.Equals(ns, factories))
         {
             context.ReportDiagnostic(Diagnostic.Create(Rule, directive.Name.GetLocation(), "using " + Namespace));
+        }
+        else if (cardCode && symbol is INamedTypeSymbol type && IsFactoryType(type))
+        {
+            // Outside card code the name itself is reported (AnalyzeName).
+            context.ReportDiagnostic(Diagnostic.Create(Rule, directive.Name.GetLocation(), "global using " + type.Name));
         }
     }
 
