@@ -95,7 +95,7 @@ AzoriusControl	sideboard	Solitude	2	works
 AzoriusControl	sideboard	Subtlety	2	works	
 AzoriusControl	sideboard	Supreme Verdict	1	cannot be cast	not playable: Supreme Verdict is not implemented in full: bound by a template that drops "This spell can't be countered." (#3938).
 AzoriusControl	sideboard	Wrath of the Skies	1	works	
-AzoriusLotusBelcher	main	Disrupting Shoal	4	cast changes nothing	resolved with no change to the game
+AzoriusLotusBelcher	main	Disrupting Shoal	4	missing ability	line 1 You may exile a blue card with mana value X from your han...
 AzoriusLotusBelcher	main	Force of Negation	2	works	
 AzoriusLotusBelcher	main	Goblin Charbelcher	4	works	
 AzoriusLotusBelcher	main	Hydroelectric Specimen	4	cannot tell	line 1 (no oracle text in the card data)

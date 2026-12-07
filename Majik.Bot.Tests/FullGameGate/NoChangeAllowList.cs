@@ -39,7 +39,6 @@ public static class NoChangeAllowList
         ["NoChange|Activation|Skateboard"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b)"),
         ["NoChange|Activation|Tameshi, Reality Architect"] = Undiagnosed(), // seen once #4286 changed which seat a cantrip draws for (new game paths)
         ["NoChange|Activation|Umezawa's Jitte"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b)"),
-        ["NoChange|Cast|Disrupting Shoal"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
         ["NoChange|Cast|Fatal Push"] = Defect(3899, "the bot aims it at a creature with mana value above the limit (its own Archon of Cruelty), so it does nothing on resolution (CR 608.2b)"),
         ["NoChange|Cast|Flashback"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
         ["NoChange|Cast|Force of Despair"] = Undiagnosed(),
@@ -54,6 +53,7 @@ public static class NoChangeAllowList
         ["NoChange|Cast|Suppression Ray"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
         ["NoChange|Cast|Violent Outburst"] = Undiagnosed(),
         ["NoChange|Cast|Wrath of the Skies"] = Defect(3899, "its resolution-time 'pay any amount of energy' prompt is answered by the bot's spell X rule (0 once the mana is spent), so it destroys only mana value 0"),
+        ["NoChange|Reversed|Disrupting Shoal"] = Defect(3899, "the bot announces an X with no spell of mana value X on the stack; since #4369 that target is not offered, so the cast is illegal and rewound (CR 601.2c)"),
         ["NoChange|Reversed|Kappa Cannoneer"] = Defect(3902, "improvise taps a source that also pays the mana; reversed with 'Cannot activate mana ability'"),
         ["NoChange|Reversed|Kozilek's Command"] = Defect(3902, "paying with an Eldrazi Spawn sacrifice mana ability is reversed with 'Cannot activate mana ability'; the modes and targets it picks are the engine's (#3900)"),
     };

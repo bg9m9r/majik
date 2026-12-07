@@ -176,7 +176,7 @@ public class DisruptingShoalFactoryTests
     // ── Pitch cast — no counter on MV mismatch ──────────────────────────────
 
     [Fact]
-    public async Task PitchCast_TargetSpellWithDifferentMV_DoesNotCounter()
+    public async Task PitchCast_TargetSpellWithDifferentMV_IsRefusedAtCast()
     {
         // Alice pitches a blue MV-3 card, X = 3, but targets a MV-4 spell.
         var shoal = ShoalInHand(_alice);
@@ -196,19 +196,20 @@ public class DisruptingShoalFactoryTests
         agent.QueueMana(ManaPayment.Empty);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _bob, 2, StepStateType.PreCombatMain, _stack);
 
-        await _flow.CastAsync(
+        // #4369 — CR 601.2b / 601.2c: X is announced before targets, so
+        // "target spell with mana value X" is read into the candidate pool and
+        // a mana value 4 spell is not a legal target for X = 3: the cast is
+        // illegal and rewound before any cost is paid (CR 601.2h).
+        var cast = () => _flow.CastAsync(
             _alice, shoal,
             DisruptingShoalFactory.BuildSpellDefinition(o => o, _stack),
             agent, ctx,
             alternativeCost: pitchCost);
-
-        _resolver.ResolveTop(_stack);
+        await cast.Should().ThrowAsync<InvalidOperationException>();
 
         bobSpellCard.Zone.Should().NotBe(ZoneType.Graveyard,
-            because: "Disrupting Shoal does NOT counter a spell whose mana value (4) differs from X (3) — CR 608.2b");
-        // The pitched card is still exiled — the cost was paid even though the
-        // counter fizzled on an illegal-at-resolution target.
-        pitchCard.Zone.Should().Be(ZoneType.Exile);
+            because: "Disrupting Shoal does NOT counter a spell whose mana value (4) differs from X (3)");
+        pitchCard.Zone.Should().NotBe(ZoneType.Exile, "the cast was refused before its costs were paid");
     }
 
     // ── Full-mana cast with X declared ──────────────────────────────────────
