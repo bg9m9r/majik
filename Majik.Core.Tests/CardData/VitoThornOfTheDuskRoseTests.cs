@@ -24,9 +24,8 @@ namespace Majik.Core.Tests.CardData;
 /// - Lifelink keyword marker (CR 702.15) — direct + via CombatAbilities.
 /// - Lifegain trigger (CR 119.3 / 603.6a / 603.7): condition matches
 ///   controller's strictly-positive deltas only.
-/// - Resolution drains "that much" life from each opponent — amount
-///   captured via SetPendingGainAmount test hook.
-/// - Event-bus subscription stamps the amount automatically when wired.
+/// - Resolution drains "that much" life from the targeted opponent — amount
+///   recorded by the trigger condition, or the SetPendingGainAmount hook.
 /// - Trigger active only on the battlefield (CR 113.6).
 /// </summary>
 public class VitoThornOfTheDuskRoseTests
@@ -105,67 +104,42 @@ public class VitoThornOfTheDuskRoseTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void Vito_ControllerGainsThree_EachOpponentLosesThree()
+    public void Vito_ControllerGainsThree_TargetedOpponentLosesThree()
     {
         var c = VitoThornOfTheDuskRoseFactory.Create(_alice);
 
         _alice.Zones.Battlefield.AddCard(c);
         c.SetZone(ZoneType.Battlefield);
 
-        // Without a bus the amount slot is empty — stamp manually via the
-        // test hook.
+        // The trigger is not fired here — stamp via the test hook.
         VitoThornOfTheDuskRoseFactory.SetPendingGainAmount(c, 3);
 
         var trigger = c.Abilities.OfType<TriggeredAbility>().Single();
+        trigger.SetChosenTargets([[_bob]]);
         ResolveWithGame(trigger, _alice, _alice, _bob);
 
-        _bob.LifeTotal.Should().Be(17, "each opponent loses 3 — 'that much'");
+        _bob.LifeTotal.Should().Be(17, "the targeted opponent loses 3 — 'that much'");
     }
 
     /// <summary>
-    /// PROD-PATH guard (resolver-null bug class) — the routed
-    /// <see cref="NamedCardFactory.Create(string, Player)"/> build drains each
-    /// opponent read off the live <see cref="GameContext"/>. The amount slot is
-    /// stamped via the test hook (the live engine stamps it via the event bus
-    /// it wires when Vito enters).
+    /// The routed <see cref="NamedCardFactory.Create(string, Player)"/> build
+    /// records the amount as its trigger condition matches.
     /// </summary>
     [Fact]
-    public void Vito_DrainsEachOpponent_OnProdBuild()
+    public void Vito_DrainsTheTargetedOpponent_OnProdBuild()
     {
         var c = (Creature)NamedCardFactory.Create("Vito, Thorn of the Dusk Rose", _alice);
 
         _alice.Zones.Battlefield.AddCard(c);
         c.SetZone(ZoneType.Battlefield);
 
-        VitoThornOfTheDuskRoseFactory.SetPendingGainAmount(c, 4);
-
         var trigger = c.Abilities.OfType<TriggeredAbility>().Single();
+        trigger.Condition.Matches(new LifeChangedEvent(_alice, 20, 24), trigger).Should().BeTrue();
+        trigger.SetChosenTargets([[_bob]]);
         ResolveWithGame(trigger, _alice, _alice, _bob);
 
         _bob.LifeTotal.Should().Be(16,
-            "the prod-built lifegain trigger reads opponents from the live context (not inert)");
-    }
-
-    [Fact]
-    public void Vito_BusWiring_StampsAmountAutomatically()
-    {
-        var bus = new EventBus();
-        var c = VitoThornOfTheDuskRoseFactory.Create(
-            _alice,
-            eventBus: bus,
-            triggers: null);
-
-        _alice.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
-
-        // Fire a LifeChangedEvent on the bus — Vito's subscription should
-        // stamp the "that much" amount slot (NewLife - PreviousLife = 5).
-        bus.Publish(new LifeChangedEvent(_alice, 20, 25));
-
-        var trigger = c.Abilities.OfType<TriggeredAbility>().Single();
-        ResolveWithGame(trigger, _alice, _alice, _bob);
-
-        _bob.LifeTotal.Should().Be(15, "opponent loses 5 — controller gained 5 life");
+            "the prod-built lifegain trigger records the amount (not inert)");
     }
 
     [Fact]

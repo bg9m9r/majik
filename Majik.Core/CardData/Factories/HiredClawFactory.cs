@@ -153,13 +153,10 @@ public static class HiredClawFactory
             $"{CardName}: deal {DamageAmount} damage to target opponent (whenever you attack with one or more Lizards)",
             rc =>
             {
-                // CR 119.3 — damage to a player reduces their life total;
-                // Fx.DealDamage routes Player → Player.LoseLife (CR 119.8).
-                // The target is read off the trigger's ChosenTargets (the prod
-                // async trigger-drain prompts the agent), falling back to the
-                // first live opponent off ContextOpponents.Of — never a captured
-                // build-time resolver, so it is live on the prod routed build.
-                var opponent = ResolveTargetOpponent(attackTrigger, card, owner, rc);
+                // CR 119.3 — damage to a player reduces their life total. The
+                // player is the one targeted as the trigger went on the stack;
+                // with no target the ability does nothing (CR 608.2b).
+                var opponent = ContextOpponents.Target(attackTrigger?.ChosenTargets, card.Controller ?? owner);
                 if (opponent != null) Fx.DealDamage(opponent, DamageAmount);
                 return ValueTask.CompletedTask;
             });
@@ -197,29 +194,6 @@ public static class HiredClawFactory
         return false;
     }
 
-    private static Player? ResolveTargetOpponent(
-        TriggeredAbility? attackTrigger,
-        Creature card,
-        Player owner,
-        ResolutionContext rc)
-    {
-        var controller = card.Controller ?? owner;
-
-        // CR 115 — honour an explicit target if the trigger was dispatched with
-        // one (ChosenTargets[0][0] is the agent-picked opponent).
-        if (attackTrigger != null
-            && attackTrigger.ChosenTargets.Count > 0
-            && attackTrigger.ChosenTargets[0].Count > 0
-            && attackTrigger.ChosenTargets[0][0] is Player chosenPlayer
-            && !ReferenceEquals(chosenPlayer, controller))
-        {
-            return chosenPlayer;
-        }
-
-        // CR 102.1 — fall back to the first live opponent read off the
-        // resolution context (no captured resolver — live on the prod build).
-        return ContextOpponents.Of(rc, controller).FirstOrDefault();
-    }
 
     // --- {1}{R}: +1/+1 counter (CR 602.1 / 121.1 / 602.5c / 602.5e) --------
 

@@ -90,8 +90,8 @@ public static class KozileksCommandFactory
     /// </summary>
     /// <param name="caster">The casting player.</param>
     /// <param name="targetResolver">Resolves targets at effect time.</param>
-    /// <param name="allPlayers">All players (fallback target for the
-    /// player-targeting modes).</param>
+    /// <param name="allPlayers">Unused; part of the shape every named spell
+    /// definition shares.</param>
     /// <param name="chosenModes">Defaults to <c>new[]{0,1}</c> when null.</param>
     public static SpellDefinition BuildDefinition(
         Player caster,
@@ -155,10 +155,10 @@ public static class KozileksCommandFactory
                     switch (raw)
                     {
                         case ModeCreateSpawn:
-                            effects.Add(BuildCreateSpawnEffect(caster, p, x, targetResolver, allPlayers));
+                            effects.Add(BuildCreateSpawnEffect(p, x, targetResolver));
                             break;
                         case ModeScryDraw:
-                            effects.Add(BuildScryDrawEffect(caster, p, x, targetResolver, allPlayers));
+                            effects.Add(BuildScryDrawEffect(p, x, targetResolver));
                             break;
                         case ModeExileCreature:
                             effects.Add(BuildExileCreatureEffect(p, x, targetResolver));
@@ -176,34 +176,26 @@ public static class KozileksCommandFactory
     // Mode bodies
     // -----------------------------------------------------------------------
 
+    // CR 601.2c / 608.2b — a chosen mode needs its target; without one the mode
+    // does nothing.
     private static Player? ResolveTargetPlayer(
         ChosenSpellParams p,
         int modeIndex,
-        Func<object, object> resolver,
-        IReadOnlyList<Player>? allPlayers,
-        Player caster)
-    {
-        if (p.Targets.Count > modeIndex)
-        {
-            var slot = p.Targets[modeIndex];
-            if (slot.Count > 0 && resolver(slot[0]) is Player tp) return tp;
-        }
-        // v1 fallback: the caster (player-targeting modes default to "you").
-        return allPlayers?.FirstOrDefault() ?? caster;
-    }
+        Func<object, object> resolver) =>
+        p.Targets.Count > modeIndex && p.Targets[modeIndex] is { Count: > 0 } slot
+            ? resolver(slot[0]) as Player
+            : null;
 
     private static IEffect BuildCreateSpawnEffect(
-        Player caster,
         ChosenSpellParams p,
         int x,
-        Func<object, object> resolver,
-        IReadOnlyList<Player>? allPlayers) =>
+        Func<object, object> resolver) =>
         Fx.Inline(
             $"{CardName}: target player creates {x} Eldrazi Spawn token(s)",
             () =>
             {
                 if (x <= 0) return;
-                var target = ResolveTargetPlayer(p, ModeCreateSpawn, resolver, allPlayers, caster);
+                var target = ResolveTargetPlayer(p, ModeCreateSpawn, resolver);
                 if (target == null) return;
                 // CR 111.10 — each token is a 0/1 colourless Eldrazi Spawn
                 // with "Sacrifice this token: Add {C}." (sac-cost deferral
@@ -215,16 +207,14 @@ public static class KozileksCommandFactory
             });
 
     private static IEffect BuildScryDrawEffect(
-        Player caster,
         ChosenSpellParams p,
         int x,
-        Func<object, object> resolver,
-        IReadOnlyList<Player>? allPlayers) =>
+        Func<object, object> resolver) =>
         Fx.Inline(
             $"{CardName}: target player scries {x}, then draws a card",
             async _ =>
             {
-                var target = ResolveTargetPlayer(p, ModeScryDraw, resolver, allPlayers, caster);
+                var target = ResolveTargetPlayer(p, ModeScryDraw, resolver);
                 if (target == null) return;
 
                 // CR 701.20 — Scry X. Agent partitions bottom/top when
