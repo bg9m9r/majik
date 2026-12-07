@@ -200,7 +200,8 @@ public class MissingCastWaysAreRefusedTests
     [Fact]
     public void EveryListedCard_IsRefusedByName_InTheCardPool_AndByDeckValidation()
     {
-        UnimplementedCards.CastWays.Should().NotBeEmpty();
+        // The list is empty since #4804 (the last three were printed alternative costs,
+        // now offered); the guard holds for any entry it is given again.
         var inPool = UnimplementedCards.CastWays.Keys.Where(n => Repo.GetByName(n) is not null).ToList();
         inPool.Should().BeEquivalentTo(UnimplementedCards.CastWays.Keys, "every listed card is in the card pool");
         var byDeckValidation = CardPlayability.NotPlayableIn(inPool, Repo).Select(r => r.Name).ToList();
