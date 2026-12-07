@@ -312,7 +312,6 @@ FesteringMummyFactory
 FestivalCrasherFactory
 FestivalOfEmbersFactory
 FetidPoolsFactory
-FieldOfTheDeadFactory
 FierceEmpathFactory
 FieryTemperFactory
 FiligreeFamiliarFactory

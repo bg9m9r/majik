@@ -259,7 +259,8 @@ public sealed class PoolWideningCardsInAGameTests
         CardImplementation.IsPlayable(card, out var reason).Should().BeFalse();
         reason.Should().Contain(item);
         DeckCheck.Problems([new(name, 4), new("Forest", 56)], [], Majik.Core.Rules.GameFormat.Legacy, EmbeddedCardRepository.Shared)
-            .Should().ContainSingle().Which.CardName.Should().Be(name);
+            .Should().ContainSingle(p => p.Kind == Majik.Core.Rules.DeckProblemKind.NotImplemented)
+            .Which.CardName.Should().Be(name);
     }
 
     // ── Counters and removal ────────────────────────────────────────────
