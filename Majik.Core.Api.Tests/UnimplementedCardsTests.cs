@@ -29,7 +29,7 @@ public class UnimplementedCardsTests
         "Accumulate Wisdom",    // PartialTemplateBinds (a): template-only spell bound in part
         "Night's Whisper",      // PartialTemplateBinds (b): a factory, bound in part
         "Faithless Looting",    // PartialTemplateBinds (c): a built-in deck card, bound in part
-        "Territorial Kavu",     // UnimplementedCards.Lines (#4161)
+        "Territorial Kavu",     // UnimplementedCards.Lines (#4353)
         "Utopia Sprawl",        // an Aura (#4191)
         "Abzan Kin-Guard",      // a vanilla shell with no factory
     ];
@@ -213,8 +213,7 @@ public class UnimplementedCardsTests
         ["Molten Rain"] = 4237, ["Soul Spike"] = 4236, ["Stock Up"] = 3941, ["Supreme Verdict"] = 3938,
         ["Tear Asunder"] = 3946, ["Thraben Charm"] = 4233, ["Veil of Summer"] = 3947, ["Wrath of God"] = 3939,
         // UnimplementedCards.Lines.
-        ["Allosaurus Rider"] = 4161, ["Krang, Master Mind"] = 4161,
-        ["Nishoba Brawler"] = 4161, ["Territorial Kavu"] = 4161, ["World Breaker"] = 4021,
+        ["Krang, Master Mind"] = 4161, ["Territorial Kavu"] = 4353, ["World Breaker"] = 4021,
         // Auras are not attached when cast.
         ["Utopia Sprawl"] = 4191,
         // UnsupportedSpells and split cards with no half supported: no rules at all (#3617).

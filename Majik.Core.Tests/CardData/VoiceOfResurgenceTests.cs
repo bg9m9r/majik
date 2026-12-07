@@ -112,8 +112,8 @@ public class VoiceOfResurgenceTests
         battlefield.Should().HaveCount(battlefieldBefore + 1, "one Elemental token created");
         var token = battlefield.OfType<Creature>()
             .Where(c => c.IsToken && c.Name == "Elemental").Single();
-        token.BasePower.Should().Be(0);
-        token.BaseToughness.Should().Be(1);
+        token.Power.Should().Be(1, "its size is the creatures you control: the token itself here");
+        token.Toughness.Should().Be(1);
         token.HasSubtype(CardSubtype.Elemental).Should().BeTrue();
         token.Controller.Should().BeSameAs(_alice);
     }
@@ -163,7 +163,7 @@ public class VoiceOfResurgenceTests
     // ------------------------------------------------------------------
 
     [Fact]
-    public void DiesTrigger_CreatesXOverXElemental_WhereXIsCreatureCount()
+    public void DiesTrigger_CreatesElemental_SizedByCreaturesYouControl()
     {
         var alice = new Player("Alice", 20);
 
@@ -197,14 +197,14 @@ public class VoiceOfResurgenceTests
         var token = alice.Zones.Battlefield.GetCards()
             .OfType<Creature>()
             .Single(c => c.IsToken && c.Name == "Elemental");
-        token.BasePower.Should().Be(2, "X = creatures Alice controls at resolution (2 bears)");
-        token.BaseToughness.Should().Be(2);
+        token.Power.Should().Be(3, "two bears and the token");
+        token.Toughness.Should().Be(3);
         token.HasSubtype(CardSubtype.Elemental).Should().BeTrue();
         token.Controller.Should().BeSameAs(alice);
     }
 
     [Fact]
-    public void DiesTrigger_X_IsZero_WhenControllerHasNoOtherCreatures()
+    public void DiesTrigger_TokenCountsItself_WhenControllerHasNoOtherCreatures()
     {
         var alice = new Player("Alice", 20);
         var voice = VoiceOfResurgenceFactory.Create(alice);
@@ -222,26 +222,8 @@ public class VoiceOfResurgenceTests
         var token = alice.Zones.Battlefield.GetCards()
             .OfType<Creature>()
             .Single(c => c.IsToken && c.Name == "Elemental");
-        token.BasePower.Should().Be(0, "no other creatures Alice controls → X = 0");
-        token.BaseToughness.Should().Be(0);
+        token.Power.Should().Be(1, "the token is a creature you control");
+        token.Toughness.Should().Be(1);
     }
 
-    [Fact]
-    public void CountCreaturesControlled_OnlyCountsControllersCreatures()
-    {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-
-        var alyceBear = new Creature("Bear", "1G", 2, 2);
-        alyceBear.SetOwner(alice); alyceBear.SetController(alice);
-        alice.Zones.Battlefield.AddCard(alyceBear); alyceBear.SetZone(ZoneType.Battlefield);
-
-        // A land Alice controls — not a creature, should not count.
-        var land = new Land("Forest");
-        land.SetOwner(alice); land.SetController(alice);
-        alice.Zones.Battlefield.AddCard(land); land.SetZone(ZoneType.Battlefield);
-
-        VoiceOfResurgenceFactory.CountCreaturesControlled(alice).Should().Be(1);
-        VoiceOfResurgenceFactory.CountCreaturesControlled(bob).Should().Be(0);
-    }
 }

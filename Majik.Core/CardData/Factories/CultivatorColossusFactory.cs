@@ -37,15 +37,10 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Trample</b> (CR 702.19) as a <see cref="KeywordAbility"/> marker,
 ///   read by the combat-damage assignment path (same posture as
 ///   <see cref="AkoumWarriorFactory"/> / <see cref="AkromaAngelOfWrathFactory"/>).
-/// - <b>Variable P/T — Layer 7a CDA (CR 604.3 / CR 613.2)</b>: power =
-///   toughness = number of lands the controller controls at compute time.
-///   Implemented via <see cref="CdaPowerToughnessEffect"/>; the evaluator reads
-///   the controller's battlefield live on every
-///   <see cref="ContinuousEffectsService.Compute(Permanent)"/>. Lifecycle
-///   mirrors <see cref="AllosaurusRiderFactory"/> — an inner
-///   <see cref="CdaLifecycle"/> registers the CDA when the Colossus enters the
-///   battlefield and unregisters it when it leaves. (Allosaurus Rider adds 1;
-///   the Colossus does NOT — its P/T is exactly the land count.)
+/// CR 604.3 — the characteristic-defining ability is the card's own
+/// (<see cref="CharacteristicPowerToughness"/>), declared in <c>Create</c>: it
+/// works in every zone, and on the battlefield applies in layer 7a
+/// (CR 613.4a).
 /// - <b>ETB triggered ability — CR 603.1</b>: "When this creature enters, you
 ///   may put a land card from your hand onto the battlefield tapped. If you do,
 ///   draw a card and repeat this process." Modeled as a loop in
@@ -77,36 +72,12 @@ public static class CultivatorColossusFactory
     private static readonly CardDefinition Definition =
         CardDefinitionLoader.FromEmbeddedResource("cultivator-colossus");
 
-    /// <summary>
-    /// Construct Cultivator Colossus with correct identity + Trample + the ETB
-    /// trigger attached to the card shape, but NO live CDA or
-    /// <see cref="TriggerManager"/> wiring. Suitable for shape / dispatcher
-    /// tests. The ETB body is exposed via <see cref="BuildEtbEffect"/>.
-    /// </summary>
-    public static Creature Create(Player owner) =>
-        Create(owner, effects: null, zoneService: null, eventBus: null, triggers: null);
-
-    /// <summary>
-    /// Construct a fully-wired Cultivator Colossus.
-    /// <para>
-    /// When <paramref name="effects"/> is supplied, a
-    /// <see cref="CdaPowerToughnessEffect"/> is registered/unregistered as the
-    /// Colossus enters/leaves the battlefield via <see cref="CardMovedEvent"/>
-    /// on <paramref name="eventBus"/> (Layer 7a CDA, CR 604.3).
-    /// </para>
-    /// <para>
-    /// When <paramref name="triggers"/> is supplied, the ETB trigger is
-    /// registered so a dispatched <c>CardMovedEvent</c> places it on the stack
-    /// automatically (CR 603.3). When <paramref name="zoneService"/> is supplied
-    /// the ETB land-moves route through it so ETB-on-land triggers fire.
-    /// </para>
-    /// </summary>
+    /// <summary>Build the card, with its characteristic-defining ability. The
+    /// triggered abilities register with the supplied services when given.</summary>
     public static Creature Create(
         Player owner,
-        ContinuousEffectsService? effects,
-        ZoneService? zoneService,
-        IEventBus? eventBus,
-        TriggerManager? triggers)
+        ZoneService? zoneService = null,
+        TriggerManager? triggers = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -120,15 +91,9 @@ public static class CultivatorColossusFactory
         // combat-damage assignment path.
         card.AddAbility(new KeywordAbility("Trample", card, owner));
 
-        // ----------------------------------------------------------------
-        // Layer 7a CDA — P/T = number of lands the controller controls
-        // (CR 604.3 / CR 613.2). Lifecycle mirrors AllosaurusRiderFactory.
-        // ----------------------------------------------------------------
-        if (effects != null)
-        {
-            var lifecycle = new CdaLifecycle(card, effects, eventBus);
-            lifecycle.Attach();
-        }
+        // CR 604.3 — characteristic-defining ability: the card's own, in every zone.
+        card.DefinePowerToughness(CharacteristicPowerToughness.Each(
+            ctx => ctx.PermanentsYouControl(CardType.Land).Count()));
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.1.
@@ -291,63 +256,4 @@ public static class CultivatorColossusFactory
         }
     }
 
-    /// <summary>
-    /// ETB/LTB lifecycle binder for the Layer 7a CDA. Subscribes to
-    /// <see cref="CardMovedEvent"/>; registers a
-    /// <see cref="CdaPowerToughnessEffect"/> (P/T = land count) when the
-    /// Colossus enters the battlefield, unregisters when it leaves. Mirrors
-    /// <see cref="AllosaurusRiderFactory"/>'s inner lifecycle class.
-    /// </summary>
-    private sealed class CdaLifecycle
-    {
-        private readonly Creature _source;
-        private readonly ContinuousEffectsService _effects;
-        private readonly IEventBus? _eventBus;
-        private readonly Action<CardMovedEvent> _handler;
-        private CdaPowerToughnessEffect? _registered;
-        private bool _attached;
-
-        public CdaLifecycle(
-            Creature source,
-            ContinuousEffectsService effects,
-            IEventBus? eventBus)
-        {
-            _source = source;
-            _effects = effects;
-            _eventBus = eventBus;
-            _handler = OnEvent;
-        }
-
-        public void Attach()
-        {
-            if (_attached) return;
-            _attached = true;
-            _eventBus?.Subscribe(_handler);
-            Sync();
-        }
-
-        private void OnEvent(CardMovedEvent e)
-        {
-            if (!ReferenceEquals(e.Card, _source)) return;
-            Sync();
-        }
-
-        private void Sync()
-        {
-            var shouldBeActive = _source.Zone == ZoneType.Battlefield;
-            if (shouldBeActive && _registered == null)
-            {
-                _registered = new CdaPowerToughnessEffect(
-                    _source,
-                    powerOf: _ => CountControllerLands(_source),
-                    toughnessOf: _ => CountControllerLands(_source));
-                _effects.Register(_registered);
-            }
-            else if (!shouldBeActive && _registered != null)
-            {
-                _effects.Unregister(_registered);
-                _registered = null;
-            }
-        }
-    }
 }
