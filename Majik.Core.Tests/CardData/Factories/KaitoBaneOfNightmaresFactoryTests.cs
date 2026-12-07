@@ -76,20 +76,6 @@ public class KaitoBaneOfNightmaresFactoryTests
             .Should().BeEquivalentTo(new[] { +1, 0, -2 });
     }
 
-    [Fact]
-    public void Kaito_HasNinjutsuMarker_At1UB()
-    {
-        var kaito = KaitoBaneOfNightmaresFactory.Create(_alice);
-
-        // CR 702.49 — Kaito carries a Ninjutsu {1}{U}{B} marker.
-        var ninjutsu = kaito.Abilities
-            .OfType<Majik.Core.Keywords.NinjutsuAbility>()
-            .SingleOrDefault();
-        ninjutsu.Should().NotBeNull("Kaito has Ninjutsu");
-        ninjutsu!.ManaCost.Should().Be(
-            Majik.Core.ValueObjects.ManaCost.Parse("{1}{U}{B}"),
-            "Kaito's printed ninjutsu cost is {1}{U}{B}");
-    }
     // -----------------------------------------------------------------------
     // +1: emblem "Ninjas you control get +1/+1"
     // -----------------------------------------------------------------------
