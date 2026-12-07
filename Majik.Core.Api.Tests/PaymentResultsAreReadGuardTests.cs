@@ -109,7 +109,9 @@ public sealed class PaymentResultsAreReadGuardTests(ITestOutputHelper output)
             caller is MethodInfo { IsGenericMethod: true } g ? g.GetGenericArguments() : null);
     }
 
-    private static IEnumerable<(OpCode Op, int Token)> Decode(byte[] il)
+    /// <summary>The instructions of a method body, each with its 4-byte operand
+    /// (a token for a call). Shared with the guards that read calls.</summary>
+    internal static IEnumerable<(OpCode Op, int Token)> Decode(byte[] il)
     {
         var at = 0;
         while (at < il.Length)

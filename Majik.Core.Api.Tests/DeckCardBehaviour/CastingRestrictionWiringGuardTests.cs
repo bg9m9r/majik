@@ -162,13 +162,17 @@ public sealed class CastingRestrictionWiringGuardTests
         {
             var il = method.GetMethodBody()?.GetILAsByteArray();
             if (il is null) continue;
-            for (var i = 0; i + 4 < il.Length; i++)
+            // Decoded instruction by instruction: a scan for the opcode bytes
+            // also reads operands (a field token ending in 6F, then ldloc.0)
+            // as calls, and names cards that register nothing (#4866).
+            foreach (var (op, token) in PaymentResultsAreReadGuardTests.Decode(il))
             {
-                if (il[i] is not (0x28 or 0x6F or 0x73)) continue; // call, callvirt, newobj
+                if (op != System.Reflection.Emit.OpCodes.Call && op != System.Reflection.Emit.OpCodes.Callvirt
+                    && op != System.Reflection.Emit.OpCodes.Newobj) continue;
                 MethodBase? target = null;
                 try
                 {
-                    target = method.Module.ResolveMethod(BitConverter.ToInt32(il, i + 1),
+                    target = method.Module.ResolveMethod(token,
                         type.IsGenericType ? type.GetGenericArguments() : null,
                         method.IsGenericMethod ? method.GetGenericArguments() : null);
                 }
