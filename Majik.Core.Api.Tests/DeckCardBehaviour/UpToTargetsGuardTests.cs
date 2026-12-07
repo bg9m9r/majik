@@ -41,26 +41,26 @@ public sealed class UpToTargetsGuardTests(ITestOutputHelper output)
     private static readonly Dictionary<string, string> KnownGaps = new(StringComparer.Ordinal)
     {
         // Requirement built with a minimum of 1 (or below the printed maximum).
-        ["Conjurer's Bauble"] = "bg9m9r/majik#4353",
-        ["Life from the Loam"] = "bg9m9r/majik#4353",
-        ["Phelia, Exuberant Shepherd"] = "bg9m9r/majik#4353",
-        ["Subtlety"] = "bg9m9r/majik#4353",
-        ["Sword of Hearth and Home"] = "bg9m9r/majik#4353",
-        ["Thraben Charm"] = "bg9m9r/majik#4353",
+        ["Conjurer's Bauble"] = "Majik-Gaming-LLC/majik#4353",
+        ["Life from the Loam"] = "Majik-Gaming-LLC/majik#4353",
+        ["Phelia, Exuberant Shepherd"] = "Majik-Gaming-LLC/majik#4353",
+        ["Subtlety"] = "Majik-Gaming-LLC/majik#4353",
+        ["Sword of Hearth and Home"] = "Majik-Gaming-LLC/majik#4353",
+        ["Thraben Charm"] = "Majik-Gaming-LLC/majik#4353",
         // Not chosen through a target requirement on the built card.
-        ["Demilich"] = "bg9m9r/majik#4353",
-        ["Kraul Harpooner"] = "bg9m9r/majik#4353",
-        ["Priest of Forgotten Gods"] = "bg9m9r/majik#4353",
-        ["Slogurk, the Overslime"] = "bg9m9r/majik#4353",
-        ["Territorial Kavu"] = "bg9m9r/majik#4353",
-        ["The Huntsman's Redemption"] = "bg9m9r/majik#4353",
-        ["Ugin, Eye of the Storms"] = "bg9m9r/majik#4353",
-        ["Wicked Wolf"] = "bg9m9r/majik#4353",
-        ["Wrenn and Realmbreaker"] = "bg9m9r/majik#4353",
+        ["Demilich"] = "Majik-Gaming-LLC/majik#4353",
+        ["Kraul Harpooner"] = "Majik-Gaming-LLC/majik#4353",
+        ["Priest of Forgotten Gods"] = "Majik-Gaming-LLC/majik#4353",
+        ["Slogurk, the Overslime"] = "Majik-Gaming-LLC/majik#4353",
+        ["Territorial Kavu"] = "Majik-Gaming-LLC/majik#4353",
+        ["The Huntsman's Redemption"] = "Majik-Gaming-LLC/majik#4353",
+        ["Ugin, Eye of the Storms"] = "Majik-Gaming-LLC/majik#4353",
+        ["Wicked Wolf"] = "Majik-Gaming-LLC/majik#4353",
+        ["Wrenn and Realmbreaker"] = "Majik-Gaming-LLC/majik#4353",
         // A modal mode's "up to one target" asked with a minimum of 1 once the
         // mode is chosen (its request does not read "up to", so AsChosenMode
         // raises it).
-        ["Heritage Reclamation"] = "bg9m9r/majik#4353",
+        ["Heritage Reclamation"] = "Majik-Gaming-LLC/majik#4353",
     };
 
     /// <summary>"Any number of targets" that must still be at least one, with

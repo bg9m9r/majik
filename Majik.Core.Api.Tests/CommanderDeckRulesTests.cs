@@ -53,7 +53,9 @@ public class CommanderDeckRulesTests
     [Fact]
     public void ADeckWithOneCommanderAnd99CardsInsideItsIdentityIsLegal()
     {
-        using var game = new TestGame(format: Commander);
+        // A Commander game seats a commander per player (CR 903.6).
+        using var game = new TestGame(format: Commander,
+            alice: new(Commanders: [Azusa]), bob: new(Commanders: [Azusa]));
 
         DeckValidator.Check(Deck(Azusa, []), [], game.Game.Options.Format, Cards).Should().BeEmpty();
     }

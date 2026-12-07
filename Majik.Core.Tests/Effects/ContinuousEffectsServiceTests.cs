@@ -4,13 +4,15 @@ using Majik.Core.Abilities;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.Effects;
 
 public class ContinuousEffectsServiceTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void Compute_NoEffects_ReturnsBaseStats()

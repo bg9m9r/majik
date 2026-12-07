@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Moq;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -26,22 +27,14 @@ namespace Majik.Core.Tests.Effects;
 ///   <item>Wishboard is the same pile as Sideboard.</item>
 /// </list>
 ///
-/// AgentRegistry is process-global → tests Clear() on dispose so they
-/// don't leak agents into neighbouring suites.
+/// No agent is registered for Alice unless a test sets one.
 /// </summary>
-public class WishTutorEffectTests : IDisposable
+public class WishTutorEffectTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    public WishTutorEffectTests()
-    {
-        AgentRegistry.Clear();
-    }
-
-    public void Dispose()
-    {
-        AgentRegistry.Clear();
-    }
+    public WishTutorEffectTests() => AgentRegistry.Remove(_alice);
 
     [Fact]
     public void Wishboard_IsAliasFor_Sideboard()

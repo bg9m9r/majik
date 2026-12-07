@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -19,26 +20,16 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class AnimateLandComputeUpgradeTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    private Land MakeLand(ContinuousEffectsService svc)
-    {
-        var land = new Land("Mutavault")
-        {
-            Owner = _alice,
-            Controller = _alice,
-            Zone = ZoneType.Battlefield,
-            ActiveEffects = svc,
-        };
-        _alice.Zones.Battlefield.AddCard(land);
-        return land;
-    }
+    private Land MakeLand() => _game.Place(_alice, new Land("Mutavault"));
 
     [Fact]
     public void NonAnimatedLand_SeedsPlainPermanentRow_NoPT()
     {
-        var svc = new ContinuousEffectsService();
-        var land = MakeLand(svc);
+        var svc = _game.Services.Effects;
+        var land = MakeLand();
 
         var chars = svc.Compute(land);
 
@@ -51,8 +42,8 @@ public class AnimateLandComputeUpgradeTests
     [Fact]
     public void AnimatedLand_ComputeUpgradesToCreatureRow_WithSetBasePT()
     {
-        var svc = new ContinuousEffectsService();
-        var land = MakeLand(svc);
+        var svc = _game.Services.Effects;
+        var land = MakeLand();
 
         // Manland: 2/2 Elemental creature, still a land.
         AnimateLandEffect.Register(svc, land, CardSubtype.Elemental, 2, 2, grantsHaste: true);
@@ -78,8 +69,8 @@ public class AnimateLandComputeUpgradeTests
     [Fact]
     public void AnimatedLand_CountersLayerOnTopOfSetBase()
     {
-        var svc = new ContinuousEffectsService();
-        var land = MakeLand(svc);
+        var svc = _game.Services.Effects;
+        var land = MakeLand();
 
         AnimateLandEffect.Register(svc, land, CardSubtype.Elemental, 0, 0, grantsHaste: true);
         land.Counters.Add(CounterType.PlusOnePlusOne, 2);
@@ -97,8 +88,8 @@ public class AnimateLandComputeUpgradeTests
     [Fact]
     public void AnimatedLand_AnthemPumpStacksOnAnimatedBase()
     {
-        var svc = new ContinuousEffectsService();
-        var land = MakeLand(svc);
+        var svc = _game.Services.Effects;
+        var land = MakeLand();
 
         AnimateLandEffect.Register(svc, land, CardSubtype.Elemental, 3, 2, grantsHaste: false);
         svc.Register(new TestPumpL7c(land, 1, 1)); // +1/+1 anthem
@@ -111,12 +102,12 @@ public class AnimateLandComputeUpgradeTests
     [Fact]
     public void AnimatedLand_RevertsToPlainRow_OnLeaveBattlefield()
     {
-        var svc = new ContinuousEffectsService();
-        var land = MakeLand(svc);
+        var svc = _game.Services.Effects;
+        var land = MakeLand();
         AnimateLandEffect.Register(svc, land, CardSubtype.Elemental, 2, 2, grantsHaste: true);
         svc.Compute(land).Should().BeOfType<CreatureCharacteristics>();
 
-        land.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(land, ZoneType.Battlefield, ZoneType.Graveyard);
 
         svc.Compute(land).Should().NotBeOfType<CreatureCharacteristics>(
             "animate effects are inactive off the battlefield → no creature row");

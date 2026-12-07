@@ -36,15 +36,15 @@ jobs:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
         run: |
           set -euo pipefail
-          # First `Closes/Fixes/Resolves #N` (or `… bg9m9r/majik#N`) in the body.
+          # First `Closes/Fixes/Resolves #N` (or `… Majik-Gaming-LLC/majik#N`) in the body.
           num="$(printf '%s' "$PR_BODY" \
-            | grep -oiE '(close[sd]?|fix(e[sd])?|resolve[sd]?)[[:space:]]+(bg9m9r/majik)?#[0-9]+' \
+            | grep -oiE '(close[sd]?|fix(e[sd])?|resolve[sd]?)[[:space:]]+((Majik-Gaming-LLC|bg9m9r)/majik)?#[0-9]+' \
             | grep -oE '[0-9]+' | head -1 || true)"
           if [ -z "${num}" ]; then
             echo "PR closes no issue — not an app-report fix; skipping deploy."
             exit 0
           fi
-          labels="$(gh issue view "${num}" --repo bg9m9r/majik --json labels -q '.labels[].name' 2>/dev/null || true)"
+          labels="$(gh issue view "${num}" --repo Majik-Gaming-LLC/majik --json labels -q '.labels[].name' 2>/dev/null || true)"
           echo "Closed issue #${num} labels: ${labels:-<none>}"
           if ! printf '%s\n' "${labels}" | grep -qx 'app-report'; then
             echo "Issue #${num} is not an app-report — skipping deploy."

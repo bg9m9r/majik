@@ -208,13 +208,12 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
     // that walks every chosen target in the composed spell and pumps each
     // Creature on resolve.
     private static readonly Regex AnaphoricPump = new(
-        @"^(?:each\s+of\s+them|those\s+creatures|those\s+permanents|they|it)\s+gets?\s+(?<p>[+\-]\d+)/(?<t>[+\-]\d+)(?:\s+and\s+gains?\s+[\w\s,'-]+?)?\s+until\s+end\s+of\s+turn$",
+        @"^(?:each\s+of\s+them|those\s+creatures|those\s+permanents|they|it)\s+gets?\s+(?<p>[+\-]\d+)/(?<t>[+\-]\d+)" + Templates.Counters.CreatureGrantPhrase.Gains + @"\s+until\s+end\s+of\s+turn$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     // Anaphoric keyword grant — "Those creatures gain haste until end of turn".
-    // Captures the keyword phrase. v1 grants the FIRST recognized keyword in
-    // the phrase to each chosen target; multi-keyword chains ("haste and
-    // trample") apply only the first.
+    // Captures the keyword phrase; every keyword of it ("haste and trample")
+    // is granted to each chosen target, or the clause is not bound (#4730).
     private static readonly Regex AnaphoricKeyword = new(
         @"^(?:each\s+of\s+them|those\s+creatures|those\s+permanents|they|it)\s+gain[s]?\s+(?<kw>[\w\s,'-]+?)\s+until\s+end\s+of\s+turn$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -250,25 +249,27 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
             var pumpMatch = AnaphoricPump.Match(c);
             if (pumpMatch.Success)
             {
-                encoded.Add(new EncodedClause
+                // #4730 — "and gains <keywords>" is read and granted, not
+                // matched and dropped; a phrase the reader cannot read stays
+                // out of the parameters, and the coverage check reports it.
+                var pump = new Dictionary<string, string>
                 {
-                    t = "__AnaphoricPump",
-                    p = new Dictionary<string, string>
-                    {
-                        ["p"] = pumpMatch.Groups["p"].Value,
-                        ["t"] = pumpMatch.Groups["t"].Value,
-                    },
-                });
+                    ["p"] = pumpMatch.Groups["p"].Value,
+                    ["t"] = pumpMatch.Groups["t"].Value,
+                };
+                Templates.Counters.CreatureGrantPhrase.Add(pumpMatch, pump);
+                encoded.Add(new EncodedClause { t = "__AnaphoricPump", p = pump });
                 continue;
             }
             var kwMatch = AnaphoricKeyword.Match(c);
-            if (kwMatch.Success)
+            // Every keyword of the phrase ("haste and trample"); a phrase the
+            // reader cannot read is not this rider, and the clause is left to
+            // the templates (it used to bind here and grant nothing).
+            var gained = new Dictionary<string, string>();
+            if (kwMatch.Success) Templates.Counters.CreatureGrantPhrase.Add(kwMatch, gained);
+            if (gained.Count > 0)
             {
-                encoded.Add(new EncodedClause
-                {
-                    t = "__AnaphoricKeyword",
-                    p = new Dictionary<string, string> { ["kw"] = kwMatch.Groups["kw"].Value },
-                });
+                encoded.Add(new EncodedClause { t = "__AnaphoricKeyword", p = gained });
                 continue;
             }
 
@@ -313,12 +314,14 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
                 var pp = int.Parse(ec.p?["p"] ?? "0");
                 var tt = int.Parse(ec.p?["t"] ?? "0");
                 subs.Add(ComposedSub.AnaphoricPump(pp, tt, ctx.Effects));
+                if (ec.p is not null && Templates.Counters.CreatureGrantPhrase.GrantedKeywords(ec.p) is { Count: > 0 } gained)
+                    subs.Add(ComposedSub.AnaphoricKeyword(gained, ctx.Effects));
                 continue;
             }
             if (string.Equals(ec.t, "__AnaphoricKeyword", StringComparison.Ordinal))
             {
-                var kw = ec.p?["kw"] ?? string.Empty;
-                subs.Add(ComposedSub.AnaphoricKeyword(kw, ctx.Effects));
+                subs.Add(ComposedSub.AnaphoricKeyword(
+                    Templates.Counters.CreatureGrantPhrase.GrantedKeywords(ec.p ?? new Dictionary<string, string>()), ctx.Effects));
                 continue;
             }
 
@@ -477,45 +480,23 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
                     }
                 }));
 
-        public static ComposedSub AnaphoricKeyword(string kwPhrase, Majik.Core.Effects.ContinuousEffectsService? effects) =>
+        public static ComposedSub AnaphoricKeyword(IReadOnlyList<string> keywords, Majik.Core.Effects.ContinuousEffectsService? effects) =>
             new(null, _params => Abilities.Effect.WithContext(
-                $"anaphoric grant {kwPhrase} EOT",
+                $"anaphoric grant {string.Join(", ", keywords)} EOT",
                 rc =>
                 {
                     var effectsInPlay = Majik.Core.Abilities.ResolvingGame.Effects(rc, effects);
                     if (effectsInPlay == null) return;
-                    var kw = ExtractFirstKeyword(kwPhrase);
-                    if (string.IsNullOrEmpty(kw)) return;
                     foreach (var slot in _params.Targets)
                     {
                         foreach (var obj in slot)
                         {
-                            if (obj is Cards.Creature c)
-                            {
+                            if (obj is not Cards.Creature c) continue;
+                            foreach (var kw in keywords)
                                 effectsInPlay.Register(new Majik.Core.Effects.GrantKeywordUntilEndOfTurnEffect(c, kw));
-                            }
                         }
                     }
                 }));
-    }
-
-    // Known evergreen keywords; first match in the phrase wins. Multi-keyword
-    // chains ("haste and trample") apply only the first at v1.
-    private static readonly string[] _knownKeywords = new[]
-    {
-        "flying", "first strike", "double strike", "deathtouch", "lifelink",
-        "trample", "haste", "vigilance", "reach", "menace", "indestructible",
-        "hexproof", "flash", "defender", "protection",
-    };
-
-    private static string ExtractFirstKeyword(string phrase)
-    {
-        var lower = phrase.ToLowerInvariant();
-        foreach (var kw in _knownKeywords)
-        {
-            if (lower.Contains(kw, StringComparison.Ordinal)) return kw;
-        }
-        return string.Empty;
     }
 
     // System.Text.Json shape — short property names keep the

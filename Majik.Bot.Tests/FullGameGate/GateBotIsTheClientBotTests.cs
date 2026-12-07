@@ -19,7 +19,7 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// #3849 — the full-game gate plays the bot a player meets in the desktop
 /// client: the gate builds its seats with <see cref="BotSeat"/>, the same
 /// agent and config the client's GameHost builds (it calls BotSeat itself once
-/// bg9m9r/majik.client#45 lands), so a cost or cast-option change the client's
+/// Majik-Gaming-LLC/majik.client#45 lands), so a cost or cast-option change the client's
 /// bot can use moves gate games.
 /// </summary>
 public sealed class GateBotIsTheClientBotTests
@@ -36,7 +36,7 @@ public sealed class GateBotIsTheClientBotTests
 
         var gate = FullGameGateRunner.CreateAgent(player, deck, seed);
         // BotSeat.Create with the default (heuristic) policy is the client's
-        // bot seat once bg9m9r/majik.client#45 switches GameHost to it; until
+        // bot seat once Majik-Gaming-LLC/majik.client#45 switches GameHost to it; until
         // then GameHost builds the same BotPlayerAgent with the same config.
         var client = BotSeat.Create(player, deck, seed);
 
@@ -72,7 +72,7 @@ public sealed class GateBotIsTheClientBotTests
     /// <summary>Kinds the engine offers that the bot's action enumeration
     /// (<see cref="LegalActionEnumerator.ForPriority"/>) does not produce, so
     /// no gate game casts them. Empty since the bot reads the engine's offer
-    /// (bg9m9r/majik#3673, which closes #3854); shrink-only.</summary>
+    /// (Majik-Gaming-LLC/majik#3673, which closes #3854); shrink-only.</summary>
     private static readonly string[] NotCastByTheBot = Array.Empty<string>();
 
     private static HashSet<string> KindsTheBotEnumerates()
