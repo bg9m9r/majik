@@ -45,7 +45,10 @@ public static class TokenFactory
         IReadOnlyList<ManaColor>? Colors = null,
         // CR 111.4 / 604.3 — "with 'This token's power and toughness are each
         // equal to …'", and a copy of an object that has such an ability.
-        CharacteristicPowerToughness? DefinedPowerToughness = null);
+        CharacteristicPowerToughness? DefinedPowerToughness = null,
+        // CR 111.4 / 613.4c — "with 'This token gets +N/+N …'", and a copy of
+        // an object that has such an ability.
+        PowerToughnessModifier? OwnModifier = null);
 
     /// <summary>Create a creature token and put it onto the battlefield under
     /// the given controller. Uses <see cref="ZoneService"/> when supplied so
@@ -98,6 +101,7 @@ public static class TokenFactory
 
         // Before it enters, so state-based actions never see its 0/0 seed.
         if (spec.DefinedPowerToughness is { } defined) token.DefinePowerToughness(defined);
+        if (spec.OwnModifier is { } modifier) token.DefinePowerToughnessModifier(modifier);
 
         foreach (var kw in spec.Keywords ?? Array.Empty<string>())
         {

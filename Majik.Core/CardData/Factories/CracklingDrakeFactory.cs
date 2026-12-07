@@ -115,7 +115,7 @@ public static class CracklingDrakeFactory
     /// <paramref name="owner"/> (CR 109.5 — "you" = controller; "you own"
     /// restricts to the controller's cards). Pure helper exposed for tests;
     /// mirrors the closure baked into the live
-    /// <see cref="CdaPowerToughnessEffect"/>.
+    /// <see cref="CharacteristicPowerToughness"/>.
     /// </summary>
     public static int CountInstantsAndSorceries(IEnumerable<ICard> cards, Player owner)
     {

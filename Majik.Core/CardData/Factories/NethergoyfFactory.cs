@@ -114,7 +114,7 @@ public static class NethergoyfFactory
     /// <summary>
     /// Sample Nethergoyf's CDA against a specific controller's graveyard.
     /// Pure helper exposed for tests; mirrors the closure baked into the
-    /// live <see cref="CdaPowerToughnessEffect"/>. Reuses
+    /// live <see cref="CharacteristicPowerToughness"/>. Reuses
     /// <see cref="TarmogoyfFactory.CountDistinctCardTypes"/> for the
     /// distinct-type set arithmetic.
     /// </summary>

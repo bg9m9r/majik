@@ -26,7 +26,7 @@ namespace Majik.Core.Tests.CardData;
 ///   * 7c counter-postlude (CR 613.7) stacks last.
 ///
 /// Tarmogoyf is the canonical CDA test card and drives the
-/// <see cref="CdaPowerToughnessEffect"/> evaluator path end-to-end.
+/// <see cref="CharacteristicPowerToughness"/> evaluator path end-to-end.
 /// </summary>
 public class TarmogoyfTests
 {
