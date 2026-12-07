@@ -103,9 +103,9 @@ public static class LogicKnotFactory
                         if (stack == null || resolved is not ISpell spell) return;
 
                         var x = xChoice;
-                        if (x == 0 && spell.Card is Card concrete && concrete.PendingCastX.HasValue)
+                        if (x == 0 && spell.Card is Card concrete && concrete.CurrentOrLastKnownCast.PendingCastX.HasValue)
                         {
-                            x = concrete.PendingCastX.Value;
+                            x = concrete.CurrentOrLastKnownCast.PendingCastX.Value;
                         }
 
                         var unlessCost = ManaCost.Zero.AddGenericCost(x);

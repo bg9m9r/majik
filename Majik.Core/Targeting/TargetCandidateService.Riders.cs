@@ -166,5 +166,8 @@ public static partial class TargetCandidateService
 
     /// <summary>CR 202.3 — a spell's mana value: its mana cost, with X as
     /// announced (CR 202.3e).</summary>
-    private static int SpellManaValue(ISpell spell) => Majik.Core.Rules.SpellManaValue.Of(spell.Card);
+    // CR 707.10 — a copy has the X of the spell it copies, which may have left
+    // the stack.
+    private static int SpellManaValue(ISpell spell) => Majik.Core.Rules.SpellManaValue.With(
+        spell.Card, (spell.Card as Majik.Core.Cards.Card)?.CurrentOrLastKnownCast.PendingCastX ?? 0);
 }

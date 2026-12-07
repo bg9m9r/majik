@@ -134,7 +134,7 @@ public class CombatMembershipRegistryTests
     public void LeavingTheBattlefield_RemovesACreatureFromTheLiveCombatRegistry()
     {
         // CR 506.4a — a permanent that leaves the battlefield is removed from
-        // combat. Permanent.ResetOnLeaveBattlefield (fired by the Zone setter on
+        // combat. Permanent.OnBecameNewObject (fired by the Zone setter on
         // every battlefield exit — bounce / destroy / exile / sacrifice) drops
         // the creature from the ambient combat-membership registry so an
         // in-combat target gate never sees it as a stale attacker/blocker. The

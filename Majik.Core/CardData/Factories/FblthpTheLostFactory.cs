@@ -153,7 +153,7 @@ public static class FblthpTheLostFactory
                 // draw still fires — ETB triggers use the stack-object's
                 // last-known zone (Battlefield at trigger time). The draw
                 // is correct regardless of current zone.
-                var fromLibrary = card.WasCastFromLibrary || card.WasPlacedFromLibrary;
+                var fromLibrary = card.CurrentOrLastKnownCast.WasCastFromLibrary || card.CurrentOrLastKnownCast.WasPlacedFromLibrary;
                 Fx.DrawCards(controller, fromLibrary ? 2 : 1);
             });
 

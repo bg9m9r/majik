@@ -148,7 +148,7 @@ public static class HydroidKrasisFactory
             $"{CardName}: gain half X life and draw half X cards, round down (CR 601.2i)",
             () =>
             {
-                var x = card.PendingCastX ?? 0;
+                var x = card.CurrentOrLastKnownCast.PendingCastX ?? 0;
                 var half = x / 2; // floor(X / 2)
                 var controller = card.Controller ?? owner;
                 if (half > 0)

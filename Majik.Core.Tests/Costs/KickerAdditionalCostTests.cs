@@ -23,8 +23,8 @@ namespace Majik.Core.Tests.Costs;
 /// integration through <see cref="SpellCastFlow"/> (Burst Lightning
 /// is the canonical kicker-bearing factory), the bot-side
 /// <see cref="KickerAltCostProbe"/> discovery surface, and the
-/// post-resolve cleanup that clears <see cref="Card.WasKicked"/> so
-/// the sentinel doesn't leak to copies / blinks (CR 400.7).
+/// <see cref="Card.WasKicked"/> going with the spell as it leaves the
+/// stack, so it doesn't leak to copies / blinks (CR 400.7).
 /// </summary>
 public class KickerAdditionalCostTests
 {
@@ -210,9 +210,10 @@ public class KickerAdditionalCostTests
 
         bl.WasKicked.Should().BeTrue("the cost primitive stamps the card during cast announcement");
 
-        spell.Resolve();
+        await new StackResolver(_bus, _zones).ResolveTopAsync(_stack, agentLookup: _ => agent, game: ctx);
 
-        bl.WasKicked.Should().BeFalse("SpellCastFlow appends a cleanup effect that clears the sentinel after resolution");
+        bl.Zone.Should().Be(ZoneType.Graveyard);
+        bl.WasKicked.Should().BeFalse("the card in the graveyard is a new object (CR 400.7)");
     }
 
     // ── Bot probe discovery ──────────────────────────────────────────────────

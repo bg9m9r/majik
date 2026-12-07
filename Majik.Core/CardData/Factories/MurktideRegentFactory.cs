@@ -115,7 +115,7 @@ public static class MurktideRegentFactory
                 // Snapshot the delve-exiled count stamped at cast time
                 // (CR 702.66). May be null when Murktide entered by some
                 // other means (token copy, blink, manual setup in tests).
-                var delveCount = card.PendingDelveExiledCount ?? 0;
+                var delveCount = card.CurrentOrLastKnownCast.PendingDelveExiledCount ?? 0;
 
                 // Exile target instant/sorcery card from a graveyard.
                 // CR 603.10b illegal-on-resolution recheck: the target must

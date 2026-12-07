@@ -14,14 +14,11 @@ namespace Majik.Core.Cards;
 public class Permanent : Card
 {
     // CR 400.7 — everything that belongs to the object on the battlefield, and
-    // not to the card, lives in this one bag (see PermanentState). A new piece
-    // of per-object state goes there; PermanentStateClassificationTests fails on
-    // a field declared here that is not classified.
-    private PermanentState? _state;
-
-    // Made on first use: Card's copy constructor reaches it (a double-faced
-    // card's loyalty) before this class's constructor body runs.
-    private protected PermanentState State => _state ??= new PermanentState(this);
+    // not to the card, is the permanent part of the card's ObjectState (see
+    // PermanentState). A new piece of per-object state goes there;
+    // ObjectStateClassificationTests fails on a field declared here that is not
+    // classified. Made on first use.
+    private protected PermanentState State => CurrentObject.Permanent ??= new PermanentState(this);
 
     /// <summary>CR 603.10a / 608.2h — this permanent as it last existed on the
     /// battlefield: counters, damage, attachments, status, power and toughness.
@@ -462,28 +459,9 @@ public class Permanent : Card
         _printedPowerToughness = src._printedPowerToughness;
         _definedPowerToughness = src._definedPowerToughness;
         _powerToughnessModifier = src._powerToughnessModifier;
-        _state = new PermanentState(this)
-        {
-            IsTapped = src.State.IsTapped,
-            IsFaceDown = src.State.IsFaceDown,
-            HasSummoningSickness = src.State.HasSummoningSickness,
-            EnteredBattlefieldTimestamp = src.State.EnteredBattlefieldTimestamp,
-            LoyaltyAbilityActivatedThisTurn = src.State.LoyaltyAbilityActivatedThisTurn,
-            WasDealtDamageThisTurn = src.State.WasDealtDamageThisTurn,
-            LoyaltyBody = src.State.LoyaltyBody,
-            MarkedDamage = src.State.MarkedDamage,
-            DealtDeathtouchDamage = src.State.DealtDeathtouchDamage,
-            RegenerationShields = src.State.RegenerationShields,
-            EvokeWasPaid = src.State.EvokeWasPaid,
-            BlitzWasPaid = src.State.BlitzWasPaid,
-            CanAttackAsThoughItDidntHaveDefenderThisTurn = src.State.CanAttackAsThoughItDidntHaveDefenderThisTurn,
-            IsMonstrous = src.State.IsMonstrous,
-        };
-        // Counters: deep-copy each per-type count from the source bag.
-        foreach (var (type, n) in src.Counters.All)
-        {
-            Counters.Add(type, n);
-        }
+        // The base constructor copied the current object. A double-faced card's
+        // setter there writes the face's loyalty; the source's stands.
+        State.LoyaltyBody = src.State.LoyaltyBody;
         // The record of the object that left is read only; the rebinder
         // re-points the cards it names at the copy's.
         LastKnown = src.LastKnown;
@@ -628,67 +606,39 @@ public class Permanent : Card
     }
 
     /// <summary>
-    /// CR 400.7 — a permanent entering the battlefield from another zone is a
-    /// new object: it gets a fresh <see cref="PermanentState"/>, BEFORE any
-    /// "enters with" counters (CR 614.1c) are put on it, so nothing put on the
-    /// card in another zone (suspend's time counters) comes with it. Kept: what
-    /// is set on it before it lands — face down (CR 708.3), tapped, the loyalty
-    /// of an "enters as a copy" planeswalker (CR 707.2), and from the stack the
-    /// Aura's target (CR 303.4a) and the evoke / blitz payment of that cast
-    /// (CR 702.74a / 702.152a). A card's first placement is not a change from an
-    /// earlier object, and the Zone setter does not call this for it.
+    /// CR 400.7 — what ending the old object means for a permanent card beyond
+    /// replacing its state: nothing stays linked to an object that is gone, and
+    /// one that left the battlefield is kept as <see cref="LastKnown"/>
+    /// (CR 603.10a). Called by the Zone setter only, after the new
+    /// <see cref="PermanentState"/> is in place and before the move is announced.
     /// </summary>
-    internal void ResetOnEnterBattlefield(ZoneType from)
-    {
-        if (from == ZoneType.Battlefield) return;
-        var fromStack = from == ZoneType.Stack;
-        if (!fromStack) Unattach();
-        foreach (var attached in Attachments.ToList()) attached.Unattach();
-        var before = State;
-        _state = new PermanentState(this)
-        {
-            IsFaceDown = before.IsFaceDown,
-            IsTapped = before.IsTapped,
-            LoyaltyBody = before.LoyaltyBody,
-            AttachedTo = before.AttachedTo,
-            EvokeWasPaid = fromStack && before.EvokeWasPaid,
-            BlitzWasPaid = fromStack && before.BlitzWasPaid,
-        };
-        // CR 716.2a — a Class enters as a level-1 Class.
-        ClassState?.ResetToLevelOne();
-    }
-
-    /// <summary>
-    /// CR 400.7 — the one place a permanent that leaves the battlefield is
-    /// reset. Called by the Zone setter on every battlefield exit (destroy,
-    /// sacrifice, bounce, exile, a direct move). The object's whole
-    /// <see cref="PermanentState"/> becomes <see cref="LastKnown"/> and the card
-    /// starts a fresh one: no counters, damage, tapped or face-down status, and
-    /// no attachment in either direction (CR 301.5c, 303.4; state-based actions
-    /// 704.5m/n then deal with what was attached to it). Done as the zone
-    /// changes, before the move is announced; whatever looks back reads
-    /// <see cref="LastKnown"/> (CR 603.10a).
-    /// </summary>
+    /// <param name="from">The zone it left.</param>
+    /// <param name="to">The zone it is in now.</param>
+    /// <param name="was">The state of the object that ended, if it had any.</param>
     /// <param name="power">Its power on the battlefield, read before the zone changed.</param>
     /// <param name="toughness">Toughness companion to <paramref name="power"/>.</param>
-    internal void ResetOnLeaveBattlefield(int? power, int? toughness)
+    internal void OnBecameNewObject(ZoneType from, ZoneType to, PermanentState? was, int? power, int? toughness)
     {
-        var gone = State;
+        if (from != ZoneType.Battlefield)
+        {
+            // CR 303.4a — a resolving Aura keeps its target.
+            if (was is not null) Unlink(was, keepsHost: State.AttachedTo is not null);
+            // CR 716.2a — a Class enters as a level-1 Class.
+            if (to == ZoneType.Battlefield) ClassState?.ResetToLevelOne();
+            return;
+        }
+
+        var gone = was ?? new PermanentState(this);
         gone.Power = power;
         gone.Toughness = toughness;
-        var host = gone.AttachedTo;
-        var attached = gone.AttachmentList.ToArray();
-        Unattach();
-        foreach (var attachment in attached) attachment.Unattach();
-        // The record keeps the links as they were.
-        gone.AttachedTo = host;
-        gone.AttachmentList.AddRange(attached);
         gone.Counters.OnMutated = null;
-        _state = new PermanentState(this);
         LastKnown = gone;
+        // CR 301.5c, 303.4 — no attachment in either direction; state-based
+        // actions (704.5m/n) then deal with what was attached to it.
+        Unlink(gone, keepsHost: false);
         ClassState?.ResetToLevelOne(); // CR 716.2a
         if (SagaState is { } saga) saga.ChapterTriggerOnStack = false;
-        TurnFrontFaceUpAsItLeaves(); // CR 712.8a
+        TurnFrontFaceUpAsItLeaves(gone); // CR 712.8a
         // CR 506.4a — a permanent that leaves the battlefield is removed from
         // combat, so an in-combat target gate (Eiganjo, Seat of the Empire's
         // channel) never sees it as a stale attacker or blocker. The
@@ -696,15 +646,22 @@ public class Permanent : Card
         Majik.Core.Combat.CombatMembershipRegistryProvider.Current.RemoveFromCombat(this);
     }
 
-    /// <summary>CR 400.7 — a permanent spell that leaves the stack without
-    /// landing (countered, exiled, backed out): an Aura is attached to nothing
-    /// (CR 303.4a), and nothing was paid for the next cast (CR 702.74a,
-    /// 702.152a).</summary>
-    internal void ResetOnLeaveStackUnresolved()
+    // The links of an object that ended are taken off the other permanents; the
+    // ended state itself keeps them as they were.
+    private void Unlink(PermanentState was, bool keepsHost)
     {
-        Unattach();
-        State.EvokeWasPaid = false;
-        State.BlitzWasPaid = false;
+        if (!keepsHost && was.AttachedTo is { } host)
+        {
+            host.State.AttachmentList.Remove(this);
+            ActiveEffects?.BumpGeneration();
+            host.ActiveEffects?.BumpGeneration();
+        }
+
+        foreach (var attached in was.AttachmentList.ToArray())
+        {
+            attached.State.AttachedTo = null;
+            attached.ActiveEffects?.BumpGeneration();
+        }
     }
 
     /// <summary>CR 603.10a — the power and toughness to record as it leaves;

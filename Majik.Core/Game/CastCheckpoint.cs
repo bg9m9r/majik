@@ -22,6 +22,7 @@ internal sealed class CastCheckpoint
     private readonly Card? _card;
     private readonly Zone? _zone;
     private readonly int _index;
+    private readonly Card.BeforeCast? _before;
     private Card? _face;
 
     private CastCheckpoint(ICard card)
@@ -31,6 +32,7 @@ internal sealed class CastCheckpoint
         // card there has nothing to reverse.
         _zone = _card?.HeldBy as Zone is { Type: not (ZoneType.Stack or ZoneType.Battlefield) } held ? held : null;
         _index = _zone?.CardsView.TakeWhile(c => !ReferenceEquals(c, card)).Count() ?? 0;
+        _before = _card is { Zone: not (ZoneType.Stack or ZoneType.Battlefield) } ? _card.RememberBeforeCast() : null;
     }
 
     public static CastCheckpoint Of(ICard card) => new(card);
@@ -51,7 +53,13 @@ internal sealed class CastCheckpoint
     /// </summary>
     public void Reverse()
     {
-        if (_zone is null || _card is null) return;
+        if (_card is null || _before is not { } before) return;
+        if (_zone is null)
+        {
+            // Held by no zone list (a card set up by a test): nothing to put back.
+            if (_card.Zone is not (ZoneType.Stack or ZoneType.Battlefield)) _card.ForgetReversedCast(before);
+            return;
+        }
         if (_face is { } face && ReferenceEquals(face.HeldBy, _zone))
         {
             ZoneService.RemoveStandInFace(face, _zone, _index);
@@ -62,6 +70,6 @@ internal sealed class CastCheckpoint
         if (card is null || !ReferenceEquals(card.HeldBy, _zone)) return;
         _zone.RemoveCard(card);
         card.ReturnFromAside(_zone, _index);
-        card.ForgetReversedCast();
+        card.ForgetReversedCast(before);
     }
 }

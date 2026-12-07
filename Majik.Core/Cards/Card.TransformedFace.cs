@@ -18,9 +18,6 @@ public partial class Card
     private HashSet<IAbility>? _frontFaceAbilities;
     private HashSet<IAbility>? _backFaceAbilities;
 
-    // CR 603.10a — the face that was up as the card last left the battlefield.
-    private bool _leftWithBackFaceUp;
-
     /// <summary>The back face while it is up, else null.</summary>
     public BackFaceCharacteristics? UpBackFace =>
         _mdfcState is { IsBackFace: true } state ? state.BackFaceCharacteristics : null;
@@ -79,14 +76,15 @@ public partial class Card
     /// <summary>As <see cref="IsOnUpFace"/>, for the face that was up as the
     /// card left the battlefield.</summary>
     internal bool WasOnFaceAsItLeft(IAbility ability) =>
-        (_leftWithBackFaceUp ? _frontFaceAbilities : _backFaceAbilities)?.Contains(ability) != true;
+        ((this as Permanent)?.LastKnown?.LeftWithBackFaceUp == true ? _frontFaceAbilities : _backFaceAbilities)
+            ?.Contains(ability) != true;
 
     /// <summary>CR 712.8a, 400.7 — a transforming permanent that leaves the
     /// battlefield is its front face again.</summary>
-    internal void TurnFrontFaceUpAsItLeaves()
+    internal void TurnFrontFaceUpAsItLeaves(PermanentState gone)
     {
-        _leftWithBackFaceUp = UpBackFace is not null;
-        if (_leftWithBackFaceUp) _mdfcState!.ReturnToFrontFace();
+        gone.LeftWithBackFaceUp = UpBackFace is not null;
+        if (gone.LeftWithBackFaceUp) _mdfcState!.ReturnToFrontFace();
     }
 
     // The back face's printed keywords are abilities it has while that face is up.
@@ -106,6 +104,5 @@ public partial class Card
     {
         if (source._frontFaceAbilities is { } front) _frontFaceAbilities = new(front);
         if (source._backFaceAbilities is { } back) _backFaceAbilities = new(back);
-        _leftWithBackFaceUp = source._leftWithBackFaceUp;
     }
 }

@@ -667,21 +667,6 @@ public class ZoneService
             // Scales, CR 614.12), in the order its controller chose (CR 616.1):
             // EntryCounters is the one place entry counters are placed.
             entryCounters = EntryCounters.Place(permanent, intent, _replacements);
-            // CR 400.7 / CR 702.32c — the permanent becomes a new object as it
-            // enters the battlefield, so the cast-time kicker / multikicker
-            // tally is consumed HERE, after any CR 614.1d "enters with a
-            // counter for each time it was kicked" replacement has read it
-            // (Everflowing Chalice). Clearing the sentinel at battlefield entry
-            // — rather than as a resolution effect that runs BEFORE the move —
-            // keeps the kick count alive long enough for the enters-with
-            // replacement and guarantees a later blink / token copy enters with
-            // zero. Instant / sorcery kicked spells never reach this point;
-            // SpellCastFlow clears their sentinel as a resolution effect.
-            if (fromZone == ZoneType.Stack && card is Card kickedPermanent
-                && (kickedPermanent.WasKicked || kickedPermanent.TimesKicked > 0))
-            {
-                kickedPermanent.ClearWasKicked();
-            }
         }
 
         if (direct is { } d)
@@ -696,13 +681,6 @@ public class ZoneService
             card.Owner.Zones.MoveCard(card, fromZone, finalToZone);
         }
 
-        // CR 400.7 — the card becomes a "new object" on every zone change.
-        // For the cast-marker we clear only on actual battlefield exits
-        // (Battlefield → anything-else) so that ETB triggers fired off
-        // the Stack → Battlefield move and LTB-event subscribers can
-        // still read the in-flight stamp earlier in this method. We
-        // publish CardMovedEvent FIRST so any LTB subscriber that wants
-        // to consult Card.WasCast can do so before the clear runs.
         commit.End();
         _eventBus?.Publish(new CardMovedEvent(card, fromZone, finalToZone, lkiController, leftFaceDownExile)
         {
@@ -720,30 +698,6 @@ public class ZoneService
         foreach (var (type, amount) in entryCounters)
         {
             _eventBus?.Publish(new CounterAddedEvent((Permanent)card, type, amount));
-        }
-
-        if (fromZone == ZoneType.Battlefield && finalToZone != ZoneType.Battlefield
-            && card is Card concreteForCastClear)
-        {
-            concreteForCastClear.ClearWasCast();
-            // CR 400.7 — mirror cast-from-hand sentinel lifecycle. The flag
-            // survives Stack → Battlefield (ETB intervening-if reads it)
-            // but a subsequent battlefield exit makes the card a new
-            // object; a later re-cast / blink / token copy must start
-            // from a clean slate. Mirrors WasCast's lifecycle above.
-            concreteForCastClear.ClearWasCastFromHand();
-            // CR 400.7 — mirror cast-from-library sentinel lifecycle. Same
-            // shape as WasCastFromHand: survives Stack → Battlefield but a
-            // subsequent battlefield exit resets the object.
-            concreteForCastClear.ClearWasCastFromLibrary();
-            concreteForCastClear.SetWasCastFromGraveyard(false);
-            // CR 400.7 — clear the placed-from-library sentinel on
-            // battlefield exit (matching the WasCastFromLibrary lifecycle).
-            concreteForCastClear.ClearWasPlacedFromLibrary();
-            // CR 400.7 / 702.138b — a card that escaped and left did not
-            // escape when it is cast again.
-            concreteForCastClear.SetWasCastForEscape(false);
-            concreteForCastClear.SetWasCastFromSuspend(false);
         }
     }
 

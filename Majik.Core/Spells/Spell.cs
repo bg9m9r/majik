@@ -318,7 +318,7 @@ public class Spell : ISpell
         }
         else if (game is not null && RequestForTarget(index) is { } textRead
             && Majik.Core.Targeting.TargetCandidateService.StillMeetsTextReadRequest(
-                textRead, target, game, Controller, (Card as Majik.Core.Cards.Card)?.PendingCastX) == false)
+                textRead, target, game, Controller, (Card as Majik.Core.Cards.Card)?.CurrentOrLastKnownCast.PendingCastX) == false)
         {
             return false;
         }

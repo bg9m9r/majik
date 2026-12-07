@@ -251,7 +251,7 @@ public static class BedlamRevelerFactory
                 // the rule re-checks at resolution and a stale stamp
                 // (cleared by an unrelated battlefield exit / re-cast
                 // race) should short-circuit cleanly here too.
-                if (!card.WasCastFromHand) return;
+                if (!card.CurrentOrLastKnownCast.WasCastFromHand) return;
 
                 // CR 701.16 — "discard your hand". Snapshot the hand list
                 // before mutation to avoid the collection-modified-during-
@@ -298,7 +298,7 @@ public static class BedlamRevelerFactory
             // CR 603.6e — intervening-if checks at both queue time
             // (CanBePutOnStack) and resolve time (the inline guard above).
             // Queue-time check uses the live Card.WasCastFromHand stamp.
-            interveningIf: () => card.WasCastFromHand,
+            interveningIf: () => card.CurrentOrLastKnownCast.WasCastFromHand,
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(etbTrigger);

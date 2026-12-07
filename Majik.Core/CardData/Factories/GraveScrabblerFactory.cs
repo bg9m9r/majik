@@ -130,7 +130,7 @@ public static class GraveScrabblerFactory
             effects: new IEffect[] { etbEffect },
             // CR 603.4 — intervening-if: only triggers / resolves while the
             // madness cost was paid for this creature's cast.
-            interveningIf: () => card.WasCastForMadnessCost,
+            interveningIf: () => card.CurrentOrLastKnownCast.WasCastForMadnessCost,
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
@@ -176,7 +176,7 @@ public static class GraveScrabblerFactory
         // resolution. The flag is consumed (cleared) below regardless of
         // whether a target is returned, so a later blink / token copy never
         // re-reads a stale flag.
-        var paid = scrabbler.WasCastForMadnessCost;
+        var paid = scrabbler.CurrentOrLastKnownCast.WasCastForMadnessCost;
         scrabbler.ClearCastForMadness();
         if (!paid) return;
 

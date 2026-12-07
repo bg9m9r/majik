@@ -95,7 +95,7 @@ public static class ScourgeOfTheSkyclavesFactory
             {
                 // CR 603.4 — second-pass intervening-if. Defensive re-check
                 // at resolution mirrors Goblin Bushwhacker's posture.
-                if (!card.WasKicked) return ValueTask.CompletedTask;
+                if (!card.CurrentOrLastKnownCast.WasKicked) return ValueTask.CompletedTask;
 
                 // "Each player" — read every player from the LIVE game at
                 // resolution (ctx.Game.AllPlayers). No captured resolver, so
@@ -122,7 +122,7 @@ public static class ScourgeOfTheSkyclavesFactory
             effects: new IEffect[] { castEffect },
             // CR 603.4 — queue-time intervening-if. False (not kicked) = the
             // trigger doesn't go on the stack at all.
-            interveningIf: () => card.WasKicked,
+            interveningIf: () => card.CurrentOrLastKnownCast.WasKicked,
             activeZones: new[] { ZoneType.Stack });
 
         card.AddAbility(castTrigger);

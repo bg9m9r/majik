@@ -2,19 +2,23 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using FluentAssertions;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
+using Majik.Core.Game;
+using Majik.Core.Players;
+using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 
 namespace Majik.Core.Tests.Cards;
 
 /// <summary>
-/// #4498 / CR 400.7 — the guard on "what a card forgets when it leaves the
-/// battlefield". Per-object state of a permanent belongs in
-/// <see cref="PermanentState"/>, which is replaced as a whole; anything stored
-/// anywhere else has to be listed here with what it is.
+/// #4498 / #4575 / CR 400.7 — the guard on "what a card forgets when it changes
+/// zones". Per-object state belongs in <see cref="ObjectState"/>, which is
+/// replaced as a whole; anything stored anywhere else has to be listed here with
+/// what it is, and what a zone change keeps is listed move by move below.
 /// </summary>
-public class PermanentStateClassificationTests
+public class ObjectStateClassificationTests
 {
     private const BindingFlags DeclaredInstance =
         BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
@@ -45,33 +49,11 @@ public class PermanentStateClassificationTests
         "Permanent._faceDownIntrinsicAbilities",
     ];
 
-    /// <summary>About a cast, or about the card's stay in a zone other than the
-    /// battlefield; set and cleared by the cast flow, the zone setter or the
-    /// zone service.</summary>
-    private static readonly string[] CastOrOtherZone =
-    [
-        "Card._castFace", "Card._leftWithBackFaceUp", "Card._exiledFaceDown", "Card._faceDownLookers",
-        "Card.ExiledWith", "Card.ExileOnResolution", "Card.ReturnToHandOnResolution",
-        "Card.ShuffleIntoLibraryOnResolution", "Card.HasGiftPromised", "Card.MadnessCastX",
-        "Card.MayPlayFromGraveyard", "Card.PendingCastColorCounts", "Card.PendingCastColors",
-        "Card.PendingCastTargets", "Card.PendingCastUncounterable", "Card.PendingCastX",
-        "Card.PendingDelveExiledCount", "Card.TotalManaSpentThisCast", "Card.RuntimeEscapeCost",
-        "Card.RuntimeEscapeExileCount", "Card.RuntimeExileCastAllowedCaster", "Card.RuntimeExileCastCost",
-        "Card.RuntimeExileCastIsMadness", "Card.RuntimeExileCastSpendAsAnyColor",
-        "Card.RuntimeExileLandPlayAllowedPlayer", "Card.RuntimeFlashbackCost", "Card.RuntimeGraveyardCastCost",
-        "Card.RuntimeGraveyardNonOwnerCastAllowedCaster", "Card.RuntimeGraveyardNonOwnerCastAnyTypeMana",
-        "Card.RuntimeGraveyardNonOwnerCastCost", "Card.RuntimeMiracleCost", "Card.SuspendTimeCounters",
-        "Card.TimesKicked", "Card.WasBargained", "Card.WasCast", "Card.WasCastForEscape",
-        "Card.WasCastForMadnessCost", "Card.WasCastForSurge", "Card.WasCastFromGraveyard",
-        "Card.WasCastFromHand", "Card.WasCastFromLibrary", "Card.WasCastFromSuspend", "Card.WasKicked",
-        "Card.WasOffspringPaid", "Card.WasPlacedFromLibrary",
-    ];
-
-    /// <summary>The permanent's per-object state: the bag, the record of the one
-    /// that left, and the trackers reset by ResetOnLeaveBattlefield.</summary>
+    /// <summary>Per-object state: the bag, the records of the object that left,
+    /// and the trackers reset by Permanent.OnBecameNewObject.</summary>
     private static readonly string[] PerObject =
     [
-        "Permanent._state", "Permanent.LastKnown",
+        "Card._object", "Card._lastKnownCast", "Permanent.LastKnown",
         "Permanent.SagaState", "Permanent.ClassState", "Permanent.BattleState",
     ];
 
@@ -116,9 +98,9 @@ public class PermanentStateClassificationTests
             .SelectMany(t => t.GetFields(DeclaredInstance).Select(f => Name(t, f)));
 
         declared.Should().BeEquivalentTo(
-            TheCard.Concat(CastOrOtherZone).Concat(PerObject),
-            "a new field on a card is either per-object state of a permanent (put it in PermanentState, "
-            + "which is replaced when it leaves the battlefield, CR 400.7) or has to be listed here");
+            TheCard.Concat(PerObject),
+            "a new field on a card is either per-object state (put it in a record of ObjectState, which "
+            + "is replaced on every zone change, CR 400.7) or has to be listed here");
     }
 
     [Fact]
@@ -132,14 +114,17 @@ public class PermanentStateClassificationTests
 
         declared.Should().BeEquivalentTo(
             SideTables,
-            "state kept beside a card survives its zone changes (CR 400.7): per-object state of a "
-            + "permanent belongs in PermanentState");
+            "state kept beside a card survives its zone changes (CR 400.7): per-object state "
+            + "belongs in ObjectState");
     }
 
     // ---- PermanentState itself ------------------------------------------
 
     /// <summary>Written only on the record of an object that has left.</summary>
-    private static readonly string[] SetAsItLeaves = ["Power", "Toughness"];
+    private static readonly string[] SetAsItLeaves = ["Power", "Toughness", "LeftWithBackFaceUp"];
+
+    /// <summary>Links and collections, checked by name below.</summary>
+    private static readonly string[] Links = ["AttachedTo", "Counters", "AttachmentList", "ImprintedList"];
 
     private static PermanentState StateOf(Permanent permanent) =>
         (PermanentState)typeof(Permanent).GetProperty("State", DeclaredInstance)!.GetValue(permanent)!;
@@ -150,7 +135,7 @@ public class PermanentStateClassificationTests
     private static void Dirty(Permanent permanent)
     {
         var state = StateOf(permanent);
-        foreach (var property in Properties().Where(p => p.SetMethod != null && p.Name != nameof(PermanentState.AttachedTo)))
+        foreach (var property in Properties().Where(p => p.SetMethod != null && !Links.Contains(p.Name)))
         {
             var type = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
             object value = type == typeof(bool) ? property.Name != "HasSummoningSickness"
@@ -164,7 +149,7 @@ public class PermanentStateClassificationTests
 
     private static Dictionary<string, object?> Values(PermanentState state) =>
         Properties()
-            .Where(p => p.SetMethod != null && p.Name != nameof(PermanentState.AttachedTo))
+            .Where(p => p.SetMethod != null && !Links.Contains(p.Name))
             .ToDictionary(p => p.Name, p => p.GetValue(state));
 
     private static Creature Bear() => new("Grizzly Bears", "{1}{G}", 2, 2);
@@ -273,5 +258,165 @@ public class PermanentStateClassificationTests
         Values(StateOf(copy)).Where(kv => !SetAsItLeaves.Contains(kv.Key))
             .Should().BeEquivalentTo(Values(StateOf(bear)).Where(kv => !SetAsItLeaves.Contains(kv.Key)));
         copy.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(2);
+    }
+
+    // ---- what a zone change keeps ----------------------------------------
+
+    private static readonly Type[] Records =
+        [typeof(CastStamps), typeof(SpellStamps), typeof(CastPermissions), typeof(ExileStatus)];
+
+    private static FieldInfo[] FieldsOf(Type record) => record.GetFields(DeclaredInstance);
+
+    /// <summary>A record with every member set to something a new one does not have.</summary>
+    private static object Filled(Type record)
+    {
+        var filled = Activator.CreateInstance(record)!;
+        foreach (var field in FieldsOf(record))
+        {
+            var type = Nullable.GetUnderlyingType(field.FieldType) ?? field.FieldType;
+            object value = type == typeof(bool) ? true
+                : type == typeof(int) ? 3
+                : type == typeof(Guid) ? Guid.NewGuid()
+                : type == typeof(ManaCost) ? ManaCost.Parse("{1}")
+                : type == typeof(Player) ? new Player("Alice")
+                : type == typeof(Player[]) ? new[] { new Player("Alice") }
+                : type == typeof(SpellFace) ? new SpellFace("Face", ManaCost.Parse("{R}"), [CardType.Instant], [])
+                : type == typeof(CastPermissions) ? new CastPermissions { RuntimeExileCastCost = ManaCost.Parse("{1}") }
+                : type == typeof(IReadOnlyList<ManaColor>) ? new[] { ManaColor.Red }
+                : type == typeof(IReadOnlyDictionary<ManaColor, int>) ? new Dictionary<ManaColor, int> { [ManaColor.Red] = 1 }
+                : type == typeof(IReadOnlyList<IReadOnlyList<object>>) ? new IReadOnlyList<object>[] { [] }
+                : throw new InvalidOperationException($"teach this test to set {record.Name}.{field.Name} ({type.Name})");
+            field.SetValue(filled, value);
+        }
+
+        return filled;
+    }
+
+    private static ObjectState FilledObject(Permanent owner)
+    {
+        Dirty(owner);
+        return new ObjectState
+        {
+            Permanent = StateOf(owner),
+            Cast = (CastStamps)Filled(typeof(CastStamps)),
+            Spell = (SpellStamps)Filled(typeof(SpellStamps)),
+            Permissions = (CastPermissions)Filled(typeof(CastPermissions)),
+            Exile = (ExileStatus)Filled(typeof(ExileStatus)),
+        };
+    }
+
+    public static TheoryData<ZoneType, ZoneType> EveryZoneChange()
+    {
+        var moves = new TheoryData<ZoneType, ZoneType>();
+        var zones = Enum.GetValues<ZoneType>();
+        foreach (var from in zones)
+        foreach (var to in zones.Where(z => z != from))
+            moves.Add(from, to);
+        return moves;
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryZoneChange))]
+    public void AZoneChange_KeepsOnlyWhatIsListed(ZoneType from, ZoneType to)
+    {
+        var bear = Bear();
+        var old = FilledObject(bear);
+
+        var next = ObjectState.CarryOver(old, from, to, bear);
+
+        // CR 400.7g, 601.2 — onto the stack: the permissions and what the cast
+        // has announced. CR 400.7d — a resolving permanent: how it was cast.
+        next.Cast.Should().BeSameAs(to == ZoneType.Stack || (from == ZoneType.Stack && to == ZoneType.Battlefield) ? old.Cast : null);
+        next.Spell.Should().BeSameAs(to == ZoneType.Stack ? old.Spell : null);
+        // CR 715.3d — into exile from the stack: only what the spell grants.
+        next.Permissions.Should().BeSameAs(
+            to == ZoneType.Stack ? old.Permissions
+            : from == ZoneType.Stack && to == ZoneType.Exile ? old.Spell!.PermissionOnceExiled
+            : null);
+        next.Exile.Should().BeNull("what held in exile never comes along (CR 400.7, 406.3, 607.2a)");
+
+        string[] kept = to switch
+        {
+            ZoneType.Stack => ["IsFaceDown"],
+            ZoneType.Battlefield when from == ZoneType.Stack => ["IsTapped", "IsFaceDown", "LoyaltyBody", "EvokeWasPaid", "BlitzWasPaid"],
+            ZoneType.Battlefield => ["IsTapped", "IsFaceDown", "LoyaltyBody"],
+            _ => [],
+        };
+        var fresh = Values(StateOf(Bear()));
+        var carried = next.Permanent is null
+            ? []
+            : Values(next.Permanent).Where(kv => !Equals(kv.Value, fresh[kv.Key])).Select(kv => kv.Key);
+        carried.Should().BeEquivalentTo(kept);
+        (next.Permanent?.Counters.HasAny ?? false).Should().BeFalse("CR 122.2");
+    }
+
+    [Fact]
+    public void ACardThatChangesZones_HasNoneOfWhatTheObjectBeforeHad()
+    {
+        var bear = Bear();
+        bear.SetZone(ZoneType.Hand);
+        bear.SetZone(ZoneType.Graveyard);
+        bear.SetPendingCastX(3);
+        bear.GrantRuntimeFlashback(ManaCost.Parse("{1}"));
+        bear.GrantRuntimeEscape(ManaCost.Parse("{1}"), 3);
+        bear.SetWasCast(true);
+
+        bear.SetZone(ZoneType.Hand);
+
+        bear.PendingCastX.Should().BeNull();
+        bear.RuntimeFlashbackCost.Should().BeNull();
+        bear.RuntimeEscapeCost.Should().BeNull();
+        bear.WasCast.Should().BeFalse();
+    }
+
+    // CR 732.1 — a reversed cast leaves nothing of the attempt, and gives back
+    // what the card had where it was.
+    [Fact]
+    public void AReversedCast_GivesBackTheExiledObject()
+    {
+        var alice = new Player("Alice");
+        var bear = Bear();
+        bear.SetOwner(alice);
+        alice.Zones.Exile.AddCard(bear);
+        bear.SetZone(ZoneType.Exile);
+        bear.MarkExiledFaceDown([alice]);
+        bear.GrantRuntimeExileCast(alice, ManaCost.Parse("{1}"));
+        var checkpoint = CastCheckpoint.Of(bear);
+
+        alice.Zones.Exile.RemoveCard(bear);
+        bear.SetZone(ZoneType.Stack);
+        bear.SetPendingCastX(2);
+        bear.SetWasKicked(true);
+        bear.SetZone(ZoneType.Exile);
+        alice.Zones.Exile.AddCard(bear);
+        checkpoint.Reverse();
+
+        bear.IsExiledFaceDown.Should().BeTrue();
+        bear.FaceDownExileLookers.Should().Equal(alice);
+        bear.RuntimeExileCastAllowedCaster.Should().BeSameAs(alice);
+        bear.PendingCastX.Should().BeNull();
+        bear.WasKicked.Should().BeFalse();
+        bear.CurrentOrLastKnownCast.WasKicked.Should().BeFalse("the attempt never happened");
+    }
+
+    [Fact]
+    public void ASimulationCopy_CarriesEveryRecord()
+    {
+        var bear = Bear();
+        bear.SetZone(ZoneType.Hand);
+        var source = FilledObject(bear);
+
+        var copy = source.CopyFor(Bear());
+
+        object[] had = [source.Cast!, source.Spell!, source.Permissions!, source.Exile!];
+        object[] has = [copy.Cast!, copy.Spell!, copy.Permissions!, copy.Exile!];
+        for (var i = 0; i < Records.Length; i++)
+        {
+            has[i].Should().NotBeSameAs(had[i]);
+            foreach (var field in FieldsOf(Records[i]))
+            {
+                field.GetValue(has[i]).Should().BeEquivalentTo(field.GetValue(had[i]), field.Name);
+            }
+        }
     }
 }

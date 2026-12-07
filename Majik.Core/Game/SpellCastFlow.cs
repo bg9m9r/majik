@@ -274,11 +274,6 @@ public sealed class SpellCastFlow
                 additionalCosts, alternativeCost, preChosenMana, delveCost,
                 payManaCost, preChosenX, sourceZoneAtCast, payManaCostAsync);
         }
-        catch when (ForgetKickerOfReversedCast(card))
-        {
-            // Never entered: the filter only clears the kicker and returns false.
-            throw;
-        }
         catch when (!IsOnTheStack(card))
         {
             // CR 732.1 — the proposal was cancelled or became illegal: "the
@@ -301,23 +296,6 @@ public sealed class SpellCastFlow
             // push) or abandoned: either way the in-progress entry is gone.
             _stack.EndCast(card);
         }
-    }
-
-    /// <summary>
-    /// CR 732.1 — a cast that is reversed is undone with its payments,
-    /// including the kicker: <see cref="Costs.KickerAdditionalCost.Pay"/>
-    /// marks the card kicked before the mana is paid, so a cast that fails
-    /// afterwards (an underpaid mana cost) would otherwise leave the card
-    /// kicked for its next cast. Clears the mark unless the spell reached the
-    /// stack. Used as an exception filter; always returns false.
-    /// </summary>
-    private bool ForgetKickerOfReversedCast(ICard card)
-    {
-        if (card is Card { WasKicked: true } concrete && !IsOnTheStack(card))
-        {
-            concrete.SetWasKicked(false);
-        }
-        return false;
     }
 
     private bool IsOnTheStack(ICard card) =>
@@ -661,7 +639,7 @@ public sealed class SpellCastFlow
         bool hasKickerPayment = mergedAdditional.OfType<KickerAdditionalCost>().Any()
             || mergedAdditional.OfType<MultikickerAdditionalCost>().Any(m => m.Times > 0);
         var finalEffects = AppendCleanupEffects(
-            effects, card, caster, alternativeCost, hasKickerPayment, giftRecipient,
+            effects, card, caster, alternativeCost,
             mergedAdditional);
 
         var spell = new Spells.Spell(card, caster, effects: finalEffects);
@@ -731,7 +709,7 @@ public sealed class SpellCastFlow
             return forCopy
                 ? rebuilt
                 : AppendCleanupEffects(
-                    rebuilt, card, caster, alternativeCost, hasKickerPayment, giftRecipient, mergedAdditional);
+                    rebuilt, card, caster, alternativeCost, mergedAdditional);
         });
 
         // Hand over from the in-progress entry to the stack object (same id)
@@ -1641,18 +1619,15 @@ public sealed class SpellCastFlow
         return combined;
     }
 
-    /// <summary>CR 702.34b / 702.33b / 702.115 / 701.59 — append per-feature
-    /// cleanup effects (alt-cost OnResolved, Kicker / Surge / Gift sentinel
-    /// clears). Each cleanup matches the CR 400.7 "new object per zone
-    /// change" lifecycle so a later re-cast / blink / token copy starts
-    /// clean.</summary>
+    /// <summary>CR 702.34b / 702.27c — append what a resolving spell does for the
+    /// costs paid: the alternative cost's OnResolved and buyback's return. What
+    /// was paid is not cleared here: it is gone when the card changes zones
+    /// (CR 400.7, <see cref="ObjectState.CarryOver"/>).</summary>
     private static IReadOnlyList<IEffect> AppendCleanupEffects(
         IReadOnlyList<IEffect> effects,
         ICard card,
         Player caster,
         IAlternativeCost? alternativeCost,
-        bool hasKickerPayment,
-        Player? giftRecipient,
         IReadOnlyList<IAdditionalCost> mergedAdditional)
     {
         IReadOnlyList<IEffect> finalEffects = effects;
@@ -1676,62 +1651,6 @@ public sealed class SpellCastFlow
                 () => buyback.ReturnOnResolve(caster))).ToList();
         }
 
-        // CR 702.169 / CR 400.7 — Bargain sentinel clear (mirror of Kicker's).
-        if (mergedAdditional.OfType<BargainAdditionalCost>().Any())
-        {
-            finalEffects = finalEffects.Append(new Effect(
-                "Bargain cleanup — clear Card.WasBargained",
-                () =>
-                {
-                    if (card is Card concreteForBargain)
-                    {
-                        concreteForBargain.ClearWasBargained();
-                    }
-                })).ToList();
-        }
-        // CR 702.33b / 702.32c / 400.7 — clear the kicker / multikicker
-        // sentinel after the spell resolves. For a PERMANENT spell the clear
-        // is deferred to ZoneService's Stack → Battlefield move (it runs AFTER
-        // any CR 614.1d "enters with a counter for each time it was kicked"
-        // replacement has read the count — Everflowing Chalice), so we only
-        // append the resolution-effect clear for non-permanents (instants /
-        // sorceries), which never reach the battlefield-entry clear.
-        if (hasKickerPayment && card is not Permanent)
-        {
-            finalEffects = finalEffects.Append(new Effect(
-                "Kicker cleanup — clear Card.WasKicked",
-                () =>
-                {
-                    if (card is Card concreteForKicked)
-                    {
-                        concreteForKicked.ClearWasKicked();
-                    }
-                })).ToList();
-        }
-        if (alternativeCost is SurgeAlternativeCost)
-        {
-            finalEffects = finalEffects.Append(new Effect(
-                "Surge cleanup — clear Card.WasCastForSurge",
-                () =>
-                {
-                    if (card is Card concreteForSurgeCleanup)
-                    {
-                        concreteForSurgeCleanup.ClearWasCastForSurge();
-                    }
-                })).ToList();
-        }
-        if (giftRecipient != null)
-        {
-            finalEffects = finalEffects.Append(new Effect(
-                "Gift cleanup — clear Card.HasGiftPromised",
-                () =>
-                {
-                    if (card is Card concreteForGift)
-                    {
-                        concreteForGift.ClearHasGiftPromised();
-                    }
-                })).ToList();
-        }
         return finalEffects;
     }
 

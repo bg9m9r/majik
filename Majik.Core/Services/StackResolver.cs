@@ -233,6 +233,11 @@ public class StackResolver
             return;
         }
 
+        // CR 701.24 — "shuffle this card into its owner's library" is read off
+        // the spell, which the move ends (CR 400.7).
+        var shuffleIn = card is Card { ShuffleIntoLibraryOnResolution: true };
+        if (shuffleIn) ((Card)card).ClearShuffleIntoLibraryOnResolution();
+
         // Move card from stack to destination zone through ZoneService so
         // the destination zone's collection is updated AND CardMovedEvent
         // fires (downstream listeners — combat, triggers, log — rely on
@@ -254,13 +259,9 @@ public class StackResolver
         }
 
         // CR 701.24 — the spell shuffled into its owner's library: then shuffle it.
-        if (card is Card shuffledIn && shuffledIn.ShuffleIntoLibraryOnResolution)
+        if (shuffleIn && destinationZone == ZoneType.Library && card.Owner is { } owner)
         {
-            shuffledIn.ClearShuffleIntoLibraryOnResolution();
-            if (destinationZone == ZoneType.Library && card.Owner is { } owner)
-            {
-                Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(owner, "shuffled into its owner's library on resolution");
-            }
+            Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(owner, "shuffled into its owner's library on resolution");
         }
     }
 

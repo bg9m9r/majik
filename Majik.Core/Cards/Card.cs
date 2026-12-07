@@ -14,6 +14,43 @@ namespace Majik.Core.Cards;
 public partial class Card : ICard
 {
     private ZoneType _zone;
+
+    // CR 400.7 — everything that belongs to the object this card is now and
+    // not to the card. The Zone setter replaces it on every zone change
+    // (ObjectState.CarryOver); nothing here is reset anywhere else.
+    private ObjectState? _object;
+
+    // CR 603.10a / 608.2h — how the spell was cast that the object which last
+    // left the stack or the battlefield was, or came from.
+    private CastStamps? _lastKnownCast;
+
+    private protected ObjectState CurrentObject => _object ??= new ObjectState();
+    private CastStamps CastWrite => CurrentObject.Cast ??= new CastStamps();
+    private SpellStamps SpellWrite => CurrentObject.Spell ??= new SpellStamps();
+    private CastPermissions PermissionWrite => CurrentObject.Permissions ??= new CastPermissions();
+    private ExileStatus ExileWrite => CurrentObject.Exile ??= new ExileStatus();
+
+    /// <summary>
+    /// CR 400.7d / 608.2h — how this object was cast, for an ability or effect
+    /// that can ask after it has left the stack or the battlefield ("when it
+    /// enters, if it was kicked" resolving once the creature has died): its own
+    /// while it is a spell or a permanent, otherwise that of the one that left.
+    /// Read only.
+    /// </summary>
+    internal CastStamps CurrentOrLastKnownCast =>
+        (_zone is not (ZoneType.Stack or ZoneType.Battlefield) ? _lastKnownCast : null)
+        ?? _object?.Cast ?? new CastStamps();
+
+    private void BecomeNewObject(ZoneType from, ZoneType to)
+    {
+        var old = _object;
+        if (from == ZoneType.Battlefield || (from == ZoneType.Stack && to != ZoneType.Battlefield))
+        {
+            _lastKnownCast = old?.Cast;
+        }
+
+        _object = old is null ? null : ObjectState.CarryOver(old, from, to, this as Permanent);
+    }
     private Player? _controller;
     private readonly List<CardType> _cardTypes = new();
     private readonly List<CardSupertype> _supertypes = new();
@@ -53,7 +90,7 @@ public partial class Card : ICard
     /// the face that is up (CR 712.8d-e, <see cref="UpBackFace"/>); a split
     /// card elsewhere has both halves' names, "Wear // Tear"
     /// (CR 709.4a); otherwise <see cref="PrintedName"/>.</summary>
-    public string Name => _castFace?.Name ?? TransformingFaceName ?? SplitSpec?.Name ?? PrintedName;
+    public string Name => FaceBeingCast?.Name ?? TransformingFaceName ?? SplitSpec?.Name ?? PrintedName;
 
     /// <summary>The name this card object was built with, whatever face it is
     /// being cast as: the key for card data and definition lookups. A split
@@ -64,14 +101,14 @@ public partial class Card : ICard
     /// 715.3b); off the stack, a split card's is both halves' combined
     /// (CR 709.4b); back face up, one carrying only the front face's mana
     /// value (CR 712.8e); otherwise the printed cost.</summary>
-    public string ManaCost => _castFace?.ManaCostText ?? BackFaceUpCost?.Text ?? _splitCombinedCost?.Text ?? _printedManaCost;
+    public string ManaCost => FaceBeingCast?.ManaCostText ?? BackFaceUpCost?.Text ?? _splitCombinedCost?.Text ?? _printedManaCost;
 
     /// <summary>The mana cost as a client shows it. Off the stack a split card
     /// shows both halves' costs, "{1}{R} // {W}" (CR 709.4a); the cost the
     /// rules use (<see cref="ManaCost"/>) is their total (CR 709.4b).</summary>
     public string DisplayManaCost =>
-        _castFace is null && UpBackFace is not null ? "" // a back face prints no mana cost
-        : _castFace is null && SplitSpec is { } split
+        FaceBeingCast is null && UpBackFace is not null ? "" // a back face prints no mana cost
+        : FaceBeingCast is null && SplitSpec is { } split
             ? $"{split.Left.Cost.ToBraceString()} // {split.Right.Cost.ToBraceString()}"
             : ManaCost;
 
@@ -79,9 +116,16 @@ public partial class Card : ICard
     private ValueObjects.ManaCost _printedManaCostValue;
 
     // CR 709.3a / 709.4d / 715.3b — the face this card is being cast as, set
-    // by SpellCastFlow when the cast begins and cleared when the card leaves
-    // the stack (or the cast is abandoned). Null for every other card.
-    private SpellFace? _castFace;
+    // by SpellCastFlow when the cast begins; part of the spell, so it is gone
+    // when the card leaves the stack. Null for every other card.
+    private SpellFace? FaceBeingCast
+    {
+        get => _object?.Spell?.CastFace;
+        set
+        {
+            if (value is not null || _object?.Spell is not null) SpellWrite.CastFace = value;
+        }
+    }
 
     // CR 709.4b — a split card's combined mana cost, for every zone but the
     // stack (where the half cast has only its own). Set once at build time
@@ -113,11 +157,11 @@ public partial class Card : ICard
     /// <see cref="Subtypes"/>, <see cref="Supertypes"/> and the colours
     /// (<see cref="CardColors.GetColors"/>) are the face's only.
     /// </summary>
-    public SpellFace? CastFace => _castFace;
+    public SpellFace? CastFace => FaceBeingCast;
 
     /// <summary>Begin a cast of this card as <paramref name="face"/> (null:
     /// its printed self). Cleared when the card leaves the stack.</summary>
-    internal void SetCastFace(SpellFace? face) => _castFace = face;
+    internal void SetCastFace(SpellFace? face) => FaceBeingCast = face;
 
     /// <summary>
     /// Read this card as <paramref name="face"/> until the returned scope is
@@ -127,8 +171,8 @@ public partial class Card : ICard
     /// </summary>
     public IDisposable ReadAsFace(SpellFace? face)
     {
-        var previous = _castFace;
-        _castFace = face;
+        var previous = FaceBeingCast;
+        FaceBeingCast = face;
         return new FaceScope(this, previous);
     }
 
@@ -139,7 +183,7 @@ public partial class Card : ICard
         {
             if (_done) return;
             _done = true;
-            card._castFace = previous;
+            card.FaceBeingCast = previous;
         }
     }
 
@@ -169,7 +213,7 @@ public partial class Card : ICard
     /// The mana cost as a value object.
     /// </summary>
     public ValueObjects.ManaCost ManaCostValue =>
-        _castFace?.ManaCost ?? BackFaceUpCost?.Value ?? _splitCombinedCost?.Value ?? _printedManaCostValue;
+        FaceBeingCast?.ManaCost ?? BackFaceUpCost?.Value ?? _splitCombinedCost?.Value ?? _printedManaCostValue;
 
     // Cached AsReadOnly wrappers — ReadOnlyCollection is a LIVE view over the
     // backing list (later mutations remain visible through it), but each
@@ -183,17 +227,17 @@ public partial class Card : ICard
     /// <summary>
     /// The card types (cards can have multiple types).
     /// </summary>
-    public IReadOnlyList<CardType> CardTypes => _castFace?.CardTypes ?? UpBackFace?.Types ?? EffectiveCardTypes();
+    public IReadOnlyList<CardType> CardTypes => FaceBeingCast?.CardTypes ?? UpBackFace?.Types ?? EffectiveCardTypes();
 
     /// <summary>
     /// The card supertypes.
     /// </summary>
-    public IReadOnlyList<CardSupertype> Supertypes => _castFace != null ? Array.Empty<CardSupertype>() : UpBackFace?.Supertypes ?? (_supertypesView ??= _supertypes.AsReadOnly());
+    public IReadOnlyList<CardSupertype> Supertypes => FaceBeingCast != null ? Array.Empty<CardSupertype>() : UpBackFace?.Supertypes ?? (_supertypesView ??= _supertypes.AsReadOnly());
 
     /// <summary>
     /// The card subtypes.
     /// </summary>
-    public IReadOnlyList<CardSubtype> Subtypes => _castFace?.Subtypes ?? UpBackFace?.Subtypes ?? EffectiveSubtypes();
+    public IReadOnlyList<CardSubtype> Subtypes => FaceBeingCast?.Subtypes ?? UpBackFace?.Subtypes ?? EffectiveSubtypes();
     
     public Player? Owner { get; internal set; }
 
@@ -274,8 +318,8 @@ public partial class Card : ICard
             Controller = cc;   // internal setter — ActiveEffects is null on clones, so no cache bump
 
         // CR 406.3 — who may look at a face-down exiled card, as cloned players.
-        if (src._faceDownLookers.Length > 0)
-            _faceDownLookers = System.Array.ConvertAll(src._faceDownLookers,
+        if (src.Lookers.Length > 0)
+            ExileWrite.FaceDownLookers = System.Array.ConvertAll(src.Lookers,
                 p => players.TryGetValue(p, out var cp) ? cp : p);
 
         // Relink exile-cast grant: the copy-ctor copies the player ref as-is; here
@@ -297,33 +341,32 @@ public partial class Card : ICard
             GrantRuntimeGraveyardNonOwnerCast(cGyA, src.RuntimeGraveyardNonOwnerCastCost!, src.RuntimeGraveyardNonOwnerCastAnyTypeMana);
     }
 
-    private bool _exiledFaceDown;
-    private Player[] _faceDownLookers = System.Array.Empty<Player>();
-
     /// <summary>
     /// CR 406.3 — this card is in exile face down (Bomat Courier, Vivien,
     /// Champion of the Wilds −2, Necropotence). Set by the exiling effect via
-    /// <see cref="Majik.Core.Services.ZoneService.ExileFaceDown"/>; cleared when
+    /// <see cref="Majik.Core.Services.ZoneService.ExileFaceDown"/>; gone when
     /// the card leaves exile (CR 400.7: a new object, face up in its new zone).
     /// </summary>
-    public bool IsExiledFaceDown => _exiledFaceDown && _zone == ZoneType.Exile;
+    public bool IsExiledFaceDown => _object?.Exile?.ExiledFaceDown == true && _zone == ZoneType.Exile;
+
+    private Player[] Lookers => _object?.Exile?.FaceDownLookers ?? System.Array.Empty<Player>();
 
     /// <summary>CR 406.3 — the players an effect allows to look at this
     /// face-down exiled card (Vivien's controller, who may cast it). Empty for
     /// "you can't look at it" (Bomat Courier) and when face up.</summary>
-    public IReadOnlyList<Player> FaceDownExileLookers => IsExiledFaceDown ? _faceDownLookers : System.Array.Empty<Player>();
+    public IReadOnlyList<Player> FaceDownExileLookers => IsExiledFaceDown ? Lookers : System.Array.Empty<Player>();
 
     /// <summary>CR 406.3 — may <paramref name="viewer"/> see this card's face?
     /// True for a face-up card, for an allowed looker, and for the null
     /// (all-revealed spectator/debug) viewer.</summary>
     public bool MayLookAtFaceDownExile(Player? viewer) =>
-        !IsExiledFaceDown || viewer is null || System.Array.Exists(_faceDownLookers, p => ReferenceEquals(p, viewer));
+        !IsExiledFaceDown || viewer is null || System.Array.Exists(Lookers, p => ReferenceEquals(p, viewer));
 
     /// <summary>Stamp the face-down state on a card just put into exile.</summary>
     internal void MarkExiledFaceDown(IEnumerable<Player> mayLook)
     {
-        _exiledFaceDown = true;
-        _faceDownLookers = mayLook.Distinct().ToArray();
+        ExileWrite.ExiledFaceDown = true;
+        ExileWrite.FaceDownLookers = mayLook.Distinct().ToArray();
     }
 
     /// <summary>
@@ -370,53 +413,22 @@ public partial class Card : ICard
                 : null;
             var body = leaving?.BodyAsItLeaves() ?? default;
             _zone = value;
-            if (previousZone != value && !_keepsIdentity) ZoneChangeCount++;
-            // CR 709.4 / 715.4 — a spell cast as one of its faces has that
-            // face's characteristics only on the stack; anywhere else it is
-            // its whole card again.
-            if (previousZone == ZoneType.Stack && value != ZoneType.Stack) _castFace = null;
-            // CR 400.7 — a permanent that leaves the battlefield becomes a new
-            // object with none of what it had there. This is the single
-            // chokepoint every zone move funnels through (ZoneService.CommitMove,
-            // the binder/factory direct-move paths, sacrifice costs, fetch
-            // effects, …). The simulation copy-constructor assigns the backing
-            // field directly, bypassing this setter, so a clone keeps its state.
-            leaving?.ResetOnLeaveBattlefield(body.Power, body.Toughness);
-            if (previousZone == ZoneType.Stack && value != ZoneType.Battlefield && !_keepsIdentity)
+            // CR 400.7 — an object that changes zones is a new object. This is
+            // the one place that ends the old one: every move funnels through
+            // here (ZoneService.CommitMove, the binder/factory direct-move
+            // paths, sacrifice costs, fetch effects, …). A card's first
+            // placement (a new card, or a board being set up) is not a change
+            // from an earlier object. The simulation copy constructor assigns
+            // the backing field, so a copy keeps its state.
+            if (previousZone != value && !_keepsIdentity)
             {
-                (this as Permanent)?.ResetOnLeaveStackUnresolved();
-            }
-            // CR 400.7 / 702.33 — "kicked" describes the spell. A card that
-            // leaves the stack any way (resolved, countered, Remanded,
-            // reversed) is a new object that was not kicked.
-            if (previousZone == ZoneType.Stack && value != ZoneType.Stack && (WasKicked || TimesKicked > 0))
-            {
-                ClearWasKicked();
-            }
-            // CR 400.7 / 406.3 — a card leaving exile is a new object, face up.
-            if (previousZone == ZoneType.Exile && value != ZoneType.Exile)
-            {
-                // CR 400.7 / 702.62 — its time counters stay behind: it is no
-                // longer suspended, and is not if it returns to exile.
-                SuspendTimeCounters = null;
-                // CR 607.2a / 400.7 — "exiled with" links the permanent's
-                // abilities to that exiled object only. The card that leaves
-                // exile is a new object: no longer exiled with anything (an
-                // Agatha's Soul Cauldron stops granting its abilities).
-                ExiledWith = null;
-                _exiledFaceDown = false;
-                _faceDownLookers = System.Array.Empty<Player>();
-            }
-            // CR 400.7 — a permission to play this card from exile belongs to
-            // that exiled object. It ends when the card goes to any zone other
-            // than exile or the stack. It survives a move to the stack, because
-            // the cast is still made under it and a reversed cast (CR 732)
-            // returns the card to exile with it. Issue 3753.
-            if (previousZone != value && value is not (ZoneType.Exile or ZoneType.Stack)
-                && (RuntimeExileCastAllowedCaster is not null || RuntimeExileLandPlayAllowedPlayer is not null))
-            {
-                ClearRuntimeExileCast();
-                ClearRuntimeExileLandPlay();
+                ZoneChangeCount++;
+                if (ZoneChangeCount > 1)
+                {
+                    var was = _object?.Permanent;
+                    BecomeNewObject(previousZone, value);
+                    (this as Permanent)?.OnBecameNewObject(previousZone, value, was, body.Power, body.Toughness);
+                }
             }
             // CR 400.7 / 120.6 — a permanent that enters the battlefield is a
             // new object with no damage marked on it, including a card set up
@@ -426,9 +438,6 @@ public partial class Card : ICard
                 && value == ZoneType.Battlefield)
             {
                 entering.ClearMarkedDamage();
-                // A card's first placement (a new card, or a test setting
-                // up a board) is not a zone change from an earlier object.
-                if (ZoneChangeCount > 1) entering.ResetOnEnterBattlefield(previousZone);
                 // Put there outside a zone-service move (a board built by
                 // hand, no game): it still has its printed loyalty (CR 306.5b).
                 if (_commitDepth == 0) Services.EntryCounters.PlaceOnSetUpBoard(entering);
@@ -486,18 +495,28 @@ public partial class Card : ICard
         zone.Place(this, index);
     }
 
+    /// <summary>CR 732.1 — what a reversed attempt to cast or play the card
+    /// gives back.</summary>
+    internal sealed record BeforeCast(CastPermissions? Permissions, ExileStatus? Exile, CastStamps? LastKnownCast);
+
+    /// <summary>What the card has before an attempt to cast it begins.</summary>
+    internal BeforeCast RememberBeforeCast() =>
+        new(_object?.Permissions?.Copy(), _object?.Exile?.Copy(), _lastKnownCast);
+
     /// <summary>
-    /// CR 732.1 — drop what a cast that was reversed had stamped on the card
-    /// (X, targets, the colours spent, madness, "can't be countered"), so a
-    /// later cast or a non-cast entry doesn't read it.
+    /// CR 732.1 — the attempt is reversed: nothing it announced or paid stays on
+    /// the card (X, targets, kicker, the colours spent, madness, "can't be
+    /// countered"), and the card, back where it was, has the permissions and the
+    /// exile status it had there.
     /// </summary>
-    internal void ForgetReversedCast()
+    internal void ForgetReversedCast(BeforeCast before)
     {
-        ClearPendingCastX();
-        ClearPendingCastTargets();
-        ClearPendingCastColors();
-        ClearPendingCastUncounterable();
-        ClearCastForMadness();
+        _lastKnownCast = before.LastKnownCast;
+        if (_object is null && before.Permissions is null && before.Exile is null) return;
+        CurrentObject.Cast = null;
+        CurrentObject.Spell = null;
+        CurrentObject.Permissions = before.Permissions?.Copy();
+        CurrentObject.Exile = before.Exile?.Copy();
     }
 
     /// <summary>True while <see cref="Services.ZoneService"/> is committing a
@@ -608,7 +627,11 @@ public partial class Card : ICard
     /// this mana cost, in addition to any printed flashback. Cleared at
     /// end of turn by the granting effect's bus subscription.
     /// </summary>
-    public ValueObjects.ManaCost? RuntimeFlashbackCost { get; private set; }
+    public ValueObjects.ManaCost? RuntimeFlashbackCost
+    {
+        get => _object?.Permissions?.RuntimeFlashbackCost;
+        private set => PermissionWrite.RuntimeFlashbackCost = value;
+    }
 
     /// <summary>
     /// Stamp a flashback grant on this card. Used by Snapcaster Mage and
@@ -660,7 +683,11 @@ public partial class Card : ICard
     /// exile, with time counters, and with suspend), or null when it is not
     /// suspended. Kept on the card so a game copy carries it.
     /// </summary>
-    public int? SuspendTimeCounters { get; private set; }
+    public int? SuspendTimeCounters
+    {
+        get => _object?.Exile?.SuspendTimeCounters;
+        private set => ExileWrite.SuspendTimeCounters = value;
+    }
 
     /// <summary>True while the card is suspended (CR 702.62b).</summary>
     public bool IsSuspended => SuspendTimeCounters is not null && Zone == Majik.Core.Zones.ZoneType.Exile;
@@ -729,7 +756,11 @@ public partial class Card : ICard
     /// cleared either by the cast (<see cref="Majik.Core.Costs.MiracleAlternativeCost.OnResolved"/>)
     /// or by end-of-turn cleanup if the window lapses unused.
     /// </summary>
-    public ValueObjects.ManaCost? RuntimeMiracleCost { get; private set; }
+    public ValueObjects.ManaCost? RuntimeMiracleCost
+    {
+        get => _object?.Permissions?.RuntimeMiracleCost;
+        private set => PermissionWrite.RuntimeMiracleCost = value;
+    }
 
     /// <summary>
     /// Open the one-shot Miracle window on this card (CR 702.94b). Idempotent —
@@ -757,7 +788,11 @@ public partial class Card : ICard
     /// resolved card returns to its default destination (battlefield for
     /// permanents) — there is no post-resolution exile.
     /// </summary>
-    public ValueObjects.ManaCost? RuntimeGraveyardCastCost { get; private set; }
+    public ValueObjects.ManaCost? RuntimeGraveyardCastCost
+    {
+        get => _object?.Permissions?.RuntimeGraveyardCastCost;
+        private set => PermissionWrite.RuntimeGraveyardCastCost = value;
+    }
 
     /// <summary>
     /// Stamp a graveyard-cast grant on this card. Used by Lurrus of the
@@ -789,14 +824,22 @@ public partial class Card : ICard
     /// Ragavan controller cast the opponent's card). Cleared at end of
     /// turn by the granting effect's bus subscription.
     /// </summary>
-    public Player? RuntimeExileCastAllowedCaster { get; private set; }
+    public Player? RuntimeExileCastAllowedCaster
+    {
+        get => _object?.Permissions?.RuntimeExileCastAllowedCaster;
+        private set => PermissionWrite.RuntimeExileCastAllowedCaster = value;
+    }
 
     /// <summary>
     /// The mana cost the <see cref="RuntimeExileCastAllowedCaster"/> pays
     /// to cast this card from exile under the runtime grant. Typically the
     /// card's printed mana cost (per Ragavan's "you may cast that card").
     /// </summary>
-    public ValueObjects.ManaCost? RuntimeExileCastCost { get; private set; }
+    public ValueObjects.ManaCost? RuntimeExileCastCost
+    {
+        get => _object?.Permissions?.RuntimeExileCastCost;
+        private set => PermissionWrite.RuntimeExileCastCost = value;
+    }
 
     /// <summary>
     /// CR 609.4b — whether the runtime exile-cast grant also carries a "you may
@@ -808,7 +851,11 @@ public partial class Card : ICard
     /// Default <c>false</c> (Ragavan / Brazen Borrower etc. grant only the
     /// cast permission, not the color substitution).
     /// </summary>
-    public bool RuntimeExileCastSpendAsAnyColor { get; private set; }
+    public bool RuntimeExileCastSpendAsAnyColor
+    {
+        get => _object?.Permissions?.RuntimeExileCastSpendAsAnyColor ?? false;
+        private set => PermissionWrite.RuntimeExileCastSpendAsAnyColor = value;
+    }
 
     /// <summary>
     /// CR 702.35c — whether the active runtime exile-cast grant is specifically
@@ -825,7 +872,11 @@ public partial class Card : ICard
     /// <c>false</c>; the impulse-cast cards never set it, so their casts never
     /// stamp the madness flag.
     /// </summary>
-    public bool RuntimeExileCastIsMadness { get; private set; }
+    public bool RuntimeExileCastIsMadness
+    {
+        get => _object?.Permissions?.RuntimeExileCastIsMadness ?? false;
+        private set => PermissionWrite.RuntimeExileCastIsMadness = value;
+    }
 
     /// <summary>
     /// Stamp an exile-cast grant on this card. <paramref name="allowedCaster"/>
@@ -849,6 +900,18 @@ public partial class Card : ICard
         RuntimeExileCastSpendAsAnyColor = spendAsAnyColor;
         RuntimeExileCastIsMadness = isMadness;
     }
+
+    /// <summary>
+    /// CR 715.3d — <paramref name="allowedCaster"/> may cast this card once the
+    /// spell it is now has put it into exile: the permission belongs to that
+    /// exiled object, not to the spell (CR 400.7).
+    /// </summary>
+    internal void GrantExileCastOnceExiled(Player allowedCaster, ValueObjects.ManaCost cost) =>
+        SpellWrite.PermissionOnceExiled = new CastPermissions
+        {
+            RuntimeExileCastAllowedCaster = allowedCaster,
+            RuntimeExileCastCost = cost,
+        };
 
     /// <summary>Clear any runtime exile-cast grant on this card.</summary>
     public void ClearRuntimeExileCast()
@@ -877,7 +940,11 @@ public partial class Card : ICard
     /// as a per-cast, pay-time stamp; cleared by the consuming rider (or on any
     /// later non-madness cast) so a blink / token copy never reuses it.
     /// </summary>
-    public bool WasCastForMadnessCost { get; private set; }
+    public bool WasCastForMadnessCost
+    {
+        get => _object?.Cast?.WasCastForMadnessCost ?? false;
+        private set => CastWrite.WasCastForMadnessCost = value;
+    }
 
     /// <summary>
     /// CR 702.35c — the value chosen for {X} when this card was cast for its
@@ -889,7 +956,11 @@ public partial class Card : ICard
     /// Null when the card was not cast for madness, or the madness cost had no
     /// {X}.
     /// </summary>
-    public int? MadnessCastX { get; private set; }
+    public int? MadnessCastX
+    {
+        get => _object?.Cast?.MadnessCastX;
+        private set => CastWrite.MadnessCastX = value;
+    }
 
     /// <summary>Stamp the madness-paid flag (and the chosen madness {X}, if any)
     /// at madness-cast pay time. Called by
@@ -931,7 +1002,11 @@ public partial class Card : ICard
     /// cast grant).
     /// </para>
     /// </summary>
-    public Player? RuntimeExileLandPlayAllowedPlayer { get; private set; }
+    public Player? RuntimeExileLandPlayAllowedPlayer
+    {
+        get => _object?.Permissions?.RuntimeExileLandPlayAllowedPlayer;
+        private set => PermissionWrite.RuntimeExileLandPlayAllowedPlayer = value;
+    }
 
     /// <summary>
     /// Stamp an exile land-play grant on this card (CR 305.2).
@@ -968,7 +1043,11 @@ public partial class Card : ICard
     /// Ragavan exile analogue. Cleared at end of turn by the granting
     /// effect's bus subscription.
     /// </summary>
-    public Player? RuntimeGraveyardNonOwnerCastAllowedCaster { get; private set; }
+    public Player? RuntimeGraveyardNonOwnerCastAllowedCaster
+    {
+        get => _object?.Permissions?.RuntimeGraveyardNonOwnerCastAllowedCaster;
+        private set => PermissionWrite.RuntimeGraveyardNonOwnerCastAllowedCaster = value;
+    }
 
     /// <summary>
     /// The mana cost the <see cref="RuntimeGraveyardNonOwnerCastAllowedCaster"/>
@@ -976,14 +1055,22 @@ public partial class Card : ICard
     /// grant. Typically the card's printed mana cost (possibly converted to
     /// all-generic when <see cref="RuntimeGraveyardNonOwnerCastAnyTypeMana"/>).
     /// </summary>
-    public ValueObjects.ManaCost? RuntimeGraveyardNonOwnerCastCost { get; private set; }
+    public ValueObjects.ManaCost? RuntimeGraveyardNonOwnerCastCost
+    {
+        get => _object?.Permissions?.RuntimeGraveyardNonOwnerCastCost;
+        private set => PermissionWrite.RuntimeGraveyardNonOwnerCastCost = value;
+    }
 
     /// <summary>
     /// CR 601.3e — when true, "mana of any type can be spent to cast that
     /// spell" (Tinybones). The granting effect converts the printed cost to
     /// an all-generic cost of equal mana value so any colour of mana pays it.
     /// </summary>
-    public bool RuntimeGraveyardNonOwnerCastAnyTypeMana { get; private set; }
+    public bool RuntimeGraveyardNonOwnerCastAnyTypeMana
+    {
+        get => _object?.Permissions?.RuntimeGraveyardNonOwnerCastAnyTypeMana ?? false;
+        private set => PermissionWrite.RuntimeGraveyardNonOwnerCastAnyTypeMana = value;
+    }
 
     /// <summary>
     /// Stamp a non-owner graveyard-cast grant on this card (CR 601.3e).
@@ -1025,7 +1112,11 @@ public partial class Card : ICard
     /// consults this field so a granted escape surfaces to the bot's
     /// alt-cost enumeration alongside the printed-escape ship list.
     /// </summary>
-    public ValueObjects.ManaCost? RuntimeEscapeCost { get; private set; }
+    public ValueObjects.ManaCost? RuntimeEscapeCost
+    {
+        get => _object?.Permissions?.RuntimeEscapeCost;
+        private set => PermissionWrite.RuntimeEscapeCost = value;
+    }
 
     /// <summary>
     /// The "exile N other cards from your graveyard" rider count tied to
@@ -1033,7 +1124,11 @@ public partial class Card : ICard
     /// runtime-grant escape effects can pick their own count. Null when
     /// no runtime escape grant is in place.
     /// </summary>
-    public int? RuntimeEscapeExileCount { get; private set; }
+    public int? RuntimeEscapeExileCount
+    {
+        get => _object?.Permissions?.RuntimeEscapeExileCount;
+        private set => PermissionWrite.RuntimeEscapeExileCount = value;
+    }
 
     /// <summary>
     /// Stamp a runtime Escape grant on this card. Used by Underworld
@@ -1082,7 +1177,11 @@ public partial class Card : ICard
     /// xmldoc.
     /// </para>
     /// </summary>
-    public bool MayPlayFromGraveyard { get; private set; }
+    public bool MayPlayFromGraveyard
+    {
+        get => _object?.Permissions?.MayPlayFromGraveyard ?? false;
+        private set => PermissionWrite.MayPlayFromGraveyard = value;
+    }
 
     /// <summary>
     /// Stamp the runtime "may play this land card from the graveyard" flag.
@@ -1109,7 +1208,11 @@ public partial class Card : ICard
     /// through to the resolving permanent. Null when the card was not cast
     /// via delve, or has already been consumed/cleared.
     /// </summary>
-    public int? PendingDelveExiledCount { get; private set; }
+    public int? PendingDelveExiledCount
+    {
+        get => _object?.Cast?.PendingDelveExiledCount;
+        private set => CastWrite.PendingDelveExiledCount = value;
+    }
 
     /// <summary>Stamp the delve-exile count on this card. Called by
     /// <see cref="Majik.Core.Game.SpellCastFlow"/> immediately after the
@@ -1178,7 +1281,11 @@ public partial class Card : ICard
     /// Null when the card was not cast via the X-prompt path, or has
     /// already been consumed/cleared.
     /// </summary>
-    public int? PendingCastX { get; private set; }
+    public int? PendingCastX
+    {
+        get => _object?.Cast?.PendingCastX;
+        private set => CastWrite.PendingCastX = value;
+    }
 
     /// <summary>Stamp the chosen X on this card. Called by
     /// <see cref="Majik.Core.Game.SpellCastFlow"/> right after the agent
@@ -1211,7 +1318,11 @@ public partial class Card : ICard
     /// entry (blink, copy) never reuses it. Parallels <see cref="PendingCastX"/>
     /// / <see cref="PendingCastColorCounts"/> as a per-cast, pay-time stamp.
     /// </summary>
-    public bool PendingCastUncounterable { get; private set; }
+    public bool PendingCastUncounterable
+    {
+        get => _object?.Spell?.PendingCastUncounterable ?? false;
+        private set => SpellWrite.PendingCastUncounterable = value;
+    }
 
     /// <summary>Stamp the "this spell can't be countered" rider at pay time
     /// (Boseiju, Who Shelters All). Idempotent — multiple qualifying mana units
@@ -1254,7 +1365,11 @@ public partial class Card : ICard
     /// the graveyard. Parallels <see cref="PendingCastX"/> as a per-cast
     /// resolution sentinel; cleared post-resolve so a later cast starts clean.
     /// </summary>
-    public bool ReturnToHandOnResolution { get; private set; }
+    public bool ReturnToHandOnResolution
+    {
+        get => _object?.Spell?.ReturnToHandOnResolution ?? false;
+        private set => SpellWrite.ReturnToHandOnResolution = value;
+    }
 
     /// <summary>Mark this spell to return to its owner's hand on resolution
     /// (CR 608.3 override). Called by a resolution effect (Recross the Paths
@@ -1272,7 +1387,11 @@ public partial class Card : ICard
     /// <see cref="Majik.Core.Services.StackResolver"/> when it picks the post-resolution zone, so the card
     /// goes to exile instead of the graveyard. Cleared once consumed.
     /// </summary>
-    public bool ExileOnResolution { get; private set; }
+    public bool ExileOnResolution
+    {
+        get => _object?.Spell?.ExileOnResolution ?? false;
+        private set => SpellWrite.ExileOnResolution = value;
+    }
 
     /// <summary>Mark this spell to be exiled as it finishes resolving.</summary>
     public void MarkExileOnResolution() => ExileOnResolution = true;
@@ -1288,7 +1407,11 @@ public partial class Card : ICard
     /// resolution and consumed by <see cref="Majik.Core.Services.StackResolver"/>
     /// when it moves the spell; cleared there so a later cast starts clean.
     /// </summary>
-    public bool ShuffleIntoLibraryOnResolution { get; private set; }
+    public bool ShuffleIntoLibraryOnResolution
+    {
+        get => _object?.Spell?.ShuffleIntoLibraryOnResolution ?? false;
+        private set => SpellWrite.ShuffleIntoLibraryOnResolution = value;
+    }
 
     /// <summary>Mark this spell to be shuffled into its owner's library as it leaves the stack.</summary>
     public void MarkShuffleIntoLibraryOnResolution() => ShuffleIntoLibraryOnResolution = true;
@@ -1314,7 +1437,11 @@ public partial class Card : ICard
     /// resolve so a later non-cast battlefield entry (blink, token copy)
     /// doesn't reuse the previous cast's colors.
     /// </summary>
-    public IReadOnlyList<ManaColor>? PendingCastColors { get; private set; }
+    public IReadOnlyList<ManaColor>? PendingCastColors
+    {
+        get => _object?.Cast?.PendingCastColors;
+        private set => CastWrite.PendingCastColors = value;
+    }
 
     /// <summary>
     /// Per-color multiplicity of mana actually spent to pay this card's cast
@@ -1335,7 +1462,11 @@ public partial class Card : ICard
     /// spent.
     /// </para>
     /// </summary>
-    public IReadOnlyDictionary<ManaColor, int>? PendingCastColorCounts { get; private set; }
+    public IReadOnlyDictionary<ManaColor, int>? PendingCastColorCounts
+    {
+        get => _object?.Cast?.PendingCastColorCounts;
+        private set => CastWrite.PendingCastColorCounts = value;
+    }
 
     /// <summary>Stamp the distinct colors paid for this card's cast.
     /// Called by <see cref="Majik.Core.Game.TurnDriver"/> right after
@@ -1413,7 +1544,7 @@ public partial class Card : ICard
             throw new ArgumentOutOfRangeException(
                 nameof(count), count, "count must be ≥ 1.");
 
-        var ledger = PendingCastColorCounts;
+        var ledger = CurrentOrLastKnownCast.PendingCastColorCounts;
         if (ledger == null) return false;
         return ledger.TryGetValue(color, out var spent) && spent >= count;
     }
@@ -1454,7 +1585,11 @@ public partial class Card : ICard
     /// <see cref="SpentAtLeastTotal"/>. Defaults to <c>0</c> (no cast / no
     /// mana spent).</para>
     /// </summary>
-    public int TotalManaSpentThisCast { get; private set; }
+    public int TotalManaSpentThisCast
+    {
+        get => _object?.Cast?.TotalManaSpentThisCast ?? 0;
+        private set => CastWrite.TotalManaSpentThisCast = value;
+    }
 
     /// <summary>Stamp the total mana spent for this card's cast. Called by
     /// <see cref="Majik.Core.Game.SpellCastFlow"/> from the resolved cast
@@ -1491,7 +1626,7 @@ public partial class Card : ICard
             throw new ArgumentOutOfRangeException(
                 nameof(amount), amount, "amount must be ≥ 1.");
 
-        return TotalManaSpentThisCast >= amount;
+        return CurrentOrLastKnownCast.TotalManaSpentThisCast >= amount;
     }
 
     /// <summary>
@@ -1505,14 +1640,11 @@ public partial class Card : ICard
     /// enter the battlefield and it wasn't cast, exile it instead" —
     /// Containment Priest, CR 614) can both read it.
     ///
-    /// <para>Cleared when the permanent leaves the battlefield to any
-    /// other zone (CR 400.7 — the card becomes a "new object" on each
-    /// zone change). The flag is NOT cleared while transitioning Stack
-    /// → Battlefield, so ETB triggers resolving immediately after the
-    /// move still see <c>true</c>. Non-cast battlefield entries
-    /// (reanimation, Show and Tell, Sneak Attack, Through the Breach,
-    /// blink reappearance, token-copy ETB, Aether Vial put, …) leave
-    /// the flag <c>false</c>.</para>
+    /// <para>Part of how the spell was cast: the permanent it becomes keeps it
+    /// (CR 400.7d) and every other zone change ends it (CR 400.7).</para>
+    ///
+    /// <para>Non-cast battlefield entries (reanimation, Show and Tell, blink,
+    /// token copies, Aether Vial, …) have it <c>false</c>.</para>
     ///
     /// <para>Mirrors <see cref="Majik.Core.Effects.ZoneMoveIntent.WasCast"/>,
     /// which is the in-flight intent-side mirror used by
@@ -1527,7 +1659,11 @@ public partial class Card : ICard
     /// <para>Defaults to <c>false</c> so hand-built test cards without
     /// an explicit stamp are treated as non-cast.</para>
     /// </summary>
-    public bool WasCast { get; private set; }
+    public bool WasCast
+    {
+        get => _object?.Cast?.WasCast ?? false;
+        private set => CastWrite.WasCast = value;
+    }
 
     /// <summary>Stamp the cast marker. Called by
     /// <see cref="Majik.Core.Game.SpellCastFlow"/> immediately before
@@ -1537,10 +1673,7 @@ public partial class Card : ICard
         WasCast = value;
     }
 
-    /// <summary>Clear the cast marker. Called by
-    /// <see cref="Majik.Core.Services.ZoneService"/> when a permanent
-    /// leaves the battlefield to any other zone (CR 400.7 — new
-    /// object on each zone change). Idempotent.</summary>
+    /// <summary>Unset the mark.</summary>
     public void ClearWasCast()
     {
         WasCast = false;
@@ -1563,7 +1696,11 @@ public partial class Card : ICard
     ///
     /// <para>Defaults to <c>null</c>.</para>
     /// </summary>
-    public Guid? ExiledWith { get; private set; }
+    public Guid? ExiledWith
+    {
+        get => _object?.Exile?.ExiledWith;
+        private set => ExileWrite.ExiledWith = value;
+    }
 
     /// <summary>Link this card to the permanent (by its
     /// <see cref="InstanceId"/>) it was exiled "with" (CR 702.49). Called by an
@@ -1591,13 +1728,14 @@ public partial class Card : ICard
     /// read the flag from the source card without plumbing the spell
     /// reference across the spell → permanent boundary. Stamped at
     /// cast time by <see cref="Majik.Core.Game.SpellCastFlow"/>; the
-    /// flag persists across the card's current battlefield stint and
-    /// is cleared when the card leaves the battlefield (any
-    /// destination), mirroring CR 400.7's "new object" rule so a
-    /// re-cast / blink / token copy doesn't inherit the prior
-    /// escape posture.
+    /// permanent keeps it (CR 400.7d) and every other zone change ends
+    /// it (CR 400.7).
     /// </summary>
-    public bool WasCastForEscape { get; private set; }
+    public bool WasCastForEscape
+    {
+        get => _object?.Cast?.WasCastForEscape ?? false;
+        private set => CastWrite.WasCastForEscape = value;
+    }
 
     /// <summary>Stamp the escape sentinel. Called by
     /// <see cref="Majik.Core.Game.SpellCastFlow"/> when the cast used
@@ -1626,14 +1764,14 @@ public partial class Card : ICard
     /// on the resolving stack object for resolve-body reads that don't
     /// have the spell reference handy.</para>
     ///
-    /// <para>Defaults to <c>false</c>. The flag is NOT cleared on zone
-    /// change — the haste-grant continuous effect carries its own
-    /// LTB-revoke lifecycle via <see cref="Majik.Core.Effects.SuspendHasteEffect.IsActive"/>,
-    /// and the underlying card object is replaced on the next cast (CR
-    /// 400.7 — new object on each zone change) so the stale stamp can't
-    /// survive a real re-cast.</para>
+    /// <para>Part of how the spell was cast: the permanent it becomes keeps it
+    /// (CR 400.7d) and every other zone change ends it (CR 400.7).</para>
     /// </summary>
-    public bool WasCastFromSuspend { get; private set; }
+    public bool WasCastFromSuspend
+    {
+        get => _object?.Cast?.WasCastFromSuspend ?? false;
+        private set => CastWrite.WasCastFromSuspend = value;
+    }
 
     /// <summary>Stamp the cast-from-suspend sentinel. Called by
     /// <see cref="Majik.Core.Game.SpellCastFlow"/> when the cast used a
@@ -1658,13 +1796,8 @@ public partial class Card : ICard
     /// which fires on any cast (flashback / suspend / from-graveyard
     /// included).
     ///
-    /// <para>Survives Stack → Battlefield so ETB triggers fired off the
-    /// resulting permanent's entry still observe the stamp. Cleared on
-    /// battlefield exit (any destination) by
-    /// <see cref="Majik.Core.Services.ZoneService"/>, matching CR 400.7
-    /// — the card is a "new object" on each subsequent zone change and
-    /// a re-cast / blink / token copy must not inherit the prior
-    /// cast-from-hand posture.</para>
+    /// <para>Part of how the spell was cast: the permanent it becomes keeps it
+    /// (CR 400.7d) and every other zone change ends it (CR 400.7).</para>
     ///
     /// <para>Mirrors <see cref="Majik.Core.Spells.Spell.WasCastFromHand"/>
     /// on the resolving stack object for resolve-body reads that don't
@@ -1673,7 +1806,11 @@ public partial class Card : ICard
     /// <para>Defaults to <c>false</c> so hand-built test cards without an
     /// explicit stamp are treated as non-cast.</para>
     /// </summary>
-    public bool WasCastFromHand { get; private set; }
+    public bool WasCastFromHand
+    {
+        get => _object?.Cast?.WasCastFromHand ?? false;
+        private set => CastWrite.WasCastFromHand = value;
+    }
 
     /// <summary>Stamp the cast-from-hand sentinel. Called by
     /// <see cref="Majik.Core.Game.SpellCastFlow"/> immediately before the
@@ -1681,15 +1818,6 @@ public partial class Card : ICard
     public void SetWasCastFromHand(bool value)
     {
         WasCastFromHand = value;
-    }
-
-    /// <summary>Clear the cast-from-hand sentinel. Called by
-    /// <see cref="Majik.Core.Services.ZoneService"/> when a permanent leaves
-    /// the battlefield to any other zone (CR 400.7 — new object on each
-    /// zone change). Idempotent.</summary>
-    public void ClearWasCastFromHand()
-    {
-        WasCastFromHand = false;
     }
 
     /// <summary>
@@ -1701,11 +1829,8 @@ public partial class Card : ICard
     /// gate on the "if you cast it from your library" branch — Fblthp, the
     /// Lost's ETB draw-2 rider is the canonical consumer.
     ///
-    /// <para>Survives Stack → Battlefield so ETB triggers can observe the
-    /// stamp immediately after the zone move. Cleared on battlefield exit
-    /// (any destination) by <see cref="Majik.Core.Services.ZoneService"/>,
-    /// matching CR 400.7 — the card is a "new object" after each subsequent
-    /// zone change.</para>
+    /// <para>Part of how the spell was cast: the permanent it becomes keeps it
+    /// (CR 400.7d) and every other zone change ends it (CR 400.7).</para>
     ///
     /// <para>Mirrors <see cref="Majik.Core.Spells.Spell.WasCastFromLibrary"/>
     /// on the resolving stack object.</para>
@@ -1713,7 +1838,11 @@ public partial class Card : ICard
     /// <para>Defaults to <c>false</c> so hand-built test cards without an
     /// explicit stamp are treated as non-library casts.</para>
     /// </summary>
-    public bool WasCastFromLibrary { get; private set; }
+    public bool WasCastFromLibrary
+    {
+        get => _object?.Cast?.WasCastFromLibrary ?? false;
+        private set => CastWrite.WasCastFromLibrary = value;
+    }
 
     /// <summary>Stamp the cast-from-library sentinel. Called by
     /// <see cref="Majik.Core.Game.SpellCastFlow"/> immediately before the
@@ -1723,25 +1852,19 @@ public partial class Card : ICard
         WasCastFromLibrary = value;
     }
 
-    /// <summary>Clear the cast-from-library sentinel. Called by
-    /// <see cref="Majik.Core.Services.ZoneService"/> when a permanent leaves
-    /// the battlefield to any other zone (CR 400.7 — new object on each
-    /// zone change). Idempotent.</summary>
-    public void ClearWasCastFromLibrary()
-    {
-        WasCastFromLibrary = false;
-    }
-
     /// <summary>
     /// CR 601.2 — this permanent was cast from a graveyard ("if ... you cast
     /// it from your graveyard": Prized Amalgam, Archfiend's Vessel). Stamped
     /// at every cast by <see cref="Majik.Core.Game.SpellCastFlow"/> (true from
-    /// a graveyard, false from anywhere else), so it survives Stack →
-    /// Battlefield for enters triggers; cleared on battlefield exit (CR 400.7)
-    /// like <see cref="WasCastFromLibrary"/>. Mirrors
+    /// a graveyard, false from anywhere else); the permanent keeps it
+    /// (CR 400.7d) like <see cref="WasCastFromLibrary"/>. Mirrors
     /// <see cref="Majik.Core.Spells.Spell.WasCastFromGraveyard"/>.
     /// </summary>
-    public bool WasCastFromGraveyard { get; private set; }
+    public bool WasCastFromGraveyard
+    {
+        get => _object?.Cast?.WasCastFromGraveyard ?? false;
+        private set => CastWrite.WasCastFromGraveyard = value;
+    }
 
     internal void SetWasCastFromGraveyard(bool value) => WasCastFromGraveyard = value;
 
@@ -1751,8 +1874,8 @@ public partial class Card : ICard
     /// when it observes a Library → Battlefield move where
     /// <see cref="WasCast"/> is <c>false</c> (i.e. the card was placed onto
     /// the battlefield without being cast — Glimpse of Nature style, Sneak
-    /// Attack on a library-top card, etc.). Cleared on battlefield exit to
-    /// any other zone (CR 400.7 — new object per zone change).
+    /// Attack on a library-top card, etc.). Ends with that permanent
+    /// (CR 400.7).
     ///
     /// <para>Pairs with <see cref="WasCastFromLibrary"/> to cover the full
     /// Fblthp, the Lost draw-2 condition: "If it entered from your library
@@ -1761,7 +1884,11 @@ public partial class Card : ICard
     ///
     /// <para>Defaults to <c>false</c>.</para>
     /// </summary>
-    public bool WasPlacedFromLibrary { get; private set; }
+    public bool WasPlacedFromLibrary
+    {
+        get => _object?.Cast?.WasPlacedFromLibrary ?? false;
+        private set => CastWrite.WasPlacedFromLibrary = value;
+    }
 
     /// <summary>Stamp the placed-from-library sentinel. Called by
     /// <see cref="Majik.Core.Services.ZoneService"/> when it observes a
@@ -1769,14 +1896,6 @@ public partial class Card : ICard
     public void SetWasPlacedFromLibrary(bool value)
     {
         WasPlacedFromLibrary = value;
-    }
-
-    /// <summary>Clear the placed-from-library sentinel. Called by
-    /// <see cref="Majik.Core.Services.ZoneService"/> on battlefield exit.
-    /// Idempotent.</summary>
-    public void ClearWasPlacedFromLibrary()
-    {
-        WasPlacedFromLibrary = false;
     }
 
     /// <summary>
@@ -1789,17 +1908,19 @@ public partial class Card : ICard
     /// (Burst Lightning's deals-4-instead-of-2 toggle is the canonical
     /// consumer).
     ///
-    /// <para>Cleared by <see cref="Majik.Core.Game.SpellCastFlow"/>
-    /// once the spell resolves so a later re-cast / blink / token
-    /// copy / on-battlefield permanent doesn't inherit the prior
-    /// kicker posture (CR 400.7 — new object on each zone change).
-    /// Mirrors the <see cref="Majik.Core.Spells.Spell.WasKicked"/>
-    /// stamping on the resolving stack object.</para>
+    /// <para>Part of how the spell was cast: the permanent it becomes keeps it
+    /// (CR 400.7d) and every other zone change ends it (CR 400.7).</para>
+    /// <para>Mirrors <see cref="Majik.Core.Spells.Spell.WasKicked"/> on the
+    /// stack object.</para>
     ///
     /// <para>Defaults to <c>false</c> so hand-built test cards
     /// without an explicit stamp are treated as non-kicked casts.</para>
     /// </summary>
-    public bool WasKicked { get; private set; }
+    public bool WasKicked
+    {
+        get => _object?.Cast?.WasKicked ?? false;
+        private set => CastWrite.WasKicked = value;
+    }
 
     /// <summary>Stamp the kicker sentinel. Called by
     /// <see cref="Majik.Core.Costs.KickerAdditionalCost.Pay"/> after
@@ -1807,17 +1928,6 @@ public partial class Card : ICard
     public void SetWasKicked(bool value)
     {
         WasKicked = value;
-    }
-
-    /// <summary>Clear the kicker sentinel. Called by
-    /// <see cref="Majik.Core.Game.SpellCastFlow"/> via a cleanup
-    /// effect appended after the spell's printed body so the flag
-    /// doesn't leak past resolution (CR 400.7). Also resets the
-    /// <see cref="TimesKicked"/> multikicker count.</summary>
-    public void ClearWasKicked()
-    {
-        WasKicked = false;
-        TimesKicked = 0;
     }
 
     /// <summary>
@@ -1833,12 +1943,14 @@ public partial class Card : ICard
     /// the implicit <c>1</c> via <see cref="SetWasKicked"/> only stamping
     /// the boolean; multikicker callers stamp the count via
     /// <see cref="SetTimesKicked"/>. Mirrors the <see cref="WasKicked"/>
-    /// sentinel: cleared to <c>0</c> alongside it by
-    /// <see cref="ClearWasKicked"/> after resolution so a later re-cast /
-    /// blink / token copy doesn't inherit the prior kick count (CR 400.7).
-    /// Defaults to <c>0</c> (not kicked).</para>
+    /// sentinel, and ends with it (CR 400.7). Defaults to <c>0</c> (not
+    /// kicked).</para>
     /// </summary>
-    public int TimesKicked { get; private set; }
+    public int TimesKicked
+    {
+        get => _object?.Cast?.TimesKicked ?? 0;
+        private set => CastWrite.TimesKicked = value;
+    }
 
     /// <summary>Stamp the multikicker count. Called by
     /// <see cref="Majik.Core.Costs.MultikickerAdditionalCost.Pay"/> after
@@ -1859,12 +1971,14 @@ public partial class Card : ICard
     /// token) as the spell is cast. Read by the resolving spell's effect body
     /// to branch on the "if this spell was bargained" rider.
     ///
-    /// <para>Mirrors the established sentinel pattern (<see cref="WasKicked"/> /
-    /// <see cref="WasCastForSurge"/>): cleared after the printed body resolves
-    /// so a later re-cast / blink / token copy doesn't inherit the prior bargain
-    /// posture (CR 400.7). Defaults to <c>false</c>.</para>
+    /// <para>Part of how the spell was cast: the permanent it becomes keeps it
+    /// (CR 400.7d) and every other zone change ends it (CR 400.7).</para>
     /// </summary>
-    public bool WasBargained { get; private set; }
+    public bool WasBargained
+    {
+        get => _object?.Cast?.WasBargained ?? false;
+        private set => CastWrite.WasBargained = value;
+    }
 
     /// <summary>Stamp the bargain sentinel. Called by
     /// <see cref="Majik.Core.Costs.BargainAdditionalCost.Pay"/> after the
@@ -1874,8 +1988,7 @@ public partial class Card : ICard
         WasBargained = value;
     }
 
-    /// <summary>Clear the bargain sentinel (CR 400.7) — symmetric with
-    /// <see cref="ClearWasKicked"/>.</summary>
+    /// <summary>Unset the mark.</summary>
     public void ClearWasBargained()
     {
         WasBargained = false;
@@ -1890,22 +2003,19 @@ public partial class Card : ICard
     /// trigger to decide whether to create the 1/1 token copy (CR 702.169b — "If
     /// you do, when this creature enters, create a 1/1 token copy of it.").
     ///
-    /// <para>Unlike the Kicker / Bargain sentinels (read by the spell's printed
-    /// resolution body, then cleared by <see cref="Majik.Core.Game.SpellCastFlow"/>'s
-    /// resolution cleanup), the Offspring flag is read AFTER the creature has
-    /// already entered the battlefield — its ETB trigger fires off the stack
-    /// once the creature spell has fully resolved (CR 603.6b). So the flag is
-    /// NOT cleared by the SpellCastFlow resolution cleanup; instead the
-    /// Offspring ETB trigger clears it itself via <see cref="ClearWasOffspringPaid"/>
-    /// once it has fired, exactly as Everflowing Chalice's ETB consumes
-    /// <see cref="TimesKicked"/>. This guarantees the flag survives spell
-    /// resolution → battlefield entry → ETB read (CR 400.7 — and the clear
-    /// prevents a later blink / re-cast from inheriting the prior posture).</para>
+    /// <para>Part of how the spell was cast: the permanent it becomes keeps it
+    /// (CR 400.7d) and every other zone change ends it (CR 400.7).</para>
+    /// <para>The Offspring enters ability also clears it once it has made the
+    /// token (<see cref="ClearWasOffspringPaid"/>).</para>
     ///
     /// <para>Defaults to <c>false</c> so hand-built test cards without an
     /// explicit stamp are treated as casts where Offspring was declined.</para>
     /// </summary>
-    public bool WasOffspringPaid { get; private set; }
+    public bool WasOffspringPaid
+    {
+        get => _object?.Cast?.WasOffspringPaid ?? false;
+        private set => CastWrite.WasOffspringPaid = value;
+    }
 
     /// <summary>Stamp the Offspring sentinel. Called by
     /// <see cref="Majik.Core.Costs.OffspringAdditionalCost.Pay"/> after the
@@ -1933,15 +2043,14 @@ public partial class Card : ICard
     /// the "if its surge cost was paid" rider (Reckless Bushwhacker's
     /// haste + +1/+0 swarm rider is the canonical consumer).
     ///
-    /// <para>Mirrors the established sentinel pattern (<see cref="WasKicked"/> /
-    /// <see cref="WasCastForEscape"/>): cleared via
-    /// <see cref="Majik.Core.Game.SpellCastFlow"/> after the printed body
-    /// resolves so a later re-cast / blink / token copy / on-battlefield
-    /// permanent doesn't inherit the prior surge posture (CR 400.7 — new
-    /// object on each zone change). Defaults to <c>false</c> so hand-built
-    /// test cards without an explicit stamp are treated as non-surge casts.</para>
+    /// <para>Part of how the spell was cast: the permanent it becomes keeps it
+    /// (CR 400.7d) and every other zone change ends it (CR 400.7).</para>
     /// </summary>
-    public bool WasCastForSurge { get; private set; }
+    public bool WasCastForSurge
+    {
+        get => _object?.Cast?.WasCastForSurge ?? false;
+        private set => CastWrite.WasCastForSurge = value;
+    }
 
     /// <summary>Stamp the surge sentinel. Called by
     /// <see cref="Majik.Core.Costs.SurgeAlternativeCost.OnResolved"/>
@@ -1951,15 +2060,6 @@ public partial class Card : ICard
     public void SetWasCastForSurge(bool value)
     {
         WasCastForSurge = value;
-    }
-
-    /// <summary>Clear the surge sentinel. Called by
-    /// <see cref="Majik.Core.Game.SpellCastFlow"/> via a cleanup effect
-    /// appended after the spell's printed body so the flag doesn't leak
-    /// past resolution (CR 400.7). Idempotent.</summary>
-    public void ClearWasCastForSurge()
-    {
-        WasCastForSurge = false;
     }
 
     /// <summary>
@@ -1973,7 +2073,11 @@ public partial class Card : ICard
     /// spell." — Mystical Dispute) can read them. Null when the card is
     /// not actively being cast.
     /// </summary>
-    public IReadOnlyList<IReadOnlyList<object>>? PendingCastTargets { get; private set; }
+    public IReadOnlyList<IReadOnlyList<object>>? PendingCastTargets
+    {
+        get => _object?.Spell?.PendingCastTargets;
+        private set => SpellWrite.PendingCastTargets = value;
+    }
 
     /// <summary>Stamp the chosen targets on this card. Called by
     /// <see cref="Majik.Core.Game.SpellCastFlow"/> right after target
@@ -2008,13 +2112,14 @@ public partial class Card : ICard
     /// resolving spell for resolve-body reads that don't have the
     /// spell reference handy.
     ///
-    /// <para>Cleared by <see cref="Majik.Core.Game.SpellCastFlow"/> via
-    /// a cleanup effect appended after the spell's printed body so the
-    /// flag doesn't leak past resolution (CR 400.7 — new object on
-    /// each zone change). Defaults to <c>false</c> so hand-built test
-    /// cards without an explicit stamp are treated as non-gifted casts.</para>
+    /// <para>Part of how the spell was cast: the permanent it becomes keeps it
+    /// (CR 400.7d) and every other zone change ends it (CR 400.7).</para>
     /// </summary>
-    public bool HasGiftPromised { get; private set; }
+    public bool HasGiftPromised
+    {
+        get => _object?.Cast?.HasGiftPromised ?? false;
+        private set => CastWrite.HasGiftPromised = value;
+    }
 
     /// <summary>Stamp the gift-promise sentinel. Called by
     /// <see cref="Majik.Core.Game.SpellCastFlow"/> when the caster
@@ -2022,15 +2127,6 @@ public partial class Card : ICard
     public void SetHasGiftPromised(bool value)
     {
         HasGiftPromised = value;
-    }
-
-    /// <summary>Clear the gift-promise sentinel. Called by
-    /// <see cref="Majik.Core.Game.SpellCastFlow"/> via a cleanup
-    /// effect appended after the spell's printed body so the flag
-    /// doesn't leak past resolution (CR 400.7).</summary>
-    public void ClearHasGiftPromised()
-    {
-        HasGiftPromised = false;
     }
 
     /// <summary>
@@ -2280,8 +2376,8 @@ public partial class Card : ICard
     ///     re-linking by InstanceId works in later passes);
     ///   - shares all static DEFINITION data (Name, ManaCost, types, abilities,
     ///     RestrictedCastZones) by reference — no re-parsing;
-    ///   - copies all scalar / immutable RUNTIME state (zone flags, cast
-    ///     sentinels, runtime grants, pending stamps).
+    ///   - copies the current <see cref="ObjectState"/> and the card-level
+    ///     runtime state.
     /// Owner and Controller are deliberately NOT copied here; they must be
     /// re-linked through the PlayerMap in a later pass (the clone player
     /// objects are different instances from the originals).
@@ -2298,8 +2394,10 @@ public partial class Card : ICard
         _printedManaCostValue = src._printedManaCostValue;
         SplitSpec = src.SplitSpec;
         _splitCombinedCost = src._splitCombinedCost;
-        // CR 709.3a / 715.3b — a spell on the stack keeps the face it was cast as.
-        _castFace = src._castFace;
+        // CR 400.7 — the whole of the current object. Before MdfcState: its
+        // setter writes to it.
+        _object = src._object?.CopyFor(this as Permanent);
+        _lastKnownCast = src._lastKnownCast;
         // CR 712.8a — a sim clone of a back-face object stands for the clone of
         // its card (GameStateCloner clones it; the rebinder re-points this).
         BackFaceOf = src.BackFaceOf;
@@ -2322,9 +2420,6 @@ public partial class Card : ICard
         // -- scalar runtime state --
         _zone = src._zone;
         ZoneChangeCount = src.ZoneChangeCount;
-        // CR 406.3 — face-down exile state; lookers re-linked in RelinkReferences.
-        _exiledFaceDown = src._exiledFaceDown;
-        _faceDownLookers = src._faceDownLookers;
         // Owner / Controller re-linked later via PlayerMap pass.
         _controller = null;
 
@@ -2367,60 +2462,16 @@ public partial class Card : ICard
             MdfcState = srcMdfc.CloneForSim();
         }
 
-        // cast sentinels
-        WasCast = src.WasCast;
-        WasCastForEscape = src.WasCastForEscape;
-        WasCastFromSuspend = src.WasCastFromSuspend;
-        WasCastFromHand = src.WasCastFromHand;
-        WasCastFromLibrary = src.WasCastFromLibrary;
-        WasCastFromGraveyard = src.WasCastFromGraveyard;
-        WasPlacedFromLibrary = src.WasPlacedFromLibrary;
-        WasKicked = src.WasKicked;
-        TimesKicked = src.TimesKicked;
-        WasBargained = src.WasBargained;
-        WasOffspringPaid = src.WasOffspringPaid;
-        WasCastForSurge = src.WasCastForSurge;
-        HasGiftPromised = src.HasGiftPromised;
-        ExiledWith = src.ExiledWith;                    // imprint back-link (CR 702.49)
-
-        // runtime grants (immutable value-object refs or scalars)
-        RuntimeFlashbackCost = src.RuntimeFlashbackCost;
+        // printed costs
         PrintedFlashback = src.PrintedFlashback;        // printed flashback (CR 702.34a)
         PrintedSuspend = src.PrintedSuspend;            // printed suspend (CR 702.62a)
-        SuspendTimeCounters = src.SuspendTimeCounters;  // time counters while suspended (CR 702.62b)
         PrintedKickerCost = src.PrintedKickerCost;      // printed kicker (CR 702.33a)
         PrintedEvoke = src.PrintedEvoke;                // printed evoke (CR 702.74a)
         PrintedSpectacleCost = src.PrintedSpectacleCost; // printed spectacle (CR 702.118a)
         MiracleCost = src.MiracleCost;                  // printed miracle cost (CR 702.94)
-        RuntimeMiracleCost = src.RuntimeMiracleCost;    // open miracle window (CR 702.94b)
-        RuntimeGraveyardCastCost = src.RuntimeGraveyardCastCost;
-        RuntimeExileCastAllowedCaster = src.RuntimeExileCastAllowedCaster;
-        RuntimeExileCastCost = src.RuntimeExileCastCost;
-        RuntimeExileCastSpendAsAnyColor = src.RuntimeExileCastSpendAsAnyColor;
-        RuntimeExileCastIsMadness = src.RuntimeExileCastIsMadness;
-        RuntimeExileLandPlayAllowedPlayer = src.RuntimeExileLandPlayAllowedPlayer;
-        RuntimeGraveyardNonOwnerCastAllowedCaster = src.RuntimeGraveyardNonOwnerCastAllowedCaster;
-        RuntimeGraveyardNonOwnerCastCost = src.RuntimeGraveyardNonOwnerCastCost;
-        RuntimeGraveyardNonOwnerCastAnyTypeMana = src.RuntimeGraveyardNonOwnerCastAnyTypeMana;
-        RuntimeEscapeCost = src.RuntimeEscapeCost;
-        RuntimeEscapeExileCount = src.RuntimeEscapeExileCount;
-        MayPlayFromGraveyard = src.MayPlayFromGraveyard;
 
-        // pending cast stamps
-        PendingDelveExiledCount = src.PendingDelveExiledCount;
         Intensity = src.Intensity;
-        PendingCastX = src.PendingCastX;
         SelfManagesEntersWithCounters = src.SelfManagesEntersWithCounters;
-        ReturnToHandOnResolution = src.ReturnToHandOnResolution;
-        ExileOnResolution = src.ExileOnResolution;
-        ShuffleIntoLibraryOnResolution = src.ShuffleIntoLibraryOnResolution;
-        PendingCastColors = src.PendingCastColors;
-        PendingCastColorCounts = src.PendingCastColorCounts;
-        PendingCastUncounterable = src.PendingCastUncounterable;
-        WasCastForMadnessCost = src.WasCastForMadnessCost;
-        MadnessCastX = src.MadnessCastX;
-        TotalManaSpentThisCast = src.TotalManaSpentThisCast;
-        PendingCastTargets = src.PendingCastTargets;
     }
 
     /// <summary>
@@ -2732,7 +2783,7 @@ public partial class Card : ICard
     public bool HasType(CardType type)
     {
         // CR 709.3a / 715.3b — a spell cast as a face has only its types.
-        if (_castFace is { } face) return face.CardTypes.Contains(type);
+        if (FaceBeingCast is { } face) return face.CardTypes.Contains(type);
         if (UpBackFace is { } back) return back.Types.Contains(type);
         if (_cardTypes.Contains(type)) return true;
         // CR 604.3 — a characteristic-defining ability that grants extra types
@@ -2747,13 +2798,13 @@ public partial class Card : ICard
 
     public bool HasSupertype(CardSupertype supertype)
     {
-        if (_castFace != null) return false;
+        if (FaceBeingCast != null) return false;
         return Supertypes.Contains(supertype);
     }
 
     public bool HasSubtype(CardSubtype subtype)
     {
-        if (_castFace is { } face) return face.Subtypes.Contains(subtype);
+        if (FaceBeingCast is { } face) return face.Subtypes.Contains(subtype);
         if (UpBackFace is { } back) return back.Subtypes.Contains(subtype);
         if (_subtypes.Contains(subtype)) return true;
         // CR 604.3 — see HasType. Off-battlefield CDAs may also grant subtypes

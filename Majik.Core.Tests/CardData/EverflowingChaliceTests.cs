@@ -300,7 +300,7 @@ public class EverflowingChaliceTests
     }
 
     [Fact]
-    public async Task Cast_MultikickedTwice_ClearsKickCountAfterResolution_SoBlinkEntersWithZero()
+    public async Task Cast_MultikickedTwice_ThenBlinked_EntersWithZero()
     {
         var chalice = EverflowingChaliceFactory.Create(_alice, _replacements);
         chalice.SetZone(ZoneType.Hand);
@@ -315,9 +315,15 @@ public class EverflowingChaliceTests
 
         await _resolver.ResolveTopAsync(_stack, agentLookup: _ => agent, game: ctx);
 
-        // CR 400.7 — the cast-time tally is consumed so a later blink / token
-        // copy of this object enters with zero charge counters.
+        // CR 400.7d — the permanent knows how its spell was cast; the object a
+        // blink returns does not (CR 400.7).
+        chalice.TimesKicked.Should().Be(2);
+
+        _zones.MoveCard(chalice, ZoneType.Battlefield, ZoneType.Exile);
+        _zones.MoveCard(chalice, ZoneType.Exile, ZoneType.Battlefield, controller: _alice);
+
         chalice.TimesKicked.Should().Be(0);
+        chalice.Counters.Count(CounterType.Charge).Should().Be(0);
     }
 
     // -----------------------------------------------------------------------

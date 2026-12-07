@@ -127,7 +127,7 @@ public static class TheMeathookMassacreFactory
             "The Meathook Massacre — all creatures get -X/-X until end of turn",
             rc =>
             {
-                var x = card.PendingCastX ?? 0;
+                var x = card.CurrentOrLastKnownCast.PendingCastX ?? 0;
                 card.ClearPendingCastX();
                 if (x <= 0) return ValueTask.CompletedTask;
 
