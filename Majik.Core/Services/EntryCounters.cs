@@ -25,6 +25,13 @@ namespace Majik.Core.Services;
 /// one place entry counters are put on a permanent.
 /// </para>
 /// <para>
+/// #4429 — they were "put" on it (CR 122.6), so the zone service publishes a
+/// <see cref="Events.CounterAddedEvent"/> for each kind, as
+/// <see cref="CountersService.Add"/> does, once the permanent is on the
+/// battlefield and its move is announced (CR 603.2, 603.6a: its own abilities
+/// see them).
+/// </para>
+/// <para>
 /// CR 616.1: when two or more replacements apply and the order changes the
 /// result, the controller of the entering permanent chooses the order. On a
 /// path holding a <see cref="ResolutionContext"/> (<see cref="ResolveAsync"/>)
@@ -96,19 +103,18 @@ public static class EntryCounters
     /// <summary>
     /// Put the entry counters on <paramref name="permanent"/> as it lands
     /// (CR 614.1c-d: it enters with them). Resolves them first if no earlier
-    /// step did. Called only by <see cref="ZoneService"/>'s commit.
+    /// step did. Called only by <see cref="ZoneService"/>'s commit, which
+    /// announces what is returned: one entry per kind of counter put on it.
     /// </summary>
-    internal static void Place(Permanent permanent, ZoneMoveIntent intent, ReplacementBus? bus)
+    internal static IReadOnlyList<(CounterType Type, int Amount)> Place(
+        Permanent permanent, ZoneMoveIntent intent, ReplacementBus? bus)
     {
-        intent = Resolve(intent, bus);
-        if (intent.PlusOneCountersOnEnter > 0)
+        var placed = Requested(Resolve(intent, bus)).ToList();
+        foreach (var (type, amount) in placed)
         {
-            permanent.Counters.Add(CounterType.PlusOnePlusOne, intent.PlusOneCountersOnEnter);
+            permanent.Counters.Add(type, amount);
         }
-        foreach (var (type, amount) in intent.CountersOnEnter)
-        {
-            if (amount > 0) permanent.Counters.Add(type, amount);
-        }
+        return placed;
     }
 
     private static bool Pending(ZoneMoveIntent intent, out Permanent permanent)
