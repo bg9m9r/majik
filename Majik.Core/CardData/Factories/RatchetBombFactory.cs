@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -116,7 +117,7 @@ public static class RatchetBombFactory
             () =>
             {
                 if (bomb.Zone != ZoneType.Battlefield) return;
-                bomb.Counters.Add(CounterType.Charge, 1);
+                CountersService.Add(bomb, CounterType.Charge, 1);
             });
 
         bomb.AddAbility(new ActivatedAbility(

@@ -1510,8 +1510,9 @@ public sealed class RemoteAgent : IPlayerAgent
         GameContext ctx,
         IReadOnlyList<string> orders,
         CancellationToken ct = default)
-        // Never part of announcing a spell or ability (it comes up as counters
-        // are put: on resolution, damage or paying a cost), so no cancel.
+        // Never part of announcing a spell or ability (it comes up as an event
+        // is about to happen: resolution, combat or paying a cost), so no
+        // cancel.
         => ChooseModeAmongAsync(null!, orders, Array.Empty<string?>(), null, ct);
 
     /// <summary>

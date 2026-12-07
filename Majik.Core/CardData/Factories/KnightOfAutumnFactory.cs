@@ -267,7 +267,7 @@ public static class KnightOfAutumnFactory
     /// </summary>
     private static void ExecuteAddCounters(Creature card)
     {
-        card.Counters.Add(CounterType.PlusOnePlusOne, CounterCount);
+        CountersService.Add(card, CounterType.PlusOnePlusOne, CounterCount);
     }
 
     /// <summary>

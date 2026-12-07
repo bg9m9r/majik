@@ -281,7 +281,7 @@ public static class KalitasTraitorOfGhetFactory
             ctx =>
             {
                 var subject = (ctx.Source as Permanent) ?? card;
-                Fx.PlaceCounter(subject, CounterType.PlusOnePlusOne, PumpCounters);
+                CountersService.Add(subject, CounterType.PlusOnePlusOne, PumpCounters);
                 return ValueTask.CompletedTask;
             });
 

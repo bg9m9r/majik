@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using static Majik.Core.CardData.SpellTemplates.SpellTemplateHelpers;
 
 namespace Majik.Core.CardData;
@@ -1000,7 +1001,7 @@ public static class OracleTriggeredAbilityBinder
         {
             var n = WordToInt(m.Groups["n"].Value);
             yield return new Effect($"+{n}/+{n} counter on ~", () =>
-                perm.Counters.Add(Majik.Core.Counters.CounterType.PlusOnePlusOne, n));
+                CountersService.Add(perm, Majik.Core.Counters.CounterType.PlusOnePlusOne, n));
         }
 
         // "destroy target land" (Fulminator Mage — CR 701.7).

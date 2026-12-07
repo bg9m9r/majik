@@ -297,7 +297,7 @@ public static class HivespineWolverineFactory
         // CR 608.2b — illegal-on-resolution check (still a battlefield creature).
         if (target.Zone != ZoneType.Battlefield) return;
 
-        target.Counters.Add(CounterType.PlusOnePlusOne, 1);
+        CountersService.Add(target, CounterType.PlusOnePlusOne, 1);
     }
 
     /// <summary>

@@ -20,6 +20,13 @@ namespace Majik.Core.Effects;
 public sealed class PreventNextNDamageToAnyTargetShield
     : IDamagePrevention, IEndOfTurnExpirable
 {
+    /// <summary>What the shield would let through; none of it is used up.</summary>
+    public DamageIntent? Preview(DamageIntent intent, IReadOnlyList<object> history)
+    {
+        var remaining = intent.Amount - Math.Min(RemainingPool, intent.Amount);
+        return remaining == 0 ? null : intent with { Amount = remaining };
+    }
+
     /// <summary>Damage points still available to prevent.</summary>
     public int RemainingPool { get; private set; }
 

@@ -228,7 +228,7 @@ public static class WeddingAnnouncementFactory
                 var controller = card.Controller ?? owner;
 
                 // 1. Put an invitation counter on this enchantment (CR 122).
-                card.Counters.Add(InvitationCounter);
+                CountersService.Add(card, InvitationCounter);
 
                 // 2. Attacked with two or more creatures this turn?
                 if (attackersThisTurn.Count >= 2)

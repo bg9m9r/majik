@@ -43,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="TriggeredAbility"/> over the dedicated
 ///   <see cref="PermanentSacrificedEvent"/> filtered to (controller is the
 ///   sacrificing player, another Eldrazi); resolution places one +1/+1
-///   counter (CR 122) on Writhing Chrysalis via <see cref="Fx.PlaceCounter"/>.
+///   counter (CR 122) on Writhing Chrysalis via <see cref="Majik.Core.Services.CountersService.Add"/>.
 ///   Same sacrifice-detection posture as <see cref="MayhemDevilFactory"/>.
 ///
 /// ## Wiring overloads
@@ -165,7 +165,7 @@ public static class WrithingChrysalisFactory
 
         var counterEffect = new Effect(
             $"{CardName}: put a +1/+1 counter on this creature",
-            () => Fx.PlaceCounter(card, CounterType.PlusOnePlusOne, 1));
+            () => CountersService.Add(card, CounterType.PlusOnePlusOne, 1));
 
         var sacTrigger = new TriggeredAbility(
             source: card,

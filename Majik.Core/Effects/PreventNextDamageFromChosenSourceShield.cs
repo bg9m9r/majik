@@ -23,6 +23,10 @@ namespace Majik.Core.Effects;
 public sealed class PreventNextDamageFromChosenSourceShield
     : IDamagePrevention, IEndOfTurnExpirable
 {
+    public DamageIntent? Preview(DamageIntent intent, IReadOnlyList<object> history) => null;
+
+    public string? Instead(DamageIntent intent) => OnPrevent is null ? null : "and the shield does the rest";
+
     /// <summary>
     /// The player the damage is being prevented for ("you" in oracle
     /// text). v1 templates target the caster.

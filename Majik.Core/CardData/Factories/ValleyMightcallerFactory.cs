@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 /// at least one of the four matched subtypes (ToZone == Battlefield,
 /// controller-owned, NOT Mightcaller herself — "another"). On resolution it puts
 /// one +1/+1 counter on Mightcaller (CR 122 / CR 121.2) via
-/// <see cref="Majik.Core.Primitives.Fx.PlaceCounter"/>, routed through the
+/// <see cref="Majik.Core.Services.CountersService.Add"/>, routed through the
 /// replacement bus so counter-doublers (Hardened Scales / Doubling Season)
 /// apply (CR 614.1c). Mightcaller herself is a Frog, but the "another" qualifier
 /// excludes her own ETB. There is no once-per-turn lock — every matching enter
@@ -127,9 +127,9 @@ public static class ValleyMightcallerFactory
         var counterEffect = new Effect(
             $"{CardName} — put a +1/+1 counter on {CardName}",
             // CR 122 / CR 121.2 — put a +1/+1 counter on Mightcaller. Routed
-            // through Fx.PlaceCounter so the replacement bus (Hardened Scales /
+            // through CountersService.Add so the replacement bus (Hardened Scales /
             // Doubling Season) can adjust the amount (CR 614.1c).
-            () => Majik.Core.Primitives.Fx.PlaceCounter(card, CounterType.PlusOnePlusOne, 1));
+            () => Majik.Core.Services.CountersService.Add(card, CounterType.PlusOnePlusOne, 1));
 
         var counterTrigger = new TriggeredAbility(
             source: card,

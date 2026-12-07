@@ -36,7 +36,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>+1: Put a +1/+1 counter on up to one target creature (CR 606 +
 ///   CR 122 + CR 115.1b "up to one")</b>: places a single +1/+1 counter on the
 ///   creature returned by <paramref name="plusOneTargetResolver"/> via
-///   <see cref="Fx.PlaceCounter"/>. "Up to one" means zero targets is legal —
+///   <see cref="Majik.Core.Services.CountersService.Add"/>. "Up to one" means zero targets is legal —
 ///   a null / off-battlefield resolver result no-ops while the loyalty change
 ///   still applies.
 /// - <b>−3: Target creature gains flying and double strike until end of turn
@@ -127,7 +127,7 @@ public static class AjaniCallerOfThePrideFactory
             (_, targets) =>
             {
                 if (targets.Count > 0 && targets[0] is Creature target)
-                    Fx.PlaceCounter(target, CounterType.PlusOnePlusOne);
+                    CountersService.Add(target, CounterType.PlusOnePlusOne);
             },
             () => plusOneTargetResolver?.Invoke() is { } c ? new object[] { c } : null));
 

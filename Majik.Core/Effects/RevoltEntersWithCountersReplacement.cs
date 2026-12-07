@@ -29,8 +29,10 @@ namespace Majik.Core.Effects;
 /// Covers Narnam Renegade (N=1) and any future Revolt enters-with-counter
 /// creatures.</para>
 /// </summary>
-public sealed class RevoltEntersWithCountersReplacement : IReplacementEffect<ZoneMoveIntent>
+public sealed class RevoltEntersWithCountersReplacement : IReplacementEffect<ZoneMoveIntent>, IReplacementSource
 {
+    Majik.Core.Cards.ICard? IReplacementSource.Source => _card;
+
     private readonly ICard _card;
     private readonly int _amount;
     private readonly Func<bool> _revoltActive;

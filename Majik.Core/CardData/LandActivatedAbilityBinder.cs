@@ -1152,7 +1152,7 @@ public static class LandActivatedAbilityBinder
                 var ctrl = land.Controller ?? controller;
                 foreach (var c in ctrl.Zones.Battlefield.GetCards().Creatures().ToList())
                 {
-                    c.Counters.Add(CounterType.PlusOnePlusOne, 1);
+                    CountersService.Add(c, CounterType.PlusOnePlusOne, 1);
                 }
             });
 
@@ -1232,7 +1232,7 @@ public static class LandActivatedAbilityBinder
                 if (FirstChosen(ability) is not Creature target) return;
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (!target.HasType(CardType.Creature)) return;
-                Fx.PlaceCounter(target, CounterType.PlusOnePlusOne, n);
+                CountersService.Add(target, CounterType.PlusOnePlusOne, n);
             });
 
         ability = new ActivatedAbility(
@@ -1343,7 +1343,7 @@ public static class LandActivatedAbilityBinder
     // resolution is a two-step compound effect:
     //
     //   1. Counter-accumulation (CR 122, mandatory): place N +1/+1 counters on
-    //      THIS land via Fx.PlaceCounter. Counters are permanent objects
+    //      THIS land via CountersService.Add. Counters are permanent objects
     //      (CR 121.5) — they accumulate across activations and survive cleanup.
     //   2. Conditional animate (CR 613.1c, "you may"): the controller chooses
     //      whether to animate (IPlayerAgent.ChooseYesNoAsync). On "yes",
@@ -1400,7 +1400,7 @@ public static class LandActivatedAbilityBinder
             async ctx =>
             {
                 // Step 1 (mandatory, CR 122) — accumulate the +1/+1 counters.
-                Fx.PlaceCounter(land, CounterType.PlusOnePlusOne, counterCount);
+                CountersService.Add(land, CounterType.PlusOnePlusOne, counterCount);
 
                 // Step 2 (optional, CR 613.1c "you may") — the controller chooses
                 // whether to animate.

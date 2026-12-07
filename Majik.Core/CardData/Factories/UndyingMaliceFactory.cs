@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -159,7 +160,7 @@ public static class UndyingMaliceFactory
                 source.SetController(owner);
 
                 // One +1/+1 counter (the granted ability's text).
-                source.Counters.Add(CounterType.PlusOnePlusOne, 1);
+                CountersService.Add(source, CounterType.PlusOnePlusOne, 1);
 
                 // "tapped" — return it tapped. Guard against an already-tapped
                 // state (a fresh graveyard object is untapped, but Tap() throws

@@ -21,16 +21,10 @@ public sealed class BannedApiBaselineTests
     /// </summary>
     private static readonly Dictionary<string, int> Ceilings = new()
     {
-        // Counters
-        ["CounterCollection.Add(CounterType, int)"] = 81,
-        ["CounterCollection.Clear()"] = 3,
-        ["CounterCollection.Remove(CounterType, int)"] = 34,
-        ["Fx.PlaceCounter(Permanent, CounterType, int)"] = 27,
-        // Damage
-        ["Permanent.MarkDamage(int)"] = 2,
+        // Counters and damage have no raw uses left (#4618).
         // Life
         ["Player.GainLife(int)"] = 80,
-        ["Player.LoseLife(int)"] = 102,
+        ["Player.LoseLife(int)"] = 101,
         ["Player.LifeTotal.set"] = 3,
         // Tap and untap
         ["Permanent.Tap()"] = 111,

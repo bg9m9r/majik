@@ -7,6 +7,7 @@ using Majik.Core.Counters;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -148,7 +149,7 @@ public static class CaveOfTemptationFactory
                 if (target.Zone != ZoneType.Battlefield) return;
 
                 // CR 122 — put two +1/+1 counters on the target creature.
-                Fx.PlaceCounter(target, CounterType.PlusOnePlusOne, CounterCount);
+                CountersService.Add(target, CounterType.PlusOnePlusOne, CounterCount);
             });
 
         sacAbility = new ActivatedAbility(

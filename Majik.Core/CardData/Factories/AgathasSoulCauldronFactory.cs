@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -374,7 +375,7 @@ public static class AgathasSoulCauldronFactory
                                         : null)
                                     ?? (counterRc.Game is null ? legacyRecipient : null);
                                 if (recipient is null) return; // a chosen target was re-checked for legality (CR 608.2b)
-                                recipient.Counters.Add(
+                                CountersService.Add(recipient,
                                     Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
 
                                 // A creature that just GAINED its first counter newly

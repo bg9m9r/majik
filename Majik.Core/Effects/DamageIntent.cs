@@ -31,8 +31,21 @@ public sealed record DamageIntent(
     // Typed Permanent (not Planeswalker) so combat damage to a creature-front
     // DFC flipped to its planeswalker back (CR 711, IsEffectivePlaneswalker)
     // flows through the same replacement pipeline as a real planeswalker.
-    Permanent? TargetPlaneswalker = null)
+    Permanent? TargetPlaneswalker = null) : IReplaceableEvent
 {
+    Player? IReplaceableEvent.AffectedPlayer =>
+        TargetPlayer ?? (TargetCreature ?? TargetPlaneswalker)?.Controller
+        ?? (TargetCreature ?? TargetPlaneswalker)?.Owner;
+
+    string IReplaceableEvent.Outcome =>
+        Amount > 0 ? $"{Amount} damage is dealt to {TargetName}" : $"no damage is dealt to {TargetName}";
+
+    string IReplaceableEvent.CancelledOutcome => $"no damage is dealt to {TargetName}";
+
+    int IReplaceableEvent.Preference => -Amount;
+
+    private string? TargetName => TargetPlayer?.Name ?? (TargetCreature ?? TargetPlaneswalker)?.Name;
+
     /// <summary>
     /// True when the intent was raised by combat damage assignment
     /// (CR 510.1). Combat damage is stamped <c>true</c> by

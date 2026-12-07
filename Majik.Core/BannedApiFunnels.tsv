@@ -21,7 +21,7 @@ Player.GainLife(int)	Effects/DamageFunnel.cs	DamageFunnel: lifelink (CR 702.15b)
 Player.LoseLife(int)	Effects/DamageFunnel.cs	DamageFunnel: damage to a player (CR 120.3a)
 Player.LifeTotal.set	Players/Player.cs	Player.SetLifeTotal, itself banned
 Player.PoisonCounters.set	Players/Player.cs	the player's own counter store and simulation copy
-CounterCollection.Remove(CounterType, int)	Primitives/Fx.cs	Fx.RemoveCounter
+CounterCollection.Remove(CounterType, int)	Services/CountersService.cs	CountersService.Remove: the counter funnel
 Permanent.Tap(Player?)	Primitives/Fx.cs	Fx.Tap
 Permanent.Untap()	Primitives/Fx.cs	Fx.Untap
 ICard.HasSubtype(CardSubtype)	Events/CardMovedEvent.cs	CardMovedEvent.LkiHasSubtype: a move with no snapshot
@@ -29,6 +29,7 @@ ICard.HasType(CardType)	Events/CardMovedEvent.cs	CardMovedEvent.LkiHasType: a mo
 Player.GainLife(int)	Primitives/Fx.cs	Fx.GainLife
 Player.LoseLife(int)	Primitives/Fx.cs	Fx.LoseLife
 CounterCollection.Add(CounterType, int)	Services/CountersService.cs	CountersService.Add: the counter funnel
+CounterCollection.Clear()	Services/CountersService.cs	CountersService.RemoveAll: the counter funnel
 CounterCollection.Add(CounterType, int)	Services/EntryCounters.cs	counters a permanent enters with, replacements applied (CR 614.1c)
 Player.CommitCounters(CounterType, int)	Services/PlayerCountersService.cs	PlayerCountersService.Add: the player counter funnel
 Permanent.EnterTapped()	Services/ZoneService.cs	the zone pipeline (CR 614.1c)

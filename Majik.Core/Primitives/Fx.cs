@@ -836,32 +836,15 @@ public static class Fx
     }
 
     // ------------------------------------------------------------------
-    // Counters (CR 122) — putting goes through CountersService (CR 614),
-    // removing is a passthrough to CounterCollection.
+    // Counters (CR 122) — both ways go through CountersService; putting is
+    // CountersService.Add.
     // ------------------------------------------------------------------
-
-    /// <summary>CR 122 — put <paramref name="amount"/> counters of
-    /// <paramref name="type"/> on <paramref name="permanent"/>, through the
-    /// game's counter-placement replacements (CR 614.1a), so the number put
-    /// may differ. Negative amounts no-op (use <see cref="RemoveCounter"/>
-    /// instead).
-    /// </summary>
-    public static void PlaceCounter(Permanent permanent, CounterType type, int amount = 1)
-    {
-        if (permanent is null) throw new ArgumentNullException(nameof(permanent));
-        if (amount <= 0) return;
-        Majik.Core.Services.CountersService.Add(permanent, type, amount, replacements: null);
-    }
 
     /// <summary>CR 122 — remove <paramref name="amount"/> counters of
     /// <paramref name="type"/> from <paramref name="permanent"/>.
     /// Negative amounts no-op.</summary>
-    public static void RemoveCounter(Permanent permanent, CounterType type, int amount = 1)
-    {
-        if (permanent is null) throw new ArgumentNullException(nameof(permanent));
-        if (amount <= 0) return;
-        permanent.Counters.Remove(type, amount);
-    }
+    public static void RemoveCounter(Permanent permanent, CounterType type, int amount = 1) =>
+        Majik.Core.Services.CountersService.Remove(permanent, type, amount);
 
     // ------------------------------------------------------------------
     // Tap / Untap (CR 701.21 / 701.27).

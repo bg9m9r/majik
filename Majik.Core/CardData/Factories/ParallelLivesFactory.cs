@@ -52,7 +52,7 @@ public static class ParallelLivesFactory
         {
             replacements.Register<TokenCreationIntent>(new TokenDoublerReplacement(
                 intent => card.Zone == Majik.Core.Zones.ZoneType.Battlefield
-                          && ReferenceEquals(intent.Controller, card.Controller ?? owner)));
+                          && ReferenceEquals(intent.Controller, card.Controller ?? owner), source: card));
         }
 
         return card;

@@ -228,6 +228,6 @@ public static class SpikeFeederFactory
     public static void MarkEntersWithCounters(Permanent feeder)
     {
         ArgumentNullException.ThrowIfNull(feeder);
-        feeder.Counters.Add(CounterType.PlusOnePlusOne, EntersWithCounters);
+        CountersService.Add(feeder, CounterType.PlusOnePlusOne, EntersWithCounters);
     }
 }

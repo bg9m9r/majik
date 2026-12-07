@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
 
@@ -235,7 +236,7 @@ public static class HeartlessActFactory
                 if (remaining <= 0) break;
                 var have = target.Counters.Count(type);
                 var take = Math.Min(have, remaining);
-                target.Counters.Remove(type, take);
+                CountersService.Remove(target, type, take);
                 remaining -= take;
             }
         });

@@ -275,7 +275,7 @@ public static class KeldonMaraudersFactory
         if (card.Counters.Count(CounterType.Time) == 0) return;
 
         // CR 702.63c — remove one time counter.
-        card.Counters.Remove(CounterType.Time, 1);
+        CountersService.Remove(card, CounterType.Time, 1);
 
         // CR 702.63d — when the last is removed, sacrifice it.
         if (card.Counters.Count(CounterType.Time) > 0) return;

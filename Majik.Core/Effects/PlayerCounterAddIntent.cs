@@ -31,4 +31,14 @@ public sealed record PlayerCounterAddIntent(
 {
     /// <inheritdoc />
     public PlayerCounterAddIntent WithAmount(int amount) => this with { Amount = amount };
+
+    Player? IReplaceableEvent.AffectedPlayer => Target;
+
+    string IReplaceableEvent.Outcome => Describe(Amount);
+
+    string IReplaceableEvent.CancelledOutcome => Describe(0);
+
+    int IReplaceableEvent.Preference => CounterWording.Preference(Type, Amount);
+
+    private string Describe(int amount) => $"{Target.Name} gets {CounterWording.Counted(amount, Type)}";
 }

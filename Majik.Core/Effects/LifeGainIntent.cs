@@ -19,4 +19,14 @@ namespace Majik.Core.Effects;
 /// path — every pre-existing caller of <see cref="Player.GainLife"/>
 /// works unchanged in the unwired posture.
 /// </summary>
-public sealed record LifeGainIntent(Player Target, int Amount);
+public sealed record LifeGainIntent(Player Target, int Amount) : IReplaceableEvent
+{
+    Player? IReplaceableEvent.AffectedPlayer => Target;
+
+    string IReplaceableEvent.Outcome =>
+        Amount > 0 ? $"{Target.Name} gains {Amount} life" : $"{Target.Name} gains no life";
+
+    string IReplaceableEvent.CancelledOutcome => $"{Target.Name} gains no life";
+
+    int IReplaceableEvent.Preference => Amount;
+}

@@ -93,7 +93,7 @@ public static class AetherVialFactory
             () =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
-                card.Counters.Add(CounterType.Charge);
+                CountersService.Add(card, CounterType.Charge);
             });
 
         var upkeepTrigger = new TriggeredAbility(

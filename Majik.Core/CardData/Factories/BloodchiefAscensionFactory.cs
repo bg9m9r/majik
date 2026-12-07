@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Counters;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 
@@ -130,7 +131,7 @@ public static class BloodchiefAscensionFactory
                 var opp = lastEndStepOpponent;
                 if (opp == null) return;
                 if (opp.LifeLostThisTurn < LifeLostThreshold) return; // CR 603.4 recheck
-                card.Counters.Add(CounterType.Quest, 1);
+                CountersService.Add(card, CounterType.Quest, 1);
             });
 
         var questTrigger = new TriggeredAbility(

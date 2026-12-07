@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Zones;
 
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 // NOTE: ProtectionAbility is referenced in xmldoc only — the structural
 // ETB effect is a no-op pending a player-scoped protection layer.
 
@@ -199,7 +200,7 @@ public static class TheOneRingFactory
             "The One Ring: add a burden counter, draw N",
             () =>
             {
-                ring.Counters.Add(CounterType.Burden);
+                CountersService.Add(ring, CounterType.Burden);
 
                 var controller = ring.Controller ?? owner;
                 var burdens = ring.CurrentOrLastKnown.Counters.Count(CounterType.Burden);

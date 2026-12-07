@@ -144,7 +144,7 @@ public static class TheWanderingEmperorFactory
             (_, targets) =>
             {
                 if (targets.Count == 0 || targets[0] is not Permanent p) return;
-                Fx.PlaceCounter(p, CounterType.PlusOnePlusOne, 1);
+                CountersService.Add(p, CounterType.PlusOnePlusOne, 1);
 
                 // "It gains first strike until end of turn." — CR 702.7.
                 // v1 ships a permanent keyword marker (end-of-turn cleanup

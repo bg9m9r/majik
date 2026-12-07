@@ -8,6 +8,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -47,7 +48,7 @@ namespace Majik.Core.CardData.Factories;
 /// a battlefield <see cref="Creature"/> controlled by the caster (CR 608.2b —
 /// "you control" is re-evaluated at resolution), then places one
 /// <see cref="CounterType.PlusOnePlusOne"/> counter (CR 122 / CR 121.2) via
-/// <see cref="Fx.PlaceCounter"/> and registers a layer-6
+/// <see cref="Majik.Core.Services.CountersService.Add"/> and registers a layer-6
 /// <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting "Indestructible"
 /// (CR 613.1f / 702.12, expiring at cleanup CR 514.2) — same indestructible
 /// grant shape as <see cref="BorosCharmFactory"/>'s mode 1.
@@ -243,7 +244,7 @@ public static class OriginOfMetalbendingFactory
             if (!ReferenceEquals(target.Controller, caster)) return;
 
             // CR 122 / CR 121.2 — place one +1/+1 counter.
-            Fx.PlaceCounter(target, CounterType.PlusOnePlusOne, 1);
+            CountersService.Add(target, CounterType.PlusOnePlusOne, 1);
 
             // CR 613.1f / 702.12 — grant indestructible until end of turn
             // (CR 514.2 cleanup expiry). Prefer the supplied continuous-effects

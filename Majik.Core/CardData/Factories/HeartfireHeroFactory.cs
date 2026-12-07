@@ -8,6 +8,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
@@ -181,7 +182,7 @@ public static class HeartfireHeroFactory
 
         var counterEffect = new Effect(
             "Valiant — put a +1/+1 counter on this creature",
-            () => card.Counters.Add(CounterType.PlusOnePlusOne)); // CR 122
+            () => CountersService.Add(card, CounterType.PlusOnePlusOne)); // CR 122
 
         var valiant = new TriggeredAbility(
             source: card,

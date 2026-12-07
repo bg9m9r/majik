@@ -7,7 +7,7 @@ namespace Majik.Core.Effects;
 /// <summary>An event that would put some number of counters on a permanent
 /// (<see cref="CounterAddIntent"/>) or a player
 /// (<see cref="PlayerCounterAddIntent"/>).</summary>
-public interface ICounterPlacementIntent<TSelf> where TSelf : class
+public interface ICounterPlacementIntent<TSelf> : IReplaceableEvent where TSelf : class
 {
     /// <summary>The kind of counter that would be put.</summary>
     CounterType Type { get; }
@@ -17,6 +17,24 @@ public interface ICounterPlacementIntent<TSelf> where TSelf : class
 
     /// <summary>The same event with <paramref name="amount"/> counters.</summary>
     TSelf WithAmount(int amount);
+}
+
+/// <summary>How counters read, and which the affected player wants.</summary>
+internal static class CounterWording
+{
+    /// <summary>"3 +1/+1 counters".</summary>
+    internal static string Counted(int amount, CounterType type) =>
+        $"{amount} {type.Name} counter{(amount == 1 ? "" : "s")}";
+
+    /// <summary>The more the better, except for kinds the affected player
+    /// wants fewer of.</summary>
+    internal static int Preference(CounterType type, int amount) =>
+        type == CounterType.MinusOneMinusOne
+        || type == CounterType.MinusZeroMinusOne
+        || type == CounterType.Stun
+        || type == CounterType.Poison
+            ? -amount
+            : amount;
 }
 
 /// <summary>
@@ -76,13 +94,16 @@ public abstract class CounterAmountReplacement<TIntent> : IReplacementEffect<TIn
         Change = change ?? throw new ArgumentNullException(nameof(change));
     }
 
-    ICard IReplacementSource.Source => _source;
+    ICard? IReplacementSource.Source => _source;
 
     /// <summary>How the number of counters changes.</summary>
     public CounterAmountChange Change { get; }
 
     public bool OneShot => false;
     public object? Tag => this;
+
+    /// <summary>"Can't have counters put on it" is a "can't" (CR 614.17).</summary>
+    public bool IsProhibition => Change == CounterAmountChange.None;
 
     public bool Applies(TIntent intent, IReadOnlyList<object> history) =>
         intent.Amount > 0 && _source.Zone == ZoneType.Battlefield && Covers(intent);

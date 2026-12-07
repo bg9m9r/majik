@@ -1,6 +1,7 @@
 using Majik.Core.Cards;
 using Majik.Core.Counters;
 using Majik.Core.Players;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Battles;
 
@@ -21,7 +22,7 @@ public sealed class BattleState
     {
         Battle = battle ?? throw new ArgumentNullException(nameof(battle));
         Protector = protector;
-        if (initialDefense > 0) battle.Counters.Add(DefenseCounter, initialDefense);
+        if (initialDefense > 0) CountersService.Add(battle, DefenseCounter, initialDefense);
     }
 
     public int DefenseCounters => Battle.Counters.Count(DefenseCounter);
@@ -30,7 +31,7 @@ public sealed class BattleState
     public void TakeDamage(int amount)
     {
         if (amount <= 0) return;
-        Battle.Counters.Remove(DefenseCounter, amount);
+        CountersService.Remove(Battle, DefenseCounter, amount);
     }
 
     /// <summary>CR 704.5n — battle with 0 defense counters is put into graveyard.</summary>

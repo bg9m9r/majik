@@ -262,7 +262,7 @@ public static class TheOzolithFactory
         var counters = from.Counters;
         if (!counters.HasAny) return;
         PutCounters(counters, to, replacements, eventBus);
-        counters.Clear();
+        CountersService.RemoveAll(from);
     }
 
     private static void PutCounters(

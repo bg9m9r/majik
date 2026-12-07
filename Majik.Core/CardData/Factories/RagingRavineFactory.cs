@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Counters;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -154,7 +155,7 @@ public static class RagingRavineFactory
                     () =>
                     {
                         if (land.Zone != ZoneType.Battlefield) return;
-                        land.Counters.Add(CounterType.PlusOnePlusOne, 1);
+                        CountersService.Add(land, CounterType.PlusOnePlusOne, 1);
                     });
 
                 var attackTrigger = new TriggeredAbility(

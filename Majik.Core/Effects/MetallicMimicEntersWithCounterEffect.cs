@@ -89,7 +89,8 @@ public sealed class MetallicMimicEntersWithCounterEffect
             replace: static (intent, _) =>
                 intent with { PlusOneCountersOnEnter = intent.PlusOneCountersOnEnter + 1 },
             oneShot: false,
-            tag: this);
+            tag: this,
+            source: _source);
     }
 
     /// <summary>Whether the replacement is currently registered.</summary>

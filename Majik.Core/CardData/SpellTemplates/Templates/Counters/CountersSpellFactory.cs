@@ -5,6 +5,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Counters;
 
@@ -19,7 +20,7 @@ internal static class CountersSpellFactory
             return new IEffect[] { new Effect($"+{n} counters", () =>
             {
                 if (target is Permanent perm)
-                    perm.Counters.Add(CounterType.PlusOnePlusOne, n);
+                    CountersService.Add(perm, CounterType.PlusOnePlusOne, n);
             }) };
         });
 
@@ -43,7 +44,7 @@ internal static class CountersSpellFactory
         {
             foreach (var c in caster.Zones.Battlefield.GetCards().Creatures())
             {
-                c.Counters.Add(CounterType.PlusOnePlusOne, 1);
+                CountersService.Add(c, CounterType.PlusOnePlusOne, 1);
             }
         }) });
 
