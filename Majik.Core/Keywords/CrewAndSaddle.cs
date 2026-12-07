@@ -20,7 +20,7 @@ public static class CrewAndSaddle
     /// CR 702.122a — "Crew N": this permanent becomes an artifact creature
     /// until end of turn. It has its printed power and toughness (CR 301.7b);
     /// <paramref name="printed"/> supplies them for a Vehicle the engine did not
-    /// build as a creature.
+    /// build as a creature, and is null for one it did.
     /// </summary>
     public static ActivatedAbility Crew(
         Permanent vehicle, Player controller, int power, (int Power, int Toughness)? printed = null) =>
@@ -40,7 +40,7 @@ public static class CrewAndSaddle
             if (ResolvingGame.Effects(ctx, source.ActiveEffects) is not { } effects) return ValueTask.CompletedTask;
             effects.Register(new AddCardTypeEffect(source, CardType.Artifact, expiresAtEndOfTurn: true));
             effects.Register(new AddCardTypeEffect(source, CardType.Creature, expiresAtEndOfTurn: true));
-            if (source is not Creature && printed is { } pt)
+            if (printed is { } pt)
                 effects.Register(new AnimateLandSetPTEffect(source, pt.Power, pt.Toughness, expiresAtEndOfTurn: true));
             return ValueTask.CompletedTask;
         });

@@ -1,4 +1,5 @@
 using Majik.Core.Cards;
+using Majik.Core.Counters;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
 
@@ -20,12 +21,11 @@ public sealed class RemoveLoyaltyCounterCost : ICost, IChooseCardsCost
 
     public void ChooseCards(IReadOnlyList<ICard>? chosen) => ChosenCards = chosen;
 
-    /// <summary>Most loyalty first: the one a bot loses least by tapping into.</summary>
+    /// <summary>Most loyalty first: the one that misses a counter least.</summary>
     public IReadOnlyList<ICard> EligibleCards(Player player) =>
         SacrificeChoice.Controlled(player)
-            .OfType<Planeswalker>()
-            .Where(p => p.Zone == Majik.Core.Zones.ZoneType.Battlefield && p.Loyalty > 0)
-            .OrderByDescending(p => p.Loyalty)
+            .Where(p => p.Zone == Majik.Core.Zones.ZoneType.Battlefield && p.GetEffectiveLoyalty() > 0)
+            .OrderByDescending(p => p.GetEffectiveLoyalty())
             .Cast<ICard>()
             .ToList();
 
@@ -33,8 +33,8 @@ public sealed class RemoveLoyaltyCounterCost : ICost, IChooseCardsCost
 
     public void Pay(Player player)
     {
-        var chosen = (Planeswalker)Costs.ChosenCards.Resolve(this, player)[0];
+        var chosen = (Permanent)Costs.ChosenCards.Resolve(this, player)[0];
         ChosenCards = null;
-        chosen.RemoveLoyalty(1);
+        Fx.RemoveCounter(chosen, CounterType.Loyalty);
     }
 }

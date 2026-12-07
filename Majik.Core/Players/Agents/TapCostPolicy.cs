@@ -46,5 +46,5 @@ public static class TapCostPolicy
 
     // 0 = tapping it costs no attack: not a creature, or one that arrived this turn.
     private static int Keeps(Permanent p) =>
-        !p.IsEffectivelyCreature() || p is Creature { HasSummoningSickness: true } ? 0 : 1;
+        !p.IsEffectivelyCreature() || p.HasSummoningSickness ? 0 : 1;
 }

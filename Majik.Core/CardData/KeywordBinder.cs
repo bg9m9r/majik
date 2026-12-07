@@ -3,6 +3,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Parsing;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -46,12 +47,15 @@ public static class KeywordBinder
         if (card.Abilities.OfType<ActivatedAbility>().Any(a => a.Label == label)) return;
 
         // CR 301.7a — a Vehicle that is not built as a creature takes its
-        // printed power and toughness when it becomes one.
+        // printed power and toughness when it becomes one; one built as a
+        // creature already has them, and they are not set again.
+        var builtAsCreature = CurrentTypes.HasType(card, CardType.Creature);
         (int, int)? printed =
-            int.TryParse(entity.Power, out var power) && int.TryParse(entity.Toughness, out var toughness)
+            !builtAsCreature
+            && int.TryParse(entity.Power, out var power) && int.TryParse(entity.Toughness, out var toughness)
                 ? (power, toughness)
                 : null;
-        if (crew && card is not Creature && printed is null) return;
+        if (crew && !builtAsCreature && printed is null) return;
 
         if (card.Controller == null) card.SetController(controller);
         card.AddAbility(crew
