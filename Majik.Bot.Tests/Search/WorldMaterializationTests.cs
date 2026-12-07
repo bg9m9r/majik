@@ -69,6 +69,26 @@ public sealed class WorldMaterializationTests
             : root;
     }
 
+    /// <summary>
+    /// #4757 — a world is built in its own game: its sampled cards take their
+    /// ids from the copy's sequence, never from the game the bot is asked in
+    /// (whose next id, and so its replay, would otherwise depend on how long
+    /// the bot searched).
+    /// </summary>
+    [Fact]
+    public void MaterializingAWorld_TakesNoIdFromTheGameTheBotIsAskedIn()
+    {
+        var root = BuildRoot(out _, out _, worldSeed: 11);
+        var asked = new Majik.Core.Game.DeterministicIdSource(5);
+
+        using (Majik.Core.Game.DeterministicIdScope.Push(asked))
+            EngineSimulator.ResolveCloneSource(root);
+
+        root.MaterializedWorldPlayers.Should().NotBeNull();
+        asked.NextId().Should().Be(new Majik.Core.Game.DeterministicIdSource(5).NextId(),
+            "the ambient source has minted nothing");
+    }
+
     // ── Materialize-once + reuse ──────────────────────────────────────────────
 
     [Fact]

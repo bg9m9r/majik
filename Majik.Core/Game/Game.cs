@@ -218,8 +218,26 @@ public sealed class Game
     internal void StartWith(IDeterministicIdSource idSource)
     {
         ArgumentNullException.ThrowIfNull(idSource);
-        _idSource = idSource;
+        // A copy keeps the source it was built with: a run of it, started on
+        // the flow of the game it copies, must not mint that game's ids.
+        if (CopyIdSource is null) _idSource = idSource;
     }
+
+    /// <summary>The id source a run of this game uses whatever the caller's
+    /// ambient one is: a simulated copy's own (#4757). Null in every other
+    /// game.</summary>
+    internal IDeterministicIdSource? CopyIdSource { get; private init; }
+
+    /// <summary>The id source this game mints from once started; before that,
+    /// null (the caller's ambient one applies).</summary>
+    internal IDeterministicIdSource? IdSource => _idSource;
+
+    /// <summary>A simulated copy's game: it mints its ids from
+    /// <paramref name="ids"/> from the start.</summary>
+    internal static Game ForACopy(
+        IReadOnlyList<Player> players, GameServices services, GameOptions options, ILogicalClock clock,
+        IDeterministicIdSource ids, CommanderState commanders) =>
+        new(players, services, options, clock) { CopyIdSource = ids, _idSource = ids, Commanders = commanders };
 
     /// <summary>A player of no seat: the viewer for the spectator view, who may
     /// look at no hidden card (CR 706, 708.2). Never in the game. Null in a
