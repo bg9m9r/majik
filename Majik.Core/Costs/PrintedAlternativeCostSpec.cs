@@ -129,7 +129,7 @@ public static class PrintedAlternativeCostParser
     private static readonly Regex ExileFromHand = new(
         @"^exile (?<n>\w+) (?<color>white|blue|black|red|green) cards?(?<x> with mana value X)? from your hand$", Options);
     private static readonly Regex DiscardAndAnother = new(
-        @"^discard (?<n>an?) (?<kind>[\w' -]+?) card and another card$", Options);
+        @"^discard (?<n>an?) (?<kind>[\w' -]+?) card(?<another> and another card)?$", Options);
     private static readonly Regex Return = new(
         @"^return (?<n>\w+) (?<kind>[\w' -]+?) you control to (?:its|their) owners?'s? hands?$", Options);
     private static readonly Regex Sacrifice = new(@"^sacrifice (?<n>\w+) (?<kind>[\w' -]+)$", Options);
@@ -198,7 +198,10 @@ public static class PrintedAlternativeCostParser
             {
                 parts.Add(new AlternativeCostPart(AlternativeCostAction.Discard, 1, discarded,
                     $"discard {d.Groups["n"].Value} {d.Groups["kind"].Value} card"));
-                parts.Add(new AlternativeCostPart(AlternativeCostAction.Discard, 1, new AlternativeCostFilter(), "discard another card"));
+                if (d.Groups["another"].Success)
+                {
+                    parts.Add(new AlternativeCostPart(AlternativeCostAction.Discard, 1, new AlternativeCostFilter(), "discard another card"));
+                }
             }
             else if (Return.Match(piece) is { Success: true } r && Number(r.Groups["n"].Value) is { } returned
                      && Kind(r.Groups["kind"].Value) is { } returnedKind)

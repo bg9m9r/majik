@@ -161,7 +161,7 @@ public static class DisruptingShoalFactory
         {
             // Counters only a spell whose mana value is X: with X known, the
             // spell a bot aims at (the opponent's topmost counterable one) has it.
-            WouldChangeSomething = probe => probe.X is not { } x
+            WouldChangeSomething = static probe => probe.X is not { } x
                 || AlternativeCostXPolicy.AimedManaValue(probe.Ctx, probe.Caster) == x,
         };
     }

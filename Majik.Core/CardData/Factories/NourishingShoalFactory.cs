@@ -148,7 +148,7 @@ public static class NourishingShoalFactory
             })
         {
             // "You gain X life" gains nothing at X = 0.
-            WouldChangeSomething = probe => probe.X is not 0,
+            WouldChangeSomething = static probe => probe.X is not 0,
         };
     }
 }

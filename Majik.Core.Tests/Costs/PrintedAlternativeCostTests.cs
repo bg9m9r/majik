@@ -99,6 +99,12 @@ public class PrintedAlternativeCostTests
     [Fact]
     public void TheWholeGrammar_ConditionsManaLifeAndKinds()
     {
+        var abolish = Read("You may discard a Plains card rather than pay this spell's mana cost.");
+        abolish.Parts.Should().ContainSingle().Which.Should().Match<AlternativeCostPart>(p =>
+            p.Action == AlternativeCostAction.Discard && p.Count == 1 && p.Filter.Subtypes!.SequenceEqual(new[] { CardSubtype.Plains }));
+        Read("You may return three Islands you control to their owner's hand rather than pay this spell's mana cost.")
+            .Parts.Single().Count.Should().Be(3);
+
         var force = Read("You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.");
         force.Life.Should().Be(1);
         force.Parts.Should().ContainSingle().Which.Filter.Color.Should().Be(ManaColor.Blue);
@@ -153,27 +159,31 @@ public class PrintedAlternativeCostTests
     /// is a cast option. Exact; a card joins when its line is read.</summary>
     private static readonly string[] ReadCards =
     [
-        "Allosaurus Rider", "Commandeer", "Demon of Death's Gate", "Disrupting Shoal",
-        "Fieldmist Borderpost", "Firewild Borderpost", "Flare of Cultivation", "Flare of Denial",
-        "Flare of Duplication", "Flare of Fortitude", "Flare of Malice", "Force of Despair",
-        "Force of Negation", "Force of Rage", "Force of Vigor", "Force of Virtue", "Fury of the Horde",
-        "Hand of Emrakul", "Mine Collapse", "Mistvein Borderpost", "Nourishing Shoal", "Salvage Titan",
-        "Shining Shoal", "Sickening Shoal", "Snapback", "Soul Spike", "Sunscour", "Veinfire Borderpost",
-        "Wildfield Borderpost",
+        "Abolish", "Allosaurus Rider", "Blazing Shoal", "Bounty of the Hunt", "Cave-In", "Commandeer", "Contagion",
+        "Crash", "Dark Triumph", "Daze", "Delraich", "Demon of Death's Gate", "Disrupting Shoal", "Downhill Charge",
+        "Ensnare", "Fieldmist Borderpost", "Fireblast", "Firewild Borderpost", "Flameshot", "Flare of Cultivation",
+        "Flare of Denial", "Flare of Duplication", "Flare of Fortitude", "Flare of Malice", "Foil",
+        "Force of Despair", "Force of Negation", "Force of Rage", "Force of Vigor", "Force of Virtue",
+        "Force of Will", "Fury of the Horde", "Gush", "Hand of Emrakul", "Mind Swords", "Mine Collapse",
+        "Misdirection", "Mistvein Borderpost", "Mogg Alarm", "Nourishing Shoal", "Outbreak", "Pulverize",
+        "Pyrokinesis", "Reverent Mantra", "Rouse", "Salvage Titan", "Scars of the Veteran", "Shining Shoal",
+        "Sickening Shoal", "Snag", "Snapback", "Snuff Out", "Soul Spike", "Sunscour", "Thunderclap", "Thwart",
+        "Tidal Bore", "Unmask", "Veinfire Borderpost", "Vine Dryad", "Wildfield Borderpost",
     ];
 
     /// <summary>Pool cards whose line the grammar does not read: never
     /// offered, so refused (#4877). Exact and shrink-only.</summary>
     private static readonly string[] UnreadCards =
     [
-        "Admiral's Order", "Archive Trap", "Arrow Volley Trap", "Baleful Mastery", "Baloth Cage Trap",
-        "Blasphemous Edict", "Bringer of the Black Dawn", "Bringer of the Blue Dawn", "Bringer of the Green Dawn",
-        "Bringer of the Red Dawn", "Bringer of the White Dawn", "Cobra Trap", "Devastating Mastery",
-        "Fervent Mastery", "Inferno Trap", "Ingenious Mastery", "Lavaball Trap", "Lethargy Trap",
-        "Mindbreak Trap", "Needlebite Trap", "Nemesis Trap", "Permafrost Trap", "Pitfall Trap", "Ravenous Trap",
-        "Refraction Trap", "Ricochet Trap", "Runeflare Trap", "Security Rhox", "Sephara, Sky's Blade",
-        "Slingbow Trap", "Stalwart Valkyrie", "Summoning Trap", "Verdant Mastery", "Whiplash Trap",
-        "Zahid, Djinn of the Lamp",
+        "Admiral's Order", "Angelic Favor", "Archive Trap", "Arrow Volley Trap", "Baleful Mastery",
+        "Baloth Cage Trap", "Blasphemous Edict", "Bringer of the Black Dawn", "Bringer of the Blue Dawn",
+        "Bringer of the Green Dawn", "Bringer of the Red Dawn", "Bringer of the White Dawn", "Cobra Trap",
+        "Devastating Mastery", "Fervent Mastery", "Inferno Trap", "Ingenious Mastery", "Invigorate", "Land Grant",
+        "Lashknife", "Lavaball Trap", "Lethargy Trap", "Mindbreak Trap", "Needlebite Trap", "Nemesis Trap",
+        "Orim's Cure", "Permafrost Trap", "Pitfall Trap", "Ramosian Rally", "Ravenous Trap", "Refraction Trap",
+        "Reverent Silence", "Ricochet Trap", "Runeflare Trap", "Security Rhox", "Sephara, Sky's Blade",
+        "Sivvi's Valor", "Skyshroud Cutter", "Slingbow Trap", "Spinning Darkness", "Stalwart Valkyrie",
+        "Summoning Trap", "The Lady of Otaria", "Verdant Mastery", "Whiplash Trap", "Zahid, Djinn of the Lamp",
     ];
 
     private static IEnumerable<CardEntity> CardsThatPrintTheLine() =>
