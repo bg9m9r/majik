@@ -182,6 +182,7 @@ public abstract record ProtectionQuality
             case "sorceries": return new OfCardType(CardType.Sorcery);
             case "lands": return new OfCardType(CardType.Land);
             case "planeswalkers": return new OfCardType(CardType.Planeswalker);
+            case "kindreds": return new OfCardType(CardType.Kindred);
         }
         if (ManaValue.Match(q) is { Success: true } mv) return new ManaValueAtLeast(int.Parse(mv.Groups[1].Value));
         if (NonSubtypeCreatures.Match(q) is { Success: true } ns && TryParseSubtype(ns.Groups[1].Value, out var not))

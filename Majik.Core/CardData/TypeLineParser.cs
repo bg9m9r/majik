@@ -45,7 +45,7 @@ public static class TypeLineParser
             {
                 supertypes.Add(st);
             }
-            else if (Enum.TryParse<CardType>(token, ignoreCase: true, out var ct))
+            else if (CardTypeWords.TryParse(token, out var ct))
             {
                 types.Add(ct);
             }
