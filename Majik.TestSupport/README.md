@@ -50,6 +50,16 @@ A script passes priority, declares no attackers or blockers, orders triggers as
 listed and leaves mana to the engine unless something is queued. An unqueued
 target, X, mode or yes/no throws.
 
+`CastAsync`, `ActivateAsync` and `ActAsync` return false when the engine refused
+the action (a refused cast or activation leaves the stack as it was). A refused
+loyalty ability is dropped without a notice, so assert on the stack for those.
+
+Combat: queue `Script(p).QueueAttackers(plan)` and `Script(p).QueueBlockers(plan)`,
+then `RunTurnAsync(p)`; the declarations are turn-based actions, which
+`BeginStepAsync` does not take. If a test needs combat in the middle of a turn
+that the harness cannot express, extend `TestGame` (one way to do each thing);
+do not add a local helper that builds services.
+
 Create a `TestGame` in a synchronous method (a field initializer, the test class
 constructor, or the test itself). Its scope is put on that async flow; an `async`
 helper would not hand it back to its caller. One game per test; dispose it only
@@ -91,7 +101,10 @@ over the game's other services.
 - **Setting a card's zone by hand does nothing for a seated player.** In a game,
   the zone service makes the move, so `Zone = ZoneType.Battlefield` and
   `SetZone` are ignored for the battlefield, graveyard, exile and library. A test
-  that kept such a line can pass without testing anything. Remove every one.
+  that kept such a line can pass without testing anything. Remove every one,
+  and when a migrated test asserts that something did *not* happen, check that
+  the card is in the zone the test thinks it is in (`bg9m9r/majik#4665` makes
+  this a build error).
 - **`Zones.X.AddCard` is a real move** in a game: it announces, replaces and
   triggers. Use `Place` for a starting position.
 - **Order matters for what a card arrives with.** Set up transient state that

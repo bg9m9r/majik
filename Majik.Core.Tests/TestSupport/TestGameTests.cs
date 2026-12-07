@@ -246,4 +246,34 @@ public class TestGameTests
         ctx.Stack.Should().BeSameAs(game.Services.Stack);
         ctx.TurnState.Should().NotBeNull();
     }
+
+    [Fact]
+    public async Task Activate_GoesOnTheStack_AndReportsTrue()
+    {
+        var game = new TestGame();
+        var land = game.Place(game.Alice, new Land("L"));
+        var ability = new Majik.Core.Abilities.ActivatedAbility(land, game.Alice);
+        land.AddAbility(ability);
+
+        (await game.ActivateAsync(game.Alice, ability)).Should().BeTrue();
+
+        game.Services.Stack.Count.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Activate_TheGameRefuses_ReportsFalse()
+    {
+        // The activation dispatcher reverses a refused activation and tells
+        // the player (CR 732.1) without reporting it to the loop: the
+        // harness must still say it was refused, or a test asserting a
+        // refusal passes on a successful activation and the reverse.
+        var game = new TestGame();
+        var land = game.Place(game.Alice, new Land("L"));
+        var ability = new Majik.Core.Abilities.ActivatedAbility(land, game.Alice, canActivateCheck: () => false);
+        land.AddAbility(ability);
+
+        (await game.ActivateAsync(game.Alice, ability)).Should().BeFalse();
+
+        game.Services.Stack.IsEmpty.Should().BeTrue();
+    }
 }

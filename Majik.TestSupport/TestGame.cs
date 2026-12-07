@@ -181,11 +181,20 @@ public sealed class TestGame : IDisposable
     }
 
     /// <summary>Any other action with priority (a land play, a mana or loyalty
-    /// ability, a cast with an alternative cost).</summary>
+    /// ability, a cast with an alternative cost). False when the engine refused
+    /// it, as far as the engine says so: a refused loyalty ability is dropped
+    /// without a word, so assert on the stack for those.</summary>
     public async Task<bool> ActAsync(Player player, PriorityAction action)
     {
         using var scope = Game.EnterScope();
-        return await _driver.ActAsync(player, action);
+        var script = _scripts[player];
+        var reversals = script.ActionsReversed.Count;
+        var applied = await _driver.ActAsync(player, action);
+        // CR 732.1 — the activation dispatcher reverses a refused activation
+        // and tells the player, but does not report it to the loop: read the
+        // notice, or ActivateAsync would say true for a refused activation.
+        var told = ReferenceEquals(_agents[player], script) && script.ActionsReversed.Count > reversals;
+        return applied && !told;
     }
 
     private void QueueTargets(Player player, object[] targets)
