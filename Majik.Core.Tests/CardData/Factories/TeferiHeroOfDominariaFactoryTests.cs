@@ -136,6 +136,7 @@ public class TeferiHeroOfDominariaFactoryTests
         var triggers = new TriggerManager(new MajikStack(bus), bus);
 
         var teferi = TeferiHeroOfDominariaFactory.Create(_alice, triggers);
+        _alice.Zones.Battlefield.AddCard(teferi);
         var plus1 = teferi.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == +1);
 
         // Resolve the +1. The land choice is NOT supplied here — it is deferred
@@ -185,6 +186,7 @@ public class TeferiHeroOfDominariaFactoryTests
         var bus = new EventBus();
         var triggers = new TriggerManager(new MajikStack(bus), bus);
         var teferi = TeferiHeroOfDominariaFactory.Create(_alice, triggers);
+        _alice.Zones.Battlefield.AddCard(teferi);
         var plus1 = teferi.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == +1);
 
         plus1.PayLoyaltyCost();
@@ -225,6 +227,7 @@ public class TeferiHeroOfDominariaFactoryTests
         bears.SetZone(ZoneType.Battlefield); bears.SetController(_bob);
 
         var teferi = TeferiHeroOfDominariaFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(teferi);
         var minus3 = teferi.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -3);
 
         minus3.PayLoyaltyCost();
@@ -263,6 +266,7 @@ public class TeferiHeroOfDominariaFactoryTests
         var triggers = new TriggerManager(new MajikStack(bus), bus);
 
         var teferi = TeferiHeroOfDominariaFactory.Create(_alice, triggers);
+        _alice.Zones.Battlefield.AddCard(teferi);
 
         teferi.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -8)
             .CanActivate().Should().BeFalse("4 loyalty is not enough for −8");

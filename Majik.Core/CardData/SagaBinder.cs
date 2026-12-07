@@ -388,8 +388,6 @@ public static class SagaBinder
         // CR 714.4 — clear the Saga state first so the SBA can't sacrifice
         // the permanent we're about to exile + transform.
         perm.SagaState = null;
-        if (perm.MdfcState != null && !perm.MdfcState.IsBackFace)
-            perm.MdfcState.Transform();
 
         // Exile the Fable face.
         if (zones != null)
@@ -512,8 +510,6 @@ public static class SagaBinder
         // CR 714.4 — clear the Saga state first so the SBA can't sacrifice the
         // permanent we're about to exile + transform.
         perm.SagaState = null;
-        if (perm.MdfcState != null && !perm.MdfcState.IsBackFace)
-            perm.MdfcState.Transform();
 
         // Exile the Roku front face.
         if (zones != null)
@@ -695,8 +691,6 @@ public static class SagaBinder
         // CR 714.4 — clear the Saga state first so the SBA can't sacrifice the
         // permanent we're about to exile + transform.
         perm.SagaState = null;
-        if (perm.MdfcState != null && !perm.MdfcState.IsBackFace)
-            perm.MdfcState.Transform();
 
         // Exile the Restoration front face.
         if (zones != null)

@@ -293,7 +293,7 @@ public class JsonExileWithReturnTests : IDisposable
 
         // CR 122.1b — a planeswalker returns with an additional loyalty counter
         // on TOP of its starting loyalty (it re-enters fresh at 4, then +1 = 5).
-        pw.Counters.Count(CounterType.Loyalty).Should().Be(1,
+        pw.Counters.Count(CounterType.Loyalty).Should().Be(5,
             "the rider adds ONE loyalty counter; it is NOT a +1/+1 counter");
         pw.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0,
             "a planeswalker gets loyalty, never a +1/+1 counter");

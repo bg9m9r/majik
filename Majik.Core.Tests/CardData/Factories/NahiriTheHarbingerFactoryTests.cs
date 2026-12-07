@@ -91,6 +91,7 @@ public class NahiriTheHarbingerFactoryTests
         _bob.Zones.Battlefield.AddCard(ench); ench.SetZone(ZoneType.Battlefield);
 
         var nahiri = (Planeswalker)NamedCardFactory.Create("Nahiri, the Harbinger", _alice);
+        _alice.Zones.Battlefield.AddCard(nahiri);
         var minus2 = nahiri.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -2);
         minus2.PayLoyaltyCost();
         ContextResolve.ResolveWithChosenTarget(minus2, _alice, ench, _alice, _bob);
@@ -195,6 +196,7 @@ public class NahiriTheHarbingerFactoryTests
             _alice,
             targetResolver: () => new Permanent[] { enchantment },
             zoneService: null, triggers: null, eventBus: null, random: null);
+        _alice.Zones.Battlefield.AddCard(nahiri);
 
         nahiri.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -2).Activate();
 

@@ -135,6 +135,7 @@ public class KarnLiberatedTests
     {
         // Set loyalty up so -14 can legally activate (need ≥ 14).
         var karn = KarnLiberatedFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(karn);
         karn.AddLoyalty(8); // 6 → 14
 
         var ultimate = karn.Abilities.OfType<LoyaltyAbility>()
@@ -153,6 +154,7 @@ public class KarnLiberatedTests
         // game). The +4 effect no-ops because it can't read a player pool off
         // the context, but the loyalty change still applies (CR 606.3).
         var karn = KarnLiberatedFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(karn);
 
         // Give Bob a card in hand; the context-less body should leave it alone.
         var bobCard = new Card("Bob spell", "U") { Owner = _bob };

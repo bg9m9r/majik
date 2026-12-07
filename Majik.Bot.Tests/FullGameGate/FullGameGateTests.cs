@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using FluentAssertions;
+using Majik.Bot.Tests.Invariants;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -22,6 +23,12 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// main pushes list such entries on one rolling item (#4199,
 /// <see cref="GateAllowListPolicy"/>). The same rule holds for
 /// <see cref="NoChangeAllowList"/>.</para>
+///
+/// <para>#4465: every game is also checked against the invariants
+/// (<see cref="InvariantCatalog"/>), and <see cref="ChaosGames"/> are played
+/// with a <see cref="ChaosAgent"/> seat. Both are report-only: violations are
+/// listed against <see cref="InvariantAllowList"/> and nothing about them, nor
+/// any fault of a chaos game, fails the gate yet.</para>
 /// </summary>
 [Trait("Category", "FullGameGate")]
 [Collection(HandlerHookCollection.Name)]
@@ -66,6 +73,52 @@ public class FullGameGateTests
     {
         var archetypes = Majik.Bot.Decks.BotDeckCatalog.Archetypes.OrderBy(a => a, StringComparer.Ordinal).ToList();
         return (from a in archetypes from b in archetypes from s in Seeds select new GateGame(a, b, s)).ToList();
+    }
+
+    /// <summary>Each archetype once as the chaos seat on each side, against the
+    /// next one: 50 games, seeded like every other.</summary>
+    public static IReadOnlyList<GateGame> ChaosGames()
+    {
+        var archetypes = Majik.Bot.Decks.BotDeckCatalog.Archetypes.OrderBy(a => a, StringComparer.Ordinal).ToList();
+        return archetypes.SelectMany((a, i) => new[]
+        {
+            new GateGame(a, archetypes[(i + 1) % archetypes.Count], 0, "A"),
+            new GateGame(archetypes[(i + 1) % archetypes.Count], a, 1, "B"),
+        }).ToList();
+    }
+
+    private async Task<(IReadOnlyList<GateGameResult> Results, TimeSpan Wall)> RunChaosGamesAsync()
+    {
+        var results = new ConcurrentBag<GateGameResult>();
+        var wall = Stopwatch.StartNew();
+        using (FullGameGateRunner.CaptureHandlerFaults())
+        {
+            await Parallel.ForEachAsync(ChaosGames(),
+                new ParallelOptions { MaxDegreeOfParallelism = Shards },
+                async (game, _) => results.Add(await FullGameGateRunner.RunAsync(game, MaxTurns, GameTimeout)));
+        }
+        return (results.ToList(), wall.Elapsed);
+    }
+
+    /// <summary>#4465 — report-only: never fails the gate.</summary>
+    private void ReportInvariants(IReadOnlyCollection<GateGameResult> botGames,
+        IReadOnlyList<GateGameResult> chaosGames, TimeSpan chaosWall)
+    {
+        _out.WriteLine($"GATE chaos games={chaosGames.Count} wall={chaosWall.TotalSeconds:F1}s " +
+                       $"finished={chaosGames.Count(r => r.Winner != "none")}");
+        foreach (var g in chaosGames.SelectMany(r => r.Signatures.Select(s => (r.Game, s.Key, s.Value)))
+                     .GroupBy(x => x.Key).OrderBy(g => g.Key, StringComparer.Ordinal))
+        {
+            var eg = g.OrderBy(x => x.Game.ToString(), StringComparer.Ordinal).First();
+            _out.WriteLine($"GATE chaos sig (report-only) {g.Count()}x {g.Key}  e.g. {eg.Game} ({eg.Value})");
+        }
+        var all = botGames.Concat(chaosGames).ToList();
+        foreach (var line in InvariantReport.Lines(all, "GATE ")) _out.WriteLine(line);
+        var notes = InvariantReport.AllowListNotes(all);
+        _out.WriteLine($"GATE invariant allow-list entries={InvariantAllowList.Gate.Count} notes={notes.Count} (report-only)");
+        InvariantReport.Publish(notes,
+            Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY"),
+            Environment.GetEnvironmentVariable(GateAllowListPolicy.WarningsFileVariable));
     }
 
     [Fact]
@@ -144,6 +197,10 @@ public class FullGameGateTests
         var crossReads = Majik.Core.Abilities.TriggeredAbility.CrossTargetReads.Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
         foreach (var x in crossReads) _out.WriteLine($"GATE cross-target read {x}");
         crossReads.Should().BeEmpty("a resolving trigger reads only its own targets (CR 608.2b)");
+
+        // After the checks above, so a chaos game can fail none of them.
+        var (chaos, chaosWall) = await RunChaosGamesAsync();
+        ReportInvariants(results, chaos, chaosWall);
 
         // #4199: NEW fails everywhere; GONE fails in a local or verifier run
         // (strict) and, in CI, warns while its item is open (GateAllowListPolicy).

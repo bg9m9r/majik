@@ -278,9 +278,11 @@ public static class StateSnapshotter
         var colorSet = colors.ToHashSet();
         var supertypes = layered?.Supertypes.AsEnumerable() ?? card.Supertypes;
         var subtypes = layered?.Subtypes.AsEnumerable() ?? card.Subtypes;
+        // A creature-front card transformed into a planeswalker carries its
+        // loyalty too (CR 306.5b, 712.8e).
         int? loyalty = card is Planeswalker pw
             ? (card.Zone == ZoneType.Battlefield ? pw.Loyalty : pw.StartingLoyalty)
-            : null;
+            : card is Permanent { Zone: ZoneType.Battlefield } walker ? walker.GetEffectiveLoyalty() : null;
         return new Characteristics(
             ColorOrder.Where(colorSet.Contains).Select(c => c.ToString()).ToList(),
             supertypes.Select(s => s.ToString()).ToList(),
@@ -379,8 +381,12 @@ public static class StateSnapshotter
 
         if (card is Creature c)
         {
-            power = c.Power;
-            toughness = c.Toughness;
+            // Not a creature on its back face (a planeswalker, CR 712.8e): no P/T.
+            if (c.UpBackFace is not { IsCreature: false })
+            {
+                power = c.Power;
+                toughness = c.Toughness;
+            }
         }
         // CR 613.1c / 613.7b — an animated land / manland is NOT a Creature
         // runtime instance (it stays a Land/Artifact), so the branch above
@@ -444,13 +450,9 @@ public static class StateSnapshotter
     {
         var all = perm.Counters.All;
 
-        // CR 306.5b — a planeswalker's loyalty lives in a dedicated field
-        // (Planeswalker.Loyalty / Permanent.GetEffectiveLoyalty), NOT in the
-        // generic Counters collection. The portal renders a "Loyalty" pip from
-        // this counters map, so project the effective loyalty into it under the
-        // "Loyalty" key. Positive loyalty only (a 0-loyalty walker is about to
-        // die to the SBA; a negative value is impossible). This is purely a
-        // client surface — the authoritative loyalty stays on the field.
+        // CR 306.5c — loyalty is the loyalty counters, so it is already in the
+        // bag; the effective loyalty is written under the "Loyalty" key too so
+        // the client's pip reads one value for every planeswalker shape.
         var effectiveLoyalty = perm.IsEffectivePlaneswalker()
             ? perm.GetEffectiveLoyalty()
             : null;
