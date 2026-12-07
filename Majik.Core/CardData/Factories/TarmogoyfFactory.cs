@@ -66,8 +66,8 @@ public static class TarmogoyfFactory
 
     /// <summary>
     /// Compute the distinct <see cref="CardType"/> count across the
-    /// supplied graveyard cards. Pure helper exposed for tests; mirrors
-    /// the closure baked into the live <see cref="CdaPowerToughnessEffect"/>.
+    /// supplied graveyard cards: the count behind this card's ability and
+    /// behind delirium.
     /// </summary>
     public static int CountDistinctCardTypes(IEnumerable<ICard> graveyardCards)
     {

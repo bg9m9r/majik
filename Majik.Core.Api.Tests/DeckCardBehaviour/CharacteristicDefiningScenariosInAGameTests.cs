@@ -21,6 +21,27 @@ public sealed class CharacteristicDefiningScenariosInAGameTests
     private static ICard Token(LiveTable t, string name) =>
         t.Alice.Zones.Battlefield.GetCards().Single(c => c.Name == name && c is Permanent { IsToken: true });
 
+    /// <summary>The issue's repro: a Kindred instant is two card types (CR 205.2a).</summary>
+    [Fact]
+    public async Task Tarmogoyf_IsTwoThree_AfterATarfire()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Tarmogoyf", "Tarfire"], Battlefield: ["Forest", "Wastes", "Mountain", "Mountain"],
+                Library: ["Wastes", "Wastes"]),
+            new Seat());
+        var goyf = t.In(t.Alice, ZoneType.Hand, "Tarmogoyf");
+        var tarfire = t.In(t.Alice, ZoneType.Hand, "Tarfire");
+        var seen = new List<(int, int)?>();
+
+        await t.RunAsync(t.InMain(
+            () => LiveTable.Cast(goyf),
+            () => { seen.Add(Shown(t, goyf)); return LiveTable.Cast(tarfire); },
+            () => { seen.Add(Shown(t, goyf)); return null; }));
+
+        seen.Should().Equal((0, 1), (2, 3));
+        t.Problems.Should().BeEmpty();
+    }
+
     [Fact]
     public async Task Tarmogoyf_CountsCardTypesInBothGraveyards_AsTheGameGoes()
     {
