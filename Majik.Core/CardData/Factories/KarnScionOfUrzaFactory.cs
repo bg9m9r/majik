@@ -40,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///   The token is additively flagged with <see cref="CardType.Artifact"/>
 ///   so HasType-based lookups match both Creature + Artifact (CR 301.1 /
 ///   302.1 — same multi-type pattern as Wurmcoil Engine's Phyrexian Wurm
-///   tokens and Esika's Chariot's vehicle shell). "This token gets +1/+1
+///   tokens). "This token gets +1/+1
 ///   for each artifact you control" is the token's own ability
 ///   (<see cref="PowerToughnessModifier"/>, layer 7c, CR 613.4c, #4476):
 ///   "you" is its current controller, a base-P/T set keeps it, losing all

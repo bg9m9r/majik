@@ -26,11 +26,8 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implemented (v1)
 ///
-/// - Shell: <see cref="Creature"/> with <see cref="CardType.Artifact"/>
-///   additively stamped (CR 301.1 / 302.1 — Artifact Vehicle multi-type
-///   pattern; mirrors <see cref="EsikasChariotFactory"/> /
-///   <see cref="SmugglersCopterFactory"/>). Base P/T is the printed 0/4
-///   (Bankbuster's crewed body).
+/// - An artifact — Vehicle, not a creature until crewed (CR 301.7); its
+///   printed 4/4 applies while it is one.
 /// - <b>ETB — three charge counters</b> (CR 121 / CR 122 — counters; the
 ///   "enters with" phrasing is a CR 614.1d-style ETB replacement in
 ///   official rules, but Bankbuster never interacts with the

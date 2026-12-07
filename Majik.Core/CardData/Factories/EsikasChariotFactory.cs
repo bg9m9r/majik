@@ -20,10 +20,8 @@ namespace Majik.Core.CardData.Factories;
 ///   "Crew 4."
 ///
 /// ## Implemented (v1)
-/// - Shell: <see cref="Creature"/> with <see cref="CardType.Artifact"/>
-///   additively stamped (CR 301.1 / 302.1 — the "Artifact Vehicle"
-///   multi-type pattern; vehicles are modelled as Creature shells with
-///   <c>BasePower</c>/<c>BaseToughness</c> = 4/4).
+/// - An artifact that is not a creature until crewed (CR 301.7); its printed
+///   4/4 applies while it is one.
 ///   Legendary supertype + Vehicle subtype attached.
 /// - <b>ETB trigger</b> (CR 603.1 / 603.6a): "When Esika's Chariot enters,
 ///   create two 2/2 green Cat creature tokens." Wired via
@@ -63,11 +61,6 @@ namespace Majik.Core.CardData.Factories;
 ///   targeted token's characteristics change later (counters, lord
 ///   anthems), the copy does NOT track them — aligns with existing
 ///   <see cref="Majik.Core.Effects.CopyEffect"/> v1 lossiness.
-/// - <b>Vehicle-as-non-creature off the battlefield</b>: the shell is a
-///   <see cref="Creature"/>, so non-battlefield zone inspections see a
-///   "creature card" type that the printed face doesn't have until
-///   crewed. This is the same v1 simplification used by every other
-///   Vehicle modelled today (bg9m9r/majik#4056).
 /// </summary>
 [CardName("Esika's Chariot")]
 public static class EsikasChariotFactory

@@ -22,7 +22,7 @@ namespace Majik.Core.CardData.Factories;
 ///    Crew 4"
 ///
 /// ## Shape source
-/// Card identity (name, {2}{G}, */4, Artifact + Creature shell, Vehicle
+/// Card identity (name, {2}{G}, */4, Artifact, Vehicle
 /// subtype) is loaded from <c>Majik.Core/CardData/Cards/lumbering-worldwagon.json</c>
 /// via <see cref="CardDefinitionLoader.FromEmbeddedResource"/> and built
 /// through <see cref="CardDefinitionFactory"/> — the same JSON-driven Vehicle
@@ -32,11 +32,9 @@ namespace Majik.Core.CardData.Factories;
 /// effect).
 ///
 /// ## Implemented (v1)
-/// - <b>Artifact — Vehicle */4 at {2}{G}.</b> The Vehicle shell is a
-///   <see cref="Creature"/> with <see cref="CardType.Artifact"/> stamped
-///   (CR 301.1 / 302.1 — the "Artifact Vehicle" multi-type pattern; the
-///   printed power is <c>*</c>, seeded 0 per CR 208.2c and overwritten by the
-///   Layer-7a CDA, toughness is the fixed printed 4). Crew 4
+/// - <b>Artifact — Vehicle */4 at {2}{G}.</b> An artifact that is not a
+///   creature until crewed (CR 301.7). The printed power is <c>*</c> (CR 208.2c,
+///   defined by the Layer-7a CDA); toughness is the fixed printed 4. Crew 4
 ///   (<see cref="CrewCost"/>) is the
 ///   activated ability <see cref="Majik.Core.Keywords.CrewAndSaddle"/> adds
 ///   from the printed keyword line (<c>KeywordBinder</c>).
@@ -51,8 +49,6 @@ namespace Majik.Core.CardData.Factories;
 ///   the pick) — consistent with the tutor factory family.
 /// - Tutored basic moves Library → Battlefield without a reveal event — same
 ///   gap as every tutor factory.
-/// - Vehicle-as-non-creature off the battlefield: the shell is a
-///   <see cref="Creature"/>, the standard v1 Vehicle simplification.
 /// </summary>
 [CardName("Lumbering Worldwagon")]
 public static class LumberingWorldwagonFactory

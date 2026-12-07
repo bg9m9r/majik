@@ -22,11 +22,8 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implementation
 ///
-/// - Shell follows the Vehicle MVP convention (mirrors
-///   <see cref="EsikasChariotFactory"/> / <see cref="SmugglersCopterFactory"/>):
-///   a <see cref="Creature"/> with <see cref="CardType.Artifact"/>
-///   additively stamped (CR 301.1 / 302.1). Base P/T 4/4. Legendary supertype
-///   + Vehicle subtype.
+/// - A legendary artifact — Vehicle, not a creature until crewed (CR 301.7);
+///   its printed 4/4 applies while it is one.
 /// - <b>Flying</b> (CR 702.9) and <b>Vigilance</b> (CR 702.20): both
 ///   surfaced as <see cref="KeywordAbility"/> markers; combat code
 ///   consumes them via <see cref="Majik.Core.Combat.CombatAbilities"/>.

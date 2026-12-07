@@ -24,12 +24,8 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implementation
 ///
-/// - Shell follows the Vehicle MVP convention (mirrors
-///   <see cref="EsikasChariotFactory"/> / <see cref="SmugglersCopterFactory"/>):
-///   a <see cref="Creature"/> with <see cref="CardType.Artifact"/> additively
-///   stamped (CR 301.1 / 302.1 — the "Artifact Vehicle" multi-type pattern).
-///   Base P/T 3/4.
-///   Not legendary (the printed face has no Legendary supertype).
+/// - An artifact — Vehicle, not a creature until crewed (CR 301.7); its
+///   printed 3/4 applies while it is one. Not legendary.
 /// - <b>Attack-explore trigger</b> (CR 508.1f, CR 603.1, CR 701.40):
 ///   "Whenever this Vehicle attacks, target creature that crewed it this
 ///   turn explores." Wired via <see cref="Triggers.OnAttackSelf"/>; the

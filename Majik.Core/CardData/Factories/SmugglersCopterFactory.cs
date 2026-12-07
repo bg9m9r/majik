@@ -22,12 +22,8 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implementation
 ///
-/// - Shell follows the Vehicle MVP convention (mirrors
-///   <see cref="EsikasChariotFactory"/>): a <see cref="Creature"/> with
-///   <see cref="CardType.Artifact"/> additively stamped (CR 301.1 / 302.1).
-///   Base P/T 3/3.
-///   No Legendary supertype (Smuggler's Copter is not legendary on its
-///   printed face — only the "Vehicle" subtype + Artifact supertype apply).
+/// - An artifact — Vehicle, not a creature until crewed (CR 301.7); its
+///   printed 3/3 applies while it is one. Not legendary.
 /// - <b>Flying</b> (CR 702.9): <see cref="KeywordAbility"/> marker consumed
 ///   by <see cref="CombatAbilities.HasFlying"/>.
 /// - <b>Attack-or-block loot trigger</b> (CR 508.1f, CR 509.1g, CR 603.1):
