@@ -185,10 +185,7 @@ public class PromptLibraryViewTests
         using var _ = facade.SubscribePrompts(prompts.Add);
 
         // Manually trigger a library-search prompt on Alice's agent.
-        var aliceAgent = (RemoteAgent)typeof(GameFacade)
-            .GetField("_aliceAgent",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(facade)!;
+        var aliceAgent = facade.AliceAgent();
 
         var candidates = library.Take(3).ToList<ICard>();
         var task = aliceAgent.ChooseLibraryPickAsync(ctx: null, candidates, "land card");
