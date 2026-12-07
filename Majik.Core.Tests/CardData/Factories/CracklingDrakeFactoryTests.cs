@@ -1,3 +1,4 @@
+using Majik.Core.Tests.Helpers;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -181,7 +182,7 @@ public class CracklingDrakeFactoryTests
 
     private Creature WireDrake(Player owner)
     {
-        var drake = CracklingDrakeFactory.Create(owner, _effects, _bus);
+        var drake = CracklingDrakeFactory.Create(owner).InGame(_effects);
         drake.ActiveEffects = _effects;
         return drake;
     }

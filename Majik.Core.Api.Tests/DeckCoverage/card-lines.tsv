@@ -18,7 +18,7 @@ Agna Qel'a	3	Activated	present	activated: resolved and changed the game	{2}{U}, 
 Ajani, Nacatl Pariah	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
 All Is Dust	1	SpellText	judged by the cast	spell text: judged by the cast	Each player sacrifices all permanents they control that are one or more colors.
 Allosaurus Rider	1	CastCost	absent	this alternative cost is never offered to a player seat	You may exile two green cards from your hand rather than pay this spell's mana cost.
-Allosaurus Rider	2	Static	cannot tell	the permanent never reached the battlefield	Allosaurus Rider's power and toughness are each equal to 1 plus the number of lands you control.
+Allosaurus Rider	2	Static	present	applied (23/23)	Allosaurus Rider's power and toughness are each equal to 1 plus the number of lands you control.
 Ancient Stirrings	1	SpellText	judged by the cast	spell text: judged by the cast	Look at the top five cards of your library. You may reveal a colorless card from among them and put it into your hand. Then put the rest on the bottom of your library in any order.
 Anger of the Gods	1	SpellText	judged by the cast	spell text: judged by the cast	Anger of the Gods deals 3 damage to each creature. If a creature dealt damage this way would die this turn, exile it instead.
 Arcbound Ravager	1	Activated	present	activated: resolved and changed the game	Sacrifice an artifact: Put a +1/+1 counter on this creature.
@@ -392,8 +392,8 @@ Necrodominance	3	Static	present	static ability or continuous effect	Your maximum
 Necrodominance	4	Static	cannot tell	no object of its shape; left over: 1 unmatched activated, 3 event handlers	If a card or token would be put into your graveyard from anywhere, exile it instead.
 Neoform	1	CastCost	present	paid as it was cast	As an additional cost to cast this spell, sacrifice a creature.
 Neoform	2	SpellText	judged by the cast	spell text: judged by the cast	Search your library for a creature card with mana value equal to 1 plus the sacrificed creature's mana value, put that card onto the battlefield with an additional +1/+1 counter on it, then shuffle.
-Nishoba Brawler	1	Keyword:Trample	present	keyword enforced by combat	Trample
-Nishoba Brawler	2	Static	cannot tell	the permanent never reached the battlefield	Domain — Nishoba Brawler's power is equal to the number of basic land types among lands you control.
+Nishoba Brawler	1	Keyword:Trample	present	on the creature in play	Trample
+Nishoba Brawler	2	Static	present	applied (5/3)	Domain — Nishoba Brawler's power is equal to the number of basic land types among lands you control.
 Nourishing Shoal	1	CastCost	absent	this alternative cost is never offered to a player seat	You may exile a green card with mana value X from your hand rather than pay this spell's mana cost.
 Nourishing Shoal	2	SpellText	judged by the cast	spell text: judged by the cast	You gain X life.
 Ocelot Pride	1	Keyword:First strike	present	on the creature in play	First strike, lifelink

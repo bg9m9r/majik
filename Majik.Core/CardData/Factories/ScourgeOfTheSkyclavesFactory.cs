@@ -32,20 +32,10 @@ namespace Majik.Core.CardData.Factories;
 /// the seed; the Layer 7a CDA overwrites it on every Compute.
 ///
 /// ## Implemented (v1)
-/// - <b>CDA power/toughness (CR 604.3 / 613.2 Layer 7a)</b>:
-///   "Scourge's power and toughness are each equal to 20 minus the highest
-///   life total among players." Modeled with the established
-///   <see cref="CdaPowerToughnessEffect"/> primitive (shared with
-///   <see cref="DeathsShadowFactory"/> / Tarmogoyf, PR #173). The Death's
-///   Shadow shape, but the life lookup spans EVERY player rather than just
-///   the controller — the highest life among them feeds <c>20 - highest</c>.
-///   Clamped to <c>[0, 20]</c>: highest life ≥ 20 floors to 0 (the
-///   0-toughness SBA — CR 704.5f — kills it in real play unless something
-///   else lifts P/T), and the printed 20 cap covers the all-players-at-or-
-///   below-0 edge. The all-players list arrives via
-///   <paramref name="allPlayersResolver"/> (same shape as
-///   <see cref="AshiokDreamRenderFactory"/>). ETB/LTB register/unregister
-///   the CDA off <see cref="CardMovedEvent"/>, mirroring Death's Shadow.
+/// CR 604.3 — the characteristic-defining ability is the card's own
+/// (<see cref="CharacteristicPowerToughness"/>), declared in <c>Create</c>: it
+/// works in every zone, and on the battlefield applies in layer 7a
+/// (CR 613.4a).
 ///
 /// - <b>Kicker (CR 702.33)</b>: shipped as a real
 ///   <see cref="KickerAdditionalCost"/> via <see cref="BuildAdditionalCost"/>
@@ -54,18 +44,6 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Card.WasKicked"/> = true. Registered in
 ///   <see cref="Players.Agents.KickerAltCostProbe.DefaultLookup"/> so the
 ///   bot's kicker probe recognises Scourge as a {4}{B}-kicker card.
-///
-/// - <b>Cast trigger (CR 603.3 / 603.4 / 702.33b)</b>:
-///   "When you cast this spell, if it was kicked, each player loses half
-///   their life, rounded up." A cast trigger (CR 603.3) keyed on
-///   <see cref="SpellCastEvent"/> for this card — same shape as Cascade
-///   (<see cref="ArdentPleaFactory"/>), <c>ActiveZones = { Stack }</c> so it
-///   is live while Scourge is on the stack as a spell. The "if it was
-///   kicked" rider is an intervening-if (CR 603.4) on
-///   <see cref="Card.WasKicked"/>: not-kicked → the trigger never goes on the
-///   stack. On resolution every player (CR 102.1 / "each player") loses half
-///   their current life rounded up (CR 119.3; ceil(life / 2)). All players
-///   are read from <paramref name="allPlayersResolver"/>.
 ///
 /// ## Notes
 /// - "Half their life, rounded up" is computed against each player's life AT
@@ -85,78 +63,11 @@ public static class ScourgeOfTheSkyclavesFactory
     /// <summary>CR 613.2 — the CDA subtracts the highest life from 20.</summary>
     public const int CdaBase = 20;
 
-    /// <summary>
-    /// Construct Scourge with no live wiring. Both abilities (the cast
-    /// trigger and a shape-only CDA marker) are attached for inspection; the
-    /// bodies no-op cleanly without resolvers / services. This is the
-    /// overload <see cref="NamedCardFactory"/> dispatches to.
-    /// </summary>
-    public static Creature Create(Player owner) =>
-        Create(owner, allPlayersResolver: null, effects: null, eventBus: null, triggers: null);
-
-    /// <summary>
-    /// Effects-aware overload matched by the source generator's production
-    /// instance-swap route (<c>NamedCardFactory.Create(name, owner, effects)</c>).
-    /// This is the ONLY overload the live <c>GameFacade</c> routed build calls —
-    /// it threads no per-factory resolver — so the CDA's "highest life total
-    /// among players" lookup (CR 604.3 / 613.2 Layer 7a) must read all players
-    /// from the live game graph, not a closure captured at factory-build time.
-    ///
-    /// <para>CR 102.1 — "among players" spans EVERY player. The live roster comes
-    /// from <see cref="ContinuousEffectsService.PlayersProvider"/> (wired by the
-    /// game graph), and the CDA-lifecycle event bus from
-    /// <see cref="ContinuousEffectsService.EventBus"/> so ETB/LTB register/
-    /// unregister and life-total changes re-evaluate the P/T. When the roster is
-    /// wired the CDA becomes correct in a real match; when it is not (pure
-    /// card-shape construction with a bare service) the CDA seeds the printed 20
-    /// (no life to subtract) — the same safe fallback as the captured-resolver-
-    /// null path.</para>
-    ///
-    /// <para>The live <see cref="TriggerManager"/> still requires the 5-arg
-    /// overload (no per-game trigger-manager registry exists to recover it from
-    /// the service) — the each-player half-life-loss cast TRIGGER body already
-    /// reads its players off the resolution context regardless. Mirrors
-    /// <see cref="KatakiWarsWageFactory"/>'s 2-arg effects-aware overload.</para>
-    /// </summary>
-    public static Creature Create(Player owner, ContinuousEffectsService? effects) =>
-        Create(
-            owner,
-            allPlayersResolver: effects?.PlayersProvider is { } roster
-                ? () => roster()?.ToList() ?? (IReadOnlyList<Player>)Array.Empty<Player>()
-                : null,
-            effects: effects,
-            eventBus: effects?.EventBus,
-            triggers: null);
-
-    /// <summary>
-    /// Construct Scourge with optional runtime services.
-    /// </summary>
-    /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="allPlayersResolver">Returns the full player list at
-    /// evaluation time. The cast trigger no longer uses this — it reads each
-    /// player from the live resolution context (<c>ctx.Game.AllPlayers</c>) so
-    /// the half-life loss is correct on prod. This resolver feeds ONLY the
-    /// CDA's "highest life among players" lookup, which runs in the
-    /// continuous-effects layer (no resolution context available there). On the
-    /// production routed build the 2-arg
-    /// <see cref="Create(Player, ContinuousEffectsService)"/> overload derives
-    /// this resolver from <see cref="ContinuousEffectsService.PlayersProvider"/>
-    /// (wired by the game graph), so the CDA reads all players live without a
-    /// captured resolver. Null here → the CDA seeds the printed 20 (a safe
-    /// fallback for shape-only construction).</param>
-    /// <param name="effects">Continuous-effects service the CDA registers
-    /// against on ETB. Pass null for shape-only P/T.</param>
-    /// <param name="eventBus">Event bus for ETB/LTB CDA tracking. May be
-    /// null — the CDA's battlefield gate covers correctness.</param>
-    /// <param name="triggers">TriggerManager — when supplied the cast
-    /// trigger is registered so a matching <see cref="SpellCastEvent"/> lands
-    /// it on the stack automatically.</param>
+    /// <summary>Build the card, with its characteristic-defining ability. The
+    /// triggered abilities register with the supplied services when given.</summary>
     public static Creature Create(
         Player owner,
-        Func<IReadOnlyList<Player>>? allPlayersResolver,
-        ContinuousEffectsService? effects,
-        IEventBus? eventBus,
-        TriggerManager? triggers)
+        TriggerManager? triggers = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -165,17 +76,9 @@ public static class ScourgeOfTheSkyclavesFactory
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
 
-        // ----------------------------------------------------------------
-        // CDA power/toughness — CR 604.3 / 613.2 Layer 7a.
-        //   "Scourge's power and toughness are each equal to 20 minus the
-        //    highest life total among players."
-        // Death's Shadow shape, but the life lookup spans every player.
-        // ----------------------------------------------------------------
-        if (effects != null)
-        {
-            var lifecycle = new ScourgeCdaLifecycle(card, allPlayersResolver, effects, eventBus);
-            lifecycle.Attach();
-        }
+        // CR 604.3 — characteristic-defining ability: the card's own, in every zone.
+        card.DefinePowerToughness(CharacteristicPowerToughness.Each(
+            ctx => ComputePT(ctx.Players.Select(p => p.LifeTotal).ToList())));
 
         // ----------------------------------------------------------------
         // Cast trigger — CR 603.3 / 603.4 / 702.33b.
@@ -270,80 +173,4 @@ public static class ScourgeOfTheSkyclavesFactory
         return (life + 1) / 2;
     }
 
-    /// <summary>
-    /// ETB/LTB lifecycle binder for Scourge's CDA. Subscribes to
-    /// <see cref="CardMovedEvent"/>; registers a
-    /// <see cref="CdaPowerToughnessEffect"/> when Scourge enters the
-    /// battlefield, unregisters when it leaves. Mirrors Death's Shadow's
-    /// lifecycle binder, but the P/T evaluator reads the highest life among
-    /// ALL players via the supplied resolver.
-    /// </summary>
-    private sealed class ScourgeCdaLifecycle
-    {
-        private readonly Creature _source;
-        private readonly Func<IReadOnlyList<Player>>? _allPlayersResolver;
-        private readonly ContinuousEffectsService _effects;
-        private readonly IEventBus? _eventBus;
-        private readonly Action<CardMovedEvent> _handler;
-        private CdaPowerToughnessEffect? _registered;
-        private bool _attached;
-
-        public ScourgeCdaLifecycle(
-            Creature source,
-            Func<IReadOnlyList<Player>>? allPlayersResolver,
-            ContinuousEffectsService effects,
-            IEventBus? eventBus)
-        {
-            _source = source;
-            _allPlayersResolver = allPlayersResolver;
-            _effects = effects;
-            _eventBus = eventBus;
-            _handler = OnEvent;
-        }
-
-        public void Attach()
-        {
-            if (_attached) return;
-            _attached = true;
-            _eventBus?.Subscribe(_handler);
-            Sync();
-        }
-
-        private void OnEvent(CardMovedEvent e)
-        {
-            var moved = e;
-            if (!ReferenceEquals(moved.Card, _source)) return;
-            Sync();
-        }
-
-        private int Evaluate()
-        {
-            var players = _allPlayersResolver?.Invoke();
-            if (players == null || players.Count == 0)
-            {
-                return ScourgeOfTheSkyclavesFactory.ComputePT(Array.Empty<int>());
-            }
-
-            var lives = players.Where(p => p != null).Select(p => p.LifeTotal).ToList();
-            return ScourgeOfTheSkyclavesFactory.ComputePT(lives);
-        }
-
-        private void Sync()
-        {
-            var shouldBeActive = _source.Zone == ZoneType.Battlefield;
-            if (shouldBeActive && _registered == null)
-            {
-                _registered = new CdaPowerToughnessEffect(
-                    _source,
-                    powerOf: _ => Evaluate(),
-                    toughnessOf: _ => Evaluate());
-                _effects.Register(_registered);
-            }
-            else if (!shouldBeActive && _registered != null)
-            {
-                _effects.Unregister(_registered);
-                _registered = null;
-            }
-        }
-    }
 }

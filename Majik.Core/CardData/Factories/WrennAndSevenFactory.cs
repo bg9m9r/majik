@@ -40,14 +40,9 @@ namespace Majik.Core.CardData.Factories;
 ///   don't yet declare interactive choices).
 /// - <b>−3</b>: creates a green Treefolk creature token with reach
 ///   (<see cref="TokenFactory.CreateOnBattlefield"/>) whose power and
-///   toughness are each "equal to the number of lands you control" — a
-///   characteristic-defining ability (CR 604.3 / 613.2 Layer 7a) wired via
-///   <see cref="CdaPowerToughnessEffect"/> when a
-///   <see cref="ContinuousEffectsService"/> is supplied (token-with-CDA
-///   precedent: <see cref="AdelineResplendentCatharFactory"/>). The
-///   evaluator counts <see cref="CardType.Land"/> cards on the controller's
-///   battlefield, read fresh on every Compute so it tracks lands entering /
-///   leaving live.
+///   toughness are each "equal to the number of lands you control" — the
+///   token's own characteristic-defining ability (CR 604.3,
+///   <see cref="CharacteristicPowerToughness"/>).
 /// - <b>−8 ultimate</b>: returns all permanent cards (CR 110.4a — artifact /
 ///   creature / enchantment / land / planeswalker / battle cards) from the
 ///   controller's graveyard to hand, then mints an emblem in the
@@ -63,13 +58,6 @@ namespace Majik.Core.CardData.Factories;
 ///   of the game, so the −8 sets
 ///   <see cref="Player.RemoveMaximumHandSizeForRestOfGame"/> (CR 402.2) and
 ///   mints the emblem, with no live ability of its own, for log / UI.
-/// - <b>Shape-path −3 token CDA</b>: the single-argument
-///   <see cref="Create(Player)"/> path mints the token but, with no
-///   <see cref="ContinuousEffectsService"/>, the CDA P/T is not registered;
-///   the token keeps its seeded 0/0 until a real game's effects service is
-///   wired. Use <see cref="Create(Player, ContinuousEffectsService, IEventBus?, Func{IEnumerable{ICard}})"/>
-///   for the live CDA (same overload posture as
-///   <see cref="AdelineResplendentCatharFactory"/>).
 /// </summary>
 [CardName("Wrenn and Seven")]
 public static class WrennAndSevenFactory
@@ -82,41 +70,8 @@ public static class WrennAndSevenFactory
     public const string TokenName = "Treefolk";
     public const string Reach = "Reach";
 
-    /// <summary>
-    /// Construct Wrenn and Seven with no live runtime wiring (the
-    /// dispatcher / shape path — the overload <see cref="NamedCardFactory"/>
-    /// dispatches to). The +1 / 0 / −8 operate on the controller's zones
-    /// directly; the −3 mints the token but its CDA P/T is not registered
-    /// (no effects service). Use the service overload for the live CDA.
-    /// </summary>
-    public static Planeswalker Create(Player owner) =>
-        Create(owner, effects: null, eventBus: null, landsYouControlSource: null);
-
-    /// <summary>
-    /// Construct Wrenn and Seven with optional runtime services. When
-    /// <paramref name="effects"/> and <paramref name="landsYouControlSource"/>
-    /// are supplied, the −3 token's characteristic-defining P/T (CR 604.3 /
-    /// 613.2 Layer 7a) registers against the continuous-effects service so it
-    /// reads "the number of lands you control" live.
-    /// </summary>
-    /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="effects">Continuous-effects service the −3 token's CDA
-    /// (<see cref="CdaPowerToughnessEffect"/>) registers against. May be null —
-    /// the token then keeps its seeded base P/T.</param>
-    /// <param name="eventBus">Event bus for the token CDA's ETB/LTB lifecycle
-    /// (<see cref="CardMovedEvent"/>). May be null — the CDA's battlefield gate
-    /// still covers correctness, but no explicit unregister fires when the
-    /// token leaves.</param>
-    /// <param name="landsYouControlSource">Closure returning the cards to count
-    /// for "lands you control" — typically
-    /// <c>() =&gt; controller.Zones.Battlefield.GetCards()</c>. The CDA filters
-    /// to <see cref="CardType.Land"/>. Read fresh on every Compute. May be null
-    /// (token CDA not wired).</param>
-    public static Planeswalker Create(
-        Player owner,
-        ContinuousEffectsService? effects,
-        IEventBus? eventBus,
-        Func<IEnumerable<ICard>>? landsYouControlSource)
+    /// <summary>Build the card with its four loyalty abilities.</summary>
+    public static Planeswalker Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -193,33 +148,25 @@ public static class WrennAndSevenFactory
         // −3: Create a green Treefolk creature token with reach and "This
         //     token's power and toughness are each equal to the number of
         //     lands you control."
-        // CR 111.4 — token characteristics. CR 604.3 / 613.2 Layer 7a — the
-        // CDA P/T is wired via CdaPowerToughnessEffect when an effects
-        // service is supplied (token-with-CDA precedent: Adeline).
+        // CR 111.4 — token characteristics.
         // -----------------------------------------------------------------
         wrenn.AddAbility(new LoyaltyAbility(wrenn, -3, rc =>
         {
-            var effectsInPlay = ResolvingGame.Effects(rc, effects);
             var controller = wrenn.Controller ?? owner;
 
-            // CR 111.4 — green Treefolk with reach. Seed 0/0; Layer 7a sets
-            // the real P/T from "lands you control" on every Compute.
+            // CR 111.4 / 604.3 — green Treefolk with reach whose own ability
+            // sets its size.
             var spec = new TokenFactory.TokenSpec(
                 Name: TokenName,
                 Power: 0,
                 Toughness: 0,
                 Subtypes: new[] { CardSubtype.Treefolk },
                 Keywords: new[] { Reach },
-                Colors: new[] { ManaColor.Green });
+                Colors: new[] { ManaColor.Green },
+                DefinedPowerToughness: CharacteristicPowerToughness.Each(
+                    ctx => ctx.PermanentsYouControl(CardType.Land).Count()));
 
-            var token = TokenFactory.CreateOnBattlefield(spec, controller);
-
-            if (effectsInPlay != null && landsYouControlSource != null)
-            {
-                var lifecycle = new TreefolkTokenCdaLifecycle(
-                    token, effectsInPlay, eventBus, landsYouControlSource);
-                lifecycle.Attach();
-            }
+            TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(rc, null));
         }));
 
         // -----------------------------------------------------------------
@@ -283,70 +230,5 @@ public static class WrennAndSevenFactory
     {
         ArgumentNullException.ThrowIfNull(cards);
         return cards.Count(c => c.HasType(CardType.Land));
-    }
-
-    /// <summary>
-    /// ETB/LTB lifecycle binder for the −3 Treefolk token's CDA P/T.
-    /// Subscribes to <see cref="CardMovedEvent"/>; registers a
-    /// <see cref="CdaPowerToughnessEffect"/> when the token is on the
-    /// battlefield, unregisters when it leaves. Mirrors Adeline's / Tarmogoyf's
-    /// lifecycle — only the count closure differs (lands you control).
-    /// </summary>
-    private sealed class TreefolkTokenCdaLifecycle
-    {
-        private readonly Creature _token;
-        private readonly ContinuousEffectsService _effects;
-        private readonly IEventBus? _eventBus;
-        private readonly Func<IEnumerable<ICard>> _landsSource;
-        private readonly Action<CardMovedEvent> _handler;
-        private CdaPowerToughnessEffect? _registered;
-        private bool _attached;
-
-        public TreefolkTokenCdaLifecycle(
-            Creature token,
-            ContinuousEffectsService effects,
-            IEventBus? eventBus,
-            Func<IEnumerable<ICard>> landsSource)
-        {
-            _token = token;
-            _effects = effects;
-            _eventBus = eventBus;
-            _landsSource = landsSource;
-            _handler = OnEvent;
-        }
-
-        public void Attach()
-        {
-            if (_attached) return;
-            _attached = true;
-            _eventBus?.Subscribe(_handler);
-            Sync();
-        }
-
-        private void OnEvent(CardMovedEvent e)
-        {
-            if (!ReferenceEquals(e.Card, _token)) return;
-            Sync();
-        }
-
-        private void Sync()
-        {
-            var shouldBeActive = _token.Zone == ZoneType.Battlefield;
-            if (shouldBeActive && _registered == null)
-            {
-                // CR 604.3 — "power and toughness are each equal to the number
-                // of lands you control." Both evaluators count lands.
-                _registered = new CdaPowerToughnessEffect(
-                    _token,
-                    powerOf: _ => CountLands(_landsSource()),
-                    toughnessOf: _ => CountLands(_landsSource()));
-                _effects.Register(_registered);
-            }
-            else if (!shouldBeActive && _registered != null)
-            {
-                _effects.Unregister(_registered);
-                _registered = null;
-            }
-        }
     }
 }

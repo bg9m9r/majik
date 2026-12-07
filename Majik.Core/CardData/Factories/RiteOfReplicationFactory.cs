@@ -143,6 +143,7 @@ public static class RiteOfReplicationFactory
 
                         var spec = new TokenFactory.TokenSpec(
                             Name: src.Name,
+                            DefinedPowerToughness: src.CharacteristicPowerToughness,
                             Power: src.BasePower,
                             Toughness: src.BaseToughness,
                             Subtypes: src.Subtypes.ToArray(),
