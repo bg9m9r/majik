@@ -25,8 +25,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Shell follows the Vehicle MVP convention (mirrors
 ///   <see cref="EsikasChariotFactory"/>): a <see cref="Creature"/> with
 ///   <see cref="CardType.Artifact"/> additively stamped (CR 301.1 / 302.1).
-///   Base P/T 3/3 — <see cref="CardData.Vehicles.CrewAction"/> ships this
-///   through <see cref="Majik.Core.Effects.VehicleCrewEffect"/> when crewed.
+///   Base P/T 3/3.
 ///   No Legendary supertype (Smuggler's Copter is not legendary on its
 ///   printed face — only the "Vehicle" subtype + Artifact supertype apply).
 /// - <b>Flying</b> (CR 702.9): <see cref="KeywordAbility"/> marker consumed
@@ -38,9 +37,9 @@ namespace Majik.Core.CardData.Factories;
 ///   blocker in that combat. The effect is the canonical "loot 1" —
 ///   <see cref="Majik.Core.Primitives.Fx.DrawCards"/> 1 then
 ///   <see cref="Majik.Core.Primitives.Fx.Discard"/> 1 under the controller.
-/// - <b>Crew 1</b> (CR 702.122): surfaced as <see cref="CrewCost"/>; callers
-///   route through <see cref="CardData.Vehicles.CrewAction.Crew"/> exactly
-///   as Esika's Chariot does.
+/// - <b>Crew 1</b> (CR 702.122): <see cref="CrewCost"/>, paid through the
+///   activated ability <see cref="Majik.Core.Keywords.CrewAndSaddle"/> adds
+///   from the printed keyword line (<c>KeywordBinder</c>).
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>"You may" prompt</b>: the printed text is "you may draw a card. If
@@ -50,9 +49,6 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Discard choice</b>: <see cref="Majik.Core.Primitives.Fx.Discard"/>
 ///   picks the first card in hand deterministically (same gap as every
 ///   other looter today).
-/// - <b>Crew as an activated ability</b>: kept as structural data; tests
-///   call <see cref="CardData.Vehicles.CrewAction.Crew"/> directly, same
-///   shape as the rest of the Vehicle MVP.
 /// </summary>
 [CardName("Smuggler's Copter")]
 public static class SmugglersCopterFactory

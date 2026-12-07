@@ -158,6 +158,8 @@ public sealed class TurnDriver
         _sba = stateBasedActions ?? throw new ArgumentNullException(nameof(stateBasedActions));
         _priorityManager = priorityManager ?? throw new ArgumentNullException(nameof(priorityManager));
         _combatFlow = combatFlow ?? throw new ArgumentNullException(nameof(combatFlow));
+        // CR 511.3 — creatures stay in combat through the end of combat step.
+        _combatFlow.TurnEndsCombat = true;
 
         // Subscribe to zone-move and draw events to keep TurnState current.
         _eventBus?.Subscribe<CardMovedEvent>(OnCardMoved);
@@ -565,22 +567,35 @@ public sealed class TurnDriver
         await RunCombat(activePlayer, defender, ct);
         if (GameIsOver()) return;
 
-        // CR 511 — every combat phase has its own end-of-combat step.
+        // CR 511 — every combat phase has its own end of combat step, so "at"
+        // and "until end of combat" happen in the combat that made them, with
+        // an additional one still to come.
+        await RunEndOfCombatStepAsync(activePlayer, ct);
+    }
+
+    /// <summary>
+    /// CR 511.1-2 — the end of combat step. "At end of combat" abilities
+    /// (#4431: "exile that token at end of combat") trigger as it begins and go
+    /// on the stack here. With nothing waiting, no priority round is run.
+    /// </summary>
+    private async Task RunEndOfCombatStepAsync(Player activePlayer, CancellationToken ct)
+    {
         SetPhase(StepStateType.EndOfCombat);
+        if (_triggerManager.PendingCount > 0 && !GameIsOver()) await PriorityRound(activePlayer, ct);
+        // CR 511.3 — as the step ends, every creature is removed from combat.
+        Majik.Core.Combat.CombatMembershipRegistryProvider.Current.Clear();
     }
 
     /// <summary>
     /// Sim-only (root block search): enter combat PAST the declaration with a
     /// rebound attack plan. The declaration half already ran LIVE before the
     /// clone (attackers tapped, CR 508.1f triggers fired, the declare-attackers
-    /// priority round completed), so this method must not re-publish
-    /// BeginningOfCombat/DeclareAttackers step events or re-run that half —
-    /// it assigns the backing phase fields directly instead of
+    /// priority round completed, the declare blockers step entered), so this
+    /// method must not re-publish those step events or re-run that half — it
+    /// assigns the backing phase fields directly instead of
     /// <see cref="SetTurnState"/>/<see cref="SetPhase"/> (which publish), then
     /// hands the plan to <see cref="CombatFlow.RunCombatFromBlocksAsync"/> with
-    /// the SAME grantStepPriority lambda <see cref="RunCombat"/> uses (the
-    /// DeclareBlockers transition inside it is a real, not-yet-happened step
-    /// and fires normally).
+    /// the same priority and step callbacks <see cref="RunCombat"/> uses.
     /// No additional-combat drain: extra-combat grants belong to the live
     /// game's queue, not the resumed clone.
     /// </summary>
@@ -619,7 +634,7 @@ public sealed class TurnDriver
         if (GameIsOver()) return;
 
         // CR 511 — end of combat step (mirrors RunOneCombatPhaseAsync's tail).
-        SetPhase(StepStateType.EndOfCombat);
+        await RunEndOfCombatStepAsync(activePlayer, ct);
     }
 
     /// <summary>

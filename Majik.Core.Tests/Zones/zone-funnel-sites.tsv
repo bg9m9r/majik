@@ -244,7 +244,6 @@ set-after-add	CardData/Factories/CreepingChillFactory.cs	1
 set-after-add	CardData/Factories/CultivatorColossusFactory.cs	1
 set-after-add	CardData/Factories/CynicalLonerFactory.cs	1
 set-after-add	CardData/Factories/DaiLiIndoctrinationFactory.cs	1
-set-after-add	CardData/Factories/DalkovanEncampmentFactory.cs	1
 set-after-add	CardData/Factories/DecreeOfPainFactory.cs	1
 set-after-add	CardData/Factories/DemilichFactory.cs	1
 set-after-add	CardData/Factories/DemolitionFieldFactory.cs	3
@@ -330,7 +329,6 @@ set-after-add	CardData/Factories/IsochronScepterFactory.cs	1
 set-after-add	CardData/Factories/IzzetCharmFactory.cs	1
 set-after-add	CardData/Factories/JourneyToNowhereFactory.cs	2
 set-after-add	CardData/Factories/KalitasTraitorOfGhetFactory.cs	1
-set-after-add	CardData/Factories/KariZevSkyshipRaiderFactory.cs	1
 set-after-add	CardData/Factories/KarnLiberatedFactory.cs	2
 set-after-add	CardData/Factories/KatakiWarsWageFactory.cs	1
 set-after-add	CardData/Factories/KayasGuileFactory.cs	1
@@ -543,7 +541,7 @@ set-after-add	CardData/Factories/WrennAndRealmbreakerFactory.cs	1
 set-after-add	CardData/Factories/WrennAndSevenFactory.cs	2
 set-after-add	CardData/Factories/WrennsResolveFactory.cs	1
 set-after-add	CardData/Factories/YorionSkyNomadFactory.cs	2
-set-after-add	CardData/LandActivatedAbilityBinder.cs	5
+set-after-add	CardData/LandActivatedAbilityBinder.cs	4
 set-after-add	CardData/OracleLandActivatedAbilityBinder.cs	4
 set-after-add	CardData/OracleLoyaltyAbilityBinder.cs	1
 set-after-add	CardData/OracleSpellBinder.cs	2
@@ -581,7 +579,6 @@ set-after-add	Keywords/EarthbendAction.cs	1
 set-after-add	Keywords/EchoFactory.cs	1
 set-after-add	Keywords/EvokeFactory.cs	1
 set-after-add	Keywords/MadnessHelper.cs	1
-set-after-add	Keywords/MobilizeHelper.cs	1
 set-after-add	Keywords/NinjutsuAction.cs	1
 set-after-add	Keywords/PersistFactory.cs	1
 set-after-add	Keywords/SurveilAction.cs	1

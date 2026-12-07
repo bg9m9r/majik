@@ -509,6 +509,9 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             // cost sacrifices (Ghost Quarter aimed at itself, CR 608.2b).
             .Where(a => a is not Majik.Core.Abilities.ActivatedAbility sacrificing
                 || TargetPoolDefaults.HasTargetSurvivingCosts(sacrificing, ctx))
+            // Not an activation that would change nothing now (crewing a
+            // Vehicle that is already a creature).
+            .Where(a => a is not Majik.Core.Abilities.ActivatedAbility idle || idle.WouldChangeAnythingNow(ctx))
             // CR 701.21a — not a sacrifice for a trivial gain (Claws of Gix).
             .Where(a => SacrificeTradePolicy.WorthActivating(a, self))
             .ToList();
@@ -1608,6 +1611,9 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // CR 701.34 — proliferate: the policy shared with the client's bot.
         if (ProliferatePolicy.TryChoose(req, out var proliferateAnswer))
             return Task.FromResult(proliferateAnswer);
+        // What a tap cost taps: the policy shared by both bots.
+        if (TapCostPolicy.TryChoose(req, out var tapAnswer))
+            return Task.FromResult(tapAnswer);
         // A card discarded as a cost: the policy shared by both bots.
         if (DiscardCostPolicy.TryChoose(req, out var discardAnswer))
             return Task.FromResult(discardAnswer);

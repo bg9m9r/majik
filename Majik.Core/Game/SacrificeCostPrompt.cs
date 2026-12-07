@@ -75,6 +75,9 @@ public static class SacrificeCostPrompt
                 await ChooseDiscardAsync(discard, actor, agent, ctx, taken, ct).ConfigureAwait(false);
             if (cost is IChooseCardsCost cards)
                 await ChooseCardsAsync(cards, actor, agent, ctx, taken, ct).ConfigureAwait(false);
+            // CR 702.122a — which creatures crew; "tap two untapped artifacts".
+            if (cost is ITapChoiceCost tap)
+                await TapChoice.ChooseForCostAsync(tap, actor, agent, ctx, ct).ConfigureAwait(false);
         }
     }
 

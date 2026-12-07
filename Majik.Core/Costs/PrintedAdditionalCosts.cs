@@ -257,9 +257,10 @@ public sealed class ReturnPermanentYouControlAdditionalCost : IAdditionalCost
 
 /// <summary>"Tap an untapped creature you control", "tap four untapped
 /// creatures you control", "tap an untapped artifact you control".</summary>
-public sealed class TapUntappedPermanentsAdditionalCost : IAdditionalCost
+public sealed class TapUntappedPermanentsAdditionalCost : IAdditionalCost, ITapChoiceCost
 {
     private readonly Func<Permanent, bool> _eligible;
+    private IReadOnlyList<Permanent>? _chosen;
 
     public TapUntappedPermanentsAdditionalCost(int count, string noun, Func<Permanent, bool> eligible)
     {
@@ -280,10 +281,19 @@ public sealed class TapUntappedPermanentsAdditionalCost : IAdditionalCost
 
     public bool CanPay(Player caster) => caster != null && Eligible(caster).Count >= Count;
 
+    public TapRequirement Requirement => TapRequirement.Exactly(Count);
+    public IReadOnlyList<Permanent> EligibleToTap(Player player) => Eligible(player);
+    public void ChooseTapped(IReadOnlyList<Permanent>? chosen) => _chosen = chosen?.ToList();
+
     public bool Pay(Player caster)
     {
         if (!CanPay(caster)) return false;
-        foreach (var p in Eligible(caster).Take(Count)) p.Tap();
+        var eligible = Eligible(caster);
+        var tapped = _chosen is { } c && c.All(eligible.Contains) && Requirement.Refusal(c) is null
+            ? c
+            : eligible.Take(Count).ToList();
+        _chosen = null;
+        foreach (var p in tapped) Majik.Core.Primitives.Fx.Tap(p, caster);
         return true;
     }
 }
