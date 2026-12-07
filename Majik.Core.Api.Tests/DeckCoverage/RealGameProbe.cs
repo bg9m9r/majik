@@ -218,9 +218,7 @@ public static class RealGameProbe
 
         // The live card: the last card of Alice's library is the subject's.
         var subject = alice.Zones.Library.GetCards().Last();
-        alice.Zones.Library.RemoveCard(subject);
-        alice.Zones.Hand.AddCard(subject);
-        subject.SetZone(ZoneType.Hand);
+        facade.Place(alice, subject, ZoneType.Hand);
 
         Place(facade, alice, AliceSetup);
         Place(facade, bob, BobSetup);
@@ -232,9 +230,7 @@ public static class RealGameProbe
             offAbility = OffBattlefieldAbilities(subject.Abilities)[offBattlefieldAbility];
             if (ActivationZone.Of(offAbility) == ZoneType.Graveyard)
             {
-                alice.Zones.Hand.RemoveCard(subject);
-                alice.Zones.Graveyard.AddCard(subject);
-                subject.SetZone(ZoneType.Graveyard);
+                facade.Place(alice, subject, ZoneType.Graveyard);
             }
         }
 

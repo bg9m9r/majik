@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -20,17 +21,17 @@ public sealed class TargetCountsPromptWireTests
 {
     private static (RemoteAgent Agent, Player Alice, Player Bob, Creature Bear, Majik.Core.Game.GameContext Ctx) Table()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bear = new Creature("Grizzly Bears", "1G", 2, 2) { Owner = bob, Controller = bob, Zone = ZoneType.Battlefield };
-        bob.Zones.Battlefield.AddCard(bear);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
+        var bear = game.Place(bob, new Creature("Grizzly Bears", "1G", 2, 2));
         var cards = new Dictionary<Guid, ICard> { [bear.InstanceId] = bear };
         var players = new Dictionary<Guid, Player> { [alice.Id] = alice, [bob.Id] = bob };
         var agent = new RemoteAgent(alice, id => cards.GetValueOrDefault(id), id => players.GetValueOrDefault(id));
         var ctx = new Majik.Core.Game.GameContext(
             alice, new[] { alice, bob }, alice, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain,
-            new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
+            game.Services.Stack);
         return (agent, alice, bob, bear, ctx);
     }
 

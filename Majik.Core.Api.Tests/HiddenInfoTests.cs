@@ -6,25 +6,25 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
 
 public class HiddenInfoTests
 {
-    private readonly EventBus _bus = new();
-
     [Fact]
     public void SpectatorView_RevealsAllHands()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         SeedHand(alice, "AliceSecret");
         SeedHand(bob, "BobSecret");
 
         var dto = StateSnapshotter.Snapshot(
             Guid.NewGuid(), 1, StepStateType.PreCombatMain, alice,
-            new[] { alice, bob }, new Majik.Core.Stack.Stack(_bus),
+            new[] { alice, bob }, game.Services.Stack,
             viewer: null);
 
         dto.Players.Single(p => p.Name == "Alice").Hand.Cards[0].Name.Should().Be("AliceSecret");
@@ -34,14 +34,15 @@ public class HiddenInfoTests
     [Fact]
     public void AliceView_HidesBobsHand_RevealsOwn()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         SeedHand(alice, "AliceSecret");
         SeedHand(bob, "BobSecret");
 
         var dto = StateSnapshotter.Snapshot(
             Guid.NewGuid(), 1, StepStateType.PreCombatMain, alice,
-            new[] { alice, bob }, new Majik.Core.Stack.Stack(_bus),
+            new[] { alice, bob }, game.Services.Stack,
             viewer: alice);
 
         dto.Players.Single(p => p.Name == "Alice").Hand.Cards[0].Name.Should().Be("AliceSecret");
@@ -51,14 +52,14 @@ public class HiddenInfoTests
     [Fact]
     public void Library_AlwaysHidden_EvenToOwner()
     {
-        var alice = new Player("Alice", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
         var c = new Card("LibSecret", "");
-        c.SetOwner(alice); c.SetZone(ZoneType.Library);
-        alice.Zones.Library.AddCard(c);
+        game.Place(alice, c, ZoneType.Library);
 
         var dto = StateSnapshotter.Snapshot(
             Guid.NewGuid(), 1, StepStateType.PreCombatMain, alice,
-            new[] { alice }, new Majik.Core.Stack.Stack(_bus),
+            new[] { alice }, game.Services.Stack,
             viewer: alice);
 
         dto.Players[0].Library.Cards.Should().ContainSingle()
@@ -68,15 +69,15 @@ public class HiddenInfoTests
     [Fact]
     public void Battlefield_PublicEvenWithViewer()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         var bear = new Creature("Bear", "1G", 2, 2) { Owner = bob, Controller = bob };
-        bear.SetZone(ZoneType.Battlefield);
-        bob.Zones.Battlefield.AddCard(bear);
+        game.Place(bob, bear);
 
         var dto = StateSnapshotter.Snapshot(
             Guid.NewGuid(), 1, StepStateType.PreCombatMain, alice,
-            new[] { alice, bob }, new Majik.Core.Stack.Stack(_bus),
+            new[] { alice, bob }, game.Services.Stack,
             viewer: alice);
 
         dto.Players.Single(p => p.Name == "Bob").Battlefield.Cards[0].Name.Should().Be("Bear");
@@ -85,7 +86,7 @@ public class HiddenInfoTests
     private static void SeedHand(Player player, string name)
     {
         var c = new Card(name, "");
-        c.SetOwner(player); c.SetZone(ZoneType.Hand);
-        player.Zones.Hand.AddCard(c);
+        c.SetOwner(player);
+        player.Game!.Place(player, c, ZoneType.Hand);
     }
 }

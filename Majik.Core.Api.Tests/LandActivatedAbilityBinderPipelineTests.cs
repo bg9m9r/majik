@@ -105,8 +105,7 @@ public class LandActivatedAbilityBinderPipelineTests
 
     private static void OnBattlefield(GameFacade facade, Land land)
     {
-        facade.Alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(facade.Alice, land, ZoneType.Battlefield);
     }
 
     // ======================================================================
@@ -185,7 +184,7 @@ public class LandActivatedAbilityBinderPipelineTests
         // Ensure the hand is non-empty so the "no cards in hand" restriction blocks.
         var inHand = new Land("Forest", new[] { CardSupertype.Basic }, new[] { CardSubtype.Forest });
         inHand.SetOwner(alice);
-        alice.Zones.Hand.AddCard(inHand); inHand.SetZone(ZoneType.Hand);
+        facade.Place(alice, inHand, ZoneType.Hand);
 
         var draw = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<ManaCostCost>().Any());
@@ -224,12 +223,12 @@ public class LandActivatedAbilityBinderPipelineTests
 
         var mine = new Creature("Bear", "{G}", 2, 2, null, new[] { CardSubtype.Bear });
         mine.SetOwner(alice); mine.SetController(alice);
-        alice.Zones.Battlefield.AddCard(mine); mine.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, mine, ZoneType.Battlefield);
 
         // Bob's creature must NOT get a counter ("you control").
         var theirs = new Creature("Ogre", "{R}", 3, 3, null, new[] { CardSubtype.Ogre });
         theirs.SetOwner(facade.Bob); theirs.SetController(facade.Bob);
-        facade.Bob.Zones.Battlefield.AddCard(theirs); theirs.SetZone(ZoneType.Battlefield);
+        facade.Place(facade.Bob, theirs, ZoneType.Battlefield);
 
         var ability = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<ManaCostCost>().Any());
@@ -264,7 +263,7 @@ public class LandActivatedAbilityBinderPipelineTests
         foreach (var c in new[] { first, second })
         {
             c.SetOwner(alice); c.SetController(alice);
-            alice.Zones.Battlefield.AddCard(c); c.SetZone(ZoneType.Battlefield);
+            facade.Place(alice, c, ZoneType.Battlefield);
         }
 
         var ability = live.Abilities.OfType<ActivatedAbility>()
@@ -378,8 +377,7 @@ public class LandActivatedAbilityBinderPipelineTests
             null, new[] { CardSubtype.Desert });
         otherDesert.SetOwner(facade.Alice);
         otherDesert.SetController(facade.Alice);
-        facade.Alice.Zones.Battlefield.AddCard(otherDesert);
-        otherDesert.SetZone(ZoneType.Battlefield);
+        facade.Place(facade.Alice, otherDesert, ZoneType.Battlefield);
 
         var damageAbility = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<ManaCostCost>().Any());
@@ -460,9 +458,7 @@ public class LandActivatedAbilityBinderPipelineTests
         OnBattlefield(facade, live);
         foreach (var filler in facade.Alice.Zones.Library.GetCards().Where(c => c.Name == "Forest").Take(7).ToList())
         {
-            facade.Alice.Zones.Library.RemoveCard(filler);
-            facade.Alice.Zones.Graveyard.AddCard(filler);
-            filler.SetZone(ZoneType.Graveyard);
+            facade.Place(facade.Alice, filler, ZoneType.Graveyard);
         }
 
         var bobLifeBefore = facade.Bob.LifeTotal;
@@ -503,7 +499,7 @@ public class LandActivatedAbilityBinderPipelineTests
         foreach (var a in new[] { art1, art2 })
         {
             a.SetOwner(alice);
-            alice.Zones.Graveyard.AddCard(a); a.SetZone(ZoneType.Graveyard);
+            facade.Place(alice, a, ZoneType.Graveyard);
         }
 
         var ability = live.Abilities.OfType<ActivatedAbility>()
@@ -538,7 +534,7 @@ public class LandActivatedAbilityBinderPipelineTests
 
         var bobLand = new Land("Mountain", new[] { CardSupertype.Basic }, new[] { CardSubtype.Mountain });
         bobLand.SetOwner(facade.Bob); bobLand.SetController(facade.Bob);
-        facade.Bob.Zones.Battlefield.AddCard(bobLand); bobLand.SetZone(ZoneType.Battlefield);
+        facade.Place(facade.Bob, bobLand, ZoneType.Battlefield);
 
         var ability = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.TargetRequests.Count > 0);
@@ -570,10 +566,10 @@ public class LandActivatedAbilityBinderPipelineTests
         // A BASIC land is NOT a legal target (nonbasic-only); a nonbasic IS.
         var basic = new Land("Island", new[] { CardSupertype.Basic }, new[] { CardSubtype.Island });
         basic.SetOwner(facade.Bob); basic.SetController(facade.Bob);
-        facade.Bob.Zones.Battlefield.AddCard(basic); basic.SetZone(ZoneType.Battlefield);
+        facade.Place(facade.Bob, basic, ZoneType.Battlefield);
         var nonbasic = new Land("Mishra's Factory", null, null);
         nonbasic.SetOwner(facade.Bob); nonbasic.SetController(facade.Bob);
-        facade.Bob.Zones.Battlefield.AddCard(nonbasic); nonbasic.SetZone(ZoneType.Battlefield);
+        facade.Place(facade.Bob, nonbasic, ZoneType.Battlefield);
 
         var ability = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.TargetRequests.Count > 0);
@@ -620,14 +616,14 @@ public class LandActivatedAbilityBinderPipelineTests
         {
             var l = new Land("Mountain", new[] { CardSupertype.Basic }, new[] { CardSubtype.Mountain });
             l.SetOwner(facade.Bob); l.SetController(facade.Bob);
-            facade.Bob.Zones.Battlefield.AddCard(l); l.SetZone(ZoneType.Battlefield);
+            facade.Place(facade.Bob, l, ZoneType.Battlefield);
         }
         ability.CanActivateNow(Ctx(facade)).Should().BeFalse("only three opponent lands");
 
         // 4th opponent land → gate OPEN.
         var fourth = new Land("Mountain", new[] { CardSupertype.Basic }, new[] { CardSubtype.Mountain });
         fourth.SetOwner(facade.Bob); fourth.SetController(facade.Bob);
-        facade.Bob.Zones.Battlefield.AddCard(fourth); fourth.SetZone(ZoneType.Battlefield);
+        facade.Place(facade.Bob, fourth, ZoneType.Battlefield);
         ability.CanActivateNow(Ctx(facade)).Should().BeTrue(
             "an opponent now controls four or more lands");
     }
@@ -650,7 +646,7 @@ public class LandActivatedAbilityBinderPipelineTests
         {
             var l = new Land("Forest", new[] { CardSupertype.Basic }, new[] { CardSubtype.Forest });
             l.SetOwner(facade.Alice); l.SetController(facade.Alice);
-            facade.Alice.Zones.Battlefield.AddCard(l); l.SetZone(ZoneType.Battlefield);
+            facade.Place(facade.Alice, l, ZoneType.Battlefield);
         }
 
         var ability = live.Abilities.OfType<ActivatedAbility>()
@@ -683,11 +679,11 @@ public class LandActivatedAbilityBinderPipelineTests
         // Give Bob a library with a basic land + a nonbasic target on board.
         var bobLibBasic = new Land("Mountain", new[] { CardSupertype.Basic }, new[] { CardSubtype.Mountain });
         bobLibBasic.SetOwner(facade.Bob);
-        facade.Bob.Zones.Library.AddCard(bobLibBasic); bobLibBasic.SetZone(ZoneType.Library);
+        facade.Place(facade.Bob, bobLibBasic, ZoneType.Library);
 
         var bobNonbasic = new Land("Mishra's Factory", null, null);
         bobNonbasic.SetOwner(facade.Bob); bobNonbasic.SetController(facade.Bob);
-        facade.Bob.Zones.Battlefield.AddCard(bobNonbasic); bobNonbasic.SetZone(ZoneType.Battlefield);
+        facade.Place(facade.Bob, bobNonbasic, ZoneType.Battlefield);
 
         var aliceBfBefore = facade.Alice.Zones.Battlefield.GetCards()
             .OfType<Land>().Count(l => l.HasSupertype(CardSupertype.Basic));
@@ -793,12 +789,12 @@ public class LandActivatedAbilityBinderPipelineTests
 
         var mine = new Creature("Bear", "{G}", 2, 2, null, new[] { CardSubtype.Bear });
         mine.SetOwner(alice); mine.SetController(alice);
-        alice.Zones.Battlefield.AddCard(mine); mine.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, mine, ZoneType.Battlefield);
 
         // Bob's creature must NOT gain the keywords ("Creatures you control").
         var theirs = new Creature("Ogre", "{R}", 3, 3, null, new[] { CardSubtype.Ogre });
         theirs.SetOwner(facade.Bob); theirs.SetController(facade.Bob);
-        facade.Bob.Zones.Battlefield.AddCard(theirs); theirs.SetZone(ZoneType.Battlefield);
+        facade.Place(facade.Bob, theirs, ZoneType.Battlefield);
 
         var ability = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<ManaCostCost>().Any());
@@ -981,8 +977,7 @@ public class LandActivatedAbilityBinderPipelineTests
         var attacker = new Creature("Bear", "{1}{G}", 2, 2);
         attacker.SetOwner(alice);
         attacker.SetController(alice);
-        alice.Zones.Battlefield.AddCard(attacker);
-        attacker.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, attacker, ZoneType.Battlefield);
 
         triggers.EvaluateTriggers(
             new Majik.Core.Domain.DomainEvents.CreatureAttacksEvent(attacker, facade.Bob));
@@ -1023,8 +1018,7 @@ public class LandActivatedAbilityBinderPipelineTests
         var attacker = new Creature("Bear", "{1}{G}", 2, 2);
         attacker.SetOwner(alice);
         attacker.SetController(alice);
-        alice.Zones.Battlefield.AddCard(attacker);
-        attacker.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, attacker, ZoneType.Battlefield);
 
         triggers.EvaluateTriggers(
             new Majik.Core.Domain.DomainEvents.CreatureAttacksEvent(attacker, facade.Bob));
@@ -1048,8 +1042,7 @@ public class LandActivatedAbilityBinderPipelineTests
 
         // The sacrificed tokens are off the battlefield (CR 701.16). SBA 704.5d
         // (CR 111.7) then removes them entirely — they cease to exist.
-        var sba = new Majik.Core.Rules.StateBasedActions(
-            facade.EventBus, null, triggers);
+        var sba = facade.Game.Services.StateBasedActions;
         sba.CheckStateBasedActions(
             new[] { alice, facade.Bob },
             alice.Zones.Battlefield.GetCards());
@@ -1105,7 +1098,7 @@ public class LandActivatedAbilityBinderPipelineTests
         {
             var legend = new Creature($"Legend{i}", "{G}", 1, 1,
                 supertypes: new[] { CardSupertype.Legendary }) { Owner = alice, Controller = alice };
-            alice.Zones.Battlefield.AddCard(legend);
+            facade.Place(alice, legend, ZoneType.Battlefield);
         }
         var effective = dyn.EffectiveCost(alice);
         effective.Generic.Should().Be(0, "{1}{G} reduced by 2 legendary creatures, clamped at 0");
@@ -1144,11 +1137,11 @@ public class LandActivatedAbilityBinderPipelineTests
         // (a basic Swamp) he may fetch onto the battlefield.
         var bobNonbasic = new Land("Steam Vents", null, new[] { CardSubtype.Island, CardSubtype.Mountain });
         bobNonbasic.SetOwner(bob); bobNonbasic.SetController(bob);
-        bob.Zones.Battlefield.AddCard(bobNonbasic); bobNonbasic.SetZone(ZoneType.Battlefield);
+        facade.Place(bob, bobNonbasic, ZoneType.Battlefield);
 
         var bobSwamp = new Land("Swamp", new[] { CardSupertype.Basic }, new[] { CardSubtype.Swamp });
         bobSwamp.SetOwner(bob);
-        bob.Zones.Library.AddCard(bobSwamp); bobSwamp.SetZone(ZoneType.Library);
+        facade.Place(bob, bobSwamp, ZoneType.Library);
 
         var channel = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<DiscardSelfCost>().Any());
@@ -1195,7 +1188,7 @@ public class LandActivatedAbilityBinderPipelineTests
 
         var bobNonbasic = new Land("Steam Vents", null, new[] { CardSubtype.Island, CardSubtype.Mountain });
         bobNonbasic.SetOwner(bob); bobNonbasic.SetController(bob);
-        bob.Zones.Battlefield.AddCard(bobNonbasic); bobNonbasic.SetZone(ZoneType.Battlefield);
+        facade.Place(bob, bobNonbasic, ZoneType.Battlefield);
 
         // Bob's library has NO basic-land-TYPE card to find — the search reveals
         // no eligible candidate, so nothing is fetched (CR 701.20a — declining /

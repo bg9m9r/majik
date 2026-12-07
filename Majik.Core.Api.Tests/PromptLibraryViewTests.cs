@@ -6,6 +6,8 @@ using Majik.Core.Api.Dtos;
 using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
+using Majik.TestSupport;
+using Majik.Core.Zones;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -18,7 +20,8 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class PromptLibraryViewTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // ── RemoteAgent / PromptPayload unit tests ───────────────────────────
 
@@ -175,7 +178,7 @@ public class PromptLibraryViewTests
         foreach (var card in library)
         {
             card.SetOwner(facade.Alice);
-            facade.Alice.Zones.Library.AddCard(card);
+            facade.Place(facade.Alice, card, ZoneType.Library);
         }
 
         var prompts = new List<PromptDto>();
@@ -288,7 +291,7 @@ public class PromptLibraryViewTests
             if (owner != null)
             {
                 card.SetOwner(owner);
-                owner.Zones.Library.AddCard(card);
+                owner.Game!.Place(owner, card, ZoneType.Library);
             }
             cards.Add(card);
         }
@@ -298,5 +301,5 @@ public class PromptLibraryViewTests
     private GameContext NewContext() =>
         new(_alice, new[] { _alice }, _alice, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain,
-            new Majik.Core.Stack.Stack());
+            _game.Services.Stack);
 }
