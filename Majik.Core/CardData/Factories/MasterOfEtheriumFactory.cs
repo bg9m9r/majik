@@ -77,39 +77,21 @@ public static class MasterOfEtheriumFactory
     public const string CardName = "Master of Etherium";
     public const string PrintedManaCost = "{2}{U}";
 
-    /// <summary>
-    /// Construct Master of Etherium with no live wiring. CDA + lord
-    /// effects are NOT attached (no continuous-effects service). Card is
-    /// structurally correct (name, types, subtype, owner/controller) but
-    /// the layer-7 effects don't fire. Suitable for shape / dispatcher
-    /// tests.
-    /// </summary>
+    /// <summary>Build the card with its characteristic-defining ability; the
+    /// artifact-creature anthem needs the game's layers.</summary>
     public static Creature Create(Player owner)
-        => Create(owner, effects: null, eventBus: null);
+        => Create(owner, effects: null);
 
     /// <summary>
-    /// Construct a fully-wired Master of Etherium. When
-    /// <paramref name="effects"/> is supplied, both the
-    /// <see cref="CdaPowerToughnessEffect"/> (Layer 7a, P/T = #artifacts
-    /// you control) and <see cref="MasterOfEtheriumLordEffect"/> (Layer
-    /// 7c, "Other artifact creatures you control get +1/+1") register
-    /// against the layers service via an ETB/LTB lifecycle binder.
+    /// The dispatcher's effects-aware shape: <see cref="MasterOfEtheriumLordEffect"/>
+    /// (layer 7c, "Other artifact creatures you control get +1/+1") is registered
+    /// while the card is on the battlefield.
     /// </summary>
-    /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="effects">Continuous-effects service to register the
-    /// CDA + lord against. Pass null for shape-only.</param>
-    /// <param name="eventBus">Event bus for ETB / LTB tracking. May be
-    /// null — the layer-7 IsActive gates cover correctness, but no
-    /// explicit unregister will fire on LTB.</param>
-    public static Creature Create(
-        Player owner,
-        ContinuousEffectsService? effects,
-        IEventBus? eventBus)
+    public static Creature Create(Player owner, ContinuousEffectsService? effects)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
-        // Printed P/T is */* (CDA-defined per CR 208.2c). Seed 0/0
-        // placeholders; Layer 7a overwrites them on every Compute.
+        // Printed P/T is */* (CR 208.2a); the ability below defines it.
         var card = new Creature(
             name: CardName,
             manaCost: PrintedManaCost,
@@ -128,10 +110,13 @@ public static class MasterOfEtheriumFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
+        // CR 604.3 — characteristic-defining ability: the card's own, in every zone.
+        card.DefinePowerToughness(CharacteristicPowerToughness.Each(
+            ctx => ctx.PermanentsYouControl(CardType.Artifact).Count()));
+
         if (effects != null)
         {
-            var lifecycle = new EtheriumLifecycle(card, effects, eventBus);
-            lifecycle.Attach();
+            new EtheriumLifecycle(card, effects, effects.EventBus).Attach();
         }
 
         return card;
@@ -141,8 +126,7 @@ public static class MasterOfEtheriumFactory
     /// Count artifacts controlled by <paramref name="controller"/> on the
     /// battlefield (CR 109.5 — "you control" reads each card's current
     /// controller). Includes token artifacts and the master itself.
-    /// Pure helper exposed for tests; mirrors the closure baked into the
-    /// live <see cref="CdaPowerToughnessEffect"/>.
+    /// Pure helper exposed for tests.
     /// </summary>
     public static int CountArtifactsControlled(Player controller)
     {
@@ -157,9 +141,8 @@ public static class MasterOfEtheriumFactory
 
     /// <summary>
     /// ETB/LTB lifecycle binder for Master of Etherium. Subscribes to
-    /// <see cref="CardMovedEvent"/>; registers the CDA + lord effects
-    /// when the master enters the battlefield, unregisters when it
-    /// leaves. Mirrors the structure of <c>MortivoreCdaLifecycle</c>.
+    /// <see cref="CardMovedEvent"/>; registers the anthem when the master
+    /// enters the battlefield and unregisters it when it leaves.
     /// </summary>
     private sealed class EtheriumLifecycle
     {
@@ -167,7 +150,6 @@ public static class MasterOfEtheriumFactory
         private readonly ContinuousEffectsService _effects;
         private readonly IEventBus? _eventBus;
         private readonly Action<CardMovedEvent> _handler;
-        private CdaPowerToughnessEffect? _cda;
         private MasterOfEtheriumLordEffect? _lord;
         private bool _attached;
 
@@ -200,34 +182,15 @@ public static class MasterOfEtheriumFactory
         private void Sync()
         {
             var shouldBeActive = _source.Zone == ZoneType.Battlefield;
-            if (shouldBeActive)
+            if (shouldBeActive && _lord == null)
             {
-                if (_cda == null)
-                {
-                    _cda = new CdaPowerToughnessEffect(
-                        _source,
-                        powerOf: src => CountArtifactsControlled(src.Controller ?? _source.Controller!),
-                        toughnessOf: src => CountArtifactsControlled(src.Controller ?? _source.Controller!));
-                    _effects.Register(_cda);
-                }
-                if (_lord == null)
-                {
-                    _lord = new MasterOfEtheriumLordEffect(_source);
-                    _effects.Register(_lord);
-                }
+                _lord = new MasterOfEtheriumLordEffect(_source);
+                _effects.Register(_lord);
             }
-            else
+            else if (!shouldBeActive && _lord != null)
             {
-                if (_cda != null)
-                {
-                    _effects.Unregister(_cda);
-                    _cda = null;
-                }
-                if (_lord != null)
-                {
-                    _effects.Unregister(_lord);
-                    _lord = null;
-                }
+                _effects.Unregister(_lord);
+                _lord = null;
             }
         }
     }

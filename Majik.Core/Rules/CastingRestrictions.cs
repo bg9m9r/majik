@@ -271,6 +271,28 @@ public static class CastingRestrictions
     }
 
     /// <summary>
+    /// #4437 — the highest mana value any registered restriction names (0 when
+    /// none does). Above it a spell's mana value is judged only by its parity
+    /// or by a threshold it has already passed, so it bounds the search for a
+    /// legal X (CostReduction.LeastAllowedX). Every rail keyed by
+    /// a mana value is listed here (guard: CastProposalXGuardTests).
+    /// </summary>
+    internal static int HighestRestrictedManaValue
+    {
+        get
+        {
+            var store = Current;
+            lock (store.Gate)
+            {
+                return store.NoncreatureManaValueBlocks.Select(e => e.ManaValue)
+                    .Concat(store.NoncreatureManaValueAtLeastBlocks.Select(e => e.Threshold))
+                    .DefaultIfEmpty(0)
+                    .Max();
+            }
+        }
+    }
+
+    /// <summary>
     /// Install a fresh per-game store as the ambient store for the current
     /// async flow until the returned scope is disposed. Used at game start so
     /// concurrent matches are isolated. See <see cref="GameRegistryScope"/>.

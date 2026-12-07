@@ -31,23 +31,10 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="SpellCastFlow.CastAsync"/>; the cost exiles both on
 /// resolution.
 ///
-/// ### Variable P/T — Layer 7a CDA (CR 604.3 / CR 613.2)
-/// Power = toughness = 1 + (number of lands controller controls at compute
-/// time). Implemented via <see cref="CdaPowerToughnessEffect"/>; the
-/// evaluator reads controller's battlefield live on every
-/// <see cref="ContinuousEffectsService.Compute(Permanent)"/> — no caching
-/// or event subscriptions needed.
-///
-/// Lifecycle mirrors <see cref="TarmogoyfFactory"/>: an inner
-/// <see cref="AllosaurusRiderCdaLifecycle"/> subscribes to
-/// <see cref="CardMovedEvent"/>; registers the CDA when Allosaurus Rider
-/// enters the battlefield, unregisters when it leaves.
-///
-/// Callers wiring real gameplay should use
-/// <see cref="Create(Player, ContinuousEffectsService, IEventBus?)"/> so
-/// the CDA is attached to the game's continuous-effects service. The
-/// single-argument <see cref="Create(Player)"/> overload produces a card
-/// with correct identity but no live CDA — suitable for shape tests.
+/// CR 604.3 — the characteristic-defining ability is the card's own
+/// (<see cref="CharacteristicPowerToughness"/>), declared in <c>Create</c>: it
+/// works in every zone, and on the battlefield applies in layer 7a
+/// (CR 613.4a).
 /// </summary>
 [CardName("Allosaurus Rider")]
 public static class AllosaurusRiderFactory
@@ -55,32 +42,8 @@ public static class AllosaurusRiderFactory
     public const string CardName = "Allosaurus Rider";
     public const string PrintedManaCost = "{5}{G}{G}";
 
-    /// <summary>
-    /// Creates Allosaurus Rider with correct card identity only (no live
-    /// Layer 7a CDA). Suitable for factory-shape / naming tests.
-    /// </summary>
+    /// <summary>Build the card, with its characteristic-defining ability.</summary>
     public static Creature Create(Player owner)
-        => Create(owner, effects: null, eventBus: null);
-
-    /// <summary>
-    /// Creates a fully-wired Allosaurus Rider. When <paramref name="effects"/>
-    /// is supplied, a <see cref="CdaPowerToughnessEffect"/> is attached so
-    /// the Layer 7a CDA registers/unregisters as Allosaurus Rider enters/
-    /// leaves the battlefield via <see cref="CardMovedEvent"/> on
-    /// <paramref name="eventBus"/>. When <paramref name="effects"/> is null
-    /// the lifecycle wiring is silently skipped (matches the shape-only
-    /// overload).
-    /// </summary>
-    /// <param name="owner">Card's owner / initial controller.</param>
-    /// <param name="effects">Continuous-effects service to register the CDA
-    /// against. Pass null for shape-only.</param>
-    /// <param name="eventBus">Event bus for ETB / LTB tracking. May be null —
-    /// the CDA's <see cref="CdaPowerToughnessEffect.IsActive"/> gate covers
-    /// correctness, but no explicit unregister will fire.</param>
-    public static Creature Create(
-        Player owner,
-        ContinuousEffectsService? effects,
-        IEventBus? eventBus)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -98,11 +61,9 @@ public static class AllosaurusRiderFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        if (effects != null)
-        {
-            var lifecycle = new AllosaurusRiderCdaLifecycle(card, effects, eventBus);
-            lifecycle.Attach();
-        }
+        // CR 604.3 — characteristic-defining ability: the card's own, in every zone.
+        card.DefinePowerToughness(CharacteristicPowerToughness.Each(
+            ctx => 1 + ctx.PermanentsYouControl(CardType.Land).Count()));
 
         return card;
     }
@@ -118,64 +79,4 @@ public static class AllosaurusRiderFactory
             .Count(c => c.HasType(CardType.Land)) ?? 0;
     }
 
-    /// <summary>
-    /// ETB/LTB lifecycle binder for Allosaurus Rider's CDA. Subscribes to
-    /// <see cref="CardMovedEvent"/>; registers a
-    /// <see cref="CdaPowerToughnessEffect"/> when Allosaurus Rider enters
-    /// the battlefield, unregisters when it leaves. Mirrors
-    /// <see cref="TarmogoyfFactory"/>'s inner lifecycle class.
-    /// </summary>
-    private sealed class AllosaurusRiderCdaLifecycle
-    {
-        private readonly Creature _source;
-        private readonly ContinuousEffectsService _effects;
-        private readonly IEventBus? _eventBus;
-        private readonly Action<CardMovedEvent> _handler;
-        private CdaPowerToughnessEffect? _registered;
-        private bool _attached;
-
-        public AllosaurusRiderCdaLifecycle(
-            Creature source,
-            ContinuousEffectsService effects,
-            IEventBus? eventBus)
-        {
-            _source = source;
-            _effects = effects;
-            _eventBus = eventBus;
-            _handler = OnEvent;
-        }
-
-        public void Attach()
-        {
-            if (_attached) return;
-            _attached = true;
-            _eventBus?.Subscribe(_handler);
-            Sync();
-        }
-
-        private void OnEvent(CardMovedEvent e)
-        {
-            var moved = e;
-            if (!ReferenceEquals(moved.Card, _source)) return;
-            Sync();
-        }
-
-        private void Sync()
-        {
-            var shouldBeActive = _source.Zone == ZoneType.Battlefield;
-            if (shouldBeActive && _registered == null)
-            {
-                _registered = new CdaPowerToughnessEffect(
-                    _source,
-                    powerOf: _ => AllosaurusRiderFactory.CountControllerLands(_source) + 1,
-                    toughnessOf: _ => AllosaurusRiderFactory.CountControllerLands(_source) + 1);
-                _effects.Register(_registered);
-            }
-            else if (!shouldBeActive && _registered != null)
-            {
-                _effects.Unregister(_registered);
-                _registered = null;
-            }
-        }
-    }
 }

@@ -72,6 +72,9 @@ public sealed class LoseAllAbilitiesEffect : StaticAbilityEffect
         // ability representation; other ability shapes (activated/triggered/static)
         // live on the Card and are gated by the same predicate when read.
         chars.Keywords.Clear();
+        // CR 613.1f before 613.4a — a characteristic-defining P/T ability is
+        // gone before layer 7a would apply it.
+        chars.CharacteristicPowerToughness = null;
     }
 
     /// <summary>

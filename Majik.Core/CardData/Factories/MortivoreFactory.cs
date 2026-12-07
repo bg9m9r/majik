@@ -20,13 +20,10 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implementation
 ///
-/// CR 604.3 / 613.2 — a characteristic-defining ability that sets P/T in
-/// Layer 7a. Implemented via <see cref="CdaPowerToughnessEffect"/> whose
-/// power AND toughness evaluators each return the same value: the count
-/// of creature cards (<see cref="CardType.Creature"/>) across every
-/// graveyard in the game. Shape mirrors <see cref="TarmogoyfFactory"/>'s
-/// cross-game graveyard scan, swapping the distinct-type set count for a
-/// linear "is creature card" tally.
+/// CR 604.3 — the characteristic-defining ability is the card's own
+/// (<see cref="CharacteristicPowerToughness"/>), declared in <c>Create</c>: it
+/// works in every zone, and on the battlefield applies in layer 7a
+/// (CR 613.4a).
 ///
 /// Printed P/T is */* (CR 208.2c — when a CDA defines a value the printed
 /// value is treated as that value); we seed <c>BasePower=0,
@@ -42,22 +39,6 @@ namespace Majik.Core.CardData.Factories;
 /// time Mortivore would be destroyed this turn the shield consumes the
 /// destroy, taps Mortivore, and clears damage (CR 701.15c). Shields
 /// stack across multiple activations and clear during cleanup (CR 514.2).
-///
-/// ## Lifecycle
-///
-/// ETB/LTB lifecycle mirrors <see cref="TarmogoyfFactory"/>'s
-/// <c>TarmogoyfCdaLifecycle</c>: subscribe to <see cref="CardMovedEvent"/>
-/// on the supplied <see cref="IEventBus"/>; register the CDA when
-/// Mortivore enters the battlefield, unregister when it leaves. The
-/// <see cref="CdaPowerToughnessEffect.IsActive"/> battlefield gate is a
-/// belt-and-braces redundancy if no event bus is supplied.
-///
-/// Callers wiring real gameplay should use
-/// <see cref="Create(Player, ContinuousEffectsService, IEventBus?, Func{IEnumerable{ICard}})"/>
-/// so the CDA is attached to the game's continuous-effects service. The
-/// single-argument <see cref="Create(Player)"/> overload produces a card
-/// with correct identity (and the {B}: regenerate ability) but no live
-/// CDA — suitable for pure card-shape tests.
 /// </summary>
 [CardName("Mortivore")]
 public static class MortivoreFactory
@@ -65,37 +46,8 @@ public static class MortivoreFactory
     public const string CardName = "Mortivore";
     public const string Cost = "{2}{B}{B}";
 
-    /// <summary>
-    /// Creates a Mortivore with correct card identity + the {B}:
-    /// regenerate activated ability, but no live Layer 7a CDA. Suitable
-    /// for factory-shape / naming tests.
-    /// </summary>
+    /// <summary>Build the card, with its characteristic-defining ability.</summary>
     public static Creature Create(Player owner)
-        => Create(owner, effects: null, eventBus: null, graveyardSource: null);
-
-    /// <summary>
-    /// Creates a fully-wired Mortivore. When <paramref name="effects"/>
-    /// and <paramref name="graveyardSource"/> are supplied, a
-    /// <see cref="CdaPowerToughnessEffect"/> is attached so the Layer 7a
-    /// CDA registers/unregisters as Mortivore enters/leaves the
-    /// battlefield via <see cref="CardMovedEvent"/> on
-    /// <paramref name="eventBus"/>.
-    /// </summary>
-    /// <param name="owner">Card's owner / initial controller.</param>
-    /// <param name="effects">Continuous-effects service to register the
-    /// CDA against. Pass null for shape-only.</param>
-    /// <param name="eventBus">Event bus for ETB / LTB tracking. May be
-    /// null — the CDA's <see cref="CdaPowerToughnessEffect.IsActive"/>
-    /// gate covers correctness, but no explicit unregister will fire.</param>
-    /// <param name="graveyardSource">Closure returning every card in
-    /// every graveyard in the game (typically
-    /// <c>() =&gt; players.SelectMany(p =&gt; p.Zones.Graveyard.GetCards())</c>).
-    /// Read fresh on every Compute. Pass null for shape-only.</param>
-    public static Creature Create(
-        Player owner,
-        ContinuousEffectsService? effects,
-        IEventBus? eventBus,
-        Func<IEnumerable<ICard>>? graveyardSource)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -142,18 +94,9 @@ public static class MortivoreFactory
             effects: new IEffect[] { regenerateEffect },
             rebindSafe: true));
 
-        // ---------------------------------------------------------------
-        // Layer 7a CDA P/T lifecycle wiring.
-        // ---------------------------------------------------------------
-        if (effects != null && graveyardSource != null)
-        {
-            var lifecycle = new MortivoreCdaLifecycle(
-                card,
-                effects,
-                eventBus,
-                graveyardSource);
-            lifecycle.Attach();
-        }
+        // CR 604.3 — characteristic-defining ability: the card's own, in every zone.
+        card.DefinePowerToughness(CharacteristicPowerToughness.Each(
+            ctx => CountCreatureCards(ctx.AllGraveyards)));
 
         return card;
     }
@@ -175,68 +118,4 @@ public static class MortivoreFactory
         return count;
     }
 
-    /// <summary>
-    /// ETB/LTB lifecycle binder for Mortivore's CDA. Subscribes to
-    /// <see cref="CardMovedEvent"/>; registers a
-    /// <see cref="CdaPowerToughnessEffect"/> when Mortivore enters the
-    /// battlefield, unregisters when it leaves. Mirrors the structure of
-    /// <c>TarmogoyfCdaLifecycle</c> — only the count closure differs
-    /// (creature-card tally instead of distinct-type set).
-    /// </summary>
-    private sealed class MortivoreCdaLifecycle
-    {
-        private readonly Creature _source;
-        private readonly ContinuousEffectsService _effects;
-        private readonly IEventBus? _eventBus;
-        private readonly Func<IEnumerable<ICard>> _graveyardSource;
-        private readonly Action<CardMovedEvent> _handler;
-        private CdaPowerToughnessEffect? _registered;
-        private bool _attached;
-
-        public MortivoreCdaLifecycle(
-            Creature source,
-            ContinuousEffectsService effects,
-            IEventBus? eventBus,
-            Func<IEnumerable<ICard>> graveyardSource)
-        {
-            _source = source;
-            _effects = effects;
-            _eventBus = eventBus;
-            _graveyardSource = graveyardSource;
-            _handler = OnEvent;
-        }
-
-        public void Attach()
-        {
-            if (_attached) return;
-            _attached = true;
-            _eventBus?.Subscribe(_handler);
-            Sync();
-        }
-
-        private void OnEvent(CardMovedEvent e)
-        {
-            var moved = e;
-            if (!ReferenceEquals(moved.Card, _source)) return;
-            Sync();
-        }
-
-        private void Sync()
-        {
-            var shouldBeActive = _source.Zone == ZoneType.Battlefield;
-            if (shouldBeActive && _registered == null)
-            {
-                _registered = new CdaPowerToughnessEffect(
-                    _source,
-                    powerOf: _ => MortivoreFactory.CountCreatureCards(_graveyardSource()),
-                    toughnessOf: _ => MortivoreFactory.CountCreatureCards(_graveyardSource()));
-                _effects.Register(_registered);
-            }
-            else if (!shouldBeActive && _registered != null)
-            {
-                _effects.Unregister(_registered);
-                _registered = null;
-            }
-        }
-    }
 }
