@@ -145,8 +145,7 @@ public class UnimplementedCardsTests
             catch (Exception ex) { return (ex as AggregateException)?.InnerException?.Message ?? ex.Message; }
         }
 
-        await f.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 2, rng: new GameRandom(1),
-            logicalClock: DeckCardBehaviour.StartingPosition.ClockFor(f));
+        await f.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 2, rng: new GameRandom(1));
         var game = f.FullGameTask!;
         (await Task.WhenAny(game, Task.Delay(TimeSpan.FromSeconds(30)))).Should().BeSameAs(game);
         await game;

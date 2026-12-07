@@ -982,6 +982,17 @@ public sealed class GameFacade : IDisposable
     }
 
     /// <summary>
+    /// Put <paramref name="card"/> into <paramref name="seat"/>'s
+    /// <paramref name="zone"/> as part of a starting position, for a test or a
+    /// scenario: the card as it would be had it got there on an earlier turn,
+    /// with no move announced, nothing replacing it and nothing triggering
+    /// (<see cref="Majik.Core.Game.Game.Place"/>). Call before
+    /// <see cref="StartFullGameAsync"/>, or while the engine waits on a prompt.
+    /// </summary>
+    /// <returns><paramref name="card"/>.</returns>
+    public ICard Place(Player seat, ICard card, ZoneType zone) => _game.Place(seat, card, zone);
+
+    /// <summary>
     /// Kicks off the priority round. Returns immediately; the loop awaits on
     /// the first player's agent. Submit commands via <see cref="SubmitAsync"/>
     /// to advance.
@@ -1543,7 +1554,7 @@ public sealed class GameFacade : IDisposable
     /// <summary>
     /// Shared replay engine behind <see cref="FromSnapshot"/> and
     /// <see cref="Rehydrate"/>: build a fresh facade, start it with the given
-    /// seed + a fresh logical clock, and fast-forward by re-applying every logged
+    /// seed (on its game's own, fresh logical clock), and fast-forward by re-applying every logged
     /// command (rebinding nondeterministic ids when a seat/name map is supplied —
     /// a no-op under an id-identical rehydrate) with event fan-out suppressed.
     /// </summary>
@@ -1577,10 +1588,10 @@ public sealed class GameFacade : IDisposable
             var channel = System.Threading.Channels.Channel.CreateUnbounded<PromptDto>();
             using var sub = facade.SubscribePrompts(p => channel.Writer.TryWrite(p));
 
+            // No clock: the rebuilt game runs on its own, as the original did.
             await facade.StartFullGameAsync(
                 maxTurns: 30,
                 rng: new Majik.Core.Random.GameRandom(seed),
-                logicalClock: new LogicalClock(),
                 ct: ct).ConfigureAwait(false);
 
             var game = facade._fullGameTask!;

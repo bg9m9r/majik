@@ -94,8 +94,8 @@ public class GameScopeTests
 
         using (facade.Game.EnterScope())
         {
-            LogicalClockScope.Current.Should().BeSameAs(ambientClock, "not started: the caller's apply");
-            DeterministicIdScope.Current.Should().BeNull();
+            LogicalClockScope.Current.Should().BeSameAs(facade.Game.Clock, "the game owns its clock from build (#4510)");
+            DeterministicIdScope.Current.Should().BeNull("not started: the caller's apply");
         }
 
         await facade.StartFullGameAsync(maxTurns: 1, rng: new GameRandom(7), logicalClock: clock, idSource: ids);

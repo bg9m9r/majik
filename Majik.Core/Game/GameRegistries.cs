@@ -83,6 +83,19 @@ public sealed class GameRegistries
         AttackRestrictionRegistryProvider.PushScope(AttackRestrictions),
         CombatMembershipRegistryProvider.PushScope(CombatMembership),
         AdditionalCombatRegistryProvider.PushScope(AdditionalCombats));
+
+    /// <summary>
+    /// Empty stores, until disposed, for the registries that look a seat's
+    /// services up (<see cref="Game.RegisterSeatServices"/>): for work that
+    /// needs them without registering them in the game's own
+    /// (<see cref="Game.Place"/>). Every other registry stays as it was.
+    /// </summary>
+    internal static IDisposable InstallSeatLookups() => new CompositeScope(
+        EventBusRegistry.PushScope(new EventBusRegistry.Store()),
+        ZoneServiceRegistry.PushScope(new ZoneServiceRegistry.Store()),
+        ContinuousEffectsServiceProvider.PushScope(new ContinuousEffectsServiceProvider.Store()),
+        GamePlayersRegistry.PushScope(new GamePlayersRegistry.Store()),
+        TriggerManagerRegistry.PushScope(new TriggerManagerRegistry.Store()));
 }
 
 /// <summary>Several ambient scopes disposed as one, last installed first, so

@@ -38,7 +38,7 @@ public static class GameBuilder
         var spectator = new Player("spectator", 0);
 
         var services = ComposeServices(() => players.ToArray(), setup.Cards);
-        var game = new Game(players, services, setup.Options) { Spectator = spectator };
+        var game = new Game(players, services, setup.Options, setup.Clock) { Spectator = spectator };
 
         // Whatever the host, the observers and the card builds register is this
         // game's.

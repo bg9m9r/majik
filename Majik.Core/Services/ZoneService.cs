@@ -343,6 +343,54 @@ public class ZoneService
     }
 
     /// <summary>
+    /// #4510 — put <paramref name="card"/> into <paramref name="destination"/>
+    /// as a starting position (<see cref="Majik.Core.Game.Game.Place"/>): the
+    /// commit of a move without the move. Nothing replaces it and nothing is
+    /// announced. The card arrives as <see cref="CommitMove"/> makes it arrive
+    /// (controller, the zone's own placement with its battlefield registrations
+    /// and layers, timestamp), with what an entry on an earlier turn would have
+    /// left: its printed loyalty and no summoning sickness.
+    /// </summary>
+    internal void CommitStartingPosition(Card card, Zone destination)
+    {
+        var commit = new CommitScope(card);
+        try
+        {
+            card.HeldBy?.RemoveCard(card);
+            // Controller first, so what it registers as it arrives reads it.
+            TakeController(card, destination.Type, destination.Player);
+            destination.Place(card, index: null);
+            if (destination.Type == ZoneType.Battlefield && card is Permanent permanent)
+            {
+                permanent.MarkEnteredBattlefield();         // CR 613.7d
+                EntryCounters.PlaceOnSetUpBoard(permanent); // CR 306.5b
+                permanent.ClearSummoningSickness();         // CR 302.6
+            }
+        }
+        finally
+        {
+            commit.End();
+        }
+    }
+
+    /// <summary>CR 110.2 / 108.4a — the controller of a card arriving in a
+    /// zone: <paramref name="entering"/> on the battlefield, its owner in a
+    /// zone where cards have no controller.</summary>
+    private static void TakeController(ICard card, ZoneType zone, Player? entering)
+    {
+        if (zone == ZoneType.Battlefield)
+        {
+            if (entering != null) card.SetController(entering);
+        }
+        else if (zone is ZoneType.Hand or ZoneType.Library
+                 or ZoneType.Graveyard or ZoneType.Exile
+                 or ZoneType.Sideboard)
+        {
+            card.SetController(card.Owner);
+        }
+    }
+
+    /// <summary>
     /// #3882 / #3888 / #3929 / #3933 — a card a caller is adding directly to
     /// <paramref name="destination"/> (a player's graveyard, exile,
     /// battlefield or library, at <paramref name="index"/>; see <see cref="Zone"/>), usually after taking it out of
@@ -550,10 +598,7 @@ public class ZoneService
             exiledFaceDown.MarkExiledFaceDown(faceDownLookers);
         }
 
-        if (finalController != null && finalToZone == ZoneType.Battlefield)
-        {
-            card.SetController(finalController);
-        }
+        TakeController(card, finalToZone, finalController);
 
         if (finalToZone == ZoneType.Battlefield && card is Permanent permanent)
         {
@@ -596,12 +641,6 @@ public class ZoneService
             {
                 kickedPermanent.ClearWasKicked();
             }
-        }
-        else if (finalToZone is ZoneType.Hand or ZoneType.Library
-                 or ZoneType.Graveyard or ZoneType.Exile
-                 or ZoneType.Sideboard)
-        {
-            card.SetController(card.Owner);
         }
 
         if (direct is { } d)
