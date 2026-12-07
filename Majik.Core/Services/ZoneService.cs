@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Counters;
 using Majik.Core.Domain.Exceptions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
@@ -465,6 +466,8 @@ public class ZoneService
         var (lkiTypes, lkiSubtypes) = fromZone == ZoneType.Battlefield ? LkiCharacteristics(card) : (null, null);
         // CR 406.3 — read before the zone change clears it.
         var leftFaceDownExile = card is Card { IsExiledFaceDown: true };
+        // CR 122.6 — the counters it entered with, announced after the move.
+        IReadOnlyList<(CounterType Type, int Amount)> entryCounters = [];
 
         card.SetZone(finalToZone);
         if (faceDownLookers != null && finalToZone == ZoneType.Exile && card is Card exiledFaceDown)
@@ -502,7 +505,7 @@ public class ZoneService
             // the counter-placement replacements (Doubling Season, Hardened
             // Scales, CR 614.12), in the order its controller chose (CR 616.1):
             // EntryCounters is the one place entry counters are placed.
-            EntryCounters.Place(permanent, intent, _replacements);
+            entryCounters = EntryCounters.Place(permanent, intent, _replacements);
             // CR 400.7 / CR 702.32c — the permanent becomes a new object as it
             // enters the battlefield, so the cast-time kicker / multikicker
             // tally is consumed HERE, after any CR 614.1d "enters with a
@@ -551,6 +554,15 @@ public class ZoneService
             LkiCardTypes = lkiTypes,
             LkiSubtypes = lkiSubtypes,
         });
+
+        // CR 122.6 / 603.2 — the counters it entered with were put on it, so
+        // "counters are put on" abilities see them (#4429). After the move is
+        // announced: the permanent is on the battlefield and its own triggered
+        // abilities are bound (CR 603.6a).
+        foreach (var (type, amount) in entryCounters)
+        {
+            _eventBus?.Publish(new CounterAddedEvent((Permanent)card, type, amount));
+        }
 
         if (fromZone == ZoneType.Battlefield && finalToZone != ZoneType.Battlefield
             && card is Card concreteForCastClear)

@@ -131,10 +131,15 @@ public sealed class EntersWithCountersGuardTests
     /// <summary>Builds the card as a real game does, stamps its cast and moves it
     /// from the stack onto the battlefield through the game's zone service; returns
     /// its counters of the kind at once (no trigger resolved, no priority).</summary>
-    private static (int Counters, bool Tapped) CountersAsItEnters(Expected e, string[]? battlefield = null)
+    private static (int Counters, bool Tapped) CountersAsItEnters(Expected e, string[]? battlefield = null,
+        List<(CounterType Type, int Amount)>? announced = null)
     {
         var t = LiveTable.Create(new Seat(Hand: [e.Name], Battlefield: battlefield), new Seat());
         var card = (Card)t.In(t.Alice, ZoneType.Hand, e.Name);
+        t.Facade.EventBus.Subscribe<Majik.Core.Events.CounterAddedEvent>(x =>
+        {
+            if (ReferenceEquals(x.Target, card)) announced?.Add((x.CounterType, x.Amount));
+        });
         card.SetPendingCastX(CastX);
         card.SetWasCast(true);
         card.SetWasCastFromHand(true);
@@ -201,6 +206,30 @@ public sealed class EntersWithCountersGuardTests
         }
         failures.Should().BeEmpty(
             "entry counters go through the counter-placement replacements (CR 122.6, 614.12)");
+    }
+
+    /// <summary>
+    /// #4429 guard: entry counters are "put" on the permanent (CR 122.6), so
+    /// each card in the inventory announces them with one
+    /// <see cref="Majik.Core.Events.CounterAddedEvent"/> per kind, carrying the
+    /// number it entered with, for "counters are put on" abilities.
+    /// </summary>
+    [Fact]
+    public void EveryCard_ThatEntersWithCounters_AnnouncesThemAsPutOnIt()
+    {
+        var failures = new List<string>();
+        foreach (var (name, m) in Inventory())
+        {
+            if (OtherPermanents.ContainsKey(name) || Conditional.ContainsKey(name)) continue;
+            var e = ExpectedFor(name, m);
+            var announced = new List<(CounterType Type, int Amount)>();
+            try { CountersAsItEnters(e, announced: announced); }
+            catch (Exception ex) { _out.WriteLine($"{name}: threw {ex.GetType().Name}: {ex.Message}"); }
+            var got = string.Join(", ", announced.Select(a => $"{a.Amount} {a.Type.Name}"));
+            var want = e.Count > 0 ? $"{e.Count} {e.Kind.Name}" : "";
+            if (got != want) failures.Add($"{name}: expected [{want}] announced, got [{got}]");
+        }
+        failures.Should().BeEmpty("\"counters are put on\" abilities see entry counters (CR 122.6, 603.2)");
     }
 
     /// <summary>
