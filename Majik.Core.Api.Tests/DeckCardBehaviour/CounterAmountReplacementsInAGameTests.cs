@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Majik.Core.Abilities;
 using Majik.Core.Api.Commands;
 using Majik.Core.Api.Dtos;
 using Majik.Core.Cards;
@@ -222,6 +223,52 @@ public sealed class CounterAmountReplacementsInAGameTests
         t.Prompts.SelectMany(p => p.LegalActions?.ActivatableAbilities ?? [])
             .Should().NotContain(a => a.PermanentInstanceId == druid.InstanceId && a.Kind == "Activated");
         druid.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(0);
+    }
+
+    // CR 606.4 — "+1" is a cost that puts a loyalty counter. Kaito is a
+    // creature during his controller's turn, so Solemnity stops that counter
+    // and the cost can't be paid; his "0" still can.
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task LoyaltyPlusCost_CannotBePaid_WhileCountersCantBePut(bool solemnity, bool offered)
+    {
+        const string Kaito = "Kaito, Bane of Nightmares";
+        var t = LiveTable.Create(
+            new Seat(Battlefield: solemnity ? [Kaito, "Solemnity"] : [Kaito]), new Seat());
+        var kaito = (Planeswalker)t.In(t.Alice, ZoneType.Battlefield, Kaito);
+        var plus = kaito.EffectiveAbilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == 1).Id;
+        var zero = kaito.EffectiveAbilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == 0).Id;
+        var listed = new HashSet<Guid>();
+
+        await t.RunAsync(p =>
+        {
+            if (t.AliceTurn && t.IsMain)
+                foreach (var a in p.LegalActions?.ActivatableAbilities ?? []) listed.Add(a.AbilityId);
+            return null;
+        });
+
+        t.Problems.Should().BeEmpty();
+        listed.Should().Contain(zero);
+        listed.Contains(plus).Should().Be(offered);
+    }
+
+    // Grist's "+1": the counter for each Insect card milled is an effect, so
+    // Doubling Season doubles it; the cost's own counter it leaves alone.
+    [Fact]
+    public async Task Grist_EffectLoyaltyCounters_AreDoubled_ButNotItsCost()
+    {
+        const string Grist = "Grist, the Hunger Tide";
+        var insects = Enumerable.Repeat("Nantuko Husk", 8).ToArray();
+        var t = LiveTable.Create(
+            new Seat(Battlefield: [Grist, "Doubling Season"], Library: insects, Wastes: 0), new Seat());
+        var grist = (Planeswalker)t.In(t.Alice, ZoneType.Battlefield, Grist);
+        var plus = grist.EffectiveAbilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == 1).Id;
+
+        await t.RunAsync(t.InMain(() => new ActivateLoyaltyAbilityCommand(grist.InstanceId, plus)));
+
+        t.Problems.Should().BeEmpty();
+        grist.Loyalty.Should().Be(3 + 1 + 8 * 2);
     }
 
     private static async Task<(LiveTable Table, Permanent Druid)> ActivateDruid(string[] others, int answer = 0)

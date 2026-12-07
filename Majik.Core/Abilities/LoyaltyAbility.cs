@@ -198,6 +198,10 @@ public sealed class LoyaltyAbility : IAbility
         // DFC). No loyalty body at all → cannot activate a loyalty ability.
         if (Source.GetEffectiveLoyalty() is not { } loyalty) return false;
         if (LoyaltyChange < 0 && loyalty + LoyaltyChange < 0) return false;
+        // A "+N" cost can't be paid where counters can't be put (Solemnity on
+        // a planeswalker that is also a creature).
+        if (LoyaltyChange > 0 && !Majik.Core.Services.CountersService.CanPut(Source, Majik.Core.Counters.CounterType.Loyalty))
+            return false;
         return true;
     }
 

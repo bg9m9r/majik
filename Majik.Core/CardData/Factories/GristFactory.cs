@@ -199,7 +199,8 @@ public static class GristFactory
                 if (!insectMilled) return;
 
                 // Put a loyalty counter on Grist, then repeat (CR 122 / CR 606).
-                grist.AddLoyalty(1);
+                Majik.Core.Services.CountersService.Add(
+                    grist, Majik.Core.Counters.CounterType.Loyalty, 1, replacements: null);
             }
         }));
 
