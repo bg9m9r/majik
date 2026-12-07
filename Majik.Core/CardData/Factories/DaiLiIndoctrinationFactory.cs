@@ -190,9 +190,9 @@ public static class DaiLiIndoctrinationFactory
         Func<object, object> resolver,
         IPlayerAgent? agent,
         IEventBus? eventBus) =>
-        Effect.WithContext(
+        new Effect(
             $"{CardName} — reveal hand → caster picks a nonland permanent → discard",
-            rc =>
+            async rc =>
             {
                 if (p.Targets.Count <= ModeDiscard) return;
                 var slot = p.Targets[ModeDiscard];
@@ -219,9 +219,9 @@ public static class DaiLiIndoctrinationFactory
                 ICard pick = legal[0];
                 if (agent != null)
                 {
-                    var chosen = agent
+                    var chosen = await agent
                         .ChooseFromHandAsync(victim, legal, BotIntent.HandHate)
-                        .GetAwaiter().GetResult();
+                        .ConfigureAwait(false);
                     if (chosen != null
                         && chosen.Zone == ZoneType.Hand
                         && IsNonlandPermanentCard(chosen)

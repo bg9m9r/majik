@@ -30,7 +30,7 @@ namespace Majik.Core.Keywords;
 public static class ConniveAction
 {
     /// <summary>Connive once for <paramref name="target"/> (CR 701.50a).</summary>
-    public static void Apply(Permanent target) => ApplyN(target, 1);
+    public static ValueTask ApplyAsync(Permanent target) => ApplyNAsync(target, 1);
 
     /// <summary>
     /// Connive X (CR 701.50b) — draw X, then discard X (batched), then put a
@@ -38,7 +38,7 @@ public static class ConniveAction
     /// discarded this way. <paramref name="n"/> &lt;= 0 is a clean no-op.
     /// </summary>
     // A permanent connives (CR 701.50a): an animated land can (#4348).
-    public static void ApplyN(Permanent target, int n)
+    public static async ValueTask ApplyNAsync(Permanent target, int n)
     {
         if (target == null) throw new ArgumentNullException(nameof(target));
         if (n <= 0) return;
@@ -63,9 +63,9 @@ public static class ConniveAction
 
             // Agent picks which card to discard; fall back to the last card in
             // hand (the just-drawn-card preference) when no agent is wired.
-            ICard? pick = agent?
+            ICard? pick = agent is null ? null : await agent
                 .ChooseFromHandAsync(controller, hand, BotIntent.Discard)
-                .GetAwaiter().GetResult();
+                .ConfigureAwait(false);
             pick ??= hand[^1];
 
             controller.Zones.Hand.RemoveCard(pick);

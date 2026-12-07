@@ -11,6 +11,7 @@ using Majik.Core.Spells;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -25,8 +26,9 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// </summary>
 public class CardDefSpellDefinitionBridgeTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private ChosenSpellParams Chosen(params object[][] targetSlots) =>
         new(
@@ -125,10 +127,7 @@ public class CardDefSpellDefinitionBridgeTests
         var spellDef = CardDefRuntime.BuildSpellDefinition(def, resolver: o => o);
 
         var pw = new Planeswalker("Test Walker", "{3}", startingLoyalty: 5);
-        pw.SetOwner(_bob);
-        pw.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(pw);
-        pw.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, pw);
 
         var effects = spellDef.EffectFactory(Chosen(new object[] { pw }));
         foreach (var e in effects) e.Execute();
@@ -146,9 +145,7 @@ public class CardDefSpellDefinitionBridgeTests
         var spellDef = CardDefRuntime.BuildSpellDefinition(def, resolver: o => o);
 
         var target = new Creature("Bear", "{1}{G}", 2, 2);
-        target.SetOwner(_bob);
-        _bob.Zones.Battlefield.AddCard(target);
-        target.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, target);
 
         var effects = spellDef.EffectFactory(Chosen(new object[] { target }));
         foreach (var e in effects) e.Execute();
@@ -167,9 +164,7 @@ public class CardDefSpellDefinitionBridgeTests
 
         var target = new Creature("Bear", "{1}{G}", 2, 2);
         target.SetOwner(_alice);
-        target.ActiveEffects = new ContinuousEffectsService();
-        _alice.Zones.Battlefield.AddCard(target);
-        target.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, target);
 
         var effects = spellDef.EffectFactory(Chosen(new object[] { target }));
         foreach (var e in effects) e.Execute();
@@ -181,7 +176,7 @@ public class CardDefSpellDefinitionBridgeTests
     [Fact]
     public void Bridge_Counter_RemovesNoncreatureSpellFromStack()
     {
-        var stack = new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus());
+        var stack = _game.Services.Stack;
 
         CardDef def = CardDef
             .Instant("Negate", "{1}{U}")
@@ -190,10 +185,7 @@ public class CardDefSpellDefinitionBridgeTests
         var spellDef = CardDefRuntime.BuildSpellDefinition(def, resolver: o => o, stack: stack);
 
         var bolt = new Instant("Lightning Bolt", "{R}");
-        bolt.SetOwner(_bob);
-        var spell = new Majik.Core.Spells.Spell(bolt, _bob, effects: Array.Empty<IEffect>());
-        stack.Push(spell);
-        bolt.SetZone(ZoneType.Stack);
+        var spell = _game.PushSpell(_bob, bolt);
 
         var effects = spellDef.EffectFactory(Chosen(new object[] { spell }));
         foreach (var e in effects) e.Execute();
@@ -205,7 +197,7 @@ public class CardDefSpellDefinitionBridgeTests
     [Fact]
     public void Bridge_Counter_DoesNotCounterCreatureSpell()
     {
-        var stack = new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus());
+        var stack = _game.Services.Stack;
 
         CardDef def = CardDef
             .Instant("Negate", "{1}{U}")
@@ -214,10 +206,7 @@ public class CardDefSpellDefinitionBridgeTests
         var spellDef = CardDefRuntime.BuildSpellDefinition(def, resolver: o => o, stack: stack);
 
         var goblin = new Creature("Goblin", "{R}", 1, 1);
-        goblin.SetOwner(_bob);
-        var spell = new Majik.Core.Spells.Spell(goblin, _bob, effects: Array.Empty<IEffect>());
-        stack.Push(spell);
-        goblin.SetZone(ZoneType.Stack);
+        var spell = _game.PushSpell(_bob, goblin);
 
         var effects = spellDef.EffectFactory(Chosen(new object[] { spell }));
         foreach (var e in effects) e.Execute();

@@ -281,7 +281,8 @@ public class DredgeFactoryTests
 
         FillLibrary(_alice, 8);
 
-        // No AgentRegistry.Set call.
+        // A TestGame registers a script for each seat; this test has none.
+        AgentRegistry.Remove(_alice);
         var drawn = Fx.DrawCards(_alice, 1);
 
         drawn.Should().HaveCount(1, "no agent -> conservative posture: straight draw");

@@ -2,6 +2,7 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
@@ -9,6 +10,7 @@ using Majik.Core.Spells;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -32,32 +34,20 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// </summary>
 public class JsonAbilityCounterTargetSpellTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public JsonAbilityCounterTargetSpellTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-    }
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // The counter resolution reaches the live stack off ctx.Game.Stack, so the
     // resolution context MUST be built over the same stack the target spell is
     // pushed onto.
     private GameContext NewContext() =>
-        new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
+        _game.Context(_alice);
 
     /// <summary>Push a spell Bob is casting onto the live stack.</summary>
-    private Majik.Core.Spells.Spell BobCasts(Card spellCard)
-    {
-        spellCard.SetOwner(_bob);
-        spellCard.SetController(_bob);
-        spellCard.SetZone(ZoneType.Stack);
-        var spell = new Majik.Core.Spells.Spell(spellCard, _bob);
-        _stack.Push(spell);
-        return spell;
-    }
+    private Majik.Core.Spells.Spell BobCasts(Card spellCard) => _game.PushSpell(_bob, spellCard);
 
     /// <summary>Build a card from a CardDef carrying one ETB-triggered
     /// counter_target_spell effect; return its single ETB triggered ability.</summary>
@@ -89,7 +79,7 @@ public class JsonAbilityCounterTargetSpellTests
             },
         };
 
-        var card = CardDefinitionFactory.Build(def, _alice);
+        var card = CardDefinitionFactory.Build(def, _alice, _game.Services.Replacements, _game.Services.Effects);
         return card.Abilities.OfType<TriggeredAbility>().Single();
     }
 
@@ -139,7 +129,7 @@ public class JsonAbilityCounterTargetSpellTests
         // The chosen spell has already left the stack (resolved / countered
         // earlier) — illegal at resolution (CR 608.2b).
         Majik.Core.CardData.OracleSpellBinder.RemoveFromStack(_stack, bobSpell);
-        bolt.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(bolt, ZoneType.Stack, ZoneType.Graveyard);
 
         var before = bolt.Zone;
         await ResolveWith(ability, bobSpell);
@@ -187,7 +177,7 @@ public class JsonAbilityCounterTargetSpellTests
             },
         };
 
-        var card = CardDefinitionFactory.Build(def, _alice);
+        var card = CardDefinitionFactory.Build(def, _alice, _game.Services.Replacements, _game.Services.Effects);
         var ability = card.Abilities.OfType<ActivatedAbility>().Single();
 
         ability.TargetRequests.Should().HaveCount(1);
@@ -208,7 +198,7 @@ public class JsonAbilityCounterTargetSpellTests
     public async Task MysticSnakeFactory_BuildsDeclarativeEtbCounter()
     {
         // Drive the real [CardName] factory and assert its ETB counters a spell.
-        var snake = Majik.Core.CardData.Factories.MysticSnakeFactory.Create(_alice);
+        var snake = (Creature)_game.Place(_alice, "Mystic Snake");
 
         snake.Name.Should().Be("Mystic Snake");
         snake.Power.Should().Be(2);

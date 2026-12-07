@@ -29,6 +29,11 @@
     <ProjectReference Include="..\Majik.TestSupport\Majik.TestSupport.csproj" />
   </ItemGroup>
 
+  <!-- Synchronous forms of async engine calls, for tests only. -->
+  <ItemGroup>
+    <Using Include="Majik.TestSupport.Blocking" />
+  </ItemGroup>
+
   <Import Project="..\Majik.Core.Analyzers\BannedApi.Tests.props" />
 
 </Project>

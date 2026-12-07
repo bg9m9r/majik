@@ -38,6 +38,11 @@
     <None Include="CardData/SpellTemplates/NotCastableSpells.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- Synchronous forms of async engine calls, for tests only. -->
+  <ItemGroup>
+    <Using Include="Majik.TestSupport.Blocking" />
+  </ItemGroup>
+
   <Import Project="..\Majik.Core.Analyzers\BannedApi.Tests.props" />
 
 </Project>

@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -27,8 +28,9 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// </summary>
 public class JsonWheneverAnOpponentSacrificesPermanentTriggerTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // Vengeful Tracker shape — "Whenever an opponent sacrifices an artifact,
     // this creature deals 2 damage to them."
@@ -92,9 +94,8 @@ public class JsonWheneverAnOpponentSacrificesPermanentTriggerTests
         string json, TriggerManager triggers)
     {
         var def = CardDefinitionLoader.FromJson(json);
-        var card = (Permanent)CardDefinitionFactory.Build(def, _alice);
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        var card = (Permanent)CardDefinitionFactory.Build(def, _alice, _game.Services.Replacements, _game.Services.Effects);
+        _game.Place(_alice, card);
         var ability = card.Abilities.OfType<TriggeredAbility>().Single();
         triggers.RegisterTriggeredAbility(ability);
         return (ability, card);
@@ -133,9 +134,9 @@ public class JsonWheneverAnOpponentSacrificesPermanentTriggerTests
     [Fact]
     public void OpponentSacrificesArtifact_Deals2ToThatPlayer()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(ArtifactPunisherJson, triggers);
 
         bus.Publish(new PermanentSacrificedEvent(SacrificedArtifact(_bob), _bob, wasToken: false));
@@ -152,9 +153,9 @@ public class JsonWheneverAnOpponentSacrificesPermanentTriggerTests
     public void ControllerSacrificesArtifact_DoesNotTrigger()
     {
         // CR 102.2 — the controller is never their own opponent.
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(ArtifactPunisherJson, triggers);
 
         bus.Publish(new PermanentSacrificedEvent(SacrificedArtifact(_alice), _alice, wasToken: false));
@@ -167,9 +168,9 @@ public class JsonWheneverAnOpponentSacrificesPermanentTriggerTests
     public void OpponentSacrificesNonArtifact_DoesNotTrigger()
     {
         // CR 205.2 — the type gate excludes a non-artifact permanent.
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(ArtifactPunisherJson, triggers);
 
         bus.Publish(new PermanentSacrificedEvent(SacrificedCreature(_bob), _bob, wasToken: false));
@@ -185,9 +186,9 @@ public class JsonWheneverAnOpponentSacrificesPermanentTriggerTests
     [Fact]
     public void NoTypeGate_AnyPermanentTypeFires()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AnyPermanentPunisherJson, triggers);
 
         // A creature sacrifice fires the no-gate variant.
@@ -207,9 +208,9 @@ public class JsonWheneverAnOpponentSacrificesPermanentTriggerTests
     [Fact]
     public void NontokenOnly_TokenSacrificeIsSkipped()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(NontokenPunisherJson, triggers);
 
         bus.Publish(new PermanentSacrificedEvent(SacrificedCreature(_bob), _bob, wasToken: true));
@@ -221,9 +222,9 @@ public class JsonWheneverAnOpponentSacrificesPermanentTriggerTests
     [Fact]
     public void NontokenOnly_NontokenSacrificeFires()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(NontokenPunisherJson, triggers);
 
         bus.Publish(new PermanentSacrificedEvent(SacrificedCreature(_bob), _bob, wasToken: false));
@@ -238,9 +239,9 @@ public class JsonWheneverAnOpponentSacrificesPermanentTriggerTests
     [Fact]
     public void TriggeringPlayer_StampedOnAbility_AtConditionMatch()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var (ability, _) = BuildAndRegister(ArtifactPunisherJson, triggers);
 
         bus.Publish(new PermanentSacrificedEvent(SacrificedArtifact(_bob), _bob, wasToken: false));
@@ -252,7 +253,7 @@ public class JsonWheneverAnOpponentSacrificesPermanentTriggerTests
     [Fact]
     public void Verb_IsUntargeted_NoTargetRequest()
     {
-        var triggers = new TriggerManager(new Majik.Core.Stack.Stack(new EventBus()), new EventBus());
+        var triggers = _game.Services.Triggers;
         var (ability, _) = BuildAndRegister(ArtifactPunisherJson, triggers);
 
         ability.TargetRequests.Should().BeEmpty(

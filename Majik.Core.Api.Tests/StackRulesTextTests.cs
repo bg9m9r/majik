@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -22,15 +23,15 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class StackRulesTextTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private IEventBus _bus => _game.Services.EventBus;
 
     private T OnBattlefield<T>(T card) where T : Card
     {
         card.SetOwner(_alice); card.SetController(_alice);
-        card.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(card);
+        _game.Place(_alice, card);
         return card;
     }
 
@@ -46,7 +47,7 @@ public class StackRulesTextTests
             costs: new ICost[] { new ManaCostCost("2R") },
             effects: new IEffect[] { new Effect("Draw a card.", () => { }) });
         relic.AddAbility(printed);
-        var stack = new Majik.Core.Stack.Stack(_bus);
+        var stack = _game.Services.Stack;
         _alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("{2}{R}"));
 
         // As TurnDriver/GameFacade DispatchActivate: the costs being paid are passed.
@@ -65,7 +66,7 @@ public class StackRulesTextTests
         var bear = OnBattlefield(new Creature("Bear", "{1}{G}", 2, 2));
         var trigger = new TriggeredAbility(bear, _alice, Triggers.OnEnterBattlefieldSelf(bear),
             effects: new IEffect[] { new Effect("You gain 1 life.", () => { }) });
-        var stack = new Majik.Core.Stack.Stack(_bus);
+        var stack = _game.Services.Stack;
         stack.Push(trigger);
 
         var dto = Top(stack, _bob);
@@ -83,7 +84,7 @@ public class StackRulesTextTests
         morph.MarkFaceDown();
         var ability = new ActivatedAbility(morph, _alice,
             effects: new IEffect[] { new Effect("Secret Morph deals 2 damage.", () => { }) });
-        var stack = new Majik.Core.Stack.Stack(_bus);
+        var stack = _game.Services.Stack;
         stack.Push(ability);
 
         Top(stack, _bob).RulesText.Should().BeNull();
@@ -94,8 +95,9 @@ public class StackRulesTextTests
     public void ASpell_HasNoRulesText_ItsCardCarriesTheOracleText()
     {
         var bolt = new Instant("Lightning Bolt", "{R}");
-        bolt.SetOwner(_alice); bolt.SetController(_alice); bolt.SetZone(ZoneType.Stack);
-        var stack = new Majik.Core.Stack.Stack(_bus);
+        bolt.SetOwner(_alice); bolt.SetController(_alice);
+        _game.Place(_alice, bolt, ZoneType.Stack);
+        var stack = _game.Services.Stack;
         stack.Push(new Majik.Core.Spells.Spell(bolt, _alice));
 
         var dto = Top(stack, _bob);

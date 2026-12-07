@@ -154,7 +154,7 @@ public sealed class UpToTargetsGuardTests(ITestOutputHelper output)
             var agent = new RemoteAgent(alice, _ => null, _ => null);
             var ctx = new Majik.Core.Game.GameContext(alice, new[] { alice, bob }, alice, 1,
                 Majik.Core.StateMachine.StepStateType.PreCombatMain,
-                new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
+                alice.Game!.Services.Stack);
             // The prompt the engine raises offers the filtered live pool
             // (TargetCollection.OfferOnly); the count is the requirement's own.
             var req = f.Asked.OfferOnly(new object[] { bob });

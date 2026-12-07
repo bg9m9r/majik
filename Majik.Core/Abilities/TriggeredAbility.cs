@@ -633,15 +633,12 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         && ReferenceEquals(left.Card, card)
         && ActiveZones.Contains(ZoneType.Battlefield);
 
-    public void Resolve() => ResolveAsync(null, null).GetAwaiter().GetResult();
-
     /// <summary>
     /// PLAN 01 — resolve the triggered ability's effects (CR 608) on the
     /// async path. Builds a <see cref="ResolutionContext"/> from this
     /// ability's <see cref="Controller"/> + <see cref="ChosenTargets"/> and
     /// the resolver-supplied <paramref name="agent"/> / <paramref name="game"/>
     /// / <paramref name="ct"/>, then awaits each effect in declaration order.
-    /// The synchronous <see cref="Resolve"/> is a thin shim over this.
     /// </summary>
     public async ValueTask ResolveAsync(
         IPlayerAgent? agent,
@@ -729,6 +726,40 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             if (stack is not null) stack.CurrentResolutionController = previousResolutionController;
             Resolving.Value = outer;
             if (lent is { } back) _firingOf!.Lend(back.Targets, back.Modes, back.Division, back.Player, back.Object, back.Stamp);
+        }
+
+        _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
+        ForgetChoices();
+    }
+
+    /// <summary>
+    /// CR 610.3 — make an "until" duration's return
+    /// (<see cref="ResolvesAtOnce"/>): not a stack object, it happens inside
+    /// the event that ends the duration, so it cannot wait for anyone. Its
+    /// effects ask nothing (<see cref="Effect.ExecuteNow"/> throws otherwise).
+    /// </summary>
+    internal void ResolveAtOnce()
+    {
+        if (_resolutionState.IsResolving)
+        {
+            throw new InvalidOperationException("Ability is already resolving");
+        }
+
+        _resolutionState = ResolutionState.Resolving();
+        var outer = Resolving.Value;
+        Resolving.Value = this;
+        try
+        {
+            foreach (var effect in _effects)
+            {
+                if (effect is not Effect immediate)
+                    throw new InvalidOperationException($"'{effect.Description}' cannot run at once.");
+                immediate.ExecuteNow();
+            }
+        }
+        finally
+        {
+            Resolving.Value = outer;
         }
 
         _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);

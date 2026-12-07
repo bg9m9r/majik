@@ -161,7 +161,7 @@ public static class SunderingEruptionFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target land + compensation search + ground-can't-block",
-                        () => Resolve(resolved, effects)),
+                        _ => ResolveAsync(resolved, effects)),
                 };
             });
     }
@@ -170,7 +170,7 @@ public static class SunderingEruptionFactory
     // Resolution body
     // -------------------------------------------------------------------------
 
-    private static void Resolve(
+    private static async ValueTask ResolveAsync(
         object resolved,
         ContinuousEffectsService? effects)
     {
@@ -190,7 +190,7 @@ public static class SunderingEruptionFactory
         // Only offered when the destroy step succeeded (destroyedLandController != null).
         if (destroyedLandController != null)
         {
-            OfferCompensationSearch(destroyedLandController);
+            await OfferCompensationSearchAsync(destroyedLandController).ConfigureAwait(false);
         }
 
         // Step 3: "Creatures without flying can't block this turn."
@@ -215,7 +215,7 @@ public static class SunderingEruptionFactory
     /// shuffle. Prompt the controller's registered agent; declining or having
     /// no agent is legal (no-op).
     /// </summary>
-    private static void OfferCompensationSearch(Player landController)
+    private static async ValueTask OfferCompensationSearchAsync(Player landController)
     {
         // CR 119.4 does not apply here — no life payment. The agent decides
         // whether to search (they always can unless library is empty).
@@ -229,11 +229,11 @@ public static class SunderingEruptionFactory
 
         try
         {
-            wantsToSearch = agent.ChooseOptionalAsync(
+            wantsToSearch = await agent.ChooseOptionalAsync(
                 question: "Search your library for a basic land card and put it onto the battlefield tapped?",
                 intent: BotIntent.Ramp, CardName,
                 ct: default)
-                .GetAwaiter().GetResult();
+                .ConfigureAwait(false);
         }
         catch
         {
@@ -259,11 +259,11 @@ public static class SunderingEruptionFactory
         ICard? pick;
         try
         {
-            pick = agent.ChooseLibraryPickAsync(
+            pick = await agent.ChooseLibraryPickAsync(
                 ctx: null,
                 candidates: candidates,
                 kindLabel: "basic land card")
-                .GetAwaiter().GetResult();
+                .ConfigureAwait(false);
         }
         catch
         {

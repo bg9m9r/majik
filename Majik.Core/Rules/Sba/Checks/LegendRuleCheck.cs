@@ -36,7 +36,7 @@ public sealed class LegendRuleCheck : IStateBasedActionCheck
 {
     public string Name => "LegendRule";
 
-    public bool Execute(SbaContext ctx)
+    public async ValueTask<bool> ExecuteAsync(SbaContext ctx)
     {
         var groups = ctx.Permanents
             .Where(p => p.Zone == ZoneType.Battlefield)
@@ -54,7 +54,8 @@ public sealed class LegendRuleCheck : IStateBasedActionCheck
         foreach (var group in groups)
         {
             var ranked = RankToKeep(group);
-            var keep = ChooseToKeep(group.Key.Controller, group.Key.Name, ranked);
+            var keep = await ChooseToKeepAsync(group.Key.Controller, group.Key.Name, ranked)
+                .ConfigureAwait(false);
             losers.AddRange(ranked.Where(p => !ReferenceEquals(p, keep)));
         }
 
@@ -102,7 +103,7 @@ public sealed class LegendRuleCheck : IStateBasedActionCheck
     /// Ask the controller's agent which to keep. No agent (a rules test with
     /// no seats) or an answer outside the candidates keeps the first ranked.
     /// </summary>
-    private static Permanent ChooseToKeep(Player? controller, string name, IReadOnlyList<Permanent> ranked)
+    private static async ValueTask<Permanent> ChooseToKeepAsync(Player? controller, string name, IReadOnlyList<Permanent> ranked)
     {
         var agent = controller is null ? null : AgentRegistry.Get(controller);
         if (agent is null) return ranked[0];
@@ -110,9 +111,7 @@ public sealed class LegendRuleCheck : IStateBasedActionCheck
         var request = new ChoiceRequest(
             ChoiceKind.PickOne, Question(name), Min: 1, Max: 1,
             Candidates: ranked.Cast<object>().ToList());
-        // The SBA pass is synchronous; the seat answers on its own thread, as
-        // the resolution-time prompts of sacrifice effects do.
-        var picked = agent.ChooseAsync(null!, request).GetAwaiter().GetResult();
+        var picked = await agent.ChooseAsync(null!, request).ConfigureAwait(false);
         return picked.Count > 0 && picked[0] is Permanent p && ranked.Any(r => ReferenceEquals(r, p))
             ? p
             : ranked[0];

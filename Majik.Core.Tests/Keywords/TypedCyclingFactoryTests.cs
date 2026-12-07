@@ -218,7 +218,7 @@ public class TypedCyclingFactoryTests
         forest.SetOwner(_alice);
         _game.Place(_alice, forest, ZoneType.Library);
 
-        var pick = TypedCyclingFactory.TutorTypedCard(
+        var pick = SyncLibrary.TutorTypedCard(
             owner: _alice,
             predicate: c => c.HasSubtype(CardSubtype.Forest),
             kindLabel: "Forest card",
@@ -266,7 +266,7 @@ public class TypedCyclingFactoryTests
     [Fact]
     public void TutorTypedCard_EmptyLibrary_ReturnsNullCleanly()
     {
-        var pick = TypedCyclingFactory.TutorTypedCard(
+        var pick = SyncLibrary.TutorTypedCard(
             owner: _alice,
             predicate: c => c.HasSubtype(CardSubtype.Forest),
             kindLabel: "Forest card",
@@ -282,7 +282,7 @@ public class TypedCyclingFactoryTests
         noise.SetOwner(_alice);
         _game.Place(_alice, noise, ZoneType.Library);
 
-        var pick = TypedCyclingFactory.TutorTypedCard(
+        var pick = SyncLibrary.TutorTypedCard(
             owner: _alice,
             predicate: c => c.HasSubtype(CardSubtype.Forest),
             kindLabel: "Forest card",

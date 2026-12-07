@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using System.Text.RegularExpressions;
 using Xunit;
 
@@ -150,17 +151,18 @@ public sealed class GristOffBattlefieldInAGameTests
         foreach (var name in found)
         {
             var m = body.Match(repo.GetByName(name)!.OracleText!);
-            var owner = new Player("P", 20);
-            var card = Majik.Core.CardData.NamedCardFactory.Create(name, owner)!;
+            using var game = new TestGame();
+            var owner = game.Alice;
+            var card = (Card)game.Game.CreateCard(owner, name);
             foreach (var zone in new[] { ZoneType.Hand, ZoneType.Library, ZoneType.Graveyard, ZoneType.Exile, ZoneType.Stack })
             {
-                card.SetZone(zone);
+                game.Place(owner, card, zone);
                 card.HasType(CardType.Creature).Should().BeTrue($"{name} in {zone}");
                 card.HasSubtype(Enum.Parse<CardSubtype>(m.Groups[3].Value.Trim())).Should().BeTrue($"{name} in {zone}");
                 var c = (Card)card;
                 (c.OffBattlefieldPower, c.OffBattlefieldToughness).Should().Be(((int?)int.Parse(m.Groups[1].Value), (int?)int.Parse(m.Groups[2].Value)));
             }
-            card.SetZone(ZoneType.Battlefield);
+            game.Place(owner, card, ZoneType.Battlefield);
             card.HasType(CardType.Creature).Should().BeFalse($"{name} on the battlefield");
         }
     }

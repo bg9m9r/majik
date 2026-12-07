@@ -481,15 +481,12 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     public void SetChosenDamageDivision(IReadOnlyList<Game.DamageAllocation>? chosen) =>
         _chosenDamageDivision = chosen;
 
-    public void Resolve() => ResolveAsync(null, null).GetAwaiter().GetResult();
-
     /// <summary>
     /// PLAN 01 — resolve the ability's effects (CR 608) on the async path.
     /// Builds a <see cref="ResolutionContext"/> from this ability's
     /// <see cref="Controller"/> + <see cref="ChosenTargets"/> and the
     /// resolver-supplied <paramref name="agent"/> / <paramref name="game"/> /
     /// <paramref name="ct"/>, then awaits each effect in declaration order.
-    /// The synchronous <see cref="Resolve"/> is a thin shim over this.
     /// </summary>
     public async ValueTask ResolveAsync(
         IPlayerAgent? agent,

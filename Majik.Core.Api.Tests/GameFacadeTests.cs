@@ -5,6 +5,7 @@ using Majik.Core.Cards;
 using Majik.Core.Api.Commands;
 using Majik.Core.Api.Dtos;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -124,8 +125,7 @@ public class GameFacadeTests
     {
         var card = new Card(name, "");
         card.SetOwner(player);
-        card.SetZone(ZoneType.Hand);
-        player.Zones.Hand.AddCard(card);
+        player.Game!.Place(player, card, ZoneType.Hand);
     }
 
     [Fact]
@@ -160,7 +160,7 @@ public class GameFacadeTests
         foreach (var c in new[] { c1, c2 })
         {
             c.SetOwner(facade.Alice);
-            facade.Alice.Zones.Hand.AddCard(c);
+            facade.Place(facade.Alice, c, ZoneType.Hand);
         }
 
         var prompts = new List<PromptDto>();
@@ -251,7 +251,8 @@ public class GameFacadeTests
     {
         var facade = GameFacade.Create("Alice", "Bob",
             aliceDeck: Array.Empty<ICard>(), bobDeck: Array.Empty<ICard>());
-        var stranger = new Majik.Core.Players.Player("Mallory", 20);
+        using var anotherGame = new TestGame();
+        var stranger = anotherGame.Alice;
 
         var act = () => facade.PopulateSideboard(stranger,
             new ICard[] { new Sorcery("Grapeshot", "1R") });
@@ -287,20 +288,16 @@ public class GameFacadeTests
             .Single(c => c.Name == "Empyrean Eagle");
 
         // Move the Eagle onto the battlefield so its LordStaticEffect is active.
-        eagle.SetZone(ZoneType.Battlefield);
-        facade.Alice.Zones.Battlefield.AddCard(eagle);
+        facade.Place(facade.Alice, eagle, ZoneType.Battlefield);
 
-        // A separate flyer the controller controls, wired to the SAME per-game
-        // continuous-effects service the routed build used.
+        // A separate flyer the controller controls, in the same game's layers.
         var flyer = new Creature("Flyer", "1U", 1, 1)
         {
             Owner = facade.Alice,
             Controller = facade.Alice,
-            ActiveEffects = facade.ContinuousEffects,
         };
         flyer.AddAbility(new Majik.Core.Abilities.KeywordAbility("Flying", flyer, facade.Alice));
-        flyer.SetZone(ZoneType.Battlefield);
-        facade.Alice.Zones.Battlefield.AddCard(flyer);
+        facade.Place(facade.Alice, flyer, ZoneType.Battlefield);
 
         // CR 613.7c — "Other creatures you control with flying get +1/+1."
         // The anthem must apply through the production path, not only via the
@@ -327,19 +324,16 @@ public class GameFacadeTests
             .OfType<Creature>()
             .Single(c => c.Name == "Goblin Chieftain");
 
-        chieftain.SetZone(ZoneType.Battlefield);
-        facade.Alice.Zones.Battlefield.AddCard(chieftain);
+        facade.Place(facade.Alice, chieftain, ZoneType.Battlefield);
 
-        // Another Goblin the controller controls, wired to the same per-game CES.
+        // Another Goblin the controller controls, in the same game's layers.
         var goblin = new Creature("Goblin Token", "R", 1, 1,
             subtypes: new[] { Majik.Core.Cards.Types.CardSubtype.Goblin })
         {
             Owner = facade.Alice,
             Controller = facade.Alice,
-            ActiveEffects = facade.ContinuousEffects,
         };
-        goblin.SetZone(ZoneType.Battlefield);
-        facade.Alice.Zones.Battlefield.AddCard(goblin);
+        facade.Place(facade.Alice, goblin, ZoneType.Battlefield);
 
         goblin.Power.Should().Be(2,
             "Goblin Chieftain's tribal anthem must register in the routed production build");

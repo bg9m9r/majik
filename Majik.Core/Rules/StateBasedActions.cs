@@ -70,7 +70,7 @@ public class StateBasedActions
     /// state-change triggers (CR 603.2c). Returns true when at least one
     /// state-based action was performed (CR 514.3a reads this at cleanup).
     /// </summary>
-    public bool CheckStateBasedActions(IEnumerable<Player> players, IEnumerable<ICard> allCards)
+    public async ValueTask<bool> CheckStateBasedActionsAsync(IEnumerable<Player> players, IEnumerable<ICard> allCards)
     {
         if (players == null || allCards == null) return false;
 
@@ -90,7 +90,7 @@ public class StateBasedActions
             anyExecuted = false;
             foreach (var check in _checks)
             {
-                if (check.Execute(ctx)) anyExecuted = true;
+                if (await check.ExecuteAsync(ctx).ConfigureAwait(false)) anyExecuted = true;
             }
             performed |= anyExecuted;
             // Only re-materialize the world (and invalidate the shared

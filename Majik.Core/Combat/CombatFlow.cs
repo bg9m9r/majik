@@ -344,14 +344,14 @@ public sealed class CombatFlow
         if (hasFirstOrDoubleStrike)
         {
             await AssignAndDealDamage(attackPlan, blockersByAttacker, defender, DamageStep.FirstStrike, attackerAgent, defenderAgent, ctx, ct);
-            CleanupAfterDamage(attacker, defender);
+            await CleanupAfterDamageAsync(attacker, defender);
             await AssignAndDealDamage(attackPlan, blockersByAttacker, defender, DamageStep.Regular, attackerAgent, defenderAgent, ctx, ct);
-            CleanupAfterDamage(attacker, defender);
+            await CleanupAfterDamageAsync(attacker, defender);
         }
         else
         {
             await AssignAndDealDamage(attackPlan, blockersByAttacker, defender, DamageStep.SingleStep, attackerAgent, defenderAgent, ctx, ct);
-            CleanupAfterDamage(attacker, defender);
+            await CleanupAfterDamageAsync(attacker, defender);
         }
 
         // CR 511.3 — combat is over: drop the combat-state membership so a
@@ -613,12 +613,12 @@ public sealed class CombatFlow
 
     }
 
-    private void CleanupAfterDamage(Player attacker, Player defender)
+    private async Task CleanupAfterDamageAsync(Player attacker, Player defender)
     {
-        _sba.CheckStateBasedActions(
+        await _sba.CheckStateBasedActionsAsync(
             new[] { attacker, defender },
             attacker.Zones.Battlefield.GetCards()
                 .Concat(defender.Zones.Battlefield.GetCards())
-                .ToList());
+                .ToList()).ConfigureAwait(false);
     }
 }

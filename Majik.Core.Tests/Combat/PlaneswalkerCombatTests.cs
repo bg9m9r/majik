@@ -62,7 +62,6 @@ public class PlaneswalkerCombatTests
     {
         var pw = new Planeswalker("Jace", "2UU", startingLoyalty: 3) { Owner = _bob, Controller = _bob };
         _game.Place(_bob, pw);
-        _game.Place(_bob, pw);
 
         var giant = NewCreature("Giant", 5, 5, _alice);
         giant.HasSummoningSickness = false;

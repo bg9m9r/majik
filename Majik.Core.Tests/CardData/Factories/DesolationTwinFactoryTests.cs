@@ -194,6 +194,6 @@ public class DesolationTwinFactoryTests
         public IReadOnlyList<ITarget> Targets { get; } = Array.Empty<ITarget>();
         public IReadOnlyList<ICost> Costs { get; } = Array.Empty<ICost>();
         public bool CannotBeCountered => false;
-        public void Resolve() { }
+        public ValueTask ResolveAsync(Majik.Core.Players.Agents.IPlayerAgent? agent, Majik.Core.Game.GameContext? game, System.Threading.CancellationToken ct = default) => ValueTask.CompletedTask;
     }
 }

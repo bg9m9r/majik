@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -15,22 +16,22 @@ namespace Majik.Core.Api.Tests;
 /// <summary>#4397 (zone fan step 1, CR 400.2): every card snapshot states its zone and owner.</summary>
 public class CardSnapshotZoneOwnerTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private GameStateDto View(Player? viewer) =>
         StateSnapshotter.Snapshot(
             Guid.NewGuid(), 1, StepStateType.PreCombatMain, _alice,
-            new[] { _alice, _bob }, new Majik.Core.Stack.Stack(_bus), viewer);
+            new[] { _alice, _bob }, _game.Services.Stack, viewer);
 
     private PlayerDto Of(GameStateDto s, Player p) => s.Players.Single(x => x.Id == p.Id);
 
     private Creature NewBear(Player owner, ZoneType zone)
     {
         var bear = new Creature("Bear", "1G", 2, 2) { Owner = owner };
-        owner.Zones.Library.AddCard(bear);
-        new ZoneService(_bus).MoveCardTo(bear, zone, controller: owner);
+        _game.Place(owner, bear, ZoneType.Library);
+        _game.Services.Zones.MoveCardTo(bear, zone, controller: owner);
         return bear;
     }
 
@@ -74,7 +75,7 @@ public class CardSnapshotZoneOwnerTests
     public void HiddenLibraryPlaceholders_CarryZoneAndOwnerOnly()
     {
         for (var i = 0; i < 3; i++)
-            _alice.Zones.Library.AddCard(new Land($"Forest {i}") { Owner = _alice });
+            _game.Place(_alice, new Land($"Forest {i}") { Owner = _alice }, ZoneType.Library);
         var cards = Of(View(_alice), _alice).Library.Cards;
         cards.Should().HaveCount(3);
         cards.Should().OnlyContain(c =>
@@ -96,8 +97,8 @@ public class CardSnapshotZoneOwnerTests
     public void FaceDownExile_ToNonLooker_ReportsExileWithoutIdentity()
     {
         var card = new Creature("Secret", "1G", 2, 2) { Owner = _alice };
-        _alice.Zones.Library.AddCard(card);
-        new ZoneService(_bus).ExileFaceDown(card, ZoneType.Library, new[] { _alice }, _alice);
+        _game.Place(_alice, card, ZoneType.Library);
+        _game.Services.Zones.ExileFaceDown(card, ZoneType.Library, new[] { _alice }, _alice);
 
         var dto = Of(View(_bob), _alice).Exile.Cards.Single();
         dto.IsFaceDown.Should().BeTrue();
@@ -123,11 +124,11 @@ public class CardSnapshotZoneOwnerTests
     public void ImprintedCard_ReportsItsOwnZone()
     {
         var host = new Creature("Host", "2", 1, 1) { Owner = _alice };
-        _alice.Zones.Library.AddCard(host);
-        new ZoneService(_bus).MoveCardTo(host, ZoneType.Battlefield, controller: _alice);
+        _game.Place(_alice, host, ZoneType.Library);
+        _game.Services.Zones.MoveCardTo(host, ZoneType.Battlefield, controller: _alice);
         var imprinted = new Creature("Imprinted", "G", 1, 1) { Owner = _alice };
-        _alice.Zones.Library.AddCard(imprinted);
-        new ZoneService(_bus).MoveCardTo(imprinted, ZoneType.Exile);
+        _game.Place(_alice, imprinted, ZoneType.Library);
+        _game.Services.Zones.MoveCardTo(imprinted, ZoneType.Exile);
         host.AddImprinted(imprinted);
 
         var dto = Of(View(null), _alice).Battlefield.Cards.Single();
@@ -139,7 +140,8 @@ public class CardSnapshotZoneOwnerTests
     public void OwnerlessCard_HasNullOwnerId()
     {
         var token = new Creature("Token", "", 1, 1);
-        _alice.Zones.Battlefield.AddCard(token);
+        // The harness' Place would give the card an owner; the game's does not.
+        _game.Game.Place(_alice, token, ZoneType.Battlefield);
         var dto = Of(View(null), _alice).Battlefield.Cards.Single();
         dto.OwnerId.Should().BeNull();
     }
@@ -152,7 +154,7 @@ public class CardSnapshotZoneOwnerTests
         for (var i = 0; i < n; i++)
         {
             var c = new Land($"Forest {i}") { Owner = owner };
-            owner.Zones.Library.AddCard(c);
+            _game.Place(owner, c, ZoneType.Library);
             l.Add(c);
         }
         return l;
@@ -211,7 +213,7 @@ public class CardSnapshotZoneOwnerTests
             Description: "target card in a graveyard", MinTargets: 1, MaxTargets: 1,
             LegalCandidates: new object[] { dead }, Intent: BotIntent.None);
         var ctx = new Majik.Core.Game.GameContext(
-            _alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack(_bus));
+            _alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _game.Services.Stack);
         _ = agent.ChooseTargetsAsync(ctx, req);
 
         agent.PendingPayload!.Candidates!.Should().ContainSingle()

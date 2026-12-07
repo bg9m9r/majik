@@ -101,15 +101,17 @@ public interface IPlayerAgent
 
         if (req.Kind == ChoiceKind.YesNo)
         {
+            return YesNoAsync();
+
             // Reuse the legacy intent heuristic. "Yes" → one sentinel
             // candidate (the candidate list itself, when supplied, or a
             // boxed true); "no" → empty.
-            var yes = ChooseYesNoAsync(req.Description, req.Intent, ct).GetAwaiter().GetResult();
-            if (!yes) return Task.FromResult<IReadOnlyList<object>>(Array.Empty<object>());
-            IReadOnlyList<object> yesResult = candidates.Count > 0
-                ? new[] { candidates[0] }
-                : new object[] { true };
-            return Task.FromResult(yesResult);
+            async Task<IReadOnlyList<object>> YesNoAsync()
+            {
+                var yes = await ChooseYesNoAsync(req.Description, req.Intent, ct).ConfigureAwait(false);
+                if (!yes) return Array.Empty<object>();
+                return candidates.Count > 0 ? new[] { candidates[0] } : new object[] { true };
+            }
         }
 
         if (req.Optional)

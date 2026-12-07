@@ -49,7 +49,7 @@ namespace Majik.Core.Effects;
 /// <list type="bullet">
 ///   <item>From a <see cref="LoyaltyAbility"/> body
 ///         (Karn, the Great Creator's -2) by calling
-///         <see cref="Resolve"/> directly.</item>
+///         <see cref="ResolveAsync"/> directly.</item>
 ///   <item>From a <see cref="SpellDefinition"/>'s
 ///         <see cref="SpellDefinition.EffectFactory"/> closure
 ///         (Mastermind's Acquisition mode 2 / Burning Wish /
@@ -160,21 +160,6 @@ public sealed class WishTutorEffect
             }
         }
         return list;
-    }
-
-    /// <summary>
-    /// Resolve the wish-tutor against <paramref name="caster"/>'s
-    /// wishboard. Returns the picked card (now in <paramref name="caster"/>'s
-    /// hand) or <see langword="null"/> when no eligible card existed or
-    /// the agent declined.
-    /// </summary>
-    public ICard? Resolve(Player caster)
-    {
-        // Legacy sync entry point for direct callers (unit tests). Routes
-        // through the async path with the registry-looked-up
-        // agent and no live GameContext.
-        return ResolveAsync(caster, AgentRegistry.Get(caster), game: null)
-            .GetAwaiter().GetResult();
     }
 
     /// <summary>

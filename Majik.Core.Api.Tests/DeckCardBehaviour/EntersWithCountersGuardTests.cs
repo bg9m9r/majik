@@ -145,8 +145,10 @@ public sealed class EntersWithCountersGuardTests
         card.SetWasCastFromHand(true);
         card.SetPendingCastColors(SpentColors);
         // The spell resolving: it enters from the stack (CR 608.3).
-        t.Alice.Zones.Hand.RemoveCard(card);
         StartingPosition.Put(t.Facade, t.Alice, card, ZoneType.Stack);
+        // What the entry registers is this game's (#4509), not the next game's:
+        // a lock left on the battlefield (Karn, the Great Creator's) stays here.
+        using var scope = t.Facade.Game.EnterScope();
         t.Facade.Zones.MoveCard(card, ZoneType.Stack, ZoneType.Battlefield, t.Alice);
         card.Zone.Should().Be(ZoneType.Battlefield, $"{e.Name} was moved onto the battlefield");
         var permanent = (Permanent)card;
@@ -259,10 +261,6 @@ public sealed class EntersWithCountersGuardTests
             var e = new Expected(name, CounterType.Loyalty, printed, Tapped: false);
             int got;
             var announced = new List<(CounterType Type, int Amount)>();
-            // Each walker's game gets its own registries: one left on the
-            // battlefield (Karn, the Great Creator's artifact lock) must not
-            // reach the next test's game.
-            using var registries = Majik.Core.Game.GameRegistryScope.PushForGame();
             try { (got, _) = CountersAsItEnters(e, doubled ? ["Doubling Season"] : null, announced); }
             catch (Exception ex) { got = -1; _out.WriteLine($"{name}: threw {ex.GetType().Name}: {ex.Message}"); }
             if (got != printed) failures.Add($"{name}: expected {printed} loyalty counter(s) as it enters, had {got}");

@@ -25,7 +25,7 @@ public class ConniveActionTests
         bolt.SetOwner(alice);
         _game.Place(alice, bolt, ZoneType.Library);
 
-        ConniveAction.Apply(bear);
+        ConniveAction.ApplyAsync(bear).Sync();
 
         // Bear should have 1 +1/+1 counter (bolt was nonland).
         bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1);
@@ -42,7 +42,7 @@ public class ConniveActionTests
         land.SetOwner(alice);
         _game.Place(alice, land, ZoneType.Library);
 
-        ConniveAction.Apply(bear);
+        ConniveAction.ApplyAsync(bear).Sync();
 
         bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
     }
@@ -59,7 +59,7 @@ public class ConniveActionTests
         _game.Place(alice, c2, ZoneType.Library);
         _game.Place(alice, c3, ZoneType.Library);
 
-        ConniveAction.ApplyN(bear, 3);
+        ConniveAction.ApplyNAsync(bear, 3).Sync();
 
         bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3);
     }
@@ -70,7 +70,7 @@ public class ConniveActionTests
         var alice = _game.Alice;
         var bear = new Creature("Bear", "1G", 2, 2) { Owner = alice, Controller = alice };
         // Library is empty. Hand is empty. ConniveAction should no-op safely.
-        Action act = () => ConniveAction.Apply(bear);
+        Action act = () => ConniveAction.ApplyAsync(bear).Sync();
         act.Should().NotThrow();
         bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
     }
@@ -78,7 +78,7 @@ public class ConniveActionTests
     [Fact]
     public void Apply_NullTarget_Throws()
     {
-        Action act = () => ConniveAction.Apply(null!);
+        Action act = () => ConniveAction.ApplyAsync(null!).Sync();
         act.Should().Throw<ArgumentNullException>();
     }
 
@@ -87,7 +87,7 @@ public class ConniveActionTests
     {
         var bear = new Creature("Bear", "1G", 2, 2);
         // Controller is null — should return without throwing.
-        Action act = () => ConniveAction.Apply(bear);
+        Action act = () => ConniveAction.ApplyAsync(bear).Sync();
         act.Should().NotThrow();
         bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
     }
@@ -101,8 +101,8 @@ public class ConniveActionTests
         bolt.SetOwner(alice);
         _game.Place(alice, bolt, ZoneType.Library);
 
-        ConniveAction.ApplyN(bear, 0);
-        ConniveAction.ApplyN(bear, -1);
+        ConniveAction.ApplyNAsync(bear, 0).Sync();
+        ConniveAction.ApplyNAsync(bear, -1).Sync();
 
         bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
         alice.Zones.Library.GetCards().Should().Contain(bolt);
@@ -138,7 +138,7 @@ public class ConniveActionTests
         agent.QueueFromHand(hand => hand.OfType<Land>().Cast<ICard>().First());
         AgentRegistry.Set(alice, agent);
 
-        ConniveAction.Apply(bear);
+        ConniveAction.ApplyAsync(bear).Sync();
 
         alice.Zones.Graveyard.GetCards().Should().Contain(forest,
             "the agent chose to discard the Forest");
@@ -169,7 +169,7 @@ public class ConniveActionTests
         agent.QueueFromHand(hand => { maxHandSeen = System.Math.Max(maxHandSeen, hand.Count); return hand[0]; });
         AgentRegistry.Set(alice, agent);
 
-        ConniveAction.ApplyN(bear, 2);
+        ConniveAction.ApplyNAsync(bear, 2).Sync();
 
         maxHandSeen.Should().Be(2,
             "connive 2 draws both cards BEFORE discarding (CR 701.50b) — the agent's first discard prompt sees a 2-card hand");

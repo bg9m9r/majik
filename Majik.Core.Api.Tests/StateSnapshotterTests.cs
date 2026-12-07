@@ -6,10 +6,9 @@ using Majik.Core.Api.Dtos;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
-using Majik.Core.Events;
 using Majik.Core.Players;
-using Majik.Core.Services;
 using Majik.Core.StateMachine;
+using Majik.TestSupport;
 using Majik.Core.Zones;
 using Xunit;
 
@@ -17,14 +16,14 @@ namespace Majik.Core.Api.Tests;
 
 public class StateSnapshotterTests
 {
-    private readonly EventBus _bus = new();
+    private readonly TestGame _game = new();
 
     [Fact]
     public void Snapshot_NewGame_NoCycles_SerializesCleanly()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var stack = new Majik.Core.Stack.Stack(_bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var stack = _game.Services.Stack;
 
         var dto = StateSnapshotter.Snapshot(
             Guid.NewGuid(), 1, StepStateType.PreCombatMain, alice,
@@ -44,15 +43,15 @@ public class StateSnapshotterTests
     [Fact]
     public void Snapshot_CardInZone_AppearsInZoneDto()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bear = new Creature("Bear", "1G", 2, 2) { Owner = alice };
-        alice.Zones.Library.AddCard(bear);
-        var zones = new ZoneService(_bus);
+        _game.Place(alice, bear, ZoneType.Library);
+        var zones = _game.Services.Zones;
         zones.MoveCardTo(bear, ZoneType.Battlefield, controller: alice);
 
         var dto = StateSnapshotter.Snapshot(
             Guid.NewGuid(), 1, StepStateType.PreCombatMain, alice,
-            new[] { alice }, new Majik.Core.Stack.Stack(_bus));
+            new[] { alice }, _game.Services.Stack);
 
         var aliceDto = dto.Players.Single(p => p.Id == alice.Id);
         aliceDto.Battlefield.Cards.Should().ContainSingle()
@@ -64,9 +63,9 @@ public class StateSnapshotterTests
     [Fact]
     public void Snapshot_StackHasSpell_DescribedInDto()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bolt = new Instant("Bolt", "R") { Owner = alice };
-        var stack = new Majik.Core.Stack.Stack(_bus);
+        var stack = _game.Services.Stack;
         var spell = new Majik.Core.Spells.Spell(bolt, alice);
         stack.Push(spell);
 
@@ -88,7 +87,7 @@ public class StateSnapshotterTests
         // activation. The DTO must now derive a human-readable description from
         // the source card name + the first effect's text — matching the
         // ITriggeredAbility case above ("<source name> trigger").
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var fetch = new Majik.Core.Cards.Land("Windswept Heath") { Owner = alice };
         var effect = new Majik.Core.Abilities.Effect(
             "search library for Forest or Plains, put onto battlefield",
@@ -97,7 +96,7 @@ public class StateSnapshotterTests
             source: fetch,
             controller: alice,
             effects: new Majik.Core.Abilities.IEffect[] { effect });
-        var stack = new Majik.Core.Stack.Stack(_bus);
+        var stack = _game.Services.Stack;
         stack.Push(ability);
 
         var dto = StateSnapshotter.Snapshot(
@@ -118,7 +117,7 @@ public class StateSnapshotterTests
         // existing FetchLandCycleFactory closure "Windswept Heath: search
         // library for ...") shouldn't be turned into "Windswept Heath:
         // Windswept Heath: search library for ...".
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var fetch = new Majik.Core.Cards.Land("Windswept Heath") { Owner = alice };
         var effect = new Majik.Core.Abilities.Effect(
             "Windswept Heath: search library for Forest or Plains, put onto battlefield",
@@ -127,7 +126,7 @@ public class StateSnapshotterTests
             source: fetch,
             controller: alice,
             effects: new Majik.Core.Abilities.IEffect[] { effect });
-        var stack = new Majik.Core.Stack.Stack(_bus);
+        var stack = _game.Services.Stack;
         stack.Push(ability);
 
         var dto = StateSnapshotter.Snapshot(
@@ -141,10 +140,10 @@ public class StateSnapshotterTests
     [Fact]
     public void Snapshot_StackHasActivatedAbility_NoEffects_FallsBackToSourceName()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var fetch = new Majik.Core.Cards.Land("Windswept Heath") { Owner = alice };
         var ability = new ActivatedAbility(source: fetch, controller: alice);
-        var stack = new Majik.Core.Stack.Stack(_bus);
+        var stack = _game.Services.Stack;
         stack.Push(ability);
 
         var dto = StateSnapshotter.Snapshot(
@@ -161,10 +160,10 @@ public class StateSnapshotterTests
         // A permanent with one IActivatedAbility — the DTO must carry the
         // ability's stable Guid so clients can reference it in
         // ActivateAbilityCommand(permanentInstanceId, abilityId).
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bear = new Creature("Pinger", "2U", 1, 1) { Owner = alice };
-        alice.Zones.Library.AddCard(bear);
-        var zones = new ZoneService(_bus);
+        _game.Place(alice, bear, ZoneType.Library);
+        var zones = _game.Services.Zones;
         zones.MoveCardTo(bear, ZoneType.Battlefield, controller: alice);
 
         var ability = new ActivatedAbility(bear, alice);
@@ -172,7 +171,7 @@ public class StateSnapshotterTests
 
         var dto = StateSnapshotter.Snapshot(
             Guid.NewGuid(), 1, StepStateType.PreCombatMain, alice,
-            new[] { alice }, new Majik.Core.Stack.Stack(_bus));
+            new[] { alice }, _game.Services.Stack);
 
         var cardDto = dto.Players.Single(p => p.Id == alice.Id)
                          .Battlefield.Cards
@@ -187,17 +186,17 @@ public class StateSnapshotterTests
     public void Snapshot_StaticAbilityOnCard_AbilityDtoIdIsNull()
     {
         // Clients don't activate static abilities, so Id should remain null.
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bear = new Creature("Bear", "1G", 2, 2) { Owner = alice };
-        alice.Zones.Library.AddCard(bear);
-        var zones = new ZoneService(_bus);
+        _game.Place(alice, bear, ZoneType.Library);
+        var zones = _game.Services.Zones;
         zones.MoveCardTo(bear, ZoneType.Battlefield, controller: alice);
 
         bear.AddAbility(new KeywordAbility("Flying", bear, alice));
 
         var dto = StateSnapshotter.Snapshot(
             Guid.NewGuid(), 1, StepStateType.PreCombatMain, alice,
-            new[] { alice }, new Majik.Core.Stack.Stack(_bus));
+            new[] { alice }, _game.Services.Stack);
 
         var cardDto = dto.Players.Single(p => p.Id == alice.Id)
                          .Battlefield.Cards
@@ -214,10 +213,10 @@ public class StateSnapshotterTests
         // PLAN 04 — CardSnapshotDto.Counters mirrors Permanent.Counters so the
         // snapshot and the enriched CardMovedEvent / CounterAddedEvent payloads
         // agree on the counter map keyed by counter-type name.
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bear = new Creature("Bear", "1G", 2, 2) { Owner = alice };
-        alice.Zones.Library.AddCard(bear);
-        var zones = new ZoneService(_bus);
+        _game.Place(alice, bear, ZoneType.Library);
+        var zones = _game.Services.Zones;
         zones.MoveCardTo(bear, ZoneType.Battlefield, controller: alice);
 
         bear.Counters.Add(Majik.Core.Counters.CounterType.PlusOnePlusOne, 2);
@@ -225,7 +224,7 @@ public class StateSnapshotterTests
 
         var dto = StateSnapshotter.Snapshot(
             Guid.NewGuid(), 1, StepStateType.PreCombatMain, alice,
-            new[] { alice }, new Majik.Core.Stack.Stack(_bus));
+            new[] { alice }, _game.Services.Stack);
 
         var cardDto = dto.Players.Single(p => p.Id == alice.Id)
                          .Battlefield.Cards
@@ -243,17 +242,17 @@ public class StateSnapshotterTests
         // with counters is a new object in the graveyard with none. The engine
         // keeps the old values on the object for last-known information, so
         // the snapshot must not read them off a card outside the battlefield.
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bear = new Creature("Bear", "1G", 2, 2) { Owner = alice };
-        alice.Zones.Library.AddCard(bear);
-        var zones = new ZoneService(_bus);
+        _game.Place(alice, bear, ZoneType.Library);
+        var zones = _game.Services.Zones;
         zones.MoveCardTo(bear, ZoneType.Battlefield, controller: alice);
         bear.Counters.Add(Majik.Core.Counters.CounterType.PlusOnePlusOne, 2);
         zones.MoveCard(bear, ZoneType.Battlefield, ZoneType.Graveyard, controller: alice);
 
         var dto = StateSnapshotter.Snapshot(
             Guid.NewGuid(), 1, StepStateType.PreCombatMain, alice,
-            new[] { alice }, new Majik.Core.Stack.Stack(_bus));
+            new[] { alice }, _game.Services.Stack);
 
         var cardDto = dto.Players.Single(p => p.Id == alice.Id)
                          .Graveyard.Cards
@@ -263,15 +262,15 @@ public class StateSnapshotterTests
     [Fact]
     public void Snapshot_NoCounters_YieldsEmptyCounterMap()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bear = new Creature("Bear", "1G", 2, 2) { Owner = alice };
-        alice.Zones.Library.AddCard(bear);
-        var zones = new ZoneService(_bus);
+        _game.Place(alice, bear, ZoneType.Library);
+        var zones = _game.Services.Zones;
         zones.MoveCardTo(bear, ZoneType.Battlefield, controller: alice);
 
         var dto = StateSnapshotter.Snapshot(
             Guid.NewGuid(), 1, StepStateType.PreCombatMain, alice,
-            new[] { alice }, new Majik.Core.Stack.Stack(_bus));
+            new[] { alice }, _game.Services.Stack);
 
         var cardDto = dto.Players.Single(p => p.Id == alice.Id)
                          .Battlefield.Cards
@@ -283,12 +282,12 @@ public class StateSnapshotterTests
     [Fact]
     public void Snapshot_Seq_ThreadsThroughToGameStateDto()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         var dto = StateSnapshotter.Snapshot(
             Guid.NewGuid(), 1, StepStateType.PreCombatMain, alice,
-            new[] { alice, bob }, new Majik.Core.Stack.Stack(_bus), seq: 42);
+            new[] { alice, bob }, _game.Services.Stack, seq: 42);
 
         dto.Seq.Should().Be(42);
     }
@@ -303,22 +302,19 @@ public class StateSnapshotterTests
     [Fact]
     public void Snapshot_PermanentWithImprints_CarriesImprintedCards()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         // A creature card sitting in exile, imprinted on the Cauldron.
         var imprinted = new Creature("Imprinted Dork", "G", 1, 1) { Owner = alice };
-        alice.Zones.Exile.AddCard(imprinted);
-        imprinted.SetZone(ZoneType.Exile);
+        _game.Place(alice, imprinted, ZoneType.Exile);
 
         // The Cauldron on Alice's battlefield, with the imprint link recorded.
-        var cauldron = Majik.Core.CardData.Factories.AgathasSoulCauldronFactory.Create(alice);
-        alice.Zones.Battlefield.AddCard(cauldron);
-        cauldron.SetZone(ZoneType.Battlefield);
+        var cauldron = (Permanent)_game.Place(alice, "Agatha's Soul Cauldron");
         cauldron.AddImprinted(imprinted);
 
         var dto = StateSnapshotter.Snapshot(
             Guid.NewGuid(), 1, StepStateType.PreCombatMain, alice,
-            new[] { alice }, new Majik.Core.Stack.Stack(_bus));
+            new[] { alice }, _game.Services.Stack);
 
         var cauldronDto = dto.Players.Single(p => p.Id == alice.Id)
             .Battlefield.Cards.Single(c => c.InstanceId == cauldron.InstanceId);
@@ -335,15 +331,15 @@ public class StateSnapshotterTests
     [Fact]
     public void Snapshot_NonImprintingPermanent_HasEmptyImprintedCards()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bear = new Creature("Bear", "1G", 2, 2) { Owner = alice };
-        alice.Zones.Library.AddCard(bear);
-        var zones = new ZoneService(_bus);
+        _game.Place(alice, bear, ZoneType.Library);
+        var zones = _game.Services.Zones;
         zones.MoveCardTo(bear, ZoneType.Battlefield, controller: alice);
 
         var dto = StateSnapshotter.Snapshot(
             Guid.NewGuid(), 1, StepStateType.PreCombatMain, alice,
-            new[] { alice }, new Majik.Core.Stack.Stack(_bus));
+            new[] { alice }, _game.Services.Stack);
 
         var bearDto = dto.Players.Single(p => p.Id == alice.Id)
             .Battlefield.Cards.Single(c => c.InstanceId == bear.InstanceId);
@@ -359,15 +355,15 @@ public class StateSnapshotterTests
         // Counters collection. The portal renders a "Loyalty" pip from the
         // CardSnapshotDto Counters map, so the snapshot must project effective
         // loyalty into that map under the "Loyalty" key.
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var grist = new Planeswalker("Grist, the Hunger Tide", "{1}{B}{G}", 3) { Owner = alice };
-        alice.Zones.Library.AddCard(grist);
-        var zones = new ZoneService(_bus);
+        _game.Place(alice, grist, ZoneType.Library);
+        var zones = _game.Services.Zones;
         zones.MoveCardTo(grist, ZoneType.Battlefield, controller: alice);
 
         var dto = StateSnapshotter.Snapshot(
             Guid.NewGuid(), 1, StepStateType.PreCombatMain, alice,
-            new[] { alice }, new Majik.Core.Stack.Stack(_bus));
+            new[] { alice }, _game.Services.Stack);
 
         var gristDto = dto.Players.Single(p => p.Id == alice.Id)
             .Battlefield.Cards.Single(c => c.InstanceId == grist.InstanceId);
@@ -381,16 +377,16 @@ public class StateSnapshotterTests
     public void Snapshot_Planeswalker_CountersLoyaltyTracksCurrentValue()
     {
         // After a +1 activation the projected loyalty must reflect the live value.
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var grist = new Planeswalker("Grist, the Hunger Tide", "{1}{B}{G}", 3) { Owner = alice };
-        alice.Zones.Library.AddCard(grist);
-        var zones = new ZoneService(_bus);
+        _game.Place(alice, grist, ZoneType.Library);
+        var zones = _game.Services.Zones;
         zones.MoveCardTo(grist, ZoneType.Battlefield, controller: alice);
         grist.AddLoyalty(1); // now 4
 
         var dto = StateSnapshotter.Snapshot(
             Guid.NewGuid(), 1, StepStateType.PreCombatMain, alice,
-            new[] { alice }, new Majik.Core.Stack.Stack(_bus));
+            new[] { alice }, _game.Services.Stack);
 
         var gristDto = dto.Players.Single(p => p.Id == alice.Id)
             .Battlefield.Cards.Single(c => c.InstanceId == grist.InstanceId);
@@ -401,15 +397,15 @@ public class StateSnapshotterTests
     [Fact]
     public void Snapshot_NonPlaneswalker_CountersHasNoLoyaltyKey()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bear = new Creature("Bear", "1G", 2, 2) { Owner = alice };
-        alice.Zones.Library.AddCard(bear);
-        var zones = new ZoneService(_bus);
+        _game.Place(alice, bear, ZoneType.Library);
+        var zones = _game.Services.Zones;
         zones.MoveCardTo(bear, ZoneType.Battlefield, controller: alice);
 
         var dto = StateSnapshotter.Snapshot(
             Guid.NewGuid(), 1, StepStateType.PreCombatMain, alice,
-            new[] { alice }, new Majik.Core.Stack.Stack(_bus));
+            new[] { alice }, _game.Services.Stack);
 
         var bearDto = dto.Players.Single(p => p.Id == alice.Id)
             .Battlefield.Cards.Single(c => c.InstanceId == bear.InstanceId);
@@ -424,18 +420,18 @@ public class StateSnapshotterTests
         // distinct "Loyalty" kind, the signed cost as Description, and a stable
         // Id so the portal can render "+1 / −2 / −5" and echo the Id back in
         // ActivateLoyaltyAbilityCommand.
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var grist = new Planeswalker("Grist, the Hunger Tide", "{1}{B}{G}", 3) { Owner = alice };
         grist.AddAbility(new LoyaltyAbility(grist, +1, () => { }));
         grist.AddAbility(new LoyaltyAbility(grist, -2, () => { }));
         grist.AddAbility(new LoyaltyAbility(grist, -5, () => { }));
-        alice.Zones.Library.AddCard(grist);
-        var zones = new ZoneService(_bus);
+        _game.Place(alice, grist, ZoneType.Library);
+        var zones = _game.Services.Zones;
         zones.MoveCardTo(grist, ZoneType.Battlefield, controller: alice);
 
         var dto = StateSnapshotter.Snapshot(
             Guid.NewGuid(), 1, StepStateType.PreCombatMain, alice,
-            new[] { alice }, new Majik.Core.Stack.Stack(_bus));
+            new[] { alice }, _game.Services.Stack);
 
         var gristDto = dto.Players.Single(p => p.Id == alice.Id)
             .Battlefield.Cards.Single(c => c.InstanceId == grist.InstanceId);
@@ -461,16 +457,9 @@ public class StateSnapshotterTests
     [Fact]
     public void Snapshot_AnimatedLand_TypesContainCreature_WithAnimatedBody()
     {
-        var alice = new Player("Alice", 20);
-        var svc = new ContinuousEffectsService();
-        var land = new Land("Mutavault")
-        {
-            Owner = alice,
-            Controller = alice,
-            Zone = ZoneType.Battlefield,
-            ActiveEffects = svc,
-        };
-        alice.Zones.Battlefield.AddCard(land);
+        var alice = _game.Alice;
+        var svc = _game.Services.Effects;
+        var land = _game.Place(alice, new Land("Mutavault"));
 
         // Manland: animate into a 2/2 Elemental that is still a land (Layer-4
         // Creature grant + Layer-7b set-base P/T), exactly as Earthbend does.
@@ -478,7 +467,7 @@ public class StateSnapshotterTests
 
         var dto = StateSnapshotter.Snapshot(
             Guid.NewGuid(), 1, StepStateType.PreCombatMain, alice,
-            new[] { alice }, new Majik.Core.Stack.Stack(_bus));
+            new[] { alice }, _game.Services.Stack);
 
         var landDto = dto.Players.Single(p => p.Id == alice.Id)
             .Battlefield.Cards.Single(c => c.InstanceId == land.InstanceId);
@@ -496,20 +485,12 @@ public class StateSnapshotterTests
         // Regression guard: an unanimated land snapshots with printed Types
         // (["Land"]) — the fallback path (ActiveEffects null or no grant) is
         // unchanged and does NOT spuriously add Creature.
-        var alice = new Player("Alice", 20);
-        var svc = new ContinuousEffectsService();
-        var land = new Land("Forest")
-        {
-            Owner = alice,
-            Controller = alice,
-            Zone = ZoneType.Battlefield,
-            ActiveEffects = svc,
-        };
-        alice.Zones.Battlefield.AddCard(land);
+        var alice = _game.Alice;
+        var land = _game.Place(alice, new Land("Forest"));
 
         var dto = StateSnapshotter.Snapshot(
             Guid.NewGuid(), 1, StepStateType.PreCombatMain, alice,
-            new[] { alice }, new Majik.Core.Stack.Stack(_bus));
+            new[] { alice }, _game.Services.Stack);
 
         var landDto = dto.Players.Single(p => p.Id == alice.Id)
             .Battlefield.Cards.Single(c => c.InstanceId == land.InstanceId);

@@ -64,7 +64,7 @@ public static class InquisitionOfKozilekFactory
                 var raw = resolver(chosen.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect("Inquisition of Kozilek: reveal → caster picks nonland mv≤3 → discard", () =>
+                    new Effect("Inquisition of Kozilek: reveal → caster picks nonland mv≤3 → discard", async _ =>
                     {
                         if (raw is not Player victim) return;
 
@@ -84,9 +84,9 @@ public static class InquisitionOfKozilekFactory
                         {
                             if (agent != null)
                             {
-                                pick = agent
+                                pick = await agent
                                     .ChooseFromHandAsync(victim, legal, BotIntent.HandHate)
-                                    .GetAwaiter().GetResult();
+                                    .ConfigureAwait(false);
                                 if (pick == null
                                     || pick.Zone != ZoneType.Hand
                                     || pick.HasType(CardType.Land)

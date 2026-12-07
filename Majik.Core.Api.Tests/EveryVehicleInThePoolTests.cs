@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Majik.TestSupport;
 using Xunit;
 using Majik.Core.Abilities;
 using Majik.Core.Api.Commands;
@@ -34,7 +35,7 @@ public sealed class EveryVehicleInThePoolTests
     public void Rule301_7_NoVehicleIsBuiltAsACreature()
     {
         Vehicles.Count.Should().BeGreaterThan(100, "the pool's Vehicles were found");
-        var owner = new Player("Alice", 20);
+        var owner = new TestGame().Alice;
         var wrong = new List<string>();
 
         foreach (var entity in Vehicles)

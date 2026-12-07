@@ -86,48 +86,34 @@ public sealed class BannedApiBaselineTests
             // Object identity (CR 400.7, #4574): hold an ObjectRef instead
             ["Card.ZoneChangeCount"] = 21,
             ["ConditionalWeakTable keyed by a card"] = 12,
+            // Blocking on a task (#4614): the choices made inside a synchronous
+            // zone move or replacement (22 enters-tapped lands, the card name
+            // chosen as a permanent enters, the CR 616.1 order). No Result, Wait
+            // or async void is left.
+            ["GetAwaiter().GetResult()"] = 24,
         },
         // Tests: game construction (#4512) and hand-set zones (#4665). 4.8 to
         // 4.12 lower these.
         ["Majik.Core.Tests"] = new()
         {
-            [SetZone] = 10128,
-            ["Card.Zone.set"] = 1297,
-            ["new Player"] = 7242,
-            ["new EventBus"] = 2102,
+            [SetZone] = 10032,
+            ["Card.Zone.set"] = 1269,
+            ["new Player"] = 7109,
+            ["new EventBus"] = 1984,
             ["new subclass of EventBus"] = 11,
-            ["new ContinuousEffectsService"] = 1862,
-            ["new Stack"] = 1644,
-            ["new TriggerManager"] = 1106,
-            ["new ReplacementBus"] = 1029,
-            ["new ZoneService"] = 983,
-            ["new StackResolver"] = 263,
+            ["new ContinuousEffectsService"] = 1808,
+            ["new Stack"] = 1522,
+            ["new TriggerManager"] = 1018,
+            ["new ReplacementBus"] = 1009,
+            ["new ZoneService"] = 972,
+            ["new StackResolver"] = 256,
             ["new CombatFlow"] = 45,
             ["new StateBasedActions"] = 61,
-            ["new PriorityManager"] = 60,
+            ["new PriorityManager"] = 59,
             ["new TurnDriver"] = 33,
-            ["new PriorityLoop"] = 17,
+            ["new PriorityLoop"] = 16,
             ["new GameDriver"] = 10,
             [PushForGame] = 3,
-        },
-        // #4679 removes these.
-        ["Majik.Core.Api.Tests"] = new()
-        {
-            [SetZone] = 187,
-            ["Card.Zone.set"] = 19,
-            ["new Player"] = 188,
-            ["new Stack"] = 90,
-            ["new EventBus"] = 29,
-            ["new ZoneService"] = 19,
-            ["new ContinuousEffectsService"] = 2,
-            ["new StateBasedActions"] = 2,
-            ["new CombatFlow"] = 1,
-            ["new GameDriver"] = 1,
-            ["new PriorityManager"] = 1,
-            ["new StackResolver"] = 1,
-            ["new TriggerManager"] = 1,
-            ["new TurnDriver"] = 1,
-            [PushForGame] = 2,
         },
     };
 
