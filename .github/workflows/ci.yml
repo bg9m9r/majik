@@ -55,7 +55,15 @@ jobs:
           restore-keys: nuget-${{ github.job }}-${{ runner.os }}-
 
       - name: Build
-        run: dotnet build Majik.Core.Tests/Majik.Core.Tests.csproj --configuration Release
+        # BannedApiReport writes each engine project's analyzer report, for the
+        # step below.
+        run: dotnet build Majik.Core.Tests/Majik.Core.Tests.csproj --configuration Release -p:BannedApiReport=true
+
+      - name: Banned-API baseline
+        # #4467 — a use over the baseline already fails the build. This step
+        # warns about rows that now allow more uses than there are, so they get
+        # lowered (python scripts/banned-api-baseline.py --update).
+        run: python3 scripts/banned-api-baseline.py --check
 
       - name: Test Majik.Core.Tests
         run: dotnet test Majik.Core.Tests/Majik.Core.Tests.csproj --no-build --configuration Release --verbosity normal --filter "Category!=Scanner"
