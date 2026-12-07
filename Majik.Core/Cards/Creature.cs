@@ -51,9 +51,6 @@ public class Creature : Permanent
         }
     }
 
-    /// <summary>
-    /// The current power of the creature (base + effects).
-    /// </summary>
     /// <summary>CR 604.3 — this creature's own ability that sets its power
     /// and/or toughness; null for a printed number.</summary>
     public CharacteristicPowerToughness? CharacteristicPowerToughness { get; private set; }
@@ -65,6 +62,9 @@ public class Creature : Permanent
         ActiveEffects?.BumpGeneration();
     }
 
+    /// <summary>
+    /// The current power of the creature (base + effects).
+    /// </summary>
     public int Power => GetPower();
 
     /// <summary>
