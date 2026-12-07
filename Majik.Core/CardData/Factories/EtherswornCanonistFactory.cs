@@ -74,7 +74,7 @@ public static class EtherswornCanonistFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var card = Create(ctx.Owner);
-        ctx.WhileOnBattlefield(card, () =>
+        ctx.RestrictCastingWhileOnBattlefield(card, () =>
         {
             var token = new object();
             foreach (var p in ctx.Services.Players()) CastingRestrictions.AddCanonistNonartifactRestriction(token, p);

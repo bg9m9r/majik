@@ -66,9 +66,8 @@ internal static class CopySpellFactory
                         // CR 707.10a — re-prompt the copier for new targets via
                         // the live agent + game; a shape-only resolve (no agent /
                         // game) falls back to verbatim target reuse.
-                        await SpellCopier.PushCopyOfTopSpellAsync(
-                            stack, spell, rc.Agent, rc.Game,
-                            copyController: caster, ct: rc.Ct)
+                        await SpellCopier.PushCopyAsync(
+                            rc, stack, spell, copyController: caster)
                             .ConfigureAwait(false);
                     }),
                 };

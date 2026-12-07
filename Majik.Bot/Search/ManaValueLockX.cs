@@ -40,25 +40,28 @@ internal static class ManaValueLockX
         Cache.GetOrAdd(card.Name, static name =>
             SharedCardData.Repo.GetByName(name)?.OracleText is { } t && LockPattern.IsMatch(t));
 
-    /// <summary>The X to choose, at most <paramref name="largestAffordable"/>.
-    /// X = 0 only when the opponent has shown a mana-value-0 spell; otherwise
-    /// the result is at least 1, or 0 when 1 cannot be paid (and the caller
-    /// does not cast it, <see cref="XCastRule"/>).</summary>
-    public static int Choose(GameContext ctx, Player self, int largestAffordable)
+    /// <summary>The X to choose, at most <paramref name="largestAffordable"/>
+    /// and one <paramref name="allowed"/> accepts (CR 601.2e). X = 0 only when
+    /// the opponent has shown a mana-value-0 spell; otherwise the result is at
+    /// least 1, or 0 when no such X can be chosen (and the caller does not cast
+    /// it, <see cref="XCastRule"/>).</summary>
+    public static int Choose(GameContext ctx, Player self, int largestAffordable, Func<int, bool> allowed)
     {
         var seen = SeenManaValues(ctx, self);
         var lowest = seen.Contains(0) ? 0 : 1;
         if (largestAffordable < lowest) return 0;
+        var choices = Enumerable.Range(lowest, largestAffordable - lowest + 1).Where(allowed).ToList();
+        if (choices.Count == 0) return 0;
         var own = self.Zones.Hand.GetCards().Concat(self.Zones.Library.GetCards())
             .Where(IsSpellCard).Select(ManaValue).ToList();
 
         if (seen.Count == 0)
         {
-            var cheap = Enumerable.Range(1, Math.Min(2, largestAffordable));
-            return cheap.OrderBy(x => own.Count(v => v == x)).ThenBy(x => x).First();
+            return choices.Where(x => x <= 2).DefaultIfEmpty(choices[0])
+                .OrderBy(x => own.Count(v => v == x)).ThenBy(x => x).First();
         }
 
-        return Enumerable.Range(lowest, largestAffordable - lowest + 1)
+        return choices
             .Select(x => (X: x, Score: seen.Count(v => v == x) * 2 - own.Count(v => v == x)))
             .OrderByDescending(s => s.Score).ThenBy(s => s.X)
             .First().X;

@@ -77,7 +77,7 @@ public static class TeferiTimeRavelerFactory
         // CR 307.1 / 117.1a — "Each opponent can cast spells only any time
         // they could cast a sorcery" while Teferi is on the battlefield; the
         // opponents are those of his current controller (CR 108.4).
-        ctx.WhileOnBattlefield(teferi, () =>
+        ctx.RestrictCastingWhileOnBattlefield(teferi, () =>
         {
             var token = new object();
             foreach (var p in s.Players().Where(p => !ReferenceEquals(p, Me())))
