@@ -39,6 +39,23 @@ public class RegisteredBeforeTheRunInAGameTests
         draws.Should().Equal((2, "Bob"));
     }
 
+    /// <summary>CR 614.10 — the same "Skip your draw step" on Solitary
+    /// Confinement. Alice keeps it at her upkeep by discarding (the "may" is
+    /// answered yes), so it is on the battlefield at her draw step.</summary>
+    [Fact]
+    public async Task SolitaryConfinement_ItsControllerSkipsTheDrawStep()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Grizzly Bears", "Grizzly Bears"], Battlefield: ["Solitary Confinement"]), new Seat());
+        var draws = DrawStepDraws(t);
+
+        await t.RunAsync(_ => null, maxTurns: 3);
+
+        t.Problems.Should().BeEmpty();
+        t.In(t.Alice, Majik.Core.Zones.ZoneType.Battlefield, "Solitary Confinement").Should().NotBeNull();
+        draws.Should().Equal((2, "Bob"));
+    }
+
     [Fact]
     public async Task Necrodominance_InHand_NobodySkips()
     {
