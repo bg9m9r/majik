@@ -115,19 +115,8 @@ public static class ReassemblingSkeletonFactory
                 // its owner's control (CR 110.1 / 400.7 — direct zone move,
                 // same primitive as Scrapheap Scrounger's graveyard→battlefield
                 // put).
-                graveyard.RemoveCard(card);
-                owner.Zones.Battlefield.AddCard(card);
-                card.SetZone(ZoneType.Battlefield);
-                card.SetController(owner);
-
-                // CR 701.21 — "to the battlefield tapped". Tap the Skeleton on
-                // entry. Guard against a double-tap (the card mints untapped,
-                // but a returned permanent could theoretically already be
-                // tapped via some other path).
-                if (!card.IsTapped)
-                {
-                    card.Tap();
-                }
+                // CR 110.5b — "to the battlefield tapped".
+                Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(card, owner, Majik.Core.Services.ZoneServiceRegistry.Get(owner));
             });
 
         card.AddAbility(new ActivatedAbility(

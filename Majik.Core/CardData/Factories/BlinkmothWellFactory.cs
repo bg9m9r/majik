@@ -30,7 +30,7 @@ namespace Majik.Core.CardData.Factories;
 ///   shared <see cref="Majik.Core.Targeting.TargetCollection"/> pipeline
 ///   prompts the activating player's agent (CR 602.2b) for a legal pick and
 ///   the effect taps it via
-///   <see cref="Majik.Core.Primitives.Fx.Tap(Majik.Core.Cards.Permanent)"/>
+///   <see cref="Majik.Core.Primitives.Fx.Tap(Majik.Core.Cards.Permanent, Majik.Core.Players.Player, bool)"/>
 ///   (CR 608.2b — an illegal target at resolution fizzles cleanly; tapping an
 ///   already-tapped permanent is a no-op per CR 701.21b).
 /// </summary>

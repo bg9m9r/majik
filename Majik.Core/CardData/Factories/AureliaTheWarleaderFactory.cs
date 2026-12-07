@@ -152,7 +152,7 @@ public static class AureliaTheWarleaderFactory
                 foreach (var c in controller.Zones.Battlefield.GetCards()
                              .Creatures().ToList())
                 {
-                    if (c.IsTapped) c.Untap();
+                    Majik.Core.Primitives.Fx.Untap(c);
                 }
 
                 // "After this phase, there is an additional combat phase."

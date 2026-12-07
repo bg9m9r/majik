@@ -12,7 +12,7 @@ namespace Majik.Core.Costs;
 /// Caller specifies WHICH creature; this class just performs the
 /// payment + validation.
 /// </summary>
-public sealed class SacrificeCreatureCost : IAdditionalCost
+public sealed class SacrificeCreatureCost : IAdditionalCost, IRemovesPermanentCost
 {
     private readonly Creature _target;
     private readonly IEventBus? _eventBus;

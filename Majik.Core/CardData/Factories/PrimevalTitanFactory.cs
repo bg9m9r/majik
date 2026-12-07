@@ -207,12 +207,8 @@ public static class PrimevalTitanFactory
     /// through it so <see cref="Majik.Core.Events.CardMovedEvent"/>
     /// publishes and ETB-tapped / "untap on ETB tapped" replacements +
     /// triggers fire (bounce-land bounce, Amulet of Vigor untap).
-    /// We tap the card AFTER the move so any ETB-tapped replacement
-    /// (bounce lands, shock lands) has already run; double-tapping is
-    /// a no-op so this is safe. An Amulet-of-Vigor trigger that already
-    /// went pending off the move's CardMovedEvent stays pending — the
-    /// post-move tap doesn't suppress it because the trigger ran its
-    /// condition at event-publish time.
+    /// It enters tapped (CR 110.5b), so "enters tapped" abilities (Amulet of
+    /// Vigor) see it and "becomes tapped" abilities do not (CR 603.2e).
     /// </para>
     /// </summary>
     private static async ValueTask MoveToBattlefieldTappedAsync(
@@ -222,30 +218,13 @@ public static class PrimevalTitanFactory
         if (zones != null)
         {
             // Async move so the ResolutionContext (carrying the caster's
-            // agent) reaches a prompting ETB replacement — a tutored shock
-            // land must offer the controller the "pay 2 life?" choice
-            // (ShockLandReplacement.ReplaceAsync) rather than auto-paying
-            // via the synchronous replacement path. Primeval Titan's printed
-            // rider still taps the land afterward, so a sensible agent
-            // declines the payment; the sync path forced a pointless 2-life
-            // auto-pay.
-            await zones.MoveCardToAsync(pick, ZoneType.Battlefield, ctx, controller: caster)
+            // agent) reaches a prompting ETB replacement on the tutored land.
+            await zones.MoveCardToAsync(pick, ZoneType.Battlefield, ctx, controller: caster, entersTapped: true)
                 .ConfigureAwait(false);
-            if (pick is Permanent perm && !perm.IsTapped)
-            {
-                perm.Tap();
-            }
         }
         else
         {
-            caster.Zones.Library.RemoveCard(pick);
-            caster.Zones.Battlefield.AddCard(pick);
-            pick.SetZone(ZoneType.Battlefield);
-            pick.SetController(caster);
-            if (pick is Permanent perm)
-            {
-                if (!perm.IsTapped) perm.Tap();
-            }
+            ZoneService.PutOntoBattlefieldTapped(pick, caster, zones: null);
         }
     }
 }

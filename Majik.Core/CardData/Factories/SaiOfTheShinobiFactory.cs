@@ -150,7 +150,7 @@ public static class SaiOfTheShinobiFactory
 
                 // Printed "untap target permanent" — only untap, never
                 // tap. Already-untapped target → no-op (CR 701.20).
-                if (target.IsTapped) target.Untap();
+                Majik.Core.Primitives.Fx.Untap(target);
             });
 
         damageTrigger = new TriggeredAbility(

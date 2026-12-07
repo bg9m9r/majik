@@ -187,7 +187,7 @@ public static class WickedWolfFactory
 
                 // CR 701.21a — "Tap it." The printed drawback taps Wicked
                 // Wolf regardless of combat. Idempotent if already tapped.
-                if (!card.IsTapped) card.Tap();
+                Majik.Core.Primitives.Fx.Tap(card, card.Controller ?? owner);
             });
 
         var pumpAbility = new ActivatedAbility(

@@ -189,8 +189,8 @@ public static class MerrowReejereyFactory
 
                 // Deterministic "useful flip" (v1 deferral, same as
                 // Pestermite): untap a tapped target, tap an untapped one.
-                if (target.IsTapped) target.Untap();
-                else target.Tap();
+                if (target.IsTapped) Majik.Core.Primitives.Fx.Untap(target);
+                else Majik.Core.Primitives.Fx.Tap(target, card.Controller ?? owner);
             });
 
         castTrigger = new TriggeredAbility(

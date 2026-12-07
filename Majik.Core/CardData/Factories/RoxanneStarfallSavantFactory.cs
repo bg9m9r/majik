@@ -308,16 +308,8 @@ public static class RoxanneStarfallSavantFactory
 
         // CR 111.1-2 — a new object is put onto the battlefield from no zone,
         // replaced and announced once by the zone service (#3933).
-        ZoneService.PutNewObjectOntoBattlefield(token, controller, zoneService);
-
-        // CR 111.8 — "create a tapped … token": the Meteorite enters tapped.
-        // Tapped AFTER the zone move (entering the battlefield clears tapped
-        // status, CR 614 — see Permanent.ClearTappedOnLeaveBattlefield) so the
-        // final state is tapped.
-        if (!token.IsTapped)
-        {
-            token.Tap();
-        }
+        // "create a tapped … token": the Meteorite enters tapped (CR 110.5b).
+        ZoneService.PutNewObjectOntoBattlefield(token, controller, zoneService, entersTapped: true);
 
         return token;
     }

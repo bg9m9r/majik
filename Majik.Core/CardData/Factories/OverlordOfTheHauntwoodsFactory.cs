@@ -202,11 +202,7 @@ public static class OverlordOfTheHauntwoodsFactory
         // CR 111.1-2 — a new object is put onto the battlefield from no zone,
         // replaced and announced once by the zone service (#3933).
         var zones = ZoneServiceRegistry.Get(controller);
-        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones);
-
-        // CR 110.6b — the token is created tapped. Tap after the move so any
-        // ETB hooks have run; double-tap is a no-op.
-        if (!token.IsTapped) token.Tap();
+        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, entersTapped: true); // CR 110.5b
 
         return token;
     }

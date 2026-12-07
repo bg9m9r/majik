@@ -216,7 +216,7 @@ public static class SwordOfFeastAndFamineFactory
                 var controller = card.Controller ?? owner;
                 foreach (var land in controller.Zones.Battlefield.GetCards().OfType<Land>())
                 {
-                    if (land.IsTapped) land.Untap();
+                    Majik.Core.Primitives.Fx.Untap(land);
                 }
             });
 

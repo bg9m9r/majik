@@ -151,7 +151,7 @@ public static class SplashLasherFactory
                 // CR 701.20 — tap. CR 122.1c — put one stun counter on it. The
                 // stun counter is honoured by the untap-step replacement
                 // (CR 122.1g).
-                Fx.Tap(target);
+                Fx.Tap(target, card.Controller ?? owner);
                 CountersService.Add(target, CounterType.Stun, StunCountersPlaced);
             });
 

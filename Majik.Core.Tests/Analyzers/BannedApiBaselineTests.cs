@@ -26,9 +26,7 @@ public sealed class BannedApiBaselineTests
         ["Player.GainLife(int)"] = 80,
         ["Player.LoseLife(int)"] = 101,
         ["Player.LifeTotal.set"] = 3,
-        // Tap and untap
-        ["Permanent.Tap()"] = 111,
-        ["Permanent.Untap()"] = 35,
+        // Tap and untap: none (#4616). Fx.Tap and Fx.Untap are the funnel.
         // Printed power and toughness
         ["Creature.BasePower"] = 21,
         ["Creature.BaseToughness"] = 16,

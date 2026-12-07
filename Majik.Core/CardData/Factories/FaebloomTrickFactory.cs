@@ -176,6 +176,6 @@ public static class FaebloomTrickFactory
         // resolution → the tap does nothing (tokens were still created).
         if (caster != null && ReferenceEquals(controller, caster)) return;
 
-        if (!target.IsTapped) target.Tap();
+        Majik.Core.Primitives.Fx.Tap(target, caster);
     }
 }

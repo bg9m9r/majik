@@ -131,7 +131,7 @@ public class CombatManager
             // Tap attacker (unless has vigilance) (Rule 508.1k)
             if (!hasVigilance)
             {
-                declaration.Creature.Tap();
+                Majik.Core.Primitives.Fx.Tap(declaration.Creature, declaration.Creature.Controller);
             }
         }
 
@@ -187,12 +187,8 @@ public class CombatManager
             return null;
         }
 
-        // CR 508.3 — the creature enters combat tapped. Guard the Tap() call
-        // because Permanent.Tap throws if already tapped.
-        if (!creature.IsTapped)
-        {
-            creature.Tap();
-        }
+        // CR 508.4 / 110.5b — it enters tapped and attacking: a status, not a tap.
+        Majik.Core.Services.ZoneService.GiveEntryTappedStatus(creature);
 
         // CR 508.4 — attacking the chosen defender. When a planeswalker is
         // specified the token bands against it (it must belong to the combat's

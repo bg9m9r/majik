@@ -126,7 +126,7 @@ public sealed class ConvokeAdditionalCost : IAdditionalCost
 
         foreach (var c in Chosen)
         {
-            c.Tap();
+            Majik.Core.Primitives.Fx.Tap(c, caster, asCost: true);
         }
 
         return true;

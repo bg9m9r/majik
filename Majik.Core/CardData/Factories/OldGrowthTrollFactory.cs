@@ -196,7 +196,7 @@ public static class OldGrowthTrollFactory
 
                 // CR 111 / 111.4 — create one tapped 4/4 green Troll Warrior
                 // creature token with trample for the controller.
-                var token = TokenFactory.CreateOnBattlefield(
+                TokenFactory.CreateOnBattlefield(
                     new TokenFactory.TokenSpec(
                         Name: "Troll Warrior",
                         Power: 4,
@@ -205,10 +205,8 @@ public static class OldGrowthTrollFactory
                         Keywords: new[] { "Trample" },
                         Colors: new[] { ManaColor.Green }),
                     controller,
-                    ResolvingGame.Zones(rc, zones));
-
-                // CR 110.5 — the token enters tapped.
-                token.Tap();
+                    ResolvingGame.Zones(rc, zones),
+                    entersTapped: true); // CR 110.5b
             });
 
         return new ActivatedAbility(

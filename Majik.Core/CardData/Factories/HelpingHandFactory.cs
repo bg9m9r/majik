@@ -179,14 +179,7 @@ public static class HelpingHandFactory
         // CR 701.20 — graveyard → battlefield under the caster's control
         // (CR 110.2). ZoneService-routed when supplied so ETB triggers fire
         // (CR 603.6a). No life loss — Helping Hand has no such clause.
-        Fx.ReturnFromGraveyardToBattlefield(creature, caster, zoneService);
-
-        // "... to the battlefield tapped." The returned permanent enters
-        // tapped (the rider applies as the creature arrives). Tap via
-        // Permanent.Tap() once it is on the battlefield.
-        if (creature.Zone == ZoneType.Battlefield && !creature.IsTapped)
-        {
-            creature.Tap();
-        }
+        // "... to the battlefield tapped": the status it enters with (CR 110.5b).
+        Fx.ReturnFromGraveyardToBattlefield(creature, caster, zoneService, entersTapped: true);
     }
 }

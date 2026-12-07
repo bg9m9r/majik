@@ -114,10 +114,7 @@ public static class AmuletOfVigorFactory
                 // it) the instruction simply has no effect rather than
                 // throwing. Mirrors "untap target permanent" with an
                 // illegal/already-met target.
-                if (target.IsTapped)
-                {
-                    target.Untap();
-                }
+                Majik.Core.Primitives.Fx.Untap(target);
             });
 
         var trigger = new TriggeredAbility(

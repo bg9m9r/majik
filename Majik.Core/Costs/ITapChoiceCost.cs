@@ -122,7 +122,7 @@ public abstract class TapPermanentsCost : ICost, ITapChoiceCost
             : Requirement.Fewest(eligible)
               ?? throw new InvalidOperationException($"Cannot pay {Description}: not enough eligible permanents.");
         _chosen = null;
-        foreach (var p in tapped) Fx.Tap(p, player);
+        foreach (var p in tapped) Fx.Tap(p, player, asCost: true);
     }
 }
 

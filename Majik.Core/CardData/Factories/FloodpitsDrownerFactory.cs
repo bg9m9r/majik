@@ -137,7 +137,7 @@ public static class FloodpitsDrownerFactory
                 if (!target.HasType(CardType.Creature)) return;
 
                 // CR 701.20 — tap. CR 122.1c — put one stun counter on it.
-                Fx.Tap(target);
+                Fx.Tap(target, card.Controller ?? owner);
                 CountersService.Add(target, CounterType.Stun, StunCountersPlaced);
             });
 

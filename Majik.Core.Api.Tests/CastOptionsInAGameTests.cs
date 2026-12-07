@@ -3,6 +3,8 @@ using Majik.Core.Api.Commands;
 using Majik.Core.Api.Dtos;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
+using Majik.Core.Events;
+using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Random;
@@ -227,6 +229,30 @@ public class CastOptionsInAGameTests
         dart.Zone.Should().Be(ZoneType.Exile);
         t.Alice.Zones.Battlefield.GetCards().Where(c => c.HasSubtype(CardSubtype.Mountain)).Should().HaveCount(1);
         t.Alice.Zones.Graveyard.GetCards().Where(c => c.HasSubtype(CardSubtype.Mountain)).Should().HaveCount(1);
+    }
+
+    /// <summary>CR 601.2g-h: mana abilities come before costs are paid, so the
+    /// Mountain sacrificed for the flashback can also be one of the three tapped
+    /// for Trinisphere's {3}. It is tapped on the battlefield, then
+    /// sacrificed.</summary>
+    [Fact]
+    public async Task LavaDart_UnderTrinisphere_TapsAMountainForMana_ThenSacrificesIt()
+    {
+        var t = Build(new[] { ("Lava Dart", ZoneType.Graveyard) },
+            new[] { CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Mountain },
+            new[] { ("Trinisphere", ZoneType.Battlefield) }, Array.Empty<CardSubtype>());
+        var dart = t.Find(t.Alice, "Lava Dart");
+        var events = new List<(string What, ICard Card)>();
+        t.Facade.EventBus.Subscribe<PermanentTappedEvent>(e => events.Add(("tapped", e.Permanent)));
+        t.Facade.EventBus.Subscribe<CardMovedEvent>(e => events.Add(($"to {e.ToZone}", e.Card)));
+
+        await Play(t, firstSlot: 0, maxTurns: 1, CastOnce(t, dart, "flashback"));
+
+        t.Bob.LifeTotal.Should().Be(19, "the spell was cast and paid for");
+        dart.Zone.Should().Be(ZoneType.Exile);
+        var sacrificed = t.Alice.Zones.Graveyard.GetCards().Single(c => c.HasSubtype(CardSubtype.Mountain));
+        events.Where(e => ReferenceEquals(e.Card, sacrificed)).Select(e => e.What)
+            .Should().Equal("tapped", "to Graveyard");
     }
 
     [Fact]

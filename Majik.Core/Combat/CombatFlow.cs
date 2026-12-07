@@ -168,9 +168,9 @@ public sealed class CombatFlow
 
         foreach (var decl in attackPlan.Attackers)
         {
-            if (!CombatAbilities.HasVigilance(decl.Attacker) && !decl.Attacker.IsTapped)
+            if (!CombatAbilities.HasVigilance(decl.Attacker))
             {
-                decl.Attacker.Tap();
+                Majik.Core.Primitives.Fx.Tap(decl.Attacker, decl.Attacker.Controller);
             }
             // CR 508.1f — per-attacker "attacks" event so triggered abilities
             // ("Whenever ~ attacks, …") can fire on declaration.

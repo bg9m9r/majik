@@ -290,7 +290,7 @@ public class AdditionalCost : ICost, IBusAwareCost
             case AdditionalCostType.Tap:
                 if (_costParameter is Cards.Permanent permanent)
                 {
-                    permanent.Tap();
+                    Majik.Core.Primitives.Fx.Tap(permanent, player, asCost: true);
                 }
                 break;
 

@@ -528,7 +528,7 @@ public class FxTests
     public void Tap_Untap_RoundTrips()
     {
         var bear = new Creature("Bear", "{1}{G}", 2, 2);
-        Fx.Tap(bear);
+        Fx.Tap(bear, null);
         bear.IsTapped.Should().BeTrue();
         Fx.Untap(bear);
         bear.IsTapped.Should().BeFalse();

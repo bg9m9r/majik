@@ -130,17 +130,8 @@ public static class WrennAndSevenFactory
                 .ToList();
             foreach (var land in lands)
             {
-                controller.Zones.Hand.RemoveCard(land);
-                controller.Zones.Battlefield.AddCard(land);
-                land.SetZone(ZoneType.Battlefield);
-                land.SetController(controller);
-                // CR 110.5 — enters tapped. Guard against an already-tapped
-                // state (Permanent.Tap throws if re-tapped); a freshly-placed
-                // land is untapped, so this taps it exactly once.
-                if (land is Permanent perm && !perm.IsTapped)
-                {
-                    perm.Tap();
-                }
+                // CR 110.5b — they enter tapped.
+                Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(land, controller, Majik.Core.Services.ZoneServiceRegistry.Get(controller));
             }
         }));
 

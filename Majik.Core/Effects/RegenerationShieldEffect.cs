@@ -36,7 +36,8 @@ public sealed class RegenerationShieldEffect : IReplacementEffect<DestroyIntent>
 
     public DestroyIntent? Replace(DestroyIntent intent, IReadOnlyList<object> history)
     {
-        if (!_target.IsTapped) _target.Tap();
+        // CR 701.19a — "its controller taps it".
+        Majik.Core.Primitives.Fx.Tap(_target, _target.Controller);
         // CR 701.15a — remove all damage marked on it; any permanent's creature
         // body (#4352: a land animated into a creature regenerates too).
         _target.ClearMarkedDamage();

@@ -179,7 +179,7 @@ public static class SuppressionRayFactory
                                          .GetCards().OfType<Creature>().ToList())
                             {
                                 if (creature.IsTapped) continue;
-                                Fx.Tap(creature);
+                                Fx.Tap(creature, caster);
                                 tappedThisWay.Add(creature);
                             }
 

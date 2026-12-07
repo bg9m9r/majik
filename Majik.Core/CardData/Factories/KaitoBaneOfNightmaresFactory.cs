@@ -328,7 +328,7 @@ public static class KaitoBaneOfNightmaresFactory
                     if (!target.HasType(CardType.Creature)) return default;
 
                     // CR 701.20a (tap) + CR 122.1c (stun counters).
-                    Fx.Tap(target);
+                    Fx.Tap(target, kaito.Controller ?? owner);
                     CountersService.Add(target, CounterType.Stun, StunCountersPlaced);
                     return default;
                 }),

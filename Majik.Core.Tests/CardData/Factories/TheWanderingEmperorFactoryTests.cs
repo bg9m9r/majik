@@ -139,7 +139,7 @@ public class TheWanderingEmperorFactoryTests
         tapped.SetOwner(_bob); tapped.SetController(_bob);
         _bob.Zones.Battlefield.AddCard(tapped);
         tapped.SetZone(ZoneType.Battlefield);
-        Fx.Tap(tapped);
+        Fx.Tap(tapped, null);
 
         var emperor = TheWanderingEmperorFactory.Create(
             _alice,
@@ -168,7 +168,7 @@ public class TheWanderingEmperorFactoryTests
         artifact.SetOwner(_bob); artifact.SetController(_bob);
         _bob.Zones.Battlefield.AddCard(artifact);
         artifact.SetZone(ZoneType.Battlefield);
-        Fx.Tap(artifact); // tapped, but not a creature → not a legal target
+        Fx.Tap(artifact, null); // tapped, but not a creature → not a legal target
 
         var emperor = TheWanderingEmperorFactory.Create(
             _alice,

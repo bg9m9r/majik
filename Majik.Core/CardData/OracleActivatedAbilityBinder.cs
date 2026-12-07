@@ -127,7 +127,7 @@ namespace Majik.Core.CardData;
 ///     <c>"{cost}: Tap target creature."</c> /
 ///     <c>"{cost}: Untap target creature."</c> Rebuilt with a 1..1
 ///     <see cref="TargetRequest"/> and resolution through
-///     <see cref="Fx.Tap(Permanent, Player?)"/> /
+///     <see cref="Fx.Tap(Permanent, Player, bool)"/> /
 ///     <see cref="Fx.Untap(Permanent)"/> (CR 701.21a / 701.27a) — exactly Master
 ///     Decoy / Goldmeadow Harrier. Sound to re-home: the BEARER is only the
 ///     source / cost-payer (its own {T} cost taps it); the effect (un)taps the
@@ -2868,7 +2868,7 @@ public static class OracleActivatedAbilityBinder
     /// Build a tap-target ability: "{cost}: Tap target creature." (or the untap
     /// sibling, when <paramref name="untap"/> is true). Re-homed so the BEARER is
     /// ONLY the source / cost-payer; the effect taps/untaps the CHOSEN target
-    /// creature via <see cref="Fx.Tap(Permanent, Player?)"/> /
+    /// creature via <see cref="Fx.Tap(Permanent, Player, bool)"/> /
     /// <see cref="Fx.Untap(Permanent)"/> (CR 701.21a / 701.27a) — never the exiled
     /// imprinted card, and never the bearer itself (the bearer is only tapped by
     /// its own {T} cost, not by the effect). The bearer need NOT be a creature (a

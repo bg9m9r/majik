@@ -184,7 +184,7 @@ public static class FrostwalkBastionFactory
             {
                 if (!ReferenceEquals(e.SourceCard, land)) return;
                 if (e.TargetCard is not Creature victim) return;
-                ApplyCombatRider(victim, eventBus);
+                ApplyCombatRider(victim, eventBus, land.Controller);
             });
         }
 
@@ -202,7 +202,7 @@ public static class FrostwalkBastionFactory
     /// the manland combat-math gap keeps an animated Land from surfacing as a
     /// <see cref="CombatDamageDealtEvent"/> source in production combat.
     /// </summary>
-    public static void ApplyCombatRider(Creature victim, IEventBus eventBus)
+    public static void ApplyCombatRider(Creature victim, IEventBus eventBus, Player? causedBy = null)
     {
         ArgumentNullException.ThrowIfNull(victim);
         ArgumentNullException.ThrowIfNull(eventBus);
@@ -210,10 +210,7 @@ public static class FrostwalkBastionFactory
 
         // CR 701.21a — tap that creature. Guard: Permanent.Tap throws on a
         // double tap, and tapping an already-tapped permanent is a no-op.
-        if (!victim.IsTapped)
-        {
-            victim.Tap();
-        }
+        Majik.Core.Primitives.Fx.Tap(victim, causedBy);
 
         // CR 502.1 — it doesn't untap during its controller's next untap
         // step. Register a per-permanent skip and schedule a one-shot

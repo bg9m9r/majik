@@ -191,18 +191,7 @@ public static class MwonvuliAcidMossFactory
             // enters-tapped replacements on the tutored land fire. Falls back to
             // raw mutation when no live service is wired (shape / test path).
             var zones = ZoneServiceRegistry.Get(caster);
-            if (zones != null)
-            {
-                zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, caster);
-                if (pick is Permanent perm && !perm.IsTapped) perm.Tap();
-            }
-            else
-            {
-                caster.Zones.Library.RemoveCard(pick);
-                caster.Zones.Battlefield.AddCard(pick);
-                pick.SetZone(ZoneType.Battlefield);
-                if (pick is Permanent { IsTapped: false } permRaw) permRaw.Tap();
-            }
+            ZoneService.PutOntoBattlefieldTapped(pick, caster, zones);
         }
 
         // CR 701.20a — shuffle after the search, even when no Forest was found.

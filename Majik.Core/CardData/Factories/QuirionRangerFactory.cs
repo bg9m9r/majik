@@ -143,7 +143,7 @@ public static class QuirionRangerFactory
 
                 // CR 701.27 — untap. Permanent.Untap() throws when not tapped,
                 // so guard with IsTapped (idempotent no-op when untapped).
-                if (target.IsTapped) target.Untap();
+                Majik.Core.Primitives.Fx.Untap(target);
             });
 
         untapAbility = new ActivatedAbility(

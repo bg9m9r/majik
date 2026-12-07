@@ -172,7 +172,7 @@ public static class NettleDroneFactory
             $"{CardName}: untap self (whenever you cast a colorless spell)",
             () =>
             {
-                if (card.IsTapped) card.Untap();
+                Majik.Core.Primitives.Fx.Untap(card);
             });
 
         var untapTrigger = new TriggeredAbility(

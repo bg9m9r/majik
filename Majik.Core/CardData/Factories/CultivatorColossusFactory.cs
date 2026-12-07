@@ -235,25 +235,7 @@ public static class CultivatorColossusFactory
     private static void PutLandTapped(Player controller, ICard land, ZoneService? zoneService)
     {
         var effectiveZones = zoneService ?? ZoneServiceRegistry.Get(controller);
-        if (effectiveZones != null)
-        {
-            effectiveZones.MoveCard(land, ZoneType.Hand, ZoneType.Battlefield, controller);
-            if (land is Permanent perm && !perm.IsTapped)
-            {
-                perm.Tap();
-            }
-        }
-        else
-        {
-            controller.Zones.Hand.RemoveCard(land);
-            controller.Zones.Battlefield.AddCard(land);
-            land.SetZone(ZoneType.Battlefield);
-            land.SetController(controller);
-            if (land is Permanent perm)
-            {
-                if (!perm.IsTapped) perm.Tap();
-            }
-        }
+        ZoneService.PutOntoBattlefieldTapped(land, controller, effectiveZones);
     }
 
 }

@@ -141,14 +141,7 @@ public static class PathToExileFactory
 
         if (pick != null)
         {
-            player.Zones.Library.RemoveCard(pick);
-            player.Zones.Battlefield.AddCard(pick);
-            pick.SetZone(ZoneType.Battlefield);
-            pick.SetController(player);
-            if (pick is Permanent perm)
-            {
-                if (!perm.IsTapped) perm.Tap();
-            }
+            Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(pick, player, Majik.Core.Services.ZoneServiceRegistry.Get(player));
         }
         // CR 701.20a — shuffle after the search resolves, regardless
         // of whether a card was found.

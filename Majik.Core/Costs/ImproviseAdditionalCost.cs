@@ -130,7 +130,7 @@ public sealed class ImproviseAdditionalCost : IAdditionalCost
 
         foreach (var a in Chosen)
         {
-            a.Tap();
+            Majik.Core.Primitives.Fx.Tap(a, caster, asCost: true);
         }
 
         return true;

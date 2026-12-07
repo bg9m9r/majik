@@ -94,7 +94,7 @@ public static class ArborElfFactory
                 if (!target.HasSubtype(CardSubtype.Forest)) return;
 
                 // CR 701.27 — untap. Idempotent on already-untapped Forest.
-                if (target.IsTapped) target.Untap();
+                Majik.Core.Primitives.Fx.Untap(target);
             });
 
         untapAbility = new ActivatedAbility(

@@ -715,7 +715,22 @@ public class Permanent : Card
             : (null, null);
 
     /// <summary>
-    /// Untap the permanent.
+    /// CR 732.1 / 614.1c — NOT an untap: takes back a tapped status that by the
+    /// rules was never there (a reversed mana payment, a "enters tapped" entry
+    /// that did not happen). Nothing is announced and no stun counter is used.
+    /// </summary>
+    internal void ReverseTap()
+    {
+        if (!State.IsTapped) return;
+        State.IsTapped = false;
+        ActiveEffects?.BumpGeneration();
+    }
+
+    /// <summary>
+    /// CR 701.26b — untap the permanent and publish a
+    /// <see cref="Majik.Core.Domain.DomainEvents.PermanentUntappedEvent"/>, once
+    /// per real untap. Game code untaps through
+    /// <see cref="Majik.Core.Primitives.Fx.Untap"/>.
     /// </summary>
     public void Untap()
     {
@@ -727,6 +742,8 @@ public class Permanent : Card
         State.IsTapped = false;
         // CR 613 — see Tap(): tap state gates some continuous effects.
         ActiveEffects?.BumpGeneration();
+        Majik.Core.Events.EventBusRegistry.Get(Controller)
+            ?.Publish(new Majik.Core.Domain.DomainEvents.PermanentUntappedEvent(this));
     }
 
     /// <summary>CR 701.31 — it is monstrous. A property of the object on the
@@ -1141,7 +1158,7 @@ public class Permanent : Card
     {
         if (State.RegenerationShields <= 0) return false;
         State.RegenerationShields--;
-        if (!IsTapped) Tap();
+        Majik.Core.Primitives.Fx.Tap(this, Controller);
         OnRegenerationShieldConsumed();
         // CR 701.15c — consuming a regeneration shield also removes the
         // permanent from combat. The live combat-membership surface
