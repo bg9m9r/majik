@@ -49,6 +49,7 @@ public sealed class MutableFieldTripwireTests
             "_controller",                          // COPIED (set null; re-linked via RelinkReferences)
             "_pendingBehaviour",                    // NOT COPIED: set on a copy by GameStateCloner pass 2d (#4148), the copy's own rebinder until first use
             "_castFace",                          // COPIED (_castFace = src._castFace — immutable SpellFace record, CR 709.3a / 715.3b)
+            "BackFaceOf",                         // COPIED, then re-pointed by SimRebinder to the clone of the set-aside card (GameStateCloner clones it; CR 712.8a)
             "_splitCombinedCost",                   // COPIED (immutable value tuple — CR 709.4b combined split cost)
             "_printedManaCost",                     // SHARED-IMMUT (definition string)
             "_printedManaCostValue",                // SHARED-IMMUT (immutable value object)

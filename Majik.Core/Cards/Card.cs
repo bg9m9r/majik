@@ -350,7 +350,7 @@ public class Card : ICard
                 // the card elsewhere (or while another zone's list still
                 // holds it), it would pull the card out of the zone it is in.
                 // Only a list of that zone placing the card sets it here.
-                if (Zones.Zone.IsFunnelled(value) && HeldBy?.Type != value) return;
+                if (Zones.Zone.IsFunnelled(value, this) && HeldBy?.Type != value) return;
                 live.NoteZoneChangeOutsideCommit(this, previousZone, value);
             }
             _zone = value;
@@ -447,6 +447,49 @@ public class Card : ICard
     /// places it, cleared as that list removes it); null while it is in no
     /// list (taken out by a caller, on the stack, a new object).</summary>
     internal Zones.IZone? HeldBy { get; set; }
+
+    /// <summary>
+    /// CR 712.8a — the double-faced card this object is the back face of; null
+    /// for every other card. A back-face cast or land play is made with an
+    /// object built for that face, which stands in for the card on the stack
+    /// and the battlefield (and in hand while the cast is proposed). A move to
+    /// any other zone moves this card instead
+    /// (<see cref="Services.ZoneService.StandInFace"/>). Not copied to token or
+    /// spell copies: a copy stands for no card.
+    /// </summary>
+    internal Card? BackFaceOf { get; set; }
+
+    /// <summary>Take this card out of its zone list while another object
+    /// stands in for it (<see cref="BackFaceOf"/>): it is in no zone. Not a
+    /// zone change, so nothing about the card is reset and
+    /// <see cref="ReturnFromAside"/> restores it exactly.</summary>
+    internal void SetAside()
+    {
+        HeldBy?.RemoveCard(this);
+        _zone = Zones.ZoneType.None;
+    }
+
+    /// <summary>Undo <see cref="SetAside"/>: back into
+    /// <paramref name="zone"/> at <paramref name="index"/>.</summary>
+    internal void ReturnFromAside(Zones.Zone zone, int index)
+    {
+        _zone = zone.Type;
+        zone.Place(this, index);
+    }
+
+    /// <summary>
+    /// CR 732.1 — drop what a cast that was reversed had stamped on the card
+    /// (X, targets, the colours spent, madness, "can't be countered"), so a
+    /// later cast or a non-cast entry doesn't read it.
+    /// </summary>
+    internal void ForgetReversedCast()
+    {
+        ClearPendingCastX();
+        ClearPendingCastTargets();
+        ClearPendingCastColors();
+        ClearPendingCastUncounterable();
+        ClearCastForMadness();
+    }
 
     /// <summary>True while <see cref="Services.ZoneService"/> is committing a
     /// move of this card: the zone change it makes is the announced one.</summary>
@@ -2238,6 +2281,9 @@ public class Card : ICard
         _splitCombinedCost = src._splitCombinedCost;
         // CR 709.3a / 715.3b — a spell on the stack keeps the face it was cast as.
         _castFace = src._castFace;
+        // CR 712.8a — a sim clone of a back-face object stands for the clone of
+        // its card (GameStateCloner clones it; the rebinder re-points this).
+        BackFaceOf = src.BackFaceOf;
         // Share the read-only lists directly — they are definition data and are
         // never mutated after card construction in production code.
         _cardTypes.AddRange(src._cardTypes);
