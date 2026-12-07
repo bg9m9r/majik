@@ -1,3 +1,4 @@
+using Majik.Core.Combat;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -160,30 +161,19 @@ public static class SqueeDubiousMonarchFactory
         // see class xmldoc). The token's body is otherwise correct (1/1
         // red Goblin under Squee's controller).
         // ----------------------------------------------------------------
-        var attackEffect = Effect.WithContext(
-            $"{CardName}: create a 1/1 red Goblin token (tapped + attacking — v1: untapped, no attacker stamp)",
-            ctx =>
+        var attackEffect = new Effect(
+            $"{CardName}: create a tapped and attacking 1/1 red Goblin token",
+            async ctx =>
             {
-                var controller = card.Controller ?? owner;
                 var spec = new TokenFactory.TokenSpec(
                     Name: "Goblin",
                     Power: TokenPower,
                     Toughness: TokenToughness,
                     Subtypes: new[] { CardSubtype.Goblin },
                     Keywords: null,
-                    // CR 105 / CR 111.4 — printed "1/1 red Goblin creature
-                    // token".
-                    Colors: new[] { ManaColor.Red });
-
-                TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(ctx, zoneService));
-
-                // v1 gap: TokenFactory doesn't yet support
-                // "tapped + attacking" ETB state. The token ships untapped
-                // and is NOT registered as an attacker on the current
-                // combat. Downstream Goblin-tribal payoffs still see the
-                // body; combat damage on the current turn does NOT include
-                // it. Same posture used elsewhere when a primitive is
-                // missing — log + continue (no exception thrown).
+                    Colors: new[] { Majik.Core.ValueObjects.ManaColor.Red });
+                await EntersAttacking.CreateTokensAsync(ctx, card.Controller ?? owner, spec)
+                    .ConfigureAwait(false);
             });
 
         var attackTrigger = new TriggeredAbility(

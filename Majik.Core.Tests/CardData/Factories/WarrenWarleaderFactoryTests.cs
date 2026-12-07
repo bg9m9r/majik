@@ -14,6 +14,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Tests.Helpers;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -30,7 +31,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///
 /// Covers only the card's unique behaviour: the Offspring keyword wiring + the
 /// modal "Whenever you attack" trigger (token mode via the Adeline / Kari Zev
-/// tapped-and-attacking splice; pump mode via the Honored Crop-Captain
+/// tapped-and-attacking token; pump mode via the Honored Crop-Captain
 /// per-attacker +1/+1). Dispatch / well-formedness is covered automatically by
 /// CardFactoryContractTests.
 /// </summary>
@@ -121,6 +122,7 @@ public class WarrenWarleaderFactoryTests
         {
             new AttackerDeclaration(aliceAttacker, targetPlayer: bob),
         });
+        LiveAttack.Declare(alice, bob, aliceAttacker);
         trigger.IsTriggered(new AttackersDeclaredEvent(combat.CurrentCombat!))
             .Should().BeTrue("Warren Warleader's controller is the attacking player");
 
@@ -138,6 +140,7 @@ public class WarrenWarleaderFactoryTests
         {
             new AttackerDeclaration(bobAttacker, targetPlayer: alice),
         });
+        LiveAttack.Declare(bob, alice, bobAttacker);
         trigger.IsTriggered(new AttackersDeclaredEvent(bobCombat.CurrentCombat!))
             .Should().BeFalse("the trigger only fires on its controller's attack");
     }
@@ -160,7 +163,7 @@ public class WarrenWarleaderFactoryTests
         attacker.SetZone(ZoneType.Battlefield);
         attacker.ClearSummoningSickness();
 
-        var card = WarrenWarleaderFactory.Create(alice, triggers: triggers, combat: combat);
+        var card = WarrenWarleaderFactory.Create(alice, triggers: triggers);
         alice.Zones.Battlefield.AddCard(card);
         card.SetZone(ZoneType.Battlefield);
 
@@ -171,6 +174,7 @@ public class WarrenWarleaderFactoryTests
         {
             new AttackerDeclaration(attacker, targetPlayer: bob),
         });
+        LiveAttack.Declare(alice, bob, attacker);
 
         ResolveTriggers(triggers, stack, alice);
 
@@ -187,14 +191,7 @@ public class WarrenWarleaderFactoryTests
         CardColors.GetColors(token).Should().Contain(ManaColor.White, "white Rabbit");
         token.IsTapped.Should().BeTrue("the token enters tapped");
 
-        var attackingCreatures = combat.CurrentCombat!.Attackers
-            .Select(a => a.Creature)
-            .ToList();
-        attackingCreatures.Should().Contain(token, "the token enters attacking");
-        combat.CurrentCombat.Attackers
-            .Single(a => ReferenceEquals(a.Creature, token))
-            .TargetPlayer.Should().BeSameAs(bob,
-                "the token attacks the same defender as the combat");
+        LiveAttack.DefenderOf(token).Should().BeSameAs(bob, "the token enters attacking");
     }
 
     [Fact]
@@ -211,7 +208,7 @@ public class WarrenWarleaderFactoryTests
         // Two of Alice's creatures attacking; Bob's creature must NOT be pumped
         // (it isn't a creature Alice controls).
         var aliceAttacker = MakeCreature("Savannah Lions", alice, effects, 2, 1);
-        var warleader = WarrenWarleaderFactory.Create(alice, triggers: null, combat: combat);
+        var warleader = WarrenWarleaderFactory.Create(alice, triggers: null);
         warleader.ActiveEffects = effects;
         alice.Zones.Battlefield.AddCard(warleader);
         warleader.SetZone(ZoneType.Battlefield);
@@ -225,6 +222,7 @@ public class WarrenWarleaderFactoryTests
             new AttackerDeclaration(aliceAttacker, targetPlayer: bob),
             new AttackerDeclaration(warleader, targetPlayer: bob),
         });
+        LiveAttack.Declare(alice, bob, aliceAttacker, warleader);
 
         // Fire the condition to capture the combat, then resolve with an agent
         // that picks mode 1 (the +1/+1 pump).

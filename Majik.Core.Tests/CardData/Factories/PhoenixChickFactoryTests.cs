@@ -12,6 +12,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Tests.Helpers;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 using CombatAbilities = Majik.Core.Combat.CombatAbilities;
@@ -187,7 +188,7 @@ public class PhoenixChickFactoryTests
         var eventBus = new EventBus();
         var combat = new CombatManager(eventBus);
 
-        var chick = PhoenixChickFactory.Create(alice, triggers: null, combat: combat);
+        var chick = PhoenixChickFactory.Create(alice, triggers: null);
 
         // Chick starts in the graveyard.
         alice.Zones.Graveyard.AddCard(chick);
@@ -206,6 +207,7 @@ public class PhoenixChickFactoryTests
         {
             new AttackerDeclaration(attacker, targetPlayer: bob),
         });
+        LiveAttack.Declare(alice, bob, attacker);
 
         var trigger = GetAttackTrigger(chick);
         foreach (var e in trigger.Effects) e.Execute();
@@ -217,10 +219,7 @@ public class PhoenixChickFactoryTests
         chick.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
             "it returns with a +1/+1 counter on it");
 
-        var attackingCreatures = combat.CurrentCombat!.Attackers
-            .Select(a => a.Creature)
-            .ToList();
-        attackingCreatures.Should().Contain(chick, "the Chick returns attacking");
+        LiveAttack.DefenderOf(chick).Should().BeSameAs(bob, "the Chick returns attacking");
     }
 
     [Fact]

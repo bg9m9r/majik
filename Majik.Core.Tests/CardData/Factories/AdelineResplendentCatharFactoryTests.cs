@@ -121,7 +121,7 @@ public class AdelineResplendentCatharFactoryTests
 
         var card = AdelineResplendentCatharFactory.Create(
             _alice, effects, bus, mine,
-            triggers: null, combat: null);
+            triggers: null);
         card.ActiveEffects = effects;
         _alice.Zones.Battlefield.AddCard(card);
         card.SetZone(ZoneType.Battlefield);
@@ -174,8 +174,7 @@ public class AdelineResplendentCatharFactoryTests
 
         var card = AdelineResplendentCatharFactory.Create(
             _alice, effects, bus, mine,
-            triggers: triggers,
-            combat: combat);
+            triggers: triggers);
         card.ActiveEffects = effects;
         _alice.Zones.Battlefield.AddCard(card);
         card.SetZone(ZoneType.Battlefield);
@@ -187,6 +186,7 @@ public class AdelineResplendentCatharFactoryTests
         {
             new AttackerDeclaration(card, targetPlayer: _bob),
         });
+        LiveAttack.Declare(_alice, _bob, card);
 
         triggers.PendingCount.Should().Be(1, "'Whenever you attack' fires when you attack");
 
@@ -205,16 +205,11 @@ public class AdelineResplendentCatharFactoryTests
         CardColors.GetColors(token).Should().Contain(ManaColor.White, "white Human token");
         token.IsTapped.Should().BeTrue("the token enters tapped");
 
-        combat.CurrentCombat!.Attackers.Select(a => a.Creature).Should().Contain(token,
-            "the token enters attacking");
-        combat.CurrentCombat.Attackers
-            .Single(a => ReferenceEquals(a.Creature, token))
-            .TargetPlayer.Should().BeSameAs(_bob,
-                "the token attacks that opponent (CR 508.4)");
+        LiveAttack.DefenderOf(token).Should().BeSameAs(_bob, "the token attacks that opponent (CR 508.4)");
     }
 
     [Fact]
-    public void AttackTrigger_PlaneswalkerChoice_TokenAttacksOpponentsPlaneswalker()
+    public async System.Threading.Tasks.Task AttackTrigger_ControllerMayChooseTheOpponentsPlaneswalker()
     {
         var bus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(bus);
@@ -232,39 +227,30 @@ public class AdelineResplendentCatharFactoryTests
 
         var card = AdelineResplendentCatharFactory.Create(
             _alice, effects, bus, mine,
-            triggers: triggers,
-            combat: combat,
-            planeswalkerChoiceForOpponent: _ => jace);
+            triggers: triggers);
         card.ActiveEffects = effects;
         _alice.Zones.Battlefield.AddCard(card);
         card.SetZone(ZoneType.Battlefield);
         card.ClearSummoningSickness();
 
-        // Combat is declared against the player Bob; the token bands against
-        // Bob's planeswalker instead.
+        // Combat is declared against the player Bob; the controller sends the
+        // token at Bob's planeswalker instead.
         combat.StartCombat(_alice);
         combat.DeclareAttackers(_alice, new[]
         {
             new AttackerDeclaration(card, targetPlayer: _bob),
         });
+        LiveAttack.Declare(_alice, _bob, card);
 
         var attack = card.Abilities.OfType<TriggeredAbility>().Single();
-        ContextResolve.Resolve(attack, _alice, _alice, _bob);
+        await attack.ResolveAsync(new Chooses(jace), ContextResolve.Game(_alice, _alice, _bob));
 
         var token = _alice.Zones.Battlefield.GetCards()
             .OfType<Creature>()
             .Single(c => c.IsToken && c.HasSubtype(CardSubtype.Human));
 
-        var entry = combat.CurrentCombat!.Attackers
-            .Single(a => ReferenceEquals(a.Creature, token));
-        entry.TargetPlaneswalker.Should().BeSameAs(jace,
+        LiveAttack.DefenderOf(token).Should().BeSameAs(jace,
             "the token attacks the planeswalker the opponent controls (CR 508.4)");
-        entry.TargetPlayer.Should().BeNull("a token attacking a planeswalker has no player band");
-
-        // The distinct attacked-defender set still resolves to the single
-        // opponent Bob (planeswalker's controller deduped against the player).
-        combat.CurrentCombat.AttackedDefenders.Should().ContainSingle()
-            .Which.Should().BeSameAs(_bob);
     }
 
     [Fact]
@@ -280,8 +266,7 @@ public class AdelineResplendentCatharFactoryTests
 
         var card = AdelineResplendentCatharFactory.Create(
             _alice, effects, bus, mine,
-            triggers: triggers,
-            combat: combat);
+            triggers: triggers);
         _alice.Zones.Battlefield.AddCard(card);
         card.SetZone(ZoneType.Battlefield);
 
@@ -295,8 +280,16 @@ public class AdelineResplendentCatharFactoryTests
         {
             new AttackerDeclaration(bobBear, targetPlayer: _alice),
         });
+        LiveAttack.Declare(_bob, _alice, bobBear);
 
         triggers.PendingCount.Should().Be(0,
             "'Whenever you attack' only fires when Adeline's controller is the attacker");
+    }
+
+    private sealed class Chooses(object pick) : DelegatingAgent
+    {
+        public override Task<IReadOnlyList<object>> ChooseAsync(
+            Majik.Core.Game.GameContext ctx, Majik.Core.Players.Agents.ChoiceRequest req, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<object>>(new[] { pick });
     }
 }
