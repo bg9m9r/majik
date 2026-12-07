@@ -6,7 +6,9 @@
     "Sorcery"
   ],
   "supertypes": [],
-  "subtypes": [],
+  "subtypes": [
+    "Arcane"
+  ],
   "power": null,
   "toughness": null,
   "loyalty": null,

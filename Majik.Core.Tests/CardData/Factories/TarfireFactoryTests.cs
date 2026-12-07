@@ -15,15 +15,12 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// Unit tests for <see cref="TarfireFactory"/> (Lorwyn / Modern Masters,
 /// {R}).
 ///
-/// Tarfire's printed type line is "Kindred Instant — Goblin" (CR 312), but
-/// the Kindred (formerly "Tribal") card type was removed by the 2024
-/// type-line errata; the engine models it as a plain Instant with the Goblin
-/// subtype. Its oracle text is the vanilla Shock shape:
+/// Tarfire's printed type line is "Kindred Instant — Goblin" (CR 308). Its
+/// oracle text is the vanilla Shock shape:
 ///   "Tarfire deals 2 damage to any target."
 ///
 /// Covers:
-/// - Identity ({R} Instant + Goblin subtype; NOT the removed Kindred/Tribal
-///   type, owner/controller).
+/// - Identity ({R} Kindred Instant + Goblin subtype, owner/controller).
 /// - <see cref="NamedCardFactory"/> dispatch.
 /// - Spell definition shape: 1..1 "any target".
 /// - Resolve body deals 2 damage to a player target.
@@ -43,9 +40,7 @@ public class TarfireFactoryTests
 
         tarfire.Name.Should().Be("Tarfire");
         tarfire.HasType(CardType.Instant).Should().BeTrue();
-        // CR 205.3 — Kindred/Tribal was removed; the seed type line is
-        // "Instant — Goblin" and the engine no longer stamps Tribal.
-        tarfire.HasType(CardType.Tribal).Should().BeFalse();
+        tarfire.HasType(CardType.Kindred).Should().BeTrue("CR 308");
         tarfire.HasSubtype(CardSubtype.Goblin).Should().BeTrue();
         tarfire.ManaCost.ToString().Should().Be("{R}");
         tarfire.Owner.Should().BeSameAs(_alice);

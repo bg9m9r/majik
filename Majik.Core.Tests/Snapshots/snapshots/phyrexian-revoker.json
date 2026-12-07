@@ -3,6 +3,7 @@
   "manaCost": "2",
   "primaryType": "Creature",
   "cardTypes": [
+    "Artifact",
     "Creature"
   ],
   "supertypes": [],
