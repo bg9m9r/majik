@@ -181,6 +181,59 @@ public class TarmogoyfTests
         goyf.Toughness.Should().Be(2);
     }
 
+    // CR 613.4a-d — the definition (7a), then a setting effect (7b), then a
+    // pump and a +1/+1 counter (7c), then a switch (7d). One instant in a
+    // graveyard: 7a gives 1/2.
+    [Fact]
+    public void Layer7_Cda_ThenPumpAndCounter_ThenSwitch()
+    {
+        var goyf = WireTarmogoyf(_alice);
+        _zones.MoveCard(goyf, ZoneType.Library, ZoneType.Battlefield, _alice);
+        var bolt = new Card("Lightning Bolt", "R", new[] { CardType.Instant });
+        bolt.SetOwner(_alice);
+        _alice.Zones.Graveyard.AddCard(bolt);
+
+        _effects.Register(new PumpUntilEndOfTurnEffect(goyf, 3, 3)); // Giant Growth: 4/5
+        goyf.Counters.Add(CounterType.PlusOnePlusOne);               // 5/6
+        _effects.Register(new SwitchPTEffect(goyf));                 // 6/5
+
+        (goyf.Power, goyf.Toughness).Should().Be((6, 5));
+    }
+
+    [Fact]
+    public void Layer7b_SettingEffect_OverridesTheDefinition()
+    {
+        var goyf = WireTarmogoyf(_alice);
+        _zones.MoveCard(goyf, ZoneType.Library, ZoneType.Battlefield, _alice);
+        var bolt = new Card("Lightning Bolt", "R", new[] { CardType.Instant });
+        bolt.SetOwner(_alice);
+        _alice.Zones.Graveyard.AddCard(bolt);
+
+        _effects.Register(new BecomesPTEffect(goyf, 0, 4));          // 7b: 0/4
+        _effects.Register(new PumpUntilEndOfTurnEffect(goyf, 3, 3)); // 3/7
+        goyf.Counters.Add(CounterType.PlusOnePlusOne);               // 4/8
+        _effects.Register(new SwitchPTEffect(goyf));                 // 8/4
+
+        (goyf.Power, goyf.Toughness).Should().Be((8, 4));
+    }
+
+    // CR 205.2a — kindred is a card type; a kindred instant counts twice.
+    [Fact]
+    public void KindredInstant_CountsBothTypes()
+    {
+        var goyf = WireTarmogoyf(_alice);
+        _zones.MoveCard(goyf, ZoneType.Library, ZoneType.Battlefield, _alice);
+        var kindred = new Card("Crib Swap", "2W", new[] { CardType.Kindred, CardType.Instant });
+        kindred.SetOwner(_bob);
+        _bob.Zones.Library.AddCard(kindred);
+        (goyf.Power, goyf.Toughness).Should().Be((0, 1)); // cached before the move
+        _zones.MoveCard(kindred, ZoneType.Library, ZoneType.Graveyard, _bob);
+        _bob.Zones.Graveyard.GetCards().Should().Contain(kindred);
+        TarmogoyfFactory.CountDistinctCardTypes(_bob.Zones.Graveyard.GetCards()).Should().Be(2);
+
+        (goyf.Power, goyf.Toughness).Should().Be((2, 3));
+    }
+
     /// <summary>
     /// Minimal Layer 7c pump test double — same shape as Glorious Anthem
     /// or Giant Growth. Lives inline so the test doesn't depend on any
