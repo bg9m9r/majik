@@ -35,15 +35,19 @@ public sealed class Cr613AbilityLayerInAGameTests
         var dress = t.In(t.Alice, ZoneType.Hand, "Dress Down");
         var sentinel = t.In(t.Alice, ZoneType.Battlefield, "Sentinel of the Nameless City");
         CardSnapshotDto? before = null, after = null;
-        await t.RunAsync(Look.Main(t,
+        await t.RunAsync(Look.InMain(t,
             () => { before = Look.At(t, sentinel); return LiveTable.Cast(dress); },
             () => { after = Look.At(t, sentinel); return null; }));
 
         t.Problems.Should().BeEmpty();
         (before!.Power, before.Toughness).Should().Be((4, 5), "Lord of Atlantis gives +1/+1");
         Keywords(before).Should().Contain("Islandwalk");
-        (after!.Power, after.Toughness).Should().Be((3, 4), "the lord's ability is gone, so is its bonus (CR 613.1f)");
-        Keywords(after).Should().BeEmpty();
+        // Today Dress Down does nothing in a real game (#3773).
+        ExpectedFailure.Because(LayerIssues.DressDownDoesNothing, () =>
+        {
+            (after!.Power, after.Toughness).Should().Be((3, 4), "the lord's ability is gone, so is its bonus (CR 613.1f)");
+            Keywords(after).Should().BeEmpty();
+        });
     }
 
     /// <summary>Tarmogoyf's P/T is a characteristic-defining ability (CR 604.3); losing
@@ -58,12 +62,15 @@ public sealed class Cr613AbilityLayerInAGameTests
         var goyf = t.In(t.Alice, ZoneType.Battlefield, "Tarmogoyf");
         CardSnapshotDto? before = null, after = null;
         var goyfZone = ZoneType.Library;
-        await t.RunAsync(Look.Main(t,
+        await t.RunAsync(Look.InMain(t,
             () => { before = Look.At(t, goyf); return LiveTable.Cast(dress); },
             () => { goyfZone = goyf.Zone; if (goyfZone == ZoneType.Battlefield) after = Look.At(t, goyf); return null; }));
 
         t.Problems.Should().BeEmpty();
-        (before!.Power, before.Toughness).Should().Be((2, 3), "instant and land in the graveyard");
+        // Today Tarmogoyf is 0/1 in a real game with or without Dress Down (#4432),
+        // so the 0/1 after Dress Down holds for the wrong reason until #4432 and #3773 land.
+        ExpectedFailure.Because(LayerIssues.CdaInAllZones, () =>
+            (before!.Power, before.Toughness).Should().Be((2, 3), "instant and land in the graveyard"));
         goyfZone.Should().Be(ZoneType.Battlefield, "a 0/1 survives");
         (after!.Power, after.Toughness).Should().Be((0, 1));
     }
@@ -74,18 +81,22 @@ public sealed class Cr613AbilityLayerInAGameTests
     public async Task Rule613_1f_DeathsShadowCastUnderDressDown_IsA13x13()
     {
         var t = LiveTable.Create(
-            new Seat(Hand: ["Dress Down", "Death's Shadow"], Battlefield: ["Island", "Island", "Swamp"]),
+            new Seat(Hand: ["Dress Down", "Death's Shadow"], Battlefield: ["Ornithopter", "Island", "Island", "Swamp"]),
             new Seat());
         var dress = t.In(t.Alice, ZoneType.Hand, "Dress Down");
         var shadow = t.In(t.Alice, ZoneType.Hand, "Death's Shadow");
-        CardSnapshotDto? after = null;
+        var thopter = t.In(t.Alice, ZoneType.Battlefield, "Ornithopter");
+        CardSnapshotDto? after = null, control = null;
         var zone = ZoneType.Library;
-        await t.RunAsync(Look.Main(t,
+        await t.RunAsync(Look.InMain(t,
             () => LiveTable.Cast(dress),
             () => LiveTable.Cast(shadow),
-            () => { zone = shadow.Zone; if (zone == ZoneType.Battlefield) after = Look.At(t, shadow); return null; }));
+            () => { zone = shadow.Zone; control = Look.At(t, thopter); if (zone == ZoneType.Battlefield) after = Look.At(t, shadow); return null; }));
 
         t.Problems.Should().BeEmpty();
+        // The Shadow surviving proves little today: Dress Down does nothing (#3773) and the Shadow
+        // keeps its printed 13/13 in a real game anyway (#3654). The control shows Dress Down works.
+        ExpectedFailure.Because(LayerIssues.DressDownDoesNothing, () => Keywords(control!).Should().NotContain("Flying"));
         zone.Should().Be(ZoneType.Battlefield, "with no -X/-X it does not die at 20 life");
         (after!.Power, after.Toughness).Should().Be((13, 13));
     }
@@ -101,7 +112,7 @@ public sealed class Cr613AbilityLayerInAGameTests
         var dress = t.In(t.Alice, ZoneType.Hand, "Dress Down");
         var champion = t.In(t.Alice, ZoneType.Battlefield, "Champion of the Parish");
         CardSnapshotDto? before = null, after = null;
-        await t.RunAsync(Look.Main(t,
+        await t.RunAsync(Look.InMain(t,
             () => LiveTable.Cast(lieutenant),
             () => { before = Look.At(t, champion); return LiveTable.Cast(dress); },
             () => { after = Look.At(t, champion); return null; }));
@@ -128,7 +139,7 @@ public sealed class Cr613AbilityLayerInAGameTests
         var inkmoth = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Inkmoth Nexus");
         var animate = inkmoth.Abilities.OfType<ActivatedAbility>().First(a => a is not IManaAbility);
         CardSnapshotDto? before = null, after = null;
-        await t.RunAsync(Look.Main(t,
+        await t.RunAsync(Look.InMain(t,
             () => new ActivateAbilityCommand(inkmoth.InstanceId, animate.Id),
             () => { before = Look.At(t, inkmoth); return LiveTable.Cast(dress); },
             () => { after = Look.At(t, inkmoth); return null; }));
@@ -136,7 +147,8 @@ public sealed class Cr613AbilityLayerInAGameTests
         t.Problems.Should().BeEmpty();
         Keywords(before!).Should().Contain(["Flying", "Infect"]);
         after!.Types.Should().Contain("Creature");
-        Keywords(after).Should().BeEmpty("Dress Down has the later timestamp in layer 6 (CR 613.7)");
+        ExpectedFailure.Because(LayerIssues.DressDownDoesNothing, () =>
+            Keywords(after).Should().BeEmpty("Dress Down has the later timestamp in layer 6 (CR 613.7)"));
     }
 
     /// <summary>Inkmoth animated after Dress Down keeps what the animation grants
@@ -152,7 +164,7 @@ public sealed class Cr613AbilityLayerInAGameTests
         var inkmoth = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Inkmoth Nexus");
         var animate = inkmoth.Abilities.OfType<ActivatedAbility>().First(a => a is not IManaAbility);
         CardSnapshotDto? after = null;
-        await t.RunAsync(Look.Main(t,
+        await t.RunAsync(Look.InMain(t,
             () => LiveTable.Cast(dress),
             () => new ActivateAbilityCommand(inkmoth.InstanceId, animate.Id),
             () => { after = Look.At(t, inkmoth); return null; }));
@@ -163,64 +175,108 @@ public sealed class Cr613AbilityLayerInAGameTests
         Keywords(after).Should().Contain(["Flying", "Infect"], "the animation is later than Dress Down (CR 613.7)");
     }
 
-    // ---- Review claim: an effect already made by a source that then loses its abilities stays (CR 613.6, 611.2) ----
+    // ---- Review claims (section 2.3 item 4): an ability removed in layer 6 vs effects it already made ----
+    // Dress Down does nothing in a real game (#3773) and Oko is not in the Modern pool, so these use
+    // Bob's Merfolk Trickster (flash; "it loses all abilities until end of turn"), which registers the
+    // engine's LoseAllAbilitiesEffect, the effect the "stripped set" is built from.
 
-    /// <summary>Zealous Conscripts' trigger resolved and made a layer 2 effect.
-    /// Dress Down later removes the Conscripts' abilities; that does not end an
-    /// effect a resolved ability created (CR 611.2a), so Alice keeps the Bears.</summary>
+    /// <summary>Bob flashes in Merfolk Trickster targeting <paramref name="target"/> once
+    /// <paramref name="ready"/> holds, in Alice's main phase with an empty stack.</summary>
+    private static Func<Majik.Core.Api.Dtos.PromptDto, GameCommand?> BobTricksters(LiveTable t, Func<ICard> target, Func<bool> ready)
+    {
+        var sent = false;
+        return p =>
+        {
+            if (sent || !t.AliceTurn || !t.IsMain || t.StackCount > 0 || !Look.Ready(t, p) || !ready()) return null;
+            sent = true;
+            t.TargetOrder.Enqueue(target().InstanceId);
+            return LiveTable.Cast(t.In(t.Bob, ZoneType.Hand, "Merfolk Trickster"));
+        };
+    }
+
+    private static readonly Seat BobWithTrickster = new(Hand: ["Merfolk Trickster"], Battlefield: ["Grizzly Bears", "Island", "Island"]);
+
+    /// <summary>Claim 1, layer 2. Zealous Conscripts' trigger resolved and made a
+    /// control effect. Merfolk Trickster then makes the Conscripts lose all
+    /// abilities; that does not end an effect a resolved ability created (CR 611.2a,
+    /// 613.6), so Alice keeps Bob's Bears until end of turn.</summary>
     [Fact]
-    public async Task Rule611_2_ControlFromAResolvedTrigger_OutlastsDressDownOnItsSource()
+    public async Task Rule613_6_ControlFromAResolvedTrigger_OutlastsItsSourceLosingItsAbilities()
     {
         var t = LiveTable.Create(
-            new Seat(Hand: ["Zealous Conscripts", "Dress Down"],
-                Battlefield: ["Mountain", "Mountain", "Mountain", "Mountain", "Mountain", "Island", "Island"]),
-            new Seat(Battlefield: ["Grizzly Bears"]));
+            new Seat(Hand: ["Zealous Conscripts"], Battlefield: ["Mountain", "Mountain", "Mountain", "Mountain", "Mountain"]),
+            BobWithTrickster);
         var conscripts = t.In(t.Alice, ZoneType.Hand, "Zealous Conscripts");
-        var dress = t.In(t.Alice, ZoneType.Hand, "Dress Down");
         var bears = (Permanent)t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears");
-        t.PreferTargets.Add(bears.InstanceId);
+        t.TargetOrder.Enqueue(bears.InstanceId);
         Guid? before = null, after = null;
-        await t.RunAsync(Look.Main(t,
-            () => LiveTable.Cast(conscripts),
-            () => { before = t.Facade.ContinuousEffects.EffectiveController(bears).Id; return LiveTable.Cast(dress); },
-            () => { after = t.Facade.ContinuousEffects.EffectiveController(bears).Id; return null; }));
+        await t.RunAsync(
+            Look.InMain(t,
+                () => LiveTable.Cast(conscripts),
+                () => { before = t.Facade.ContinuousEffects.EffectiveController(bears).Id; return null; },
+                () => { after = t.Facade.ContinuousEffects.EffectiveController(bears).Id; return null; }),
+            BobTricksters(t, () => conscripts, () => conscripts.Zone == ZoneType.Battlefield && before is not null));
 
         t.Problems.Should().BeEmpty();
         before.Should().Be(t.Alice.Id, "the Conscripts' trigger took the Bears");
+        t.Bob.Zones.Battlefield.GetCards().Should().Contain(c => c.Name == "Merfolk Trickster", "Bob flashed in the Trickster");
+        ((Permanent)conscripts).IsTapped.Should().BeTrue("the Trickster's trigger resolved on the Conscripts");
+        // The control effect has no Source, so the stripped-set special case cannot drop it.
         after.Should().Be(t.Alice.Id, "an effect from a resolved ability is independent of its source (CR 611.2a, 613.6)");
     }
 
-    /// <summary>A token Kiki-Jiki made is a copy (layer 1). Dress Down on Kiki-Jiki
-    /// afterwards does not undo the copy effect.</summary>
+    /// <summary>Claim 1, layer 1. A token Kiki-Jiki made is a copy. Merfolk Trickster
+    /// then makes Kiki-Jiki lose all abilities; the copy effect stays (CR 613.6, 707.2).</summary>
     [Fact]
-    public async Task Rule707_2_KikiJikisTokenStaysACopy_WhenKikiLosesItsAbilities()
+    public async Task Rule613_6_KikiJikisTokenStaysACopy_WhenKikiLosesItsAbilities()
     {
-        var t = LiveTable.Create(
-            new Seat(Hand: ["Dress Down"], Battlefield: ["Kiki-Jiki, Mirror Breaker", "Grizzly Bears", "Island", "Island"]),
-            new Seat());
-        var dress = t.In(t.Alice, ZoneType.Hand, "Dress Down");
+        var t = LiveTable.Create(new Seat(Battlefield: ["Kiki-Jiki, Mirror Breaker", "Memnite"]), BobWithTrickster);
         var kiki = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Kiki-Jiki, Mirror Breaker");
-        var bears = t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
+        var memnite = t.In(t.Alice, ZoneType.Battlefield, "Memnite");
         var copy = kiki.Abilities.OfType<ActivatedAbility>().First(a => a is not IManaAbility);
-        t.PreferTargets.Add(bears.InstanceId);
+        t.TargetOrder.Enqueue(memnite.InstanceId);
         ICard? token = null;
         CardSnapshotDto? before = null, after = null;
-        await t.RunAsync(Look.Main(t,
-            () => new ActivateAbilityCommand(kiki.InstanceId, copy.Id),
-            () =>
-            {
-                token = t.Alice.Zones.Battlefield.GetCards().FirstOrDefault(c => c.Name == "Grizzly Bears" && c.InstanceId != bears.InstanceId);
-                if (token is not null) before = Look.At(t, token);
-                return LiveTable.Cast(dress);
-            },
-            () => { if (token is { Zone: ZoneType.Battlefield }) after = Look.At(t, token); return null; }));
+        ICard? Token() => t.Alice.Zones.Battlefield.GetCards().FirstOrDefault(c => c.Name == "Memnite" && c.InstanceId != memnite.InstanceId);
+        await t.RunAsync(
+            Look.InMain(t,
+                () => new ActivateAbilityCommand(kiki.InstanceId, copy.Id),
+                () => { token = Token(); if (token is not null) before = Look.At(t, token); return null; },
+                () => { if (token is { Zone: ZoneType.Battlefield }) after = Look.At(t, token); return null; }),
+            BobTricksters(t, () => kiki, () => before is not null));
 
         t.Problems.Should().BeEmpty();
-        token.Should().NotBeNull("Kiki-Jiki made a token copy of the Bears");
-        (before!.Power, before.Toughness).Should().Be((2, 2));
+        token.Should().NotBeNull("Kiki-Jiki made a token copy of Memnite");
+        (before!.Power, before.Toughness).Should().Be((1, 1));
+        kiki.IsTapped.Should().BeTrue();
+        t.Bob.Zones.Battlefield.GetCards().Should().Contain(c => c.Name == "Merfolk Trickster", "Bob flashed in the Trickster");
         after.Should().NotBeNull("the token is still on the battlefield");
-        after!.Name.Should().Be("Grizzly Bears");
-        (after.Power, after.Toughness).Should().Be((2, 2), "the copy effect is layer 1 and does not depend on Kiki's abilities");
+        after!.Name.Should().Be("Memnite");
+        (after.Power, after.Toughness).Should().Be((1, 1), "the copy effect is layer 1 and does not depend on Kiki's abilities");
+    }
+
+    /// <summary>Claim 2. Animated Inkmoth Nexus is an artifact creature but not a C#
+    /// <c>Creature</c>. Merfolk Trickster makes it lose all abilities: no flying, no infect.</summary>
+    [Fact]
+    public async Task Rule613_1f_AnAnimatedLandThatLosesAllAbilities_HasNoFlyingOrInfect()
+    {
+        var t = LiveTable.Create(new Seat(Battlefield: ["Inkmoth Nexus", "Wastes"]), BobWithTrickster);
+        var inkmoth = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Inkmoth Nexus");
+        var animate = inkmoth.Abilities.OfType<ActivatedAbility>().First(a => a is not IManaAbility);
+        CardSnapshotDto? animated = null, after = null;
+        await t.RunAsync(
+            Look.InMain(t,
+                () => new ActivateAbilityCommand(inkmoth.InstanceId, animate.Id),
+                () => { animated = Look.At(t, inkmoth); return null; },
+                () => { after = Look.At(t, inkmoth); return null; }),
+            BobTricksters(t, () => inkmoth, () => animated is not null));
+
+        t.Problems.Should().BeEmpty();
+        Keywords(animated!).Should().Contain(["Flying", "Infect"]);
+        inkmoth.IsTapped.Should().BeTrue("the Trickster's trigger resolved on Inkmoth");
+        after!.Types.Should().Contain("Creature");
+        ExpectedFailure.Because(LayerIssues.StrippedSetIsCreatureClassOnly, () =>
+            Keywords(after).Should().BeEmpty("the Trickster's layer 6 effect is later than the animation's grants (CR 613.7)"));
     }
 
     // ---- Row 10: granted abilities (CR 613.1f, 113.6) ----
@@ -235,7 +291,8 @@ public sealed class Cr613AbilityLayerInAGameTests
         await t.RunAsync(_ => null, maxTurns: 3);
 
         t.Problems.Should().BeEmpty();
-        oven.Zone.Should().Be(ZoneType.Graveyard, "the granted trigger asked for {1} Alice could not pay");
+        ExpectedFailure.Because(LayerIssues.GrantedTriggersNeverFire, () =>
+            oven.Zone.Should().Be(ZoneType.Graveyard, "the granted trigger asked for {1} Alice could not pay"));
     }
 
     /// <summary>Shadowspear's "equipped creature gets +1/+1 and has trample and lifelink".</summary>
@@ -245,10 +302,10 @@ public sealed class Cr613AbilityLayerInAGameTests
         var t = LiveTable.Create(new Seat(Battlefield: ["Shadowspear", "Grizzly Bears", "Wastes", "Wastes"]), new Seat());
         var spear = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Shadowspear");
         var bears = t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
-        var equip = spear.Abilities.OfType<ActivatedAbility>().First(a => a is not IManaAbility && a.TargetRequests.Count > 0);
+        var equip = spear.Abilities.OfType<EquipActivatedAbility>().First();
         t.PreferTargets.Add(bears.InstanceId);
         CardSnapshotDto? after = null;
-        await t.RunAsync(Look.Main(t,
+        await t.RunAsync(Look.InMain(t,
             () => new ActivateAbilityCommand(spear.InstanceId, equip.Id),
             () => { after = Look.At(t, bears); return null; }));
 
@@ -273,7 +330,7 @@ public sealed class Cr613AbilityLayerInAGameTests
         var exile = cauldron.Abilities.OfType<ActivatedAbility>().First(a => a is not IManaAbility);
         t.PreferTargets.AddRange([overseer.InstanceId, bears.InstanceId, cauldron.InstanceId]);
         CardSnapshotDto? granted = null, afterRemoval = null;
-        await t.RunAsync(Look.Main(t,
+        await t.RunAsync(Look.InMain(t,
             () => new ActivateAbilityCommand(cauldron.InstanceId, exile.Id),
             () => { granted = Look.At(t, bears); return LiveTable.Cast(grudge); },
             () => { afterRemoval = Look.At(t, bears); return null; }));

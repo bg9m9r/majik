@@ -44,9 +44,23 @@ internal static class LayerIssues
     public const int MagusAndLeylineNotWired = 3654;
     /// <summary>Tarmogoyf's CDA works only on the battlefield (CR 604.3).</summary>
     public const int CdaInAllZones = 4432;
+    /// <summary>Dress Down does nothing in a real game.</summary>
+    public const int DressDownDoesNothing = 3773;
+    /// <summary>Triggered abilities granted by a static ability never fire (Kataki).</summary>
+    public const int GrantedTriggersNeverFire = 4034;
+    /// <summary>Copies do not copy name or supertypes/subtypes (CR 707.2).</summary>
+    public const int CopyNameAndTypes = 3960;
+    /// <summary>"Creature" selectors use the C# class, so animated lands are missed.</summary>
+    public const int CreatureByClass = 4317;
     // Filed by #4466 (numbers set when filed).
     public const int Dependency = 0;
     public const int DryadArborBloodMoon = 0;
+    public const int AllCreatureTypesFromAnEffect = 0;
+    public const int SetBaseTimestamp = 0;
+    public const int CopyOfANoncreature = 0;
+    public const int StrippedSetIsCreatureClassOnly = 0;
+    /// <summary>An uncrewed Vehicle is a creature in a real game.</summary>
+    public const int UncrewedVehicleIsACreature = 4056;
 }
 
 internal static class Look
@@ -59,16 +73,20 @@ internal static class Look
 
     /// <summary>Like <see cref="LiveTable.InMain"/>, but only at a full priority
     /// prompt (one that accepts a cast), not at the mana-ability window inside a cast.</summary>
-    public static Func<PromptDto, Commands.GameCommand?> Main(LiveTable t, params Func<Commands.GameCommand?>[] steps)
+    public static Func<PromptDto, Majik.Core.Api.Commands.GameCommand?> InMain(LiveTable t, params Func<Majik.Core.Api.Commands.GameCommand?>[] steps)
     {
         var next = 0;
         return p =>
         {
             if (next >= steps.Length || !t.AliceTurn || !t.IsMain || t.StackCount > 0
-                || !p.ExpectedKinds.Contains(nameof(Commands.CastSpellCommand))) return null;
+                || !Ready(t, p)) return null;
             return steps[next++]();
         };
     }
+
+    /// <summary>A priority prompt outside a cast in progress (CR 601.2g's mana window has the stack's cast pending).</summary>
+    public static bool Ready(LiveTable t, PromptDto p) =>
+        p.ExpectedKinds.Contains(nameof(Majik.Core.Api.Commands.PassPriorityCommand)) && t.Facade.LiveStack.BeingCast.Count == 0;
 
     public static string[] Wastes(int n) => Enumerable.Repeat("Wastes", n).ToArray();
 

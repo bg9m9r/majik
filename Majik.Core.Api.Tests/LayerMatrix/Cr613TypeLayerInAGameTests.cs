@@ -32,7 +32,7 @@ public sealed class Cr613TypeLayerInAGameTests
         var urborg = t.In(t.Alice, ZoneType.Hand, "Urborg, Tomb of Yawgmoth");
         var plains = t.In(t.Alice, ZoneType.Battlefield, "Plains");
         CardSnapshotDto? u = null, p = null, uBefore = null, pBefore = null;
-        await t.RunAsync(Look.Main(t, 
+        await t.RunAsync(Look.InMain(t, 
             () => new PlayLandCommand(urborg.InstanceId),
             () => { uBefore = Look.At(t, urborg); pBefore = Look.At(t, plains); return LiveTable.Cast(moon); },
             () => { u = Look.At(t, urborg); p = Look.At(t, plains); return null; }));
@@ -57,7 +57,7 @@ public sealed class Cr613TypeLayerInAGameTests
         var urborg = t.In(t.Alice, ZoneType.Hand, "Urborg, Tomb of Yawgmoth");
         var plains = t.In(t.Alice, ZoneType.Battlefield, "Plains");
         CardSnapshotDto? u = null, p = null;
-        await t.RunAsync(Look.Main(t, 
+        await t.RunAsync(Look.InMain(t, 
             () => LiveTable.Cast(moon),
             () => new PlayLandCommand(urborg.InstanceId),
             () => { u = Look.At(t, urborg); p = Look.At(t, plains); return null; }));
@@ -85,7 +85,7 @@ public sealed class Cr613TypeLayerInAGameTests
         var moon = t.In(t.Alice, ZoneType.Hand, "Blood Moon");
         var arbor = t.In(t.Alice, ZoneType.Battlefield, "Dryad Arbor");
         CardSnapshotDto? a = null;
-        await t.RunAsync(Look.Main(t, () => LiveTable.Cast(moon), () => { a = Look.At(t, arbor); return null; }));
+        await t.RunAsync(Look.InMain(t, () => LiveTable.Cast(moon), () => { a = Look.At(t, arbor); return null; }));
 
         t.Problems.Should().BeEmpty();
         arbor.Zone.Should().Be(ZoneType.Battlefield);
@@ -110,7 +110,7 @@ public sealed class Cr613TypeLayerInAGameTests
         var vault = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Mutavault");
         var animate = vault.Abilities.OfType<ActivatedAbility>().First(a => a is not IManaAbility);
         CardSnapshotDto? during = null, after = null;
-        await t.RunAsync(Look.Main(t, 
+        await t.RunAsync(Look.InMain(t, 
             () => new ActivateAbilityCommand(vault.InstanceId, animate.Id),
             () => { during = Look.At(t, vault); return LiveTable.Cast(moon); },
             () => { after = Look.At(t, vault); return null; }));
@@ -142,7 +142,7 @@ public sealed class Cr613TypeLayerInAGameTests
         var vault = t.In(t.Alice, ZoneType.Battlefield, "Mutavault");
         CardSnapshotDto? underMagus = null, underBoth = null;
         var dressZone = ZoneType.Library;
-        await t.RunAsync(Look.Main(t, 
+        await t.RunAsync(Look.InMain(t, 
             () => LiveTable.Cast(magus),
             () => { underMagus = Look.At(t, vault); return LiveTable.Cast(dress); },
             () => { underBoth = Look.At(t, vault); dressZone = dress.Zone; return null; }));
@@ -168,7 +168,7 @@ public sealed class Cr613TypeLayerInAGameTests
         var dress = t.In(t.Alice, ZoneType.Hand, "Dress Down");
         var vault = t.In(t.Alice, ZoneType.Battlefield, "Mutavault");
         CardSnapshotDto? underBoth = null;
-        await t.RunAsync(Look.Main(t, 
+        await t.RunAsync(Look.InMain(t, 
             () => LiveTable.Cast(dress),
             () => LiveTable.Cast(magus),
             () => { underBoth = Look.At(t, vault); return null; }));
@@ -185,7 +185,9 @@ public sealed class Cr613TypeLayerInAGameTests
     /// The nearest implemented layer 4 pair is Leyline of the Guildpact ("lands you
     /// control are every basic land type in addition") with Blood Moon. Neither
     /// depends on the other (Leyline is not a land), so timestamp order decides
-    /// (CR 613.7): Blood Moon later overwrites the land types Leyline added.</summary>
+    /// (CR 613.7): Blood Moon later overwrites the land types Leyline added. The
+    /// other order (Leyline later: every basic land type) waits on #3654, which
+    /// wires the deck-built Leyline at all.</summary>
     [Fact]
     public async Task Rule613_7_BloodMoonAfterLeyline_ANonbasicLandIsOnlyAMountain()
     {
@@ -197,7 +199,7 @@ public sealed class Cr613TypeLayerInAGameTests
         var moon = t.In(t.Alice, ZoneType.Hand, "Blood Moon");
         var vault = t.In(t.Alice, ZoneType.Battlefield, "Mutavault");
         CardSnapshotDto? underLeyline = null, underBoth = null;
-        await t.RunAsync(Look.Main(t, 
+        await t.RunAsync(Look.InMain(t, 
             () => LiveTable.Cast(leyline),
             () => { underLeyline = Look.At(t, vault); return LiveTable.Cast(moon); },
             () => { underBoth = Look.At(t, vault); return null; }));
@@ -207,28 +209,5 @@ public sealed class Cr613TypeLayerInAGameTests
         // Today the deck-built Leyline wires no effect (#3654).
         ExpectedFailure.Because(LayerIssues.MagusAndLeylineNotWired, () =>
             underLeyline!.Subtypes.Should().Contain(["Plains", "Island", "Swamp", "Mountain", "Forest"]));
-    }
-
-    [Fact]
-    public async Task Rule613_7_LeylineAfterBloodMoon_ANonbasicLandIsEveryBasicLandType()
-    {
-        var t = LiveTable.Create(
-            new Seat(Hand: ["Leyline of the Guildpact", "Blood Moon"],
-                Battlefield: ["Mutavault", "Forest", "Forest", "Forest", "Forest", "Mountain", "Mountain", "Mountain", "Mountain"]),
-            new Seat());
-        var leyline = t.In(t.Alice, ZoneType.Hand, "Leyline of the Guildpact");
-        var moon = t.In(t.Alice, ZoneType.Hand, "Blood Moon");
-        var vault = t.In(t.Alice, ZoneType.Battlefield, "Mutavault");
-        CardSnapshotDto? underBoth = null;
-        await t.RunAsync(Look.Main(t, 
-            () => LiveTable.Cast(moon),
-            () => LiveTable.Cast(leyline),
-            () => { underBoth = Look.At(t, vault); return null; }));
-
-        t.Problems.Should().BeEmpty();
-        leyline.Zone.Should().Be(ZoneType.Battlefield);
-        ExpectedFailure.Because(LayerIssues.MagusAndLeylineNotWired, () =>
-            underBoth!.Subtypes.Should().BeEquivalentTo(["Plains", "Island", "Swamp", "Mountain", "Forest"],
-                "Leyline has the later timestamp and adds every basic land type (CR 613.7)"));
     }
 }

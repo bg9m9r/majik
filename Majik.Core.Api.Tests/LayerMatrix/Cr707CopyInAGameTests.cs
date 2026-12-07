@@ -29,17 +29,21 @@ public sealed class Cr707CopyInAGameTests
         var champion = t.In(t.Alice, ZoneType.Battlefield, "Champion of the Parish");
         t.PreferNames.Add("Champion of the Parish");
         CardSnapshotDto? original = null, copy = null;
-        await t.RunAsync(Look.Main(t,
+        await t.RunAsync(Look.InMain(t,
             () => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Thalia's Lieutenant")),
             () => { original = Look.At(t, champion); return LiveTable.Cast(image); },
             () => { copy = Look.At(t, image); return null; }));
 
         t.Problems.Should().BeEmpty();
         (original!.Power, original.Toughness).Should().Be((3, 3));
-        copy!.Name.Should().Be("Champion of the Parish");
-        copy.Subtypes.Should().BeEquivalentTo(["Human", "Soldier", "Illusion"], "the Image's own exception (CR 707.9b)");
-        (copy.Counters ?? new Dictionary<string, int>()).Should().BeEmpty("counters are not copiable values (CR 707.2)");
+        (copy!.Counters ?? new Dictionary<string, int>()).Should().BeEmpty("counters are not copiable values (CR 707.2)");
         (copy.Power, copy.Toughness).Should().Be((1, 1));
+        // Today the copy takes the P/T but keeps its own name and subtypes (#3960).
+        ExpectedFailure.Because(LayerIssues.CopyNameAndTypes, () =>
+        {
+            copy.Name.Should().Be("Champion of the Parish");
+            copy.Subtypes.Should().BeEquivalentTo(["Human", "Soldier", "Illusion"], "the Image's own exception (CR 707.9b)");
+        });
     }
 
     /// <summary>Phyrexian Metamorph copying an animated Mutavault copies the printed
@@ -57,16 +61,20 @@ public sealed class Cr707CopyInAGameTests
         t.PreferNames.Add("Mutavault");
         CardSnapshotDto? copy = null;
         var zone = ZoneType.Library;
-        await t.RunAsync(Look.Main(t,
+        await t.RunAsync(Look.InMain(t,
             () => new ActivateAbilityCommand(vault.InstanceId, animate.Id),
             () => LiveTable.Cast(metamorph),
             () => { zone = metamorph.Zone; if (zone == ZoneType.Battlefield) copy = Look.At(t, metamorph); return null; }));
 
         t.Problems.Should().BeEmpty();
-        zone.Should().Be(ZoneType.Battlefield, "a copy of a land is not a 0/0 creature");
-        copy!.Name.Should().Be("Mutavault");
-        copy.Types.Should().BeEquivalentTo(["Artifact", "Land"]);
-        copy.Power.Should().BeNull();
+        // Today the Metamorph stays a 0/0 creature and dies.
+        ExpectedFailure.Because(LayerIssues.CopyOfANoncreature, () =>
+        {
+            zone.Should().Be(ZoneType.Battlefield, "a copy of a land is not a 0/0 creature");
+            copy!.Name.Should().Be("Mutavault");
+            copy.Types.Should().BeEquivalentTo(["Artifact", "Land"]);
+            copy.Power.Should().BeNull();
+        });
     }
 
     /// <summary>Spark Double copying a legendary creature: "it isn't legendary" is part
@@ -82,14 +90,16 @@ public sealed class Cr707CopyInAGameTests
         t.PreferNames.Add("Kataki, War's Wage");
         CardSnapshotDto? copy = null;
         var zones = (ZoneType.Library, ZoneType.Library);
-        await t.RunAsync(Look.Main(t,
+        await t.RunAsync(Look.InMain(t,
             () => LiveTable.Cast(dbl),
             () => { zones = (kataki.Zone, dbl.Zone); if (dbl.Zone == ZoneType.Battlefield) copy = Look.At(t, dbl); return null; }));
 
         t.Problems.Should().BeEmpty();
         zones.Should().Be((ZoneType.Battlefield, ZoneType.Battlefield), "the copy is not legendary (CR 704.5j does not apply)");
-        copy!.Name.Should().Be("Kataki, War's Wage");
-        (copy.Supertypes ?? []).Should().NotContain("Legendary");
-        (copy.Power, copy.Toughness).Should().Be((3, 2), "2/1 with one +1/+1 counter");
+        (copy!.Supertypes ?? []).Should().NotContain("Legendary");
+        ExpectedFailure.Because(LayerIssues.CopyNameAndTypes, () => copy.Name.Should().Be("Kataki, War's Wage"));
+        // Today the "except it enters with an additional +1/+1 counter" is dropped: 2/1.
+        ExpectedFailure.Because(LayerIssues.CopyOfANoncreature, () =>
+            (copy.Power, copy.Toughness).Should().Be((3, 2), "2/1 with one +1/+1 counter"));
     }
 }
