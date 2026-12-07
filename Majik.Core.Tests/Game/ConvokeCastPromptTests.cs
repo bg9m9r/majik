@@ -2,14 +2,15 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
-using Majik.Core.Events;
+
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Services;
+
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -34,18 +35,15 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class ConvokeCastPromptTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
+    private readonly TestGame _game = new();
     private readonly SpellCastFlow _flow;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public ConvokeCastPromptTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
-        _flow = new SpellCastFlow(_stack, _zones, _bus);
+        _flow = new SpellCastFlow(_stack, _game.Services.Zones, _game.Services.EventBus);
     }
 
     private GameContext NewContext() =>
@@ -54,21 +52,14 @@ public class ConvokeCastPromptTests
     /// <summary>A creature spell carrying the Convoke marker, in Alice's hand.</summary>
     private Creature ConvokeSpell(string name, string manaCost)
     {
-        var c = new Creature(name, manaCost, 2, 2) { Owner = _alice, Zone = ZoneType.Hand };
-        c.SetController(_alice);
+        var c = _game.Place(_alice, new Creature(name, manaCost, 2, 2), ZoneType.Hand);
         c.AddAbility(new KeywordAbility("Convoke", c, _alice));
-        _alice.Zones.Hand.AddCard(c);
         return c;
     }
 
     /// <summary>An untapped creature Alice controls (a valid convoke tapper).</summary>
-    private Creature Tapper(string name, string manaCost)
-    {
-        var c = new Creature(name, manaCost, 2, 2) { Owner = _alice, Zone = ZoneType.Battlefield };
-        c.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(c);
-        return c;
-    }
+    private Creature Tapper(string name, string manaCost) =>
+        _game.Place(_alice, new Creature(name, manaCost, 2, 2));
 
     [Fact]
     public async Task ConvokeSpell_PromptsForCreatures_TapsThem_AndReducesCost()
@@ -165,9 +156,7 @@ public class ConvokeCastPromptTests
     {
         // A plain creature (no Convoke marker) must NOT trigger the prompt —
         // the queued choice selector is left untouched.
-        var bear = new Creature("Plain Bear", "2B", 2, 2) { Owner = _alice, Zone = ZoneType.Hand };
-        bear.SetController(_alice);
-        _alice.Zones.Hand.AddCard(bear);
+        var bear = _game.Place(_alice, new Creature("Plain Bear", "2B", 2, 2), ZoneType.Hand);
         var t1 = Tapper("Token A", "G");
 
         var agent = new ScriptedAgent();

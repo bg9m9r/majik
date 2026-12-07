@@ -2,6 +2,7 @@ using System.Linq;
 using FluentAssertions;
 using Majik.Core.Game;
 using Majik.Core.Players;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -14,28 +15,30 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class GameContextTurnStateOpponentsTests
 {
-    private static GameContext Ctx(Player self, TurnState? ts, params Player[] all) =>
+    private readonly TestGame _game = new(carol: new());
+
+    private GameContext Ctx(Player self, TurnState? ts, params Player[] all) =>
         new(
             self: self,
             allPlayers: all,
             activePlayer: self,
             turnNumber: 1,
             currentPhase: null,
-            stack: new Majik.Core.Stack.Stack(),
+            stack: _game.Services.Stack,
             landPlayAvailable: true,
             turnState: ts);
 
     [Fact]
     public void ExistingCtor_LeavesTurnStateNull()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var ctx = new GameContext(
             self: alice,
             allPlayers: new[] { alice },
             activePlayer: alice,
             turnNumber: 1,
             currentPhase: null,
-            stack: new Majik.Core.Stack.Stack());
+            stack: _game.Services.Stack);
 
         ctx.TurnState.Should().BeNull();
     }
@@ -43,7 +46,7 @@ public class GameContextTurnStateOpponentsTests
     [Fact]
     public void Exposes_SuppliedTurnState()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var ts = new TurnState();
         ts.RecordCreatureDied(alice);
         ts.RecordCreatureDied(alice);
@@ -57,8 +60,8 @@ public class GameContextTurnStateOpponentsTests
     [Fact]
     public void Opponents_ExcludesSelf()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var ctx = Ctx(alice, null, alice, bob);
 
         ctx.Opponents.Should().ContainSingle().Which.Should().BeSameAs(bob);
@@ -67,9 +70,9 @@ public class GameContextTurnStateOpponentsTests
     [Fact]
     public void Opponents_ExcludesLostPlayers()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var carol = new Player("Carol", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var carol = _game.Carol;
         carol.HasLost = true;
 
         var ctx = Ctx(alice, null, alice, bob, carol);
@@ -84,8 +87,8 @@ public class GameContextTurnStateOpponentsTests
         // (LegalActionEnumerator). It must NOT allocate a fresh list on every
         // call when the opponent set is unchanged — repeated reads return the
         // memoized instance.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var ctx = Ctx(alice, null, alice, bob);
 
         var first = ctx.Opponents;
@@ -101,9 +104,9 @@ public class GameContextTurnStateOpponentsTests
         // longer an opponent. The cache must invalidate when the live HasLost
         // state changes underneath a context (contexts outlive a single SBA
         // loss check on the search hot path).
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var carol = new Player("Carol", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var carol = _game.Carol;
         var ctx = Ctx(alice, null, alice, bob, carol);
 
         ctx.Opponents.Select(p => p.Name).Should().BeEquivalentTo(new[] { "Bob", "Carol" });

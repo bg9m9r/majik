@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 using Spell = Majik.Core.Spells.Spell;
 
@@ -27,42 +28,33 @@ public class TargetRecheckOnResolutionTests
 {
     private static readonly EmbeddedCardRepository Repo = new();
 
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
+    private readonly TestGame _game = new();
     private readonly SpellCastFlow _flow;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private ZoneService _zones => _game.Services.Zones;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
     private readonly Creature _bear;
     private readonly Creature _elk;
     private readonly List<SpellCounteredEvent> _countered = new();
 
     public TargetRecheckOnResolutionTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
         _bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob);
         _elk = OnBattlefield(new Creature("Elk", "{1}{G}", 3, 3), _bob);
         _bus.Subscribe<SpellCounteredEvent>(_countered.Add);
     }
 
-    private static T OnBattlefield<T>(T card, Player owner) where T : Card
-    {
-        card.SetOwner(owner); card.SetController(owner);
-        owner.Zones.Battlefield.AddCard(card); card.SetZone(ZoneType.Battlefield);
-        return card;
-    }
+    private T OnBattlefield<T>(T card, Player owner) where T : Card => _game.Place(owner, card);
 
     private GameContext Ctx => new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
     private async Task<Spell> Cast(string name, SpellDefinition? definition, params object[][] targets)
     {
-        var card = NamedCardFactory.Create(name, _alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        var card = _game.Place(_alice, name, ZoneType.Hand);
         var def = definition ?? SpellDefinitionResolverFactory.Create(Repo, eventBus: _bus, zones: _zones)!(card, _alice, _stack)!;
         var agent = new ScriptedAgent();
         foreach (var t in targets) agent.QueueTargets(t);

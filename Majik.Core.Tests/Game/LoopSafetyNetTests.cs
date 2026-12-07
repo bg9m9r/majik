@@ -5,9 +5,10 @@ using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Services;
+
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -20,22 +21,17 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class LoopSafetyNetTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly PriorityManager _priority;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
     private readonly Creature _source;
     private int _resolved;
 
     public LoopSafetyNetTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(_stack, _bus);
-        _priority = new PriorityManager(new List<Player> { _alice, _bob }, _stack, _bus, triggers);
-        _resolver = new StackResolver(_bus);
-        _source = new Creature("Looper", "1G", 2, 2) { Owner = _alice, Zone = ZoneType.Battlefield };
+        _source = _game.Place(_alice, new Creature("Looper", "1G", 2, 2));
     }
 
     // Each activation puts a fresh ability on the stack.
@@ -50,10 +46,10 @@ public class LoopSafetyNetTests
 
     private PriorityLoop NewLoop(IPlayerAgent alice, IPlayerAgent bob) => new(
         players: new[] { _alice, _bob },
-        priority: _priority,
+        priority: _game.Services.Priority,
         stack: _stack,
-        stackResolver: _resolver,
-        zoneService: new ZoneService(_bus),
+        stackResolver: _game.Services.Resolver,
+        zoneService: _game.Services.Zones,
         agents: new Dictionary<Player, IPlayerAgent> { [_alice] = alice, [_bob] = bob },
         turnNumberAccessor: () => 7,
         phaseAccessor: () => StepStateType.PreCombatMain,

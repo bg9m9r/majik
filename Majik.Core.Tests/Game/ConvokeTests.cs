@@ -2,14 +2,15 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
-using Majik.Core.Events;
+
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Services;
+
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -113,14 +114,13 @@ public class ConvokeTests
         // it would without Convoke. Pins the lossy behaviour so the
         // follow-up that wires real reduction will trip this and force
         // the implementer to choose.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var spell = new Sorcery("Gather Courage", "G") { Owner = alice, Zone = ZoneType.Hand };
-        alice.Zones.Hand.AddCard(spell);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
+        var spell = game.Place(alice, new Sorcery("Gather Courage", "G"), ZoneType.Hand);
 
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var flow = new SpellCastFlow(stack, new ZoneService(bus), bus);
+        var stack = game.Services.Stack;
+        var flow = new SpellCastFlow(stack, game.Services.Zones, game.Services.EventBus);
         var agent = new CostCapturingAgent();
         var ctxGame = new GameContext(alice, new[] { alice, bob }, alice, 1, StepStateType.PreCombatMain, stack);
 
@@ -142,16 +142,14 @@ public class ConvokeTests
     [Fact]
     public void ConvokeAlternativeCost_CanCastFor_RequiresHand()
     {
-        var alice = new Player("Alice", 20);
-        var card = new Sorcery("Gather Courage", "G") { Owner = alice, Zone = ZoneType.Hand };
-        alice.Zones.Hand.AddCard(card);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var card = game.Place(alice, new Sorcery("Gather Courage", "G"), ZoneType.Hand);
         var convoke = new ConvokeAlternativeCost(ManaCost.Parse("G"));
         convoke.CanCastFor(card, alice).Should().BeTrue();
 
         // Move to graveyard — Convoke is only legal from hand (no Flashback semantics).
-        alice.Zones.Hand.RemoveCard(card);
-        alice.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
+        game.Services.Zones.MoveCard(card, ZoneType.Hand, ZoneType.Graveyard);
         convoke.CanCastFor(card, alice).Should().BeFalse();
     }
 

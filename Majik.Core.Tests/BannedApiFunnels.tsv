@@ -16,3 +16,15 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	Zones/ZoneFunnelTests.cs	subject
 CardInternalExtensions.SetZone(ICard, ZoneType)	Zones/LibraryFunnelTests.cs	subject is the zone setter in a game: a caller's SetZone to a library is not a move (#3933)
 CardInternalExtensions.SetZone(ICard, ZoneType)	Cards/ObjectStateClassificationTests.cs	subject is what a zone change through the setter forgets, move by move (CR 400.7, #4575)
 new Player	Cards/ObjectStateClassificationTests.cs	a player of no game: only its cards still change zone through the setter, which is the subject here
+new PriorityLoop	Game/PriorityLoopCastDispatchTests.cs	subject is PriorityLoop itself: its dispatchers are constructor arguments
+new PriorityLoop	Game/PriorityLoopSbaTests.cs	subject is PriorityLoop itself: the state-based action check is a constructor argument
+new PriorityLoop	Game/PriorityLoopLandDropTests.cs	subject is PriorityLoop itself: the turn, step and land drop accessors are constructor arguments
+new PriorityLoop	Game/PriorityLoopAutoPassTests.cs	subject is PriorityLoop itself: the auto-pass preferences are a constructor argument
+new PriorityLoop	Game/LoopSafetyNetTests.cs	subject is the safety net in the loop: the runaway activation dispatcher is a constructor argument
+new TurnDriver	Game/TurnDriverCastManaRefundTests.cs	the spell definition resolver is the test's own and a constructor argument
+new TurnDriver	Game/TurnDriverCastXPaymentTests.cs	the spell definition resolver is the test's own and a constructor argument
+new TurnDriver	Game/TurnDriverCombatSkipTests.cs	the auto-pass preferences are a constructor argument
+new TurnDriver	Game/TurnDriverResumeTests.cs	subject is RunTurnFromPhaseAsync, which GameDriver does not expose
+new TurnDriver	Game/TurnDriverDayboundTransformTests.cs	reads TurnDriver.DayNight, which GameDriver does not expose
+new TurnDriver	Game/TurnDriverDayNightTests.cs	reads TurnDriver.DayNight, which GameDriver does not expose
+new Player	Game/DeterministicIdScopeTests.cs	subject is the id the Player constructor mints under a pushed id scope; a game mints ids of its own first
