@@ -492,7 +492,7 @@ public partial class FactorySpellsInAGameTests
                 }, TaskContinuationOptions.OnlyOnFaulted);
             }
         }
-        await f.StartFullGameAsync(firstPlayerSlot: firstSlot, maxTurns: maxTurns, rng: new GameRandom(1), logicalClock: StartingPosition.ClockFor(f));
+        await f.StartFullGameAsync(firstPlayerSlot: firstSlot, maxTurns: maxTurns, rng: new GameRandom(1));
         var game = f.FullGameTask!;
         var finished = await Task.WhenAny(game, Task.Delay(TimeSpan.FromSeconds(30))) == game;
         problems.Should().BeEmpty("the script answers every prompt and nothing is rejected");

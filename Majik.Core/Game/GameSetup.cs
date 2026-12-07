@@ -11,7 +11,13 @@ namespace Majik.Core.Game;
 public sealed record GameSetup(
     IReadOnlyList<SeatSetup> Seats,
     ICardRepository? Cards,
-    GameOptions Options);
+    GameOptions Options)
+{
+    /// <summary>The game's logical clock (<see cref="Game.Clock"/>), for a
+    /// caller that supplies one; null gives the game its own. One clock serves
+    /// one game, so it is not an option a simulated copy inherits.</summary>
+    public ILogicalClock? Clock { get; init; }
+}
 
 /// <summary>One seat of a <see cref="GameSetup"/>.</summary>
 /// <param name="Name">The player's name.</param>

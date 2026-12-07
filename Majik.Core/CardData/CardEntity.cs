@@ -50,10 +50,11 @@ public sealed class CardEntity
     /// <summary>Color identity as JSON array string.</summary>
     public string ColorIdentity { get; set; } = "[]";
 
-    /// <summary>Keywords as JSON array string. Consumed by
-    /// <see cref="KeywordBinder"/>; the embedded JSON does not carry the
-    /// Scryfall <c>keywords</c> array (parsers re-extract from OracleText
-    /// at runtime), so this defaults to an empty array.</summary>
+    /// <summary>Keywords as JSON array string, consumed by
+    /// <see cref="KeywordBinder"/> in place of the keyword lines of the
+    /// Oracle text. The loader leaves it empty on purpose: Scryfall's list
+    /// (<see cref="ScryfallKeywords"/>) names keyword actions and ability
+    /// words too, and has no parameters.</summary>
     public string Keywords { get; set; } = "[]";
 
     /// <summary>Legalities as JSON object string. Retained as an empty
@@ -63,18 +64,52 @@ public sealed class CardEntity
     public string Legalities { get; set; } = "{}";
 
     /// <summary>Whether the engine has a hand-written factory + binder
-    /// pipeline for this card. Baked into the embedded JSON at export
-    /// time; <see cref="EmbeddedCardRepository.SetImplemented"/> throws.
+    /// pipeline for this card and does not refuse it. Computed from the card
+    /// registry when the pool loads, not stored in the seed;
+    /// <see cref="EmbeddedCardRepository.SetImplemented"/> throws.
     /// </summary>
     public bool IsImplemented { get; set; }
 
-    /// <summary>Scryfall set code. Not populated by the embedded seed
-    /// (set-level metadata is irrelevant to gameplay binders) — kept on
-    /// the POCO so test fixtures that initialize it via object-initializer
-    /// syntax continue to compile.</summary>
+    /// <summary>Scryfall set code of "a printing". Not populated by the
+    /// embedded seed (see <see cref="FirstSet"/> and <see cref="LatestSet"/>)
+    /// — kept on the POCO so test fixtures that initialize it via
+    /// object-initializer syntax continue to compile.</summary>
     public string? Set { get; set; }
 
     /// <summary>Scryfall collector number. Same rationale as
     /// <see cref="Set"/> — preserved as a non-load-bearing stub.</summary>
     public string? CollectorNumber { get; set; }
+
+    // The fields below describe the card for the card-data tools (the refresh
+    // diff, the per-set report). No game rule reads them.
+
+    /// <summary>Scryfall Oracle id: the same card across printings, errata
+    /// and renames.</summary>
+    public string? OracleId { get; set; }
+
+    /// <summary>Set code of the release that brought the card: its earliest
+    /// paper printing in a core set, expansion or draft set, else in another
+    /// product. Scryfall rates legality per card, so for a card older than the
+    /// format this is the original set.</summary>
+    public string? FirstSet { get; set; }
+
+    /// <summary>Release date of that printing, <c>yyyy-MM-dd</c>.</summary>
+    public string? FirstReleased { get; set; }
+
+    /// <summary>Set code of the card's newest printing.</summary>
+    public string? LatestSet { get; set; }
+
+    /// <summary>Scryfall layout (<c>normal</c>, <c>transform</c>, <c>saga</c>, ...).</summary>
+    public string? Layout { get; set; }
+
+    /// <summary>Scryfall's parsed keyword list: keyword abilities, keyword
+    /// actions and ability words, without parameters.</summary>
+    public IReadOnlyList<string> ScryfallKeywords { get; set; } = [];
+
+    /// <summary>Modern legality: <c>legal</c>, <c>restricted</c> or
+    /// <c>banned</c>. Nothing refuses a card on it yet (#4639).</summary>
+    public string? Legality { get; set; }
+
+    /// <summary>The card's faces; empty for a single-faced card.</summary>
+    public IReadOnlyList<CardEntityFace> Faces { get; set; } = [];
 }

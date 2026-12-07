@@ -1,6 +1,4 @@
-using System.IO.Compression;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Majik.Core.Cards;
 
 namespace Majik.Core.CardData;
@@ -8,18 +6,17 @@ namespace Majik.Core.CardData;
 /// <summary>
 /// <see cref="ICardRepository"/> backed by a gzipped JSON resource
 /// embedded in the <c>Majik.Core</c> assembly (one row per Modern-legal
-/// card name, ~22k rows, ~1.9 MB gzipped). The seed is loaded lazily on
+/// card name; format in <see cref="CardSeed"/>). The seed is loaded lazily on
 /// first access, once per process, into an in-memory dictionary keyed by
 /// <c>Name</c> (case-insensitive) that every default-constructed instance
 /// shares; subsequent lookups are O(1).
 ///
 /// Replaces the previous <c>DbCardRepository</c> / <c>HttpCardRepository</c>
 /// chain — no SQLite, no out-of-process HTTP hop. The <c>IsImplemented</c>
-/// flag is <b>derived at load time</b> from the <c>[CardName]</c> factory
-/// registry (see <see cref="Factories.ImplementedCardNames"/>), overriding
-/// whatever value was baked into the gzipped seed — so adding a factory
-/// flips the flag without regenerating the binary seed, and runtime
-/// mutation stays intentionally unsupported.
+/// flag is <b>computed at load time</b> from the <c>[CardName]</c> factory
+/// registry (see <see cref="Factories.ImplementedCardNames"/>) and is not in
+/// the seed, so adding a factory flips it without regenerating the binary
+/// seed, and runtime mutation stays intentionally unsupported.
 /// Thread-safe via <see cref="Lazy{T}"/> with
 /// <see cref="LazyThreadSafetyMode.ExecutionAndPublication"/>.
 /// </summary>
@@ -251,30 +248,19 @@ public sealed class EmbeddedCardRepository : ICardRepository
                 $"in assembly {asm.GetName().Name}. Regenerate the seed and " +
                 $"ensure the EmbeddedResource <Include> in Majik.Core.csproj " +
                 $"still matches the file path.");
-        using var gz = new GZipStream(stream, CompressionMode.Decompress);
-        var rows = JsonSerializer.Deserialize<List<EmbeddedRow>>(gz, SerializerOptions)
-            ?? throw new InvalidOperationException(
-                "Embedded card seed deserialized to null.");
-        var entities = new List<CardEntity>(rows.Count);
-        foreach (var r in rows)
-        {
-            entities.Add(DeriveImplemented(r.ToEntity()));
-        }
-        return entities;
+        return CardSeed.ToEntities(CardSeed.Read(stream));
     }
 
-    /// <summary>Overrides <paramref name="entity"/>'s <c>IsImplemented</c>
-    /// with the load-time-derived value from the <c>[CardName]</c> factory
-    /// registry, ignoring whatever flag was stored in the gzipped seed.
-    /// This is what lets a card PR add a factory without regenerating
-    /// <c>modern-cards.json.gz</c> — the binary seed was otherwise the
-    /// source of a perpetual merge-conflict treadmill. The stored flag is
-    /// kept in the file for human inspection only.
+    /// <summary>Sets <paramref name="entity"/>'s <c>IsImplemented</c> from
+    /// the <c>[CardName]</c> factory registry. The seed stores no such flag,
+    /// so a card PR adds a factory without regenerating
+    /// <c>modern-cards.json.gz</c> (the binary seed was otherwise the source
+    /// of a perpetual merge-conflict treadmill).
     ///
     /// For double-faced, adventure, and split cards (CR 712) the seed stores
     /// the full composite name <c>"Front // Back"</c>, but factories register
     /// only the front-face name via <c>[CardName("Front")]</c>. A secondary
-    /// front-face check (<see cref="FrontFaceImplemented"/>) ensures those
+    /// front-face check (<see cref="HasFactory"/>) ensures those
     /// cards are not incorrectly flagged <c>IsImplemented=false</c>.</summary>
     ///
     /// <para>A card <see cref="CardImplementation"/> refuses by name (an
@@ -284,8 +270,7 @@ public sealed class EmbeddedCardRepository : ICardRepository
     internal static CardEntity DeriveImplemented(CardEntity entity)
     {
         entity.IsImplemented =
-            (Factories.ImplementedCardNames.Contains(entity.Name)
-             || FrontFaceImplemented(entity.Name))
+            HasFactory(entity.Name)
             // #4156 — a card on a list of text the engine does not run
             // (UnsupportedSpells, PartialTemplateBinds, UnimplementedCards)
             // is not playable, so it is not implemented.
@@ -293,75 +278,15 @@ public sealed class EmbeddedCardRepository : ICardRepository
         return entity;
     }
 
-    // CR 712 — double-faced/split/adventure cards are seeded as "Front // Back";
-    // factories register the front-face name via [CardName], so a card counts
-    // as implemented when its front face is in the registry.
-    private static bool FrontFaceImplemented(string name)
+    /// <summary>Whether the engine has a factory for the card, whether or not
+    /// it is playable. CR 712: double-faced/split/adventure cards are seeded as
+    /// "Front // Back" and factories register the front-face name via
+    /// [CardName], so a card also counts when its front face is registered.</summary>
+    internal static bool HasFactory(string name)
     {
+        if (Factories.ImplementedCardNames.Contains(name)) return true;
         var idx = name.IndexOf(" // ", StringComparison.Ordinal);
-        if (idx < 0) return false;
-        var front = name[..idx];
-        return Factories.ImplementedCardNames.Contains(front);
-    }
-
-    private static readonly JsonSerializerOptions SerializerOptions = new()
-    {
-        PropertyNameCaseInsensitive = true,
-        DefaultIgnoreCondition = JsonIgnoreCondition.Never,
-    };
-
-    /// <summary>Wire shape for one row in <c>modern-cards.json.gz</c>.
-    /// Stays close to the export script's column set so the file can be
-    /// regenerated by a follow-up PR without ceremony.</summary>
-    private sealed record EmbeddedRow(
-        string Name,
-        string? ManaCost,
-        string? TypeLine,
-        string? OracleText,
-        string? Power,
-        string? Toughness,
-        int? Loyalty,
-        string? Colors,
-        string? ColorIdentity,
-        int? Cmc,
-        [property: JsonConverter(typeof(IntToBoolConverter))]
-        bool IsImplemented,
-        string? ScryfallId)
-    {
-        public CardEntity ToEntity() => new()
-        {
-            ScryfallId = ScryfallId ?? "",
-            Name = Name,
-            ManaCost = string.IsNullOrEmpty(ManaCost) ? null : ManaCost,
-            Cmc = Cmc,
-            TypeLine = TypeLine ?? "",
-            OracleText = OracleText,
-            Power = Power,
-            Toughness = Toughness,
-            Loyalty = Loyalty,
-            Colors = string.IsNullOrEmpty(Colors) ? "[]" : Colors,
-            ColorIdentity = string.IsNullOrEmpty(ColorIdentity) ? "[]" : ColorIdentity,
-            IsImplemented = IsImplemented,
-        };
-    }
-
-    /// <summary>SQLite's <c>.mode json</c> emits booleans as 0/1
-    /// integers; this converter accepts either form so the seed stays
-    /// regenerable from raw sqlite output without a post-processing step.</summary>
-    private sealed class IntToBoolConverter : JsonConverter<bool>
-    {
-        public override bool Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
-            => reader.TokenType switch
-            {
-                JsonTokenType.True => true,
-                JsonTokenType.False => false,
-                JsonTokenType.Number => reader.GetInt32() != 0,
-                JsonTokenType.String => bool.TryParse(reader.GetString(), out var b) && b,
-                _ => false,
-            };
-
-        public override void Write(Utf8JsonWriter writer, bool value, JsonSerializerOptions options)
-            => writer.WriteBooleanValue(value);
+        return idx >= 0 && Factories.ImplementedCardNames.Contains(name[..idx]);
     }
 
     /// <summary>Minimal log seam — avoids a hard dependency on

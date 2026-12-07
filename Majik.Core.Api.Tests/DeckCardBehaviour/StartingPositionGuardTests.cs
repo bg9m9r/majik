@@ -1,12 +1,16 @@
 using System.Text.RegularExpressions;
 using FluentAssertions;
+using Majik.Core.Api.Dtos;
+using Majik.Core.Cards;
+using Majik.Core.Zones;
 using Xunit;
 
 namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 
 /// <summary>
 /// #3887 / #3909 — a test that plays a game through the facade puts its
-/// starting permanents onto the battlefield with <see cref="StartingPosition.Put"/>,
+/// starting permanents onto the battlefield with <see cref="GameFacade.Place"/>
+/// (<see cref="StartingPosition.Put"/>),
 /// so a placed permanent is the same as one that entered (its triggers bound,
 /// its timestamp older than anything that enters in the game). A direct
 /// <c>Zones.Battlefield.AddCard(</c> in such a file fails here. The files
@@ -55,7 +59,7 @@ public sealed class StartingPositionGuardTests
 
         foreach (var (file, n) in found)
             n.Should().BeLessThanOrEqualTo(Remaining.GetValueOrDefault(file),
-                $"{file} plays a game through the facade: put starting permanents with StartingPosition.Put, not Zones.Battlefield.AddCard");
+                $"{file} plays a game through the facade: put starting permanents with GameFacade.Place (StartingPosition.Put), not Zones.Battlefield.AddCard");
         found.Should().BeEquivalentTo(Remaining,
             "the list only shrinks: when a file stops adding directly, lower or remove its entry");
     }
@@ -65,5 +69,45 @@ public sealed class StartingPositionGuardTests
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir != null && !File.Exists(Path.Combine(dir.FullName, "Majik.sln"))) dir = dir.Parent;
         return dir?.FullName ?? throw new InvalidOperationException("Majik.sln not found above the test output");
+    }
+}
+
+/// <summary>
+/// #4510 / #4387 — what a placed permanent registers is the game's: it holds
+/// in the game and nowhere else.
+/// </summary>
+[Collection(RegistryFallbackCollection.Name)]
+public sealed class PlacedRestrictionsTests
+{
+    private static bool Listed(PromptDto p, ICard card, string kind) =>
+        p.LegalActions?.ActivatableAbilities.Any(a => a.PermanentInstanceId == card.InstanceId && a.Kind == kind) == true;
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PlacedCursedTotemAndKarn_StopAbilitiesInThatGame_AndLeaveNothingBehind(bool restricted)
+    {
+        var before = RegistryStores.Snapshot(RegistryStores.Fallback);
+        var t = LiveTable.Create(
+            new Seat(Battlefield: restricted ? ["Cursed Totem", "Mogg Fanatic", "Mind Stone"] : ["Mogg Fanatic", "Mind Stone"]),
+            new Seat(Battlefield: restricted ? ["Karn, the Great Creator"] : []));
+        var fanatic = t.In(t.Alice, ZoneType.Battlefield, "Mogg Fanatic");
+        var stone = t.In(t.Alice, ZoneType.Battlefield, "Mind Stone");
+        bool? creatureAbility = null, artifactMana = null;
+
+        await t.RunAsync(t.InMain(() => null), maxTurns: 1);
+        t.Prompts.Where(p => p.PlayerId == t.Alice.Id && p.LegalActions is not null).ToList().ForEach(p =>
+        {
+            creatureAbility = (creatureAbility ?? false) || Listed(p, fanatic, PriorityLegalActions.ActivatedKind);
+            artifactMana = (artifactMana ?? false) || Listed(p, stone, PriorityLegalActions.ManaKind);
+        });
+        t.Facade.Dispose();
+
+        t.Problems.Should().BeEmpty();
+        creatureAbility.Should().Be(!restricted, "Cursed Totem: activated abilities of creatures can't be activated");
+        artifactMana.Should().Be(!restricted, "Karn: activated abilities of artifacts your opponents control can't be activated");
+        var after = RegistryStores.Snapshot(RegistryStores.Fallback);
+        foreach (var (registry, contents) in after)
+            contents.Should().Equal(before[registry], $"{registry}'s process-wide store");
     }
 }

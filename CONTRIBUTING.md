@@ -34,7 +34,7 @@ Two paths, in order of preference:
 Adding a factory flips `IsImplemented` automatically — it is derived at load time from the `[CardName]` registry (`Majik.Core/CardData/Factories/ImplementedCardNames.cs`), so **you do not need to regenerate `modern-cards.json.gz` for a card PR.** That file is only regenerated on a Scryfall data refresh (new cards / errata):
 
 ```bash
-dotnet run --project Majik.Console -- export-modern-cards <path-to-scryfall-all-cards.json>
+dotnet run --project Majik.Console -- export-modern-cards <path-to-scryfall-bulk-file>
 git add Majik.Core/CardData/Embedded/modern-cards.json.gz
 ```
 
