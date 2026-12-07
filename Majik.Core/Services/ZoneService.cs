@@ -263,6 +263,7 @@ public class ZoneService
             RevealedCard = card,
             LkiCardTypes = lkiTypes,
             LkiSubtypes = lkiSubtypes,
+            LastKnown = fromZone == ZoneType.Battlefield ? (standIn as Permanent)?.LastKnown : null,
         });
     }
 
@@ -613,6 +614,9 @@ public class ZoneService
         {
             LkiCardTypes = lkiTypes,
             LkiSubtypes = lkiSubtypes,
+            LastKnown = fromZone == ZoneType.Battlefield && finalToZone != ZoneType.Battlefield
+                ? (card as Permanent)?.LastKnown
+                : null,
         });
 
         // CR 122.6 / 603.2 — the counters it entered with were put on it, so
@@ -642,6 +646,10 @@ public class ZoneService
             // CR 400.7 — clear the placed-from-library sentinel on
             // battlefield exit (matching the WasCastFromLibrary lifecycle).
             concreteForCastClear.ClearWasPlacedFromLibrary();
+            // CR 400.7 / 702.138b — a card that escaped and left did not
+            // escape when it is cast again.
+            concreteForCastClear.SetWasCastForEscape(false);
+            concreteForCastClear.SetWasCastFromSuspend(false);
         }
     }
 

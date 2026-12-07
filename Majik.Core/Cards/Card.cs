@@ -356,28 +356,30 @@ public partial class Card : ICard
                 if (Zones.Zone.IsFunnelled(value, this) && HeldBy?.Type != value) return;
                 live.NoteZoneChangeOutsideCommit(this, previousZone, value);
             }
+            // CR 603.10a — a permanent's power and toughness as it last existed
+            // are read before it is anywhere else.
+            var leaving = !_keepsIdentity && previousZone == ZoneType.Battlefield && value != ZoneType.Battlefield
+                ? this as Permanent
+                : null;
+            var body = leaving?.BodyAsItLeaves() ?? default;
             _zone = value;
             if (previousZone != value && !_keepsIdentity) ZoneChangeCount++;
             // CR 709.4 / 715.4 — a spell cast as one of its faces has that
             // face's characteristics only on the stack; anywhere else it is
             // its whole card again.
             if (previousZone == ZoneType.Stack && value != ZoneType.Stack) _castFace = null;
-            // CR 400.7 / 613.7 / 614 — a permanent that leaves the battlefield
-            // becomes a NEW object in its destination zone and loses all status
-            // it had on the battlefield, including its tapped/untapped state.
-            // This is the single chokepoint every zone move funnels through
-            // (ZoneService.CommitMove, the binder/factory direct-move paths,
-            // sacrifice costs, fetch effects, …), so resetting here guarantees
-            // a card in any non-battlefield zone is never reported as tapped.
-            // Cleared without going through Permanent.Untap (which throws when
-            // already untapped) so it is safe on every exit. The simulation
-            // copy-constructor assigns the backing field directly, bypassing
-            // this setter, so clone tap-state fidelity is preserved.
-            if (!_keepsIdentity && this is Permanent leaving
-                && previousZone == ZoneType.Battlefield
-                && value != ZoneType.Battlefield)
+            // CR 400.7 — a permanent that leaves the battlefield becomes a new
+            // object with none of what it had there. This is the single
+            // chokepoint every zone move funnels through (ZoneService.CommitMove,
+            // the binder/factory direct-move paths, sacrifice costs, fetch
+            // effects, …). The simulation copy-constructor assigns the backing
+            // field directly, bypassing this setter, so a clone keeps its state.
+            leaving?.ResetOnLeaveBattlefield(body.Power, body.Toughness);
+            // CR 303.4a — an Aura spell that leaves the stack without landing
+            // (countered, exiled) is attached to nothing.
+            if (previousZone == ZoneType.Stack && value != ZoneType.Battlefield && !_keepsIdentity)
             {
-                leaving.ResetOnLeaveBattlefield();
+                (this as Permanent)?.Unattach();
             }
             // CR 400.7 / 702.33 — "kicked" describes the spell. A card that
             // leaves the stack any way (resolved, countered, Remanded,
@@ -411,13 +413,9 @@ public partial class Card : ICard
                 ClearRuntimeExileCast();
                 ClearRuntimeExileLandPlay();
             }
-            // CR 400.7 / 120.3 — a permanent that enters the battlefield is a
-            // new object with no damage marked on it. Damage stays on the card
-            // it left behind (so a dead creature still reads as dead), but a
-            // creature returned by undying / persist / reanimation must not
-            // bring it back: Young Wolf + Agatha's Soul Cauldron looped forever
-            // because each counter removal left a 1/1 with the 1 damage it had
-            // died with still marked (CR 704.5g).
+            // CR 400.7 / 120.6 — a permanent that enters the battlefield is a
+            // new object with no damage marked on it, including a card set up
+            // with damage before its first placement.
             if (!_keepsIdentity && this is Permanent entering
                 && previousZone != ZoneType.Battlefield
                 && value == ZoneType.Battlefield)
