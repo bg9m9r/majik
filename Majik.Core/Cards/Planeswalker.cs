@@ -33,6 +33,8 @@ public class Planeswalker : Permanent
 
     internal override int? PrintedLoyalty => StartingLoyalty;
 
+    private protected override bool HasOwnLoyaltyBody => true;
+
     public Planeswalker(string name, string manaCost, int startingLoyalty, IEnumerable<CardSupertype>? supertypes = null, IEnumerable<CardSubtype>? subtypes = null)
         : base(name, manaCost, new[] { CardType.Planeswalker }, supertypes, subtypes)
     {

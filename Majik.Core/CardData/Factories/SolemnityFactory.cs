@@ -170,10 +170,10 @@ internal static class SolemnityNamed
     public static bool Covers(Permanent permanent)
     {
         // CR 613.1d — current types on the battlefield; printed as it enters.
-        IEnumerable<CardType> types = permanent is { Zone: ZoneType.Battlefield, ActiveEffects: { } fx }
-            ? fx.Compute(permanent).Types
-            : permanent.CardTypes;
-        return types.Any(t => t is CardType.Artifact or CardType.Creature or CardType.Enchantment or CardType.Land);
+        return CurrentTypes.HasType(permanent, CardType.Artifact)
+            || CurrentTypes.HasType(permanent, CardType.Creature)
+            || CurrentTypes.HasType(permanent, CardType.Enchantment)
+            || CurrentTypes.HasType(permanent, CardType.Land);
     }
 }
 

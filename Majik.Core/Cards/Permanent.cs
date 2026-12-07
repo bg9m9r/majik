@@ -717,6 +717,11 @@ public class Permanent : Card
     /// </summary>
     internal virtual int? PrintedLoyalty => _loyaltyBody;
 
+    /// <summary>True on a planeswalker card, whose printed loyalty is its own
+    /// (<see cref="Planeswalker.StartingLoyalty"/>), so no loyalty body is
+    /// granted to it.</summary>
+    private protected virtual bool HasOwnLoyaltyBody => false;
+
     /// <summary>
     /// CR 711 — grant (or clear, with <c>null</c>) a planeswalker loyalty body
     /// on a non-planeswalker permanent; <paramref name="startingLoyalty"/> is
@@ -731,11 +736,11 @@ public class Permanent : Card
     {
         if (startingLoyalty is < 0)
             throw new ArgumentException("Loyalty cannot be negative", nameof(startingLoyalty));
-        if (this is Planeswalker) return;
+        if (HasOwnLoyaltyBody) return;
         var had = _loyaltyBody.HasValue;
         _loyaltyBody = startingLoyalty;
         if (Zone != ZoneType.Battlefield) return;
-        if (had) Counters.Remove(CounterType.Loyalty, Counters.Count(CounterType.Loyalty));
+        if (had) Primitives.Fx.RemoveCounter(this, CounterType.Loyalty, Counters.Count(CounterType.Loyalty));
         if (startingLoyalty is { } loyalty)
             Services.CountersService.Add(this, CounterType.Loyalty, loyalty, replacements: null);
     }
@@ -928,7 +933,7 @@ public class Permanent : Card
         if (amount < 0)
             throw new ArgumentException("Loyalty removal cannot be negative", nameof(amount));
         if (PrintedLoyalty is null) return false;
-        Counters.Remove(CounterType.Loyalty, amount);
+        Primitives.Fx.RemoveCounter(this, CounterType.Loyalty, amount);
         return true;
     }
 
