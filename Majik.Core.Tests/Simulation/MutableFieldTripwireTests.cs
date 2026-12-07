@@ -86,6 +86,7 @@ public sealed class MutableFieldTripwireTests
             "PrintedKickerCost",                    // COPIED (immutable value — printed kicker, CR 702.33a)
             "PrintedEvoke",                         // COPIED (immutable record — printed evoke, CR 702.74a)
             "PrintedSpectacleCost",                 // COPIED (immutable value — printed spectacle, CR 702.118a)
+            "PrintedDiscardedThisTurnCost",         // COPIED (immutable value — printed discard-gated cost, CR 118.9)
             "TokenColorsOverride",                  // COPIED (immutable list ref)
         },
 
