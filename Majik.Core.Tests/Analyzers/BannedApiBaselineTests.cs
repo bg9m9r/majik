@@ -55,6 +55,9 @@ public sealed class BannedApiBaselineTests
         ["class test: Land"] = 50,
         ["class test: Enchantment"] = 17,
         ["class test: Artifact"] = 10,
+        // Object identity (CR 400.7, #4574): hold an ObjectRef instead
+        ["Card.ZoneChangeCount"] = 25,
+        ["ConditionalWeakTable keyed by a card"] = 34,
     };
 
     [Fact]
@@ -115,6 +118,18 @@ public sealed class BannedApiBaselineTests
             .Should().BeEmpty();
         entries.Where(e => e.Length < 2 || string.IsNullOrWhiteSpace(e[1])).Select(e => e[0])
             .Should().BeEmpty("the message names the funnel or layered read");
+    }
+
+    /// <summary>#4574 — MJKB03 finds its types by metadata name and reports
+    /// nothing when one is missing, so a rename would lift the ban silently.</summary>
+    [Fact]
+    public void CardKeyedTableAnalyzer_TypesResolve()
+    {
+        var core = typeof(Majik.Core.Cards.Card).Assembly;
+        Majik.Core.Analyzers.CardKeyedTableAnalyzer.CardTypes.Where(name => core.GetType(name) is null)
+            .Should().BeEmpty("every card type MJKB03 checks a key against exists in Majik.Core");
+        typeof(System.Runtime.CompilerServices.ConditionalWeakTable<,>).FullName
+            .Should().Be(Majik.Core.Analyzers.CardKeyedTableAnalyzer.Table);
     }
 
     /// <summary>

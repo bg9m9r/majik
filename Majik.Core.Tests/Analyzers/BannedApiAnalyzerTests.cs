@@ -18,7 +18,8 @@ public sealed class BannedApiAnalyzerTests
     private const string Engine = """
         namespace Majik.Core.Cards
         {
-            public class Card { }
+            public interface ICard { }
+            public class Card : ICard { }
             public class Permanent : Card { }
             public class Creature : Permanent { }
         }
@@ -71,6 +72,40 @@ public sealed class BannedApiAnalyzerTests
         var diagnostics = await Run($"using Majik.Core.Players; class Zz {{ {member} }}");
 
         diagnostics.Where(d => d.Id == "MJKB02").Should().HaveCount(expected);
+    }
+
+    [Theory]
+    [InlineData("static readonly ConditionalWeakTable<Card, object> T = new();", 1)]
+    [InlineData("readonly ConditionalWeakTable<ICard, object> T = new();", 1)]
+    [InlineData("static readonly ConditionalWeakTable<Creature, object> T = new();", 1)]
+    [InlineData("ConditionalWeakTable<Permanent, object> T { get; } = new();", 1)]
+    [InlineData("static readonly ConditionalWeakTable<Card, object> A = new(), B = new();", 2)]
+    // Not keyed by a card.
+    [InlineData("static readonly ConditionalWeakTable<object, Card> T = new();", 0)]
+    [InlineData("static readonly ConditionalWeakTable<string, object> T = new();", 0)]
+    [InlineData("static readonly System.Collections.Generic.Dictionary<Card, object> T = new();", 0)]
+    public async Task CardKeyedTable(string member, int expected)
+    {
+        var diagnostics = await Run(
+            $"using System.Runtime.CompilerServices; using Majik.Core.Cards; class Zz {{ {member} }}");
+
+        diagnostics.Where(d => d.Id == "MJKB03").Should().HaveCount(expected);
+    }
+
+    [Fact]
+    public async Task CardKeyedTable_IsCountedInTheBaseline()
+    {
+        const string source = """
+            using System.Runtime.CompilerServices;
+            using Majik.Core.Cards;
+            class Zz { static readonly ConditionalWeakTable<Card, object> T = new(); }
+            """;
+
+        var silenced = await Run(source, baseline: "ConditionalWeakTable keyed by a card\tZz/Probe.cs\t1");
+        var reported = await Run(source);
+
+        silenced.Should().ContainSingle().Which.IsSuppressed.Should().BeTrue();
+        reported.Should().ContainSingle().Which.IsSuppressed.Should().BeFalse();
     }
 
     [Fact]
@@ -136,7 +171,8 @@ public sealed class BannedApiAnalyzerTests
         var diagnostics = await compilation
             .WithAnalyzers(
                 ImmutableArray.Create<DiagnosticAnalyzer>(
-                    new ClassTypeTestAnalyzer(), new RawSetterAnalyzer(), new BannedApiBaselineSuppressor()),
+                    new ClassTypeTestAnalyzer(), new RawSetterAnalyzer(), new CardKeyedTableAnalyzer(),
+                    new BannedApiBaselineSuppressor()),
                 options)
             .GetAllDiagnosticsAsync();
 
