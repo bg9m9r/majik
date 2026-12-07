@@ -108,6 +108,13 @@ public class GameScopeTests
         }
         LogicalClockScope.Current.Should().BeSameAs(ambientClock);
         DeterministicIdScope.Current.Should().BeNull();
+
+        // A snapshot or a concession, off the run's flow, takes the registries only.
+        using (facade.Game.EnterRegistryScope())
+        {
+            LogicalClockScope.Current.Should().BeSameAs(ambientClock);
+            DeterministicIdScope.Current.Should().BeNull();
+        }
     }
 
     /// <summary>

@@ -1328,7 +1328,7 @@ public sealed class GameFacade : IDisposable
         }
         // Published after the run (or with none): handlers still belong to
         // this game.
-        using var scope = _game.EnterScope();
+        using var scope = _game.EnterRegistryScope();
         EventBus.Publish(new PlayerLostEvent(loser));
     }
 
@@ -1805,7 +1805,7 @@ public sealed class GameFacade : IDisposable
     {
         // The snapshot reads registries (a revealed top card): this game's, on
         // whatever flow asks, also before the start and after the end.
-        using var scope = _game.EnterScope();
+        using var scope = _game.EnterRegistryScope();
         return StateSnapshotter.Snapshot(
             GameId, turnNumber: _currentTurn, phase: _currentPhase,
             activePlayer: _currentActivePlayer ?? _game.Services.Priority.CurrentPlayer ?? _alice,

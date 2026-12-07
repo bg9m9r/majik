@@ -43,9 +43,15 @@ public sealed class Game
     /// on dispose.
     /// </summary>
     public IDisposable EnterScope() => new CompositeScope(
-        Services.Registries.Install(),
+        EnterRegistryScope(),
         _clock is { } clock ? LogicalClockScope.Push(clock) : null,
         _idSource is { } ids ? DeterministicIdScope.Push(ids) : null);
+
+    /// <summary>This game's registry stores only, for work off the run's flow
+    /// that may happen at any time (a snapshot for a client, a concession): the
+    /// caller's clock and id source stay, so it cannot advance the sequence a
+    /// replay depends on.</summary>
+    internal IDisposable EnterRegistryScope() => Services.Registries.Install();
 
     /// <summary>The clock and id source the game is started with. Before that
     /// (the deck build) the caller's ambient ones apply, which is what fixes a
