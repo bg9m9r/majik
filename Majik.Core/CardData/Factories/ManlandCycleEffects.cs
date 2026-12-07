@@ -324,3 +324,50 @@ public sealed class ManlandCycleSwitchPTEffect : ContinuousEffect
         // preserves: nothing beyond the target reference; target → clonedSource.
         => new ManlandCycleSwitchPTEffect(clonedSource);
 }
+
+/// <summary>
+/// Svogthos, the Restless Tomb — the animation grants "This creature's power and
+/// toughness are each equal to the number of creature cards in your graveyard."
+/// An ability a resolving effect grants is not characteristic-defining
+/// (CR 604.3a), so it sets power and toughness in layer 7b (CR 613.4b) with the
+/// timestamp of the effect that granted it (CR 613.7a): a later set wins over
+/// it, and it wins over an earlier one (#4476). The count is read live.
+/// </summary>
+public sealed class ManlandGraveyardCreaturesPTEffect : ContinuousEffect
+{
+    private readonly Permanent _target;
+    private readonly bool _expiresAtEndOfTurn;
+
+    public ManlandGraveyardCreaturesPTEffect(Permanent target, bool expiresAtEndOfTurn = true)
+    {
+        _target = target ?? throw new ArgumentNullException(nameof(target));
+        Tracks(_target);
+        _expiresAtEndOfTurn = expiresAtEndOfTurn;
+    }
+
+    public override Layer Layer => Layer.PT_SetBase;
+
+    public override Permanent? Source => _target;
+
+    public override bool IsActive() =>
+        _target.Zone == Majik.Core.Zones.ZoneType.Battlefield;
+
+    public override bool ExpiresAtEndOfTurn => _expiresAtEndOfTurn;
+
+    public override bool AppliesTo(Creature creature) => ReferenceEquals(creature, _target);
+
+    public override bool AppliesTo(Permanent permanent) => ReferenceEquals(permanent, _target);
+
+    public override void Apply(CreatureCharacteristics chars)
+    {
+        var you = _target.Controller ?? _target.Owner;
+        var creatureCards = you?.Zones.Graveyard.GetCards().Count(c => CurrentTypes.HasType(c, CardType.Creature)) ?? 0;
+        chars.Power = creatureCards;
+        chars.Toughness = creatureCards;
+    }
+
+    internal override ContinuousEffect? CloneForSim(
+        Permanent clonedSource,
+        System.Func<System.Collections.Generic.IReadOnlyList<Majik.Core.Players.Player>>? clonedPlayers)
+        => new ManlandGraveyardCreaturesPTEffect(clonedSource, _expiresAtEndOfTurn);
+}

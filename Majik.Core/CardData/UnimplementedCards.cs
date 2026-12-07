@@ -22,8 +22,6 @@ public static class UnimplementedCards
     /// </summary>
     public static readonly IReadOnlyDictionary<string, Gap> Lines = new Dictionary<string, Gap>(StringComparer.Ordinal)
     {
-        // #4161 — power/toughness abilities built by the factory never reach the game's layers.
-        ["Krang, Master Mind"] = new(4161, "Krang gets +1/+0 for each other artifact you control."),
         // #4353 — the attack trigger's second mode is not built.
         ["Territorial Kavu"] = new(4353, "Exile up to one target card from a graveyard."),
         // #4354 — "has all activated abilities of" a changing card (CR 613.1f): the grant is not built.

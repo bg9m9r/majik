@@ -43,9 +43,7 @@ public sealed class AttachedBoostEffect : StaticAbilityEffect
     /// gets +N/+0 for each &lt;condition&gt;" boosts (e.g. Cranial Plating
     /// reading the controller's live artifact count). The closures are
     /// invoked from the layer-pass <see cref="Apply"/> hook so they observe
-    /// the post-other-Layer-6 working state and stay consistent with the
-    /// dynamic source-of-truth pattern used by
-    /// <see cref="Majik.Core.Effects.CdaPowerToughnessEffect"/>.
+    /// the post-other-Layer-6 working state and read the game live.
     /// </summary>
     public AttachedBoostEffect(
         Permanent source,

@@ -94,11 +94,15 @@ public sealed class Cr613AbilityLayerInAGameTests
             () => { zone = shadow.Zone; control = Look.At(t, thopter); if (zone == ZoneType.Battlefield) after = Look.At(t, shadow); return null; }));
 
         t.Problems.Should().BeEmpty();
-        // The Shadow surviving proves little today: Dress Down does nothing (#3773) and the Shadow
-        // keeps its printed 13/13 in a real game anyway (#3654). The control shows Dress Down works.
         ExpectedFailure.Because(LayerIssues.DressDownDoesNothing, () => Keywords(control!).Should().NotContain("Flying"));
-        zone.Should().Be(ZoneType.Battlefield, "with no -X/-X it does not die at 20 life");
-        (after!.Power, after.Toughness).Should().Be((13, 13));
+        // The Shadow's -X/-X runs in a real game (#4476), so while Dress Down does nothing (#3773)
+        // the Shadow dies at 20 life. (Losing all abilities from Merfolk Trickster is proved in
+        // OwnPowerToughnessLayersInAGameTests.)
+        ExpectedFailure.Because(LayerIssues.DressDownDoesNothing, () =>
+        {
+            zone.Should().Be(ZoneType.Battlefield, "with no -X/-X it does not die at 20 life");
+            (after!.Power, after.Toughness).Should().Be((13, 13));
+        });
     }
 
     /// <summary>+1/+1 counters are not abilities: under Dress Down they still apply in 7c (CR 613.4c).</summary>
