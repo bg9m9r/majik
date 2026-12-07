@@ -127,6 +127,7 @@ public class BecomeImmenseFactoryTests
         var continuous = _game.Services.Effects;
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
         _game.Place(_bob, bear, ZoneType.Graveyard);
+        bear.ActiveEffects = _game.Services.Effects; // #4750: Place does not wire it off the battlefield
 
         ExecuteResolve(bear);
 

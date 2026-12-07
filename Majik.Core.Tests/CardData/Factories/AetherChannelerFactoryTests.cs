@@ -161,10 +161,11 @@ public class AetherChannelerFactoryTests
     }
 
     [Fact]
-    public async Task AetherChanneler_Mode1_LandTarget_IsNotBounced()
+    public void AetherChanneler_Mode1_LandTarget_IsNotBounced()
     {
         // "nonland permanent" — a land target is illegal (CR 608.2b re-check).
-        var channeler = (Creature)_game.Game.CreateCard(_alice, "Aether Channeler");
+        // Overload: the effect's own guard is the subject; a game also drops the target.
+        var channeler = AetherChannelerFactory.Create(_alice, mode: AetherChannelerFactory.ModeBounce);
 
         var island = new Land("Island", subtypes: new[] { CardSubtype.Island });
         island.SetOwner(_bob);
@@ -176,8 +177,7 @@ public class AetherChannelerFactoryTests
         {
             new object[] { island },
         });
-        _game.Script(_alice).QueueMode(1);
-        await etb.ResolveAsync(_game.Script(_alice), _game.Context(_alice));
+        foreach (var effect in etb.Effects) effect.Execute();
 
         island.Zone.Should().Be(ZoneType.Battlefield,
             "a land is not a legal 'nonland permanent' target — no-op (CR 608.2b)");
@@ -185,10 +185,11 @@ public class AetherChannelerFactoryTests
     }
 
     [Fact]
-    public async Task AetherChanneler_Mode1_SelfTarget_IsNotBounced()
+    public void AetherChanneler_Mode1_SelfTarget_IsNotBounced()
     {
         // "another" — Aether Channeler cannot bounce itself.
-        var channeler = (Creature)_game.Game.CreateCard(_alice, "Aether Channeler");
+        // Overload: the effect's own guard is the subject; a game also drops the target.
+        var channeler = AetherChannelerFactory.Create(_alice, mode: AetherChannelerFactory.ModeBounce);
         _game.Place(_alice, channeler);
 
         var etb = channeler.Abilities.OfType<TriggeredAbility>().Single();
@@ -196,8 +197,7 @@ public class AetherChannelerFactoryTests
         {
             new object[] { channeler },
         });
-        _game.Script(_alice).QueueMode(1);
-        await etb.ResolveAsync(_game.Script(_alice), _game.Context(_alice));
+        foreach (var effect in etb.Effects) effect.Execute();
 
         channeler.Zone.Should().Be(ZoneType.Battlefield,
             "'another' excludes the source itself — no-op (CR 115.5b)");

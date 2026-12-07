@@ -190,7 +190,8 @@ public class AngrathsMaraudersFactoryTests
     public void DoesNotDouble_WhenNotOnBattlefield()
     {
         var bus = _game.Services.Replacements;
-        _ = (Creature)_game.Game.CreateCard(_alice, "Angrath's Marauders");
+        // Overload: its zone predicate is the subject (a game registers only on the battlefield).
+        _ = AngrathsMaraudersFactory.Create(_alice, bus);
 
         var alicesCreature = new Creature("attacker", "{R}", 2, 2)
             { Owner = _alice, Controller = _alice };

@@ -125,6 +125,7 @@ public class BullRushFactoryTests
         // Bob's creature is in the graveyard at resolution (CR 608.2b).
         var dead = new Creature("Goblin Piker", "{1}{R}", 2, 1) { Owner = _bob, Controller = _bob };
         _game.Place(_bob, dead, ZoneType.Graveyard);
+        dead.ActiveEffects = _game.Services.Effects; // #4750: Place does not wire it off the battlefield
 
         var br = (Instant)_game.Game.CreateCard(_alice, "Bull Rush");
         _game.Place(_alice, br, ZoneType.Hand);

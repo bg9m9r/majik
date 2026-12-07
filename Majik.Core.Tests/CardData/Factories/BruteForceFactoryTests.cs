@@ -123,6 +123,7 @@ public class BruteForceFactoryTests
         // Bob's creature is in the graveyard at resolution (CR 608.2b).
         var dead = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
         _game.Place(_bob, dead, ZoneType.Graveyard);
+        dead.ActiveEffects = _game.Services.Effects; // #4750: Place does not wire it off the battlefield
 
         var bf = (Instant)_game.Game.CreateCard(_alice, "Brute Force");
         _game.Place(_alice, bf, ZoneType.Hand);

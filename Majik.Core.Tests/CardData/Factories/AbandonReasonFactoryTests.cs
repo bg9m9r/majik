@@ -167,6 +167,7 @@ public class AbandonReasonFactoryTests
         var continuous = _game.Services.Effects;
         var target = new Creature("Bears", "{1}{G}", 2, 2) { Owner = alice, Controller = alice };
         _game.Place(alice, target, ZoneType.Graveyard);
+        target.ActiveEffects = _game.Services.Effects; // #4750: Place does not wire it off the battlefield
 
         ExecuteResolve(target);
 
