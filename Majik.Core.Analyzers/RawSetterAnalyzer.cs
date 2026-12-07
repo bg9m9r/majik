@@ -6,7 +6,7 @@ using Microsoft.CodeAnalysis.Operations;
 namespace Majik.Core.Analyzers;
 
 /// <summary>
-/// MJK0002 — a write to a player's life total or poison count. The setters are
+/// MJKB02 — a write to a player's life total or poison count. The setters are
 /// internal, so every card factory can reach them. BannedApiAnalyzers bans a
 /// whole property (reads included), not one accessor, so the writes are matched
 /// here and counted in the same baseline.
@@ -14,7 +14,7 @@ namespace Majik.Core.Analyzers;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class RawSetterAnalyzer : DiagnosticAnalyzer
 {
-    public const string DiagnosticId = "MJK0002";
+    public const string DiagnosticId = "MJKB02";
 
     private const string PlayerType = "Majik.Core.Players.Player";
 

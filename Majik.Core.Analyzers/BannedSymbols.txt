@@ -18,7 +18,7 @@ M:Majik.Core.Cards.Planeswalker.MarkDamage(System.Int32);Use Fx.DealDamageFrom /
 M:Majik.Core.CardData.Battles.BattleState.TakeDamage(System.Int32);Use Fx.DealDamageFrom / Fx.DealDamage (DamageFunnel.Deal)
 
 // --- Life (CR 119) -----------------------------------------------------------
-// Writes to Player.LifeTotal / PoisonCounters are MJK0002 (RawSetterAnalyzer).
+// Writes to Player.LifeTotal / PoisonCounters are MJKB02 (RawSetterAnalyzer).
 M:Majik.Core.Players.Player.GainLife(System.Int32);Use Fx.GainLife
 M:Majik.Core.Players.Player.LoseLife(System.Int32);Use Fx.LoseLife; if it is damage use Fx.DealDamageFrom / Fx.DealDamage (CR 120.3)
 M:Majik.Core.Players.Player.SetLifeTotal(System.Int32);Use Fx.GainLife / Fx.LoseLife (a set life total is a gain or a loss, CR 119.5)

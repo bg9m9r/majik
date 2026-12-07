@@ -6,7 +6,7 @@ using Microsoft.CodeAnalysis.Operations;
 namespace Majik.Core.Analyzers;
 
 /// <summary>
-/// MJK0001 — a card type read off the C# class: <c>is Creature</c>,
+/// MJKB01 — a card type read off the C# class: <c>is Creature</c>,
 /// <c>as Creature</c>, a type pattern or <c>OfType&lt;Creature&gt;()</c>. The
 /// class is what the card was built as, not what it is now (CR 205.1b, 613.1d):
 /// it misses an animated land and keeps a creature that stopped being one.
@@ -16,7 +16,7 @@ namespace Majik.Core.Analyzers;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ClassTypeTestAnalyzer : DiagnosticAnalyzer
 {
-    public const string DiagnosticId = "MJK0001";
+    public const string DiagnosticId = "MJKB01";
 
     private static readonly ImmutableArray<string> CardClasses =
         ImmutableArray.Create("Creature", "Land", "Artifact", "Enchantment", "Planeswalker");

@@ -5,5 +5,5 @@
 
 Rule ID | Category  | Severity | Notes
 --------|-----------|----------|---------------------------------------
-MJK0001 | ApiDesign | Warning  | Card type read from the C# class
-MJK0002 | ApiDesign | Warning  | Raw write of a player's life total or poison count
+MJKB01 | ApiDesign | Warning  | Card type read from the C# class
+MJKB02 | ApiDesign | Warning  | Raw write of a player's life total or poison count

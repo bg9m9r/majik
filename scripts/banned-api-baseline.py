@@ -22,7 +22,7 @@ from urllib.request import url2pathname
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECTS = ["Majik.Core", "Majik.Core.Api"]
-RULES = {"RS0030", "MJK0001", "MJK0002"}
+RULES = {"RS0030", "MJKB01", "MJKB02"}
 HEADER = (
     "# #4467 — existing uses of banned members: symbol<TAB>file<TAB>count. Counts only go down.\n"
     "# Regenerate with: python scripts/banned-api-baseline.py --update\n"

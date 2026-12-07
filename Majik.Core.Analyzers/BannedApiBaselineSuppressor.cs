@@ -11,7 +11,7 @@ namespace Majik.Core.Analyzers;
 
 /// <summary>
 /// Applies the project's counted baseline to RS0030 (BannedApiAnalyzers),
-/// MJK0001 and MJK0002. Two additional files in the project folder:
+/// MJKB01 and MJKB02. Two additional files in the project folder:
 /// <list type="bullet">
 /// <item><c>BannedApiBaseline.tsv</c> (<c>symbol, file, count</c>): existing
 /// debt. A file's uses of a symbol are silenced while there are no more of them
@@ -88,8 +88,8 @@ public sealed class BannedApiBaselineSuppressor : DiagnosticSuppressor
         }
     }
 
-    /// <summary>The first quoted part of the message: RS0030, MJK0001 and
-    /// MJK0002 all name the banned symbol there.</summary>
+    /// <summary>The first quoted part of the message: RS0030, MJKB01 and
+    /// MJKB02 all name the banned symbol there.</summary>
     private static string SymbolOf(Diagnostic diagnostic)
     {
         var message = diagnostic.GetMessage(CultureInfo.InvariantCulture);
