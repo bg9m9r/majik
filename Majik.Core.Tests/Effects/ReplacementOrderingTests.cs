@@ -113,6 +113,31 @@ public sealed class ReplacementOrderingTests
         shield.RemainingPool.Should().Be(1, "only the chosen order used it, once");
     }
 
+    [Theory]
+    [InlineData(0, 1, 2)] // the first shield prevents it all
+    [InlineData(1, 3, 0)] // the second one does
+    public void TwoShields_ThatEachPreventItAll_AreAChoice(int answer, int firstLeft, int secondLeft)
+    {
+        // CR 616.1 — both orders prevent all of it, but use up a different
+        // shield, so they are different orders and the controller chooses.
+        var bus = new ReplacementBus();
+        var asked = Ask(bus, answer);
+        var creature = OnBattlefield(new Creature("Bear", "1G", 2, 2));
+        var first = new PreventNextNDamageToCreatureShield(creature, 3, new Creature("Salve", "W", 1, 1));
+        var second = new PreventNextNDamageToCreatureShield(creature, 2, new Creature("Balm", "W", 1, 1));
+        bus.Register<DamageIntent>(first);
+        bus.Register<DamageIntent>(second);
+
+        bus.Apply(new DamageIntent(new object(), 2, TargetCreature: creature)).Should().BeNull();
+
+        var (_, orders) = asked.Should().ContainSingle().Subject;
+        orders.Should().HaveCount(2);
+        orders[0].Should().StartWith("Salve:").And.Contain("Salve prevents 2");
+        orders[1].Should().StartWith("Balm:").And.Contain("Balm prevents 2");
+        first.RemainingPool.Should().Be(firstLeft);
+        second.RemainingPool.Should().Be(secondLeft);
+    }
+
     [Fact]
     public void ACant_ComesFirst_AndIsNotAChoice()
     {
