@@ -6,6 +6,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -118,7 +119,7 @@ public class AvatarOfWoeFactoryTests
 
         _alice.Zones.Graveyard.GetCards().Should().Contain(victim,
             "'It can't be regenerated.' suppresses CR 701.15 — the shield does not save the creature");
-        victim.LastKnown!.RegenerationShields.Should().Be(1,
+        victim.AsItLeft()!.RegenerationShields.Should().Be(1,
             "DestroyNoRegeneration bypasses regeneration, so the shield is left unconsumed");
     }
 }

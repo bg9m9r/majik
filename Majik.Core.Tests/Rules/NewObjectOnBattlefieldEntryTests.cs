@@ -60,7 +60,7 @@ public class NewObjectOnBattlefieldEntryTests
 
         _zones.MoveCard(bear, ZoneType.Battlefield, via);
         bear.Counters.HasAny.Should().BeFalse("the card it left behind has none (CR 400.7)");
-        bear.LastKnown!.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(2, "last known information");
+        bear.AsItLeft()!.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(2, "last known information");
         _zones.MoveCard(bear, via, ZoneType.Battlefield, _alice);
 
         bear.Counters.HasAny.Should().BeFalse("counters don't stay with an object that changes zones (CR 122.2)");
@@ -94,7 +94,7 @@ public class NewObjectOnBattlefieldEntryTests
         var bear = OnBattlefield();
         bear.Counters.Add(CounterType.PlusOnePlusOne, 3);
         _zones.MoveCard(bear, ZoneType.Battlefield, ZoneType.Graveyard);
-        bear.LastKnown!.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3);
+        bear.AsItLeft()!.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3);
 
         // Undying's shape: return it, then put one +1/+1 counter on it.
         _zones.MoveCard(bear, ZoneType.Graveyard, ZoneType.Battlefield, _alice);
@@ -227,7 +227,7 @@ public class NewObjectOnBattlefieldEntryTests
         _zones.MoveCard(aura, ZoneType.Battlefield, ZoneType.Exile);
         aura.AttachedTo.Should().BeNull();
         bear.Attachments.Should().BeEmpty("the former host no longer lists it");
-        aura.LastKnown!.AttachedTo.Should().BeSameAs(bear, "last known information (CR 603.10a)");
+        aura.AsItLeft()!.AttachedTo.Should().BeSameAs(bear, "last known information (CR 603.10a)");
         _zones.MoveCard(aura, ZoneType.Exile, ZoneType.Battlefield, _alice);
 
         aura.AttachedTo.Should().BeNull("an Aura entering not cast is attached by the effect that returns it (CR 303.4f)");
@@ -244,7 +244,7 @@ public class NewObjectOnBattlefieldEntryTests
         jace.LoyaltyAbilityActivatedThisTurn = true;
 
         _zones.MoveCard(jace, ZoneType.Battlefield, ZoneType.Exile);
-        jace.LastKnown!.Counters.Count(Majik.Core.Counters.CounterType.Loyalty).Should().Be(7, "last known information");
+        jace.AsItLeft()!.Counters.Count(Majik.Core.Counters.CounterType.Loyalty).Should().Be(7, "last known information");
         jace.Loyalty.Should().Be(3, "a card off the battlefield has its printed loyalty (CR 306.5a)");
         _zones.MoveCard(jace, ZoneType.Exile, ZoneType.Battlefield, _alice);
 

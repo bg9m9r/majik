@@ -364,6 +364,10 @@ public sealed class TurnDriver
         // casting restrictions know whose turn it is.
         Majik.Core.Rules.CastingRestrictions.BeginTurn(activePlayer);
 
+        // CR 608.2h — last known information of earlier turns that nothing
+        // refers to any more.
+        activePlayer.Game?.ForgetUnreferencedObjects();
+
         _eventBus?.Publish(new Majik.Core.Events.TurnStartedEvent(activePlayer, turnNumber));
 
         // CR 305.2 — land drops reset at turn start.

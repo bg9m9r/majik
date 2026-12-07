@@ -467,7 +467,7 @@ public static class AgathasSoulCauldronFactory
     /// </summary>
     private static void DetachImprints(Artifact cauldron)
     {
-        foreach (var imprinted in cauldron.CurrentOrLastKnown.ImprintedCards)
+        foreach (var imprinted in ObjectViews.Of(cauldron, null).Status.ImprintedCards)
         {
             imprinted.ClearExiledWith();
         }

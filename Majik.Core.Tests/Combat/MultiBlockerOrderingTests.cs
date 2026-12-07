@@ -10,6 +10,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.Combat;
@@ -108,7 +109,7 @@ public class MultiBlockerOrderingTests
 
         await RunCombat(attacker, new[] { blocker });
 
-        blocker.LastKnown!.MarkedDamage.Should().Be(3);
+        blocker.AsItLeft()!.MarkedDamage.Should().Be(3);
         _bob.LifeTotal.Should().Be(20);
     }
 

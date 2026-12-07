@@ -11,6 +11,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData;
@@ -258,7 +259,7 @@ public class ArcboundRavagerTests
         var modular = ravager.Abilities.OfType<TriggeredAbility>().Single();
         Majik.Core.Tests.Keywords.ModularTests.ResolveOnFirstArtifactCreature(modular);
 
-        ravager.LastKnown!.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
+        ravager.AsItLeft()!.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
             "no target — nothing moved");
     }
 

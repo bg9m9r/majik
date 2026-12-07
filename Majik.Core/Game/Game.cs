@@ -38,6 +38,9 @@ public sealed class Game
     /// <summary>What was chosen for this game when it was built.</summary>
     public GameOptions Options { get; }
 
+    /// <summary>CR 603.10a / 608.2h — the last known information of this game.</summary>
+    internal LastKnownStore Memory { get; } = new();
+
     private IDeterministicIdSource? _idSource;
     private bool _hasStartingPosition;
 
@@ -228,4 +231,39 @@ public sealed class Game
 
         return null;
     }
+
+    /// <summary>
+    /// CR 603.10a / 608.2h — the object <paramref name="reference"/> names, as it
+    /// last existed on the battlefield or the stack. The record the move that
+    /// ended it took: later moves of the same card do not change it. Null for an
+    /// object that has not left either zone, and for one that nothing has
+    /// referred to since an earlier turn.
+    /// </summary>
+    public ObjectSnapshot? LastKnown(ObjectRef reference) => Memory.Of(reference);
+
+    /// <summary>
+    /// CR 608.2h — what an effect that asks about the object
+    /// <paramref name="reference"/> names reads: the object while it exists,
+    /// otherwise <see cref="LastKnown"/>.
+    /// </summary>
+    public IObjectView? CurrentOrLastKnown(ObjectRef reference) =>
+        TryGet(reference) is { } card ? new CurrentObjectView(card) : LastKnown(reference);
+
+    /// <summary>
+    /// CR 608.2h — drop the last known information nothing can ask for any more:
+    /// of every object that no spell or ability on the stack, trigger waiting for
+    /// it, delayed trigger or continuous effect refers to. Done as a turn begins,
+    /// so a turn keeps all of its own.
+    /// </summary>
+    internal void ForgetUnreferencedObjects()
+    {
+        var holders = Services.Stack.GetAll().Cast<object>()
+            .Concat(Services.Triggers.WaitingOrDelayed)
+            .Concat(Services.Effects.RegisteredEffects)
+            .OfType<IHoldsObjects>();
+        Memory.KeepOnly(holders.SelectMany(h => h.HeldObjects).ToHashSet());
+    }
+
+    /// <summary>How many objects' last known information is being kept.</summary>
+    internal int RememberedObjectCount => Memory.Count;
 }

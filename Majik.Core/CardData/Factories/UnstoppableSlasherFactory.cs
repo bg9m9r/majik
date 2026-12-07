@@ -192,7 +192,7 @@ public static class UnstoppableSlasherFactory
             controller: owner,
             condition: condition,
             effects: new IEffect[] { returnEffect },
-            interveningIf: () => !(card.LastKnown?.Counters ?? card.Counters).HasAny,
+            interveningIfFor: firing => !firing.SourceView(card).Status.Counters.HasAny,
             // {Battlefield, Graveyard} so SyncCardRegistration keeps the trigger
             // registered after the move and IsTriggered's zone-guard passes with
             // the creature in the graveyard (same posture as UndyingFactory).

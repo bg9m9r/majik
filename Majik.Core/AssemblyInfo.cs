@@ -8,6 +8,8 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("Majik.Core.Api.Tests")]
 [assembly: InternalsVisibleTo("Majik.Core.Tests")]
 [assembly: InternalsVisibleTo("Majik.Console")]
+// The test harness reads a card's last known information (#4576).
+[assembly: InternalsVisibleTo("Majik.TestSupport")]
 // The invariant checker (#4465) reads which card a back-face object stands for.
 [assembly: InternalsVisibleTo("Majik.Bot.Tests")]
 [assembly: InternalsVisibleTo("Majik.Bot.Tests.Integration")]

@@ -100,7 +100,7 @@ public class IndestructibleAndRegenerationTests
         // consuming it (CR 701.15c "instead" is denied by the no-regen
         // rider). Implementation note: the shield is dropped at EOT
         // regardless via ClearRegenerationShields().
-        bear.LastKnown!.RegenerationShields.Should().Be(1);
+        bear.AsItLeft()!.RegenerationShields.Should().Be(1);
     }
 
     [Fact]
@@ -176,7 +176,7 @@ public class IndestructibleAndRegenerationTests
 
         bear.Zone.Should().Be(ZoneType.Graveyard);
         alice.Zones.Graveyard.GetCards().Should().Contain(bear);
-        bear.LastKnown!.RegenerationShields.Should().Be(1);
+        bear.AsItLeft()!.RegenerationShields.Should().Be(1);
     }
 
     [Fact]

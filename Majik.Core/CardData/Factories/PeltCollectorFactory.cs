@@ -161,13 +161,11 @@ public static class PeltCollectorFactory
         // Single TriggeredAbility covering both the "enters" and "dies"
         // halves via one CardMovedEvent predicate. The power comparison is
         // an intervening-if (CR 603.4): checked when the trigger would fire
-        // AND re-checked on resolution. We capture the specific qualifying
-        // creature off the event so the intervening-if re-reads the SAME
+        // AND re-checked on resolution. Each firing names the qualifying
+        // creature off its event so the intervening-if re-reads the SAME
         // creature's power at resolution time.
         // ----------------------------------------------------------------
-        Creature? pendingCreature = null;
-
-        var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var condition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
         {
             // "another creature" — must be a different creature object.
             if (e.Card is not Creature other) return false;
@@ -189,10 +187,11 @@ public static class PeltCollectorFactory
             // "if that creature's power is greater than this creature's"
             // (CR 603.4 — the intervening-if checked at trigger time). For
             // the dies half it is the power it last had (CR 603.10a).
-            if (other.CurrentOrLastKnownPower <= card.Power) return false;
+            var named = (dies ? e.ObjectThatLeft : null) ?? other.Ref;
+            if (ObjectViews.Of(other, named).Power <= card.Power) return false;
 
             // Capture for the resolution-time intervening-if re-check.
-            pendingCreature = other;
+            (ability as TriggeredAbility)?.SetTriggeringObject(other, named);
             return true;
         });
 
@@ -215,7 +214,8 @@ public static class PeltCollectorFactory
             // counter is placed only if the captured creature's power still
             // strictly exceeds Pelt Collector's. (Returns false if no
             // creature was captured, which cannot happen on a real fire.)
-            interveningIf: () => pendingCreature is { } pc && pc.CurrentOrLastKnownPower > card.CurrentOrLastKnownPower,
+            interveningIfFor: firing => firing.TriggeringObject is { } seen
+                && ObjectViews.Of(seen.Card, seen.Object).Power > firing.SourceView(card).Power,
             // The dies half fires after the ZoneService has stamped the
             // dying creature's Zone = Graveyard; the trigger's own source
             // (Pelt Collector) is on the battlefield, so Battlefield is the

@@ -2613,9 +2613,9 @@ public static class OracleActivatedAbilityBinder
         Player controller)
     {
         ActivatedAbility? ability = null;
-        var damageEffect = new Effect(
+        var damageEffect = Effect.WithContext(
             $"Granted: this creature deals damage equal to its power to {targetForm}",
-            () =>
+            rc =>
             {
                 if (ability == null) return;
                 if (ability.ChosenTargets.Count == 0) return;
@@ -2624,7 +2624,7 @@ public static class OracleActivatedAbilityBinder
                 // CR 608.2h — read the BEARER's power AT RESOLUTION (the
                 // re-homed source), never the exiled imprinted card's. 0 (or
                 // floored) power deals no damage.
-                var amount = bearer.CurrentOrLastKnownPower;
+                var amount = rc.SourceView(bearer).Power;
                 if (amount <= 0) return;
 
                 var target = ability.ChosenTargets[0][0];

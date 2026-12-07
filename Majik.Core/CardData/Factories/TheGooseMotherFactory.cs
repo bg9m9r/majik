@@ -191,19 +191,6 @@ public static class TheGooseMotherFactory
         // CombatAbilities.HasFlying so block-legality observes it.
         card.AddAbility(new KeywordAbility(FlyingKeyword, card, owner));
 
-        // Cast-time X for the Food clause. The "enters with X +1/+1 counters"
-        // clause is now owned by the binder (see note above) and reads
-        // PendingCastX without clearing it, so the Food ETB reads the same
-        // stamp here. Snapshot once (so a later non-cast re-entry that re-fires
-        // the trigger doesn't pick up a stale value) and clear the stamp once
-        // consumed.
-        int? xAtEntry = null;
-        int CaptureX()
-        {
-            xAtEntry ??= card.CurrentOrLastKnownCast.PendingCastX ?? 0;
-            return xAtEntry.Value;
-        }
-
         // ----------------------------------------------------------------
         // ETB Food trigger — CR 603.6a / CR 111.10.
         //   "When The Goose Mother enters, create half X Food tokens,
@@ -217,14 +204,15 @@ public static class TheGooseMotherFactory
             $"{CardName}: create half X Food tokens, rounded up (CR 111.10)",
             rc =>
             {
-                var x = CaptureX();
+                // CR 400.7d / 608.2h — the X of the spell this Goose was.
+                var x = rc.SourceView(card).Cast.PendingCastX ?? 0;
                 var foodCount = (x + 1) / 2; // ceil(X / 2)
                 var controller = card.Controller ?? owner;
                 for (var i = 0; i < foodCount; i++)
                 {
                     TokenFactory.CreateFood(controller, ResolvingGame.Zones(rc, zones));
                 }
-                card.ClearPendingCastX();
+                if (!rc.SourceHasLeft(card)) card.ClearPendingCastX();
             });
 
         var foodTrigger = new TriggeredAbility(

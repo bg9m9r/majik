@@ -134,14 +134,11 @@ public static class TheOzolithFactory
         // same last-known-information access that Falkenrath Noble / Blood
         // Artist use for the dying permanent.
         // ----------------------------------------------------------------
-        // The leaving permanent must be captured at trigger time (the
-        // CardMovedEvent carries it) because the effect closure runs at
-        // resolution, after the event has passed. Stash the matched permanent
-        // in a local the condition writes and the effect reads — one per card
-        // instance, written-then-read within a single fire/resolve pass.
-        Majik.Core.Counters.CounterCollection? leavingCounters = null;
+        // The condition names the permanent that left (CR 603.10a), per firing:
+        // two creatures leaving at once each put their own counters.
+        TriggeredAbility? captureTrigger = null;
 
-        var captureCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var captureCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.Card is not Permanent leaving) return false;
@@ -149,10 +146,10 @@ public static class TheOzolithFactory
             // "a creature YOU control" — controller match (LKI controller).
             if (!ReferenceEquals(leaving.Controller, card.Controller ?? owner)) return false;
             // Intervening-if (CR 603.4 / 603.10a) — "if it had counters on it".
-            var had = e.LastKnown?.Counters ?? leaving.LastKnown?.Counters ?? leaving.Counters;
-            if (!had.HasAny) return false;
+            var left = e.ObjectThatLeft ?? leaving.Ref;
+            if (!ObjectViews.Of(leaving, left).Status.Counters.HasAny) return false;
 
-            leavingCounters = had;
+            (ability as TriggeredAbility)?.SetTriggeringObject(leaving, left);
             return true;
         });
 
@@ -160,18 +157,17 @@ public static class TheOzolithFactory
             $"{CardName}: put the leaving creature's counters on The Ozolith",
             rc =>
             {
-                if (leavingCounters == null) return;
+                if ((rc.TriggeringObject ?? captureTrigger?.TriggeringObject) is not { } left) return;
                 // "Put those counters on The Ozolith": as many of each kind
                 // as it had (CR 608.2h). Its record is left as it was.
                 PutCounters(
-                    leavingCounters,
+                    ObjectViews.Of(left.Card, left.Object).Status.Counters,
                     to: card,
                     replacements: ResolvingGame.Replacements(rc, replacements),
                     eventBus: ResolvingGame.EventBus(rc, eventBus));
-                leavingCounters = null;
             });
 
-        var captureTrigger = new TriggeredAbility(
+        captureTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: captureCondition,

@@ -166,8 +166,9 @@ public static class KroxaTitanFactory
             rc =>
             {
                 var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
-                if (card.Zone != ZoneType.Battlefield) return;
-                if (card.CurrentOrLastKnownCast.WasCastForEscape) return; // CR 702.138b — escaped gate.
+                // CR 400.7 — "sacrifice it": not a Kroxa that came back.
+                if (card.Zone != ZoneType.Battlefield || rc.SourceHasLeft(card)) return;
+                if (rc.SourceView(card).Cast.WasCastForEscape) return; // CR 702.138b — escaped gate.
                 // CR 701.16 — sacrifice bypasses Indestructible / regeneration.
                 // When a bus is supplied (the prod effects-aware build) route
                 // through Fx.Sacrifice(perm, player, bus) so a

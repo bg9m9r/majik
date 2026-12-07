@@ -119,9 +119,9 @@ public static class VibranceFactory
         // CR 603.4 — intervening-if gates stack placement on SpentAtLeast.
         // ----------------------------------------------------------------
         TriggeredAbility? rrTrigger = null;
-        var rrEffect = new Effect(
+        var rrEffect = Effect.WithContext(
             $"{CardName}: deal {EtbDamage} damage to any target (if RR spent)",
-            () =>
+            rc =>
             {
                 if (rrTrigger == null) return;
                 var chosen = rrTrigger.ChosenTargets;
@@ -131,7 +131,7 @@ public static class VibranceFactory
                 }
                 // Consume the spent ledger so a later non-cast re-entry
                 // (blink, token copy) doesn't reuse this cast's colors.
-                card.ClearPendingCastColors();
+                if (!rc.SourceHasLeft(card)) card.ClearPendingCastColors();
             });
 
         rrTrigger = new TriggeredAbility(
@@ -139,7 +139,7 @@ public static class VibranceFactory
             controller: owner,
             condition: Triggers.OnEnterBattlefieldSelf(card),
             effects: new IEffect[] { rrEffect },
-            interveningIf: () => card.SpentAtLeast(ManaColor.Red, 2),
+            interveningIfFor: firing => firing.SourceView(card).SpentAtLeast(ManaColor.Red, 2),
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
@@ -164,7 +164,7 @@ public static class VibranceFactory
                 var controller = card.Controller ?? owner;
                 await TutorOneLandToHandAsync(controller, ctx).ConfigureAwait(false);
                 controller.GainLife(LifeGain);
-                card.ClearPendingCastColors();
+                if (!ctx.SourceHasLeft(card)) card.ClearPendingCastColors();
             });
 
         var ggTrigger = new TriggeredAbility(
@@ -172,7 +172,7 @@ public static class VibranceFactory
             controller: owner,
             condition: Triggers.OnEnterBattlefieldSelf(card),
             effects: new IEffect[] { ggEffect },
-            interveningIf: () => card.SpentAtLeast(ManaColor.Green, 2),
+            interveningIfFor: firing => firing.SourceView(card).SpentAtLeast(ManaColor.Green, 2),
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(ggTrigger);

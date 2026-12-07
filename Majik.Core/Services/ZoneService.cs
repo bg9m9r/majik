@@ -253,6 +253,7 @@ public class ZoneService
         var owner = card.Owner ?? standIn.Owner;
 
         (standIn as ManifestedCreature)?.TurnFaceUp();   // revealed
+        var departing = standIn.Ref;
         standIn.SetZone(to);                             // leave reset; in no zone list
         standIn.HeldBy?.RemoveCard(standIn);
         standIn.Owner?.Zones.GetZone(fromZone).RemoveCard(standIn);
@@ -270,7 +271,7 @@ public class ZoneService
             RevealedCard = card,
             LkiCardTypes = lkiTypes,
             LkiSubtypes = lkiSubtypes,
-            LastKnown = fromZone == ZoneType.Battlefield ? (standIn as Permanent)?.LastKnown : null,
+            Departed = standIn.Memory?.Of(departing),
         });
     }
 
@@ -633,6 +634,8 @@ public class ZoneService
         // CR 122.6 — the counters it entered with, announced after the move.
         IReadOnlyList<(CounterType Type, int Amount)> entryCounters = [];
 
+        // CR 400.7 — the object the move ends.
+        var departing = (card as Card)?.Ref;
         card.SetZone(finalToZone);
         if (faceDownLookers != null && finalToZone == ZoneType.Exile && card is Card exiledFaceDown)
         {
@@ -686,9 +689,7 @@ public class ZoneService
         {
             LkiCardTypes = lkiTypes,
             LkiSubtypes = lkiSubtypes,
-            LastKnown = fromZone == ZoneType.Battlefield && finalToZone != ZoneType.Battlefield
-                ? (card as Permanent)?.LastKnown
-                : null,
+            Departed = departing is { } ended ? ((Card)card).Memory?.Of(ended) : null,
         });
 
         // CR 122.6 / 603.2 — the counters it entered with were put on it, so

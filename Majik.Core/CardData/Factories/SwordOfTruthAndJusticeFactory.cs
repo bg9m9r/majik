@@ -153,7 +153,7 @@ public static class SwordOfTruthAndJusticeFactory
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                 // 1) +1/+1 counter on equipped creature (CR 121.2).
-                var equipped = card.CurrentOrLastKnown.AttachedTo;
+                var equipped = ctx.SourceView(card).Status.AttachedTo;
                 if (equipped is { Zone: ZoneType.Battlefield })
                 {
                     CountersService.Add(equipped, CounterType.PlusOnePlusOne, 1);

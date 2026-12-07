@@ -124,7 +124,7 @@ public static class AmaliaBenavidesAguirreFactory
 
                 // "Then destroy all OTHER creatures if its power is exactly 20."
                 // CR 711 — read Amalia's CURRENT power (post-explore counter).
-                if (card.CurrentOrLastKnownPower != WipePowerThreshold) return;
+                if (ctx.SourceView(card).Power != WipePowerThreshold) return;
 
                 // CR 701.7 — destroy every other creature. Enumerate players
                 // from the live game snapshot; fall back to the controller's

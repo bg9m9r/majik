@@ -126,9 +126,9 @@ public static class RecklessBushwhackerFactory
         var condition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{CardName}: if surge cost was paid, creatures you control get +{PumpPower}/+{PumpToughness} and gain {GrantedKeyword} until end of turn",
-            () =>
+            rc =>
             {
                 // CR 603.4 — intervening-if at resolution. Short-circuit
                 // when the surge cost wasn't paid (v1 collapses the
@@ -136,7 +136,7 @@ public static class RecklessBushwhackerFactory
                 // resolve-time no-op for stack-churn reduction; matches
                 // the engine convention used by other "if [cost] was
                 // paid" intervening-ifs).
-                if (!card.CurrentOrLastKnownCast.WasCastForSurge) return;
+                if (!rc.SourceView(card).Cast.WasCastForSurge) return;
 
                 // CR 608.2 — snapshot the caster's battlefield creatures
                 // at resolution time and apply the pump+haste rider.

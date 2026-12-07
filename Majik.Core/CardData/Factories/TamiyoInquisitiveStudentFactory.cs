@@ -141,7 +141,7 @@ public static class TamiyoInquisitiveStudentFactory
                 {
                     if (r.TriggeringObject is { Card: Permanent attacker } seen
                         && attacker.Zone == ZoneType.Battlefield
-                        && attacker.ZoneChangeCount == seen.ZoneChanges
+                        && attacker.Ref == seen.Object
                         && ResolvingGame.Effects(r, effects) is { } live)
                     {
                         live.Register(new PumpUntilEndOfTurnEffect(attacker, -1, 0));

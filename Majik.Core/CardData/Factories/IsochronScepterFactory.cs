@@ -222,16 +222,16 @@ public static class IsochronScepterFactory
 
         return new IEffect[]
         {
-            new Effect(
+            Effect.WithContext(
                 $"{CardName}: copy the exiled card and cast the copy for free",
-                () =>
+                rc =>
                 {
                     if (spellDefinitionLookup == null) return;
 
                     // "the exiled card" — the card imprinted with this artifact
                     // (CR 702.49). v1 picks the first (Isochron Scepter only ever
                     // holds one).
-                    var imprinted = scepter.CurrentOrLastKnown.ImprintedCards.FirstOrDefault();
+                    var imprinted = rc.SourceView(scepter).Status.ImprintedCards.FirstOrDefault();
                     if (imprinted == null) return; // nothing imprinted — no-op
 
                     var def = spellDefinitionLookup(imprinted);

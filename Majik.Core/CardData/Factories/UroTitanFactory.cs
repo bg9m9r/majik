@@ -136,14 +136,15 @@ public static class UroTitanFactory
         // Hardcast Uro lacks the stamp → always sacrificed; escaped
         // Uro skips the sacrifice and stays on the battlefield.
         // ----------------------------------------------------------------
-        var sacEffect = new Effect(
+        var sacEffect = Effect.WithContext(
             $"{CardName}: sacrifice unless escaped",
-            () =>
+            rc =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 400.7 — "sacrifice it": not an Uro that came back.
+                if (card.Zone != ZoneType.Battlefield || rc.SourceHasLeft(card)) return;
                 // CR 702.138b — "escaped" gate. Hardcast Uro is sacrificed;
                 // escaped Uro stays.
-                if (card.CurrentOrLastKnownCast.WasCastForEscape) return;
+                if (rc.SourceView(card).Cast.WasCastForEscape) return;
                 // CR 701.16 — sacrifice bypasses Indestructible /
                 // regeneration (CR 702.12b).
                 OracleSpellBinder.MoveToGraveyard(card, Majik.Core.Zones.ZoneMoveReason.Sacrifice);

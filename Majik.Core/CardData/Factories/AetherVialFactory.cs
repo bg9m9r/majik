@@ -120,7 +120,8 @@ public static class AetherVialFactory
         // ----------------------------------------------------------------
         var tapEffect = Effect.WithContext(
             "Aether Vial: put creature with mv = charge counters from hand to battlefield",
-            rc => PutCreatureFromHand(card, owner, ResolvingGame.Zones(rc, zoneService)));
+            rc => PutCreatureFromHand(
+                rc.SourceView(card).Status.Counters.Count(CounterType.Charge), owner, ResolvingGame.Zones(rc, zoneService)));
 
         var tapAbility = new ActivatedAbility(
             source: card,
@@ -135,23 +136,21 @@ public static class AetherVialFactory
 
     /// <summary>
     /// Picks the first creature card in <paramref name="controller"/>'s
-    /// hand whose mana value equals the number of charge counters on
-    /// <paramref name="vial"/>, and moves it to the battlefield. Routes
+    /// hand whose mana value equals <paramref name="charge"/>, the number of
+    /// charge counters on the Vial, and moves it to the battlefield. Routes
     /// through <see cref="ZoneService.MoveCard"/> when supplied so ETB
     /// triggers fire (CR 603.6a); falls back to raw zone manipulation
     /// otherwise (shape-only path). No-ops when no matching creature is
     /// in hand (CR 117.x — "you may" with no valid target).
     /// </summary>
     private static void PutCreatureFromHand(
-        Artifact vial,
+        int charge,
         Player controller,
         ZoneService? zoneService)
     {
-        var target = vial.CurrentOrLastKnown.Counters.Count(CounterType.Charge);
-
         var pick = controller.Zones.Hand.GetCards()
             .OfType<Creature>()
-            .FirstOrDefault(c => c.ManaCostValue.TotalValue == target);
+            .FirstOrDefault(c => c.ManaCostValue.TotalValue == charge);
 
         if (pick == null) return;
 

@@ -99,7 +99,7 @@ public static class UndyingFactory
                 ?? throw new InvalidOperationException("Undying source must have a controller or owner"),
             condition,
             effects: new[] { effect },
-            interveningIf: () => (source.LastKnown?.Counters ?? source.Counters).Count(CounterType.PlusOnePlusOne) == 0,
+            interveningIfFor: firing => firing.SourceView(source).Status.Counters.Count(CounterType.PlusOnePlusOne) == 0,
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard }) { KeywordName = "Undying" };
     }
 }

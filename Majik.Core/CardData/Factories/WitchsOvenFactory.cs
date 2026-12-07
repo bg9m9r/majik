@@ -107,9 +107,10 @@ public static class WitchsOvenFactory
                 // toughness was 4 or greater.
                 TokenFactory.CreateFood(controller, ResolvingGame.Zones(rc, zoneService));
 
-                var sacrificed = sacCost.Sacrificed;
-                if (sacrificed != null
-                    && sacrificed.CurrentOrLastKnownToughness >= BigCreatureToughnessThreshold)
+                // CR 608.2h — the creature this activation sacrificed.
+                var sacrificed = rc.CostSacrifice ?? sacCost.Record;
+                if (sacrificed is not null
+                    && sacrificed.View.Toughness >= BigCreatureToughnessThreshold)
                 {
                     TokenFactory.CreateFood(controller, ResolvingGame.Zones(rc, zoneService));
                 }

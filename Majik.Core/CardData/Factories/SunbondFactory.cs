@@ -154,9 +154,9 @@ public static class SunbondFactory
         // still-attached + still on the battlefield (CR 608.2). The slot is
         // reset to 0 after placement so a stale value can't replay.
         // ----------------------------------------------------------------
-        var counterEffect = new Effect(
+        var counterEffect = Effect.WithContext(
             $"{CardName}: put that many +1/+1 counters on the enchanted creature",
-            () =>
+            rc =>
             {
                 var amount = slot.Amount;
                 slot.Amount = 0;
@@ -164,7 +164,7 @@ public static class SunbondFactory
 
                 // "this creature" — the enchanted creature. Recheck it is still
                 // attached and on the battlefield (CR 608.2).
-                if (card.CurrentOrLastKnown.AttachedTo is not Creature enchanted) return;
+                if (rc.SourceView(card).Status.AttachedTo is not Creature enchanted) return;
                 if (enchanted.Zone != ZoneType.Battlefield) return;
 
                 CountersService.Add(enchanted, CounterType.PlusOnePlusOne, amount);

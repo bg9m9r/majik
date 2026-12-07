@@ -15,7 +15,7 @@ namespace Majik.Core.Spells;
 /// <summary>
 /// Represents a spell on the stack.
 /// </summary>
-public class Spell : ISpell
+public class Spell : ISpell, IHoldsObjects
 {
     private ResolutionState _resolutionState;
     private readonly List<ITarget> _targets = new();
@@ -318,7 +318,8 @@ public class Spell : ISpell
         }
         else if (game is not null && RequestForTarget(index) is { } textRead
             && Majik.Core.Targeting.TargetCandidateService.StillMeetsTextReadRequest(
-                textRead, target, game, Controller, (Card as Majik.Core.Cards.Card)?.CurrentOrLastKnownCast.PendingCastX) == false)
+                textRead, target, game, Controller,
+                Card is Majik.Core.Cards.Card own ? ObjectViews.Of(own, SourceObject).Cast.PendingCastX : null) == false)
         {
             return false;
         }
@@ -609,6 +610,15 @@ public class Spell : ISpell
     /// </summary>
     public IReadOnlyList<Majik.Core.Players.Agents.TargetRequest>? RetargetRequests { get; set; }
 
+    /// <summary>
+    /// CR 112.1 / 608.2h — the object the spell is: the card as it was put on the
+    /// stack (<see cref="Majik.Core.Stack.Stack.Push"/>). A copy keeps its
+    /// original's, whose choices it has (CR 707.10).
+    /// </summary>
+    public ObjectRef? SourceObject { get; internal set; }
+
+    IEnumerable<ObjectRef> IHoldsObjects.HeldObjects => SourceObject is { } held ? [held] : [];
+
     public Spell(ICard card, Player controller, IEnumerable<ITarget>? targets = null, IEnumerable<ICost>? costs = null, IEnumerable<IEffect>? effects = null)
     {
         if (card == null)
@@ -687,7 +697,8 @@ public class Spell : ISpell
         // the mana-provenance colors-spent ledger (Card.PendingCastColors) that
         // gates Converge (Prismatic Ending / Bring to Light, CR 202.2).
         var rc = ResolutionContext.For(
-            Controller, agent, game, chosen, ct, sourceCard: Card);
+            Controller, agent, game, chosen, ct, sourceCard: Card)
+            with { SourceObject = SourceObject };
 
         // Resolution logic (Rule 608) — await each effect in order.
         foreach (var effect in _effects)

@@ -133,7 +133,7 @@ public static class BringerOfTheLastGiftFactory
             $"{CardName}: each player sacs all OTHER creatures, then returns creatures from grave (gated on WasCast)",
             rc =>
             {
-                if (!card.CurrentOrLastKnownCast.WasCast) return ValueTask.CompletedTask; // CR 603.7e — "if you cast it" gate.
+                if (!rc.SourceView(card).Cast.WasCast) return ValueTask.CompletedTask; // CR 603.7e — "if you cast it" gate.
 
                 var players = rc.Game?.AllPlayers is { Count: > 0 } all
                     ? all

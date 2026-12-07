@@ -20,32 +20,15 @@ public class Permanent : Card
     // classified. Made on first use.
     private protected PermanentState State => CurrentObject.Permanent ??= new PermanentState(this);
 
-    /// <summary>CR 603.10a / 608.2h — this permanent as it last existed on the
-    /// battlefield: counters, damage, attachments, status, power and toughness.
-    /// Null until it has left the battlefield. The same record is on the move's
-    /// <see cref="Majik.Core.Events.CardMovedEvent.LastKnown"/>.</summary>
-    public PermanentState? LastKnown { get; private set; }
+    /// <summary>The state of the object it is now (<see cref="IObjectView.Status"/>).</summary>
+    internal PermanentState LiveState => State;
 
-    /// <summary>CR 608.2h — what an effect that asks about this object reads:
-    /// the live state while it is on the battlefield, otherwise
-    /// <see cref="LastKnown"/>. A card in another zone has no counters, damage
-    /// or attachments of its own to read.</summary>
-    public PermanentState CurrentOrLastKnown =>
-        Zone != ZoneType.Battlefield && LastKnown is { } gone ? gone : State;
-
-    /// <summary>CR 608.2h — its power now, or as it last existed on the
-    /// battlefield once it has left ("damage equal to the sacrificed creature's
-    /// power").</summary>
-    public int CurrentOrLastKnownPower =>
-        Zone != ZoneType.Battlefield && LastKnown?.Power is { } power ? power : GetEffectivePower();
-
-    /// <summary>Toughness companion to <see cref="CurrentOrLastKnownPower"/>.</summary>
-    public int CurrentOrLastKnownToughness =>
-        Zone != ZoneType.Battlefield && LastKnown?.Toughness is { } toughness ? toughness : GetEffectiveToughness();
+    // Set once it has left the battlefield: the card's, not the object's.
+    private bool _hasBeenOnTheBattlefield;
 
     /// <summary>It was on the battlefield and is not now: a reference to it is
     /// to an object that no longer exists (CR 400.7).</summary>
-    internal bool HasLeftTheBattlefield => LastKnown is not null && Zone != ZoneType.Battlefield;
+    internal bool HasLeftTheBattlefield => _hasBeenOnTheBattlefield && Zone != ZoneType.Battlefield;
 
     /// <summary>
     /// Counters on this permanent (CR 122). +1/+1 and -1/-1 modify P/T
@@ -462,9 +445,7 @@ public class Permanent : Card
         // The base constructor copied the current object. A double-faced card's
         // setter there writes the face's loyalty; the source's stands.
         State.LoyaltyBody = src.State.LoyaltyBody;
-        // The record of the object that left is read only; the rebinder
-        // re-points the cards it names at the copy's.
-        LastKnown = src.LastKnown;
+        _hasBeenOnTheBattlefield = src._hasBeenOnTheBattlefield;
         AdditionalLandPlaysGranted = src.AdditionalLandPlaysGranted;
         IsToken = src.IsToken;
         // ActiveEffects: left null — cloned game does not wire up the layer service.
@@ -608,16 +589,17 @@ public class Permanent : Card
     /// <summary>
     /// CR 400.7 — what ending the old object means for a permanent card beyond
     /// replacing its state: nothing stays linked to an object that is gone, and
-    /// one that left the battlefield is kept as <see cref="LastKnown"/>
-    /// (CR 603.10a). Called by the Zone setter only, after the new
-    /// <see cref="PermanentState"/> is in place and before the move is announced.
+    /// the state of one that left the battlefield is returned, to be kept as its
+    /// last known information (CR 603.10a). Called by the Zone setter only, after
+    /// the new <see cref="PermanentState"/> is in place and before the move is
+    /// announced.
     /// </summary>
     /// <param name="from">The zone it left.</param>
     /// <param name="to">The zone it is in now.</param>
     /// <param name="was">The state of the object that ended, if it had any.</param>
     /// <param name="power">Its power on the battlefield, read before the zone changed.</param>
     /// <param name="toughness">Toughness companion to <paramref name="power"/>.</param>
-    internal void OnBecameNewObject(ZoneType from, ZoneType to, PermanentState? was, int? power, int? toughness)
+    internal PermanentState? OnBecameNewObject(ZoneType from, ZoneType to, PermanentState? was, int? power, int? toughness)
     {
         if (from != ZoneType.Battlefield)
         {
@@ -625,14 +607,14 @@ public class Permanent : Card
             if (was is not null) Unlink(was, keepsHost: State.AttachedTo is not null);
             // CR 716.2a — a Class enters as a level-1 Class.
             if (to == ZoneType.Battlefield) ClassState?.ResetToLevelOne();
-            return;
+            return null;
         }
 
         var gone = was ?? new PermanentState(this);
         gone.Power = power;
         gone.Toughness = toughness;
         gone.Counters.OnMutated = null;
-        LastKnown = gone;
+        _hasBeenOnTheBattlefield = true;
         // CR 301.5c, 303.4 — no attachment in either direction; state-based
         // actions (704.5m/n) then deal with what was attached to it.
         Unlink(gone, keepsHost: false);
@@ -644,6 +626,7 @@ public class Permanent : Card
         // channel) never sees it as a stale attacker or blocker. The
         // whole-combat Clear() only fires at combat end (CR 511.3).
         Majik.Core.Combat.CombatMembershipRegistryProvider.Current.RemoveFromCombat(this);
+        return gone;
     }
 
     // The links of an object that ended are taken off the other permanents; the

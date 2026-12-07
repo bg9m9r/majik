@@ -135,7 +135,7 @@ public static class EngineeredExplosivesFactory
             ctx =>
             {
                 var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
-                var target = card.CurrentOrLastKnown.Counters.Count(CounterType.Charge);
+                var target = ctx.SourceView(card).Status.Counters.Count(CounterType.Charge);
 
                 // Sacrifice payment is a no-op stub — move EE to graveyard
                 // here so SBAs + visible state line up. When a bus is wired
@@ -144,7 +144,7 @@ public static class EngineeredExplosivesFactory
                 // PermanentSacrificedEvent (CR 701.16a); the live activation
                 // path already moved + published via the sac cost, so this
                 // no-ops there (single publish either way).
-                if (card.Zone == ZoneType.Battlefield)
+                if (card.Zone == ZoneType.Battlefield && !ctx.SourceHasLeft(card))
                 {
                     if (eventBusInPlay != null)
                     {

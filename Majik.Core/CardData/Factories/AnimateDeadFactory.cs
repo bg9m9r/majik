@@ -156,7 +156,7 @@ public static class AnimateDeadFactory
 
         var ltbEffect = Effect.WithContext(
             $"{CardName} — sacrifice attached creature on LTB (CR 701.16)",
-            rc => SacrificeAttached(card, ResolvingGame.Zones(rc, zoneService)));
+            rc => SacrificeAttached(rc.SourceView(card).Status.AttachedTo, ResolvingGame.Zones(rc, zoneService)));
 
         var ltbAbility = new TriggeredAbility(
             source: card,
@@ -303,9 +303,8 @@ public static class AnimateDeadFactory
     /// (CR 603.10c — LTB sees the aura's last on-battlefield state, but
     /// the attached permanent may have moved before the sac resolves).
     /// </summary>
-    private static void SacrificeAttached(Enchantment aura, ZoneService? zoneService)
+    private static void SacrificeAttached(Permanent? bearer, ZoneService? zoneService)
     {
-        var bearer = aura.CurrentOrLastKnown.AttachedTo;
         if (bearer == null) return;
         if (bearer.Zone != ZoneType.Battlefield) return;
 

@@ -136,9 +136,10 @@ public static class SpectralDenialFactory
                         if (stack == null || resolved is not ISpell spell) return;
 
                         var x = xChoice;
-                        if (x == 0 && spell.Card is Card concrete && concrete.CurrentOrLastKnownCast.PendingCastX.HasValue)
+                        if (x == 0 && spell.Card is Card concrete
+                            && ObjectViews.Of(concrete, (spell as Majik.Core.Spells.Spell)?.SourceObject).Cast.PendingCastX is { } stamped)
                         {
-                            x = concrete.CurrentOrLastKnownCast.PendingCastX.Value;
+                            x = stamped;
                         }
 
                         var unlessCost = ManaCost.Zero.AddGenericCost(x);

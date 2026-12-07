@@ -218,7 +218,7 @@ public static class HeartfireHeroFactory
             {
                 // CR 603.10a — "its power" is last-known information: the
                 // power the hero had immediately before it died.
-                var power = card.CurrentOrLastKnownPower;
+                var power = ctx.SourceView(card).Power;
                 if (power <= 0) return ValueTask.CompletedTask;
 
                 // "Each opponent" is read from the LIVE resolution context —

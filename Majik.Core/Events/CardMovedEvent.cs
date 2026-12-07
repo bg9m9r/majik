@@ -72,19 +72,32 @@ public class CardMovedEvent : GameEvent
     /// <summary>Subtype companion to <see cref="LkiCardTypes"/>.</summary>
     public IReadOnlyList<CardSubtype>? LkiSubtypes { get; init; }
 
+    /// <summary>CR 603.10a / 608.2h — the object this move ended, as it last
+    /// existed on the battlefield or the stack: the record
+    /// <see cref="Majik.Core.Game.Game.LastKnown"/> gives for its ref. Null when
+    /// the move left neither through the zone service.</summary>
+    public ObjectSnapshot? Departed { get; init; }
+
     /// <summary>CR 603.10a — the permanent as it last existed on the
     /// battlefield (counters, damage, status, attachments, power and
     /// toughness); null when the move was not a battlefield exit through the
     /// zone service. The card itself has none of this any more (CR 400.7), so a
     /// leaves / dies condition reads it here: "whenever equipped creature dies"
     /// finds its Equipment in <c>LastKnown.Attachments</c>.</summary>
-    public PermanentState? LastKnown { get; init; }
+    public PermanentState? LastKnown =>
+        Departed is { Zone: ZoneType.Battlefield } && ToZone != ZoneType.Battlefield ? Departed.Status : null;
+
+    /// <summary>CR 603.10a — for a move off the battlefield, the permanent that
+    /// left (<see cref="Departed"/>; the card's last one for an event no zone
+    /// service published). Null when the card has not left the battlefield.</summary>
+    internal ObjectRef? ObjectThatLeft =>
+        Departed?.Ref ?? (Card as Card)?.Memory?.LatestPermanent(Card.InstanceId)?.Ref;
 
     /// <summary>CR 603.10a — "whenever equipped / enchanted creature dies": was
     /// <paramref name="attachment"/> attached to the moved permanent as it left?
     /// By the time the move is announced the two are no longer linked.</summary>
     public bool LeftWithAttached(Permanent attachment) =>
-        (LastKnown ?? (Card as Permanent)?.LastKnown)?.Attachments.Contains(attachment)
+        (LastKnown ?? (Card as Card)?.Memory?.LatestPermanent(Card.InstanceId)?.Status)?.Attachments.Contains(attachment)
         ?? ReferenceEquals(attachment.AttachedTo, Card);
 
     /// <summary>"Dies" and leaves-the-battlefield abilities (CR 603.6c, 700.4):

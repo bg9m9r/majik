@@ -102,6 +102,32 @@ public sealed record ResolutionContext(
     public int? SourceZoneChangesWhenActivated { get; init; }
 
     /// <summary>
+    /// CR 113.7a / 608.2h — the object of the source card the resolving spell or
+    /// ability is about (<see cref="TriggeredAbility.SourceObject"/>,
+    /// <see cref="ActivatedAbility.SourceObject"/>,
+    /// <see cref="Majik.Core.Spells.Spell.SourceObject"/>). Null for an effect
+    /// resolved outside the stack.
+    /// </summary>
+    public ObjectRef? SourceObject { get; init; }
+
+    /// <summary>What the resolving activated ability's cost sacrificed; null for
+    /// anything else.</summary>
+    public Majik.Core.Costs.SacrificeRecord? CostSacrifice { get; init; }
+
+    /// <summary>
+    /// CR 608.2h — <paramref name="card"/> as the object this resolution is
+    /// about: live while it is still that object, otherwise its last known
+    /// information, however often the card has moved since.
+    /// </summary>
+    public IObjectView SourceView(Card card) => ObjectViews.Of(card, SourceObject);
+
+    /// <summary>CR 400.7 — <paramref name="card"/> is no longer the object this
+    /// resolution is about: an instruction to do something to "it" does
+    /// nothing to the new object.</summary>
+    public bool SourceHasLeft(Card card) =>
+        SourceObject is { } named && named.CardId == card.InstanceId && named != card.Ref;
+
+    /// <summary>
     /// CR 400.7 / 610.3c — whether <paramref name="source"/> is still the
     /// object the resolving ability triggered for: on the battlefield, and not
     /// moved since (a permanent flickered in response is back as a new object).

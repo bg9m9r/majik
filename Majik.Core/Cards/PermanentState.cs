@@ -7,17 +7,19 @@ namespace Majik.Core.Cards;
 /// and not to the card: the permanent part of the card's
 /// <see cref="ObjectState"/>, replaced with it on every zone change, so a member
 /// added here is reset without being listed anywhere. The one that left the
-/// battlefield is kept as the permanent's last known information (<see cref="Permanent.LastKnown"/>, CR 603.10a,
+/// battlefield is kept in that object's <see cref="ObjectSnapshot"/> (CR 603.10a,
 /// 608.2h): "dies" and "leaves the battlefield" abilities, and effects that ask
 /// about the object that left, read it there.
 /// </summary>
 public sealed class PermanentState
 {
-    internal PermanentState(Permanent owner)
+    /// <param name="owner">The permanent whose state this is; null for the empty
+    /// state of an object that was never one.</param>
+    internal PermanentState(Permanent? owner)
     {
         // CR 613 — counter mutations gate layered effects; invalidate the
         // memoization cache whenever the bag changes.
-        Counters.OnMutated = () => owner.ActiveEffects?.BumpGeneration();
+        Counters.OnMutated = () => owner?.ActiveEffects?.BumpGeneration();
     }
 
     /// <summary>CR 122 — the counters on it.</summary>
@@ -88,14 +90,32 @@ public sealed class PermanentState
     /// <summary>A copy for a simulated game. The attachment links are re-made
     /// against the copied cards (<see cref="Permanent.RelinkReferences"/>);
     /// imprinted cards are not carried.</summary>
-    internal PermanentState CopyFor(Permanent owner)
+    internal PermanentState CopyFor(Permanent? owner)
     {
         var copy = (PermanentState)MemberwiseClone();
         copy.Counters = Counters.Copy();
-        copy.Counters.OnMutated = () => owner.ActiveEffects?.BumpGeneration();
+        copy.Counters.OnMutated = () => owner?.ActiveEffects?.BumpGeneration();
         copy.AttachedTo = null;
         copy.AttachmentList = new();
         copy.ImprintedList = new();
         return copy;
+    }
+
+    /// <summary>Point this copy's links at the copied cards for what
+    /// <paramref name="source"/> was linked to.</summary>
+    internal void RelinkFrom(PermanentState source, IReadOnlyDictionary<Guid, ICard> cards)
+    {
+        AttachedTo = source.AttachedTo is { } host && cards.TryGetValue(host.InstanceId, out var copied)
+            ? (Permanent)copied
+            : null;
+        foreach (var attached in source.AttachmentList)
+        {
+            if (cards.TryGetValue(attached.InstanceId, out var card)) AttachmentList.Add((Permanent)card);
+        }
+
+        foreach (var imprinted in source.ImprintedList)
+        {
+            if (cards.TryGetValue(imprinted.InstanceId, out var card)) ImprintedList.Add(card);
+        }
     }
 }

@@ -139,7 +139,8 @@ public static class HugsGrislyGuardianFactory
     {
         var etbEffect = Effect.WithContext(
             $"{CardName}: exile top X library cards; play them until end of your next turn",
-            rc => ResolveEtb(card, owner, ResolvingGame.EventBus(rc, eventBus)));
+            rc => ResolveEtb(
+                card, rc.SourceView(card).Cast.PendingCastX ?? 0, owner, ResolvingGame.EventBus(rc, eventBus)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -153,14 +154,13 @@ public static class HugsGrislyGuardianFactory
         triggers?.RegisterTriggeredAbility(etbTrigger);
     }
 
-    private static void ResolveEtb(Creature card, Player owner, IEventBus? eventBus)
+    private static void ResolveEtb(Creature card, int x, Player owner, IEventBus? eventBus)
     {
         var controller = card.Controller ?? owner;
 
         // X = the value paid for {X} in Hugs's own mana cost, snapshotted at
         // cast time on PendingCastX (Hydroid Krasis seam). Null/0 when not cast
         // via the X-prompt path → exile nothing (clean no-op).
-        var x = card.CurrentOrLastKnownCast.PendingCastX ?? 0;
         if (x <= 0) return;
 
         // "exile the top X cards of your library" — CR 701.20.

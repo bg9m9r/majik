@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Cards;
 
@@ -53,7 +54,7 @@ public class ObjectStateClassificationTests
     /// and the trackers reset by Permanent.OnBecameNewObject.</summary>
     private static readonly string[] PerObject =
     [
-        "Card._object", "Card._lastKnownCast", "Permanent.LastKnown",
+        "Card._object", "Permanent._hasBeenOnTheBattlefield",
         "Permanent.SagaState", "Permanent.ClassState", "Permanent.BattleState",
     ];
 
@@ -154,9 +155,14 @@ public class ObjectStateClassificationTests
 
     private static Creature Bear() => new("Grizzly Bears", "{1}{G}", 2, 2);
 
+    // A player in no game, for a card that needs an owner or a field that holds one.
+    private static Player APlayer(string name) => new(name);
+
     private static Creature OnTheBattlefield()
     {
         var bear = Bear();
+        // Its owner keeps the last known information of what it was.
+        bear.ChangeOwner(APlayer("Owner"));
         bear.SetZone(ZoneType.Hand);
         bear.SetZone(ZoneType.Battlefield);
         return bear;
@@ -185,14 +191,14 @@ public class ObjectStateClassificationTests
         host.Attachments.Should().BeEmpty("the former host no longer lists it");
         worn.AttachedTo.Should().BeNull();
 
-        var gone = bear.LastKnown!;
+        var gone = bear.AsItLeft()!;
         Values(gone).Where(kv => !SetAsItLeaves.Contains(kv.Key))
             .Should().BeEquivalentTo(had.Where(kv => !SetAsItLeaves.Contains(kv.Key)));
         gone.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(2);
         gone.AttachedTo.Should().BeSameAs(host);
         gone.Attachments.Should().Equal(worn);
         gone.ImprintedCards.Should().ContainSingle();
-        bear.CurrentOrLastKnown.Should().BeSameAs(gone);
+        ObjectViews.Of(bear, null).Status.Should().BeSameAs(gone);
     }
 
     [Fact]
@@ -204,8 +210,8 @@ public class ObjectStateClassificationTests
         bear.SetZone(ZoneType.Graveyard);
 
         bear.Power.Should().Be(2, "the card in the graveyard has its printed power");
-        bear.CurrentOrLastKnownPower.Should().Be(4, "CR 603.10a / 608.2h");
-        bear.CurrentOrLastKnownToughness.Should().Be(4);
+        ObjectViews.Of(bear, null).Power.Should().Be(4, "CR 603.10a / 608.2h");
+        ObjectViews.Of(bear, null).Toughness.Should().Be(4);
     }
 
     [Theory]
@@ -278,8 +284,8 @@ public class ObjectStateClassificationTests
                 : type == typeof(int) ? 3
                 : type == typeof(Guid) ? Guid.NewGuid()
                 : type == typeof(ManaCost) ? ManaCost.Parse("{1}")
-                : type == typeof(Player) ? new Player("Alice")
-                : type == typeof(Player[]) ? new[] { new Player("Alice") }
+                : type == typeof(Player) ? APlayer("Alice")
+                : type == typeof(Player[]) ? new[] { APlayer("Alice") }
                 : type == typeof(SpellFace) ? new SpellFace("Face", ManaCost.Parse("{R}"), [CardType.Instant], [])
                 : type == typeof(CastPermissions) ? new CastPermissions { RuntimeExileCastCost = ManaCost.Parse("{1}") }
                 : type == typeof(IReadOnlyList<ManaColor>) ? new[] { ManaColor.Red }
@@ -374,7 +380,7 @@ public class ObjectStateClassificationTests
     [Fact]
     public void AReversedCast_GivesBackTheExiledObject()
     {
-        var alice = new Player("Alice");
+        var alice = APlayer("Alice");
         var bear = Bear();
         bear.SetOwner(alice);
         alice.Zones.Exile.AddCard(bear);
@@ -396,7 +402,7 @@ public class ObjectStateClassificationTests
         bear.RuntimeExileCastAllowedCaster.Should().BeSameAs(alice);
         bear.PendingCastX.Should().BeNull();
         bear.WasKicked.Should().BeFalse();
-        bear.CurrentOrLastKnownCast.WasKicked.Should().BeFalse("the attempt never happened");
+        ObjectViews.Of(bear, null).Cast.WasKicked.Should().BeFalse("the attempt never happened");
     }
 
     [Fact]

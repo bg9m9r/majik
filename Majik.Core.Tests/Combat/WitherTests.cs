@@ -13,6 +13,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.Combat;
@@ -121,7 +122,7 @@ public class WitherTests
 
         await RunCombat(attacker, blocker);
 
-        blocker.LastKnown!.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(1);
+        blocker.AsItLeft()!.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(1);
         blocker.Zone.Should().Be(ZoneType.Graveyard, "deathtouch marks any nonzero damage as lethal (CR 702.2b)");
     }
 

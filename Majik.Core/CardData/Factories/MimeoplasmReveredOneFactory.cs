@@ -249,13 +249,13 @@ public static class MimeoplasmReveredOneFactory
         Creature card, Player owner,
         ReplacementBus? replacements, IEventBus? eventBus, ResolutionContext ctx)
     {
-        if (card.Zone != ZoneType.Battlefield) return;
+        if (card.Zone != ZoneType.Battlefield || ctx.SourceHasLeft(card)) return;
 
         var controller = card.Controller ?? owner;
 
         // Cast-time X (CR 614.1c reads the value chosen as the spell was cast).
         // Snapshot then clear so a non-cast re-entry doesn't reuse a stale X.
-        var x = card.CurrentOrLastKnownCast.PendingCastX ?? 0;
+        var x = ctx.SourceView(card).Cast.PendingCastX ?? 0;
         card.ClearPendingCastX();
 
         var chosen = await ChooseCreatureCardsToExileAsync(ctx, controller, x)
