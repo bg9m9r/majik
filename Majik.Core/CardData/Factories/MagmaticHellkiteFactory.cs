@@ -227,7 +227,7 @@ public static class MagmaticHellkiteFactory
             if (pick is Permanent perm)
             {
                 // CR 122.1c — with one stun counter on it.
-                perm.Counters.Add(CounterType.Stun, StunCountersPlaced);
+                CountersService.Add(perm, CounterType.Stun, StunCountersPlaced);
             }
         }
 

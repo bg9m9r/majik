@@ -66,7 +66,7 @@ public static class FinalityCounterReplacement
     /// <see cref="Register"/> call on the same bus is a silent no-op so
     /// factories can call it eagerly without coordination.
     /// </summary>
-    private static readonly object _tag = new();
+    private static readonly object _tag = "Finality counter";
 
     /// <summary>
     /// Register the finality-counter die-replacement on

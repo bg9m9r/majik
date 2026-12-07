@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 
@@ -216,7 +217,7 @@ public static class SuncleanserFactory
         if (chosen[0][0] is not Permanent target) return;
 
         // (1) Wipe existing counters (CR 122).
-        target.Counters.Clear();
+        CountersService.RemoveAll(target);
 
         // (2) Lock — register a CR 614 replacement that zeroes every future
         // placement on this creature while Suncleanser is on the battlefield.

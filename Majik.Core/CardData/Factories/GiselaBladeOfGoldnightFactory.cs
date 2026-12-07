@@ -131,7 +131,7 @@ public static class GiselaBladeOfGoldnightFactory
             replacements.Register<DamageIntent>(new DamageDoubleReplacement(
                 intent =>
                     card.Zone == ZoneType.Battlefield
-                    && AngrathsMaraudersFactory.TargetIsOpponentOrTheirPermanent(intent, card.Controller)));
+                    && AngrathsMaraudersFactory.TargetIsOpponentOrTheirPermanent(intent, card.Controller), source: card));
 
             // --------------------------------------------------------------
             // Halving: "If a source would deal damage to you or a permanent
@@ -141,7 +141,7 @@ public static class GiselaBladeOfGoldnightFactory
             replacements.Register<DamageIntent>(new DamageHalveRoundedUpReplacement(
                 intent =>
                     card.Zone == ZoneType.Battlefield
-                    && TargetIsControllerOrTheirPermanent(intent, card.Controller)));
+                    && TargetIsControllerOrTheirPermanent(intent, card.Controller), source: card));
         }
 
         return card;

@@ -156,7 +156,7 @@ public static class SwordOfTruthAndJusticeFactory
                 var equipped = card.CurrentOrLastKnown.AttachedTo;
                 if (equipped is { Zone: ZoneType.Battlefield })
                 {
-                    equipped.Counters.Add(CounterType.PlusOnePlusOne, 1);
+                    CountersService.Add(equipped, CounterType.PlusOnePlusOne, 1);
                 }
 
                 // 2) "You may proliferate." (CR 701.34): choosing nothing is

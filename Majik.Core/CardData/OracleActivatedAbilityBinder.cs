@@ -1754,7 +1754,7 @@ public static class OracleActivatedAbilityBinder
                 // own counter collection. No effects-service dependency: a +1/+1
                 // counter is a persistent characteristic-defining object on the
                 // permanent, not an until-end-of-turn registration.
-                creatureBearer.Counters.Add(
+                CountersService.Add(creatureBearer,
                     Counters.CounterType.PlusOnePlusOne, count);
             });
 
@@ -1804,7 +1804,7 @@ public static class OracleActivatedAbilityBinder
                 // CR 122.1 / 613.1f — place the counter(s) directly on the CHOSEN
                 // target creature's OWN counter collection. The bearer is
                 // untouched; only the chosen creature is grown.
-                chosen.Counters.Add(Counters.CounterType.PlusOnePlusOne, count);
+                CountersService.Add(chosen, Counters.CounterType.PlusOnePlusOne, count);
             });
 
         ability = new ActivatedAbility(

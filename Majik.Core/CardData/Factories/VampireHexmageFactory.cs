@@ -6,6 +6,7 @@ using Majik.Core.Costs;
 using Majik.Core.Counters;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -157,7 +158,7 @@ public static class VampireHexmageFactory
 
                 foreach (var type in present)
                 {
-                    permanent.Counters.Remove(type, permanent.Counters.Count(type));
+                    CountersService.Remove(permanent, type, permanent.Counters.Count(type));
                 }
             });
 

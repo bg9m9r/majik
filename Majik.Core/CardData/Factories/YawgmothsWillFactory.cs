@@ -156,8 +156,10 @@ public static class YawgmothsWillFactory
 /// step sweep drops it at the end of the turn Yawgmoth's Will resolved.
 /// </summary>
 public sealed class YawgmothsWillGraveToExileReplacement
-    : IReplacementEffect<ZoneMoveIntent>, IEndOfTurnExpirable
+    : IReplacementEffect<ZoneMoveIntent>, IEndOfTurnExpirable, IReplacementSource
 {
+    string? IReplacementSource.SourceName => "Yawgmoth's Will";
+
     private readonly Player _controller;
 
     public YawgmothsWillGraveToExileReplacement(Player controller)

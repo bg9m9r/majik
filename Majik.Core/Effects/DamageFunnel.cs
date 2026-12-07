@@ -43,7 +43,8 @@ public static class DamageFunnel
         ReplacementBus? bus = null,
         bool alreadyFiltered = false,
         IEventBus? events = null,
-        bool spell = false)
+        bool spell = false,
+        bool firstStrike = false)
     {
         ArgumentNullException.ThrowIfNull(target);
         if (amount <= 0) return 0;
@@ -90,13 +91,14 @@ public static class DamageFunnel
         // CR 120.3 — one damage event per funnel call, published here, so a
         // "deals damage" / "is dealt damage" trigger does not depend on which
         // code dealt the damage.
-        if (dealt > 0) Publish(source, target, dealt, combat, spell, events);
+        if (dealt > 0) Publish(source, target, dealt, combat, spell, events, firstStrike);
         return dealt;
     }
 
     /// <summary>The <see cref="DamageDealtEvent"/> for damage the funnel dealt
     /// (a <see cref="CombatDamageDealtEvent"/> for combat damage).</summary>
-    private static void Publish(object? source, object target, int dealt, bool combat, bool spell, IEventBus? events)
+    private static void Publish(
+        object? source, object target, int dealt, bool combat, bool spell, IEventBus? events, bool firstStrike)
     {
         var targetPlayer = target as Player;
         var targetCard = target as ICard;
@@ -112,8 +114,8 @@ public static class DamageFunnel
         // The bus dispatches on the published type: publish the concrete one.
         if (combat && source is Permanent attacker)
             events.Publish(targetPlayer is not null
-                ? new CombatDamageDealtEvent(attacker, targetPlayer, dealt)
-                : new CombatDamageDealtEvent(attacker, targetCard, dealt));
+                ? new CombatDamageDealtEvent(attacker, targetPlayer, dealt, firstStrike)
+                : new CombatDamageDealtEvent(attacker, targetCard, dealt, firstStrike));
         else
             events.Publish(new DamageDealtEvent(sourceCard, sourcePlayer, targetCard, targetPlayer, dealt,
                 spell || IsSpell(sourceCard) ? DamageType.Spell : DamageType.Ability));

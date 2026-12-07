@@ -9,6 +9,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -50,7 +51,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <see cref="BuildDefinition"/> returns a no-X <see cref="SpellDefinition"/>
 ///   with one 1..1 "target creature" request (CR 115.1 / CR 700.6) whose
 ///   single effect closure puts one +1/+1 counter on the chosen creature
-///   (CR 122 — <see cref="Fx.PlaceCounter"/>).
+///   (CR 122 — <see cref="Majik.Core.Services.CountersService.Add"/>).
 /// - CR 608.2b — an illegal-on-resolution target (no longer a creature on the
 ///   battlefield) is a clean no-op.
 ///
@@ -68,7 +69,7 @@ namespace Majik.Core.CardData.Factories;
 ///   two-factory architecture (this factory mirrors its JSON-identity +
 ///   MdfcState shape).
 /// - <see cref="TurntimberSymbiosisFactory"/> — same
-///   <see cref="Fx.PlaceCounter"/> +1/+1-counter primitive.
+///   <see cref="Majik.Core.Services.CountersService.Add"/> +1/+1-counter primitive.
 /// </summary>
 [CardName("Vastwood Fortification")]
 public static class VastwoodFortificationFactory
@@ -168,7 +169,7 @@ public static class VastwoodFortificationFactory
         // CR 608.2b — the target must still be a creature on the battlefield.
         if (live is Permanent creature && creature.IsEffectivelyCreature() && creature.Zone == ZoneType.Battlefield)
         {
-            Fx.PlaceCounter(creature, CounterType.PlusOnePlusOne, 1);
+            CountersService.Add(creature, CounterType.PlusOnePlusOne, 1);
         }
     }
 

@@ -3134,7 +3134,7 @@ public static class CardDefRuntime
                     && creature.Zone == ZoneType.Battlefield)
                 {
                     replacementsInPlay.Register(
-                        new PreventNextNDamageToCreatureShield(creature, amount));
+                        new PreventNextNDamageToCreatureShield(creature, amount, card));
                 }
                 return ValueTask.CompletedTask;
             });

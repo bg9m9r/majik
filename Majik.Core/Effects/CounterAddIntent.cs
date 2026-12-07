@@ -32,6 +32,18 @@ public sealed record CounterAddIntent(
     /// <inheritdoc />
     public CounterAddIntent WithAmount(int amount) => this with { Amount = amount };
 
+    Player? IReplaceableEvent.AffectedPlayer => TargetController ?? Target.Owner;
+
+    string IReplaceableEvent.Outcome => Describe(Amount);
+
+    string IReplaceableEvent.CancelledOutcome => Describe(0);
+
+    int IReplaceableEvent.Preference => CounterWording.Preference(Type, Amount);
+
+    private string Describe(int amount) => IsEntering
+        ? $"{Target.Name} enters with {CounterWording.Counted(amount, Type)}"
+        : $"{CounterWording.Counted(amount, Type)} {(amount == 1 ? "is" : "are")} put on {Target.Name}";
+
     /// <summary>CR 614.16 — an effect puts these counters: a resolving spell
     /// or ability, or another replacement effect (what a permanent enters
     /// with). False for a cost and for the result of damage (CR 120.3d), which
@@ -64,5 +76,10 @@ public sealed record CounterAddIntent(
 /// </summary>
 public interface IReplacementSource
 {
-    ICard Source { get; }
+    /// <summary>The card the replacement comes from, when it has one.</summary>
+    ICard? Source => null;
+
+    /// <summary>What a player choosing among replacements reads for it
+    /// (CR 616.1).</summary>
+    string? SourceName => Source?.Name;
 }

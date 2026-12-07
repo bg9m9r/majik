@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Costs;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -151,7 +152,7 @@ public static class SplashLasherFactory
                 // stun counter is honoured by the untap-step replacement
                 // (CR 122.1g).
                 Fx.Tap(target, card.Controller ?? owner);
-                target.Counters.Add(CounterType.Stun, StunCountersPlaced);
+                CountersService.Add(target, CounterType.Stun, StunCountersPlaced);
             });
 
         etbTrigger = new TriggeredAbility(

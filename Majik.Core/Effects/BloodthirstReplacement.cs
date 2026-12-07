@@ -20,8 +20,10 @@ namespace Majik.Core.Effects;
 /// same turn that hit an opponent satisfies it regardless of intervening
 /// life-gain (damage already happened; the per-turn flag latches).</para>
 /// </summary>
-public sealed class BloodthirstReplacement : IReplacementEffect<ZoneMoveIntent>
+public sealed class BloodthirstReplacement : IReplacementEffect<ZoneMoveIntent>, IReplacementSource
 {
+    Majik.Core.Cards.ICard? IReplacementSource.Source => _card;
+
     private readonly ICard _card;
     private readonly int _amount;
     private readonly Func<IReadOnlyList<Player>> _opponents;

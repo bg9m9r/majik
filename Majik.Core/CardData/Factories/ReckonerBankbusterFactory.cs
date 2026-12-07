@@ -130,7 +130,7 @@ public static class ReckonerBankbusterFactory
             () =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
-                card.Counters.Add(CounterType.Charge, 1);
+                CountersService.Add(card, CounterType.Charge, 1);
             });
 
         var attackTrigger = new TriggeredAbility(

@@ -186,7 +186,7 @@ public static class LegionWarbossFactory
                 if (!target.HasType(CardType.Creature)) return;
                 if (target.GetEffectivePower() >= card.CurrentOrLastKnownPower) return; // strict "lesser power"
 
-                target.Counters.Add(CounterType.PlusOnePlusOne, 1);
+                CountersService.Add(target, CounterType.PlusOnePlusOne, 1);
             });
 
         mentorTrigger = new TriggeredAbility(

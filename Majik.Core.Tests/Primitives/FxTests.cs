@@ -498,7 +498,7 @@ public class FxTests
     public void PlaceCounter_AddsCounters()
     {
         var bear = new Creature("Bear", "{1}{G}", 2, 2);
-        Fx.PlaceCounter(bear, CounterType.PlusOnePlusOne, 3);
+        Majik.Core.Services.CountersService.Add(bear, CounterType.PlusOnePlusOne, 3);
         bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3);
     }
 
@@ -515,8 +515,8 @@ public class FxTests
     public void PlaceCounter_NegativeAmount_IsNoOp()
     {
         var bear = new Creature("Bear", "{1}{G}", 2, 2);
-        Fx.PlaceCounter(bear, CounterType.PlusOnePlusOne, -2);
-        Fx.PlaceCounter(bear, CounterType.PlusOnePlusOne, 0);
+        Majik.Core.Services.CountersService.Add(bear, CounterType.PlusOnePlusOne, -2);
+        Majik.Core.Services.CountersService.Add(bear, CounterType.PlusOnePlusOne, 0);
         bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
     }
 

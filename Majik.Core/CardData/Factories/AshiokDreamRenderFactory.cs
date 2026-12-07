@@ -168,8 +168,10 @@ public static class AshiokDreamRenderFactory
 /// this turn." EOT-expirable per CR 514.2.
 /// </summary>
 public sealed class GraveyardToExileReplacement
-    : IReplacementEffect<ZoneMoveIntent>, IEndOfTurnExpirable
+    : IReplacementEffect<ZoneMoveIntent>, IEndOfTurnExpirable, IReplacementSource
 {
+    string? IReplacementSource.SourceName => "Ashiok, Dream Render";
+
     public bool OneShot => false;
     public object? Tag => this;
     public bool ExpiresAtEndOfTurn => true;

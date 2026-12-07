@@ -10,6 +10,7 @@ using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 
@@ -274,7 +275,7 @@ public static class IntiSeneschalOfTheSunFactory
 
                         // CR 122.1 — put a +1/+1 counter. Buffs P/T through
                         // layer 7c when the target has a layers service bound.
-                        target.Counters.Add(CounterType.PlusOnePlusOne);
+                        CountersService.Add(target, CounterType.PlusOnePlusOne);
 
                         // CR 702.19 / 514.2 — gains trample until end of turn.
                         var layers = target.ActiveEffects ?? effects;

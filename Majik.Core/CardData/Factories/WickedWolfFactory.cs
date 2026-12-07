@@ -7,6 +7,7 @@ using Majik.Core.Counters;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -176,7 +177,7 @@ public static class WickedWolfFactory
             () =>
             {
                 // CR 122.1 — put a +1/+1 counter on Wicked Wolf.
-                card.Counters.Add(CounterType.PlusOnePlusOne);
+                CountersService.Add(card, CounterType.PlusOnePlusOne);
 
                 // CR 702.12 / CR 613.1f Layer 6 — gains indestructible until
                 // end of turn (cleanup expiry, CR 514.2). Registered on the

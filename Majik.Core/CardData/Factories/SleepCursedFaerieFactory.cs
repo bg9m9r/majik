@@ -7,6 +7,7 @@ using Majik.Core.Counters;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -125,7 +126,7 @@ public static class SleepCursedFaerieFactory
 
         if (card.Counters.Count(CounterType.Stun) > 0)
         {
-            card.Counters.Remove(CounterType.Stun, 1);
+            CountersService.Remove(card, CounterType.Stun, 1);
             return;
         }
 

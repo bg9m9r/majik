@@ -7,6 +7,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -185,7 +186,7 @@ public static class PhoenixChickFactory
             card.SetController(controller);
 
             // CR 614 — "with a +1/+1 counter on it." Placed as it enters.
-            card.Counters.Add(CounterType.PlusOnePlusOne, 1);
+            CountersService.Add(card, CounterType.PlusOnePlusOne, 1);
         }).ConfigureAwait(false);
     }
 }

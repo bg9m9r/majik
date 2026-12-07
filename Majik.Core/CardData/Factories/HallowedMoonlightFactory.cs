@@ -140,8 +140,10 @@ public static class HallowedMoonlightFactory
 /// <see cref="Majik.Core.Game.SpellCastFlow"/> (CR 113.5 / CR 400.7).
 /// </summary>
 public sealed class ExileNonCastCreatureUntilEndOfTurnReplacement
-    : IReplacementEffect<ZoneMoveIntent>, IEndOfTurnExpirable
+    : IReplacementEffect<ZoneMoveIntent>, IEndOfTurnExpirable, IReplacementSource
 {
+    string? IReplacementSource.SourceName => "Hallowed Moonlight";
+
     public bool OneShot => false;
     public object? Tag => this;
     public bool ExpiresAtEndOfTurn => true;

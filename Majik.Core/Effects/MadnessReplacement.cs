@@ -22,8 +22,10 @@ namespace Majik.Core.Effects;
 /// each Madness card carries its own replacement. <c>OneShot = false</c> — the
 /// card can be discarded again after returning to hand on a later turn.</para>
 /// </summary>
-public sealed class MadnessReplacement : IReplacementEffect<ZoneMoveIntent>
+public sealed class MadnessReplacement : IReplacementEffect<ZoneMoveIntent>, IReplacementSource
 {
+    Majik.Core.Cards.ICard? IReplacementSource.Source => _card;
+
     private readonly ICard _card;
 
     public MadnessReplacement(ICard card)

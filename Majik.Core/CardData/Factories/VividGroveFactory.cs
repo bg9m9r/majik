@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Counters;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -159,6 +160,6 @@ public static class VividGroveFactory
     private static void RemoveOneChargeCounter(Land land)
     {
         if (land.Counters.Count(CounterType.Charge) <= 0) return;
-        land.Counters.Remove(CounterType.Charge, 1);
+        CountersService.Remove(land, CounterType.Charge, 1);
     }
 }

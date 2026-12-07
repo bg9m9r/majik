@@ -9,6 +9,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -328,7 +329,7 @@ public static class KaitoBaneOfNightmaresFactory
 
                     // CR 701.20a (tap) + CR 122.1c (stun counters).
                     Fx.Tap(target, kaito.Controller ?? owner);
-                    target.Counters.Add(CounterType.Stun, StunCountersPlaced);
+                    CountersService.Add(target, CounterType.Stun, StunCountersPlaced);
                     return default;
                 }),
             },

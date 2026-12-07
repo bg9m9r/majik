@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Counters;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -103,7 +104,7 @@ public static class SazhsChocoboFactory
         // ----------------------------------------------------------------
         var counterEffect = new Effect(
             $"{CardName}: landfall — put a +1/+1 counter on this creature",
-            () => card.Counters.Add(CounterType.PlusOnePlusOne, 1));
+            () => CountersService.Add(card, CounterType.PlusOnePlusOne, 1));
 
         var landfallTrigger = new TriggeredAbility(
             source: card,

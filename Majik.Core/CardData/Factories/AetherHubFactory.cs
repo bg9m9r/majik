@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Counters;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -112,7 +113,7 @@ public static class AetherHubFactory
             {
                 var controller = land.Controller ?? owner;
                 controller.GainEnergy(1);
-                land.Counters.Add(CounterType.Energy);
+                CountersService.Add(land, CounterType.Energy);
             });
 
         var etbTrigger = new TriggeredAbility(

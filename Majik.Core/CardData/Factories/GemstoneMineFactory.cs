@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Counters;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -125,7 +126,7 @@ public static class GemstoneMineFactory
     private static void PayRemoveMiningCounterAndMaybeSacrifice(Land land, Player owner)
     {
         // Remove one mining counter (the printed activation cost).
-        land.Counters.Remove(CounterType.Mining, 1);
+        CountersService.Remove(land, CounterType.Mining, 1);
 
         // "If there are no mining counters on this land, sacrifice it."
         if (land.Counters.Count(CounterType.Mining) > 0) return;

@@ -247,8 +247,15 @@ public sealed class ValgavothState
 /// counter — Valgavoth simply tracks the exiled card for its play-from-exile
 /// grant.
 /// </summary>
-public sealed class ValgavothExileReplacement : IReplacementEffect<ZoneMoveIntent>
+public sealed class ValgavothExileReplacement : IReplacementEffect<ZoneMoveIntent>, IReplacementSource
 {
+    Majik.Core.Cards.ICard? IReplacementSource.Source => _valgavoth;
+
+    public ZoneMoveIntent? Preview(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
+        intent with { ToZone = ZoneType.Exile };
+
+    public string? Instead(ZoneMoveIntent intent) => $"exiled with {_valgavoth.Name}";
+
     private readonly Card _valgavoth;
     private readonly ValgavothState _state;
 

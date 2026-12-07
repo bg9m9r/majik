@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -224,6 +225,6 @@ public static class LightOfHopeFactory
             if (target.Zone != ZoneType.Battlefield) return;
 
             // CR 122 — place a +1/+1 counter (same path as Heliod, Sun-Crowned).
-            target.Counters.Add(CounterType.PlusOnePlusOne, 1);
+            CountersService.Add(target, CounterType.PlusOnePlusOne, 1);
         });
 }

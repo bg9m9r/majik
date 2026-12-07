@@ -5,6 +5,7 @@ using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Counters;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Counters;
 
@@ -63,7 +64,7 @@ public sealed class SupportTemplate : ISpellTemplate
                         var resolved = resolver(raw);
                         if (resolved is Permanent perm)
                         {
-                            perm.Counters.Add(CounterType.PlusOnePlusOne, 1);
+                            CountersService.Add(perm, CounterType.PlusOnePlusOne, 1);
                         }
                     }
                 }) };

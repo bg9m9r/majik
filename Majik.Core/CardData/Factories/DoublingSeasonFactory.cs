@@ -81,7 +81,7 @@ public static class DoublingSeasonFactory
             // Token half — CR 111.10 / "creates twice that many".
             replacements.Register<TokenCreationIntent>(new TokenDoublerReplacement(
                 intent => card.Zone == ZoneType.Battlefield
-                          && ReferenceEquals(intent.Controller, card.Controller ?? owner)));
+                          && ReferenceEquals(intent.Controller, card.Controller ?? owner), source: card));
 
             // Counter half — CR 121.2 / "puts twice that many of those
             // counters on that permanent instead". Gated on the target's

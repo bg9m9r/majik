@@ -68,7 +68,7 @@ namespace Majik.Core.CardData.Factories;
 ///       <item>If that creature's mana value is 3 or less (CR 202.3 — the
 ///         printed mana value; X = 0 off the stack per CR 202.3b), it
 ///         enters with three additional +1/+1 counters (CR 122 —
-///         <see cref="Fx.PlaceCounter"/>). "Enters with" counters are
+///         <see cref="Majik.Core.Services.CountersService.Add"/>). "Enters with" counters are
 ///         applied as the permanent enters here at resolution.</item>
 ///       <item>Bottoms the rest in a random order
 ///         (<see cref="GameRandom.Shuffle"/> from
@@ -241,7 +241,7 @@ public static class TurntimberSymbiosisFactory
             var mv = ManaCost.Parse(pick.ManaCost ?? string.Empty).TotalValue;
             if (mv <= CounterThresholdManaValue && pick is Permanent permanent)
             {
-                Fx.PlaceCounter(permanent, CounterType.PlusOnePlusOne, AdditionalCounters);
+                CountersService.Add(permanent, CounterType.PlusOnePlusOne, AdditionalCounters);
             }
         }
 

@@ -8,6 +8,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -177,7 +178,7 @@ public static class UnstoppableSlasherFactory
 
                 // CR 122.1d — two stun counters on the returned permanent.
                 // (Honoured by Fx.Untap.)
-                card.Counters.Add(CounterType.Stun, StunCountersOnReturn);
+                CountersService.Add(card, CounterType.Stun, StunCountersOnReturn);
 
                 // Permanent ETB bookkeeping (new object on the battlefield).
                 card.MarkEnteredBattlefield();

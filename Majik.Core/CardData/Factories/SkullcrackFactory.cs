@@ -148,8 +148,13 @@ public static class SkullcrackFactory
     /// (CR 514.2).
     /// </summary>
     public sealed class SkullcrackLifeGainBlocker
-        : IReplacementEffect<LifeGainIntent>, IEndOfTurnExpirable
+        : IReplacementEffect<LifeGainIntent>, IEndOfTurnExpirable, IReplacementSource
     {
+        string? IReplacementSource.SourceName => "Skullcrack";
+
+        /// <summary>"Players can't gain life" (CR 614.17).</summary>
+        public bool IsProhibition => true;
+
         public bool OneShot => false;
         public object? Tag => this;
         public bool ExpiresAtEndOfTurn => true;

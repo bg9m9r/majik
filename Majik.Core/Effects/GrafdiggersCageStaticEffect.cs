@@ -115,7 +115,9 @@ public sealed class GrafdiggersCageStaticEffect
             // source zone.
             replace: static (intent, _) => null,
             oneShot: false,
-            tag: null);
+            tag: null,
+            prohibition: true, // "can't enter the battlefield" (CR 614.17)
+            source: _source);
     }
 
     /// <summary>Whether the static effects are currently registered.</summary>

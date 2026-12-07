@@ -29,8 +29,10 @@ namespace Majik.Core.Effects;
 /// CR 107.3m, 702.44a).
 /// </para>
 /// </summary>
-public sealed class EntersWithCountersReplacement : IReplacementEffect<ZoneMoveIntent>
+public sealed class EntersWithCountersReplacement : IReplacementEffect<ZoneMoveIntent>, IReplacementSource
 {
+    Majik.Core.Cards.ICard? IReplacementSource.Source => _card;
+
     private readonly ICard _card;
     private readonly Func<ZoneMoveIntent, CounterType> _type;
     private readonly Func<ZoneMoveIntent, int> _amount;

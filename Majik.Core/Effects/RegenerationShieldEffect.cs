@@ -13,8 +13,14 @@ namespace Majik.Core.Effects;
 /// target gate (Eiganjo, Seat of the Empire's channel) stops treating it as a
 /// legal "attacking or blocking creature".
 /// </summary>
-public sealed class RegenerationShieldEffect : IReplacementEffect<DestroyIntent>
+public sealed class RegenerationShieldEffect : IReplacementEffect<DestroyIntent>, IReplacementSource
 {
+    Majik.Core.Cards.ICard? IReplacementSource.Source => _target;
+
+    public DestroyIntent? Preview(DestroyIntent intent, IReadOnlyList<object> history) => null;
+
+    public string? Instead(DestroyIntent intent) => "it is regenerated";
+
     private readonly Permanent _target;
 
     public RegenerationShieldEffect(Permanent target)

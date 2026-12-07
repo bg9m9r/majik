@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -157,7 +158,7 @@ public static class UndyingMaliceFactory
                 Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(source, owner, Majik.Core.Services.ZoneServiceRegistry.Get(owner));
 
                 // One +1/+1 counter (the granted ability's text).
-                source.Counters.Add(CounterType.PlusOnePlusOne, 1);
+                CountersService.Add(source, CounterType.PlusOnePlusOne, 1);
 
                 // ETB bookkeeping (re-stamp entry timestamp for the legend rule).
                 source.MarkEnteredBattlefield();

@@ -6,6 +6,7 @@ using Majik.Core.Counters;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -238,7 +239,7 @@ public static class KutzilsFlankerFactory
     {
         var n = ctx.Game?.TurnState?.CreaturesDiedByController(controller) ?? 0;
         if (n <= 0) return;
-        card.Counters.Add(CounterType.PlusOnePlusOne, n);
+        CountersService.Add(card, CounterType.PlusOnePlusOne, n);
     }
 
     /// <summary>

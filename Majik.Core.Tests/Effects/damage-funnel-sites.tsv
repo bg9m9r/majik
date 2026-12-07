@@ -4,5 +4,3 @@ life-as-damage	CardData/Factories/GibberingDescentFactory.cs	1
 life-as-damage	CardData/Factories/PainfulQuandaryFactory.cs	1
 life-as-damage	CardData/Factories/SmallpoxFactory.cs	1
 life-as-damage	CardData/SpellTemplates/Templates/Damage/DamageSpellFactory.cs	1
-life-as-damage	Combat/CombatDamageAssigner.cs	1
-mark	Combat/CombatDamageAssigner.cs	2

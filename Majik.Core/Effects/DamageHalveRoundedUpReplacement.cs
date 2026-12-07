@@ -29,8 +29,11 @@ namespace Majik.Core.Effects;
 /// registration. CR 616 ordering (player-choice when multiple
 /// replacements apply) is deferred — registration order wins.
 /// </summary>
-public sealed class DamageHalveRoundedUpReplacement : IDamagePrevention
+public sealed class DamageHalveRoundedUpReplacement : IDamagePrevention, IReplacementSource
 {
+    /// <inheritdoc />
+    public Majik.Core.Cards.ICard? Source { get; }
+
     private readonly Func<DamageIntent, bool> _predicate;
 
     /// <summary>
@@ -39,8 +42,9 @@ public sealed class DamageHalveRoundedUpReplacement : IDamagePrevention
     /// source / target / controller gates — the bus-side guard only
     /// short-circuits on <c>Amount &lt;= 0</c>.
     /// </summary>
-    public DamageHalveRoundedUpReplacement(Func<DamageIntent, bool> predicate)
+    public DamageHalveRoundedUpReplacement(Func<DamageIntent, bool> predicate, Majik.Core.Cards.ICard? source = null)
     {
+        Source = source;
         _predicate = predicate ?? throw new ArgumentNullException(nameof(predicate));
     }
 

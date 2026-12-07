@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -47,7 +48,7 @@ namespace Majik.Core.CardData.Factories;
 ///   the graveyard, CR 603.6d "looks back"). X is read off the dying card's
 ///   <see cref="Card.Counters"/> bag at resolution time (last-known-information,
 ///   CR 608.2g — the counters persist on the card object until the next cleanup
-///   step per CR 514.2). Counters are placed via <see cref="Fx.PlaceCounter"/>.
+///   step per CR 514.2). Counters are placed via <see cref="Majik.Core.Services.CountersService.Add"/>.
 ///
 /// ## Targeting
 /// Single MANDATORY target creature the controller controls (MinTargets = 1,
@@ -141,7 +142,7 @@ public static class ServantOfTheScaleFactory
                 var x = (card.LastKnown?.Counters ?? card.Counters).Count(CounterType.PlusOnePlusOne);
                 if (x <= 0) return;
 
-                Fx.PlaceCounter(target, CounterType.PlusOnePlusOne, x);
+                CountersService.Add(target, CounterType.PlusOnePlusOne, x);
             });
 
         var controller = owner;

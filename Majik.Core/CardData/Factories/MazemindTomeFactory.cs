@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -106,7 +107,7 @@ public static class MazemindTomeFactory
         // ----------------------------------------------------------------
         var scryEffect = new Effect(
             "Mazemind Tome: put a page counter (Scry 1)",
-            () => tome.Counters.Add(CounterType.Page));
+            () => CountersService.Add(tome, CounterType.Page, byEffect: false)); // printed as a cost (CR 614.16)
 
         var scryAbility = new ActivatedAbility(
             source: tome,
@@ -123,7 +124,7 @@ public static class MazemindTomeFactory
             "Mazemind Tome: put a page counter, draw a card",
             () =>
             {
-                tome.Counters.Add(CounterType.Page);
+                CountersService.Add(tome, CounterType.Page, byEffect: false); // printed as a cost (CR 614.16)
 
                 var controller = tome.Controller ?? owner;
                 var top = controller.Zones.Library.GetCards().FirstOrDefault();

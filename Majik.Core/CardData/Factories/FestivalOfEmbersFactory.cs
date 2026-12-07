@@ -325,8 +325,10 @@ public sealed class FestivalOfEmbersGraveyardCastGate : IGraveyardCastGate
 /// owner only). NOT EOT-expirable — the static stays live as long as Festival is
 /// on the battlefield (CR 614.6).
 /// </summary>
-public sealed class FestivalOfEmbersGraveToExileReplacement : IReplacementEffect<ZoneMoveIntent>
+public sealed class FestivalOfEmbersGraveToExileReplacement : IReplacementEffect<ZoneMoveIntent>, IReplacementSource
 {
+    Majik.Core.Cards.ICard? IReplacementSource.Source => _source;
+
     private readonly Card _source;
 
     public FestivalOfEmbersGraveToExileReplacement(Card source)

@@ -5,6 +5,7 @@ using Majik.Core.Counters;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Keywords;
@@ -110,7 +111,7 @@ public static class EarthbendAction
 
         // Step 2 — put N +1/+1 counters on it (CR 701.59b). With base P/T 0/0
         // and N counters, the Layer-7c postlude surfaces N/N (CR 613.3).
-        land.Counters.Add(CounterType.PlusOnePlusOne, n);
+        CountersService.Add(land, CounterType.PlusOnePlusOne, n);
 
         // Step 3 — delayed triggered ability: "When [land] dies or is exiled,
         // return it to the battlefield tapped under its owner's control."

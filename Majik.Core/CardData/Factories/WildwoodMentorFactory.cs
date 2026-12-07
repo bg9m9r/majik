@@ -11,6 +11,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -135,7 +136,7 @@ public static class WildwoodMentorFactory
                 // CR 608.2 — re-check Wildwood Mentor is still on the
                 // battlefield at resolution; otherwise nothing happens.
                 if (card.Zone != ZoneType.Battlefield) return;
-                card.Counters.Add(CounterType.PlusOnePlusOne, 1);
+                CountersService.Add(card, CounterType.PlusOnePlusOne, 1);
             });
 
         var counterTrigger = new TriggeredAbility(

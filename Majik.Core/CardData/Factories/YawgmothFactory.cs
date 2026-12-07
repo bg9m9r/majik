@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -48,7 +49,7 @@ namespace Majik.Core.CardData.Factories;
 ///   (CR 115.1b — an optional <see cref="TargetRequest"/> with MinTargets 0 /
 ///   MaxTargets 1; the controller may decline), then the controller draws a
 ///   card (CR 120.1). The counter half reads <see cref="ActivatedAbility.ChosenTargets"/>
-///   and stamps one -1/-1 counter (CR 122) via <see cref="Fx.PlaceCounter"/>;
+///   and stamps one -1/-1 counter (CR 122) via <see cref="Majik.Core.Services.CountersService.Add"/>;
 ///   the draw happens whether or not a target was chosen.
 ///
 /// ## Wiring overloads
@@ -186,7 +187,7 @@ public static class YawgmothFactory
                 // creature (Yawgmoth's or an opponent's) is a legal target.
                 // Subsequent SBAs (CR 704.5q — toughness 0 → graveyard) are the
                 // engine's responsibility once the counter lands.
-                Fx.PlaceCounter(target, CounterType.MinusOneMinusOne, 1);
+                CountersService.Add(target, CounterType.MinusOneMinusOne, 1);
                 return ValueTask.CompletedTask;
             });
 

@@ -8,6 +8,7 @@ using Majik.Core.Effects;
 using Majik.Core.Mana;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Spells;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -44,7 +45,7 @@ namespace Majik.Core.CardData.Factories;
 ///   * the controller draws a card (CR 120) via <see cref="Fx.DrawCards"/>;
 ///   * the controller gains 1 life (CR 119.3) via <see cref="Fx.GainLife"/>;
 ///   * a +1/+1 counter is placed on Helga (CR 122 / CR 121.2) via
-///     <see cref="Fx.PlaceCounter"/>, routed through the replacement bus so
+///     <see cref="Majik.Core.Services.CountersService.Add"/>, routed through the replacement bus so
 ///     counter-doublers apply (CR 614.1c).
 /// Helga's own cast does NOT self-trigger: her SpellCastEvent fires while she is
 /// a creature spell on the stack, but her mana value is 3 (&lt; 4) so the
@@ -181,9 +182,9 @@ public static class HelgaSkittishSeerFactory
                 Fx.GainLife(controller, 1);
 
                 // CR 122 / CR 121.2 — put a +1/+1 counter on Helga. Routed
-                // through Fx.PlaceCounter so the replacement bus (Hardened
+                // through CountersService.Add so the replacement bus (Hardened
                 // Scales / Doubling Season) can adjust the amount (CR 614.1c).
-                Fx.PlaceCounter(card, CounterType.PlusOnePlusOne, 1);
+                CountersService.Add(card, CounterType.PlusOnePlusOne, 1);
             });
 
         var trigger = new TriggeredAbility(

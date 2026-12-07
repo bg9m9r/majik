@@ -8,6 +8,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -67,7 +68,7 @@ namespace Majik.Core.CardData.Factories;
 ///       stub; v1 sacrifices self rather than letting the controller choose
 ///       an arbitrary other Desert).</item>
 ///     <item>Puts two -1/-1 counters (CR 122) on the chosen creature via
-///       <see cref="Fx.PlaceCounter"/>. Subsequent SBAs (CR 704.5q — a
+///       <see cref="Majik.Core.Services.CountersService.Add"/>. Subsequent SBAs (CR 704.5q — a
 ///       creature with toughness 0 or less is put into its owner's graveyard;
 ///       CR 704.5g — lethal damage) are the engine's responsibility once the
 ///       counters land.</item>
@@ -166,7 +167,7 @@ public static class IfnirDeadlandsFactory
                 if (ReferenceEquals(target.Controller, controller)) return;
 
                 // CR 122 — put two -1/-1 counters on the target creature.
-                Fx.PlaceCounter(target, CounterType.MinusOneMinusOne, CounterCount);
+                CountersService.Add(target, CounterType.MinusOneMinusOne, CounterCount);
             });
 
         sacAbility = new ActivatedAbility(

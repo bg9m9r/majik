@@ -103,7 +103,7 @@ public static class AngrathsMaraudersFactory
                 intent =>
                     card.Zone == ZoneType.Battlefield
                     && SourceControlledBy(intent, card.Controller)
-                    && TargetIsOpponentOrTheirPermanent(intent, card.Controller)));
+                    && TargetIsOpponentOrTheirPermanent(intent, card.Controller), source: card));
         }
 
         return card;

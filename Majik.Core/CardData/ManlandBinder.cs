@@ -7,6 +7,7 @@ using Majik.Core.CardData.Factories;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 using static Majik.Core.CardData.SpellTemplates.SpellTemplateHelpers;
 
@@ -839,7 +840,7 @@ public static class ManlandBinder
                 // controller (land.Controller may be unset pre-game).
                 var you = land.Controller ?? controller;
                 if (!ReferenceEquals(target.Controller, you)) return;
-                target.Counters.Add(Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
+                CountersService.Add(target, Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
             });
 
         trigger = new TriggeredAbility(
@@ -1255,7 +1256,7 @@ public static class ManlandBinder
                     () =>
                     {
                         if (land.Zone != ZoneType.Battlefield) return;
-                        land.Counters.Add(Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
+                        CountersService.Add(land, Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
                     });
                 var trigger = new TriggeredAbility(
                     source: land,
