@@ -5,6 +5,7 @@ using Majik.Core.Api.Tests.DeckCardBehaviour;
 using Majik.Core.Cards;
 using Majik.Core.Counters;
 using Majik.Core.Domain.DomainEvents;
+using Majik.Core.Events;
 using Majik.Core.Zones;
 using Xunit;
 
@@ -189,6 +190,83 @@ public sealed class TapUntapFunnelInAGameTests
         t.Problems.Should().BeEmpty();
         bears.IsTapped.Should().BeTrue();
         mystic.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1, "Solitary Sanctuary saw you tap it");
+    }
+
+    /// <summary>CR 110.5b, 603.6a: Path to Exile's land enters tapped. It was
+    /// added straight to the battlefield and tapped, so nothing saw it
+    /// enter.</summary>
+    [Fact]
+    public async Task PathToExilesLand_EntersThroughTheZoneService()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Path to Exile"], Battlefield: ["Plains"]),
+            new Seat(Battlefield: ["Grizzly Bears", "Amulet of Vigor"], Library: ["Forest"]));
+        var path = t.In(t.Alice, ZoneType.Hand, "Path to Exile");
+        var forest = (Permanent)t.In(t.Bob, ZoneType.Library, "Forest");
+        t.PreferTargets.Add(t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears").InstanceId);
+        t.PreferTargets.Add(forest.InstanceId);
+        var entered = 0;
+        t.Facade.EventBus.Subscribe<CardMovedEvent>(e =>
+        {
+            if (ReferenceEquals(e.Card, forest) && e.ToZone == ZoneType.Battlefield) entered++;
+        });
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(path)));
+
+        t.Problems.Should().BeEmpty();
+        forest.Zone.Should().Be(ZoneType.Battlefield);
+        entered.Should().Be(1);
+        forest.IsTapped.Should().BeFalse("Amulet of Vigor saw it enter tapped");
+    }
+
+    /// <summary>CR 614.1a, 110.5b: every token a doubler adds to "create tapped
+    /// tokens" enters tapped.</summary>
+    [Fact]
+    public async Task DoubledTappedTokens_AllEnterTapped()
+    {
+        var t = LiveTable.Create(
+            new Seat(
+                Hand: ["From Under the Floorboards"],
+                Battlefield: ["Parallel Lives", "Swamp", "Swamp", "Swamp", "Swamp", "Swamp"]),
+            new Seat());
+        var spell = t.In(t.Alice, ZoneType.Hand, "From Under the Floorboards");
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(spell)));
+
+        t.Problems.Should().BeEmpty();
+        var zombies = t.Alice.Zones.Battlefield.GetCards().OfType<Creature>().ToList();
+        zombies.Should().HaveCount(6);
+        zombies.Should().OnlyContain(z => z.IsTapped);
+    }
+
+    /// <summary>CR 110.5d, 608.2h: "Tap it" does nothing to a Wicked Wolf that
+    /// has left the battlefield; a card in a graveyard is never tapped.</summary>
+    [Fact]
+    public async Task WickedWolf_DeadBeforeItsAbilityResolves_IsNotTapped()
+    {
+        var t = LiveTable.Create(
+            new Seat(Battlefield: ["Wicked Wolf", "Gingerbrute"]),
+            new Seat(Hand: ["Lightning Bolt"], Battlefield: ["Mountain"]));
+        var wolf = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Wicked Wolf");
+        var bolt = t.In(t.Bob, ZoneType.Hand, "Lightning Bolt");
+        t.PreferTargets.Add(wolf.InstanceId);
+        var taps = new List<ICard>();
+        t.Facade.EventBus.Subscribe<PermanentTappedEvent>(e => taps.Add(e.Permanent));
+        var bolted = false;
+
+        await t.RunAsync(
+            t.InMain(() => Activate(wolf)),
+            _ =>
+            {
+                if (bolted || t.StackCount == 0) return null;
+                bolted = true;
+                return LiveTable.Cast(bolt);
+            });
+
+        t.Problems.Should().BeEmpty();
+        wolf.Zone.Should().Be(ZoneType.Graveyard);
+        wolf.IsTapped.Should().BeFalse();
+        taps.Should().NotContain(wolf);
     }
 
     /// <summary>CR 106.12, 502.3, 701.26: a land tapped for mana becomes
