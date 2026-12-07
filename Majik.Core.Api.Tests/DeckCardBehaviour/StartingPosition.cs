@@ -64,6 +64,8 @@ internal static class StartingPosition
         if (to == ZoneType.Battlefield && card is Permanent permanent)
         {
             permanent.MarkEnteredBattlefield();
+            // It starts with its printed loyalty (CR 306.5b), as one put there before the game.
+            Majik.Core.Services.EntryCounters.PlaceOnSetUpBoard(permanent);
             // A permanent that arrives during a game joins its layers as the zone places it (CR 613,
             // Zone.JoinTheGamesLayers); a starting position is placed before the game's scope exists.
             permanent.ActiveEffects ??= facade.ContinuousEffects;

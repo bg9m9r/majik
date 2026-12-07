@@ -1,3 +1,4 @@
+using Majik.Core.Counters;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
@@ -155,6 +156,8 @@ public sealed class EntersAsCopyReplacement : IReplacementEffect<ZoneMoveIntent>
 
         // ---- Generalized characteristics path -----------------------------
         if (_card is not Permanent target) return intent;
+        // CR 400.7 — a loyalty body from an earlier copy is not this object's.
+        if (target.MdfcState is null) target.SetTransientLoyalty(null);
 
         var source = PickPermanentSource(controller);
         if (source == null) return intent;  // no candidate → enters as printed.
@@ -200,18 +203,18 @@ public sealed class EntersAsCopyReplacement : IReplacementEffect<ZoneMoveIntent>
         {
             extraPlusOne += 1;
         }
-        // CR 706.9b — "an additional loyalty counter if it's a planeswalker".
-        // The source qualifies whether it is a real Planeswalker (HasType) OR an
-        // EFFECTIVE planeswalker — a creature-front DFC flipped to its
-        // planeswalker back (CR 712.4). For the effective-PW source the copy's
-        // loyalty lives on the Option-B transient surface that RegisterCopy
-        // stamped above, so the extra counter rides through AddTransientLoyalty;
-        // for a real-PW entering instance it adds to its own field via AddLoyalty.
+        // CR 707.2 / 306.5b — loyalty is a copiable value: a copy of a
+        // planeswalker enters with that many loyalty counters. (A copy of a
+        // flipped planeswalker back got its body from RegisterCopy above.)
+        if (source is Planeswalker walker) target.SetTransientLoyalty(walker.StartingLoyalty);
+
+        // CR 707.9 — "an additional loyalty counter if it's a planeswalker"
+        // (a real one, or a DFC flipped to its planeswalker back, CR 712.4):
+        // one more counter it enters with.
         if (_options.LoyaltyCounterIfCopiedPlaneswalker
             && (source.HasType(CardType.Planeswalker) || source.IsEffectivePlaneswalker()))
         {
-            if (target is Planeswalker pw) pw.AddLoyalty(1);
-            else target.AddTransientLoyalty(1);
+            intent = intent.WithExtraCounter(CounterType.Loyalty, 1);
         }
 
         return intent with

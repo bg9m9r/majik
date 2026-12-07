@@ -1,4 +1,5 @@
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
@@ -161,6 +162,21 @@ public static class SolemnityFactory
     }
 }
 
+/// <summary>The permanents Solemnity names: "Counters can't be put on
+/// artifacts, creatures, enchantments, or lands." A planeswalker that is none
+/// of these keeps its loyalty counters (CR 306.5b).</summary>
+internal static class SolemnityNamed
+{
+    public static bool Covers(Permanent permanent)
+    {
+        // CR 613.1d — current types on the battlefield; printed as it enters.
+        IEnumerable<CardType> types = permanent is { Zone: ZoneType.Battlefield, ActiveEffects: { } fx }
+            ? fx.Compute(permanent).Types
+            : permanent.CardTypes;
+        return types.Any(t => t is CardType.Artifact or CardType.Creature or CardType.Enchantment or CardType.Land);
+    }
+}
+
 /// <summary>
 /// CR 614 replacement: while Solemnity is on the battlefield, every
 /// <see cref="CounterAddIntent"/> routed through
@@ -199,7 +215,7 @@ public sealed class SolemnityCounterAddReplacement : IReplacementEffect<CounterA
         if (_source.Zone != ZoneType.Battlefield) return false;
         // Already-zeroed intents — nothing to silence.
         if (intent.Amount <= 0) return false;
-        return true;
+        return SolemnityNamed.Covers(intent.Target);
     }
 
     public CounterAddIntent? Replace(CounterAddIntent intent, IReadOnlyList<object> history) =>
@@ -241,7 +257,7 @@ public sealed class SolemnityEntersWithCountersReplacement : IReplacementEffect<
         if (_source.Zone != ZoneType.Battlefield) return false;
         if (intent.ToZone != ZoneType.Battlefield) return false;
         if (intent.PlusOneCountersOnEnter <= 0) return false;
-        return true;
+        return intent.Card is Permanent entering && SolemnityNamed.Covers(entering);
     }
 
     public ZoneMoveIntent? Replace(ZoneMoveIntent intent, IReadOnlyList<object> history) =>

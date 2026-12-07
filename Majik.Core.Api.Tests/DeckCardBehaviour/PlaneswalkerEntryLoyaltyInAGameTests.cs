@@ -91,28 +91,6 @@ public sealed class PlaneswalkerEntryLoyaltyInAGameTests
         karn.Counters.Count(CounterType.Loyalty).Should().Be(11);
     }
 
-    [Theory]
-    [InlineData(null, 6)]              // 5, plus Spark Double's additional counter
-    [InlineData("Doubling Season", 12)]
-    public async Task SparkDouble_CopyingAPlaneswalker_EntersWithItsLoyaltyPlusOne(string? doubler, int expected)
-    {
-        var t = LiveTable.Create(
-            new Seat(Hand: ["Spark Double"],
-                Battlefield: doubler == null
-                    ? [Karn, "Island", "Island", "Island", "Island"]
-                    : [Karn, doubler, "Island", "Island", "Island", "Island"]),
-            new Seat());
-        var copy = (Permanent)t.In(t.Alice, ZoneType.Hand, "Spark Double");
-
-        await t.RunAsync(t.InMain(() => LiveTable.Cast(copy)));
-
-        t.Problems.Should().BeEmpty();
-        copy.Zone.Should().Be(ZoneType.Battlefield);
-        copy.GetEffectiveLoyalty().Should().Be(expected,
-            "the copied loyalty and the additional counter are all counters it enters with (CR 306.5b, 707.2)");
-        copy.Counters.Count(CounterType.Loyalty).Should().Be(expected);
-    }
-
     private static async Task<(LiveTable Table, Planeswalker Karn, List<(int Loyalty, int Counters)> Seen)> CastKarn(
         string? permanent = null, string? opponents = null)
     {

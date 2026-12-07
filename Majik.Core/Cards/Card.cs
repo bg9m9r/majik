@@ -423,6 +423,9 @@ public class Card : ICard
                 // A card's first placement (a new card, or a test setting
                 // up a board) is not a zone change from an earlier object.
                 if (ZoneChangeCount > 1) entering.ResetOnEnterBattlefield(previousZone);
+                // Put there outside a zone-service move (a board built by
+                // hand, no game): it still has its printed loyalty (CR 306.5b).
+                if (_commitDepth == 0) Services.EntryCounters.PlaceOnSetUpBoard(entering);
             }
             // CR 613 — a permanent's battlefield presence is an input to the
             // layer system: lords/anthems/CDAs scoped to "permanents you
