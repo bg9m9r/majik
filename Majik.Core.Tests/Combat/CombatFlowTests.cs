@@ -39,7 +39,7 @@ public class CombatFlowTests
         await flow.RunCombatAsync(
             attacker: _alice, defender: _bob,
             attackerAgent: aliceAgent, defenderAgent: new DeterministicBotAgent(),
-            attackers: Array.Empty<Creature>(), blockers: Array.Empty<Creature>(),
+            attackers: Array.Empty<Creature>(),
             ctx: NewContext());
 
         _bob.LifeTotal.Should().Be(20);
@@ -60,7 +60,7 @@ public class CombatFlowTests
         await flow.RunCombatAsync(
             attacker: _alice, defender: _bob,
             attackerAgent: aliceAgent, defenderAgent: bobAgent,
-            attackers: new[] { bear }, blockers: Array.Empty<Creature>(),
+            attackers: new[] { bear },
             ctx: NewContext());
 
         _bob.LifeTotal.Should().Be(18);
@@ -86,7 +86,7 @@ public class CombatFlowTests
         await flow.RunCombatAsync(
             attacker: _alice, defender: _bob,
             attackerAgent: aliceAgent, defenderAgent: bobAgent,
-            attackers: new[] { atk }, blockers: new[] { blk },
+            attackers: new[] { atk },
             ctx: NewContext());
 
         // Both 2/2 → both take 2 damage → both die via SBA → graveyard.
@@ -122,7 +122,7 @@ public class CombatFlowTests
         await flow.RunCombatAsync(
             attacker: _alice, defender: _bob,
             attackerAgent: aliceAgent, defenderAgent: bobAgent,
-            attackers: new[] { bear }, blockers: Array.Empty<Creature>(),
+            attackers: new[] { bear },
             ctx: NewContext());
 
         captured.Should().NotBeEmpty("CombatFlow pushed the player-damage intent through the bus");
@@ -157,7 +157,7 @@ public class CombatFlowTests
 
         await flow.RunCombatFromBlocksAsync(
             _alice, _bob, bobAgent,
-            attackPlan, new[] { blk }, NewContext());
+            attackPlan, NewContext());
 
         attacksFired.Should().Be(0, "the declaration half already ran live");
         _bob.LifeTotal.Should().BeLessThan(20, "the damage half ran (no-block agent)");
@@ -190,7 +190,7 @@ public class CombatFlowTests
         await flow.RunCombatAsync(
             attacker: _alice, defender: _bob,
             attackerAgent: aliceAgent, defenderAgent: bobAgent,
-            attackers: new[] { crusher }, blockers: Array.Empty<Creature>(),
+            attackers: new[] { crusher },
             ctx: NewContext());
 
         attacksFired.Should().Be(1, "the must-attack creature was forced into combat");
@@ -223,7 +223,7 @@ public class CombatFlowTests
         await flow.RunCombatAsync(
             attacker: _alice, defender: _bob,
             attackerAgent: aliceAgent, defenderAgent: bobAgent,
-            attackers: new[] { crusher }, blockers: Array.Empty<Creature>(),
+            attackers: new[] { crusher },
             ctx: NewContext());
 
         attacksFired.Should().Be(1, "the already-declared must-attack creature attacks exactly once");
@@ -256,7 +256,7 @@ public class CombatFlowTests
         await flow.RunCombatAsync(
             attacker: _alice, defender: _bob,
             attackerAgent: aliceAgent, defenderAgent: bobAgent,
-            attackers: Array.Empty<Creature>(), blockers: Array.Empty<Creature>(),
+            attackers: Array.Empty<Creature>(),
             ctx: NewContext());
 
         attacksFired.Should().Be(0, "a must-attack creature that can't attack is not forced");
@@ -288,7 +288,7 @@ public class CombatFlowTests
         await flow.RunCombatAsync(
             attacker: _alice, defender: _bob,
             attackerAgent: aliceAgent, defenderAgent: bobAgent,
-            attackers: new[] { token }, blockers: Array.Empty<Creature>(),
+            attackers: new[] { token },
             ctx: NewContext());
 
         attacksFired.Should().Be(1, "the 'attacks this combat if able' token was forced into combat");

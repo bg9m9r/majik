@@ -118,7 +118,7 @@ public class AnimatedLandAsAttackerTests
             1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
 
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
-            new Permanent[] { land }, Array.Empty<Permanent>(), ctx);
+            new Permanent[] { land }, ctx);
 
         _bob.LifeTotal.Should().Be(16, "4 power animated land dealt 4 to Bob");
     }
@@ -145,7 +145,7 @@ public class AnimatedLandAsAttackerTests
             1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
 
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
-            new Permanent[] { land }, Array.Empty<Permanent>(), ctx);
+            new Permanent[] { land }, ctx);
 
         sawAttacker.Should().BeSameAs(land,
             "the per-attacker CR 508.1f event must name the animated land itself");
@@ -180,7 +180,7 @@ public class AnimatedLandAsAttackerTests
             1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
 
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
-            new Permanent[] { land }, new Permanent[] { blocker }, ctx);
+            new Permanent[] { land }, ctx);
 
         // The 5/5 blocker dealt 5 to the 4/4 land — lethal. It dies as a
         // creature via the lifted Permanent-level lethal-damage SBA (CR 704.5f).
@@ -211,7 +211,7 @@ public class AnimatedLandAsAttackerTests
             1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
 
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
-            new Permanent[] { bear }, Array.Empty<Permanent>(), ctx);
+            new Permanent[] { bear }, ctx);
 
         _bob.LifeTotal.Should().Be(18, "ordinary creature combat unchanged");
         bear.IsTapped.Should().BeTrue("attacked without vigilance");

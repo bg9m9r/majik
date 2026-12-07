@@ -597,35 +597,22 @@ public sealed class TurnDriver
     {
         // SetTurnState/SetPhase field writes WITHOUT their event publications:
         // the live game already emitted PhaseStateChangedEvent(Combat) and the
-        // BeginningOfCombat/DeclareAttackers StepStartedEvents before the clone.
+        // StepStartedEvents up to declare blockers (CR 509.1) before the clone.
         _currentTurnState = PhaseStateType.Combat;
-        _currentPhase = StepStateType.DeclareAttackers;
+        _currentPhase = StepStateType.DeclareBlockers;
 
         var plan = combatResume.Rebind(_players);
         if (plan is null) return; // no attacker survived the clone — combat fizzles
-
-        var eligibleBlockers = defender.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
-            .Where(c => !c.IsTapped && !CannotBlock(c))
-            .ToList();
 
         var ctx = new GameContext(
             activePlayer, _players, activePlayer, _currentTurnNumber, _currentPhase, _stack) { RefusesUnimplementedCards = true };
 
         await _combatFlow.RunCombatFromBlocksAsync(
-            activePlayer, defender, _agents[defender], plan, eligibleBlockers, ctx, ct,
-            // CR 509.4 — same in-step priority machinery RunCombat supplies;
-            // only the DeclareBlockers transition (a real, not-yet-happened
-            // step on this resume) actually changes the phase here.
-            grantStepPriority: (step, roundCt) =>
-            {
-                if (_currentPhase != step)
-                {
-                    SetPhase(step);
-                }
-                return PriorityRound(activePlayer, roundCt);
-            },
-            attackerAgent: _agents[activePlayer]);
+            activePlayer, defender, _agents[defender], plan, ctx, ct,
+            // CR 509.4 — same in-step priority machinery RunCombat supplies.
+            grantStepPriority: (_, roundCt) => PriorityRound(activePlayer, roundCt),
+            attackerAgent: _agents[activePlayer],
+            enterStep: EnterStep);
 
         if (GameIsOver()) return;
 
@@ -728,6 +715,16 @@ public sealed class TurnDriver
         if (_activePlayerForStepEvents != null)
         {
             _eventBus?.Publish(new Majik.Core.Events.StepStartedEvent(phase, _activePlayerForStepEvents));
+        }
+    }
+
+    /// <summary>Enter a step combat reaches, unless already in it (SetPhase
+    /// re-emits StepStartedEvent).</summary>
+    private void EnterStep(StepStateType step)
+    {
+        if (_currentPhase != step)
+        {
+            SetPhase(step);
         }
     }
 
@@ -1947,11 +1944,6 @@ public sealed class TurnDriver
             // Orim's Chant).
             .Where(c => !Majik.Core.Combat.CombatDeclarationRules.ForbiddenToAttack(c, _continuousEffects))
             .ToList();
-        var eligibleBlockers = defender.Zones.Battlefield.GetCards()
-            .OfType<Permanent>()
-            .Where(c => c.IsEffectivelyCreature() && !c.IsTapped && !CannotBlock(c))
-            .ToList();
-
         // UX fast-path: if the active player has zero eligible attackers,
         // skip the DeclareAttackers prompt and the per-attacker plumbing
         // entirely. Full Control opts back into prompting (the human asked
@@ -1978,7 +1970,7 @@ public sealed class TurnDriver
         await _combatFlow.RunCombatAsync(
             attacker, defender,
             _agents[attacker], _agents[defender],
-            eligibleAttackers, eligibleBlockers, ctx, ct,
+            eligibleAttackers, ctx, ct,
             // CR 508.4 / 509.4 — grant priority WITHIN the declare-attackers and
             // declare-blockers steps. CombatFlow invokes this after attackers
             // (then blockers) are declared and their "attacks"/"blocks" triggers
@@ -1988,30 +1980,14 @@ public sealed class TurnDriver
             // lets both players respond — BEFORE combat moves on. Without this,
             // attack/block triggers (Goblin Guide and every "whenever ~ attacks/
             // blocks/becomes blocked" ability) only resolved after combat damage.
-            grantStepPriority: (step, roundCt) =>
-            {
-                // Advance to the proper combat step (DeclareAttackers is already
-                // current from the caller; DeclareBlockers is a real transition)
-                // so step-aware triggers + clients see the correct step before
-                // this step's priority round. SetPhase re-emits StepStartedEvent,
-                // so only fire it on an ACTUAL step change to avoid double-firing
-                // "at the beginning of declare attackers" triggers.
-                if (_currentPhase != step)
-                {
-                    SetPhase(step);
-                }
-                return PriorityRound(attacker, roundCt);
-            });
+            grantStepPriority: (_, roundCt) => PriorityRound(attacker, roundCt),
+            // CR 509.1 — the declare blockers step begins before blockers are
+            // declared.
+            enterStep: EnterStep);
 
         // Priority round after combat damage (CR 510.4 — players get priority).
         await PriorityRound(attacker, ct);
     }
-
-    /// <summary>CR 509.1a — a creature under a "can't block" restriction this
-    /// turn (Falter, "creatures without flying can't block this turn") is
-    /// not offered as a blocker.</summary>
-    private bool CannotBlock(Permanent permanent) =>
-        _continuousEffects?.HasRestriction(permanent, Majik.Core.Effects.CombatRestriction.CannotBlock) == true;
 
     /// <summary>
     /// CR 514 — the cleanup step. Its turn-based actions (CR 514.1 discard to

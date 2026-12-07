@@ -49,7 +49,7 @@ public class CommanderDamageInCombatTests
             1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
 
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
-            new[] { cmdr }, System.Array.Empty<Creature>(), ctx);
+            new[] { cmdr }, ctx);
 
         _bob.Commander.CommanderDamageTaken[cmdr].Should().Be(5);
         _bob.LifeTotal.Should().Be(35);
@@ -78,7 +78,7 @@ public class CommanderDamageInCombatTests
             1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
 
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
-            new[] { cmdr }, System.Array.Empty<Creature>(), ctx);
+            new[] { cmdr }, ctx);
 
         _bob.HasLost.Should().BeTrue();
     }

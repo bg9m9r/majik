@@ -173,6 +173,18 @@ public sealed class GameContext
         };
     }
 
+    /// <summary>The same view of the game once <paramref name="step"/> has begun.</summary>
+    public GameContext AtStep(StepStateType step)
+    {
+        if (CurrentPhase == step) return this;
+        return new GameContext(Self, AllPlayers, ActivePlayer, TurnNumber, step, Stack, LandPlayAvailable, TurnState)
+        {
+            SpellDefinitions = SpellDefinitions,
+            CastWithoutPayingManaCost = CastWithoutPayingManaCost,
+            RefusesUnimplementedCards = RefusesUnimplementedCards,
+        };
+    }
+
     public GameContext(
         Player self,
         IReadOnlyList<Player> allPlayers,

@@ -132,7 +132,7 @@ public class AttackEffectivePlaneswalkerTests
             1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
 
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
-            new[] { bear }, Array.Empty<Creature>(), ctx);
+            new[] { bear }, ctx);
 
         dfc.GetEffectiveLoyalty().Should().Be(2); // 4 - 2
         _bob.LifeTotal.Should().Be(20);
@@ -163,7 +163,7 @@ public class AttackEffectivePlaneswalkerTests
             1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
 
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
-            new[] { giant }, Array.Empty<Creature>(), ctx);
+            new[] { giant }, ctx);
 
         dfc.Zone.Should().Be(ZoneType.Graveyard);
         dfc.GetEffectiveLoyalty().Should().BeNull("CR 712.8a: in the graveyard it is its creature front face");
@@ -195,7 +195,7 @@ public class AttackEffectivePlaneswalkerTests
             1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
 
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
-            new[] { bear }, Array.Empty<Creature>(), ctx);
+            new[] { bear }, ctx);
 
         pw.Loyalty.Should().Be(2);
         pw.GetEffectiveLoyalty().Should().Be(2);
