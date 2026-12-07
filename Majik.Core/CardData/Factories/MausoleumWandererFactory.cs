@@ -281,7 +281,7 @@ public static class MausoleumWandererFactory
 
         // CR 202.3b — capture X = the source's power BEFORE the sac fires so
         // any prior Spirit-ETB pumps still apply.
-        int x = subject is Creature creature ? creature.GetPower() : 0;
+        int x = subject is Creature creature ? creature.CurrentOrLastKnownPower : 0;
 
         SacrificeSelf(subject, owner, eventBus);
 

@@ -65,7 +65,8 @@ public static class BlitzFactory
                 ?? throw new InvalidOperationException("Blitz source must have a controller or owner"),
             condition: Triggers.OnDies(source),
             effects: new[] { diesEffect },
-            interveningIf: () => source.BlitzWasPaid,
+            // CR 603.10a — the permanent that died had its blitz cost paid.
+            interveningIf: () => source.LastKnown?.BlitzWasPaid ?? source.BlitzWasPaid,
             // Battlefield + Graveyard: zone is stamped to Graveyard before the
             // CardMovedEvent fires, so the trigger must be active in both zones.
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard }) { KeywordName = "Blitz" };

@@ -2624,7 +2624,7 @@ public static class OracleActivatedAbilityBinder
                 // CR 608.2h — read the BEARER's power AT RESOLUTION (the
                 // re-homed source), never the exiled imprinted card's. 0 (or
                 // floored) power deals no damage.
-                var amount = bearer.GetEffectivePower();
+                var amount = bearer.CurrentOrLastKnownPower;
                 if (amount <= 0) return;
 
                 var target = ability.ChosenTargets[0][0];

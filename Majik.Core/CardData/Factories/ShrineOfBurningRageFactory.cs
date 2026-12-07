@@ -200,7 +200,7 @@ public static class ShrineOfBurningRageFactory
                 var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 // Snapshot BEFORE the sacrifice — once the Shrine is in the
                 // graveyard its Counters bag is gone (CR 121.2).
-                var damage = shrine.Counters.Count(CounterType.Charge);
+                var damage = shrine.CurrentOrLastKnown.Counters.Count(CounterType.Charge);
 
                 // Resolve the chosen target before moving the Shrine.
                 object? target = null;

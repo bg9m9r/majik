@@ -139,7 +139,7 @@ public static class TheOzolithFactory
         // resolution, after the event has passed. Stash the matched permanent
         // in a local the condition writes and the effect reads — one per card
         // instance, written-then-read within a single fire/resolve pass.
-        Permanent? leavingPermanent = null;
+        Majik.Core.Counters.CounterCollection? leavingCounters = null;
 
         var captureCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
         {
@@ -148,10 +148,11 @@ public static class TheOzolithFactory
             if (!leaving.HasType(CardType.Creature)) return false;
             // "a creature YOU control" — controller match (LKI controller).
             if (!ReferenceEquals(leaving.Controller, card.Controller ?? owner)) return false;
-            // Intervening-if (CR 603.4) — "if it had counters on it".
-            if (!leaving.Counters.HasAny) return false;
+            // Intervening-if (CR 603.4 / 603.10a) — "if it had counters on it".
+            var had = e.LastKnown?.Counters ?? leaving.LastKnown?.Counters ?? leaving.Counters;
+            if (!had.HasAny) return false;
 
-            leavingPermanent = leaving;
+            leavingCounters = had;
             return true;
         });
 
@@ -159,13 +160,15 @@ public static class TheOzolithFactory
             $"{CardName}: put the leaving creature's counters on The Ozolith",
             rc =>
             {
-                if (leavingPermanent == null) return;
-                MoveAllCounters(
-                    from: leavingPermanent,
+                if (leavingCounters == null) return;
+                // "Put those counters on The Ozolith": as many of each kind
+                // as it had (CR 608.2h). Its record is left as it was.
+                PutCounters(
+                    leavingCounters,
                     to: card,
                     replacements: ResolvingGame.Replacements(rc, replacements),
                     eventBus: ResolvingGame.EventBus(rc, eventBus));
-                leavingPermanent = null;
+                leavingCounters = null;
             });
 
         var captureTrigger = new TriggeredAbility(
@@ -256,13 +259,22 @@ public static class TheOzolithFactory
         IEventBus? eventBus)
     {
         // Snapshot before mutating (the dictionary is cleared below).
-        var snapshot = from.Counters.All
+        var counters = from.Counters;
+        if (!counters.HasAny) return;
+        PutCounters(counters, to, replacements, eventBus);
+        counters.Clear();
+    }
+
+    private static void PutCounters(
+        Majik.Core.Counters.CounterCollection counters,
+        Permanent to,
+        ReplacementBus? replacements,
+        IEventBus? eventBus)
+    {
+        var snapshot = counters.All
             .Where(kv => kv.Value > 0)
             .Select(kv => (kv.Key, kv.Value))
             .ToList();
-        if (snapshot.Count == 0) return;
-
-        from.Counters.Clear();
 
         foreach (var (type, amount) in snapshot)
         {

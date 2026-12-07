@@ -105,7 +105,7 @@ public static class ConclaveMentorFactory
             () =>
             {
                 var controller = card.Controller ?? owner;
-                var power = card.Power;     // CR 603.10a last-known-information
+                var power = card.CurrentOrLastKnownPower; // CR 603.10a
                 if (power > 0)
                 {
                     Fx.GainLife(controller, power); // CR 119.3

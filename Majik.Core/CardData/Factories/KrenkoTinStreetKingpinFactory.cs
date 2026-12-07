@@ -154,7 +154,7 @@ public static class KrenkoTinStreetKingpinFactory
                 // CR 608.2 — Step 2: "a number of ... tokens equal to
                 // Krenko's power". Read CURRENT power (post-counter), snapshot
                 // once so token-ETB side effects don't bump the count.
-                int count = card.Power;
+                int count = card.CurrentOrLastKnownPower; // CR 608.2h
                 if (count <= 0) return;
 
                 for (int i = 0; i < count; i++)

@@ -196,11 +196,14 @@ public static class AnimPakalThousandthMoonFactory
         // Pakal" FIRST, routed through the replacement bus (Hardened Scales etc.)
         // and publishing CounterAddedEvent (CR 122 / 603.6). On the first attack
         // this brings the count from 0 -> 1, so X reads 1 below.
-        CountersService.Add(card, CounterType.PlusOnePlusOne, 1, replacements, eventBus);
+        // None goes on a Pakal that has left (CR 400.7).
+        if (card.Zone == ZoneType.Battlefield || card.LastKnown is null)
+            CountersService.Add(card, CounterType.PlusOnePlusOne, 1, replacements, eventBus);
 
         // (2) "where X is the number of +1/+1 counters on Anim Pakal" — read the
-        // LIVE count AFTER the placement (CR 608.2 sequential resolution).
-        int x = card.Counters.Count(CounterType.PlusOnePlusOne);
+        // count AFTER the placement (CR 608.2 sequential resolution), or what it
+        // had as it left (CR 608.2h).
+        int x = card.CurrentOrLastKnown.Counters.Count(CounterType.PlusOnePlusOne);
         if (x <= 0) return;
 
         // CR 111.4 — 1/1 colourless Gnome artifact creature token.

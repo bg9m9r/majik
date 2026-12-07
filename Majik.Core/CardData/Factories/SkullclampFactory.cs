@@ -139,15 +139,9 @@ public static class SkullclampFactory
             {
                 if (e.FromZone != ZoneType.Battlefield) return false;
                 if (e.ToZone != ZoneType.Graveyard) return false;
-                // The equipped creature at the moment the death event
-                // fires is the one whose death is triggering the
-                // ability. ZoneService publishes CardMovedEvent AFTER
-                // it sets card.Zone = Graveyard, but the trigger
-                // matches on the moved card, not Skullclamp's
-                // AttachedTo (CR 603.10 — last-known information).
-                var equipped = card.AttachedTo;
-                if (equipped == null) return false;
-                return ReferenceEquals(e.Card, equipped);
+                // CR 603.10a — look back: was Skullclamp on the creature
+                // as it died? (It is unattached by now.)
+                return e.LeftWithAttached(card);
             }),
             effects: new IEffect[] { diesEffect },
             activeZones: new[] { ZoneType.Battlefield });

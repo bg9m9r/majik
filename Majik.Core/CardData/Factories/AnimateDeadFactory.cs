@@ -305,7 +305,7 @@ public static class AnimateDeadFactory
     /// </summary>
     private static void SacrificeAttached(Enchantment aura, ZoneService? zoneService)
     {
-        var bearer = aura.AttachedTo;
+        var bearer = aura.CurrentOrLastKnown.AttachedTo;
         if (bearer == null) return;
         if (bearer.Zone != ZoneType.Battlefield) return;
 

@@ -1618,13 +1618,11 @@ Card.HasSubtype(CardSubtype)	CardData/Factories/UnderworldCookbookFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/UnderworldCookbookFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/UnderworldCookbookFactory.cs	3
 CounterCollection.Add(CounterType, int)	CardData/Factories/UndyingMaliceFactory.cs	1
-CounterCollection.Remove(CounterType, int)	CardData/Factories/UndyingMaliceFactory.cs	1
 Permanent.Tap()	CardData/Factories/UndyingMaliceFactory.cs	1
 class test: Creature	CardData/Factories/UndyingMaliceFactory.cs	1
 class test: Creature	CardData/Factories/UnearthFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/UnsettledMarinerFactory.cs	1
 CounterCollection.Add(CounterType, int)	CardData/Factories/UnstoppableSlasherFactory.cs	1
-CounterCollection.Clear()	CardData/Factories/UnstoppableSlasherFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/UnstoppableSlasherFactory.cs	1
 class test: Creature	CardData/Factories/UnsubstantiateFactory.cs	1
 class test: Land	CardData/Factories/UrborgTombOfYawgmothFactory.cs	1
@@ -1731,7 +1729,6 @@ ICard.HasType(CardType)	CardData/Factories/WitchEnchanterFactory.cs	2
 Card.HasSubtype(CardSubtype)	CardData/Factories/WitchbaneOrbFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/WitchsCottageFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/WitchsCottageFactory.cs	1
-Creature.BaseToughness	CardData/Factories/WitchsOvenFactory.cs	1
 class test: Creature	CardData/Factories/WitchsOvenFactory.cs	2
 class test: Creature	CardData/Factories/WitchstalkerFrenzyFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/WitherbloomCharmFactory.cs	1
@@ -1904,7 +1901,6 @@ Permanent.Tap()	CardData/Vehicles/CrewAction.cs	1
 ICard.HasType(CardType)	Cards/BasicLand.cs	1
 class test: Planeswalker	Cards/Card.cs	1
 ICard.CardTypes	Cards/CharacteristicPowerToughness.cs	1
-class test: Creature	Cards/Creature.cs	1
 Card.HasSubtype(CardSubtype)	Cards/Enchantment.cs	1
 Permanent.Tap()	Cards/Land.cs	1
 class test: Creature	Cards/ManifestedCreature.cs	1
@@ -2013,10 +2009,8 @@ ICard.HasType(CardType)	Effects/ChooseCreatureTypeReplacement.cs	1
 ICard.HasType(CardType)	Effects/ContainmentPriestExileReplacementEffect.cs	1
 class test: Creature	Effects/ContinuousEffect.cs	2
 class test: Creature	Effects/ContinuousEffectsService.cs	7
-Card.CardTypes	Effects/CopyCharacteristicsEffect.cs	1
 Card.PrintedCardTypes	Effects/CopyCharacteristicsEffect.cs	1
 Card.PrintedSubtypes	Effects/CopyCharacteristicsEffect.cs	1
-Card.Subtypes	Effects/CopyCharacteristicsEffect.cs	1
 Creature.BasePower	Effects/CopyCharacteristicsEffect.cs	1
 Creature.BaseToughness	Effects/CopyCharacteristicsEffect.cs	1
 class test: Creature	Effects/CopyCharacteristicsEffect.cs	3
@@ -2033,7 +2027,6 @@ class test: Land	Effects/EffectiveManaAbilities.cs	1
 Card.HasSubtype(CardSubtype)	Effects/EmblemAnthemEffect.cs	1
 Card.HasType(CardType)	Effects/EntersAsCopyReplacement.cs	8
 class test: Creature	Effects/EntersAsCopyReplacement.cs	3
-class test: Planeswalker	Effects/EntersAsCopyReplacement.cs	1
 Card.HasType(CardType)	Effects/FinalityCounterReplacement.cs	1
 ICard.HasType(CardType)	Effects/GrafdiggersCageStaticEffect.cs	1
 ICard.HasType(CardType)	Effects/GraveyardExileReplacement.cs	2
@@ -2087,13 +2080,10 @@ Card.HasType(CardType)	Keywords/ExilePlayPermission.cs	2
 ICard.HasType(CardType)	Keywords/ExploreAction.cs	1
 Card.HasType(CardType)	Keywords/ModularFactory.cs	1
 CounterCollection.Add(CounterType, int)	Keywords/ModularFactory.cs	1
-CounterCollection.Remove(CounterType, int)	Keywords/ModularFactory.cs	1
 class test: Creature	Keywords/NinjutsuAction.cs	1
 Card.Subtypes	Keywords/OffspringAbility.cs	1
-CounterCollection.Remove(CounterType, int)	Keywords/PersistFactory.cs	1
 ICard.HasType(CardType)	Keywords/ProwessFactory.cs	1
 ICard.HasType(CardType)	Keywords/SunburstFactory.cs	1
-CounterCollection.Remove(CounterType, int)	Keywords/UndyingFactory.cs	1
 ICard.HasSubtype(CardSubtype)	Mana/ManaSpendContext.cs	1
 ICard.HasType(CardType)	Mana/ManaSpendContext.cs	1
 ICard.HasSubtype(CardSubtype)	Mana/PrintedSpendRestriction.cs	1
