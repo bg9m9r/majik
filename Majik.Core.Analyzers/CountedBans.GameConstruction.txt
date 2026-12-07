@@ -1,5 +1,6 @@
 // #4512 (structural step 4.6) — building a game outside GameBuilder.
-// Format: <documentation id>;<what to use instead>. Applies to Majik.Core,
+// Read by CountedBanAnalyzer (MJKB05), which counts a file's uses before it
+// reports (#4671). Format: <documentation id>;<what to use instead>. Applies to Majik.Core,
 // Majik.Core.Api, Majik.Bot, the test projects and Majik.TestSupport.
 // Existing uses are counted in each project's BannedApiBaseline.tsv; the places
 // that are the one way through are listed in BannedApiFunnels.tsv.

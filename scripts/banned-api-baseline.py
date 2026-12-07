@@ -25,7 +25,7 @@ PROJECTS = [
     "Majik.Core", "Majik.Core.Api", "Majik.Bot", "Majik.TestSupport",
     "Majik.Core.Tests", "Majik.Core.Api.Tests", "Majik.Bot.Tests", "Majik.Bot.Tests.Integration",
 ]
-RULES = {"RS0030", "MJKB01", "MJKB02", "MJKB03", "MJKB04"}
+RULES = {"RS0030", "MJKB01", "MJKB02", "MJKB03", "MJKB04", "MJKB05"}
 HEADER = (
     "# #4467 — existing uses of banned members: symbol<TAB>file<TAB>count. Counts only go down.\n"
     "# Regenerate with: python scripts/banned-api-baseline.py --update\n"

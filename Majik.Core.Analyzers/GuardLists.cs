@@ -12,7 +12,7 @@ namespace Majik.Core.Analyzers;
 public static class GuardLists
 {
     public const string Engine = "BannedSymbols.txt";
-    public const string Tests = "BannedSymbols.Tests.txt";
+    public const string Tests = "CountedBans.Tests.txt";
 
     internal static bool Has(AnalyzerOptions options, string list) =>
         options.AdditionalFiles.Any(f => Path.GetFileName(f.Path) == list);

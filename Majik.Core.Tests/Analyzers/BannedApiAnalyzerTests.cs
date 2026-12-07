@@ -20,6 +20,7 @@ public sealed class BannedApiAnalyzerTests
         {
             public interface ICard { }
             public class Card : ICard { public Majik.Core.Zones.ZoneType Zone { get; set; } }
+            public static class CardInternalExtensions { public static void SetZone(this ICard c, Majik.Core.Zones.ZoneType z) { } }
             public class Permanent : Card { }
             public class Creature : Permanent { }
         }
@@ -29,7 +30,7 @@ public sealed class BannedApiAnalyzerTests
         }
         namespace Majik.Core.Events
         {
-            public class EventBus { }
+            public class EventBus { public EventBus() { } public EventBus(int capacity) { } }
         }
         namespace Majik.Core.Players
         {
@@ -206,10 +207,100 @@ public sealed class BannedApiAnalyzerTests
         diagnostics.Should().HaveCount(2).And.OnlyContain(d => d.IsSuppressed);
     }
 
+    private const string Counted = """
+        // stand-in CountedBans list
+        M:Majik.Core.Events.EventBus.#ctor;Only GameBuilder constructs it
+        M:Majik.Core.Cards.CardInternalExtensions.SetZone(Majik.Core.Cards.ICard,Majik.Core.Zones.ZoneType);use TestGame.Place
+        """;
+
+    private const string CountedUsings =
+        "using System; using Majik.Core.Cards; using Majik.Core.Events; using Majik.Core.Zones; ";
+
+    private const string TwoBuses = CountedUsings + "class Zz { object A() => new EventBus(); object B() => new EventBus(); }";
+
+    [Theory]
+    [InlineData("object M() => new EventBus();", "new EventBus", 1)]
+    [InlineData("object M() => new Majik.Core.Events.EventBus();", "new EventBus", 1)]
+    [InlineData("void M() { EventBus b = new(); }", "new EventBus", 1)]
+    [InlineData("class Sub : EventBus { Sub() : base() { } }", "new EventBus", 1)]
+    [InlineData("void M(Card c) => c.SetZone(ZoneType.Hand);", "CardInternalExtensions.SetZone(ICard, ZoneType)", 1)]
+    [InlineData("void M(Card c) => CardInternalExtensions.SetZone(c, ZoneType.Hand);", "CardInternalExtensions.SetZone(ICard, ZoneType)", 1)]
+    [InlineData("Action<ICard, ZoneType> M() => CardInternalExtensions.SetZone;", "CardInternalExtensions.SetZone(ICard, ZoneType)", 1)]
+    [InlineData("void M(Card c) { c.SetZone(ZoneType.Hand); c.SetZone(ZoneType.Battlefield); }", "CardInternalExtensions.SetZone(ICard, ZoneType)", 2)]
+    [InlineData("object M() => new object();", "", 0)]
+    [InlineData("bool M(Card c) => c.Zone == ZoneType.Hand;", "", 0)]
+    public async Task CountedBan_FindsEveryUse(string member, string key, int expected)
+    {
+        var diagnostics = await Run(CountedUsings + $"class Zz {{ {member} }}", counted: Counted);
+
+        diagnostics.Where(d => d.Id == "MJKB05").Should().HaveCount(expected)
+            .And.OnlyContain(d => d.GetMessage(null).Contains($"'{key}'"));
+    }
+
+    [Fact]
+    public async Task CountedBan_FindsAnAliasedType()
+    {
+        var diagnostics = await Run(
+            "using Bus = Majik.Core.Events.EventBus; class Zz { object M() => new Bus(); }", counted: Counted);
+
+        diagnostics.Where(d => d.Id == "MJKB05").Should().ContainSingle();
+    }
+
+    /// <summary>#4671 — within its count, a file reports nothing at all (not a
+    /// suppressed diagnostic: that is what made the build slow).</summary>
+    [Fact]
+    public async Task CountedBan_ReportsNothingWithinTheCount()
+    {
+        var diagnostics = await Run(TwoBuses, baseline: "new EventBus\tZz/Probe.cs\t2", counted: Counted);
+
+        diagnostics.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CountedBan_ReportsEveryUse_WhenThereIsOneMore()
+    {
+        var diagnostics = await Run(TwoBuses, baseline: "new EventBus\tZz/Probe.cs\t1", counted: Counted);
+
+        diagnostics.Should().HaveCount(2).And.OnlyContain(d => d.Id == "MJKB05" && !d.IsSuppressed);
+    }
+
+    [Theory]
+    [InlineData("new EventBus\tOther.cs\t9")]
+    [InlineData("new ZoneService\tZz/Probe.cs\t9")]
+    public async Task CountedBan_IsPerSymbolAndFile(string row)
+    {
+        var diagnostics = await Run(TwoBuses, baseline: row, counted: Counted);
+
+        diagnostics.Should().HaveCount(2).And.OnlyContain(d => !d.IsSuppressed);
+    }
+
+    [Fact]
+    public async Task CountedBan_Funnel_ReportsNothing()
+    {
+        var diagnostics = await Run(TwoBuses, funnels: "new EventBus\tZz/Probe.cs\tthe funnel", counted: Counted);
+
+        diagnostics.Should().BeEmpty();
+    }
+
+    /// <summary>A report build lists every use, the allowed ones suppressed, so
+    /// scripts/banned-api-baseline.py counts them all.</summary>
+    [Theory]
+    [InlineData("new EventBus\tZz/Probe.cs\t2", true)]
+    [InlineData("new EventBus\tZz/Probe.cs\t1", false)]
+    public async Task CountedBan_InAReportBuild_ReportsEveryUse_ForTheSuppressor(string row, bool suppressed)
+    {
+        var diagnostics = await Run(TwoBuses, baseline: row, counted: Counted, report: true);
+
+        diagnostics.Should().HaveCount(2).And.OnlyContain(d => d.Id == "MJKB05" && d.IsSuppressed == suppressed);
+    }
+
     /// <param name="list">The ban list the project is given, which decides the
     /// rules that run.</param>
+    /// <param name="counted">A CountedBans list, for MJKB05.</param>
+    /// <param name="report">A report build (BannedApiReport=true).</param>
     private static async Task<ImmutableArray<Diagnostic>> Run(
-        string source, string baseline = "", string funnels = "", string? list = GuardLists.Engine)
+        string source, string baseline = "", string funnels = "", string? list = GuardLists.Engine,
+        string? counted = null, bool report = false)
     {
         var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
             .Split(Path.PathSeparator)
@@ -230,8 +321,9 @@ public sealed class BannedApiAnalyzerTests
             new Text("C:/zz/Project/" + BannedApiBaselineSuppressor.BaselineFile, baseline),
             new Text("C:/zz/Project/" + BannedApiBaselineSuppressor.FunnelsFile, funnels));
         if (list is not null) files = files.Add(new Text("C:/zz/Analyzers/" + list, ""));
+        if (counted is not null) files = files.Add(new Text("C:/zz/Analyzers/CountedBans.Probe.txt", counted));
         var options = new CompilationWithAnalyzersOptions(
-            new AnalyzerOptions(files),
+            new AnalyzerOptions(files, new ReportOption(report)),
             onAnalyzerException: null,
             concurrentAnalysis: true,
             logAnalyzerExecutionTime: false,
@@ -241,12 +333,31 @@ public sealed class BannedApiAnalyzerTests
             .WithAnalyzers(
                 ImmutableArray.Create<DiagnosticAnalyzer>(
                     new ClassTypeTestAnalyzer(), new RawSetterAnalyzer(), new CardKeyedTableAnalyzer(),
-                    new ServiceSubclassAnalyzer(), new BannedApiBaselineSuppressor()),
+                    new ServiceSubclassAnalyzer(), new CountedBanAnalyzer(), new BannedApiBaselineSuppressor()),
                 options)
             .GetAllDiagnosticsAsync();
 
         diagnostics.Where(d => d.Id == "AD0001").Should().BeEmpty();
         return diagnostics.Where(d => d.Id.StartsWith("MJKB", StringComparison.Ordinal)).ToImmutableArray();
+    }
+
+    private sealed class ReportOption(bool report) : AnalyzerConfigOptionsProvider
+    {
+        private static readonly AnalyzerConfigOptions None = new Options(ImmutableDictionary<string, string>.Empty);
+
+        public override AnalyzerConfigOptions GlobalOptions { get; } = new Options(report
+            ? ImmutableDictionary<string, string>.Empty.Add("build_property.BannedApiReport", "true")
+            : ImmutableDictionary<string, string>.Empty);
+
+        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => None;
+
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => None;
+
+        private sealed class Options(ImmutableDictionary<string, string> values) : AnalyzerConfigOptions
+        {
+            public override bool TryGetValue(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? value) =>
+                values.TryGetValue(key, out value);
+        }
     }
 
     private sealed class Text(string path, string content) : AdditionalText

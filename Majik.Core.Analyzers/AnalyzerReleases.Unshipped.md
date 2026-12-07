@@ -9,3 +9,4 @@ MJKB01 | ApiDesign | Warning  | Card type read from the C# class
 MJKB02 | ApiDesign | Warning  | Raw write of a life total, poison count or card zone
 MJKB03 | ApiDesign | Warning  | Side table keyed by a card
 MJKB04 | ApiDesign | Warning  | Construction of a subclass of a game service
+MJKB05 | ApiDesign | Warning  | Use of a member banned with a counted baseline

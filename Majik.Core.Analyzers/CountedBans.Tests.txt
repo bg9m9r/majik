@@ -2,6 +2,6 @@
 // service moves a card, so for a seated player the line is ignored and a test
 // that asserts a negative passes without testing anything.
 // Applies to the test projects and Majik.TestSupport only: the engine sets the
-// zone before an add on purpose. Writes to Card.Zone are MJKB02
-// (RawSetterAnalyzer), which this file switches on.
+// zone before an add on purpose. SetZone is MJKB05 (CountedBanAnalyzer);
+// writes to Card.Zone are MJKB02 (RawSetterAnalyzer), which this file switches on.
 M:Majik.Core.Cards.CardInternalExtensions.SetZone(Majik.Core.Cards.ICard,Majik.Core.Zones.ZoneType);A hand-set zone is ignored in a game: use TestGame.Place (already there), TestGame.Enter (enters now) or TestGame.Services.Zones.MoveCard

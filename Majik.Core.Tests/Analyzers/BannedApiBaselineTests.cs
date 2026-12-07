@@ -195,8 +195,8 @@ public sealed class BannedApiBaselineTests
 
     [Theory]
     [InlineData("BannedApi.props", "BannedSymbols.txt", "BannedApi.GameConstruction.props")]
-    [InlineData("BannedApi.Tests.props", "BannedSymbols.Tests.txt", "BannedApi.GameConstruction.props")]
-    [InlineData("BannedApi.GameConstruction.props", "BannedSymbols.GameConstruction.txt", "BannedApiBaseline.tsv")]
+    [InlineData("BannedApi.Tests.props", "CountedBans.Tests.txt", "BannedApi.GameConstruction.props")]
+    [InlineData("BannedApi.GameConstruction.props", "CountedBans.GameConstruction.txt", "BannedApiBaseline.tsv")]
     public void EachGuardProps_CarriesItsLists(string props, string list, string other)
     {
         File.ReadAllText(Path.Combine(RepoRoot(), "Majik.Core.Analyzers", props))
@@ -207,8 +207,8 @@ public sealed class BannedApiBaselineTests
     /// typo or a rename would lift the ban silently.</summary>
     [Theory]
     [InlineData("BannedSymbols.txt")]
-    [InlineData("BannedSymbols.GameConstruction.txt")]
-    [InlineData("BannedSymbols.Tests.txt")]
+    [InlineData("CountedBans.GameConstruction.txt")]
+    [InlineData("CountedBans.Tests.txt")]
     public void EveryBannedSymbol_ResolvesToAMember_AndSaysWhatToUse(string list)
     {
         var compilation = CoreMetadata();
@@ -233,7 +233,7 @@ public sealed class BannedApiBaselineTests
     public void EveryWayToBuildAGameByHand_IsBanned()
     {
         var compilation = CoreMetadata();
-        var banned = Entries("BannedSymbols.GameConstruction.txt").Select(e => e.Id).ToHashSet();
+        var banned = Entries("CountedBans.GameConstruction.txt").Select(e => e.Id).ToHashSet();
 
         var constructors = Majik.Core.Analyzers.ServiceSubclassAnalyzer.GameTypes.SelectMany(name =>
             compilation.GetTypeByMetadataName(name)?.InstanceConstructors.AsEnumerable()
@@ -255,7 +255,7 @@ public sealed class BannedApiBaselineTests
         constructors.Cast<ISymbol>().Concat(members)
             .Select(s => s.GetDocumentationCommentId()!)
             .Where(id => !banned.Contains(id))
-            .Should().BeEmpty("add the line to BannedSymbols.GameConstruction.txt");
+            .Should().BeEmpty("add the line to CountedBans.GameConstruction.txt");
     }
 
     /// <summary>MJKB02 finds its setters by name and reports nothing when one is

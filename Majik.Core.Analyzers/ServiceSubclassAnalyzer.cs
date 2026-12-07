@@ -7,7 +7,7 @@ namespace Majik.Core.Analyzers;
 
 /// <summary>
 /// MJKB04 — constructing a class derived from a game service or from Player
-/// (#4512). <c>BannedSymbols.GameConstruction.txt</c> bans the constructors by
+/// (#4512). <c>CountedBans.GameConstruction.txt</c> bans the constructors by
 /// id, which a subclass (a recording bus, say) would walk past: its own
 /// constructor has another id and calls the base one implicitly.
 /// </summary>
