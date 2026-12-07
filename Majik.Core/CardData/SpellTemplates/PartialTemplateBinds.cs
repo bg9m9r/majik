@@ -115,10 +115,26 @@ public static partial class PartialTemplateBinds
     public static string Summary(string name)
     {
         if (UnchargedAdditionalCosts.Summary(name) is { } uncharged) return uncharged;
-        // The lists write the card's own name as "~"; a player reads "this spell".
         return CardRefusal.TextNotSupported(
             Implemented.TryGetValue(name, out var b) || BuiltInDeck.TryGetValue(name, out b)
-                ? b.DroppedText.Replace("~", "this spell", StringComparison.Ordinal)
+                ? NamedAsThisSpell(b.DroppedText)
                 : null);
+    }
+
+    /// <summary>The lists write the card's own name as "~"; a player reads
+    /// "this spell", capitalised where it opens the text, a sentence or a
+    /// bulleted mode.</summary>
+    private static string NamedAsThisSpell(string text)
+    {
+        if (!text.Contains('~', StringComparison.Ordinal)) return text;
+        var result = new System.Text.StringBuilder(text.Length + 16);
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (text[i] != '~') { result.Append(text[i]); continue; }
+            var before = i - 1;
+            while (before >= 0 && char.IsWhiteSpace(text[before])) before--;
+            result.Append(before < 0 || text[before] is '.' or '•' ? "This spell" : "this spell");
+        }
+        return result.ToString();
     }
 }

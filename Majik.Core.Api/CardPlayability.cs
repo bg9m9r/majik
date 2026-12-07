@@ -23,6 +23,9 @@ public static class CardPlayability
     public readonly record struct Verdict(bool IsPlayable, string? Reason, string? Summary = null);
 
     /// <summary>A card of a deck that a game would refuse (<see cref="RefusedIn"/>).</summary>
+    /// <param name="Name">The name as it was asked for, so a caller finds its own deck line: a
+    /// reprint's name (<see cref="CardNameAliases"/>) or a two-faced card's front face name is
+    /// kept, not replaced by the card's name in the card data.</param>
     /// <param name="Reason">The full reason (<see cref="Verdict.Reason"/>).</param>
     /// <param name="Summary">What is missing, in plain words for a player (<see cref="Verdict.Summary"/>).</param>
     public sealed record Refused(string Name, string Reason, string Summary);
@@ -62,43 +65,62 @@ public static class CardPlayability
     /// </summary>
     public static IReadOnlyList<(string Name, string Reason)> NotPlayableIn(
         IEnumerable<string> cardNames, ICardRepository repo) =>
-        RefusedIn(cardNames, repo).Select(r => (r.Name, r.Reason)).ToList();
+        Judge(cardNames, repo)
+            .Select(r => (Name: r.CardName ?? r.Asked, r.Reason))
+            .DistinctBy(r => r.Name, StringComparer.Ordinal)
+            .OrderBy(r => r.Name, StringComparer.Ordinal).ToList();
 
     /// <summary>
     /// <see cref="NotPlayableIn"/> with what each card is missing in plain
     /// words (<see cref="Refused.Summary"/>), for a client's deck screen
-    /// (majik.client#52).
+    /// (majik.client#52). One entry for each distinct name asked for that a
+    /// game would refuse, under that name (<see cref="Refused.Name"/>): any
+    /// name list a player types or imports gets its verdicts back by the
+    /// names it holds.
     /// </summary>
-    public static IReadOnlyList<Refused> RefusedIn(IEnumerable<string> cardNames, ICardRepository repo)
+    public static IReadOnlyList<Refused> RefusedIn(IEnumerable<string> cardNames, ICardRepository repo) =>
+        Judge(cardNames, repo)
+            .Select(r => new Refused(r.Asked, r.Reason, r.Summary))
+            .OrderBy(r => r.Name, StringComparer.Ordinal).ToList();
+
+    // The one deck check: each distinct name asked for that a game would
+    // refuse, with the name of the card it built (null when the name is not
+    // in the card data).
+    private static List<(string Asked, string? CardName, string Reason, string Summary)> Judge(
+        IEnumerable<string> cardNames, ICardRepository repo)
     {
         ArgumentNullException.ThrowIfNull(cardNames);
         ArgumentNullException.ThrowIfNull(repo);
-        var result = new List<Refused>();
-        var shells = new List<ICard>();
+        var result = new List<(string Asked, string? CardName, string Reason, string Summary)>();
+        var asked = new List<(string Name, ICard Shell)>();
         foreach (var name in cardNames.Distinct(StringComparer.Ordinal))
         {
             var entity = repo.GetByName(name);
             if (entity is null)
             {
-                result.Add(new(name, $"{name} is not in the card data.", "This card is not in the card data."));
+                result.Add((name, null, $"{name} is not in the card data.", "This card is not in the card data."));
                 continue;
             }
-            shells.Add(DeckCardShellBuilder.Build(entity));
+            asked.Add((name, DeckCardShellBuilder.Build(entity)));
         }
+        // The cards as a game builds them: a game not begun holds one card
+        // for each shell in its library, in deck order (GameBuilder.AddDeck).
         using var facade = GameFacade.Create(new GameSetup(
-            [new SeatSetup("deck check", shells), new SeatSetup("opponent", Array.Empty<ICard>())],
+            [new SeatSetup("deck check", asked.Select(a => a.Shell).ToList()), new SeatSetup("opponent", Array.Empty<ICard>())],
             repo, new GameOptions()));
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var card in facade.Seats[0].Zones.GetZone(ZoneType.Library).GetCards())
+        var built = facade.Seats[0].Zones.GetZone(ZoneType.Library).GetCards().ToList();
+        if (built.Count != asked.Count)
+            throw new InvalidOperationException($"The deck check built {built.Count} cards for {asked.Count} names.");
+        for (var i = 0; i < asked.Count; i++)
         {
-            if (!seen.Add(card.Name)) continue;
+            var (name, card) = (asked[i].Name, built[i]);
             var verdict = Of(card);
             if (!verdict.IsPlayable)
             {
-                result.Add(new(card.Name, verdict.Reason ?? card.Name + " is not playable.",
+                result.Add((name, card.Name, verdict.Reason ?? card.Name + " is not playable.",
                     verdict.Summary ?? "This card is not supported yet."));
             }
         }
-        return result.OrderBy(r => r.Name, StringComparer.Ordinal).ToList();
+        return result;
     }
 }
