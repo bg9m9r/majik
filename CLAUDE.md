@@ -89,7 +89,17 @@ Adding a factory flips `IsImplemented` automatically — it is derived from the 
 
 ## Banned members (raw mutators, printed reads, hand-built games, capturing card lambdas)
 
-The build fails on a new raw state mutation (counters, damage, life, tap) or printed-characteristic read (`HasType`, `BasePower`, `is Creature`) in `Majik.Core` / `Majik.Core.Api`; on one player taken from several there (`players.First(p => p != me)`: use `ContextOpponents`, three to five players are legal); on a player, game service, driver or priority loop constructed outside `GameBuilder` there, in `Majik.Bot` or in a test project; on a card zone set by hand in a test; and on a new non-`static` lambda that card behaviour keeps (`Majik.Core/CardData/`). The error names what to use. Do not add rows to `BannedApiBaseline.tsv`; after removing uses, lower it with `python scripts/banned-api-baseline.py --update`. See `Majik.Core.Analyzers/README.md`.
+The build fails on a new raw state mutation (counters, damage, life, tap) or printed-characteristic read (`HasType`, `BasePower`, `is Creature`) in `Majik.Core` / `Majik.Core.Api`; on one player taken from several there (`players.First(p => p != me)`: use `ContextOpponents`, three to five players are legal); on a player, game service, driver or priority loop constructed outside `GameBuilder` there, in `Majik.Bot` or in a test project; on a card zone set by hand in a test; and on a new non-`static` lambda that card behaviour keeps (`Majik.Core/CardData/`). The error names what to use. Do not add rows to `BannedApiBaseline.tsv`; after removing uses, lower it with `python scripts/banned-api-baseline.py --update`. That is the whole change: no total is checked in (below). See `Majik.Core.Analyzers/README.md`.
+
+## Generated tables and counts that only fall
+
+Built so that two pull requests do not meet on a line (#4869); `CONTRIBUTING.md` has the table of regenerate commands.
+
+- A count that only falls has **no checked-in number**: the guard compares it with the same count on `main`, read through git (`Majik.TestSupport/Ratchet.cs`; `Ratchet.Rises(name, tree => counts)`). The banned-API totals, the layer matrix's expected failures, the unproved three-seat rows and `UnimplementedCards.CastWays` work this way. Do not add a `const int Ceiling` or a totals file: every pull request that lowers it would conflict with every other.
+- The base is the merge base of `HEAD` and `origin/main` locally, and `MAJIK_RATCHET_BASE=HEAD^1` in CI (what the change is merged onto, in the merge queue too; the checkouts fetch two commits for it).
+- An intended rise is a row in `Majik.TestSupport/ratchet-growth.tsv` (`ratchet, key, from, to, why`; the failure message prints it). It is valid for that one rise and the guard asks for it back when spent.
+- The tables (one row per file, card or line) merge row by row with the driver `majik-rows`: run `python scripts/merge-rows.py --install` once per clone, or `python scripts/merge-rows.py --resolve` after a merge stopped on conflicts. In a count table the lower count wins. When both sides changed the same row, regenerate the table from the merged tree. GitHub runs no merge driver: if a pull request shows conflicts in these files, merge `main` locally and push.
+- A new table goes into `.gitattributes` and `TABLES` in `scripts/merge-rows.py`.
 
 ## Rules authority
 
@@ -163,7 +173,7 @@ xUnit + FluentAssertions + Moq. Tests mirror source folder layout under `Majik.C
 
 - `Majik.Core.Api.Tests/DeckValidation/`: per-deck tables (`*-validation.tsv`) of printed lines, proved by `[Validates("Card", line)]` real-game tests; unproved lines are listed in `UnprovedLines.cs` with an open issue each. See its `README.md`.
 - `Majik.Core.Api.Tests/IndependentReprove/`: probes that replay the decks' lines through wire commands only.
-- `Majik.Core.Tests/Multiplayer/`: the three-seat table `three-seat-proofs.tsv` (#4812), one row per wording (`OpponentWording`: each opponent, target opponent, each player, an opponent, defending player) of every printed line of an implemented card that names opponents, proved by `[ThreeSeatProof]` / `[ThreeSeatCase]` real-game tests at three seats. A new card whose text names opponents makes the table stale: regenerate it with `MAJIK_UPDATE_THREE_SEAT_TABLE=1` (filter `ThreeSeatTableTests`) and add its proof. An unproved "each opponent" line is listed in `UnprovedThreeSeatLines` with an open issue; the other wordings have a ceiling that only falls.
+- `Majik.Core.Tests/Multiplayer/`: the three-seat table `three-seat-proofs.tsv` (#4812), one row per wording (`OpponentWording`: each opponent, target opponent, each player, an opponent, defending player) of every printed line of an implemented card that names opponents, proved by `[ThreeSeatProof]` / `[ThreeSeatCase]` real-game tests at three seats. A new card whose text names opponents makes the table stale: regenerate it with `MAJIK_UPDATE_THREE_SEAT_TABLE=1` (filter `ThreeSeatTableTests`) and add its proof. An unproved "each opponent" line is listed in `UnprovedThreeSeatLines` with an open issue; the unproved rows of the other wordings only fall, counted against main (no number is checked in).
 - `Majik.Bot.Tests/FullGameGate/`: bot-vs-bot full-game gate over every archetype pair (no fault, zone desync or no-change action; known failures allow-listed by signature) and the opt-in deck soak (`MAJIK_DECK_SOAK=1`, `Category=DeckSoak`).
 
 ## Planning docs

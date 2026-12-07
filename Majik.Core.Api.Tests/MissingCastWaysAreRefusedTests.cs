@@ -134,18 +134,28 @@ public class MissingCastWaysAreRefusedTests
     }
 
     /// <summary>
-    /// Shrink-only: the list only falls, or stays level. An entry leaves when
-    /// its way to cast works in a real game (lower the number with it); a new
-    /// entry needs the owner (a card playable today is not added to a refusal
-    /// list without the owner's decision).
+    /// Shrink-only: the list only falls, or stays level, against its length on
+    /// main (#4869: no number is checked in). An entry leaves when its way to
+    /// cast works in a real game; a new entry needs the owner (a card playable
+    /// today is not added to a refusal list without the owner's decision) and a
+    /// row in <c>ratchet-growth.tsv</c>.
     /// </summary>
     [Fact]
     public void TheList_OnlyShrinks()
     {
-        const int ceiling = 16;
-        UnimplementedCards.CastWays.Count.Should().BeLessThanOrEqualTo(ceiling,
-            "a card with a way to cast that is never offered is not added without the owner's decision");
-        UnimplementedCards.CastWays.Count.Should().BeGreaterThanOrEqualTo(ceiling,
-            "lower the ceiling when an entry leaves, so the list cannot grow back");
+        const string source = "Majik.Core/CardData/UnimplementedCards.cs";
+        static int Entries(Ratchet.ITree tree)
+        {
+            var text = tree.Read(source) ?? string.Empty;
+            var start = text.IndexOf(" CastWays = ", StringComparison.Ordinal);
+            if (start < 0) return 0;
+            var list = text[start..text.IndexOf("};", start, StringComparison.Ordinal)];
+            return System.Text.RegularExpressions.Regex.Matches(list, @"^\s*\[""", System.Text.RegularExpressions.RegexOptions.Multiline).Count;
+        }
+
+        Entries(Ratchet.Working).Should().Be(UnimplementedCards.CastWays.Count,
+            "the count read from the source is the list's length");
+        var rises = Ratchet.Rises("unimplemented-cast-ways", tree => new Dictionary<string, int> { ["entries"] = Entries(tree) });
+        rises.Should().BeEmpty("a card with a way to cast that is never offered is not added without the owner's decision");
     }
 }

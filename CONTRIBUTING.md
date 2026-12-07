@@ -49,6 +49,38 @@ dotnet test --filter "FullyQualifiedName~StateBasedActionsTests.LegendRule"
 
 Rules code without a corresponding test in `Majik.Core.Tests/Rules/` will not be merged. Shared fixtures: `TestDataBuilder.cs` + `TestEventBus.cs` — use these instead of hand-rolling setup.
 
+## Generated tables and counts that only fall
+
+Many guards keep a checked-in table (one row per file, card or printed line) or a count that may only fall. They are built so that two pull requests do not meet on a line (#4869):
+
+- **No total is checked in.** A count that only falls (the banned-API totals per symbol, the layer matrix's expected failures, the unproved three-seat rows, the refused ways to cast) is compared with the same count on `main`, read through git at test time (`Majik.TestSupport/Ratchet.cs`). Lower a count by removing the uses and their rows; there is no number to edit. Locally the comparison is with the merge base of `HEAD` and `origin/main` (`git fetch origin main` if the clone has none); CI sets `MAJIK_RATCHET_BASE=HEAD^1`, which is what the change is merged onto, in the merge queue too.
+- **A rise still fails.** If it is intended (a newly banned member, a new matrix cell that records a defect), add the row the failure message prints to `Majik.TestSupport/ratchet-growth.tsv` (`ratchet, key, from, to, why`). It allows that one rise from exactly `from` on main, shows in the diff for the reviewer, and the guard asks for its removal once it is spent.
+- **Tables merge row by row.** Install the merge driver once per clone:
+
+  ```bash
+  python scripts/merge-rows.py --install
+  ```
+
+  A merge or rebase then resolves the tables listed in `.gitattributes` by itself: a row changed on one side is taken, and in a count table the lower count wins when both sides lowered the same row. Without the driver, after a merge stopped on conflicts, `python scripts/merge-rows.py --resolve` does the same for every conflicted table and stages it. GitHub does not run merge drivers, so a pull request can still show "conflicts" for neighbouring rows: merge `main` locally and push.
+- **When both sides changed the same row** (or the table's test fails after a merge), regenerate the table from the merged tree with its one command:
+
+| Table | Regenerate |
+|---|---|
+| `*/BannedApiBaseline.tsv` | `python scripts/banned-api-baseline.py --update` |
+| `Majik.Core.Tests/Zones/zone-funnel-sites.tsv` | `MAJIK_UPDATE_ZONE_FUNNEL_SITES=1`, filter `ZoneFunnelScanTests` |
+| `Majik.Core.Tests/Effects/damage-funnel-sites.tsv` | `MAJIK_UPDATE_DAMAGE_FUNNEL_SITES=1`, filter `DamageFunnelScanTests` |
+| `Majik.Core.Tests/CardData/CostModifierInventory.tsv` | `MAJIK_UPDATE_COST_INVENTORY=1`, filter `CostModifierInventoryTests` |
+| `Majik.Core.Tests/CardData/uncalled-overload-*` | `MAJIK_UPDATE_UNCALLED_OVERLOADS=1`, filter `UncalledOverloadGuardTests` |
+| `Majik.Core.Tests/CardData/SpellTemplates/sweep-refusals.tsv` | `MAJIK_UPDATE_SWEEP_REFUSALS=1`, filter `TemplateRefusalGuardTests` |
+| `Majik.Core.Tests/Multiplayer/three-seat-proofs.tsv` | `MAJIK_UPDATE_THREE_SEAT_TABLE=1`, filter `ThreeSeatTableTests` |
+| `Majik.Core.Api.Tests/DeckCoverage/*.tsv` | `MAJIK_UPDATE_DECK_COVERAGE=1`, filter `Category=DeckCoverage` |
+| `Majik.Core.Api.Tests/DeckValidation/*-validation.tsv` | `MAJIK_UPDATE_DECK_VALIDATION=1`, filter `DeckValidationTableTests` |
+| `Majik.Core.Api.Tests/DeckCardBehaviour/*-inventory.tsv` | `MAJIK_UPDATE_ENTERS_INVENTORY=1`, `MAJIK_UPDATE_TRIGGERED_MAY_INVENTORY=1`, `MAJIK_UPDATE_SWEEPER_INVENTORY=1` or `MAJIK_UPDATE_HAND_CHOICE_INVENTORY=1`, filter the inventory's test class |
+
+Each is one line, for example `MAJIK_UPDATE_ZONE_FUNNEL_SITES=1 tools/test-slot.sh -- dotnet test Majik.Core.Tests --filter "FullyQualifiedName~ZoneFunnelScanTests"`. The lists kept by hand (`BannedApiFunnels.tsv`, `source-zone-checks.tsv`, `NotCastableSpells.txt`) have no command: their guard names the row to change. The per-deck summary of the built-in decks is not checked in: `BuiltInDeckCoverageTests` writes it to its output and to the CI job summary.
+
+A new guard with a count follows the same rules: no checked-in total, one row per key in a sorted table, a regenerate switch, and a line in `.gitattributes` and in `scripts/merge-rows.py`.
+
 ## PR conventions
 
 - Branch from `main`.
