@@ -130,6 +130,7 @@ public sealed class CopyCharacteristicsEffect : ContinuousEffect
         CopiedManaCost = source.UpBackFace is null ? source.ManaCost : "";
         CopiedPower = source is Creature c1 ? c1.BasePower : 0;
         CopiedToughness = source is Creature c2 ? c2.BaseToughness : 0;
+        _copiedDefinedPowerToughness = (source as Creature)?.CharacteristicPowerToughness;
         _copiedTypes = source.PrintedCardTypes.ToArray();
         _copiedSubtypes = source.PrintedSubtypes.ToArray();
         _copiedSupertypes = source.Supertypes.ToArray();
@@ -144,6 +145,7 @@ public sealed class CopyCharacteristicsEffect : ContinuousEffect
     private readonly CardSupertype[] _copiedSupertypes;
     private readonly Majik.Core.ValueObjects.ManaColor[] _copiedColors;
     private readonly string[] _copiedKeywords;
+    private readonly CharacteristicPowerToughness? _copiedDefinedPowerToughness;
 
     /// <summary>CR 707.2 — copied name (target Name is immutable in v1).</summary>
     public string CopiedName { get; }
@@ -188,8 +190,7 @@ public sealed class CopyCharacteristicsEffect : ContinuousEffect
         chars.Power = CopiedPower;
         chars.Toughness = CopiedToughness;
         // CR 707.2 — a characteristic-defining ability is copied with the rest.
-        chars.CharacteristicPowerToughness =
-            EffectiveBackFace(_source) is null ? (_source as Creature)?.CharacteristicPowerToughness : null;
+        chars.CharacteristicPowerToughness = _copiedDefinedPowerToughness;
     }
 
     public override void Apply(PermanentCharacteristics chars)
