@@ -912,7 +912,7 @@ public sealed class GameFacade : IDisposable
         // tutor, Sakura-Tribe Elder, Path to Exile, Wish, Mox Diamond, etc.)
         // prompt the seat's NEW agent — otherwise a bot swap would still
         // hit the RemoteAgent originally registered at construction time.
-        AgentRegistry.Set(seat, agent);
+        using (_game.EnterScope()) AgentRegistry.Set(seat, agent);
 
         _loop = BuildPriorityLoop();
     }
@@ -977,6 +977,7 @@ public sealed class GameFacade : IDisposable
         }
         if (sideboard == null || sideboard.Count == 0) return;
 
+        using var scope = _game.EnterScope();
         GameBuilder.AddToSideboard(_game, seat, sideboard);
     }
 
@@ -997,26 +998,24 @@ public sealed class GameFacade : IDisposable
         // PromptRequested → PulsePromptSignal completes the captured TCS.
         var settled = _nextPromptSignal.Task;
         // Single-round path (test-only — production drives StartFullGameAsync).
-        // The full-game path installs its per-game registry scope inside
+        // The full-game path enters the game's scope inside
         // GameDriver.RunGameAsync; this path has no driver, so the facade
-        // installs the scope itself for the duration of the background loop
-        // task (the scope must live on the loop's async flow, NOT this
-        // synchronous StartAsync call, so it stays active across every later
-        // SubmitAsync continuation that resumes the loop). Concurrent
-        // single-round facades therefore get isolated registry stores.
+        // enters it itself for the duration of the background loop task (the
+        // scope must live on the loop's async flow, NOT this synchronous
+        // StartAsync call, so it stays active across every later SubmitAsync
+        // continuation that resumes the loop).
         _loopTask = StartOnEngineFlow(() => RunSingleRoundWithScopeAsync(ct));
         await WaitForPromptOrLoopAsync(settled, _loopTask, ct).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// Run the single-round priority loop inside this game's ambient registry
-    /// scope. Seeds the per-game AgentRegistry store with both seats' effective
-    /// agents (so effect closures prompt the right player) and disposes the
-    /// scope when the round ends, reclaiming the entries.
+    /// Run the single-round priority loop inside this game's scope
+    /// (<see cref="Majik.Core.Game.Game.EnterScope"/>), with both seats'
+    /// effective agents registered so effect closures prompt the right player.
     /// </summary>
     private async Task RunSingleRoundWithScopeAsync(CancellationToken ct)
     {
-        using var registryScope = Majik.Core.Game.GameRegistryScope.PushForGame(_game.Services.Combat.AttackRestrictions);
+        using var scope = _game.EnterScope();
         AgentRegistry.Set(_alice, _aliceAgentEffective);
         AgentRegistry.Set(_bob, _bobAgentEffective);
         // CR 102.4 — register the live seats so mana-ability "each opponent"
@@ -1323,6 +1322,9 @@ public sealed class GameFacade : IDisposable
             loser = _concedingPlayer;
             if (!_lossPublished.Add(loser.Id)) return;
         }
+        // Published after the run (or with none): handlers still belong to
+        // this game.
+        using var scope = _game.EnterScope();
         EventBus.Publish(new PlayerLostEvent(loser));
     }
 
@@ -1795,16 +1797,22 @@ public sealed class GameFacade : IDisposable
         return (isAlice ? published.Alice : published.Bob)!;
     }
 
-    private GameStateDto BuildState(Player? viewer) => StateSnapshotter.Snapshot(
-        GameId, turnNumber: _currentTurn, phase: _currentPhase,
-        activePlayer: _currentActivePlayer ?? _game.Services.Priority.CurrentPlayer ?? _alice,
-        players: new[] { _alice, _bob },
-        stack: _game.Services.Stack,
-        viewer: viewer,
-        turnState: _currentTurnState,
-        // PLAN 04 — report the last event's seq; reading does NOT advance it.
-        seq: Interlocked.Read(ref _lastEventSeq),
-        priorityPlayer: _priorityHolder);
+    private GameStateDto BuildState(Player? viewer)
+    {
+        // The snapshot reads registries (a revealed top card): this game's, on
+        // whatever flow asks, also before the start and after the end.
+        using var scope = _game.EnterScope();
+        return StateSnapshotter.Snapshot(
+            GameId, turnNumber: _currentTurn, phase: _currentPhase,
+            activePlayer: _currentActivePlayer ?? _game.Services.Priority.CurrentPlayer ?? _alice,
+            players: new[] { _alice, _bob },
+            stack: _game.Services.Stack,
+            viewer: viewer,
+            turnState: _currentTurnState,
+            // PLAN 04 — report the last event's seq; reading does NOT advance it.
+            seq: Interlocked.Read(ref _lastEventSeq),
+            priorityPlayer: _priorityHolder);
+    }
 
     /// <summary>CR 117.1 — the player holding priority, or null. Written only
     /// on the engine flow; read by snapshot builds (engine flow, or not running).</summary>
@@ -2223,26 +2231,16 @@ public sealed class GameFacade : IDisposable
     }
 
     /// <summary>
-    /// Prune this facade's two players from every process-level registry
-    /// (agents, RNG, event bus, zone service). Per-player <c>Remove</c>
-    /// instead of <c>Clear</c> so concurrent matches keep their own seats.
-    /// Idempotent.
-    ///
-    /// <para>
-    /// During a live run the registries are backed by per-game ambient stores
-    /// (installed in <c>GameDriver.RunGameAsync</c> / the single-round
-    /// <see cref="StartAsync"/> wrapper) that are reclaimed automatically when
-    /// the run scope ends. This prune targets the process-wide FALLBACK store,
-    /// which the <see cref="GameFacade"/> constructor (and any direct-effect
-    /// test that never starts a run) seeds with the two seats' agents — those
-    /// entries would otherwise leak for the lifetime of the process. The other
-    /// three registries are pruned too for symmetry / defence-in-depth in case
-    /// a caller seeded the fallback directly. Called from
-    /// <c>GameRegistry.Remove</c> when a finished match is evicted.
-    /// </para>
+    /// Unregister this facade's two players from the game's agent, RNG, event
+    /// bus and zone service stores. The stores belong to the game and go with
+    /// it, so nothing outlives the facade either way. A game still running
+    /// keeps its entries. Idempotent. Called from <c>GameRegistry.Remove</c>
+    /// when a finished match is evicted.
     /// </summary>
     public void Dispose()
     {
+        if (_engineRunning) return;
+        using var scope = _game.EnterScope();
         AgentRegistry.Remove(_alice);
         AgentRegistry.Remove(_bob);
         Majik.Core.Random.GameRandomRegistry.Remove(_alice);

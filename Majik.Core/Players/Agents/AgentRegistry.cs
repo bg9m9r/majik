@@ -42,6 +42,9 @@ public static class AgentRegistry
     /// </summary>
     public static IDisposable PushScope() => _ambient.Push(new Store());
 
+    /// <summary>Install a game's own store (<see cref="Majik.Core.Game.GameRegistries"/>).</summary>
+    internal static IDisposable PushScope(Store store) => _ambient.Push(store);
+
     /// <summary>Associate <paramref name="agent"/> with <paramref name="player"/>.</summary>
     public static void Set(Player player, IPlayerAgent agent)
     {

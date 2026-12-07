@@ -70,6 +70,9 @@ public static class ZoneServiceRegistry
     /// </summary>
     public static IDisposable PushScope() => _ambient.Push(new Store());
 
+    /// <summary>Install a game's own store (<see cref="Majik.Core.Game.GameRegistries"/>).</summary>
+    internal static IDisposable PushScope(Store store) => _ambient.Push(store);
+
     /// <summary>Process-wide fallback service, or <see langword="null"/>
     /// if none has been registered.</summary>
     public static ZoneService? Default

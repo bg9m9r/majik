@@ -82,6 +82,10 @@ public sealed class GameDriver
     /// registry while the game runs; null installs a fresh one.</summary>
     private readonly Majik.Core.Combat.AttackRestrictionRegistry? _attackRestrictions;
 
+    /// <summary>The game being driven; null for a driver over services
+    /// assembled by hand.</summary>
+    private readonly Game? _game;
+
     /// <summary>The driver of <paramref name="game"/>: every service is the
     /// game's own. <paramref name="turnOrder"/> is the game's players, first
     /// player first.</summary>
@@ -106,6 +110,7 @@ public sealed class GameDriver
             game.Services.Effects, game.Services.LandDrops,
             autoPassPrefsProvider, isPassOnlyDeadWindow, clock, logicalClock, idSource)
     {
+        _game = game;
     }
 
     /// <summary>A driver over services assembled by hand (unit harnesses); a
@@ -189,18 +194,6 @@ public sealed class GameDriver
         _triggerManager = triggerManager ?? throw new ArgumentNullException(nameof(triggerManager));
         _continuousEffects = continuousEffects;
 
-        // CR 720 — register the live ControlPlayerRegistry so take-control
-        // effect closures (Mindslaver's activated ability, Emrakul's cast
-        // trigger) can resolve it at resolution time and call GrantControl
-        // without a parameter-threading rewrite. Keyed per resolving player.
-        // ControlPlayerRegistryProvider has its own per-player Set/Remove
-        // surface (it is not one of the AsyncLocal-scoped registries), so it
-        // is wired here in the constructor.
-        foreach (var p in _players)
-        {
-            Majik.Core.Players.ControlPlayerRegistryProvider.Set(p, _controlPlayers);
-        }
-
         // CR 500.7 — Emrakul's "After that turn, that player takes an extra
         // turn" rider. When a control grant carrying the rider ends (the
         // controlled turn finishes, TurnDriver calls ClearActiveControl), the
@@ -243,6 +236,33 @@ public sealed class GameDriver
     }
 
     /// <summary>
+    /// Install everything ambient a run of this game reads: its registry
+    /// stores, its logical clock and its deterministic id source.
+    ///
+    /// <para>PLAN 08 — an id source the CALLER already installed (a replay
+    /// harness that spans the board build and the run with one) is continued,
+    /// not restarted, so run-minted ids do not collide with the board's; it is
+    /// pushed again here so the run owns it for its whole async flow, whatever
+    /// the caller's scope does next. Otherwise the driver's seed-derived source
+    /// is used, so a replay with the same seed mints the same ids.</para>
+    /// </summary>
+    private IDisposable EnterRunScope()
+    {
+        var idSource = DeterministicIdScope.Current ?? _idSource;
+        if (_game is not null)
+        {
+            _game.StartWith(_logicalClock, idSource);
+            return _game.EnterScope();
+        }
+
+        // Services assembled by hand have no Game to hold the stores: this run's own.
+        return new CompositeScope(
+            new GameRegistries(_attackRestrictions ?? new Majik.Core.Combat.AttackRestrictionRegistry()).Install(),
+            LogicalClockScope.Push(_logicalClock),
+            DeterministicIdScope.Push(idSource));
+    }
+
+    /// <summary>
     /// CR 701.20 / CR 603.6a / CR 614 — seed this game's per-player RNG, event
     /// bus and zone service into the active ambient registry stores so factory
     /// / effect closures (SearchSpellFactory tutors, Primeval Titan,
@@ -250,10 +270,9 @@ public sealed class GameDriver
     /// <c>LibraryShuffledEvent</c>, and route library→battlefield moves through
     /// <see cref="Majik.Core.Services.ZoneService.MoveCard"/> without a
     /// parameter-threading rewrite. Called from <see cref="RunGameAsync"/>
-    /// AFTER <see cref="GameRegistryScope.PushForGame"/> installs the per-game
-    /// stores, so these registrations land in this game's isolated stores
-    /// rather than a process-global static (concurrent matches stay isolated;
-    /// entries are reclaimed when the scope ends).
+    /// inside <see cref="EnterRunScope"/>, so these registrations land in this
+    /// game's own stores (concurrent matches stay isolated; entries are
+    /// reclaimed with the game).
     /// </summary>
     private void RegisterAmbientRegistries()
     {
@@ -265,6 +284,10 @@ public sealed class GameDriver
                 Majik.Core.Events.EventBusRegistry.Set(p, _eventBus);
             }
             Majik.Core.Services.ZoneServiceRegistry.Set(p, _zoneService);
+            // CR 720 — take-control effects (Mindslaver's activated ability,
+            // Emrakul's cast trigger) resolve the game's registry here and call
+            // GrantControl on it.
+            Majik.Core.Players.ControlPlayerRegistryProvider.Set(p, _controlPlayers);
             // CR 613.2 — register the live ContinuousEffectsService so effect
             // closures that install a continuous effect at resolution time
             // (Emrakul, the World Anew's cast trigger gaining control of the
@@ -326,62 +349,11 @@ public sealed class GameDriver
         int? startingPlayerIndex = null,
         CancellationToken ct = default)
     {
-        // Determinism (PLAN 08 prerequisite): install this game's logical clock
-        // as the ambient clock for the entire run. The AsyncLocal scope flows
-        // across every await continuation the driver hits, so trigger / effect /
-        // permanent / event construction anywhere under this call (on whatever
-        // threadpool thread resumes the continuation) reads THIS game's
-        // monotonic clock — never wall-clock, never another game's clock.
-        using var clockScope = LogicalClockScope.Push(_logicalClock);
-
-        // PLAN 08 — install this game's deterministic OBJECT-ID source as ambient
-        // for the entire run, alongside the clock above. Every Card / Spell /
-        // ability / Target / Emblem minted while the game advances now draws its
-        // portal-facing id from THIS game's seed-derived sequence (counter folded
-        // with the game seed) instead of Guid.NewGuid(). Same async-flow
-        // isolation: concurrent games push independent sources, so a parallel
-        // game can't perturb this game's id counter. Given (seed, command order)
-        // the id sequence is reproducible → GameFacade.FromSnapshot replay is
-        // ID-IDENTICAL, not merely structurally equivalent.
-        //
-        // If the CALLER already installed an ambient source (e.g. the replay
-        // harness wraps both the initial-board construction AND the run in one
-        // scope so the board's ids share the SAME monotonic sequence the run
-        // continues), CONTINUE that exact source — pushing a fresh seed-restarted
-        // source here would reset the counter and collide run-minted ids with the
-        // board ids. When no scope is active, use the driver's own seed-derived
-        // source.
-        //
-        // Concurrency hardening: capture the EFFECTIVE source and PUSH it onto
-        // this run's own async flow so the run OWNS the ambient for the whole
-        // RunGameAsync subtree (it flows to every awaited continuation via
-        // ExecutionContext). The previous PushIfNone left the run WITHOUT its own
-        // scope whenever a caller had already pushed one, so the run's minting
-        // correctness then borrowed the caller's scope and hinged on that scope
-        // outliving the background game task. Re-pushing the captured source
-        // roots the ambient at the run's own flow, independent of the caller's
-        // scope lifetime. Pushing the SAME source instance (when a caller already
-        // had one) is a no-op for the counter — it continues monotonically — so
-        // the board+run shared-sequence property the rehydrate path relies on is
-        // preserved exactly. (NB: the cross-game id divergence the fuzz harness
-        // surfaced was rooted not here but in the process-wide
-        // RouteThroughNamedFactories flag being toggled mid-build by a concurrent
-        // test, which changed a deck build's id-mint COUNT — fixed by snapshotting
-        // that flag per facade in GameFacade.Create. This Push is complementary
-        // ownership hygiene.)
-        var effectiveIdSource = DeterministicIdScope.Current ?? _idSource;
-        using var idScope = DeterministicIdScope.Push(effectiveIdSource);
-
-        // De-static the process-level registries (agents, RNG, event bus,
-        // zone service) to a per-game ambient store for the whole run — same
-        // AsyncLocal pattern as the logical clock above. This isolates
-        // concurrent matches (no cross-game RNG/bus/service aliasing, no
-        // shared .Default footgun) and reclaims every entry when the scope
-        // ends at the end of the run (no per-match leak). The seeding Set
-        // calls below run INSIDE this scope so they populate the freshly
-        // minted per-game stores; before this change they ran in the ctor
-        // against the shared statics.
-        using var registryScope = GameRegistryScope.PushForGame(_attackRestrictions);
+        // This game's registry stores, logical clock and deterministic id
+        // source, for the whole run: the AsyncLocal values flow across every
+        // await continuation, so everything constructed or resolved while the
+        // game advances reads THIS game's, and concurrent games stay apart.
+        using var scope = EnterRunScope();
         RegisterAmbientRegistries();
 
         // CR 103.1 — shuffle libraries.
@@ -532,9 +504,9 @@ public sealed class GameDriver
     /// Resume the engine at a cloned mid-game position WITHOUT shuffling
     /// libraries or running mulligans — preserving the cloned board state.
     ///
-    /// <para>Installs the same ambient scopes as <see cref="RunGameAsync"/>
-    /// (logical clock, deterministic-id source, per-game registry store) so all
-    /// subsystem closures resolve the correct per-sandbox instances. Then:</para>
+    /// <para>Enters the same scope as <see cref="RunGameAsync"/>
+    /// (<see cref="EnterRunScope"/>) so all subsystem closures resolve the
+    /// correct per-sandbox instances. Then:</para>
     /// <list type="number">
     ///   <item>Runs the partial (resumed) turn via
     ///     <see cref="TurnDriver.RunTurnFromPhaseAsync"/> — skipping untap,
@@ -567,20 +539,12 @@ public sealed class GameDriver
         CancellationToken ct = default,
         Majik.Core.Combat.CombatResumeState? combatResume = null)
     {
-        // Install the same ambient scopes RunGameAsync installs so every
-        // trigger / effect / id / registry call inside this sandbox run
-        // resolves against THIS game's instances, not a stale ambient.
-        using var clockScope = LogicalClockScope.Push(_logicalClock);
-
-        var effectiveIdSource = DeterministicIdScope.Current ?? _idSource;
-        using var idScope = DeterministicIdScope.Push(effectiveIdSource);
-
-        using var registryScope = GameRegistryScope.PushForGame(_attackRestrictions);
-        // #4441 — a simulated copy resumes under the casting restrictions it
-        // was copied with.
-        using var restrictionsScope = _players[0].SimCastingRestrictions is { } restrictions
-            ? Majik.Core.Rules.CastingRestrictions.PushScope(restrictions)
-            : null;
+        // The same scope RunGameAsync enters, so every trigger / effect / id /
+        // registry call inside this sandbox run resolves against THIS game's
+        // instances, not the live game's flow it was started on. A copy's
+        // stores already hold the casting restrictions it was copied with
+        // (#4441).
+        using var scope = EnterRunScope();
         RegisterAmbientRegistries();
 
         // Check terminal condition before doing any work.

@@ -56,6 +56,9 @@ public static class TriggerManagerRegistry
     /// </summary>
     public static IDisposable PushScope() => _ambient.Push(new Store());
 
+    /// <summary>Install a game's own store (<see cref="Majik.Core.Game.GameRegistries"/>).</summary>
+    internal static IDisposable PushScope(Store store) => _ambient.Push(store);
+
     /// <summary>Register the live game's <see cref="TriggerManager"/>.</summary>
     public static void Set(TriggerManager manager)
     {

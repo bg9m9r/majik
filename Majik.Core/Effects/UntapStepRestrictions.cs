@@ -101,6 +101,9 @@ public static class UntapStepRestrictions
     /// </summary>
     public static IDisposable PushScope() => _ambient.Push(new Store());
 
+    /// <summary>Install a game's own store (<see cref="Majik.Core.Game.GameRegistries"/>).</summary>
+    internal static IDisposable PushScope(Store store) => _ambient.Push(store);
+
     /// <summary>
     /// Internal record for a count cap. <see cref="IsActive"/> is consulted
     /// at <see cref="ApplyCountCaps"/> time so the cap can gate on the

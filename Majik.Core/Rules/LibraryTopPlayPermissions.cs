@@ -104,6 +104,9 @@ public static class LibraryTopPlayPermissions
     /// <summary>Install a fresh per-game store. See <see cref="GameRegistryScope"/>.</summary>
     public static IDisposable PushScope() => _ambient.Push(new Store());
 
+    /// <summary>Install a game's own store (<see cref="Majik.Core.Game.GameRegistries"/>).</summary>
+    internal static IDisposable PushScope(Store store) => _ambient.Push(store);
+
     /// <summary>
     /// Register a "may play [<paramref name="filter"/>] from the top of your
     /// library" grant on <paramref name="controller"/>, keyed by

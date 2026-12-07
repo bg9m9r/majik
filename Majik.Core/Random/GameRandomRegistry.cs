@@ -54,6 +54,9 @@ public static class GameRandomRegistry
     /// </summary>
     public static IDisposable PushScope() => _ambient.Push(new Store());
 
+    /// <summary>Install a game's own store (<see cref="Majik.Core.Game.GameRegistries"/>).</summary>
+    internal static IDisposable PushScope(Store store) => _ambient.Push(store);
+
     /// <summary>Process-wide fallback used when no per-player RNG is
     /// registered. Tests that need determinism can call
     /// <see cref="SetDefault"/> before exercising library shuffles.</summary>

@@ -52,6 +52,7 @@ public sealed class GameServices
         ControlPlayers = controlPlayers;
         ExtraTurns = extraTurns;
         Cards = cards;
+        Registries = new GameRegistries(attackRestrictions);
     }
 
     public ContinuousEffectsService Effects { get; }
@@ -85,6 +86,10 @@ public sealed class GameServices
     /// <summary>The card data the game's cards are built and cast from; null
     /// for a game of hand-made cards.</summary>
     public ICardRepository? Cards { get; }
+
+    /// <summary>The game's own stores behind the static registries, installed by
+    /// <see cref="Game.EnterScope"/>.</summary>
+    public GameRegistries Registries { get; }
 
     private PriorityManager? _priority;
 
