@@ -9,7 +9,7 @@ namespace Majik.Core.Tests.CardData;
 /// <summary>
 /// #4766 — a card's colour identity is the seed's <c>colorIdentity</c>
 /// (<see cref="CardEntity.Identity"/>). This recomputes it by rule (CR 903.4
-/// to 903.4d, with the basic land types of CR 903.5d) for every row of the
+/// to 903.4e, with the basic land types of CR 903.5d) for every row of the
 /// pool and for the cases the rule lists, and fails on a difference, so a seed
 /// error cannot pass unnoticed into the Commander deck check.
 /// </summary>
@@ -44,7 +44,7 @@ public class ColorIdentityByRuleTests
     [InlineData("Memnarch", ColorSet.Blue)]
     [InlineData("Kenrith, the Returned King",
         ColorSet.White | ColorSet.Blue | ColorSet.Black | ColorSet.Red | ColorSet.Green)]
-    // CR 903.4b: reminder text is ignored (extort's {W/B}).
+    // CR 903.4c: reminder text is ignored (extort's {W/B}).
     [InlineData("Blind Obedience", ColorSet.White)]
     [InlineData("Crypt Ghast", ColorSet.Black)]
     // CR 903.4: a colour indicator; a card with no mana cost.
@@ -53,7 +53,7 @@ public class ColorIdentityByRuleTests
     [InlineData("Pact of Negation", ColorSet.Blue)]
     // CR 903.4d: the back face, by its indicator.
     [InlineData("Archangel Avacyn // Avacyn, the Purifier", ColorSet.White | ColorSet.Red)]
-    // CR 903.4d: an adventure.
+    // CR 903.4e: an adventure.
     [InlineData("Callous Sell-Sword // Burn Together", ColorSet.Black | ColorSet.Red)]
     // CR 903.5d: basic land types.
     [InlineData("Forest", ColorSet.Green)]

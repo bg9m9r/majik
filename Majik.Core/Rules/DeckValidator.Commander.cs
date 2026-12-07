@@ -50,10 +50,7 @@ public static partial class DeckValidator
             }
             else if (!CanBeCommander(commanders[0]))
             {
-                add(DeckProblemKind.Commander, commanders[0].Name, IsLegendaryBackground(commanders[0])
-                    ? $"{commanders[0].Name}: a Background is a commander only as the second commander of a card "
-                      + "with \"choose a Background\" (CR 702.124m)"
-                    : NotACommander(commanders[0]));
+                add(DeckProblemKind.Commander, commanders[0].Name, NotACommander(commanders[0]));
             }
         }
 
@@ -109,8 +106,10 @@ public static partial class DeckValidator
         }
     }
 
-    private static string NotACommander(CardEntity card) =>
-        $"{card.Name}: cannot be a commander; a commander is a legendary creature, a legendary Vehicle, "
+    private static string NotACommander(CardEntity card) => IsLegendaryBackground(card)
+        ? $"{card.Name}: a Background is a commander only as the second commander of a card "
+          + "with \"choose a Background\" (CR 702.124m)"
+        : $"{card.Name}: cannot be a commander; a commander is a legendary creature, a legendary Vehicle, "
         + "a legendary Spacecraft with power and toughness, or a card that says it can be your commander "
         + "(CR 903.3, 903.3a)";
 
@@ -210,9 +209,10 @@ public static partial class DeckValidator
         {
             switch (ability.Kind)
             {
-                // CR 702.124h, 702.124k, 702.124l — both have the same ability.
+                // CR 702.124h, 702.124i, 702.124k — both have the same ability.
                 case PartnerKind.Partner or PartnerKind.FriendsForever or PartnerKind.PartnerText
-                    when ofB.Contains(ability):
+                    when ofB.Any(o => o.Kind == ability.Kind
+                        && string.Equals(o.Text, ability.Text, StringComparison.OrdinalIgnoreCase)):
                 // CR 702.124j — each names the other.
                 case PartnerKind.PartnerWith
                     when IsNamed(b, ability.Text)
@@ -236,7 +236,8 @@ public static partial class DeckValidator
     }
 
     /// <summary>One partner ability; <paramref name="Text"/> is the name of
-    /// "partner with [name]" or the text of "partner—[text]", lower case.</summary>
+    /// "partner with [name]" or the text of "partner—[text]", as printed; it is
+    /// compared without regard to case.</summary>
     private readonly record struct PartnerAbility(PartnerKind Kind, string Text = "");
 
     private static bool Has(CardEntity card, PartnerKind kind) => PartnerAbilities(card).Any(a => a.Kind == kind);
@@ -251,11 +252,11 @@ public static partial class DeckValidator
             var line = raw.Trim();
             if (PartnerWithLine.Match(line) is { Success: true } with)
             {
-                found.Add(new PartnerAbility(PartnerKind.PartnerWith, with.Groups[1].Value.Trim().ToLowerInvariant()));
+                found.Add(new PartnerAbility(PartnerKind.PartnerWith, with.Groups[1].Value.Trim()));
             }
             else if (PartnerTextLine.Match(line) is { Success: true } text)
             {
-                found.Add(new PartnerAbility(PartnerKind.PartnerText, text.Groups[1].Value.Trim().ToLowerInvariant()));
+                found.Add(new PartnerAbility(PartnerKind.PartnerText, text.Groups[1].Value.Trim()));
             }
             else
             {
@@ -309,10 +310,10 @@ public static partial class DeckValidator
             && subtypes.Order(StringComparer.Ordinal).SequenceEqual(new[] { "Doctor", "Lord", "Time" });
     }
 
-    private static bool IsNamed(CardEntity card, string lowerCaseName) =>
-        string.Equals(card.Name, lowerCaseName, StringComparison.OrdinalIgnoreCase)
+    private static bool IsNamed(CardEntity card, string name) =>
+        string.Equals(card.Name, name, StringComparison.OrdinalIgnoreCase)
         || (card.Faces.Count > 0
-            && string.Equals(card.Faces[0].Name, lowerCaseName, StringComparison.OrdinalIgnoreCase));
+            && string.Equals(card.Faces[0].Name, name, StringComparison.OrdinalIgnoreCase));
 
     private static readonly (string Name, ColorSet Color)[] BasicLandTypeColors =
     [

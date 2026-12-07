@@ -141,7 +141,7 @@ public class CommanderDeckRulesTests
 
     [Theory]
     [InlineData(ZarOjanen, "Kitchen Finks")]                       // hybrid, both colours inside
-    [InlineData(Parhelion, "Blind Obedience")]                     // CR 903.4b: extort's {W/B} is reminder text
+    [InlineData(Parhelion, "Blind Obedience")]                     // CR 903.4c: extort's {W/B} is reminder text
     [InlineData(Krrik, "Crypt Ghast")]                             // the same from the black side
     [InlineData(Kenrith, "Omnath, Locus of Creation")]             // a commander's rules text counts
     [InlineData(Azusa, "Malevolent Rumble")]                       // banned in Modern, legal in Commander
@@ -252,7 +252,7 @@ public class CommanderDeckRulesTests
     [InlineData(Evie, Jacob, "Island", "Swamp")]                              // 702.124j: partner with, each names the other
     [InlineData("Test Partner Red", "Test Partner Green", "Mountain", "Forest")]   // 702.124h: partner
     [InlineData("Test Friend Blue", "Test Friend White", "Island", "Plains")]      // 702.124k: friends forever
-    [InlineData("Test Survivor Red", "Test Survivor Green", "Mountain", "Forest")] // 702.124l: partner—[text]
+    [InlineData("Test Survivor Red", "Test Survivor Green", "Mountain", "Forest")] // 702.124i: partner—[text]
     [InlineData("Test Adventurer Green", "Test Background Red", "Forest", "Mountain")] // 702.124m
     [InlineData("Test Background Red", "Test Adventurer Green", "Mountain", "Forest")]
     [InlineData("Test Companion Red", "Test Doctor Blue", "Mountain", "Island")]   // 702.124n
@@ -289,7 +289,7 @@ public class CommanderDeckRulesTests
         Check([Cmd(Azusa), Cmd(Evie), new("Forest", 49), new("Island", 49)]).Should().ContainSingle()
             .Which.Message.Should().Be(
                 $"{Azusa} and {Evie}: cannot both be commanders; {Azusa} has no partner ability, "
-                + $"{Evie} has \"partner with jacob frye\". Two commanders need the same partner ability, and "
+                + $"{Evie} has \"partner with Jacob Frye\". Two commanders need the same partner ability, and "
                 + "different partner abilities do not combine (CR 702.124a, 702.124f)");
     }
 
@@ -298,6 +298,15 @@ public class CommanderDeckRulesTests
     {
         Check(Deck("Test Background Red", [], "Mountain")).Should().ContainSingle()
             .Which.Message.Should().Contain("CR 702.124m");
+    }
+
+    [Fact]
+    public void ABackgroundBesideACardWithoutChooseABackground_IsToldWhatItNeeds()
+    {
+        Check([Cmd("Test Partner Red"), Cmd("Test Background Red"), new("Mountain", 98)])
+            .Should().ContainSingle(p => p.Kind == DeckProblemKind.Commander)
+            .Which.Message.Should().StartWith("Test Background Red: a Background is a commander only as the second")
+            .And.EndWith("(CR 702.124m)");
     }
 
     [Fact]
