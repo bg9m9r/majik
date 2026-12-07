@@ -1071,6 +1071,14 @@ public sealed class TurnDriver
                             effects: _continuousEffects);
                     }
 
+                    // CR 601.3e — a face an effect says can't be cast is
+                    // refused before the card in hand is swapped for it.
+                    if (Majik.Core.Rules.ActionValidator.WhyCantCast(castCard, actor, chosenFace.SpellFace(actor)) is { } whyBack)
+                    {
+                        _agents[actor].NotifyActionReversed(whyBack);
+                        return false;
+                    }
+
                     // CR 712.3 — back spell face: swap the cast object to a
                     // freshly-built back-face spell, with its own cost / def.
                     var backCard = chosenFace.BuildCard(actor, _replacements);
@@ -1130,6 +1138,16 @@ public sealed class TurnDriver
             }
             def = resolved
                 ?? Majik.Core.Game.SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>());
+
+            // CR 601.3 — a cast an effect forbids is refused before any choice
+            // or mana prompt; suspend needs a castable card too (CR 702.62a).
+            if (Majik.Core.Rules.ActionValidator.WhyCantCast(
+                    castCard, actor, Majik.Core.Costs.CastFaces.For(castCard, cast.AlternativeCost)) is { } why)
+            {
+                _agents[actor].NotifyActionReversed(why);
+                RotateHand(castCard, why);
+                return false;
+            }
 
             // CR 702.62a / 116.2f — suspending a card is a special action, not
             // a cast: pay the suspend cost and exile it with its time counters.

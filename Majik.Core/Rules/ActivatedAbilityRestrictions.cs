@@ -245,7 +245,7 @@ public static class ActivatedAbilityRestrictions
     public static bool IsLoyaltyAbilityRestricted(LoyaltyAbility ability)
     {
         if (ability == null) return false;
-        if (ability.Source is ICard card && IsNameRestricted(card.Name)) return true;
+        if (ability.Source is ICard card && CardNames.Of(card).Any(IsNameRestricted)) return true;
         var store = Current;
         lock (store.Gate)
         {
@@ -328,7 +328,7 @@ public static class ActivatedAbilityRestrictions
         // (IsManaAbilityRestricted, CR 605.1a).
         if (ability is IManaAbility) return false;
 
-        if (ability.Source is ICard card && IsNameRestricted(card.Name))
+        if (ability.Source is ICard card && CardNames.Of(card).Any(IsNameRestricted))
         {
             return true;
         }

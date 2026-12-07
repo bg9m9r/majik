@@ -196,7 +196,7 @@ public static class CabalTherapistFactory
             // CR 701.9 — "discards all cards with that name." No name matches nothing.
             if (string.IsNullOrEmpty(name)) return;
             var matches = victim.Zones.Hand.GetCards()
-                .Where(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase))
+                .Where(c => CardNames.Has(c, name))
                 .ToList();
             foreach (var match in matches)
                 Fx.DiscardCard(victim, match, wasCost: false, bus);
