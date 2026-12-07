@@ -78,16 +78,10 @@ public static class SpellTemplateCoverage
     {
         ArgumentNullException.ThrowIfNull(template);
         ArgumentNullException.ThrowIfNull(text);
-        return Cache.GetOrAdd((template, text), static k => Compute(k.Item1, k.Item2, knownDropsAccounted: true));
+        return Cache.GetOrAdd((template, text), static k => Compute(k.Item1, k.Item2));
     }
 
-    /// <summary><see cref="Unaccounted(ISpellTemplate, string)"/> without the
-    /// <see cref="KnownDroppedRuns"/> exemption: what the template really
-    /// leaves out. The guard test reads it to keep that list shrink-only.</summary>
-    internal static string UnaccountedWithKnownDrops(ISpellTemplate template, string text) =>
-        Compute(template, text, knownDropsAccounted: false);
-
-    private static string Compute(ISpellTemplate template, string text, bool knownDropsAccounted)
+    private static string Compute(ISpellTemplate template, string text)
     {
         var full = SpellTemplateBindHelper.CachedTryExtractParams(template, text);
         if (full is null) return "";
@@ -133,7 +127,7 @@ public static class SpellTemplateCoverage
 
         // Text the cast path binds by itself, labels, and text the template
         // implements without matching it.
-        foreach (var re in knownDropsAccounted ? Exempt(template).Concat(KnownDropped(template)) : Exempt(template))
+        foreach (var re in Exempt(template))
             foreach (Match m in re.Matches(text))
                 for (var i = 0; i < n; i++)
                     if (words[i].Index >= m.Index && words[i].Index + words[i].Length <= m.Index + m.Length) accounted[i] = true;
@@ -165,45 +159,6 @@ public static class SpellTemplateCoverage
     /// </summary>
     private static readonly Regex AbilityWordLabel = new(
         @"(?:^|(?<=[.)]\s))[A-Z][a-z]+(?:\s[a-z]+)?\s—", RegexOptions.Compiled);
-
-    /// <summary>
-    /// Debt, shrink-only (#4730): runs of words that a template matches and
-    /// drops, found when the run check was added, in families other than the
-    /// keyword grants that change fixed. They stay exempt so that no spell
-    /// castable before becomes uncastable by that change; each row goes when
-    /// its template reads the words or stops matching them. Keyed by
-    /// <see cref="ISpellTemplate.Name"/>. The guard test fails on a row no
-    /// card needs any more, and nothing may be added.
-    /// </summary>
-    internal static readonly IReadOnlyDictionary<string, IReadOnlyList<Regex>> KnownDroppedRuns =
-        new Dictionary<string, IReadOnlyList<Regex>>(StringComparer.Ordinal)
-        {
-            // CR 115.1 / 601.2c — "up to N target …": one target is asked for.
-            ["ReanimateFromGraveyard"] = Implied(@"up\s+to\s+(?:one|two|three|four|five|six)(?=\s+target\b)"),
-            ["ReanimateToBattlefield"] = Implied(@"up\s+to\s+(?:one|two|three|four|five|six)(?=\s+target\b)"),
-            ["TapTarget"] = Implied(@"(?:up\s+to\s+(?:one|two|three)|one\s+or\s+two)(?=\s+target\b)"),
-            ["ShuffleGraveyardIntoLibrary"] = Implied(@"up\s+to\s+(?:three|four)\s+target\s+cards\s+from"),
-            // "up to two basic land cards": the count is not read.
-            ["SearchLandToBattlefieldTapped"] = Implied(@"up\s+to(?=\s+(?:two|three)\s+basic\b)"),
-            // "counter target creature or Aura spell": any spell can be targeted.
-            ["CounterTargetSpell"] = Implied(@"(?<=counter\s+target\s+)[\w-]+\s+or\s+[\w-]+(?=\s+spell\b)"),
-            // "Two target creatures each get +2/+0 and gain trample": this
-            // template binds no effect at all.
-            ["MultiTargetCreaturesEachGetPump"] = Implied(@"and\s+gains?\s+[\w\s,]+?(?=\s+until\s+end\s+of\s+turn)"),
-            // "… under its owner's control".
-            ["PumpThenReturn"] = Implied(@"under\s+its\s+owner's\s+control"),
-            // "up to N" in a clause whose own template is listed above, and
-            // sentences and riders between the clauses the composer binds.
-            ["ClauseComposition"] = Implied(
-                @"up\s+to(?:\s+(?:one|two|three))?(?=\s+(?:target|(?:two|three)\s+basic)\b)",
-                @"it\s+can't\s+be\s+regenerated\.",
-                @"untap\s+(?:it|that\s+creature)\.",
-                @"reveal\s+it,\s+put\s+it\s+into\s+your\s+hand,\s+then",
-                @"until\s+end\s+of\s+turn\.\s+untap\s+that\s+creature\.\s+it\s+gains\s+haste"),
-        };
-
-    private static IEnumerable<Regex> KnownDropped(ISpellTemplate template) =>
-        KnownDroppedRuns.TryGetValue(template.Name, out var runs) ? runs : Array.Empty<Regex>();
 
     /// <summary>
     /// "sacrifices a creature of their choice": wording with no rules meaning

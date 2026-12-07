@@ -103,43 +103,58 @@ public class DroppedRunCoverageTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The debt list is shrink-only: each row still has a spell that needs it
-    /// (its template still drops those words), and no row is added. A row
-    /// whose template now reads the words, or no longer matches them, goes.
+    /// The other families the run check found (#4839): each template still
+    /// matches these words and does not read them, so it does not account for
+    /// the text and the spell is not bound in full. Owner decision,
+    /// 2026-12-07: these spells are refused (they are on
+    /// <see cref="PartialTemplateBinds"/>, the one list) until their template
+    /// reads the words. No exemption keeps them bound.
     /// </summary>
     [Theory]
-    [InlineData("ReanimateFromGraveyard", 0, "Return up to two target creature cards from your graveyard to your hand.")]
-    [InlineData("ReanimateToBattlefield", 0, "Return up to three target creature cards with total mana value 3 or less from your graveyard to the battlefield.")]
-    [InlineData("TapTarget", 0, "Tap up to three target creatures.")]
-    [InlineData("ShuffleGraveyardIntoLibrary", 0, "Target player shuffles up to four target cards from their graveyard into their library.")]
-    [InlineData("SearchLandToBattlefieldTapped", 0, "Search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle.")]
-    [InlineData("CounterTargetSpell", 0, "Counter target creature or Aura spell.")]
-    [InlineData("MultiTargetCreaturesEachGetPump", 0, "Two target creatures each get +2/+0 and gain trample until end of turn.")]
-    [InlineData("PumpThenReturn", 0, "Until end of turn, target creature gains \"When this creature dies, return it to the battlefield tapped under its owner's control with a +1/+1 counter on it.\"")]
-    [InlineData("ClauseComposition", 0, "Tap up to two target creatures. Draw a card.")]
-    [InlineData("ClauseComposition", 1, "Destroy target green creature. It can't be regenerated. Draw a card.")]
-    [InlineData("ClauseComposition", 2, "Gain control of target creature until end of turn. Untap it. It gains trample and haste until end of turn.")]
-    [InlineData("ClauseComposition", 3, "Search your library for a basic land card, reveal it, put it into your hand, then shuffle. You gain 2 life.")]
-    [InlineData("ClauseComposition", 4, "Gain control of target creature until end of turn. Untap that creature. It gains haste until end of turn. Scry 1.")]
-    public void KnownDroppedRun_IsStillDropped(string template, int row, string witness)
+    [InlineData("ReanimateFromGraveyard", "Return up to two target creature cards from your graveyard to your hand.")]
+    [InlineData("ReanimateToBattlefield", "Return up to three target creature cards with total mana value 3 or less from your graveyard to the battlefield.")]
+    [InlineData("TapTarget", "Tap up to three target creatures.")]
+    [InlineData("ShuffleGraveyardIntoLibrary", "Target player shuffles up to four target cards from their graveyard into their library.")]
+    [InlineData("SearchLandToBattlefieldTapped", "Search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle.")]
+    [InlineData("CounterTargetSpell", "Counter target creature or Aura spell.")]
+    [InlineData("MultiTargetCreaturesEachGetPump", "Two target creatures each get +2/+0 and gain trample until end of turn.")]
+    [InlineData("PumpThenReturn", "Until end of turn, target creature gains \"When this creature dies, return it to the battlefield tapped under its owner's control with a +1/+1 counter on it.\"")]
+    [InlineData("ClauseComposition", "Tap up to two target creatures. Draw a card.")]
+    [InlineData("ClauseComposition", "Destroy target green creature. It can't be regenerated. Draw a card.")]
+    [InlineData("ClauseComposition", "Gain control of target creature until end of turn. Untap it. It gains trample and haste until end of turn.")]
+    [InlineData("ClauseComposition", "Search your library for a basic land card, reveal it, put it into your hand, then shuffle. You gain 2 life.")]
+    [InlineData("ClauseComposition", "Gain control of target creature until end of turn. Untap that creature. It gains haste until end of turn. Scry 1.")]
+    public void ATemplateThatDropsARun_DoesNotAccountForTheText(string template, string text)
     {
         var t = Template(template);
-        var run = SpellTemplateCoverage.KnownDroppedRuns[template][row];
 
-        run.IsMatch(witness).Should().BeTrue("the witness is a spell the row is for");
-        SpellTemplateCoverage.UnaccountedWithKnownDrops(t, witness).Should().NotBeEmpty(
-            "a row whose template no longer drops the words leaves the list");
-        SpellTemplateCoverage.Unaccounted(t, witness).Should().BeEmpty("the row keeps the spell bound as it was");
+        t.TryExtractParams(text).Should().NotBeNull("the template still matches the text");
+        SpellTemplateCoverage.AccountsForAll(t, text).Should().BeFalse(
+            "the words it does not read are dropped text; when it reads them, move this row to a test of what it reads");
     }
 
+    /// <summary>
+    /// Owner decision, 2026-12-07 (#4839): a spell whose template drops a run
+    /// of its text is refused, by the same path as every other partial bind
+    /// (<see cref="CardImplementation.IsPlayable(ICard, out string?)"/>), with
+    /// a reason a client can show. Life from the Loam's template asks for one
+    /// target where the card says "up to three" (CR 115.1, 601.2c).
+    /// </summary>
     [Fact]
-    public void KnownDroppedRuns_OnlyShrink()
+    public async Task LifeFromTheLoam_IsRefused_InAGame_WithItsReason()
     {
-        // The rows above, one witness each. Lower this as rows go; never raise it.
-        SpellTemplateCoverage.KnownDroppedRuns.Values.Sum(v => v.Count).Should().Be(13);
-        SpellTemplateCoverage.KnownDroppedRuns.Keys.Should().NotContain(
-            new[] { "PumpCreature", "VarXPump", "GrantKeywordTilEot" },
-            "the keyword-grant templates read their riders (#4730)");
+        using var game = new TestGame();
+        var land = game.Place(game.Alice, "Forest", ZoneType.Graveyard);
+        var loam = game.Place(game.Alice, "Life from the Loam", ZoneType.Hand);
+        game.SetTurn(game.Alice);
+        game.AddMana(game.Alice, "GG");
+
+        CardImplementation.IsPlayable(loam, out var reason).Should().BeFalse();
+        reason.Should().Contain("up to three").And.Contain("#4839");
+        (await game.CastAsync(game.Alice, loam, land)).Should().BeFalse("a card bound in part is not cast (CR 601.2, #4156)");
+        loam.Zone.Should().Be(ZoneType.Hand);
+        land.Zone.Should().Be(ZoneType.Graveyard);
+        game.Services.Stack.Count.Should().Be(0);
     }
 
     private static readonly Regex GrantsKeywords = new(
