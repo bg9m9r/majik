@@ -36,12 +36,7 @@ public class AllIsDustFactoryTests
         card.Name.Should().Be("All Is Dust");
         card.ManaCost.Should().Be("{7}");
         card.HasType(CardType.Sorcery).Should().BeTrue();
-        // The Kindred (formerly "Tribal") card type was removed by the 2024
-        // type-line errata; the seed type line is "Sorcery — Eldrazi" with
-        // no Kindred/Tribal type, and the engine no longer stamps it.
-        card.HasType(CardType.Tribal).Should().BeFalse(
-            "CR 205.3 — Kindred/Tribal was removed; All Is Dust is a plain " +
-            "Sorcery with the Eldrazi subtype on the spell.");
+        card.HasType(CardType.Kindred).Should().BeTrue("CR 308");
         card.HasSubtype(CardSubtype.Eldrazi).Should().BeTrue();
         card.Owner.Should().BeSameAs(_alice);
         card.Controller.Should().BeSameAs(_alice);

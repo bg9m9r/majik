@@ -42,7 +42,21 @@ public enum CardType
     Sorcery,
 
     /// <summary>
-    /// Tribal card type (legacy).
+    /// Kindred card type (CR 205.2a, 308), formerly "Tribal". A kindred card
+    /// also has another card type, and its subtypes are creature types.
     /// </summary>
-    Tribal
+    Kindred
+}
+
+/// <summary>Reads a card type as card data writes it.</summary>
+public static class CardTypeWords
+{
+    /// <summary>A card type by its name, or by "Tribal", Kindred's former name.</summary>
+    public static bool TryParse(string word, out CardType type)
+    {
+        if (!string.Equals(word, "Tribal", StringComparison.OrdinalIgnoreCase))
+            return Enum.TryParse(word, ignoreCase: true, out type);
+        type = CardType.Kindred;
+        return true;
+    }
 }
