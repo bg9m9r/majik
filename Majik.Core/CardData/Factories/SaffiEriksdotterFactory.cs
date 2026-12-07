@@ -141,12 +141,9 @@ public static class SaffiEriksdotterFactory
                 var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
                 if (sacAbility == null) return;
 
-                // Self-sacrifice happens as part of the activated
-                // ability's resolution (the cost was paid on activation;
-                // visible state catches up here while
-                // AdditionalCost.Sacrifice's Pay() is a stub). Mirrors
-                // Fulminator Mage.
-                SacrificeToOwnersGraveyard(card);
+                // #4601 — the sacrifice is a cost paid on activation (SacrificeSelfCost,
+                // CR 602.2b / 601.2h), so it is paid even when the target becomes
+                // illegal and the ability does not resolve (CR 608.2b).
 
                 // Read the chosen target creature card. CR 608.2b —
                 // illegal / missing target makes the ability's effect
@@ -202,7 +199,7 @@ public static class SaffiEriksdotterFactory
         sacAbility = new ActivatedAbility(
             source: card,
             controller: owner,
-            costs: Array.Empty<ICost>(),
+            costs: new ICost[] { new SacrificeSelfCost(card) },
             effects: new IEffect[] { sacEffect },
             targetRequests: new[]
             {
@@ -224,15 +221,4 @@ public static class SaffiEriksdotterFactory
     /// Mirrors Fulminator Mage's self-sac helper while the shared
     /// <see cref="AdditionalCost.Sacrifice"/> primitive remains a stub.
     /// </summary>
-    private static void SacrificeToOwnersGraveyard(Creature self)
-    {
-        var ownerOfSelf = self.Owner;
-        if (ownerOfSelf == null) return;
-        if (self.Zone != ZoneType.Battlefield) return;
-
-        var holder = self.Controller ?? ownerOfSelf;
-        holder.Zones.Battlefield.RemoveCard(self);
-        ownerOfSelf.Zones.Graveyard.AddCard(self);
-        self.SetZone(ZoneType.Graveyard);
-    }
 }

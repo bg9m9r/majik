@@ -104,11 +104,9 @@ public static class EncroachingWastesFactory
             {
                 if (destroyAbility == null) return;
 
-                // Self-sacrifice (the cost was paid on activation; visible
-                // state catches up here while AdditionalCost.Sacrifice is a
-                // stub). Part of the cost, so it runs even if the target is
-                // illegal.
-                SacrificeToOwnersGraveyard(land);
+                // #4601 — the sacrifice is a cost paid on activation (SacrificeSelfCost,
+                // CR 602.2b / 601.2h), so it is paid even when the target becomes
+                // illegal and the ability does not resolve (CR 608.2b).
 
                 if (destroyAbility.ChosenTargets.Count == 0) return;
                 if (destroyAbility.ChosenTargets[0].Count == 0) return;
@@ -130,6 +128,7 @@ public static class EncroachingWastesFactory
             {
                 new ManaCostCost("{4}"),
                 AdditionalCost.Tap(land),
+                new SacrificeSelfCost(land),
             },
             effects: new IEffect[] { destroyEffect },
             targetRequests: new[]
@@ -151,17 +150,6 @@ public static class EncroachingWastesFactory
     /// Move <paramref name="self"/> from the battlefield to its owner's
     /// graveyard as the sacrifice payment for the activated ability.
     /// </summary>
-    private static void SacrificeToOwnersGraveyard(Land self)
-    {
-        var ownerOfSelf = self.Owner;
-        if (ownerOfSelf == null) return;
-        if (self.Zone != ZoneType.Battlefield) return;
-
-        var holder = self.Controller ?? ownerOfSelf;
-        holder.Zones.Battlefield.RemoveCard(self);
-        ownerOfSelf.Zones.Graveyard.AddCard(self);
-        self.SetZone(ZoneType.Graveyard);
-    }
 
     /// <summary>
     /// Move the destroyed target <paramref name="card"/> from the battlefield

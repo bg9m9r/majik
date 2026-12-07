@@ -10,7 +10,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using TargetLegality = Majik.Core.Targeting.TargetLegality;
-using TargetSpec = Majik.Core.Targeting.TargetSpec;
+using TargetTypeFilter = Majik.Core.Targeting.TargetTypeFilter;
 using Xunit;
 
 namespace Majik.Core.Tests.Players;
@@ -74,7 +74,7 @@ public class PlayerLevelProtectionTests : IDisposable
     {
         // CR 702.18a — shroud blocks ALL targeting, even the player's own.
         PlayerStaticAbilities.AddShroud(new object(), _alice);
-        var spec = new TargetSpec("any").AnyCreatureOrPlayer();
+        var spec = new TargetTypeFilter("any").AnyCreatureOrPlayer();
 
         TargetLegality.IsLegal(spec, _alice, _bob).Should().BeFalse();   // opponent
         TargetLegality.IsLegal(spec, _alice, _alice).Should().BeFalse(); // self too
@@ -166,7 +166,7 @@ public class PlayerLevelProtectionTests : IDisposable
 
         // Shroud — Alice can't be targeted by anyone (CR 702.18a).
         _alice.HasShroud.Should().BeTrue();
-        var spec = new TargetSpec("any").AnyCreatureOrPlayer();
+        var spec = new TargetTypeFilter("any").AnyCreatureOrPlayer();
         TargetLegality.IsLegal(spec, _alice, _alice).Should().BeFalse();
         TargetLegality.IsLegal(spec, _alice, _bob).Should().BeFalse();
 

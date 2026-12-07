@@ -6,6 +6,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Library;
 
@@ -19,7 +20,7 @@ internal static class LibrarySpellFactory
 
     internal static SpellDefinition MillTargetSpell(int n, Func<object, object> resolver) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("target player", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Player()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
@@ -143,9 +144,7 @@ internal static class LibrarySpellFactory
 
     internal static SpellDefinition ReanimateSpell(Func<object, object> resolver, string kindRaw, string? description = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest(
-            GraveyardTargetDescription(kindRaw, description),
-            1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Target(GraveyardTargetDescription(kindRaw, description), 1, 1)) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
@@ -167,9 +166,7 @@ internal static class LibrarySpellFactory
         Majik.Core.Services.ZoneService? zones = null,
         string? description = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest(
-            GraveyardTargetDescription(kindRaw, description),
-            1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Target(GraveyardTargetDescription(kindRaw, description), 1, 1)) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
@@ -241,9 +238,7 @@ internal static class LibrarySpellFactory
 
     internal static SpellDefinition ExileFromGraveyardSpell(Func<object, object> resolver, string kindRaw, string? description = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest(
-            GraveyardTargetDescription(kindRaw, description),
-            1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Target(GraveyardTargetDescription(kindRaw, description), 1, 1)) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);

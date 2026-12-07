@@ -75,8 +75,8 @@ public class SlipperyBogleFactoryTests
 
     // ── Hexproof (CR 702.11) — unconditional read path ───────────────────
 
-    private static TargetSpec CreatureTargetSpec() =>
-        new TargetSpec("target creature").Creatures();
+    private static TargetTypeFilter CreatureTargetSpec() =>
+        new TargetTypeFilter("target creature").Creatures();
 
     [Fact]
     public void SlipperyBogle_IsHexproofFromOpponents()

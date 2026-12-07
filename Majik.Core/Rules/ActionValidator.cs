@@ -404,7 +404,7 @@ public class ActionValidator
 
     /// <summary>CR 601.2c / 602.1b — declared-target-type legality gate.
     /// Reject the action at DECLARATION time when a chosen object is not a
-    /// legal target for the declared <see cref="TargetSpec"/> — i.e. it fails
+    /// legal target for the declared <see cref="TargetTypeFilter"/> — i.e. it fails
     /// the spec's type / zone / controller predicate (e.g. "target creature"
     /// pointed at a land, or at a creature not on the battlefield) OR it is
     /// rendered untargetable by an untargetability keyword (hexproof, shroud,
@@ -424,7 +424,7 @@ public class ActionValidator
     /// <see cref="CheckPlayerTargetGate"/>; this gate additionally type-filters
     /// every chosen object against the declared spec.</para></summary>
     private static ValidationResult? CheckDeclaredTargetGate(
-        Player? caster, IReadOnlyList<object>? targets, TargetSpec? spec)
+        Player? caster, IReadOnlyList<object>? targets, TargetTypeFilter? spec)
     {
         if (spec == null || targets == null || caster == null) return null;
         foreach (var target in targets)
@@ -624,7 +624,7 @@ public class CastSpellAction : PlayerAction
     /// matches the legacy posture for the many callers that don't
     /// stamp targets). <see cref="CheckPlayerTargetGate"/> inspects only the
     /// <see cref="Player"/> entries (hexproof / shroud / protection); when a
-    /// declared <see cref="TargetSpec"/> is also supplied,
+    /// declared <see cref="TargetTypeFilter"/> is also supplied,
     /// <see cref="ActionValidator.CheckDeclaredTargetGate"/> additionally
     /// type-filters EVERY chosen object (permanent / creature targets included)
     /// against the spec through
@@ -645,7 +645,7 @@ public class CastSpellAction : PlayerAction
     /// keeps the legacy resolution-only posture for the many callers that
     /// don't yet stamp a declared spec.
     /// </summary>
-    public Majik.Core.Targeting.TargetSpec? TargetSpec { get; }
+    public Majik.Core.Targeting.TargetTypeFilter? TargetSpec { get; }
 
     /// <summary>
     /// CR 601.3 — the live turn step at cast time, supplied so the validator can
@@ -687,7 +687,7 @@ public class CastSpellAction : PlayerAction
         bool sorcerySpeedAvailable,
         ZoneType? fromZone,
         IReadOnlyList<object>? targets,
-        Majik.Core.Targeting.TargetSpec? targetSpec)
+        Majik.Core.Targeting.TargetTypeFilter? targetSpec)
         : this(card, player, sorcerySpeedAvailable, fromZone, targets, targetSpec, currentStep: null)
     {
     }
@@ -698,7 +698,7 @@ public class CastSpellAction : PlayerAction
         bool sorcerySpeedAvailable,
         ZoneType? fromZone,
         IReadOnlyList<object>? targets,
-        Majik.Core.Targeting.TargetSpec? targetSpec,
+        Majik.Core.Targeting.TargetTypeFilter? targetSpec,
         Majik.Core.StateMachine.StepStateType? currentStep)
     {
         Card = card;
@@ -748,7 +748,7 @@ public class ActivateAbilityAction : PlayerAction
     /// spec or is rendered untargetable, mirroring
     /// <see cref="CastSpellAction.TargetSpec"/>. Null = unspecified.
     /// </summary>
-    public Majik.Core.Targeting.TargetSpec? TargetSpec { get; }
+    public Majik.Core.Targeting.TargetTypeFilter? TargetSpec { get; }
 
     public ActivateAbilityAction(IActivatedAbility ability, Player player)
         : this(ability, player, sorcerySpeedAvailable: true, targets: null)
@@ -774,7 +774,7 @@ public class ActivateAbilityAction : PlayerAction
         Player player,
         bool sorcerySpeedAvailable,
         IReadOnlyList<object>? targets,
-        Majik.Core.Targeting.TargetSpec? targetSpec)
+        Majik.Core.Targeting.TargetTypeFilter? targetSpec)
     {
         Ability = ability;
         Player = player;

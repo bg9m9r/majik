@@ -457,6 +457,34 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     public void SetChosenTargets(IReadOnlyList<IReadOnlyList<object>> chosen)
     {
         _chosenTargets = chosen ?? Array.Empty<IReadOnlyList<object>>();
+        // CR 400.7 — a card that changes zones is a new object: remember which
+        // object each chosen card was, for the CR 608.2b recheck (#4601).
+        _targetRefs = new Dictionary<object, ObjectRef>(ReferenceEqualityComparer.Instance);
+        foreach (var slot in _chosenTargets)
+            foreach (var t in slot)
+                if (t is Card card) _targetRefs[card] = card.Ref;
+    }
+
+    private Dictionary<object, ObjectRef> _targetRefs = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    /// CR 608.2b (#4601) — this ability's targets still legal as it resolves,
+    /// per slot, and whether it resolves at all: each target is judged by its
+    /// requirement's <see cref="TargetRequest.Spec"/> through
+    /// <see cref="TargetEvaluator"/>, the evaluation it was chosen from, for
+    /// this ability's controller (a card that changed zones is a new object,
+    /// CR 400.7; a rider that stopped holding or hexproof, shroud or
+    /// protection gained in response makes it illegal, CR 115.4). If it has
+    /// targets and all are illegal it does not resolve; otherwise it acts on
+    /// the legal ones only.
+    /// </summary>
+    private (IReadOnlyList<IReadOnlyList<object>> Legal, bool Resolves) RecheckTargets(GameContext? game)
+    {
+        if (TargetRequests.Count == 0 || _chosenTargets.Count == 0) return (_chosenTargets, true);
+        return TargetEvaluator.Recheck(
+            TargetRequests, _chosenTargets, game,
+            new TargetChooser(Controller, Source),
+            t => !(t is Card card && _targetRefs.TryGetValue(card, out var chosenAs) && card.Ref != chosenAs));
     }
 
     /// <summary>
@@ -520,6 +548,16 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
                 SourceObject = SourceObject,
                 CostSacrifice = CostSacrifice,
             };
+
+        // CR 608.2b (#4601) — every target illegal: the ability does not
+        // resolve; otherwise its effects see only the targets still legal.
+        var recheck = RecheckTargets(game);
+        if (!recheck.Resolves)
+        {
+            _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
+            return;
+        }
+        if (!ReferenceEquals(recheck.Legal, _chosenTargets)) rc = rc with { ChosenTargets = recheck.Legal };
 
         // Attribute any counter performed during this ability's resolution to
         // its controller — "a spell or ability you control counters a spell"

@@ -8730,7 +8730,7 @@ new Player	Cards/MurderousRedcapTests.cs	2
 new Stack	Cards/MurderousRedcapTests.cs	2
 new TriggerManager	Cards/MurderousRedcapTests.cs	2
 new ZoneService	Cards/MurderousRedcapTests.cs	2
-new Player	Cards/ObjectStateClassificationTests.cs	3
+new Player	Cards/ObjectStateClassificationTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	Cards/PermanentCombatBodyTests.cs	4
 new ContinuousEffectsService	Cards/PermanentCombatBodyTests.cs	8
 new Player	Cards/PermanentCombatBodyTests.cs	1

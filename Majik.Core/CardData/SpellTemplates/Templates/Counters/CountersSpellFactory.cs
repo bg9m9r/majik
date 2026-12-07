@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Counters;
 
@@ -13,7 +14,7 @@ internal static class CountersSpellFactory
 {
     internal static SpellDefinition PutPlusOnePlusOneSpell(int n, Func<object, object> resolver) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Creature()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
@@ -26,7 +27,7 @@ internal static class CountersSpellFactory
 
     internal static SpellDefinition PutMinusOneMinusOneSpell(int n, Func<object, object> resolver) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Creature()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
@@ -50,7 +51,7 @@ internal static class CountersSpellFactory
 
     internal static SpellDefinition PumpSpell(int p, int t, Func<object, object> resolver) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Creature()) },
         EffectFactory: param =>
         {
             var target = resolver(param.Targets[0][0]);
@@ -65,7 +66,7 @@ internal static class CountersSpellFactory
 
     internal static SpellDefinition GrantKeywordSpell(string keyword, Func<object, object> resolver) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Creature()) },
         EffectFactory: param =>
         {
             var target = resolver(param.Targets[0][0]);
@@ -139,7 +140,7 @@ internal static class CountersSpellFactory
         Func<object, object> resolver) => new(
         Modes: Array.Empty<string>(),
         HasVariableX: true,
-        TargetRequests: new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Creature()) },
         EffectFactory: param =>
         {
             var target = resolver(param.Targets[0][0]);

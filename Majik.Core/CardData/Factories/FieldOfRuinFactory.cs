@@ -113,11 +113,9 @@ public static class FieldOfRuinFactory
             {
                 if (destroyAbility == null) return ValueTask.CompletedTask;
 
-                // Self-sacrifice — Wasteland posture (AdditionalCost.Sacrifice
-                // is a stub today; the cost was declared at activation, the
-                // visible zone-move catches up here ahead of the destroy /
-                // tutor steps).
-                SacrificeToOwnersGraveyard(land);
+                // #4601 — the sacrifice is a cost paid on activation (SacrificeSelfCost,
+                // CR 602.2b / 601.2h), so it is paid even when the target becomes
+                // illegal and the ability does not resolve (CR 608.2b).
 
                 // Destroy half — gate the chosen target then route it to
                 // owner's graveyard (CR 608.2b — illegal target → effect
@@ -162,6 +160,7 @@ public static class FieldOfRuinFactory
             {
                 new ManaCostCost("{1}"),
                 AdditionalCost.Tap(land),
+                new SacrificeSelfCost(land),
             },
             effects: new IEffect[] { destroyEffect },
             targetRequests: new[]
@@ -233,18 +232,6 @@ public static class FieldOfRuinFactory
         // CR 701.20a — a search effect shuffles the searched library
         // even if nothing was found.
         LibraryShuffle.ShuffleLibrary(player, "Field of Ruin tutor");
-    }
-
-    private static void SacrificeToOwnersGraveyard(Land self)
-    {
-        var ownerOfSelf = self.Owner;
-        if (ownerOfSelf == null) return;
-        if (self.Zone != ZoneType.Battlefield) return;
-
-        var holder = self.Controller ?? ownerOfSelf;
-        holder.Zones.Battlefield.RemoveCard(self);
-        ownerOfSelf.Zones.Graveyard.AddCard(self);
-        self.SetZone(ZoneType.Graveyard);
     }
 
     private static void DestroyToOwnersGraveyard(ICard card)

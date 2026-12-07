@@ -218,13 +218,13 @@ public class Spell : ISpell, IHoldsObjects
         ArgumentNullException.ThrowIfNull(newTarget);
         if (index < 0 || index >= ChosenTargets.Count) return false;
         if (ReferenceEquals(newTarget, this) || ReferenceEquals(newTarget, ChosenTargets[index])) return false;
-        if (!Majik.Core.Targeting.TargetCandidateService.IsTargetableBy(newTarget, Controller, Card)) return false;
-        if (game is not null && RequestForTarget(index) is { } request)
-        {
-            var pool = Majik.Core.Targeting.TargetCollection.ResolveLivePool(request, AsController(game));
-            if (pool.Count > 0 && !pool.Any(c => ReferenceEquals(c, newTarget))) return false;
-        }
-        return true;
+        // #4601 — CR 115.7: the new target must be legal for the slot's
+        // requirement, by the one evaluation (TargetEvaluator) the cast offered
+        // the old one from and the CR 608.2b recheck reads.
+        var who = new Majik.Core.Targeting.TargetChooser(Controller, Card) { Self = this };
+        if (RequestForTarget(index) is { } request)
+            return Majik.Core.Targeting.TargetEvaluator.StillLegal(request.Spec, newTarget, game is null ? null : AsController(game), who);
+        return Majik.Core.Targeting.TargetCandidateService.IsTargetableBy(newTarget, Controller, Card);
     }
 
     /// <summary>The live pool the slot's request offers this spell's
@@ -273,25 +273,19 @@ public class Spell : ISpell, IHoldsObjects
     ///   <item>CR 400.7 — it is the same object: a card target has not
     ///   changed zones since the spell took it (announced, or redirected via
     ///   <see cref="RedirectTarget"/>);</item>
-    ///   <item>CR 115.5 / 702.11 / 702.16 / 702.18 — the spell can still
-    ///   target it (hexproof, shroud, protection from one of its colours);</item>
-    ///   <item>CR 608.2b — with the live game (<paramref name="game"/>, or the
-    ///   one it is resolving in), it still meets its slot's target request: a
-    ///   request with a candidate gatherer must still offer it, evaluated for
-    ///   the spell's controller ("creature you don't control" after a control
-    ///   change). A request with only a static pool is not re-judged.</item>
-    ///   <item>#4403 — CR 608.2b / 115.1: a request with no pool and no
-    ///   gatherer of its own, whose pool is read from its description, must
-    ///   still offer it: the same pool it was chosen from
-    ///   (<see cref="Majik.Core.Targeting.TargetCandidateService.StillMeetsTextReadRequest"/>),
-    ///   evaluated now for the spell's controller, so a rider that stopped
-    ///   holding ("tapped", "power or toughness 1 or less", "nonblack", "you
-    ///   don't control") makes the target illegal.</item>
+    ///   <item>#4601 — CR 608.2b / 115.4: it is still a candidate for its
+    ///   slot's requirement, by the evaluation the cast offered it from
+    ///   (<see cref="Majik.Core.Targeting.TargetEvaluator.StillLegal"/> on the
+    ///   request's <see cref="TargetRequest.Spec"/>), judged now (with
+    ///   <paramref name="game"/>, or the game it is resolving in) for the
+    ///   spell's controller: its filter still picks it out (a rider that
+    ///   stopped holding, "tapped", "power or toughness 1 or less",
+    ///   "nonblack", "you don't control", makes it illegal) and the spell can
+    ///   still target it (hexproof, shroud, protection gained in response).</item>
     /// </list>
-    /// The free-text categories are not used: too coarse to decide legality
-    /// (Exorcise's "artifact, enchantment, or creature" classifies as Creature).
-    /// <para>For other spells (copies, test spells) the rule is
-    /// <see cref="TargetLegalityPredicate"/>, else legal.</para>
+    /// <para>A slot with no requirement recorded is judged by the first and
+    /// targetability alone; a spell built without the cast pipeline (a test's)
+    /// by <see cref="TargetLegalityPredicate"/>, else legal.</para>
     /// </summary>
     public bool IsTargetLegal(int index) => IsTargetLegal(index, null);
 
@@ -302,28 +296,27 @@ public class Spell : ISpell, IHoldsObjects
         if (_announced is null || _announcedZoneChanges is null)
             return TargetLegalityPredicate?.Invoke(target) ?? true;
 
-        if (index < _announced.Length && ReferenceEquals(_announced[index], target)
+        // CR 400.7 — the same object it was when it became a target.
+        var sameObject = !(index < _announced.Length && ReferenceEquals(_announced[index], target)
             && target is Card card && _announcedZoneChanges[index] is { } changes
-            && card.ZoneChangeCount != changes)
-            return false;
+            && card.ZoneChangeCount != changes);
 
-        if (!Majik.Core.Targeting.TargetCandidateService.IsTargetableBy(target, Controller, Card))
-            return false;
-
+        // #4601 — CR 608.2b: still a candidate for its slot's requirement, by
+        // the one evaluation the cast offered it from (TargetEvaluator): its
+        // filter (the request's pool or gatherer, or the engine's reading of
+        // its phrase with every rider: "tapped", "power 1 or less", "nonblack",
+        // "you don't control"), judged now for the spell's controller, and
+        // targetable by this spell (CR 115.4: hexproof, shroud, protection).
+        var who = new Majik.Core.Targeting.TargetChooser(
+            Controller, Card, SourceIsSpell: true,
+            X: Card is Majik.Core.Cards.Card own ? ObjectViews.Of(own, SourceObject).Cast.PendingCastX : null) { Self = this };
         game ??= _resolvingIn;
-        if (game is not null && RequestForTarget(index) is { CandidateGatherer: not null } request)
-        {
-            if (!request.ResolveCandidates(AsController(game)).Any(c => Majik.Core.Stack.StackEntry.SameTarget(c, target)))
-                return false;
-        }
-        else if (game is not null && RequestForTarget(index) is { } textRead
-            && Majik.Core.Targeting.TargetCandidateService.StillMeetsTextReadRequest(
-                textRead, target, game, Controller,
-                Card is Majik.Core.Cards.Card own ? ObjectViews.Of(own, SourceObject).Cast.PendingCastX : null) == false)
-        {
-            return false;
-        }
-        return true;
+        if (RequestForTarget(index) is { } request)
+            return Majik.Core.Targeting.TargetEvaluator.StillLegal(request.Spec, target, game, who, sameObject);
+
+        // A slot with no requirement recorded (a copy of a spell cast with
+        // none): the same object, and targetable by this spell.
+        return sameObject && Majik.Core.Targeting.TargetCandidateService.IsTargetableBy(target, Controller, Card);
     }
 
     /// <summary>
@@ -361,15 +354,12 @@ public class Spell : ISpell, IHoldsObjects
         _effectsBuiltFor = current;
     }
 
-    /// <summary>CR 608.2b — true when this spell has targets and at least one
-    /// legality rule applies to them (so the resolution recheck can judge).</summary>
-    public bool HasTargetLegalityRules =>
-        ChosenTargets.Count > 0
-        && (TargetLegalityPredicate != null || _announced != null);
-
     /// <summary>
-    /// Predicate the resolver uses to check whether at least one chosen
-    /// target is still legal. Null = spell has no targets (always passes).
+    /// Legacy (#4601): the CR 608.2b rule for a spell built without the cast
+    /// pipeline (no announced targets or requirements recorded, as a test
+    /// builds one by hand). A spell cast through <c>SpellCastFlow</c> is judged
+    /// by its requirements' <see cref="Majik.Core.Targeting.TargetSpec"/>s
+    /// (<see cref="IsTargetLegal(int, GameContext?)"/>). Null = legal.
     /// </summary>
     public Func<object, bool>? TargetLegalityPredicate { get; set; }
 

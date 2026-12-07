@@ -64,7 +64,7 @@ public class SurgeOfSalvationFactoryTests : IDisposable
 
         // CR 702.11 — the caster can't be targeted by opponents.
         PlayerStaticAbilities.HasHexproof(_alice).Should().BeTrue();
-        var spec = new TargetSpec("any").AnyCreatureOrPlayer();
+        var spec = new TargetTypeFilter("any").AnyCreatureOrPlayer();
         TargetLegality.IsLegal(spec, _alice, _bob).Should().BeFalse();
         TargetLegality.IsLegal(spec, _alice, _alice).Should().BeTrue();
 
@@ -85,7 +85,7 @@ public class SurgeOfSalvationFactoryTests : IDisposable
 
         SurgeOfSalvationFactory.Resolve(_alice, svc, bus);
 
-        var spec = new TargetSpec("creature").Creatures();
+        var spec = new TargetTypeFilter("creature").Creatures();
         TargetLegality.IsLegal(spec, mine, _bob).Should().BeFalse("creatures you control gain hexproof");
         TargetLegality.IsLegal(spec, mine, _alice).Should().BeTrue("hexproof only restricts opponents");
     }

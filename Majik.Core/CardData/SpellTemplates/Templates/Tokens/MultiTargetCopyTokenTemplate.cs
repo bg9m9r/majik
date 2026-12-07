@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Tokens;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Tokens;
 
@@ -54,7 +55,7 @@ public sealed class MultiTargetCopyTokenTemplate : ISpellTemplate
         // walk the caster's own zones.
         var needsPlayerTarget = pool.Contains("target player");
         var targets = needsPlayerTarget
-            ? new[] { new TargetRequest("target player", 1, 1, Array.Empty<object>()) }
+            ? new[] { TargetRequest.For(TargetSpec.Player()) }
             : Array.Empty<TargetRequest>();
 
         return new SpellDefinition(

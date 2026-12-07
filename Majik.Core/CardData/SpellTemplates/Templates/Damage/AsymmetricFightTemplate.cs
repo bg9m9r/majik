@@ -5,6 +5,7 @@ using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Damage;
 
@@ -65,8 +66,8 @@ public sealed class AsymmetricFightTemplate : ISpellTemplate
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target creature you control", 1, 1, Array.Empty<object>()),
-                new TargetRequest(secondLabel, 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.CreatureYouControl()),
+                TargetRequest.For(TargetSpec.Target(secondLabel, 1, 1)),
             },
             EffectFactory: p =>
             {
