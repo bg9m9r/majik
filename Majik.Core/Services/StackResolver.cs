@@ -304,17 +304,17 @@ public class StackResolver
         }
 
         // Permanents go to battlefield
-        if (card.HasType(Cards.Types.CardType.Creature) ||
-            card.HasType(Cards.Types.CardType.Land) ||
-            card.HasType(Cards.Types.CardType.Enchantment) ||
-            card.HasType(Cards.Types.CardType.Artifact) ||
-            card.HasType(Cards.Types.CardType.Planeswalker))
+        if (CurrentTypes.HasType(card, Cards.Types.CardType.Creature) ||
+            CurrentTypes.HasType(card, Cards.Types.CardType.Land) ||
+            CurrentTypes.HasType(card, Cards.Types.CardType.Enchantment) ||
+            CurrentTypes.HasType(card, Cards.Types.CardType.Artifact) ||
+            CurrentTypes.HasType(card, Cards.Types.CardType.Planeswalker))
         {
             return ZoneType.Battlefield;
         }
 
         // Instants and sorceries go to graveyard
-        if (card.HasType(Cards.Types.CardType.Instant) || card.HasType(Cards.Types.CardType.Sorcery))
+        if (CurrentTypes.HasType(card, Cards.Types.CardType.Instant) || CurrentTypes.HasType(card, Cards.Types.CardType.Sorcery))
         {
             return ZoneType.Graveyard;
         }

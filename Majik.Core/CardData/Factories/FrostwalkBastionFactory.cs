@@ -202,7 +202,7 @@ public static class FrostwalkBastionFactory
     /// the manland combat-math gap keeps an animated Land from surfacing as a
     /// <see cref="CombatDamageDealtEvent"/> source in production combat.
     /// </summary>
-    public static void ApplyCombatRider(Creature victim, IEventBus eventBus, Player? causedBy = null)
+    public static void ApplyCombatRider(Permanent victim, IEventBus eventBus, Player? causedBy = null)
     {
         ArgumentNullException.ThrowIfNull(victim);
         ArgumentNullException.ThrowIfNull(eventBus);
@@ -221,7 +221,7 @@ public static class FrostwalkBastionFactory
     }
 
     private static void ScheduleSkipUntapCleanup(
-        Creature victim,
+        Permanent victim,
         object skipToken,
         IEventBus eventBus)
     {

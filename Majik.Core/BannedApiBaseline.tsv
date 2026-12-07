@@ -1,32 +1,8 @@
 # #4467 — existing uses of banned members: symbol<TAB>file<TAB>count. Counts only go down.
 # Regenerate with: python scripts/banned-api-baseline.py --update
-Card.HasType(CardType)	Abilities/TargetedLoyalty.cs	3
-ICard.HasType(CardType)	Abilities/TriggerManager.cs	1
 Card.ZoneChangeCount	Abilities/TriggeredAbility.cs	3
-Card.HasType(CardType)	Abilities/Triggers.cs	1
-ICard.HasType(CardType)	Abilities/Triggers.cs	7
-class test: Land	CardData/AdditiveLandSubtypeBinder.cs	2
-ICard.HasSubtype(CardSubtype)	CardData/AffinityBinder.cs	5
-ICard.HasType(CardType)	CardData/AffinityBinder.cs	4
-Card.HasType(CardType)	CardData/AuraEnchantClauseParser.cs	5
-ICard.HasSubtype(CardSubtype)	CardData/CardImplementation.cs	1
-ICard.HasType(CardType)	CardData/CardImplementation.cs	2
 GetAwaiter().GetResult()	CardData/CardNameChoice.cs	1
-ICard.HasType(CardType)	CardData/CardNameChoice.cs	1
-class test: Land	CardData/ChooseColorLandBinder.cs	1
-ICard.HasSubtype(CardSubtype)	CardData/ConditionalEntersTappedBinder.cs	1
-ICard.HasType(CardType)	CardData/ConditionalEntersTappedBinder.cs	1
-ICard.HasType(CardType)	CardData/DeckCardBuilder.cs	2
-class test: Creature	CardData/DeckCardBuilder.cs	3
-Card.HasType(CardType)	CardData/Definitions/CardDefRuntime.cs	3
-ICard.HasSubtype(CardSubtype)	CardData/Definitions/CardDefRuntime.cs	2
-ICard.HasType(CardType)	CardData/Definitions/CardDefRuntime.cs	10
-class test: Creature	CardData/Definitions/CardDefRuntime.cs	13
 new Player	CardData/Definitions/CardDefRuntime.cs	2
-Card.HasSubtype(CardSubtype)	CardData/Definitions/TargetFilters.cs	2
-Card.HasType(CardType)	CardData/Definitions/TargetFilters.cs	15
-ICard.HasType(CardType)	CardData/Definitions/TargetFilters.cs	4
-class test: Land	CardData/EntersAsCopyBinder.cs	1
 Card.HasType(CardType)	CardData/Factories/AbradeFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/AbradeFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/AbruptDecayFactory.cs	1
@@ -1408,53 +1384,6 @@ ICard.HasType(CardType)	CardData/Factories/YoungPyromancerFactory.cs	2
 Card.HasSubtype(CardSubtype)	CardData/Factories/ZoralineCosmosCallerFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/ZoralineCosmosCallerFactory.cs	6
 ConditionalWeakTable keyed by a card	CardData/GraveyardExileBinder.cs	1
-class test: Creature	CardData/KeywordBinder.cs	1
-Card.HasSubtype(CardSubtype)	CardData/LandActivatedAbilityBinder.cs	2
-Card.HasType(CardType)	CardData/LandActivatedAbilityBinder.cs	4
-ICard.HasSubtype(CardSubtype)	CardData/LandActivatedAbilityBinder.cs	1
-ICard.HasType(CardType)	CardData/LandActivatedAbilityBinder.cs	9
-class test: Creature	CardData/LandActivatedAbilityBinder.cs	4
-class test: Land	CardData/LandActivatedAbilityBinder.cs	3
-ICard.CardTypes	CardData/MDFCs/MdfcState.cs	1
-ICard.Subtypes	CardData/MDFCs/MdfcState.cs	1
-Card.HasType(CardType)	CardData/ManlandBinder.cs	1
-ICard.HasType(CardType)	CardData/ManlandBinder.cs	2
-class test: Land	CardData/ManlandBinder.cs	1
-ICard.HasSubtype(CardSubtype)	CardData/NamedCardFactory.cs	6
-class test: Land	CardData/NamedCardFactory.cs	2
-Card.HasSubtype(CardSubtype)	CardData/OracleActivatedAbilityBinder.cs	3
-Card.HasType(CardType)	CardData/OracleActivatedAbilityBinder.cs	1
-Card.Subtypes	CardData/OracleActivatedAbilityBinder.cs	1
-Creature.BasePower	CardData/OracleActivatedAbilityBinder.cs	1
-Creature.BaseToughness	CardData/OracleActivatedAbilityBinder.cs	1
-ICard.HasSubtype(CardSubtype)	CardData/OracleActivatedAbilityBinder.cs	2
-ICard.HasType(CardType)	CardData/OracleActivatedAbilityBinder.cs	32
-class test: Creature	CardData/OracleActivatedAbilityBinder.cs	12
-ICard.HasSubtype(CardSubtype)	CardData/OracleLandActivatedAbilityBinder.cs	2
-ICard.HasType(CardType)	CardData/OracleLandActivatedAbilityBinder.cs	4
-class test: Land	CardData/OracleLandActivatedAbilityBinder.cs	1
-class test: Creature	CardData/OracleLoyaltyAbilityBinder.cs	1
-class test: Planeswalker	CardData/OracleLoyaltyAbilityBinder.cs	1
-Card.HasType(CardType)	CardData/OracleManaBinder.cs	3
-ICard.HasSubtype(CardSubtype)	CardData/OracleManaBinder.cs	2
-ICard.HasType(CardType)	CardData/OracleManaBinder.cs	2
-class test: Land	CardData/OracleManaBinder.cs	2
-class test: Creature	CardData/OracleSpellBinder.cs	1
-ICard.HasSubtype(CardSubtype)	CardData/OracleTriggeredAbilityBinder.cs	3
-ICard.HasType(CardType)	CardData/OracleTriggeredAbilityBinder.cs	7
-class test: Creature	CardData/OracleTriggeredAbilityBinder.cs	8
-class test: Land	CardData/OracleTriggeredAbilityBinder.cs	1
-class test: Creature	CardData/Parsing/KeywordRegistry.cs	1
-Card.PrintedCardTypes	CardData/PrintedCharacteristics.cs	2
-Card.PrintedSubtypes	CardData/PrintedCharacteristics.cs	3
-class test: Artifact	CardData/PrintedCharacteristics.cs	1
-class test: Creature	CardData/PrintedCharacteristics.cs	1
-class test: Enchantment	CardData/PrintedCharacteristics.cs	1
-class test: Land	CardData/PrintedCharacteristics.cs	1
-class test: Planeswalker	CardData/PrintedCharacteristics.cs	2
-ICard.HasSubtype(CardSubtype)	CardData/SagaBinder.cs	2
-ICard.HasType(CardType)	CardData/SagaBinder.cs	4
-class test: Creature	CardData/SagaBinder.cs	2
 class test: Creature	CardData/SpellTemplates/ClauseCompositionTemplate.cs	2
 Card.HasSubtype(CardSubtype)	CardData/SpellTemplates/SweepDescription.cs	1
 Card.HasType(CardType)	CardData/SpellTemplates/SweepDescription.cs	5
@@ -1505,195 +1434,19 @@ Card.Subtypes	CardData/SpellTemplates/Templates/Tokens/PopulateTemplate.cs	1
 Creature.BasePower	CardData/SpellTemplates/Templates/Tokens/PopulateTemplate.cs	1
 Creature.BaseToughness	CardData/SpellTemplates/Templates/Tokens/PopulateTemplate.cs	1
 class test: Creature	CardData/SpellTemplates/Templates/Tokens/PopulateTemplate.cs	1
-ICard.HasSubtype(CardSubtype)	CardData/SubtypeEntersTappedBinder.cs	1
-ICard.HasType(CardType)	CardData/VanillaShellClassifier.cs	2
-ICard.HasType(CardType)	Cards/BasicLand.cs	1
-class test: Planeswalker	Cards/Card.cs	1
-ICard.CardTypes	Cards/CharacteristicPowerToughness.cs	1
-Card.HasSubtype(CardSubtype)	Cards/Enchantment.cs	1
 Card.ZoneChangeCount	Cards/HandReveals.cs	1
 ConditionalWeakTable keyed by a card	Cards/HandReveals.cs	1
-class test: Creature	Cards/ManifestedCreature.cs	1
-Card.CardTypes	Combat/BlockLegality.cs	1
-class test: Creature	Combat/BlockLegality.cs	1
-class test: Creature	Combat/CombatFlow.cs	1
-class test: Creature	Combat/CombatValidator.cs	1
-Card.HasType(CardType)	Costs/AdditionalCostSentence.cs	19
-ICard.HasType(CardType)	Costs/AdditionalCostSentence.cs	6
-Card.HasType(CardType)	Costs/BargainAdditionalCost.cs	2
-class test: Creature	Costs/BlitzAlternativeCost.cs	1
-ICard.HasSubtype(CardSubtype)	Costs/BounceLandPitchAlternativeCost.cs	1
-Card.HasType(CardType)	Costs/ConvokeAdditionalCost.cs	2
-class test: Creature	Costs/ConvokeAdditionalCost.cs	1
-ICard.HasType(CardType)	Costs/CostReductionAbility.cs	1
-ICard.HasType(CardType)	Costs/DiscardACreatureCardAdditionalCost.cs	2
-ICard.HasType(CardType)	Costs/DiscardACreatureCardCost.cs	1
-ICard.HasType(CardType)	Costs/DiscardALandCardCost.cs	1
-class test: Creature	Costs/EvokeAlternativeCost.cs	1
-ICard.HasType(CardType)	Costs/ExileLandCardFromGraveyardCost.cs	1
-Card.HasType(CardType)	Costs/ImproviseAdditionalCost.cs	2
-ICard.HasType(CardType)	Costs/ManaColorSubstitutionPermission.cs	1
-ICard.HasSubtype(CardSubtype)	Costs/PayLifeIfControlSwampAlternativeCost.cs	1
-ICard.HasType(CardType)	Costs/PayLifeIfControlSwampAlternativeCost.cs	1
-ICard.HasType(CardType)	Costs/PayManaIfThirteenCreaturesAlternativeCost.cs	1
-Card.HasSubtype(CardSubtype)	Costs/PrintedAdditionalCosts.cs	1
-ICard.HasSubtype(CardSubtype)	Costs/PrintedAdditionalCosts.cs	1
-ICard.HasType(CardType)	Costs/PrintedAdditionalCosts.cs	2
-class test: Creature	Costs/PrintedAdditionalCosts.cs	1
-Card.HasType(CardType)	Costs/ReturnAPermanentAdditionalCost.cs	1
-ICard.HasSubtype(CardSubtype)	Costs/RevealCardOrPayManaAdditionalCost.cs	2
-Card.HasType(CardType)	Costs/SacrificeAnArtifactCost.cs	1
-Card.HasType(CardType)	Costs/SacrificeAnArtifactOrCreatureAdditionalCost.cs	1
-Card.HasType(CardType)	Costs/SacrificeAnArtifactOrDiscardCardAdditionalCost.cs	2
-Card.HasSubtype(CardSubtype)	Costs/SacrificeAnotherCreatureOrBloodTokenCost.cs	2
-Card.HasSubtype(CardSubtype)	Costs/SacrificeBasicLandCost.cs	2
-Card.HasType(CardType)	Costs/SacrificeBasicLandCost.cs	2
-ICard.HasSubtype(CardSubtype)	Costs/SacrificeBasicLandCost.cs	1
-ICard.HasType(CardType)	Costs/SacrificeBasicLandCost.cs	1
-Card.HasSubtype(CardSubtype)	Costs/SacrificeCreatureCost.cs	1
-Card.HasType(CardType)	Costs/SacrificeCreatureCost.cs	2
-class test: Creature	Costs/SacrificeCreatureCost.cs	2
-Card.HasSubtype(CardSubtype)	Costs/SacrificeFilteredCost.cs	1
-Card.HasType(CardType)	Costs/SacrificeNNonlandPermanentsCost.cs	1
-Card.HasType(CardType)	Costs/SacrificeTwoArtifactsCost.cs	2
-Card.HasSubtype(CardSubtype)	Costs/SacrificeTwoFoodsCost.cs	2
-Card.HasType(CardType)	Costs/SacrificeTwoFoodsCost.cs	2
-Card.HasSubtype(CardSubtype)	Costs/SacrificeTwoLandsAlternativeCost.cs	1
-Card.HasType(CardType)	Costs/SacrificeTwoLandsAlternativeCost.cs	1
-ICard.HasSubtype(CardSubtype)	Costs/SpliceOntoArcaneCost.cs	2
-Card.HasSubtype(CardSubtype)	Costs/TapAdvisorsYouControlCost.cs	1
-class test: Creature	Costs/TapAdvisorsYouControlCost.cs	1
-Card.HasType(CardType)	Costs/TapAnotherUntappedArtifactCost.cs	1
-class test: Creature	Costs/TapAnotherUntappedCreatureCost.cs	1
-Card.HasSubtype(CardSubtype)	Costs/TapElvesYouControlCost.cs	1
-class test: Creature	Costs/TapElvesYouControlCost.cs	1
-Card.HasSubtype(CardSubtype)	Costs/TapSpiritsYouControlCost.cs	1
-class test: Creature	Costs/TapSpiritsYouControlCost.cs	1
-Card.HasType(CardType)	Costs/TapTwoUntappedArtifactsCost.cs	1
-Card.HasType(CardType)	Costs/TapUntappedArtifactsOrCreaturesCost.cs	1
-ICard.HasType(CardType)	Effects/ArchonOfEmeriaLandsEnterTappedEffect.cs	1
-ICard.HasType(CardType)	Effects/AuthorityOfTheConsulsEntersTappedEffect.cs	1
-ICard.HasSubtype(CardSubtype)	Effects/ChooseCreatureTypeReplacement.cs	2
-ICard.HasType(CardType)	Effects/ChooseCreatureTypeReplacement.cs	1
-ICard.HasType(CardType)	Effects/ContainmentPriestExileReplacementEffect.cs	1
 Card.ZoneChangeCount	Effects/ContinuousEffect.cs	7
-class test: Creature	Effects/ContinuousEffect.cs	2
 ConditionalWeakTable keyed by a card	Effects/ContinuousEffectsService.cs	1
-class test: Creature	Effects/ContinuousEffectsService.cs	7
-Card.PrintedCardTypes	Effects/CopyCharacteristicsEffect.cs	1
-Card.PrintedSubtypes	Effects/CopyCharacteristicsEffect.cs	1
-class test: Planeswalker	Effects/CopyCharacteristicsEffect.cs	2
-Creature.BasePower	Effects/CopyEffect.cs	1
-Creature.BaseToughness	Effects/CopyEffect.cs	1
-ICard.HasType(CardType)	Effects/DamageFunnel.cs	2
-class test: Creature	Effects/DamageFunnel.cs	1
-class test: Planeswalker	Effects/DamageFunnel.cs	3
-class test: Land	Effects/DampingSphereCappedManaAbility.cs	1
-Card.Subtypes	Effects/EffectiveManaAbilities.cs	1
-class test: Land	Effects/EffectiveManaAbilities.cs	1
-Card.HasSubtype(CardSubtype)	Effects/EmblemAnthemEffect.cs	1
-Card.HasType(CardType)	Effects/EntersAsCopyReplacement.cs	8
-class test: Creature	Effects/EntersAsCopyReplacement.cs	3
-Card.HasType(CardType)	Effects/FinalityCounterReplacement.cs	1
-ICard.HasType(CardType)	Effects/GrafdiggersCageStaticEffect.cs	1
-ICard.HasType(CardType)	Effects/GraveyardExileReplacement.cs	2
-ICard.HasSubtype(CardSubtype)	Effects/GrumgullyEntersWithCounterEffect.cs	1
-ICard.HasType(CardType)	Effects/GrumgullyEntersWithCounterEffect.cs	1
-class test: Creature	Effects/InfectDamageReplacement.cs	1
-class test: Land	Effects/LandTypeSetting.cs	1
-class test: Creature	Effects/LevelBandEffect.cs	1
-Card.HasSubtype(CardSubtype)	Effects/LordStaticEffect.cs	1
-class test: Creature	Effects/ManifestEffect.cs	1
-ICard.HasSubtype(CardSubtype)	Effects/MetallicMimicEntersWithCounterEffect.cs	1
-ICard.HasType(CardType)	Effects/MetallicMimicEntersWithCounterEffect.cs	1
-ICard.HasType(CardType)	Effects/MoxDiamondEntersReplacementEffect.cs	1
-class test: Creature	Effects/PreventAllCombatDamageShield.cs	1
-class test: Creature	Effects/PreventAllCombatDamageToPlayersShield.cs	1
-ICard.HasType(CardType)	Effects/PreventDamageToPlayerFromCardTypeShield.cs	1
-ICard.HasSubtype(CardSubtype)	Effects/RevealCardFromHandReplacement.cs	1
-ICard.HasType(CardType)	Effects/SpelunkingLandsEnterUntappedEffect.cs	1
-ICard.HasType(CardType)	Effects/StaticActivationRestriction.cs	2
-ICard.HasType(CardType)	Effects/ThaliaHereticCatharEntersTappedEffect.cs	2
-Card.HasSubtype(CardSubtype)	Effects/UntapStepRestrictions.cs	1
-class test: Creature	Effects/WhileControllersTurnKeywordStaticEffect.cs	1
-ICard.HasType(CardType)	Effects/WishTutorEffect.cs	5
-ICard.HasType(CardType)	Effects/ZeroEquipCostEffect.cs	1
-ICard.HasType(CardType)	Game/CastingPermission.cs	2
 new Stack	Game/GameDriver.cs	1
-Card.HasType(CardType)	Game/SacrificeCostPrompt.cs	1
-ICard.CardTypes	Game/SpellCastFlow.cs	1
-ICard.HasType(CardType)	Game/SpellCastFlow.cs	1
-class test: Creature	Game/SpellCastFlow.cs	1
-ICard.HasType(CardType)	Game/SpellSupport.cs	4
 ConditionalWeakTable keyed by a card	Game/SplitCards.cs	2
 ConditionalWeakTable keyed by a card	Game/TurnDriver.cs	1
 GetAwaiter().GetResult()	Game/TurnDriver.cs	1
-ICard.HasType(CardType)	Game/TurnDriver.cs	10
-class test: Creature	Game/TurnDriver.cs	3
 new EventBus	Game/TurnDriver.cs	2
 one player of several	Game/TurnDriver.cs	2
-Card.Subtypes	Keywords/AmassAction.cs	1
-class test: Creature	Keywords/AmassAction.cs	1
-Card.HasType(CardType)	Keywords/BestowKeyword.cs	1
-ICard.HasType(CardType)	Keywords/CascadeAction.cs	1
-ICard.HasType(CardType)	Keywords/ConniveAction.cs	1
-Card.HasType(CardType)	Keywords/EarthbendAction.cs	1
-Card.HasType(CardType)	Keywords/ExilePlayPermission.cs	2
-ICard.HasType(CardType)	Keywords/ExploreAction.cs	1
-Card.HasType(CardType)	Keywords/ModularFactory.cs	1
-class test: Creature	Keywords/NinjutsuAction.cs	1
-Card.Subtypes	Keywords/OffspringAbility.cs	1
-ICard.HasType(CardType)	Keywords/ProwessFactory.cs	1
-ICard.HasType(CardType)	Keywords/SunburstFactory.cs	1
-ICard.HasSubtype(CardSubtype)	Mana/ManaSpendContext.cs	1
-ICard.HasType(CardType)	Mana/ManaSpendContext.cs	1
-ICard.HasSubtype(CardSubtype)	Mana/PrintedSpendRestriction.cs	1
-ICard.HasType(CardType)	Mana/PrintedSpendRestriction.cs	2
-ICard.HasType(CardType)	Players/Agents/DiscardCostPolicy.cs	6
-ICard.HasType(CardType)	Players/Agents/GraveyardExileCostPolicy.cs	2
-ICard.HasType(CardType)	Players/Agents/HeuristicBotAgent.cs	16
-class test: Creature	Players/Agents/HeuristicBotAgent.cs	9
-class test: Land	Players/Agents/HeuristicBotAgent.cs	1
 one player of several	Players/Agents/HeuristicBotAgent.cs	7
-class test: Land	Players/Agents/PaymentOfferPolicy.cs	1
-Card.HasType(CardType)	Players/Agents/ProliferateActivationPolicy.cs	2
-Card.HasSubtype(CardSubtype)	Players/Agents/SacrificeTradePolicy.cs	2
-Card.HasType(CardType)	Players/Agents/SacrificeTradePolicy.cs	3
-class test: Creature	Players/Agents/SacrificeTradePolicy.cs	1
-class test: Creature	Players/RingState.cs	3
 new ContinuousEffectsService	Players/RingState.cs	2
 Card.ZoneChangeCount	Primitives/ExileUntilSourceLeaves.cs	3
-ICard.HasSubtype(CardSubtype)	Primitives/ExileUntilSourceLeaves.cs	1
-Card.HasType(CardType)	Rules/ActionValidator.cs	1
-ICard.HasType(CardType)	Rules/ActionValidator.cs	2
 AmbientRegistryStore<TStore>.Fallback	Rules/CastingRestrictions.cs	1
-Card.Subtypes	Rules/Domain.cs	1
-class test: Land	Rules/Domain.cs	1
-ICard.HasType(CardType)	Rules/LibraryTopPlayPermissions.cs	7
-ICard.HasType(CardType)	Rules/Protection.cs	1
-ICard.Subtypes	Rules/Protection.cs	1
-ICard.CardTypes	Rules/ProtectionQuality.cs	1
-ICard.Subtypes	Rules/ProtectionQuality.cs	1
-Card.HasSubtype(CardSubtype)	Rules/Sba/Checks/AttachmentLegalityCheck.cs	3
-Card.HasType(CardType)	Rules/Sba/Checks/AttachmentLegalityCheck.cs	1
-class test: Creature	Rules/Sba/Checks/CreatureDeathCheck.cs	1
-class test: Creature	Rules/Sba/SbaContext.cs	1
-ICard.HasType(CardType)	Rules/TimingRules.cs	1
 Card.ZoneChangeCount	Services/AbilityActivator.cs	1
-ICard.HasType(CardType)	Services/SpellCaster.cs	1
-ICard.HasType(CardType)	Services/StackResolver.cs	7
-ICard.CardTypes	Services/ZoneService.cs	1
-ICard.Subtypes	Services/ZoneService.cs	1
 Card.ZoneChangeCount	Spells/Spell.cs	2
-ICard.HasSubtype(CardSubtype)	Targeting/TargetCandidateService.Characteristics.cs	2
-ICard.HasType(CardType)	Targeting/TargetCandidateService.Characteristics.cs	2
-class test: Creature	Targeting/TargetCandidateService.Characteristics.cs	1
-Card.HasType(CardType)	Targeting/TargetCandidateService.Gather.cs	8
-ICard.HasType(CardType)	Targeting/TargetCandidateService.Gather.cs	1
-Card.HasType(CardType)	Targeting/TargetCandidateService.Predicate.cs	6
-ICard.HasType(CardType)	Targeting/TargetCandidateService.Riders.cs	1
-ICard.HasSubtype(CardSubtype)	Targeting/TargetCandidateService.State.cs	1
-ICard.HasType(CardType)	Targeting/TargetCandidateService.State.cs	1
-ICard.HasType(CardType)	Targeting/TargetTypeFilter.cs	5
-Card.HasType(CardType)	Targeting/TargetValidator.cs	2
-ICard.HasType(CardType)	Tokens/TokenFactory.cs	1

@@ -62,7 +62,7 @@ public sealed class ConvokeAdditionalCost : IAdditionalCost
     /// creature's colour). Order is preserved for diagnostics + future
     /// downstream effects that count "creatures tapped for convoke".
     /// </summary>
-    public IReadOnlyList<Creature> Chosen { get; }
+    public IReadOnlyList<Permanent> Chosen { get; }
 
     /// <summary>
     /// Total pip reduction granted by tapping the chosen creatures —
@@ -75,7 +75,7 @@ public sealed class ConvokeAdditionalCost : IAdditionalCost
             ? "Convoke"
             : $"Convoke — tap {Chosen.Count} creature(s)";
 
-    public ConvokeAdditionalCost(ICard source, IReadOnlyList<Creature> chosen)
+    public ConvokeAdditionalCost(ICard source, IReadOnlyList<Permanent> chosen)
     {
         Source = source ?? throw new ArgumentNullException(nameof(source));
         if (chosen == null) throw new ArgumentNullException(nameof(chosen));
@@ -94,13 +94,13 @@ public sealed class ConvokeAdditionalCost : IAdditionalCost
     {
         if (caster == null) return false;
 
-        var seen = new HashSet<Creature>(ReferenceEqualityComparer.Instance);
+        var seen = new HashSet<Permanent>(ReferenceEqualityComparer.Instance);
         foreach (var c in Chosen)
         {
             if (c == null) return false;
             if (c.Zone != ZoneType.Battlefield) return false;
             if (!ReferenceEquals(c.Controller, caster)) return false;
-            if (!c.HasType(CardType.Creature)) return false;
+            if (!c.IsEffectivelyCreature()) return false;
             if (c.IsTapped) return false;
             if (!seen.Add(c)) return false;
         }
@@ -205,17 +205,16 @@ public sealed class ConvokeAdditionalCost : IAdditionalCost
     /// cast (per CR 702.51 — "creatures YOU control"; the spell's own
     /// card is in hand or being moved, not yet on the battlefield).
     /// </summary>
-    public static IReadOnlyList<Creature> AvailableCreatures(Player caster)
+    public static IReadOnlyList<Permanent> AvailableCreatures(Player caster)
     {
         if (caster == null) throw new ArgumentNullException(nameof(caster));
-        // CR 702.51 + 109.5 — "your creatures" = battlefield permanents
-        // the caster controls with CardType.Creature. Covers Creatures
-        // AND Artifact-Creatures (Wurmcoil Engine), since
-        // both are Creature instances.
+        // CR 702.51a + 109.5 — "an untapped creature you control": every
+        // battlefield permanent the caster controls that is a creature now
+        // (CR 613.1d), so a land animated into a creature can be tapped and a
+        // creature card that stopped being a creature cannot.
         return caster.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
-            .Where(c => c.HasType(CardType.Creature)
-                        && !c.IsTapped
+            .Creatures()
+            .Where(c => !c.IsTapped
                         && ReferenceEquals(c.Controller, caster))
             .ToList();
     }

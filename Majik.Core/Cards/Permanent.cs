@@ -436,6 +436,7 @@ public class Permanent : Card
         _hasBeenOnTheBattlefield = src._hasBeenOnTheBattlefield;
         AdditionalLandPlaysGranted = src.AdditionalLandPlaysGranted;
         IsToken = src.IsToken;
+        IsCommander = src.IsCommander;
         // ActiveEffects: left null — cloned game does not wire up the layer service.
         // BattleState / SagaState / ClassState: complex attached trackers — skipped for sim v1.
         // AttachedTo / Attachments: re-linked in a later pass (Task 5).
@@ -1147,5 +1148,63 @@ public class Permanent : Card
     {
         LoyaltyAbilityActivatedThisTurn = false;
         HasSummoningSickness = false;
+    }
+
+    /// <summary>CR 903.3 — flagged if this permanent is its controller's
+    /// commander. Combat damage from a commander is tracked per-opponent
+    /// for the 21-damage loss condition (CR 903.10a).</summary>
+    public bool IsCommander { get; set; }
+
+    /// <summary>
+    /// CR 702.74b — set by <see cref="Majik.Core.Costs.EvokeAlternativeCost"/>
+    /// when the spell was cast for its evoke cost. The "sacrifice this
+    /// creature" ETB trigger added to evoke creatures (CR 702.74c) reads
+    /// this as an intervening-if to decide whether to fire. Tagged on the
+    /// permanent so it survives the Stack → Battlefield transition
+    /// (we set it during the alt-cost's <c>OnResolved</c>, which runs
+    /// before <see cref="Majik.Core.Services.StackResolver"/> moves the
+    /// card to the battlefield and fires the ETB <see cref="CardMovedEvent"/>).
+    /// </summary>
+    public bool EvokeWasPaid
+    {
+        get => State.EvokeWasPaid;
+        set => State.EvokeWasPaid = value;
+    }
+
+    /// <summary>
+    /// CR 702.152b — set by <see cref="Majik.Core.Costs.BlitzAlternativeCost"/>
+    /// when the spell was cast for its blitz cost. The three blitz riders added
+    /// to blitz creatures (CR 702.152c — gains haste; "when this creature dies,
+    /// draw a card"; and a delayed "sacrifice it at the beginning of the next
+    /// end step") all gate on this flag so a creature cast for its normal mana
+    /// cost (or returned to the battlefield some other way) gets none of them.
+    /// Tagged on the permanent so it survives the Stack → Battlefield
+    /// transition (we set it during the alt-cost's <c>OnResolved</c>, which runs
+    /// before <see cref="Majik.Core.Services.StackResolver"/> moves the card to
+    /// the battlefield and fires the ETB <see cref="Majik.Core.Domain.DomainEvents.CardMovedEvent"/>).
+    /// Mirror of <see cref="EvokeWasPaid"/>.
+    /// </summary>
+    public bool BlitzWasPaid
+    {
+        get => State.BlitzWasPaid;
+        set => State.BlitzWasPaid = value;
+    }
+
+    /// <summary>
+    /// CR 508.1a relaxation — set by effects that let a creature "attack this
+    /// turn as though it didn't have defender" (Nivix Cyclops, Axebane
+    /// Stag/Assault Formation family). When true, the Defender keyword's
+    /// can't-attack rule (CR 702.3b) is ignored for THIS creature for the rest
+    /// of the turn; every OTHER attack-legality check (tapped, summoning
+    /// sickness, "can't attack" restrictions) still applies normally. This is a
+    /// per-turn permission grant, not a keyword removal — the creature still
+    /// HAS defender (e.g. for "can't block" effects keyed on defender), it is
+    /// merely permitted to be declared as an attacker. Cleared at cleanup
+    /// (CR 514.2) alongside other "until end of turn" effects.
+    /// </summary>
+    public bool CanAttackAsThoughItDidntHaveDefenderThisTurn
+    {
+        get => State.CanAttackAsThoughItDidntHaveDefenderThisTurn;
+        set => State.CanAttackAsThoughItDidntHaveDefenderThisTurn = value;
     }
 }

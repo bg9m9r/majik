@@ -737,7 +737,7 @@ public sealed class SpellCastFlow
         // spells."). Tracked unconditionally so a Canonist that enters mid-turn
         // correctly sees who has already cast a nonartifact spell; the
         // battlefield gate lives in ActionValidator + the Canonist lifecycle.
-        if (!card.HasType(Cards.Types.CardType.Artifact))
+        if (!CurrentTypes.HasType(card, Cards.Types.CardType.Artifact))
         {
             Majik.Core.Rules.CastingRestrictions.RecordNonartifactSpellCast(caster);
         }
@@ -1049,7 +1049,7 @@ public sealed class SpellCastFlow
             Optional: true);
 
         var chosenRaw = await agent.ChooseAsync(ctx, request, ct).ConfigureAwait(false);
-        var chosen = chosenRaw.OfType<Creature>().Distinct().ToList();
+        var chosen = chosenRaw.OfType<Permanent>().Where(p => p.IsEffectivelyCreature()).Distinct().ToList();
         if (chosen.Count == 0) return;
 
         mergedAdditional.Add(new ConvokeAdditionalCost(card, chosen));
@@ -1867,7 +1867,7 @@ public sealed class SpellCastFlow
     /// </summary>
     private static bool CasterControlsUncounterableStaticFor(Player caster, ICard card)
     {
-        var spellTypes = card.CardTypes;
+        var spellTypes = CurrentTypes.Types(card);
         foreach (var permanent in caster.Zones.Battlefield.GetCards())
         {
             foreach (var marker in permanent.Abilities.OfType<UncounterableControllerStatic>())

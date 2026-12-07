@@ -20,7 +20,7 @@ public sealed class AttachmentLegalityCheck : IStateBasedActionCheck
         foreach (var perm in ctx.Permanents)
         {
             if (perm.Zone != ZoneType.Battlefield) continue;
-            var isAura = perm.HasType(CardType.Enchantment) && perm.HasSubtype(CardSubtype.Aura);
+            var isAura = CurrentTypes.HasType(perm, CardType.Enchantment) && CurrentTypes.HasSubtype(perm, CardSubtype.Aura);
             if (perm.AttachedTo == null)
             {
                 // CR 704.5m — an Aura not attached to an object or player is
@@ -37,7 +37,7 @@ public sealed class AttachmentLegalityCheck : IStateBasedActionCheck
                 // is not printed as an Aura (BestowKeyword) and reverts to a
                 // creature instead (CR 702.103f). Equipment attached to
                 // nothing simply stays (CR 301.5c).
-                if (!isAura || perm.HasSubtype(CardSubtype.Curse)) continue;
+                if (!isAura || CurrentTypes.HasSubtype(perm, CardSubtype.Curse)) continue;
                 MoveAuraToGraveyard(ctx, perm, "not attached to anything");
                 anyExecuted = true;
                 continue;
@@ -52,7 +52,7 @@ public sealed class AttachmentLegalityCheck : IStateBasedActionCheck
             // animated artifact; no reconfigure card is implemented) can't
             // equip a creature: attached so, it becomes unattached.
             var illegalEquip = !isAura && perm.AttachedTo.Zone == ZoneType.Battlefield && !protectedFrom
-                && perm.HasSubtype(CardSubtype.Equipment)
+                && CurrentTypes.HasSubtype(perm, CardSubtype.Equipment)
                 && (perm.IsEffectivelyCreature()
                     || ReferenceEquals(perm.AttachedTo, perm)
                     || !perm.AttachedTo.IsEffectivelyCreature());

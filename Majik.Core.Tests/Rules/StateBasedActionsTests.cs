@@ -189,7 +189,7 @@ public class StateBasedActionsTests
         // A "destroyer" check moves a creature to the graveyard on its first
         // executed pass (returns true → loop continues, ctx is rebuilt). A
         // downstream "recorder" check captures the zone it observes for that
-        // creature on each pass via the shared ctx.Creatures projection.
+        // creature on each pass via the shared ctx.Permanents projection.
         // After the gated rebuild, the recorder must observe the post-move
         // zone — proving the shared projection refreshes when a card moved.
         var alice = _game.Alice;
@@ -221,7 +221,7 @@ public class StateBasedActionsTests
     {
         // When no check moves a card, the shared projection is reused across
         // the (single) settling pass — the creature object identity returned
-        // by ctx.Creatures stays stable.
+        // by ctx.Permanents stays stable.
         var alice = _game.Alice;
         var bear = _game.Place(alice, new Creature("Bear", "1G", 2, 2));
 
@@ -263,7 +263,7 @@ public class StateBasedActionsTests
     }
 
     /// <summary>Test check: records, each pass, the zone of a tracked creature
-    /// as seen through the shared <see cref="SbaContext.Creatures"/> projection.
+    /// as seen through the shared <see cref="SbaContext.Permanents"/> projection.
     /// Never reports a change (so it does not drive the loop itself).</summary>
     private sealed class ZoneRecorderCheck : IStateBasedActionCheck
     {
@@ -277,7 +277,7 @@ public class StateBasedActionsTests
 
         private bool Run(SbaContext context)
         {
-            foreach (var c in context.Creatures)
+            foreach (var c in context.Permanents)
             {
                 if (ReferenceEquals(c, _tracked)) ObservedZones.Add(c.Zone);
             }

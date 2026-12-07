@@ -62,7 +62,7 @@ public static class NinjutsuAction
         Player caster,
         CombatManager combat,
         ZoneService? zoneService = null,
-        Creature? returnedAttacker = null)
+        Permanent? returnedAttacker = null)
     {
         if (ninja == null) throw new ArgumentNullException(nameof(ninja));
         if (caster == null) throw new ArgumentNullException(nameof(caster));
@@ -108,7 +108,7 @@ public static class NinjutsuAction
     /// The first unblocked attacker <paramref name="caster"/> controls in the
     /// current combat, or null when there is none.
     /// </summary>
-    public static Creature? FindUnblockedAttacker(Player caster, CombatManager combat)
+    public static Permanent? FindUnblockedAttacker(Player caster, CombatManager combat)
     {
         var current = combat?.CurrentCombat;
         if (current == null || current.IsEnded) return null;
@@ -117,16 +117,15 @@ public static class NinjutsuAction
         {
             if (attacker.Blockers.Count > 0) continue; // blocked
             if (!ReferenceEquals(attacker.Creature.Controller, caster)) continue;
-            // CR 702.49 — ninjutsu returns an unblocked ATTACKING CREATURE to
-            // hand. An animated manland attacker (deferral
-            // animated-noncreature-as-combatant) is a Land instance, not a real
-            // Creature card to bounce, so it is skipped (returns null for it).
-            if (attacker.Creature is Creature c) return c;
+            // CR 702.49a — ninjutsu returns an unblocked attacking creature
+            // to hand: whatever is attacking, a land animated into a creature
+            // included (CR 613.1d).
+            return attacker.Creature;
         }
         return null;
     }
 
-    private static bool IsUnblockedAttacker(Creature creature, Player caster, CombatManager combat)
+    private static bool IsUnblockedAttacker(Permanent creature, Player caster, CombatManager combat)
     {
         var current = combat.CurrentCombat;
         if (current == null) return false;
@@ -139,7 +138,7 @@ public static class NinjutsuAction
         return false;
     }
 
-    private static void ReturnToHand(Creature creature, ZoneService? zoneService)
+    private static void ReturnToHand(Permanent creature, ZoneService? zoneService)
     {
         var owner = creature.Owner ?? creature.Controller;
         if (owner == null) return;

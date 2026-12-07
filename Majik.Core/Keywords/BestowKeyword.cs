@@ -128,7 +128,7 @@ public static class BestowKeyword
             card,
             targetDescription: "target creature",
             battlefield: battlefield,
-            predicate: p => p.HasType(CardType.Creature));
+            predicate: p => CurrentTypes.HasType(p, CardType.Creature));
     }
 
     /// <summary>

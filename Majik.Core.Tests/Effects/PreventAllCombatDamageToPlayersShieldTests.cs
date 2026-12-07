@@ -16,7 +16,7 @@ public class PreventAllCombatDamageToPlayersShieldTests
 
         var attacker = new Creature("a", "", 4, 4);
         var defender = new Player("D", 20);
-        bus.Apply(new DamageIntent(attacker, 4, TargetPlayer: defender))
+        bus.Apply(new DamageIntent(attacker, 4, TargetPlayer: defender) { IsCombatDamage = true })
             .Should().BeNull();
     }
 
@@ -28,7 +28,7 @@ public class PreventAllCombatDamageToPlayersShieldTests
 
         var attacker = new Creature("a", "", 4, 4);
         var blocker = new Creature("b", "", 2, 2);
-        var result = bus.Apply(new DamageIntent(attacker, 4, TargetCreature: blocker));
+        var result = bus.Apply(new DamageIntent(attacker, 4, TargetCreature: blocker) { IsCombatDamage = true });
         result.Should().NotBeNull("creature-on-creature combat damage still resolves");
         result!.Amount.Should().Be(4);
     }
@@ -55,7 +55,7 @@ public class PreventAllCombatDamageToPlayersShieldTests
 
         var attacker = new Creature("a", "", 4, 4);
         var pw = new Planeswalker("Pw", "", 4);
-        var result = bus.Apply(new DamageIntent(attacker, 4, TargetPlaneswalker: pw));
+        var result = bus.Apply(new DamageIntent(attacker, 4, TargetPlaneswalker: pw) { IsCombatDamage = true });
         result.Should().NotBeNull("planeswalker damage is not player-bound");
         result!.Amount.Should().Be(4);
     }
@@ -69,7 +69,7 @@ public class PreventAllCombatDamageToPlayersShieldTests
 
         var attacker = new Creature("a", "", 4, 4);
         var defender = new Player("D", 20);
-        var result = bus.Apply(new DamageIntent(attacker, 4, TargetPlayer: defender));
+        var result = bus.Apply(new DamageIntent(attacker, 4, TargetPlayer: defender) { IsCombatDamage = true });
         result.Should().NotBeNull();
     }
 }

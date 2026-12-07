@@ -309,7 +309,7 @@ public static class ManlandBinder
         ArgumentNullException.ThrowIfNull(controller);
         ArgumentNullException.ThrowIfNull(effects);
 
-        if (card is not Land land) return false;
+        if (BuiltCard.AsLand(card) is not { } land) return false;
 
         var text = entity.OracleText;
         if (string.IsNullOrWhiteSpace(text)) return false;
@@ -836,7 +836,7 @@ public static class ManlandBinder
                 var chosen = FirstChosen(trigger);
                 if (chosen is not Permanent target) return;
                 if (target.Zone != ZoneType.Battlefield) return;
-                if (!target.HasType(CardType.Creature)) return;
+                if (!CurrentTypes.HasType(target, CardType.Creature)) return;
                 // CR 608.2b — "you control" recheck against the trigger's
                 // controller (land.Controller may be unset pre-game).
                 var you = land.Controller ?? controller;
@@ -1507,8 +1507,8 @@ public static class ManlandBinder
             {
                 var caster = land.Controller ?? controller;
                 return ReferenceEquals(e.Spell.Controller, caster)
-                    && (e.Spell.Card.HasType(CardType.Instant)
-                        || e.Spell.Card.HasType(CardType.Sorcery));
+                    && (CurrentTypes.HasType(e.Spell.Card, CardType.Instant)
+                        || CurrentTypes.HasType(e.Spell.Card, CardType.Sorcery));
             });
 
             var trigger = new TriggeredAbility(

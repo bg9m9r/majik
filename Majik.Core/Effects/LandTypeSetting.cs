@@ -48,12 +48,12 @@ public static class LandTypeSetting
 
         // The restriction registry is per game but ambient; a land of another
         // game (or a fallback store shared by tests) is never this effect's.
-        bool InThisGame(Land land) =>
+        bool InThisGame(Permanent land) =>
             effects.PlayersProvider?.Invoke() is not { } players
             || players.Any(p => ReferenceEquals(p, land.Controller ?? land.Owner));
 
         bool Loses(object? abilitySource) =>
-            abilitySource is Land land && InThisGame(land) && effects.LosesRulesTextAbilities(land);
+            abilitySource is Permanent land && CurrentTypes.HasType(land, CardType.Land) && InThisGame(land) && effects.LosesRulesTextAbilities(land);
 
         var token = new object();
         ActivatedAbilityRestrictions.AddPredicateRestriction(token, a => a is not IManaAbility && Loses(a.Source));

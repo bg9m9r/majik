@@ -36,7 +36,7 @@ public static class BlockLegality
         // permission grant; the creature still has the defender keyword, it is
         // merely permitted to be declared as an attacker.
         if (CombatAbilities.HasDefender(creature)
-            && !(creature is Creature cr && cr.CanAttackAsThoughItDidntHaveDefenderThisTurn))
+            && !creature.CanAttackAsThoughItDidntHaveDefenderThisTurn)
         {
             reason = "creature has defender";
             return false;
@@ -216,7 +216,7 @@ public static class BlockLegality
     private static IReadOnlyCollection<CardType> EffectiveTypes(Permanent p, ContinuousEffectsService? fx)
     {
         var svc = fx ?? p.ActiveEffects;
-        return svc is null ? p.CardTypes.ToList() : svc.Compute(p).Types;
+        return svc is null ? CurrentTypes.Types(p) : svc.Compute(p).Types;
     }
 
     /// <summary>

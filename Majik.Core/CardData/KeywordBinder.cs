@@ -123,7 +123,7 @@ public static class KeywordBinder
             if (card is Permanent crewed && kw.Arg is { } needed)
                 BindCrewOrSaddle(crewed, entity, controller, kw.Name, needed);
 
-            if (card is not Creature creature) continue;
+            if (BuiltCard.AsCreature(card) is not { } creature) continue;
             RemoveDeadKeywordTriggers(card, kw.Name, effects);
             if (HasKeywordTrigger(card, kw.Name)) continue;
 

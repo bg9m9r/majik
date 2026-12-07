@@ -101,7 +101,7 @@ public sealed class EmblemAnthemEffect : ContinuousEffect
         // anthem-membership re-entrancy LordStaticEffect avoids by reading
         // printed subtypes). Animated/copied-subtype membership is the same
         // boundary as LordStaticEffect — a follow-up if a card needs it.
-        return creature.HasSubtype(_subtype.Value);
+        return CurrentTypes.HasSubtype(creature, _subtype.Value);
     }
 
     public override void Apply(CreatureCharacteristics chars)

@@ -64,7 +64,10 @@ ban; `BannedApiBaselineTests.NoBanIsSilencedOutsideTheBaseline` fails on any of 
 
 Use the funnel, layered read or entry point the error names. For a card that may not be on the battlefield,
 `CurrentTypes.HasType` / `HasSubtype` read the layers on the battlefield and the card's own types elsewhere
-(cast face and CR 604.3 off-battlefield characteristics included).
+(cast face and CR 604.3 off-battlefield characteristics included); `CurrentTypes.Types` / `Subtypes` give the
+whole lists. A binder that wires behaviour for the class a card was built as (a land's mana abilities, a
+planeswalker's loyalty abilities) asks `BuiltCard` (`Majik.Core/CardData/BuiltCard.cs`), which is for
+definition building only and never for an object in a game.
 
 ## Lowering the baseline
 

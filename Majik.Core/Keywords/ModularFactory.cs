@@ -182,5 +182,5 @@ public static class ModularFactory
         !ReferenceEquals(c, self)
         && c.Zone == ZoneType.Battlefield
         && c.IsEffectivelyCreature()
-        && c.HasType(CardType.Artifact);
+        && CurrentTypes.HasType(c, CardType.Artifact);
 }

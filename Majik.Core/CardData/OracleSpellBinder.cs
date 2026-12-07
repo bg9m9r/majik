@@ -447,8 +447,9 @@ public static class OracleSpellBinder
         // back to the printed KeywordAbility marker plus the
         // IndestructibleGrantRegistry (Darksteel Forge's "Other artifacts
         // you control have indestructible" grant).
-        if (permanent is Creature creature)
+        if (permanent.IsEffectivelyCreature())
         {
+            var creature = permanent;
             if (Majik.Core.Combat.CombatAbilities.HasIndestructible(creature))
                 return true;
             // CR 702.12 — creatures granted indestructible by an external

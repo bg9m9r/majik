@@ -124,8 +124,8 @@ public sealed class ThaliaHereticCatharEntersTappedEffect
     // unconditionally (the printed text says "Creatures and nonbasic lands").
     private static bool IsCreatureOrNonbasicLand(ICard card)
     {
-        if (card.HasType(CardType.Creature)) return true;
-        return card.HasType(CardType.Land) && !card.HasSupertype(CardSupertype.Basic);
+        if (CurrentTypes.HasType(card, CardType.Creature)) return true;
+        return CurrentTypes.HasType(card, CardType.Land) && !card.HasSupertype(CardSupertype.Basic);
     }
 
     // CR 109.5 / CR 102.2 — "your opponents control": the entering

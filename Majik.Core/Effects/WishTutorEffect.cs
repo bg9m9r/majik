@@ -71,21 +71,21 @@ public sealed class WishTutorEffect
 
         /// <summary>Artifact card — Karn, the Great Creator's -2.</summary>
         public static bool ArtifactCard(ICard c) =>
-            c.HasType(Majik.Core.Cards.Types.CardType.Artifact);
+            CurrentTypes.HasType(c, Majik.Core.Cards.Types.CardType.Artifact);
 
         /// <summary>Sorcery card — Burning Wish.</summary>
         public static bool SorceryCard(ICard c) =>
-            c.HasType(Majik.Core.Cards.Types.CardType.Sorcery);
+            CurrentTypes.HasType(c, Majik.Core.Cards.Types.CardType.Sorcery);
 
         /// <summary>Instant card — Cunning Wish (the "instant card from
         /// outside the game" wish variant).</summary>
         public static bool InstantCard(ICard c) =>
-            c.HasType(Majik.Core.Cards.Types.CardType.Instant);
+            CurrentTypes.HasType(c, Majik.Core.Cards.Types.CardType.Instant);
 
         /// <summary>Creature or land card — Living Wish.</summary>
         public static bool CreatureOrLandCard(ICard c) =>
-            c.HasType(Majik.Core.Cards.Types.CardType.Creature)
-            || c.HasType(Majik.Core.Cards.Types.CardType.Land);
+            CurrentTypes.HasType(c, Majik.Core.Cards.Types.CardType.Creature)
+            || CurrentTypes.HasType(c, Majik.Core.Cards.Types.CardType.Land);
 
         /// <summary>Multicolored card — Glittering Wish (CR 105.1c —
         /// multicolored = ≥2 distinct colours).</summary>

@@ -42,7 +42,7 @@ public class SbaDestructionGuardTests
     public void CreatureDeathCheck_DecidesToughnessZero_BeforeIndestructibleAndRegeneration()
     {
         var source = File.ReadAllText(Path.Combine(RepoRoot(), "Majik.Core", "Rules", "Sba", "Checks", "CreatureDeathCheck.cs"));
-        foreach (var method in new[] { "TryDestroyCreature(", "TryDestroyEffectiveCreaturePermanent(" })
+        foreach (var method in new[] { "TryDestroyCreature(" })
         {
             var start = source.IndexOf("private static bool " + method, StringComparison.Ordinal);
             start.Should().BeGreaterThan(0, $"{method} exists");

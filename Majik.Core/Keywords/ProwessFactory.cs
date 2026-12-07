@@ -24,7 +24,7 @@ public static class ProwessFactory
 
         var condition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
             ReferenceEquals(e.Spell.Controller, source.Controller)
-            && !e.Spell.Card.HasType(CardType.Creature));
+            && !CurrentTypes.HasType(e.Spell.Card, CardType.Creature));
 
         var pump = new Effect("prowess +1/+1 until end of turn", () =>
         {

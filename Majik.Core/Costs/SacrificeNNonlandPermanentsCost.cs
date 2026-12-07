@@ -44,7 +44,7 @@ public sealed class SacrificeNNonlandPermanentsCost : ICost, ISacrificeChoiceCos
     }
 
     private static bool IsEligible(Permanent p) =>
-        p.Zone == ZoneType.Battlefield && !p.HasType(CardType.Land);
+        p.Zone == ZoneType.Battlefield && !CurrentTypes.HasType(p, CardType.Land);
 
     /// <inheritdoc/>
     public bool CanPay(Player player)

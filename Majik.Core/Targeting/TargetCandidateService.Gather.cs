@@ -66,16 +66,16 @@ public static partial class TargetCandidateService
             TargetCategory.CreatureOrPlaneswalker => Creatures().Cast<object>().Concat(Walkers()),
             TargetCategory.PlayerOrPlaneswalker => Walkers().Cast<object>().Concat(Players()),
             TargetCategory.Permanent => AllPermanents(),
-            TargetCategory.NonlandPermanent => AllPermanents().Where(p => !p.HasType(CardType.Land)),
-            TargetCategory.Artifact => AllPermanents().Where(p => p.HasType(CardType.Artifact)),
-            TargetCategory.Enchantment => AllPermanents().Where(p => p.HasType(CardType.Enchantment)),
-            TargetCategory.Land => AllPermanents().Where(p => p.HasType(CardType.Land)),
+            TargetCategory.NonlandPermanent => AllPermanents().Where(p => !CurrentTypes.HasType(p, CardType.Land)),
+            TargetCategory.Artifact => AllPermanents().Where(p => CurrentTypes.HasType(p, CardType.Artifact)),
+            TargetCategory.Enchantment => AllPermanents().Where(p => CurrentTypes.HasType(p, CardType.Enchantment)),
+            TargetCategory.Land => AllPermanents().Where(p => CurrentTypes.HasType(p, CardType.Land)),
             TargetCategory.ArtifactOrEnchantment => AllPermanents()
-                .Where(p => p.HasType(CardType.Artifact) || p.HasType(CardType.Enchantment)),
+                .Where(p => CurrentTypes.HasType(p, CardType.Artifact) || CurrentTypes.HasType(p, CardType.Enchantment)),
             TargetCategory.Spell => SpellTypes(description) is { } types
-                ? Spells().Where(s => types.Any(t => s.Card is Card sc && sc.HasType(t)))
+                ? Spells().Where(s => types.Any(t => s.Card is Card sc && CurrentTypes.HasType(sc, t)))
                 : NonSpellType(description) is { } not
-                    ? Spells().Where(s => !(s.Card is Card nc && nc.HasType(not)))
+                    ? Spells().Where(s => !(s.Card is Card nc && CurrentTypes.HasType(nc, not)))
                     : Spells(),
             TargetCategory.SpellOrPermanent => Spells().Cast<object>()
                 .Concat(GatherCandidates(PermanentHalfOfSpellOrPermanent(description), ctx, caster, announcedX)),
@@ -226,7 +226,7 @@ public static partial class TargetCandidateService
     }
 
     private static bool SpellIsCreature(Majik.Core.Spells.ISpell s) =>
-        s.Card?.HasType(CardType.Creature) == true;
+        s.Card is { } card && CurrentTypes.HasType(card, CardType.Creature);
 
     // CR 115.5 / 702 — reuse the engine's keyword-gated legality check. A
     // permissive spec accepting every type/player lets TargetLegality.IsLegal

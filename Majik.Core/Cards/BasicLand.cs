@@ -11,5 +11,5 @@ public static class BasicLand
 {
     /// <summary>Whether <paramref name="card"/> is a basic land (CR 205.4c).</summary>
     public static bool Is(ICard card) =>
-        card is not null && card.HasType(CardType.Land) && card.HasSupertype(CardSupertype.Basic);
+        card is not null && CurrentTypes.HasType(card, CardType.Land) && card.HasSupertype(CardSupertype.Basic);
 }

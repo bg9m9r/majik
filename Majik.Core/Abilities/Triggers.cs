@@ -47,7 +47,7 @@ public static class Triggers
     public static ITriggerCondition OnAnyCreatureEntersBattlefield()
     {
         return new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => e.ToZone == ZoneType.Battlefield && e.Card.HasType(CardType.Creature));
+            (e, _) => e.ToZone == ZoneType.Battlefield && CurrentTypes.HasType(e.Card, CardType.Creature));
     }
 
     /// <summary>
@@ -80,7 +80,7 @@ public static class Triggers
     {
         return new EventTriggerCondition<CardMovedEvent>(
             (e, _) => e.ToZone == ZoneType.Battlefield
-                   && e.Card.HasType(CardType.Creature)
+                   && CurrentTypes.HasType(e.Card, CardType.Creature)
                    && !ReferenceEquals(e.Card, self)
                    && ReferenceEquals(e.Card.Controller, controller));
     }
@@ -120,7 +120,7 @@ public static class Triggers
 
         return new EventTriggerCondition<PermanentTappedEvent>((e, _) =>
             ReferenceEquals(e.CausedBy, controller)
-            && e.Permanent.HasType(CardType.Creature)
+            && CurrentTypes.HasType(e.Permanent, CardType.Creature)
             && e.Permanent.Controller != null
             && !ReferenceEquals(e.Permanent.Controller, controller));
     }
@@ -198,7 +198,7 @@ public static class Triggers
     {
         return new EventTriggerCondition<SpellCastEvent>((e, _) =>
             ReferenceEquals(e.Spell.Controller, controller)
-            && !e.Spell.Card.HasType(Majik.Core.Cards.Types.CardType.Creature));
+            && !CurrentTypes.HasType(e.Spell.Card, Majik.Core.Cards.Types.CardType.Creature));
     }
 
     /// <summary>
@@ -233,7 +233,7 @@ public static class Triggers
     {
         return new EventTriggerCondition<CardMovedEvent>((e, _) =>
             e.ToZone == ZoneType.Battlefield
-            && e.Card.HasType(CardType.Land)
+            && CurrentTypes.HasType(e.Card, CardType.Land)
             && ReferenceEquals(e.Card.Controller, controller));
     }
 
@@ -249,7 +249,7 @@ public static class Triggers
     {
         return new EventTriggerCondition<CardMovedEvent>((e, _) =>
             e.ToZone == ZoneType.Battlefield
-            && e.Card.HasType(CardType.Artifact)
+            && CurrentTypes.HasType(e.Card, CardType.Artifact)
             && ReferenceEquals(e.Card.Controller, controller));
     }
 
@@ -414,7 +414,7 @@ public static class Triggers
         if (controller == null) throw new ArgumentNullException(nameof(controller));
         return new EventTriggerCondition<PermanentSacrificedEvent>((e, _) =>
             !ReferenceEquals(e.SacrificingPlayer, controller)
-            && (ofType is null || e.SacrificedCard.HasType(ofType.Value)));
+            && (ofType is null || CurrentTypes.HasType(e.SacrificedCard, ofType.Value)));
     }
 
     /// <summary>
@@ -441,7 +441,7 @@ public static class Triggers
     public static ITriggerCondition OnAnyPlayerSacrifices(CardType? ofType = null)
     {
         return new EventTriggerCondition<PermanentSacrificedEvent>((e, _) =>
-            ofType is null || e.SacrificedCard.HasType(ofType.Value));
+            ofType is null || CurrentTypes.HasType(e.SacrificedCard, ofType.Value));
     }
 
     /// <summary>

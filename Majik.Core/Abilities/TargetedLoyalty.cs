@@ -36,7 +36,7 @@ public sealed record LoyaltyTarget(
     private static bool OnBattlefield(object o, Func<Permanent, bool> filter) =>
         o is Permanent p && p.Zone == ZoneType.Battlefield && filter(p);
 
-    private static bool IsCreature(Permanent p) => p.HasType(CardType.Creature);
+    private static bool IsCreature(Permanent p) => CurrentTypes.HasType(p, CardType.Creature);
 
     /// <summary>The request the activation asks for (CR 602.2b).</summary>
     public TargetRequest ToRequest() => new(
@@ -69,7 +69,7 @@ public sealed record LoyaltyTarget(
     public static LoyaltyTarget AnyTarget(string description) =>
         new(description, 1, 1, BotIntent.Burn,
             (o, _) => o is Player { HasLost: false }
-                || OnBattlefield(o, p => p.HasType(CardType.Creature) || p.HasType(CardType.Planeswalker)),
+                || OnBattlefield(o, p => CurrentTypes.HasType(p, CardType.Creature) || CurrentTypes.HasType(p, CardType.Planeswalker)),
             ctx => ctx.AllPlayers.Cast<object>().Concat(Battlefield(ctx)));
 
     /// <summary>"up to one target [card] from your graveyard".</summary>

@@ -299,7 +299,7 @@ public static class UntapStepRestrictions
             }
             foreach (var entry in store.SubtypeSkips)
             {
-                if (permanent.HasSubtype(entry.Subtype)) return true;
+                if (CurrentTypes.HasSubtype(permanent, entry.Subtype)) return true;
             }
             return false;
         }

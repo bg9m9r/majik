@@ -100,7 +100,7 @@ public static partial class TargetCandidateService
             if (colorless && real != 0) return false;
             if (excludedTypes.Any(t => HasCardType(c, t))) return false;
             if (excludedSupertypes.Any(c.HasSupertype)) return false;
-            if (excludedSubtypes.Any(c.HasSubtype)) return false;
+            if (excludedSubtypes.Any(x => CurrentTypes.HasSubtype(c, x))) return false;
             if (nontoken && c is Permanent { IsToken: true }) return false;
             if (requiredSupertypes.Any(st => !c.HasSupertype(st))) return false;
             return true;
@@ -163,7 +163,7 @@ public static partial class TargetCandidateService
             .Distinct()
             .ToList();
         if (others.Count == 0) return c => HasKeyword(c, keyword) == with;
-        return c => others.Any(c.HasType) || HasKeyword(c, keyword) == with;
+        return c => others.Any(x => CurrentTypes.HasType(c, x)) || HasKeyword(c, keyword) == with;
     }
 
     private static readonly Regex ListedTypes = new(
@@ -223,7 +223,7 @@ public static partial class TargetCandidateService
         // "target Island or Swamp": any one of them.
         return c => required.Any(st => c is Permanent { ActiveEffects: { } fx } p
             ? fx.Compute(p).Subtypes.Contains(st)
-            : c.HasSubtype(st));
+            : CurrentTypes.HasSubtype(c, st));
     }
 
     private static readonly Regex PowerToughnessWith = new(
@@ -262,7 +262,10 @@ public static partial class TargetCandidateService
     private static (int Power, int Toughness)? PowerAndToughness(ICard c) => c switch
     {
         Permanent { ActiveEffects: { } fx } p when fx.Compute(p) is Majik.Core.Effects.CreatureCharacteristics cc => (cc.Power, cc.Toughness),
-        Creature cr => (cr.Power, cr.Toughness),
+        // CR 208.1 / 604.3 — a creature card the layers do not reach (in a
+        // graveyard, a hand): its own power and toughness.
+        Permanent p when CurrentTypes.HasType(p, CardType.Creature)
+            => (p.OffBattlefieldPower ?? p.GetEffectivePower(), p.OffBattlefieldToughness ?? p.GetEffectiveToughness()),
         _ => null,
     };
 
@@ -270,7 +273,7 @@ public static partial class TargetCandidateService
     {
         CardType.Creature when c is Permanent { Zone: Majik.Core.Zones.ZoneType.Battlefield } p => p.IsEffectivelyCreature(),
         CardType.Planeswalker when c is Permanent { Zone: Majik.Core.Zones.ZoneType.Battlefield } p => p.IsEffectivePlaneswalker(),
-        _ => c.HasType(t),
+        _ => CurrentTypes.HasType(c, t),
     };
 
     private static string StripNon(string w) => w.StartsWith("non-", StringComparison.Ordinal) ? w[4..] : w[3..];

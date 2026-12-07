@@ -45,8 +45,8 @@ public static class VanillaShellClassifier
         }
 
         var isInstantOrSorcery =
-            card.HasType(Majik.Core.Cards.Types.CardType.Instant)
-            || card.HasType(Majik.Core.Cards.Types.CardType.Sorcery);
+            CurrentTypes.HasType(card, Majik.Core.Cards.Types.CardType.Instant)
+            || CurrentTypes.HasType(card, Majik.Core.Cards.Types.CardType.Sorcery);
 
         if (isInstantOrSorcery)
         {

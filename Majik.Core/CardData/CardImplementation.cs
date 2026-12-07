@@ -42,7 +42,7 @@ public static class CardImplementation
         ArgumentNullException.ThrowIfNull(card);
         if (!IsPlayable(card.Name, out reason)) return false;
         // #4191 — the Aura rule is this one line; #4214 (Auras attach when cast) deletes it.
-        if (card.HasType(Majik.Core.Cards.Types.CardType.Enchantment) && card.HasSubtype(Majik.Core.Cards.Types.CardSubtype.Aura)) { reason = $"{card.Name} is not implemented in full: an Aura cast is not attached to its target (#{UnimplementedCards.AurasAreNotAttached})."; return false; }
+        if (CurrentTypes.HasType(card, Majik.Core.Cards.Types.CardType.Enchantment) && CurrentTypes.HasSubtype(card, Majik.Core.Cards.Types.CardSubtype.Aura)) { reason = $"{card.Name} is not implemented in full: an Aura cast is not attached to its target (#{UnimplementedCards.AurasAreNotAttached})."; return false; }
         if (card.IsVanillaShell && !Factories.ImplementedCardNames.Contains(card.Name))
         {
             reason = $"{card.Name} is not implemented: the engine does not run its rules text.";
@@ -80,7 +80,7 @@ public static class CardImplementation
     public static bool IsLandPlayable(ICard card, out string? reason)
     {
         ArgumentNullException.ThrowIfNull(card);
-        var backLand = card is Card { MdfcState: not null } && !card.HasType(Majik.Core.Cards.Types.CardType.Land);
+        var backLand = card is Card { MdfcState: not null } && !CurrentTypes.HasType(card, Majik.Core.Cards.Types.CardType.Land);
         return IsFacePlayable(card, backLand, out reason);
     }
 

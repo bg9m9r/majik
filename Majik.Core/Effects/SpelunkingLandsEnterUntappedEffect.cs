@@ -109,7 +109,7 @@ public sealed class SpelunkingLandsEnterUntappedEffect
                 intent.EntersTapped
                 && intent.ToZone == ZoneType.Battlefield
                 && intent.FromZone != ZoneType.Battlefield
-                && intent.Card.HasType(CardType.Land)
+                && CurrentTypes.HasType(intent.Card, CardType.Land)
                 && ControlledBySource(intent),
             replace: static (intent, _) => intent with { EntersTapped = false },
             oneShot: false,

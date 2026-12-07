@@ -465,7 +465,7 @@ public static class OracleTriggeredAbilityBinder
                 // v1: reveal is event-only (no explicit CardRevealedEvent;
                 // a future iteration can emit one for log subscribers). The
                 // observable side-effect is the land move.
-                if (!top.HasType(CardType.Land)) return;
+                if (!CurrentTypes.HasType(top, CardType.Land)) return;
                 def.Zones.Library.RemoveCard(top);
                 def.Zones.Hand.AddCard(top);
                 top.SetZone(ZoneType.Hand);
@@ -508,7 +508,7 @@ public static class OracleTriggeredAbilityBinder
                 return you.Zones.Battlefield.GetCards()
                     .Count(c => !ReferenceEquals(c, justEntered)
                                 && !ReferenceEquals(c, source)
-                                && c.HasSubtype(CardSubtype.Mountain)) >= threshold;
+                                && CurrentTypes.HasSubtype(c, CardSubtype.Mountain)) >= threshold;
             }
 
             TriggeredAbility? valakutTrigger = null;
@@ -524,7 +524,7 @@ public static class OracleTriggeredAbilityBinder
                     // including the entering Mountain).
                     var you = (source as Permanent)?.Controller ?? ctrl;
                     var otherMountains = you.Zones.Battlefield.GetCards()
-                        .Count(c => !ReferenceEquals(c, source) && c.HasSubtype(CardSubtype.Mountain));
+                        .Count(c => !ReferenceEquals(c, source) && CurrentTypes.HasSubtype(c, CardSubtype.Mountain));
                     if (otherMountains < threshold) return;
 
                     if (valakutTrigger == null) return;
@@ -539,7 +539,7 @@ public static class OracleTriggeredAbilityBinder
                 new EventTriggerCondition<Majik.Core.Events.CardMovedEvent>((e, _) =>
                 {
                     if (e.ToZone != ZoneType.Battlefield) return false;
-                    if (!e.Card.HasSubtype(CardSubtype.Mountain)) return false;
+                    if (!CurrentTypes.HasSubtype(e.Card, CardSubtype.Mountain)) return false;
                     var you = (source as Permanent)?.Controller ?? ctrl;
                     if (!ReferenceEquals(e.Card.Controller, you)) return false;
                     return ControllerHasEnoughOtherMountains(e.Card);
@@ -571,7 +571,7 @@ public static class OracleTriggeredAbilityBinder
         // event bus is available for the cleanup subscription.
         foreach (Match _fb in CombatDamageToCreatureTapNoUntap.Matches(text))
         {
-            Creature? capturedVictim = null;
+            Permanent? capturedVictim = null;
             var riderEffect = Effect.WithContext(
                 "~: tap the damaged creature; it skips its next untap step",
                 rc =>
@@ -588,7 +588,7 @@ public static class OracleTriggeredAbilityBinder
                 new EventTriggerCondition<Majik.Core.Domain.DomainEvents.CombatDamageDealtEvent>((e, _) =>
                 {
                     if (!ReferenceEquals(e.SourceCard, source)) return false;
-                    if (e.TargetCard is not Creature victim) return false;
+                    if (e.TargetCard is not Permanent victim || !victim.IsEffectivelyCreature()) return false;
                     capturedVictim = victim;
                     return true;
                 }),
@@ -696,7 +696,7 @@ public static class OracleTriggeredAbilityBinder
                     // (CR 302 / CR 105). Agent picks; deterministic fallback is
                     // the first eligible card.
                     var candidates = controller.Zones.Library.GetCards()
-                        .Where(c => c.HasType(CardType.Creature)
+                        .Where(c => CurrentTypes.HasType(c, CardType.Creature)
                                     && CardColors.GetColors(c).Count == 0)
                         .ToList();
 
@@ -766,7 +766,7 @@ public static class OracleTriggeredAbilityBinder
             {
                 var c = gvSelf.Controller ?? ctrl;
                 foreach (var permanent in c.Zones.Battlefield.GetCards())
-                    if (permanent.HasType(CardType.Artifact)) return false;
+                    if (CurrentTypes.HasType(permanent, CardType.Artifact)) return false;
                 return true;
             }
 
@@ -992,8 +992,8 @@ public static class OracleTriggeredAbilityBinder
                 foreach (var opponent in players.Where(p => !ReferenceEquals(p, controller)))
                 {
                     var land = opponent.Zones.Battlefield.GetCards()
-                        .OfType<Land>()
-                        .FirstOrDefault();
+                        .OfType<Permanent>()
+                        .FirstOrDefault(c => CurrentTypes.HasType(c, CardType.Land));
                     if (land == null) continue;
                     opponent.Zones.Battlefield.RemoveCard(land);
                     opponent.Zones.Graveyard.AddCard(land);
@@ -1133,7 +1133,7 @@ public static class OracleTriggeredAbilityBinder
             yield return new Effect("return a land you control to its owner's hand", async ctx =>
             {
                 var lands = controller.Zones.Battlefield.GetCards()
-                    .Where(c => c.HasType(CardType.Land))
+                    .Where(c => CurrentTypes.HasType(c, CardType.Land))
                     .ToList();
                 if (lands.Count == 0) return;
 
@@ -1293,7 +1293,7 @@ public static class OracleTriggeredAbilityBinder
                 async ctx =>
                 {
                     var candidates = controller.Zones.Graveyard.GetCards()
-                        .Where(c => c.HasType(CardType.Creature))
+                        .Where(c => CurrentTypes.HasType(c, CardType.Creature))
                         .ToList();
                     if (candidates.Count == 0) return;
 
@@ -1487,7 +1487,7 @@ public static class OracleTriggeredAbilityBinder
                     var you = You();
                     var pick = ChosenCard(trig)
                         ?? you.Zones.Graveyard.GetCards()
-                            .FirstOrDefault(c => c.HasType(CardType.Creature));
+                            .FirstOrDefault(c => CurrentTypes.HasType(c, CardType.Creature));
                     if (pick == null) return ValueTask.CompletedTask;
                     if (pick.Zone != ZoneType.Graveyard) return ValueTask.CompletedTask;
                     you.Zones.Graveyard.RemoveCard(pick);
@@ -1498,7 +1498,7 @@ public static class OracleTriggeredAbilityBinder
                 "target creature card in your graveyard", 0, 1, Array.Empty<object>(),
                 Majik.Core.Cards.BotIntent.Reanimate,
                 CandidateGatherer: c => You().Zones.Graveyard.GetCards()
-                    .Where(x => x.HasType(CardType.Creature)).Cast<object>().ToList()));
+                    .Where(x => CurrentTypes.HasType(x, CardType.Creature)).Cast<object>().ToList()));
         }
 
         return null;
@@ -1520,8 +1520,8 @@ public static class OracleTriggeredAbilityBinder
         return chosen[0][0];
     }
 
-    private static Creature? ChosenCreature(TriggeredAbility? trig) =>
-        FirstChosenObject(trig) as Creature;
+    private static Permanent? ChosenCreature(TriggeredAbility? trig) =>
+        FirstChosenObject(trig) is Permanent chosen && chosen.IsEffectivelyCreature() ? chosen : null;
     private static ICard? ChosenCard(TriggeredAbility? trig) =>
         FirstChosenObject(trig) as ICard;
 
@@ -1582,23 +1582,23 @@ public static class OracleTriggeredAbilityBinder
         IEnumerable<Player> players = controllerOnly ? new[] { you } : ctx.AllPlayers;
         return players
             .SelectMany(p => p.Zones.Battlefield.GetCards())
-            .OfType<Creature>()
+            .Creatures()
             .Where(c => c.Zone == ZoneType.Battlefield)
             .Cast<object>()
             .ToList();
     }
 
-    private static Creature? FirstCreature(
+    private static Permanent? FirstCreature(
         IReadOnlyList<Player> players, bool controllerOnly, Player you)
     {
         if (controllerOnly || players.Count == 0)
         {
-            return you.Zones.Battlefield.GetCards().OfType<Creature>()
+            return you.Zones.Battlefield.GetCards().Creatures()
                 .FirstOrDefault(c => c.Zone == ZoneType.Battlefield);
         }
         return players
             .SelectMany(p => p.Zones.Battlefield.GetCards())
-            .OfType<Creature>()
+            .Creatures()
             .FirstOrDefault(c => c.Zone == ZoneType.Battlefield);
     }
 
@@ -1634,21 +1634,21 @@ public static class OracleTriggeredAbilityBinder
     /// Karoo bounce-land binder posture. Returns null when no creature is
     /// available (CR 608.2c — a no-target ability simply doesn't do anything).
     /// </summary>
-    private static async System.Threading.Tasks.ValueTask<Creature?> ChooseTargetCreatureAsync(
+    private static async System.Threading.Tasks.ValueTask<Permanent?> ChooseTargetCreatureAsync(
         Majik.Core.Abilities.ResolutionContext ctx,
         Player controller,
         IReadOnlyList<Player>? allPlayers,
         bool controllerOnly,
         Majik.Core.Cards.BotIntent intent)
     {
-        IEnumerable<Creature> pool;
+        IEnumerable<Permanent> pool;
         if (controllerOnly || allPlayers == null)
         {
-            pool = controller.Zones.Battlefield.GetCards().OfType<Creature>();
+            pool = controller.Zones.Battlefield.GetCards().Creatures();
         }
         else
         {
-            pool = allPlayers.SelectMany(p => p.Zones.Battlefield.GetCards()).OfType<Creature>();
+            pool = allPlayers.SelectMany(p => p.Zones.Battlefield.GetCards()).Creatures();
         }
         var candidates = pool.Where(c => c.Zone == ZoneType.Battlefield).ToList();
         if (candidates.Count == 0) return null;
@@ -1658,7 +1658,7 @@ public static class OracleTriggeredAbilityBinder
 
         var pick = await agent.ChooseFromBattlefieldAsync(
             controller, candidates.Cast<ICard>().ToList(), intent).ConfigureAwait(false);
-        return pick as Creature ?? candidates[0];
+        return pick as Permanent ?? candidates[0];
     }
 
     private static void DrawN(Player player, int n)
