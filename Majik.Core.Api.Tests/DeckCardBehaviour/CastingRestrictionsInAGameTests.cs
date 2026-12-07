@@ -139,6 +139,32 @@ public sealed class CastingRestrictionsInAGameTests
         CanBlock(bears).Should().NotContain(winnower.InstanceId, "mana value 2 is even (CR 509.1b)");
     }
 
+    [Theory]
+    [InlineData(1, false)] // {X}{W} with X = 1 is 2: even
+    [InlineData(2, true)]  // 3: odd
+    public async Task VoidWinnower_ReadsTheAnnouncedXOfTheSpell(int x, bool legal)
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Void Winnower"], Battlefield: Nine),
+            new Seat(Hand: ["Secure the Wastes"], Battlefield: BobLands));
+        var winnower = t.In(t.Alice, ZoneType.Hand, "Void Winnower");
+        var secure = t.In(t.Bob, ZoneType.Hand, "Secure the Wastes");
+        var tried = false;
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(winnower)), p =>
+        {
+            if (tried || t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            tried = true;
+            return LiveTable.Cast(secure, x);
+        }, maxTurns: 2);
+
+        t.Problems.Should().BeEmpty();
+        tried.Should().BeTrue("Bob got a main phase");
+        secure.Zone.Should().Be(legal ? ZoneType.Graveyard : ZoneType.Hand, "an illegal cast is reversed (CR 601.2e)");
+        t.Bob.Zones.Battlefield.GetCards().OfType<Permanent>().Count(l => l.IsTapped)
+            .Should().Be(legal ? x + 1 : 0, "nothing is paid for a reversed cast");
+    }
+
     // ── Gaddock Teeg ────────────────────────────────────────────────────
 
     [Fact]

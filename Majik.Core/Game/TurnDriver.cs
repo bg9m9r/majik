@@ -1220,6 +1220,17 @@ public sealed class TurnDriver
                 chosenX = await _agents[actor].ChooseXAsync(ctx, castCard, ct);
             }
 
+            // CR 601.2e — the X just announced can make the spell one an effect
+            // forbids: refused before the mana prompt.
+            if (chosenX is { } announcedX
+                && Majik.Core.Rules.ActionValidator.WhyCantCast(
+                    castCard, actor, Majik.Core.Costs.CastFaces.For(castCard, cast.AlternativeCost), announcedX) is { } whyWithX)
+            {
+                _agents[actor].NotifyActionReversed(whyWithX);
+                RotateHand(castCard, whyWithX);
+                return false;
+            }
+
             // CR 107.3 / 601.2f — each {X} symbol of the cost is paid with X
             // ({X}{X} with X = 2 is four mana), mirroring
             // SpellCastFlow.ComputeAndApplyTotalCost. An X = 0 spell adds nothing.
