@@ -45,6 +45,9 @@ public sealed class MutableFieldTripwireTests
             "_exiledFaceDown",                      // COPIED (CR 406.3 face-down exile flag; FaceDownExileTests.ASimulationClone_KeepsTheFlag_WithItsLookersRemapped).
             "_faceDownLookers",                     // COPIED + RELINKED (players remapped in Card.RelinkReferences).
             "_backFaceLoyaltyAbilities",            // COPIED (AddRange — back-face loyalty DETACH LEDGER; sub-refs of _abilities, shared refs so a flip-back in sim detaches exactly these). Pairs with _mdfcState SKIPPED-DEFER.
+            "_frontFaceAbilities",                  // COPIED (CopyFaceStateFrom: a new set of the same ability refs; CR 712.8d)
+            "_backFaceAbilities",                   // COPIED (CopyFaceStateFrom, as above; CR 712.8e)
+            "_leftWithBackFaceUp",                  // COPIED (CopyFaceStateFrom)
             "_cardTypes",                           // COPIED (AddRange — definition)
             "_controller",                          // COPIED (set null; re-linked via RelinkReferences)
             "_pendingBehaviour",                    // NOT COPIED: set on a copy by GameStateCloner pass 2d (#4148), the copy's own rebinder until first use
@@ -140,7 +143,7 @@ public sealed class MutableFieldTripwireTests
             "_isTapped",                // COPIED (_isTapped = src._isTapped)
             "_markedDamage",            // COPIED (_markedDamage = src._markedDamage — Permanent-level combat-body marked damage; inert on Creature, which overrides MarkedDamage)
             "_regenerationShields",     // COPIED (_regenerationShields = src._regenerationShields)
-            "_transientLoyalty",        // COPIED (_transientLoyalty = src._transientLoyalty)
+            "_loyaltyBody",             // COPIED (_loyaltyBody = src._loyaltyBody)
 
             // ── auto-property backing fields (normalized) ────────────────────
             "ActiveEffects",            // SKIPPED-DEFER: service ref — intentionally null in sim clone (documented in copy-ctor)
@@ -166,6 +169,7 @@ public sealed class MutableFieldTripwireTests
 
             // ── auto-property backing fields (normalized) ────────────────────
             "BlitzWasPaid",             // COPIED (BlitzWasPaid = src.BlitzWasPaid)
+            "_definedPowerToughness",       // SHARED-IMMUT (CR 604.3 definition; its evaluators capture no game state, #4432)
             "CanAttackAsThoughItDidntHaveDefenderThisTurn", // COPIED (= src.CanAttackAsThoughItDidntHaveDefenderThisTurn)
             "EvokeWasPaid",             // COPIED (EvokeWasPaid = src.EvokeWasPaid)
             "IsCommander",              // COPIED (IsCommander = src.IsCommander)
@@ -180,7 +184,7 @@ public sealed class MutableFieldTripwireTests
             "_hasCitysBlessing",        // COPIED (clone._hasCitysBlessing = _hasCitysBlessing)
             "_hasLost",                 // COPIED (clone._hasLost = _hasLost)
             "_lifeTotal",               // COPIED (via startingLife ctor arg → _lifeTotal)
-            "_manaAbilityCostSpend",    // SKIPPED-TRANSIENT: set only while a mana ability's cost is paid (#4094); null between actions
+            "_costSpend",               // SKIPPED-TRANSIENT: set only while a cost is being paid (#4094, #4455); null between actions
             "_manaPool",                // COPIED (clone._manaPool = _manaPool)
             "_manaProvenance",          // COPIED (clone._manaProvenance.AddRange(_manaProvenance))
             "_otherCounters",           // COPIED (foreach loop copies all entries)

@@ -29,25 +29,15 @@ namespace Majik.Core.CardData.Factories;
 /// 1. <b>Flying (CR 702.9)</b> — a <see cref="KeywordAbility"/> marker, read by
 ///    the combat block-restriction path.
 ///
-/// 2. <b>Layer 7a characteristic-defining power (CR 604.3 / 613.2)</b> — the
-///    printed power is "*", defined by a CDA. Implemented via
-///    <see cref="CdaPowerToughnessEffect"/> whose power evaluator returns the
-///    count of instant + sorcery cards the controller <em>owns</em> in their
-///    own <em>graveyard</em>. Toughness is NOT characteristic-defining (printed
-///    4); the CDA's toughness evaluator returns the fixed printed 4 so Layer 7a
-///    leaves it at 4 and later 7c counters/anthems stack on top.
+/// CR 604.3 — the characteristic-defining ability is the card's own
+/// (<see cref="CharacteristicPowerToughness"/>), declared in <c>Create</c>: it
+/// works in every zone, and on the battlefield applies in layer 7a
+/// (CR 613.4a).
 ///
 ///    "in your graveyard": cards in a player's graveyard are always owned by
 ///    that player (CR 404.2 — cards go to their owner's graveyard); the helper
 ///    additionally filters by <c>Owner == controller</c> as belt-and-braces
 ///    (CR 109.5 — "you" / "your" refer to the controller).
-///
-/// Callers wiring real gameplay should use
-/// <see cref="Create(Player, ContinuousEffectsService, IEventBus?)"/> so the
-/// CDA registers/unregisters as the Drake enters/leaves the battlefield. The
-/// single-arg <see cref="Create(Player)"/> overload produces a card with
-/// correct identity and Flying but no live CDA — suitable for pure card-shape
-/// tests.
 /// </summary>
 [CardName("Enigma Drake")]
 public static class EnigmaDrakeFactory
@@ -58,31 +48,8 @@ public static class EnigmaDrakeFactory
     /// <summary>Printed toughness — fixed, not characteristic-defining.</summary>
     public const int PrintedToughness = 4;
 
-    /// <summary>
-    /// Creates an Enigma Drake with correct identity and Flying, but no live
-    /// Layer 7a CDA. Suitable for shape / naming tests.
-    /// </summary>
+    /// <summary>Build the card, with its characteristic-defining ability.</summary>
     public static Creature Create(Player owner)
-        => Create(owner, effects: null, eventBus: null);
-
-    /// <summary>
-    /// Creates a fully-wired Enigma Drake. When <paramref name="effects"/> is
-    /// supplied, a <see cref="CdaPowerToughnessEffect"/> is attached so the
-    /// Layer 7a power CDA registers/unregisters as the Drake enters/leaves the
-    /// battlefield via <see cref="CardMovedEvent"/> on
-    /// <paramref name="eventBus"/>. When <paramref name="effects"/> is null the
-    /// lifecycle wiring is skipped (matches the shape-only overload).
-    /// </summary>
-    /// <param name="owner">Card's owner / initial controller.</param>
-    /// <param name="effects">Continuous-effects service to register the CDA
-    /// against. Pass null for shape-only.</param>
-    /// <param name="eventBus">Event bus for ETB / LTB tracking. May be null —
-    /// the CDA's <see cref="CdaPowerToughnessEffect.IsActive"/> battlefield
-    /// gate covers correctness, but no explicit unregister will fire.</param>
-    public static Creature Create(
-        Player owner,
-        ContinuousEffectsService? effects,
-        IEventBus? eventBus)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -102,14 +69,9 @@ public static class EnigmaDrakeFactory
         // CombatRules / CombatAbilities.
         card.AddAbility(new KeywordAbility("Flying", card, owner));
 
-        // ---------------------------------------------------------------
-        // Layer 7a CDA power lifecycle wiring.
-        // ---------------------------------------------------------------
-        if (effects != null)
-        {
-            var lifecycle = new EnigmaDrakeCdaLifecycle(card, effects, eventBus);
-            lifecycle.Attach();
-        }
+        // CR 604.3 — characteristic-defining ability: the card's own, in every zone.
+        card.DefinePowerToughness(new CharacteristicPowerToughness(
+            Power: ctx => CountInstantsAndSorceries(ctx.YourGraveyard, ctx.You)));
 
         return card;
     }
@@ -143,67 +105,4 @@ public static class EnigmaDrakeFactory
     private static int ComputePower(Player controller)
         => CountInstantsAndSorceries(controller.Zones.Graveyard.GetCards(), controller);
 
-    /// <summary>
-    /// ETB/LTB lifecycle binder for Enigma Drake's power CDA. Subscribes to
-    /// <see cref="CardMovedEvent"/>; registers a
-    /// <see cref="CdaPowerToughnessEffect"/> when the Drake enters the
-    /// battlefield, unregisters when it leaves. Mirrors
-    /// <see cref="CracklingDrakeFactory"/>'s lifecycle binder; the toughness
-    /// evaluator returns the fixed printed 4 (only power is CDA-defined).
-    /// </summary>
-    private sealed class EnigmaDrakeCdaLifecycle
-    {
-        private readonly Creature _source;
-        private readonly ContinuousEffectsService _effects;
-        private readonly IEventBus? _eventBus;
-        private readonly Action<CardMovedEvent> _handler;
-        private CdaPowerToughnessEffect? _registered;
-        private bool _attached;
-
-        public EnigmaDrakeCdaLifecycle(
-            Creature source,
-            ContinuousEffectsService effects,
-            IEventBus? eventBus)
-        {
-            _source = source;
-            _effects = effects;
-            _eventBus = eventBus;
-            _handler = OnEvent;
-        }
-
-        public void Attach()
-        {
-            if (_attached) return;
-            _attached = true;
-            _eventBus?.Subscribe(_handler);
-            Sync();
-        }
-
-        private void OnEvent(CardMovedEvent e)
-        {
-            if (!ReferenceEquals(e.Card, _source)) return;
-            Sync();
-        }
-
-        private void Sync()
-        {
-            var shouldBeActive = _source.Zone == ZoneType.Battlefield;
-            if (shouldBeActive && _registered == null)
-            {
-                _registered = new CdaPowerToughnessEffect(
-                    _source,
-                    // CR 109.5 — "your graveyard" reads against the live controller.
-                    powerOf: src => ComputePower(src.Controller ?? _source.Controller!),
-                    // Toughness is the fixed printed 4 (not characteristic-
-                    // defining); 7c counters/anthems stack on top.
-                    toughnessOf: _ => PrintedToughness);
-                _effects.Register(_registered);
-            }
-            else if (!shouldBeActive && _registered != null)
-            {
-                _effects.Unregister(_registered);
-                _registered = null;
-            }
-        }
-    }
 }

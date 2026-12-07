@@ -1,3 +1,4 @@
+using Majik.Core.Tests.Helpers;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -103,7 +104,7 @@ public class BurrowguardMentorFactoryTests
 
         Func<IEnumerable<ICard>> mine = () => _alice.Zones.Battlefield.GetCards();
 
-        var card = BurrowguardMentorFactory.Create(_alice, effects, bus, mine);
+        var card = BurrowguardMentorFactory.Create(_alice).InGame(effects, _alice, _bob);
         card.ActiveEffects = effects;
         _alice.Zones.Battlefield.AddCard(card);
         card.SetZone(ZoneType.Battlefield);

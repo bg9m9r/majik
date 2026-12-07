@@ -89,6 +89,7 @@ public class WrennAndSevenTests
         }
 
         var wrenn = WrennAndSevenFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(wrenn);
         var plus1 = wrenn.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == +1);
         plus1.Activate();
@@ -119,6 +120,7 @@ public class WrennAndSevenTests
         }
 
         var wrenn = WrennAndSevenFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(wrenn);
         var plus1 = wrenn.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == +1);
         plus1.Activate();
@@ -161,6 +163,7 @@ public class WrennAndSevenTests
     public void WrennAndSeven_Minus3_CreatesGreenTreefolkTokenWithReach()
     {
         var wrenn = WrennAndSevenFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(wrenn);
         var minus3 = wrenn.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == -3);
         minus3.Activate();
@@ -193,8 +196,7 @@ public class WrennAndSevenTests
             land.SetZone(ZoneType.Battlefield);
         }
 
-        var wrenn = WrennAndSevenFactory.Create(
-            _alice, effects, bus, landsYouControlSource: () => _alice.Zones.Battlefield.GetCards());
+        var wrenn = WrennAndSevenFactory.Create(_alice);
         var minus3 = wrenn.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == -3);
         minus3.Activate();
@@ -238,6 +240,7 @@ public class WrennAndSevenTests
         }
 
         var wrenn = WrennAndSevenFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(wrenn);
         wrenn.AddLoyalty(3); // 5 → 8 so -8 is legal
 
         var ultimate = wrenn.Abilities.OfType<LoyaltyAbility>()

@@ -39,20 +39,10 @@ namespace Majik.Core.CardData.Factories;
 ///   <c>ICard.Abilities</c> reflects the printed line and Scryfall keyword
 ///   parsing matches. Combat declaration reads vigilance off the keyword set.
 ///
-/// - <b>"Adeline's power is equal to the number of creatures you control"
-///   (CR 604.3 / 613.2 Layer 7a)</b> — a characteristic-defining ability
-///   implemented via <see cref="CdaPowerToughnessEffect"/> whose power
-///   evaluator counts every <see cref="CardType.Creature"/> on the battlefield
-///   under Adeline's controller (read fresh on every Compute, so it tracks
-///   creatures entering / leaving live — same evaluator-closure posture as
-///   <see cref="TarmogoyfFactory"/>). The toughness evaluator returns the
-///   printed 4 unchanged. Layer 7a SETS power; 7c counters / anthems stack on
-///   top (CR 613.7). The CDA registers when Adeline enters the battlefield and
-///   unregisters when she leaves, via a <see cref="CardMovedEvent"/>-driven
-///   lifecycle mirroring Tarmogoyf's. Printed power is seeded 0 (CR 208.2c —
-///   "*" is treated as the CDA-defined value; Layer 7a overwrites the seed).
-///   Adeline counts herself among creatures you control (she is a creature on
-///   the battlefield), so her minimum power on the battlefield is 1.
+/// CR 604.3 — the characteristic-defining ability is the card's own
+/// (<see cref="CharacteristicPowerToughness"/>), declared in <c>Create</c>: it
+/// works in every zone, and on the battlefield applies in layer 7a
+/// (CR 613.4a).
 ///
 /// - <b>"Whenever you attack, for each opponent, create a 1/1 white Human
 ///   creature token that's tapped and attacking that player" (CR 508.3g)</b>
@@ -81,41 +71,11 @@ public static class AdelineResplendentCatharFactory
     public const int TokenPower = 1;
     public const int TokenToughness = 1;
 
-    /// <summary>
-    /// Construct Adeline with no live runtime wiring (the dispatcher / shape
-    /// path). Vigilance and the attack trigger are attached for shape
-    /// observability; the CDA is not registered (no effects service) and the
-    /// attack trigger is not registered. This
-    /// is the overload <see cref="NamedCardFactory"/> dispatches to.
-    /// </summary>
-    public static Creature Create(Player owner) =>
-        Create(owner, effects: null, eventBus: null, creaturesYouControlSource: null,
-            triggers: null);
-
-    /// <summary>
-    /// Construct Adeline with optional runtime services.
-    /// </summary>
-    /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="effects">Continuous-effects service the CDA power
-    /// (<see cref="CdaPowerToughnessEffect"/>) registers against. May be null —
-    /// the CDA is then not wired and power falls back to the printed seed.</param>
-    /// <param name="eventBus">Event bus for the CDA's ETB/LTB lifecycle
-    /// (<see cref="CardMovedEvent"/>). May be null — the CDA's battlefield gate
-    /// still covers correctness, but no explicit unregister fires.</param>
-    /// <param name="creaturesYouControlSource">Closure returning the cards to
-    /// count for "creatures you control" — typically
-    /// <c>() =&gt; controller.Zones.Battlefield.GetCards()</c>. The CDA filters
-    /// to <see cref="CardType.Creature"/>. Read fresh on every Compute. May be
-    /// null (CDA not wired).</param>
-    /// <param name="triggers">TriggerManager the attack trigger is registered
-    /// with so an <see cref="AttackersDeclaredEvent"/> by the controller lands
-    /// it on the stack. May be null.</param>
+    /// <summary>Build the card, with its characteristic-defining ability. The
+    /// triggered abilities register with the supplied services when given.</summary>
     public static Creature Create(
         Player owner,
-        ContinuousEffectsService? effects,
-        IEventBus? eventBus,
-        Func<IEnumerable<ICard>>? creaturesYouControlSource,
-        TriggerManager? triggers)
+        TriggerManager? triggers = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -128,13 +88,9 @@ public static class AdelineResplendentCatharFactory
         // CR 702.21 — Vigilance keyword marker.
         card.AddAbility(new KeywordAbility(Vigilance, card, owner));
 
-        // CR 604.3 / 613.2 Layer 7a — "Adeline's power is equal to the number
-        // of creatures you control." Toughness stays the printed 4.
-        if (effects != null && creaturesYouControlSource != null)
-        {
-            var lifecycle = new AdelineCdaLifecycle(card, owner, effects, eventBus, creaturesYouControlSource);
-            lifecycle.Attach();
-        }
+        // CR 604.3 — characteristic-defining ability: the card's own, in every zone.
+        card.DefinePowerToughness(new CharacteristicPowerToughness(
+            Power: ctx => ctx.PermanentsYouControl(CardType.Creature).Count()));
 
         AddAttackTrigger(card, owner, triggers);
 
@@ -209,67 +165,6 @@ public static class AdelineResplendentCatharFactory
         {
             if (opp == null) continue;
             await EntersAttacking.CreateTokensAsync(ctx, controller, spec, against: opp).ConfigureAwait(false);
-        }
-    }
-
-    private sealed class AdelineCdaLifecycle
-    {
-        private readonly Creature _source;
-        private readonly Player _owner;
-        private readonly ContinuousEffectsService _effects;
-        private readonly IEventBus? _eventBus;
-        private readonly Func<IEnumerable<ICard>> _creaturesSource;
-        private readonly Action<CardMovedEvent> _handler;
-        private CdaPowerToughnessEffect? _registered;
-        private bool _attached;
-
-        public AdelineCdaLifecycle(
-            Creature source,
-            Player owner,
-            ContinuousEffectsService effects,
-            IEventBus? eventBus,
-            Func<IEnumerable<ICard>> creaturesSource)
-        {
-            _source = source;
-            _owner = owner;
-            _effects = effects;
-            _eventBus = eventBus;
-            _creaturesSource = creaturesSource;
-            _handler = OnEvent;
-        }
-
-        public void Attach()
-        {
-            if (_attached) return;
-            _attached = true;
-            _eventBus?.Subscribe(_handler);
-            Sync();
-        }
-
-        private void OnEvent(CardMovedEvent e)
-        {
-            if (!ReferenceEquals(e.Card, _source)) return;
-            Sync();
-        }
-
-        private void Sync()
-        {
-            var shouldBeActive = _source.Zone == ZoneType.Battlefield;
-            if (shouldBeActive && _registered == null)
-            {
-                _registered = new CdaPowerToughnessEffect(
-                    _source,
-                    // CR 604.3 — "number of creatures you control"; toughness
-                    // stays the printed 4 (CR 208.2c only the power is "*").
-                    powerOf: _ => CountCreatures(_creaturesSource()),
-                    toughnessOf: _ => Toughness);
-                _effects.Register(_registered);
-            }
-            else if (!shouldBeActive && _registered != null)
-            {
-                _effects.Unregister(_registered);
-                _registered = null;
-            }
         }
     }
 }

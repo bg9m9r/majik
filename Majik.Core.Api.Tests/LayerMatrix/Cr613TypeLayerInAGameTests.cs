@@ -1,0 +1,214 @@
+using FluentAssertions;
+using Majik.Core.Abilities;
+using Majik.Core.Api.Commands;
+using Majik.Core.Api.Dtos;
+using Majik.Core.Api.Tests.DeckCardBehaviour;
+using Majik.Core.Zones;
+using Xunit;
+
+namespace Majik.Core.Api.Tests.LayerMatrix;
+
+/// <summary>
+/// #4466 matrix rows 1, 2, 4 and 17 — layer 4 (type-changing effects, CR 613.1d) and
+/// its interactions: dependency (613.8a), timestamp order (613.7), Blood Moon's
+/// "set a basic land type" (305.7), and a layer 4 effect whose ability is removed
+/// in layer 6 (613.6).
+/// </summary>
+[Trait("Category", "LayerMatrix")]
+public sealed class Cr613TypeLayerInAGameTests
+{
+    // ---- Row 1: Blood Moon + Urborg, both timestamp orders (CR 613.8a, 305.7) ----
+
+    /// <summary>Urborg's effect depends on Blood Moon's (applying Blood Moon removes
+    /// Urborg's ability, CR 613.8a(c)), so Blood Moon applies first whatever the
+    /// timestamps: Urborg is a Mountain and no land is a Swamp (Urborg ruling).</summary>
+    [Fact]
+    public async Task Rule613_8a_BloodMoonCastAfterUrborg_UrborgIsAMountain_AndNoLandIsASwamp()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Blood Moon", "Urborg, Tomb of Yawgmoth"], Battlefield: ["Plains", "Mountain", "Mountain", "Mountain"]),
+            new Seat());
+        var moon = t.In(t.Alice, ZoneType.Hand, "Blood Moon");
+        var urborg = t.In(t.Alice, ZoneType.Hand, "Urborg, Tomb of Yawgmoth");
+        var plains = t.In(t.Alice, ZoneType.Battlefield, "Plains");
+        CardSnapshotDto? u = null, p = null, uBefore = null, pBefore = null;
+        await t.RunAsync(Look.InMain(t, 
+            () => new PlayLandCommand(urborg.InstanceId),
+            () => { uBefore = Look.At(t, urborg); pBefore = Look.At(t, plains); return LiveTable.Cast(moon); },
+            () => { u = Look.At(t, urborg); p = Look.At(t, plains); return null; }));
+
+        t.Problems.Should().BeEmpty();
+        uBefore!.Subtypes.Should().Contain("Swamp", "Urborg works before Blood Moon arrives");
+        pBefore!.Subtypes.Should().Contain("Swamp");
+        moon.Zone.Should().Be(ZoneType.Battlefield);
+        u!.Subtypes.Should().BeEquivalentTo(["Mountain"], "Blood Moon sets Urborg's land type (CR 305.7)");
+        // Today Urborg's older timestamp applies first and the Plains stays a Swamp: no dependency order.
+        ExpectedFailure.Because(LayerIssues.Dependency, () =>
+            p!.Subtypes.Should().BeEquivalentTo(["Plains"], "Urborg lost its ability before it applied (CR 613.8a)"));
+    }
+
+    [Fact]
+    public async Task Rule613_8a_UrborgPlayedAfterBloodMoon_UrborgIsAMountain_AndNoLandIsASwamp()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Blood Moon", "Urborg, Tomb of Yawgmoth"], Battlefield: ["Plains", "Mountain", "Mountain", "Mountain"]),
+            new Seat());
+        var moon = t.In(t.Alice, ZoneType.Hand, "Blood Moon");
+        var urborg = t.In(t.Alice, ZoneType.Hand, "Urborg, Tomb of Yawgmoth");
+        var plains = t.In(t.Alice, ZoneType.Battlefield, "Plains");
+        CardSnapshotDto? u = null, p = null;
+        await t.RunAsync(Look.InMain(t, 
+            () => LiveTable.Cast(moon),
+            () => new PlayLandCommand(urborg.InstanceId),
+            () => { u = Look.At(t, urborg); p = Look.At(t, plains); return null; }));
+
+        t.Problems.Should().BeEmpty();
+        urborg.Zone.Should().Be(ZoneType.Battlefield);
+        // Today Urborg (newer) still applies after Blood Moon: Urborg is a Mountain Swamp and the Plains a Swamp.
+        ExpectedFailure.Because(LayerIssues.Dependency, () =>
+        {
+            u!.Subtypes.Should().BeEquivalentTo(["Mountain"]);
+            p!.Subtypes.Should().BeEquivalentTo(["Plains"], "Urborg has no ability under Blood Moon, whatever the order");
+        });
+    }
+
+    // ---- Row 2: Dryad Arbor and a manland under Blood Moon (CR 305.7, 613.1d, 611.2c) ----
+
+    /// <summary>Blood Moon replaces Dryad Arbor's land type only: it stays a green
+    /// 1/1 Dryad creature (Dryad Arbor ruling, CR 305.7).</summary>
+    [Fact]
+    public async Task Rule305_7_DryadArborUnderBloodMoon_IsAGreenMountainDryadCreature()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Blood Moon"], Battlefield: ["Dryad Arbor", "Mountain", "Mountain", "Mountain"]),
+            new Seat());
+        var moon = t.In(t.Alice, ZoneType.Hand, "Blood Moon");
+        var arbor = t.In(t.Alice, ZoneType.Battlefield, "Dryad Arbor");
+        CardSnapshotDto? a = null;
+        await t.RunAsync(Look.InMain(t, () => LiveTable.Cast(moon), () => { a = Look.At(t, arbor); return null; }));
+
+        t.Problems.Should().BeEmpty();
+        arbor.Zone.Should().Be(ZoneType.Battlefield);
+        a!.Types.Should().BeEquivalentTo(["Land", "Creature"]);
+        a.Colors.Should().BeEquivalentTo(["Green"]);
+        (a.Power, a.Toughness).Should().Be((1, 1));
+        // Today Blood Moon passes Dryad Arbor by: it stays a Forest.
+        ExpectedFailure.Because(LayerIssues.DryadArborBloodMoon, () =>
+            a.Subtypes.Should().BeEquivalentTo(["Mountain", "Dryad"]));
+    }
+
+    /// <summary>Mutavault animated by its resolved ability, then Blood Moon: the
+    /// animation is not an ability of Mutavault's rules text, so Blood Moon does not
+    /// end it (CR 305.7, 611.2c). Mutavault is a 2/2 Mountain creature until end of turn.</summary>
+    [Fact]
+    public async Task Rule305_7_MutavaultAnimatedThenBloodMoon_StaysA2x2CreatureThatIsAMountain()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Blood Moon"], Battlefield: ["Mutavault", "Mountain", "Mountain", "Mountain", "Wastes"]),
+            new Seat());
+        var moon = t.In(t.Alice, ZoneType.Hand, "Blood Moon");
+        var vault = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Mutavault");
+        var animate = vault.Abilities.OfType<ActivatedAbility>().First(a => a is not IManaAbility);
+        CardSnapshotDto? during = null, after = null;
+        await t.RunAsync(Look.InMain(t, 
+            () => new ActivateAbilityCommand(vault.InstanceId, animate.Id),
+            () => { during = Look.At(t, vault); return LiveTable.Cast(moon); },
+            () => { after = Look.At(t, vault); return null; }));
+
+        t.Problems.Should().BeEmpty();
+        during!.Types.Should().Contain("Creature");
+        moon.Zone.Should().Be(ZoneType.Battlefield);
+        after!.Types.Should().BeEquivalentTo(["Land", "Creature"]);
+        after.Subtypes.Should().Contain("Mountain");
+        (after.Power, after.Toughness).Should().Be((2, 2));
+    }
+
+    // ---- Row 4 (nearest equivalent): an ability removed in layer 6 keeps its layer 4 effect (CR 613.6) ----
+
+    /// <summary>Humility and Opalescence are not in the engine; the nearest
+    /// implemented pair for "an ability removed in layer 6 has already applied in
+    /// layer 4" is Magus of the Moon + Dress Down. Magus ruling: "If Magus of the
+    /// Moon loses its abilities, it continues to turn nonbasic lands into Mountains"
+    /// (CR 613.6), whichever arrived first.</summary>
+    [Fact]
+    public async Task Rule613_6_DressDownAfterMagusOfTheMoon_NonbasicLandsAreStillMountains()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Magus of the Moon", "Dress Down"],
+                Battlefield: ["Mutavault", "Mountain", "Mountain", "Mountain", "Island", "Island"]),
+            new Seat());
+        var magus = t.In(t.Alice, ZoneType.Hand, "Magus of the Moon");
+        var dress = t.In(t.Alice, ZoneType.Hand, "Dress Down");
+        var vault = t.In(t.Alice, ZoneType.Battlefield, "Mutavault");
+        CardSnapshotDto? underMagus = null, underBoth = null;
+        var dressZone = ZoneType.Library;
+        await t.RunAsync(Look.InMain(t, 
+            () => LiveTable.Cast(magus),
+            () => { underMagus = Look.At(t, vault); return LiveTable.Cast(dress); },
+            () => { underBoth = Look.At(t, vault); dressZone = dress.Zone; return null; }));
+
+        t.Problems.Should().BeEmpty();
+        dressZone.Should().Be(ZoneType.Battlefield, "read before Dress Down's end-step sacrifice");
+        // Today the deck-built Magus wires no effect at all (#3654), so neither read is a Mountain.
+        ExpectedFailure.Because(LayerIssues.MagusAndLeylineNotWired, () =>
+        {
+            underMagus!.Subtypes.Should().BeEquivalentTo(["Mountain"]);
+            underBoth!.Subtypes.Should().BeEquivalentTo(["Mountain"], "layer 4 applied before layer 6 removed Magus's ability (CR 613.6)");
+        });
+    }
+
+    [Fact]
+    public async Task Rule613_6_MagusOfTheMoonAfterDressDown_NonbasicLandsAreStillMountains()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Magus of the Moon", "Dress Down"],
+                Battlefield: ["Mutavault", "Mountain", "Mountain", "Mountain", "Island", "Island"]),
+            new Seat());
+        var magus = t.In(t.Alice, ZoneType.Hand, "Magus of the Moon");
+        var dress = t.In(t.Alice, ZoneType.Hand, "Dress Down");
+        var vault = t.In(t.Alice, ZoneType.Battlefield, "Mutavault");
+        CardSnapshotDto? underBoth = null;
+        await t.RunAsync(Look.InMain(t, 
+            () => LiveTable.Cast(dress),
+            () => LiveTable.Cast(magus),
+            () => { underBoth = Look.At(t, vault); return null; }));
+
+        t.Problems.Should().BeEmpty();
+        magus.Zone.Should().Be(ZoneType.Battlefield);
+        underBoth.Should().NotBeNull("the read step ran");
+        ExpectedFailure.Because(LayerIssues.MagusAndLeylineNotWired, () =>
+            underBoth!.Subtypes.Should().BeEquivalentTo(["Mountain"], "CR 613.6: subtype effects apply before ability removal, in either order"));
+    }
+
+    // ---- Row 17 (nearest equivalent): two layer 4 effects in timestamp order (CR 613.7) ----
+
+    /// <summary>Encroaching Mycosynth and Mycosynth Lattice are not in the engine.
+    /// The nearest implemented layer 4 pair is Leyline of the Guildpact ("lands you
+    /// control are every basic land type in addition") with Blood Moon. Neither
+    /// depends on the other (Leyline is not a land), so timestamp order decides
+    /// (CR 613.7): Blood Moon later overwrites the land types Leyline added. The
+    /// other order (Leyline later: every basic land type) waits on #3654, which
+    /// wires the deck-built Leyline at all.</summary>
+    [Fact]
+    public async Task Rule613_7_BloodMoonAfterLeyline_ANonbasicLandIsOnlyAMountain()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Leyline of the Guildpact", "Blood Moon"],
+                Battlefield: ["Mutavault", "Forest", "Forest", "Forest", "Forest", "Mountain", "Mountain", "Mountain", "Mountain"]),
+            new Seat());
+        var leyline = t.In(t.Alice, ZoneType.Hand, "Leyline of the Guildpact");
+        var moon = t.In(t.Alice, ZoneType.Hand, "Blood Moon");
+        var vault = t.In(t.Alice, ZoneType.Battlefield, "Mutavault");
+        CardSnapshotDto? underLeyline = null, underBoth = null;
+        await t.RunAsync(Look.InMain(t, 
+            () => LiveTable.Cast(leyline),
+            () => { underLeyline = Look.At(t, vault); return LiveTable.Cast(moon); },
+            () => { underBoth = Look.At(t, vault); return null; }));
+
+        t.Problems.Should().BeEmpty();
+        underBoth!.Subtypes.Should().BeEquivalentTo(["Mountain"], "Blood Moon has the later timestamp (CR 613.7)");
+        // Today the deck-built Leyline wires no effect (#3654).
+        ExpectedFailure.Because(LayerIssues.MagusAndLeylineNotWired, () =>
+            underLeyline!.Subtypes.Should().Contain(["Plains", "Island", "Swamp", "Mountain", "Forest"]));
+    }
+}

@@ -1,3 +1,4 @@
+using Majik.Core.Tests.Helpers;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -119,8 +120,7 @@ public class CultivatorColossusFactoryTests
 
     private Creature WireColossus(Player owner)
     {
-        var c = CultivatorColossusFactory.Create(
-            owner, _effects, zoneService: null, eventBus: _bus, triggers: null);
+        var c = CultivatorColossusFactory.Create(owner).InGame(_effects, _alice, _bob);
         c.ActiveEffects = _effects;
         return c;
     }

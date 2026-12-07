@@ -24,15 +24,10 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1)
 /// - {5} Legendary Artifact Creature — Golem. Both card types stamped
 ///   (CR 301.1 — Artifact Creature) and the Legendary supertype seeded.
-/// - <b>CDA P/T</b> (CR 604.3 / 613.2 Layer 7a) — "power and toughness are
-///   each equal to the greatest mana value among artifacts you control."
-///   A <see cref="CdaPowerToughnessEffect"/> sets the base P/T to
-///   <see cref="GreatestArtifactManaValue"/> over the controller's
-///   battlefield artifacts (Karn itself counts — it is an artifact, mana
-///   value 5, so the floor is 5 while Karn is in play). Re-evaluated every
-///   Compute, so casting a bigger artifact grows Karn live; an empty board
-///   (Karn off the battlefield) yields 0. Mirrors the Mortivore / Tarmogoyf
-///   CDA wiring.
+/// CR 604.3 — the characteristic-defining ability is the card's own
+/// (<see cref="CharacteristicPowerToughness"/>), declared in <c>Create</c>: it
+/// works in every zone, and on the battlefield applies in layer 7a
+/// (CR 613.4a).
 /// - <b>Upkeep mana trigger</b> (CR 603.1) — "At the beginning of your
 ///   upkeep, add {C} for each artifact you control." On resolution the
 ///   controller's battlefield artifacts are counted and that many colorless
@@ -51,12 +46,6 @@ namespace Majik.Core.CardData.Factories;
 ///        end-of-turn empty (CR 514.2).
 ///
 /// ## Notes
-/// - The single-arg <see cref="Create(Player)"/> overload attaches the
-///   trigger + CDA shape for structural / dispatcher tests but does not
-///   register live trigger / continuous-effect wiring. The full overload
-///   registers the upkeep trigger with a <see cref="TriggerManager"/> and
-///   the CDA with a <see cref="ContinuousEffectsService"/>, and binds the
-///   artifact-count closure to the controller's battlefield.
 /// </summary>
 [CardName("Karn, Legacy Reforged")]
 public static class KarnLegacyReforgedFactory
@@ -82,19 +71,14 @@ public static class KarnLegacyReforgedFactory
     public static int GreatestArtifactManaValue(Player controller)
     {
         ArgumentNullException.ThrowIfNull(controller);
-        var greatest = 0;
-        foreach (var card in controller.Zones.Battlefield.GetCards())
-        {
-            if (!card.HasType(CardType.Artifact)) continue;
-            // CR 202.3 — mana value of the printed mana cost. ICard exposes
-            // the cost as a string; parse it (lands / {0} → 0).
-            var mv = string.IsNullOrWhiteSpace(card.ManaCost)
-                ? 0
-                : ManaCost.Parse(card.ManaCost).TotalValue;
-            if (mv > greatest) greatest = mv;
-        }
-        return greatest;
+        return GreatestManaValue(controller.Zones.Battlefield.GetCards().Where(c => c.HasType(CardType.Artifact)));
     }
+
+    /// <summary>CR 202.3 — the greatest mana value among the given permanents; 0 with none.</summary>
+    private static int GreatestManaValue(IEnumerable<ICard> cards) =>
+        cards.Select(c => string.IsNullOrWhiteSpace(c.ManaCost) ? 0 : ManaCost.Parse(c.ManaCost).TotalValue)
+            .DefaultIfEmpty(0)
+            .Max();
 
     /// <summary>
     /// Count of artifacts <paramref name="controller"/> controls on the
@@ -112,25 +96,11 @@ public static class KarnLegacyReforgedFactory
         return count;
     }
 
-    /// <summary>
-    /// Shape-only construct (no live trigger / CDA registration). The upkeep
-    /// trigger + CDA are attached to the card for structural / dispatcher
-    /// tests; fire / Compute them manually in tests.
-    /// </summary>
-    public static Creature Create(Player owner) => Create(owner, effects: null, eventBus: null, triggers: null);
-
-    /// <summary>
-    /// Construct Karn with optional live wiring. When
-    /// <paramref name="effects"/> is supplied the CDA P/T is registered;
-    /// when <paramref name="triggers"/> is supplied the upkeep mana trigger
-    /// is registered so a controller-upkeep <see cref="StepStartedEvent"/>
-    /// places it on the stack.
-    /// </summary>
+    /// <summary>Build the card, with its characteristic-defining ability. The
+    /// triggered abilities register with the supplied services when given.</summary>
     public static Creature Create(
         Player owner,
-        ContinuousEffectsService? effects,
-        IEventBus? eventBus,
-        TriggerManager? triggers)
+        TriggerManager? triggers = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -189,80 +159,11 @@ public static class KarnLegacyReforgedFactory
         card.AddAbility(trigger);
         triggers?.RegisterTriggeredAbility(trigger);
 
-        // ----------------------------------------------------------------
-        // CDA P/T — CR 604.3 / 613.2 Layer 7a.
-        //   "Karn's power and toughness are each equal to the greatest mana
-        //    value among artifacts you control."
-        // ----------------------------------------------------------------
-        if (effects != null)
-        {
-            var lifecycle = new KarnCdaLifecycle(card, owner, effects, eventBus);
-            lifecycle.Attach();
-        }
+        // CR 604.3 — characteristic-defining ability: the card's own, in every zone.
+        card.DefinePowerToughness(CharacteristicPowerToughness.Each(
+            ctx => GreatestManaValue(ctx.PermanentsYouControl(CardType.Artifact))));
 
         return card;
     }
 
-    /// <summary>
-    /// ETB/LTB lifecycle binder for Karn's CDA. Registers a
-    /// <see cref="CdaPowerToughnessEffect"/> (both power and toughness =
-    /// <see cref="GreatestArtifactManaValue"/>) while Karn is on the
-    /// battlefield, unregisters when it leaves. Mirrors
-    /// <c>MortivoreCdaLifecycle</c>.
-    /// </summary>
-    private sealed class KarnCdaLifecycle
-    {
-        private readonly Creature _source;
-        private readonly Player _controller;
-        private readonly ContinuousEffectsService _effects;
-        private readonly IEventBus? _eventBus;
-        private readonly Action<CardMovedEvent> _handler;
-        private CdaPowerToughnessEffect? _registered;
-        private bool _attached;
-
-        public KarnCdaLifecycle(
-            Creature source,
-            Player controller,
-            ContinuousEffectsService effects,
-            IEventBus? eventBus)
-        {
-            _source = source;
-            _controller = controller;
-            _effects = effects;
-            _eventBus = eventBus;
-            _handler = OnEvent;
-        }
-
-        public void Attach()
-        {
-            if (_attached) return;
-            _attached = true;
-            _eventBus?.Subscribe(_handler);
-            Sync();
-        }
-
-        private void OnEvent(CardMovedEvent e)
-        {
-            if (!ReferenceEquals(e.Card, _source)) return;
-            Sync();
-        }
-
-        private void Sync()
-        {
-            var shouldBeActive = _source.Zone == ZoneType.Battlefield;
-            if (shouldBeActive && _registered == null)
-            {
-                _registered = new CdaPowerToughnessEffect(
-                    _source,
-                    powerOf: _ => GreatestArtifactManaValue(_controller),
-                    toughnessOf: _ => GreatestArtifactManaValue(_controller));
-                _effects.Register(_registered);
-            }
-            else if (!shouldBeActive && _registered != null)
-            {
-                _effects.Unregister(_registered);
-                _registered = null;
-            }
-        }
-    }
 }

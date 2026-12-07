@@ -461,6 +461,7 @@ public sealed class ContinuousEffectsService
         if (_effects.Count == 0)
         {
             var printed = SeedPrintedCharacteristics(permanent);
+            ApplyCharacteristicDefiningPowerToughness(printed, permanent);
             _cache[permanent] = (genAtEntry, printed);
             var result = CloneLayered(printed, permanent);
             ApplyCounterPostlude(result, permanent);
@@ -520,13 +521,22 @@ public sealed class ContinuousEffectsService
             .GroupBy(e => (int)e.Layer)
             .OrderBy(g => g.Key);
 
+        // CR 613.4a — the object's own characteristic-defining P/T applies in
+        // layer 7a: after layers 1-6, before every other layer-7 effect.
+        var defined = false;
         foreach (var group in byLayer)
         {
+            if (!defined && group.Key >= (int)Layer.PT_Cda)
+            {
+                ApplyCharacteristicDefiningPowerToughness(chars, permanent);
+                defined = true;
+            }
             foreach (var effect in TopoSortByDependencies(group.ToList()))
             {
                 effect.Apply(chars);
             }
         }
+        if (!defined) ApplyCharacteristicDefiningPowerToughness(chars, permanent);
 
         // Cache the LAYERED result against the generation we SEEDED from
         // (genAtEntry), not the possibly-bumped current value — see the
@@ -596,26 +606,19 @@ public sealed class ContinuousEffectsService
     /// </summary>
     private static PermanentCharacteristics SeedPrintedCharacteristics(Permanent permanent)
     {
-        // CR 711 / Layer-0 — a transform DFC permanent that is currently
-        // back-face up (and NOT face-down — CR 708.2 wins, handled below)
-        // seeds from its BACK face's printed characteristics, replacing the
-        // front-printed values. The normal CR 613 layer pipeline (anthems,
-        // counters, type/colour grants) then applies on top of this seed.
-        var back = permanent.MdfcState?.BackFaceCharacteristics;
-        if (back != null
-            && permanent.MdfcState!.IsBackFace
-            && !permanent.IsFaceDown)
-        {
-            return SeedBackFaceCharacteristics(back, permanent);
-        }
-
+        // CR 712.8e — a transforming permanent with its back face up has the
+        // back face's characteristics: every read below goes through
+        // Card.UpBackFace. A back face that is not a creature (a planeswalker)
+        // has no power or toughness.
         PermanentCharacteristics chars;
-        if (permanent is Creature creature)
+        if (permanent is Creature creature && creature.UpBackFace is not { IsCreature: false })
         {
             chars = new CreatureCharacteristics
             {
                 Power = creature.BasePower,
                 Toughness = creature.BaseToughness,
+                // CR 708.2 — a face-down permanent has none of its card's abilities.
+                CharacteristicPowerToughness = creature.IsFaceDown ? null : creature.CharacteristicPowerToughness,
             };
         }
         else
@@ -641,6 +644,12 @@ public sealed class ContinuousEffectsService
         {
             chars.Keywords.Add(kw.Keyword);
         }
+        // A back face's keywords, also when its card has no controller yet to
+        // attach their markers to.
+        foreach (var kw in permanent.UpBackFace?.Keywords ?? Array.Empty<string>())
+        {
+            chars.Keywords.Add(kw);
+        }
         // CR 105 / 613.1e — seed the printed/static colour set (mana-cost
         // pips + colour indicator + token override + Devoid). Layer 5
         // SET / ADD colour effects mutate this on top.
@@ -649,40 +658,6 @@ public sealed class ContinuousEffectsService
             chars.Colors.Add(c);
         }
 
-        return chars;
-    }
-
-    /// <summary>
-    /// CR 711 / Layer-0 — seed the working set from a transform DFC's BACK
-    /// face printed characteristics. A creature back seeds a
-    /// <see cref="CreatureCharacteristics"/> with the back face's P/T; a
-    /// non-creature back seeds a plain <see cref="PermanentCharacteristics"/>.
-    /// Types/subtypes/supertypes/keywords/colours come straight off the
-    /// <see cref="Majik.Core.CardData.MDFCs.BackFaceCharacteristics"/> carrier;
-    /// the CR 613 layer pipeline applies on top of this seed exactly as it
-    /// does for a front-printed seed.
-    /// </summary>
-    private static PermanentCharacteristics SeedBackFaceCharacteristics(
-        Majik.Core.CardData.MDFCs.BackFaceCharacteristics back,
-        Permanent permanent)
-    {
-        PermanentCharacteristics chars = back.IsCreature
-            ? new CreatureCharacteristics { Power = back.Power, Toughness = back.Toughness }
-            : new PermanentCharacteristics();
-
-        // CR 711.4 — the back face's name is its own; a transforming DFC's back
-        // face has no mana cost (mana value 0), so the runtime card's printed
-        // ManaCost string (the front's cost) is left to represent the cost
-        // string slot rather than fabricating one. Effective-name reads (#1715
-        // analogue) surface the back face's name.
-        chars.Name = back.Name;
-        chars.ManaCost = permanent.ManaCost;
-
-        foreach (var t in back.Types) chars.Types.Add(t);
-        foreach (var st in back.Subtypes) chars.Subtypes.Add(st);
-        foreach (var sup in back.Supertypes) chars.Supertypes.Add(sup);
-        foreach (var kw in back.Keywords) chars.Keywords.Add(kw);
-        foreach (var c in back.Colors) chars.Colors.Add(c);
         return chars;
     }
 
@@ -774,6 +749,14 @@ public sealed class ContinuousEffectsService
         foreach (var kw in src.Keywords) dst.Keywords.Add(kw);
         foreach (var c in src.Colors) dst.Colors.Add(c);
         return dst;
+    }
+
+    private void ApplyCharacteristicDefiningPowerToughness(PermanentCharacteristics chars, Permanent permanent)
+    {
+        if (chars is not CreatureCharacteristics { CharacteristicPowerToughness: { } ability } cc) return;
+        if (Majik.Core.Cards.CharacteristicContext.For(permanent, this) is not { } ctx) return;
+        if (ability.Power is { } power) cc.Power = power(ctx);
+        if (ability.Toughness is { } toughness) cc.Toughness = toughness(ctx);
     }
 
     /// <summary>

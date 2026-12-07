@@ -97,6 +97,7 @@ public class AjaniCallerOfThePrideFactoryTests
             plusOneTargetResolver: () => bear,
             minusThreeTargetResolver: null,
             zones: null);
+        _alice.Zones.Battlefield.AddCard(ajani);
 
         ajani.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == +1).Activate();
 
@@ -113,6 +114,7 @@ public class AjaniCallerOfThePrideFactoryTests
             plusOneTargetResolver: () => null,
             minusThreeTargetResolver: null,
             zones: null);
+        _alice.Zones.Battlefield.AddCard(ajani);
 
         ajani.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == +1).Activate();
 
@@ -181,6 +183,7 @@ public class AjaniCallerOfThePrideFactoryTests
         _alice.LifeTotal = 3;
 
         var ajani = AjaniCallerOfThePrideFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(ajani);
         ajani.AddLoyalty(4); // 4 + 4 = 8
 
         ajani.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -8).Activate();

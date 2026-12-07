@@ -155,7 +155,7 @@ public static class RalMonsoonMageFactory
         // CR 117.7 — "Instant and sorcery spells you cast cost {1} less to
         // cast." Exact Baral / Goblin Electromancer shape; scoped to the
         // controller's battlefield by CostReduction.GetEffectiveCost.
-        card.AddAbility(new SpellCostReductionAbility(
+        card.AddFrontFaceAbility(new SpellCostReductionAbility(
             predicate: c => c.HasType(CardType.Instant) || c.HasType(CardType.Sorcery),
             reduction: (_, _) => 1,
             description: "Instant and sorcery spells you cast cost {1} less to cast."));
@@ -233,7 +233,7 @@ public static class RalMonsoonMageFactory
             effects: new IEffect[] { resolveEffect },
             activeZones: new[] { ZoneType.Battlefield });
 
-        card.AddAbility(trigger);
+        card.AddFrontFaceAbility(trigger);
         triggers?.RegisterTriggeredAbility(trigger);
     }
 }

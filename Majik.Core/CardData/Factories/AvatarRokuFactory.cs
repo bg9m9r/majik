@@ -184,8 +184,8 @@ public static class AvatarRokuFactory
                     var unspent = controller.RemoveProvenanceSlots(
                         fireToken, ManaColor.Red, amount);
                     var removable = Math.Min(unspent, controller.ManaPool.Red);
-                    if (removable > 0)
-                        controller.PayMana(ManaCost.Parse(new string('R', removable)));
+                    // The mana expires; it is not spent.
+                    controller.WithholdColoredMana(0, 0, 0, removable, 0);
 
                     if (handler != null) eventBusInPlay.Unsubscribe(handler);
                 };

@@ -29,7 +29,7 @@ public class UnimplementedCardsTests
         "Accumulate Wisdom",    // PartialTemplateBinds (a): template-only spell bound in part
         "Night's Whisper",      // PartialTemplateBinds (b): a factory, bound in part
         "Faithless Looting",    // PartialTemplateBinds (c): a built-in deck card, bound in part
-        "Territorial Kavu",     // UnimplementedCards.Lines (#4161)
+        "Territorial Kavu",     // UnimplementedCards.Lines (#4353)
         "Utopia Sprawl",        // an Aura (#4191)
         "Abzan Kin-Guard",      // a vanilla shell with no factory
     ];
@@ -213,8 +213,8 @@ public class UnimplementedCardsTests
         ["Molten Rain"] = 4237, ["Soul Spike"] = 4236, ["Stock Up"] = 3941, ["Supreme Verdict"] = 3938,
         ["Tear Asunder"] = 3946, ["Thraben Charm"] = 4233, ["Veil of Summer"] = 3947, ["Wrath of God"] = 3939,
         // UnimplementedCards.Lines.
-        ["Allosaurus Rider"] = 4161, ["Krang, Master Mind"] = 4161,
-        ["Nishoba Brawler"] = 4161, ["Territorial Kavu"] = 4161, ["World Breaker"] = 4021,
+        ["Krang, Master Mind"] = 4161, ["Territorial Kavu"] = 4353, ["World Breaker"] = 4021,
+        ["Ajani, Nacatl Pariah"] = 3685, ["Tamiyo, Inquisitive Student"] = 4461, ["Ral, Monsoon Mage"] = 4461,
         // Auras are not attached when cast.
         ["Utopia Sprawl"] = 4191,
         // UnsupportedSpells and split cards with no half supported: no rules at all (#3617).
@@ -287,6 +287,7 @@ public class UnimplementedCardsTests
     {
         Repo.IsImplemented("Faithless Looting").Should().BeFalse("bound in part (PartialTemplateBinds)");
         Repo.IsImplemented("Krang, Master Mind").Should().BeFalse("a printed line is not run (#4161)");
+        Repo.IsImplemented("Tamiyo, Inquisitive Student // Tamiyo, Seasoned Scholar").Should().BeFalse("a transforming card is refused by its front face (#4461)");
         Repo.IsImplemented("Lightning Bolt").Should().BeTrue();
         Repo.IsImplemented("Ragavan, Nimble Pilferer").Should().BeTrue("only dash is missing");
         CardImplementation.RefusesCardsWithMissingCastWays.Should().BeFalse("owner reading (#4156): a missing way to cast is information");

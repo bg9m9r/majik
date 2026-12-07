@@ -117,11 +117,7 @@ public class AdelineResplendentCatharFactoryTests
         // the Tarmogoyf CDA test).
         var effects = new ContinuousEffectsService(bus);
 
-        Func<IEnumerable<ICard>> mine = () => _alice.Zones.Battlefield.GetCards();
-
-        var card = AdelineResplendentCatharFactory.Create(
-            _alice, effects, bus, mine,
-            triggers: null);
+        var card = AdelineResplendentCatharFactory.Create(_alice).InGame(effects, _alice, _bob);
         card.ActiveEffects = effects;
         _alice.Zones.Battlefield.AddCard(card);
         card.SetZone(ZoneType.Battlefield);
@@ -170,11 +166,7 @@ public class AdelineResplendentCatharFactoryTests
         var combat = new CombatManager(bus);
         var effects = new ContinuousEffectsService();
 
-        Func<IEnumerable<ICard>> mine = () => _alice.Zones.Battlefield.GetCards();
-
-        var card = AdelineResplendentCatharFactory.Create(
-            _alice, effects, bus, mine,
-            triggers: triggers);
+        var card = AdelineResplendentCatharFactory.Create(_alice, triggers: triggers).InGame(effects, _alice, _bob);
         card.ActiveEffects = effects;
         _alice.Zones.Battlefield.AddCard(card);
         card.SetZone(ZoneType.Battlefield);
@@ -217,17 +209,13 @@ public class AdelineResplendentCatharFactoryTests
         var combat = new CombatManager(bus);
         var effects = new ContinuousEffectsService();
 
-        Func<IEnumerable<ICard>> mine = () => _alice.Zones.Battlefield.GetCards();
-
         // A planeswalker Bob (the opponent) controls — Adeline's token may
         // attack "a planeswalker they control" (CR 508.4).
         var jace = new Planeswalker("Jace", "2UU", 4) { Owner = _bob, Controller = _bob };
         jace.SetZone(ZoneType.Battlefield);
         _bob.Zones.Battlefield.AddCard(jace);
 
-        var card = AdelineResplendentCatharFactory.Create(
-            _alice, effects, bus, mine,
-            triggers: triggers);
+        var card = AdelineResplendentCatharFactory.Create(_alice, triggers: triggers).InGame(effects, _alice, _bob);
         card.ActiveEffects = effects;
         _alice.Zones.Battlefield.AddCard(card);
         card.SetZone(ZoneType.Battlefield);
@@ -262,11 +250,7 @@ public class AdelineResplendentCatharFactoryTests
         var combat = new CombatManager(bus);
         var effects = new ContinuousEffectsService();
 
-        Func<IEnumerable<ICard>> mine = () => _alice.Zones.Battlefield.GetCards();
-
-        var card = AdelineResplendentCatharFactory.Create(
-            _alice, effects, bus, mine,
-            triggers: triggers);
+        var card = AdelineResplendentCatharFactory.Create(_alice, triggers: triggers).InGame(effects, _alice, _bob);
         _alice.Zones.Battlefield.AddCard(card);
         card.SetZone(ZoneType.Battlefield);
 

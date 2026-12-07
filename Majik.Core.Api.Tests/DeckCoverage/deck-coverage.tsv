@@ -109,7 +109,7 @@ AzoriusLotusBelcher	main	Sink into Stupor	4	cannot tell	line 1 (no oracle text i
 AzoriusLotusBelcher	main	Stern Scolding	3	works	
 AzoriusLotusBelcher	main	Suppression Ray	4	cannot tell	line 1 (no oracle text in the card data)
 AzoriusLotusBelcher	main	Tameshi, Reality Architect	4	works	
-AzoriusLotusBelcher	main	Tamiyo, Inquisitive Student	1	cannot tell	line 1 (no oracle text in the card data)
+AzoriusLotusBelcher	main	Tamiyo, Inquisitive Student	1	cannot be cast	not playable: Tamiyo, Inquisitive Student is not implemented in full: "+2: Until your next turn, whenever a creature attacks you or a planeswalker you control, it gets -1/-0 until end of turn." is not run (#4461).
 AzoriusLotusBelcher	main	Thundertrap Trainer	3	missing ability	line 1 Offspring
 AzoriusLotusBelcher	main	Waterlogged Teachings	2	cannot tell	line 1 (no oracle text in the card data)
 AzoriusLotusBelcher	main	Whir of Invention	4	cannot tell	line 1 Improvise
@@ -145,7 +145,7 @@ Belcher	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be
 Belcher	sideboard	Roiling Vortex	2	works	
 Belcher	sideboard	Smash to Smithereens	2	works	
 Belcher	sideboard	Wear // Tear	2	cannot tell	line 1 (no oracle text in the card data)
-BorosEnergy	main	Ajani, Nacatl Pariah	4	cannot tell	line 1 (no oracle text in the card data)
+BorosEnergy	main	Ajani, Nacatl Pariah	4	cannot be cast	not playable: Ajani, Nacatl Pariah is not implemented in full: "When Ajani enters, create a 2/1 white Cat Warrior creature token." is not run (#3685).
 BorosEnergy	main	Arena of Glory	1	works	
 BorosEnergy	main	Arid Mesa	4	works	
 BorosEnergy	main	Blood Moon	1	works	
@@ -260,7 +260,7 @@ DimirMidrange	main	Sink into Stupor	2	cannot tell	line 1 (no oracle text in the 
 DimirMidrange	main	Spell Snare	2	works	
 DimirMidrange	main	Subtlety	2	works	
 DimirMidrange	main	Swamp	1	works	
-DimirMidrange	main	Tamiyo, Inquisitive Student	2	cannot tell	line 1 (no oracle text in the card data)
+DimirMidrange	main	Tamiyo, Inquisitive Student	2	cannot be cast	not playable: Tamiyo, Inquisitive Student is not implemented in full: "+2: Until your next turn, whenever a creature attacks you or a planeswalker you control, it gets -1/-0 until end of turn." is not run (#4461).
 DimirMidrange	main	Tasigur, the Golden Fang	2	cannot tell	line 1 Delve
 DimirMidrange	main	Thoughtseize	4	works	
 DimirMidrange	main	Undercity Sewers	2	works	
@@ -285,7 +285,7 @@ DomainZoo	main	Lightning Bolt	4	works
 DomainZoo	main	Lush Portico	1	works	
 DomainZoo	main	Marsh Flats	1	works	
 DomainZoo	main	Mountain	1	works	
-DomainZoo	main	Nishoba Brawler	3	cannot be cast	not playable: Nishoba Brawler is not implemented in full: "Domain — Nishoba Brawler's power is equal to the number of basic land types among lands you control." is not run (#4161).
+DomainZoo	main	Nishoba Brawler	3	works	
 DomainZoo	main	Plains	1	works	
 DomainZoo	main	Ragavan, Nimble Pilferer	4	missing ability	line 2 Dash
 DomainZoo	main	Sacred Foundry	1	works	
@@ -293,7 +293,7 @@ DomainZoo	main	Scion of Draco	4	cannot tell	line 1 Domain — This spell costs {
 DomainZoo	main	Steam Vents	1	works	
 DomainZoo	main	Stubborn Denial	3	works	
 DomainZoo	main	Temple Garden	1	works	
-DomainZoo	main	Territorial Kavu	4	cannot be cast	not playable: Territorial Kavu is not implemented in full: "Domain — Territorial Kavu's power and toughness are each equal to the number of basic land types among lands you control." is not run (#4161).
+DomainZoo	main	Territorial Kavu	4	cannot be cast	not playable: Territorial Kavu is not implemented in full: "Exile up to one target card from a graveyard." is not run (#4353).
 DomainZoo	main	Tribal Flames	4	works	
 DomainZoo	main	Wild Nacatl	4	works	
 DomainZoo	main	Wooded Foothills	4	works	
@@ -581,7 +581,7 @@ MonoBlackMidrange	sideboard	Leyline of the Void	2	cannot tell	line 1 If this car
 MonoBlackMidrange	sideboard	Sheoldred's Edict	2	works	
 MonoBlackMidrange	sideboard	Thoughtseize	2	works	
 MonoBlackMidrange	sideboard	Toxic Deluge	2	works	
-Neobrand	main	Allosaurus Rider	4	cannot be cast	not playable: Allosaurus Rider is not implemented in full: "Allosaurus Rider's power and toughness are each equal to 1 plus the number of lands you control." is not run (#4161).
+Neobrand	main	Allosaurus Rider	4	missing ability	line 1 You may exile two green cards from your hand rather than ...
 Neobrand	main	Autochthon Wurm	1	cannot tell	line 1 Convoke
 Neobrand	main	Burning-Tree Emissary	4	works	
 Neobrand	main	Chancellor of the Tangle	4	cannot tell	line 1 You may reveal this card from your opening hand. If you d...
@@ -686,7 +686,7 @@ RubyStorm	main	Manamorphose	4	cannot be cast	not playable: Manamorphose is not i
 RubyStorm	main	Mountain	4	works	
 RubyStorm	main	Past in Flames	3	cannot be cast	not playable: Past in Flames is not supported yet: the engine has no rules for this spell, so it can't be cast.
 RubyStorm	main	Pyretic Ritual	4	works	
-RubyStorm	main	Ral, Monsoon Mage	4	cannot tell	line 1 (no oracle text in the card data)
+RubyStorm	main	Ral, Monsoon Mage	4	cannot be cast	not playable: Ral, Monsoon Mage is not implemented in full: "+1: Until your next turn, instant and sorcery spells you cast cost {1} less to cast." is not run (#4461).
 RubyStorm	main	Reckless Impulse	4	cannot be cast	not playable: Reckless Impulse is not supported yet: the engine has no rules for this spell, so it can't be cast.
 RubyStorm	main	Ruby Medallion	4	cannot tell	line 1 Red spells you cast cost {1} less to cast.
 RubyStorm	main	Sacred Foundry	1	works	

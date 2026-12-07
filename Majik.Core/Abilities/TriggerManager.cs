@@ -274,7 +274,7 @@ public class TriggerManager
         }
 
         _boundCards.Remove(card);
-        foreach (var ability in card.Abilities.OfType<ITriggeredAbility>())
+        foreach (var ability in OfEveryFace(card))
         {
             UnregisterTriggeredAbility(ability);
         }
@@ -712,7 +712,7 @@ public class TriggerManager
             // (Ragavan combat-damage Treasure, ETB life gain, etc.) wired
             // up because nobody calls BindCard explicitly.
             if (!_boundCards.Contains(moved.Card)
-                && moved.Card.Abilities.OfType<ITriggeredAbility>().Any())
+                && OfEveryFace(moved.Card).Any())
             {
                 _boundCards.Add(moved.Card);
             }
@@ -736,6 +736,12 @@ public class TriggerManager
         EvaluateTriggers(e);
     }
 
+    /// <summary>A transforming card's triggered abilities of both faces are
+    /// registered; the one on the face that is not up never triggers
+    /// (<see cref="TriggeredAbility.IsActiveFace"/>).</summary>
+    private static IEnumerable<ITriggeredAbility> OfEveryFace(ICard card) =>
+        (card is Card concrete ? concrete.AbilitiesOfEveryFace : card.Abilities).OfType<ITriggeredAbility>();
+
     private void SyncCardRegistration(ICard card) => SyncCardRegistration(card, deferRemoval: false);
 
     /// <summary>Register the card's triggered abilities for the zone it is
@@ -744,7 +750,7 @@ public class TriggerManager
     private List<ITriggeredAbility> SyncCardRegistration(ICard card, bool deferRemoval)
     {
         var deferred = new List<ITriggeredAbility>();
-        foreach (var ability in card.Abilities.OfType<ITriggeredAbility>())
+        foreach (var ability in OfEveryFace(card))
         {
             if (ability.ActiveZones.Contains(card.Zone))
             {

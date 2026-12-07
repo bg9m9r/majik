@@ -1,7 +1,6 @@
 File	Checks	Why the effect may check its own permanent
 AetherSpellbombFactory.cs	1	sacrifices, exiles or moves itself
 AetherVialFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
-AjaniNacatlPariahFactory.cs	1	transforms itself
 ArmillarySphereFactory.cs	1	sacrifices, exiles or moves itself
 AuraOfSilenceFactory.cs	1	sacrifices, exiles or moves itself
 BallLightningFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)

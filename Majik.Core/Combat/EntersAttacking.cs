@@ -5,6 +5,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
@@ -52,7 +53,7 @@ public static class EntersAttacking
 
         var tokens = TokenFactory.CreateOnBattlefield(
             spec, controller, count, ResolvingGame.Zones(ctx, null), ResolvingGame.Replacements(ctx),
-            asEntering: tapped ? token => token.EnterTapped() : null);
+            entersTapped: tapped);
         foreach (var token in tokens)
             await JoinAsync(ctx, token, against, defender: null).ConfigureAwait(false);
         return tokens;
@@ -74,14 +75,9 @@ public static class EntersAttacking
         ArgumentNullException.ThrowIfNull(permanent);
         ArgumentNullException.ThrowIfNull(move);
 
-        var enterTapped = tapped && !permanent.IsTapped;
-        if (enterTapped) permanent.EnterTapped();
-        move();
-        if (permanent.Zone != ZoneType.Battlefield)
-        {
-            if (enterTapped && permanent.IsTapped) permanent.Untap();
-            return;
-        }
+        if (tapped) ZoneService.MoveEnteringTapped(permanent, move);
+        else move();
+        if (permanent.Zone != ZoneType.Battlefield) return;
         await JoinAsync(ctx, permanent, against: null, defender).ConfigureAwait(false);
     }
 

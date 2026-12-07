@@ -1,3 +1,4 @@
+using Majik.Core.Tests.Helpers;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
@@ -85,7 +86,7 @@ public class AllosaurusRiderTests
 
     private Creature WireRider(Player owner)
     {
-        var rider = AllosaurusRiderFactory.Create(owner, _effects, _bus);
+        var rider = AllosaurusRiderFactory.Create(owner).InGame(_effects, _alice, _bob);
         rider.ActiveEffects = _effects;
         return rider;
     }
