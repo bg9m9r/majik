@@ -7,7 +7,7 @@ Affinity	main	Fiery Islet	4	works
 Affinity	main	Galvanic Blast	1	cannot be cast	not playable: Galvanic Blast is not implemented in full: bound by a template that drops "~ deals 4 damage instead if you control three or more artifacts." (#4232).
 Affinity	main	Island	2	works	
 Affinity	main	Kappa Cannoneer	4	cannot tell	line 1 Improvise; line 2 Ward
-Affinity	main	Krang, Master Mind	1	cannot be cast	not playable: Krang, Master Mind is not implemented in full: "Krang gets +1/+0 for each other artifact you control." is not run (#4161).
+Affinity	main	Krang, Master Mind	1	works	
 Affinity	main	Metallic Rebuke	2	cannot tell	line 1 Improvise
 Affinity	main	Mishra's Bauble	4	missing ability	line 1 {T}, Sacrifice this artifact: Look at the top card of tar...
 Affinity	main	Mox Opal	4	works	

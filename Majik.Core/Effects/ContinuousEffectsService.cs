@@ -462,6 +462,7 @@ public sealed class ContinuousEffectsService
         {
             var printed = SeedPrintedCharacteristics(permanent);
             ApplyCharacteristicDefiningPowerToughness(printed, permanent);
+            ApplyOwnPowerToughnessModifier(printed, permanent);
             _cache[permanent] = (genAtEntry, printed);
             var result = CloneLayered(printed, permanent);
             ApplyCounterPostlude(result, permanent);
@@ -522,8 +523,11 @@ public sealed class ContinuousEffectsService
             .OrderBy(g => g.Key);
 
         // CR 613.4a — the object's own characteristic-defining P/T applies in
-        // layer 7a: after layers 1-6, before every other layer-7 effect.
+        // layer 7a: after layers 1-6, before every other layer-7 effect. Its own
+        // "gets +N/+N" ability applies in 7c (613.4c), after every 7b set and
+        // before a 7d switch; modifications commute, so first in 7c will do.
         var defined = false;
+        var modified = false;
         foreach (var group in byLayer)
         {
             if (!defined && group.Key >= (int)Layer.PT_Cda)
@@ -531,12 +535,18 @@ public sealed class ContinuousEffectsService
                 ApplyCharacteristicDefiningPowerToughness(chars, permanent);
                 defined = true;
             }
+            if (!modified && group.Key >= (int)Layer.PT_Modify)
+            {
+                ApplyOwnPowerToughnessModifier(chars, permanent);
+                modified = true;
+            }
             foreach (var effect in TopoSortByDependencies(group.ToList()))
             {
                 effect.Apply(chars);
             }
         }
         if (!defined) ApplyCharacteristicDefiningPowerToughness(chars, permanent);
+        if (!modified) ApplyOwnPowerToughnessModifier(chars, permanent);
 
         // Cache the LAYERED result against the generation we SEEDED from
         // (genAtEntry), not the possibly-bumped current value — see the
@@ -619,6 +629,7 @@ public sealed class ContinuousEffectsService
                 Toughness = creature.BaseToughness,
                 // CR 708.2 — a face-down permanent has none of its card's abilities.
                 CharacteristicPowerToughness = creature.IsFaceDown ? null : creature.CharacteristicPowerToughness,
+                PowerToughnessModifier = creature.IsFaceDown ? null : creature.PowerToughnessModifier,
             };
         }
         else
@@ -757,6 +768,17 @@ public sealed class ContinuousEffectsService
         if (Majik.Core.Cards.CharacteristicContext.For(permanent, this) is not { } ctx) return;
         if (ability.Power is { } power) cc.Power = power(ctx);
         if (ability.Toughness is { } toughness) cc.Toughness = toughness(ctx);
+    }
+
+    private void ApplyOwnPowerToughnessModifier(PermanentCharacteristics chars, Permanent permanent)
+    {
+        // CR 113.6 — a static ability that is not characteristic-defining
+        // functions only on the battlefield.
+        if (chars is not CreatureCharacteristics { PowerToughnessModifier: { } ability } cc) return;
+        if (permanent.Zone != Majik.Core.Zones.ZoneType.Battlefield) return;
+        if (Majik.Core.Cards.CharacteristicContext.For(permanent, this) is not { } ctx) return;
+        cc.Power += ability.Power(ctx);
+        cc.Toughness += ability.Toughness(ctx);
     }
 
     /// <summary>

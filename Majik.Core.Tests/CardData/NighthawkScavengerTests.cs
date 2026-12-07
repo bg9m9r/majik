@@ -27,7 +27,7 @@ namespace Majik.Core.Tests.CardData;
 /// Combines two existing patterns:
 ///   * Keyword shell (Flying / Deathtouch / Lifelink) — cf. Vampire Nighthawk.
 ///   * Layer 7a characteristic-defining power (CR 604.3 / 613.2) via
-///     <see cref="CdaPowerToughnessEffect"/> — cf. Tarmogoyf, but the count
+///     <see cref="CharacteristicPowerToughness"/> — cf. Tarmogoyf, but the count
 ///     is restricted to OPPONENTS' graveyards and the base is 1, and the
 ///     toughness is the fixed printed 3 (not a CDA).
 /// </summary>

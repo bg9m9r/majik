@@ -213,7 +213,7 @@ public class UnimplementedCardsTests
         ["Molten Rain"] = 4237, ["Soul Spike"] = 4236, ["Stock Up"] = 3941, ["Supreme Verdict"] = 3938,
         ["Tear Asunder"] = 3946, ["Thraben Charm"] = 4233, ["Veil of Summer"] = 3947, ["Wrath of God"] = 3939,
         // UnimplementedCards.Lines.
-        ["Krang, Master Mind"] = 4161, ["Territorial Kavu"] = 4353, ["World Breaker"] = 4021,
+        ["Territorial Kavu"] = 4353, ["World Breaker"] = 4021,
         ["Ajani, Nacatl Pariah"] = 3685, ["Tamiyo, Inquisitive Student"] = 4461, ["Ral, Monsoon Mage"] = 4461,
         // Auras are not attached when cast.
         ["Utopia Sprawl"] = 4191,
@@ -286,7 +286,7 @@ public class UnimplementedCardsTests
     public void ARefusedCard_IsReportedAsNotImplemented_InTheCardPool()
     {
         Repo.IsImplemented("Faithless Looting").Should().BeFalse("bound in part (PartialTemplateBinds)");
-        Repo.IsImplemented("Krang, Master Mind").Should().BeFalse("a printed line is not run (#4161)");
+        Repo.IsImplemented("World Breaker").Should().BeFalse("a printed line is not run (#4021)");
         Repo.IsImplemented("Tamiyo, Inquisitive Student // Tamiyo, Seasoned Scholar").Should().BeFalse("a transforming card is refused by its front face (#4461)");
         Repo.IsImplemented("Lightning Bolt").Should().BeTrue();
         Repo.IsImplemented("Ragavan, Nimble Pilferer").Should().BeTrue("only dash is missing");

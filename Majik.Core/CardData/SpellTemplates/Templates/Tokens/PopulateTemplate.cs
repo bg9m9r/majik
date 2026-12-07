@@ -61,6 +61,7 @@ public sealed class PopulateTemplate : ISpellTemplate
                 var spec = new TokenFactory.TokenSpec(
                     Name: pick.Name,
                     DefinedPowerToughness: pick.CharacteristicPowerToughness,
+                    OwnModifier: pick.PowerToughnessModifier,
                     Power: pick.BasePower,
                     Toughness: pick.BaseToughness,
                     Subtypes: pick.Subtypes.ToArray(),
