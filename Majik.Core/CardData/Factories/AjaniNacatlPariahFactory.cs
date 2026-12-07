@@ -140,8 +140,9 @@ public static class AjaniNacatlPariahFactory
             },
             activeZones: new[] { ZoneType.Battlefield });
 
+    // CR 108.4 — "you control" / "they control": whoever owns them.
     private static List<Permanent> PermanentsOf(Player player) =>
-        player.Zones.Battlefield.GetCards().OfType<Permanent>().ToList();
+        SacrificeChoice.Controlled(player).ToList();
 
     private static LoyaltyAbility PlusTwo(Creature card) =>
         new(card, +2, (ResolutionContext rc) =>

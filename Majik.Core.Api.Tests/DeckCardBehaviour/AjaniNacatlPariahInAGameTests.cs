@@ -232,6 +232,166 @@ public sealed class AjaniNacatlPariahInAGameTests
     }
 
     [Fact]
+    public async Task PlusTwo_CountsACatYouControlButDoNotOwn()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: [Ajani, Bolt, "Traitorous Blood"], Battlefield: Lands("Mountain", "Mountain", "Mountain")),
+            new Seat(Battlefield: ["Wild Nacatl"]));
+        var ajani = t.In(t.Alice, ZoneType.Hand, Ajani);
+        var bolt = t.In(t.Alice, ZoneType.Hand, Bolt);
+        var treason = t.In(t.Alice, ZoneType.Hand, "Traitorous Blood");
+        var theirs = (Permanent)t.In(t.Bob, ZoneType.Battlefield, "Wild Nacatl");
+        Majik.Core.Players.Player? controller = null;
+
+        await t.RunAsync(t.InMain(
+            () => LiveTable.Cast(ajani),
+            () => { t.TargetOrder.Enqueue(Cats(t.Alice)[0].InstanceId); return LiveTable.Cast(bolt); },
+            () => { t.TargetOrder.Enqueue(theirs.InstanceId); return LiveTable.Cast(treason); },
+            () => { controller = theirs.Controller; return Loyalty(ajani, 2); }));
+
+        t.Problems.Should().BeEmpty();
+        controller.Should().BeSameAs(t.Alice);
+        theirs.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1, "Alice controls it (CR 108.4)");
+    }
+
+    [Fact]
+    public async Task AjaniKilledInResponse_DoesNotComeBack()
+    {
+        // CR 400.7 — "exile Ajani" finds only the permanent that triggered.
+        var t = LiveTable.Create(
+            new Seat(Hand: [Ajani, Bolt, Bolt], Battlefield: Lands()),
+            new Seat());
+        var ajani = t.In(t.Alice, ZoneType.Hand, Ajani);
+        var bolts = t.Alice.Zones.Hand.GetCards().Where(c => c.Name == Bolt).ToList();
+        var step = 0;
+
+        await t.RunAsync(_ =>
+        {
+            if (!t.AliceTurn || !t.IsMain) return null;
+            if (step == 0 && t.StackCount == 0) { step++; return LiveTable.Cast(ajani); }
+            if (step == 1 && t.StackCount == 0 && Cats(t.Alice).Count == 1)
+            {
+                step++;
+                t.TargetOrder.Enqueue(Cats(t.Alice)[0].InstanceId);
+                return LiveTable.Cast(bolts[0]);
+            }
+            // The Cat is dead and Ajani's trigger is on the stack.
+            if (step == 2 && t.StackCount == 1 && Cats(t.Alice).Count == 0)
+            {
+                step++;
+                t.TargetOrder.Enqueue(ajani.InstanceId);
+                return LiveTable.Cast(bolts[1]);
+            }
+            return null;
+        });
+
+        t.Problems.Should().BeEmpty();
+        step.Should().Be(3);
+        ajani.Zone.Should().Be(ZoneType.Graveyard);
+        Back(ajani).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CatDiesInCombat_TheAvengerReturnsOutOfCombat_AndCanBeUsedThatTurn()
+    {
+        var t = LiveTable.Create(
+            new Seat(Battlefield: [Ajani, "Wild Nacatl"]),
+            new Seat(Battlefield: ["Grizzly Bears"]));
+        var ajani = t.In(t.Alice, ZoneType.Battlefield, Ajani);
+        var nacatl = t.In(t.Alice, ZoneType.Battlefield, "Wild Nacatl");
+        var bear = t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears");
+        t.Attack.AddRange([ajani.InstanceId, nacatl.InstanceId]);
+        t.Blocks.Add((bear.InstanceId, nacatl.InstanceId));
+        var used = false;
+
+        await t.RunAsync(_ =>
+        {
+            if (used || !t.AliceTurn || t.Facade.CurrentPhase != StateMachine.StepStateType.PostCombatMain
+                || t.StackCount > 0) return null;
+            used = true;
+            return Loyalty(ajani, 0);
+        });
+
+        t.Problems.Should().BeEmpty();
+        nacatl.Zone.Should().Be(ZoneType.Graveyard);
+        Back(ajani).Should().BeTrue();
+        used.Should().BeTrue();
+        Cats(t.Alice).Should().ContainSingle("the Avenger's 0 resolved in the second main phase");
+        t.Bob.LifeTotal.Should().Be(19, "Ajani's 1 combat damage was dealt before he left");
+    }
+
+    [Fact]
+    public async Task Avenger_CanBeAttacked_AndLosesLoyalty()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: [Ajani, Bolt], Battlefield: Lands()),
+            new Seat(Battlefield: ["Grizzly Bears"]));
+        var ajani = t.In(t.Alice, ZoneType.Hand, Ajani);
+        var bolt = t.In(t.Alice, ZoneType.Hand, Bolt);
+        var bear = t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears");
+        t.BobAttacks.Add((bear.InstanceId, () => ajani.InstanceId));
+        var step = 0;
+
+        await t.RunAsync(_ =>
+        {
+            if (!t.AliceTurn || !t.IsMain || t.StackCount > 0 || step > 1) return null;
+            if (step++ == 0) return LiveTable.Cast(ajani);
+            t.TargetOrder.Enqueue(Cats(t.Alice)[0].InstanceId);
+            return LiveTable.Cast(bolt);
+        }, maxTurns: 2);
+
+        t.Problems.Should().BeEmpty();
+        t.BobHadATurn.Should().BeTrue();
+        ((Permanent)ajani).GetEffectiveLoyalty().Should().Be(1);
+        t.Alice.LifeTotal.Should().Be(20);
+    }
+
+    [Fact]
+    public async Task Avenger_IsNotACreature_ToDamageSweepersOrCreatureRemoval()
+    {
+        var (t, ajani) = await AsAvenger(
+            aliceBoard: ["Mountain", "Mountain", "Swamp"],
+            setUp: t => { },
+            then: (_, _) => null);
+        var intent = Majik.Core.Effects.DamageFunnel.IntentFor(ajani, 1, ajani, combat: false);
+
+        t.Problems.Should().BeEmpty();
+        intent!.TargetPlaneswalker.Should().BeSameAs(ajani);
+        intent.TargetCreature.Should().BeNull();
+        ((Permanent)ajani).IsEffectivelyCreature().Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task TwoAvengers_TheLegendRuleOffersTheOneWithMoreLoyaltyFirst()
+    {
+        // CR 704.5j — the controller chooses; the first candidate is the better one.
+        var t = LiveTable.Create(
+            new Seat(Hand: [Ajani, Ajani, Bolt, Bolt, "Shock"],
+                Battlefield: Lands("Plains", "Plains", "Mountain", "Mountain")),
+            new Seat());
+        var first = t.Alice.Zones.Hand.GetCards().First(c => c.Name == Ajani);
+        var second = t.Alice.Zones.Hand.GetCards().Last(c => c.Name == Ajani);
+        var bolts = t.Alice.Zones.Hand.GetCards().Where(c => c.Name == Bolt).ToList();
+        var shock = t.In(t.Alice, ZoneType.Hand, "Shock");
+        GameCommand At(ICard spell, Guid target)
+        {
+            t.TargetOrder.Enqueue(target);
+            return LiveTable.Cast(spell);
+        }
+
+        await t.RunAsync(t.InMain(
+            () => LiveTable.Cast(first),
+            () => At(bolts[0], Cats(t.Alice)[0].InstanceId),
+            () => At(shock, first.InstanceId),
+            () => LiveTable.Cast(second),
+            () => At(bolts[1], Cats(t.Alice)[0].InstanceId)));
+
+        t.Problems.Should().BeEmpty();
+        first.Zone.Should().Be(ZoneType.Graveyard, "it had 1 loyalty against 3");
+        second.Zone.Should().Be(ZoneType.Battlefield);
+    }
+
+    [Fact]
     public async Task Zero_WithoutAnotherRedPermanent_OnlyMakesTheToken()
     {
         // No Mountain on the battlefield is a red permanent: lands are colorless.

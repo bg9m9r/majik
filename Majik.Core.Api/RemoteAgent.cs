@@ -1986,9 +1986,10 @@ public sealed class RemoteAgent : IPlayerAgent
         var player = _playerLookup?.Invoke(defenderId);
         if (player != null) return player;
 
-        // Fall back to planeswalker on the battlefield.
+        // CR 508.1a — else a planeswalker, which may be a transformed card of
+        // another class (CR 712.8e).
         var card = _cardLookup?.Invoke(defenderId);
-        if (card is Majik.Core.Cards.Planeswalker pw) return pw;
+        if (card is Permanent walker && walker.IsEffectivePlaneswalker()) return walker;
 
         throw new InvalidOperationException(
             $"Defender {defenderId} is neither a known player nor a Planeswalker.");
