@@ -28,8 +28,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="EsikasChariotFactory"/> / <see cref="SmugglersCopterFactory"/>):
 ///   a <see cref="Creature"/> with <see cref="CardType.Artifact"/> additively
 ///   stamped (CR 301.1 / 302.1 — the "Artifact Vehicle" multi-type pattern).
-///   Base P/T 3/4 — <see cref="CardData.Vehicles.CrewAction"/> ships this
-///   through <see cref="Majik.Core.Effects.VehicleCrewEffect"/> when crewed.
+///   Base P/T 3/4.
 ///   Not legendary (the printed face has no Legendary supertype).
 /// - <b>Attack-explore trigger</b> (CR 508.1f, CR 603.1, CR 701.40):
 ///   "Whenever this Vehicle attacks, target creature that crewed it this
@@ -41,9 +40,9 @@ namespace Majik.Core.CardData.Factories;
 ///   exactly like the ETB-explore family (Seekers' Squire, Merfolk
 ///   Branchwalker). The +1/+1 counter (CR 701.40c) lands on the chosen
 ///   creature, NOT on the Vehicle.
-/// - <b>Crew 1</b> (CR 702.122): surfaced as <see cref="CrewCost"/>; callers
-///   route through <see cref="CardData.Vehicles.CrewAction.Crew"/> exactly
-///   as Esika's Chariot / Smuggler's Copter do.
+/// - <b>Crew 1</b> (CR 702.122): <see cref="CrewCost"/>, paid through the
+///   activated ability <see cref="Majik.Core.Keywords.CrewAndSaddle"/> adds
+///   from the printed keyword line (<c>KeywordBinder</c>).
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>"creature that crewed it this turn" tracking</b>: the engine does not
@@ -53,9 +52,7 @@ namespace Majik.Core.CardData.Factories;
 ///   exploring creature (tests / bots scope it to a creature that crewed the
 ///   Schooner this turn). The deterministic fallback picks the first other
 ///   creature the controller controls. The "crewed it this turn" restriction
-///   itself is enforced by the caller, not the trigger — consistent with the
-///   rest of the Vehicle MVP, where crew is invoked directly rather than
-///   through a full activated-ability surface.
+///   itself is enforced by the caller, not the trigger.
 /// - <b>Targeting legality</b>: the trigger is a "target" trigger (CR 603.3d);
 ///   v1 resolves the chosen creature eagerly via the picker rather than
 ///   through the full targeting subsystem, mirroring Esika's Chariot's
