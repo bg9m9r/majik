@@ -117,7 +117,7 @@ public sealed class EveryVehicleInThePoolTests
         withoutCrew.Should().BeEquivalentTo(WithoutCrew);
     }
 
-    // No "Crew N" ability: a different or an unimplemented cost, or a "*"
+    // #4558 — no "Crew N" ability: a different or an unimplemented cost, or a "*"
     // power and toughness with no defining ability implemented.
     private static readonly string[] WithoutCrew =
     [
